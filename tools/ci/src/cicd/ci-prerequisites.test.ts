@@ -12,6 +12,7 @@ const workflowSchema = z.object({
   jobs: z.record(
     z.string(),
     z.object({
+      name: z.string().optional(),
       needs: z.union([z.string(), z.array(z.string())]).optional(),
       if: z.string().optional(),
       uses: z.string().optional(),
@@ -321,14 +322,30 @@ describe('candidate prerequisites', () => {
     expect(payload.env?.ASSET_CACHE_BUST).toBe('${{ vars.ASSET_CACHE_BUST }}')
   })
 
+  it('rechecks retargeted PRs without replacing required checks on metadata edits', () => {
+    expect(pipeline.on.pull_request).toMatchObject({
+      types: expect.arrayContaining([
+        'opened',
+        'reopened',
+        'synchronize',
+        'edited'
+      ])
+    })
+    for (const job of ['lint-and-format', 'test', 'e2e-status']) {
+      expect(pipeline.jobs[job].name).toContain('github.event.changes.base')
+      expect(pipeline.jobs[job].if).toContain('github.event.changes.base')
+    }
+  })
+
   it.for([
-    ['current', 'open', 'abc', 0],
-    ['closed', 'closed', 'abc', 1],
-    ['superseded', 'open', 'def', 1],
-    ['unavailable', '', '', 1]
+    ['current', 'open', 'abc', 'main', 0],
+    ['retargeted', 'open', 'abc', 'release', 1],
+    ['closed', 'closed', 'abc', 'main', 1],
+    ['superseded', 'open', 'def', 'main', 1],
+    ['unavailable', '', '', 'main', 1]
   ] as const)(
     'checks the %s PR immediately before dispatch',
-    ([, state, sha, expected]) => {
+    ([, state, sha, ref, expected]) => {
       const steps = pipeline.jobs['wait-for-preview'].steps ?? []
       const dispatch = steps.findIndex(
         (step) => step.with?.['event-type'] === 'frontend-asset-build'
@@ -356,7 +373,9 @@ describe('candidate prerequisites', () => {
             GITHUB_REPOSITORY: 'org/frontend',
             NUMBER: '123',
             SHA: 'abc',
-            RESPONSE: state ? JSON.stringify({ state, head: { sha } }) : ''
+            RESPONSE: state
+              ? JSON.stringify({ state, head: { sha }, base: { ref } })
+              : ''
           }
         }
       )

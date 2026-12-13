@@ -5,18 +5,21 @@ on:
   push:
     branches: [main, master, core/*, desktop/*]
   pull_request:
+    types: [opened, synchronize, reopened, edited]
     branches-ignore: [wip/*, draft/*, temp/*]
   merge_group:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Metadata edits must not cancel the active run or replace its required check names.
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'edited' && !github.event.changes.base && '-metadata' || '' }}
   cancel-in-progress: true
 
 jobs:
   auth-scope:
     if: >-
       github.event_name == 'pull_request' &&
+      (github.event.action != 'edited' || github.event.changes.base) &&
       github.base_ref == 'main' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]'
@@ -92,8 +95,8 @@ jobs:
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if ! gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" |
-            jq -e --arg sha "$SHA" '.state == "open" and .head.sha == $sha' >/dev/null; then
-            echo "::error::Could not confirm PR #$NUMBER is open at $SHA"
+            jq -e --arg sha "$SHA" '.state == "open" and .base.ref == "main" and .head.sha == $sha' >/dev/null; then
+            echo "::error::Could not confirm PR #$NUMBER is open against main at $SHA"
             exit 1
           fi
       - name: Request the Cloud build for this revision
@@ -156,7 +159,7 @@ jobs:
         run: node --experimental-strip-types preview-auth.mts
 
   lint-pr:
-    if: github.event_name == 'pull_request'
+    if: (github.event.action != 'edited' || github.event.changes.base) && github.event_name == 'pull_request'
     uses: ./.github/workflows/ci-lint-format.yaml
     permissions:
       contents: write
@@ -171,15 +174,16 @@ jobs:
       contents: read
 
   fallow:
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    if: (github.event.action != 'edited' || github.event.changes.base) && github.event_name == 'pull_request' || github.event_name == 'merge_group'
     uses: ./.github/workflows/ci-fallow.yaml
     permissions:
       contents: read
       pull-requests: write
 
   lint-and-format:
+    name: lint-and-format${{ github.event.action == 'edited' && !github.event.changes.base && '-metadata' || '' }}
     needs: [lint-pr, lint-queue]
-    if: ${{ always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
+    if: ${{ always() && (github.event.action != 'edited' || github.event.changes.base) && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:
@@ -189,6 +193,7 @@ jobs:
         run: test "$RESULT" = success
 
   changes:
+    if: ${{ (github.event.action != 'edited' || github.event.changes.base) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -282,7 +287,7 @@ jobs:
 
   preflight:
     needs: [changes, setup, lint-and-format, fallow]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (github.event.action != 'edited' || github.event.changes.base) }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:
@@ -315,8 +320,9 @@ jobs:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   test:
+    name: test${{ github.event.action == 'edited' && !github.event.changes.base && '-metadata' || '' }}
     needs: [preflight, unit]
-    if: ${{ always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
+    if: ${{ always() && (github.event.action != 'edited' || github.event.changes.base) && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:
@@ -633,7 +639,8 @@ jobs:
   # skipped. Branch rulesets require this instead of the individual matrix-
   # expanded check names so PRs with no e2e-relevant changes aren't stuck.
   e2e-status:
-    if: ${{ always() }}
+    name: e2e-status${{ github.event.action == 'edited' && !github.event.changes.base && '-metadata' || '' }}
+    if: ${{ always() && (github.event.action != 'edited' || github.event.changes.base) }}
     needs:
       [
         auth-scope,
@@ -650,6 +657,7 @@ jobs:
         id: auth-verdict
         if: >-
           github.event_name == 'pull_request' &&
+          (github.event.action != 'edited' || github.event.changes.base) &&
           github.base_ref == 'main' &&
           github.event.pull_request.head.repo.full_name == github.repository &&
           github.event.pull_request.user.login != 'dependabot[bot]'
