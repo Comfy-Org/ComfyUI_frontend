@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
+import { chromium } from '@playwright/test'
+
+process.env.PR_NUMBER = '123'
+process.env.HEAD_SHA = 'a'.repeat(40)
+const { run } = await import('./preview-auth.mts')
+const identity = { email: 'preview@example.invalid', password: 'fixture' }
+const guest = `
+  <h1>Log in to your account</h1>
+  <button onclick="document.querySelector('form').hidden=false">Use email instead</button>
+  <form hidden onsubmit="event.preventDefault(); fetch('/api/auth/session',{method:'POST'}).then(()=>location.reload())">
+    <label>Email<input required type="email"></label>
+    <label>Password<input required type="password"></label>
+    <button>Sign in</button>
+  </form>`
+const member = `
+  <script>window.app={extensionManager:{}}</script>
+  <div hidden data-testid="app-loading-overlay"></div>
+  <button data-testid="current-user-button" onclick="this.nextElementSibling.hidden=false">Profile</button>
+  <div hidden data-testid="current-user-popover">
+    <span>${identity.email}</span>
+    <button data-testid="logout-menu-item" onclick="fetch('/api/auth/session',{method:'DELETE'}).then(()=>location.reload())">Sign out</button>
+  </div>`
+
+const events: string[] = []
+let revoked = false
+const server = createServer((req, res) => {
+  const cookie = req.headers.cookie === '__Host-comfy_session=fixture'
+  if (req.url !== '/api/auth/session') {
+    res.writeHead(200, {
+      'Content-Type': 'text/html',
+      'x-frontend-version': process.env.HEAD_SHA
+    })
+    res.end(cookie && !revoked ? member : guest)
+    return
+  }
+  if (req.method === 'POST') {
+    events.push('create')
+    res.setHeader(
+      'Set-Cookie',
+      '__Host-comfy_session=fixture; Secure; HttpOnly; Path=/'
+    )
+    res.end('{}')
+  } else if (!cookie || revoked) {
+    const code = cookie ? 'session_revoked' : 'no_session'
+    events.push(code)
+    res.writeHead(401).end(JSON.stringify({ code }))
+  } else if (req.method === 'DELETE') {
+    events.push('logout')
+    revoked = true
+    res.end('{}')
+  } else {
+    events.push('authenticated')
+    res.end(JSON.stringify({ user: { email: identity.email } }))
+  }
+})
+
+server.listen(0, '127.0.0.1')
+try {
+  await once(server, 'listening')
+  const address = server.address()
+  assert(address && typeof address !== 'string')
+  const origin = 'http://localhost:' + address.port
+  const browser = await chromium.launch()
+  try {
+    await run(browser, { origin, cloud: origin, path: '/' }, identity)
+    assert.deepEqual(events, [
+      'no_session',
+      'create',
+      'authenticated',
+      'logout',
+      'session_revoked'
+    ])
+  } finally {
+    await browser.close()
+  }
+} finally {
+  server.close()
+}

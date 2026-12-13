@@ -84,7 +84,7 @@ async function session(page: Page, api: string) {
   }, api)
 }
 
-async function run(browser: Browser, site: Site, identity: Identity) {
+export async function run(browser: Browser, site: Site, identity: Identity) {
   const first = await browser.newContext()
   const restored = await browser.newContext()
   try {
@@ -183,44 +183,49 @@ async function password(field: Locator, identity: Identity) {
 }
 
 let releaseAfter = 0
-const identity = account()
-const browser = await chromium.launch({
-  env: {
-    PATH: process.env.PATH ?? '',
-    HOME: process.env.HOME ?? '',
-    TMPDIR: process.env.TMPDIR || '/tmp'
-  }
-})
-try {
-  const probe = await browser.newContext()
-  for (const site of sites()) {
-    await ready(probe, site)
-  }
-  await probe.close()
-  checks: for (let pass = 1; pass <= Number(REPETITIONS); pass++) {
-    for (const site of sites()) {
-      log('Checking', site.origin, HEAD_SHA, 'run', pass)
-      try {
-        await run(browser, site, identity)
-      } catch (error) {
-        const diagnostic = (
-          error instanceof Error ? error.message : 'Preview check failed'
-        ).split('\n')[0]
-        console.error(
-          diagnostic
-            .replaceAll(identity.email, '[account]')
-            .replaceAll(identity.password, '[redacted]')
-        )
-        process.exitCode = 1
-        break checks
-      }
-      log('Passed', site.origin, 'run', pass)
+if (import.meta.main !== false) await main()
+
+async function main() {
+  const identity = account()
+  const browser = await chromium.launch({
+    env: {
+      PATH: process.env.PATH ?? '',
+      HOME: process.env.HOME ?? '',
+      TMPDIR: process.env.TMPDIR || '/tmp'
     }
+  })
+  try {
+    const probe = await browser.newContext()
+    for (const site of sites()) {
+      await ready(probe, site)
+    }
+    await probe.close()
+    checks: for (let pass = 1; pass <= Number(REPETITIONS); pass++) {
+      for (const site of sites()) {
+        log('Checking', site.origin, HEAD_SHA, 'run', pass)
+        try {
+          await run(browser, site, identity)
+        } catch (error) {
+          const diagnostic = (
+            error instanceof Error ? error.message : 'Preview check failed'
+          ).split('\n')[0]
+          console.error(
+            diagnostic
+              .replaceAll(identity.email, '[account]')
+              .replaceAll(identity.password, '[redacted]')
+          )
+          process.exitCode = 1
+          break checks
+        }
+        log('Passed', site.origin, 'run', pass)
+      }
+    }
+  } finally {
+    await browser.close()
+    if (releaseAfter > Date.now()) await delay(releaseAfter - Date.now())
   }
-} finally {
-  await browser.close()
-  if (releaseAfter > Date.now()) await delay(releaseAfter - Date.now())
 }
+
 function sites() {
   const origin = 'https://fe-pr-' + PR_NUMBER + '.testenvs.comfy.org'
   return [{ origin, path: '/', cloud: origin }]

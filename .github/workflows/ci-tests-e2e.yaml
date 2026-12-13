@@ -202,8 +202,30 @@ jobs:
       should-build: ${{ steps.changes.outputs.should-run-e2e == 'true' || ((github.event_name == 'pull_request' || github.event_name == 'merge_group') && steps.changes.outputs.should-run-unit == 'true') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - id: changes
         uses: ./.github/actions/changes-filter
+      - id: runner
+        if: github.event_name == 'pull_request'
+        run: |
+          files=$(git diff --no-renames --name-only HEAD^1 HEAD -- .github/scripts/preview-auth{,.fixture}.mts)
+          if [[ -n "$files" ]]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: steps.runner.outputs.changed == 'true'
+        with:
+          node-version: '22'
+      - name: Check proposed auth runner against a local session fixture
+        if: steps.runner.outputs.changed == 'true'
+        timeout-minutes: 10
+        run: |
+          mkdir "$RUNNER_TEMP/preview-fixture"
+          cp .github/scripts/preview-auth{,.fixture}.mts "$RUNNER_TEMP/preview-fixture/"
+          cd "$RUNNER_TEMP/preview-fixture"
+          npm install --ignore-scripts --no-audit --no-fund @playwright/test@1.63.0
+          ./node_modules/.bin/playwright install --with-deps chromium
+          node --experimental-strip-types preview-auth.fixture.mts
 
   setup:
     needs: changes
