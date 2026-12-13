@@ -5,6 +5,7 @@ import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 
@@ -304,6 +305,49 @@ describe('executionStore workflow ownership', () => {
       store.forgetFinishedJobs(['job-here'])
 
       expect(store.rememberStampAndCheckActiveWorkflow('job-here')).toBe(false)
+    })
+  })
+
+  describe('counting frames nothing can place', () => {
+    const tracked = () => vi.mocked(useTelemetry()!.trackUnroutableJobFrame)
+
+    it('reports a job once when its frames carry no workflow id', () => {
+      store.rememberStampAndCheckOutputOwner('job-unstamped')
+      store.rememberStampAndCheckOutputOwner('job-unstamped', zeroUuid)
+
+      expect(tracked()).toHaveBeenCalledExactlyOnceWith({
+        predates_load: true
+      })
+    })
+
+    it.for<{ name: string; frame: () => void }>([
+      {
+        name: 'a frame stamped with a workflow id',
+        frame: () =>
+          store.rememberStampAndCheckOutputOwner('job-stamped', 'other-graph')
+      },
+      {
+        name: 'a job queued from an open tab',
+        frame: () => {
+          queueJobFrom('job-b', workflowB)
+          store.rememberStampAndCheckOutputOwner('job-b')
+        }
+      },
+      {
+        name: 'a job mapped to a workflow id',
+        frame: () => {
+          store.registerJobWorkflowIdMapping('job-mapped', 'other-graph')
+          store.rememberStampAndCheckOutputOwner('job-mapped')
+        }
+      },
+      {
+        name: 'an ownership check outside a frame',
+        frame: () => store.rememberStampAndCheckActiveWorkflow('job-history')
+      }
+    ])('does not report $name', ({ frame }) => {
+      frame()
+
+      expect(tracked()).not.toHaveBeenCalled()
     })
   })
 })

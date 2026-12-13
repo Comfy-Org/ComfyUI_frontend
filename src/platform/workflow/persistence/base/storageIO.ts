@@ -807,6 +807,23 @@ export function clearUnscopedDraftStorage(): void {
   deleteMirroredPayloads((id) => id.split(':').length < 3)
 }
 
+/** Removes agent keys from before Cloud scoped them to the account, which nothing reads. */
+export function clearUnscopedAgentStorage(): void {
+  const prefixes = [
+    StorageKeys.prefixes.agentThread,
+    StorageKeys.prefixes.agentWorkflowTabBindings,
+    StorageKeys.prefixes.agentChatTitles,
+    StorageKeys.prefixes.agentDeletedThreads,
+    StorageKeys.prefixes.agentComposerDraft,
+    StorageKeys.prefixes.agentPendingSendDraft
+  ]
+  for (const key of safeLocalStorage.keys()) {
+    const prefix = prefixes.find((candidate) => key.startsWith(candidate))
+    if (prefix && !key.slice(prefix.length).includes(':'))
+      safeLocalStorage.removeItem(key)
+  }
+}
+
 export function clearAllWorkflowStorage(): Promise<void> {
   const localPrefixes = [
     StorageKeys.prefixes.draftIndex,
