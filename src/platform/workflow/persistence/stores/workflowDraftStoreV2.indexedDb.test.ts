@@ -65,14 +65,6 @@ function createMemoryBackend({ seed = [] }: MemoryBackendOptions = {}) {
   }
   const backend = {
     loadAll: vi.fn(async () => new Map(data)),
-    put: vi.fn(async (id: string, payload: DraftPayloadV2) => {
-      await beforeWrite(id)
-      data.set(id, structuredClone(payload))
-    }),
-    delete: vi.fn(async (id: string) => {
-      await beforeWrite(id)
-      data.delete(id)
-    }),
     update: vi.fn(
       async (
         id: string,
@@ -90,7 +82,7 @@ function createMemoryBackend({ seed = [] }: MemoryBackendOptions = {}) {
     clear: vi.fn(async () => {
       data.clear()
     })
-  } as unknown as DraftPayloadBackend
+  } satisfies DraftPayloadBackend
   function holdNextWrite() {
     let release = () => {}
     let fail: (error: unknown) => void = () => {}
@@ -725,7 +717,9 @@ describe('IndexedDB drafts under concurrent tabs', () => {
 
   it('keeps a payload whose index entry has not been written yet', async () => {
     const path = 'workflows/payload-first.json'
-    writeV3Index({ [hashPath('workflows/other.json')]: 'workflows/other.json' })
+    writeV3Index({
+      [hashPath('workflows/other.json')]: 'workflows/other.json'
+    })
     const { data, backend } = createMemoryBackend({
       seed: [[payloadId('workflows/other.json'), { data: '{}', updatedAt: 1 }]]
     })
@@ -748,6 +742,7 @@ describe('IndexedDB drafts under concurrent tabs', () => {
 
   it('keeps the unload obligation when another tab broadcasts a newer copy', async () => {
     const path = 'workflows/obligation.json'
+    const id = payloadId(path)
     const { backend, holdNextWrite } = createMemoryBackend()
     await hydrateWith(backend)
     holdNextWrite()
@@ -757,19 +752,119 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     })
 
     const otherTab = openOtherTab()
-    otherTab.postMessage({
-      type: 'put',
-      id: payloadId(path),
-      payload: { data: '{"theirs":2}', updatedAt: Date.now() + 1000 }
-    })
+    const theirs = { data: '{"theirs":2}', updatedAt: Date.now() + 1000 }
+    otherTab.postMessage({ type: 'put', id, payload: theirs })
     await vi.waitFor(() =>
-      expect(readMirroredPayload(payloadId(path))?.data).toBe('{"theirs":2}')
+      expect(readMirroredPayload(id)?.data).toBe('{"theirs":2}')
     )
 
     expect(secureUnconfirmedPayloads()).toBe(true)
+    expect(rescueKeysFor(id).map((key) => localStorage.getItem(key))).toEqual([
+      expect.stringContaining('{\\"theirs\\":2}')
+    ])
+
+    for (const key of rescueKeysFor(id)) localStorage.removeItem(key)
+    otherTab.postMessage({
+      type: 'settled',
+      id,
+      updatedAt: theirs.updatedAt
+    })
+    otherTab.postMessage({
+      type: 'put',
+      id: payloadId('workflows/marker.json'),
+      payload: { data: '{}', updatedAt: 1 },
+      durable: true
+    })
+    await vi.waitFor(() =>
+      expect(
+        readMirroredPayload(payloadId('workflows/marker.json'))
+      ).not.toBeNull()
+    )
+
+    expect(secureUnconfirmedPayloads()).toBe(true)
+    expect(rescueKeysFor(id).map((key) => localStorage.getItem(key))).toEqual([
+      expect.stringContaining('{\\"mine\\":1}')
+    ])
+  })
+
+  it('keeps an old index entry whose payload another tab commits after this tab loaded', async () => {
+    const path = 'workflows/recovered-late.json'
+    writeV3Index({ [hashPath(path)]: path }, 1000)
+    const { data, backend } = createMemoryBackend()
+    vi.mocked(backend.loadAll).mockImplementationOnce(async () => {
+      const snapshot = new Map(data)
+      data.set(payloadId(path), { data: '{"recovered":1}', updatedAt: 1000 })
+      return snapshot
+    })
+
+    await hydrateWith(backend)
+
+    expect(localStorage.getItem(V3_INDEX_KEY)).toContain(path)
+    expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe(
+      '{"recovered":1}'
+    )
+  })
+
+  it('prunes an old index entry whose payload is in neither the mirror nor IndexedDB', async () => {
+    const path = 'workflows/gone.json'
+    writeV3Index({ [hashPath(path)]: path }, 1000)
+
+    await hydrateWith(createMemoryBackend().backend)
+
+    expect(localStorage.getItem(V3_INDEX_KEY)).not.toContain(path)
+  })
+
+  it('keeps drafts newer than a clear another tab sends', async () => {
+    const before = 'workflows/before-clear.json'
+    const after = 'workflows/after-clear.json'
+    const { data, backend } = createMemoryBackend()
+    await hydrateWith(backend)
+    const store = useWorkflowDraftStoreV2()
+    const meta = { name: 'c', isTemporary: true }
+    store.saveDraft(before, '{"before":1}', meta)
+    store.saveDraft(after, '{"after":1}', meta, {
+      minUpdatedAt: Date.now() + 60_000
+    })
+    await flushPromises()
+
+    data.clear()
+    openOtherTab().postMessage({ type: 'clear', at: Date.now() + 1000 })
+    await vi.waitFor(() =>
+      expect(readMirroredPayload(payloadId(before))).toBeNull()
+    )
+    await flushPromises()
+
+    expect(readMirroredPayload(payloadId(after))?.data).toBe('{"after":1}')
+    expect(data.get(payloadId(after))?.data).toBe('{"after":1}')
+  })
+
+  it('rolls the payload back when the index write for a save fails', async () => {
+    const path = 'workflows/rollback.json'
+    const { data, backend } = createMemoryBackend()
+    await hydrateWith(backend)
+    const store = useWorkflowDraftStoreV2()
+    const meta = { name: 'r', isTemporary: true }
+    store.saveDraft(path, '{"v":1}', meta)
+    await flushPromises()
+    const realSetItem = localStorage.setItem.bind(localStorage)
+    vi.spyOn(localStorage, 'setItem').mockImplementation(
+      (key: string, value: string) => {
+        if (key === V3_INDEX_KEY)
+          throw new DOMException('Quota exceeded', 'QuotaExceededError')
+        realSetItem(key, value)
+      }
+    )
+
     expect(
-      rescueKeysFor(payloadId(path)).map((key) => localStorage.getItem(key))
-    ).toEqual([expect.stringContaining('{\\"mine\\":1}')])
+      store.saveDraft(path, '{"v":2}', meta, {
+        minUpdatedAt: Date.now() + 1000
+      })
+    ).toBe(false)
+    await flushPromises()
+    await flushPromises()
+
+    expect(readMirroredPayload(payloadId(path))?.data).toBe('{"v":1}')
+    expect(data.get(payloadId(path))?.data).toBe('{"v":1}')
   })
 
   it('serves the newest rescue copy when replaying it into IndexedDB fails', async () => {
@@ -831,7 +926,7 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     openOtherTab().postMessage({
       type: 'put',
       id: payloadId('workflows/private.json'),
-      payload: { data: '{"private":1}', updatedAt: Date.now() }
+      payload: { data: '{"private":1}', updatedAt: Date.now() + 60_000 }
     })
     await received
     await flushPromises()
@@ -927,5 +1022,33 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     expect(store.getDraft('workflows/first.json')?.data).toBe('{"first":1}')
     expect(store.getDraft('workflows/second.json')?.data).toBe('{"second":2}')
     expect(legacyDraftKeys()).toHaveLength(3)
+  })
+
+  it('does not bring back a draft deleted after the first migration failed', async () => {
+    seedLegacyDraft({
+      path: 'workflows/first.json',
+      data: '{"first":1}',
+      updatedAt: 1000
+    })
+    seedLegacyDraft({
+      path: 'workflows/second.json',
+      data: '{"second":2}',
+      updatedAt: 2000
+    })
+    const { data, backend, passNextWrite, failNextWrite } =
+      createMemoryBackend()
+    passNextWrite()
+    failNextWrite()
+    await hydrateWith(backend)
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
+
+    useWorkflowDraftStoreV2().removeDraft('workflows/first.json')
+    useWorkflowDraftStoreV2().reset()
+    await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
+    const store = useWorkflowDraftStoreV2()
+
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
+    expect(store.getDraft('workflows/first.json')).toBeNull()
+    expect(store.getDraft('workflows/second.json')?.data).toBe('{"second":2}')
   })
 })

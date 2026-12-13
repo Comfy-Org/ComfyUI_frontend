@@ -27,6 +27,7 @@ import {
   isDraftPayloadStoreReady,
   mirroredPayloadIds,
   readMirroredPayload,
+  rollbackMirroredPayload,
   writeMirroredPayload
 } from './draftPayloadStore'
 import { StorageKeys } from './storageKeys'
@@ -206,6 +207,24 @@ export function writePayload(
 
   const key = `${StorageKeys.prefixes.draftPayload}${workspaceId}:${draftKey}`
   return isDraftWritten(safeLocalStorage.write(key, JSON.stringify(payload)))
+}
+
+/**
+ * Undoes `failed` after its index write failed, restoring `previous` (or
+ * removing the payload) unless a newer write replaced it.
+ */
+export function rollbackPayload(
+  workspaceId: string,
+  draftKey: string,
+  failed: DraftPayloadV2,
+  previous: DraftPayloadV2 | null
+): void {
+  if (draftPayloadStorage() === 'indexedDB') {
+    rollbackMirroredPayload(payloadId(workspaceId, draftKey), failed, previous)
+    return
+  }
+  if (previous) writePayload(workspaceId, draftKey, previous)
+  else deletePayload(workspaceId, draftKey)
 }
 
 export function deletePayload(workspaceId: string, draftKey: string): void {

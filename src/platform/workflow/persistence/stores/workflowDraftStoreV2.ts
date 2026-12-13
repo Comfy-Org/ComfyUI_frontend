@@ -42,6 +42,7 @@ import {
   measureLocalStorage,
   readIndex,
   readPayload,
+  rollbackPayload,
   writeIndex,
   writePayload
 } from '@/platform/workflow/persistence/base/storageIO'
@@ -228,6 +229,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     index: DraftIndexV2,
     previousIndex: DraftIndexV2,
     draftKey: string,
+    payload: DraftPayloadV2,
     previousPayload: DraftPayloadV2 | null
   ): boolean {
     let written = false
@@ -236,10 +238,12 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       return written
     } finally {
       if (!written) {
-        const workspaceId = currentWorkspaceId()
-        if (previousPayload)
-          writePayload(workspaceId, draftKey, previousPayload)
-        else deletePayload(workspaceId, draftKey)
+        rollbackPayload(
+          currentWorkspaceId(),
+          draftKey,
+          payload,
+          previousPayload
+        )
         persistIndex(previousIndex)
       }
     }
@@ -335,7 +339,9 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       Number.POSITIVE_INFINITY,
       draftKey
     )
-    if (!commitDraftIndex(newIndex, baseIndex, draftKey, previousPayload)) {
+    if (
+      !commitDraftIndex(newIndex, baseIndex, draftKey, payload, previousPayload)
+    ) {
       reportQuotaExhausted(
         draftId,
         baseIndex,
