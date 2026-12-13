@@ -75,11 +75,6 @@ export function sentryThirdPartyErrorFilter(
   }
 }
 
-/**
- * The translation-safe `insertBefore` patch only forwards the caller's insert,
- * so it is skipped when attributing an error: a vendor tag script run by that
- * insert belongs to the vendor that inserted it.
- */
 const DOM_INSERT_PASS_THROUGH = /(?:^|\.)insertBefore$/
 
 export function tagSentryNonFirstPartyOrigin(event: ErrorEvent): ErrorEvent {
