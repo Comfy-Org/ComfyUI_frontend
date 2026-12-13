@@ -21,6 +21,7 @@ while IFS= read -r -d '' file; do
     packages/account-core/src/*|packages/account-ui/src/auth/*|packages/api-client/src/*Session*|packages/api-client/src/*Auth*|packages/api-client/src/ComfyApi.ts|packages/api-client/src/retryPolicy.ts) required=true ;;
     src/platform/account/components/CurrentUser*.vue|src/platform/account/components/ProfileMenuWorkspace.vue) required=true ;;
     src/platform/workspace/stores/teamWorkspaceStore.ts|src/platform/workspace/api/workspaceApi.ts|src/platform/workspace/api/workspaceApiAuth.ts|src/platform/remote/ingest/webSessionAdapter.ts) required=true ;;
+    src/platform/remoteConfig/refreshRemoteConfig.ts|src/platform/remoteConfig/remoteConfigStore.ts) required=true ;;
     src/platform/auth/*|src/platform/account/auth/*|src/platform/account/*WorkspaceMenu*|src/platform/account/*WorkspaceSwitcher*|src/platform/account/*WorkspaceHeader*) required=true ;;
     src/platform/cloud/onboarding/*|src/platform/cloud/oauth/*|src/platform/billing/sdk/webSession*) required=true ;;
     src/composables/useFeatureFlags.ts|src/router.ts|src/main.ts|src/App.vue|src/scripts/api.ts|src/extensions/core/cloudSessionCookie*|src/composables/useCoreCommands.ts|src/stores/bootstrapStore.ts|src/stores/userStore*) required=true ;;

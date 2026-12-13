@@ -279,6 +279,11 @@ describe('candidate prerequisites', () => {
       'github.event.pull_request.head.repo.fork == false'
     )
     expect(dispatch.if).toContain("github.event.action == 'closed' ||")
+    for (const label of ['preview', 'preview-cpu', 'preview-gpu']) {
+      expect(dispatch.if).toContain(
+        `!contains(github.event.pull_request.labels.*.name, '${label}')`
+      )
+    }
     expect(dispatch.needs).toBe('auth-scope')
     expect(dispatch.if).toContain(
       "needs.auth-scope.result == 'skipped' || needs.auth-scope.outputs.required == 'false'"
@@ -328,10 +333,11 @@ describe('candidate prerequisites', () => {
     const steps = preview.jobs['wait-for-preview'].steps ?? []
     expect(steps[0].with?.ref).toBe('${{ github.event.pull_request.base.sha }}')
     expect(steps[1].uses).toBe('./.github/actions/preview-gate')
-    expect(
-      steps.find((step) => step.with?.['event-type'] === 'frontend-asset-build')
-        ?.with?.repository
-    ).toBe('Comfy-Org/cloud')
+    const build = steps.find(
+      (step) => step.with?.['event-type'] === 'frontend-asset-build'
+    )
+    expect(build?.with?.repository).toBe('Comfy-Org/cloud')
+    expect(build?.if).toBeUndefined()
     expect(preview.jobs['unified-auth'].steps?.[0].with?.ref).toBe(
       '${{ github.event.pull_request.base.sha }}'
     )
@@ -545,6 +551,8 @@ it.for([
     expected: false
   },
   ...[
+    'src/platform/remoteConfig/refreshRemoteConfig.ts',
+    'src/platform/remoteConfig/remoteConfigStore.ts',
     'src/stores/bootstrapStore.ts',
     'src/platform/workspace/stores/teamWorkspaceStore.ts',
     'src/platform/workspace/api/workspaceApiAuth.ts',

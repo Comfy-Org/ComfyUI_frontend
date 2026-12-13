@@ -84,11 +84,6 @@ jobs:
           payload=$(jq -nc '{ref: env.SHA, branch: env.BRANCH, pr_number: env.NUMBER, variant: env.VARIANT, asset_cache_bust: env.ASSET_CACHE_BUST}')
           echo "json=$payload" >> "$GITHUB_OUTPUT"
       - name: Request the Cloud build for this revision
-        if: >-
-          github.event.action != 'synchronize' ||
-          (!contains(github.event.pull_request.labels.*.name, 'preview') &&
-          !contains(github.event.pull_request.labels.*.name, 'preview-cpu') &&
-           !contains(github.event.pull_request.labels.*.name, 'preview-gpu'))
         uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697
         with:
           token: ${{ secrets.CLOUD_DISPATCH_TOKEN }}
