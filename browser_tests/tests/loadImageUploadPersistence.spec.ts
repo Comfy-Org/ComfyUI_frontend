@@ -2,7 +2,7 @@ import { zUploadImageResponse } from '@comfyorg/ingest-types/zod'
 import { expect } from '@playwright/test'
 
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
-import { readPersistedDraftPayloads } from '@e2e/fixtures/helpers/draftStorage'
+import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 
 test.describe('Load Image upload persistence', { tag: '@widget' }, () => {

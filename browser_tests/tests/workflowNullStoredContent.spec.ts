@@ -5,7 +5,7 @@ import {
   comfyExpect as expect,
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
-import { readPersistedDraftPayloads } from '@e2e/fixtures/helpers/draftStorage'
+import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
 import type { DraftEntryMeta } from '@/platform/workflow/persistence/base/draftTypes'
 import { isDraftIndexV2 } from '@/platform/workflow/persistence/base/draftTypes'
 import type { WorkspaceStore } from '@e2e/types/globals'

@@ -19,7 +19,7 @@ import { PROJECTS_AVAILABLE } from '@e2e/fixtures/data/cloudProjects'
 import { TEAM_WORKSPACE } from '@e2e/fixtures/data/cloudWorkspace'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
 import { mockWorkspaceUserdata } from '@e2e/fixtures/helpers/CloudWorkspaceUserdataMockHelper'
-import { readPersistedDraftPayloads } from '@e2e/fixtures/helpers/draftStorage'
+import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'

@@ -8,8 +8,8 @@ import {
   cloudAppFixture,
   waitForCloudApp
 } from '@e2e/fixtures/cloudAppFixture'
-import type { PersistedDraftPayload } from '@e2e/fixtures/helpers/draftStorage'
-import { readPersistedDraftPayloads } from '@e2e/fixtures/helpers/draftStorage'
+import type { PersistedDraftPayload } from '@e2e/fixtures/utils/draftStorage'
+import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import type { WorkspaceStore } from '@e2e/types/globals'
 

@@ -26,11 +26,11 @@ import type { ConfirmDialog } from '@e2e/fixtures/components/ConfirmDialog'
 import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
 import type { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
 import { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
-import type { PersistedDraftPayload } from '@e2e/fixtures/helpers/draftStorage'
+import type { PersistedDraftPayload } from '@e2e/fixtures/utils/draftStorage'
 import {
   clearPersistedDraftStorage,
   readPersistedDraftPayloads
-} from '@e2e/fixtures/helpers/draftStorage'
+} from '@e2e/fixtures/utils/draftStorage'
 import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 

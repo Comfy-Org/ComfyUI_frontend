@@ -2,7 +2,7 @@ import {
   comfyExpect as expect,
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
-import { readPersistedDraftPayloads } from '@e2e/fixtures/helpers/draftStorage'
+import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
 import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
 
 test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
