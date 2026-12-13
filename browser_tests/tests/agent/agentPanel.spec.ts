@@ -588,8 +588,6 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     })
 
     await test.step('remove the standing paywall after the final funded refresh', async () => {
-      // A late turn-completion refresh can see the funded fixture before the
-      // click. Hold that response until Add Credits has opened the dialog.
       const recovery = agentBilling.holdNextFundedRefresh()
       agentBilling.setFundingState('funded')
       await paywall
@@ -671,6 +669,10 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     comfyPage
   }) => {
     let postCount = 0
+    let releaseRetryAcknowledgement!: () => void
+    const retryAcknowledgement = new Promise<void>((resolve) => {
+      releaseRetryAcknowledgement = resolve
+    })
     await comfyPage.page.route(
       '**/api/agent/threads/*/messages',
       async (route) => {
@@ -684,6 +686,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
           })
           return
         }
+        await retryAcknowledgement
         await route.fulfill({
           status: 202,
           contentType: 'application/json',
@@ -702,7 +705,13 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
 
     await agentPanel.retryPendingButton.click()
 
-    await expect.poll(() => postCount).toBe(2)
+    try {
+      await expect.poll(() => postCount).toBe(2)
+      await expect(agentPanel.sendingSpinner).toBeVisible()
+    } finally {
+      releaseRetryAcknowledgement()
+    }
+    await expect(agentPanel.sendingSpinner).toHaveCount(0)
     await expect(agentPanel.pendingSendError).toHaveCount(0)
   })
 
