@@ -40,6 +40,7 @@ jobs:
   wait-for-preview:
     permissions:
       contents: read
+      pull-requests: read
     needs: auth-scope
     if: needs.auth-scope.outputs.required == 'true' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
@@ -83,6 +84,18 @@ jobs:
         run: |
           payload=$(jq -nc '{ref: env.SHA, branch: env.BRANCH, pr_number: env.NUMBER, variant: env.VARIANT, asset_cache_bust: env.ASSET_CACHE_BUST}')
           echo "json=$payload" >> "$GITHUB_OUTPUT"
+      - name: Verify the PR is still open at this revision
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if ! gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" |
+            jq -e --arg sha "$SHA" '.state == "open" and .head.sha == $sha' >/dev/null; then
+            echo "::error::Could not confirm PR #$NUMBER is open at $SHA"
+            exit 1
+          fi
       - name: Request the Cloud build for this revision
         uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697
         with:

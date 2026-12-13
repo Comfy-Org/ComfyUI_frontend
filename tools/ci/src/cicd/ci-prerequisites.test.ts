@@ -321,6 +321,48 @@ describe('candidate prerequisites', () => {
     expect(payload.env?.ASSET_CACHE_BUST).toBe('${{ vars.ASSET_CACHE_BUST }}')
   })
 
+  it.for([
+    ['current', 'open', 'abc', 0],
+    ['closed', 'closed', 'abc', 1],
+    ['superseded', 'open', 'def', 1],
+    ['unavailable', '', '', 1]
+  ] as const)(
+    'checks the %s PR immediately before dispatch',
+    ([, state, sha, expected]) => {
+      const steps = pipeline.jobs['wait-for-preview'].steps ?? []
+      const dispatch = steps.findIndex(
+        (step) => step.with?.['event-type'] === 'frontend-asset-build'
+      )
+      const check = steps[dispatch - 1]
+      if (!check?.run) throw new Error('Missing PR check')
+      const result = spawnSync(
+        'bash',
+        [
+          '-eo',
+          'pipefail',
+          '-c',
+          `
+      gh() {
+        [[ "$*" == "api repos/org/frontend/pulls/123" && -n "$RESPONSE" ]] || return 1
+        echo "$RESPONSE"
+      }
+      ${check.run}
+    `
+        ],
+        {
+          env: {
+            PATH: process.env.PATH,
+            GITHUB_REPOSITORY: 'org/frontend',
+            NUMBER: '123',
+            SHA: 'abc',
+            RESPONSE: state ? JSON.stringify({ state, head: { sha } }) : ''
+          }
+        }
+      )
+      expect(result.status).toBe(expected)
+    }
+  )
+
   it('gates Cloud auth on trusted automatic provisioning and the exact PR head', () => {
     const preview = pipeline
     const condition = preview.jobs['wait-for-preview'].if
