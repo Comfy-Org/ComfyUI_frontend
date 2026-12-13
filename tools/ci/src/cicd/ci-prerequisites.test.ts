@@ -333,7 +333,8 @@ describe('candidate prerequisites', () => {
       const dispatch = steps.findIndex(
         (step) => step.with?.['event-type'] === 'frontend-asset-build'
       )
-      const check = steps[dispatch - 1]
+      expect(dispatch).toBeGreaterThan(0)
+      const check = steps.at(dispatch - 1)
       if (!check?.run) throw new Error('Missing PR check')
       const result = spawnSync(
         'bash',
