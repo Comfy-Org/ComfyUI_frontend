@@ -5,7 +5,7 @@ import {
   comfyPageFixture
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
-import { addSaveVideo, output } from '@e2e/fixtures/helpers/nodeOutputPreview'
+import { output } from '@e2e/fixtures/helpers/nodeOutputPreview'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -33,12 +33,9 @@ test.describe(
       comfyPage,
       getWebSocket
     }) => {
+      await comfyPage.workflow.loadWorkflow('nodes/get_video_components')
       const execution = new ExecutionHelper(comfyPage, await getWebSocket())
-      const { id: nodeId } = await comfyPage.nodeOps.addNode(
-        'GetVideoComponents',
-        undefined,
-        { x: 300, y: 150 }
-      )
+      const nodeId = '1'
       const node = comfyPage.vueNodes.getNodeLocator(nodeId)
 
       const jobId = await execution.run()
@@ -56,8 +53,9 @@ test.describe(
       comfyPage,
       getWebSocket
     }) => {
+      await comfyPage.workflow.loadWorkflow('nodes/save_video')
       const execution = new ExecutionHelper(comfyPage, await getWebSocket())
-      const nodeId = await addSaveVideo(comfyPage)
+      const nodeId = '1'
       const node = comfyPage.vueNodes.getNodeLocator(nodeId)
 
       const jobId = await execution.run()
