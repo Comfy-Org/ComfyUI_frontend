@@ -550,7 +550,14 @@ it.for([
     files: ['src/platform/workspace/stores/deploymentPickStore.ts'],
     expected: false
   },
+  {
+    name: 'skips unrelated Cloud extensions',
+    files: ['src/extensions/core/cloudBadges.ts'],
+    expected: false
+  },
   ...[
+    'src/bootstrap.ts',
+    'src/extensions/core/cloudRemoteConfig.ts',
     'src/platform/remoteConfig/refreshRemoteConfig.ts',
     'src/platform/remoteConfig/remoteConfigStore.ts',
     'src/stores/bootstrapStore.ts',
