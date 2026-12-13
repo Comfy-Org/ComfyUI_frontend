@@ -453,7 +453,14 @@ user makes it and the moment the host answers for its op.
   carries the same value as the newest one (25, then 30, then 25), the older
   write's echo or settlement ends the newest write's hold. When an op settles
   as `unconfirmed`, `unacknowledged` or `undeliverable`, its hold ends without
-  a read-back. A conflicting frame consumed while the hold was active is not
+  a read-back. (Added 2026-12-13.) When the host acknowledges the op and its
+  workflow is the active one, settlement reads the registers it turned away
+  back from the document onto the canvas. If no graph is loaded when that
+  acknowledgement arrives, the read-back is skipped and the turned-away value
+  stays only in the document, as it did before read-back existed. Accepted:
+  a later write to that register or the draft reconciliation below brings
+  document and canvas back to one value, and a deferred read-back would need
+  per-workflow state that must never reach another workflow's graph. A conflicting frame consumed while the hold was active is not
   re-applied, but later frames are no longer held, so the canvas keeps the
   local value until a later frame writes that register or a turn's draft
   reconciles the document
