@@ -43,6 +43,7 @@ type RolloutSession = {
   signal: AbortSignal
   latestRequest: number
   startupRetryPending: boolean
+  credentialFailureReported: boolean
   revalidation?: Promise<boolean>
   transferGrantExpiresAt?: number
 }
@@ -170,6 +171,16 @@ async function fetchRollout(
   }
 }
 
+function isRepeatedCredentialFailure(
+  session: RolloutSession,
+  kind: RolloutFailureKind
+): boolean {
+  if (kind !== 'credential') return false
+  const repeated = session.credentialFailureReported
+  session.credentialFailureReported = true
+  return repeated
+}
+
 async function readRollout(
   session: RolloutSession,
   retry: boolean
@@ -191,7 +202,8 @@ async function readRollout(
   if (!result) return false
   if (!result.retryable) rollout.value = undefined
   if (retry) session.startupRetryPending = result.retryable
-  reportRolloutReadFailure(result.cause, result.kind, result.httpStatus)
+  if (!isRepeatedCredentialFailure(session, result.kind))
+    reportRolloutReadFailure(result.cause, result.kind, result.httpStatus)
   return false
 }
 
@@ -233,7 +245,8 @@ export function startLocalOpenOnCloudRollout(
         getToken: userId ? getToken : undefined,
         signal: controller.signal,
         latestRequest: 0,
-        startupRetryPending: false
+        startupRetryPending: false,
+        credentialFailureReported: false
       }
       rollout.value = undefined
       void readRollout(currentSession, true)

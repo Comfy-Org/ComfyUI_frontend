@@ -8,6 +8,14 @@ import type { ComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDe
 import { assetService } from '@/platform/assets/services/assetService'
 import WidgetSelect from '@/renderer/extensions/vueNodes/widgets/components/WidgetSelect.vue'
 import { app } from '@/scripts/app'
+import { useNodeDataStore } from '@/stores/nodeDataStore'
+import { createNodeState } from '@/utils/__tests__/litegraphTestUtils'
+import {
+  toOwningGraphId,
+  toRootGraphId
+} from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { addControlledWidget } from './controlledWidgetFixture'
 import { registerTestWidget } from './widgetTestUtils'
@@ -64,18 +72,19 @@ const globalConfig = {
 it.for([
   {
     name: 'model',
-    eligible: true,
     value: 'studio/model.safetensors',
     expected: 'model.safetensors'
   },
   {
     name: 'schedule',
-    eligible: false,
     value: 'schedule/custom',
     expected: 'schedule/custom'
   }
-])('summarizes $name', ({ name, eligible, value, expected }) => {
-  vi.mocked(assetService.isAssetBrowserEligible).mockReturnValue(eligible)
+])('summarizes $name', ({ name, value, expected }) => {
+  vi.mocked(assetService.isAssetBrowserEligible).mockImplementation(
+    (nodeType, widgetName) =>
+      nodeType === 'ModelLoader' && widgetName === 'model'
+  )
   render(WidgetSelect, {
     props: {
       widgetId: registerTestWidget({
@@ -92,6 +101,53 @@ it.for([
     }
   })
   expect(screen.getByRole('combobox').textContent.trim()).toBe(expected)
+})
+
+it('summarizes a model widget promoted from a subgraph by its interior node', () => {
+  vi.mocked(assetService.isAssetBrowserEligible).mockImplementation(
+    (nodeType, name) =>
+      nodeType === 'CheckpointLoaderSimple' && name === 'ckpt_name'
+  )
+  const value = 'studio/model.safetensors'
+  const sourceWidgetId = registerTestWidget({
+    name: 'ckpt_name',
+    nodeId: toNodeId(2),
+    type: 'combo',
+    value,
+    options: { values: [value] }
+  })
+  const { graphId } = parseWidgetId(sourceWidgetId)
+  useNodeDataStore().registerNode(
+    {
+      rootGraphId: toRootGraphId(graphId),
+      owningGraphId: toOwningGraphId(graphId)
+    },
+    createNodeState({
+      id: toNodeId(2),
+      graphId,
+      type: 'CheckpointLoaderSimple'
+    })
+  )
+
+  render(WidgetSelect, {
+    props: {
+      widgetId: registerTestWidget(
+        {
+          name: 'checkpoint',
+          type: 'combo',
+          value,
+          options: { values: [value] }
+        },
+        { promotion: { sourceWidgetId, nodePath: [toNodeId(2)] } }
+      ),
+      modelValue: value
+    },
+    global: { plugins: [i18n] }
+  })
+
+  expect(screen.getByRole('combobox').textContent.trim()).toBe(
+    'model.safetensors'
+  )
 })
 
 describe('WidgetSelect Value Binding', () => {

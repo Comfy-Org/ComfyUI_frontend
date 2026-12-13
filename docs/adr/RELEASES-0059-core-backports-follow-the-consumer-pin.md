@@ -16,7 +16,7 @@ Cloud uses continuous delivery. Core release branches remain useful while ComfyU
 
 ## Decision
 
-Use the frontend pin on ComfyUI's default release mainline as the core support boundary. Preserve a previous release line for a 72-hour rollback window, and keep upcoming release lines viable. Patch updates do not restart this window.
+Use the frontend pin on ComfyUI's default release mainline as the core support boundary. Preserve a previous release line for a 72-hour rollback window, and keep upcoming release lines viable. Patch updates do not restart this window. A line that core releases skip is listed in `SKIPPED_CORE_RELEASES` and retires regardless of the pin, so a rollback cannot reopen it.
 
 Derive the boundary from first-parent history and committer timestamps, including the pin in effect at the start of the window. This excludes pins confined to development branches. It also recovers the policy after missed workflow runs without a separately maintained timer. This assumes mainline commit times represent adoption. Backdated direct pushes require operator intervention.
 

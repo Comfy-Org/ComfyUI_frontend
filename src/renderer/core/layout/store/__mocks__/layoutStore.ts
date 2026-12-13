@@ -27,8 +27,10 @@ export const layoutStore = fromPartial<typeof RealLayoutStore>({
   queryLinkSegmentAtPoint: vi.fn(() => null),
   queryRerouteAtPoint: vi.fn(() => null),
   readNodeRect: vi.fn(() => false),
+  readReroutePosition: vi.fn(() => undefined),
   contentSizeOf: vi.fn(() => undefined),
   derivedSlotAnchorOf: vi.fn(() => undefined),
   setDerivedSlotAnchors: vi.fn(),
+  transact: vi.fn((fn) => fn()),
   updateNodeSlotOffsets: vi.fn()
 })

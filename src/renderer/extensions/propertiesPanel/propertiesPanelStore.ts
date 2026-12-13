@@ -56,10 +56,6 @@ export const usePropertiesPanelStore = defineStore('propertiesPanel', () => {
     isOpen.value = false
   }
 
-  function togglePanel() {
-    isOpen.value = !isOpen.value
-  }
-
   /**
    * Focus on a specific section in the properties panel.
    * This will open the panel, switch to the parameters tab, and signal
@@ -85,7 +81,6 @@ export const usePropertiesPanelStore = defineStore('propertiesPanel', () => {
     focusedSection,
     openPanel,
     closePanel,
-    togglePanel,
     focusSection,
     clearFocusedSection
   }

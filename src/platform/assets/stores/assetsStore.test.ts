@@ -159,6 +159,26 @@ describe('assetsStore - OSS history pagination', () => {
     ).toEqual([0, 200])
   })
 
+  it('lists input files added since load after invalidating everything', async () => {
+    const inputFiles = ['example.png']
+    vi.mocked(fetch).mockImplementation(
+      async () => new Response(JSON.stringify(inputFiles))
+    )
+    vi.mocked(api.getHistory).mockResolvedValue([])
+    const store = useAssetsStore()
+    await vi.waitFor(() =>
+      expect(toValue(store.inputAssets.items)).toHaveLength(1)
+    )
+
+    inputFiles.push('uploaded-elsewhere.png')
+    await store.invalidateAll()
+
+    expect(toValue(store.inputAssets.items).map(({ name }) => name)).toEqual([
+      'example.png',
+      'uploaded-elsewhere.png'
+    ])
+  })
+
   it('stops looking when history has no more pages', async () => {
     vi.mocked(api.getHistory).mockResolvedValueOnce([])
     const store = useAssetsStore()
@@ -1049,6 +1069,46 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
       expect(store.getAssets('tag:checkpoints')).toEqual([])
       expect(store.getAssets('tag:models')).toEqual([])
+    })
+
+    it('keeps unrelated loaded caches and refetches only the invalidated ones', async () => {
+      const store = useAssetsStore()
+      const checkpoint = createMockAsset('checkpoint-1', [
+        'models',
+        'checkpoints'
+      ])
+      const refreshedCheckpoint = createMockAsset('checkpoint-2', [
+        'models',
+        'checkpoints'
+      ])
+      const lora = createMockAsset('lora-1', ['models', 'loras'])
+
+      vi.mocked(assetService.getAssetsPageForNodeType)
+        .mockResolvedValueOnce(makePage([checkpoint]))
+        .mockResolvedValueOnce(makePage([refreshedCheckpoint]))
+      vi.mocked(assetService.getAssetsPageByTag)
+        .mockResolvedValueOnce(makePage([checkpoint, lora]))
+        .mockResolvedValueOnce(makePage([lora]))
+
+      await store.updateModelsForNodeType('CheckpointLoaderSimple')
+      await store.updateModelsForTag('models')
+      await store.updateModelsForTag('loras')
+
+      store.invalidateModelsForCategory('checkpoints')
+
+      expect(store.getAssets('CheckpointLoaderSimple')).toEqual([])
+      expect(store.getAssets('tag:models')).toEqual([])
+      expect(store.hasCategory('checkpoints')).toBe(false)
+      expect(store.hasCategory('loras')).toBe(true)
+      expect(store.getAssets('tag:loras')).toEqual([lora])
+
+      await store.updateModelsForNodeType('CheckpointLoaderSimple')
+
+      expect(store.getAssets('CheckpointLoaderSimple')).toEqual([
+        refreshedCheckpoint
+      ])
+      expect(assetService.getAssetsPageForNodeType).toHaveBeenCalledTimes(2)
+      expect(assetService.getAssetsPageByTag).toHaveBeenCalledTimes(2)
     })
 
     it('should handle unknown categories gracefully', () => {

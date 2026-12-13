@@ -104,6 +104,15 @@ describe('expandAbbreviation', () => {
     expect(expandAbbreviation('flux')).toBeNull()
     expect(expandAbbreviation('x2y')).toBeNull()
   })
+
+  it.for([
+    'constructor',
+    '__proto__',
+    'constructor2image',
+    'image2constructor'
+  ])('does not expand %s, which names an Object.prototype member', (token) => {
+    expect(expandAbbreviation(token)).toBeNull()
+  })
 })
 
 describe('expandQuery', () => {
@@ -134,6 +143,33 @@ describe('searchTemplates', () => {
   it('returns an empty array for a blank query without touching the index', () => {
     const index = buildIndex([buildTemplate({ name: 'a', title: 'Alpha' })])
     expect(searchTemplates(index, '   ')).toEqual([])
+  })
+
+  it('drops any-word matches when every term must match', () => {
+    const index = buildIndex([
+      buildTemplate({ name: 'flux', title: 'Flux Dev' }),
+      buildTemplate({ name: 'drama', title: 'Fish Audio Drama' })
+    ])
+    expect(searchTemplates(index, 'flux drama')).not.toEqual([])
+    expect(searchTemplates(index, 'flux drama', { everyTerm: true })).toEqual(
+      []
+    )
+    expect(searchTemplates(index, 'flux dev', { everyTerm: true })).toEqual([
+      'flux'
+    ])
+  })
+
+  it('matches a versioned word typed without a space when every term must match', () => {
+    const index = buildIndex([
+      buildTemplate({ name: 'wan22', title: 'Wan 2.2 Image to Video' }),
+      buildTemplate({ name: 'wan21', title: 'Wan 2.1 Text to Video' })
+    ])
+    expect(searchTemplates(index, 'wan2.2', { everyTerm: true })).toEqual([
+      'wan22'
+    ])
+    expect(searchTemplates(index, 'wan2.2 video', { everyTerm: true })).toEqual(
+      ['wan22']
+    )
   })
 
   it('matches a prefix ("vid" → "video")', () => {

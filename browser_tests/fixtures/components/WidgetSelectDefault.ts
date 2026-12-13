@@ -37,6 +37,12 @@ export class WidgetSelectDefaultFixture {
     })
   }
 
+  folderCrumb(path: string): Locator {
+    return this.root
+      .page()
+      .getByRole('button', { name: `Go to folder: ${path}`, exact: true })
+  }
+
   async open(): Promise<void> {
     await this.trigger.click()
     await expect(this.menu).toBeVisible()

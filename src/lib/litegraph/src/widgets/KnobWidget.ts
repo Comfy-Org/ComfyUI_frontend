@@ -6,8 +6,10 @@ import type {
 } from '@comfyorg/graph-model/widgets'
 import {
   coerceNumericWidgetValue,
-  getWidgetStep
-} from '@/lib/litegraph/src/utils/widget'
+  formatNumericWidgetValue
+} from '@/lib/litegraph/src/utils/numericWidget'
+import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
+import { getWidgetStep } from '@/lib/litegraph/src/utils/widget'
 
 import { BaseWidget } from './BaseWidget'
 import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'
@@ -165,7 +167,13 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
     if (showText) {
       ctx.textAlign = 'center'
       ctx.fillStyle = this.text_color
-      const fixedValue = value.toFixed(this.options.precision ?? 3)
+      const fixedValue = formatNumericWidgetValue(
+        value,
+        this.options.precision,
+        {
+          trimZeros: litegraph().trimNumericTrailingZeros
+        }
+      )
       ctx.fillText(
         `${this.label || this.name}\n${fixedValue}`,
         width * 0.5,

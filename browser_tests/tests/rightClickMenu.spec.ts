@@ -18,9 +18,30 @@ function emptyLatentNode(comfyPage: ComfyPage) {
   return comfyPage.nodeOps.getNodeRefById(EMPTY_LATENT_NODE_ID)
 }
 
+function submenu(comfyPage: ComfyPage, name: string) {
+  return comfyPage.page.getByRole('menu', { name, exact: true })
+}
+
+function menuItem(comfyPage: ComfyPage, name: string) {
+  return comfyPage.page.getByRole('menuitem', { name, exact: true }).first()
+}
+
+async function glideThroughSubmenus(comfyPage: ComfyPage, names: string[]) {
+  const { mouse } = comfyPage.page
+  let y: number | undefined
+  for (const name of names) {
+    const box = await menuItem(comfyPage, name).boundingBox()
+    if (!box) throw new Error(`Menu item ${name} is not visible`)
+    const x = box.x + box.width / 2
+    if (y !== undefined) await mouse.move(x, y, { steps: 8 })
+    y = box.y + box.height / 2
+    await mouse.move(x, y, { steps: 8 })
+  }
+}
+
 async function expectCanvasMenuScreenshot(comfyPage: ComfyPage) {
   await expectElementScreenshot(
-    comfyPage.contextMenu.litegraphContextMenu,
+    comfyPage.contextMenu.ariaMenu,
     'right-click-menu.png'
   )
 }
@@ -29,10 +50,7 @@ async function expectNodeMenuScreenshot(comfyPage: ComfyPage, name: string) {
   await comfyPage.nextFrame()
   await expectRegionScreenshot(
     comfyPage.page,
-    [
-      await emptyLatentNode(comfyPage),
-      comfyPage.contextMenu.litegraphContextMenu
-    ],
+    [await emptyLatentNode(comfyPage), comfyPage.contextMenu.ariaMenu],
     name
   )
 }
@@ -44,10 +62,11 @@ test.describe(
     test('Can add node', async ({ comfyPage }) => {
       await comfyPage.canvasOps.rightClick()
       await expectCanvasMenuScreenshot(comfyPage)
-      await comfyPage.page.getByText('Add Node').click()
-      await comfyPage.page.getByText('model', { exact: true }).click()
-      await comfyPage.page.getByText('loaders').click()
-      await comfyPage.page.getByText('Load VAE', { exact: true }).click()
+      await menuItem(comfyPage, 'Add Node').hover()
+      await menuItem(comfyPage, 'model').hover()
+      await menuItem(comfyPage, 'loaders').hover()
+      await comfyPage.page.keyboard.press('ArrowRight')
+      await menuItem(comfyPage, 'Load VAE').press('Enter')
       await comfyPage.contextMenu.waitForHidden()
       await comfyPage.nextFrame()
       await expectRegionScreenshot(
@@ -76,16 +95,16 @@ test.describe('Add Node Menu', { tag: ['@canvas', '@ui'] }, () => {
   test('Lists frontend-only core nodes above the custom section', async ({
     comfyPage
   }) => {
-    const { page, contextMenu } = comfyPage
+    const { page } = comfyPage
     await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
       button: 'right'
     })
-    await contextMenu.clickLitegraphMenuItem('Add Node')
-    const addNodeMenu = contextMenu.litegraphMenuContaining('model >')
+    await menuItem(comfyPage, 'Add Node').hover()
+    const addNodeMenu = submenu(comfyPage, 'Add Node')
     const utilities = addNodeMenu
-      .getByRole('menuitem', { name: 'utilities >', exact: true })
+      .getByRole('menuitem', { name: 'utilities', exact: true })
       .first()
-    const separator = addNodeMenu.locator('.separator')
+    const separator = addNodeMenu.getByRole('separator').last()
     await expect(utilities).toBeVisible()
     await expect(separator).toBeVisible()
     const utilitiesBounds = await utilities.boundingBox()
@@ -102,9 +121,7 @@ test.describe('Add Node Menu', { tag: ['@canvas', '@ui'] }, () => {
     await expect(
       page.getByRole('menuitem', { name: 'Reroute', exact: true })
     ).toBeVisible()
-    await page
-      .getByRole('menuitem', { name: 'primitive >', exact: true })
-      .hover()
+    await page.getByRole('menuitem', { name: 'primitive', exact: true }).hover()
     await expect(
       page.getByRole('menuitem', { name: 'Primitive', exact: true })
     ).toBeVisible()
@@ -112,37 +129,37 @@ test.describe('Add Node Menu', { tag: ['@canvas', '@ui'] }, () => {
 
   test('Opens category submenus on hover', async ({ comfyPage }) => {
     const { contextMenu } = comfyPage
-    const canvasMenu = contextMenu.litegraphMenuContaining('Add Node >')
-    const addNodeMenu = contextMenu.litegraphMenuContaining('model >')
-    const modelMenu = contextMenu.litegraphMenuContaining('loaders >')
-    const loadersMenu = contextMenu.litegraphMenuContaining('Load VAE')
+    const canvasMenu = contextMenu.ariaMenu.first()
+    const addNodeMenu = submenu(comfyPage, 'Add Node')
+    const modelMenu = submenu(comfyPage, 'model')
+    const loadersMenu = submenu(comfyPage, 'loaders')
     const category = (name: string) =>
-      addNodeMenu.getByRole('menuitem', { name, exact: true })
+      addNodeMenu.getByRole('menuitem', { name, exact: true }).first()
 
     await test.step('Hovering a category opens its submenu', async () => {
       await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
         button: 'right'
       })
-      await contextMenu.clickLitegraphMenuItem('Add Node')
-      await category('model >').hover()
+      await menuItem(comfyPage, 'Add Node').hover()
+      await category('model').hover()
       await expect(modelMenu).toBeVisible()
     })
 
-    await test.step('Clicking an open category keeps nested submenus', async () => {
+    await test.step('Nested submenus leave the open category clickable', async () => {
       await modelMenu
-        .getByRole('menuitem', { name: 'loaders >', exact: true })
+        .getByRole('menuitem', { name: 'loaders', exact: true })
         .hover()
       await expect(loadersMenu).toBeVisible()
-      await category('model >').click()
-      await expect(loadersMenu).toBeVisible()
+      await category('model').click()
+      await expect(modelMenu).toBeVisible()
     })
 
     await test.step('Gliding diagonally past sibling categories keeps the open submenu', async () => {
       const sampling = modelMenu.getByRole('menuitem', {
-        name: 'sampling >',
+        name: 'sampling',
         exact: true
       })
-      await category('model >').hover({ position: { x: 10, y: 5 } })
+      await category('model').hover({ position: { x: 10, y: 5 } })
       const target = (await sampling.boundingBox())!
       await comfyPage.page.mouse.move(
         target.x + target.width / 2,
@@ -154,13 +171,10 @@ test.describe('Add Node Menu', { tag: ['@canvas', '@ui'] }, () => {
     })
 
     await test.step('Hovering another category swaps the submenu', async () => {
-      await category('latent >').hover()
+      await category('latent').hover()
       await expect(modelMenu).toBeHidden()
-      await expect(category('latent >')).toHaveAttribute(
-        'aria-expanded',
-        'true'
-      )
-      await expect(contextMenu.litegraphContextMenu).toHaveCount(3)
+      await expect(category('latent')).toHaveAttribute('aria-expanded', 'true')
+      await expect(contextMenu.ariaMenu).toHaveCount(3)
     })
 
     await test.step('Submenus at the right edge open leftward', async () => {
@@ -175,8 +189,7 @@ test.describe('Add Node Menu', { tag: ['@canvas', '@ui'] }, () => {
         { x: width - 10, y: DefaultGraphPositions.emptySpace.y },
         { button: 'right' }
       )
-      await contextMenu.clickLitegraphMenuItem('Add Node')
-      await category('model >').hover()
+      await glideThroughSubmenus(comfyPage, ['Add Node', 'model'])
       await expect(modelMenu).toBeVisible()
       await expect
         .poll(async () => {
@@ -193,6 +206,148 @@ test.describe('Add Node Menu', { tag: ['@canvas', '@ui'] }, () => {
         .toBe(true)
     })
   })
+
+  test('Opens Advanced Node Search from below Add Group', async ({
+    comfyPage
+  }) => {
+    await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
+      button: 'right'
+    })
+    const labels = (
+      await comfyPage.page
+        .getByRole('menu')
+        .getByRole('menuitem')
+        .allTextContents()
+    ).map((label) => label.trim())
+    const addGroup = labels.indexOf('Add Group')
+    expect(labels.slice(addGroup, addGroup + 2)).toEqual([
+      'Add Group',
+      'Advanced Node Search'
+    ])
+
+    await menuItem(comfyPage, 'Advanced Node Search').click()
+    await expect(comfyPage.searchBoxV2.input).toBeVisible()
+  })
+
+  test('Adds a node found by searching across every category', async ({
+    comfyPage
+  }) => {
+    const { page } = comfyPage
+    await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
+      button: 'right'
+    })
+    await menuItem(comfyPage, 'Add Node').hover()
+    const addNodeMenu = submenu(comfyPage, 'Add Node')
+
+    await expect(
+      addNodeMenu.getByRole('searchbox', { name: 'Search Nodes' })
+    ).toBeFocused()
+    await page.keyboard.type('vae decode tiled')
+    await expect(
+      addNodeMenu.getByRole('menuitem', { name: 'model', exact: true })
+    ).toBeHidden()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await comfyPage.contextMenu.waitForHidden()
+
+    await expect
+      .poll(
+        async () =>
+          (await comfyPage.nodeOps.getNodeRefsByType('VAEDecodeTiled')).length
+      )
+      .toBe(1)
+  })
+
+  test('Adds the only search match on Enter', async ({ comfyPage }) => {
+    const { page } = comfyPage
+    await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
+      button: 'right'
+    })
+    await menuItem(comfyPage, 'Add Node').hover()
+    const addNodeMenu = submenu(comfyPage, 'Add Node')
+
+    await expect(
+      addNodeMenu.getByRole('searchbox', { name: 'Search Nodes' })
+    ).toBeFocused()
+    await page.keyboard.type('vae encode tiled')
+    await expect(addNodeMenu.getByRole('menuitem')).toHaveCount(1)
+    await page.keyboard.press('Enter')
+    await comfyPage.contextMenu.waitForHidden()
+
+    await expect
+      .poll(
+        async () =>
+          (await comfyPage.nodeOps.getNodeRefsByType('VAEEncodeTiled')).length
+      )
+      .toBe(1)
+  })
+
+  test('Reaches every match of a broad search from the keyboard', async ({
+    comfyPage
+  }) => {
+    const { page } = comfyPage
+    await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
+      button: 'right'
+    })
+    await menuItem(comfyPage, 'Add Node').hover()
+    const addNodeMenu = submenu(comfyPage, 'Add Node')
+    await addNodeMenu.getByRole('searchbox', { name: 'Search Nodes' }).fill('v')
+
+    const highlighted = addNodeMenu
+      .getByRole('menuitem')
+      .and(page.locator('[data-highlighted]'))
+    const visited = new Set<string>()
+    for (let step = 0; step < 60; step++) {
+      await page.keyboard.press('ArrowDown')
+      visited.add(await highlighted.innerText())
+    }
+    expect(visited.size).toBe(60)
+  })
+
+  test('Browses, searches, adds and undoes a node from the canvas menu', async ({
+    comfyPage
+  }) => {
+    const { page } = comfyPage
+    const addNodeMenu = submenu(comfyPage, 'Add Node')
+
+    await test.step('Browse Add Node by category', async () => {
+      await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
+        button: 'right'
+      })
+      await menuItem(comfyPage, 'Add Node').hover()
+      await menuItem(comfyPage, 'model').hover()
+      await menuItem(comfyPage, 'loaders').hover()
+      await expect(menuItem(comfyPage, 'Load VAE')).toBeVisible()
+    })
+
+    await test.step('Search every category and add the match', async () => {
+      await addNodeMenu
+        .getByRole('searchbox', { name: 'Search Nodes' })
+        .pressSequentially('vae decode tiled')
+      await expect(
+        addNodeMenu.getByRole('menuitem', { name: 'model', exact: true })
+      ).toBeHidden()
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Enter')
+      await comfyPage.contextMenu.waitForHidden()
+      await expect
+        .poll(
+          async () =>
+            (await comfyPage.nodeOps.getNodeRefsByType('VAEDecodeTiled')).length
+        )
+        .toBe(1)
+    })
+
+    await test.step('Undo the added node in one step', async () => {
+      await comfyPage.keyboard.undo()
+      await expect
+        .poll(
+          async () =>
+            (await comfyPage.nodeOps.getNodeRefsByType('VAEDecodeTiled')).length
+        )
+        .toBe(0)
+    })
+  })
 })
 
 test.describe('Add Node Menu regressions', { tag: ['@canvas', '@ui'] }, () => {
@@ -201,26 +356,21 @@ test.describe('Add Node Menu regressions', { tag: ['@canvas', '@ui'] }, () => {
   test.beforeEach(async ({ comfyPage }) => {
     await comfyPage.workflow.newBlankWorkflow()
     await comfyPage.canvasOps.rightClick(400, 320)
-    await comfyPage.contextMenu.clickLitegraphMenuItem('Add Node')
+    await menuItem(comfyPage, 'Add Node').hover()
   })
 
   test('Keeps nested menus separate when the left edge is exhausted', async ({
     comfyPage
   }) => {
-    const { page, contextMenu } = comfyPage
-    await page
-      .getByRole('menuitem', { name: 'model >', exact: true })
-      .first()
-      .hover()
-    await page
-      .getByRole('menuitem', { name: 'sampling >', exact: true })
-      .hover()
-    await page
-      .getByRole('menuitem', { name: 'schedulers >', exact: true })
-      .hover()
+    await glideThroughSubmenus(comfyPage, [
+      'Add Node',
+      'model',
+      'sampling',
+      'schedulers'
+    ])
 
-    const parentMenu = contextMenu.litegraphMenuContaining('schedulers >')
-    const childMenu = contextMenu.litegraphMenuContaining('BasicScheduler')
+    const parentMenu = submenu(comfyPage, 'sampling')
+    const childMenu = submenu(comfyPage, 'schedulers')
     await expect(childMenu).toBeVisible()
     const parent = await parentMenu.evaluate((menu) => {
       const { left, right } = menu.getBoundingClientRect()
@@ -246,23 +396,6 @@ test.describe('Add Node Menu regressions', { tag: ['@canvas', '@ui'] }, () => {
 })
 
 test.describe('Node Right Click Menu', { tag: ['@screenshot', '@ui'] }, () => {
-  test('Can open properties panel', async ({ comfyPage }) => {
-    await comfyPage.canvas.click({
-      position: DefaultGraphPositions.emptyLatentWidgetClick,
-      button: 'right'
-    })
-    await comfyPage.page.mouse.move(10, 10)
-    await expectNodeMenuScreenshot(comfyPage, 'right-click-node.png')
-    await comfyPage.page.getByText('Properties Panel').click()
-    await comfyPage.contextMenu.waitForHidden()
-    await comfyPage.nextFrame()
-    await expectRegionScreenshot(
-      comfyPage.page,
-      [await emptyLatentNode(comfyPage), comfyPage.page.locator('#node-panel')],
-      'right-click-node-properties-panel.png'
-    )
-  })
-
   test('Can collapse', async ({ comfyPage }) => {
     await comfyPage.canvas.click({
       position: DefaultGraphPositions.emptyLatentWidgetClick,
@@ -270,7 +403,7 @@ test.describe('Node Right Click Menu', { tag: ['@screenshot', '@ui'] }, () => {
     })
     await comfyPage.page.mouse.move(10, 10)
     await expectNodeMenuScreenshot(comfyPage, 'right-click-node.png')
-    await comfyPage.page.getByText('Collapse').click()
+    await menuItem(comfyPage, 'Minimize Node').click()
     await comfyPage.contextMenu.waitForHidden()
     await comfyPage.nextFrame()
     await expectRegionScreenshot(
@@ -296,7 +429,7 @@ test.describe('Node Right Click Menu', { tag: ['@screenshot', '@ui'] }, () => {
     })
     await comfyPage.page.mouse.move(10, 10)
     await comfyPage.nextFrame()
-    await comfyPage.page.getByText('Collapse').click()
+    await menuItem(comfyPage, 'Minimize Node').click()
     await comfyPage.contextMenu.waitForHidden()
     await comfyPage.nextFrame()
     await expectRegionScreenshot(
@@ -404,13 +537,8 @@ test.describe('Node Right Click Menu', { tag: ['@screenshot', '@ui'] }, () => {
     await node.clickContextMenuOption('Pin')
     await comfyPage.contextMenu.waitForHidden()
     await node.click('title', { button: 'right' })
-    await expect(
-      comfyPage.page.locator('.litemenu-entry:has-text("Unpin")')
-    ).toBeAttached()
-    const cloneItem = comfyPage.page.locator(
-      '.litemenu-entry:has-text("Clone")'
-    )
-    await cloneItem.click()
+    await expect(menuItem(comfyPage, 'Unpin')).toBeVisible()
+    await menuItem(comfyPage, 'Duplicate').click()
     await comfyPage.contextMenu.waitForHidden()
     await comfyPage.expectNodeCount(nodeCount + 1)
   })

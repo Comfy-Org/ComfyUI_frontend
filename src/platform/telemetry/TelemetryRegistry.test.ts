@@ -26,12 +26,43 @@ import type {
   AgentSkillSelectedMetadata,
   AgentStarterPromptClickedMetadata,
   AgentWorkflowAppliedMetadata,
+  ProactiveGreetingEnrolledMetadata,
   TelemetryProvider
 } from '@comfyorg/telemetry/types'
 
 type AgentDispatchMethod = keyof TelemetryProvider & `trackAgent${string}`
 
 describe('TelemetryRegistry', () => {
+  it('reports whether the enrollment provider admitted the exposure', async () => {
+    const registry = new TelemetryRegistry()
+    const metadata: ProactiveGreetingEnrolledMetadata = {
+      user_id: 'user',
+      workspace_id: 'workspace',
+      group_key: '["user","workspace"]',
+      variant: 'generic',
+      canvas_state: 'empty'
+    }
+    await expect(
+      registry.trackProactiveGreetingEnrolled(metadata)
+    ).resolves.toBe(false)
+
+    const trackProactiveGreetingEnrolled = vi
+      .fn<NonNullable<TelemetryProvider['trackProactiveGreetingEnrolled']>>()
+      .mockResolvedValueOnce(true)
+      .mockRejectedValueOnce(new Error('provider unavailable'))
+    registry.registerProvider({ trackProactiveGreetingEnrolled })
+
+    await expect(
+      registry.trackProactiveGreetingEnrolled(metadata)
+    ).resolves.toBe(true)
+    expect(trackProactiveGreetingEnrolled).toHaveBeenCalledExactlyOnceWith(
+      metadata
+    )
+    await expect(
+      registry.trackProactiveGreetingEnrolled(metadata)
+    ).resolves.toBe(false)
+  })
+
   it('dispatches feature flag evaluations to supporting providers', () => {
     const trackFeatureFlagEvaluation = vi.fn()
     const registry = new TelemetryRegistry()
@@ -154,6 +185,22 @@ describe('TelemetryRegistry', () => {
     registry.trackCustomDeploymentEvent(event)
 
     expect(a.trackCustomDeploymentEvent).toHaveBeenCalledExactlyOnceWith(event)
+  })
+
+  it('dispatches a projects event to every provider that records it', () => {
+    const a: TelemetryProvider = { trackProjectsEvent: vi.fn() }
+    const b: TelemetryProvider = {}
+    const registry = new TelemetryRegistry()
+    registry.registerProvider(a)
+    registry.registerProvider(b)
+
+    const event = {
+      name: 'projects:switcher_opened',
+      properties: { project_count_bucket: '2-5' }
+    } as const
+    registry.trackProjectsEvent(event)
+
+    expect(a.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith(event)
   })
 
   it('dispatches unified auth retry outcomes to supporting providers', () => {
@@ -402,7 +449,11 @@ describe('TelemetryRegistry', () => {
       client_message_id: 'cm-1',
       input_method: 'typed',
       starter_prompt_id: null,
-      starter_prompt_click_id: null
+      starter_prompt_click_id: null,
+      canvas_stale_cause: null,
+      canvas_node_count: null,
+      canvas_live_node_count: null,
+      canvas_cleared_since_last_send: false
     } satisfies AgentMessageSentMetadata
     const starterPromptClickedMetadata = {
       prompt_id: 'slot_1',
@@ -528,6 +579,24 @@ describe('TelemetryRegistry', () => {
         expected: { stage: 'root_unresolved' },
         invoke: (registry) =>
           registry.trackAgentPanelRenderStalled({ stage: 'root_unresolved' })
+      },
+      {
+        method: 'trackAgentReplyMediaLoadFailed',
+        expected: {
+          media_kind: 'image',
+          url_type: 'api_view',
+          resource_kind: 'output',
+          environment: 'cloud',
+          status: 404
+        },
+        invoke: (registry) =>
+          registry.trackAgentReplyMediaLoadFailed({
+            media_kind: 'image',
+            url_type: 'api_view',
+            resource_kind: 'output',
+            environment: 'cloud',
+            status: 404
+          })
       },
       {
         method: 'trackAgentEntryButtonClicked',
@@ -659,6 +728,34 @@ describe('TelemetryRegistry', () => {
             ask_id: 'a1',
             turn_id: 't1',
             workflow_id: 'w1'
+          })
+      },
+      {
+        method: 'trackAgentRunCostEstimateShown',
+        expected: {
+          ask_id: 'a1',
+          workflow_id: 'w1',
+          min_credits: 19,
+          max_credits: 19,
+          priced_count: 2,
+          per_unit_count: 0,
+          unpriced_count: 1,
+          coverage: 'partial',
+          is_lower_bound: true,
+          approximate: false
+        },
+        invoke: (registry) =>
+          registry.trackAgentRunCostEstimateShown({
+            ask_id: 'a1',
+            workflow_id: 'w1',
+            min_credits: 19,
+            max_credits: 19,
+            priced_count: 2,
+            per_unit_count: 0,
+            unpriced_count: 1,
+            coverage: 'partial',
+            is_lower_bound: true,
+            approximate: false
           })
       },
       {
@@ -828,6 +925,28 @@ describe('TelemetryRegistry', () => {
           registry.trackAgentPaywallShown(paywallShownMetadata)
       },
       {
+        method: 'trackAgentCompareShown',
+        expected: { kind: 'upscale', surface: 'chat' },
+        invoke: (registry) =>
+          registry.trackAgentCompareShown({ kind: 'upscale', surface: 'chat' })
+      },
+      {
+        method: 'trackAgentCompareDragged',
+        expected: { kind: 'edit', surface: 'chat' },
+        invoke: (registry) =>
+          registry.trackAgentCompareDragged({ kind: 'edit', surface: 'chat' })
+      },
+      {
+        method: 'trackAgentCompareInspected',
+        expected: { kind: 'edit', surface: 'chat', max_zoom_bucket: '2-4' },
+        invoke: (registry) =>
+          registry.trackAgentCompareInspected({
+            kind: 'edit',
+            surface: 'chat',
+            max_zoom_bucket: '2-4'
+          })
+      },
+      {
         method: 'trackAgentPaywallCtaClicked',
         expected: { ...paywallCtaMetadata },
         invoke: (registry) =>
@@ -875,5 +994,29 @@ describe('TelemetryRegistry', () => {
         }
       }
     )
+  })
+
+  describe('first-run screen dispatch', () => {
+    it('dispatches a first-run screen dismissal to every registered provider', () => {
+      const a: TelemetryProvider = { trackFirstRunScreenDismissed: vi.fn() }
+      const b: TelemetryProvider = { trackFirstRunScreenDismissed: vi.fn() }
+      const registry = new TelemetryRegistry()
+      registry.registerProvider(a)
+      registry.registerProvider(b)
+
+      registry.trackFirstRunScreenDismissed({
+        method: 'start_blank',
+        visible_duration_ms: 1200
+      })
+
+      expect(a.trackFirstRunScreenDismissed).toHaveBeenCalledExactlyOnceWith({
+        method: 'start_blank',
+        visible_duration_ms: 1200
+      })
+      expect(b.trackFirstRunScreenDismissed).toHaveBeenCalledExactlyOnceWith({
+        method: 'start_blank',
+        visible_duration_ms: 1200
+      })
+    })
   })
 })

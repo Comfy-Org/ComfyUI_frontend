@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   AGENT_RESERVED_BIT,
+  collectReservedGroupIds,
+  collectReservedLinkIds,
+  collectReservedNodeIds,
   createLGraphState,
   findNextAvailableId,
   isReservedBitRangeNodeId,
@@ -15,12 +18,73 @@ import {
   observeNodeId,
   observeRerouteId
 } from '@/lib/litegraph/src/idAllocation'
+import {
+  LGraph,
+  LGraphGroup,
+  LGraphNode,
+  LLink
+} from '@/lib/litegraph/src/litegraph'
+import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { toGroupId } from '@comfyorg/graph-model/groupId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 
 describe('idAllocation', () => {
+  it('treats null serialized groups, floating links and nodes as empty', () => {
+    const emptyGraph = new LGraph()
+
+    expect(collectReservedNodeIds(emptyGraph, null)).toEqual(new Set())
+    expect(collectReservedGroupIds(emptyGraph, null)).toEqual(new Set())
+    expect(collectReservedLinkIds(emptyGraph, null)).toEqual(new Set())
+  })
+
+  it('loads a workflow with subgraph definitions and null reservation arrays', () => {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraphData()
+    const workflow = JSON.parse(
+      JSON.stringify({
+        ...graph.serialize(),
+        definitions: { subgraphs: [subgraph] },
+        groups: null,
+        floatingLinks: null
+      })
+    )
+
+    graph.configure(workflow)
+
+    expect(graph.subgraphs.get(subgraph.id)?.name).toBe(subgraph.name)
+  })
+
+  it('keeps ids from the root graph and its subgraphs when serialized arrays are null', () => {
+    const graph = new LGraph()
+    const definition = createTestSubgraphData()
+    graph.configure({
+      ...graph.serialize(),
+      definitions: { subgraphs: [definition] }
+    })
+    const subgraph = graph.subgraphs.get(definition.id)!
+    const node = new LGraphNode('existing node')
+    node.id = toNodeId(5)
+    subgraph.add(node)
+    graph.add(new LGraphGroup('existing group', toGroupId(6)))
+    graph.links.set(
+      toLinkId(7),
+      new LLink(
+        toLinkId(7),
+        '*',
+        UNASSIGNED_NODE_ID,
+        -1,
+        UNASSIGNED_NODE_ID,
+        -1
+      )
+    )
+
+    expect(collectReservedNodeIds(graph, null)).toEqual(new Set([node.id]))
+    expect(collectReservedGroupIds(graph, null)).toEqual(new Set([6]))
+    expect(collectReservedLinkIds(graph, null)).toEqual(new Set([7]))
+  })
+
   it('mints increasing ids for each entity kind', () => {
     const state = createLGraphState()
     const reservedIds = new Set<number>()

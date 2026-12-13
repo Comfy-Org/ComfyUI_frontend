@@ -86,12 +86,12 @@ export const connectedPlacementTest = test.extend<{
 }>({
   connectWebSocketToServer: false,
   connectedTab: async ({ page, getAgentSocket }, use) => {
-    const socket = await bootSubscribedAgentTab(
+    const socket = await bootSubscribedAgentTab({
       page,
       getAgentSocket,
-      TURN_IDS,
-      'Add connected image outputs'
-    )
+      turn: TURN_IDS,
+      prompt: 'Add connected image outputs'
+    })
 
     const host = new HostDoc(WORKFLOW_ID, seed, catalog)
     for (const frame of host.initialSync()) socket.send(JSON.stringify(frame))

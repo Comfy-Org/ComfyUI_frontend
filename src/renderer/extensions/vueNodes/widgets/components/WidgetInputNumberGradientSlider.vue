@@ -26,10 +26,7 @@
         :min="options.min"
         :max="options.max"
         :disabled="options.disabled"
-        :format-options="{
-          minimumFractionDigits: precision,
-          maximumFractionDigits: precision
-        }"
+        :format-options="numericFormatOptions(precision, { trimZeros })"
         class="h-auto w-auto shrink-0 bg-transparent focus-within:ring-0 hover:bg-transparent"
       >
         <NumberFieldInput
@@ -55,7 +52,12 @@ import type {
 } from '@comfyorg/graph-model/widgets'
 import { useWidgetHeight } from '@/types/widgetTypes'
 import { cn } from '@comfyorg/tailwind-utils'
+import {
+  numericFormatOptions,
+  precisionOption
+} from '@/lib/litegraph/src/utils/numericWidget'
 
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
 import {
   widgetName,
@@ -88,10 +90,10 @@ const gradientStops = computed<ColorStop[]>(() => {
   return DEFAULT_GRADIENT_STOPS
 })
 
-const precision = computed(() => {
-  const p = options.value.precision
-  return typeof p === 'number' && p >= 0 ? p : undefined
-})
+const precision = computed(() => precisionOption(options.value.precision))
+const trimZeros = computed(() =>
+  useSettingStore().get('Comfy.TrimFloatTrailingZeros')
+)
 
 const step = useNumberStepCalculation(options, precision, true)
 </script>

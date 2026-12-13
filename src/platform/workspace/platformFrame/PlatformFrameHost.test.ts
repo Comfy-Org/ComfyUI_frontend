@@ -14,7 +14,7 @@ import enMessages from '@/locales/en/main.json'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHandoff'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 import PlatformFrameHost from './PlatformFrameHost.vue'
 import { keepBuild } from './platformFrameBuild'
@@ -26,7 +26,10 @@ import {
 } from './platformFrameStore'
 
 vi.mock(import('@/composables/useFeatureFlags'))
-vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  isCloud: true,
+  isDesktop: false
+}))
 vi.mock(import('@/config/comfyApi'), () => ({
   getComfyPlatformBaseUrl: () => 'https://platform.comfy.org'
 }))
@@ -334,7 +337,7 @@ describe('PlatformFrameHost', () => {
     expect(screen.getByTestId('platform-frame-host').style.height).toBe('786px')
   })
 
-  it('keeps the full frame while it follows a build from the update step', async () => {
+  it('fits the frame to the progress Platform shows once a build starts from the update step', async () => {
     renderHost()
     const store = usePlatformFrameStore()
     store.open({ step: 'update', deploymentId: 'dep-1' }, 'errors_panel')
@@ -355,11 +358,17 @@ describe('PlatformFrameHost', () => {
         source: platformPage
       })
     )
-    store.reveal()
-    store.contentHeight = 786
     await nextTick()
 
-    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+    const host = screen.getByTestId('platform-frame-host')
+    expect(host.style.height).toBe('12rem')
+    expect(host.className).toContain('max-w-180')
+    expect(host.className).toContain('max-h-[min(64rem,calc(100dvh-3rem))]')
+
+    store.contentHeight = 540
+    await nextTick()
+
+    expect(host.style.height).toBe('540px')
   })
 
   it('keeps the full frame for steps that do not fit their content', async () => {

@@ -144,6 +144,25 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
         await expect(results.first()).toHaveAttribute('aria-selected', 'true')
       })
 
+      await test.step('ArrowDown reveals a selection scrolled out of view', async () => {
+        await results.first().hover()
+        await comfyPage.page.mouse.wheel(0, 2000)
+        await searchBoxV2.input.hover()
+        await comfyPage.page.keyboard.press('ArrowDown')
+        await expect(
+          searchBoxV2.dialog.getByRole('option', { selected: true })
+        ).toBeInViewport()
+      })
+
+      await test.step('A new query shows its first result', async () => {
+        await results.first().hover()
+        await comfyPage.page.mouse.wheel(0, 2000)
+        await searchBoxV2.input.hover()
+        await searchBoxV2.input.fill('Sampler')
+        await expect(results.first()).toHaveAttribute('aria-selected', 'true')
+        await expect(results.first()).toBeInViewport()
+      })
+
       await test.step('Enter selects and adds the node', async () => {
         await comfyPage.page.keyboard.press('Enter')
         await expect(searchBoxV2.input).toBeHidden()
