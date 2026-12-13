@@ -91,30 +91,39 @@ describe('bootstrapStore', () => {
   })
 
   describe('user.css on a multi-user server', () => {
-    let requestedAs: string[]
+    function recordUserDataRequests(): string[] {
+      const requestedAs: string[] = []
+      vi.mocked(api.getUserData).mockImplementation(async () => {
+        requestedAs.push(api.user)
+        return new Response(`/* ${api.user} */`, { status: 200 })
+      })
+      return requestedAs
+    }
 
     beforeEach(() => {
       localStorage.removeItem('Comfy.userId')
       document.getElementById(USER_STYLESHEET_ID)?.remove()
       api.user = ''
-      requestedAs = []
       vi.spyOn(api, 'getUserConfig').mockResolvedValue({
         storage: 'server',
         users: { alice: 'Alice', bob: 'Bob' }
       })
       vi.mocked(useUserStore().initialize).mockReset()
       Object.assign(useUserStore(), { needsLogin: undefined })
-      vi.mocked(api.getUserData).mockImplementation(async () => {
-        requestedAs.push(api.user)
-        return new Response(`/* ${api.user} */`, { status: 200 })
-      })
     })
 
     it('waits for user selection, then loads the selected user stylesheet', async () => {
+      const requestedAs = recordUserDataRequests()
+      const settle = vi.spyOn(bootstrapTracer, 'settle')
       const userStore = useUserStore()
       void useBootstrapStore().startStoreBootstrap()
-      await vi.waitFor(() => expect(userStore.needsLogin).toBe(true))
-      await new Promise((resolve) => setTimeout(resolve))
+      await vi.waitFor(() =>
+        expect(settle).toHaveBeenCalledWith(
+          'auth-gate/needs-login',
+          expect.any(Function)
+        )
+      )
+      expect(userStore.needsLogin).toBe(true)
       expect(requestedAs).toEqual([])
 
       await userStore.login({ userId: 'bob', username: 'Bob' })
@@ -128,6 +137,7 @@ describe('bootstrapStore', () => {
     })
 
     it('swaps the stylesheet when a different user is selected later', async () => {
+      const requestedAs = recordUserDataRequests()
       const userStore = useUserStore()
       void useBootstrapStore().startStoreBootstrap()
       await vi.waitFor(() => expect(userStore.needsLogin).toBe(true))
