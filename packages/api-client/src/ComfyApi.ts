@@ -22,7 +22,8 @@ import { get } from 'es-toolkit/compat'
 import { trimEnd } from 'es-toolkit'
 import { ref } from 'vue'
 
-import { combineAbortSignals } from './abortSignal'
+import { combineAbortSignals, createTimeoutSignal } from './abortSignal'
+import { createConcurrencyLimit } from './concurrencyLimit'
 import defaultClientFeatureFlags from './clientFeatureFlags.json' with { type: 'json' }
 import type { ApiAuthProvider, AuthTokenRequest } from './apiAuthProvider'
 import { anonymousApiAuthProvider } from './apiAuthProvider'
@@ -106,6 +107,7 @@ import { resumeHeldJobs } from './resumeHeldJobs'
 import type { HeldJobsResumeOutcome } from './resumeHeldJobs'
 
 const SERVER_FEATURE_FLAGS_TIMEOUT_MS = 5_000
+const GLOBAL_SUBGRAPH_FETCH_CONCURRENCY = 6
 const POLICY_VIOLATION_CLOSE_CODE = 1008
 
 interface QueuePromptRequestBody {
@@ -2122,8 +2124,11 @@ export class ComfyApi extends EventTarget {
     return resp.json()
   }
 
-  async getGlobalSubgraphData(id: string): Promise<string> {
-    const resp = await this.fetchApi('/global_subgraphs/' + id)
+  async getGlobalSubgraphData(
+    id: string,
+    signal?: AbortSignal
+  ): Promise<string> {
+    const resp = await this.fetchApi('/global_subgraphs/' + id, { signal })
     if (resp.status !== 200) {
       throw new Error(
         `Failed to fetch global subgraph '${id}': ${resp.status} ${resp.statusText}`
@@ -2145,8 +2150,15 @@ export class ComfyApi extends EventTarget {
     const resp = await this.fetchApi('/global_subgraphs')
     if (resp.status !== 200) return {}
     const subgraphs: Record<string, GlobalSubgraphData> = await resp.json()
+    const limit = createConcurrencyLimit(GLOBAL_SUBGRAPH_FETCH_CONCURRENCY)
     for (const [k, v] of Object.entries(subgraphs)) {
-      if (!v.data) v.data = this.getGlobalSubgraphData(k)
+      if (!v.data)
+        v.data = limit(() =>
+          this.getGlobalSubgraphData(
+            k,
+            createTimeoutSignal(FETCH_RESPONSE_HEADERS_TIMEOUT_MS)
+          )
+        )
     }
     return subgraphs
   }
