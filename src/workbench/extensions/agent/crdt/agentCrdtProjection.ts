@@ -251,12 +251,7 @@ export class AgentCrdtProjection {
     )
   }
 
-  /**
-   * Replays every failed frame, oldest first, against the current document.
-   * A frame that fails again stays queued; it does not hold back the frames
-   * after it, so one permanent failure (a widget the live node never has)
-   * cannot keep later, applicable frames off the canvas.
-   */
+  /** Replays every failed frame oldest first; frames that fail again stay queued. */
   retryFailed(workflowId: string): RetryOutcome | null {
     const target = this.targets.get(workflowId)
     if (!target || target.failedProjections.length === 0 || !this.getGraph())
@@ -265,21 +260,27 @@ export class AgentCrdtProjection {
     const failureKinds: Record<string, number> = {}
     let failureCount = 0
     const stillFailing: FailedProjection[] = []
-    for (const failed of target.failedProjections.splice(0)) {
-      const outcome = this.project(
-        workflowId,
-        target,
-        changesAgainstDoc(target.follower.doc, failed.changes),
-        failed.context,
-        failed.mode
-      )
-      createdNodeIds.push(...outcome.createdNodeIds)
-      if (outcome.failureCount === 0) continue
-      failureCount += outcome.failureCount
-      addFailureKinds(failureKinds, outcome.failureKinds)
-      stillFailing.push(failed)
+    const queued = target.failedProjections.splice(0)
+    let index = 0
+    try {
+      for (; index < queued.length; index++) {
+        const failed = queued[index]
+        const outcome = this.project(
+          workflowId,
+          target,
+          changesAgainstDoc(target.follower.doc, failed.changes),
+          failed.context,
+          failed.mode
+        )
+        createdNodeIds.push(...outcome.createdNodeIds)
+        if (outcome.failureCount === 0) continue
+        failureCount += outcome.failureCount
+        addFailureKinds(failureKinds, outcome.failureKinds)
+        stillFailing.push(failed)
+      }
+    } finally {
+      target.failedProjections.unshift(...stillFailing, ...queued.slice(index))
     }
-    target.failedProjections.unshift(...stillFailing)
     return { applied: true, createdNodeIds, failureCount, failureKinds }
   }
 

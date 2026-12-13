@@ -2521,7 +2521,7 @@ export class LiveGraphApplier {
     widget: IBaseWidget,
     value: WidgetValue
   ) {
-    this.incrementFailureCount('agent_graph_dynamic_group_row_mismatch')
+    this.incrementFailureCount('agent_graph_dynamic_group_rows_mismatch')
     reportRemoteDynamicGroupRowMismatch(node, value, Number(widget.value), {
       ...AGENT_APPLY_TAGS,
       outcome: 'degraded'
