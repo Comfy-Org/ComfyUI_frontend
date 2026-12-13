@@ -1084,6 +1084,46 @@ describe('useSettingStore', () => {
     })
   })
 
+  describe('setInBackground', () => {
+    beforeEach(() => {
+      store.addSetting({
+        id: 'Comfy.Queue.History.Expanded',
+        name: 'Queue history expanded',
+        type: 'hidden',
+        defaultValue: false
+      })
+    })
+
+    it('reports a failed save once as a warning and keeps the new value', async () => {
+      const timeout = new DOMException('Fetch timeout', 'TimeoutError')
+      vi.mocked(api.storeSetting).mockRejectedValueOnce(timeout)
+
+      store.setInBackground('Comfy.Queue.History.Expanded', true)
+      await vi.waitFor(() => expect(reportError).toHaveBeenCalledTimes(1))
+
+      expect(reportError).toHaveBeenCalledWith(timeout, {
+        surface: 'platform',
+        errorType: 'failure_writing_setting',
+        level: 'warning',
+        sentryMode: 'once_per_page',
+        tags: { setting: 'Comfy.Queue.History.Expanded' }
+      })
+      expect(store.get('Comfy.Queue.History.Expanded')).toBe(true)
+    })
+
+    it('does not report a save the session ended for', async () => {
+      vi.mocked(api.storeSetting).mockRejectedValueOnce(
+        new UnauthorizedError('Session ended')
+      )
+
+      store.setInBackground('Comfy.Queue.History.Expanded', true)
+      await vi.waitFor(() => expect(api.storeSetting).toHaveBeenCalled())
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(reportError).not.toHaveBeenCalled()
+    })
+  })
+
   describe('setMany', () => {
     it('should set multiple values and make a single API call', async () => {
       const onChange1 = vi.fn()

@@ -329,6 +329,31 @@ export function settingStoreSetup(persistence: SettingPersistence) {
   }
 
   /**
+   * Set a setting value without waiting for the save, for callers that cannot
+   * act on its outcome (computed setters, dismiss flags). A save that fails in
+   * transit (timeout, offline) is reported once per page as a warning rather
+   * than escaping as an unhandled rejection. The value stays applied, as `set`
+   * keeps it when the save cannot be confirmed; a refused save still reverts.
+   * @param key - The key of the setting to set.
+   * @param value - The value to set.
+   */
+  function setInBackground<K extends keyof Settings>(
+    key: K,
+    value: Settings[K]
+  ): void {
+    set(key, value).catch((error: unknown) => {
+      if (isSessionEnded(error)) return
+      reportError(error, {
+        surface: 'platform',
+        errorType: 'failure_writing_setting',
+        level: 'warning',
+        sentryMode: 'once_per_page',
+        tags: { setting: key }
+      })
+    })
+  }
+
+  /**
    * Set multiple setting values in a single API call.
    * @param settings - A partial settings object with key-value pairs to set.
    */
@@ -540,6 +565,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     addSetting,
     applySettingLocally,
     set,
+    setInBackground,
     setWithOutcome,
     setMany,
     get,
