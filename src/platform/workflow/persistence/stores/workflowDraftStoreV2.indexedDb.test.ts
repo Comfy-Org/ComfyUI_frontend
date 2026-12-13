@@ -1092,6 +1092,8 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     write.release()
     await hydrated
     expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
+    expect(localStorage.getItem(V3_INDEX_KEY)).toBeNull()
+    expect(data.has(payloadId(first))).toBe(false)
 
     useWorkflowDraftStoreV2().removeDraft(first)
     useWorkflowDraftStoreV2().reset()
