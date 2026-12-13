@@ -69,7 +69,21 @@ export function snapSteppedValue(
 
 const numberFormats = new Map<string, Intl.NumberFormat>()
 
-/** Intl options without -0 that pad to `precision` unless `trimZeros`, and keep any further decimals `value` has. */
+let negativeSignDisplay: boolean | undefined
+
+function supportsNegativeSignDisplay(): boolean {
+  if (negativeSignDisplay === undefined) {
+    try {
+      new Intl.NumberFormat('en-US', { signDisplay: 'negative' })
+      negativeSignDisplay = true
+    } catch {
+      negativeSignDisplay = false
+    }
+  }
+  return negativeSignDisplay
+}
+
+/** Intl options without -0 where supported that pad to `precision` unless `trimZeros`, and keep any further decimals `value` has. */
 export function numericFormatOptions(
   precision?: number,
   { trimZeros = false, value }: { trimZeros?: boolean; value?: number } = {}
@@ -83,7 +97,7 @@ export function numericFormatOptions(
             precision,
             significantFractionDigits(value, SIGNIFICANT_DIGITS)
           ),
-    signDisplay: 'negative'
+    ...(supportsNegativeSignDisplay() && { signDisplay: 'negative' as const })
   }
 }
 
@@ -107,5 +121,11 @@ export function formatNumericWidgetValue(
     })
     numberFormats.set(key, format)
   }
+  if (
+    number <= 0 &&
+    !supportsNegativeSignDisplay() &&
+    format.format(-number) === format.format(0)
+  )
+    return format.format(0)
   return format.format(number)
 }

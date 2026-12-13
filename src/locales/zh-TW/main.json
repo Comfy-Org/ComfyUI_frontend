@@ -4640,7 +4640,6 @@
       "loginRequired": "登入以繼續。",
       "missingRequest": "找不到此授權請求。請從用戶端應用程式重新啟動。",
       "noWorkspaces": "此請求沒有可用的合格工作區。",
-      "notYou": "不是您嗎？",
       "permissionsHeader": "權限",
       "redirectNotice": "您將被重新導向至",
       "resourceFallback": "此應用程式",
@@ -6170,7 +6169,7 @@
     "maxDuration": {
       "creator": "30 分鐘",
       "founder": "30 分鐘",
-      "free": "30 分鐘",
+      "free": "10 分鐘",
       "pro": "1 小時",
       "standard": "30 分鐘"
     },

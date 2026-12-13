@@ -29,6 +29,7 @@ const loaded: DeploymentPickEvent = {
   pickSource: 'browser',
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: true
 }
@@ -40,6 +41,7 @@ const ready: DeploymentPickState = {
   pickSource: 'browser',
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: true
 }
@@ -150,6 +152,7 @@ describe('reduceDeploymentPick', () => {
       pickSource: null,
       defaultDeploymentId: 'dep-1',
       gonePickedDeploymentId: null,
+      pickRequired: false,
       goneDefaultDeploymentId: null,
       buildsVisible: true
     })
@@ -255,6 +258,7 @@ describe('loadedEvent', () => {
       pickedDeploymentId: null,
       defaultDeploymentId: null,
       gonePickedDeploymentId: 'dep-9',
+      pickRequired: false,
       goneDefaultDeploymentId: 'dep-8'
     })
   })
@@ -273,6 +277,7 @@ describe('loadedEvent', () => {
       pickSource: 'browser',
       defaultDeploymentId: null,
       gonePickedDeploymentId: null,
+      pickRequired: false,
       goneDefaultDeploymentId: null,
       buildsVisible: false
     })

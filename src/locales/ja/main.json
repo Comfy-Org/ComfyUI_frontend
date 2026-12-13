@@ -4640,7 +4640,6 @@
       "loginRequired": "続行するにはサインインしてください。",
       "missingRequest": "この認可リクエストが見つかりません。クライアントアプリから再起動してください。",
       "noWorkspaces": "このリクエストに利用可能なワークスペースがありません。",
-      "notYou": "あなたではありませんか？",
       "permissionsHeader": "権限",
       "redirectNotice": "リダイレクト先：",
       "resourceFallback": "このアプリ",
@@ -6170,7 +6169,7 @@
     "maxDuration": {
       "creator": "30分",
       "founder": "30分",
-      "free": "30分",
+      "free": "10分",
       "pro": "1時間",
       "standard": "30分"
     },

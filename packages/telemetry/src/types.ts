@@ -1043,6 +1043,12 @@ export type ProjectActionRefusedSurface =
   | 'workflow_copy'
   | 'deployments'
 
+export type ProjectRunTargetRepickSource = 'dialog' | 'menu' | 'auto'
+
+export type ProjectRunTargetRepickOutcome = 'picked' | 'not_now'
+
+export type ProjectRunTargetUnavailableReason = 'pick_gone' | 'nothing_allowed'
+
 export type ProjectsTelemetryEvent =
   | {
       readonly name: typeof TelemetryEvents.PROJECTS_SWITCHER_OPENED
@@ -1106,6 +1112,24 @@ export type ProjectsTelemetryEvent =
       readonly properties: {
         readonly code: ProjectActionRefusedCode
         readonly surface: ProjectActionRefusedSurface
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_RUN_TARGET_REPICKED
+      readonly properties: {
+        readonly source: ProjectRunTargetRepickSource
+        readonly option_count_bucket: ProjectCountBucket
+        readonly outcome: ProjectRunTargetRepickOutcome
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_RUN_TARGET_FALLBACK_APPLIED
+      readonly properties?: undefined
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_RUN_TARGET_UNAVAILABLE_SHOWN
+      readonly properties: {
+        readonly reason: ProjectRunTargetUnavailableReason
       }
     }
 
@@ -2339,6 +2363,16 @@ export interface FetchStatusRetryMetadata {
 }
 
 /**
+ * A job whose execution frames this tab could not place in any workflow: no
+ * tab instance or session path mapping, and no `workflow_id` stamp. Sent once
+ * per job per page load, so a rising count means the backend stopped stamping.
+ */
+export interface UnroutableJobFrameMetadata {
+  /** Whether the job already existed when this page loaded. */
+  predates_load: boolean
+}
+
+/**
  * Telemetry provider interface for individual providers.
  * All methods are optional - providers only implement what they need.
  */
@@ -2585,6 +2619,7 @@ export interface TelemetryProvider {
   // Network error events
   trackFetchTimeout?(metadata: FetchTimeoutMetadata): void
   trackFetchStatusRetry?(metadata: FetchStatusRetryMetadata): void
+  trackUnroutableJobFrame?(metadata: UnroutableJobFrameMetadata): void
 }
 
 /**
@@ -2814,6 +2849,7 @@ export const TelemetryEvents = {
   // Network
   FETCH_TIMEOUT: 'app:fetch_timeout',
   FETCH_STATUS_RETRY: 'app:fetch_status_retry',
+  JOB_FRAME_UNROUTED: 'app:job_frame_unrouted',
 
   RUN_ON_CLOUD_DIALOG_SHOWN: 'app:run_on_cloud_dialog_shown',
   RUN_ON_CLOUD_CHECK_FAILED: 'app:run_on_cloud_check_failed',
@@ -2845,6 +2881,10 @@ export const TelemetryEvents = {
   PROJECTS_WORKFLOW_DELETED: 'projects:workflow_deleted',
   PROJECTS_OWNER_NOTICE_VIEWED: 'projects:owner_notice_viewed',
   PROJECTS_ACTION_REFUSED: 'projects:action_refused',
+  PROJECTS_RUN_TARGET_REPICKED: 'projects:run_target_repicked',
+  PROJECTS_RUN_TARGET_FALLBACK_APPLIED: 'projects:run_target_fallback_applied',
+  PROJECTS_RUN_TARGET_UNAVAILABLE_SHOWN:
+    'projects:run_target_unavailable_shown',
 
   WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch'
 } as const
@@ -2966,4 +3006,5 @@ export type TelemetryEventProperties =
   | AgentCreditTransitionNoticeMetadata
   | FetchTimeoutMetadata
   | FetchStatusRetryMetadata
+  | UnroutableJobFrameMetadata
   | WorkspaceScopeMismatchMetadata

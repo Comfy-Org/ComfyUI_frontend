@@ -1,5 +1,7 @@
+import { until } from '@vueuse/core'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ProjectSwitchOutcome } from '@comfyorg/telemetry/types'
+import type { SyncWorkflowsOutcome } from '@/platform/workflow/management/stores/workflowStoreTypes'
 import { useRouter } from 'vue-router'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -180,6 +182,25 @@ export function useProjectWorkflowUrlLoader() {
     })
   }
 
+  async function syncProjectList(): Promise<SyncWorkflowsOutcome> {
+    const outcome = await workflowStore.syncWorkflowsOutcome()
+    if (outcome === 'superseded' && workflowStore.isSyncLoading) {
+      await until(() => workflowStore.isSyncLoading).toBe(false)
+    }
+    return outcome
+  }
+
+  function toastWorkflowNotFound(outcome: SyncWorkflowsOutcome): void {
+    if (outcome === 'reported') return
+    toast.error(
+      t(
+        outcome === 'failed'
+          ? 'toastMessages.linkedWorkflowLoadFailed'
+          : 'toastMessages.linkedWorkflowNotOpened'
+      )
+    )
+  }
+
   async function openProjectWorkflow(
     projectId: string,
     workflowId: string,
@@ -187,13 +208,13 @@ export function useProjectWorkflowUrlLoader() {
   ): Promise<void> {
     let workflow = findProjectWorkflow(projectId, workflowId)
     if (!workflow) {
-      await workflowStore.syncWorkflows()
+      const outcome = await syncProjectList()
       if (!isCurrent()) return
       workflow = findProjectWorkflow(projectId, workflowId)
-    }
-    if (!workflow) {
-      toast.error(t('toastMessages.linkedWorkflowNotOpened'))
-      return
+      if (!workflow) {
+        toastWorkflowNotFound(outcome)
+        return
+      }
     }
     try {
       const opened = await useWorkflowService().openWorkflow(workflow, {

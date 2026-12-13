@@ -4640,7 +4640,6 @@
       "loginRequired": "Inicia sesión para continuar.",
       "missingRequest": "Falta esta solicitud de autorización. Por favor, reinicia desde la aplicación cliente.",
       "noWorkspaces": "No hay espacios de trabajo elegibles disponibles para esta solicitud.",
-      "notYou": "¿No eres tú?",
       "permissionsHeader": "Permisos",
       "redirectNotice": "Serás redirigido a",
       "resourceFallback": "esta aplicación",
@@ -6170,7 +6169,7 @@
     "maxDuration": {
       "creator": "30 min",
       "founder": "30 min",
-      "free": "30 min",
+      "free": "10 min",
       "pro": "1 h",
       "standard": "30 min"
     },

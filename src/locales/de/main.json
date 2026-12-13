@@ -4640,7 +4640,6 @@
       "loginRequired": "Melden Sie sich an, um fortzufahren.",
       "missingRequest": "Diese Autorisierungsanfrage fehlt. Bitte starten Sie die Client-App erneut.",
       "noWorkspaces": "Für diese Anfrage sind keine geeigneten Workspaces verfügbar.",
-      "notYou": "Nicht Sie?",
       "permissionsHeader": "Berechtigungen",
       "redirectNotice": "Sie werden weitergeleitet zu",
       "resourceFallback": "diese App",
