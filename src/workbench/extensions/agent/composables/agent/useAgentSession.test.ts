@@ -11505,6 +11505,48 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     })
   })
 
+  it('treats an HTML page in place of the send ack as a retryable network failure, reported as a warning', async () => {
+    const htmlPage = new AgentResponseUnreadableError(
+      new SyntaxError(
+        'Unexpected token \'<\', "<html><hea"... is not valid JSON'
+      ),
+      { htmlBody: true }
+    )
+    const rest = fakeRest({
+      postMessage: vi.fn(async () => {
+        throw htmlPage
+      })
+    })
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    session.start()
+
+    expect(await session.sendMessage('make me a cat')).toBe(false)
+
+    expect(session.entries.value.at(-1)).toMatchObject({
+      role: 'user',
+      pending: {
+        status: 'failed',
+        failure: {
+          kind: 'network',
+          message: enMessages.agent.sendFailedNetwork,
+          uncertain: true
+        }
+      }
+    })
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(htmlPage, {
+      surface: 'agent',
+      errorType: 'agent_send_html_response',
+      level: 'warning',
+      fingerprint: ['agent_send_html_response']
+    })
+    expect(telemetry.trackAgentError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        failure_stage: 'pre_acceptance',
+        retryable: true
+      })
+    )
+  })
+
   it('keeps the expected 404 history and 409 cancel races out of the sinks', async () => {
     const session = useAgentSession({
       rest: fakeRest({

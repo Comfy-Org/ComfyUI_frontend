@@ -299,10 +299,30 @@ export class AgentOwnerHandoffFailedError extends Error {
 }
 
 export class AgentResponseUnreadableError extends Error {
-  constructor(cause: unknown) {
+  /**
+   * The 2xx answer was an HTML page. Neither the agent service nor ingest
+   * answers an agent route with HTML (both send JSON, including their 401/404
+   * refusals), so the page came from something between the browser and Cloud,
+   * such as a network filter or proxy, and the request most likely never
+   * reached the agent.
+   */
+  readonly htmlBody: boolean
+
+  constructor(
+    cause: unknown,
+    { htmlBody = false }: { htmlBody?: boolean } = {}
+  ) {
     super('Unreadable agent response body', { cause })
     this.name = 'AgentResponseUnreadableError'
+    this.htmlBody = htmlBody
   }
+}
+
+function isHtmlResponse(response: Response): boolean {
+  return (
+    response.headers.get('Content-Type')?.toLowerCase().includes('text/html') ??
+    false
+  )
 }
 
 type PaginationStopReason =
@@ -1008,7 +1028,10 @@ export function createAgentRestClient() {
             ok: false,
             cause:
               cause instanceof SyntaxError || treatBodyFailureAsUnreadable
-                ? new AgentResponseUnreadableError(cause)
+                ? new AgentResponseUnreadableError(cause, {
+                    htmlBody:
+                      cause instanceof SyntaxError && isHtmlResponse(response)
+                  })
                 : cause
           }))
   }

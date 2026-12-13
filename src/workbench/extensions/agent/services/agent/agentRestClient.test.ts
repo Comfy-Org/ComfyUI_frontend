@@ -2334,6 +2334,28 @@ describe('error mapping', () => {
   })
 
   it.for([
+    { contentType: 'text/html; charset=utf-8', htmlBody: true },
+    { contentType: 'application/json', htmlBody: false }
+  ])(
+    'marks an unreadable 2xx send ack as an HTML page only when it is served as $contentType',
+    async ({ contentType, htmlBody }) => {
+      respond(
+        new Response('<html><head><title>Blocked</title></head></html>', {
+          status: 200,
+          headers: { 'Content-Type': contentType }
+        })
+      )
+
+      const error = await makeClient()
+        .postMessage('new', { content: 'hi' })
+        .catch((e: unknown) => e)
+
+      expect(error).toBeInstanceOf(AgentResponseUnreadableError)
+      expect((error as AgentResponseUnreadableError).htmlBody).toBe(htmlBody)
+    }
+  )
+
+  it.for([
     new TypeError('Failed to fetch'),
     new DOMException('The operation was aborted', 'AbortError')
   ])(
