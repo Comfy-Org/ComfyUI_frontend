@@ -15,7 +15,11 @@ concurrency:
 
 jobs:
   auth-scope:
-    if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.base_ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -73,10 +77,11 @@ jobs:
         env:
           SHA: ${{ github.event.pull_request.head.sha }}
           BRANCH: ${{ github.head_ref }}
+          ASSET_CACHE_BUST: ${{ vars.ASSET_CACHE_BUST }}
           VARIANT: ${{ contains(github.event.pull_request.labels.*.name, 'preview-gpu') && 'gpu' || 'cpu' }}
           NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          payload=$(jq -nc '{ref: env.SHA, branch: env.BRANCH, pr_number: env.NUMBER, variant: env.VARIANT, asset_cache_bust: ""}')
+          payload=$(jq -nc '{ref: env.SHA, branch: env.BRANCH, pr_number: env.NUMBER, variant: env.VARIANT, asset_cache_bust: env.ASSET_CACHE_BUST}')
           echo "json=$payload" >> "$GITHUB_OUTPUT"
       - name: Request the Cloud build for this revision
         if: >-
@@ -635,7 +640,11 @@ jobs:
     steps:
       - name: Require the selected live auth journey
         id: auth-verdict
-        if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.base_ref == 'main' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.user.login != 'dependabot[bot]'
         env:
           SCOPE: ${{ needs.auth-scope.result }}
           REQUIRED: ${{ needs.auth-scope.outputs.required }}

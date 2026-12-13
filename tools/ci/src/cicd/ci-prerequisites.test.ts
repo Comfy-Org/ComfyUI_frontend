@@ -258,6 +258,9 @@ describe('candidate prerequisites', () => {
   it('limits selection and enforcement to the same eligible PRs', () => {
     const scope = pipeline.jobs['auth-scope'].if
     expect(scope).toContain(
+      "github.event.pull_request.user.login != 'dependabot[bot]'"
+    )
+    expect(scope).toContain(
       'github.event.pull_request.head.repo.full_name == github.repository'
     )
     expect(
@@ -269,10 +272,39 @@ describe('candidate prerequisites', () => {
 
   it('dispatches cleanup when an automatic preview closes without a label', () => {
     const cleanup = workflow('cloud-dispatch-cleanup.yaml').jobs.dispatch
+    expect(cleanup.if).toContain(
+      "github.event.pull_request.user.login != 'dependabot[bot]'"
+    )
     expect(cleanup.if).toContain("github.event.action == 'closed' ||")
     expect(cleanup.if).toContain(
       'github.event.pull_request.head.repo.fork == false'
     )
+  })
+
+  it('forwards the configured asset cache value to the automatic build', () => {
+    const payload = pipeline.jobs['wait-for-preview'].steps?.find(
+      (step) => step.id === 'preview'
+    )
+    if (!payload?.run) throw new Error('Missing preview payload')
+    const dir = mkdtempSync(join(tmpdir(), 'preview-payload-'))
+    try {
+      const output = join(dir, 'output')
+      const result = spawnSync('bash', ['-eo', 'pipefail', '-c', payload.run], {
+        encoding: 'utf8',
+        env: {
+          PATH: process.env.PATH,
+          ASSET_CACHE_BUST: '20261213',
+          GITHUB_OUTPUT: output
+        }
+      })
+      expect(result.status).toBe(0)
+      expect(readFileSync(output, 'utf8')).toContain(
+        '"asset_cache_bust":"20261213"'
+      )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+    expect(payload.env?.ASSET_CACHE_BUST).toBe('${{ vars.ASSET_CACHE_BUST }}')
   })
 
   it('gates Cloud auth on trusted automatic provisioning and the exact PR head', () => {
