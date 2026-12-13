@@ -378,10 +378,14 @@ describe('useModelStore', () => {
       vi.mocked(api.getModelFolders).mockResolvedValueOnce(undefined)
 
       await expect(store.loadModelFolders()).resolves.toBe(false)
+      expect(store.modelFoldersLoadFailed).toBe(true)
       expect(store.modelFolders.map((f) => f.directory)).toEqual([
         'checkpoints',
         'vae'
       ])
+
+      await store.loadModelFolders()
+      expect(store.modelFoldersLoadFailed).toBe(false)
     })
   })
 

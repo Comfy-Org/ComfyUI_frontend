@@ -327,6 +327,9 @@ export const useModelStore = defineStore('models', () => {
   let committedSource = modelSource.value
   let modelFoldersRequestId = 0
 
+  /** True when the newest folder-list load could not read the list. */
+  const modelFoldersLoadFailed = ref(false)
+
   /**
    * Whether anything has consumed this store's model data (sidebar loads,
    * folder refreshes). The boot-registered scan subscription uses this to
@@ -349,13 +352,14 @@ export const useModelStore = defineStore('models', () => {
    * only the per-folder contents differ between the asset API and legacy paths.
    * Concurrent loads (manual refresh racing the scan-complete reload) commit
    * only the newest request, so returns null when superseded — a slow stale
-   * response cannot overwrite a fresher folder structure. Also returns null
-   * when the folder list could not be read, keeping the committed structure.
+   * response cannot overwrite a fresher folder structure.
    */
   async function prepareModelFolders(): Promise<PreparedModelFolders | null> {
     const requestId = ++modelFoldersRequestId
     const resData = await api.getModelFolders()
-    if (requestId !== modelFoldersRequestId || !resData) return null
+    if (requestId !== modelFoldersRequestId) return null
+    modelFoldersLoadFailed.value = !resData
+    if (!resData) return null
     const getModelsFunc = createGetModelsFunc()
     const folders = reactive<Record<string, ModelFolder>>({})
     for (const folder of resData) {
@@ -504,7 +508,8 @@ export const useModelStore = defineStore('models', () => {
    * scan completion subscription below re-loads again with whatever the
    * scan discovered. The scan is deliberately not awaited so it runs
    * concurrently with the reload. False means a newer concurrent load
-   * superseded this one, not a failure.
+   * superseded this one, or the folder list could not be read
+   * (`modelFoldersLoadFailed`).
    */
   async function refresh(): Promise<boolean> {
     modelDataConsumed = true
@@ -549,6 +554,7 @@ export const useModelStore = defineStore('models', () => {
     models,
     modelFolders,
     visibleModelFolders,
+    modelFoldersLoadFailed,
     loadModelFolders,
     loadModels,
     getLoadedModelFolder,
