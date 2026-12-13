@@ -807,7 +807,7 @@ export function clearUnscopedDraftStorage(): void {
   deleteMirroredPayloads((id) => id.split(':').length < 3)
 }
 
-export function clearAllWorkflowStorage(): void {
+export function clearAllWorkflowStorage(): Promise<void> {
   const localPrefixes = [
     StorageKeys.prefixes.draftIndex,
     StorageKeys.prefixes.draftPayload,
@@ -825,11 +825,12 @@ export function clearAllWorkflowStorage(): void {
     sessionRestoreKeys,
     sessionRestorePrefixes
   )
-  clearMirroredPayloads()
+  return clearMirroredPayloads()
 }
 
-export function clearAllWorkspaceStorage(): void {
-  clearAllWorkflowStorage()
+/** Resolves once stored draft payloads (IndexedDB) are cleared too. */
+export function clearAllWorkspaceStorage(): Promise<void> {
+  const cleared = clearAllWorkflowStorage()
   clearLegacyAgentStorage()
   removeStorageKeys(safeSessionStorage, [KEPT_BUILD_KEY])
   removeStorageKeys(
@@ -845,4 +846,5 @@ export function clearAllWorkspaceStorage(): void {
       StorageKeys.prefixes.agentSkillDrafts
     ]
   )
+  return cleared
 }

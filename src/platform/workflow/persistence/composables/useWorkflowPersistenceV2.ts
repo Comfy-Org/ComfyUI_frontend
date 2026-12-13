@@ -272,7 +272,7 @@ export function useWorkflowPersistenceV2() {
     draftStore.setAuthSubject(null)
     stopPendingWorkspaceReadinessWatcher()
     fenceWorkflowStorageForAuthState()
-    clearAllWorkspaceStorage()
+    void clearAllWorkspaceStorage()
   })
   onUserResolved((user) => {
     if (!isCloud) return

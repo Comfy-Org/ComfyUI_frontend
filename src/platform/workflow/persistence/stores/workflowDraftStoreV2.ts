@@ -668,6 +668,19 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     return getIndexEntry(index, key)?.path ?? null
   }
 
+  /**
+   * The newest draft path whose payload is readable. Entries with a missing
+   * payload stay in the index (another tab may still recover it), so skip them.
+   */
+  function getMostRecentReadablePath(): string | null {
+    const index = loadIndex()
+    for (const key of [...index.order].reverse()) {
+      const path = getIndexEntry(index, key)?.path
+      if (path && getDraft(path)) return path
+    }
+    return null
+  }
+
   async function tryLoadGraph(
     payload: string | null,
     workflowName: string | null,
@@ -716,8 +729,8 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     }
 
     if (fallbackToLatestDraft && isCurrent?.() !== false) {
-      const mostRecent = getMostRecentPath()
-      if (mostRecent && (await loadDraft(mostRecent, isCurrent))) {
+      const latest = getMostRecentReadablePath()
+      if (latest && (await loadDraft(latest, isCurrent))) {
         return true
       }
     }

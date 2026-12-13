@@ -126,6 +126,16 @@ function dropIfUpTo(
   if (current && current.updatedAt <= updatedAt) map.delete(id)
 }
 
+/** Retires another tab's unload obligation only when `stored` holds its content. */
+function dropRemoteCoveredBy(id: string, stored: DraftPayloadV2): void {
+  const current = remoteUnconfirmed.get(id)
+  if (
+    current &&
+    (current.updatedAt < stored.updatedAt || isSameVersion(current, stored))
+  )
+    remoteUnconfirmed.delete(id)
+}
+
 function isNewerOrSame(
   payload: DraftPayloadV2,
   than: DraftPayloadV2 | undefined
@@ -260,7 +270,7 @@ function persist(id: string, payload: DraftPayloadV2): void {
     (stored) => {
       if (stored) {
         acceptPayload(id, stored)
-        dropIfUpTo(remoteUnconfirmed, id, stored.updatedAt)
+        dropRemoteCoveredBy(id, stored)
       }
       if (unconfirmed.get(id) !== payload) return
       settle(id, payload)
@@ -369,15 +379,30 @@ export function deleteMirroredPayloads(match: (id: string) => boolean): void {
   }
 }
 
-export function clearMirroredPayloads(): void {
+interface ClearMirroredPayloadsOptions {
+  open?: () => Promise<DraftPayloadBackend>
+}
+
+/**
+ * Drops every draft payload here, in IndexedDB and in other tabs. Resolves
+ * once IndexedDB is cleared, including before hydration has started.
+ */
+export function clearMirroredPayloads({
+  open = openIndexedDbDraftBackend
+}: ClearMirroredPayloadsOptions = {}): Promise<void> {
   clearMirror()
   clearedAt = Date.now()
   if (storage === 'pending' && hydration) {
     clearRequested = true
     bufferedMessages.length = 0
   }
-  void backend?.clear().catch(reportPersistFailure)
   post({ type: 'clear', at: clearedAt })
+  if (backend) return backend.clear().catch(reportPersistFailure)
+  if (storage === 'pending' && !hydration)
+    return open()
+      .then((target) => target.clear())
+      .catch(reportPersistFailure)
+  return Promise.resolve()
 }
 
 function applyMessage(message: DraftPayloadMessage): void {

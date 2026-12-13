@@ -540,7 +540,7 @@ describe('storageIO', () => {
       localStorage.setItem('workflow', '{}')
       localStorage.setItem('unrelated', 'keep')
 
-      clearAllWorkflowStorage()
+      void clearAllWorkflowStorage()
 
       expect(
         [...Array(localStorage.length)].map((_, index) =>
@@ -563,7 +563,7 @@ describe('storageIO', () => {
       sessionStorage.setItem('workflow:client-1', '{}')
       sessionStorage.setItem('unrelated', 'keep')
 
-      clearAllWorkflowStorage()
+      void clearAllWorkflowStorage()
 
       expect(
         sessionStorage.getItem('Comfy.Workflow.ActivePath:client-1')
@@ -588,7 +588,7 @@ describe('storageIO', () => {
       const isolatedStorageIO = await import('./storageIO')
 
       isolatedStorageIO.prepareWorkflowLogoutTransition()
-      isolatedStorageIO.clearAllWorkflowStorage()
+      void isolatedStorageIO.clearAllWorkflowStorage()
 
       expect(isolatedStorageIO.isStorageAvailable()).toBe(false)
       expect(
@@ -624,7 +624,7 @@ describe('storageIO', () => {
       sessionStorage.setItem('Comfy.Workflow.ActivePath:client-1', '{}')
       markStorageUnavailable()
 
-      clearAllWorkflowStorage()
+      void clearAllWorkflowStorage()
 
       expect(
         localStorage.getItem('Comfy.Workflow.LastActivePath:personal')
@@ -640,7 +640,7 @@ describe('storageIO', () => {
       sessionStorage.setItem('Comfy.Deployment.FollowedBuild', '{}')
       sessionStorage.setItem('unrelated', 'keep')
 
-      clearAllWorkspaceStorage()
+      void clearAllWorkspaceStorage()
 
       expect(
         sessionStorage.getItem('Comfy.Deployment.FollowedBuild')
@@ -661,7 +661,7 @@ describe('storageIO', () => {
       localStorage.setItem('Comfy.Agent.DeletedThreads', '[]')
       localStorage.setItem('unrelated', 'keep')
 
-      clearAllWorkspaceStorage()
+      void clearAllWorkspaceStorage()
 
       expect(
         [...Array(localStorage.length)].map((_, index) =>
@@ -674,7 +674,7 @@ describe('storageIO', () => {
       localStorage.setItem('Comfy.Agent.SkillDrafts:["scope"]', '{}')
       localStorage.setItem('unrelated', 'keep')
 
-      clearAllWorkspaceStorage()
+      void clearAllWorkspaceStorage()
 
       expect(
         [...Array(localStorage.length)].map((_, index) =>

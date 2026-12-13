@@ -184,7 +184,7 @@ export const useAuthActions = () => {
         }
         return
       }
-      if (isCloud) clearAllWorkspaceStorage()
+      if (isCloud) await clearAllWorkspaceStorage()
 
       toast.success(t('auth.signOut.success'), {
         description: t('auth.signOut.successDetail'),

@@ -11,6 +11,7 @@ import {
 import type { reportError } from '@comfyorg/telemetry/reportError'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { api } from '@/scripts/api'
+import { app } from '@/scripts/app'
 
 import type {
   DraftPayloadBackend,
@@ -24,7 +25,8 @@ import {
   hydrateDraftPayloads,
   readMirroredPayload,
   resetDraftPayloadStoreForTests,
-  secureUnconfirmedPayloads
+  secureUnconfirmedPayloads,
+  writeMirroredPayload
 } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import type {
   DraftIndexV2,
@@ -586,12 +588,46 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
     const hydrated = hydrateDraftPayloads({ open: async () => backend })
     await vi.waitFor(() => expect(backend.loadAll).toHaveBeenCalled())
 
-    clearMirroredPayloads()
+    void clearMirroredPayloads()
     releaseLoad()
     await hydrated
 
     expect(readMirroredPayload(payloadId('workflows/k.json'))).toBeNull()
     expect(data.size).toBe(0)
+  })
+
+  it('clears IndexedDB drafts on a sign-out before hydration starts', async () => {
+    const { data, backend } = createMemoryBackend({
+      seed: [[payloadId('workflows/s.json'), { data: '{"s":1}', updatedAt: 1 }]]
+    })
+    resetDraftPayloadStoreForTests({ next: 'pending' })
+
+    await clearMirroredPayloads({ open: async () => backend })
+
+    expect(backend.clear).toHaveBeenCalledOnce()
+    expect(data.size).toBe(0)
+  })
+
+  it('restores the newest readable draft when a newer entry has no payload', async () => {
+    const kept = 'workflows/kept.json'
+    const missing = 'workflows/missing-newest.json'
+    writeV3Index({ [hashPath(kept)]: kept, [hashPath(missing)]: missing }, 1000)
+    await hydrateWith(
+      createMemoryBackend({
+        seed: [[payloadId(kept), { data: '{"kept":1}', updatedAt: 1000 }]]
+      }).backend
+    )
+    vi.mocked(app.loadGraphData).mockClear()
+
+    const loaded = await useWorkflowDraftStoreV2().loadPersistedWorkflow({
+      fallbackToLatestDraft: true
+    })
+
+    expect(loaded).toBe(true)
+    expect(vi.mocked(app.loadGraphData).mock.calls[0]?.[0]).toEqual({
+      kept: 1
+    })
+    expect(localStorage.getItem(V3_INDEX_KEY)).toContain(missing)
   })
 })
 
@@ -879,6 +915,35 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     ])
   })
 
+  it("keeps another tab's same-timestamp put when this tab's own write commits", async () => {
+    const id = payloadId('workflows/same-ms-local.json')
+    const { backend, holdNextWrite } = createMemoryBackend()
+    await hydrateWith(backend)
+    const write = holdNextWrite()
+    const updatedAt = Date.now()
+    writeMirroredPayload(id, { data: '{"a":1}', updatedAt })
+    await vi.waitFor(() => expect(write.started()).toBe(true))
+    openOtherTab().postMessage({
+      type: 'put',
+      id,
+      payload: { data: '{"b":1}', updatedAt },
+      writer: 'tab-b'
+    })
+    await vi.waitFor(() =>
+      expect(readMirroredPayload(id)?.data).toBe('{"b":1}')
+    )
+
+    write.release()
+    await vi.waitFor(() =>
+      expect(readMirroredPayload(id)?.data).toBe('{"a":1}')
+    )
+
+    expect(secureUnconfirmedPayloads()).toBe(true)
+    expect(rescueKeysFor(id).map((key) => localStorage.getItem(key))).toEqual([
+      expect.stringContaining('{\\"b\\":1}')
+    ])
+  })
+
   it('keeps drafts newer than a clear another tab sends', async () => {
     const before = 'workflows/before-clear.json'
     const after = 'workflows/after-clear.json'
@@ -996,7 +1061,7 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     await received
     await flushPromises()
 
-    clearMirroredPayloads()
+    void clearMirroredPayloads()
     releaseLoad()
     await hydrated
 
