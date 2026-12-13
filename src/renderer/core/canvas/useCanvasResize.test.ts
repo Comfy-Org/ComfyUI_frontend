@@ -2,7 +2,7 @@ import { useDevicePixelRatio, useResizeObserver } from '@vueuse/core'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ref } from 'vue'
-import { effectScope, nextTick, ref, shallowRef } from 'vue'
+import { nextTick, ref, shallowRef } from 'vue'
 
 import { useCanvasResize } from './useCanvasResize'
 
@@ -22,25 +22,37 @@ describe('useCanvasResize', () => {
   it('resizes the canvas when the device pixel ratio changes at the same CSS size', async () => {
     const canvas = document.createElement('canvas')
     const onResize = vi.fn()
-    const scope = effectScope()
-    scope.run(() => useCanvasResize(shallowRef(canvas), onResize))
+    const stop = useCanvasResize(shallowRef(canvas), onResize)
 
     dpr.value = 1.5
     await nextTick()
 
     expect(onResize).toHaveBeenCalledExactlyOnceWith(canvas)
-    scope.stop()
+    stop()
   })
 
   it('does nothing on a DPR change before the canvas exists', async () => {
     const onResize = vi.fn()
-    const scope = effectScope()
-    scope.run(() => useCanvasResize(shallowRef<HTMLCanvasElement>(), onResize))
+    const stop = useCanvasResize(shallowRef<HTMLCanvasElement>(), onResize)
 
     dpr.value = 2
     await nextTick()
 
     expect(onResize).not.toHaveBeenCalled()
-    scope.stop()
+    stop()
+  })
+
+  it('stops resizing on a DPR change once stopped, even when registered outside any scope', async () => {
+    const onResize = vi.fn()
+    const stop = useCanvasResize(
+      shallowRef(document.createElement('canvas')),
+      onResize
+    )
+
+    stop()
+    dpr.value = 2
+    await nextTick()
+
+    expect(onResize).not.toHaveBeenCalled()
   })
 })

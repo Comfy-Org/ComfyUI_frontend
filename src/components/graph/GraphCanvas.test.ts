@@ -174,6 +174,7 @@ vi.mock<unknown>(import('@/scripts/app'), async () => {
       nodePreviewImages: {},
       ui: { settings: { dispatchChange: vi.fn() } },
       setup: vi.fn(),
+      disposeCanvasResize: vi.fn(),
       loadGraphData: vi.fn()
     }
   }
@@ -501,6 +502,35 @@ describe('GraphCanvas legacy settings bridge', () => {
     await useSettingStore().set('Comfy.Locale', 'zh')
 
     expect(app.ui.settings.dispatchChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('GraphCanvas canvas resize lifetime', () => {
+  it('stops re-measuring the canvas when the graph view unmounts', async () => {
+    await mountGraphCanvas()
+    vi.mocked(app.disposeCanvasResize).mockClear()
+
+    cleanup()
+
+    expect(app.disposeCanvasResize).toHaveBeenCalled()
+  })
+
+  it('stops re-measuring the canvas when setup finishes after unmount', async () => {
+    let finishSetup = () => {}
+    vi.mocked(app.setup).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishSetup = resolve
+        })
+    )
+    await mountGraphCanvas()
+    cleanup()
+    vi.mocked(app.disposeCanvasResize).mockClear()
+
+    finishSetup()
+    for (let i = 0; i < 10; i++) await Promise.resolve()
+
+    expect(app.disposeCanvasResize).toHaveBeenCalled()
   })
 })
 

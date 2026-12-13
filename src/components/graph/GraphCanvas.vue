@@ -1214,7 +1214,10 @@ onMounted(async () => {
     if (disposed) return
     await comfyApp.setup(canvas)
     await themeService.loadCustomThemePresets()
-    if (disposed) return
+    if (disposed) {
+      comfyApp.disposeCanvasResize()
+      return
+    }
     canvasStore.canvas = comfyApp.canvas
     canvasStore.canvas.render_canvas_border = false
     useSearchBoxStore().setPopoverRef(nodeSearchboxPopoverRef.value)
@@ -1283,6 +1286,7 @@ onUnmounted(() => {
   })
   cleanupErrorHooks?.()
   cleanupErrorHooks = null
+  comfyApp.disposeCanvasResize()
 })
 
 useEventListener(
