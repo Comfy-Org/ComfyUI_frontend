@@ -87,23 +87,37 @@ describe('EditKeybindingFooter', () => {
     })
   })
 
-  it('keeps additional shortcuts for Delete Selected Items scoped to the canvas', async () => {
-    const commandId = 'Comfy.Canvas.DeleteSelectedItems'
-    renderFooter(null, { commandId })
+  it.for(['add', 'edit'] as const)(
+    'preserves the canvas target when saving a Delete shortcut in %s mode',
+    async (mode) => {
+      const commandId = 'Comfy.Canvas.DeleteSelectedItems'
+      const existingBinding =
+        mode === 'edit'
+          ? new KeybindingImpl({ commandId, combo: { key: 'F9' } })
+          : null
+      if (existingBinding)
+        useKeybindingStore().addUserKeybinding(existingBinding)
+      renderFooter(null, {
+        commandId,
+        mode,
+        currentCombo: existingBinding?.combo ?? null,
+        existingBinding
+      })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(useSettingStore().setMany).toHaveBeenCalledWith({
-      'Comfy.Keybinding.NewBindings': [
-        new KeybindingImpl({
-          commandId,
-          combo: ctrlK,
-          targetElementId: 'graph-canvas-container'
-        })
-      ],
-      'Comfy.Keybinding.UnsetBindings': []
-    })
-  })
+      expect(useSettingStore().setMany).toHaveBeenCalledWith({
+        'Comfy.Keybinding.NewBindings': [
+          new KeybindingImpl({
+            commandId,
+            combo: ctrlK,
+            targetElementId: 'graph-canvas-container'
+          })
+        ],
+        'Comfy.Keybinding.UnsetBindings': []
+      })
+    }
+  )
 
   it('stays open and persists nothing when the combo became occupied after the dialog offered Save', async () => {
     const settingStore = useSettingStore()

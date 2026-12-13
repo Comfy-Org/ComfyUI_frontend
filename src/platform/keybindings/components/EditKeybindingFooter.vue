@@ -58,9 +58,9 @@ async function handleSave() {
   const commandId = dialogState.commandId
   if (!combo || !commandId) return
 
-  const targetElementId = dialogState.existingBinding
-    ? dialogState.existingBinding.targetElementId
-    : coreKeybindingTarget(commandId)
+  const targetElementId =
+    dialogState.existingBinding?.targetElementId ??
+    coreKeybindingTarget(commandId)
   const saved = saveBinding(
     new KeybindingImpl({ commandId, combo, targetElementId })
   )

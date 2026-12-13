@@ -20,12 +20,18 @@ function isTextEditor(target: EventTarget | null) {
 }
 
 export function isCanvasKeyTarget(target: EventTarget | null) {
+  if (!(target instanceof Element)) return true
   return (
-    !isTextEditor(target) &&
-    !(
-      target instanceof Element &&
-      target.closest('select, button, video, audio')
-    )
+    !isTextEditor(target) && !target.closest('select, button, video, audio')
+  )
+}
+
+function targetOwnsKey(target: EventTarget | null, combo: KeyComboImpl) {
+  if (isTextEditor(target) && combo.isReservedByTextInput) return true
+  return (
+    combo.key === 'Escape' &&
+    target instanceof Element &&
+    target.closest('[role="menu"], [role="menubar"], [role="dialog"]') !== null
   )
 }
 
@@ -48,14 +54,7 @@ function resolveKeydown(event: KeyboardEvent, lookup: Lookup): Resolution {
   if (combo.isModifier) return 'pass'
 
   const target = event.composedPath()[0] ?? event.target
-  if (
-    event.key === 'Escape' &&
-    target instanceof Element &&
-    target.closest('[role="menu"], [role="menubar"], [role="dialog"]')
-  ) {
-    return 'pass'
-  }
-  if (isTextEditor(target) && combo.isReservedByTextInput) return 'pass'
+  if (targetOwnsKey(target, combo)) return 'pass'
 
   const binding = lookup(combo)
   if (!binding) {

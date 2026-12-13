@@ -249,13 +249,12 @@ describe('one command per keydown across canvas and window', () => {
     )
   })
 
-  it('leaves an IME composition key alone at both execution points', () => {
-    expect(
-      press(canvas, 'Delete', { isComposing: true }).defaultPrevented
-    ).toBe(false)
-    expect(press(canvas, 'w', { isComposing: true }).defaultPrevented).toBe(
-      false
-    )
-    expect(useCommandStore().execute).not.toHaveBeenCalled()
-  })
+  it.for([{ isComposing: true }, { keyCode: 229 }])(
+    'leaves an IME key alone at both execution points with %j',
+    (options) => {
+      expect(press(canvas, 'Delete', options).defaultPrevented).toBe(false)
+      expect(press(canvas, 'w', options).defaultPrevented).toBe(false)
+      expect(useCommandStore().execute).not.toHaveBeenCalled()
+    }
+  )
 })
