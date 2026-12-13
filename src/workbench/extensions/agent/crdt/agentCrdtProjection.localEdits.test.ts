@@ -1,4 +1,4 @@
-import { applyOps, mint } from '@comfyorg/comfy-multi-player'
+import { SCHEMA_VERSION, applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { beforeEach, describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
@@ -115,6 +115,12 @@ function bindFollower(graph: LGraph, saved: ISerialisedGraph) {
     follower.applyRemoteUpdate(Y.encodeStateAsUpdate(host, before))
     projection.discardPending(WORKFLOW_ID)
   }
+  /** The host moves to a schema this build cannot read; the follower merges it. */
+  const hostMovesToUnreadableSchema = (): void => {
+    const before = Y.encodeStateVector(host)
+    host.getMap('meta').set('schema_version', SCHEMA_VERSION + 1)
+    follower.applyRemoteUpdate(Y.encodeStateAsUpdate(host, before))
+  }
   const tabReturn = (): void => {
     projection.bind(WORKFLOW_ID, follower)
     projection.applyCollected(WORKFLOW_ID)
@@ -135,6 +141,7 @@ function bindFollower(graph: LGraph, saved: ISerialisedGraph) {
     hostApplies,
     hostEchoes,
     hostRejects,
+    hostMovesToUnreadableSchema,
     tabReturn,
     withoutGraph,
     destroy
@@ -549,6 +556,28 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
       live: steps.value,
       serialized: graph.serialize().nodes[0].widgets_values
     }).toEqual({ live: 25, serialized: [25] })
+    destroy()
+  })
+  it('lifts the hold without read-back when the document moved to a schema this build cannot read', () => {
+    const { graph, source } = buildLiveGraph()
+    const { projection, hostApplies, hostMovesToUnreadableSchema, destroy } =
+      bindFollower(graph, structuredClone(graph.serialize()))
+    const steps = source.widgets![0]
+    const localWrite = setStepsOp(source, 25)
+
+    steps.value = 25
+    projection.noteLocalWrites([localWrite], WORKFLOW_ID)
+    hostApplies([localWrite, setStepsOp(source, 40, AGENT_ACTOR)])
+    hostMovesToUnreadableSchema()
+
+    expect(
+      projection.settleLocalWrites({
+        operations: [localWrite],
+        workflowId: WORKFLOW_ID,
+        readBack: true
+      })
+    ).toBeNull()
+    expect(steps.value).toBe(25)
     destroy()
   })
   it('only lifts the hold, with no read-back, when the batch was not acknowledged', () => {

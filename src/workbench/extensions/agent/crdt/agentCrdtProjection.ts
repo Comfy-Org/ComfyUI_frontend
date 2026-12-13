@@ -22,6 +22,7 @@ import type {
 } from './liveGraphApplier'
 import { LocalWidgetWrites } from './localWidgetWrites'
 import { changesForRejectedOps } from './rejectedOpChanges'
+import { hasReadableSchema } from './schemaGuard'
 
 interface BoundTarget {
   follower: FollowerDoc
@@ -172,6 +173,7 @@ export class AgentCrdtProjection {
     if (!readBack || !turnedAway?.length || !target || !this.getGraph())
       return null
     const doc = target.follower.doc
+    if (!hasReadableSchema(doc)) return null
     const missed = turnedAway.filter((op) => hasAppliedOp(doc, op.op_id))
     if (missed.length === 0) return null
     return this.apply(workflowId, target, changesForRejectedOps(doc, missed), {
