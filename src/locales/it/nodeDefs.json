@@ -58,6 +58,81 @@
       }
     }
   },
+  "AceMusicFlashGenerateABC": {
+    "description": "Genera una partitura ABC e un piano YAML. Entrambi possono essere modificati o collegati a Genera musica.",
+    "display_name": "Genera ABC di ACE Music Flash",
+    "inputs": {
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "Numero di token recenti controllati per le ripetizioni. Zero disabilita la penalità."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "didascalia"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "duration": {
+        "name": "durata"
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "Numero di passaggi attraverso i livelli condivisi del modello linguistico per ogni token generato."
+      },
+      "lyrics": {
+        "name": "testo"
+      },
+      "max_abc_tokens": {
+        "name": "max_abc_tokens"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "seme"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "abc",
+        "tooltip": null
+      },
+      "1": {
+        "name": "piano",
+        "tooltip": null
+      }
+    }
+  },
   "AddLayer": {
     "display_name": "Aggiungi livello",
     "inputs": {
@@ -6021,6 +6096,22 @@
       },
       "width": {
         "name": "larghezza"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "EmptyAceMusicFlashLatentAudio": {
+    "display_name": "Audio latent ACE Music Flash vuoto",
+    "inputs": {
+      "batch_size": {
+        "name": "batch_size"
+      },
+      "seconds": {
+        "name": "secondi"
       }
     },
     "outputs": {
@@ -16500,12 +16591,16 @@
     }
   },
   "MeshyAnimateModelNode": {
-    "description": "Applica una specifica azione di animazione a un personaggio precedentemente riggato.",
+    "description": "Applica un'animazione della libreria o una clip da Video a movimento a un personaggio precedentemente dotato di rig.",
     "display_name": "Meshy: Anima Modello",
     "inputs": {
       "action_id": {
         "name": "action_id",
         "tooltip": "Visita https://docs.meshy.ai/en/api/animation-library per un elenco dei valori disponibili."
+      },
+      "motion_task_id": {
+        "name": "motion_task_id",
+        "tooltip": "Una clip da Video a movimento da riprodurre al posto di action_id. Il rig deve essere bipede."
       },
       "rig_task_id": {
         "name": "rig_task_id"
@@ -16575,7 +16670,8 @@
         "name": "immagine"
       },
       "model": {
-        "name": "modello"
+        "name": "modello",
+        "tooltip": "meshy-7 viene eseguito su meshy-7.1."
       },
       "pose_mode": {
         "name": "modalità_pose",
@@ -16609,7 +16705,8 @@
         "name": "texture_resolution"
       },
       "symmetry_mode": {
-        "name": "modalità_simmetria"
+        "name": "modalità_simmetria",
+        "tooltip": "Non inviato a Meshy."
       },
       "ultra_mode": {
         "name": "ultra_mode",
@@ -16786,7 +16883,8 @@
         "name": "immagini"
       },
       "model": {
-        "name": "modello"
+        "name": "modello",
+        "tooltip": "meshy-7 viene eseguito su meshy-7.1."
       },
       "pose_mode": {
         "name": "modalità_pose",
@@ -16820,7 +16918,8 @@
         "name": "texture_resolution"
       },
       "symmetry_mode": {
-        "name": "modalità_simmetria"
+        "name": "modalità_simmetria",
+        "tooltip": "Non inviato a Meshy."
       },
       "ultra_mode": {
         "name": "ultra_mode",
@@ -16862,7 +16961,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "modello"
+        "name": "modello",
+        "tooltip": "meshy-7 viene eseguito su meshy-7.1."
       },
       "texture_image": {
         "name": "immagine_texture",
@@ -16913,7 +17013,7 @@
       },
       "texture_image": {
         "name": "texture_image",
-        "tooltip": "L'immagine della texture base a colori UV-unwrapped del modello."
+        "tooltip": "Non inviato a Meshy."
       }
     },
     "outputs": {
@@ -16970,7 +17070,8 @@
         "name": "control after generate"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7 viene eseguito su meshy-7.1."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -17165,7 +17266,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "Ogni opzione applica le texture con meshy-7."
       },
       "pbr": {
         "name": "pbr"
@@ -17194,6 +17296,25 @@
       },
       "3": {
         "name": "FBX",
+        "tooltip": null
+      }
+    }
+  },
+  "MeshyVideoToMotionNode": {
+    "description": "Trasforma un video di una persona in una clip di movimento per Animate Model. Riprendi una persona con tutto il corpo nell'inquadratura, da 2 a 60 secondi.",
+    "display_name": "Meshy: da video a movimento",
+    "inputs": {
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "motion_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -26365,6 +26486,34 @@
       }
     }
   },
+  "SampleAceMusicFlash": {
+    "display_name": "Campionatore ACE Music Flash",
+    "inputs": {
+      "conditioning": {
+        "name": "condizionamento"
+      },
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "model": {
+        "name": "modello"
+      },
+      "sampler": {
+        "name": "campionatore"
+      },
+      "seed": {
+        "name": "seme"
+      },
+      "steps": {
+        "name": "passaggi"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "SamplerARVideo": {
     "display_name": "Sampler AR Video",
     "inputs": {
@@ -29252,6 +29401,102 @@
       },
       "3": {
         "name": "immagine_texture",
+        "tooltip": null
+      }
+    }
+  },
+  "TextEncodeAceMusicFlash": {
+    "description": "Genera token musicali e condizionamento con ACE Music v1 Flash (https://acemusic.ai). Collega i secondi a Empty ACE Music Flash Latent Audio.",
+    "display_name": "ACE Music Flash Genera musica",
+    "inputs": {
+      "abc": {
+        "name": "abc",
+        "tooltip": "Collega Generate ABC, incolla uno spartito o lascia vuoto per musica senza spartito."
+      },
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "Numero di token recenti controllati per le ripetizioni. Zero disabilita la penalità."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "didascalia"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "duration": {
+        "name": "durata",
+        "tooltip": "Durata massima in secondi. Il brano può terminare prima."
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "Numero di passaggi attraverso i livelli condivisi del modello linguistico per ciascun token generato."
+      },
+      "lyrics": {
+        "name": "testo"
+      },
+      "music_penalty_window": {
+        "name": "music_penalty_window",
+        "tooltip": "Numero di token recenti controllati per le ripetizioni. Zero disabilita la penalità."
+      },
+      "music_repetition_penalty": {
+        "name": "music_repetition_penalty"
+      },
+      "music_temperature": {
+        "name": "music_temperature"
+      },
+      "music_top_k": {
+        "name": "music_top_k"
+      },
+      "music_top_p": {
+        "name": "music_top_p"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "seme"
+      },
+      "use_abc": {
+        "name": "use_abc",
+        "tooltip": "Genera qui uno spartito se l'input ABC è vuoto."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "secondi",
         "tooltip": null
       }
     }

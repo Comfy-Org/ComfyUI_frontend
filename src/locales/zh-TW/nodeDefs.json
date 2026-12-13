@@ -58,6 +58,81 @@
       }
     }
   },
+  "AceMusicFlashGenerateABC": {
+    "description": "產生 ABC 樂譜與 YAML 計畫。兩者皆可編輯，或連接至「產生音樂」。",
+    "display_name": "ACE Music Flash 產生 ABC",
+    "inputs": {
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "檢查重複內容的最近 token 數量。設為零可停用懲罰。"
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "描述"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "產生後控制"
+      },
+      "duration": {
+        "name": "時長"
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "每個產生的 token 通過語言模型共用層的次數。"
+      },
+      "lyrics": {
+        "name": "歌詞"
+      },
+      "max_abc_tokens": {
+        "name": "max_abc_tokens"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "種子"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "abc",
+        "tooltip": null
+      },
+      "1": {
+        "name": "plan",
+        "tooltip": null
+      }
+    }
+  },
   "AddLayer": {
     "display_name": "新增圖層",
     "inputs": {
@@ -6021,6 +6096,22 @@
       },
       "width": {
         "name": "寬度"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "EmptyAceMusicFlashLatentAudio": {
+    "display_name": "空白 ACE Music Flash 潛在音訊",
+    "inputs": {
+      "batch_size": {
+        "name": "batch_size"
+      },
+      "seconds": {
+        "name": "秒數"
       }
     },
     "outputs": {
@@ -16500,12 +16591,16 @@
     }
   },
   "MeshyAnimateModelNode": {
-    "description": "將特定動畫動作應用於先前已綁定骨架的角色。",
+    "description": "將資料庫動畫或「影片轉動作」片段套用至先前已完成綁定的角色。",
     "display_name": "Meshy：動畫模型",
     "inputs": {
       "action_id": {
         "name": "action_id",
         "tooltip": "請造訪 https://docs.meshy.ai/en/api/animation-library 以取得可用值列表。"
+      },
+      "motion_task_id": {
+        "name": "motion_task_id",
+        "tooltip": "使用「影片轉動作」片段播放，而非 action_id。骨架必須為雙足型。"
       },
       "rig_task_id": {
         "name": "rig_task_id"
@@ -16575,7 +16670,8 @@
         "name": "image"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7 在 meshy-7.1 上執行。"
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16609,7 +16705,8 @@
         "name": "紋理解析度"
       },
       "symmetry_mode": {
-        "name": "symmetry_mode"
+        "name": "symmetry_mode",
+        "tooltip": "不會傳送至 Meshy。"
       },
       "ultra_mode": {
         "name": "超高模式",
@@ -16786,7 +16883,8 @@
         "name": "images"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7 在 meshy-7.1 上執行。"
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16820,7 +16918,8 @@
         "name": "紋理解析度"
       },
       "symmetry_mode": {
-        "name": "symmetry_mode"
+        "name": "symmetry_mode",
+        "tooltip": "不會傳送至 Meshy。"
       },
       "ultra_mode": {
         "name": "ultra_mode",
@@ -16862,7 +16961,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7 在 meshy-7.1 上執行。"
       },
       "texture_image": {
         "name": "texture_image",
@@ -16913,7 +17013,7 @@
       },
       "texture_image": {
         "name": "texture_image",
-        "tooltip": "模型 UV 展開後的基礎色彩貼圖。"
+        "tooltip": "不會傳送至 Meshy。"
       }
     },
     "outputs": {
@@ -16970,7 +17070,8 @@
         "name": "control after generate"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7 在 meshy-7.1 上執行。"
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -17165,7 +17266,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "模型"
+        "name": "模型",
+        "tooltip": "每個選項皆使用 meshy-7 進行材質貼圖。"
       },
       "pbr": {
         "name": "PBR"
@@ -17194,6 +17296,25 @@
       },
       "3": {
         "name": "FBX",
+        "tooltip": null
+      }
+    }
+  },
+  "MeshyVideoToMotionNode": {
+    "description": "將單一人物的影片轉換為供 Animate Model 使用的動作片段。拍攝一名人物，讓全身入鏡，影片長度為 2 至 60 秒。",
+    "display_name": "Meshy：影片轉動作",
+    "inputs": {
+      "video": {
+        "name": "影片"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "motion_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -26365,6 +26486,34 @@
       }
     }
   },
+  "SampleAceMusicFlash": {
+    "display_name": "ACE Music Flash 採樣器",
+    "inputs": {
+      "conditioning": {
+        "name": "條件"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "model": {
+        "name": "模型"
+      },
+      "sampler": {
+        "name": "採樣器"
+      },
+      "seed": {
+        "name": "種子"
+      },
+      "steps": {
+        "name": "步數"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "SamplerARVideo": {
     "display_name": "Sampler AR 視訊",
     "inputs": {
@@ -29252,6 +29401,102 @@
       },
       "3": {
         "name": "texture_image",
+        "tooltip": null
+      }
+    }
+  },
+  "TextEncodeAceMusicFlash": {
+    "description": "使用 ACE Music v1 Flash（https://acemusic.ai）產生音樂詞元與條件。將 seconds 連接至空白 ACE Music Flash latent 音訊。",
+    "display_name": "ACE Music Flash 產生音樂",
+    "inputs": {
+      "abc": {
+        "name": "abc",
+        "tooltip": "連接「產生 ABC」、貼上樂譜，或留白以產生不含樂譜的音樂。"
+      },
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "檢查重複的最近詞元數量。設為零可停用懲罰。"
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "描述"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "duration": {
+        "name": "持續時間",
+        "tooltip": "最長持續時間（秒）。歌曲可能會提早結束。"
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "每個產生的詞元通過語言模型共用層的次數。"
+      },
+      "lyrics": {
+        "name": "歌詞"
+      },
+      "music_penalty_window": {
+        "name": "music_penalty_window",
+        "tooltip": "檢查重複的最近詞元數量。設為零可停用懲罰。"
+      },
+      "music_repetition_penalty": {
+        "name": "music_repetition_penalty"
+      },
+      "music_temperature": {
+        "name": "music_temperature"
+      },
+      "music_top_k": {
+        "name": "music_top_k"
+      },
+      "music_top_p": {
+        "name": "music_top_p"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "規劃重複懲罰"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "規劃溫度"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "規劃 Top K"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "規劃 Top P"
+      },
+      "seed": {
+        "name": "種子"
+      },
+      "use_abc": {
+        "name": "use_abc",
+        "tooltip": "若 ABC 輸入為空白，請在此產生樂譜。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "秒",
         "tooltip": null
       }
     }

@@ -58,6 +58,81 @@
       }
     }
   },
+  "AceMusicFlashGenerateABC": {
+    "description": "ABC 악보와 YAML 계획을 생성합니다. 둘 다 편집하거나 음악 생성에 연결할 수 있습니다.",
+    "display_name": "ACE Music Flash ABC 생성",
+    "inputs": {
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "반복 여부를 확인할 최근 토큰 수입니다. 0이면 패널티가 비활성화됩니다."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "caption"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "생성되는 각 토큰에 대해 언어 모델의 공유 레이어를 통과하는 횟수입니다."
+      },
+      "lyrics": {
+        "name": "lyrics"
+      },
+      "max_abc_tokens": {
+        "name": "max_abc_tokens"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "abc",
+        "tooltip": null
+      },
+      "1": {
+        "name": "plan",
+        "tooltip": null
+      }
+    }
+  },
   "AddLayer": {
     "display_name": "레이어 추가",
     "inputs": {
@@ -6021,6 +6096,22 @@
       },
       "width": {
         "name": "width"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "EmptyAceMusicFlashLatentAudio": {
+    "display_name": "빈 ACE Music Flash 잠재 오디오",
+    "inputs": {
+      "batch_size": {
+        "name": "batch_size"
+      },
+      "seconds": {
+        "name": "seconds"
       }
     },
     "outputs": {
@@ -16500,12 +16591,16 @@
     }
   },
   "MeshyAnimateModelNode": {
-    "description": "이전에 리깅된 캐릭터에 특정 애니메이션 동작을 적용합니다.",
+    "description": "라이브러리 애니메이션 또는 Video to Motion 클립을 이전에 리깅된 캐릭터에 적용합니다.",
     "display_name": "Meshy: 모델 애니메이션",
     "inputs": {
       "action_id": {
         "name": "action_id",
         "tooltip": "사용 가능한 값 목록은 https://docs.meshy.ai/en/api/animation-library 를 방문하세요."
+      },
+      "motion_task_id": {
+        "name": "motion_task_id",
+        "tooltip": "action_id 대신 재생할 Video to Motion 클립입니다. 리그는 이족보행형이어야 합니다."
       },
       "rig_task_id": {
         "name": "rig_task_id"
@@ -16575,7 +16670,8 @@
         "name": "image"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7은 meshy-7.1에서 실행됩니다."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16609,7 +16705,8 @@
         "name": "texture_resolution"
       },
       "symmetry_mode": {
-        "name": "symmetry_mode"
+        "name": "symmetry_mode",
+        "tooltip": "Meshy로 전송되지 않습니다."
       },
       "ultra_mode": {
         "name": "ultra_mode",
@@ -16786,7 +16883,8 @@
         "name": "images"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7은 meshy-7.1에서 실행됩니다."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16820,7 +16918,8 @@
         "name": "texture_resolution"
       },
       "symmetry_mode": {
-        "name": "symmetry_mode"
+        "name": "symmetry_mode",
+        "tooltip": "Meshy로 전송되지 않습니다."
       },
       "ultra_mode": {
         "name": "ultra_mode",
@@ -16862,7 +16961,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7은 meshy-7.1에서 실행됩니다."
       },
       "texture_image": {
         "name": "texture_image",
@@ -16913,7 +17013,7 @@
       },
       "texture_image": {
         "name": "texture_image",
-        "tooltip": "모델의 UV 언랩된 기본 색상 텍스처 이미지입니다."
+        "tooltip": "Meshy로 전송되지 않습니다."
       }
     },
     "outputs": {
@@ -16970,7 +17070,8 @@
         "name": "control after generate"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7은 meshy-7.1에서 실행됩니다."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -17165,7 +17266,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "모든 옵션은 meshy-7로 텍스처링합니다."
       },
       "pbr": {
         "name": "pbr"
@@ -17194,6 +17296,25 @@
       },
       "3": {
         "name": "FBX",
+        "tooltip": null
+      }
+    }
+  },
+  "MeshyVideoToMotionNode": {
+    "description": "한 사람의 동영상을 Animate Model용 모션 클립으로 변환합니다. 전신이 프레임에 나오도록 한 사람을 2~60초 동안 촬영하세요.",
+    "display_name": "Meshy: 비디오를 모션으로",
+    "inputs": {
+      "video": {
+        "name": "비디오"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "motion_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -26365,6 +26486,34 @@
       }
     }
   },
+  "SampleAceMusicFlash": {
+    "display_name": "ACE Music Flash 샘플러",
+    "inputs": {
+      "conditioning": {
+        "name": "컨디셔닝"
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "model": {
+        "name": "모델"
+      },
+      "sampler": {
+        "name": "샘플러"
+      },
+      "seed": {
+        "name": "시드"
+      },
+      "steps": {
+        "name": "단계"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "SamplerARVideo": {
     "display_name": "Sampler AR Video",
     "inputs": {
@@ -29252,6 +29401,102 @@
       },
       "3": {
         "name": "texture_image",
+        "tooltip": null
+      }
+    }
+  },
+  "TextEncodeAceMusicFlash": {
+    "description": "ACE Music v1 Flash(https://acemusic.ai)로 음악 토큰과 컨디셔닝을 생성합니다. seconds를 Empty ACE Music Flash Latent Audio에 연결하세요.",
+    "display_name": "ACE Music Flash 음악 생성",
+    "inputs": {
+      "abc": {
+        "name": "abc",
+        "tooltip": "Generate ABC를 연결하거나 악보를 붙여넣거나, 악보 없는 음악을 위해 비워 두세요."
+      },
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "반복 여부를 확인할 최근 토큰 수입니다. 0이면 패널티가 비활성화됩니다."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "캡션"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "duration": {
+        "name": "길이",
+        "tooltip": "최대 길이(초)입니다. 노래는 더 일찍 끝날 수 있습니다."
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "생성된 각 토큰에 대해 언어 모델의 공유 레이어를 통과하는 횟수입니다."
+      },
+      "lyrics": {
+        "name": "가사"
+      },
+      "music_penalty_window": {
+        "name": "music_penalty_window",
+        "tooltip": "반복 여부를 확인할 최근 토큰 수입니다. 0이면 패널티가 비활성화됩니다."
+      },
+      "music_repetition_penalty": {
+        "name": "music_repetition_penalty"
+      },
+      "music_temperature": {
+        "name": "music_temperature"
+      },
+      "music_top_k": {
+        "name": "music_top_k"
+      },
+      "music_top_p": {
+        "name": "music_top_p"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "시드"
+      },
+      "use_abc": {
+        "name": "use_abc",
+        "tooltip": "ABC 입력이 비어 있으면 여기서 악보를 생성합니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "초",
         "tooltip": null
       }
     }
