@@ -14,6 +14,7 @@ while IFS= read -r -d '' file; do
     *.md|*.test.*|*.stories.*) ;;
     .github/scripts/preview-auth*) required=true ;;
     packages/account-core/src/*|packages/account-ui/src/auth/*|packages/api-client/src/*Session*|packages/api-client/src/*Auth*|packages/api-client/src/ComfyApi.ts|packages/api-client/src/retryPolicy.ts) required=true ;;
+    src/components/TopbarActions.vue|src/components/TopMenuSection.vue|src/components/sidebar/SideToolbar.vue) required=true ;;
     src/platform/account/components/CurrentUser*.vue|src/platform/account/components/ProfileMenuWorkspace.vue) required=true ;;
     src/platform/workspace/stores/teamWorkspaceStore.ts|src/platform/workspace/api/workspaceApi.ts|src/platform/workspace/api/workspaceApiAuth.ts) required=true ;;
     src/platform/remote/ingest/ingestApi.ts|src/platform/remote/ingest/ingestApiUrl.ts|src/platform/remote/ingest/webSessionAdapter.ts) required=true ;;

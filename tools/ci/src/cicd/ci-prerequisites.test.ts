@@ -322,6 +322,43 @@ describe('candidate prerequisites', () => {
     expect(payload.env?.ASSET_CACHE_BUST).toBe('${{ vars.ASSET_CACHE_BUST }}')
   })
 
+  it('waits for the matching test run across newer edits and other PRs', () => {
+    const step = workflow('ci-playwright-videos.yaml').jobs[
+      'wait-for-e2e'
+    ].steps?.at(-1)
+    if (!step?.run || !step.env?.RUN_NAME) throw new Error('Missing E2E lookup')
+    const result = spawnSync(
+      'bash',
+      [
+        '-eo',
+        'pipefail',
+        '-c',
+        `
+      gh() {
+        case "$1" in
+          api) echo '[{"workflow_runs":[{"display_title":"E2E metadata for 17","id":3},{"display_title":"E2E tests for 29","id":2}]},{"workflow_runs":[{"display_title":"E2E tests for 17","id":1}]}]' ;;
+          run) echo "$*" >&2 ;;
+        esac
+      }
+      sleep() { exit 1; }
+      ${step.run}
+    `
+      ],
+      {
+        encoding: 'utf8',
+        env: {
+          PATH: process.env.PATH,
+          RUN_NAME: step.env.RUN_NAME.replace(
+            '${{ github.event.pull_request.number }}',
+            '17'
+          )
+        }
+      }
+    )
+    expect(result.status).toBe(0)
+    expect(result.stderr).toContain('run watch 1 ')
+  })
+
   it('rechecks retargeted PRs without replacing required checks on metadata edits', () => {
     expect(pipeline.on.pull_request).toMatchObject({
       types: expect.arrayContaining([
@@ -649,6 +686,9 @@ it.for([
     'src/platform/remote/ingest/ingestApi.ts',
     'src/platform/remote/ingest/ingestApiUrl.ts',
     'src/platform/remote/ingest/webSessionAdapter.ts',
+    'src/components/TopbarActions.vue',
+    'src/components/TopMenuSection.vue',
+    'src/components/sidebar/SideToolbar.vue',
     'src/platform/account/components/CurrentUserButton.vue',
     'src/platform/account/components/CurrentUserPopoverLegacy.vue',
     'src/platform/account/components/CurrentUserPopoverWorkspace.vue',

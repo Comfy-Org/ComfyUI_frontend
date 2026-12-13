@@ -1,5 +1,6 @@
 # Description: End-to-end testing with Playwright across multiple browsers, deploys test reports to Cloudflare Pages
 name: 'CI: Tests E2E'
+run-name: E2E ${{ github.event.action == 'edited' && !github.event.changes.base && 'metadata' || 'tests' }} for ${{ github.event.pull_request.number || github.ref }}
 
 on:
   push:
