@@ -351,6 +351,27 @@ interface LegacyMove {
   payload: DraftPayloadV2
 }
 
+function readStoredPayload(
+  key: string
+): { raw: string; payload: DraftPayloadV2 } | null {
+  const raw = safeLocalStorage.getItem(key)
+  const payload = raw ? parseStored(key, isPayload) : null
+  return raw && payload ? { raw, payload } : null
+}
+
+function claimSlot(
+  entries: Partial<Record<string, DraftEntryMeta>>,
+  entry: DraftEntryMeta
+): { key: string; isNew: boolean } {
+  const key = resolveDraftKey(
+    { v: 2, updatedAt: 0, order: [], entries: definedEntries(entries) },
+    entry.path
+  )
+  const existing = entries[key]
+  if (!existing || entry.updatedAt > existing.updatedAt) entries[key] = entry
+  return { key, isNew: !existing }
+}
+
 function planLegacyScope(
   scope: string,
   legacy: DraftIndexV2
@@ -365,18 +386,11 @@ function planLegacyScope(
   for (const draftKey of legacy.order) {
     const entry = legacyEntries[draftKey]
     const key = `${StorageKeys.prefixes.draftPayload}${scope}:${draftKey}`
-    const raw = safeLocalStorage.getItem(key)
-    const payload = raw ? parseStored(key, isPayload) : null
-    if (!entry || !raw || !payload) continue
-    const targetKey = resolveDraftKey(
-      { v: 2, updatedAt: 0, order: [], entries: definedEntries(entries) },
-      entry.path
-    )
-    const existing = entries[targetKey]
-    if (!existing) added.push(targetKey)
-    if (!existing || entry.updatedAt > existing.updatedAt)
-      entries[targetKey] = entry
-    moves.push({ id: `${scope}:${targetKey}`, key, raw, payload })
+    const stored = entry ? readStoredPayload(key) : null
+    if (!entry || !stored) continue
+    const slot = claimSlot(entries, entry)
+    if (slot.isNew) added.push(slot.key)
+    moves.push({ id: `${scope}:${slot.key}`, key, ...stored })
   }
   const order = current?.order ?? []
   return {
@@ -428,34 +442,48 @@ async function migrateLegacyScope(
   return moved
 }
 
-async function replayRescueCopies(target: DraftPayloadBackend): Promise<void> {
+function collectRescueCopies(): Map<string, LegacyMove[]> {
   const copies = new Map<string, LegacyMove[]>()
   for (const key of safeLocalStorage.keys()) {
     if (!key.startsWith(StorageKeys.prefixes.draftPayloadRescue)) continue
     const id = rescueIdOf(key)
-    const raw = safeLocalStorage.getItem(key)
-    const payload = parseStored(key, isPayload)
-    if (!id || !raw || !payload) continue
-    copies.set(id, [...(copies.get(id) ?? []), { id, key, raw, payload }])
+    const stored = id ? readStoredPayload(key) : null
+    if (!id || !stored) continue
+    copies.set(id, [...(copies.get(id) ?? []), { id, key, ...stored }])
   }
-  for (const [id, list] of copies) {
-    const newest = list.reduce((a, b) =>
-      b.payload.updatedAt > a.payload.updatedAt ? b : a
+  return copies
+}
+
+function removeCopiesUpTo(copies: LegacyMove[], updatedAt: number): void {
+  for (const copy of copies) {
+    if (
+      copy.payload.updatedAt <= updatedAt &&
+      safeLocalStorage.getItem(copy.key) === copy.raw
     )
-    try {
-      const stored = await storeNewest(target, id, newest.payload)
-      for (const copy of list) {
-        if (
-          copy.payload.updatedAt <= stored.updatedAt &&
-          safeLocalStorage.getItem(copy.key) === copy.raw
-        )
-          safeLocalStorage.removeItem(copy.key)
-      }
-    } catch (error) {
-      reportPersistFailure(error)
-      acceptPayload(id, newest.payload)
-    }
+      safeLocalStorage.removeItem(copy.key)
   }
+}
+
+async function replayRescueCopy(
+  target: DraftPayloadBackend,
+  id: string,
+  copies: LegacyMove[]
+): Promise<void> {
+  const newest = copies.reduce((a, b) =>
+    b.payload.updatedAt > a.payload.updatedAt ? b : a
+  )
+  try {
+    const stored = await storeNewest(target, id, newest.payload)
+    removeCopiesUpTo(copies, stored.updatedAt)
+  } catch (error) {
+    reportPersistFailure(error)
+    acceptPayload(id, newest.payload)
+  }
+}
+
+async function replayRescueCopies(target: DraftPayloadBackend): Promise<void> {
+  for (const [id, copies] of collectRescueCopies())
+    await replayRescueCopy(target, id, copies)
 }
 
 async function migrateLocalStorageDrafts(
