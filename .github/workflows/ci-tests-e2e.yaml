@@ -109,7 +109,7 @@ jobs:
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           origin="https://fe-pr-$NUMBER.testenvs.comfy.org"
-          digest=$(printf 'frontend-preview\n%s\n%s\n\n' "$SHA" "$NUMBER" | sha256sum)
+          digest=$(printf 'frontend-preview\n%s\n%s\n\n' "$SHA" "$NUMBER" | shasum -a 256)
           for _ in {1..90}; do
             version=$(curl -fsSI --max-time 10 "$origin/" | tr -d '\r' | awk 'tolower($1)=="x-frontend-version:" {print $2}') || version=""
             if [[ "$version" == "$SHA" || "$version" == "${digest:0:40}" ]] && curl -fsS --max-time 10 "$origin/api/features" | jq -e '.web_session_probe == true' >/dev/null; then

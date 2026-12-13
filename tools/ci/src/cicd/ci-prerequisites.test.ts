@@ -672,9 +672,10 @@ it.for([
 )
 
 it.for([
-  ['current revision', 'a', 'true', 0],
-  ['stale revision', 'b', 'true', 1],
-  ['missing session probe', 'a', 'false', 1]
+  ['current revision', 'a'.repeat(40), 'true', 0],
+  ['preview digest', '1510e270edb6a8b6ae6b2562312ab152685fefbe', 'true', 0],
+  ['stale revision', 'b'.repeat(40), 'true', 1],
+  ['missing session probe', 'a'.repeat(40), 'false', 1]
 ] satisfies [string, string, string, number][])(
   'preview readiness for %s',
   ([, revision, enabled, expected]) => {
@@ -691,7 +692,7 @@ it.for([
       if [[ "$*" == *api/features ]]; then
         echo '{"web_session_probe":${enabled}}'
       else
-        echo 'X-Frontend-Version: ${revision.repeat(40)}'
+        echo 'X-Frontend-Version: ${revision}'
       fi
     }
     sleep() { exit 1; }
