@@ -39,7 +39,7 @@
         <Badge
           v-if="project.isDefault"
           variant="outline"
-          class="py-px text-muted-foreground"
+          class="py-px text-muted-foreground group-data-highlighted:text-foreground"
         >
           {{ $t('projects.switcher.defaultBadge') }}
         </Badge>
