@@ -187,43 +187,55 @@ if (import.meta.main) await main()
 
 async function main() {
   const identity = account()
-  const browser = await chromium.launch({
-    env: {
-      PATH: process.env.PATH ?? '',
-      HOME: process.env.HOME ?? '',
-      TMPDIR: process.env.TMPDIR || '/tmp'
-    }
-  })
+  const browser = await launchBrowser()
   try {
     const probe = await browser.newContext()
     for (const site of sites()) {
       await ready(probe, site)
     }
     await probe.close()
-    checks: for (let pass = 1; pass <= Number(REPETITIONS); pass++) {
-      for (const site of sites()) {
-        log('Checking', site.origin, HEAD_SHA, 'run', pass)
-        try {
-          await run(browser, site, identity)
-        } catch (error) {
-          const diagnostic = (
-            error instanceof Error ? error.message : 'Preview check failed'
-          ).split('\n')[0]
-          console.error(
-            diagnostic
-              .replaceAll(identity.email, '[account]')
-              .replaceAll(identity.password, '[redacted]')
-          )
-          process.exitCode = 1
-          break checks
-        }
-        log('Passed', site.origin, 'run', pass)
-      }
-    }
+    await checkSites(browser, identity)
   } finally {
     await browser.close()
     if (releaseAfter > Date.now()) await delay(releaseAfter - Date.now())
   }
+}
+
+function launchBrowser() {
+  return chromium.launch({
+    env: {
+      PATH: process.env.PATH ?? '',
+      HOME: process.env.HOME ?? '',
+      TMPDIR: process.env.TMPDIR || '/tmp'
+    }
+  })
+}
+
+async function checkSites(browser: Browser, identity: Identity) {
+  for (let pass = 1; pass <= Number(REPETITIONS); pass++) {
+    for (const site of sites()) {
+      log('Checking', site.origin, HEAD_SHA, 'run', pass)
+      try {
+        await run(browser, site, identity)
+      } catch (error) {
+        reportFailure(error, identity)
+        process.exitCode = 1
+        return
+      }
+      log('Passed', site.origin, 'run', pass)
+    }
+  }
+}
+
+function reportFailure(error: unknown, identity: Identity) {
+  const diagnostic = (
+    error instanceof Error ? error.message : 'Preview check failed'
+  ).split('\n')[0]
+  console.error(
+    diagnostic
+      .replaceAll(identity.email, '[account]')
+      .replaceAll(identity.password, '[redacted]')
+  )
 }
 
 function sites() {

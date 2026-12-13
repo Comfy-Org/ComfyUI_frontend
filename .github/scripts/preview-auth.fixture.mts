@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
+import type { ServerResponse } from 'node:http'
 import { createServer } from 'node:http'
 import { chromium } from '@playwright/test'
 
@@ -26,28 +27,40 @@ const member = `
 
 const events: string[] = []
 let revoked = false
+function sessionStatus(cookie: string | undefined) {
+  if (cookie !== '__Host-comfy_session=fixture') return 'no_session'
+  return revoked ? 'session_revoked' : 'authenticated'
+}
+
 const server = createServer((req, res) => {
-  const cookie = req.headers.cookie === '__Host-comfy_session=fixture'
+  const status = sessionStatus(req.headers.cookie)
   if (req.url !== '/api/auth/session') {
     res.writeHead(200, {
       'Content-Type': 'text/html',
       'x-frontend-version': process.env.HEAD_SHA
     })
-    res.end(cookie && !revoked ? member : guest)
+    res.end(status === 'authenticated' ? member : guest)
     return
   }
-  if (req.method === 'POST') {
+  session(req.method, status, res)
+})
+
+function session(
+  method: string | undefined,
+  status: ReturnType<typeof sessionStatus>,
+  res: ServerResponse
+) {
+  if (method === 'POST') {
     events.push('create')
     res.setHeader(
       'Set-Cookie',
       '__Host-comfy_session=fixture; Secure; HttpOnly; Path=/'
     )
     res.end('{}')
-  } else if (!cookie || revoked) {
-    const code = cookie ? 'session_revoked' : 'no_session'
-    events.push(code)
-    res.writeHead(401).end(JSON.stringify({ code }))
-  } else if (req.method === 'DELETE') {
+  } else if (status !== 'authenticated') {
+    events.push(status)
+    res.writeHead(401).end(JSON.stringify({ code: status }))
+  } else if (method === 'DELETE') {
     events.push('logout')
     revoked = true
     res.end('{}')
@@ -55,7 +68,7 @@ const server = createServer((req, res) => {
     events.push('authenticated')
     res.end(JSON.stringify({ user: { email: identity.email } }))
   }
-})
+}
 
 server.listen(0, '127.0.0.1')
 try {
