@@ -369,6 +369,22 @@ describe('useModelStore', () => {
     })
   })
 
+  describe('unreadable folder list', () => {
+    it('keeps the committed folders when a reload cannot read the list', async () => {
+      enableMocks()
+      store = useModelStore()
+      await store.loadModelFolders()
+
+      vi.mocked(api.getModelFolders).mockResolvedValueOnce(undefined)
+
+      await expect(store.loadModelFolders()).resolves.toBe(false)
+      expect(store.modelFolders.map((f) => f.directory)).toEqual([
+        'checkpoints',
+        'vae'
+      ])
+    })
+  })
+
   describe('concurrent folder loads', () => {
     it('does not let a stale folder response overwrite a fresher one', async () => {
       enableMocks()

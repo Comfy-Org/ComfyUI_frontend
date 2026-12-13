@@ -349,12 +349,13 @@ export const useModelStore = defineStore('models', () => {
    * only the per-folder contents differ between the asset API and legacy paths.
    * Concurrent loads (manual refresh racing the scan-complete reload) commit
    * only the newest request, so returns null when superseded — a slow stale
-   * response cannot overwrite a fresher folder structure.
+   * response cannot overwrite a fresher folder structure. Also returns null
+   * when the folder list could not be read, keeping the committed structure.
    */
   async function prepareModelFolders(): Promise<PreparedModelFolders | null> {
     const requestId = ++modelFoldersRequestId
     const resData = await api.getModelFolders()
-    if (requestId !== modelFoldersRequestId) return null
+    if (requestId !== modelFoldersRequestId || !resData) return null
     const getModelsFunc = createGetModelsFunc()
     const folders = reactive<Record<string, ModelFolder>>({})
     for (const folder of resData) {
@@ -384,7 +385,10 @@ export const useModelStore = defineStore('models', () => {
     committedSource = source
   }
 
-  /** Loads the model folder structure from the server; false when superseded. */
+  /**
+   * Loads the model folder structure from the server; false when superseded
+   * or when the folder list could not be read.
+   */
   async function loadModelFolders(): Promise<boolean> {
     const prepared = await prepareModelFolders()
     if (!prepared) return false
