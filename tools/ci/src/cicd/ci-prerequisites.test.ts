@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 import { parse, parseAllDocuments } from 'yaml'
@@ -634,7 +634,11 @@ it.for([
     'src/platform/account/components/CurrentUserPopoverLegacy.vue',
     'src/platform/account/components/CurrentUserPopoverWorkspace.vue',
     'src/platform/account/components/ProfileMenuWorkspace.vue'
-  ].map((file) => ({ name: `covers ${file}`, files: [file], expected: true })),
+  ].map((file) => ({
+    name: `covers ${basename(file)}`,
+    files: [file],
+    expected: true
+  })),
   { name: 'covers Cloud routing', files: ['src/router.ts'], expected: true },
   {
     name: 'covers preview runner',
