@@ -42,8 +42,10 @@ synchronously whether recovery is certain.
   removed only after IndexedDB committed the payload, so each draft is always
   in at least one durable store; a key whose value changed while migrating
   (an older tab wrote it) is kept for the next load. If the first migration
-  fails (no v3 index yet), nothing is removed and the session uses the v2
-  localStorage layout. A later failure keeps the legacy keys and serves their
+  fails (no v3 index yet), nothing is removed, the v3 index and payloads it
+  staged are undone (only where no other tab changed them since), and the
+  session uses the v2 localStorage layout, so a draft deleted in that session
+  does not come back on the next load. A later failure keeps the legacy keys and serves their
   content from the mirror.
 - IndexedDB writes are compare-and-set in one transaction: a put keeps the
   stored record when it is newer (`updatedAt`), and a delete carries the
@@ -53,14 +55,22 @@ synchronously whether recovery is certain.
   `BroadcastChannel`. A tab applies a put unless it knows a newer copy or a
   delete of that version, and a delete only to that version or older.
   Messages that arrive while hydrating are replayed after the snapshot under
-  the same rules; a sign-out clear drops the ones buffered before it.
+  the same rules; a sign-out clear drops the ones buffered before it. A
+  received clear drops only copies at or older than its time; newer ones are
+  kept and written again (the sender's IndexedDB clear may have removed them).
+- A save whose index write fails rolls its payload back in one compare-and-set:
+  the previous version is restored only while the failed version is still the
+  stored one, and the failed version is refused if it arrives later.
 - In IndexedDB mode the mirror is not an authoritative snapshot of other tabs'
   writes, so reads never prune: an index entry whose payload has not arrived,
   or a payload whose entry has not been written, is kept. Hydration removes
-  both kinds of orphan once they are older than one hour.
+  both kinds of orphan once they are older than one hour; an index entry is removed only
+  after IndexedDB confirms its payload is absent and no rescue copy exists,
+  since another tab may have just recovered it.
 - A write IndexedDB has not committed yet, or one it refused, stays this tab's
   obligation until its own write settles (another tab's broadcast does not
-  prove durability). It is copied to a per-tab localStorage rescue key
+  prove durability). Another tab's put stays rescue-eligible here too until
+  that tab broadcasts that its write settled. The newest of these is copied to a per-tab localStorage rescue key
   (`Comfy.Workflow.Draft.v3:<tab>|<id>`, one writer per key) on page hide, at
   the unload checkpoint and on failure. The next hydration moves the newest
   copy back; if that write fails, the newest copy is served and kept. If a
