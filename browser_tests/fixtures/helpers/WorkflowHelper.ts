@@ -26,6 +26,7 @@ import type { ConfirmDialog } from '@e2e/fixtures/components/ConfirmDialog'
 import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
 import type { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
 import { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
+import type { PersistedDraftPayload } from '@e2e/fixtures/helpers/draftStorage'
 import {
   clearPersistedDraftStorage,
   readPersistedDraftPayloads
@@ -90,6 +91,23 @@ function workflowWithOverrides(
   }
 }
 
+function toPayload({ payload }: PersistedDraftPayload): unknown {
+  return payload
+}
+
+function parseDraftWorkflow(payload: unknown): ComfyWorkflowJSON {
+  if (
+    typeof payload !== 'object' ||
+    payload === null ||
+    !('data' in payload) ||
+    typeof payload.data !== 'string'
+  ) {
+    throw new Error('Draft payload has no workflow JSON')
+  }
+  const workflow: unknown = JSON.parse(payload.data)
+  return zComfyWorkflow.or(zComfyWorkflow1).parse(workflow)
+}
+
 export class WorkflowHelper {
   constructor(private readonly comfyPage: ComfyPageHost) {}
 
@@ -148,29 +166,16 @@ export class WorkflowHelper {
       .toBeGreaterThan(0)
   }
 
-  /** Raw draft payloads from IndexedDB and localStorage. */
   async readDraftPayloads(): Promise<unknown[]> {
     const drafts = await readPersistedDraftPayloads(this.comfyPage.page)
-    return drafts.map(({ payload }) => payload)
+    return drafts.map(toPayload)
   }
 
   async getDraftWorkflows(): Promise<ComfyWorkflowJSON[]> {
     const payloads = await this.readDraftPayloads()
-    return payloads.map((payload) => {
-      if (
-        typeof payload !== 'object' ||
-        payload === null ||
-        !('data' in payload) ||
-        typeof payload.data !== 'string'
-      ) {
-        throw new Error('Draft payload has no workflow JSON')
-      }
-      const workflow: unknown = JSON.parse(payload.data)
-      return zComfyWorkflow.or(zComfyWorkflow1).parse(workflow)
-    })
+    return payloads.map(parseDraftWorkflow)
   }
 
-  /** Waits for draft index recency, not payload content freshness. */
   async waitForDraftIndexUpdatedSince(updatedSince: number) {
     await this.comfyPage.page.waitForFunction((indexUpdatedSince) => {
       for (let i = 0; i < window.localStorage.length; i++) {

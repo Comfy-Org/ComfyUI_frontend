@@ -6,6 +6,8 @@ import {
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
 import { readPersistedDraftPayloads } from '@e2e/fixtures/helpers/draftStorage'
+import type { DraftEntryMeta } from '@/platform/workflow/persistence/base/draftTypes'
+import { isDraftIndexV2 } from '@/platform/workflow/persistence/base/draftTypes'
 import type { WorkspaceStore } from '@e2e/types/globals'
 
 /**
@@ -22,14 +24,14 @@ const WORKFLOW_PATH = 'workflows/default.json'
 interface DraftCopy {
   indexKey: string
   draftKey: string
-  entry: Record<string, unknown>
+  entry: DraftEntryMeta
   payloadKey: string
   payload: string
 }
 
 async function readDraft(page: Page): Promise<DraftCopy | null> {
   const payloads = await readPersistedDraftPayloads(page)
-  const indexes = await page.evaluate(() =>
+  const storedIndexes = await page.evaluate(() =>
     Object.keys(localStorage)
       .filter(
         (key) =>
@@ -38,12 +40,12 @@ async function readDraft(page: Page): Promise<DraftCopy | null> {
       )
       .map((key) => ({
         workspace: key.slice('Comfy.Workflow.DraftIndex.vN:'.length),
-        index: JSON.parse(localStorage.getItem(key)!) as {
-          entries: Record<string, Record<string, unknown>>
-        }
+        raw: localStorage.getItem(key) ?? ''
       }))
   )
-  for (const { workspace, index } of indexes) {
+  for (const { workspace, raw } of storedIndexes) {
+    const index: unknown = JSON.parse(raw)
+    if (!isDraftIndexV2(index)) continue
     for (const [draftKey, entry] of Object.entries(index.entries)) {
       if (entry.path !== WORKFLOW_PATH) continue
       const stored = payloads.find(

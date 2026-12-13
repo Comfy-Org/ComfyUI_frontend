@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test'
 
 export interface PersistedDraftPayload {
-  /** `${scope}:${draftKey}`, the same id for every storage location. */
   id: string
   payload: unknown
 }
@@ -34,8 +33,9 @@ function runDraftStorageAction(
       if (!prefix) continue
       const rawPayload = localStorage.getItem(key)
       if (rawPayload === null) continue
+      const rest = key.slice(prefix.length)
       drafts.push({
-        id: key.slice(prefix.length),
+        id: rest.includes('|') ? rest.slice(rest.indexOf('|') + 1) : rest,
         payload: JSON.parse(rawPayload)
       })
     }
@@ -61,7 +61,17 @@ function runDraftStorageAction(
           request.onerror = () => reject(request.error)
         })
       if (action === 'clear') {
-        await read(store.clear())
+        const completed = new Promise<void>((resolve, reject) => {
+          transaction.oncomplete = () => resolve()
+          transaction.onerror = () => reject(transaction.error)
+          transaction.onabort = () =>
+            reject(
+              transaction.error ??
+                new DOMException('Transaction aborted', 'AbortError')
+            )
+        })
+        store.clear()
+        await completed
         return drafts
       }
       const [keys, values] = await Promise.all([
@@ -78,18 +88,12 @@ function runDraftStorageAction(
   }, action)
 }
 
-/**
- * Every persisted workflow draft payload, from IndexedDB and localStorage
- * (fallback layout, rescue copies, not-yet-migrated drafts). Never creates the
- * IndexedDB database.
- */
 export function readPersistedDraftPayloads(
   page: Pick<Page, 'evaluate'>
 ): Promise<PersistedDraftPayload[]> {
   return runDraftStorageAction(page, 'read')
 }
 
-/** Removes every persisted workflow draft payload and draft index. */
 export async function clearPersistedDraftStorage(
   page: Pick<Page, 'evaluate'>
 ): Promise<void> {

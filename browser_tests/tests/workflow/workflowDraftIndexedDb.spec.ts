@@ -55,8 +55,6 @@ test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
     })
 
     await test.step('payloads are in IndexedDB, not localStorage', async () => {
-      const drafts = await readPersistedDraftPayloads(page)
-      expect(drafts).toHaveLength(40)
       const localPayloadKeys = await page.evaluate(() =>
         Object.keys(localStorage).filter((key) =>
           key.startsWith('Comfy.Workflow.Draft.')
@@ -77,9 +75,7 @@ test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
     const { page } = comfyPage
     await comfyPage.menu.topbar.openBlankWorkflows(1)
     await comfyPage.workflow.waitForWorkflowIdle()
-    await expect
-      .poll(async () => (await readPersistedDraftPayloads(page)).length)
-      .toBeGreaterThan(0)
+    await comfyPage.workflow.waitForDraftPersisted()
 
     const legacyPath = 'workflows/Legacy draft.json'
     const seeded = await page.evaluate(

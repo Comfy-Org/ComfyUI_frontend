@@ -4,11 +4,6 @@ import type { DraftPayloadV2 } from '@/platform/workflow/persistence/base/draftT
 
 import type { WorkspaceStore } from '@e2e/types/globals'
 
-/**
- * Persists the active workflow as a restored draft carrying `lineage`, through
- * the app's draft store so it lands wherever drafts live (IndexedDB or
- * localStorage), then drops the store's in-memory index as a reload would.
- */
 export async function seedAgentDraftLineage(
   page: Page,
   workflowId: string,

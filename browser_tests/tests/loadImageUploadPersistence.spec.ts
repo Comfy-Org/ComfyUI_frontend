@@ -1,10 +1,3 @@
-/**
- * FE-1425: dropping an image on a Load Image node must survive a browser
- * reload without an explicit save. `Comfy.Workflow.Persist` defaults to true
- * and writes a draft on every `graphChanged`, but the upload
- * commit never nudged the change tracker — and HTML5 drag-and-drop emits no
- * mouseup for its global hook to catch — so the draft kept the previous image.
- */
 import { zUploadImageResponse } from '@comfyorg/ingest-types/zod'
 import { expect } from '@playwright/test'
 
