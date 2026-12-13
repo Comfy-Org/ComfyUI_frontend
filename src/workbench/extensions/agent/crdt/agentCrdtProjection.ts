@@ -28,6 +28,7 @@ interface BoundTarget {
   collector: DocChangeCollector
   reportedPendingNodes: Map<string, NodeChange>
   failedProjections: FailedProjection[]
+  deferred: 'none' | 'catch-up' | 'mixed'
 }
 
 interface FailedProjection {
@@ -168,7 +169,8 @@ export class AgentCrdtProjection {
       follower,
       collector: new DocChangeCollector(follower.doc),
       reportedPendingNodes: new Map(),
-      failedProjections: []
+      failedProjections: [],
+      deferred: 'none'
     })
   }
 
@@ -189,11 +191,16 @@ export class AgentCrdtProjection {
     const target = this.targets.get(update.workflowId)
     if (!target) return { applied: false, nodes: EMPTY_DELTA }
     if (!this.getGraph()) {
+      target.deferred =
+        update.catchUp === true && target.deferred !== 'mixed'
+          ? 'catch-up'
+          : 'mixed'
       const changes = target.collector.peek()
       return { applied: false, nodes: pendingNodeDelta(target, changes) }
     }
     const changes = target.collector.take()
     target.reportedPendingNodes.clear()
+    target.deferred = 'none'
     return this.apply(
       update.workflowId,
       target,
@@ -201,7 +208,8 @@ export class AgentCrdtProjection {
       {
         actor: update.actor ?? 'agent-remote',
         opIds: update.opIds?.filter((id) => id.length > 0) ?? [],
-        liveAgentTurn: isLiveAgentUpdate(update)
+        liveAgentTurn: isLiveAgentUpdate(update),
+        catchUp: update.catchUp === true
       },
       this.takeApplyMode(update.workflowId)
     )
@@ -217,11 +225,13 @@ export class AgentCrdtProjection {
     if (!target || !this.getGraph())
       return { applied: false, nodes: EMPTY_DELTA }
     target.reportedPendingNodes.clear()
+    const catchUp = target.deferred === 'catch-up'
+    target.deferred = 'none'
     return this.apply(
       workflowId,
       target,
       target.collector.take(),
-      { actor: 'agent-collected', opIds: [] },
+      { actor: 'agent-collected', opIds: [], catchUp },
       this.takeApplyMode(workflowId)
     )
   }
@@ -295,7 +305,10 @@ export class AgentCrdtProjection {
     const target = this.targets.get(workflowId)
     target?.collector.discard()
     target?.reportedPendingNodes.clear()
-    if (target) target.failedProjections.length = 0
+    if (target) {
+      target.failedProjections.length = 0
+      target.deferred = 'none'
+    }
     this.replacedLineages.add(workflowId)
     this.localWrites.delete(workflowId)
   }
@@ -314,6 +327,7 @@ export class AgentCrdtProjection {
     if (!target) return EMPTY_DELTA
     const changes = target.collector.take()
     target.reportedPendingNodes.clear()
+    target.deferred = 'none'
     this.localWrites
       .get(workflowId)
       ?.settleAgainst((nodeId, widget) =>

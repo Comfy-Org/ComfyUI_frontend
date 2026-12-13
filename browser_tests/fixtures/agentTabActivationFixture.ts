@@ -1,6 +1,8 @@
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+
 import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
@@ -41,8 +43,11 @@ class TabActivationChats {
 
   async selectChatFromHistory(title: string): Promise<void> {
     await this.refreshAfter(() => this.panel.historyButton.click())
+    const recent = this.panel.root.getByRole('region', {
+      name: enMessages.agent.historyRecent
+    })
     await this.refreshAfter(() =>
-      this.panel.root.getByRole('button', { name: title, exact: true }).click()
+      recent.getByRole('button', { name: title, exact: true }).click()
     )
   }
 

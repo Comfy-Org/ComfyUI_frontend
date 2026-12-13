@@ -6169,7 +6169,7 @@
     "maxDuration": {
       "creator": "30분",
       "founder": "30분",
-      "free": "30분",
+      "free": "10분",
       "pro": "1시간",
       "standard": "30분"
     },
