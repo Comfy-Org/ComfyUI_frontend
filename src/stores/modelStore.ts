@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { debounce } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
@@ -359,7 +360,16 @@ export const useModelStore = defineStore('models', () => {
     const resData = await api.getModelFolders()
     if (requestId !== modelFoldersRequestId) return null
     modelFoldersLoadFailed.value = !resData
-    if (!resData) return null
+    if (!resData) {
+      reportError(new Error('Model folder list could not be read'), {
+        surface: 'assets',
+        errorType: 'error_loading_model_folder_list',
+        level: 'warning',
+        sentryMode: 'once_per_page',
+        tags: { outcome: 'degraded' }
+      })
+      return null
+    }
     const getModelsFunc = createGetModelsFunc()
     const folders = reactive<Record<string, ModelFolder>>({})
     for (const folder of resData) {
