@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -574,6 +574,8 @@ it.for([
     expected: false
   },
   ...[
+    'src/views/layouts/LayoutDefault.vue',
+    'src/extensions/core/index.ts',
     'src/bootstrap.ts',
     'src/extensions/core/cloudRemoteConfig.ts',
     'src/platform/remoteConfig/refreshRemoteConfig.ts',
@@ -658,32 +660,66 @@ it.for([
   }
 )
 
-for (const [name, file, patch, required] of [
+it.for([
   [
     'version bump',
     'package.json',
-    '-  "version": "1"\n+  "version": "2"\n   "firebase": "catalog:"',
+    '"version": "1"\n"firebase": "catalog:"',
+    '"version": "2"\n"firebase": "catalog:"',
     false
   ],
-  ['Firebase catalog', 'pnpm-workspace.yaml', '+  firebase: ^11.6.1', true],
-  ['unrelated lock change', 'pnpm-lock.yaml', '+  prettier@4.0.0:', false],
+  ['Firebase catalog', 'pnpm-workspace.yaml', '', 'firebase: ^11.6.1', true],
+  ['unrelated lock change', 'pnpm-lock.yaml', '', 'prettier@4.0.0:', false],
   [
     'removed auth dependency',
     'package.json',
-    '-  "@comfyorg/account-core": "1.0"',
+    '"@comfyorg/account-core": "1.0"',
+    '',
     true
   ]
-] as const) {
-  it(`checks auth dependencies for ${name}`, () => {
-    const run = spawnSync(
-      'bash',
-      ['.github/scripts/preview-auth-scope.sh', '--api'],
-      {
-        input: file + '\0' + patch + '\0',
-        encoding: 'utf8'
+] as const)(
+  'checks auth dependencies for %s',
+  ([, file, before, after, required]) => {
+    const cwd = mkdtempSync(join(tmpdir(), 'preview-auth-'))
+    const env = {
+      PATH: process.env.PATH,
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_GLOBAL: '/dev/null'
+    }
+    const git = (...args: string[]) => execFileSync('git', args, { cwd, env })
+    try {
+      git('init', '-q')
+      git('config', 'user.name', 'CI')
+      git('config', 'user.email', 'ci@example.com')
+      for (const contents of [before, after]) {
+        writeFileSync(join(cwd, file), contents)
+        git('add', file)
+        git('commit', '-qm', 'update fixture')
       }
-    )
-    expect(run.status).toBe(0)
-    expect(run.stdout.trim()).toBe(String(required))
-  })
-}
+      const result = execFileSync(
+        'bash',
+        [
+          join(process.cwd(), '.github/scripts/preview-auth-scope.sh'),
+          'HEAD^1',
+          'HEAD'
+        ],
+        {
+          cwd,
+          env,
+          input: git(
+            'diff',
+            '--no-renames',
+            '--name-only',
+            '-z',
+            'HEAD^1',
+            'HEAD'
+          ),
+          encoding: 'utf8'
+        }
+      )
+      expect(result.trim()).toBe(String(required))
+    } finally {
+      rmSync(cwd, { recursive: true, force: true })
+    }
+  }
+)
