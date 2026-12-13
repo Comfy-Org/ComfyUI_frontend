@@ -16,19 +16,18 @@ test.describe(
 
       await test.step('target a blank tab revisited with the Agent open', async () => {
         await agentPanel.open()
-        await agentPanel.selectWorkflow()
         await topbar.newWorkflowButton.click()
         await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow (2)')
         await topbar.getTab(0).click()
         await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow')
         await topbar.getTab(1).click()
         await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow (2)')
-        await agentPanel.selectWorkflow('Unsaved Workflow (2)')
 
         await expect(agentPanel.composer).toBeEmpty()
       })
 
       await test.step('add a node through canvas search', async () => {
+        await comfyPage.newTabStart.dismiss()
         await comfyPage.searchBoxV2.addNodeAndGetId('KSampler', {
           position: { x: 400, y: 300 }
         })

@@ -1,10 +1,14 @@
 import { getActivePinia } from 'pinia'
 import { render, screen, within } from '@testing-library/vue'
-import { computed, nextTick } from 'vue'
+import userEvent from '@testing-library/user-event'
+import { computed, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import * as distributionModule from '@/platform/distribution/types'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
@@ -18,6 +22,10 @@ import { useAppModeStore } from '@/stores/appModeStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { app } from '@/scripts/app'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 
 const overlayMock = vi.hoisted(() => ({
   overlayMessage: 'KSampler is missing a required input: model',
@@ -25,6 +33,17 @@ const overlayMock = vi.hoisted(() => ({
 }))
 
 const distributionMock = vi.hoisted(() => ({ isCloud: true }))
+
+const guestMock = vi.hoisted(() => ({ blocked: false, asked: 0 }))
+
+vi.mock(import('@/platform/cloud/signedOutPreview/signUpGate'), () => ({
+  blockForSignUp: () => {
+    guestMock.asked += 1
+    return guestMock.blocked
+  }
+}))
+
+vi.mock(import('@/scripts/app'))
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
@@ -112,13 +131,15 @@ function renderControls({
   missingResource,
   canRunWorkflows = true,
   showsSubscribeToRunPrompt = false,
-  mobile = false
+  mobile = false,
+  realWidgets = false
 }: {
   hasError?: boolean
   missingResource?: MissingResource
   canRunWorkflows?: boolean
   showsSubscribeToRunPrompt?: boolean
   mobile?: boolean
+  realWidgets?: boolean
 } = {}) {
   const billing = useBillingContext()
   billing.canRunWorkflows = computed(() => canRunWorkflows)
@@ -141,22 +162,27 @@ function renderControls({
 
   const toastTarget = document.createElement('div')
 
-  return render(LinearControls, {
-    props: { mobile, toastTo: toastTarget },
-    global: {
-      plugins: [pinia, i18n],
-      stubs: {
-        AppModeWidgetList: true,
-        Loader: true,
-        PartnerNodesList: true,
-        ScrubableNumberInput: true,
-        FreeTierQuota: true,
-        SubscribeToRunButton: {
-          template: '<button data-testid="subscribe-to-run-button" />'
+  return render(
+    () =>
+      h(TooltipProvider, { delayDuration: 0 }, () =>
+        h(LinearControls, { mobile, toastTo: toastTarget })
+      ),
+    {
+      global: {
+        plugins: [pinia, i18n],
+        stubs: {
+          AppModeWidgetList: !realWidgets,
+          Loader: true,
+          PartnerNodesList: true,
+          ScrubableNumberInput: true,
+          FreeTierQuota: true,
+          SubscribeToRunButton: {
+            template: '<button data-testid="subscribe-to-run-button" />'
+          }
         }
       }
     }
-  })
+  )
 }
 
 function getRunButtonIcon() {
@@ -182,6 +208,39 @@ describe('LinearControls', () => {
     useTemplateInputDownloadStore().clear()
     overlayMock.overlayMessage = 'KSampler is missing a required input: model'
     overlayMock.overlayTitle = 'Required input missing'
+    guestMock.blocked = false
+    guestMock.asked = 0
+  })
+
+  it('asks a signed-out guest to sign up instead of queueing a run', async () => {
+    guestMock.blocked = true
+    const execute = vi.spyOn(useCommandStore(), 'execute')
+    const user = userEvent.setup()
+
+    renderControls()
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+
+    expect(guestMock.asked).toBe(1)
+    expect(execute).not.toHaveBeenCalled()
+  })
+
+  it('shows a selected widget value on hover inside the App controls', async () => {
+    useSettingStore().settingValues['Comfy.EnableTooltips'] = true
+    const node = new LGraphNode('Prompt', 'TestNode')
+    app.rootGraph.add(node)
+    const value = 'A detailed prompt shown by the App widget tooltip'
+    node.addWidget('text', 'prompt', value, 'prompt')
+    useCanvasStore().canvas = app.canvas
+    useCanvasStore().linearMode = true
+    useAppModeStore().selectedInputs = [
+      [widgetId(app.rootGraph.id, node.id, 'prompt'), 'prompt']
+    ]
+    const user = userEvent.setup()
+
+    renderControls({ realWidgets: true })
+    await user.hover(await screen.findByRole('textbox', { name: 'prompt' }))
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(value)
   })
 
   it('shows an indeterminate bar when a download reports no progress', () => {

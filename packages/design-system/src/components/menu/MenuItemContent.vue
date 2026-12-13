@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import Badge from '@comfyorg/design-system/badge/Badge'
+import Badge from '@comfyorg/design-system/badge/Badge.vue'
 import { cn } from '@comfyorg/tailwind-utils'
 import { toValue } from 'vue'
 
-import OverlayIcon from '@comfyorg/design-system/common/OverlayIcon'
-import Switch from '@comfyorg/design-system/switch/Switch'
+import OverlayIcon from '@comfyorg/design-system/common/OverlayIcon.vue'
+import Switch from '@comfyorg/design-system/switch/Switch.vue'
 
 import type { MenuItem } from './types'
 
@@ -15,7 +15,13 @@ const { hasSubmenu, item } = defineProps<{
 </script>
 
 <template>
-  <OverlayIcon v-if="item.overlayIcon" v-bind="item.overlayIcon" />
+  <span
+    v-if="item.swatch"
+    data-part="menu-item-swatch"
+    class="size-5 shrink-0 rounded-full border"
+    :style="{ backgroundColor: item.swatch }"
+  />
+  <OverlayIcon v-else-if="item.overlayIcon" v-bind="item.overlayIcon" />
   <i v-else-if="item.icon" :class="item.icon" />
   <span class="min-w-0 flex-1">
     <span class="block truncate">{{ toValue(item.label) }}</span>
@@ -37,6 +43,7 @@ const { hasSubmenu, item } = defineProps<{
   <i
     v-if="hasSubmenu"
     data-testid="menu-item-submenu-indicator"
+    data-part="menu-submenu-indicator"
     class="ml-auto icon-[lucide--chevron-right]"
   />
   <Switch
@@ -56,6 +63,7 @@ const { hasSubmenu, item } = defineProps<{
   />
   <span
     v-if="!hasSubmenu && toValue(item.shortcut)"
+    data-part="menu-shortcut"
     class="ml-auto rounded-sm border bg-secondary p-1 text-xs text-nowrap text-muted-foreground"
   >
     {{ toValue(item.shortcut) }}

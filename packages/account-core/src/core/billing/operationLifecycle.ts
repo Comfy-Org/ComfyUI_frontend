@@ -59,6 +59,7 @@ import type {
 } from './operationState'
 import {
   BillingOpStatusSchema,
+  isAutoTopUpActivating,
   isGrantLanding,
   isTerminal,
   reduceBillingOperation,
@@ -77,7 +78,11 @@ import type { BillingStatusData, BillingStatusReader } from './status'
 
 /** Settled, but a later read may still change what the operation reports. */
 function isStillSettling(state: BillingOperationState): boolean {
-  return state.phase === 'reconciliation_needed' || isGrantLanding(state)
+  return (
+    state.phase === 'reconciliation_needed' ||
+    isGrantLanding(state) ||
+    isAutoTopUpActivating(state)
+  )
 }
 
 export function operationRoute(operationId: string): string {
@@ -178,6 +183,12 @@ export interface BillingRecoverOptions {
    * `retainSettledPointer` keeps one.
    */
   readonly includeSettled?: boolean
+  readonly preferWorkspacePending?: boolean
+  readonly signal?: AbortSignal
+  readonly operation?: {
+    readonly id: string
+    readonly kind: BillingOperationKind
+  }
 }
 
 export interface BillingOperationLifecycle {
@@ -330,6 +341,12 @@ function continuationOf(issued: {
   }
 }
 
+interface NamedRecovery {
+  readonly id: string
+  readonly kind: BillingOperationKind
+  readonly commandsAtStart: number
+}
+
 function pendingFromStatus(
   status: BillingStatusData
 ): ServerPendingOperation | undefined {
@@ -437,6 +454,7 @@ export function createBillingOperationLifecycle(
 
   const operations = new Map<string, OperationRecord>()
   const inFlightCommands = new Map<BillingOperationKind, InFlightCommand>()
+  let commandsBegun = 0
   const listeners = new Set<(state: BillingOperationState) => void>()
   const lifetime = { disposed: false }
 
@@ -597,10 +615,10 @@ export function createBillingOperationLifecycle(
     })
   }
 
-  function readOperation(operationId: string) {
+  function readOperation(operationId: string, signal?: AbortSignal) {
     return readValidatedBillingResponse(
       transport,
-      { method: 'GET', route: operationRoute(operationId) },
+      { method: 'GET', route: operationRoute(operationId), signal },
       (body) => BillingOpStatusSchema.safeParse(body)
     )
   }
@@ -684,6 +702,13 @@ export function createBillingOperationLifecycle(
       existing.state.phase !== 'superseded' &&
       !(includeSettled && isStillSettling(existing.state))
     ) {
+      const status = input.initialStatus
+      if (
+        existing.state.phase === 'pending' &&
+        status?.id === input.id &&
+        status.status !== 'pending'
+      )
+        dispatch(existing, { type: 'status_polled', status })
       return existing
     }
 
@@ -894,6 +919,7 @@ export function createBillingOperationLifecycle(
     if (lifetime.disposed) return Promise.resolve(SUPERSEDED)
     const context = scopeTracker.capture()
     if (context === undefined) return Promise.resolve(NOT_AUTHENTICATED)
+    commandsBegun++
 
     // Single-flight holds only within a scope: an attempt the scope change
     // already doomed to SUPERSEDED must not stand in for this caller's.
@@ -970,10 +996,11 @@ export function createBillingOperationLifecycle(
   async function probePointer(
     pointer: BillingOperationPointer,
     context: BillingScopeContext,
-    includeSettled: boolean
+    includeSettled: boolean,
+    signal?: AbortSignal
   ): Promise<BillingResult<BillingOperationState | undefined>> {
-    const probe = await readOperation(pointer.operationId)
-    if (!isLive(context)) return SUPERSEDED
+    const probe = await readOperation(pointer.operationId, signal)
+    if (signal?.aborted || !isLive(context)) return SUPERSEDED
     if (probe.status === 'error') {
       if (probe.code !== 'NOT_FOUND') return probe
       pointers.clear(context.scope, pointer.operationId)
@@ -997,34 +1024,152 @@ export function createBillingOperationLifecycle(
       : undefined
   }
 
+  async function recoverNamed(
+    named: NamedRecovery,
+    rail: BillingStatusData['billing_rail'],
+    pointer: BillingOperationPointer | undefined,
+    context: BillingScopeContext,
+    includeSettled: boolean,
+    pending: ServerPendingOperation | undefined,
+    signal?: AbortSignal
+  ): Promise<BillingResult<BillingOperationState | undefined>> {
+    const before = operations.get(named.id)?.state
+    const read = await readOperation(named.id, signal)
+    if (
+      signal?.aborted ||
+      !isLive(context) ||
+      commandsBegun !== named.commandsAtStart
+    )
+      return SUPERSEDED
+    if (read.status === 'error') {
+      if (
+        pending?.id === named.id &&
+        pending.kind === named.kind &&
+        (read.code === 'NOT_FOUND' || read.code === 'REQUEST_FAILED')
+      )
+        return resumeServerPending(
+          pending,
+          rail,
+          pointer,
+          context,
+          includeSettled
+        )
+      return read.code === 'NOT_FOUND'
+        ? { status: 'ok', value: undefined }
+        : read
+    }
+    const served = continuationOf({
+      actionUrl: read.value.data.action_url,
+      clientSecret: read.value.data.payment_intent_client_secret
+    })
+    const known = pointer?.operationId === named.id ? pointer : undefined
+    const record = adopt(
+      {
+        id: named.id,
+        kind: named.kind,
+        context,
+        ...served,
+        initialStatus: read.value.data,
+        ...(known === undefined
+          ? {
+              presentation: routeFor(rail, served),
+              attemptStartedAt: now(),
+              resumed: true,
+              awaitedHere: false
+            }
+          : resumedFrom(known))
+      },
+      includeSettled
+    )
+    if (before?.phase === 'pending' && record.state === before) {
+      dispatch(record, { type: 'status_polled', status: read.value.data })
+    }
+    return { status: 'ok', value: record.state }
+  }
+
   async function recover({
-    includeSettled = false
+    includeSettled = false,
+    preferWorkspacePending = false,
+    operation,
+    signal
   }: BillingRecoverOptions = {}): Promise<
     BillingResult<BillingOperationState | undefined>
   > {
-    if (lifetime.disposed) return SUPERSEDED
+    if (lifetime.disposed || signal?.aborted) return SUPERSEDED
     const context = scopeTracker.capture()
     if (context === undefined) return NOT_AUTHENTICATED
+    const named =
+      operation === undefined
+        ? undefined
+        : { ...operation, commandsAtStart: commandsBegun }
 
-    const status = await statusReader.read()
-    if (!isLive(context)) return SUPERSEDED
+    const status = await statusReader.read(
+      signal === undefined ? undefined : { signal }
+    )
+    if (
+      signal?.aborted ||
+      !isLive(context) ||
+      (named && commandsBegun !== named.commandsAtStart)
+    )
+      return SUPERSEDED
     const pointer = readPointer(context.scope, includeSettled)
     if (status.status === 'error') {
       return recoverFromPointer(status, pointer, context, includeSettled)
     }
 
-    const pending = pendingFromStatus(status.value.status)
-    if (pending !== undefined) {
-      return resumeServerPending(
-        pending,
-        status.value.status.billing_rail,
+    return recoverServed(
+      status.value.status,
+      named,
+      pointer,
+      context,
+      includeSettled,
+      preferWorkspacePending,
+      signal
+    )
+  }
+
+  function recoverServed(
+    status: BillingStatusData,
+    operation: NamedRecovery | undefined,
+    pointer: BillingOperationPointer | undefined,
+    context: BillingScopeContext,
+    includeSettled: boolean,
+    preferWorkspacePending: boolean,
+    signal?: AbortSignal
+  ): Promise<BillingResult<BillingOperationState | undefined>> {
+    const pending = pendingFromStatus(status)
+    if (
+      operation !== undefined &&
+      !(
+        preferWorkspacePending &&
+        pending?.kind === operation.kind &&
+        pending.id !== operation.id
+      )
+    ) {
+      return recoverNamed(
+        operation,
+        status.billing_rail,
         pointer,
         context,
-        includeSettled
+        includeSettled,
+        pending,
+        signal
       )
     }
-    if (pointer === undefined) return { status: 'ok', value: undefined }
-    return probePointer(pointer, context, includeSettled)
+    if (pending !== undefined) {
+      return Promise.resolve(
+        resumeServerPending(
+          pending,
+          status.billing_rail,
+          pointer,
+          context,
+          includeSettled
+        )
+      )
+    }
+    if (pointer === undefined)
+      return Promise.resolve({ status: 'ok', value: undefined })
+    return probePointer(pointer, context, includeSettled, signal)
   }
 
   function wake() {

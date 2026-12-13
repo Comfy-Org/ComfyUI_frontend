@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { downloadBlob } from './downloadBlob'
 import { ModelExporter } from './ModelExporter'
+import { withFullResolutionTextures } from './previewTextures'
 
 const { gltfParseMock, objParseMock, stlParseMock, fbxParseAsyncMock } =
   vi.hoisted(() => ({
@@ -16,6 +17,8 @@ const { gltfParseMock, objParseMock, stlParseMock, fbxParseAsyncMock } =
 vi.mock(import('./downloadBlob'), () => ({
   downloadBlob: vi.fn()
 }))
+
+vi.mock(import('./previewTextures'), { spy: true })
 
 vi.mock(import('three/examples/jsm/exporters/GLTFExporter'), () => ({
   GLTFExporter: fromAny(
@@ -281,6 +284,53 @@ describe('ModelExporter', () => {
     })
   })
 
+  describe('texture resolution', () => {
+    it.for([
+      {
+        format: 'glb',
+        run: (model: THREE.Object3D) => ModelExporter.exportGLB(model)
+      },
+      {
+        format: 'fbx',
+        run: (model: THREE.Object3D) => ModelExporter.exportFBX(model)
+      }
+    ])(
+      'serializes a converted $format with full resolution textures',
+      async ({ run }) => {
+        gltfParseMock.mockImplementation(
+          (_model: unknown, onDone: (gltf: ArrayBuffer) => void) =>
+            onDone(new ArrayBuffer(8))
+        )
+        fbxParseAsyncMock.mockResolvedValue(new Uint8Array([1]))
+        vi.mocked(withFullResolutionTextures).mockClear()
+        const model = new THREE.Object3D()
+
+        const promise = run(model)
+        await vi.runAllTimersAsync()
+        await promise
+
+        expect(withFullResolutionTextures).toHaveBeenCalledWith(
+          model,
+          expect.any(Function)
+        )
+      }
+    )
+
+    it('downloads a matching source file without decoding textures', async () => {
+      vi.mocked(fetch).mockImplementation(async () => new Response('x'))
+      vi.mocked(withFullResolutionTextures).mockClear()
+
+      await ModelExporter.exportGLB(
+        new THREE.Object3D(),
+        'out.glb',
+        'http://example.com/api/view?filename=src.glb'
+      )
+
+      expect(withFullResolutionTextures).not.toHaveBeenCalled()
+      vi.unstubAllGlobals()
+    })
+  })
+
   describe('exportDirect', () => {
     it('downloads the original source file unchanged', async () => {
       const blob = new Blob(['x'])
@@ -301,6 +351,28 @@ describe('ModelExporter', () => {
         ModelExporter.exportDirect(null, 'out.spz', 'spz')
       ).rejects.toThrow('No source file available to export as spz')
       expect(downloadBlob).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('fbxUnitScaleFor', () => {
+    it.for([
+      { source: 'model.glb', scale: 100 },
+      { source: 'model.gltf', scale: 100 },
+      { source: 'model.obj', scale: 100 },
+      { source: 'model.stl', scale: 100 },
+      { source: 'rigged.fbx', scale: 1 },
+      { source: 'RIGGED.FBX', scale: 1 }
+    ])('$source exports at unitScale $scale', ({ source, scale }) => {
+      expect(
+        ModelExporter.fbxUnitScaleFor(
+          `http://example.com/api/view?filename=${source}`
+        )
+      ).toBe(scale)
+    })
+
+    it('falls back to metres without a source URL', () => {
+      expect(ModelExporter.fbxUnitScaleFor(null)).toBe(100)
+      expect(ModelExporter.fbxUnitScaleFor()).toBe(100)
     })
   })
 
@@ -330,6 +402,41 @@ describe('ModelExporter', () => {
 
       expect(fbxParseAsyncMock).toHaveBeenCalled()
       expect(downloadBlob).toHaveBeenCalledWith('out.fbx', expect.any(Blob))
+    })
+
+    it.for([
+      { source: 'model.glb' },
+      { source: 'model.obj' },
+      { source: 'model.stl' },
+      { source: 'model.unknown' }
+    ])('scales $source to FBX centimetres', async ({ source }) => {
+      fbxParseAsyncMock.mockResolvedValue(new Uint8Array([1]))
+
+      const promise = ModelExporter.exportFBX(
+        new THREE.Object3D(),
+        'out.fbx',
+        `http://example.com/api/view?filename=${source}`
+      )
+      await vi.runAllTimersAsync()
+      await promise
+
+      expect(fbxParseAsyncMock).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ unitScale: 100 })
+      )
+    })
+
+    it('assumes metres when the source format is unknown', async () => {
+      fbxParseAsyncMock.mockResolvedValue(new Uint8Array([1]))
+
+      const promise = ModelExporter.exportFBX(new THREE.Object3D(), 'out.fbx')
+      await vi.runAllTimersAsync()
+      await promise
+
+      expect(fbxParseAsyncMock).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ unitScale: 100 })
+      )
     })
 
     it('rethrows when FBXExporter throws', async () => {

@@ -1,7 +1,11 @@
 import { clamp } from 'es-toolkit/compat'
 
 import type { ISliderWidget } from '@comfyorg/graph-model/widgets'
-import { coerceNumericWidgetValue } from '@/lib/litegraph/src/utils/widget'
+import {
+  coerceNumericWidgetValue,
+  formatNumericWidgetValue
+} from '@/lib/litegraph/src/utils/numericWidget'
+import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 
 import { BaseWidget } from './BaseWidget'
 import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'
@@ -59,7 +63,13 @@ export class SliderWidget
     if (showText) {
       ctx.textAlign = 'center'
       ctx.fillStyle = this.text_color
-      const fixedValue = value.toFixed(this.options.precision ?? 3)
+      const fixedValue = formatNumericWidgetValue(
+        value,
+        this.options.precision,
+        {
+          trimZeros: litegraph().trimNumericTrailingZeros
+        }
+      )
       ctx.fillText(
         `${this.label || this.name}  ${fixedValue}`,
         width * 0.5,

@@ -167,7 +167,7 @@ const { isLoading: isSaving, execute: handleSave } = useAsyncState(
       const name = workflowName.value.trim()
       if (!name) return
       const newPath = buildWorkflowPath(workflow.directory, name)
-      await workflowService.renameWorkflow(workflow, newPath)
+      if (!(await workflowService.renameWorkflow(workflow, newPath))) return
       await workflowStore.saveWorkflow(workflow)
     } else {
       await workflowService.saveWorkflow(workflow)
@@ -207,7 +207,13 @@ async function handlePublish(): Promise<void> {
 
   isPublishing.value = true
   try {
-    await submitToComfyHub(formData.value)
+    const outcome = await submitToComfyHub(formData.value)
+    if (!outcome.ok) {
+      toast.error(t('comfyHubPublish.publishFailedTitle'), {
+        description: outcome.message
+      })
+      return
+    }
     const path = workflowStore.activeWorkflow?.path
     if (path) {
       cachePublishPrefill(path, formData.value)

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { workflowNodeTypes } from '@/platform/workspace/composables/useDeploymentCompatibility'
 import { openWorkflowForCheck } from '@/platform/workspace/openWorkflowForCheck'
-import { sanitizeNodeName } from '@/scripts/app'
 
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -17,9 +16,6 @@ vi.mock(
 
 describe(openWorkflowForCheck, () => {
   beforeEach(() => {
-    vi.mocked(sanitizeNodeName).mockImplementation((name) =>
-      name.replace(/[&<>"'`=]/g, '')
-    )
     vi.mocked(useFeatureFlags().flags).deploymentCompatibilityMarksEnabled =
       true
   })

@@ -71,6 +71,12 @@ export const useLitegraphSettings = () => {
     )
   })
 
+  watchEffect(() => {
+    LiteGraph.prefer_link_reroutes = settingStore.get(
+      'LiteGraph.Reroute.PreferLinkReroutes'
+    )
+  })
+
   watch(
     [() => settingStore.get('Comfy.LinkRenderMode'), () => canvasStore.canvas],
     ([linkRenderMode, canvas]) => {
@@ -187,6 +193,11 @@ export const useLitegraphSettings = () => {
   watchEffect(() => {
     LiteGraph.saveViewportWithGraph = settingStore.get(
       'Comfy.EnableWorkflowViewRestore'
+    )
+  })
+  watchEffect(() => {
+    LiteGraph.trimNumericTrailingZeros = settingStore.get(
+      'Comfy.TrimFloatTrailingZeros'
     )
   })
   watchEffect(() => {

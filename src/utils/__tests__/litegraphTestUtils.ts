@@ -64,6 +64,7 @@ export function createMockLGraphNode(
     title: 'Test Node',
     mode: LGraphEventMode.ALWAYS,
     flags: {},
+    title_buttons: [],
     ...nodeOverrides
   })
 }
@@ -266,6 +267,9 @@ export function createMockLoadedWorkflow(
 ): LoadedComfyWorkflow {
   return fromPartial<LoadedComfyWorkflow>({
     changeTracker: createMockChangeTracker(),
+    graph: null,
+    adoptGraph: vi.fn(),
+    releaseGraph: vi.fn(),
     ...overrides
   })
 }

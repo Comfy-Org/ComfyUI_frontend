@@ -15,11 +15,12 @@ import {
   onTestFinished,
   vi
 } from 'vitest'
-import { effectScope } from 'vue'
+import { computed, effectScope, nextTick, ref } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { WorkspaceApiError as mockWorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
 import type {
   BillingStatusResponse,
@@ -243,6 +244,194 @@ describe('useWorkspaceBilling', () => {
       expect(billing.balance.value?.amountMicros).toBe(1_000_000)
     })
 
+    it('does not ask for the balance when the member may not see it', async () => {
+      Object.assign(useBillingCapabilities(), {
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', false)
+        )
+      })
+      mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
+
+      const billing = setupBilling()
+      await billing.initialize()
+
+      expect(mockWorkspaceApi.getBillingBalance).not.toHaveBeenCalled()
+      expect(billing.balance.value).toBeNull()
+      expect(billing.isInitialized.value).toBe(true)
+    })
+
+    it.for(['FORBIDDEN', 'ACCESS_DENIED'])(
+      'treats a refused balance (%s) as hidden once capabilities say so',
+      async (code) => {
+        const canView = ref(true)
+        Object.assign(useBillingCapabilities(), {
+          canViewWorkspaceUsage: computed(() =>
+            receiveServerFact('can_view_workspace_usage', canView.value)
+          ),
+          refresh: vi.fn(async () => {
+            canView.value = false
+          })
+        })
+        mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
+        mockWorkspaceApi.getBillingBalance.mockRejectedValue(
+          new mockWorkspaceApiError('refused', 403, code)
+        )
+
+        const billing = setupBilling()
+        await billing.initialize()
+
+        expect(billing.balance.value).toBeNull()
+        expect(billing.isInitialized.value).toBe(true)
+        expect(billing.error.value).toBeNull()
+      }
+    )
+
+    it('stops loading when the capabilities hide a balance already in flight', async () => {
+      const canView = ref(true)
+      Object.assign(useBillingCapabilities(), {
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', canView.value)
+        )
+      })
+      let answer: (balance: typeof positiveBalance) => void = () => {}
+      mockWorkspaceApi.getBillingBalance.mockReturnValue(
+        new Promise((resolve) => (answer = resolve))
+      )
+
+      const billing = setupBilling()
+      const inFlight = billing.fetchBalance()
+      expect(billing.isLoading.value).toBe(true)
+      canView.value = false
+      await billing.fetchBalance()
+      answer(positiveBalance)
+      await inFlight
+
+      expect(billing.isLoading.value).toBe(false)
+      expect(billing.balance.value).toBeNull()
+    })
+
+    it('ignores a balance that arrives after the capabilities hid it', async () => {
+      const canView = ref(true)
+      Object.assign(useBillingCapabilities(), {
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', canView.value)
+        )
+      })
+      let answer: (balance: typeof positiveBalance) => void = () => {}
+      mockWorkspaceApi.getBillingBalance.mockReturnValue(
+        new Promise((resolve) => (answer = resolve))
+      )
+
+      const billing = setupBilling()
+      const inFlight = billing.fetchBalance()
+      canView.value = false
+      await nextTick()
+      answer(positiveBalance)
+      await inFlight
+
+      expect(billing.balance.value).toBeNull()
+      expect(billing.isLoading.value).toBe(false)
+    })
+
+    it('clears an earlier failed read once the capabilities hide the balance', async () => {
+      const canView = ref(true)
+      Object.assign(useBillingCapabilities(), {
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', canView.value)
+        )
+      })
+      mockWorkspaceApi.getBillingBalance.mockRejectedValue(new Error('offline'))
+
+      const billing = setupBilling()
+      await billing.fetchBalance().catch(() => undefined)
+      expect(billing.balanceReadFailed.value).toBe(true)
+      canView.value = false
+      await nextTick()
+
+      expect(billing.balanceReadFailed.value).toBe(false)
+    })
+
+    it('drops a balance it already holds when the capabilities hide it', async () => {
+      const canView = ref(true)
+      Object.assign(useBillingCapabilities(), {
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', canView.value)
+        )
+      })
+      mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
+
+      const billing = setupBilling()
+      await billing.fetchBalance()
+      expect(billing.balance.value).not.toBeNull()
+      canView.value = false
+      await nextTick()
+
+      expect(billing.balance.value).toBeNull()
+    })
+
+    it('keeps an owner balance while the capabilities reload', async () => {
+      const resolved = ref(true)
+      Object.assign(useBillingCapabilities(), {
+        hasResolvedCapabilities: computed(() => resolved.value),
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', resolved.value)
+        )
+      })
+      mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
+
+      const billing = setupBilling()
+      await billing.fetchBalance()
+      resolved.value = false
+      await nextTick()
+
+      expect(billing.balance.value).not.toBeNull()
+    })
+
+    it.for([
+      { answer: false, requests: 0 },
+      { answer: true, requests: 1 }
+    ])(
+      'waits for the capabilities before reading the balance (can view: $answer)',
+      async ({ answer, requests }) => {
+        const resolved = ref(false)
+        Object.assign(useBillingCapabilities(), {
+          hasResolvedCapabilities: computed(() => resolved.value),
+          canViewWorkspaceUsage: computed(() =>
+            receiveServerFact(
+              'can_view_workspace_usage',
+              resolved.value && answer
+            )
+          ),
+          initialize: vi.fn(async () => {
+            expect(mockWorkspaceApi.getBillingBalance).not.toHaveBeenCalled()
+            resolved.value = true
+          })
+        })
+        mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
+
+        const billing = setupBilling()
+        await billing.fetchBalance()
+
+        expect(mockWorkspaceApi.getBillingBalance).toHaveBeenCalledTimes(
+          requests
+        )
+        expect(billing.balance.value === null).toBe(!answer)
+        expect(billing.isLoading.value).toBe(false)
+      }
+    )
+
+    it('still fails on a refused balance the capabilities allow', async () => {
+      mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
+      mockWorkspaceApi.getBillingBalance.mockRejectedValue(
+        new mockWorkspaceApiError('refused', 403, 'FORBIDDEN')
+      )
+
+      const billing = setupBilling()
+
+      await expect(billing.initialize()).rejects.toThrow('refused')
+      expect(billing.isInitialized.value).toBe(false)
+    })
+
     it('records an error message when initialization fails', async () => {
       mockWorkspaceApi.getBillingStatus.mockRejectedValue(
         new Error('network down')
@@ -434,8 +623,7 @@ describe('useWorkspaceBilling', () => {
           ...real,
           flags: new Proxy(real.flags, {
             get: (target, key) =>
-              key === 'billingSdkSubscriptionRailEnabled' ||
-              Reflect.get(target, key)
+              key === 'billingSdkRailEnabled' || Reflect.get(target, key)
           })
         })
         const sdk = useBillingSdkStore()
@@ -749,6 +937,24 @@ describe('useWorkspaceBilling', () => {
   })
 
   describe('fetchBalance / computed balance', () => {
+    it.for([
+      { field: 'pending_charges_cents', amount: 135.5 },
+      { field: 'pending_charges_micros', amount: 135 }
+    ])(
+      'keeps the pending charge amount from $field in cents',
+      async ({ field, amount }) => {
+        mockWorkspaceApi.getBillingBalance.mockResolvedValue({
+          ...positiveBalance,
+          [field]: amount
+        })
+
+        const billing = setupBilling()
+        await billing.fetchBalance()
+
+        expect(billing.balance.value?.pendingChargesCents).toBe(amount)
+      }
+    )
+
     it('maps balance response into balance info', async () => {
       mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
 
@@ -833,6 +1039,35 @@ describe('useWorkspaceBilling', () => {
 
       await expect(billing.fetchBalance()).rejects.toThrow('balance failed')
       expect(billing.error.value).toBe('balance failed')
+    })
+
+    it('records a failed balance read until a later read succeeds', async () => {
+      mockWorkspaceApi.getBillingBalance
+        .mockRejectedValueOnce(new Error('balance failed'))
+        .mockResolvedValueOnce(positiveBalance)
+      const billing = setupBilling()
+      expect(billing.balanceReadFailed.value).toBe(false)
+
+      await expect(billing.fetchBalance()).rejects.toThrow('balance failed')
+      expect(billing.balanceReadFailed.value).toBe(true)
+
+      await billing.fetchBalance()
+      expect(billing.balanceReadFailed.value).toBe(false)
+    })
+
+    it('does not record a failure for a balance read a newer read replaced', async () => {
+      const olderBalance = createDeferred<typeof zeroBalance>()
+      mockWorkspaceApi.getBillingBalance
+        .mockReturnValueOnce(olderBalance.promise)
+        .mockResolvedValueOnce(positiveBalance)
+      const billing = setupBilling()
+
+      const olderRequest = billing.fetchBalance()
+      await billing.fetchBalance()
+      olderBalance.reject(new Error('stale balance failed'))
+      await olderRequest
+
+      expect(billing.balanceReadFailed.value).toBe(false)
     })
 
     it('keeps the newest balance when an older request resolves last', async () => {

@@ -2,8 +2,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import type { WatchHandle } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { useCurrentUser } from '@/composables/auth/useCurrentUser'
-import type { useSessionCookie } from '@/platform/auth/session/useSessionCookie'
+import type { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -26,7 +25,7 @@ const logoutHarness = vi.hoisted(() => {
   }
 })
 
-vi.mock(import('@/composables/auth/useCurrentUser'), () => ({
+vi.mock(import('@/platform/auth/composables/useCurrentUser'), () => ({
   useCurrentUser: () =>
     fromPartial<ReturnType<typeof useCurrentUser>>({
       onUserLogout: (callback: () => void): WatchHandle => {
@@ -35,12 +34,6 @@ vi.mock(import('@/composables/auth/useCurrentUser'), () => ({
         return Object.assign(stop, { stop, pause: vi.fn(), resume: vi.fn() })
       }
     })
-}))
-
-const deleteSession = vi.fn().mockResolvedValue(undefined)
-vi.mock(import('@/platform/auth/session/useSessionCookie'), () => ({
-  useSessionCookie: () =>
-    fromPartial<ReturnType<typeof useSessionCookie>>({ deleteSession })
 }))
 
 const clearOAuthRequestId = vi.fn()
@@ -60,17 +53,17 @@ await Promise.all(
 const { registerCoreExtensions } = await import('./index')
 
 describe('cloud session cookie logout fallback when the extension fails to load', () => {
-  it('still deletes the session cookie and clears the pending OAuth request on logout', async () => {
+  it('still clears the pending OAuth request on logout and sends no session request', async () => {
     vi.stubGlobal('__DISTRIBUTION__', 'cloud')
 
     await registerCoreExtensions()
 
-    expect(deleteSession).not.toHaveBeenCalled()
     expect(clearOAuthRequestId).not.toHaveBeenCalled()
 
     logoutHarness.trigger()
+    await vi.runAllTimersAsync()
 
     expect(clearOAuthRequestId).toHaveBeenCalledOnce()
-    expect(deleteSession).toHaveBeenCalledOnce()
+    expect(fetch).not.toHaveBeenCalled()
   })
 })

@@ -1,5 +1,5 @@
 <template>
-  <div v-if="banner" class="@container">
+  <div v-if="banner" v-bind="$attrs" class="@container">
     <div
       role="status"
       class="flex flex-col gap-3 rounded-xl border border-border bg-background p-4 @2xl:flex-row @2xl:items-center @2xl:gap-2"
@@ -43,27 +43,24 @@
           variant="secondary"
           size="lg"
           :loading="isResubscribing"
-          @click="handleResubscribe"
+          @click="openResumeConfirm"
         >
           {{ $t('workspacePanel.billingStatus.ending.reactivate') }}
         </Button>
         <Button
           v-else-if="banner.action === 'choosePlan'"
-          as="a"
-          :href="plansHref"
-          target="_blank"
-          rel="noopener"
+          v-bind="plansButton"
           variant="inverted"
           size="lg"
           class="no-underline"
-          @click="trackPlans"
+          @click="openPlans"
         >
           {{ $t('workspacePanel.billingTab.plan.actions.choosePlan') }}
           <i class="icon-[lucide--arrow-up-right]" aria-hidden="true" />
         </Button>
         <Button
           v-else-if="banner.action === 'contactSales'"
-          variant="secondary"
+          :variant="contactSalesVariant"
           size="lg"
           @click="handleContactSales"
         >
@@ -74,35 +71,43 @@
           variant="inverted"
           size="lg"
           :loading="isUpdatingPayment"
-          @click="updatePayment"
+          @click="updatePayment('status_banner')"
         >
           {{ $t('workspacePanel.billingStatus.updatePayment') }}
         </Button>
       </div>
     </div>
   </div>
+  <BillingPlanConfirmDialog v-model="resumeConfirm" :run="handleResubscribe" />
 </template>
 
 <script setup lang="ts">
-import { BILLING_ACTION_NAME } from '@/platform/telemetry/billingActionNames'
-import { computed } from 'vue'
+import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
+import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useLongDate } from '@/platform/billing/composables/useLongDate'
 
 import Button from '@comfyorg/design-system/button/Button'
+import {
+  PLAN_CONFIRM_CLOSED,
+  reducePlanConfirm,
+  isMemberTopUpDenial
+} from '@comfyorg/account-core/billing'
+import type {
+  PlanConfirmState,
+  BillingStatusBannerAudience,
+  BillingStatusBannerKind,
+  CapabilityDenialReason
+} from '@comfyorg/account-core/billing'
+import BillingPlanConfirmDialog from '@/platform/billing/components/billingTab/BillingPlanConfirmDialog.vue'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { ENTERPRISE_URL } from '@/platform/billing/subscription/constants/tierPricing'
 import { useBillingBanner } from '@/platform/billing/composables/useBillingBanner'
-import type {
-  BillingBannerAudience,
-  BillingBannerKind
-} from '@/platform/billing/composables/useBillingBanner'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import {
   isTopUpDeniedPastDue,
   usePaymentRecoveryDialog
 } from '@/platform/billing/composables/usePaymentRecoveryDialog'
-import { isMemberTopUpDenial } from '@comfyorg/account-core/billing'
 import { pausedBannerCopy } from '@/platform/billing/composables/usePausedBanner'
 import { usePlanEnded } from '@/platform/billing/composables/usePlanEnded'
 import { useResubscribe } from '@/platform/billing/composables/useResubscribe'
@@ -110,7 +115,7 @@ import { useScheduledPlanChange } from '@/platform/billing/composables/useSchedu
 import { useWorkspaceTierLabel } from '@/platform/billing/composables/useWorkspaceTierLabel'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { usePlatformHandoff } from '@/platform/billing/composables/usePlatformHandoff'
+import { usePlatformPlansLink } from '@/platform/billing/composables/usePlatformHandoff'
 
 type BannerAction =
   | 'addCredits'
@@ -118,6 +123,8 @@ type BannerAction =
   | 'choosePlan'
   | 'contactSales'
   | 'updatePayment'
+
+defineOptions({ inheritAttrs: false })
 
 const { section } = defineProps<{
   section?: 'planCredits' | 'members' | 'allowlist' | 'billing'
@@ -133,6 +140,7 @@ const {
   hasResolvedCapabilities,
   canManageBilling,
   canOpenPlans,
+  openPlansDenial,
   planKind,
   runDeniedPaymentPastDue
 } = useBillingCapabilities()
@@ -147,21 +155,23 @@ const kind = computed(() =>
 )
 const { formatTierName } = useWorkspaceTierLabel()
 const { isResubscribing, handleResubscribe } = useResubscribe()
+const resumeConfirm = shallowRef<PlanConfirmState>(PLAN_CONFIRM_CLOSED)
 const {
   scheduledChange,
-  planName: scheduledPlanName,
+  planNameWithPeriod: scheduledPlanName,
   isDisplayable: canShowScheduledChange
 } = useScheduledPlanChange()
 const { showTopUpCreditsDialog } = useBillingDialogs()
-const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
-const { href: plansHref, track: trackPlans } = usePlatformHandoff(
-  '/profile/billing/plans',
-  { target: 'plans' }
-)
+const { updatePayment, reportShownWhile, isUpdatingPayment } =
+  usePaymentRecoveryDialog()
+const { button: plansButton, open: openPlans } = usePlatformPlansLink()
 const { isSalesManagedPlan, isEnterprisePlan: isEndedEnterprisePlan } =
   usePlanEnded()
 
 const canManage = computed(() => permissions.value.canManageSubscription)
+const contactSalesVariant = computed(() =>
+  kind.value === 'planEnded' ? 'inverted' : 'secondary'
+)
 // Strictly ENTERPRISE: an unrecognized tier must not borrow Enterprise copy
 // (isUnknownTier's contract) nor lose its Reactivate path.
 const isEnterprisePlan = computed(
@@ -183,6 +193,7 @@ interface BannerView {
   body: string
   action: BannerAction | null
   dismissible: boolean
+  paymentRecovery?: true
 }
 
 const bs = 'workspacePanel.billingStatus'
@@ -206,11 +217,11 @@ const audienceCopy = {
     endingTitle: `${bs}.ending.personalTitle`,
     endingBody: `${bs}.ending.personalBody`
   }
-} satisfies Record<BillingBannerAudience, Record<string, string>>
+} satisfies Record<BillingStatusBannerAudience, Record<string, string>>
 
 const copy = computed(() => audienceCopy[audience.value ?? 'team'])
 
-const PLAN_LIFECYCLE_KINDS: ReadonlySet<BillingBannerKind> = new Set([
+const PLAN_LIFECYCLE_KINDS: ReadonlySet<BillingStatusBannerKind> = new Set([
   'planEnded',
   'ending',
   'planChange'
@@ -229,8 +240,8 @@ const isHiddenOnSection = computed(() => {
   )
 })
 
-// Sales-managed plans (Enterprise, and unrecognized tiers, which fail closed
-// to sales) return through sales; only a strict ENTERPRISE tier is named.
+const PLANS_CREATOR_ONLY = 'not_original_owner' satisfies CapabilityDenialReason
+
 function planEndedCopy(): {
   title: string
   ownerBody: string
@@ -253,7 +264,10 @@ function planEndedCopy(): {
       title: date
         ? t(`${bs}.planEnded.teamTitle`, { date })
         : t('workspacePanel.members.endedTeamTitle'),
-      ownerBody: t(`${bs}.planEnded.teamBody`),
+      ownerBody:
+        openPlansDenial.value === PLANS_CREATOR_ONLY
+          ? t(`${bs}.planEnded.teamNotCreatorBody`)
+          : t(`${bs}.planEnded.teamBody`),
       memberBody: t(`${bs}.planEnded.teamMemberBody`)
     }
   }
@@ -298,7 +312,8 @@ const pausedView = (): BannerView => {
     title: t(paused.titleKey),
     body: t(paused.bodyKey),
     action: paused.action,
-    dismissible: false
+    dismissible: false,
+    paymentRecovery: true
   }
 }
 
@@ -315,7 +330,8 @@ const pastDueView = (): BannerView => ({
   title: t(`${bs}.outOfCredits.title`),
   body: t(pastDueBodyKey()),
   action: canManageBilling.value ? 'updatePayment' : null,
-  dismissible: true
+  dismissible: true,
+  paymentRecovery: true
 })
 
 function refusedOutOfCreditsBody(): string {
@@ -403,7 +419,7 @@ const planChangeView = (): BannerView | null =>
       }
     : null
 
-const bannerViews: Record<BillingBannerKind, () => BannerView | null> = {
+const bannerViews: Record<BillingStatusBannerKind, () => BannerView | null> = {
   paused: pausedView,
   planEnded: planEndedView,
   outOfCredits: outOfCreditsView,
@@ -420,9 +436,18 @@ const banner = computed<BannerView | null>(() => {
   const view = bannerViews[kind.value]()
   return view && section === 'billing' ? forBillingTab(view) : view
 })
+reportShownWhile('status_banner', () => banner.value?.paymentRecovery === true)
 
 function handleAddCredits() {
   void showTopUpCreditsDialog()
+}
+function openResumeConfirm() {
+  const endDate = subscription.value?.endDate
+  if (!endDate) return
+  resumeConfirm.value = reducePlanConfirm(resumeConfirm.value, {
+    type: 'opened',
+    intent: { kind: 'resume', planName: planName.value, renewsAt: endDate }
+  })
 }
 function handleContactSales() {
   window.open(ENTERPRISE_URL, '_blank', 'noopener,noreferrer')

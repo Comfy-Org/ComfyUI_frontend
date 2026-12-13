@@ -4,7 +4,7 @@ import type {
   AgentPaywallCta,
   AgentPaywallReason
 } from '@comfyorg/telemetry/types'
-import type { TopUpPlanCreditLine } from '@/platform/billing/topUpPlanCreditLine'
+import type { PlanCreditLine } from '@/platform/billing/topUpPlanCreditLine'
 import type { WorkspaceRole } from '@/platform/workspace/api/workspaceApi'
 
 export type AgentPaywallAction = 'addCredits' | 'subscribe' | 'upgrade'
@@ -13,13 +13,14 @@ export type AgentPaywallPresentation =
   | {
       kind: 'subscribed'
       showUpgrade: boolean
-      planCreditLine?: TopUpPlanCreditLine
+      planCreditLine?: PlanCreditLine
     }
   | { kind: 'subscriptionRequired' }
   | { kind: 'member' }
   | { kind: 'salesManaged' }
   | { kind: 'local' }
   | { kind: 'unavailable' }
+  | { kind: 'unresolved' }
 
 interface AgentPaywallPresentationInput {
   distribution: 'cloud' | 'local'
@@ -27,11 +28,15 @@ interface AgentPaywallPresentationInput {
   tier: SubscriptionTier | null
   canTopUp: boolean
   canSubscribeSelfServe: boolean
-  planCreditLine?: TopUpPlanCreditLine | null
+  planCreditLine?: PlanCreditLine | null
 }
 
 export const DEFAULT_AGENT_PAYWALL_PRESENTATION = {
   kind: 'unavailable'
+} as const satisfies AgentPaywallPresentation
+
+export const UNRESOLVED_AGENT_PAYWALL_PRESENTATION = {
+  kind: 'unresolved'
 } as const satisfies AgentPaywallPresentation
 
 const AGENT_PAYWALL_REASONS = {
@@ -40,7 +45,8 @@ const AGENT_PAYWALL_REASONS = {
   subscriptionRequired: 'subscription_inactive',
   member: 'member_cannot_pay',
   salesManaged: 'sales_managed',
-  unavailable: 'unknown'
+  unavailable: 'unknown',
+  unresolved: 'unknown'
 } satisfies Record<AgentPaywallPresentation['kind'], AgentPaywallReason>
 
 export function toAgentPaywallReason(
@@ -70,7 +76,8 @@ const AGENT_PAYWALL_REMEDIATIONS = {
   subscriptionRequired: 'subscribe',
   member: undefined,
   salesManaged: undefined,
-  unavailable: undefined
+  unavailable: undefined,
+  unresolved: undefined
 } satisfies Record<
   AgentPaywallPresentation['kind'],
   AgentPaywallRemediation | undefined

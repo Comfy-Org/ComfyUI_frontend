@@ -18,14 +18,11 @@ export class VueNodeHelpers {
    * Get locator for all Vue node components in the DOM
    */
   public readonly nodes: Locator
-  /**
-   * Get locator for selected Vue node components (using visual selection indicators)
-   */
-  public readonly selectedNodes: Locator
+  public readonly emphasizedNodes: Locator
 
   constructor(private page: Page) {
     this.nodes = page.locator('[data-node-id]')
-    this.selectedNodes = page.locator('[data-node-id].outline-foreground')
+    this.emphasizedNodes = page.locator('[data-node-id][data-emphasized]')
   }
 
   /**
@@ -332,11 +329,43 @@ export class VueNodeHelpers {
     }
   }
 
+  getNumberWidgetInput(node: string | Locator, widgetName: string): Locator {
+    return this.getWidgetRowByLabel(node, widgetName).getByRole('spinbutton', {
+      name: widgetName
+    })
+  }
+
+  async editAndCommitNumber(
+    nodeTitle: string,
+    widgetName: string,
+    value: string
+  ): Promise<void> {
+    const nodeId = await this.getNodeIdByTitle(nodeTitle)
+    const input = this.getNumberWidgetInput(
+      this.getNodeLocator(nodeId),
+      widgetName
+    )
+    await input.fill(value)
+    await input.press('Enter')
+    await expect
+      .poll(() =>
+        this.page.evaluate(
+          ({ nodeId, widgetName }) =>
+            window
+              .app!.graph.getNodeById(nodeId)
+              ?.widgets?.find((widget) => widget.name === widgetName)?.value,
+          { nodeId: toNodeId(nodeId), widgetName }
+        )
+      )
+      .toBe(Number(value))
+    await new VueNodeFixture(this.getNodeLocator(nodeId)).title.click()
+  }
+
   async setInputNumberValue(widget: Locator, value: string): Promise<void> {
     const { input } = this.getInputNumberControls(widget)
     await input.fill(value)
     await input.blur()
-    await expect(input).toHaveValue(value)
+    await expect(input).toHaveAttribute('aria-valuenow', String(Number(value)))
   }
 
   /**

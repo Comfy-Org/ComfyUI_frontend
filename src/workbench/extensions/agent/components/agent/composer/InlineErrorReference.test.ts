@@ -32,13 +32,29 @@ function renderChip(ctx: AgentErrorContext) {
 }
 
 describe('InlineErrorReference', () => {
-  it('renders an outline error icon and the label for error severity', () => {
+  it('shows the entry point icon in place of the severity icon', () => {
+    renderChip(context({ entryPoint: 'node_search' }))
+
+    const icon = screen.getByTestId('error-reference-icon')
+    expect(icon).toHaveClass('icon-[lucide--search]')
+    expect(icon).not.toHaveClass('icon-[lucide--circle-alert]')
+  })
+
+  it('keeps the severity icon for the workflow issues entry point', () => {
+    renderChip(context({ entryPoint: 'workflow_issues' }))
+
+    expect(screen.getByTestId('error-reference-icon')).toHaveClass(
+      'icon-[lucide--circle-alert]'
+    )
+  })
+
+  it('shows the label for error severity', () => {
     renderChip(context())
 
     expect(screen.getByText('Execution failed')).toBeVisible()
   })
 
-  it('renders an outline warning icon and the count for warning severity', () => {
+  it('shows the problem count when a warning has more than one problem', () => {
     renderChip(
       context({ severity: 'warning', label: 'Missing Inputs', count: 3 })
     )

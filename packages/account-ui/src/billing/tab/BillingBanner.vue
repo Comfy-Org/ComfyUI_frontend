@@ -7,11 +7,11 @@
       role="status"
       :class="
         cn(
-          'flex flex-col gap-3 border border-border/60 bg-background',
+          'flex flex-col gap-3 rounded-xl border border-border bg-background',
           look.windowBreakpoint
             ? 'sm:flex-row sm:items-center sm:gap-2'
             : '@2xl:flex-row @2xl:items-center @2xl:gap-2',
-          look.roomy ? 'rounded-2xl p-4' : 'rounded-xl p-3',
+          look.roomy ? 'p-4' : 'p-3',
           classes?.panel
         )
       "
@@ -47,7 +47,11 @@
         </p>
       </div>
       <div
-        v-if="look.dismissKey !== null || look.action"
+        v-if="
+          look.dismissKey !== null ||
+          look.action ||
+          $slots['additional-actions']
+        "
         :class="
           cn(
             'flex shrink-0 flex-wrap items-center gap-2 pl-6',
@@ -87,6 +91,7 @@
             @click="emit('action', look.action)"
           />
         </slot>
+        <slot name="additional-actions" />
       </div>
     </div>
   </div>

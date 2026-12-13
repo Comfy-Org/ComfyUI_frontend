@@ -1,6 +1,6 @@
 import { getActivePinia } from 'pinia'
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
@@ -13,13 +13,19 @@ import {
   loadedEvent,
   reduceDeploymentPick
 } from '@/platform/workspace/deploymentPickState'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
 import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import type { DeploymentChoice } from '@/platform/workspace/workflowDeploymentOffer'
 
+import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
+import { openCardDialog } from '@/platform/workspace/openCustomDeploymentDialog'
+
 import SwitchDeploymentCard from './SwitchDeploymentCard.vue'
 
+vi.mock(import('@/scripts/api'))
+vi.mock(import('@/scripts/app'))
 vi.mock(import('@/config/comfyApi'), () => ({
   getComfyPlatformBaseUrl: () => 'https://platform.comfy.org'
 }))
@@ -92,7 +98,8 @@ function renderCard() {
       missing: [
         {
           label: '2 missing node packs',
-          names: 'ComfyUI-BiRefNet, ComfyUI-RMBG'
+          name: 'ComfyUI-BiRefNet',
+          more: '+1 more'
         }
       ],
       onDone
@@ -112,7 +119,7 @@ describe('SwitchDeploymentCard', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: 'Run this workflow on a custom deployment'
+        name: 'Run this workflow on a Custom Build'
       })
     ).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Run on' })).toHaveTextContent(
@@ -120,7 +127,37 @@ describe('SwitchDeploymentCard', () => {
     )
     expect(
       screen.getByRole('link', { name: /Create on Platform/ })
-    ).toHaveAttribute('href', 'https://platform.comfy.org/profile/builds')
+    ).toHaveAttribute(
+      'href',
+      'https://platform.comfy.org/profile/builds?utm_source=comfyui&utm_medium=app&utm_content=switch-deployment-card'
+    )
+  })
+
+  it('lands focus on its title when it opens as a dialog, so Enter and Space switch nothing', async () => {
+    const pinia = getActivePinia()!
+    const pick = vi.spyOn(useDeploymentPickStore(pinia), 'pick')
+    const user = userEvent.setup()
+    render(
+      { components: { GlobalDialog }, template: '<GlobalDialog />' },
+      { global: { plugins: [pinia, i18n] } }
+    )
+
+    await openCardDialog(
+      'switch-card-focus',
+      async () => ({ default: SwitchDeploymentCard }),
+      { choices: CHOICES, missing: [] }
+    )
+
+    const dialog = await screen.findByRole('dialog')
+    const title = within(dialog).getByRole('heading', {
+      name: 'Run this workflow on a Custom Build'
+    })
+    await waitFor(() => expect(title).toHaveFocus())
+    await user.keyboard('{Enter}')
+    await user.keyboard(' ')
+
+    expect(confirmUnsavedWorkBeforeSwitch).not.toHaveBeenCalled()
+    expect(pick).not.toHaveBeenCalled()
   })
 
   it('switches to the chosen deployment once unsaved work is settled', async () => {
@@ -136,7 +173,7 @@ describe('SwitchDeploymentCard', () => {
     expect(pick).toHaveBeenCalledWith('dep-staging')
   })
 
-  it('lists the deployments that cannot run it muted, with what each lacks', async () => {
+  it('lists the deployments that cannot run it muted, with what each lacks, and keeps a stopped one that runs it selectable', async () => {
     const { user } = renderCard()
 
     await user.click(screen.getByRole('combobox', { name: 'Run on' }))
@@ -157,7 +194,7 @@ describe('SwitchDeploymentCard', () => {
     expect(screen.getByRole('option', { name: /Paused/ })).toHaveTextContent(
       'Stopped'
     )
-    expect(screen.getByRole('option', { name: /Paused/ })).toHaveAttribute(
+    expect(screen.getByRole('option', { name: /Paused/ })).not.toHaveAttribute(
       'aria-disabled',
       'true'
     )
@@ -204,6 +241,65 @@ describe('SwitchDeploymentCard', () => {
       })
     )
     expect(screen.getByRole('button', { name: 'Switch' })).toBeEnabled()
+  })
+
+  it('opens the build wizard itself on Cloud, in place of the link, for the open workflow', async () => {
+    vi.stubGlobal('__DISTRIBUTION__', 'cloud')
+    useWorkflowStore().activeWorkflow = fromPartial({
+      filename: 'portrait',
+      activeState: { nodes: [] },
+      changeTracker: { prepareForSave: vi.fn() }
+    })
+    const open = vi
+      .spyOn(window, 'open')
+      .mockReturnValue(fromPartial<Window>({ closed: false }))
+    const followed: boolean[] = []
+    document.addEventListener(
+      'click',
+      (event) => followed.push(!event.defaultPrevented),
+      { once: true }
+    )
+    const { onDone, user } = renderCard()
+
+    await user.click(screen.getByRole('link', { name: /Create on Platform/ }))
+
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(
+        /^https:\/\/platform\.comfy\.org\/profile\/builds\/new\?step=import&handoff=[A-Za-z0-9_-]{16,64}&utm_source=comfy_cloud&utm_medium=app&utm_content=switch-deployment-card$/
+      ),
+      '_blank'
+    )
+    expect(followed).toEqual([false])
+    expect(onDone).toHaveBeenCalledOnce()
+  })
+
+  it('leaves Create on Platform to the link while a switch is under way, because the reload would drop the answer', async () => {
+    vi.stubGlobal('__DISTRIBUTION__', 'cloud')
+    useWorkflowStore().activeWorkflow = fromPartial({
+      filename: 'portrait',
+      activeState: { nodes: [] },
+      changeTracker: { prepareForSave: vi.fn() }
+    })
+    const open = vi.spyOn(window, 'open')
+    vi.mocked(confirmUnsavedWorkBeforeSwitch).mockReturnValue(
+      new Promise(() => {})
+    )
+    const followed: boolean[] = []
+    const { user } = renderCard()
+    await user.click(screen.getByRole('button', { name: 'Switch' }))
+    document.addEventListener(
+      'click',
+      (event) => {
+        followed.push(!event.defaultPrevented)
+        event.preventDefault()
+      },
+      { once: true }
+    )
+
+    await user.click(screen.getByRole('link', { name: /Create on Platform/ }))
+
+    expect(open).not.toHaveBeenCalled()
+    expect(followed).toEqual([true])
   })
 
   it('closes when the user goes to create a deployment instead', async () => {

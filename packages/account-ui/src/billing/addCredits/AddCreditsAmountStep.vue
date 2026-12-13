@@ -1,5 +1,5 @@
 <template>
-  <div :class="cn('flex flex-col gap-4 p-4', ui.body)">
+  <div :class="cn('flex min-h-0 flex-col gap-4 overflow-y-auto p-4', ui.body)">
     <slot name="description" />
     <RadioGroupRoot
       :model-value="selectedPreset"
@@ -13,6 +13,7 @@
         v-for="cents in ADD_CREDITS_PRESETS_CENTS"
         :key="cents"
         :value="String(cents)"
+        :disabled="cents > bounds.maxCents"
         :class="
           cn(
             buttonVariants({ variant: 'secondary', size: 'lg' }),
@@ -25,33 +26,58 @@
       </RadioGroupItem>
     </RadioGroupRoot>
 
-    <p
+    <div
       v-if="negativeBalanceCredits !== undefined"
-      :class="cn('m-0 text-muted-foreground', ui.line)"
+      :class="
+        cn(
+          'flex flex-col text-muted-foreground',
+          balanceAfter?.runsPaused && 'text-warning',
+          ui.line
+        )
+      "
       data-testid="add-credits-negative-balance"
     >
-      {{
-        translate('negativeBalance', {
-          credits: format.count(negativeBalanceCredits)
-        })
-      }}
-    </p>
-    <p
-      v-if="planLine"
-      :class="cn('m-0 text-muted-foreground', ui.line)"
+      <p class="m-0">
+        {{
+          translate('negativeBalance', {
+            credits: format.count(negativeBalanceCredits)
+          })
+        }}
+      </p>
+      <p v-if="balanceAfter" class="m-0">
+        {{
+          balanceAfter.credits < 0
+            ? translate('stillNegativeAfter', {
+                credits: format.count(-balanceAfter.credits)
+              })
+            : translate('balanceAfter', {
+                credits: format.count(balanceAfter.credits)
+              })
+        }}
+      </p>
+    </div>
+    <PlanRequiredCallout
+      v-if="planNote"
+      :note="planNote"
+      :callout-class="ui.notice"
       data-testid="add-credits-plan-line"
-    >
-      {{ translate(`planLine.${planLine}`) }}
-    </p>
+      @choose-plan="emit('choosePlan')"
+    />
 
     <AddCreditsAmountField
       :input="customInput"
       :error="amountError"
       :locked="view.locked"
       :label="translate('customAmountLabel')"
+      prefix="$"
+      reserve-note
+      input-test-id="add-credits-amount-input"
+      note-test-id="add-credits-amount-error"
       :ui
       @type="emit('type', $event)"
     />
+
+    <slot name="autoTopUp" />
 
     <slot
       name="notice"
@@ -95,6 +121,7 @@ import { ADD_CREDITS_PRESETS_CENTS } from '@comfyorg/account-core/billing'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
 
+import PlanRequiredCallout from '#/billing/PlanRequiredCallout.vue'
 import AddCreditsAmountField from './AddCreditsAmountField.vue'
 import AddCreditsAmountFooter from './AddCreditsAmountFooter.vue'
 import AddCreditsNotice from './AddCreditsNotice.vue'
@@ -113,6 +140,7 @@ const {
   bounds,
   negativeBalanceCredits,
   planLine,
+  canChoosePlan = false,
   supportUrl,
   translate,
   format,
@@ -123,6 +151,7 @@ const {
   bounds: AddCreditsBounds
   negativeBalanceCredits?: number
   planLine?: AddCreditsPlanLine
+  canChoosePlan?: boolean
   supportUrl: string
   translate: AddCreditsTranslate
   format: AddCreditsFormat
@@ -133,9 +162,22 @@ const emit = defineEmits<{
   preset: [cents: number]
   type: [input: string]
   continue: []
+  choosePlan: []
 }>()
 
 const context = computed(() => ({ translate, format }))
+const planNote = computed(() =>
+  planLine === undefined
+    ? undefined
+    : {
+        title: translate(`planTitle.${planLine}`),
+        body: translate(`planLine.${planLine}`),
+        action:
+          canChoosePlan && planLine !== 'ended_sales_managed'
+            ? translate('choosePlan')
+            : undefined
+      }
+)
 const selectedPreset = computed(() =>
   view.amount.kind === 'preset' ? String(view.amount.cents) : undefined
 )
@@ -145,6 +187,9 @@ const customInput = computed(() =>
 const amountError = computed(() => amountErrorFor(view, bounds, context.value))
 const noticeCopy = computed(() => noticeCopyFor(view.notice, context.value))
 const footer = computed(() => footerCopyFor(view, quote, context.value))
+const balanceAfter = computed(() =>
+  quote?.status === 'ok' ? quote.balanceAfter : undefined
+)
 
 function pickPreset(value: unknown) {
   if (typeof value === 'string') emit('preset', Number(value))

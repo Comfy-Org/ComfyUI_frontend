@@ -15,7 +15,7 @@ import type { ComfyExtension } from '@/types/comfy'
 type SaveMeshOutput = NodeOutputWith<{
   '3d'?: ResultItem[]
 }>
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
@@ -52,11 +52,13 @@ export const saveMeshExtension: ComfyExtension = {
   onNodeOutputsUpdated(
     nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>
   ) {
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return
     for (const [locatorId, output] of Object.entries(nodeOutputs)) {
       const fileInfo = (output as SaveMeshOutput)['3d']?.[0]
       if (!fileInfo) continue
 
-      const node = getNodeByLocatorId(app.rootGraph, locatorId)
+      const node = getNodeByLocatorId(rootGraph, locatorId)
       if (!node || node.constructor.comfyClass !== 'SaveGLB') continue
 
       applySaveGLBOutput(node, fileInfo)

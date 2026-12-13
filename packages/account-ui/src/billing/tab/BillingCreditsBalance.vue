@@ -39,12 +39,18 @@
       {{ overdrawnLine }}
     </p>
     <p
-      v-if="planCreditNote"
+      v-else-if="pendingUsage"
       :class="cn('m-0 text-sm text-muted-foreground', classes?.note)"
-      data-testid="billing-credits-plan-note"
     >
-      {{ planCreditNote }}
+      {{ pendingUsage }}
     </p>
+    <PlanRequiredCallout
+      v-if="planCreditNote"
+      :note="planCreditNote"
+      :callout-class="classes?.note"
+      data-testid="billing-credits-plan-note"
+      @choose-plan="emit('choosePlan')"
+    />
   </div>
 </template>
 
@@ -55,19 +61,25 @@ import type { CreditsCardState } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import CheckoutButton from '#/billing/checkout/CheckoutButton.vue'
+import PlanRequiredCallout from '#/billing/PlanRequiredCallout.vue'
+import type { PlanRequiredNote } from '#/billing/PlanRequiredCallout.vue'
 
-import { centsToCredits, formatWholeCredits } from './creditsCardCopy'
+import {
+  centsToCredits,
+  formatWholeCredits,
+  pendingUsageLine
+} from './creditsCardCopy'
 import type { CreditsCardCopy } from './creditsCardCopy'
 
 const { state, planCreditNote, copy, locale, classes } = defineProps<{
   state: CreditsCardState
-  planCreditNote: string | null
+  planCreditNote: PlanRequiredNote | null
   copy: CreditsCardCopy
   locale: string
   classes?: Partial<Record<'available' | 'note', string>>
 }>()
 
-const emit = defineEmits<{ retry: [] }>()
+const emit = defineEmits<{ retry: []; choosePlan: [] }>()
 
 const available = computed(() =>
   state.kind === 'unavailable'
@@ -82,4 +94,10 @@ const overdrawnLine = computed(() => {
     ? copy.overdrawn(formatWholeCredits(overdrawn, locale), overdrawn)
     : null
 })
+
+const pendingUsage = computed(() =>
+  state.kind === 'plan'
+    ? pendingUsageLine(state.pendingChargesCents, copy, locale)
+    : undefined
+)
 </script>

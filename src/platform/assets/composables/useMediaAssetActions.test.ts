@@ -1,10 +1,11 @@
 import { useDialogStore } from '@/stores/dialogStore'
-import { useAssetsStore } from '@/stores/assetsStore'
-import { useAssetExportStore } from '@/stores/assetExportStore'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useAssetExportStore } from '@/platform/assets/stores/assetExportStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { CreateAssetExportData } from '@comfyorg/ingest-types'
+import { ComfyApi } from '@comfyorg/api-client/ComfyApi'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,26 +14,25 @@ import { createApp, defineComponent, h, provide, ref } from 'vue'
 
 import { i18n } from '@/i18n'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { unflattenOutputAssets } from '@/platform/assets/composables/media/assetMappers'
-import { getOutputAssetMetadata } from '@/platform/assets/schemas/assetMetadataSchema'
-import {
-  MediaAssetKey,
-  parseAssetInfo
-} from '@/platform/assets/schemas/mediaAssetSchema'
-import type { AssetId, AssetItem } from '@/platform/assets/schemas/assetSchema'
-import type { AssetMeta } from '@/platform/assets/schemas/mediaAssetSchema'
+import { unflattenOutputAssets } from '@/platform/assets/adapters/outputAssetMappers'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
+import { assetService } from '@/platform/assets/services/assetService'
+import { MediaAssetKey } from '@/platform/assets/composables/mediaAssetContext'
+import { parseAssetInfo } from '@/platform/assets/integration/assetDrop'
+import type { AssetId, AssetItem } from '@comfyorg/assets-core/schema'
+import type { AssetMeta } from '@comfyorg/assets-core/media'
 import { seedMediaNodeDefs } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
 import { scanNodeMediaCandidates } from '@/platform/workflowErrors/missingMedia/missingMediaScan'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { api } from '@/scripts/api'
 import { useLitegraphService } from '@/services/litegraphService'
 import { markGraphLoadFailurePresented } from '@/services/graphLoadFailure'
-import { detectNodeTypeFromFilename } from '@/utils/loaderNodeUtil'
-import { clearDeletedAssetWidgetValues } from '@/platform/assets/utils/clearDeletedAssetWidgetValues'
-import { clearNodePreviewCacheForValues } from '@/platform/assets/utils/clearNodePreviewCacheForValues'
-import { markDeletedAssetsAsMissingMedia } from '@/platform/assets/utils/markDeletedAssetsAsMissingMedia'
-import { getAssetType } from '@/platform/assets/utils/assetTypeUtil'
-import { resolveOutputAssetItems } from '@/platform/assets/utils/outputAssetUtil'
+import { detectNodeTypeFromFilename } from '@/platform/assets/integration/loaderNodeUtil'
+import { clearDeletedAssetWidgetValues } from '@/platform/assets/integration/clearDeletedAssetWidgetValues'
+import { clearNodePreviewCacheForValues } from '@/platform/assets/integration/clearNodePreviewCacheForValues'
+import { markDeletedAssetsAsMissingMedia } from '@/platform/assets/integration/markDeletedAssetsAsMissingMedia'
+import { getAssetType } from '@comfyorg/assets-core/metadata'
+import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
 import { createAnnotatedPath } from '@/utils/createAnnotatedPath'
 import { useMediaAssetActions as createMediaAssetActions } from './useMediaAssetActions'
@@ -67,9 +67,10 @@ const mockSetAssetDeleting = vi.hoisted(() =>
 const mockHasCategory = vi.hoisted(() => vi.fn())
 const mockInputAssets = vi.hoisted(() => ({ items: [] as AssetItem[] }))
 
+const mockCopyToClipboard = vi.hoisted(() => vi.fn())
 vi.mock(import('@/composables/useCopyToClipboard'), () => ({
   useCopyToClipboard: () => ({
-    copyToClipboard: vi.fn()
+    copyToClipboard: mockCopyToClipboard
   })
 }))
 
@@ -94,12 +95,12 @@ vi.mock(import('@/platform/workflow/utils/workflowExtractionUtil'), () => ({
 
 vi.mock(import('@/services/litegraphService'))
 
-vi.mock(import('@/utils/loaderNodeUtil'))
+vi.mock(import('@/platform/assets/integration/loaderNodeUtil'))
 const mockDetectNodeTypeFromFilename = vi.mocked(detectNodeTypeFromFilename)
 
 vi.mock(import('@/utils/typeGuardUtil'), { spy: true })
 
-vi.mock(import('@/platform/assets/utils/assetTypeUtil'), { spy: true })
+vi.mock(import('@comfyorg/assets-core/metadata'), { spy: true })
 const mockGetAssetType = vi.mocked(getAssetType)
 
 const mockGetOutputAssetMetadata = vi.hoisted(() =>
@@ -109,14 +110,11 @@ const mockGetOutputAssetMetadata = vi.hoisted(() =>
     ) => Record<string, unknown> | null
   >(() => null)
 )
-vi.mock<unknown>(
-  import('@/platform/assets/schemas/assetMetadataSchema'),
-  () => ({
-    getOutputAssetMetadata: mockGetOutputAssetMetadata
-  })
-)
+vi.mock<unknown>(import('@/platform/assets/types/outputAssetMetadata'), () => ({
+  getOutputAssetMetadata: mockGetOutputAssetMetadata
+}))
 
-vi.mock(import('@/platform/assets/utils/outputAssetUtil'), { spy: true })
+vi.mock(import('@/platform/assets/adapters/outputAssetResolver'), { spy: true })
 const mockResolveOutputAssetItems = vi.mocked(resolveOutputAssetItems)
 
 const mockDeleteAsset = vi.hoisted(() =>
@@ -131,6 +129,7 @@ const mockCreateAssetExport = vi.hoisted(() =>
 )
 vi.mock<unknown>(import('@/platform/assets/services/assetService'), () => ({
   assetService: {
+    getAssetDetails: vi.fn<typeof assetService.getAssetDetails>(),
     deleteAsset: mockDeleteAsset,
     createAssetExport: mockCreateAssetExport
   }
@@ -154,6 +153,10 @@ beforeEach(() => {
 const mockAppGraph = vi.hoisted(() => ({
   value: { nodes: [] as unknown[] }
 }))
+const mockCanvas = vi.hoisted(() => ({
+  selectedItems: new Set<unknown>(),
+  read_only: false
+}))
 const mockLoadApiJson = vi.hoisted(() => vi.fn())
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
@@ -165,6 +168,7 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
     get rootGraph() {
       return mockAppGraph.value
     },
+    canvas: mockCanvas,
     isApiJson: (data: unknown) => !!data && typeof data === 'object',
     loadApiJson: mockLoadApiJson
   }
@@ -175,12 +179,15 @@ const mockRemoveNodeOutputsForNode = vi.hoisted(() => vi.fn())
 
 const mockCaptureCanvasState = vi.hoisted(() => vi.fn())
 
-vi.mock(import('@/platform/assets/utils/clearNodePreviewCacheForValues'), {
-  spy: true
-})
+vi.mock(
+  import('@/platform/assets/integration/clearNodePreviewCacheForValues'),
+  {
+    spy: true
+  }
+)
 const mockClearNodePreviewCache = vi.mocked(clearNodePreviewCacheForValues)
 
-vi.mock(import('@/platform/assets/utils/clearDeletedAssetWidgetValues'), {
+vi.mock(import('@/platform/assets/integration/clearDeletedAssetWidgetValues'), {
   spy: true
 })
 const mockClearWidgetValues = vi.mocked(clearDeletedAssetWidgetValues)
@@ -190,9 +197,12 @@ vi.mock(import('@/platform/workflowErrors/missingMedia/missingMediaScan'), {
 })
 const mockScanNodeMediaCandidates = vi.mocked(scanNodeMediaCandidates)
 
-vi.mock(import('@/platform/assets/utils/markDeletedAssetsAsMissingMedia'), {
-  spy: true
-})
+vi.mock(
+  import('@/platform/assets/integration/markDeletedAssetsAsMissingMedia'),
+  {
+    spy: true
+  }
+)
 const mockMarkMissingMedia = vi.mocked(markDeletedAssetsAsMissingMedia)
 
 function createMockAsset(overrides: Partial<AssetItem> = {}): AssetItem {
@@ -361,9 +371,29 @@ describe('useMediaAssetActions', () => {
           hash: 'hash123.jpeg'
         })
 
-        await actions.addWorkflow(asset)
+        await expect(actions.addWorkflow(asset)).resolves.toBe(true)
 
         expect(getImageWidgetValues(addedNodes)).toEqual(['my-image.jpeg'])
+      })
+
+      it('warns and reports that no node was added for an unsupported file', async () => {
+        mockDetectNodeTypeFromFilename.mockReturnValue({
+          nodeType: null,
+          widgetName: null
+        })
+        const actions = useMediaAssetActions()
+
+        await expect(
+          actions.addWorkflow(createMockAsset({ name: 'notes.txt' }))
+        ).resolves.toBe(false)
+
+        expect(useLitegraphService().addNodeOnGraph).not.toHaveBeenCalled()
+        expect(useToast().warning).toHaveBeenCalledWith(
+          i18n.global.t('g.warning'),
+          expect.objectContaining({
+            description: i18n.global.t('mediaAsset.unsupportedFileType')
+          })
+        )
       })
     })
 
@@ -461,6 +491,48 @@ describe('useMediaAssetActions', () => {
     })
   })
 
+  describe('addToSelectedNode', () => {
+    it.for([
+      {
+        selection: 'the loader',
+        select: (loader: LGraphNode) => [loader],
+        took: true,
+        file: 'photo.png',
+        toast: 'success' as const,
+        message: 'mediaAsset.fileSetOnSelectedNode'
+      },
+      {
+        selection: 'nothing',
+        select: () => [],
+        took: false,
+        file: 'previous.png',
+        toast: 'warning' as const,
+        message: 'mediaAsset.noLoaderNodeSelected'
+      }
+    ])(
+      'returns $took and leaves $file on the loader when $selection is selected',
+      ({ select, took, file, toast, message }) => {
+        const loader = new LGraphNode('LoadImage', 'LoadImage')
+        const widget = loader.addWidget('text', 'image', 'previous.png', null)
+        mockCanvas.selectedItems = new Set(select(loader))
+
+        expect(
+          useMediaAssetActions().addToSelectedNode(
+            createMockAsset({ name: 'photo.png' })
+          )
+        ).toBe(took)
+
+        expect(widget.value).toBe(file)
+        expect(useToast()[toast]).toHaveBeenCalledWith(
+          i18n.global.t(`g.${toast}`),
+          expect.objectContaining({
+            description: i18n.global.t(message, { nodeType: 'LoadImage' })
+          })
+        )
+      }
+    )
+  })
+
   describe('addMultipleToWorkflow', () => {
     describe('Cloud mode (isCloud = true)', () => {
       beforeEach(() => {
@@ -527,7 +599,7 @@ describe('useMediaAssetActions', () => {
       })
       const actions = useMediaAssetActions()
 
-      await actions.openWorkflow(createMockAsset())
+      await expect(actions.openWorkflow(createMockAsset())).resolves.toBe(true)
 
       expect(mockOpenWorkflowAction).toHaveBeenCalledWith(
         { version: 0.4 },
@@ -546,7 +618,9 @@ describe('useMediaAssetActions', () => {
 
       await actions.openWorkflow(createMockAsset())
 
-      expect(mockLoadApiJson).toHaveBeenCalledWith(apiPrompt, 'open.json')
+      expect(mockLoadApiJson).toHaveBeenCalledWith(apiPrompt, 'open.json', {
+        initiator: 'user'
+      })
       expect(mockOpenWorkflowAction).not.toHaveBeenCalled()
       expect(useToast().success).toHaveBeenCalled()
     })
@@ -664,10 +738,27 @@ describe('useMediaAssetActions', () => {
       })
       const actions = useMediaAssetActions()
 
-      await actions.openWorkflow(createMockAsset())
+      await expect(actions.openWorkflow(createMockAsset())).resolves.toBe(false)
 
       expect(mockLoadApiJson).not.toHaveBeenCalled()
       expect(useToast().warning).toHaveBeenCalled()
+    })
+  })
+
+  describe('copyFileName', () => {
+    it('copies the display title rather than the stored file name', async () => {
+      const actions = useMediaAssetActions()
+
+      await actions.copyFileName(
+        createMockAsset({
+          name: 'c885097ab185ced82f017bcbc98948918499f7480315fd5b928b5bb8d4951efc.png',
+          user_metadata: { name: 'My Sunset Render' }
+        })
+      )
+
+      expect(mockCopyToClipboard).toHaveBeenCalledExactlyOnceWith(
+        'My Sunset Render'
+      )
     })
   })
 
@@ -684,7 +775,9 @@ describe('useMediaAssetActions', () => {
 
       await actions.openMultipleWorkflows([createMockAsset()])
 
-      expect(mockLoadApiJson).toHaveBeenCalledWith(apiPrompt, 'bulk.json')
+      expect(mockLoadApiJson).toHaveBeenCalledWith(apiPrompt, 'bulk.json', {
+        initiator: 'user'
+      })
       expect(useToast().success).toHaveBeenCalled()
     })
   })
@@ -863,12 +956,18 @@ describe('useMediaAssetActions', () => {
       const contentUrl = 'http://localhost:8188/api/assets/team-owned/content'
       expect(mockDownloadFileAsBlob).toHaveBeenCalledWith(
         contentUrl,
-        expect.objectContaining({ fetch: expect.any(Function) })
+        expect.objectContaining({
+          fetch: expect.any(Function),
+          surface: 'gallery'
+        })
       )
 
       const { fetch: authedFetch } = mockDownloadFileAsBlob.mock.calls[0][1]
-      await authedFetch(contentUrl)
-      expect(api.fetchApi).toHaveBeenCalledWith(contentUrl)
+      const onAuthCredential = vi.fn()
+      await authedFetch(contentUrl, onAuthCredential)
+      expect(api.fetchApi).toHaveBeenCalledWith(contentUrl, {
+        onAuthCredential
+      })
     })
 
     it('preserves successful OSS downloads when another file fails', async () => {
@@ -1707,7 +1806,7 @@ describe('useMediaAssetActions', () => {
       vi.mocked(api.getServerFeature).mockReturnValue(false)
       mockGetAssetType.mockReturnValue('output')
       mockGetOutputAssetMetadata.mockReturnValue({ jobId: 'job-1' })
-      vi.mocked(api.deleteItem).mockResolvedValue(undefined)
+      vi.mocked(api.deleteItem).mockResolvedValue(true)
       const actions = useMediaAssetActions()
       const asset = createMockAsset({
         id: 'asset-1',
@@ -1722,6 +1821,155 @@ describe('useMediaAssetActions', () => {
       expect(mockDeleteAsset).not.toHaveBeenCalled()
       expect(useToast().success).toHaveBeenCalled()
     })
+  })
+
+  describe('deleteAssets - job-backed App history', () => {
+    const record = createMockAsset({
+      id: 'real-asset-record',
+      name: 'output.png',
+      tags: ['output']
+    })
+    const selection = createMockAsset({
+      id: 'job-distinct-from-asset',
+      name: 'output.png',
+      tags: ['output'],
+      user_metadata: { jobId: 'job-distinct-from-asset' }
+    })
+
+    beforeEach(() => {
+      mockIsCloud.value = true
+      vi.mocked(api.getServerFeature).mockReturnValue(true)
+      mockGetOutputAssetMetadata.mockImplementation(
+        (metadata) => metadata ?? null
+      )
+      mockShowDialog.mockImplementation(
+        ({ props }: { props: { onConfirm: (confirmed: boolean) => void } }) =>
+          props.onConfirm(true)
+      )
+      vi.mocked(assetService.getAssetDetails).mockResolvedValue(record)
+      vi.mocked(api.deleteItem).mockResolvedValue(true)
+    })
+
+    it.for([
+      {
+        name: 'file-backed output',
+        records: [record],
+        deleteRecord: async () => undefined,
+        deletedRecords: ['real-asset-record'],
+        deletedHistory: [['history', 'job-distinct-from-asset']]
+      },
+      {
+        name: 'text-only output',
+        records: [],
+        deleteRecord: async () => undefined,
+        deletedRecords: [],
+        deletedHistory: [['history', 'job-distinct-from-asset']]
+      },
+      {
+        name: 'failed record deletion',
+        records: [record],
+        deleteRecord: async () => {
+          throw new Error('503 Service Unavailable')
+        },
+        deletedRecords: ['real-asset-record'],
+        deletedHistory: []
+      }
+    ])(
+      'deletes the correct identities for $name',
+      async ({ records, deleteRecord, deletedRecords, deletedHistory }) => {
+        vi.mocked(api.getJobAssets).mockResolvedValue({
+          assets: records,
+          complete: true
+        })
+        mockDeleteAsset.mockImplementation(deleteRecord)
+
+        await useMediaAssetActions().deleteAssets(selection)
+
+        expect(mockDeleteAsset.mock.calls.map(([id]) => id)).toEqual(
+          deletedRecords
+        )
+        expect(
+          vi.mocked(api.deleteItem).mock.calls.map(([type, id]) => [type, id])
+        ).toEqual(deletedHistory)
+      }
+    )
+
+    it.for([
+      {
+        name: 'successful history deletion',
+        response: async () => new Response(null, { status: 200 }),
+        successes: 1,
+        errors: 0
+      },
+      {
+        name: 'HTTP failure',
+        response: async () => new Response(null, { status: 503 }),
+        successes: 0,
+        errors: 1
+      },
+      {
+        name: 'network failure',
+        response: async (): Promise<Response> => {
+          throw new Error('Offline')
+        },
+        successes: 0,
+        errors: 1
+      }
+    ])(
+      'reports $name for a text-only job',
+      async ({ response, successes, errors }) => {
+        const client = new ComfyApi({
+          isCloud: false,
+          featureFlagOverride: () => undefined,
+          onFreeMemory: () => undefined
+        })
+        vi.spyOn(client, 'fetchApi').mockImplementation(response)
+        vi.mocked(api.deleteItem).mockImplementation(
+          client.deleteItem.bind(client)
+        )
+        vi.mocked(api.getJobAssets).mockResolvedValue({
+          assets: [],
+          complete: true
+        })
+
+        await useMediaAssetActions().deleteAssets(selection)
+
+        expect(useToast().success).toHaveBeenCalledTimes(successes)
+        expect(useToast().error).toHaveBeenCalledTimes(errors)
+      }
+    )
+
+    it.for([
+      {
+        name: 'incomplete asset listing',
+        complete: false,
+        readRecord: async () => record
+      },
+      {
+        name: 'failed asset lookup',
+        complete: true,
+        readRecord: async (): Promise<AssetItem> => {
+          throw new Error('503 Service Unavailable')
+        }
+      }
+    ])(
+      'preserves assets and history after an $name',
+      async ({ complete, readRecord }) => {
+        vi.mocked(api.getJobAssets).mockResolvedValue({
+          assets: [record],
+          complete
+        })
+        vi.mocked(assetService.getAssetDetails).mockImplementation(readRecord)
+
+        await expect(
+          useMediaAssetActions().deleteAssets(selection)
+        ).resolves.toBe(false)
+
+        expect(mockDeleteAsset).not.toHaveBeenCalled()
+        expect(api.deleteItem).not.toHaveBeenCalled()
+        expect(useToast().error).toHaveBeenCalled()
+      }
+    )
   })
 
   describe('deleteAssets - cancellation', () => {
@@ -1785,6 +2033,9 @@ describe('useMediaAssetActions', () => {
       await expect(
         actions.deleteAssets(createMockAsset({ id: 'job-cover' }))
       ).resolves.toBe(false)
+      await expect(
+        actions.deleteAssetsWithOutcome(createMockAsset({ id: 'job-cover' }))
+      ).resolves.toBe('cancelled')
 
       expect(mockShowDialog).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1917,10 +2168,12 @@ describe('useMediaAssetActions', () => {
       ])
       const actions = useMediaAssetActions()
 
-      await actions.deleteAssets([
-        createMockAsset({ id: 'asset-success', name: 'shared.png' }),
-        createMockAsset({ id: 'asset-failed', name: 'failed.png' })
-      ])
+      await expect(
+        actions.deleteAssetsWithOutcome([
+          createMockAsset({ id: 'asset-success', name: 'shared.png' }),
+          createMockAsset({ id: 'asset-failed', name: 'failed.png' })
+        ])
+      ).resolves.toBe('warning')
 
       expect(mockMarkMissingMedia).toHaveBeenCalledWith(
         mockAppGraph.value,
@@ -2030,7 +2283,7 @@ describe('useMediaAssetActions', () => {
         hash: 'failhash.png'
       })
 
-      await actions.deleteAssets(asset)
+      await expect(actions.deleteAssets(asset)).resolves.toBe(true)
 
       await vi.waitFor(() => {
         expect(mockDeleteAsset).toHaveBeenCalled()
@@ -2040,6 +2293,24 @@ describe('useMediaAssetActions', () => {
       expect(mockMarkMissingMedia).not.toHaveBeenCalled()
       expect(mockCaptureCanvasState).not.toHaveBeenCalled()
     })
+
+    it.for([
+      { deleteAsset: () => Promise.resolve(), outcome: 'success' },
+      {
+        deleteAsset: () => Promise.reject(new Error('boom')),
+        outcome: 'error'
+      }
+    ])(
+      'reports a confirmed delete as $outcome',
+      async ({ deleteAsset, outcome }) => {
+        mockDeleteAsset.mockImplementation(deleteAsset)
+        const asset = createMockAsset({ id: 'asset-1', name: 'one.png' })
+
+        await expect(
+          useMediaAssetActions().deleteAssetsWithOutcome(asset)
+        ).resolves.toBe(outcome)
+      }
+    )
   })
 
   describe('deleteAssets — references added from the deleted asset', () => {
@@ -2619,7 +2890,7 @@ describe('useMediaAssetActions', () => {
           'tag temp',
           insertAsNode,
           () => tempAsset,
-          'previews/ComfyUI_temp_00001_.png [temp]'
+          'previews/aa7ecf08.png [temp]'
         ],
         [
           'inserted as a node',
@@ -2633,7 +2904,7 @@ describe('useMediaAssetActions', () => {
           'tag temp',
           dropOnLoadImage,
           () => atRoot(tempAsset),
-          'ComfyUI_temp_00001_.png [temp]'
+          'aa7ecf08.png [temp]'
         ],
         [
           'dropped on Load Image',
@@ -2647,7 +2918,7 @@ describe('useMediaAssetActions', () => {
           'tag temp in a subfolder',
           dropOnLoadImage,
           () => tempAsset,
-          'previews/ComfyUI_temp_00001_.png [temp]'
+          'previews/aa7ecf08.png [temp]'
         ],
         [
           'dropped on Load Image',
@@ -2657,7 +2928,7 @@ describe('useMediaAssetActions', () => {
           'previews/ComfyUI_temp_00003_.png [temp]'
         ]
       ] as const)(
-        'writes the temp root for a child %s from an asset with %s, so deleting the child clears it',
+        'writes the temp root and stored filename for a child %s from an asset with %s, so deleting the child clears it',
         async ([, , writeReference, source, written]) => {
           const child = await expandedChildOf(source())
           const { actions, node } = await writeReference(child)
@@ -2669,6 +2940,76 @@ describe('useMediaAssetActions', () => {
           expect(referenceState(node)).toEqual(cleared(written))
         }
       )
+
+      describe('of a job with several outputs', () => {
+        const firstOutput = createMockAsset({
+          job_id: 'job-3',
+          created_at: '2026-01-01T00:00:00Z',
+          id: 'first-output',
+          name: 'ComfyUI_00001_.png',
+          hash: '1a2b3c4d.png',
+          tags: ['output'],
+          user_metadata: { jobId: 'job-3', subfolder: '' }
+        })
+        const coverOutput = createMockAsset({
+          job_id: 'job-3',
+          created_at: '2026-01-01T00:00:01Z',
+          id: 'cover-output',
+          name: 'ComfyUI_00002_.png',
+          hash: '5e6f7a8b.png',
+          tags: ['output'],
+          user_metadata: { jobId: 'job-3', subfolder: '' }
+        })
+
+        async function expandedFirstOutput() {
+          mockResolveOutputAssetItems.mockRestore()
+          vi.mocked(api.getJobAssets).mockResolvedValue({
+            assets: [firstOutput, coverOutput].map((output) =>
+              fromPartial({ id: output.id, name: output.name })
+            ),
+            complete: true
+          })
+          const [group] = unflattenOutputAssets([firstOutput, coverOutput])
+          const groupMetadata = getOutputAssetMetadata(group.user_metadata)
+          assert.exists(groupMetadata)
+          const children = await resolveOutputAssetItems(groupMetadata)
+          const child = children.find(({ id }) => id === firstOutput.id)
+          assert.exists(child)
+          return child
+        }
+
+        it.for([
+          ['inserted as a node', insertAsNode],
+          ['dropped on Load Image', dropOnLoadImage]
+        ] as const)(
+          'writes a non-cover output %s by its own hash',
+          async ([, writeReference]) => {
+            const { node } = await writeReference(await expandedFirstOutput())
+
+            expect(serializedImageValue(node)).toBe('1a2b3c4d.png [output]')
+          }
+        )
+
+        it('drags a non-cover output with its hash as the attachment reference', async () => {
+          const dataTransfer = new DataTransfer()
+          const event = new DragEvent('dragstart')
+          Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+
+          startAssetDrag(event, await expandedFirstOutput())
+
+          expect(parseAssetInfo(dataTransfer)?.attachment_ref).toBe(
+            '1a2b3c4d.png'
+          )
+        })
+
+        it('drops the cover card as the cover output by its hash', async () => {
+          const [group] = unflattenOutputAssets([firstOutput, coverOutput])
+
+          const { node } = await dropOnLoadImage(group)
+
+          expect(serializedImageValue(node)).toBe('5e6f7a8b.png [output]')
+        })
+      })
     })
 
     it('ignores stored identity fields supplied in server metadata', async () => {

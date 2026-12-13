@@ -254,7 +254,7 @@
 
 <script setup lang="ts">
 import PricingTierHeading from '@/platform/billing/components/PricingTierHeading.vue'
-import { planCtaActionName } from '@/platform/telemetry/billingActionNames'
+import { planCtaActionName } from '@/platform/billing/utils/billingActionNames'
 import { cn } from '@comfyorg/tailwind-utils'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import { PopoverRoot, PopoverTrigger } from 'reka-ui'
@@ -266,6 +266,7 @@ import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import {
+  ENTERPRISE_URL,
   TIER_PRICING,
   amountForBillingCycle,
   hasActivePaidPlan,
@@ -456,8 +457,8 @@ const isButtonDisabled = (tier: PricingTierConfig): boolean => {
 
 const getButtonTextClass = (tier: PricingTierConfig): string =>
   tier.key === 'creator'
-    ? 'font-inter text-sm font-bold leading-normal text-background'
-    : 'font-inter text-sm font-bold leading-normal text-foreground'
+    ? 'text-sm font-bold leading-normal text-background'
+    : 'text-sm font-bold leading-normal'
 
 const getPrice = (tier: PricingTierConfig): number =>
   getPriceFromApi(tier) ?? tier.pricing[currentBillingCycle.value]
@@ -512,6 +513,6 @@ async function handleContactUs() {
 }
 
 function handleViewEnterprise() {
-  window.open('https://comfy.org/cloud/enterprise/', '_blank')
+  window.open(ENTERPRISE_URL, '_blank')
 }
 </script>

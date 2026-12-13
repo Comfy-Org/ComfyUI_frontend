@@ -36,6 +36,7 @@ describe('core extensions', () => {
     await registerCoreExtensions()
 
     expect(registeredNames()).toEqual([
+      'Comfy.Chat',
       'Comfy.Clipspace',
       'Comfy.ContextMenuFilter',
       'Comfy.CreateBoundingBoxes',
@@ -49,6 +50,7 @@ describe('core extensions', () => {
       'Comfy.ImageCompositor',
       'Comfy.ImageCrop',
       'Comfy.LayerEditor',
+      'Comfy.LegacyVhsUnbatchWarning',
       'Comfy.Load3DLazy',
       'Comfy.MaskEditor',
       'Comfy.NoteNode',

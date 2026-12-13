@@ -171,6 +171,91 @@ describe('API Feature Flags', () => {
       expect(api.getServerFeature('api_version')).toBe('1.0.0')
     })
 
+    it('passes Cloud billing_status pushes on without logging an unknown type', () => {
+      void api.init()
+      const data = {
+        billing_status: { has_funds: true, scoped_has_funds: { agent: true } }
+      }
+
+      wsEventHandlers['message']({
+        data: JSON.stringify({ type: 'billing_status', data })
+      })
+      const onBillingStatus = vi.fn()
+      api.addEventListener('billing_status', onBillingStatus)
+      onTestFinished(() =>
+        api.removeEventListener('billing_status', onBillingStatus)
+      )
+      wsEventHandlers['message']({
+        data: JSON.stringify({ type: 'billing_status', data })
+      })
+
+      expect(console.error).not.toHaveBeenCalledWith(
+        'Unknown message type billing_status'
+      )
+      expect(onBillingStatus).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ detail: data })
+      )
+    })
+
+    it.for(['agent_message_delta', 'agent_tool_call', 'agent_ask'])(
+      'does not log mirrored %s frames as unknown types',
+      (type) => {
+        const socketApi = new ComfyApi({
+          isCloud: false,
+          featureFlagOverride: () => undefined,
+          onFreeMemory: () => {}
+        })
+        void socketApi.init()
+        wsEventHandlers['message']({
+          data: JSON.stringify({ type, data: {} })
+        })
+        expect(console.error).not.toHaveBeenCalledWith(
+          `Unknown message type ${type}`
+        )
+      }
+    )
+
+    it('still delivers mirrored Agent stream frames to a registered listener', () => {
+      const socketApi = new ComfyApi({
+        isCloud: false,
+        featureFlagOverride: () => undefined,
+        onFreeMemory: () => {}
+      })
+      void socketApi.init()
+      const onDelta = vi.fn()
+      socketApi.addCustomEventListener('agent_message_delta', onDelta)
+      const data = { text: 'hi' }
+
+      wsEventHandlers['message']({
+        data: JSON.stringify({ type: 'agent_message_delta', data })
+      })
+
+      expect(onDelta).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ detail: data })
+      )
+    })
+
+    it('still logs each genuinely unknown message type once', () => {
+      void api.init()
+      const send = (type: string) =>
+        wsEventHandlers['message']({
+          data: JSON.stringify({ type, data: {} })
+        })
+
+      send('first_unknown_type_for_test')
+      send('second_unknown_type_for_test')
+      send('first_unknown_type_for_test')
+      send('second_unknown_type_for_test')
+
+      expect(console.error).toHaveBeenCalledTimes(2)
+      expect(console.error).toHaveBeenCalledWith(
+        'Unknown message type first_unknown_type_for_test'
+      )
+      expect(console.error).toHaveBeenCalledWith(
+        'Unknown message type second_unknown_type_for_test'
+      )
+    })
+
     it('takes the agent feature from a handshake reply that follows an earlier agent_status push', () => {
       void api.init()
       const send = (type: string, data: unknown) =>

@@ -1,4 +1,7 @@
-import type { CreditsCardCopy } from '#/billing/tab/creditsCardCopy'
+import type {
+  CreditsBreakdownCopy,
+  CreditsCardCopy
+} from '#/billing/tab/creditsCardCopy'
 
 const ADD_CREDITS_REASONS: Record<string, string> = {
   'credits.addCreditsRefusal.topupPurchasesPaused':
@@ -18,8 +21,9 @@ export const creditsCardCopy: CreditsCardCopy = {
   tryAgain: 'Try again',
   overdrawn: (count, credits) =>
     credits === 1
-      ? `Your runs used ${count} more credit than you had.`
-      : `Your runs used ${count} more credits than you had.`,
+      ? `You used ${count} more credit than you had. Add credits to keep running.`
+      : `You used ${count} more credits than you had. Add credits to keep running.`,
+  pendingUsage: (count) => `Pending usage deducted: ${count} credits`,
   plan: 'Plan',
   planTooltip:
     'Credits included with your plan. They refill each billing period.',
@@ -33,4 +37,10 @@ export const creditsCardCopy: CreditsCardCopy = {
   inUse: 'In use now',
   addCredits: 'Add credits',
   addCreditsReason: (reasonKey) => ADD_CREDITS_REASONS[reasonKey] ?? reasonKey
+}
+
+export const creditsBreakdownCopy: CreditsBreakdownCopy = {
+  ...creditsCardCopy,
+  planCredits: 'Plan credits',
+  topUpCredits: 'Top-up credits'
 }
