@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it, vi } from 'vitest'
 
-import { resolveAssetViewer } from '@/platform/assets/utils/assetViewer'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import {
+  assetToResultItem,
+  resolveAssetViewer
+} from '@/platform/assets/utils/assetViewer'
+
+vi.mock(import('@/scripts/api'))
 
 describe('resolveAssetViewer', () => {
   it.for([
@@ -16,5 +23,22 @@ describe('resolveAssetViewer', () => {
     { name: 'no-extension', viewer: 'none' }
   ])('opens $name in the $viewer viewer', ({ name, viewer }) => {
     expect(resolveAssetViewer({ name })).toBe(viewer)
+  })
+})
+
+describe('assetToResultItem', () => {
+  it.for([
+    { root: 'input', tags: ['input'] },
+    { root: 'output', tags: ['output'] },
+    { root: 'temp', tags: ['output'] }
+  ])('keeps the $root root of the asset', ({ root, tags }) => {
+    const asset: AssetItem = fromPartial({
+      id: 'asset-1',
+      name: 'clip.mp4',
+      tags,
+      preview_url: `/api/view?filename=clip.mp4&type=${root}&subfolder=`
+    })
+
+    expect(assetToResultItem(asset).type).toBe(root)
   })
 })
