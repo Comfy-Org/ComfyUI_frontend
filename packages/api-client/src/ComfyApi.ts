@@ -1513,10 +1513,14 @@ export class ComfyApi extends EventTarget {
 
   /**
    * Gets a list of embedding names
+   *
+   * Resolves an empty list on 404: Comfy Cloud does not serve this local-only
+   * route, and extensions call this without handling a rejection.
    * @throws When the request fails or the response does not match the schema
    */
   async getEmbeddings(): Promise<GetEmbeddingsResponse> {
     const resp = await this.fetchApi('/embeddings', { cache: 'no-store' })
+    if (resp.status === 404) return []
     if (!resp.ok) {
       throw new Error(`Failed to fetch /embeddings: ${resp.status}`)
     }
