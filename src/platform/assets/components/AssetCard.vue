@@ -164,6 +164,7 @@ import { getAssetCardTitle } from '@comfyorg/assets-core/metadata'
 import { canCreateNodeForAsset } from '@/platform/assets/integration/resolveModelNodeFromAsset'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
+import { parseAssetTimestamp } from '@/platform/assets/utils/assetTimestamp'
 import { useDialogStore } from '@/stores/dialogStore'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -209,7 +210,7 @@ const displayName = computed(() => getAssetCardTitle(asset))
 // formatted string to whichever locale was active when first transformed.
 const formattedDate = computed(() =>
   asset.created_at
-    ? d(new Date(asset.created_at), { dateStyle: 'short' })
+    ? d(parseAssetTimestamp(asset.created_at), { dateStyle: 'short' })
     : undefined
 )
 
