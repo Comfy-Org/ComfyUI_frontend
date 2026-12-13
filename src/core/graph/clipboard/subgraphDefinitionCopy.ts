@@ -9,7 +9,7 @@ function definitionsById(
   definitions: readonly ExportedSubgraph[]
 ): Map<string, ExportedSubgraph> {
   const byId = new Map<string, ExportedSubgraph>()
-  const visit = (definition: ExportedSubgraph) => {
+  function visit(definition: ExportedSubgraph): void {
     if (byId.has(definition.id)) return
     byId.set(definition.id, definition)
     definition.definitions?.subgraphs?.forEach(visit)
@@ -18,7 +18,6 @@ function definitionsById(
   return byId
 }
 
-/** The definition and every definition it nests, without unrelated siblings. */
 function reachableDefinitions(
   byId: ReadonlyMap<string, ExportedSubgraph>,
   subgraphId: string
@@ -35,14 +34,7 @@ function reachableDefinitions(
   return [...reached.values()]
 }
 
-/**
- * Clipboard items that add one instance of subgraph `subgraphId` together
- * with a copy of its definition, taken from the first workflow that defines
- * it. Inserting them mints fresh definition ids, so the copy is owned by the
- * receiving workflow and never shares the source workflow's live definition.
- * Returns nothing when no workflow defines it or its saved definitions are
- * not a valid clipboard payload.
- */
+/** Items that insert one instance of `subgraphId` with an owned copy of its definition. */
 export function subgraphDefinitionCopyItems(
   workflows: Iterable<ComfyWorkflowJSON | null | undefined>,
   subgraphId: string

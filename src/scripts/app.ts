@@ -1594,10 +1594,7 @@ export class ComfyApp implements IComfyApp {
           )
         )
         const ownSubgraphIds = new Set(subgraphDefs.map(({ id }) => id))
-        // Subgraph types are registered globally, so a node whose definition
-        // lives only in another open workflow looks registered but loads as a
-        // placeholder in this one.
-        const isMissingType = (type: string) => {
+        function isMissingType(type: string): boolean {
           if (!(type in LiteGraph.registered_node_types)) return true
           return (
             LiteGraph.registered_node_types[type].prototype instanceof

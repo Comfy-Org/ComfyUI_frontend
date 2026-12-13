@@ -761,6 +761,39 @@ describe("useLitegraphService().addNodeOnGraph with another workflow's subgraph"
     expect(reportError).not.toHaveBeenCalled()
   })
 
+  it('reports and returns null when inserting the copy throws', () => {
+    const subgraphId = '00000000-0000-4000-8000-000000000162'
+    const definition = createTestSubgraphData({ id: subgraphId })
+    const nodeDef = createNodeDefV1({ name: subgraphId, category: 'subgraph' })
+    useLitegraphService().registerSubgraphNodeDef(
+      nodeDef,
+      createTestRootGraph().createSubgraph(definition),
+      subgraphInstanceData(subgraphId)
+    )
+    const activeGraph = createTestRootGraph()
+    Reflect.set(app, 'rootGraph', activeGraph)
+    app.canvas.graph = activeGraph
+    useCanvasStore().canvas = fromPartial<LGraphCanvas>(app.canvas)
+    Reflect.set(useWorkflowStore(), 'openWorkflows', [
+      fromPartial<LoadedComfyWorkflow>({
+        activeState: fromAny<ComfyWorkflowJSON, unknown>({
+          definitions: { subgraphs: [definition] }
+        })
+      })
+    ])
+    const failure = new Error('insert failed')
+    vi.mocked(app.canvas.emitBeforeChange).mockImplementationOnce(() => {
+      throw failure
+    })
+
+    expect(useLitegraphService().addNodeOnGraph(nodeDef)).toBeNull()
+    expect(activeGraph.nodes).toEqual([])
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({ cause: failure }),
+      expect.objectContaining({ errorType: 'failure_copying_foreign_subgraph' })
+    )
+  })
+
   it('still refuses when no open workflow defines the subgraph', () => {
     const subgraphId = '00000000-0000-4000-8000-000000000161'
     const backgroundSubgraph = createTestRootGraph().createSubgraph(

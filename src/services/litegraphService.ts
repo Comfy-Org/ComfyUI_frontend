@@ -1010,11 +1010,6 @@ export const useLitegraphService = () => {
     }
   }
 
-  /**
-   * Library entries for subgraphs are registered globally, so the library
-   * also lists subgraphs defined by other open workflows. Adding one copies
-   * its definition into the active workflow instead of borrowing it.
-   */
   function foreignSubgraphCopyItems(type: string): ClipboardItems | undefined {
     const rootGraph = useApp().rootGraphOrUndefined
     if (!rootGraph || rootGraph.subgraphs.has(type)) return undefined
@@ -1048,9 +1043,15 @@ export const useLitegraphService = () => {
     }
   ): LGraphNode | null {
     const canvas = canvasStore.getCanvas()
-    const results = insertItems(canvas, items, { position: options.pos })
+    let results: ReturnType<typeof insertItems>
+    let cause: unknown
+    try {
+      results = insertItems(canvas, items, { position: options.pos })
+    } catch (error) {
+      cause = error
+    }
     if (!results) {
-      reportError(new Error(insertFailure[0]), {
+      reportError(new Error(insertFailure[0], { cause }), {
         errorType: insertFailure[1],
         surface: 'graph'
       })
