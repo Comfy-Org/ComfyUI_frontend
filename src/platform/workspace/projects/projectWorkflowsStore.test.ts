@@ -35,6 +35,7 @@ import { useWorkflowService } from '@/platform/workflow/core/services/workflowSe
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { DraftPayloadBackend } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import {
+  draftPayloadStorage,
   hydrateDraftPayloads,
   resetDraftPayloadStoreForTests
 } from '@/platform/workflow/persistence/base/draftPayloadStore'
@@ -1183,6 +1184,7 @@ describe('project workflows panel integration', () => {
     resetDraftPayloadStoreForTests({ next: 'pending' })
     onTestFinished(() => resetDraftPayloadStoreForTests())
     await hydrateDraftPayloads({ open: async () => neverCommits })
+    expect(draftPayloadStorage()).toBe('indexedDB')
     const realSetItem = localStorage.setItem.bind(localStorage)
     vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
       if (key.startsWith(StorageKeys.prefixes.draftPayloadRescue))

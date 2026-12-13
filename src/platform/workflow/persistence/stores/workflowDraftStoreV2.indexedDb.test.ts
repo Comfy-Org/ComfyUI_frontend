@@ -9,6 +9,7 @@ import {
 } from 'vitest'
 
 import type { reportError } from '@comfyorg/telemetry/reportError'
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { api } from '@/scripts/api'
 
 import type {
@@ -1260,5 +1261,22 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     ]
     expect(raced).toBe(true)
     expect(copies).toContainEqual(expect.stringContaining('{\\"r\\":2}'))
+  })
+
+  it('keeps the unload obligation when a rescue copy only reaches memory', async () => {
+    const { backend, holdNextWrite } = createMemoryBackend()
+    await hydrateWith(backend)
+    const write = holdNextWrite()
+    useWorkflowDraftStoreV2().saveDraft('workflows/m.json', '{"m":1}', {
+      name: 'm',
+      isTemporary: true
+    })
+    await vi.waitFor(() => expect(write.started()).toBe(true))
+
+    vi.spyOn(safeLocalStorage, 'isPersistent', 'get').mockReturnValue(false)
+    write.fail(new DOMException('Quota exceeded', 'QuotaExceededError'))
+    await flushPromises()
+
+    expect(secureUnconfirmedPayloads()).toBe(false)
   })
 })

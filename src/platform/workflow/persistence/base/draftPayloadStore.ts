@@ -216,7 +216,10 @@ function writeRescueCopy(id: string, payload: DraftPayloadV2): boolean {
   const versions = ownRescueVersions(id)
   if (versions.some((updatedAt) => updatedAt > payload.updatedAt)) return true
   const key = rescueKey(id, payload.updatedAt)
-  if (safeLocalStorage.write(key, JSON.stringify(payload)).result !== 'ok')
+  if (
+    safeLocalStorage.write(key, JSON.stringify(payload)).result !== 'ok' ||
+    !safeLocalStorage.isPersistent
+  )
     return false
   ownRescues.set(id, [...new Set([...versions, payload.updatedAt])])
   removeOwnRescues(id, (version) => version < payload.updatedAt)
