@@ -10013,3 +10013,18 @@ describe('ComfyApp', () => {
     })
   })
 })
+
+describe('ComfyApp.disposeCanvasResize', () => {
+  it('only stops the registration owned by the given canvas', () => {
+    const app = new ComfyApp()
+    const replacement = document.createElement('canvas')
+    const stop = vi.fn()
+    Reflect.set(app, 'canvasResize', { canvas: replacement, stop })
+
+    app.disposeCanvasResize(document.createElement('canvas'))
+    expect(stop).not.toHaveBeenCalled()
+
+    app.disposeCanvasResize(replacement)
+    expect(stop).toHaveBeenCalledOnce()
+  })
+})

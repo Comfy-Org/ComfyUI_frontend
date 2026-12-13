@@ -506,31 +506,60 @@ describe('GraphCanvas legacy settings bridge', () => {
 })
 
 describe('GraphCanvas canvas resize lifetime', () => {
-  it('stops re-measuring the canvas when the graph view unmounts', async () => {
-    await mountGraphCanvas()
-    vi.mocked(app.disposeCanvasResize).mockClear()
-
-    cleanup()
-
-    expect(app.disposeCanvasResize).toHaveBeenCalled()
-  })
-
-  it('stops re-measuring the canvas when setup finishes after unmount', async () => {
-    let finishSetup = () => {}
+  function holdSetup() {
+    const pending: {
+      canvas?: HTMLCanvasElement
+      finish: () => void
+      fail: () => void
+    } = { finish: () => {}, fail: () => {} }
     vi.mocked(app.setup).mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
-          finishSetup = resolve
+      (canvas) =>
+        new Promise<void>((resolve, reject) => {
+          pending.canvas = canvas
+          pending.finish = resolve
+          pending.fail = () => reject(new Error('setup failed'))
         })
     )
+    return pending
+  }
+
+  async function flush() {
+    for (let i = 0; i < 10; i++) await Promise.resolve()
+  }
+
+  it('stops re-measuring its canvas when the graph view unmounts', async () => {
+    await mountGraphCanvas()
+    const [canvas] = vi.mocked(app.setup).mock.lastCall!
+    vi.mocked(app.disposeCanvasResize).mockClear()
+
+    cleanup()
+
+    expect(app.disposeCanvasResize).toHaveBeenCalledWith(canvas)
+  })
+
+  it('stops re-measuring its canvas when setup finishes after unmount', async () => {
+    const setup = holdSetup()
     await mountGraphCanvas()
     cleanup()
     vi.mocked(app.disposeCanvasResize).mockClear()
 
-    finishSetup()
-    for (let i = 0; i < 10; i++) await Promise.resolve()
+    setup.finish()
+    await flush()
 
-    expect(app.disposeCanvasResize).toHaveBeenCalled()
+    expect(app.disposeCanvasResize).toHaveBeenCalledWith(setup.canvas)
+  })
+
+  it('stops re-measuring its canvas when setup rejects after unmount', async () => {
+    const setup = holdSetup()
+    const errorHandler = vi.fn()
+    await mountGraphCanvas({}, errorHandler)
+    cleanup()
+    vi.mocked(app.disposeCanvasResize).mockClear()
+
+    setup.fail()
+    await flush()
+
+    expect(app.disposeCanvasResize).toHaveBeenCalledWith(setup.canvas)
   })
 })
 

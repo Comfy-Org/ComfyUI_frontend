@@ -694,6 +694,7 @@ useEventListener(
 )
 
 let disposed = false
+let setupCanvas: HTMLCanvasElement | undefined
 const lateCustomNodeWork = new AbortController()
 const startupOwner = Symbol()
 
@@ -1212,12 +1213,14 @@ onMounted(async () => {
       hasLinkedTemplateNavigation
     )
     if (disposed) return
-    await comfyApp.setup(canvas)
-    await themeService.loadCustomThemePresets()
-    if (disposed) {
-      comfyApp.disposeCanvasResize()
-      return
+    setupCanvas = canvas
+    try {
+      await comfyApp.setup(canvas)
+    } finally {
+      if (disposed) comfyApp.disposeCanvasResize(canvas)
     }
+    await themeService.loadCustomThemePresets()
+    if (disposed) return
     canvasStore.canvas = comfyApp.canvas
     canvasStore.canvas.render_canvas_border = false
     useSearchBoxStore().setPopoverRef(nodeSearchboxPopoverRef.value)
@@ -1286,7 +1289,7 @@ onUnmounted(() => {
   })
   cleanupErrorHooks?.()
   cleanupErrorHooks = null
-  comfyApp.disposeCanvasResize()
+  if (setupCanvas) comfyApp.disposeCanvasResize(setupCanvas)
 })
 
 useEventListener(

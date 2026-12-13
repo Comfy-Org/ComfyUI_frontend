@@ -1127,12 +1127,13 @@ export class ComfyApp implements IComfyApp {
     return isOwnedByWorkflow(current) ? this.createRootGraph() : current
   }
 
-  private stopCanvasResize?: () => void
+  private canvasResize?: { canvas: HTMLCanvasElement; stop: () => void }
 
-  /** Stops re-measuring the canvas; called when the graph view unmounts. */
-  disposeCanvasResize() {
-    this.stopCanvasResize?.()
-    this.stopCanvasResize = undefined
+  /** Stops re-measuring `canvas`, unless a later setup already replaced it. */
+  disposeCanvasResize(canvas: HTMLCanvasElement) {
+    if (this.canvasResize?.canvas !== canvas) return
+    this.canvasResize.stop()
+    this.canvasResize = undefined
   }
 
   /**
@@ -1213,10 +1214,11 @@ export class ComfyApp implements IComfyApp {
       }
     )
 
-    this.disposeCanvasResize()
-    this.stopCanvasResize = useCanvasResize(this.canvasElRef, (canvasEl) =>
-      this.resizeCanvas(canvasEl)
-    )
+    this.canvasResize?.stop()
+    this.canvasResize = {
+      canvas: canvasEl,
+      stop: useCanvasResize(this.canvasElRef, (el) => this.resizeCanvas(el))
+    }
 
     await useSettingStore().activateExtensionSettingCallbacks()
 
