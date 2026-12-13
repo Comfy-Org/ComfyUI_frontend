@@ -588,10 +588,17 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     })
 
     await test.step('remove the standing paywall after the final funded refresh', async () => {
+      // A late turn-completion refresh can see the funded fixture before the
+      // click. Hold that response until Add Credits has opened the dialog.
+      const recovery = agentBilling.holdNextFundedRefresh()
       agentBilling.setFundingState('funded')
       await paywall
         .getByRole('button', { name: enMessages.agent.paywall.addCredits })
         .click()
+      await new TopUpCreditsDialog(page).waitForVisible()
+      await recovery.entered
+      recovery.release()
+      await recovery.completed
       await expect(paywall).toHaveCount(0)
     })
   })
