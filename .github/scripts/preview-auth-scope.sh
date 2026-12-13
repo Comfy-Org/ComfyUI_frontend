@@ -2,18 +2,16 @@
 set -euo pipefail
 shopt -s nocasematch
 
-seen=false
-required=${FORCE_AUTH_E2E:-false}
+required=false
 while IFS= read -r -d '' file; do
-  seen=true
   case "$file" in
-    *auth*|*login*|*logout*|*sign-in*|*sign-out*|*signin*|*signout*|*signup*|*sign-up*|*token*|*credential*|*redirect*|*config*|*client*|*sdk*|*workspace*|*menu*|*identity*|*sso*|*account*|*session*|*firebase*|*cookie*|*router*|*middleware*|*navigation*|*header*|*global.css|*.module.css) required=true ;;
-    src/platform/graphRepair/*/*) required=true ;;
-    README.md|LICENSE|docs/*.md|src/platform/graphRepair/*.ts|src/platform/graphRepair/*.css) ;;
-    *) required=true ;;
+    *.md|*.test.*|*.stories.*) ;;
+    .github/scripts/preview-auth*|.github/workflows/preview-auth.yml|package.json) required=true ;;
+    packages/account-core/src/*|packages/account-ui/src/auth/*|packages/account-*/package.json|packages/api-client/src/*Session*) required=true ;;
+    src/platform/auth/*|src/platform/account/auth/*|src/platform/account/*WorkspaceMenu*|src/platform/account/*WorkspaceSwitcher*|src/platform/account/*WorkspaceHeader*) required=true ;;
+    src/platform/cloud/onboarding/*|src/platform/cloud/oauth/*|src/platform/billing/sdk/webSession*) required=true ;;
+    src/router.ts|src/main.ts|src/App.vue|src/scripts/api.ts|src/extensions/core/cloudSessionCookie*|src/composables/useCoreCommands.ts|src/stores/userStore*) required=true ;;
+    browser_tests/tests/workspace/unifiedWebSession*|.github/workflows/ci-tests-e2e.yaml|.github/actions/preview-gate/*) required=true ;;
   esac
 done
-if [[ "$seen" == false ]]; then
-  required=true
-fi
 echo "$required"

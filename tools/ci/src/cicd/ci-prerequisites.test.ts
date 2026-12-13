@@ -255,18 +255,25 @@ function verdict(
 }
 
 describe('candidate prerequisites', () => {
-  it('reports labeled Cloud preview auth independently of the E2E verdict', () => {
-    const preview = workflow('preview-auth.yml')
-    const condition = preview.jobs['auth-scope'].if
-    expect(condition).toContain('force-auth-e2e')
+  it('gates Cloud auth on trusted automatic provisioning and the exact PR head', () => {
+    const preview = pipeline
+    const condition = preview.jobs['wait-for-preview'].if
+    expect(condition).toContain("needs.auth-scope.outputs.required == 'true'")
     expect(preview.jobs['wait-for-preview'].needs).toBe('auth-scope')
-    expect(preview.jobs['wait-for-preview'].if).toBe(
-      "needs.auth-scope.outputs.required == 'true'"
-    )
     expect(condition).toContain(
       'github.event.pull_request.head.repo.full_name == github.repository'
     )
-    expect(condition).toContain('github.event.pull_request.labels')
+    expect(condition).not.toContain('labels')
+    const steps = preview.jobs['wait-for-preview'].steps ?? []
+    expect(steps[0].with?.ref).toBe('${{ github.event.pull_request.base.sha }}')
+    expect(steps[1].uses).toBe('./.github/actions/preview-gate')
+    expect(
+      steps.find((step) => step.with?.['event-type'] === 'frontend-asset-build')
+        ?.with?.repository
+    ).toBe('Comfy-Org/cloud')
+    expect(preview.jobs['unified-auth'].steps?.[0].with?.ref).toBe(
+      '${{ github.event.pull_request.base.sha }}'
+    )
     expect(preview.jobs['unified-auth'].needs).toBe('wait-for-preview')
     expect(preview.jobs['unified-auth'].steps?.at(-1)?.env).toMatchObject({
       SMOKE_UNIFIED_AUTH_TEST_EMAIL: '${{ vars.E2E_CLOUD_EMAIL }}',
@@ -275,7 +282,9 @@ describe('candidate prerequisites', () => {
     expect(preview.jobs['unified-auth'].steps?.at(-1)?.env?.HEAD_SHA).toBe(
       '${{ github.event.pull_request.head.sha }}'
     )
-    expect(pipeline.jobs['e2e-status'].needs).not.toContain('unified-auth')
+    expect(pipeline.jobs['e2e-status'].needs).toEqual(
+      expect.arrayContaining(['auth-scope', 'unified-auth'])
+    )
   })
 
   it.for([
@@ -430,38 +439,94 @@ it.for([
     expected: false
   },
   {
-    name: 'runs for forced documentation checks',
-    files: ['docs/setup.md'],
-    force: true,
-    expected: true
+    name: 'skips canvas sessions',
+    files: ['src/components/graph/selectionGrid/useGapDragSession.ts'],
+    expected: false
   },
   {
     name: 'runs for mixed changes',
-    files: ['README.md', 'unknown.ts'],
+    files: ['README.md', 'src/platform/auth/stores/authStore.ts'],
     expected: true
   },
   {
-    name: 'runs for authentication documentation',
+    name: 'skips authentication docs',
     files: ['docs/Auth.md'],
+    expected: false
+  },
+  {
+    name: 'covers shared identity',
+    files: ['packages/account-core/src/web/session.ts'],
     expected: true
   },
   {
-    name: 'runs for shared code',
-    files: ['packages/shared/index.ts'],
+    name: 'covers shared fetch',
+    files: ['packages/api-client/src/webSessionFetch.ts'],
     expected: true
   },
+  { name: 'covers Cloud routing', files: ['src/router.ts'], expected: true },
   {
-    name: 'runs for the preview runner',
+    name: 'covers preview runner',
     files: ['.github/scripts/preview-auth.mts'],
     expected: true
   },
-  { name: 'runs for an empty diff', files: [], expected: true }
-])('preview auth $name', ({ files, force = false, expected }) => {
+  { name: 'skips empty diff', files: [], expected: false }
+])('preview auth $name', ({ files, expected }) => {
   const run = spawnSync('bash', ['.github/scripts/preview-auth-scope.sh'], {
     input: files.map((file) => file + '\0').join(''),
-    encoding: 'utf8',
-    env: { PATH: process.env.PATH, FORCE_AUTH_E2E: String(force) }
+    encoding: 'utf8'
   })
   expect(run.status).toBe(0)
   expect(run.stdout.trim()).toBe(String(expected))
 })
+it.for([
+  ['success', 'true', 'success', 0],
+  ['success', 'false', 'skipped', 0],
+  ['failure', 'false', 'skipped', 1],
+  ['success', 'true', 'skipped', 1],
+  ['success', 'true', 'failure', 1],
+  ['success', 'true', 'cancelled', 1],
+  ['success', '', 'skipped', 1]
+] satisfies [string, string, string, number][])(
+  'auth scope %s required %s journey %s',
+  ([SCOPE, REQUIRED, AUTH, expected]) => {
+    expect(
+      verdict('e2e-status', { SCOPE, REQUIRED, AUTH }, 'auth-verdict')
+    ).toBe(expected)
+  }
+)
+
+it.for([
+  ['current revision', 'a', 'true', 0],
+  ['stale revision', 'b', 'true', 1],
+  ['missing session probe', 'a', 'false', 1]
+] satisfies [string, string, string, number][])(
+  'preview readiness for %s',
+  ([, revision, enabled, expected]) => {
+    const command = pipeline.jobs['wait-for-preview'].steps?.at(-1)?.run
+    expect(command).toBeDefined()
+    const run = spawnSync(
+      'bash',
+      [
+        '-eo',
+        'pipefail',
+        '-c',
+        `
+    curl() {
+      if [[ "$*" == *api/features ]]; then
+        echo '{"web_session_probe":${enabled}}'
+      else
+        echo 'X-Frontend-Version: ${revision.repeat(40)}'
+      fi
+    }
+    sleep() { exit 1; }
+    ${command}
+  `
+      ],
+      {
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, NUMBER: '123', SHA: 'a'.repeat(40) }
+      }
+    )
+    expect(run.status).toBe(expected)
+  }
+)
