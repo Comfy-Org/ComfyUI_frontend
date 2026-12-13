@@ -5911,8 +5911,6 @@ describe('AgentPanelRoot attach flow', () => {
       ).not.toBeInTheDocument()
     )
     expect(revoke).toHaveBeenCalledTimes(1)
-    // A rejected file is the user's to fix; raising the server-error overlay
-    // told them the agent had broken instead.
     expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
@@ -5939,7 +5937,18 @@ describe('AgentPanelRoot attach flow', () => {
         upload_error_detail: 'disk full'
       }
     })
-    const serializedReport = JSON.stringify(vi.mocked(reportError).mock.calls)
+    const serializedReport = JSON.stringify(
+      vi.mocked(reportError).mock.calls,
+      (_key, value: unknown) =>
+        value instanceof Error
+          ? Object.assign({}, value, {
+              message: value.message,
+              stack: value.stack,
+              cause: value.cause
+            })
+          : value
+    )
+    expect(serializedReport).toContain('Agent attachment upload failed')
     expect(serializedReport).not.toContain('cat.png')
     expect(serializedReport).not.toContain(privatePrompt)
     expect(serializedReport).not.toContain(privatePath)
