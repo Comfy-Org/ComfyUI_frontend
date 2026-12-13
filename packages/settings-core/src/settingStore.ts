@@ -159,6 +159,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
   const settingsById = ref<Record<string, SettingParams>>({})
   const latestWrite = new Map<keyof Settings, number>()
   const settingChanged = createEventHook<SettingChange>()
+  let backgroundWriteFailureReported = false
 
   const {
     isReady,
@@ -326,6 +327,33 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     const event = settingChangedEvent(settingsById.value[key], key, applied)
     if (event) useTelemetry()?.trackSettingChanged(event)
     return { status: 'saved' }
+  }
+
+  /**
+   * Set a setting value without waiting for the save, for callers that cannot
+   * act on its outcome (computed setters, dismiss flags). The first save on
+   * the page that fails in transit (timeout, offline) is reported as a
+   * warning; none escapes as an unhandled rejection. The value stays applied,
+   * as `set` keeps it when the save cannot be confirmed; a refused save still
+   * reverts.
+   * @param key - The key of the setting to set.
+   * @param value - The value to set.
+   */
+  function setInBackground<K extends keyof Settings>(
+    key: K,
+    value: Settings[K]
+  ): void {
+    set(key, value).catch((error: unknown) => {
+      if (isSessionEnded(error) || backgroundWriteFailureReported) return
+      backgroundWriteFailureReported = true
+      reportError(error, {
+        surface: 'platform',
+        errorType: 'failure_writing_setting',
+        level: 'warning',
+        sentryMode: 'once_per_page',
+        tags: { setting: key }
+      })
+    })
   }
 
   /**
@@ -540,6 +568,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     addSetting,
     applySettingLocally,
     set,
+    setInBackground,
     setWithOutcome,
     setMany,
     get,

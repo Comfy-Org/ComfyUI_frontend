@@ -1084,6 +1084,65 @@ describe('useSettingStore', () => {
     })
   })
 
+  describe('setInBackground', () => {
+    beforeEach(() => {
+      store.addSetting({
+        id: 'Comfy.Queue.History.Expanded',
+        name: 'Queue history expanded',
+        type: 'hidden',
+        defaultValue: false
+      })
+    })
+
+    it('reports a failed save once as a warning and keeps the new value', async () => {
+      const timeout = new DOMException('Fetch timeout', 'TimeoutError')
+      vi.mocked(api.storeSetting).mockRejectedValueOnce(timeout)
+
+      store.setInBackground('Comfy.Queue.History.Expanded', true)
+      await vi.waitFor(() => expect(reportError).toHaveBeenCalledTimes(1))
+
+      expect(reportError).toHaveBeenCalledWith(timeout, {
+        surface: 'platform',
+        errorType: 'failure_writing_setting',
+        level: 'warning',
+        sentryMode: 'once_per_page',
+        tags: { setting: 'Comfy.Queue.History.Expanded' }
+      })
+      expect(store.get('Comfy.Queue.History.Expanded')).toBe(true)
+    })
+
+    it('reports only the first failed save on a page', async () => {
+      vi.mocked(api.storeSetting)
+        .mockRejectedValueOnce(
+          new DOMException('Fetch timeout', 'TimeoutError')
+        )
+        .mockRejectedValueOnce(
+          new DOMException('Fetch timeout', 'TimeoutError')
+        )
+
+      store.setInBackground('Comfy.Queue.History.Expanded', true)
+      await vi.waitFor(() => expect(reportError).toHaveBeenCalledTimes(1))
+      store.setInBackground('Comfy.Queue.History.Expanded', false)
+      await vi.waitFor(() => expect(api.storeSetting).toHaveBeenCalledTimes(2))
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(reportError).toHaveBeenCalledTimes(1)
+      expect(store.get('Comfy.Queue.History.Expanded')).toBe(false)
+    })
+
+    it('does not report a save the session ended for', async () => {
+      vi.mocked(api.storeSetting).mockRejectedValueOnce(
+        new UnauthorizedError('Session ended')
+      )
+
+      store.setInBackground('Comfy.Queue.History.Expanded', true)
+      await vi.waitFor(() => expect(api.storeSetting).toHaveBeenCalled())
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(reportError).not.toHaveBeenCalled()
+    })
+  })
+
   describe('setMany', () => {
     it('should set multiple values and make a single API call', async () => {
       const onChange1 = vi.fn()

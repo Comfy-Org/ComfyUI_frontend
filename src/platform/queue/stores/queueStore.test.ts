@@ -11,9 +11,11 @@ import { useExecutionStore } from '@/stores/executionStore'
 import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { JobsAuthSuppressedError } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   useQueuePendingTaskCountStore,
-  useQueueStore
+  useQueueStore,
+  useQueueUIStore
 } from '@/platform/queue/stores/queueStore'
 // Fixture factory for JobListItem
 function createJob(
@@ -62,6 +64,7 @@ type QueueResolver = (value: QueueResponse) => void
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 vi.mock(import('@/platform/distribution/types'), { spy: true })
 
@@ -79,6 +82,27 @@ describe('useQueuePendingTaskCountStore', () => {
     store.update(new CustomEvent('status', { detail: status }))
 
     expect(store.count).toBe(3)
+  })
+})
+
+describe('useQueueUIStore', () => {
+  it('keeps the overlay toggled and reports a timed-out save instead of rejecting', async () => {
+    const timeout = new DOMException('Fetch timeout', 'TimeoutError')
+    vi.mocked(api.storeSetting).mockRejectedValueOnce(timeout)
+    const store = useQueueUIStore()
+    const initial = store.isOverlayExpanded
+
+    store.toggleOverlay()
+    await vi.waitFor(() => expect(reportError).toHaveBeenCalledTimes(1))
+
+    expect(reportError).toHaveBeenCalledWith(
+      timeout,
+      expect.objectContaining({
+        errorType: 'failure_writing_setting',
+        level: 'warning'
+      })
+    )
+    expect(store.isOverlayExpanded).toBe(!initial)
   })
 })
 
