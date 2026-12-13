@@ -1062,6 +1062,44 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     ).not.toContainEqual(expect.stringContaining('{\\"v\\":2}'))
   })
 
+  it('undoes a failed first migration when an older tab rewrote the legacy draft', async () => {
+    const first = 'workflows/first.json'
+    seedLegacyDraft({ path: first, data: '{"first":1}', updatedAt: 1000 })
+    seedLegacyDraft({
+      path: 'workflows/second.json',
+      data: '{"second":2}',
+      updatedAt: 2000
+    })
+    const { data, backend, holdNextWrite, failNextWrite } =
+      createMemoryBackend()
+    const write = holdNextWrite()
+    failNextWrite()
+    resetDraftPayloadStoreForTests({ next: 'pending' })
+    const hydrated = hydrateDraftPayloads({ open: async () => backend })
+    await vi.waitFor(() => expect(write.started()).toBe(true))
+
+    const legacyIndex = JSON.parse(
+      localStorage.getItem(V2_INDEX_KEY) ?? '{}'
+    ) as DraftIndexV2
+    localStorage.setItem(
+      V2_INDEX_KEY,
+      JSON.stringify({ ...legacyIndex, updatedAt: 3000 })
+    )
+    localStorage.setItem(
+      `${V2_PAYLOAD_PREFIX}${hashPath(first)}`,
+      JSON.stringify({ data: '{"first":3}', updatedAt: 3000 })
+    )
+    write.release()
+    await hydrated
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
+
+    useWorkflowDraftStoreV2().removeDraft(first)
+    useWorkflowDraftStoreV2().reset()
+    await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
+
+    expect(useWorkflowDraftStoreV2().getDraft(first)).toBeNull()
+  })
+
   it('does not undo a migrated draft another tab adopted', async () => {
     seedLegacyDraft({
       path: 'workflows/a.json',

@@ -492,23 +492,18 @@ function planLegacyScope(
 
 type MovedKeys = Map<string, string>
 
-interface LegacySource {
-  key: string
-  raw: string
-}
-
 interface MigrationStaging {
   indexes: {
     key: string
     written: string
     previous: string | null
-    source: LegacySource
+    sourceKey: string
   }[]
-  payloads: { id: string; payload: DraftPayloadV2; source: LegacySource }[]
+  payloads: { id: string; payload: DraftPayloadV2; sourceKey: string }[]
 }
 
-function isLegacySourceKept({ key, raw }: LegacySource): boolean {
-  return safeLocalStorage.getItem(key) === raw
+function isLegacySourceKept(key: string): boolean {
+  return safeLocalStorage.getItem(key) !== null
 }
 
 async function migrateLegacyScope(
@@ -535,7 +530,7 @@ async function migrateLegacyScope(
       key: v3Key,
       written: raw,
       previous,
-      source: { key: indexKey, raw: legacyRaw }
+      sourceKey: indexKey
     })
   }
   let moved = true
@@ -546,7 +541,7 @@ async function migrateLegacyScope(
         staging.payloads.push({
           id: move.id,
           payload: move.payload,
-          source: { key: move.key, raw: move.raw }
+          sourceKey: move.key
         })
       movedKeys.set(move.key, move.raw)
     } catch (error) {
@@ -638,14 +633,14 @@ async function undoStagedMigration(
   target: DraftPayloadBackend,
   staging: MigrationStaging
 ): Promise<void> {
-  for (const { key, written, previous, source } of staging.indexes) {
+  for (const { key, written, previous, sourceKey } of staging.indexes) {
     if (safeLocalStorage.getItem(key) !== written) continue
-    if (!isLegacySourceKept(source)) continue
+    if (!isLegacySourceKept(sourceKey)) continue
     if (previous === null) safeLocalStorage.removeItem(key)
     else safeLocalStorage.write(key, previous)
   }
-  for (const { id, payload, source } of staging.payloads) {
-    if (!isLegacySourceKept(source)) continue
+  for (const { id, payload, sourceKey } of staging.payloads) {
+    if (!isLegacySourceKept(sourceKey)) continue
     await target
       .update(id, (stored) =>
         stored && isSameVersion(stored, payload) ? null : undefined
