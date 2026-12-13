@@ -155,13 +155,22 @@ export class Topbar {
     return this._saveWorkflow(workflowName, 'Export')
   }
 
+  exportWorkflowApi(workflowName: string): Promise<void> {
+    return this._saveWorkflow(workflowName, 'Export (API)')
+  }
+
   exportWorkflowImage(workflowName: string): Promise<void> {
     return this._saveWorkflow(workflowName, 'Export (Workflow Image)')
   }
 
   async _saveWorkflow(
     workflowName: string,
-    command: 'Save' | 'Save As' | 'Export' | 'Export (Workflow Image)'
+    command:
+      | 'Save'
+      | 'Save As'
+      | 'Export'
+      | 'Export (API)'
+      | 'Export (Workflow Image)'
   ) {
     await this.triggerTopbarCommand(['File', command])
     await this.getSaveDialog().fill(workflowName)
@@ -169,7 +178,12 @@ export class Topbar {
 
     await this.getSaveDialog().waitFor({ state: 'hidden' })
 
-    if (command === 'Export' || command === 'Export (Workflow Image)') return
+    if (
+      command === 'Export' ||
+      command === 'Export (API)' ||
+      command === 'Export (Workflow Image)'
+    )
+      return
 
     await expect
       .poll(

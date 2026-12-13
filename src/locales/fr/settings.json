@@ -91,8 +91,8 @@
     "name": "Activer les options du mode développeur (sauvegarde API, etc.)"
   },
   "Comfy_DisableFloatRounding": {
-    "name": "Désactiver l’arrondi par défaut des widgets de nombres à virgule flottante (obsolète).",
-    "tooltip": "(nécessite de recharger la page) Obsolète et activé par défaut. Le désactiver arrondit les valeurs flottantes modifiées au nombre de décimales correspondant au pas du widget. L’arrondi défini par le nœud s’applique toujours."
+    "name": "Désactiver l'arrondi par défaut des widgets flottants (obsolète)",
+    "tooltip": "Obsolète : n'a plus aucun effet. Les widgets flottants tirent leur nombre de décimales et leur arrondi du nœud."
   },
   "Comfy_DisableSliders": {
     "name": "Désactiver les curseurs du widget de nœud"
@@ -126,8 +126,8 @@
     "tooltip": "Méthode d’aperçu en direct pendant la génération d’image. « default » utilise le paramètre CLI du serveur."
   },
   "Comfy_FloatRoundingPrecision": {
-    "name": "Nombre de décimales pour l'arrondi du widget flottant [0 = auto].",
-    "tooltip": "(nécessite le rechargement de la page)"
+    "name": "Remplacement du nombre de décimales des widgets flottants (obsolète)",
+    "tooltip": "Obsolète : n'a plus aucun effet. Les widgets flottants tirent leur nombre de décimales et leur arrondi du nœud."
   },
   "Comfy_Graph_AutoPanSpeed": {
     "name": "Vitesse de défilement automatique",
@@ -437,6 +437,10 @@
   "Comfy_TreeExplorer_ItemPadding": {
     "name": "Espacement des éléments de l'explorateur d'arborescence"
   },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "Masquer les zéros non significatifs dans les widgets flottants",
+    "tooltip": "Affiche 1.50 comme 1.5 et 2.00 comme 2."
+  },
   "Comfy_UI_TabBarLayout": {
     "name": "Disposition de la barre d’onglets",
     "options": {
@@ -456,6 +460,10 @@
   "Comfy_Validation_Workflows": {
     "name": "Valider les flux de travail"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "Tri insensible à la casse",
+    "tooltip": "Nœuds 2.0 uniquement. Trie les listes de fichiers, comme les modèles, par ordre alphabétique indépendamment de la casse, y compris pour le contrôle après la génération. Les listes que le serveur envoie dans un ordre intentionnel le conservent."
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "Design moderne des nœuds (nœuds Vue)",
     "tooltip": "Moderne : rendu basé sur DOM avec interactivité améliorée, fonctionnalités natives du navigateur et design visuel actualisé. Classique : rendu traditionnel sur toile."
@@ -463,6 +471,15 @@
   "Comfy_VueNodes_HideSafeModelExtensions": {
     "name": "Masquer les extensions .safetensors et .sft",
     "tooltip": "Nœuds 2.0 uniquement. Masquer ces extensions dans les widgets de modèle fermés. Les autres extensions restent visibles ; les options des listes déroulantes et les valeurs enregistrées conservent les noms de fichiers complets."
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "Afficher le chemin conteneur des valeurs imbriquées",
+    "options": {
+      "Always": "Toujours",
+      "Never": "Jamais",
+      "When Locked": "Lorsque verrouillé"
+    },
+    "tooltip": "Nœuds 2.0 uniquement. Affiche le chemin du dossier avant le nom du fichier dans les widgets de modèle fermés. « Lorsque verrouillé » l'affiche uniquement lorsque le widget est verrouillé sur un dossier. Lorsqu'il est verrouillé, les valeurs du dossier verrouillé affichent le chemin relatif à celui-ci ; les autres valeurs affichent le chemin complet."
   },
   "Comfy_WidgetControlMode": {
     "name": "Mode de contrôle du widget",
@@ -488,6 +505,15 @@
   },
   "Comfy_Workflow_ConfirmDelete": {
     "name": "Afficher une confirmation lors de la suppression des flux de travail"
+  },
+  "Comfy_Workflow_DefaultGraph": {
+    "name": "Graphe chargé lorsqu'aucun workflow n'est ouvert",
+    "options": {
+      "Default": "Par défaut",
+      "Empty": "Vide",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
+    }
   },
   "Comfy_Workflow_NamedValuesRestore": {
     "name": "Restaurer les valeurs du widget par nom"

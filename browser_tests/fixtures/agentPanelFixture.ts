@@ -156,13 +156,22 @@ async function mockAgentBoot(
   )
 }
 
-export async function bootSubscribedAgentTab(
-  page: Page,
-  getAgentSocket: () => Promise<WebSocketRoute>,
-  turn: AgentTurnAccepted & { workflow_id: string },
+type BootSubscribedAgentTabOptions = Pick<BootAgentAppOptions, 'objectInfo'> & {
+  page: Page
+  getAgentSocket: () => Promise<WebSocketRoute>
+  turn: AgentTurnAccepted & { workflow_id: string }
   prompt: string
-) {
+}
+
+export async function bootSubscribedAgentTab({
+  page,
+  getAgentSocket,
+  turn,
+  prompt,
+  objectInfo
+}: BootSubscribedAgentTabOptions) {
   await bootAgentApp(page, true, {
+    objectInfo,
     beforeNavigate: async (page) => {
       await mockAgentTurnApi(page, turn)
       await mockWorkflowPersistence(page, turn.workflow_id)

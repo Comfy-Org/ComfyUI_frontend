@@ -1,9 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
+import { parseOptions } from './dev-agent-options'
 import {
   containerServiceFromDockerPs,
   pgContainerExecCommand,
+  recordEnv,
   recordServiceExecCommands,
   redisContainerExecCommand
 } from './dev-agent-record-mode'
@@ -67,4 +69,27 @@ describe('record-mode container commands', () => {
       containerServiceFromDockerPs(dockerPs, 6390, 'Redis', 'redis')
     ).toEqual({ name: 'record-redis', port: 6391 })
   })
+})
+
+describe('record-mode agent environment', () => {
+  it.for([
+    { target: 'local', comfyUrl: 'http://127.0.0.1:8188' },
+    { target: 'cloud', comfyUrl: '' }
+  ])(
+    'hands a $target recording agent the ComfyUI URL "$comfyUrl"',
+    ({ target, comfyUrl }) => {
+      const options = parseOptions([
+        '--record',
+        '--target',
+        target,
+        '--catalog',
+        'conversation.json'
+      ])
+
+      expect(recordEnv(options, 'catalog.json', 'secret')).toMatchObject({
+        AGENT_COMFY_URL: comfyUrl,
+        AGENT_TARGET: target
+      })
+    }
+  )
 })

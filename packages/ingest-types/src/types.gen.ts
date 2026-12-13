@@ -1572,9 +1572,15 @@ export type Asset = {
    */
   blocked_by_model_policy?: boolean
   /**
-   * Whether the caller's role lets them rename, retag or delete this asset: they created it and their current role still allows changing their own (a creator now a Viewer gets false), or their role changes every member's assets in its project. False while its project is frozen and for any asset of another workspace. Permission only. Set on `GET /api/assets` and `GET /api/assets/{id}`; absent elsewhere and when it could not be decided.
+   * Deprecated: use `can_modify` instead. Whether the caller's role lets them rename, retag or delete this asset: they created it and their current role still allows changing their own (a creator now a Viewer gets false), or their role changes every member's assets in its project. False while its project is frozen and for any asset of another workspace. Permission only. Set on `GET /api/assets` and `GET /api/assets/{id}`; absent elsewhere and when it could not be decided.
+   *
+   * @deprecated
    */
   can_edit?: boolean
+  /**
+   * Whether the caller may rename, tag or delete this asset. This is the field clients render for rename/tag/delete controls; render as received. Must not be read as mutation authorization (the mutation routes still check) or a guarantee that delete will not be refused for an asset in use (`409 ASSET_IN_USE`). Unlike `can_edit`, this field is always present (failing closed to `false` when the authz lookup fails), is also set on create responses, and includes immutability (`is_immutable`).
+   */
+  can_modify: boolean
   /**
    * Timestamp when the asset was created
    */
@@ -9835,6 +9841,10 @@ export type PreviousPlan = {
  * A private, invite-only space inside a workspace, or the workspace's default project.
  */
 export type Project = {
+  /**
+   * Whether the caller may cancel their own runs in this project. Stays true in a frozen project for a role that may cancel. Render as received; the cancel route still checks.
+   */
+  can_cancel_runs: boolean
   capabilities: ProjectCapabilities
   create_time: string
   /**
@@ -12088,6 +12098,10 @@ export type WorkflowResponse = {
   created_at: string
   created_by: string
   default_view?: 'workflow' | 'app'
+  /**
+   * Whether the calling user deleting this workflow now would be recorded as restorable (30 days by default). True when the caller did not create this workflow; false when the caller created it. Set only for a workflow in a project other than the default, in a team workspace where Projects is enabled. Absent in the default project, in a personal workspace, or when Projects is off; absence means no restore promise. Answers only whether a delete would be recorded for restore, not whether the caller has permission to delete this workflow or whether the project is frozen.
+   */
+  delete_restorable?: boolean
   description?: string
   forked_from?: WorkflowForkedFrom
   id: string
@@ -12433,9 +12447,15 @@ export type AssetWritable = {
    */
   blocked_by_model_policy?: boolean
   /**
-   * Whether the caller's role lets them rename, retag or delete this asset: they created it and their current role still allows changing their own (a creator now a Viewer gets false), or their role changes every member's assets in its project. False while its project is frozen and for any asset of another workspace. Permission only. Set on `GET /api/assets` and `GET /api/assets/{id}`; absent elsewhere and when it could not be decided.
+   * Deprecated: use `can_modify` instead. Whether the caller's role lets them rename, retag or delete this asset: they created it and their current role still allows changing their own (a creator now a Viewer gets false), or their role changes every member's assets in its project. False while its project is frozen and for any asset of another workspace. Permission only. Set on `GET /api/assets` and `GET /api/assets/{id}`; absent elsewhere and when it could not be decided.
+   *
+   * @deprecated
    */
   can_edit?: boolean
+  /**
+   * Whether the caller may rename, tag or delete this asset. This is the field clients render for rename/tag/delete controls; render as received. Must not be read as mutation authorization (the mutation routes still check) or a guarantee that delete will not be refused for an asset in use (`409 ASSET_IN_USE`). Unlike `can_edit`, this field is always present (failing closed to `false` when the authz lookup fails), is also set on create responses, and includes immutability (`is_immutable`).
+   */
+  can_modify: boolean
   /**
    * Timestamp when the asset was created
    */
@@ -24557,6 +24577,10 @@ export type PostUserdataFileErrors = {
    * File already exists and overwrite is set to false.
    */
   409: string
+  /**
+   * Another request is saving, deleting or moving the same file, and this save could not lock it in time. Nothing was written. The save can be sent again after Retry-After; the next try is not promised the lock, and saves of one file have no order.
+   */
+  429: string
   /**
    * General error
    */

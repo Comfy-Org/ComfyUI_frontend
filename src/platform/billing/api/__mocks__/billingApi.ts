@@ -171,6 +171,7 @@ export const billingApi = vi.mockObject<typeof realBillingApi>(
       total: 0,
       totalPages: 0
     }),
+    cancelBillingOp: async () => undefined,
     getBillingOpStatus: async (id) => ({
       id,
       started_at: '2026-01-01T00:00:00Z',

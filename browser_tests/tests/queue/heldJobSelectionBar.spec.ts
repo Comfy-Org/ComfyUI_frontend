@@ -28,7 +28,7 @@ const test = mergeTests(comfyPageFixture, jobsRouteFixture).extend<{
 }>({
   mockHeldJobs: [
     async ({ page, jobsRoutes }, use) => {
-      await new FeatureFlagHelper(page).seedServerFlags({
+      await new FeatureFlagHelper(page).mergeServerFeatures({
         workspace_budgets_hard_caps_enabled: true
       })
       await jobsRoutes.mockJobsScenario({ history: [], queue: [] })

@@ -1,4 +1,5 @@
 import { createTestingPinia } from '@pinia/testing'
+import { isEqual } from 'es-toolkit'
 import { setActivePinia } from 'pinia'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -7,6 +8,7 @@ import { vi } from 'vitest'
 
 import defaultWorkflow from '../../browser_tests/assets/default.json'
 import type {
+  ISerialisedGraph,
   ISerialisedNode,
   LGraph,
   LGraphCanvas,
@@ -14,6 +16,7 @@ import type {
 } from '@/lib/litegraph/src/litegraph'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { WidgetFormProof } from '@/lib/litegraph/src/widgets/widgetFormProof'
 import {
@@ -74,6 +77,61 @@ interface OpRecord {
   desync: string
   dispatching: boolean
   note: string
+}
+
+type ReloadWidgetPair = [name: string, named: unknown, positional: unknown]
+
+interface ReloadComparisonNode {
+  id: ISerialisedNode['id']
+  widgets: ReloadWidgetPair[]
+  positionalOnly?: unknown[]
+}
+
+interface ReloadComparisonGraph {
+  nodes: ReloadComparisonNode[]
+}
+
+const normalizeReloadGraph = (
+  serialized: ISerialisedGraph,
+  isMangled: (nodeId: ISerialisedNode['id'], widgetName: string) => boolean
+): ReloadComparisonGraph => ({
+  nodes: serialized.nodes.map((node): ReloadComparisonNode => {
+    const positional = node.widgets_values ?? []
+    if (!node.widgets_values_named)
+      return { id: node.id, widgets: [], positionalOnly: positional }
+    return {
+      id: node.id,
+      widgets: Object.entries(node.widgets_values_named ?? {}).flatMap(
+        ([name, value], index): ReloadWidgetPair[] =>
+          isMangled(node.id, name) ? [] : [[name, value, positional[index]]]
+      )
+    }
+  })
+})
+
+const reloadGraph = (
+  serialized: ISerialisedGraph,
+  isMangled: (nodeId: ISerialisedNode['id'], widgetName: string) => boolean,
+  pinia: ReturnType<typeof createTestingPinia>,
+  LGraphClass: typeof LGraph
+): string => {
+  setActivePinia(createTestingPinia({ stubActions: false }))
+  try {
+    const graph = new LGraphClass()
+    graph.configure(structuredClone(serialized))
+    const reloaded = graph.serialize()
+    if (
+      !isEqual(
+        normalizeReloadGraph(serialized, isMangled),
+        normalizeReloadGraph(reloaded, isMangled)
+      )
+    ) {
+      throw new Error('serialized graph changed after reload')
+    }
+    return S(reloaded)
+  } finally {
+    setActivePinia(pinia)
+  }
 }
 
 type WidgetFormRefusal = NonNullable<WidgetFormProof['refusal']>
@@ -1038,7 +1096,8 @@ export async function runPack(
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'info').mockImplementation(() => {})
-  setActivePinia(createTestingPinia({ stubActions: false }))
+  const pinia = createTestingPinia({ stubActions: false })
+  setActivePinia(pinia)
 
   const row: Record<string, unknown> = { pack, safe }
   const ops: Record<string, OpRecord> = {}
@@ -1302,8 +1361,13 @@ export async function runPack(
   await op(
     'wReorder',
     () => {
-      const w = byType('KSampler')?.widgets
-      if (w && w.length > 1) w.splice(0, 0, w.splice(w.length - 1, 1)[0])
+      const k = byType('KSampler')
+      const w = k?.widgets
+      if (k && w && w.length > 1) {
+        const moved = w.splice(w.length - 1, 1)[0]
+        w.splice(0, 0, moved)
+        markMangled(k, moved.name)
+      }
     },
     false
   )
@@ -1462,8 +1526,9 @@ export async function runPack(
   }
   row.driveTypes = driven
 
+  let serialised: ISerialisedGraph | undefined
   await op('serialize', () => {
-    const serialised = graph.serialize()
+    serialised = graph.serialize()
     row.serialized = S(serialised)
     recordFormAgreement(
       row,
@@ -1478,13 +1543,14 @@ export async function runPack(
     harnessError: 'serialize threw before the form could be measured'
   }
   await op('reload', () => {
-    const g2 = new LGraph()
-    g2.configure(
-      structuredClone(JSON.parse(String(row.serialized ?? '{}'))) as Parameters<
-        typeof g2.configure
-      >[0]
+    if (!serialised) throw new Error('serialize threw before reload')
+    row.reloadedSerialized = reloadGraph(
+      serialised,
+      (nodeId, widgetName) =>
+        isMangled(graph.getNodeById(toNodeId(nodeId)), widgetName),
+      pinia,
+      LGraph
     )
-    row.reloadedNodes = g2._nodes.length
   })
   await op('graphToPrompt', async () => {
     const p = await app.graphToPrompt(graph)

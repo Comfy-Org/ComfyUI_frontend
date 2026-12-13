@@ -43,6 +43,42 @@ describe('HostTelemetrySink', () => {
     delete window.__comfyDesktop2
   })
 
+  it.for(['visible', 'queue_status_unknown'] as const)(
+    'uses the dedicated Desktop bridge for %s without generic capture',
+    (outcome) => {
+      const captureRunImageOutput = vi.fn()
+      const capture = vi.fn()
+      const Telemetry = { capture, captureRunImageOutput }
+      window.__comfyDesktop2 = { isRemote: () => false, Telemetry }
+      new HostTelemetrySink().trackRunImageOutput({
+        phase: 'resolved',
+        surface: 'vue_graph',
+        output_kind: 'persisted_image',
+        execution_mode: 'local',
+        started_at_unix_ms: 100,
+        duration_ms: 9,
+        outcome
+      })
+      expect(captureRunImageOutput).toHaveBeenCalledExactlyOnceWith(
+        'app:workflow_run_image_output_resolved',
+        { started_at_unix_ms: 100, duration_ms: 9, outcome }
+      )
+      expect(capture).not.toHaveBeenCalled()
+    }
+  )
+
+  it('drops Run vitals on Desktop builds without the dedicated bridge', () => {
+    new HostTelemetrySink().trackRunImageOutput({
+      phase: 'started',
+      surface: 'vue_graph',
+      output_kind: 'persisted_image',
+      execution_mode: 'local',
+      started_at_unix_ms: 100,
+      duration_ms: 1
+    })
+    expect(state.capture).not.toHaveBeenCalled()
+  })
+
   it('forwards run button telemetry to the host bridge', () => {
     new HostTelemetrySink().trackRunButton({
       subscribe_to_run: true,
@@ -293,6 +329,28 @@ describe('HostTelemetrySink', () => {
 
   it.for([
     {
+      name: TelemetryEvents.AGENT_COMPARE_SHOWN,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentCompareShown({ kind: 'upscale', surface: 'chat' }),
+      properties: { kind: 'upscale', surface: 'chat' }
+    },
+    {
+      name: TelemetryEvents.AGENT_COMPARE_DRAGGED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentCompareDragged({ kind: 'edit', surface: 'chat' }),
+      properties: { kind: 'edit', surface: 'chat' }
+    },
+    {
+      name: TelemetryEvents.AGENT_COMPARE_INSPECTED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentCompareInspected({
+          kind: 'edit',
+          surface: 'chat',
+          max_zoom_bucket: '2-4'
+        }),
+      properties: { kind: 'edit', surface: 'chat', max_zoom_bucket: '2-4' }
+    },
+    {
       name: TelemetryEvents.AGENT_MESSAGE_FEEDBACK,
       track: (sink: HostTelemetrySink) =>
         sink.trackAgentMessageFeedback({
@@ -313,6 +371,31 @@ describe('HostTelemetrySink', () => {
       track: (sink: HostTelemetrySink) =>
         sink.trackAgentPanelOpened({ source: 'topbar_button' }),
       properties: { source: 'topbar_button' }
+    },
+    {
+      name: TelemetryEvents.NEW_TAB_SCREEN_SHOWN,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackNewTabScreenShown({
+          has_recents: true,
+          is_return: false
+        }),
+      properties: { has_recents: true, is_return: false }
+    },
+    {
+      name: TelemetryEvents.NEW_TAB_ACTION,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackNewTabAction({
+          action: 'recent',
+          position: 1,
+          is_open_tab: false,
+          has_recents: true
+        }),
+      properties: {
+        action: 'recent',
+        position: 1,
+        is_open_tab: false,
+        has_recents: true
+      }
     },
     {
       name: TelemetryEvents.AGENT_PANEL_CLOSED,
@@ -751,6 +834,15 @@ describe('HostTelemetrySink', () => {
       properties: { reason: 'tour_active' }
     },
     {
+      name: TelemetryEvents.FIRST_RUN_SCREEN_DISMISSED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackFirstRunScreenDismissed({
+          method: 'escape',
+          visible_duration_ms: null
+        }),
+      properties: { method: 'escape', visible_duration_ms: null }
+    },
+    {
       name: TelemetryEvents.AGENT_CONSENT_OFFER_EXITED,
       track: (sink: HostTelemetrySink) =>
         sink.trackAgentConsentOfferExited({
@@ -854,6 +946,42 @@ describe('HostTelemetrySink', () => {
     )
   })
 
+  it('forwards payment recovery clicks to the host bridge', () => {
+    new HostTelemetrySink().trackPaymentRecoveryClicked({
+      surface: 'status_banner',
+      workspace_id: 'ws-paused',
+      action: 'update_payment'
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.PAYMENT_RECOVERY_CLICKED,
+      withBuild({
+        surface: 'status_banner',
+        workspace_id: 'ws-paused',
+        action: 'update_payment'
+      })
+    )
+  })
+
+  it('forwards payment recovery impressions to the host bridge', () => {
+    new HostTelemetrySink().trackPaymentRecoveryShown({
+      surface: 'credit_banner',
+      workspace_id: 'ws-paused',
+      can_manage_billing: false,
+      renewal_invoice_available: true
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.PAYMENT_RECOVERY_SHOWN,
+      withBuild({
+        surface: 'credit_banner',
+        workspace_id: 'ws-paused',
+        can_manage_billing: false,
+        renewal_invoice_available: true
+      })
+    )
+  })
+
   it('forwards version update surface impressions to the host bridge', () => {
     new HostTelemetrySink().trackVersionUpdateSurfaceShown({
       surface: 'release_toast',
@@ -940,6 +1068,18 @@ describe('HostTelemetrySink', () => {
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       event.name,
       withBuild(event.properties)
+    )
+  })
+
+  it('forwards Projects events with their name and properties to the host bridge', () => {
+    new HostTelemetrySink().trackProjectsEvent({
+      name: 'projects:switcher_opened',
+      properties: { project_count_bucket: '2-5' }
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      'projects:switcher_opened',
+      withBuild({ project_count_bucket: '2-5' })
     )
   })
 
