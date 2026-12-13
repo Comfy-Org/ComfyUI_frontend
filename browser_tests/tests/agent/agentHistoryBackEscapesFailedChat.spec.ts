@@ -10,6 +10,7 @@ import {
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { agentHistoryBackFailure } from '@e2e/fixtures/data/agent/agentHistoryBackFailure'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 
 test.describe(
   'Agent chat history exit path',
@@ -34,7 +35,9 @@ test.describe(
       await page.addInitScript(
         ({ key, threadId }) => localStorage.setItem(key, threadId),
         {
-          key: StorageKeys.agentThread(agentHistoryBackFailure.workspaceId),
+          key: StorageKeys.agentThread(
+            agentStorageScope(agentHistoryBackFailure.workspaceId)
+          ),
           threadId: agentHistoryBackFailure.threadId
         }
       )
