@@ -91,13 +91,10 @@ describe('WidgetActions', () => {
     extraProps: Record<string, unknown> = {}
   ) {
     const user = userEvent.setup()
-    const onResetToDefault = vi.fn()
     render(WidgetActions, {
       props: {
         widget,
         node,
-        label: 'Test Widget',
-        onResetToDefault,
         ...extraProps
       },
       global: {
@@ -106,7 +103,25 @@ describe('WidgetActions', () => {
     })
     await user.click(screen.getByTestId('widget-actions-menu-button'))
     await screen.findByRole('menu')
-    return { user, onResetToDefault }
+    return { user }
+  }
+
+  function createRegisteredWidget(node: LGraphNode, value: number) {
+    const id = widgetId('graph-test', node.id, 'test_widget')
+    useWidgetValueStore().registerWidget(id, {
+      type: 'number',
+      value,
+      options: {}
+    })
+    return { id, widget: { ...createMockWidget(value), widgetId: id } }
+  }
+
+  async function resetAndReadValue(value: number) {
+    const node = createMockNode()
+    const { id, widget } = createRegisteredWidget(node, value)
+    const { user } = await renderWidgetActions(widget, node)
+    await user.click(screen.getByRole('menuitem', { name: /Reset/ }))
+    return useWidgetValueStore().getWidget(id)?.value
   }
 
   it('shows reset button when widget has default value', async () => {
@@ -118,16 +133,8 @@ describe('WidgetActions', () => {
     expect(screen.getByRole('menuitem', { name: /Reset/ })).toBeInTheDocument()
   })
 
-  it('emits resetToDefault with default value when reset button clicked', async () => {
-    const widget = createMockWidget(100)
-    const node = createMockNode()
-
-    const { user, onResetToDefault } = await renderWidgetActions(widget, node)
-
-    await user.click(screen.getByRole('menuitem', { name: /Reset/ }))
-
-    expect(onResetToDefault).toHaveBeenCalledTimes(1)
-    expect(onResetToDefault).toHaveBeenCalledWith(42)
+  it('writes the default value when reset button clicked', async () => {
+    expect(await resetAndReadValue(100)).toBe(42)
   })
 
   it('disables reset button when value equals default', async () => {
@@ -150,7 +157,7 @@ describe('WidgetActions', () => {
       value: null,
       options: {}
     })
-    const widget = { ...createMockWidget(42), widgetId: id } as IBaseWidget
+    const widget = { ...createMockWidget(42), widgetId: id }
 
     await renderWidgetActions(widget, node)
 
@@ -182,14 +189,7 @@ describe('WidgetActions', () => {
       type: 'INT'
     })
 
-    const widget = createMockWidget(100)
-    const node = createMockNode()
-
-    const { user, onResetToDefault } = await renderWidgetActions(widget, node)
-
-    await user.click(screen.getByRole('menuitem', { name: /Reset/ }))
-
-    expect(onResetToDefault).toHaveBeenCalledWith(0)
+    expect(await resetAndReadValue(100)).toBe(0)
   })
 
   it('uses first option as default for combo without explicit default', async () => {
@@ -199,14 +199,7 @@ describe('WidgetActions', () => {
       options: ['option1', 'option2', 'option3']
     })
 
-    const widget = createMockWidget(100)
-    const node = createMockNode()
-
-    const { user, onResetToDefault } = await renderWidgetActions(widget, node)
-
-    await user.click(screen.getByRole('menuitem', { name: /Reset/ }))
-
-    expect(onResetToDefault).toHaveBeenCalledWith('option1')
+    expect(await resetAndReadValue(100)).toBe('option1')
   })
 
   it('tracks widget favorite toggled with is_favorited true when favoriting', async () => {

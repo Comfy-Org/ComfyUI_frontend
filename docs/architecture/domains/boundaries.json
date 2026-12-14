@@ -1428,6 +1428,7 @@
           "src/utils/fuseUtil.ts",
           "src/utils/fuseUtil.test.ts",
           "src/utils/nodeTitleUtil.ts",
+          "src/utils/nodeTitleUtil.test.ts",
           "src/composables/node/usePartnerNodesInGraph.ts",
           "src/composables/node/usePartnerNodesInGraph.test.ts",
           "src/platform/workflowErrors/nodeReplacement/**",

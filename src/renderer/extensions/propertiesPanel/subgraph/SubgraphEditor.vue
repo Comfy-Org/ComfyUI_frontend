@@ -6,9 +6,11 @@ import DraggableList from '@/components/common/DraggableList.vue'
 import Button from '@comfyorg/design-system/button/Button'
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
 import {
+  demoteHostInput,
   demoteWidget,
   getPromotableWidgets,
   isRecommendedWidget,
+  nodeWidgets,
   promoteWidget,
   pruneDisconnected,
   refreshPromotedWidgetRendering,
@@ -19,7 +21,6 @@ import {
   promotedInputSource,
   promotedInputWidget
 } from '@/core/graph/subgraph/promotedInputWidget'
-import type { PromotedSource } from '@/core/graph/subgraph/promotedInputWidget'
 import type { WidgetItem } from '@/core/graph/subgraph/promotionUtils'
 import type { PreviewExposure } from '@/core/schemas/previewExposureSchema'
 import type {
@@ -27,9 +28,8 @@ import type {
   ISubgraphInput
 } from '@comfyorg/graph-model/slots'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
+import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import AsyncSearchInput from '@comfyorg/design-system/search-input/AsyncSearchInput'
 import { useLitegraphService } from '@/services/litegraphService'
 import {
@@ -55,19 +55,14 @@ type PreviewRow = {
 }
 type ActiveRow = PromotedRow | PreviewRow
 
-const canvasStore = useCanvasStore()
+const { node } = defineProps<{ node: SubgraphNode }>()
+
 const previewExposureStore = usePreviewExposureStore()
 const searchQuery = ref('')
 const { shouldRenderVueNodes } = useVueFeatureFlags()
 
-const activeNode = computed(() => {
-  const node = canvasStore.selectedItems[0]
-  if (node instanceof SubgraphNode) return node
-  return undefined
-})
-
 const promotedRows = shallowRef<readonly PromotedRow[]>([])
-function buildPromotedRows(node: SubgraphNode): PromotedRow[] {
+function buildPromotedRows(): PromotedRow[] {
   return node.inputs.flatMap((input): PromotedRow[] => {
     const widget = promotedInputWidget(input)
     if (!widget) return []
@@ -79,12 +74,11 @@ function buildPromotedRows(node: SubgraphNode): PromotedRow[] {
   })
 }
 function refreshPromotedRows() {
-  const node = activeNode.value
-  promotedRows.value = node ? buildPromotedRows(node) : []
+  promotedRows.value = buildPromotedRows()
 }
-watch(activeNode, refreshPromotedRows, { immediate: true })
+watch(() => node, refreshPromotedRows, { immediate: true })
 useEventListener(
-  () => activeNode.value?.subgraph.events,
+  () => node.subgraph.events,
   [
     'widget-promoted',
     'widget-demoted',
@@ -95,27 +89,26 @@ useEventListener(
   refreshPromotedRows
 )
 
-function promotedRowSource(row: PromotedRow): PromotedSource | undefined {
-  const node = activeNode.value
-  return node ? promotedInputSource(node, row.input) : undefined
-}
-
-const activeRows = computed<ActiveRow[]>(() => {
-  const node = activeNode.value
-  if (!node) return []
-  return [...promotedRows.value, ...getActivePreviewRows(node)]
-})
+const activeRows = computed<ActiveRow[]>(() => [
+  ...promotedRows.value,
+  ...getActivePreviewRows()
+])
 
 const activePromotedRows = computed<PromotedRow[]>({
   get() {
     return [...promotedRows.value]
   },
   set(value: PromotedRow[]) {
-    updateActivePromotedRows(value, activePromotedRows.value)
+    reorderSubgraphInputsByWidgetOrder(
+      node,
+      value.map((row) => ({ widgetId: row.widget.widgetId }))
+    )
+    refreshPromotedWidgetRendering([node])
   }
 })
 
-function getActivePreviewRows(node: SubgraphNode): PreviewRow[] {
+function getActivePreviewRows(): PreviewRow[] {
+  if (!node.graph) return []
   const hostLocator = getPreviewExposureHostLocator(node)
   if (!hostLocator) return []
   const rootGraphId = node.rootGraph.id
@@ -130,40 +123,12 @@ function getActivePreviewRows(node: SubgraphNode): PreviewRow[] {
   })
 }
 
-function updateActivePromotedRows(
-  value: PromotedRow[],
-  currentItems: PromotedRow[]
-) {
-  const node = activeNode.value
-  if (!node) {
-    console.error('Attempted to toggle widgets with no node selected')
-    return
-  }
-  const currentKeys = new Set(currentItems.map(promotedRowKey))
-  const nextKeys = new Set(value.map(promotedRowKey))
-  for (const item of value) {
-    if (!currentKeys.has(promotedRowKey(item))) promotePromotedRow(item)
-  }
-  for (const item of currentItems) {
-    if (!nextKeys.has(promotedRowKey(item))) demoteRow(item)
-  }
-  if (currentKeys.size === nextKeys.size) {
-    reorderSubgraphInputsByWidgetOrder(
-      node,
-      value.map((row) => ({ widgetId: row.widget.widgetId }))
-    )
-  }
-  refreshActiveNodeRendering()
-}
-
 const interiorWidgets = computed<WidgetItem[]>(() => {
-  const node = activeNode.value
-  if (!node) return []
   const { updatePreviews } = useLitegraphService()
   const interiorNodes = node.subgraph.nodes
-  for (const node of interiorNodes) {
-    node.updateComputedDisabled()
-    updatePreviews(node)
+  for (const interiorNode of interiorNodes) {
+    interiorNode.updateComputedDisabled()
+    updatePreviews(interiorNode)
   }
   return interiorNodes
     .flatMap(nodeWidgets)
@@ -174,13 +139,11 @@ function activeRowSourceKey(row: ActiveRow): string {
   if (row.kind !== 'promoted')
     return `${row.exposure.sourceNodeId}:${row.exposure.sourcePreviewName}`
 
-  const source = promotedRowSource(row)
+  const source = promotedInputSource(node, row.input)
   return `${source?.nodeId ?? row.node.id}:${source?.widgetName ?? ''}`
 }
 
 const candidateWidgets = computed<WidgetItem[]>(() => {
-  const node = activeNode.value
-  if (!node) return []
   const promotedSourceKeys = new Set(activeRows.value.map(activeRowSourceKey))
   return interiorWidgets.value
     .filter(([n, w]) => !promotedSourceKeys.has(`${n.id}:${w.name}`))
@@ -202,11 +165,9 @@ const filteredCandidates = computed<WidgetItem[]>(() => {
   )
 })
 
-const recommendedWidgets = computed(() => {
-  const node = activeNode.value
-  if (!node) return []
-  return filteredCandidates.value.filter(isRecommendedWidget)
-})
+const recommendedWidgets = computed(() =>
+  filteredCandidates.value.filter(isRecommendedWidget)
+)
 
 function rowMatchesQuery(row: ActiveRow, query: string): boolean {
   return (
@@ -233,13 +194,6 @@ const filteredActivePreviews = computed<PreviewRow[]>(() =>
   )
 )
 
-function refreshActiveNodeRendering() {
-  const node = activeNode.value
-  if (!node) return
-
-  refreshPromotedWidgetRendering([node])
-}
-
 function rowDisplayName(row: ActiveRow): string {
   if (row.kind === 'promoted') {
     return row.widget.label || row.widget.name
@@ -251,59 +205,28 @@ function rowDisplayName(row: ActiveRow): string {
   )
 }
 
-function isRowLinked(row: ActiveRow): boolean {
-  return row.kind === 'promoted'
-}
-
-function promotedRowKey(row: PromotedRow): string {
-  return `${row.node.id}: ${row.widget.name}`
-}
-
 function rowKey(row: ActiveRow): string {
   return row.kind === 'promoted'
-    ? promotedRowKey(row)
+    ? `${row.node.id}: ${row.widget.name}`
     : `${row.node.id}: ${row.exposure.name}`
 }
 
-function nodeWidgets(n: LGraphNode): WidgetItem[] {
-  return getPromotableWidgets(n).map((w) => [n, w])
-}
-
 function demoteRow(row: ActiveRow) {
-  const subgraphNode = activeNode.value
-  if (!subgraphNode) return
   if (row.kind === 'promoted') {
-    const subgraphSlot = row.input._subgraphSlot
-    if (subgraphSlot) {
-      const inputIndex = subgraphNode.inputs.indexOf(row.input)
-      if (subgraphNode.isInputConnected(inputIndex)) subgraphSlot.disconnect()
-      else subgraphNode.subgraph.removeInput(subgraphSlot)
-    }
-    refreshActiveNodeRendering()
+    demoteHostInput(node, row.input)
+    refreshPromotedWidgetRendering([node])
     return
   }
   if (row.realWidget) {
-    demoteWidget(row.node, row.realWidget, [subgraphNode])
+    demoteWidget(row.node, row.realWidget, [node])
     return
   }
-  removePreviewExposure(subgraphNode, row.exposure.name)
-  refreshActiveNodeRendering()
+  removePreviewExposure(node, row.exposure.name)
+  refreshPromotedWidgetRendering([node])
 }
 
-function promotePromotedRow(row: PromotedRow) {
-  const subgraphNode = activeNode.value
-  if (!subgraphNode) return
-  const source = promotedRowSource(row)
-  const sourceWidget = source
-    ? row.node.widgets?.find((widget) => widget.name === source.widgetName)
-    : undefined
-  if (sourceWidget) promoteWidget(row.node, sourceWidget, [subgraphNode])
-}
-
-function promoteCandidate([node, widget]: WidgetItem) {
-  const subgraphNode = activeNode.value
-  if (!subgraphNode) return
-  promoteWidget(node, widget, [subgraphNode])
+function promoteCandidate([sourceNode, widget]: WidgetItem) {
+  promoteWidget(sourceNode, widget, [node])
   refreshPromotedRows()
 }
 
@@ -314,7 +237,6 @@ function showAll() {
 }
 function hideAll() {
   for (const row of filteredActive.value) {
-    if (String(row.node.id) === '-1') continue
     demoteRow(row)
   }
 }
@@ -324,13 +246,11 @@ function showRecommended() {
   }
 }
 
-onMounted(() => {
-  if (activeNode.value) pruneDisconnected(activeNode.value)
-})
+onMounted(() => pruneDisconnected(node))
 </script>
 
 <template>
-  <div v-if="activeNode" class="subgraph-edit-section flex h-full flex-col">
+  <div class="flex h-full flex-col">
     <div class="flex gap-2 border-b px-4 pt-1 pb-4">
       <AsyncSearchInput
         v-model="searchQuery"
@@ -378,8 +298,8 @@ onMounted(() => {
             :class="cn(!searchQuery && dragClass, 'bg-background')"
             :node-title="row.node.title"
             :widget-name="rowDisplayName(row)"
-            :is-physical="isRowLinked(row)"
             :is-draggable="!searchQuery"
+            is-physical
             is-shown
             @toggle-visibility="demoteRow(row)"
           />
@@ -392,7 +312,6 @@ onMounted(() => {
             class="bg-background"
             :node-title="row.node.title"
             :widget-name="rowDisplayName(row)"
-            :is-physical="isRowLinked(row)"
             :is-draggable="false"
             is-shown
             @toggle-visibility="demoteRow(row)"
