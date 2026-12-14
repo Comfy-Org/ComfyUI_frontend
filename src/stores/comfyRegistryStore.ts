@@ -80,6 +80,61 @@ function packPageContinues(
   return nodeCount >= packPageCapacity(page.limit, requestedCount)
 }
 
+function pageHasNewRequestedPack(
+  nodes: readonly NodePack[],
+  requestedIds: ReadonlySet<string>,
+  seenRequestedIds: Set<string>
+): boolean {
+  let hasNew = false
+  for (const pack of nodes) {
+    if (!pack.id || !requestedIds.has(pack.id)) continue
+    if (seenRequestedIds.has(pack.id)) continue
+    seenRequestedIds.add(pack.id)
+    hasNew = true
+  }
+  return hasNew
+}
+
+async function fetchPendingPackPages(
+  listAllPacks: ReturnType<typeof useComfyRegistryService>['listAllPacks'],
+  cache: QuickLRU<NodePack['id'], NodePack>,
+  nodeIds: string[],
+  signal: AbortSignal,
+  resolvedPacks: NodePack[]
+) {
+  const pendingIds = new Set(nodeIds)
+  const requestedIds = new Set(nodeIds)
+  const seenRequestedIds = new Set<string>()
+  let page = 1
+
+  while (pendingIds.size > 0) {
+    const pageResult = await listAllPacks(
+      { node_id: nodeIds, limit: nodeIds.length, page },
+      signal
+    )
+    const hasNewRequestedPack = pageHasNewRequestedPack(
+      pageResult?.nodes ?? [],
+      requestedIds,
+      seenRequestedIds
+    )
+    rememberCachedPendingPacks(cache, pendingIds, resolvedPacks)
+    if (pageResult) {
+      rememberResolvedPacks(
+        pageResult.nodes ?? [],
+        cache,
+        pendingIds,
+        resolvedPacks
+      )
+    }
+    if (
+      !packPageContinues(pageResult, page, nodeIds.length, hasNewRequestedPack)
+    ) {
+      break
+    }
+    page += 1
+  }
+}
+
 /**
  * Store for managing remote custom nodes
  */
@@ -137,45 +192,13 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
     if (!nodeIds.length) return resolvedPacks
 
     getPacksByIdController = new AbortController()
-    const { signal } = getPacksByIdController
-    const pendingIds = new Set(nodeIds)
-    const requestedIds = new Set(nodeIds)
-    const seenRequestedIds = new Set<string>()
-    let page = 1
-
-    while (pendingIds.size > 0) {
-      const pageResult = await registryService.listAllPacks(
-        { node_id: nodeIds, limit: nodeIds.length, page },
-        signal
-      )
-      let hasNewRequestedPack = false
-      for (const pack of pageResult?.nodes ?? []) {
-        if (!pack.id || !requestedIds.has(pack.id)) continue
-        if (seenRequestedIds.has(pack.id)) continue
-        seenRequestedIds.add(pack.id)
-        hasNewRequestedPack = true
-      }
-      rememberCachedPendingPacks(getPacksByIdCache, pendingIds, resolvedPacks)
-      if (pageResult) {
-        rememberResolvedPacks(
-          pageResult.nodes ?? [],
-          getPacksByIdCache,
-          pendingIds,
-          resolvedPacks
-        )
-      }
-      if (
-        !packPageContinues(
-          pageResult,
-          page,
-          nodeIds.length,
-          hasNewRequestedPack
-        )
-      ) {
-        break
-      }
-      page += 1
-    }
+    await fetchPendingPackPages(
+      registryService.listAllPacks,
+      getPacksByIdCache,
+      nodeIds,
+      getPacksByIdController.signal,
+      resolvedPacks
+    )
 
     return resolvedPacks
   }
