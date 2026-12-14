@@ -69,6 +69,8 @@ export const a = 1
       filename: 'script.mjs',
       code: `/** @type {{ spec: string | null }} */
 const args = { spec: null }
+/** @type {{ a: { b: string } }} */
+const nested = { a: { b: '' } }
 /**
  * @param {string[]} argv
  * @returns {{ spec: string | null }}

@@ -94,7 +94,7 @@ export const MACHINE_INSTRUCTIONS: readonly Instruction[] = [
   {
     name: 'JSDoc type annotation in a JavaScript file',
     pattern:
-      /^(?:(?:@(?:param|typedef|template)\s+\{(?:[^{}\n]|\{[^{}\n]*\})*\}(?:\s+[\w.[\]=]+)?|@(?:type|satisfies|returns?)\s+\{(?:[^{}\n]|\{[^{}\n]*\})*\}|@template\s+\w+(?:\s*,\s*\w+)*)\s*)+/,
+      /^(?:(?:@(?:param|typedef|template)\s+\{(?:[^{}\n]|\{(?:[^{}\n]|\{[^{}\n]*\})*\})*\}(?:\s+[\w.[\]=]+)?|@(?:type|satisfies|returns?)\s+\{(?:[^{}\n]|\{(?:[^{}\n]|\{[^{}\n]*\})*\})*\}|@template\s+\w+(?:\s*,\s*\w+)*)\s*)+/,
     javaScriptOnly: true
   }
 ]

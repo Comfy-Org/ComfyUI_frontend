@@ -136,18 +136,31 @@ function innerText(comment: string): string {
     .trim()
 }
 
-function withoutProse(comment: string): string {
+function directivesIn(pattern: RegExp, text: string): string[] {
+  if (text === '') return []
+  const match = pattern.exec(text)
+  const lineEnd = text.indexOf('\n', match?.[0].length ?? 0)
+  const rest = lineEnd === -1 ? '' : text.slice(lineEnd + 1).trimStart()
+  const directive = match?.[0].replace(/\s*-+$/, '').trim()
+  return [...(directive ? [directive] : []), ...directivesIn(pattern, rest)]
+}
+
+function withoutProse(comment: string, indent: string): string {
   const text = innerText(comment)
-  const match = MACHINE_INSTRUCTIONS.map(({ pattern }) =>
-    pattern.exec(text)
-  ).find((found) => found !== null)
-  if (!match) return comment
-  const directive = match[0].replace(/\s*-+$/, '').trim()
+  const instruction = MACHINE_INSTRUCTIONS.find(({ pattern }) =>
+    pattern.test(text)
+  )
+  if (!instruction) return comment
+  const directives = directivesIn(instruction.pattern, text)
+  const [directive] = directives
   if (comment.startsWith('///')) return `//${directive}`
   if (comment.startsWith('//')) return `// ${directive}`
-  return comment.startsWith('/**')
-    ? `/** ${directive} */`
-    : `/* ${directive} */`
+  const open = comment.startsWith('/**') ? '/**' : '/*'
+  if (directives.length === 1) return `${open} ${directive} */`
+  const lines = directives
+    .flatMap((found) => found.split(/\s*\n\s*/))
+    .map((line) => `${indent} * ${line}`)
+  return [open, ...lines, `${indent} */`].join('\n')
 }
 
 function commentLine(source: string, comment: ReportedComment) {
@@ -189,9 +202,10 @@ function removeInlineComment(source: string, comment: ReportedComment): string {
 
 function removeComment(source: string, comment: ReportedComment): string {
   if (!comment.withProse) return removeInlineComment(source, comment)
+  const { before } = commentLine(source, comment)
   return (
     source.slice(0, comment.start) +
-    withoutProse(comment.text) +
+    withoutProse(comment.text, /^[ \t]*/.exec(before)?.[0] ?? '') +
     source.slice(comment.end)
   )
 }
