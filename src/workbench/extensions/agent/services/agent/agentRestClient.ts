@@ -313,10 +313,8 @@ export class AgentResponseUnreadableError extends Error {
 }
 
 function isHtmlResponse(response: Response): boolean {
-  return (
-    response.headers.get('Content-Type')?.toLowerCase().includes('text/html') ??
-    false
-  )
+  const mediaType = response.headers.get('Content-Type')?.split(';', 1)[0]
+  return mediaType?.trim().toLowerCase() === 'text/html'
 }
 
 type PaginationStopReason =
@@ -1024,7 +1022,9 @@ export function createAgentRestClient() {
               cause instanceof SyntaxError || treatBodyFailureAsUnreadable
                 ? new AgentResponseUnreadableError(cause, {
                     htmlBody:
-                      cause instanceof SyntaxError && isHtmlResponse(response)
+                      treatBodyFailureAsUnreadable &&
+                      cause instanceof SyntaxError &&
+                      isHtmlResponse(response)
                   })
                 : cause
           }))

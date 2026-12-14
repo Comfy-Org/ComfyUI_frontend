@@ -2334,7 +2334,8 @@ describe('error mapping', () => {
   })
 
   it.for([
-    { contentType: 'text/html; charset=utf-8', htmlBody: true },
+    { contentType: 'Text/HTML; charset=utf-8', htmlBody: true },
+    { contentType: 'application/json; sample=text/html', htmlBody: false },
     { contentType: 'application/json', htmlBody: false }
   ])(
     'marks an unreadable 2xx send ack as an HTML page only when it is served as $contentType',
@@ -2354,6 +2355,19 @@ describe('error mapping', () => {
       expect((error as AgentResponseUnreadableError).htmlBody).toBe(htmlBody)
     }
   )
+
+  it('keeps unreadable transcript HTML in the ordinary read failure path', async () => {
+    respond(
+      new Response('<html><title>Blocked</title></html>', {
+        headers: { 'Content-Type': 'text/html' }
+      })
+    )
+
+    await expect(makeClient().getMessages('t1')).rejects.toMatchObject({
+      name: 'AgentResponseUnreadableError',
+      htmlBody: false
+    })
+  })
 
   it.for([
     new TypeError('Failed to fetch'),

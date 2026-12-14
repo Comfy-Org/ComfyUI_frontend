@@ -11505,7 +11505,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     })
   })
 
-  it('treats an HTML page in place of the send ack as a retryable network failure, reported as a warning', async () => {
+  it('treats an HTML page in place of the send ack as an uncertain send without Retry, reported as a warning', async () => {
     const htmlPage = new AgentResponseUnreadableError(
       new SyntaxError(
         'Unexpected token \'<\', "<html><hea"... is not valid JSON'
@@ -11527,8 +11527,9 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       pending: {
         status: 'failed',
         failure: {
-          kind: 'network',
-          message: enMessages.agent.sendFailedNetwork,
+          kind: 'request',
+          message: enMessages.agent.sendFailedUncertain,
+          retryable: false,
           uncertain: true
         }
       }
@@ -11541,8 +11542,8 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     })
     expect(telemetry.trackAgentError).toHaveBeenCalledWith(
       expect.objectContaining({
-        failure_stage: 'pre_acceptance',
-        retryable: true
+        failure_stage: 'post_acceptance',
+        retryable: false
       })
     )
   })

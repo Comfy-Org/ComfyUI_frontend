@@ -417,7 +417,7 @@ export function isRetryableRequestFailure(
   if (accepted) return false
   if (
     error instanceof ZodError ||
-    (error instanceof AgentResponseUnreadableError && !error.htmlBody) ||
+    error instanceof AgentResponseUnreadableError ||
     (error instanceof DOMException && error.name === 'TimeoutError')
   )
     return false
@@ -429,13 +429,8 @@ export function isRetryableRequestFailure(
 
 function isUnreadableAckFailure(error: unknown): boolean {
   return (
-    error instanceof ZodError ||
-    (error instanceof AgentResponseUnreadableError && !error.htmlBody)
+    error instanceof ZodError || error instanceof AgentResponseUnreadableError
   )
-}
-
-function isHtmlInterceptedSend(error: unknown): boolean {
-  return error instanceof AgentResponseUnreadableError && error.htmlBody
 }
 
 export function trackAgentError(
@@ -612,7 +607,7 @@ function isAttachmentTypeRejection(error: unknown): boolean {
 
 function reportSendFailure(error: unknown, reattached?: boolean): void {
   if (isAttachmentTypeRejection(error)) return
-  if (isHtmlInterceptedSend(error)) {
+  if (error instanceof AgentResponseUnreadableError && error.htmlBody) {
     reportError(error, {
       surface: 'agent',
       errorType: 'agent_send_html_response',
@@ -2618,13 +2613,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
       return {
         kind: 'disowned',
         message: i18n.global.t('agent.sendFailedDisownedWorkflow')
-      }
-    }
-    if (isHtmlInterceptedSend(error)) {
-      return {
-        kind: 'network',
-        message: i18n.global.t('agent.sendFailedNetwork'),
-        uncertain: true
       }
     }
     if (

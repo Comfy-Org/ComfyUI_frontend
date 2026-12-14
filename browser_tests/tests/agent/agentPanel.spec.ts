@@ -664,7 +664,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     expect(postCount).toBe(1)
   })
 
-  test('offers Retry when an HTML page answers the send instead of Cloud', async ({
+  test('offers Retry after Cloud rejects the send before starting a turn', async ({
     agentPanel,
     comfyPage
   }) => {
@@ -680,9 +680,9 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
         postCount += 1
         if (postCount === 1) {
           await route.fulfill({
-            status: 200,
-            contentType: 'text/html',
-            body: '<html><head><title>Blocked</title></head></html>'
+            status: 400,
+            contentType: 'application/json',
+            body: JSON.stringify({ error: { message: 'Turn could not start' } })
           })
           return
         }
@@ -699,7 +699,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     await agentPanel.sendMessage('Build a product photo workflow')
 
     await expect(agentPanel.pendingSendError).toHaveText(
-      enMessages.agent.sendFailedNetwork
+      `${enMessages.agent.sendFailed}: Turn could not start`
     )
     await expect(agentPanel.retryPendingButton).toBeEnabled()
 
