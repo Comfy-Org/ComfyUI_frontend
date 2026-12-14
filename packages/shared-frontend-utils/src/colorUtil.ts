@@ -277,7 +277,10 @@ function isHsvObject(v: unknown): v is HSV {
 }
 
 export function toHexFromFormat(val: unknown, format: ColorFormat): string {
-  if (format === 'hex' && typeof val === 'string') {
+  if (
+    typeof val === 'string' &&
+    (format === 'hex' || val.trim().startsWith('#'))
+  ) {
     const raw = val.trim().toLowerCase()
     if (!raw) return '#000000'
     if (/^[0-9a-f]{3,4}$/.test(raw)) return `#${raw}`
@@ -302,7 +305,7 @@ export function toHexFromFormat(val: unknown, format: ColorFormat): string {
       return rgbToHex(hsvToRgb(val)).toLowerCase()
     }
     if (typeof val === 'string') {
-      const nums = val.match(/\d+(?:\.\d+)?/g)?.map(Number) || []
+      const nums = val.match(/[+-]?\d+(?:\.\d+)?/g)?.map(Number) || []
       if (nums.length >= 3) {
         return rgbToHex(
           hsvToRgb({ h: nums[0], s: nums[1], v: nums[2] })

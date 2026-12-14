@@ -301,13 +301,17 @@ describe('colorUtil conversions', () => {
 
   describe('toHexFromFormat', () => {
     it.for([
-      [{ h: 210, s: 50, v: 80 }, 'hsv'],
-      [{ h: 210, s: 50, v: 80 }, 'hsb'],
-      [{ h: 210, s: 50, b: 80 }, 'hsb'],
-      ['hsv(210, 50%, 80%)', 'hsv'],
-      ['hsb(210, 50%, 80%)', 'hsb']
-    ] as const)('converts %j with format %s', ([color, format]) => {
-      expect(toHexFromFormat(color, format)).toBe('#6699cc')
+      [{ h: 210, s: 50, v: 80 }, 'hsv', '#6699cc'],
+      [{ h: 210, s: 50, v: 80 }, 'hsb', '#6699cc'],
+      [{ h: 210, s: 50, b: 80 }, 'hsb', '#6699cc'],
+      ['hsv(210, 50%, 80%)', 'hsv', '#6699cc'],
+      ['hsb(210, 50%, 80%)', 'hsb', '#6699cc'],
+      ['hsv(-120, 100%, 100%)', 'hsv', '#0000ff'],
+      ['hsb(-120, 100%, 100%)', 'hsb', '#0000ff'],
+      ['hsv(0, -50%, 100%)', 'hsv', '#ffffff'],
+      ['hsv(0, 100%, -50%)', 'hsv', '#000000']
+    ] as const)('converts %j with format %s', ([color, format, expected]) => {
+      expect(toHexFromFormat(color, format)).toBe(expected)
     })
 
     it.for(['hsv', 'hsb'] as const)(
