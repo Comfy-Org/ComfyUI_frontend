@@ -36,7 +36,11 @@
         <span :title="project.label" class="min-w-0 truncate">{{
           project.label
         }}</span>
-        <Badge v-if="project.isDefault" variant="square" severity="secondary">
+        <Badge
+          v-if="project.isDefault"
+          variant="outline"
+          class="py-px text-muted-foreground group-data-highlighted:text-foreground"
+        >
           {{ $t('projects.switcher.defaultBadge') }}
         </Badge>
         <span
@@ -107,6 +111,7 @@ import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
+import { trackManageProjectClicked } from '@/platform/workspace/projects/projectsTelemetry'
 import {
   platformLink,
   platformLinkWindowFeatures
@@ -150,6 +155,7 @@ const noMatchQuery = computed(() =>
 )
 
 function openManageProject(projectId: string) {
+  trackManageProjectClicked()
   window.open(
     platformLink(`/profile/projects/${encodeURIComponent(projectId)}`),
     '_blank',

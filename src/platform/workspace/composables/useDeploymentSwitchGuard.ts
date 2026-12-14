@@ -6,11 +6,15 @@ import { skipLeavePromptOnce } from '@/platform/workflow/management/leavePrompt'
 import { useDeploymentLabels } from '@/platform/workspace/composables/useDeploymentLabels'
 import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import type { DeploymentSwitchOutcome } from '@/platform/workspace/stores/deploymentPickStore'
+import {
+  DEPLOYMENT_SWITCH_CANCELLED,
+  useDeploymentPickStore
+} from '@/platform/workspace/stores/deploymentPickStore'
 
 async function withoutLeavePrompt(
-  start: () => Promise<string | null>
-): Promise<string | null> {
+  start: () => Promise<DeploymentSwitchOutcome>
+): Promise<DeploymentSwitchOutcome> {
   const keepLeavePrompt = skipLeavePromptOnce()
   const refusal = await start()
   if (!useDeploymentPickStore().isSwitching) keepLeavePrompt()
@@ -35,6 +39,7 @@ export async function switchToDeployment(
   const refusal = await withoutLeavePrompt(() =>
     useDeploymentPickStore().pick(deploymentId)
   )
+  if (refusal === DEPLOYMENT_SWITCH_CANCELLED) return
   if (refusal === null) {
     if (deploymentId === useDeploymentPickStore().pickedDeploymentId) {
       landWhenAlreadyPicked()

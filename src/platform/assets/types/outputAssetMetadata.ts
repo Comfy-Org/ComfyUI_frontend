@@ -11,6 +11,7 @@ export interface OutputAssetMetadata extends Record<string, unknown> {
   outputCount?: number
   allOutputs?: AugmentedResultItem[]
   assetId?: string
+  can_delete?: boolean
 }
 
 function isOutputAssetMetadata(

@@ -9,6 +9,7 @@ import type {
   SubgraphNode
 } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type {
   ExecutedWsMessage,
@@ -84,6 +85,19 @@ function isResolvedPreviewOf(
 const isResultItem = (
   image: ResultItem | null | undefined
 ): image is ResultItem => image != null
+
+function viewQueryParams(image: Record<string, unknown>): URLSearchParams {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(image)) {
+    if (
+      typeof value === 'string' ||
+      typeof value === 'number' ||
+      typeof value === 'boolean'
+    )
+      params.set(key, String(value))
+  }
+  return params
+}
 
 interface SetOutputOptions {
   merge?: boolean
@@ -195,7 +209,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
           node.comfyClass === 'LoadImageOutput' ? item.filename : filepath,
         type: rootFolder
       }
-      return {
+      const projected = {
         ...result,
         url: result.url ?? resultItemUrl(result) + rand,
         previewUrl: resultItemPreviewUrl(result, {
@@ -203,6 +217,8 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
           rand
         })
       }
+      runImageOutput.projectImage(outputs.images, item, projected)
+      return projected
     })
   }
 
@@ -218,7 +234,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     return outputs.images.filter(isResultItem).map((image) => {
       const filename = image.filename ?? ''
       const { filepath, rootFolder } = parseAnnotatedPath(filename, image.type)
-      const params = new URLSearchParams({
+      const params = viewQueryParams({
         ...image,
         filename: node.comfyClass === 'LoadImageOutput' ? filename : filepath,
         type: rootFolder
@@ -266,6 +282,19 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     return buildImageUrls(node, getNodeOutputByExecutionId(executionId))
   }
 
+  function cloneOutput(output: ExecutedWsMessage['output']) {
+    const copied = clone(output)
+    runImageOutput.mirrorImageOrigins(output.images, copied.images)
+    return copied
+  }
+
+  function mirrorOutput(
+    nodeLocatorId: NodeLocatorId,
+    output: ExecutedWsMessage['output']
+  ) {
+    useApp().nodeOutputs[nodeLocatorId] = cloneOutput(output)
+  }
+
   function setOutputsByLocatorId(
     nodeLocatorId: NodeLocatorId,
     outputs: ExecutedWsMessage['output'] | ResultItem | null | undefined,
@@ -287,12 +316,12 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     if (options.merge && existingOutput) {
       const mergedOutput = mergeNodeOutput(existingOutput, outputs)
       nodeOutputs.value[nodeLocatorId] = mergedOutput
-      useApp().nodeOutputs[nodeLocatorId] = clone(mergedOutput)
+      mirrorOutput(nodeLocatorId, mergedOutput)
       return
     }
 
     nodeOutputs.value[nodeLocatorId] = outputs
-    useApp().nodeOutputs[nodeLocatorId] = clone(outputs)
+    mirrorOutput(nodeLocatorId, outputs)
   }
 
   function setNodeOutputs(
@@ -591,7 +620,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   function snapshotOutputs(): Record<string, ExecutedWsMessage['output']> {
     return Object.fromEntries(
       Object.entries(nodeOutputs.value).flatMap(([id, output]) =>
-        output ? [[id, clone(output)]] : []
+        output ? [[id, cloneOutput(output)]] : []
       )
     )
   }

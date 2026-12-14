@@ -1,4 +1,5 @@
 import type { BillingTopUpDenial } from '@comfyorg/billing-core'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
@@ -41,6 +42,7 @@ vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(import('@/platform/billing/composables/useBillingUI'))
+vi.mock(import('@comfyorg/telemetry'))
 
 const personalSubscription: SubscriptionInfo = {
   isActive: true,
@@ -94,6 +96,7 @@ function arrange(options: {
       balance: computed(() => balance.value),
       isTeamPlan: computed(() => options.isTeamPlan ?? false),
       renewalDate: computed(() => '2026-12-15T00:00:00Z'),
+      renewalInvoice: computed(() => null),
       nextCreditRefillAt: computed(() => options.nextCreditRefillAt ?? null),
       billingStatus: computed(() => 'paid' as const)
     })
@@ -289,6 +292,7 @@ describe('BillingLocalCreditBanner', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add credits' }))
 
     expect(useBillingDialogs().showTopUpCreditsDialog).toHaveBeenCalled()
+    expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
   })
 
   it.for([
@@ -332,6 +336,14 @@ describe('BillingLocalCreditBanner', () => {
       expect(screen.getByRole('button', { name: 'Dismiss' })).toHaveClass('h-8')
       expect(screen.getByRole('status')).toHaveClass('rounded-xl', 'p-3')
       expect(banner).not.toHaveTextContent('credits refill')
+      expect(
+        useTelemetry()?.trackPaymentRecoveryShown
+      ).toHaveBeenCalledExactlyOnceWith({
+        surface: 'credit_banner',
+        workspace_id: null,
+        can_manage_billing: canManageBilling,
+        renewal_invoice_available: false
+      })
     }
   )
 

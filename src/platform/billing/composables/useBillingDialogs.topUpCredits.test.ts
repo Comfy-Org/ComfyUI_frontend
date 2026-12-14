@@ -59,6 +59,7 @@ describe('showTopUpCreditsDialog', () => {
     vi.mocked(usePaymentRecoveryDialog).mockReturnValue({
       showPaymentRecoveryDialog: mockShowPaymentRecoveryDialog,
       updatePayment: vi.fn(),
+      reportShownWhile: vi.fn(),
       isUpdatingPayment: computed(() => false),
       paymentRecoveryLock: computed(() => null),
       refreshCapabilities: vi.fn(async () => undefined)

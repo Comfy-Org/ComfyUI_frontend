@@ -10,9 +10,14 @@ import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useApp } from '@/scripts/appInstance'
 import { getWidgetConfig, mergeIfValid, setWidgetConfig } from './widgetInputs'
 import type { ComfyExtension } from '@/types/comfy'
+
+function prefersLinkReroutes(): boolean {
+  return useSettingStore().get('LiteGraph.Reroute.PreferLinkReroutes')
+}
 
 export const rerouteNodeExtension: ComfyExtension = {
   name: 'Comfy.RerouteNode',
@@ -262,5 +267,9 @@ export const rerouteNodeExtension: ComfyExtension = {
     )
 
     RerouteNode.category = 'utilities'
+    Object.defineProperty(RerouteNode, 'skip_list', {
+      get: prefersLinkReroutes,
+      configurable: true
+    })
   }
 }

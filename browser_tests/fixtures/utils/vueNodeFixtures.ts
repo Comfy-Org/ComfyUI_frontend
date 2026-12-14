@@ -120,7 +120,13 @@ export class VueNodeFixture {
                 .and(this.root.getByLabel(nameOrLocator, { exact: true }))
             )
         : slotLocators.filter({ has: nameOrLocator })
-    return filteredLocator.getByTestId('slot-dot').locator('..')
+    return filteredLocator.getByTestId('slot-connection-dot')
+  }
+
+  getWidgetSlotContainer(widgetName: string): Locator {
+    return this.root
+      .locator(`[data-widget-name="${widgetName}"]`)
+      .locator('[data-part="row-slot"]')
   }
 
   getResizeHandle(corner: CompassCorners): Locator {
