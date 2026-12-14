@@ -1,6 +1,7 @@
 import { getComfyWorkspaceOrigin } from '@/config/comfyApi'
 import { isCloud } from '@/platform/distribution/types'
 import { productLink } from '@/platform/links/productLink'
+import { inActiveWorkspace } from '@/platform/workspace/utils/platformLink'
 
 /** What "Back home" does here: open Desktop's Home, or go to the Comfy Workspace from Cloud. `undefined` where there is no home to go back to. */
 export function backHomeAction(): (() => void) | undefined {
@@ -12,7 +13,7 @@ export function backHomeAction(): (() => void) | undefined {
   const workspaceOrigin = getComfyWorkspaceOrigin()
   if (!workspaceOrigin) return undefined
   const href = productLink(`${workspaceOrigin}/`, 'comfy_menu_back_home')
-  return () => openWorkspaceTab(href)
+  return () => openWorkspaceTab(inActiveWorkspace(new URL(href)))
 }
 
 const WORKSPACE_TAB_NAME = 'comfy-workspace'
