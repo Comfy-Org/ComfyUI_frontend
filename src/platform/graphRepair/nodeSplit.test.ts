@@ -70,7 +70,7 @@ const rule: NodeSplitRule = {
   nodes: {
     loader: {
       type: 'NewLoader',
-      offset: [0, 0],
+      offset: () => [0, 0],
       widgets: {
         model_file: 'model_file',
         viewport_state: 'image',
@@ -80,7 +80,7 @@ const rule: NodeSplitRule = {
     },
     render: {
       type: 'Renderer',
-      offset: [400, 0],
+      offset: (replaced) => [replaced.size[0] + 50, 0],
       widgets: {},
       properties: [],
     },
@@ -112,6 +112,7 @@ function oldLoader(graph: LGraph) {
   const node = LiteGraph.createNode('OldLoader')
   assert.exists(node)
   node.pos = [100, 200]
+  node.size = [300, 400]
   graph.add(node)
   node.widgets![0].value = 'chair.glb'
   node.widgets![1].value = 'viewport.png'
@@ -203,7 +204,7 @@ describe('splitting one node into several linked nodes', () => {
     expect(loader.properties['Camera Config']).toEqual({ fov: 35 })
     expect(loader.properties).not.toHaveProperty('Scene Config')
     expect([...loader.pos]).toEqual([100, 200])
-    expect([...nodeOfType(graph, 'Renderer').pos]).toEqual([500, 200])
+    expect([...nodeOfType(graph, 'Renderer').pos]).toEqual([450, 200])
   })
 
   it('leaves a node whose used output has no replacement unchanged, and reports it', () => {

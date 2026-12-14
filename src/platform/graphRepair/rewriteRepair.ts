@@ -1,31 +1,42 @@
 import { t } from '@/i18n'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { planExpressionFold } from '@/platform/graphRepair/expressionFold'
-import type {
-  ExpressionFoldRule,
-  ExpressionFoldSkipReason,
-} from '@/platform/graphRepair/expressionFold'
 import { applyGraphRewrite } from '@/platform/graphRepair/graphRewrite'
 import type { GraphRewrite } from '@/platform/graphRepair/graphRewrite'
+import { load3dSplit } from '@/platform/graphRepair/load3dSplit'
 import { mathExpressionFold } from '@/platform/graphRepair/mathExpressionFold'
+import { planNodeSplit } from '@/platform/graphRepair/nodeSplit'
 import { reportRepair } from '@/platform/graphRepair/repairReport'
 import { textFormatFold } from '@/platform/graphRepair/textFormatFold'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
-type UnchangedReason = ExpressionFoldSkipReason | 'failed'
+interface RewritePlan {
+  rewrites: GraphRewrite[]
+  skipped: { reason: string }[]
+}
 
-interface Fold {
-  rule: ExpressionFoldRule
-  namespace: 'textFormatFold' | 'mathExpressionFold'
+interface RewriteRepair {
+  plan: (graph: LGraph, nodes: readonly LGraphNode[]) => RewritePlan
+  namespace: 'textFormatFold' | 'mathExpressionFold' | 'load3dSplit'
   id: string
 }
 
-const folds: readonly Fold[] = [
-  { rule: textFormatFold, namespace: 'textFormatFold', id: 'ConcatenateText' },
+const repairs: readonly RewriteRepair[] = [
   {
-    rule: mathExpressionFold,
+    plan: (graph, nodes) => planExpressionFold(graph, nodes, textFormatFold),
+    namespace: 'textFormatFold',
+    id: 'ConcatenateText',
+  },
+  {
+    plan: (graph, nodes) =>
+      planExpressionFold(graph, nodes, mathExpressionFold),
     namespace: 'mathExpressionFold',
     id: 'MathNodes',
+  },
+  {
+    plan: (graph, nodes) => planNodeSplit(graph, nodes, load3dSplit),
+    namespace: 'load3dSplit',
+    id: 'Load3D',
   },
 ]
 
@@ -34,11 +45,11 @@ function nodeCount(rewrites: readonly GraphRewrite[]): number {
 }
 
 function convertInOneUndoStep(
-  { rule, namespace }: Fold,
+  { plan: planRewrites, namespace }: RewriteRepair,
   graph: LGraph,
   nodes: readonly LGraphNode[],
 ) {
-  const plan = planExpressionFold(graph, nodes, rule)
+  const plan = planRewrites(graph, nodes)
   const changeTracker = useWorkflowStore().activeWorkflow?.changeTracker
   changeTracker?.beforeChange()
   try {
@@ -50,9 +61,9 @@ function convertInOneUndoStep(
       graph.setDirtyCanvas(true, true)
     }
     const converted = nodeCount(applied)
-    const unchanged: UnchangedReason[] = [
+    const unchanged = [
       ...plan.skipped.map(({ reason }) => reason),
-      ...Array<'failed'>(nodeCount(plan.rewrites) - converted).fill('failed'),
+      ...Array<string>(nodeCount(plan.rewrites) - converted).fill('failed'),
     ]
     reportRepair({ namespace, changed: converted, unchanged })
   } finally {
@@ -61,33 +72,35 @@ function convertInOneUndoStep(
 }
 
 function repairItem(
-  fold: Fold,
+  repair: RewriteRepair,
   graph: LGraph,
   nodes: readonly LGraphNode[],
   scope: 'convert' | 'convertAll',
 ) {
-  const { rewrites } = planExpressionFold(graph, nodes, fold.rule)
+  const { rewrites } = repair.plan(graph, nodes)
   if (!rewrites.length) return undefined
   const count = nodeCount(rewrites)
   return {
-    id: `${scope}${fold.id}`,
+    id: `${scope}${repair.id}`,
     label:
       scope === 'convert'
-        ? t(`${fold.namespace}.convertSelected`, { count }, count)
-        : t(`${fold.namespace}.convertAll`),
-    action: () => convertInOneUndoStep(fold, graph, nodes),
+        ? t(`${repair.namespace}.convertSelected`, { count }, count)
+        : t(`${repair.namespace}.convertAll`),
+    action: () => convertInOneUndoStep(repair, graph, nodes),
   }
 }
 
-/** One repair per fold rule that can convert at least one of `nodes`. */
-export function nodeExpressionFoldRepairs(
+/** One repair per rewrite rule that can convert at least one of `nodes`. */
+export function nodeRewriteRepairs(
   graph: LGraph,
   nodes: readonly LGraphNode[],
 ) {
-  return folds.map((fold) => repairItem(fold, graph, nodes, 'convert'))
+  return repairs.map((repair) => repairItem(repair, graph, nodes, 'convert'))
 }
 
-/** One repair per fold rule that can convert at least one node in the graph. */
-export function canvasExpressionFoldRepairs(graph: LGraph) {
-  return folds.map((fold) => repairItem(fold, graph, graph.nodes, 'convertAll'))
+/** One repair per rewrite rule that can convert at least one node in the graph. */
+export function canvasRewriteRepairs(graph: LGraph) {
+  return repairs.map((repair) =>
+    repairItem(repair, graph, graph.nodes, 'convertAll'),
+  )
 }
