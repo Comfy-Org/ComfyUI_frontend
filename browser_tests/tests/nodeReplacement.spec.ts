@@ -21,6 +21,7 @@ import {
 } from '@e2e/fixtures/helpers/NodeReplacementHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { getInputNames } from '@e2e/fixtures/utils/nodeInputLinks'
+import { routeDevToolsExtension } from '@e2e/fixtures/utils/routeDevToolsExtension'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
@@ -315,6 +316,7 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
       })
 
       test.beforeEach(async ({ comfyPage }) => {
+        await routeDevToolsExtension(comfyPage.page, 'nodeClassWidget.js')
         await setupNodeReplacement(comfyPage, mockDeprecatedNodeReplacements)
         await comfyPage.workflow.loadWorkflow('nodes/deprecated_image_batch')
       })
