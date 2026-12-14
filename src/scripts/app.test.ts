@@ -3725,7 +3725,7 @@ describe('ComfyApp', () => {
             )
           )
           const observeResizes = () => {
-            for (const fit of resized.splice(0)) fit()
+            for (const resize of resized.splice(0)) resize()
           }
           return { comfy, observeResizes }
         }
