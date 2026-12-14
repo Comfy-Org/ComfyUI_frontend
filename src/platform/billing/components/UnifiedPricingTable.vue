@@ -727,12 +727,13 @@ const plansAskForInvoice = computed(
     payInvoiceAmount.value !== null &&
     !showSignupPaymentNotice.value &&
     !noPersonalPlanToChoose.value &&
-    !teamPlanLockedOnCurrent.value &&
-    outstandingPaymentRefusals === 0
+    !teamPlanLockedOnCurrent.value
 )
 const showPastDueNotice = computed(
   () =>
-    isCloud && paymentRecoveryLock.value !== null && !plansAskForInvoice.value
+    isCloud &&
+    paymentRecoveryLock.value !== null &&
+    (!plansAskForInvoice.value || outstandingPaymentRefusals > 0)
 )
 
 function choosePlan(subscribe: () => void) {

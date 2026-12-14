@@ -1293,12 +1293,12 @@ describe('UnifiedPricingTable past-due notice', () => {
     }
   )
 
-  it('brings back the Update payment notice, focused, when an automatic checkout for an owner with a served invoice is refused', async () => {
+  it('brings back the Update payment notice, focused, when an automatic checkout for an owner with a served invoice is refused, and still asks for the invoice when a plan is chosen', async () => {
     const user = userEvent.setup()
     serveRenewalInvoice()
     useBillingCapabilities().paymentRecoveryAvailable =
       paymentRecoveryAvailableFact(true)
-    const { rerender } = renderComponent()
+    const { emitted, rerender } = renderComponent()
     expect(screen.queryByTestId('pricing-past-due-notice')).toBeNull()
 
     await rerender({ outstandingPaymentRefusals: 1 })
@@ -1310,6 +1310,20 @@ describe('UnifiedPricingTable past-due notice', () => {
     await user.click(update)
     expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
     expect(useDialogService().showLayoutDialog).not.toHaveBeenCalled()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Subscribe to Standard Yearly' })
+    )
+    expect(useDialogService().showLayoutDialog).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        key: 'subscription-paused',
+        props: expect.objectContaining({
+          status: 'outstanding_payment',
+          payInvoiceAmount: '$20.00'
+        })
+      })
+    )
+    expect(emitted().subscribe).toBeFalsy()
   })
 
   it('keeps the Update payment notice while an annual Team owner with a served invoice sits on the current plan, and asks for the invoice once another stop is chosen', async () => {
