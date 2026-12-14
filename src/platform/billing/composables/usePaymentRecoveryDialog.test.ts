@@ -327,6 +327,64 @@ describe('usePaymentRecoveryDialog', () => {
     }
   )
 
+  it.for([
+    'credit_banner',
+    'credits_flyout',
+    'workspace_popover',
+    'credits_tile',
+    'billing_tab_banner'
+  ] as const)(
+    'reports a %s click as update_payment, since that surface never shows Pay invoice',
+    async (surface) => {
+      vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
+      useBillingContext().renewalInvoice = computed(() => ({
+        amount_due: 2000,
+        currency: 'usd',
+        hosted_invoice_url: 'https://invoice.stripe.test/i'
+      }))
+
+      await usePaymentRecoveryDialog().updatePayment(surface)
+
+      expect(
+        useTelemetry()?.trackPaymentRecoveryClicked
+      ).toHaveBeenCalledExactlyOnceWith({
+        surface,
+        workspace_id: 'ws-paused',
+        action: 'update_payment'
+      })
+    }
+  )
+
+  it('reports the action the dialog showed when it opened, even after the invoice arrives', async () => {
+    vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
+    const invoice = ref<{
+      amount_due: number
+      currency: string
+      hosted_invoice_url: string
+    } | null>(null)
+    useBillingContext().renewalInvoice = computed(() => invoice.value)
+    usePaymentRecoveryDialog().showPaymentRecoveryDialog()
+    const [args] = vi.mocked(useDialogService().showLayoutDialog).mock.calls[0]
+    assert('onUpdatePayment' in args.props)
+    assert(typeof args.props.onUpdatePayment === 'function')
+
+    invoice.value = {
+      amount_due: 2000,
+      currency: 'usd',
+      hosted_invoice_url: 'https://invoice.stripe.test/i'
+    }
+    await args.props.onUpdatePayment()
+
+    expect(args.props).toMatchObject({ payInvoiceAmount: null })
+    expect(
+      useTelemetry()?.trackPaymentRecoveryClicked
+    ).toHaveBeenCalledExactlyOnceWith({
+      surface: 'paused_dialog',
+      workspace_id: 'ws-paused',
+      action: 'update_payment'
+    })
+  })
+
   it('opens the recovery dialog with the Pay invoice amount', () => {
     vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
     useBillingContext().renewalInvoice = computed(() => ({

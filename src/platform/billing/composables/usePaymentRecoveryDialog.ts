@@ -18,6 +18,14 @@ import { formatCurrencyCents } from '@/utils/numberUtil'
 
 const DIALOG_KEY = 'subscription-paused'
 
+const PAY_INVOICE_SURFACES: ReadonlySet<PaymentRecoverySurface> = new Set([
+  'paused_dialog',
+  'status_banner',
+  'pricing_notice'
+])
+
+type PaymentRecoveryAction = 'update_payment' | 'pay_invoice'
+
 const paymentPortalRequest = shallowRef<Promise<BillingPortalOutcome> | null>(
   null
 )
@@ -149,13 +157,20 @@ export function usePaymentRecoveryDialog() {
   }
 
   /** Opens the billing portal once at a time; the dialog closes only when the portal opened. */
+  function shownAction(surface: PaymentRecoverySurface): PaymentRecoveryAction {
+    return payInvoiceAmount.value && PAY_INVOICE_SURFACES.has(surface)
+      ? 'pay_invoice'
+      : 'update_payment'
+  }
+
   function updatePayment(
-    surface: PaymentRecoverySurface
+    surface: PaymentRecoverySurface,
+    action: PaymentRecoveryAction = shownAction(surface)
   ): Promise<BillingPortalOutcome> {
     useTelemetry()?.trackPaymentRecoveryClicked({
       surface,
       workspace_id: workspaceIdentity.activeWorkspaceId,
-      action: payInvoiceAmount.value ? 'pay_invoice' : 'update_payment'
+      action
     })
     paymentPortalRequest.value ??= openPaymentPortal().finally(() => {
       paymentPortalRequest.value = null
@@ -163,14 +178,18 @@ export function usePaymentRecoveryDialog() {
     return paymentPortalRequest.value
   }
 
-  async function updatePaymentFromDialog(onPortalOpened?: () => void) {
-    const outcome = await updatePayment('paused_dialog')
+  async function updatePaymentFromDialog(
+    action: PaymentRecoveryAction,
+    onPortalOpened?: () => void
+  ) {
+    const outcome = await updatePayment('paused_dialog', action)
     if (outcome.ok) onPortalOpened?.()
   }
 
   /** `onPortalOpened` runs each time the billing portal opens from this dialog. */
   function showPaymentRecoveryDialog(onPortalOpened?: () => void) {
     if (!dialogStore.isDialogOpen(DIALOG_KEY)) reportShown('paused_dialog')
+    const action = shownAction('paused_dialog')
     return dialogService.showLayoutDialog({
       key: DIALOG_KEY,
       component: SubscriptionPausedDialog,
@@ -180,7 +199,7 @@ export function usePaymentRecoveryDialog() {
         isUpdatingPayment: isUpdatingPayment.value,
         payInvoiceAmount: payInvoiceAmount.value,
         onClose: closePaymentRecoveryDialog,
-        onUpdatePayment: () => updatePaymentFromDialog(onPortalOpened)
+        onUpdatePayment: () => updatePaymentFromDialog(action, onPortalOpened)
       },
       dialogComponentProps: {
         headless: true
