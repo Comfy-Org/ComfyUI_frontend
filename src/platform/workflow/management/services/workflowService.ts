@@ -103,6 +103,12 @@ export type WorkflowImageRender =
   | { ok: true; image: Blob; omittedMedia?: number }
   | { ok: false; cause?: unknown }
 
+interface ExportWorkflowImageOptions {
+  filename: string
+  renderImage: () => Promise<WorkflowImageRender>
+  embedWorkflow?: boolean
+}
+
 export function readWorkflowDraftLineage(path: string) {
   return useWorkflowDraftStoreV2().getDraft(path)?.lineage ?? null
 }
@@ -463,10 +469,11 @@ export const useWorkflowService = () => {
     return false
   }
 
-  async function exportWorkflowImage(
-    filename: string,
-    renderImage: () => Promise<WorkflowImageRender>
-  ): Promise<void> {
+  async function exportWorkflowImage({
+    filename,
+    renderImage,
+    embedWorkflow = true
+  }: ExportWorkflowImageOptions): Promise<void> {
     if (blockForSignUp()) return
     const workflow = workflowStore.activeWorkflow
     if (workflow?.path) {
@@ -481,9 +488,11 @@ export const useWorkflowService = () => {
       const app = useApp()
       const graph = app.rootGraph
       const activeGraph = app.canvas.graph
-      const snapshot = graph.serialize()
-      addViewRestore(snapshot)
-      json = JSON.stringify(snapshot)
+      if (embedWorkflow) {
+        const snapshot = graph.serialize()
+        addViewRestore(snapshot)
+        json = JSON.stringify(snapshot)
+      }
       const version = graph._version
       const rendering = renderImage()
       const unchanged =
@@ -506,7 +515,12 @@ export const useWorkflowService = () => {
       })
       return
     }
-    downloadBlob(file, await insertPngTextChunk(render.image, 'workflow', json))
+    downloadBlob(
+      file,
+      embedWorkflow
+        ? await insertPngTextChunk(render.image, 'workflow', json)
+        : render.image
+    )
     if (render.omittedMedia) {
       reportError(new Error('Workflow image left out cross-origin media'), {
         surface: 'graph',
