@@ -113,12 +113,6 @@ interface AdmissionGroup {
 
 export interface OpSender {
   enqueue(operations: GraphOperation[]): void
-  /**
-   * Mint operations into the open admission group without starting delivery;
-   * `flush()` seals the group. A malformed op settles `undeliverable` alone;
-   * mint order holds per document, re-entrant calls included. Returns the
-   * minted ops, `op_id` included.
-   */
   admit(operations: GraphOperation[]): readonly Op[]
   /** Seal the open admission group into wire batches and start delivery. */
   flush(): void

@@ -2916,7 +2916,6 @@ function pairInteriors(
   return mapping
 }
 
-/** A document id added after the mapping was recorded keeps its own live id unless a mapped node holds it. */
 function unclaimedLiveId(
   mapping: ReadonlyMap<string, NodeId>,
   nodeId: string
