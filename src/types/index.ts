@@ -277,6 +277,8 @@ declare global {
       setAttentionNeeded?: (needed: boolean) => void
       /** Whether the agent may open by itself on this launch. Absent on Desktop builds predating it, which means no. */
       shouldAutoOpenAgent?: () => boolean
+      /** Focuses the Desktop window showing Home, or opens one. Absent on Desktop builds predating it. */
+      showHome?: () => void
     }
   }
 }

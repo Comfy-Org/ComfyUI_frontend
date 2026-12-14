@@ -16,14 +16,30 @@ import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useUserStore } from '@/platform/localUsers/userStore'
 
 /**
+ * The browser aborts in-flight XHRs when the page unloads or redirects (e.g.
+ * the cloud login/user-check flow during boot). That is not a failure of the
+ * request, and rethrowing it makes `useAsyncState` hand it to
+ * `globalThis.reportError`, which Sentry records as an unhandled error. The
+ * i18n request sets no axios timeout, so ECONNABORTED here is always an abort.
+ */
+function isAbortedRequest(error: unknown): boolean {
+  return (
+    axios.isCancel(error) ||
+    (axios.isAxiosError(error) && error.code === axios.AxiosError.ECONNABORTED)
+  )
+}
+
+/**
  * Backends that vendor no custom-node locale files do not implement
  * `/api/i18n`, so a 404 means "no custom-node translations", not a failure.
+ * An aborted request (page unload/redirect) is likewise treated as none.
  */
 async function fetchCustomNodesI18n() {
   try {
     return await api.getCustomNodesI18n()
   } catch (error) {
     if (axios.isAxiosError(error) && error.response?.status === 404) return
+    if (isAbortedRequest(error)) return
     throw error
   }
 }

@@ -139,14 +139,14 @@ test.describe('Hidden link badges', { tag: ['@canvas', '@screenshot'] }, () => {
       'link-hidden.png'
     )
 
-    await linkVisibility.openRenamePrompt()
+    await linkVisibility.openLinkNameField()
 
-    await expect(linkVisibility.promptInput).toHaveValue('')
+    await expect(linkVisibility.nameField).toHaveValue('')
 
-    await linkVisibility.promptInput.fill('Renamed badge')
-    await linkVisibility.promptInput.press('Enter')
+    await linkVisibility.nameField.fill('Renamed badge')
+    await linkVisibility.nameField.press('Enter')
 
-    await expect(linkVisibility.promptInput).toBeHidden()
+    await expect(linkVisibility.nameField).toBeHidden()
     await expect
       .poll(async () => {
         const workflow = await comfyPage.workflow.getExportedWorkflow()
@@ -225,14 +225,15 @@ test.describe(
       )
 
       await test.step('Rename the first expanded label', async () => {
-        await linkVisibility.openRenamePromptAtOutputBadgeRow(
+        await linkVisibility.openNameFieldAtOutputBadgeRow(
           checkpointLoaderId,
           clipSlot,
           1
         )
-        await expect(linkVisibility.promptInput).toHaveValue('')
-        await comfyPage.nodeOps.fillLegacyWidgetDialog('enc')
-        await expect(linkVisibility.promptInput).toBeHidden()
+        await expect(linkVisibility.nameField).toHaveValue('')
+        await linkVisibility.nameField.fill('enc')
+        await linkVisibility.nameField.press('Enter')
+        await expect(linkVisibility.nameField).toBeHidden()
         await expect
           .poll(
             async () =>
@@ -244,25 +245,26 @@ test.describe(
 
       await test.step('The renamed label sits below the remaining link', async () => {
         await linkVisibility.parkPointer()
-        await linkVisibility.openRenamePromptAtOutputBadgeRow(
+        await linkVisibility.openNameFieldAtOutputBadgeRow(
           checkpointLoaderId,
           clipSlot,
           1
         )
-        await expect(linkVisibility.promptInput).toHaveValue('enc')
-        await linkVisibility.promptInput.press('Escape')
-        await expect(linkVisibility.promptInput).toBeHidden()
+        await expect(linkVisibility.nameField).toHaveValue('enc')
+        await linkVisibility.nameField.press('Escape')
+        await expect(linkVisibility.nameField).toBeHidden()
       })
 
       await test.step('Give the remaining link the same name', async () => {
-        await linkVisibility.openRenamePromptAtOutputBadgeRow(
+        await linkVisibility.openNameFieldAtOutputBadgeRow(
           checkpointLoaderId,
           clipSlot,
           0
         )
-        await expect(linkVisibility.promptInput).toHaveValue('')
-        await comfyPage.nodeOps.fillLegacyWidgetDialog('enc')
-        await expect(linkVisibility.promptInput).toBeHidden()
+        await expect(linkVisibility.nameField).toHaveValue('')
+        await linkVisibility.nameField.fill('enc')
+        await linkVisibility.nameField.press('Enter')
+        await expect(linkVisibility.nameField).toBeHidden()
         await expect
           .poll(async () =>
             Object.values(
@@ -316,14 +318,15 @@ test.describe(
         )
 
       await test.step('Name the unlabelled stack', async () => {
-        await linkVisibility.openRenamePromptAtOutputBadgeRow(
+        await linkVisibility.openNameFieldAtOutputBadgeRow(
           checkpointLoaderId,
           clipSlot,
           0
         )
-        await expect(linkVisibility.promptInput).toHaveValue('')
-        await comfyPage.nodeOps.fillLegacyWidgetDialog('enc')
-        await expect(linkVisibility.promptInput).toBeHidden()
+        await expect(linkVisibility.nameField).toHaveValue('')
+        await linkVisibility.nameField.fill('enc')
+        await linkVisibility.nameField.press('Enter')
+        await expect(linkVisibility.nameField).toBeHidden()
         await expect.poll(exportedLinkPresentations).toEqual([
           { hidden: true, label: 'enc' },
           { hidden: true, label: 'enc' }
