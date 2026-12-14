@@ -344,3 +344,45 @@ export function agentSubgraphWidgetDriftFrames(): HostFrame[] {
     catalog
   ).initialSync()
 }
+
+export const AGENT_STALE_ROOT_SOURCE_ID = 40
+
+/**
+ * A document saved before the user moved the prompt node into the subgraph:
+ * the interior prompt node still sits at root, next to a root node the canvas
+ * does not have yet.
+ */
+export function agentStaleRootFrames(): HostFrame[] {
+  const definition = subgraphWorkflow.definitions.subgraphs[0]
+  const interior = definition.nodes.find(
+    ({ id }) => id === AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID
+  )
+  if (!interior) throw new Error('Agent subgraph prompt fixture is missing')
+  const prompt = {
+    ...structuredClone(interior),
+    inputs: interior.inputs.map((input) => ({ ...input, link: null }))
+  }
+  const source = {
+    id: AGENT_STALE_ROOT_SOURCE_ID,
+    type: 'AgentClipSource',
+    pos: [40, 300],
+    size: [180, 80],
+    flags: {},
+    order: 0,
+    mode: 0,
+    inputs: [],
+    outputs: [{ name: 'CLIP', type: 'CLIP', links: null }],
+    properties: {}
+  }
+  const host = new HostDoc(
+    AGENT_SUBGRAPH_WORKFLOW_ID,
+    {
+      ...subgraphWorkflow,
+      nodes: [prompt, source],
+      links: [],
+      definitions: { subgraphs: [] }
+    },
+    catalog
+  )
+  return host.initialSync()
+}

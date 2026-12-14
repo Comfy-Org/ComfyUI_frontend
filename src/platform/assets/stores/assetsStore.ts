@@ -55,6 +55,13 @@ import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { isAbortError } from '@/utils/typeGuardUtil'
 
+function withoutImageCompareCopies(assets: readonly AssetItem[]): AssetItem[] {
+  return assets.filter(
+    (asset) =>
+      !asset.tags.includes('temp') || !asset.name.startsWith('comfy.compare.')
+  )
+}
+
 /**
  * Fetch input files from the internal API (OSS version)
  */
@@ -177,16 +184,18 @@ export const useAssetsStore = defineStore('assets', () => {
       assetsScope.run(() => {
         if (isAssets) {
           inputAssets.value = useAssetsQuery({ tags_any: ['input'] })
-          flatOutputAssets.value = useAssetsQuery({
-            tags_any: ['output', 'temp']
-          })
+          flatOutputAssets.value = new WrappedList(
+            useAssetsQuery({ tags_any: ['output', 'temp'] }),
+            withoutImageCompareCopies
+          )
           outputAssets.value = new WrappedList(
             flatOutputAssets.value,
             unflattenOutputAssets
           )
-          allAssets.value = useAssetsQuery({
-            tags_any: ['input', 'output', 'temp']
-          })
+          allAssets.value = new WrappedList(
+            useAssetsQuery({ tags_any: ['input', 'output', 'temp'] }),
+            withoutImageCompareCopies
+          )
         } else {
           inputAssets.value = historyInputs
           ;[outputAssets.value, flatOutputAssets.value] = useHistoryAssets()
