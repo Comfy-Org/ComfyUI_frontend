@@ -46,7 +46,7 @@ const slotColor = computed(() => {
   return typeof color === 'string' && color ? color : undefined
 })
 
-const types = computed(() => {
+const fillColors = computed(() => {
   if (props.hasError) return ['var(--destructive)']
   const fallback = 'var(--slot-fallback-color)'
   if (!props.slotData) return [getSlotColor(undefined, fallback)]
@@ -64,15 +64,18 @@ const types = computed(() => {
 
 const isListShape = computed(() => props.slotData?.shape === RenderShape.GRID)
 
+const dotClass = 'slot-dot transition-all duration-150'
+const pointerClass = 'size-2 cursor-crosshair group-hover/slot:scale-125'
+
 const slotClass = computed(() =>
   cn(
-    'slot-dot bg-ink-100',
+    dotClass,
+    'bg-ink-100',
     isListShape.value ? 'rounded-[1px]' : 'rounded-full',
-    'transition-all duration-150',
     'border border-solid border-foreground/10',
     props.multi
       ? 'h-5 w-2'
-      : 'size-2 cursor-crosshair group-hover/slot:scale-125 group-hover/slot:border-foreground/50'
+      : cn(pointerClass, 'group-hover/slot:border-foreground/50')
   )
 )
 </script>
@@ -89,16 +92,20 @@ const slotClass = computed(() =>
     "
   >
     <div
-      v-if="types.length === 1 && (slotData?.shape == undefined || isListShape)"
+      v-if="
+        fillColors.length === 1 && (slotData?.shape == undefined || isListShape)
+      "
       :data-slot-key="slotKey"
-      :style="{ backgroundColor: types.length === 1 ? types[0] : undefined }"
+      :style="{
+        backgroundColor: fillColors.length === 1 ? fillColors[0] : undefined
+      }"
       :class="slotClass"
       data-testid="slot-dot"
     />
     <svg
       v-else-if="isArrow"
       :data-slot-key="slotKey"
-      class="slot-dot size-2 cursor-crosshair transition-all duration-150 group-hover/slot:scale-125"
+      :class="cn(dotClass, pointerClass)"
       data-testid="slot-dot"
       viewBox="0 0 100 100"
       xmlns="http://www.w3.org/2000/svg"
@@ -106,7 +113,7 @@ const slotClass = computed(() =>
       <polygon
         data-testid="slot-arrow"
         points="0,0 100,50 0,100"
-        :fill="types[0] || 'var(--color-ink-100)'"
+        :fill="fillColors[0] || 'var(--color-ink-100)'"
       />
     </svg>
     <svg
@@ -133,23 +140,23 @@ const slotClass = computed(() =>
         </clipPath>
       </defs>
       <circle
-        v-if="types.length === 1"
+        v-if="fillColors.length === 1"
         :clip-path
         cx="50"
         cy="50"
         r="50"
-        :fill="types[0]"
+        :fill="fillColors[0]"
       />
-      <g v-else-if="types.length === 2" :clip-path stroke-width="4">
+      <g v-else-if="fillColors.length === 2" :clip-path stroke-width="4">
         <path
           data-testid="slot-slice"
           d="M0 50 A 50 50 0 0 1 100 50"
-          :fill="types[0]"
+          :fill="fillColors[0]"
         />
         <path
           data-testid="slot-slice"
           d="M100 50 A 50 50 0 0 1 0 50"
-          :fill="types[1]"
+          :fill="fillColors[1]"
         />
         <path d="M0 50L100 50" stroke="var(--inner-stroke, black)" />
         <path
@@ -162,17 +169,17 @@ const slotClass = computed(() =>
         <path
           data-testid="slot-slice"
           d="M0 50A50 50 0 0 0 75 93L50 50"
-          :fill="types[0]"
+          :fill="fillColors[0]"
         />
         <path
           data-testid="slot-slice"
           d="M75 93A50 50 0 0 0 75 7L50 50"
-          :fill="types[1]"
+          :fill="fillColors[1]"
         />
         <path
           data-testid="slot-slice"
           d="M75 7A50 50 0 0 0 0 50L50 50"
-          :fill="types[2]"
+          :fill="fillColors[2]"
         />
         <path
           d="M50 50L0 50M50 50L75 93M50 50L75 7"
