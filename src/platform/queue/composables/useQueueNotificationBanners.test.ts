@@ -15,7 +15,7 @@ const apiEvents: EventTarget = mockApi
 vi.mock(import('@/scripts/api'))
 
 type MockTask = {
-  displayStatus: 'Completed' | 'Failed' | 'Cancelled' | 'Running' | 'Pending'
+  displayStatus: 'Completed' | 'Failed' | 'Canceled' | 'Running' | 'Pending'
   executionEndTimestamp?: number
   previewOutput?: {
     filename: string

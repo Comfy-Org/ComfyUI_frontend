@@ -95,7 +95,7 @@ const i18n = createI18n({
             confirmButtonWithCharge: 'Confirm & reactivate — {amount} today',
             checkboxLabel: "I understand I'll be charged {amount} today",
             confirmationRequired:
-              'Your subscription is cancelled — please confirm the reactivation charge before continuing'
+              'Your subscription is canceled — please confirm the reactivation charge before continuing'
           }
         }
       }

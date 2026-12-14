@@ -23,7 +23,7 @@ const i18n = createI18n({
       },
       electronFileDownload: {
         cancel: 'Cancel Download',
-        cancelled: 'Cancelled'
+        cancelled: 'Canceled'
       }
     }
   }
@@ -81,7 +81,7 @@ describe('ProgressToastItem — cancellation', () => {
       global: { plugins: [i18n] }
     })
 
-    expect(screen.getByText('Cancelled')).toBeVisible()
+    expect(screen.getByText('Canceled')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Cancel Download' })).toBeNull()
   })
 
