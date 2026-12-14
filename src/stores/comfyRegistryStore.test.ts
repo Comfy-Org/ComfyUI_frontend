@@ -361,6 +361,73 @@ describe('useComfyRegistryStore', () => {
     )
   })
 
+  it('keeps paging when overlapping lookups cached a later page first', async () => {
+    const pageSize = 10
+    const requestedIds = Array.from(
+      { length: 25 },
+      (_, index) => `overlap-pack-${index + 1}`
+    )
+    const overlappingIds = requestedIds.slice(10, 20)
+    const pageOf = (params?: ListPacksQuery): ListPacksPage => {
+      const ids = params?.node_id ?? []
+      const page = params?.page ?? 1
+      const start = (page - 1) * pageSize
+      return {
+        nodes: nodePacks(ids.slice(start, start + pageSize)),
+        total: ids.length,
+        page,
+        limit: pageSize,
+        totalPages: Math.ceil(ids.length / pageSize)
+      }
+    }
+    let releaseFirst: (page: ListPacksPage) => void = () => {}
+    const firstPage = new Promise<ListPacksPage>((resolve) => {
+      releaseFirst = resolve
+    })
+
+    mockRegistryService.listAllPacks.mockImplementation(
+      (params?: ListPacksQuery) => {
+        const isFirstLookupFirstPage =
+          params?.node_id?.length === requestedIds.length &&
+          (params.page ?? 1) === 1
+        if (isFirstLookupFirstPage) return firstPage
+        return Promise.resolve(pageOf(params))
+      }
+    )
+
+    const store = useComfyRegistryStore()
+    const firstResult = store.getPacksByIds.call(requestedIds)
+    await store.getPacksByIds.call(overlappingIds)
+    releaseFirst(pageOf({ node_id: requestedIds, limit: 25, page: 1 }))
+    const firstPacks = await firstResult
+
+    const ids = firstPacks.map((pack) => pack.id)
+    expect(ids).toEqual(expect.arrayContaining(requestedIds))
+    expect(ids).toHaveLength(requestedIds.length)
+  })
+
+  it('stops when the registry repeats a page', async () => {
+    const requestedIds = Array.from(
+      { length: 25 },
+      (_, index) => `repeat-pack-${index + 1}`
+    )
+    mockRegistryService.listAllPacks.mockImplementation(
+      (params?: ListPacksQuery) =>
+        Promise.resolve({
+          nodes: nodePacks((params?.node_id ?? []).slice(0, 10)),
+          total: requestedIds.length,
+          page: params?.page ?? 1,
+          limit: 10
+        })
+    )
+    const store = useComfyRegistryStore()
+
+    const result = await store.getPacksByIds.call(requestedIds)
+
+    expect(mockRegistryService.listAllPacks).toHaveBeenCalledTimes(2)
+    expect(result.map((pack) => pack.id)).toEqual(requestedIds.slice(0, 10))
+  })
+
   it('returns a pack another lookup cached while this one waited', async () => {
     const sharedId = 'concurrent-pack'
     const onlyFirstId = 'concurrent-pack-other'

@@ -69,11 +69,10 @@ function packPageContinues(
   page: ListPacksResult | null,
   pageNumber: number,
   requestedCount: number,
-  unresolvedBefore: number,
-  unresolvedAfter: number
+  hasNewRequestedPack: boolean
 ): boolean {
   if (!page) return false
-  if (unresolvedAfter >= unresolvedBefore) return false
+  if (!hasNewRequestedPack) return false
   if (page.totalPages !== undefined && pageNumber >= page.totalPages) {
     return false
   }
@@ -140,6 +139,8 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
     getPacksByIdController = new AbortController()
     const { signal } = getPacksByIdController
     const pendingIds = new Set(nodeIds)
+    const requestedIds = new Set(nodeIds)
+    const seenRequestedIds = new Set<string>()
     let page = 1
 
     while (pendingIds.size > 0) {
@@ -147,7 +148,13 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
         { node_id: nodeIds, limit: nodeIds.length, page },
         signal
       )
-      const unresolvedBefore = pendingIds.size
+      let hasNewRequestedPack = false
+      for (const pack of pageResult?.nodes ?? []) {
+        if (!pack.id || !requestedIds.has(pack.id)) continue
+        if (seenRequestedIds.has(pack.id)) continue
+        seenRequestedIds.add(pack.id)
+        hasNewRequestedPack = true
+      }
       rememberCachedPendingPacks(getPacksByIdCache, pendingIds, resolvedPacks)
       if (pageResult) {
         rememberResolvedPacks(
@@ -162,8 +169,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
           pageResult,
           page,
           nodeIds.length,
-          unresolvedBefore,
-          pendingIds.size
+          hasNewRequestedPack
         )
       ) {
         break
