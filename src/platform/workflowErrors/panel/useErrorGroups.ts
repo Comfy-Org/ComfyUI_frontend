@@ -1,3 +1,4 @@
+import { createTermMatcher } from '@/base/common/termSearch'
 import { computed, reactive, ref, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import Fuse from 'fuse.js'
@@ -719,11 +720,9 @@ export function useErrorGroups(
   )
 
   const deprecatedNodeGroups = computed(() => {
-    const query = toValue(searchQuery).trim().toLowerCase()
+    const matches = createTermMatcher(toValue(searchQuery)) ?? (() => true)
     return groupSwapNodes(deprecatedNodesStore.nodeTypes).filter((group) =>
-      [group.type, group.newNodeId].some((name) =>
-        name?.toLowerCase().includes(query)
-      )
+      matches([group.type, group.newNodeId ?? ''])
     )
   })
 

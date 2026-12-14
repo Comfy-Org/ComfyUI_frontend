@@ -107,6 +107,7 @@
 </template>
 
 <script setup lang="ts">
+import { createTermSearch } from '@/base/common/termSearch'
 import { computed, onMounted, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -172,19 +173,18 @@ const { toggleNodeOnEvent } = useTreeExpansion(expandedKeys)
 // query is the path to the tail.
 const SEARCH_RESULT_LIMIT = 500
 
+const modelSearch = computed(() =>
+  createTermSearch(modelStore.models, (model) => model.searchable)
+)
+
 const searchResults = computed<{ models: ComfyModelDef[]; capped: boolean }>(
   () => {
-    const search = activeSearchQuery.value.toLocaleLowerCase()
-    if (!search) return { models: [], capped: false }
-    const matches: ComfyModelDef[] = []
-    for (const model of modelStore.models) {
-      if (!model.searchable.includes(search)) continue
-      if (matches.length === SEARCH_RESULT_LIMIT) {
-        return { models: matches, capped: true }
-      }
-      matches.push(model)
+    if (!activeSearchQuery.value.trim()) return { models: [], capped: false }
+    const matches = modelSearch.value(activeSearchQuery.value)
+    return {
+      models: matches.slice(0, SEARCH_RESULT_LIMIT),
+      capped: matches.length > SEARCH_RESULT_LIMIT
     }
-    return { models: matches, capped: false }
   }
 )
 

@@ -1,4 +1,4 @@
-import { sortBy } from 'es-toolkit'
+import { isString, sortBy } from 'es-toolkit'
 
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
@@ -25,7 +25,7 @@ function searchNodeTypes({
 }: AddNodeMenuContext): (query: string) => MenuItem[] {
   const search = createTermSearch(
     sortBy(types, [(type) => type.title ?? type.type]),
-    (type) => `${type.title}\n${type.type}\n${type.category}`
+    (type) => [type.title, type.type, type.category].filter(isString)
   )
   return (query) =>
     search(query).map((type) => ({
