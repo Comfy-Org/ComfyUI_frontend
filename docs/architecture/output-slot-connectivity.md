@@ -25,11 +25,11 @@ and `OutputSlot` already declared `connected` / `compatible` props and
 applied the `lg-slot--connected` / `lg-slot--compatible` classes, but
 `NodeSlots.vue` passed neither, so the styling path was built but unwired.
 
-Input connectivity is already answerable through
+Input connectivity was already answerable through
 `linkStore.isInputSlotConnected` (shipped in #13455). The matching output
-query does not exist yet, so the output dot cannot be wired and
-`output.links[]` stays the only source. This phase adds that query and
-consumes it.
+query did not exist, so the output dot could not be wired and
+`output.links[]` was the only source. This phase added that query and
+consumed it.
 
 ## Decision 1: Extend `linkStore`, do not add a store or a Slot entity
 
