@@ -51,8 +51,54 @@ describe('backHomeAction', () => {
     }
   )
 
-  it('sends Cloud in a browser to the Comfy Workspace', () => {
+  function workspaceTab(href: () => string) {
+    const replace = vi.fn()
+    const tab = {
+      location: {
+        get href() {
+          return href()
+        },
+        replace
+      },
+      focus: vi.fn()
+    }
+    return { tab, replace }
+  }
+
+  it('opens the Comfy Workspace from Cloud in a new tab', () => {
     runtime.isCloud = true
+    const { tab, replace } = workspaceTab(() => 'about:blank')
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as never)
+    const assign = vi.spyOn(window.location, 'assign')
+
+    backHomeAction()?.()
+
+    expect(open).toHaveBeenCalledWith('', 'comfy-workspace')
+    expect(replace).toHaveBeenCalledOnce()
+    const target = new URL(String(replace.mock.calls[0][0]))
+    expect(target.origin).toBe('https://app.comfy.org')
+    expect(target.pathname).toBe('/')
+    expect(target.searchParams.get('utm_campaign')).toBe('comfy_menu_back_home')
+    expect(tab.focus).toHaveBeenCalledOnce()
+    expect(assign).not.toHaveBeenCalled()
+  })
+
+  it('switches back to the Comfy Workspace tab it opened before, as it was', () => {
+    runtime.isCloud = true
+    const { tab, replace } = workspaceTab(() => {
+      throw new DOMException('cross-origin', 'SecurityError')
+    })
+    vi.spyOn(window, 'open').mockReturnValue(tab as never)
+
+    backHomeAction()?.()
+
+    expect(replace).not.toHaveBeenCalled()
+    expect(tab.focus).toHaveBeenCalledOnce()
+  })
+
+  it('goes to the Comfy Workspace in this tab when the browser blocks new tabs', () => {
+    runtime.isCloud = true
+    vi.spyOn(window, 'open').mockReturnValue(null)
     const assign = vi
       .spyOn(window.location, 'assign')
       .mockImplementation(() => undefined)
@@ -60,10 +106,9 @@ describe('backHomeAction', () => {
     backHomeAction()?.()
 
     expect(assign).toHaveBeenCalledOnce()
-    const target = new URL(String(assign.mock.calls[0][0]))
-    expect(target.origin).toBe('https://app.comfy.org')
-    expect(target.pathname).toBe('/')
-    expect(target.searchParams.get('utm_campaign')).toBe('comfy_menu_back_home')
+    expect(new URL(String(assign.mock.calls[0][0])).origin).toBe(
+      'https://app.comfy.org'
+    )
   })
 
   it('offers nothing on Cloud without a Comfy Workspace', () => {
