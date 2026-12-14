@@ -174,6 +174,22 @@ describe('useNodePointerInteractions', () => {
     }
   )
 
+  it('clickNode selects and raises the node like a press and release on it', async () => {
+    const { canvas, first, second } = await setup()
+    const scope = effectScope()
+    onTestFinished(() => scope.stop())
+    const interactions = scope.run(() =>
+      useNodePointerInteractions(createNodeState({ id: first.id }))
+    )
+    if (!interactions) throw new Error('interactions require an active scope')
+    canvas.select(second)
+
+    interactions.clickNode(pointerEvent('pointerdown', 10, 10))
+
+    expect(selectedTitles(canvas)).toEqual(['First'])
+    expect(useNodeZIndex().bringNodeToFront).toHaveBeenCalledWith(first.id)
+  })
+
   it('press brings the node to front before release', async () => {
     const { first } = await setup()
     const node = mountNode(createNodeState({ id: first.id }))

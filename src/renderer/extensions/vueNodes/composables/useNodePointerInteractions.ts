@@ -172,6 +172,10 @@ export function useNodePointerInteractions(
     return cloneId
   }
 
+  function clickNode(event: PointerEvent) {
+    selectNode({ nodeId: pressNode(event), event, movingNode: false })
+  }
+
   function onPointerdown(event: PointerEvent) {
     if (forwardMiddlePointerIfNeeded(event, isMiddlePointerInput)) return
 
@@ -276,6 +280,7 @@ export function useNodePointerInteractions(
 
   return {
     pointerHandlers,
-    isDragging
+    isDragging,
+    clickNode
   }
 }

@@ -97,6 +97,7 @@
 </template>
 
 <script setup lang="ts">
+import { unrefElement } from '@vueuse/core'
 import { computed, onErrorCaptured, ref, useTemplateRef } from 'vue'
 
 import EditableText from '@comfyorg/design-system/common/EditableText'
@@ -136,10 +137,10 @@ const emit = defineEmits<{
 
 const collapseButton =
   useTemplateRef<InstanceType<typeof Button>>('collapseButton')
-defineExpose({
-  collapseButtonRect: (): DOMRect | undefined =>
-    collapseButton.value?.$el?.getBoundingClientRect()
-})
+function collapseButtonRect() {
+  return unrefElement(collapseButton)?.getBoundingClientRect()
+}
+defineExpose({ collapseButtonRect })
 
 // Error boundary implementation
 const renderError = ref<string | null>(null)

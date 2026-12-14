@@ -1,4 +1,4 @@
-import { useEventListener } from '@vueuse/core'
+import { tryOnScopeDispose, useEventListener } from '@vueuse/core'
 import { attempt } from 'es-toolkit'
 import { ref } from 'vue'
 
@@ -9,8 +9,13 @@ import type {
   Size2D as Size
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
-import { exceedsClickThreshold } from '@/composables/useClickDragGuard'
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
+import { captureGesture } from '@/lib/litegraph/src/canvas/captureGesture'
+import type { GestureEvent } from '@/lib/litegraph/src/canvas/reduceGesture'
+import {
+  idleGesture,
+  reduceGesture
+} from '@/lib/litegraph/src/canvas/reduceGesture'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { resizeBox } from '@comfyorg/graph-model/arrange/cornerResize'
 import type { ResizeBoxOptions } from '@comfyorg/graph-model/arrange/cornerResize'
@@ -34,6 +39,10 @@ export interface ResizeCallbackPayload {
   position?: Point
 }
 
+function clientPoint(event: PointerEvent): Point {
+  return { x: event.clientX, y: event.clientY }
+}
+
 export function useNodeResize(
   resizeCallback: (payload: ResizeCallbackPayload, element: HTMLElement) => void
 ) {
@@ -53,7 +62,7 @@ export function useNodeResize(
 
   let endActiveResize: (() => void) | undefined
 
-  const beginResize = (
+  function beginResize(
     event: PointerEvent,
     corner: CompassCorners,
     {
@@ -67,7 +76,7 @@ export function useNodeResize(
       snapItem
     }: ResizeOrigin,
     target: HTMLElement
-  ) => {
+  ) {
     endActiveResize?.()
 
     const rect = nodeElement.getBoundingClientRect()
@@ -175,69 +184,73 @@ export function useNodeResize(
     return handlePointerMove
   }
 
-  const startResize = (
+  function startResize(
     event: PointerEvent,
     corner: CompassCorners,
     origin: ResizeOrigin
-  ) => {
+  ) {
     event.stopPropagation()
     const target = event.currentTarget
-    if (target instanceof HTMLElement)
-      beginResize(event, corner, origin, target)
+    if (!(target instanceof HTMLElement)) return
+    beginResize(event, corner, origin, target)
   }
 
-  const pressResize = (
+  function pressResize(
     event: PointerEvent,
     corner: CompassCorners,
     origin: ResizeOrigin,
     onClick: () => void
-  ) => {
-    event.stopPropagation()
-    const target = event.currentTarget
-    if (!(target instanceof HTMLElement)) return
+  ) {
+    const { currentTarget } = event
+    if (!(currentTarget instanceof HTMLElement)) return
+    const handle = currentTarget
 
     endActiveResize?.()
-    target.setPointerCapture(event.pointerId)
-    const press = { x: event.clientX, y: event.clientY }
+    const releaseCapture = captureGesture(handle, event.pointerId, endPress)
+    let gesture = reduceGesture(idleGesture, {
+      type: 'down',
+      position: clientPoint(event),
+      timeStamp: event.timeStamp,
+      button: event.button,
+      policy: CanvasPointer.gesturePolicy()
+    }).state
 
-    const handlePointerMove = (moveEvent: PointerEvent) => {
-      const dragged = exceedsClickThreshold(
-        press,
-        { x: moveEvent.clientX, y: moveEvent.clientY },
-        CanvasPointer.maxClickDrift
-      )
-      if (!dragged) return
-      stopListening()
-      beginResize(event, corner, origin, target)(moveEvent)
-    }
-    const handlePointerUp = () => {
-      cleanup()
-      onClick()
+    function step(pointerEvent: PointerEvent, gestureEvent: GestureEvent) {
+      if (pointerEvent.pointerId !== event.pointerId) return
+      const { state, effects } = reduceGesture(gesture, gestureEvent)
+      gesture = state
+      if (state.phase === 'pressed') return
+      endPress()
+      if (state.phase === 'dragging')
+        beginResize(event, corner, origin, handle)(pointerEvent)
+      else if (effects.includes('click')) onClick()
     }
 
-    const stopListening = () => {
+    function endPress() {
       endActiveResize = undefined
       stopMoveListen()
       stopUpListen()
       stopCancelListen()
-      stopLostCaptureListen()
-    }
-    const cleanup = () => {
-      if (endActiveResize !== cleanup) return
-      stopListening()
-      attempt(() => target.releasePointerCapture(event.pointerId))
+      releaseCapture()
     }
 
-    const stopMoveListen = useEventListener('pointermove', handlePointerMove)
-    const stopUpListen = useEventListener('pointerup', handlePointerUp)
-    const stopCancelListen = useEventListener('pointercancel', cleanup)
-    const stopLostCaptureListen = useEventListener(
-      target,
-      'lostpointercapture',
-      cleanup
+    const stopMoveListen = useEventListener('pointermove', (e) =>
+      step(e, { type: 'move', position: clientPoint(e) })
     )
-    endActiveResize = cleanup
+    const stopUpListen = useEventListener('pointerup', (e) =>
+      step(e, {
+        type: 'up',
+        position: clientPoint(e),
+        acceptsDoubleClick: false
+      })
+    )
+    const stopCancelListen = useEventListener('pointercancel', (e) =>
+      step(e, { type: 'cancel' })
+    )
+    endActiveResize = endPress
   }
+
+  tryOnScopeDispose(() => endActiveResize?.())
 
   return {
     startResize,

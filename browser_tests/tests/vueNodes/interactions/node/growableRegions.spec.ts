@@ -355,13 +355,18 @@ test.describe(
       await expect.poll(() => heightOf(text)).toBeCloseTo(initialText + 90, 0)
       await expect.poll(getDeadSpace).toBeCloseTo(initialDeadSpace, 0)
 
-      for (const corner of ['SE', 'NE'] as const) {
+      for (const { corner, position } of [
+        { corner: 'SE' },
+        { corner: 'NE' },
+        { corner: 'SW' },
+        { corner: 'NW', position: { x: 2, y: 2 } }
+      ] as const) {
         await node.resizeFromCorner('SE', 0, 50)
         await expect
           .poll(() => node.textareaLineFitError('text', 3))
           .toBeGreaterThan(20)
 
-        await node.getResizeHandle(corner).dblclick()
+        await node.getResizeHandle(corner).dblclick({ position })
 
         await expect
           .poll(() => node.textareaLineFitError('text', 3))

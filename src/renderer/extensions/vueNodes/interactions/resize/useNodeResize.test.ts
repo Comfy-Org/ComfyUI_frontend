@@ -1,5 +1,6 @@
 import type { MockInstance } from 'vitest'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope } from 'vue'
 
 import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
@@ -82,6 +83,7 @@ function createMockHandle(nodeElement: HTMLElement): HTMLElement {
   const handle = document.createElement('div')
   nodeElement.appendChild(handle)
   handle.setPointerCapture = vi.fn()
+  handle.hasPointerCapture = vi.fn(() => true)
   handle.releasePointerCapture = vi.fn()
   return handle
 }
@@ -464,15 +466,18 @@ describe('useNodeResize', () => {
   })
 
   describe('a press that may be a click', () => {
+    const press = { pointerId: 1, clientX: 500, clientY: 500 }
+
     function pressAt(
       pressResize: ReturnType<typeof useNodeResize>['pressResize'],
       onClick: () => void
     ) {
       pressResize(
         createPointerEvent('pointerdown', {
-          currentTarget: handle,
-          clientX: 500,
-          clientY: 500
+          ...press,
+          button: 0,
+          timeStamp: 0,
+          currentTarget: handle
         }),
         'NW',
         { element: nodeElement, position: { x: 100, y: 200 } },
@@ -480,20 +485,34 @@ describe('useNodeResize', () => {
       )
     }
 
-    function release() {
-      window.dispatchEvent(new PointerEvent('pointerup'))
+    function pointer(type: string, init: PointerEventInit = {}) {
+      window.dispatchEvent(new PointerEvent(type, { ...press, ...init }))
     }
 
-    it('clicks instead of resizing when released within the click drift', () => {
+    it('takes pointer capture and clicks instead of resizing when released within the click drift', () => {
       const { pressResize } = useNodeResize(callback)
       const onClick = vi.fn()
       pressAt(pressResize, onClick)
 
-      simulateMove(CanvasPointer.maxClickDrift, 0)
-      release()
+      const within = { clientX: 500 + CanvasPointer.maxClickDrift }
+      pointer('pointermove', within)
+      pointer('pointerup', within)
 
+      expect(handle.setPointerCapture).toHaveBeenCalledWith(1)
       expect(callback).not.toHaveBeenCalled()
       expect(onClick).toHaveBeenCalledOnce()
+    })
+
+    it('ends the press on release, so a later release does not click again', () => {
+      const { pressResize } = useNodeResize(callback)
+      const onClick = vi.fn()
+      pressAt(pressResize, onClick)
+
+      pointer('pointerup')
+      pointer('pointerup')
+
+      expect(onClick).toHaveBeenCalledOnce()
+      expect(handle.releasePointerCapture).toHaveBeenCalledWith(1)
     })
 
     it('resizes from the press point once dragged past the click drift, without clicking', () => {
@@ -501,8 +520,9 @@ describe('useNodeResize', () => {
       const onClick = vi.fn()
       pressAt(pressResize, onClick)
 
-      simulateMove(-50, -30)
-      release()
+      const dragged = { clientX: 450, clientY: 470 }
+      pointer('pointermove', dragged)
+      pointer('pointerup', dragged)
 
       expect(callback).toHaveBeenCalledWith(
         { size: { width: 350, height: 430 }, position: { x: 50, y: 170 } },
@@ -511,14 +531,52 @@ describe('useNodeResize', () => {
       expect(onClick).not.toHaveBeenCalled()
     })
 
+    it('does not click when released past the click drift without a move in between', () => {
+      const { pressResize } = useNodeResize(callback)
+      const onClick = vi.fn()
+      pressAt(pressResize, onClick)
+
+      pointer('pointerup', { clientX: 600 })
+
+      expect(onClick).not.toHaveBeenCalled()
+    })
+
+    it('ignores other pointers while the press is held', () => {
+      const { pressResize } = useNodeResize(callback)
+      const onClick = vi.fn()
+      pressAt(pressResize, onClick)
+
+      const other = { pointerId: 2 }
+      pointer('pointermove', { ...other, clientX: 400 })
+      handle.dispatchEvent(new PointerEvent('lostpointercapture', other))
+      pointer('pointerup', other)
+      pointer('pointerup')
+
+      expect(callback).not.toHaveBeenCalled()
+      expect(onClick).toHaveBeenCalledOnce()
+    })
+
+    it('ends a pending press when its owner is disposed', () => {
+      const scope = effectScope()
+      const resize = scope.run(() => useNodeResize(callback))
+      assert.exists(resize)
+      const onClick = vi.fn()
+      pressAt(resize.pressResize, onClick)
+
+      scope.stop()
+      pointer('pointerup')
+
+      expect(onClick).not.toHaveBeenCalled()
+    })
+
     it('neither resizes nor clicks when the pointer is cancelled', () => {
       const { pressResize } = useNodeResize(callback)
       const onClick = vi.fn()
       pressAt(pressResize, onClick)
 
-      window.dispatchEvent(new PointerEvent('pointercancel'))
-      simulateMove(-50, -30)
-      release()
+      pointer('pointercancel')
+      pointer('pointermove', { clientX: 450 })
+      pointer('pointerup')
 
       expect(callback).not.toHaveBeenCalled()
       expect(onClick).not.toHaveBeenCalled()
@@ -530,9 +588,9 @@ describe('useNodeResize', () => {
       const onClick = vi.fn()
       pressAt(pressResize, onClick)
 
-      handle.dispatchEvent(new PointerEvent('lostpointercapture'))
-      simulateMove(-50, -30)
-      release()
+      handle.dispatchEvent(new PointerEvent('lostpointercapture', press))
+      pointer('pointermove', { clientX: 450 })
+      pointer('pointerup')
 
       expect(callback).not.toHaveBeenCalled()
       expect(onClick).not.toHaveBeenCalled()
@@ -545,7 +603,7 @@ describe('useNodeResize', () => {
       pressAt(pressResize, first)
       pressAt(pressResize, second)
 
-      release()
+      pointer('pointerup')
 
       expect(first).not.toHaveBeenCalled()
       expect(second).toHaveBeenCalledOnce()

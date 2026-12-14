@@ -67,6 +67,31 @@ test.describe('Vue Node Collapse', { tag: '@vue-nodes' }, () => {
     })
   }
 
+  test('a click under the top-left grip selects the node like a click elsewhere on the collapse button', async ({
+    comfyPage
+  }) => {
+    const vueNode = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
+    const nodeId = await vueNode.root.getAttribute('data-node-id')
+    const selectOtherNode = () =>
+      comfyPage.page.getByText('Load Checkpoint').click()
+
+    await selectOtherNode()
+    await vueNode.collapseButton.click({ position: { x: 15, y: 15 } })
+    const buttonClick = await comfyPage.nodeOps.getSelectedNodeIds()
+    await vueNode.collapseButton.click({ position: { x: 15, y: 15 } })
+    await expect(vueNode.body).toBeVisible()
+
+    await selectOtherNode()
+    const { x, y } = await vueNode.collapseGripOverlapCenter()
+    await comfyPage.page.mouse.click(x, y)
+
+    await expect(vueNode.body).toBeHidden()
+    expect(buttonClick).toEqual([nodeId])
+    await expect
+      .poll(() => comfyPage.nodeOps.getSelectedNodeIds())
+      .toEqual(buttonClick)
+  })
+
   test('should show collapse/expand icon state', async ({ comfyPage }) => {
     const vueNode = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
     await expect(vueNode.root).toBeVisible()

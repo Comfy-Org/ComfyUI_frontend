@@ -127,7 +127,7 @@
             <NodeSlots :node-data unified />
           </template>
           <NodeHeader
-            ref="header"
+            ref="headerRef"
             :node-data
             :collapsed="isCollapsed"
             :show-missing-warning="
@@ -493,7 +493,7 @@ onErrorCaptured((error) => {
 const { position, size, zIndex } = useNodeLayout(() => nodeData.id)
 
 const nodeRef = useTemplateRef<HTMLElement>('nodeRef')
-const header = useTemplateRef<InstanceType<typeof NodeHeader>>('header')
+const headerRef = useTemplateRef<InstanceType<typeof NodeHeader>>('headerRef')
 useMountedNodeSize(
   nodeRef,
   () => nodeId.value,
@@ -553,7 +553,7 @@ const nodeSizeStyle = computed(() =>
       }
 )
 
-const { pointerHandlers, isDragging } = useNodePointerInteractions(
+const { pointerHandlers, isDragging, clickNode } = useNodePointerInteractions(
   () => nodeData
 )
 useNodeMouseCallbacks(() => nodeData.id, nodeRef)
@@ -672,7 +672,7 @@ const { startResize, pressResize } = useNodeResize((result) => {
 })
 
 function isOverCollapseButton(event: PointerEvent) {
-  const rect = header.value?.collapseButtonRect()
+  const rect = headerRef.value?.collapseButtonRect()
   return (
     rect !== undefined &&
     isInRectangle(
@@ -704,7 +704,10 @@ const handleResizePointerDown = (
     snapItem: resolveLGraphNode() ?? undefined
   }
   if (corner === 'NW' && isOverCollapseButton(event))
-    pressResize(event, corner, origin, handleCollapse)
+    pressResize(event, corner, origin, () => {
+      clickNode(event)
+      handleCollapse()
+    })
   else startResize(event, corner, origin)
 }
 
