@@ -16,7 +16,7 @@ import type { ComfyApiHost } from '@/platform/nodeApi/v4/comfyApi'
 import type {
   DefRegistry,
   NodeDefBuilder,
-  PackId
+  PackHandle
 } from '@/platform/nodeApi/v4/types'
 import { hostNodeDef, registerHostType } from './__fixtures__/hostNodeTypes'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
@@ -28,7 +28,7 @@ describe('delivering hooks at the edges', () => {
   let defs: DefRegistry
   let host: ComfyApiHost
 
-  let packId: PackId
+  let packId: PackHandle
 
   beforeEach(() => {
     graph = new LGraph()

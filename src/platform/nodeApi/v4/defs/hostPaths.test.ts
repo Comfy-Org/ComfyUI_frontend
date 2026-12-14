@@ -31,7 +31,7 @@ import type {
   DefRegistry,
   NodeCreatedEvent,
   NodeDefBuilder,
-  PackId
+  PackHandle
 } from '@/platform/nodeApi/v4/types'
 import { hostNodeDef, registerHostType } from './__fixtures__/hostNodeTypes'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
@@ -75,7 +75,7 @@ describe('node hooks on the host paths', () => {
   let graph: LGraph
   let defs: DefRegistry
 
-  let packId: PackId
+  let packId: PackHandle
 
   beforeEach(() => {
     graph = new LGraph()

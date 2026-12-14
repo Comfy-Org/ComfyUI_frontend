@@ -5,7 +5,7 @@ import { useContextMenuTranslation } from '@/composables/useContextMenuTranslati
 import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import { LGraph, LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { Comfy, PackId } from '@/platform/nodeApi/v4/types'
+import type { ComfyHandles, PackHandle } from '@/platform/nodeApi/v4/types'
 import { hostNodeDef } from '@/platform/nodeApi/v4/defs/__fixtures__/hostNodeTypes'
 import { useLitegraphService } from '@/services/litegraphService'
 import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
@@ -15,7 +15,7 @@ import { registerPublishedTestPack } from './__tests__/testPack'
 
 describe('pack menu entries on the host menu path', () => {
   async function menuHost(
-    extend: (comfy: Comfy, packId: PackId) => void
+    extend: (comfy: ComfyHandles, packId: PackHandle) => void
   ): Promise<{ canvas: LGraphCanvas; node: LGraphNode }> {
     const comfy = v4Handles()
     const packId = registerPublishedTestPack(comfy)
@@ -51,7 +51,7 @@ describe('pack menu entries on the host menu path', () => {
     return { canvas, node }
   }
 
-  function packItems(comfy: Comfy, packId: PackId) {
+  function packItems(comfy: ComfyHandles, packId: PackHandle) {
     onTestFinished(
       comfy.defs.extend(packId, 'MenuHost', (builder) => {
         builder.addMenuItem({ label: 'Pack late', order: 'tools/1', run() {} })

@@ -16,7 +16,7 @@ import type { ComfyApiHost } from '@/platform/nodeApi/v4/comfyApi'
 import type {
   DefRegistry,
   NodeDefBuilder,
-  PackId
+  PackHandle
 } from '@/platform/nodeApi/v4/types'
 import { hostNodeDef, registerHostType } from './__fixtures__/hostNodeTypes'
 import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
@@ -26,7 +26,7 @@ describe('node definitions', () => {
   let defs: DefRegistry
   let host: ComfyApiHost
 
-  let packId: PackId
+  let packId: PackHandle
 
   beforeEach(() => {
     const api = createComfyApi({ getGraph: () => null })

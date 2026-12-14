@@ -14,7 +14,7 @@ import { app } from '@/scripts/app'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { ChangeTracker } from '@/scripts/changeTracker'
 
-import type { Comfy, DocumentHandle } from '@/platform/nodeApi/v4/types'
+import type { ComfyHandles, DocumentHandle } from '@/platform/nodeApi/v4/types'
 import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
 import { v4Handles } from '@/platform/nodeApi/v4/__tests__/publishedApi'
 
@@ -48,7 +48,7 @@ function show(workflow: LoadedComfyWorkflow) {
 }
 
 describe('workflow extra', () => {
-  let comfy: Comfy
+  let comfy: ComfyHandles
   let onScreen: LoadedComfyWorkflow
   let background: LoadedComfyWorkflow
   let document: DocumentHandle

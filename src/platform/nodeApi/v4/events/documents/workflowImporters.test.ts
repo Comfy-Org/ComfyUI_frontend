@@ -4,7 +4,7 @@ import { assert, describe, expect, it, vi } from 'vitest'
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type {
   WorkflowImportContext,
-  WorkflowImporter
+  WorkflowFileImporter
 } from '@/platform/nodeApi/v4/types'
 
 function api() {
@@ -15,7 +15,9 @@ function file(name: string, type = '', content = 'bytes') {
   return new File([content], name, { type })
 }
 
-function importer(overrides: Partial<WorkflowImporter> = {}): WorkflowImporter {
+function importer(
+  overrides: Partial<WorkflowFileImporter> = {}
+): WorkflowFileImporter {
   return {
     id: 'pack.importer',
     maxBytes: 1024,

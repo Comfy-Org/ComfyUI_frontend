@@ -7,16 +7,16 @@ export type Unsubscribe = () => void
  * A pack's identity: `[project] name` and `version` of its `pyproject.toml`, as the backend verified them; against a
  * backend that does not check packs, `folder:` and the folder name as served, and `undefined`.
  */
-export interface PackId {
+export interface PackHandle {
   readonly id: string
   readonly version: string | undefined
 }
 
-export interface Comfy {
+export interface ComfyHandles {
   getApiVersion(): ApiVersion
-  /** Register from `import.meta`; calls for the same pack return the same `PackId`.
+  /** Register from `import.meta`; calls for the same pack return the same `PackHandle`.
    * Throws `TypeError` for an invalid module URL, an unrecognized pack when verification is available, or an id naming a node field. */
-  registerPack(meta: { readonly url: string }): PackId
+  registerPack(meta: { readonly url: string }): PackHandle
   /**
    * Runs `listener` once the app is set up, before the first workflow loads;
    * on the next microtask if it already is.
@@ -107,7 +107,7 @@ export interface GraphHandle {
   /** Every node in the graph on screen, in the graph's own order. */
   nodes(): readonly NodeHandle[]
   /** The nodes a query selects: the root graph's first, then each subgraph's. */
-  queryNodes(query?: NodeQuery): readonly NodeHandle[]
+  queryNodes(query?: NodeHandleQuery): readonly NodeHandle[]
   /** The root graph of the open document. */
   root(): GraphScopeHandle | undefined
   /** Every subgraph definition in the open document. */
@@ -176,7 +176,7 @@ export interface GraphScopeHandle {
 export type NodeQueryScope = 'visible' | 'root-and-subgraphs'
 
 /** Every field narrows the result, and they combine. */
-export interface NodeQuery {
+export interface NodeHandleQuery {
   /** Defaults to `'visible'`. */
   readonly scope?: NodeQueryScope
   readonly type?: string | readonly string[]
@@ -261,7 +261,7 @@ export interface NodeHandle {
    * show; under Vue nodes a longer text shows whole, up to 200, in a tooltip.
    */
   setStatus(
-    packId: PackId,
+    packId: PackHandle,
     level: NodeStatusLevel,
     text: string | null
   ): boolean
@@ -269,7 +269,7 @@ export interface NodeHandle {
    * Shows `fraction`, from 0 to 1, on the host's progress bar of the node; `null` clears the pack's. The latest pack's
    * shows, and a running node's own progress shows over it. Not an edit and not saved.
    */
-  setProgress(packId: PackId, fraction: number | null): boolean
+  setProgress(packId: PackHandle, fraction: number | null): boolean
 }
 
 /** `'never'` mutes the node and `'bypass'` passes its inputs through; the host's other modes read as `undefined`. */
@@ -355,7 +355,7 @@ export interface GroupHandle {
 export type SlotSide = 'input' | 'output'
 
 /** A slot id, else a slot name, else a position on the node. */
-export type SlotRef = string | { readonly index: number }
+export type SlotHandleRef = string | { readonly index: number }
 
 /** `'default'` is the host's own choice, and how a shape with no name here reads. */
 export type SlotShape = 'default' | 'optional' | 'list'
@@ -441,7 +441,7 @@ export interface OutputSlotHandle extends SlotHandle {
    * Links this output to the input `input` names on the node with this id in this slot's graph.
    * `undefined` if either is gone or the host refuses the link, as for types that do not match.
    */
-  connectTo(targetNodeId: string, input: SlotRef): LinkInfo | undefined
+  connectTo(targetNodeId: string, input: SlotHandleRef): LinkInfo | undefined
   /** Removes this output's links to the node with this id in this slot's graph, or all its links. */
   disconnect(targetNodeId?: string): boolean
 }
@@ -462,7 +462,7 @@ export interface SlotCollection<THandle> {
    * Removes the slot `ref` names, and its links; not a subgraph node's. `false` if none does or the document is shared.
    * A name two slots share throws a `TypeError`: pass `{ index }` or the slot's id to pick one.
    */
-  remove(ref: SlotRef): boolean
+  remove(ref: SlotHandleRef): boolean
   /**
    * Puts the slots in the order `names` gives, with their links; names each slot once. Refused on a subgraph node;
    * `false` in a shared document. A load restores a type's order.
@@ -474,7 +474,7 @@ export interface DefRegistry {
   /** Runs `apply` for each type `selector` lists, now and whenever it registers; hooks affect newly joined nodes until disposed.
    * Pass the `registerPack` result to scope these hooks and their saved fields to that pack. */
   extend(
-    packId: PackId,
+    packId: PackHandle,
     selector: DefSelector,
     apply: (builder: NodeDefBuilder) => void
   ): Unsubscribe
@@ -483,7 +483,7 @@ export interface DefRegistry {
    * `apply` adds the type's own hooks, which run before any extension's; unsubscribing unregisters the type and its hooks.
    */
   define(
-    packId: PackId,
+    packId: PackHandle,
     definition: NodeDefinition,
     apply?: (builder: NodeDefBuilder) => void
   ): Unsubscribe
@@ -1096,7 +1096,7 @@ export interface WorkflowHandle {
   /** `value` with `%date:…%` and `%Node.widget%` expanded in the open document. */
   applyTextReplacements(value: string): string | undefined
   /** Asks `importer` for a workflow when a file the host cannot read is opened or dropped. */
-  registerImporter(importer: WorkflowImporter): Unsubscribe
+  registerImporter(importer: WorkflowFileImporter): Unsubscribe
   /** A frozen copy of `key` in the `extra` the document's workflow saves; `undefined` if absent or closed. */
   getExtra(document: DocumentHandle | undefined, key: string): unknown
   /**
@@ -1122,7 +1122,7 @@ export type WorkflowImportResult =
   | { readonly prompt: WorkflowData | string }
 
 /** Reads a workflow or prompt from a file the host cannot read itself. */
-export interface WorkflowImporter {
+export interface WorkflowFileImporter {
   /** Names the importer in error reports; no two importers share one. */
   readonly id: string
   /** Offered files of these MIME types or extensions; every file when neither is given. */

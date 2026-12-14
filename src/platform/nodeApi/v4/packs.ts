@@ -3,10 +3,10 @@ import type { PackIdentity, PackLookup } from '@/platform/nodeApi/packIdentity'
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import { getNodeSource } from '@/types/nodeSource'
 import type { ServedPack } from '@/platform/nodeApi/shared/versionHost'
-import type { PackId } from './types'
+import type { PackHandle } from './types'
 
 export interface IssuedPack {
-  readonly packId: PackId
+  readonly packId: PackHandle
   /** True if the backend verified the pack; a verified pack stamps its nodes. */
   readonly verified: boolean
   /** The name the editor shows for the pack, from its folder as the node source badge shows it. */
@@ -18,7 +18,7 @@ export interface Packs {
   provide(served: readonly ServedPack[] | undefined): void
   /** The pack of the module whose `import.meta` is `meta`, from the list `provide` gave; never throws. */
   identify(meta: unknown): PackLookup
-  registerPack(meta: unknown): PackId
+  registerPack(meta: unknown): PackHandle
   /** What the host knows of `packId` if `registerPack` issued it; a `TypeError` naming `member` otherwise. */
   checked(member: string, packId: unknown): IssuedPack
 }
@@ -47,13 +47,16 @@ function shownName(segment: string): string {
 export function createPacks(extensionsUrl: () => string): Packs {
   const identities = createPackIdentities(extensionsUrl)
   const issuedPacks = new WeakMap<object, IssuedPack>()
-  const byIdentity = new Map<string, PackId>()
+  const byIdentity = new Map<string, PackHandle>()
 
-  function issue(pack: PackIdentity): PackId {
+  function issue(pack: PackIdentity): PackHandle {
     const key = JSON.stringify([pack.id, pack.version ?? null])
     const known = byIdentity.get(key)
     if (known) return known
-    const packId: PackId = Object.freeze({ id: pack.id, version: pack.version })
+    const packId: PackHandle = Object.freeze({
+      id: pack.id,
+      version: pack.version
+    })
     issuedPacks.set(packId, {
       packId,
       verified: pack.verified,

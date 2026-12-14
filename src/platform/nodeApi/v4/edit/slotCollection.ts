@@ -6,7 +6,7 @@ import type { LiveNode, NodeHandles } from '@/platform/nodeApi/v4/nodeHandle'
 import type {
   SlotCollection,
   SlotOptions,
-  SlotRef,
+  SlotHandleRef,
   SlotType
 } from '@/platform/nodeApi/v4/types'
 import { knownSlotId } from './slotIds'
@@ -85,7 +85,7 @@ export function slotCollection<
     },
     [Symbol.iterator]: () => (all() ?? []).values(),
     add: side.add,
-    remove(ref: SlotRef) {
+    remove(ref: SlotHandleRef) {
       const checked = checkedSlotRef('remove', ref)
       const slot = handleWhere((slots) => slotIndexOf('remove', slots, checked))
       return slot !== undefined && side.remove(slot)

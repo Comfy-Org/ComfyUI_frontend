@@ -10,11 +10,11 @@ import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/su
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { ComfyApiHost } from '@/platform/nodeApi/v4/comfyApi'
-import type { Comfy } from '@/platform/nodeApi/v4/types'
+import type { ComfyHandles } from '@/platform/nodeApi/v4/types'
 
 describe('group handles', () => {
   let graph: LGraph | null
-  let comfy: Comfy
+  let comfy: ComfyHandles
   let host: ComfyApiHost
 
   beforeEach(() => {

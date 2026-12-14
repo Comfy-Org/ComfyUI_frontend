@@ -15,7 +15,11 @@ import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { ComfyApiHost } from '@/platform/nodeApi/v4/comfyApi'
 import { hostNodeDef } from '@/platform/nodeApi/v4/defs/__fixtures__/hostNodeTypes'
 import { app } from '@/scripts/app'
-import type { Comfy, NodeDefBuilder, PackId } from '@/platform/nodeApi/v4/types'
+import type {
+  ComfyHandles,
+  NodeDefBuilder,
+  PackHandle
+} from '@/platform/nodeApi/v4/types'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
 
 vi.mock(import('@/scripts/app'))
@@ -35,9 +39,9 @@ class WithAmount extends LGraphNode {
 
 describe('saving widget values, declared per type', () => {
   let graph: LGraph
-  let comfy: Comfy
+  let comfy: ComfyHandles
   let host: ComfyApiHost
-  let packId: PackId
+  let packId: PackHandle
 
   beforeEach(async () => {
     await noteNodeExtension.registerCustomNodes?.(app)

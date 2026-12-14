@@ -19,12 +19,12 @@ import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/su
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { ComfyApiHost } from '@/platform/nodeApi/v4/comfyApi'
 import type {
-  Comfy,
+  ComfyHandles,
   DefRegistry,
   NodeCreatedEvent,
   NodeDefBuilder,
   NodeHandle,
-  PackId
+  PackHandle
 } from '@/platform/nodeApi/v4/types'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
 import { hostNodeDef, registerHostType } from './__fixtures__/hostNodeTypes'
@@ -35,9 +35,9 @@ const TYPE = 'Pack/Probe'
 
 describe('node lifecycle hooks', () => {
   let graph: LGraph
-  let comfy: Comfy
+  let comfy: ComfyHandles
   let defs: DefRegistry
-  let packId: PackId
+  let packId: PackHandle
   let host: ComfyApiHost
 
   beforeEach(() => {

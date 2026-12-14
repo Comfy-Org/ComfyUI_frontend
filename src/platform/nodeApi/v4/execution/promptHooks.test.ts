@@ -25,10 +25,10 @@ import { graphToPrompt } from '@/utils/executionUtil'
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { ComfyApiHost } from '@/platform/nodeApi/v4/comfyApi'
 import type {
-  Comfy,
+  ComfyHandles,
   NodeDefBuilder,
   NodeHandle,
-  PackId,
+  PackHandle,
   PreviewFrame
 } from '@/platform/nodeApi/v4/types'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
@@ -42,8 +42,8 @@ const STASH = 'Pack/Stash'
 
 describe('prompt and preview hooks', () => {
   let graph: LGraph
-  let comfy: Comfy
-  let packId: PackId
+  let comfy: ComfyHandles
+  let packId: PackHandle
   let host: ComfyApiHost
 
   beforeEach(() => {

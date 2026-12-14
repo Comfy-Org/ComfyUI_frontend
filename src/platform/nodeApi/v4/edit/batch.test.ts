@@ -4,12 +4,12 @@ import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { EditCore } from '@/platform/nodeApi/v4/edit/edits'
-import type { Comfy, NodeHandle } from '@/platform/nodeApi/v4/types'
+import type { ComfyHandles, NodeHandle } from '@/platform/nodeApi/v4/types'
 import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
 
 describe('batch', () => {
   let graph: LGraph
-  let comfy: Comfy
+  let comfy: ComfyHandles
   let edit: EditCore
   let handle: NodeHandle
   let node: LGraphNode

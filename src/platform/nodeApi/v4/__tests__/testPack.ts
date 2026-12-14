@@ -1,7 +1,7 @@
 import type { ComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import { useComfyApiStore } from '@/platform/nodeApi/v4/comfyApiStore'
 import type { ServedPack } from '@/platform/nodeApi/shared/versionHost'
-import type { Comfy, PackId } from '@/platform/nodeApi/v4/types'
+import type { ComfyHandles, PackHandle } from '@/platform/nodeApi/v4/types'
 
 export const TEST_PACK: ServedPack = {
   segment: 'test-pack',
@@ -16,15 +16,15 @@ export function moduleUrl(segment: string, file = 'main.js'): string {
 export function registerTestPack(
   { comfy, host }: Pick<ComfyApi, 'comfy' | 'host'>,
   served: ServedPack = TEST_PACK
-): PackId {
+): PackHandle {
   host.providePacks([served])
   return comfy.registerPack({ url: moduleUrl(served.segment) })
 }
 
 export function registerPublishedTestPack(
-  comfy: Comfy,
+  comfy: ComfyHandles,
   served: ServedPack = TEST_PACK
-): PackId {
+): PackHandle {
   useComfyApiStore().host.providePacks([served])
   return comfy.registerPack({ url: moduleUrl(served.segment) })
 }

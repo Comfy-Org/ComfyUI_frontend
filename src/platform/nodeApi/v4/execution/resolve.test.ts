@@ -34,8 +34,8 @@ import { graphToPrompt } from '@/utils/executionUtil'
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { ComfyApiHost } from '@/platform/nodeApi/v4/comfyApi'
 import type {
-  Comfy,
-  PackId,
+  ComfyHandles,
+  PackHandle,
   ResolveView,
   ResolvedNodeView,
   Resolver
@@ -48,8 +48,8 @@ const WIRE = 'Pack/Wire'
 
 describe('a frontend node type with a resolver', () => {
   let graph: LGraph
-  let comfy: Comfy
-  let packId: PackId
+  let comfy: ComfyHandles
+  let packId: PackHandle
   let host: ComfyApiHost
 
   beforeEach(() => {

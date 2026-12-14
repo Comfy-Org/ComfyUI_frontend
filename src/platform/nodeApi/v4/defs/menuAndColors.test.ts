@@ -22,7 +22,7 @@ import type {
   NodeDefBuilder,
   NodeHandle,
   NodeMenuItem,
-  PackId
+  PackHandle
 } from '@/platform/nodeApi/v4/types'
 import { getExtensionMenuSection } from '@/lib/litegraph/src/types/nodeMenu'
 import { hostNodeDef, registerHostType } from './__fixtures__/hostNodeTypes'
@@ -38,7 +38,7 @@ describe('node menus and colors', () => {
   let host: ComfyApiHost
   let api: ReturnType<typeof createComfyApi>
 
-  let packId: PackId
+  let packId: PackHandle
 
   beforeEach(() => {
     graph = new LGraph()

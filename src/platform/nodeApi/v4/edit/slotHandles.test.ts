@@ -7,12 +7,12 @@ import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/su
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { ComfyApiHost } from '@/platform/nodeApi/v4/comfyApi'
-import type { Comfy, NodeHandle } from '@/platform/nodeApi/v4/types'
+import type { ComfyHandles, NodeHandle } from '@/platform/nodeApi/v4/types'
 import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
 
 describe('slot handles', () => {
   let graph: LGraph
-  let comfy: Comfy
+  let comfy: ComfyHandles
   let host: ComfyApiHost
   let source: LGraphNode
   let target: LGraphNode

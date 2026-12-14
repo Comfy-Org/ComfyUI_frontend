@@ -7,7 +7,7 @@ import type {
   Unsubscribe,
   WorkflowData,
   WorkflowImportContext,
-  WorkflowImporter,
+  WorkflowFileImporter,
   WorkflowImportResult
 } from '@/platform/nodeApi/v4/types'
 
@@ -115,7 +115,7 @@ const IMPORTER_FIELDS = {
   maxBytes: true,
   mimeTypes: true,
   extensions: true
-} satisfies Record<keyof WorkflowImporter, true>
+} satisfies Record<keyof WorkflowFileImporter, true>
 
 function checkedRegistration(importer: unknown): Registration {
   const { id, parse, enabled, maxBytes, mimeTypes, extensions } = checkedFields(

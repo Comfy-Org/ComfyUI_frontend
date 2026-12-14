@@ -21,7 +21,7 @@ import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type {
   DefRegistry,
   NodePresentation,
-  PackId
+  PackHandle
 } from '@/platform/nodeApi/v4/types'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
 import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
@@ -30,7 +30,7 @@ vi.mock(import('@/services/litegraphService'))
 
 describe('a defined type’s presentation', () => {
   let graph: LGraph
-  let packId: PackId
+  let packId: PackHandle
   let defs: DefRegistry
 
   beforeEach(() => {

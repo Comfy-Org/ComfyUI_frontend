@@ -6,12 +6,15 @@ import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
 import { graphToPrompt } from '@/utils/executionUtil'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
-import type { Comfy, WidgetSerializeEvent } from '@/platform/nodeApi/v4/types'
+import type {
+  ComfyHandles,
+  WidgetSerializeEvent
+} from '@/platform/nodeApi/v4/types'
 import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
 
 describe('widget listeners', () => {
   let graph: LGraph
-  let comfy: Comfy
+  let comfy: ComfyHandles
   let loading: boolean
 
   beforeEach(() => {

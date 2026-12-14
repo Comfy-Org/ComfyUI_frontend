@@ -10,14 +10,14 @@ import {
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
 import { ChangeTracker } from '@/scripts/changeTracker'
-import type { Comfy, NodeHandle } from '@/platform/nodeApi/v4/types'
+import type { ComfyHandles, NodeHandle } from '@/platform/nodeApi/v4/types'
 import { v4Handles } from '@/platform/nodeApi/v4/__tests__/publishedApi'
 
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/scripts/api'))
 
 describe('edits through the real change tracker', () => {
-  let comfy: Comfy
+  let comfy: ComfyHandles
   let tracker: ChangeTracker
   let workflow: { isModified: boolean }
   let source: LGraphNode

@@ -19,13 +19,13 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { ComfyApiHost } from '@/platform/nodeApi/v4/comfyApi'
 import type {
-  Comfy,
+  ComfyHandles,
   ConnectCandidate,
   ConnectionChangeEvent,
   DefRegistry,
   DraggedFile,
   NodeDefBuilder,
-  PackId,
+  PackHandle,
   NodeHandle,
   PropertyChangeEvent,
   PropertyValidation
@@ -40,10 +40,10 @@ const TYPE = 'Pack/Probe'
 describe('connection, property and pointer hooks', () => {
   let graph: LGraph
   let defs: DefRegistry
-  let comfy: Comfy
+  let comfy: ComfyHandles
   let host: ComfyApiHost
 
-  let packId: PackId
+  let packId: PackHandle
 
   beforeEach(() => {
     graph = new LGraph()

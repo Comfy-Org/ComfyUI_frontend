@@ -20,12 +20,12 @@ import {
 
 import { createComfyApi } from './comfyApi'
 import type { ComfyApiHost } from './comfyApi'
-import type { Comfy, NodeHandle } from './types'
+import type { ComfyHandles, NodeHandle } from './types'
 import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
 
 describe('node handles', () => {
   let graph: LGraph
-  let comfy: Comfy
+  let comfy: ComfyHandles
   let host: ComfyApiHost
 
   beforeEach(() => {

@@ -13,7 +13,11 @@ import { resolveComboValues } from '@/utils/litegraphUtil'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
-import type { Comfy, NodeDefBuilder, PackId } from '@/platform/nodeApi/v4/types'
+import type {
+  ComfyHandles,
+  NodeDefBuilder,
+  PackHandle
+} from '@/platform/nodeApi/v4/types'
 import { hostNodeDef, registerHostType } from './__fixtures__/hostNodeTypes'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
 
@@ -22,9 +26,9 @@ let TYPE = ''
 
 describe('widgets in node definitions', () => {
   let graph: LGraph
-  let comfy: Comfy
+  let comfy: ComfyHandles
 
-  let packId: PackId
+  let packId: PackHandle
 
   beforeEach(() => {
     TYPE = `Pack/WithWidgets${++typeCount}`

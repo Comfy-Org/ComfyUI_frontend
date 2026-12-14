@@ -6,12 +6,12 @@ import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { ComfyApiHost } from '@/platform/nodeApi/v4/comfyApi'
-import type { Comfy, WidgetHandle } from '@/platform/nodeApi/v4/types'
+import type { ComfyHandles, WidgetHandle } from '@/platform/nodeApi/v4/types'
 import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
 
 describe('widget handles', () => {
   let graph: LGraph
-  let comfy: Comfy
+  let comfy: ComfyHandles
   let host: ComfyApiHost
   const changes: [string, unknown][] = []
   let probe: () => unknown = () => undefined

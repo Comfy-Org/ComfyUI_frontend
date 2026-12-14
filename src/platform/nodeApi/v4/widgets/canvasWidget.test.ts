@@ -10,14 +10,14 @@ import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type {
   CanvasDef,
   CanvasPointerEvent,
-  Comfy,
+  ComfyHandles,
   WidgetCollection
 } from '@/platform/nodeApi/v4/types'
 import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
 
 describe('canvas widgets', () => {
   let graph: LGraph
-  let comfy: Comfy
+  let comfy: ComfyHandles
 
   beforeEach(() => {
     stubCanvasGetContext()

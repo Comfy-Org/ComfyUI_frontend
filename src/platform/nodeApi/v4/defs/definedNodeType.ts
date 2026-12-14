@@ -21,7 +21,7 @@ import type {
   NodeDef,
   NodeDefBuilder,
   NodeDefinition,
-  PackId,
+  PackHandle,
   Resolver,
   WidgetDef
 } from '@/platform/nodeApi/v4/types'
@@ -133,7 +133,10 @@ export function registerDefinedType(
   return DefinedNode
 }
 
-function packStamp({ id, version }: PackId): Readonly<Record<string, string>> {
+function packStamp({
+  id,
+  version
+}: PackHandle): Readonly<Record<string, string>> {
   return Object.freeze({
     cnr_id: id,
     ...(version !== undefined &&

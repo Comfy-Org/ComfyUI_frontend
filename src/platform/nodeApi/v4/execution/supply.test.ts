@@ -32,9 +32,9 @@ import {
   registerHostType
 } from '@/platform/nodeApi/v4/defs/__fixtures__/hostNodeTypes'
 import type {
-  Comfy,
+  ComfyHandles,
   OutputResolution,
-  PackId,
+  PackHandle,
   SuppliedEdge,
   Supplier,
   SupplyView,
@@ -47,8 +47,8 @@ const EVERYWHERE = 'Pack/Everywhere'
 
 describe('a supplier', () => {
   let graph: LGraph
-  let comfy: Comfy
-  let packId: PackId
+  let comfy: ComfyHandles
+  let packId: PackHandle
   let host: ComfyApiHost
 
   beforeEach(() => {

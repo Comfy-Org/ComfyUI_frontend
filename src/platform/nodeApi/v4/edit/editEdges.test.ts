@@ -16,12 +16,12 @@ import { enableSubgraphNodeCreation } from '@/lib/litegraph/src/subgraph/__fixtu
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { EditCore } from '@/platform/nodeApi/v4/edit/edits'
-import type { Comfy, NodeHandle } from '@/platform/nodeApi/v4/types'
+import type { ComfyHandles, NodeHandle } from '@/platform/nodeApi/v4/types'
 import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
 
 describe('edit edges', () => {
   let graph: LGraph
-  let comfy: Comfy
+  let comfy: ComfyHandles
   let edit: EditCore
   let node: LGraphNode
   let handle: NodeHandle

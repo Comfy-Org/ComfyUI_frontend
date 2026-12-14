@@ -4,7 +4,7 @@ import { LGraph } from '@/lib/litegraph/src/litegraph'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { ComfyApiHost } from '@/platform/nodeApi/v4/comfyApi'
-import type { DefRegistry, PackId } from '@/platform/nodeApi/v4/types'
+import type { DefRegistry, PackHandle } from '@/platform/nodeApi/v4/types'
 import { hostNodeDef, registerHostType } from './__fixtures__/hostNodeTypes'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
 
@@ -12,7 +12,7 @@ describe('selectors, definitions and colors at their edges', () => {
   let defs: DefRegistry
   let host: ComfyApiHost
 
-  let packId: PackId
+  let packId: PackHandle
 
   beforeEach(() => {
     const graph = new LGraph()

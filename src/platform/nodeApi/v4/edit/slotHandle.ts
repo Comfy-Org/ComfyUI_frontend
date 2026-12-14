@@ -10,7 +10,7 @@ import type {
   InputSlotPatch,
   OutputSlotHandle,
   SlotPatch,
-  SlotRef
+  SlotHandleRef
 } from '@/platform/nodeApi/v4/types'
 import { checkedString } from './checkedArguments'
 import type { EditCore } from './edits'
@@ -104,7 +104,7 @@ export function outputSlotHandle(
     snapshot: () => read(slotSnapshotOf),
     modify: (patch: SlotPatch) => edits().updateSlot(handle, patch, 'modify'),
 
-    connectTo(targetNodeId: string, input: SlotRef) {
+    connectTo(targetNodeId: string, input: SlotHandleRef) {
       const nodeId = checkedString(
         'connectTo',
         'a target node id',

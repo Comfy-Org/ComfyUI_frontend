@@ -8,7 +8,7 @@ import { graphToPrompt } from '@/utils/executionUtil'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type {
-  Comfy,
+  ComfyHandles,
   MountDef,
   MountedValue,
   WidgetCollection
@@ -17,7 +17,7 @@ import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
 
 describe('mounted widgets', () => {
   let graph: LGraph
-  let comfy: Comfy
+  let comfy: ComfyHandles
   let changes: number
   const history = {
     beforeChange: () => {

@@ -114,7 +114,7 @@ import {
   addNodeOfType
 } from '@/platform/nodeApi/v4/execution/__fixtures__/promptGraphs'
 import type {
-  Comfy,
+  ComfyHandles,
   NodeCreatedEvent,
   NodeHandle,
   WidgetCollection,
@@ -3313,7 +3313,7 @@ describe('ComfyApp', () => {
     )
 
     async function twoLiveTabs(
-      extendProbe?: Parameters<Comfy['defs']['extend']>[2]
+      extendProbe?: Parameters<ComfyHandles['defs']['extend']>[2]
     ) {
       const { comfy, packId } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
       if (extendProbe) {
@@ -3683,7 +3683,7 @@ describe('ComfyApp', () => {
         expect(sizeNow()).toEqual([400, 300])
       })
 
-      async function addedProbe(comfy: Comfy): Promise<NodeHandle> {
+      async function addedProbe(comfy: ComfyHandles): Promise<NodeHandle> {
         const added = comfy.graph.add('HandleProbe')
         assert(added)
         return added

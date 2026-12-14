@@ -8,12 +8,12 @@ import { useLinkStore } from '@/stores/linkStore'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { EditCore } from '@/platform/nodeApi/v4/edit/edits'
-import type { Comfy, NodeHandle } from '@/platform/nodeApi/v4/types'
+import type { ComfyHandles, NodeHandle } from '@/platform/nodeApi/v4/types'
 import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
 
 describe('edit contracts', () => {
   let graph: LGraph
-  let comfy: Comfy
+  let comfy: ComfyHandles
   let edit: EditCore
   let steps: string[]
   let node: LGraphNode

@@ -11,7 +11,7 @@ import {
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
-import type { Comfy, PackId } from '@/platform/nodeApi/v4/types'
+import type { ComfyHandles, PackHandle } from '@/platform/nodeApi/v4/types'
 import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
 import { installNodeBadges } from '@/systems/badgeSystem'
@@ -36,9 +36,9 @@ function drawnProgress(node: LGraphNode): number | undefined {
 
 describe('node status and progress', () => {
   let graph: LGraph
-  let comfy: Comfy
-  let packId: PackId
-  let otherPack: PackId
+  let comfy: ComfyHandles
+  let packId: PackHandle
+  let otherPack: PackHandle
 
   beforeEach(() => {
     onTestFinished(installNodeBadges())

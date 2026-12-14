@@ -18,7 +18,7 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
-import type { Comfy, NodeHandle } from '@/platform/nodeApi/v4/types'
+import type { ComfyHandles, NodeHandle } from '@/platform/nodeApi/v4/types'
 import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
 
 interface Pair {
@@ -56,7 +56,7 @@ const EDITS_WITHOUT_INTENT: readonly [
 describe('edits on a graph bound to a shared document', () => {
   let root: LGraph
   let shown: LGraph
-  let comfy: Comfy
+  let comfy: ComfyHandles
   let steps: string[]
   let boundRootGraphId: string | null
 

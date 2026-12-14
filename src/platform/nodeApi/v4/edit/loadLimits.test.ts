@@ -20,16 +20,20 @@ import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { EditCore } from '@/platform/nodeApi/v4/edit/edits'
 import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
 import { hostNodeDef } from '@/platform/nodeApi/v4/defs/__fixtures__/hostNodeTypes'
-import type { Comfy, NodeHandle, PackId } from '@/platform/nodeApi/v4/types'
+import type {
+  ComfyHandles,
+  NodeHandle,
+  PackHandle
+} from '@/platform/nodeApi/v4/types'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
 
 const TYPE = 'EditTest/Sampler'
 
 describe('edits and what a load keeps of them', () => {
   let graph: LGraph
-  let comfy: Comfy
+  let comfy: ComfyHandles
   let edit: EditCore
-  let packId: PackId
+  let packId: PackHandle
   let sampler: LGraphNode
   let handle: NodeHandle
 

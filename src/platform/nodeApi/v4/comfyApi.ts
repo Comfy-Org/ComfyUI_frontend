@@ -36,7 +36,7 @@ import { createGraphScopes } from './graphScopeHandle'
 import { createNodeHandles } from './nodeHandle'
 import { VERSION } from './features'
 import { createPacks } from './packs'
-import type { Comfy } from './types'
+import type { ComfyHandles } from './types'
 import { createBackendHandle } from './utilities/backendHandle'
 import { createCommandsHandle } from './utilities/commandsHandle'
 import { createLocalizationHandle } from './utilities/localizationHandle'
@@ -74,7 +74,7 @@ export interface ComfyApiHost extends Omit<
 }
 
 export interface ComfyApi {
-  comfy: Comfy
+  comfy: ComfyHandles
   host: ComfyApiHost
   edit: EditCore
 }
@@ -185,7 +185,7 @@ export function createComfyApi(services: ComfyApiServices): ComfyApi {
     ui: createUi(canvas),
     localization: createLocalizationHandle(),
     system: createSystemHandle()
-  } satisfies Comfy)
+  } satisfies ComfyHandles)
 
   return {
     comfy,

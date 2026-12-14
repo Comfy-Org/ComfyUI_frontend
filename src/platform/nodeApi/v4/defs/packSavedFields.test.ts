@@ -14,7 +14,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { ComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { ServedPack } from '@/platform/nodeApi/shared/versionHost'
-import type { PackId } from '@/platform/nodeApi/v4/types'
+import type { PackHandle } from '@/platform/nodeApi/v4/types'
 import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
 import { moduleUrl } from '@/platform/nodeApi/v4/__tests__/testPack'
 import { hostNodeDef, registerHostType } from './__fixtures__/hostNodeTypes'
@@ -43,7 +43,7 @@ describe('a pack’s saved fields and identity', () => {
     registerHostType(api.host.nodeTypeHooks, hostNodeDef(HOST_TYPE))
   })
 
-  function served(...packs: ServedPack[]): PackId[] {
+  function served(...packs: ServedPack[]): PackHandle[] {
     api.host.providePacks(packs)
     return packs.map(({ segment }) =>
       api.comfy.registerPack({ url: moduleUrl(segment) })

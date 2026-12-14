@@ -27,7 +27,7 @@ import type {
   NodeCreatedEvent,
   NodeDef,
   NodeDefBuilder,
-  PackId
+  PackHandle
 } from '@/platform/nodeApi/v4/types'
 import { hostNodeDef, registerHostType } from './__fixtures__/hostNodeTypes'
 import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
@@ -41,7 +41,7 @@ describe('contract details', () => {
   let defs: DefRegistry
   let host: ComfyApiHost
 
-  let packId: PackId
+  let packId: PackHandle
 
   beforeEach(() => {
     graph = new LGraph()

@@ -3,7 +3,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import { checkedFields } from '@/platform/nodeApi/v4/checkedFields'
-import type { NodeQuery, NodeQueryScope } from './types'
+import type { NodeHandleQuery, NodeQueryScope } from './types'
 
 const SCOPES = {
   visible: true,
@@ -13,7 +13,7 @@ const SCOPES = {
 const FIELDS = {
   scope: true,
   type: true
-} satisfies Record<keyof NodeQuery, true>
+} satisfies Record<keyof NodeHandleQuery, true>
 
 interface CheckedNodeQuery {
   readonly scope: NodeQueryScope
@@ -21,7 +21,7 @@ interface CheckedNodeQuery {
 }
 
 /** Refuses a query an untyped caller got wrong, before any node is read. */
-export function checkedNodeQuery(query: NodeQuery): CheckedNodeQuery {
+export function checkedNodeQuery(query: NodeHandleQuery): CheckedNodeQuery {
   const { scope, type } = checkedFields('queryNodes', 'a query', query, FIELDS)
   return {
     scope: checkedScope('queryNodes', scope),
