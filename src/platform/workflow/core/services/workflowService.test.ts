@@ -1708,8 +1708,10 @@ describe('useWorkflowService', () => {
       const output = {
         images: [{ filename: 'out.png', type: 'output' as const }]
       }
-      nodeOutputs.nodeOutputs = { '1': output }
-      nodeOutputs.nodePreviewImages = { '1': ['/api/view?filename=live.png'] }
+      nodeOutputs.setOutputsByLocatorId(createNodeLocatorId(null, '1'), output)
+      nodeOutputs.setNodePreviewsByLocatorId(createNodeLocatorId(null, '1'), [
+        '/api/view?filename=live.png'
+      ])
       const loading = createModeTestWorkflow({ path: 'workflows/linked.json' })
       let currentRequest = true
       vi.mocked(app.loadGraphData).mockImplementation(
@@ -1747,10 +1749,12 @@ describe('useWorkflowService', () => {
       current.changeTracker = new ChangeTracker(current, makeWorkflowData())
       workflows.activeWorkflow = current
       bindCanvasTracker(current.changeTracker)
-      nodeOutputs.nodePreviewImages = {
-        '1': ['/api/view?filename=older.png'],
-        '2': ['/api/view?filename=other.png']
-      }
+      nodeOutputs.setNodePreviewsByLocatorId(createNodeLocatorId(null, '1'), [
+        '/api/view?filename=older.png'
+      ])
+      nodeOutputs.setNodePreviewsByLocatorId(createNodeLocatorId(null, '2'), [
+        '/api/view?filename=other.png'
+      ])
       const loading = createModeTestWorkflow({ path: 'workflows/linked.json' })
       let currentRequest = true
       vi.mocked(app.loadGraphData).mockImplementation(
@@ -1759,9 +1763,10 @@ describe('useWorkflowService', () => {
           useWorkflowService().beforeLoadNewGraph()()
           nodeOutputs.resetAllOutputsAndPreviews()
           if (workflow === loading) {
-            nodeOutputs.nodePreviewImages = {
-              '1': ['/api/view?filename=newer.png']
-            }
+            nodeOutputs.setNodePreviewsByLocatorId(
+              createNodeLocatorId(null, '1'),
+              ['/api/view?filename=newer.png']
+            )
             currentRequest = false
           }
           if (options?.isCurrent?.() === false) return false

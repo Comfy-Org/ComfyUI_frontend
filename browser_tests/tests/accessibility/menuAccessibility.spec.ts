@@ -43,8 +43,8 @@ test.describe('Menu accessibility', { tag: '@a11y' }, () => {
       )
 
       await accessibility.expectOnlyKnownViolations({
-        'color-contrast': 5,
-        'label-content-name-mismatch': 4,
+        'color-contrast': 4,
+        'label-content-name-mismatch': 3,
         'meta-viewport': 1,
         region: 1,
         tabindex: 1

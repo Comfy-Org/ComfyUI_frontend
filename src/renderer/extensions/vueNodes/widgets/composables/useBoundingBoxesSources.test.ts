@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
@@ -67,9 +68,12 @@ describe('useBoundingBoxesSources', () => {
   describe('backgroundUrl', () => {
     it('shows the producer image as soon as the background is connected', () => {
       const { target, image } = buildGraph()
-      useNodeOutputStore().nodeOutputs[String(image.id)] = {
-        images: [{ filename: 'bg.png', type: 'input' }]
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, image.id),
+        {
+          images: [{ filename: 'bg.png', type: 'input' }]
+        }
+      )
 
       const { backgroundUrl } = useBoundingBoxesSources(
         computed(() => target),
@@ -85,9 +89,12 @@ describe('useBoundingBoxesSources', () => {
     it('drops the background once the input is disconnected', () => {
       const { target, image } = buildGraph()
       image.connect(0, target, 0)
-      useNodeOutputStore().nodeOutputs[String(image.id)] = {
-        images: [{ filename: 'bg.png', type: 'input' }]
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, image.id),
+        {
+          images: [{ filename: 'bg.png', type: 'input' }]
+        }
+      )
       const { backgroundUrl } = useBoundingBoxesSources(
         computed(() => target),
         target.id
@@ -107,9 +114,12 @@ describe('useBoundingBoxesSources', () => {
         target.id
       )
 
-      useNodeOutputStore().nodeOutputs[String(image.id)] = {
-        images: [{ filename: 'second.png', type: 'temp' }]
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, image.id),
+        {
+          images: [{ filename: 'second.png', type: 'temp' }]
+        }
+      )
 
       expect(backgroundUrl.value).toBe(
         '/api/view?filename=second.png&type=temp'
@@ -149,13 +159,19 @@ describe('useBoundingBoxesSources', () => {
       const { target, image } = buildGraph()
       if (connected) image.connect(0, target, 0)
       if (preview)
-        useNodeOutputStore().nodeOutputs[String(image.id)] = {
-          images: [{ filename: 'live.png', type: 'input' }]
-        }
+        useNodeOutputStore().setOutputsByLocatorId(
+          createNodeLocatorId(null, image.id),
+          {
+            images: [{ filename: 'live.png', type: 'input' }]
+          }
+        )
       if (saved)
-        useNodeOutputStore().nodeOutputs[String(target.id)] = {
-          background_images: [{ filename: 'bg_saved.png', type: 'temp' }]
-        }
+        useNodeOutputStore().setOutputsByLocatorId(
+          createNodeLocatorId(null, target.id),
+          {
+            background_images: [{ filename: 'bg_saved.png', type: 'temp' }]
+          }
+        )
 
       const { backgroundUrl } = useBoundingBoxesSources(
         computed(() => target),
@@ -175,9 +191,12 @@ describe('useBoundingBoxesSources', () => {
         computed(() => target),
         target.id
       )
-      useNodeOutputStore().nodeOutputs[String(target.id)] = {
-        background_images: [{ filename: 'from_image.png', type: 'temp' }]
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, target.id),
+        {
+          background_images: [{ filename: 'from_image.png', type: 'temp' }]
+        }
+      )
       const saved = '/api/view?filename=from_image.png&type=temp'
       expect(backgroundUrl.value).toBe(saved)
 
@@ -193,9 +212,12 @@ describe('useBoundingBoxesSources', () => {
       let rand = 0
       vi.spyOn(app, 'getRandParam').mockImplementation(() => `&rand=${++rand}`)
       image.connect(0, target, 0)
-      useNodeOutputStore().nodeOutputs[String(image.id)] = {
-        images: [{ filename: 'bg.png', type: 'input' }]
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, image.id),
+        {
+          images: [{ filename: 'bg.png', type: 'input' }]
+        }
+      )
       const { backgroundUrl } = useBoundingBoxesSources(
         computed(() => target),
         target.id
@@ -227,9 +249,12 @@ describe('useBoundingBoxesSources', () => {
       graph.add(subgraphNode)
       subgraphNode.connect(0, target, 0)
 
-      useNodeOutputStore().nodeOutputs[`${subgraph.id}:${inner.id}`] = {
-        images: [{ filename: 'inner.png', type: 'input' }]
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(subgraph.id, inner.id),
+        {
+          images: [{ filename: 'inner.png', type: 'input' }]
+        }
+      )
 
       const { backgroundUrl } = useBoundingBoxesSources(
         computed(() => target),
@@ -255,9 +280,12 @@ describe('useBoundingBoxesSources', () => {
       })
       graph.add(subgraphNode)
       subgraphNode.connect(0, target, 0)
-      useNodeOutputStore().nodeOutputs[`${subgraph.id}:${inner.id}`] = {
-        images: [{ filename: 'inner.png', type: 'input' }]
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(subgraph.id, inner.id),
+        {
+          images: [{ filename: 'inner.png', type: 'input' }]
+        }
+      )
       const { backgroundUrl } = useBoundingBoxesSources(
         computed(() => target),
         target.id
@@ -274,9 +302,12 @@ describe('useBoundingBoxesSources', () => {
     it('survives the output reset a workflow switch performs', () => {
       const { target, image } = buildGraph()
       image.connect(0, target, 0)
-      useNodeOutputStore().nodeOutputs[String(image.id)] = {
-        images: [{ filename: 'bg.png', type: 'input' }]
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, image.id),
+        {
+          images: [{ filename: 'bg.png', type: 'input' }]
+        }
+      )
       const { backgroundUrl } = useBoundingBoxesSources(
         computed(() => target),
         target.id
@@ -305,9 +336,12 @@ describe('useBoundingBoxesSources', () => {
       ({ connect, expected }) => {
         const { target, boxes } = buildGraph()
         if (connect) boxes.connect(0, target, 1)
-        useNodeOutputStore().nodeOutputs[String(target.id)] = {
-          input_bboxes: [box(0)]
-        }
+        useNodeOutputStore().setOutputsByLocatorId(
+          createNodeLocatorId(null, target.id),
+          {
+            input_bboxes: [box(0)]
+          }
+        )
 
         const { incomingBoxes } = useBoundingBoxesSources(
           computed(() => target),
@@ -324,9 +358,12 @@ describe('useBoundingBoxesSources', () => {
     ])('ignores $name', ({ output }) => {
       const { target, boxes } = buildGraph()
       boxes.connect(0, target, 1)
-      useNodeOutputStore().nodeOutputs[String(target.id)] = {
-        input_bboxes: output
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, target.id),
+        {
+          input_bboxes: output
+        }
+      )
 
       const { incomingBoxes } = useBoundingBoxesSources(
         computed(() => target),
@@ -345,9 +382,12 @@ describe('useBoundingBoxesSources', () => {
       )
       expect(incomingBoxes.value).toBeUndefined()
 
-      useNodeOutputStore().nodeOutputs[String(target.id)] = {
-        input_bboxes: [box(32)]
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, target.id),
+        {
+          input_bboxes: [box(32)]
+        }
+      )
 
       expect(incomingBoxes.value).toEqual([box(32)])
     })

@@ -5,6 +5,8 @@ import {
   useNodeVideo,
   videoFailureMessageKey
 } from '@/composables/node/useNodeImage'
+import { useNodeCanvasImagePreview } from '@/composables/node/useNodeCanvasImagePreview'
+import { setPreviewDisplay } from '@/systems/nodePreviewSystem'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -71,6 +73,31 @@ describe('useNodeVideo', () => {
     expect(useCanvasInteractions().handleWheel).toHaveBeenCalledTimes(1)
     expect(useCanvasInteractions().handlePointerMove).toHaveBeenCalledTimes(1)
     expect(useCanvasInteractions().handlePointerDown).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not mount a video the user hid while it was still loading', async () => {
+    vi.mocked(useNodeOutputStore().getNodeImageUrls).mockReturnValue([
+      'http://video/1.mp4'
+    ])
+    const node = createDOMWidgetNode({ size: [400, 400], graph: new LGraph() })
+    node.images = [{ filename: '1.mp4' }]
+    const createdVideos: HTMLVideoElement[] = []
+    const realCreateElement = document.createElement.bind(document)
+    vi.spyOn(document, 'createElement').mockImplementation(
+      (tag: string, opts?: ElementCreationOptions) => {
+        const el = realCreateElement(tag, opts)
+        if (el instanceof HTMLVideoElement) createdVideos.push(el)
+        return el
+      }
+    )
+    useNodeVideo(node).showPreview()
+
+    setPreviewDisplay(node, 'hidden')
+    useNodeCanvasImagePreview().applyPreviewDisplay(node)
+    createdVideos[0].onloadeddata?.(new Event('loadeddata'))
+    await vi.runAllTimersAsync()
+
+    expect(node.widgets?.map(({ name }) => name) ?? []).toEqual([])
   })
 
   it('detaches every listener when the widget is removed', async () => {
