@@ -873,7 +873,8 @@ export function useSlotLinkInteraction({
         }
       }
       clearCompatible()
-      for (const candidateNode of graph.nodes) markCompatibleSlots(candidateNode)
+      for (const candidateNode of graph.nodes)
+        markCompatibleSlots(candidateNode)
       const onNodeAdded = ({
         detail: { node: addedNode }
       }: CustomEvent<{ node: LGraphNode }>) =>
