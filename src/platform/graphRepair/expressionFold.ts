@@ -1,18 +1,14 @@
-import {
-  SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
-} from '@/lib/litegraph/src/constants'
 import type {
   ISlotType,
   LGraph,
   LGraphNode
 } from '@/lib/litegraph/src/litegraph'
-import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
 import type { LLink } from '@/lib/litegraph/src/LLink'
-import { slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 import { inputLink, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
+import { rewriteBlocker } from '@/platform/graphRepair/graphRewrite'
 import type {
   GraphRewrite,
+  RewriteBlocker,
   RewiredLink
 } from '@/platform/graphRepair/graphRewrite'
 import { isInstalledFrom } from '@/platform/graphRepair/packIdentity'
@@ -20,8 +16,8 @@ import { isInstalledFrom } from '@/platform/graphRepair/packIdentity'
 /** A node's result in the target's syntax, with `{name}` standing for the node's input of that name. */
 export interface ExpressionTemplate {
   expression: string
-  /** The target output slot that carries the result. */
-  output: number
+  /** The target output that carries the result. */
+  output: string
 }
 
 export type ExpressionTemplateSource =
@@ -54,11 +50,7 @@ export interface ExpressionFoldRule {
 }
 
 export type ExpressionFoldSkipReason =
-  | 'bypassed'
-  | 'locked'
-  | 'floatingLink'
-  | 'subgraphIO'
-  | 'virtualSource'
+  | RewriteBlocker
   | 'unsupportedOperation'
   | 'linkedOperation'
   | 'unsupportedSource'
@@ -107,38 +99,6 @@ function allOutputLinks(graph: LGraph, node: LGraphNode): LLink[] {
   return node.outputs.flatMap((_, slot) => outputLinks(graph, node.id, slot))
 }
 
-function hasFloatingLink(graph: LGraph, node: LGraphNode): boolean {
-  return (
-    node.inputs.some(
-      (_, slot) => slotFloatingLinks(graph, 'input', node.id, slot).length
-    ) ||
-    node.outputs.some(
-      (_, slot) => slotFloatingLinks(graph, 'output', node.id, slot).length
-    )
-  )
-}
-
-function skipReason(
-  graph: LGraph,
-  node: LGraphNode
-): ExpressionFoldSkipReason | undefined {
-  if (node.mode !== LGraphEventMode.ALWAYS) return 'bypassed'
-  if (node.removable === false || node.block_delete || node.ignore_remove)
-    return 'locked'
-  if (hasFloatingLink(graph, node)) return 'floatingLink'
-  const inputs = inputLinks(graph, node)
-  if (
-    inputs.some((link) => link.origin_id === SUBGRAPH_INPUT_ID) ||
-    allOutputLinks(graph, node).some(
-      (link) => link.target_id === SUBGRAPH_OUTPUT_ID
-    )
-  )
-    return 'subgraphIO'
-  if (inputs.some((link) => graph.getNodeById(link.origin_id)?.isVirtualNode))
-    return 'virtualSource'
-  return undefined
-}
-
 function sourceNodes(graph: LGraph, node: LGraphNode): LGraphNode[] {
   return inputLinks(graph, node).flatMap(
     (link) => graph.getNodeById(link.origin_id) ?? []
@@ -184,14 +144,14 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
   function skipReasonOf(
     node: LGraphNode
   ): ExpressionFoldSkipReason | undefined {
-    const reason = skipReason(graph, node)
+    const reason = rewriteBlocker(graph, node)
     if (reason) return reason
     const template = templateOrReason(node)
     return typeof template === 'string' ? template : undefined
   }
 
   function foldableTemplate(node: LGraphNode): ExpressionTemplate | undefined {
-    return skipReason(graph, node) ? undefined : templateOf(node)
+    return rewriteBlocker(graph, node) ? undefined : templateOf(node)
   }
 
   function soleReader(node: LGraphNode): LGraphNode | undefined {
@@ -310,11 +270,12 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
             widgets: { [target.expressionWidget]: folded.text }
           }
         ],
+        connect: [],
         rewire: [
           ...fold.inputs,
           ...allOutputLinks(graph, root).map((link) => ({
             link,
-            origin: { key: foldedKey, slot: template.output }
+            origin: { key: foldedKey, output: template.output }
           }))
         ]
       }
