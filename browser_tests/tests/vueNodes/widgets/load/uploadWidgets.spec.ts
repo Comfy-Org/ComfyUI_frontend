@@ -215,16 +215,20 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
     }) => {
       const { page } = comfyPage
       const longName =
-        'an-absurdly-long-generated-image-name-that-wraps-well-past-two-lines-in-any-tile-size.png'
+        'an-absurdly-long-generated-image-name-that-wraps-well-past-two-lines-in-any-tile-size.webp'
       const shortName = 'a.png'
-      for (const name of [longName, shortName]) {
-        await uploadInputImage(
-          comfyPage,
-          comfyFiles,
-          name,
-          'images/picker-tiny-24x24.png'
-        )
-      }
+      await uploadInputImage(
+        comfyPage,
+        comfyFiles,
+        longName,
+        'images/picker-ultrawide-4096x512.webp'
+      )
+      await uploadInputImage(
+        comfyPage,
+        comfyFiles,
+        shortName,
+        'images/picker-tiny-24x24.png'
+      )
       await comfyPage.command.executeCommand('Comfy.RefreshNodeDefinitions')
       const dropdown = WidgetSelectDropdownFixture.fromTrigger(
         comfyPage.vueNodes
@@ -238,26 +242,40 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
         })
       const imageOf = (name: string) =>
         dropdown.menu.getByRole('img', { name, exact: true })
-      const dimensionsBelowImage = async (name: string) => {
-        const image = await imageOf(name).boundingBox()
+      const textBottomBelowTileTop = async (name: string) => {
+        const tile = await tileOf(name).boundingBox()
         const dimensions = await tileOf(name)
           .getByText(/^\d+ x \d+$/)
           .boundingBox()
-        return (dimensions?.y ?? 0) - (image?.y ?? 0)
+        return (dimensions?.y ?? 0) + (dimensions?.height ?? 0) - (tile?.y ?? 0)
       }
 
-      await test.step('a one-letter name and a very long name take the same height', async () => {
+      await test.step('short and long names and sizes take the same height in the smallest tiles', async () => {
         await expect(tileOf(shortName).getByText('24 x 24')).toBeVisible()
-        await expect(tileOf(longName).getByText('24 x 24')).toBeVisible()
+        await expect(tileOf(longName).getByText('4096 x 512')).toBeVisible()
+        await imageOf(shortName).hover()
+        await page.keyboard.down('Control')
+        await page.mouse.wheel(0, 100)
+        await page.mouse.wheel(0, 100)
+        await page.keyboard.up('Control')
         await expect
-          .poll(() => dimensionsBelowImage(shortName))
-          .toBeCloseTo(await dimensionsBelowImage(longName), 0)
+          .poll(async () => (await tileOf(shortName).boundingBox())?.width)
+          .toBeLessThan(70)
+        await expect
+          .poll(
+            async () =>
+              (await textBottomBelowTileTop(shortName)) -
+              (await textBottomBelowTileTop(longName))
+          )
+          .toBeCloseTo(0, 0)
       })
 
       await test.step('a hovered image draws over its neighbor', async () => {
         await imageOf(shortName).hover()
         await page.keyboard.down('Control')
-        await page.mouse.wheel(0, -800)
+        await page.mouse.wheel(0, -100)
+        await page.mouse.wheel(0, -100)
+        await page.mouse.wheel(0, -100)
         await page.keyboard.up('Control')
         await imageOf(shortName).hover()
         await expect

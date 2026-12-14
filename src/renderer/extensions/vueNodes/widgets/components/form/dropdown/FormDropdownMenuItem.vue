@@ -218,7 +218,7 @@ function handleVideoLoad(event: Event) {
         </TooltipTrigger>
         <TooltipContent>{{ label ?? name }}</TooltipContent>
       </Tooltip>
-      <span class="block min-h-lh text-xs text-muted-foreground">
+      <span class="block min-h-lh truncate text-xs text-muted-foreground">
         {{ actualDimensions }}
       </span>
     </div>
