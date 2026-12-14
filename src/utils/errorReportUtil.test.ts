@@ -190,6 +190,11 @@ describe('report source safety', () => {
       expected: `${REDACTED} `.repeat(30_000)
     },
     {
+      label: 'repeated unclosed bracketed path starts',
+      input: '[/x '.repeat(30_000),
+      expected: '[/x '.repeat(30_000)
+    },
+    {
       label: 'a dotted run',
       input: 'a.'.repeat(200_000),
       expected: 'a.'.repeat(200_000)
@@ -222,6 +227,13 @@ describe('report source safety', () => {
   })
 
   it.for([
+    ['Failed [/home/user/m.bin]', `Failed [${REDACTED}]`],
+    ['open [/home/user/model files/m.bin] failed', `open [${REDACTED}] failed`],
+    [String.raw`[C:\Users\user\m.bin]: missing`, `[${REDACTED}]: missing`],
+    [
+      String.raw`open [C:\Users\user\model files\m.bin]: denied`,
+      `open [${REDACTED}]: denied`
+    ],
     [`open /home/a b/model.bin: denied`, `open ${REDACTED}: denied`],
     [`open C:\\Users\\a b\\m.bin: denied`, `open ${REDACTED}: denied`],
     [`(path=./a b/c: x) at /d/e:12`, `(path=${REDACTED}: x) at ${REDACTED}`]

@@ -22,7 +22,8 @@ test.describe(
     tag: ['@cloud', '@ui'],
     annotation: {
       type: 'source',
-      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/24977'
+      description:
+        'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25376#discussion_r4890910509'
     }
   },
   () => {
@@ -127,9 +128,13 @@ test.describe(
     }, testInfo) => {
       const page = comfyPage.page
       const typed = 'why does /home/synthetic/model.bin fail?'
+      const diagnosticPath = '/home/synthetic/private models/checkpoint.bin'
+      const redactedDiagnostic = `Could not open [${REDACTED}] before retry`
 
       await test.step('fail the sampler and ask the agent', async () => {
-        await failKSampler()
+        await failKSampler(
+          `Synthetic sampler failure. Could not open [${diagnosticPath}] before retry token=${SYNTHETIC_SECRET}`
+        )
         await askAgentFromErrorsTab()
         await expect(agentPanel.reportAttachmentChips).toHaveCount(1)
         await expect.poll(() => uploads.length).toBe(1)
@@ -150,6 +155,8 @@ test.describe(
       await test.step('the chat shows the bounded inline details', async () => {
         const bubble = agentPanel.userMessageBubbles.last()
         await expect(bubble).toContainText(typed)
+        await expect(bubble).toContainText(redactedDiagnostic)
+        await expect(bubble).not.toContainText(diagnosticPath)
         await expect(bubble).toContainText(INLINE_DETAILS)
         await expect(bubble).toContainText(REDACTED)
         await expect(bubble).not.toContainText(SYNTHETIC_SECRET)
@@ -169,6 +176,8 @@ test.describe(
       const turn = sentTurn(postedMessages)
       expect(turn.attachments ?? []).toEqual([])
       expect(turn.content).toContain(typed)
+      expect(turn.content).toContain(redactedDiagnostic)
+      expect(turn.content).not.toContain(diagnosticPath)
       expect(turn.content).toMatch(INLINE_DETAILS)
       expect(turn.content).not.toMatch(SUMMARY_LINE)
       expect(turn.content).not.toContain(SYNTHETIC_SECRET)

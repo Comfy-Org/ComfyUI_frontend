@@ -62,9 +62,11 @@ function sanitizeSecretAssignments(value: string): string {
 }
 const PRIVATE_DIAGNOSTIC_URL =
   /(?<![a-z\d+.-])(?=[a-z\d+.-]*?\b[a-z])[a-z\d+.-]+:\/\/[^\s"'<>]+/gi
+const BRACKETED_DIAGNOSTIC_PATH =
+  /(?<=\[)(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])[^\r\n[\]]+(?=\])/i
 const AUTH_SCHEME_TOKEN = /\b(?:Bearer|Basic|Token)\s+[\w.~+/=-]{8,}/gi
 const DIAGNOSTIC_SECRET_OR_PRIVATE_SPAN = new RegExp(
-  `${SECRET_VALUE_PATTERN.source}|${PRIVATE_DIAGNOSTIC_URL.source}|${AUTH_SCHEME_TOKEN.source}`,
+  `${SECRET_VALUE_PATTERN.source}|${PRIVATE_DIAGNOSTIC_URL.source}|${AUTH_SCHEME_TOKEN.source}|${BRACKETED_DIAGNOSTIC_PATH.source}`,
   'gi'
 )
 const PRIVATE_DIAGNOSTIC_PATH =
@@ -76,7 +78,7 @@ const SPACED_PATH_START =
 function redactSpacedPaths(value: string): string {
   return value.replace(
     DIAGNOSTIC_RUN,
-    (run: string, colon: string | undefined, offset: number) => {
+    (run, colon: string | undefined, offset: number) => {
       if (!colon) return run
       const bounded = (value[offset - 1] ?? '\n') + run
       const start = SPACED_PATH_START.exec(bounded)
