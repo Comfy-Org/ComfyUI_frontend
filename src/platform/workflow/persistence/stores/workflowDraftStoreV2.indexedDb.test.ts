@@ -430,9 +430,6 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
 
     const id = payloadId('workflows/h.json')
     expect(data.has(id)).toBe(false)
-    expect(rescueKeysFor(id).map((key) => localStorage.getItem(key))).toEqual([
-      expect.stringContaining('{\\"h\\":1}')
-    ])
 
     useWorkflowDraftStoreV2().reset()
     await hydrateWith(backend)
@@ -500,25 +497,28 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
   })
 
   it('copies writes IndexedDB has not committed into localStorage for unload', async () => {
+    const path = 'workflows/i.json'
     const { backend, holdNextWrite } = createMemoryBackend()
-    holdNextWrite()
+    const write = holdNextWrite()
     await hydrateWith(backend)
-    useWorkflowDraftStoreV2().saveDraft('workflows/i.json', '{"i":1}', {
+    useWorkflowDraftStoreV2().saveDraft(path, '{"i":1}', {
       name: 'i',
       isTemporary: true
     })
-    const id = payloadId('workflows/i.json')
-    expect(rescueKeysFor(id)).toEqual([])
+    await vi.waitFor(() => expect(write.started()).toBe(true))
 
     expect(secureUnconfirmedPayloads()).toBe(true)
-    expect(rescueKeysFor(id).map((key) => localStorage.getItem(key))).toEqual([
-      expect.stringContaining('{\\"i\\":1}')
-    ])
 
-    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+    const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw new DOMException('Quota exceeded', 'QuotaExceededError')
     })
     expect(secureUnconfirmedPayloads()).toBe(false)
+    setItem.mockRestore()
+
+    useWorkflowDraftStoreV2().reset()
+    await hydrateWith(backend)
+
+    expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe('{"i":1}')
   })
 
   it('keeps a draft another tab writes while this tab is hydrating', async () => {
@@ -588,8 +588,13 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
     const deletion = new Promise<void>((resolve) => {
       releaseClear = resolve
     })
+    let markClearStarted = () => {}
+    const clearStarted = new Promise<void>((resolve) => {
+      markClearStarted = resolve
+    })
     const clearBackend = backend.clear
     vi.mocked(backend.clear).mockImplementationOnce(async () => {
+      markClearStarted()
       await deletion
       await clearBackend()
     })
@@ -602,7 +607,7 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
       clearSettled = true
     })
     releaseLoad()
-    await vi.waitFor(() => expect(backend.clear).toHaveBeenCalledOnce())
+    await clearStarted
     const settledBeforeDeletion = clearSettled
     releaseClear()
     await Promise.all([hydrated, cleared])
@@ -644,7 +649,6 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
 
     await clearMirroredPayloads({ open: async () => backend })
 
-    expect(backend.clear).toHaveBeenCalledOnce()
     expect(data.size).toBe(0)
   })
 
@@ -862,11 +866,13 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     )
 
     expect(secureUnconfirmedPayloads()).toBe(true)
-    expect(rescueKeysFor(id).map((key) => localStorage.getItem(key))).toEqual([
-      expect.stringContaining('{\\"theirs\\":2}')
-    ])
+    expect(
+      rescueKeysFor(id).map((key): unknown =>
+        JSON.parse(localStorage.getItem(key) ?? 'null')
+      )
+    ).toEqual([theirs] satisfies DraftPayloadV2[])
 
-    for (const key of rescueKeysFor(id)) localStorage.removeItem(key)
+    rescueKeysFor(id).forEach((key) => localStorage.removeItem(key))
     otherTab.postMessage({
       type: 'settled',
       id,
@@ -886,9 +892,10 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     )
 
     expect(secureUnconfirmedPayloads()).toBe(true)
-    expect(rescueKeysFor(id).map((key) => localStorage.getItem(key))).toEqual([
-      expect.stringContaining('{\\"mine\\":1}')
-    ])
+    useWorkflowDraftStoreV2().reset()
+    await hydrateWith(backend)
+
+    expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe('{"mine":1}')
   })
 
   it('keeps an old index entry whose payload another tab commits after this tab loaded', async () => {
@@ -920,8 +927,11 @@ describe('IndexedDB drafts under concurrent tabs', () => {
   })
 
   it('keeps an unsettled put when another writer settles the same timestamp', async () => {
-    const id = payloadId('workflows/same-ms.json')
-    await hydrateWith(createMemoryBackend().backend)
+    const path = 'workflows/same-ms.json'
+    const id = payloadId(path)
+    writeV3Index({ [hashPath(path)]: path })
+    const { backend } = createMemoryBackend()
+    await hydrateWith(backend)
     const otherTab = openOtherTab()
     const updatedAt = Date.now()
     otherTab.postMessage({
@@ -950,13 +960,16 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     )
 
     expect(secureUnconfirmedPayloads()).toBe(true)
-    expect(rescueKeysFor(id).map((key) => localStorage.getItem(key))).toEqual([
-      expect.stringContaining('{\\"b\\":1}')
-    ])
+    useWorkflowDraftStoreV2().reset()
+    await hydrateWith(backend)
+
+    expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe('{"b":1}')
   })
 
   it("keeps another tab's same-timestamp put when this tab's own write commits", async () => {
-    const id = payloadId('workflows/same-ms-local.json')
+    const path = 'workflows/same-ms-local.json'
+    const id = payloadId(path)
+    writeV3Index({ [hashPath(path)]: path })
     const { backend, holdNextWrite } = createMemoryBackend()
     await hydrateWith(backend)
     const write = holdNextWrite()
@@ -979,9 +992,10 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     )
 
     expect(secureUnconfirmedPayloads()).toBe(true)
-    expect(rescueKeysFor(id).map((key) => localStorage.getItem(key))).toEqual([
-      expect.stringContaining('{\\"b\\":1}')
-    ])
+    useWorkflowDraftStoreV2().reset()
+    await hydrateWith(backend)
+
+    expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe('{"b":1}')
   })
 
   it('keeps drafts newer than a clear another tab sends', async () => {
@@ -1442,14 +1456,16 @@ describe('IndexedDB drafts under concurrent tabs', () => {
   })
 
   it("keeps another tab's newer rescue copy written while replaying its older one", async () => {
-    const id = payloadId('workflows/r.json')
+    const path = 'workflows/r.json'
+    const id = payloadId(path)
+    writeV3Index({ [hashPath(path)]: path }, 1000)
     vi.resetModules()
     const otherTab =
       await import('@/platform/workflow/persistence/base/draftPayloadStore')
     otherTab.writeMirroredPayload(id, { data: '{"r":1}', updatedAt: 1000 })
     otherTab.secureUnconfirmedPayloads()
     const [olderCopy] = rescueKeysFor(id)
-    const { data, backend, holdNextWrite } = createMemoryBackend()
+    const { backend, holdNextWrite } = createMemoryBackend()
     const replay = holdNextWrite()
     resetDraftPayloadStoreForTests({ next: 'pending' })
     const hydrated = hydrateDraftPayloads({ open: async () => backend })
@@ -1469,12 +1485,11 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     replay.release()
     await hydrated
 
-    const copies = [
-      data.get(id)?.data,
-      ...rescueKeysFor(id).map((key) => realGetItem(key))
-    ]
     expect(raced).toBe(true)
-    expect(copies).toContainEqual(expect.stringContaining('{\\"r\\":2}'))
+    useWorkflowDraftStoreV2().reset()
+    await hydrateWith(backend)
+
+    expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe('{"r":2}')
   })
 
   it.for(['sessionStorage', 'memory'] as const)(

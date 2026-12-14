@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 
@@ -556,6 +556,8 @@ describe('storageIO', () => {
       localStorage.setItem('Comfy.Workflow.DraftIndex.v2:ws-1', '{}')
       localStorage.setItem('Comfy.Workflow.Draft.v2:ws-1:abc', '{}')
       localStorage.setItem('Comfy.Workflow.Draft.v2:ws-2:def', '{}')
+      localStorage.setItem('Comfy.Workflow.DraftIndex.v3:ws-1', '{}')
+      localStorage.setItem('Comfy.Workflow.Draft.v3:tab.1|ws-1:abc', '{}')
       localStorage.setItem('Comfy.Workflow.LastActivePath:ws-1', '{}')
       localStorage.setItem('Comfy.Workflow.LastOpenPaths:ws-1', '{}')
       localStorage.setItem('Comfy.Workflow.Drafts:ws-1', '{}')
@@ -664,16 +666,57 @@ describe('storageIO', () => {
   })
 
   describe('clearAllWorkspaceStorage', () => {
-    it('forgets the build the account was following on logout', () => {
+    it('finishes logout cleanup only after durable drafts are deleted', async () => {
+      const storageIO = await import('./storageIO')
+      const payloads = await import('./draftPayloadStore')
+      const data = new Map<string, DraftPayloadV2>([
+        ['ws-1:draft', { data: '{"private":true}', updatedAt: Date.now() }]
+      ])
+      let releaseClear = () => {}
+      const deletion = new Promise<void>((resolve) => {
+        releaseClear = resolve
+      })
+      let startedClear = () => {}
+      const started = new Promise<void>((resolve) => {
+        startedClear = resolve
+      })
+      payloads.resetDraftPayloadStoreForTests({ next: 'pending' })
+      onTestFinished(() => payloads.resetDraftPayloadStoreForTests())
+      localStorage.setItem('Comfy.Workflow.DraftIndex.v3:ws-1', '{}')
+      await payloads.hydrateDraftPayloads({
+        open: async () => ({
+          loadAll: async () => new Map(data),
+          update: async () => undefined,
+          clear: async () => {
+            startedClear()
+            await deletion
+            data.clear()
+          }
+        })
+      })
       sessionStorage.setItem('Comfy.Deployment.FollowedBuild', '{}')
       sessionStorage.setItem('unrelated', 'keep')
 
-      void clearAllWorkspaceStorage()
+      let finished = false
+      const cleared = storageIO.clearAllWorkspaceStorage().then(() => {
+        finished = true
+      })
+      onTestFinished(async () => {
+        releaseClear()
+        await cleared
+      })
+      await started
 
+      expect(finished).toBe(false)
       expect(
         sessionStorage.getItem('Comfy.Deployment.FollowedBuild')
       ).toBeNull()
       expect(sessionStorage.getItem('unrelated')).toBe('keep')
+
+      releaseClear()
+      await cleared
+
+      expect(data.size).toBe(0)
     })
 
     it('clears scoped and legacy Agent persistence on account logout', () => {

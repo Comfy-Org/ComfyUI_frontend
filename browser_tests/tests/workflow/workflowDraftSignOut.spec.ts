@@ -8,7 +8,7 @@ test.describe(
   () => {
     test.use({ initialSettings: { 'Comfy.Workflow.Persist': false } })
 
-    test('clears existing drafts before navigating away during hydration', async ({
+    test('removes stored workflow content when signing out during hydration', async ({
       comfyPage,
       draftSignOut
     }) => {

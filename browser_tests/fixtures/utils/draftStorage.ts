@@ -41,11 +41,18 @@ function runDraftStorageAction(
     }
     if (typeof indexedDB === 'undefined') return drafts
 
-    const db = await new Promise<IDBDatabase | null>((resolve) => {
+    const db = await new Promise<IDBDatabase | null>((resolve, reject) => {
       const request = indexedDB.open('comfy-workflow-drafts')
-      request.onupgradeneeded = () => request.transaction?.abort()
+      let absent = false
+      request.onupgradeneeded = () => {
+        absent = true
+        request.transaction?.abort()
+      }
       request.onsuccess = () => resolve(request.result)
-      request.onerror = () => resolve(null)
+      request.onerror = () => {
+        if (absent && request.error?.name === 'AbortError') resolve(null)
+        else reject(request.error)
+      }
     })
     if (!db) return drafts
     try {

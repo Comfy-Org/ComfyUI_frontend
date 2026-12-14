@@ -16,17 +16,36 @@ test.describe('Workflow draft quota recovery', { tag: ['@slow'] }, () => {
     const topbar = comfyPage.menu.topbar
     let originalTabNames: string[] = []
 
-    await test.step('create 33 unsaved workflows', async () => {
-      await topbar.openBlankWorkflows(32)
-      await topbar.getTab(0).click()
-      await comfyPage.workflow.waitForWorkflowIdle()
+    await test.step('edit two distinguishable unsaved workflows', async () => {
+      await comfyPage.workflow.loadWorkflow('widgets/multiline_single_node', {
+        fileName: 'quota-first'
+      })
+      await comfyPage.page
+        .getByRole('textbox', { name: 'text', exact: true })
+        .fill('The first prompt must survive quota pressure.')
+      await comfyPage.workflow.loadWorkflow('widgets/multiline_single_node', {
+        fileName: 'quota-second'
+      })
+      await comfyPage.page
+        .getByRole('textbox', { name: 'text', exact: true })
+        .fill('The second prompt must stay separate from the first.')
+      await comfyPage.workflow.switchToTab('quota-first')
       await expect
-        .poll(() => comfyPage.workflow.getDraftWorkflows())
-        .toHaveLength(33)
+        .poll(async () =>
+          (await comfyPage.workflow.getDraftWorkflows()).flatMap((workflow) =>
+            workflow.nodes.flatMap((node) =>
+              Object.values(node.widgets_values ?? {})
+            )
+          )
+        )
+        .toEqual(
+          expect.arrayContaining([
+            'The first prompt must survive quota pressure.',
+            'The second prompt must stay separate from the first.'
+          ])
+        )
 
       originalTabNames = await topbar.getTabNames()
-      expect(originalTabNames).toHaveLength(33)
-      expect(originalTabNames.at(-1)).toBe('Unsaved Workflow (33)')
     })
 
     await test.step('fail the next workflow draft payload write', async () => {
@@ -45,7 +64,7 @@ test.describe('Workflow draft quota recovery', { tag: ['@slow'] }, () => {
         }
       })
 
-      await topbar.getTab(1).click()
+      await comfyPage.workflow.switchToTab('quota-second')
       await expect
         .poll(() =>
           comfyPage.page.evaluate(() =>
@@ -55,31 +74,58 @@ test.describe('Workflow draft quota recovery', { tag: ['@slow'] }, () => {
         .toBe(true)
     })
 
-    await test.step('restore all 33 existing drafts after reload', async () => {
+    await test.step('restore both edited drafts after reload', async () => {
       await comfyPage.workflow.reloadAndWaitForApp()
 
       await expect.poll(() => topbar.getTabNames()).toEqual(originalTabNames)
-      await expect(topbar.tabs).toHaveCount(33)
+      await comfyPage.workflow.switchToTab('quota-first')
+      await expect(
+        comfyPage.page.getByRole('textbox', { name: 'text', exact: true })
+      ).toHaveValue('The first prompt must survive quota pressure.')
+      await comfyPage.workflow.switchToTab('quota-second')
+      await expect(
+        comfyPage.page.getByRole('textbox', { name: 'text', exact: true })
+      ).toHaveValue('The second prompt must stay separate from the first.')
     })
 
     await test.step('save a later unsaved workflow after the fault clears', async () => {
-      await topbar.newWorkflowButton.click()
-      await expect(topbar.tabs).toHaveCount(34)
-      await expect(topbar.getActiveTab()).toContainText('Unsaved Workflow (34)')
-      await topbar.getTab(0).click()
-      await comfyPage.workflow.waitForWorkflowIdle()
+      await comfyPage.workflow.loadWorkflow('widgets/multiline_single_node', {
+        fileName: 'quota-later'
+      })
+      await comfyPage.page
+        .getByRole('textbox', { name: 'text', exact: true })
+        .fill('A later prompt can still be saved after the quota fault.')
+      await expect(topbar.tabs).toHaveCount(originalTabNames.length + 1)
+      await comfyPage.workflow.switchToTab('quota-first')
       await expect
-        .poll(() => comfyPage.workflow.getDraftWorkflows())
-        .toHaveLength(34)
+        .poll(async () =>
+          (await comfyPage.workflow.getDraftWorkflows()).flatMap((workflow) =>
+            workflow.nodes.flatMap((node) =>
+              Object.values(node.widgets_values ?? {})
+            )
+          )
+        )
+        .toContain('A later prompt can still be saved after the quota fault.')
     })
 
-    await test.step('restore all 34 drafts after another reload', async () => {
+    await test.step('restore the later edit and original drafts after another reload', async () => {
       const recoveredTabNames = await topbar.getTabNames()
 
       await comfyPage.workflow.reloadAndWaitForApp()
 
       await expect.poll(() => topbar.getTabNames()).toEqual(recoveredTabNames)
-      await expect(topbar.tabs).toHaveCount(34)
+      await comfyPage.workflow.switchToTab('quota-later')
+      await expect(
+        comfyPage.page.getByRole('textbox', { name: 'text', exact: true })
+      ).toHaveValue('A later prompt can still be saved after the quota fault.')
+      await comfyPage.workflow.switchToTab('quota-first')
+      await expect(
+        comfyPage.page.getByRole('textbox', { name: 'text', exact: true })
+      ).toHaveValue('The first prompt must survive quota pressure.')
+      await comfyPage.workflow.switchToTab('quota-second')
+      await expect(
+        comfyPage.page.getByRole('textbox', { name: 'text', exact: true })
+      ).toHaveValue('The second prompt must stay separate from the first.')
     })
   })
 })

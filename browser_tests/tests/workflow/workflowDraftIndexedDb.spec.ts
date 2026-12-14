@@ -42,7 +42,13 @@ test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
     let tabNames: string[] = []
 
     await test.step('open 40 unsaved workflows', async () => {
-      await topbar.openBlankWorkflows(39)
+      await comfyPage.workflow.loadWorkflow('widgets/multiline_single_node', {
+        fileName: 'quota-scale-edit'
+      })
+      await page
+        .getByRole('textbox', { name: 'text', exact: true })
+        .fill('An edited prompt survives forty tabs and a full localStorage.')
+      await topbar.openBlankWorkflows(40 - (await topbar.tabs.count()))
       await topbar.getTab(0).click()
       await comfyPage.workflow.waitForWorkflowIdle()
       await expect
@@ -66,6 +72,12 @@ test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
     await test.step('all 40 tabs come back after a reload', async () => {
       await comfyPage.workflow.reloadAndWaitForApp()
       await expect.poll(() => topbar.getTabNames()).toEqual(tabNames)
+      await comfyPage.workflow.switchToTab('quota-scale-edit')
+      await expect(
+        page.getByRole('textbox', { name: 'text', exact: true })
+      ).toHaveValue(
+        'An edited prompt survives forty tabs and a full localStorage.'
+      )
     })
   })
 
@@ -73,7 +85,13 @@ test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
     comfyPage
   }) => {
     const { page } = comfyPage
+    await comfyPage.workflow.loadWorkflow('widgets/multiline_single_node', {
+      nodes: {
+        1: { widgets_values: ['A recognizable prompt from the legacy draft.'] }
+      }
+    })
     await comfyPage.menu.topbar.openBlankWorkflows(1)
+    await comfyPage.workflow.switchToTab('multiline_single_node')
     await comfyPage.workflow.waitForWorkflowIdle()
     await comfyPage.workflow.waitForDraftPersisted()
 
@@ -118,9 +136,17 @@ test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
 
     await expect
       .poll(async () =>
-        (await readPersistedDraftPayloads(page)).map(({ id }) => id)
+        (await readPersistedDraftPayloads(page)).find(
+          ({ id }) => id === `${seeded.scope}:${seeded.draftKey}`
+        )
       )
-      .toContain(`${seeded.scope}:${seeded.draftKey}`)
+      .toMatchObject({
+        payload: {
+          data: expect.stringContaining(
+            'A recognizable prompt from the legacy draft.'
+          )
+        }
+      })
     const storage = await page.evaluate((scope) => {
       return {
         legacyKeys: Object.keys(localStorage).filter(
