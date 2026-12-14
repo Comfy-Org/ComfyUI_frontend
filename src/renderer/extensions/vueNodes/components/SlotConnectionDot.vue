@@ -132,8 +132,16 @@ const slotClass = computed(() =>
         :fill="types[0]"
       />
       <g v-else-if="types.length === 2" :clip-path stroke-width="4">
-        <path d="M0 50 A 50 50 0 0 1 100 50" :fill="types[0]" />
-        <path d="M100 50 A 50 50 0 0 1 0 50" :fill="types[1]" />
+        <path
+          data-testid="slot-slice"
+          d="M0 50 A 50 50 0 0 1 100 50"
+          :fill="types[0]"
+        />
+        <path
+          data-testid="slot-slice"
+          d="M100 50 A 50 50 0 0 1 0 50"
+          :fill="types[1]"
+        />
         <path d="M0 50L100 50" stroke="var(--inner-stroke, black)" />
         <path
           d="M50 2A48 48 0 0 1 50 98A48 48 0 0 1 50 2"
@@ -142,9 +150,21 @@ const slotClass = computed(() =>
         />
       </g>
       <g v-else :clip-path stroke-width="4">
-        <path d="M0 50A50 50 0 0 0 75 93L50 50" :fill="types[0]" />
-        <path d="M75 93A50 50 0 0 0 75 7L50 50" :fill="types[1]" />
-        <path d="M75 7A50 50 0 0 0 0 50L50 50" :fill="types[2]" />
+        <path
+          data-testid="slot-slice"
+          d="M0 50A50 50 0 0 0 75 93L50 50"
+          :fill="types[0]"
+        />
+        <path
+          data-testid="slot-slice"
+          d="M75 93A50 50 0 0 0 75 7L50 50"
+          :fill="types[1]"
+        />
+        <path
+          data-testid="slot-slice"
+          d="M75 7A50 50 0 0 0 0 50L50 50"
+          :fill="types[2]"
+        />
         <path
           d="M50 50L0 50M50 50L75 93M50 50L75 7"
           stroke="var(--inner-stroke, black)"

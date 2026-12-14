@@ -83,6 +83,13 @@ describe('SlotConnectionDot', () => {
       connected: true
     })
 
-    expect(screen.getByTestId('slot-dot').tagName).toBe('svg')
+    expect(
+      screen
+        .getAllByTestId('slot-slice')
+        .map((slice) => slice.getAttribute('fill'))
+    ).toEqual([
+      expect.stringContaining('--color-datatype-IMAGE'),
+      expect.stringContaining('--color-datatype-MASK')
+    ])
   })
 })
