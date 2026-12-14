@@ -316,6 +316,37 @@ describe('buildSection', () => {
     }
   )
 
+  it('treats a frame-time test that failed before measuring as no result', () => {
+    const frames = (renderer: string) => ({
+      file: 'performance.frames.spec.ts',
+      describe: `Performance acceptance: ${renderer} 1000 nodes`,
+      title: 'panning at working zoom keeps p95 frame time within 33 ms'
+    })
+    const row = rowNamed(
+      rows(
+        pair(
+          {
+            ...frames('classic'),
+            measurements: ['{"scenario":"pan-working","p95":20}']
+          },
+          {
+            ...frames('Nodes 2.0'),
+            status: 'failed',
+            error: 'The gesture produced no measurable frames'
+          }
+        ),
+        'nodes2-acceptance-perf'
+      ),
+      'Pan at working zoom: p95 ≤ 33 ms at 1,000 nodes'
+    )
+
+    expect(row).toMatchObject({
+      nodes2: 'testFailed',
+      result:
+        'Comparison did not complete: The gesture produced no measurable frames'
+    })
+  })
+
   it('shows the failure detail as the result', () => {
     const row = rowNamed(
       rows(pair({}, { status: 'failed', error: 'Expected: 20; Received: 24' })),

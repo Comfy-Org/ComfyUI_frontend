@@ -197,8 +197,7 @@ function invalidResult(tested: RefRuns[]): string | undefined {
     .flatMap((entry) => entry.subject)
     .find(
       (run) =>
-        run.file === 'performance.ratios.spec.ts' &&
-        run.measurements.length === 0
+        run.file.startsWith('performance.') && run.measurements.length === 0
     )
   if (incompleteComparison)
     return `Comparison did not complete: ${incompleteComparison.error || incompleteComparison.status}`
