@@ -133,6 +133,7 @@ export function captureLegacyGraphPatches<T>(
             errorType: 'deprecated_extension_graph_patch',
             surface: 'graph',
             level: 'warning',
+            sentryMode: 'never',
             tags: { extension: extension.name },
             context: { hook, members: patches.map((patch) => patch.member) }
           }

@@ -18,6 +18,8 @@ import {
   socialSignInWithProvisioning
 } from '@comfyorg/account-core/provisioning'
 
+import { clearJobsAuthBackoff } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
+
 import { getComfyApiBaseUrl } from '@/config/comfyApi'
 import { t } from '@/i18n'
 import {
@@ -60,6 +62,7 @@ import {
   fenceWorkflowStorageForAuthState,
   prepareWorkflowLogoutTransition
 } from '@/platform/workflow/persistence/base/storageIO'
+import { setStorageAccountSubject } from '@/platform/workflow/persistence/base/storageKeys'
 
 type CreateCustomerResponse =
   operations['createCustomer']['responses']['201']['content']['application/json']
@@ -154,6 +157,11 @@ export const useAuthStore = defineStore('auth', () => {
     isDesktopHostSignedIn()
       ? desktopHostUser.value?.id
       : (sessionUser.value?.id ?? currentUser.value?.uid)
+  )
+  watch(
+    () => userId.value ?? null,
+    (id) => setStorageAccountSubject(id),
+    { immediate: true, flush: 'sync' }
   )
   const hasPersonalWorkspace = computed(
     () =>
@@ -251,6 +259,11 @@ export const useAuthStore = defineStore('auth', () => {
   const notifyTokenRefreshed = (): void => {
     tokenRefreshTrigger.value++
   }
+
+  watch(
+    [currentUser, () => desktopHostUser.value?.id ?? null, tokenRefreshTrigger],
+    () => clearJobsAuthBackoff()
+  )
 
   const preferDesktopHost =
     <T>(fromHost: () => Promise<T>, otherwise: () => Promise<T>) =>

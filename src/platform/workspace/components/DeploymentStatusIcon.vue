@@ -3,14 +3,19 @@
     <i
       :class="
         cn(
-          tone === undefined ? 'icon-[lucide--cloud]' : 'icon-[lucide--server]',
+          warning
+            ? 'icon-[lucide--triangle-alert] text-warning'
+            : tone === undefined
+              ? 'icon-[lucide--cloud]'
+              : 'icon-[lucide--server]',
           iconClass
         )
       "
+      :data-testid="warning ? 'deployment-switcher-warning' : undefined"
       aria-hidden="true"
     />
     <span
-      v-if="tone"
+      v-if="tone && !warning"
       :class="
         cn(
           'absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full',
@@ -29,8 +34,14 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 import type { DeploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
 
-const { tone, iconClass, ringClass } = defineProps<{
+const {
+  tone,
+  warning = false,
+  iconClass,
+  ringClass
+} = defineProps<{
   tone?: DeploymentStatusTone
+  warning?: boolean
   iconClass?: string
   ringClass?: string
 }>()

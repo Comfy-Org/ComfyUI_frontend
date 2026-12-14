@@ -3,8 +3,10 @@ import { computed } from 'vue'
 
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { findNodeInHierarchy } from '@/utils/graphTraversalUtil'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
@@ -31,6 +33,17 @@ interface AgentWorkflowContextOptions {
   resolver: WorkflowContextResolver
   boundWorkflowId: () => string | null
   crdtStatus: () => WorkflowContextCrdtStatus
+}
+
+export function workflowsHoldingNode(
+  workflows: readonly ComfyWorkflow[],
+  graphId: string,
+  nodeId: NodeId
+): ComfyWorkflow[] {
+  return workflows.filter(({ graph }) => {
+    const owning = graph?.id === graphId ? graph : graph?.subgraphs.get(graphId)
+    return owning ? findNodeInHierarchy(owning, nodeId) !== null : false
+  })
 }
 
 export function useAgentWorkflowContext({
@@ -139,6 +152,13 @@ export function useAgentWorkflowContext({
     return id === undefined ? null : toRootGraphId(id)
   }
 
+  function openWorkflowsHoldingNode(
+    graphId: string,
+    nodeId: NodeId
+  ): ComfyWorkflow[] {
+    return workflowsHoldingNode(workflowStore.openWorkflows, graphId, nodeId)
+  }
+
   function visibleWorkflowIdFor(rootGraph: LGraph): string | null {
     return bindingStore.workflowIdForGraph(rootGraph) ?? null
   }
@@ -196,6 +216,7 @@ export function useAgentWorkflowContext({
     canvasMissedDocumentFrames,
     boundRootGraphId,
     visibleWorkflowIdFor,
+    openWorkflowsHoldingNode,
     turnTab,
     turnTabFor
   }

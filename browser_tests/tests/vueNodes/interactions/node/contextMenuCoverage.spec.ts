@@ -223,7 +223,7 @@ test.describe(
         })
       })
 
-      test('should hide node-specific LiteGraph options for multiple nodes', async ({
+      test('should keep the right-clicked node extension options for multiple nodes', async ({
         comfyPage
       }) => {
         const nodeTitle = 'KSampler'
@@ -260,16 +260,26 @@ test.describe(
           )
           .toBe('matched')
 
+        await comfyPage.page.evaluate(() => {
+          delete document.body.dataset.contextMenuNodeActionTarget
+        })
         const multiNodeMenu = await openMultiNodeContextMenu(comfyPage, [
           nodeTitle,
           'Load Checkpoint'
         ])
-        await expect(
-          multiNodeMenu.getByRole('menuitem', {
-            name: 'Node-only action',
-            exact: true
-          })
-        ).toBeHidden()
+        const multiNodeAction = multiNodeMenu.getByRole('menuitem', {
+          name: 'Node-only action',
+          exact: true
+        })
+        await expect(multiNodeAction).toBeVisible()
+        await multiNodeAction.click()
+        await expect
+          .poll(() =>
+            comfyPage.page
+              .locator('body')
+              .getAttribute('data-context-menu-node-action-target')
+          )
+          .toBe('matched')
       })
     })
 

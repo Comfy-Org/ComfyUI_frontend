@@ -2,10 +2,22 @@ import { assert, describe, expect, it, vi } from 'vitest'
 
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraph,
+  LGraphCanvas,
+  LGraphGroup,
+  LGraphNode
+} from '@/lib/litegraph/src/litegraph'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 
-import { projectNodeMenu, toLegacyNodeMenu } from './nodeMenuBoundary'
+import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
+import { toGroupId } from '@comfyorg/graph-model/groupId'
+
+import {
+  projectLegacyMenu,
+  projectNodeMenu,
+  toLegacyNodeMenu
+} from './nodeMenuBoundary'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
 
@@ -152,5 +164,48 @@ describe('node menu compatibility boundary', () => {
     expect(parent.items?.map((item) => item.label)).toEqual(['Same', 'Same'])
     choose(parent.items?.[1])
     expect(effects).toEqual(['second'])
+  })
+
+  it('shows the group Color choices inline and colors only that group', () => {
+    const graph = new LGraph()
+    const group = new LGraphGroup('Group', toGroupId(1))
+    graph.add(group)
+
+    const color = projectLegacyMenu(group.getMenuOptions(), {}).find(
+      (item) => item.label === 'Color'
+    )
+    choose(color?.items?.find((item) => item.label === 'red'))
+
+    expect(color?.items?.[0]?.label).toBe('No color')
+    expect(group.color).toBe(LGraphCanvas.node_colors.red.groupcolor)
+  })
+
+  it('shows Align inline for several selected nodes and aligns them', () => {
+    const graph = new LGraph()
+    const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
+      skip_events: true,
+      skip_render: true
+    })
+    LGraphCanvas.active_canvas = canvas
+    const upper = new LGraphNode('Upper')
+    const lower = new LGraphNode('Lower')
+    upper.pos = [0, 40]
+    lower.pos = [300, 200]
+    graph.add(upper)
+    graph.add(lower)
+    canvas.selectItems([upper, lower])
+
+    const align = projectLegacyMenu(canvas.getCanvasMenuOptions(), {}).find(
+      (item) => item.label === 'Align'
+    )
+    choose(align?.items?.find((item) => item.label === 'Top'))
+
+    expect(align?.items?.map((item) => item.label)).toEqual([
+      'Top',
+      'Bottom',
+      'Left',
+      'Right'
+    ])
+    expect([upper.pos[1], lower.pos[1]]).toEqual([40, 40])
   })
 })

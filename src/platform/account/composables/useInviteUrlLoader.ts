@@ -79,8 +79,10 @@ export function useInviteUrlLoader() {
     })
   }
 
-  const loadInviteFromUrl = async () => {
+  const loadInviteFromUrl = async (isCurrent?: () => boolean) => {
+    if (isCurrent?.() === false) return
     const query = await ensureInviteQueryFromIntent()
+    if (isCurrent?.() === false) return
     const inviteParam = query.invite
     if (!inviteParam || typeof inviteParam !== 'string') {
       return
@@ -99,8 +101,12 @@ export function useInviteUrlLoader() {
       return
     }
 
+    const inviteOnEntry = route.query.invite
+    const ownsResponse = () =>
+      isCurrent?.() !== false && route.query.invite === inviteOnEntry
     try {
       const result = await workspaceStore.acceptInvite(inviteParam)
+      if (!ownsResponse()) return
 
       const inviteToastId = toast.success(t('workspace.inviteAccepted'), {
         description: t(
@@ -120,10 +126,12 @@ export function useInviteUrlLoader() {
         }
       })
     } catch (error) {
-      await presentAcceptFailure(error, inviteParam)
+      if (ownsResponse()) await presentAcceptFailure(error, inviteParam)
     } finally {
-      cleanupUrlParams()
-      clearPreservedQuery(INVITE_NAMESPACE)
+      if (ownsResponse()) {
+        cleanupUrlParams()
+        clearPreservedQuery(INVITE_NAMESPACE)
+      }
     }
   }
 

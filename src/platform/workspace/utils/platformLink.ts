@@ -38,19 +38,25 @@ function runningBuild(): Distribution {
   return window.__comfyDesktop2 === undefined ? __DISTRIBUTION__ : 'desktop'
 }
 
-function tagged(url: URL, surface?: PlatformLinkSurface): URL {
+function tagged(
+  url: URL,
+  surface?: PlatformLinkSurface,
+  correlationId?: string
+): URL {
   url.searchParams.set('utm_source', PLATFORM_LINK_SOURCE[runningBuild()])
   url.searchParams.set('utm_medium', 'app')
   if (surface) url.searchParams.set('utm_content', surface)
+  if (correlationId) url.searchParams.set('correlation_id', correlationId)
   return url
 }
 
 export function tagPlatformUrl(
   href: string,
-  surface?: PlatformLinkSurface
+  surface?: PlatformLinkSurface,
+  correlationId?: string
 ): string {
   const url = parseUrl(href)
-  return url ? tagged(url, surface).href : href
+  return url ? tagged(url, surface, correlationId).href : href
 }
 
 function inActiveWorkspace(url: URL): string {
@@ -63,16 +69,25 @@ export function platformLink(
   path: `/${string}`,
   correlationId?: string
 ): string {
-  const url = tagged(new URL(`${getComfyPlatformBaseUrl()}${path}`))
-  if (correlationId) url.searchParams.set('correlation_id', correlationId)
-  return inActiveWorkspace(url)
+  return inActiveWorkspace(
+    tagged(
+      new URL(`${getComfyPlatformBaseUrl()}${path}`),
+      undefined,
+      correlationId
+    )
+  )
 }
 
 export function platformSurfaceLink(
   path: `/${string}`,
-  surface: PlatformLinkSurface
+  surface: PlatformLinkSurface,
+  correlationId?: string
 ): string {
   return inActiveWorkspace(
-    tagged(new URL(`${getComfyPlatformBaseUrl()}${path}`), surface)
+    tagged(
+      new URL(`${getComfyPlatformBaseUrl()}${path}`),
+      surface,
+      correlationId
+    )
   )
 }
