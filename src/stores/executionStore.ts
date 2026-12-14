@@ -925,10 +925,15 @@ export const useExecutionStore = defineStore('execution', () => {
     new Map<JobId, ProgressStateWsMessage>()
   )
   const progressStateCoalescer = createRafCoalescer<null>(() => {
-    for (const [jobId, detail] of pendingProgressStatesByJob) {
-      applyProgressState(detail)
-      if (pendingProgressStatesByJob.get(jobId) === detail)
-        pendingProgressStatesByJob.delete(jobId)
+    const updates = [...pendingProgressStatesByJob]
+    for (const [jobId, detail] of updates) {
+      if (pendingProgressStatesByJob.get(jobId) !== detail) continue
+      try {
+        applyProgressState(detail)
+      } finally {
+        if (pendingProgressStatesByJob.get(jobId) === detail)
+          pendingProgressStatesByJob.delete(jobId)
+      }
     }
   }, 'raf:progress_state')
 

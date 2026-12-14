@@ -8210,6 +8210,25 @@ describe('ComfyApp', () => {
         expect(seen).toEqual(['1', '2', '3'])
       })
 
+      it('stops reporting a snapshot whose frame failed to apply it', () => {
+        showWorkflow()
+        progressState('job-1', shownGraphId, { '1': 'running' })
+        vi.advanceTimersToNextFrame()
+        vi.spyOn(
+          useNodeOutputStore(),
+          'revokePreviewsByExecutionId'
+        ).mockImplementationOnce(() => {
+          throw new Error('revoke failed')
+        })
+        progressState('job-1', shownGraphId, {
+          '1': 'finished',
+          '2': 'running'
+        })
+
+        expect(() => vi.advanceTimersToNextFrame()).toThrow('revoke failed')
+        expect(app.runningNodeId).toBe('1')
+      })
+
       it.for([
         {
           name: 'a job of another workflow',
