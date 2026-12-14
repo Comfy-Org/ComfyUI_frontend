@@ -4,7 +4,15 @@ import { render, screen, fireEvent } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -14,6 +22,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { downloadFile } from '@/base/common/downloadUtil'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import ImagePreview from '@/renderer/extensions/vueNodes/components/ImagePreview.vue'
@@ -136,6 +145,145 @@ describe('ImagePreview', () => {
     await user.click(thumbnails[0])
     await nextTick()
   }
+
+  it('counts an acknowledged output after a projection refresh and preview obstructions clear', async () => {
+    const emit = vi.fn()
+    const attempt = runImageOutput.start('local', emit)
+    const source: ResultItem = { filename: 'render.png', type: 'output' }
+    const parsed = outputItem('render.png')
+    const projected = { ...parsed }
+    attempt.beginSubmission(['1'])
+    attempt.accept('tracked-run')
+    runImageOutput.recordCachedNodes('tracked-run', [])
+    runImageOutput.recordOutput('tracked-run', 1, { images: [source] })
+    runImageOutput.projectImage([source], parsed, projected)
+
+    const observers: IntersectionObserverCallback[] = []
+    const NativeObserver = IntersectionObserver
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class extends NativeObserver {
+        constructor(
+          callback: IntersectionObserverCallback,
+          options?: IntersectionObserverInit
+        ) {
+          super(callback, options)
+          observers.push(callback)
+        }
+      }
+    )
+    onTestFinished(() => {
+      runImageOutput.observeFailure('tracked-run', 'cancelled')
+      vi.unstubAllGlobals()
+    })
+    const { rerender } = renderImagePreview({ items: [projected] })
+    const image = await screen.findByTestId<HTMLImageElement>('main-image')
+    vi.spyOn(image, 'naturalWidth', 'get').mockReturnValue(32)
+    vi.spyOn(image, 'naturalHeight', 'get').mockReturnValue(32)
+    vi.spyOn(image, 'complete', 'get').mockReturnValue(true)
+    vi.spyOn(image, 'currentSrc', 'get').mockReturnValue(image.src)
+    vi.spyOn(image, 'decode').mockResolvedValue()
+    const coveringNode = document.createElement('div')
+    document.body.append(coveringNode)
+    onTestFinished(() => coveringNode.remove())
+    vi.spyOn(document, 'elementFromPoint').mockReturnValue(coveringNode)
+
+    await fireEvent.load(image)
+    expect(emit).toHaveBeenCalledTimes(1)
+    const observer = new NativeObserver(() => {})
+    const notify = (isIntersecting: boolean) => {
+      const entry = Object.assign(new IntersectionObserverEntry(), {
+        target: image,
+        isIntersecting,
+        boundingClientRect: new DOMRect(0, 0, 32, 32),
+        intersectionRect: new DOMRect(0, 0, 32, 32)
+      })
+      const callback = observers.at(-1)
+      assert.exists(callback)
+      callback([entry], observer)
+    }
+    notify(false)
+    expect(emit).toHaveBeenCalledTimes(1)
+    const refreshed = { ...parsed }
+    runImageOutput.projectImage([source], parsed, refreshed)
+    await rerender({ items: [refreshed] })
+    expect(emit).toHaveBeenCalledTimes(1)
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.setAttribute('data-state', 'open')
+    document.body.append(dialog)
+    onTestFinished(() => dialog.remove())
+    notify(true)
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    const observe = vi.spyOn(NativeObserver.prototype, 'observe')
+    dialog.remove()
+    await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
+    notify(true)
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    observe.mockClear()
+    const cssVisibility = vi
+      .spyOn(image, 'checkVisibility')
+      .mockReturnValue(false)
+    image.style.opacity = '0'
+    await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
+    notify(true)
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    observe.mockClear()
+    cssVisibility.mockReturnValue(true)
+    image.style.opacity = '1'
+    await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
+    notify(true)
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    observe.mockClear()
+    await vi.advanceTimersByTimeAsync(48)
+    expect(observe).not.toHaveBeenCalled()
+
+    coveringNode.dispatchEvent(new Event('scroll'))
+    await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
+    notify(true)
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    observe.mockClear()
+    const preview = image.parentElement
+    assert.exists(preview)
+    const opaqueCover = document.createElement('div')
+    coveringNode.classList.add('lg-node')
+    coveringNode.setAttribute('data-translucent', 'true')
+    const hits = vi.fn(() => [coveringNode, opaqueCover, preview])
+    Object.defineProperty(document, 'elementsFromPoint', {
+      configurable: true,
+      value: hits
+    })
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, 'elementsFromPoint')
+    })
+    coveringNode.setAttribute('data-ghost', 'true')
+    await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
+    notify(true)
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    observe.mockClear()
+    const clickCatcher = document.createElement('div')
+    clickCatcher.setAttribute('data-preview-passthrough', '')
+    vi.mocked(document.elementFromPoint).mockReturnValue(clickCatcher)
+    hits.mockReturnValue([clickCatcher, opaqueCover, preview])
+    notify(true)
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    hits.mockReturnValue([clickCatcher, coveringNode, preview])
+    window.dispatchEvent(new Event('resize'))
+    await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
+    notify(true)
+    notify(true)
+    expect(emit).toHaveBeenCalledTimes(2)
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'visible' })
+    )
+  })
 
   it('shows a downscaled copy while keeping the full-resolution source', async () => {
     const { getDisplayImage } = useImagePreviewStore()

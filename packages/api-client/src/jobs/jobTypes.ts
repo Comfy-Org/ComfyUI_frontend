@@ -87,7 +87,9 @@ const zRawJobListItem = z
     execution_error: zExecutionError.nullable().optional(),
     workflow_id: z.string().nullable().optional(),
     priority: z.number().optional(),
-    budget_hold: zJobBudgetHold.optional()
+    budget_hold: zJobBudgetHold.optional(),
+    can_cancel: zJobEntry.shape.can_cancel,
+    can_delete: zJobEntry.shape.can_delete
   })
   .passthrough()
 

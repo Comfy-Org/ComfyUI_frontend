@@ -1,3 +1,4 @@
+import { OpenCloudSsoChoiceRequired } from '@/platform/workspace/openCloudLaunch'
 import type {
   ListInvitesResponse,
   ListMembersResponse
@@ -8,10 +9,22 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
 import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import {
+  captureSafeExtensionBoot,
+  isSafeExtensionBootActive
+} from '@/platform/customNodes/safeExtensionBoot'
 import type {
   DesktopHostAuthBridge,
   DesktopHostAuthState
@@ -25,6 +38,7 @@ import { ssoFlowStore } from '@comfyorg/account-core/telemetry'
 import { provideEnsureSessionCookie } from '@/platform/auth/session/sessionCookieAccess'
 import { trackSsoSignInCompleted } from '@/platform/auth/sso/ssoTelemetry'
 import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
+import { WorkspaceAuthError } from '@/platform/auth/workspace/workspaceAuthError'
 import { useTelemetry } from '@comfyorg/telemetry'
 import {
   NoWorkspaceAccessError,
@@ -102,8 +116,13 @@ const mockLocalStorage = vi.hoisted(() => {
 
 // Mock window.location.reload
 const mockReload = vi.fn()
+const mockLocation = {
+  reload: mockReload,
+  origin: 'http://localhost',
+  href: 'http://localhost/'
+}
 Object.defineProperty(window, 'location', {
-  value: { reload: mockReload, origin: 'http://localhost' },
+  value: mockLocation,
   writable: true
 })
 
@@ -439,6 +458,291 @@ describe('useTeamWorkspaceStore', () => {
         mockTeamWorkspace.id
       )
       expect(store.activeWorkspaceId).toBe(mockTeamWorkspace.id)
+    })
+
+    it.for([
+      {
+        name: 'falls back when Open Cloud is refused',
+        query: `?workspace_open=switching&workspace_open_target=${mockTeamWorkspace.id}`,
+        expectedWorkspaceId: mockPersonalWorkspace.id
+      },
+      {
+        name: 'retries the refused target for an ordinary switch',
+        query: '',
+        expectedWorkspaceId: mockTeamWorkspace.id
+      }
+    ])('$name', async ({ query, expectedWorkspaceId }) => {
+      const originalUrl = mockLocation.href
+      mockLocation.href = `http://localhost/${query}`
+      onTestFinished(() => {
+        mockLocation.href = originalUrl
+      })
+      mockLocalStorage.getItem.mockReturnValue(mockTeamWorkspace.id)
+      sessionStorage.setItem(
+        WORKSPACE_STORAGE_KEYS.SWITCH_TARGET_ID,
+        mockTeamWorkspace.id
+      )
+      Object.assign(useWorkspaceAuthStore(), {
+        bootTabWorkspaceId: mockTeamWorkspace.id
+      })
+      mockWorkspaceApi.list.mockResolvedValue({
+        workspaces: [mockPersonalWorkspace, mockTeamWorkspace],
+        default_workspace_id: mockTeamWorkspace.id
+      })
+      const switchWorkspace = vi.mocked(useWorkspaceAuthStore().switchWorkspace)
+      switchWorkspace.mockRejectedValueOnce(
+        new WorkspaceAuthError('Workspace is unavailable', 'ACCESS_DENIED')
+      )
+
+      const store = useTeamWorkspaceStore()
+      const initialized = store.initialize()
+      await vi.runAllTimersAsync()
+      await initialized
+
+      expect(switchWorkspace.mock.calls.map(([id]) => id)).toEqual([
+        mockTeamWorkspace.id,
+        expectedWorkspaceId
+      ])
+      expect(store.activeWorkspaceId).toBe(expectedWorkspaceId)
+      expect(store.initState).toBe('ready')
+    })
+
+    it('tries another workspace when the Open Cloud target disappears and the default is refused', async () => {
+      const originalUrl = mockLocation.href
+      mockLocation.href = `http://localhost/?workspace_open=switching&workspace_open_target=${mockTeamWorkspace.id}`
+      onTestFinished(() => {
+        mockLocation.href = originalUrl
+      })
+      sessionStorage.setItem(
+        WORKSPACE_STORAGE_KEYS.SWITCH_TARGET_ID,
+        mockTeamWorkspace.id
+      )
+      mockWorkspaceApi.list.mockResolvedValue({
+        workspaces: [mockPersonalWorkspace, mockMemberWorkspace],
+        default_workspace_id: mockPersonalWorkspace.id
+      })
+      const switchWorkspace = vi.mocked(useWorkspaceAuthStore().switchWorkspace)
+      switchWorkspace.mockImplementation(async (id) => {
+        if (id === mockPersonalWorkspace.id) {
+          throw new WorkspaceAuthError(
+            'Workspace is unavailable',
+            'ACCESS_DENIED'
+          )
+        }
+      })
+
+      const store = useTeamWorkspaceStore()
+      const initialized = store.initialize().catch((error) => error)
+      await vi.runAllTimersAsync()
+      expect(await initialized).toBeUndefined()
+      expect(switchWorkspace.mock.calls.map(([id]) => id)).toEqual([
+        mockPersonalWorkspace.id,
+        mockMemberWorkspace.id
+      ])
+      expect(store.activeWorkspaceId).toBe(mockMemberWorkspace.id)
+      expect(store.initState).toBe('ready')
+    })
+
+    it.for([
+      {
+        name: 'fresh link with a missing target',
+        query: 'workspace=missing&workspace_open=1',
+        sessionWorkspace: null,
+        expectedCalls: [mockPersonalWorkspace.id, mockMemberWorkspace.id]
+      },
+      {
+        name: 'fresh link with a missing cached workspace',
+        query: 'workspace=missing&workspace_open=1',
+        sessionWorkspace: mockTeamWorkspace,
+        expectedCalls: [mockPersonalWorkspace.id, mockMemberWorkspace.id]
+      },
+      {
+        name: 'fresh link with an accessible target',
+        query: `workspace=${mockMemberWorkspace.id}&workspace_open=1`,
+        sessionWorkspace: null,
+        expectedCalls: [mockMemberWorkspace.id]
+      },
+      {
+        name: 'copied picker link',
+        query: `workspace=missing&workspace_open=switching&workspace_open_target=${mockMemberWorkspace.id}`,
+        sessionWorkspace: null,
+        expectedCalls: [mockMemberWorkspace.id]
+      }
+    ])(
+      'recovers without a stored switch target for $name',
+      async ({ query, expectedCalls, sessionWorkspace }) => {
+        const workspaceAuthStore = useWorkspaceAuthStore()
+        vi.mocked(workspaceAuthStore.initializeFromSession).mockReturnValue(
+          Boolean(sessionWorkspace)
+        )
+        Object.assign(workspaceAuthStore, {
+          currentWorkspace: sessionWorkspace
+        })
+        const originalUrl = mockLocation.href
+        mockLocation.href = `http://localhost/?${query}`
+        onTestFinished(() => {
+          mockLocation.href = originalUrl
+        })
+        mockWorkspaceApi.list.mockResolvedValue({
+          workspaces: [mockPersonalWorkspace, mockMemberWorkspace],
+          default_workspace_id: mockPersonalWorkspace.id
+        })
+        const switchWorkspace = vi.mocked(
+          useWorkspaceAuthStore().switchWorkspace
+        )
+        const refusals = new Map([
+          [
+            mockPersonalWorkspace.id,
+            vi
+              .fn<() => Promise<void>>()
+              .mockRejectedValue(
+                new WorkspaceAuthError(
+                  'Workspace is unavailable',
+                  'ACCESS_DENIED'
+                )
+              )
+          ]
+        ])
+        switchWorkspace.mockImplementation(async (id) => refusals.get(id)?.())
+
+        const store = useTeamWorkspaceStore()
+        const initialized = store.initialize().catch((error) => error)
+        await vi.runAllTimersAsync()
+        expect(await initialized).toBeUndefined()
+
+        expect(switchWorkspace.mock.calls.map(([id]) => id)).toEqual(
+          expectedCalls
+        )
+        expect(store.activeWorkspaceId).toBe(mockMemberWorkspace.id)
+      }
+    )
+
+    it('stops Open Cloud recovery when the requested workspace needs SSO', async () => {
+      const originalUrl = mockLocation.href
+      mockLocation.href = `http://localhost/?workspace=${mockTeamWorkspace.id}&workspace_open=1`
+      onTestFinished(() => {
+        mockLocation.href = originalUrl
+      })
+      Object.assign(useFeatureFlags().flags, { ssoEnabled: true })
+      const switchWorkspace = vi.mocked(useWorkspaceAuthStore().switchWorkspace)
+      const ssoRequired = new WorkspaceAuthError('Use SSO', 'SSO_REQUIRED')
+      switchWorkspace.mockRejectedValueOnce(ssoRequired)
+
+      const store = useTeamWorkspaceStore()
+      const initialized = store.initialize().catch((error) => error)
+      await vi.runAllTimersAsync()
+
+      expect(await initialized).toBe(ssoRequired)
+      expect(switchWorkspace.mock.calls).toEqual([[mockTeamWorkspace.id]])
+      expect(store.initState).toBe('error')
+    })
+
+    it('skips an SSO-gated fallback when the Open Cloud target is missing', async () => {
+      const originalUrl = mockLocation.href
+      mockLocation.href = 'http://localhost/?workspace=missing&workspace_open=1'
+      onTestFinished(() => {
+        mockLocation.href = originalUrl
+      })
+      Object.assign(useFeatureFlags().flags, { ssoEnabled: true })
+      mockLocalStorage.getItem.mockReturnValue(mockTeamWorkspace.id)
+      const switchWorkspace = vi.mocked(useWorkspaceAuthStore().switchWorkspace)
+      switchWorkspace.mockRejectedValueOnce(
+        new WorkspaceAuthError('Use SSO', 'SSO_REQUIRED')
+      )
+
+      const store = useTeamWorkspaceStore()
+      const initialized = store.initialize().catch((error) => error)
+      await vi.runAllTimersAsync()
+
+      expect(await initialized).toBeUndefined()
+      expect(store.activeWorkspaceId).toBe(mockPersonalWorkspace.id)
+      expect(switchWorkspace.mock.calls).toEqual([
+        [mockTeamWorkspace.id, { suppressSsoPrompt: true }],
+        [mockPersonalWorkspace.id, { suppressSsoPrompt: true }]
+      ])
+    })
+
+    it('requests an explicit workspace choice when every fallback requires SSO', async ({
+      onTestFinished
+    }) => {
+      const originalUrl = mockLocation.href
+      mockLocation.href = 'http://localhost/?workspace=missing&workspace_open=1'
+      onTestFinished(() => {
+        mockLocation.href = originalUrl
+      })
+      Object.assign(useFeatureFlags().flags, { ssoEnabled: true })
+      const switchWorkspace = vi.mocked(useWorkspaceAuthStore().switchWorkspace)
+      switchWorkspace.mockRejectedValue(
+        new WorkspaceAuthError('Use SSO', 'SSO_REQUIRED')
+      )
+
+      const store = useTeamWorkspaceStore()
+      await expect(store.initialize()).rejects.toBeInstanceOf(
+        OpenCloudSsoChoiceRequired
+      )
+      expect(store.initState).toBe('error')
+      expect(store.error).toBeInstanceOf(OpenCloudSsoChoiceRequired)
+      expect(store.activeWorkspaceId).toBeNull()
+      expect(store.workspaces.map(({ id }) => id)).toEqual([
+        mockPersonalWorkspace.id,
+        mockTeamWorkspace.id
+      ])
+      expect(switchWorkspace.mock.calls).toEqual([
+        [mockPersonalWorkspace.id, { suppressSsoPrompt: true }],
+        [mockTeamWorkspace.id, { suppressSsoPrompt: true }]
+      ])
+    })
+
+    it('resumes Open Cloud recovery when the user retries initialization', async () => {
+      const originalUrl = mockLocation.href
+      mockLocation.href = `http://localhost/?workspace_open=switching&workspace_open_target=${mockTeamWorkspace.id}`
+      onTestFinished(() => {
+        mockLocation.href = originalUrl
+      })
+      sessionStorage.setItem(
+        WORKSPACE_STORAGE_KEYS.SWITCH_TARGET_ID,
+        mockTeamWorkspace.id
+      )
+      mockWorkspaceApi.list.mockResolvedValue({
+        workspaces: [mockPersonalWorkspace, mockTeamWorkspace],
+        default_workspace_id: mockTeamWorkspace.id
+      })
+      const switchWorkspace = vi.mocked(useWorkspaceAuthStore().switchWorkspace)
+      const networkError = new Error('Network error')
+      switchWorkspace.mockImplementation(async (id) => {
+        if (id === mockTeamWorkspace.id) {
+          throw new WorkspaceAuthError(
+            'Workspace is unavailable',
+            'ACCESS_DENIED'
+          )
+        }
+        throw networkError
+      })
+
+      const store = useTeamWorkspaceStore()
+      const firstAttempt = store.initialize().catch((error) => error)
+      await vi.runAllTimersAsync()
+      expect(await firstAttempt).toBe(networkError)
+      expect(store.initState).toBe('error')
+
+      switchWorkspace.mockClear()
+      switchWorkspace.mockImplementation(async (id) => {
+        if (id === mockTeamWorkspace.id) {
+          throw new WorkspaceAuthError(
+            'Workspace is unavailable',
+            'ACCESS_DENIED'
+          )
+        }
+      })
+      const retry = store.initialize()
+      await vi.runAllTimersAsync()
+      await retry
+
+      expect(switchWorkspace.mock.calls.map(([id]) => id)).toEqual([
+        mockPersonalWorkspace.id
+      ])
+      expect(store.activeWorkspaceId).toBe(mockPersonalWorkspace.id)
+      expect(store.initState).toBe('ready')
     })
 
     it.for([
@@ -870,6 +1174,35 @@ describe('useTeamWorkspaceStore', () => {
       ).toBeLessThan(mockReload.mock.invocationCallOrder[0])
     })
 
+    it('keeps custom extensions disabled after the Cloud workspace reload', async ({
+      onTestFinished
+    }) => {
+      vi.spyOn(window.history, 'replaceState').mockImplementation(
+        (_state, _unused, url) => {
+          if (url) mockLocation.href = new URL(url, mockLocation.href).href
+        }
+      )
+      onTestFinished(() => {
+        mockLocation.href = 'http://localhost/'
+        captureSafeExtensionBoot()
+      })
+      mockLocation.href = 'http://localhost/?safe#graph'
+      captureSafeExtensionBoot()
+      const store = useTeamWorkspaceStore()
+      await store.initialize()
+      mockLocation.href =
+        'http://localhost/?workspace_open=switching&workspace=ws-team-456#graph'
+      mockReload.mockImplementationOnce(captureSafeExtensionBoot)
+
+      await store.switchWorkspace(mockTeamWorkspace.id)
+
+      expect(mockReload).toHaveBeenCalledOnce()
+      expect(isSafeExtensionBootActive()).toBe(true)
+      expect(mockLocation.href).toBe(
+        'http://localhost/?workspace_open=switching&workspace=ws-team-456#graph'
+      )
+    })
+
     it('switches local billing context without touching workflow state', async () => {
       mockDistributionTypes.isCloud = false
       vi.mocked(useWorkspaceAuthStore().switchWorkspace).mockImplementation(
@@ -1070,6 +1403,44 @@ describe('useTeamWorkspaceStore', () => {
       expect(mockWorkspaceApi.list).toHaveBeenCalledTimes(2)
       expect(mockReload).toHaveBeenCalled()
     })
+
+    it.for([
+      {
+        outcome: 'omits the target',
+        finish: () => ({ workspaces: [mockPersonalWorkspace] })
+      },
+      {
+        outcome: 'fails',
+        finish: () => Promise.reject(new Error('Workspace refresh failed'))
+      }
+    ])(
+      'lets a waiting Run proceed after a superseded workspace refresh $outcome',
+      async ({ finish }) => {
+        const store = useTeamWorkspaceStore()
+        await store.initialize()
+        const refresh = deferred<void>()
+        mockWorkspaceApi.list.mockImplementationOnce(() =>
+          refresh.promise.then(finish)
+        )
+        let isCurrent = true
+        const switching = store.switchWorkspace(
+          'missing-workspace',
+          () => isCurrent
+        )
+        const waiting = store.waitForWorkspaceSwitch()
+        isCurrent = false
+        refresh.resolve()
+
+        await Promise.all([
+          expect(switching).resolves.toBe(false),
+          expect(waiting).resolves.toBeUndefined()
+        ])
+
+        expect(store.activeWorkspaceId).toBe(mockPersonalWorkspace.id)
+        expect(store.isSwitching).toBe(false)
+        expect(mockReload).not.toHaveBeenCalled()
+      }
+    )
 
     it('throws if workspace not found after refresh', async () => {
       const store = useTeamWorkspaceStore()

@@ -34,7 +34,7 @@ const DIRECTIVE_END = String.raw`(?![\w-])`
 
 const RULE_LIST = String.raw`(?:\s+[\w@/.-]+(?:\s*,\s*[\w@/.-]+)*)?`
 
-const CONFIG_ENTRY = String.raw`[\w$@/-]+(?::\s*(?:"[^"]*"|'[^']*'|\[[^\]]*\]|[\w-]+))?`
+const CONFIG_ENTRY = String.raw`[\w$@/-]+(?::\s*(?:"[^"]*"|'[^']*'|\[(?:[^\]"']|"[^"]*"|'[^']*')*\]|[\w-]+))?`
 
 export const MACHINE_INSTRUCTIONS: readonly Instruction[] = [
   {
@@ -81,11 +81,11 @@ export const MACHINE_INSTRUCTIONS: readonly Instruction[] = [
   {
     name: 'bundler annotation',
     pattern:
-      /^(?:[#@]__PURE__|[#@]__NO_SIDE_EFFECTS__|@vite-ignore|webpack[A-Z]\w*:\s*\S+)/
+      /^(?:[#@]__PURE__|[#@]__NO_SIDE_EFFECTS__|@vite-ignore|webpack[A-Z]\w*:\s*(?:"[^"]*"|'[^']*'|\S+))/
   },
   { name: 'formatter ignore', pattern: /^(?:prettier|oxfmt)-ignore(?![\w-])/ },
   { name: 'knip JSDoc tag', pattern: /^@knip\w+$/ },
-  { name: 'deprecation tag', pattern: /^@deprecated\b/ },
+  { name: 'deprecation tag', pattern: /^@deprecated\b[^]*$/ },
   {
     name: 'legal comment',
     pattern: /^(?:!|@license\b|@preserve\b)[^]*$/,
@@ -94,7 +94,7 @@ export const MACHINE_INSTRUCTIONS: readonly Instruction[] = [
   {
     name: 'JSDoc type annotation in a JavaScript file',
     pattern:
-      /^(?:(?:@(?:param|typedef|template)\s+\{(?:[^{}\n]|\{[^{}\n]*\})*\}(?:\s+[\w.[\]=]+)?|@(?:type|satisfies|returns?)\s+\{(?:[^{}\n]|\{[^{}\n]*\})*\}|@template\s+\w+(?:\s*,\s*\w+)*)\s*)+/,
+      /^(?:(?:@(?:param|typedef|template)\s+\{(?:[^{}\n]|\{(?:[^{}\n]|\{[^{}\n]*\})*\})*\}(?:\s+(?:\[[^\]\n]*\]|[\w.]+(?:\[\][\w.]*)*))?|@(?:type|satisfies|returns?)\s+\{(?:[^{}\n]|\{(?:[^{}\n]|\{[^{}\n]*\})*\})*\}|@template\s+\w+(?:\s*,\s*\w+)*|@callback\s+\w+)\s*)+/,
     javaScriptOnly: true
   }
 ]
@@ -124,21 +124,36 @@ function commentText(comment: ScriptComment): string {
     .trim()
 }
 
+export function laterLines(text: string): string[] {
+  return text
+    .split('\n')
+    .slice(1)
+    .map((_, index, lines) => lines.slice(index).join('\n').trimStart())
+}
+
 function matchInstruction(
   comment: ScriptComment,
   filename: string
 ): CommentClass | null {
   const text = commentText(comment)
-  for (const instruction of MACHINE_INSTRUCTIONS) {
-    if (instruction.blockOnly && comment.type !== 'Block') continue
-    if (instruction.javaScriptOnly && !JAVASCRIPT_FILE.test(filename)) continue
+  const instructions = MACHINE_INSTRUCTIONS.filter(
+    ({ blockOnly, javaScriptOnly }) =>
+      !(blockOnly && comment.type !== 'Block') &&
+      !(javaScriptOnly && !JAVASCRIPT_FILE.test(filename))
+  )
+  for (const instruction of instructions) {
     const match = instruction.pattern.exec(text)
     if (!match) continue
     return match[0].length === text.length
       ? { kind: 'machineInstruction', instruction: instruction.name }
       : { kind: 'instructionWithProse' }
   }
-  return null
+  const later = laterLines(text)
+  return instructions.some(({ pattern }) =>
+    later.some((line) => pattern.test(line))
+  )
+    ? { kind: 'instructionWithProse' }
+    : null
 }
 
 interface SourceCodeLike {
@@ -213,10 +228,35 @@ const EXPORT_TYPES = new Set([
 
 const SCOPE_TYPES = new Set(['BlockStatement', 'StaticBlock'])
 
+const CALL_TYPES = new Set(['CallExpression', 'NewExpression'])
+
+function bindingNames(pattern: AnyNode): string[] {
+  switch (pattern.type) {
+    case 'Identifier':
+      return [pattern.name]
+    case 'ObjectPattern':
+      return pattern.properties.flatMap((property) =>
+        bindingNames(
+          property.type === 'RestElement' ? property.argument : property.value
+        )
+      )
+    case 'ArrayPattern':
+      return pattern.elements.flatMap((element) =>
+        element ? bindingNames(element) : []
+      )
+    case 'AssignmentPattern':
+      return bindingNames(pattern.left)
+    case 'RestElement':
+      return bindingNames(pattern.argument)
+    default:
+      return []
+  }
+}
+
 function declaredNames(statement: AnyNode): string[] {
   if (statement.type === 'VariableDeclaration') {
     return statement.declarations.flatMap((declarator) =>
-      declarator.id.type === 'Identifier' ? [declarator.id.name] : []
+      bindingNames(declarator.id)
     )
   }
   if (
@@ -284,6 +324,7 @@ function parentVerdict(
   const { parent } = node
   if (!parent || isFunctionBody(parent, node)) return false
   if (parent.type === 'Program') return isExportedTopLevel(node, exports)
+  if (CALL_TYPES.has(parent.type)) return false
   return undefined
 }
 

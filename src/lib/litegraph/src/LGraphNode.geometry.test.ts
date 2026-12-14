@@ -7,6 +7,7 @@ import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { bindMountedNodeSize } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { LayoutSource } from '@/renderer/core/layout/types'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 
 describe('layout geometry projection', () => {
   beforeEach(() => {
@@ -333,4 +334,28 @@ test('an onBounding hook that reads boundingRect sees the fresh measurement', ()
     100,
     50 + LiteGraph.NODE_TITLE_HEIGHT + 20
   ])
+})
+
+describe('configuring geometry from a saved node', () => {
+  beforeEach(() => {
+    layoutStore.resetForTests()
+  })
+
+  test('keeps the current coordinate that a short saved point leaves out', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('test')
+    graph.add(node)
+    node.pos = [10, 20]
+    node.size = [300, 120]
+    const saved: ISerialisedNode = JSON.parse(
+      JSON.stringify({ id: node.id, type: 'test', pos: [40], size: [500] })
+    )
+
+    node.configure(saved)
+
+    expect({ pos: [...node.pos], size: [...node.size] }).toEqual({
+      pos: [40, 20],
+      size: [500, 120]
+    })
+  })
 })

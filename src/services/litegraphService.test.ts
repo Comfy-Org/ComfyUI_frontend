@@ -6,7 +6,9 @@ vi.mock(import('@/scripts/app'))
 import { i18n, mergeCustomNodesI18n } from '@/i18n'
 import type {
   ExportedSubgraphInstance,
-  IContextMenuValue
+  IContextMenuValue,
+  ISerialisedGraph,
+  ISerialisedNode
 } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphNode,
@@ -998,6 +1000,113 @@ describe('automatic value control opt-out for custom nodes', () => {
       ['seed', 12345],
       ['steps', 30]
     ])
+  })
+})
+
+describe('configuring a generated node from a saved payload', () => {
+  const nodeName = 'TestConfigurePayloadOwnership'
+
+  beforeEach(async () => {
+    await useLitegraphService().registerNodeDef(
+      nodeName,
+      createNodeDefV1({
+        name: nodeName,
+        input: {
+          required: {
+            image: ['IMAGE', {}],
+            steps: ['INT', { default: 20 }]
+          }
+        }
+      })
+    )
+  })
+
+  function savedNode(): ISerialisedNode {
+    return {
+      id: 7,
+      type: nodeName,
+      pos: [40, 60],
+      size: [300, 120],
+      flags: {},
+      order: 0,
+      mode: 0,
+      inputs: [],
+      outputs: [],
+      properties: {},
+      widgets_values: [33]
+    }
+  }
+
+  function savedGraph(id: string): ISerialisedGraph {
+    return {
+      id,
+      revision: 0,
+      last_node_id: 7,
+      last_link_id: 0,
+      nodes: [savedNode()],
+      links: [],
+      groups: [],
+      config: {},
+      extra: {},
+      version: 0.4
+    }
+  }
+
+  it('leaves the caller payload untouched when a graph loads it', () => {
+    const saved = savedGraph('00000000-0000-4000-8000-0000000000c7')
+    const before = structuredClone(saved)
+
+    const graph = createTestRootGraph()
+    graph.configure(saved)
+
+    expect({
+      steps: graph.nodes[0].widgets?.find((w) => w.name === 'steps')?.value,
+      saved
+    }).toEqual({ steps: 33, saved: before })
+  })
+
+  it('leaves a caller graph payload untouched when it loads during another graph load', () => {
+    const held = savedGraph('00000000-0000-4000-8000-0000000000c8')
+    const before = structuredClone(held)
+    const outer = createTestRootGraph()
+    const inner = createTestRootGraph()
+    outer.onConfigure = () => inner.configure(held)
+
+    outer.configure(savedGraph('00000000-0000-4000-8000-0000000000c9'))
+    inner.nodes[0].widgets_values?.splice(0, 1, 99)
+
+    expect({
+      steps: inner.nodes[0].widgets?.find((w) => w.name === 'steps')?.value,
+      held
+    }).toEqual({ steps: 33, held: before })
+  })
+
+  it('keeps the position of a widget input the saved node leaves out', () => {
+    const node = LiteGraph.createNode(nodeName)
+    assert.exists(node)
+    const steps = node.inputs.find((input) => input.name === 'steps')
+    assert.exists(steps)
+    steps.pos = [20, 60]
+
+    node.configure(savedNode())
+
+    expect(node.inputs.find((input) => input.name === 'steps')?.pos).toEqual([
+      20, 60
+    ])
+  })
+
+  it('leaves the caller payload untouched when a node configures from it', () => {
+    const saved = savedNode()
+    const before = structuredClone(saved)
+
+    const node = LiteGraph.createNode(nodeName)
+    assert.exists(node)
+    node.configure(saved)
+
+    expect({
+      steps: node.widgets?.find((w) => w.name === 'steps')?.value,
+      saved
+    }).toEqual({ steps: 33, saved: before })
   })
 })
 

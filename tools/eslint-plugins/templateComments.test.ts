@@ -50,11 +50,12 @@ ruleTester.run(
 <template>
   <!-- Header -->
   <div :class="/* a note */ cls" />
+  <div :class="/* @vue-ignore */ cls" />
   <!-- eslint-disable-next-line vue/no-v-html -- trusted markup -->
   <div v-html="html" />
 </template>
 `,
-        errors: Array.from({ length: 4 }, () => ({ messageId: 'template' }))
+        errors: Array.from({ length: 5 }, () => ({ messageId: 'template' }))
       }
     ]
   }

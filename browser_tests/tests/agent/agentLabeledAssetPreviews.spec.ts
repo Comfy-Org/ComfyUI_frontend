@@ -26,6 +26,7 @@ import {
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 
 async function bootLabeledAssetsThread(
   page: Page,
@@ -67,7 +68,7 @@ async function bootLabeledAssetsThread(
       await bootPage.addInitScript(
         ({ key, id }) => localStorage.setItem(key, id),
         {
-          key: StorageKeys.agentThread('personal'),
+          key: StorageKeys.agentThread(agentStorageScope()),
           id: LABELED_ASSETS_THREAD_ID
         }
       )

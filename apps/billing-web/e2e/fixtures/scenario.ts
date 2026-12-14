@@ -145,6 +145,7 @@ export function challengeRequiredOperation(
     status: 'pending',
     started_at: new Date().toISOString(),
     authentication_state: 'requires_action',
+    cancelable: true,
     payment_intent_client_secret: clientSecret
   }
 }

@@ -291,4 +291,28 @@ test.describe('Assets sidebar - attribute filters', { tag: '@cloud' }, () => {
     await expect(tab.getAssetCardByName(videoCardName)).toBeVisible()
     await expect(tab.getAssetCardByName(audioCardName)).toBeVisible()
   })
+
+  test('Unchecking the active filter restores the 3D preview card', async ({
+    comfyPage
+  }) => {
+    test.fail(
+      true,
+      'https://github.com/Comfy-Org/ComfyUI_frontend/issues/11635: the 3D preview card stays unmounted after its filter is cleared'
+    )
+    test.slow()
+
+    const tab = comfyPage.menu.assetsTab
+    await tab.open()
+    await tab.waitForAssets()
+
+    await tab.openFilterMenu()
+    await tab.toggleMediaTypeFilter('image')
+    await expect(tab.assetCards).toHaveCount(1)
+
+    await tab.toggleMediaTypeFilter('image')
+
+    const threeDCard = tab.getAssetCardByName(threeDCardName)
+    await expect(threeDCard).toBeVisible({ timeout: 10_000 })
+    await expect(threeDCard.getByText('3D Model')).toHaveCount(1)
+  })
 })

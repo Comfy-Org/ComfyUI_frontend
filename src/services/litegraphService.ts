@@ -33,6 +33,7 @@ import {
   RenderShape,
   SubgraphNode,
   createBounds,
+  inputAsSerialisable,
   outputAsSerialisable
 } from '@/lib/litegraph/src/litegraph'
 import type {
@@ -112,6 +113,7 @@ import {
   nodeDefinition
 } from '@/lib/litegraph/src/nodeConstruction'
 import type { NodeConstructionCapability } from '@/lib/litegraph/src/nodeConstruction'
+import { overridePayload } from '@/lib/litegraph/src/ownedPayload'
 
 type GeneratedSubgraphNode = typeof LGraphNode & {
   new (input: SubgraphConstructionInput): SubgraphNode
@@ -144,6 +146,58 @@ const missingSubgraphTargetReports = new WeakMap<LGraph, Set<string>>()
 const MAX_MISSING_SUBGRAPH_TARGET_REPORTS_PER_GRAPH = 25
 const subgraphConstructionContexts: SubgraphConstructionContext[] = []
 const latestNodeRegistrations = new Map<string, symbol>()
+
+const RESERVED_SLOT_KEYS = ['name', 'type', 'shape', 'localized_name']
+
+function withDefinedSlots(
+  node: LGraphNode,
+  data: ISerialisedNode,
+  inputDefs: Record<string, InputSpec>
+): ISerialisedNode {
+  const inputByName = new Map<string, ISerialisableNodeInput>(
+    data.inputs?.map((input) => [input.name, input]) ?? []
+  )
+  const definedInputNames = new Set(node.inputs.map((input) => input.name))
+  const definedInputs = node.inputs.map(
+    (input, index): ISerialisableNodeInput => {
+      const inputData = inputByName.get(input.name)
+      return inputData
+        ? {
+            ...inputData,
+            ...pick(input, RESERVED_SLOT_KEYS),
+            ...('widget' in input && {
+              widget: input.widget && { name: input.widget.name }
+            })
+          }
+        : {
+            ...inputAsSerialisable(input, node, index),
+            ...(input.pos && { pos: [input.pos[0], input.pos[1]] }),
+            link: null
+          }
+    }
+  )
+  const extraInputs =
+    data.inputs?.filter((input) => !definedInputNames.has(input.name)) ?? []
+
+  const outputs = zip(node.outputs, data.outputs ?? []).map(
+    ([output, outputData], index) => {
+      if (!output) return outputData as ISerialisableNodeOutput
+      return outputData
+        ? { ...outputData, ...pick(output, RESERVED_SLOT_KEYS) }
+        : outputAsSerialisable(output, node, index)
+    }
+  )
+
+  return overridePayload(data, {
+    inputs: [...definedInputs, ...extraInputs],
+    outputs,
+    widgets_values: migrateWidgetsValues(
+      inputDefs,
+      node.widgets ?? [],
+      data.widgets_values ?? []
+    )
+  })
+}
 
 function shouldReportMissingSubgraphTarget(
   rootGraph: LGraph,
@@ -654,48 +708,13 @@ export const useLitegraphService = () => {
       }
 
       override configure(data: ISerialisedNode): void {
-        const RESERVED_KEYS = ['name', 'type', 'shape', 'localized_name']
-
-        const inputByName = new Map<string, ISerialisableNodeInput>(
-          data.inputs?.map((input) => [input.name, input]) ?? []
+        super.configure(
+          withDefinedSlots(
+            this,
+            data,
+            subgraphNodeRegistration(this.subgraph).nodeDef.inputs
+          )
         )
-        const definedInputNames = new Set(
-          this.inputs.map((input) => input.name)
-        )
-        const definedInputs = this.inputs.map((input) => {
-          const inputData = inputByName.get(input.name)
-          return inputData
-            ? {
-                ...inputData,
-                ...pick(input, RESERVED_KEYS.concat('widget'))
-              }
-            : input
-        })
-        const extraInputs = data.inputs?.filter(
-          (input) => !definedInputNames.has(input.name)
-        )
-        data.inputs = [...definedInputs, ...(extraInputs ?? [])]
-
-        data.outputs = zip(this.outputs, data.outputs ?? []).map(
-          ([output, outputData], index) => {
-            if (!output) return outputData as ISerialisableNodeOutput
-
-            return outputData
-              ? {
-                  ...outputData,
-                  ...pick(output, RESERVED_KEYS)
-                }
-              : outputAsSerialisable(output, this, index)
-          }
-        )
-
-        data.widgets_values = migrateWidgetsValues(
-          subgraphNodeRegistration(this.subgraph).nodeDef.inputs,
-          this.widgets,
-          data.widgets_values ?? []
-        )
-
-        super.configure(data)
       }
     }
 
@@ -748,48 +767,7 @@ export const useLitegraphService = () => {
        * and 'localized_name' information from the original node definition.
        */
       override configure(data: ISerialisedNode): void {
-        const RESERVED_KEYS = ['name', 'type', 'shape', 'localized_name']
-
-        const inputByName = new Map<string, ISerialisableNodeInput>(
-          data.inputs?.map((input) => [input.name, input]) ?? []
-        )
-        const definedInputNames = new Set(
-          this.inputs.map((input) => input.name)
-        )
-        const definedInputs = this.inputs.map((input) => {
-          const inputData = inputByName.get(input.name)
-          return inputData
-            ? {
-                ...inputData,
-                ...pick(input, RESERVED_KEYS.concat('widget'))
-              }
-            : input
-        })
-        const extraInputs = data.inputs?.filter(
-          (input) => !definedInputNames.has(input.name)
-        )
-        data.inputs = [...definedInputs, ...(extraInputs ?? [])]
-
-        data.outputs = zip(this.outputs, data.outputs ?? []).map(
-          ([output, outputData], index) => {
-            if (!output) return outputData as ISerialisableNodeOutput
-
-            return outputData
-              ? {
-                  ...outputData,
-                  ...pick(output, RESERVED_KEYS)
-                }
-              : outputAsSerialisable(output, this, index)
-          }
-        )
-
-        data.widgets_values = migrateWidgetsValues(
-          ComfyNode.nodeData.inputs,
-          this.widgets ?? [],
-          data.widgets_values ?? []
-        )
-
-        super.configure(data)
+        super.configure(withDefinedSlots(this, data, ComfyNode.nodeData.inputs))
       }
     }
 

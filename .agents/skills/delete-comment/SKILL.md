@@ -121,7 +121,7 @@ each comment that needs one.
 
 ```sh
 pnpm exec tsx scripts/comment-purge.ts delete <path>...
-git diff --name-only -- <path>... | xargs pnpm exec oxfmt --write
+git diff --name-only -- <path>... | xargs -r pnpm exec oxfmt --write
 pnpm exec oxlint --prune-suppressions
 ```
 

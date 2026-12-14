@@ -2,6 +2,7 @@ import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+import type { PropType } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
@@ -30,24 +31,32 @@ type MockResultItem = AugmentedResultItem & {
 }
 
 describe('MediaLightbox', () => {
+  const resultProp = {
+    result: { type: Object as PropType<AugmentedResultItem>, required: true }
+  } as const
+
   const mockComfyImage = {
     name: 'ComfyImage',
     template: '<div class="mock-comfy-image" data-testid="comfy-image"></div>',
-    props: ['src', 'contain', 'alt']
+    props: {
+      src: { type: String, required: true },
+      contain: { type: Boolean, default: false },
+      alt: { type: String, default: '' }
+    }
   }
 
   const mockResultVideo = {
     name: 'ResultVideo',
     template:
       '<div class="mock-result-video" data-testid="result-video"></div>',
-    props: ['result']
+    props: resultProp
   }
 
   const mockResultAudio = {
     name: 'ResultAudio',
     template:
       '<div class="mock-result-audio" data-testid="result-audio"></div>',
-    props: ['result']
+    props: resultProp
   }
 
   const mockGalleryItems: MockResultItem[] = [
@@ -215,6 +224,93 @@ describe('MediaLightbox', () => {
     await user.click(screen.getByLabelText('Close'))
 
     expect(screen.queryByText('Text failed to load')).not.toBeInTheDocument()
+  })
+
+  describe('media routing', () => {
+    const viewerStubs = {
+      ComfyImage: mockComfyImage,
+      ResultVideo: mockResultVideo,
+      ResultAudio: mockResultAudio,
+      ResultText: {
+        name: 'ResultText',
+        template:
+          '<div class="mock-result-text" data-testid="result-text"></div>',
+        props: resultProp
+      }
+    }
+    const viewerTestIds = [
+      'comfy-image',
+      'result-video',
+      'result-audio',
+      'result-text'
+    ]
+
+    it.for([
+      {
+        filename: 'output.png',
+        mediaType: 'images',
+        expectedTestId: 'comfy-image'
+      },
+      {
+        filename: 'output.mp4',
+        mediaType: 'video',
+        expectedTestId: 'result-video'
+      },
+      {
+        filename: 'output.mp3',
+        mediaType: 'audio',
+        expectedTestId: 'result-audio'
+      },
+      {
+        filename: 'output.txt',
+        mediaType: 'text',
+        expectedTestId: 'result-text'
+      }
+    ])(
+      'routes $mediaType assets to their dedicated viewer only',
+      async ({ filename, mediaType, expectedTestId }) => {
+        renderGallery(
+          {
+            allGalleryItems: [{ ...mockGalleryItems[0], filename, mediaType }]
+          },
+          viewerStubs
+        )
+        await nextTick()
+
+        expect(
+          viewerTestIds.filter((testId) => screen.queryByTestId(testId))
+        ).toEqual([expectedTestId])
+      }
+    )
+
+    it('unmounts the active media and restores focus to the opener when closed', async () => {
+      const opener = document.createElement('button')
+      document.body.appendChild(opener)
+      opener.focus()
+      const { user } = renderGallery(
+        {
+          allGalleryItems: [
+            {
+              ...mockGalleryItems[0],
+              filename: 'output.mp4',
+              mediaType: 'video'
+            }
+          ]
+        },
+        viewerStubs
+      )
+      await nextTick()
+
+      expect(screen.getByRole('dialog')).toHaveFocus()
+      expect(screen.getByTestId('result-video')).toBeInTheDocument()
+
+      await user.click(screen.getByLabelText('Close'))
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('result-video')).not.toBeInTheDocument()
+      expect(opener).toHaveFocus()
+      opener.remove()
+    })
   })
 
   /* oxlint-disable testing-library/prefer-user-event -- keyDown on dialog element for navigation, not text input */

@@ -67,7 +67,8 @@ vi.mock(
   import('@/platform/workflow/templates/composables/useTemplateUrlLoader'),
   () => ({
     useTemplateUrlLoader: () => ({
-      loadTemplateFromUrl: vi.fn()
+      loadTemplateFromUrl: vi.fn(),
+      clearTemplateUrlIntent: vi.fn()
     })
   })
 )
@@ -511,6 +512,26 @@ describe('useWorkflowPersistenceV2', () => {
       expect(
         localStorage.getItem('Comfy.Workflow.Draft.v2:user-a:personal:abc')
       ).toBe('{}')
+    })
+
+    it('drops unread V1 drafts off cloud after the new-user check', async () => {
+      const newUserService = useNewUserService()
+      newUserService.reset()
+      localStorage.setItem('Comfy.Workflow.Drafts', '{}')
+      localStorage.setItem('Comfy.Workflow.Draft.v2:personal:abc', '{}')
+
+      mountWorkflowPersistence()
+      await nextTick()
+
+      expect(localStorage.getItem('Comfy.Workflow.Drafts')).toBe('{}')
+
+      await newUserService.initializeIfNewUser()
+      await nextTick()
+
+      expect(localStorage.getItem('Comfy.Workflow.Drafts')).toBe(null)
+      expect(localStorage.getItem('Comfy.Workflow.Draft.v2:personal:abc')).toBe(
+        '{}'
+      )
     })
 
     it('waits for workflow metadata before restoring tab pointers', async () => {
