@@ -4,6 +4,7 @@ import { expect } from '@playwright/test'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { NodeReplacementResponse } from '@/platform/workflowErrors/nodeReplacement/types'
+import { installNodeClassWidget } from '@e2e/../tools/devtools/web/nodeClassWidget'
 
 export async function setupNodeReplacement(
   comfyPage: ComfyPage,
@@ -79,16 +80,14 @@ export function getDeprecatedNodesGroup(page: Page): Locator {
 
 const NODE_CLASS_WIDGET_TEST_ID = 'node-class-widget'
 
-export function nodeClassWidgetStorage(options: {
-  classes: string[]
-  outputsHiddenOn?: string
-}): Record<string, string> {
-  return {
-    'Comfy.DevTools.NodeClassWidget': JSON.stringify({
-      ...options,
-      testId: NODE_CLASS_WIDGET_TEST_ID
-    })
-  }
+export async function registerNodeClassWidget(
+  comfyPage: ComfyPage,
+  options: { classes: string[]; outputsHiddenOn: string }
+): Promise<void> {
+  await comfyPage.page.evaluate(installNodeClassWidget, {
+    ...options,
+    testId: NODE_CLASS_WIDGET_TEST_ID
+  })
 }
 
 export function getNodeClassWidget(vueNode: Locator): Locator {

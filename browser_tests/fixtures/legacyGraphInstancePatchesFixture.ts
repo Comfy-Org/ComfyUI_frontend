@@ -1,5 +1,7 @@
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
-import { routeDevToolsExtension } from '@e2e/fixtures/utils/routeDevToolsExtension'
 
 export const test = comfyPageFixture.extend<{ legacyGraphPatches: void }>({
   initialLocalStorage: {
@@ -10,7 +12,31 @@ export const test = comfyPageFixture.extend<{ legacyGraphPatches: void }>({
   },
   legacyGraphPatches: [
     async ({ page }, use) => {
-      await routeDevToolsExtension(page, 'legacyCompatibility.js')
+      await page.route('**/scripts/app.js', (route) =>
+        route.fulfill({
+          body: "export const app = window.comfyAPI?.app?.app ?? (await import('/src/scripts/appRegistry.ts')).useApp()",
+          contentType: 'text/javascript'
+        })
+      )
+      await page.route(
+        '**/extensions/ComfyUI_devtools/legacyCompatibility.js*',
+        async (route) =>
+          route.fulfill({
+            body: await readFile(
+              resolve(
+                import.meta.dirname,
+                '../../tools/devtools/web/legacyCompatibility.js'
+              ),
+              'utf8'
+            ),
+            contentType: 'text/javascript'
+          })
+      )
+      await page.route('**/api/extensions', (route) =>
+        route.fulfill({
+          json: ['/extensions/ComfyUI_devtools/legacyCompatibility.js']
+        })
+      )
       await use()
     },
     { auto: true }

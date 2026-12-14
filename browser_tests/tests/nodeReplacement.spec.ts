@@ -16,12 +16,11 @@ import {
   getDeprecatedNodesGroup,
   getNodeClassWidget,
   getSwapNodesGroup,
-  nodeClassWidgetStorage,
+  registerNodeClassWidget,
   setupNodeReplacement
 } from '@e2e/fixtures/helpers/NodeReplacementHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { getInputNames } from '@e2e/fixtures/utils/nodeInputLinks'
-import { routeDevToolsExtension } from '@e2e/fixtures/utils/routeDevToolsExtension'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
@@ -308,16 +307,12 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
     'Deprecated node replacement (vue nodes)',
     { tag: '@vue-nodes' },
     () => {
-      test.use({
-        initialLocalStorage: nodeClassWidgetStorage({
+      test.beforeEach(async ({ comfyPage }) => {
+        await setupNodeReplacement(comfyPage, mockDeprecatedNodeReplacements)
+        await registerNodeClassWidget(comfyPage, {
           classes: ['ImageBatch', 'BatchImagesNode'],
           outputsHiddenOn: 'ImageBatch'
         })
-      })
-
-      test.beforeEach(async ({ comfyPage }) => {
-        await routeDevToolsExtension(comfyPage.page, 'nodeClassWidget.js')
-        await setupNodeReplacement(comfyPage, mockDeprecatedNodeReplacements)
         await comfyPage.workflow.loadWorkflow('nodes/deprecated_image_batch')
       })
 
