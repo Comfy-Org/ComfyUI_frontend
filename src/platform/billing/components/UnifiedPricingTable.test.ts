@@ -1262,6 +1262,38 @@ describe('UnifiedPricingTable past-due notice', () => {
   )
 
   it.for([
+    { catalog: 'the plan catalog is empty', plans: () => [] },
+    {
+      catalog: 'every personal plan is refused',
+      plans: () =>
+        (['STANDARD', 'CREATOR', 'PRO'] as const).map((tier) =>
+          apiPlan(tier, 'ANNUAL', 19_200, 504_000, {
+            action: 'none',
+            denied_reason: 'billing_operation_in_progress'
+          })
+        )
+    }
+  ])(
+    'keeps the Update payment notice for an owner with a served invoice when $catalog',
+    async ({ plans }) => {
+      const user = userEvent.setup()
+      serveRenewalInvoice()
+      useBillingCapabilities().paymentRecoveryAvailable =
+        paymentRecoveryAvailableFact(true)
+      mockApiPlans.value = plans()
+
+      renderComponent()
+
+      const notice = await screen.findByTestId('pricing-past-due-notice')
+      expect(notice.textContent).toContain(OWNER_COPY)
+      await user.click(screen.getByRole('button', { name: 'Update payment' }))
+
+      expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
+      expect(useDialogService().showLayoutDialog).not.toHaveBeenCalled()
+    }
+  )
+
+  it.for([
     {
       audience: 'owner without a served invoice',
       available: true,

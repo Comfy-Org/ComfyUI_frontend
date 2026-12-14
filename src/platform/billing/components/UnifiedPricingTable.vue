@@ -707,12 +707,20 @@ const { subscriptionPaymentRecovery, recoveryPlanTier } = signupPayment
 const showSignupPaymentNotice = computed(
   () => isCloud && subscriptionPaymentRecovery.value !== null
 )
+const plansSettled = ref(false)
+const noPersonalPlanToChoose = computed(
+  () =>
+    plansSettled.value &&
+    planMode.value === 'personal' &&
+    tiers.every((tier) => isButtonDisabled(tier))
+)
 const plansAskForInvoice = computed(
   () =>
     isCloud &&
     isOwnerNotice.value &&
     payInvoiceAmount.value !== null &&
-    !showSignupPaymentNotice.value
+    !showSignupPaymentNotice.value &&
+    !noPersonalPlanToChoose.value
 )
 const showPastDueNotice = computed(
   () =>
@@ -891,7 +899,9 @@ const isTeamPlanChange = computed(
 )
 
 onMounted(() => {
-  void fetchPlans()
+  void fetchPlans().finally(() => {
+    plansSettled.value = true
+  })
 })
 
 function getApiPlanForTier(
