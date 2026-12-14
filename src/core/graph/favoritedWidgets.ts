@@ -26,7 +26,6 @@ interface FavoritedWidget {
 
 type RankedFavorite = readonly [WidgetId, { readonly rank: number }]
 
-/** The `graph.extra.favoritedWidgets` shape that frontends before widget favorite components read. */
 interface LegacyFavoritedWidgets {
   favorites: FavoritedWidget[]
 }
