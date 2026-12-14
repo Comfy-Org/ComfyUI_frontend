@@ -14,6 +14,8 @@ import type {
   Subgraph
 } from '@comfyorg/graph-model/entityRegistry'
 import { serialisableLinkType } from '@/lib/litegraph/src/LLink'
+import { legacyFavoritedWidgets } from '@/core/graph/favoritedWidgets'
+import { useWidgetFavoriteStore } from '@/stores/widgetFavoriteStore'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
@@ -205,6 +207,20 @@ function writeViewport(extra: LGraphExtra, graph: LGraph): LGraphExtra {
   return ds ? { ...extra, ds } : omit(extra, ['ds'])
 }
 
+function writeLegacyFavoritedWidgets(
+  extra: LGraphExtra,
+  graph: LGraph
+): LGraphExtra {
+  if (!graph.isRootGraph) return extra
+  const favoritedWidgets = legacyFavoritedWidgets(
+    graph,
+    useWidgetFavoriteStore().entries(graph.id)
+  )
+  return favoritedWidgets
+    ? { ...extra, favoritedWidgets }
+    : omit(extra, ['favoritedWidgets'])
+}
+
 function writeLinkExtensions(
   extra: LGraphExtra,
   links: LLink[],
@@ -253,7 +269,10 @@ export function serializeGraphDocument(
   const nodes = serialiseStoredNodes(graph, options?.sortNodes ?? false)
   const groups = serialiseStoredGroups(graph)
   const topology = serialiseOwnedTopology(graph)
-  const extra = writeViewport({ ...graph.extra }, graph)
+  const extra = writeLegacyFavoritedWidgets(
+    writeViewport({ ...graph.extra }, graph),
+    graph
+  )
 
   const data: SerialisedGraphDocument = {
     id,

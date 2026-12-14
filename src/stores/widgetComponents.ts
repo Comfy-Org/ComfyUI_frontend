@@ -1,8 +1,10 @@
+import { useWidgetFavoriteStore } from './widgetFavoriteStore'
 import { useOutputNameStore } from './outputNameStore'
 import { useWidgetFolderLockStore } from './widgetFolderLockStore'
 import { useWidgetHeightStore } from './widgetHeightStore'
 
 export const widgetComponentStores = [
+  useWidgetFavoriteStore,
   useWidgetFolderLockStore,
   useWidgetHeightStore
 ]

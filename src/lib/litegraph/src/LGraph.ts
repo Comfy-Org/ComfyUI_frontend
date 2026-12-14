@@ -15,6 +15,7 @@ import type {
   SerialisedGraphDocument,
   SerialisedSubgraphDocument
 } from '@/core/graph/serialization/graphSerializer'
+import { adoptSavedFavoritedWidgets } from '@/core/graph/favoritedWidgets'
 import { adoptPromotedWidgetValue } from '@/core/graph/subgraph/adoptPromotedWidgetValue'
 import {
   adoptLegacyGetters,
@@ -515,6 +516,7 @@ function finalizeConfiguredGraph(
     for (const subgraph of graph._subgraphs.values())
       sortWidgetlessInputsFirst(subgraph)
     adoptLegacyGetters(graph)
+    adoptSavedFavoritedWidgets(graph)
   }
 
   graph.onConfigure?.(extensionConfigureView(graph, data))
