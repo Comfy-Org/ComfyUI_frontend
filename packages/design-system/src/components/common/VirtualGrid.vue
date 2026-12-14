@@ -64,7 +64,7 @@ const {
   maxItemWidth?: number
   onLoadMore?: () => unknown
   canLoadMore?: boolean
-  /** Item kept scrolled into view until the user scrolls or interacts; -1 for none. */
+  /** Index of the item kept in view until the user scrolls, re-armed when it changes; -1 for none. */
   revealIndex?: number
 }>()
 
@@ -75,6 +75,21 @@ const rowTop = ref(0)
 const rowPitch = computed(() => itemHeight.value + rowGap.value)
 const container = ref<HTMLElement | null>(null)
 const grid = ref<HTMLElement | null>(null)
+
+let revealedScrollTop = 0
+let hasUserScrolled = false
+function isHoldingReveal(): boolean {
+  return revealIndex >= 0 && !hasUserScrolled
+}
+useEventListener(
+  container,
+  'scroll',
+  () => {
+    if (container.value?.scrollTop !== revealedScrollTop) hasUserScrolled = true
+  },
+  { passive: true }
+)
+
 const { width, height } = useElementSize(container)
 const { y: scrollY } = useScroll(container, {
   eventListenerOptions: { passive: true }
@@ -166,19 +181,6 @@ function updateItemSize(): void {
   }
 }
 
-let hasUserScrolled = false
-function isHoldingReveal(): boolean {
-  return revealIndex >= 0 && !hasUserScrolled
-}
-useEventListener(
-  container,
-  ['wheel', 'pointerdown', 'touchstart', 'keydown'],
-  () => {
-    hasUserScrolled = true
-  },
-  { passive: true }
-)
-
 function revealedItemBounds(el: HTMLElement): { top: number; height: number } {
   const rendered = grid.value?.children[revealIndex - state.value.start]
   if (revealIndex >= state.value.start && rendered) {
@@ -199,8 +201,17 @@ function revealItem(): void {
     scrollTop: el.scrollTop,
     viewHeight: el.clientHeight
   })
+  revealedScrollTop = el.scrollTop
 }
 watch(state, revealItem, { flush: 'post' })
+watch(
+  () => revealIndex,
+  () => {
+    hasUserScrolled = false
+    revealItem()
+  },
+  { flush: 'post' }
+)
 useResizeObserver(grid, revealItem)
 let pointer: { clientX: number; clientY: number } | undefined
 useEventListener(

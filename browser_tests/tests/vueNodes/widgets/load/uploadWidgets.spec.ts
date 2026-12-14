@@ -469,8 +469,22 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
         exact: true
       })
 
-      await test.step('Open the image picker', async () => {
+      await test.step('Open the image picker before its thumbnails load', async () => {
+        let releaseThumbnails!: () => void
+        const thumbnailsHeld = new Promise<void>((resolve) => {
+          releaseThumbnails = resolve
+        })
+        await comfyPage.page.route('**/api/view?*', async (route) => {
+          await thumbnailsHeld
+          await route.fallback()
+        })
         await dropdown.open()
+        await expect(selectedImage).toBeInViewport({ ratio: 1 })
+        releaseThumbnails()
+        await expect(
+          dropdown.menu.getByText('24 x 24').first(),
+          'Loaded thumbnails add a dimensions line to every tile'
+        ).toBeVisible()
         await expect(selectedImage).toBeInViewport({ ratio: 1 })
       })
 
@@ -488,6 +502,15 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
       await test.step('Open it again', async () => {
         await dropdown.open()
         await expect(selectedImage).toBeInViewport({ ratio: 1 })
+      })
+
+      await test.step('Scroll a little, then search', async () => {
+        await selectedImage.hover()
+        await comfyPage.page.mouse.wheel(0, -200)
+        await dropdown.menu.getByRole('textbox').fill('scroll-reveal')
+        await expect(
+          dropdown.menu.getByRole('img', { name: /^scroll-reveal-/ }).first()
+        ).toBeInViewport({ ratio: 1 })
       })
     })
 
