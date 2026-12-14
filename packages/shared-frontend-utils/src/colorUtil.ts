@@ -1,26 +1,23 @@
-export type ColorFormat = 'hex' | 'rgb' | 'hsb'
+export type ColorFormat = 'hex' | 'rgb' | 'hsv' | 'hsb'
 import { memoize } from 'es-toolkit/compat'
 
 type RGB = { r: number; g: number; b: number }
-interface HSB {
+interface LegacyHSB {
   h: number
   s: number
   b: number
 }
-export interface HSVA {
-  h: number
-  s: number
-  v: number
-  a: number
-}
-type HSL = { h: number; s: number; l: number }
-type HSLA = { h: number; s: number; l: number; a: number }
-type ColorFormatInternal = 'hex' | 'rgb' | 'rgba' | 'hsl' | 'hsla'
 interface HSV {
   h: number
   s: number
   v: number
 }
+export interface HSVA extends HSV {
+  a: number
+}
+type HSL = { h: number; s: number; l: number }
+type HSLA = { h: number; s: number; l: number; a: number }
+type ColorFormatInternal = 'hex' | 'rgb' | 'rgba' | 'hsl' | 'hsla'
 
 export interface ColorAdjustOptions {
   lightness?: number
@@ -124,10 +121,10 @@ export function textOnColor(hex: string): string {
   return luminance(hexToRgb(hex)) > 140 ? '#000' : '#fff'
 }
 
-export function hsbToRgb({ h, s, b }: HSB): RGB {
+export function hsvToRgb({ h, s, v }: HSV): RGB {
   const hh = ((h % 360) + 360) % 360
   const ss = Math.max(0, Math.min(100, s)) / 100
-  const vv = Math.max(0, Math.min(100, b)) / 100
+  const vv = Math.max(0, Math.min(100, v)) / 100
 
   const c = vv * ss
   const x = c * (1 - Math.abs(((hh / 60) % 2) - 1))
@@ -251,10 +248,10 @@ const isHSLA = (color: unknown): color is HSLA => {
 }
 
 export function isColorFormat(v: unknown): v is ColorFormat {
-  return v === 'hex' || v === 'rgb' || v === 'hsb'
+  return v === 'hex' || v === 'rgb' || v === 'hsv' || v === 'hsb'
 }
 
-function isHSBObject(v: unknown): v is HSB {
+function isLegacyHSBObject(v: unknown): v is LegacyHSB {
   if (!v || typeof v !== 'object') return false
   const rec = v as Record<string, unknown>
   return (
@@ -298,19 +295,18 @@ export function toHexFromFormat(val: unknown, format: ColorFormat): string {
     return rgbToHex(rgb).toLowerCase()
   }
 
-  if (format === 'hsb') {
-    if (isHSBObject(val)) {
-      return rgbToHex(hsbToRgb(val)).toLowerCase()
+  if (format === 'hsv' || format === 'hsb') {
+    if (isLegacyHSBObject(val)) {
+      return rgbToHex(hsvToRgb({ h: val.h, s: val.s, v: val.b })).toLowerCase()
     }
     if (isHSVObject(val)) {
-      const { h, s, v } = val
-      return rgbToHex(hsbToRgb({ h, s, b: v })).toLowerCase()
+      return rgbToHex(hsvToRgb(val)).toLowerCase()
     }
     if (typeof val === 'string') {
       const nums = val.match(/\d+(?:\.\d+)?/g)?.map(Number) || []
       if (nums.length >= 3) {
         return rgbToHex(
-          hsbToRgb({ h: nums[0], s: nums[1], b: nums[2] })
+          hsvToRgb({ h: nums[0], s: nums[1], v: nums[2] })
         ).toLowerCase()
       }
     }
@@ -372,11 +368,7 @@ function parseToHSLA(color: string, format: ColorFormatInternal): HSLA | null {
   }
 }
 
-export function rgbToHsv({ r, g, b }: RGB): {
-  h: number
-  s: number
-  v: number
-} {
+export function rgbToHsv({ r, g, b }: RGB): HSV {
   r /= 255
   g /= 255
   b /= 255
@@ -428,7 +420,7 @@ export function hexToHsva(hex: string): HSVA {
 }
 
 export function hsvaToHex(hsva: HSVA): string {
-  const rgb = hsbToRgb({ h: hsva.h, s: hsva.s, b: hsva.v })
+  const rgb = hsvToRgb(hsva)
   const hex = rgbToHex(rgb)
   if (hsva.a >= 100) return hex.toLowerCase()
   const alphaHex = Math.round((hsva.a / 100) * 255)

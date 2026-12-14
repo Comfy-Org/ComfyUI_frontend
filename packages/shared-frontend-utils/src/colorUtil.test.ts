@@ -6,7 +6,7 @@ import {
   hexToHsva,
   hexToInt,
   hexToRgb,
-  hsbToRgb,
+  hsvToRgb,
   hsvaToHex,
   intToHex,
   isTransparent,
@@ -168,23 +168,23 @@ describe('colorUtil conversions', () => {
     })
   })
 
-  describe('hsbToRgb', () => {
-    it('converts HSB to primary RGB colors', () => {
-      expect(hsbToRgb({ h: 0, s: 100, b: 100 })).toEqual({ r: 255, g: 0, b: 0 })
-      expect(hsbToRgb({ h: 120, s: 100, b: 100 })).toEqual({
+  describe('hsvToRgb', () => {
+    it('converts HSV to primary RGB colors', () => {
+      expect(hsvToRgb({ h: 0, s: 100, v: 100 })).toEqual({ r: 255, g: 0, b: 0 })
+      expect(hsvToRgb({ h: 120, s: 100, v: 100 })).toEqual({
         r: 0,
         g: 255,
         b: 0
       })
-      expect(hsbToRgb({ h: 240, s: 100, b: 100 })).toEqual({
+      expect(hsvToRgb({ h: 240, s: 100, v: 100 })).toEqual({
         r: 0,
         g: 0,
         b: 255
       })
     })
 
-    it('handles non-100 brightness and clamps/normalizes input', () => {
-      const rgb = hsbToRgb({ h: 360, s: 150, b: 50 })
+    it('handles non-100 value and clamps/normalizes input', () => {
+      const rgb = hsvToRgb({ h: 360, s: 150, v: 50 })
       expect(rgbToHex(rgb)).toBe('#800000')
     })
   })
@@ -270,10 +270,9 @@ describe('colorUtil conversions', () => {
     })
   })
 
-  describe('hsbToRgb normalization', () => {
+  describe('hsvToRgb normalization', () => {
     it('normalizes negative hue', () => {
-      // h = -120 should map to h = 240 (blue) when s and b are both 100.
-      expect(hsbToRgb({ h: -120, s: 100, b: 100 })).toEqual({
+      expect(hsvToRgb({ h: -120, s: 100, v: 100 })).toEqual({
         r: 0,
         g: 0,
         b: 255
@@ -301,19 +300,22 @@ describe('colorUtil conversions', () => {
   })
 
   describe('toHexFromFormat', () => {
-    it('treats an HSV object (with v field) the same as an HSB object', () => {
-      const hsbObject = { h: 120, s: 100, b: 100 }
-      const hsvObject = { h: 120, s: 100, v: 100 }
-
-      expect(toHexFromFormat(hsvObject, 'hsb')).toBe(
-        toHexFromFormat(hsbObject, 'hsb')
-      )
-      expect(toHexFromFormat(hsvObject, 'hsb')).toBe('#00ff00')
+    it.for([
+      [{ h: 210, s: 50, v: 80 }, 'hsv'],
+      [{ h: 210, s: 50, v: 80 }, 'hsb'],
+      [{ h: 210, s: 50, b: 80 }, 'hsb'],
+      ['hsv(210, 50%, 80%)', 'hsv'],
+      ['hsb(210, 50%, 80%)', 'hsb']
+    ] as const)('converts %j with format %s', ([color, format]) => {
+      expect(toHexFromFormat(color, format)).toBe('#6699cc')
     })
 
-    it('returns #000000 for unparseable hsb input', () => {
-      expect(toHexFromFormat({ h: 0 }, 'hsb')).toBe('#000000')
-    })
+    it.for(['hsv', 'hsb'] as const)(
+      'returns #000000 for unparseable %s input',
+      (format) => {
+        expect(toHexFromFormat({ h: 0 }, format)).toBe('#000000')
+      }
+    )
 
     it('prefixes a bare 6-digit hex with #', () => {
       expect(toHexFromFormat('abcdef', 'hex')).toBe('#abcdef')

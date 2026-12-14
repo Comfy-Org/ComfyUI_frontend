@@ -99,6 +99,17 @@ describe('WidgetColorPicker Value Binding', () => {
   })
 
   describe('Edge Cases', () => {
+    it.for(['hsv', 'hsb'] as const)(
+      'renders a color using the %s widget format',
+      (format) => {
+        const value = `${format}(210, 50%, 80%)`
+        const widget = createColorWidget(value, { format })
+        renderComponent(widget, value)
+
+        expect(screen.getByTestId('color-picker-input')).toHaveValue('#6699cc')
+      }
+    )
+
     it('renders color picker with empty value', () => {
       const widget = createColorWidget('')
       renderComponent(widget, '')

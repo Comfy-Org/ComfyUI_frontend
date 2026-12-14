@@ -16,7 +16,7 @@
       type="alpha"
       :hue="hsva.h"
       :saturation="hsva.s"
-      :brightness="hsva.v"
+      :value="hsva.v"
       :aria-label="alphaLabel"
     />
     <div class="flex items-center gap-1">

@@ -8,7 +8,7 @@ import type {
 } from '@comfyorg/design-system/lib/color-picker/types'
 import {
   hexToHsva,
-  hsbToRgb,
+  hsvToRgb,
   hsvaToHex,
   rgbToHex
 } from '@comfyorg/shared-frontend-utils/colorUtil'
@@ -73,9 +73,7 @@ watch(
   { deep: true, flush: 'sync' }
 )
 
-const baseRgb = computed(() =>
-  hsbToRgb({ h: hsva.value.h, s: hsva.value.s, b: hsva.value.v })
-)
+const baseRgb = computed(() => hsvToRgb(hsva.value))
 
 const previewColor = computed(() => hsvaToHex(hsva.value))
 
