@@ -322,10 +322,6 @@ describe('useWorkflowService', () => {
       'downloads the image and warns when media was omitted with embedWorkflow=%s',
       async (embedWorkflow) => {
         vi.spyOn(useSettingStore(), 'get').mockReturnValue(false)
-        vi.mocked(app.graphToPrompt).mockResolvedValue({
-          workflow: zComfyWorkflow.parse(app.rootGraph.serialize()),
-          output: {}
-        })
         const image = await encodeRgbaAsPng({
           width: 1,
           height: 1,

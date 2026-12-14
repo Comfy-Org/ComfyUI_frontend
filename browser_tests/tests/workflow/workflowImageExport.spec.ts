@@ -190,29 +190,41 @@ test.describe(
 )
 
 test.describe(
-  'Workflow image export metadata',
+  'Workflow image export embedding',
   { tag: ['@vue-nodes', '@canvas'] },
   () => {
     test.use({ initialSettings: { 'Comfy.PromptFilename': false } })
 
-    for (const { embedWorkflow, hasWorkflow } of [
-      { embedWorkflow: undefined, hasWorkflow: true },
-      { embedWorkflow: false, hasWorkflow: false }
+    for (const { title, metadata, hasWorkflow } of [
+      {
+        title: 'embeds the workflow by default',
+        metadata: undefined,
+        hasWorkflow: true
+      },
+      {
+        title: 'leaves out the workflow when embedWorkflow is false',
+        metadata: { embedWorkflow: false },
+        hasWorkflow: false
+      }
     ]) {
-      test(`embedWorkflow=${embedWorkflow} ${hasWorkflow ? 'embeds' : 'leaves out'} the workflow`, async ({
-        comfyPage
-      }) => {
+      test(title, async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow('default')
 
         const downloading = comfyPage.page.waitForEvent('download')
-        await comfyPage.command.executeCommand('Comfy.ExportWorkflowImage', {
-          embedWorkflow
-        })
+        await comfyPage.command.executeCommand(
+          'Comfy.ExportWorkflowImage',
+          metadata
+        )
 
         const download = await downloading
         const png = new Uint8Array(await readFile(await download.path()))
-        const metadata = await getFromPngBuffer(png.buffer)
-        expect('workflow' in metadata).toBe(hasWorkflow)
+        expect(Buffer.from(png.subarray(1, 4)).toString()).toBe('PNG')
+        const chunks = await getFromPngBuffer(png.buffer)
+        expect(Object.keys(chunks)).toEqual(
+          hasWorkflow
+            ? expect.arrayContaining(['workflow'])
+            : expect.not.arrayContaining(['workflow'])
+        )
       })
     }
   }
