@@ -8106,7 +8106,13 @@ describe('ComfyApp', () => {
         Reflect.set(app, 'rootGraphInternal', graph)
         vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fast')
         vi.spyOn(api, 'init').mockResolvedValue()
+        const addEventListener = vi.spyOn(api, 'addEventListener')
         Reflect.apply(Reflect.get(app, 'addApiUpdateHandlers'), app, [])
+        const listeners = [...addEventListener.mock.calls]
+        onTestFinished(() => {
+          for (const [event, listener] of listeners)
+            api.removeEventListener(event, listener)
+        })
         showWorkflow()
         const runningWhenPreviewArrived: (string | number | null)[] = []
         const socket: EventTarget = api
@@ -8174,6 +8180,34 @@ describe('ComfyApp', () => {
         await nextTick()
 
         expect(seen).toEqual(['1', null])
+      })
+
+      it('shows a synchronous watcher only the nodes the frames show', () => {
+        showWorkflow()
+        const seen: (string | number | null)[] = []
+        const scope = effectScope()
+        onTestFinished(() => scope.stop())
+        scope.run(() =>
+          watch(
+            () => app.runningNodeId,
+            (nodeId) => seen.push(nodeId),
+            { flush: 'sync' }
+          )
+        )
+        progressState('job-1', shownGraphId, { '1': 'running' })
+        vi.advanceTimersToNextFrame()
+        progressState('job-1', shownGraphId, {
+          '1': 'finished',
+          '2': 'running'
+        })
+        progressState('job-1', shownGraphId, {
+          '1': 'finished',
+          '2': 'finished',
+          '3': 'running'
+        })
+        vi.advanceTimersToNextFrame()
+
+        expect(seen).toEqual(['1', '2', '3'])
       })
 
       it.for([

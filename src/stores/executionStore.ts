@@ -1,6 +1,6 @@
 import { createEventHook } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { computed, ref, shallowReactive, shallowRef, watch } from 'vue'
+import { computed, ref, shallowReactive, shallowRef, toRaw, watch } from 'vue'
 
 import { useAppMode } from '@/composables/useAppMode'
 import { isCloud } from '@/platform/distribution/types'
@@ -925,9 +925,11 @@ export const useExecutionStore = defineStore('execution', () => {
     new Map<JobId, ProgressStateWsMessage>()
   )
   const progressStateCoalescer = createRafCoalescer<null>(() => {
-    const updates = [...pendingProgressStatesByJob.values()]
-    pendingProgressStatesByJob.clear()
-    for (const detail of updates) applyProgressState(detail)
+    for (const [jobId, detail] of pendingProgressStatesByJob) {
+      applyProgressState(detail)
+      if (pendingProgressStatesByJob.get(jobId) === detail)
+        pendingProgressStatesByJob.delete(jobId)
+    }
   }, 'raf:progress_state')
 
   /** The executing node, counting a progress_state waiting for its frame. */
@@ -961,7 +963,7 @@ export const useExecutionStore = defineStore('execution', () => {
       if (runningStartOrderByJob.size <= MAX_RUNNING_START_ORDER_JOBS) break
       runningStartOrderByJob.delete(staleJobId)
     }
-    pendingProgressStatesByJob.delete(jobId)
+    toRaw(pendingProgressStatesByJob).delete(jobId)
     pendingProgressStatesByJob.set(jobId, e.detail)
     progressStateCoalescer.push(null)
   }
