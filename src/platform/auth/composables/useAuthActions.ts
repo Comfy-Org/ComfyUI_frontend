@@ -187,7 +187,10 @@ export const useAuthActions = () => {
       if (isCloud && !(await clearAllWorkspaceStorage())) {
         toast.warning(t('g.warning'), {
           description: t('auth.signOut.cleanupFailed'),
-          duration: 10000
+          action: {
+            label: t('auth.signOut.continueToSignIn'),
+            onClick: () => navigateToCloudSignIn(signInPath)
+          }
         })
         return false
       }

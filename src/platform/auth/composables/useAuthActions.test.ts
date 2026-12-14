@@ -188,22 +188,27 @@ describe('useAuthActions.logout', () => {
     expect(navigation).toHaveBeenCalledWith('/cloud/login')
   })
 
-  it('warns that local drafts remain when cloud logout cleanup fails', async () => {
+  it('keeps a cleanup warning and lets the signed-out user continue to the requested sign-in page', async () => {
     const navigation = vi
       .spyOn(window.location, 'href', 'set')
       .mockImplementation(() => {})
     mockClearAllWorkspaceStorage.mockResolvedValueOnce(false)
     const { logout } = useAuthActions()
 
-    const result = await logout()
+    const result = await logout({
+      signInPath: '/cloud/login?switchAccount=true'
+    })
 
     expect(result).toBe(false)
     expect(useToast().success).not.toHaveBeenCalled()
-    expect(useToast().warning).toHaveBeenCalledWith('g.warning', {
-      description: 'auth.signOut.cleanupFailed',
-      duration: 10000
-    })
+    const warning = vi.mocked(useToast().warning).mock.calls.at(-1)?.[1]
+    expect(warning?.description).toBe('auth.signOut.cleanupFailed')
     expect(navigation).not.toHaveBeenCalled()
+    expect(warning?.action?.label).toBe('auth.signOut.continueToSignIn')
+    warning?.action?.onClick()
+    expect(navigation).toHaveBeenCalledExactlyOnceWith(
+      '/cloud/login?switchAccount=true'
+    )
   })
 
   it.for([

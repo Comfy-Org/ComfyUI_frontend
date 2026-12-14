@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test'
 
 import { comfyPageFixture as base } from '@e2e/fixtures/ComfyPage'
 import { mockCloudBootRoutes } from '@e2e/fixtures/utils/cloudBootMocks'
+import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 
 class WorkflowDraftSignOutHelper {
@@ -11,6 +12,29 @@ class WorkflowDraftSignOutHelper {
     private readonly storagePage: Page,
     private readonly page: Page
   ) {}
+
+  readStoredDrafts() {
+    return readPersistedDraftPayloads(this.storagePage)
+  }
+
+  async denyDraftStorage(): Promise<void> {
+    await this.page.addInitScript(() => {
+      const openDatabase = IDBFactory.prototype.open
+      IDBFactory.prototype.open = function (name, version) {
+        if (name === 'comfy-workflow-drafts') {
+          Reflect.set(window, 'workflowDraftStorageDenied', true)
+          throw new DOMException('Storage access denied', 'SecurityError')
+        }
+        return version === undefined
+          ? openDatabase.call(this, name)
+          : openDatabase.call(this, name, version)
+      }
+    })
+    await this.page.reload()
+    await this.page.waitForFunction(() =>
+      Reflect.get(window, 'workflowDraftStorageDenied')
+    )
+  }
 
   async seedPrivateDraft(): Promise<void> {
     await this.storagePage.evaluate(
@@ -141,7 +165,7 @@ export const workflowDraftSignOutTest = base.extend<{
 }>({
   page: async ({ page, initialSettings }, use) => {
     await mockCloudBootRoutes(page, {
-      features: {},
+      features: { signed_out_reroute_enabled: false },
       settings: {
         'Comfy.TutorialCompleted': true,
         ...initialSettings
