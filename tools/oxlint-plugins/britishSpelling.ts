@@ -202,7 +202,7 @@ export const noBritishSpelling: Rule = {
     return {
       'Program:exit'() {
         for (const comment of context.sourceCode.getAllComments())
-          check(comment, comment.value)
+          check(comment, comment.value.replace(/`[^`]*`/g, ' '))
         const declaredNames = new Set(
           context.sourceCode.scopeManager.scopes.flatMap((scope) =>
             scope.variables.flatMap((variable) =>
@@ -212,8 +212,9 @@ export const noBritishSpelling: Rule = {
                     !(
                       def.type === 'ImportBinding' &&
                       def.node.type === 'ImportSpecifier' &&
-                      def.node.imported.type === 'Identifier' &&
-                      def.node.imported.name === def.node.local.name
+                      (def.node.imported.type === 'Identifier'
+                        ? def.node.imported.name
+                        : def.node.imported.value) === def.node.local.name
                     )
                 )
                 .map((def) => def.name)
