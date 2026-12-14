@@ -37,6 +37,16 @@ import { isSubgraph } from './subgraph/subgraphTypeGuards'
 import { legacyArrayItem } from './utils/collections'
 import { commonType } from './utils/type'
 
+const reportedMissingTargets = new WeakMap<LGraph, Set<string>>()
+
+function shouldReportMissingTarget(graph: LGraph, key: string): boolean {
+  let seen = reportedMissingTargets.get(graph)
+  if (!seen) reportedMissingTargets.set(graph, (seen = new Set()))
+  if (seen.has(key)) return false
+  seen.add(key)
+  return true
+}
+
 export interface ConnectSlotsOptions {
   requestedId?: LinkId
   /** Runs once the connection is accepted, immediately before it commits. */
@@ -83,6 +93,7 @@ export function connect(
   const targetNode =
     typeof target_node === 'object' ? target_node : graph.getNodeById(targetId)
   if (!targetNode) {
+    if (!shouldReportMissingTarget(graph, String(targetId))) return null
     reportError(
       new Error(
         targetId === null
@@ -138,8 +149,6 @@ export function connect(
 
   if (!output) return null
 
-  // Single-link event outputs drop their old link, but only once the
-  // replacement has passed validation; a refused connect keeps the old wire.
   const replacesEventLink =
     output.type === LiteGraph.EVENT &&
     !LiteGraph.allow_multi_output_for_events &&
@@ -256,10 +265,23 @@ export function connectSlots(
 
   const requestedId = options?.requestedId
   if (requestedId !== undefined) {
-    if (linkIdReservations(graph.rootGraph).has(requestedId)) return null
+    if (
+      requestedId === toLinkId(-1) ||
+      linkIdReservations(graph.rootGraph).has(requestedId)
+    )
+      return null
   }
 
-  options?.beforeCommit?.()
+  if (options?.beforeCommit) {
+    options.beforeCommit()
+    if (
+      outputNode.outputs[outputIndex] !== output ||
+      inputNode.inputs[inputIndex] !== input
+    ) {
+      graph.afterChange()
+      return null
+    }
+  }
 
   const replacingLink = inputLink(graph, inputNode.id, inputIndex)
   if (replacingLink) {

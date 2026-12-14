@@ -6,8 +6,6 @@ import {
   comfyExpect as expect
 } from '@e2e/fixtures/ComfyPage'
 
-// Source: Comfy-Org/ComfyUI_frontend#25449 review finding "Preserve the
-// existing event link when the replacement is refused".
 interface Rig {
   sourceId: NodeId
   oldTargetId: NodeId
@@ -24,7 +22,10 @@ async function buildRig(comfyPage: ComfyPage): Promise<Rig> {
     const make = (title: string, type: string | number, input: boolean) => {
       const node = new LG.LGraphNode(title)
       if (input) node.addInput('in', type)
-      else node.addOutput('out', type)
+      else {
+        node.addOutput('out', type)
+        node.addOutput('spare', type)
+      }
       graph.add(node)
       return node
     }
@@ -91,5 +92,34 @@ test.describe('Single-link event output', { tag: ['@canvas'] }, () => {
     await expect
       .poll(() => linkedTargets(comfyPage, rig))
       .toEqual([rig.newTargetId])
+  })
+
+  test('does not connect a shifted output when a disconnect callback removes a slot', async ({
+    comfyPage
+  }) => {
+    const rig = await buildRig(comfyPage)
+    await comfyPage.page.evaluate((sourceId) => {
+      const source = window.app!.graph.getNodeById(sourceId)!
+      source.onConnectionsChange = (type, index, connected) => {
+        if (type === 2 && index === 0 && !connected) source.removeOutput(0)
+      }
+    }, rig.sourceId)
+
+    expect(await connectById(comfyPage, rig, rig.newTargetId)).toBeNull()
+
+    const state = await comfyPage.page.evaluate(
+      ([sourceId, newTargetId]) => {
+        const graph = window.app!.graph
+        const source = graph.getNodeById(sourceId)!
+        const target = graph.getNodeById(newTargetId)!
+        return {
+          outputs: source.outputs.map((o) => o.name),
+          links: source.outputs.flatMap((o) => o.links ?? []).length,
+          targetLinked: target.inputs[0].link !== null
+        }
+      },
+      [rig.sourceId, rig.newTargetId] as const
+    )
+    expect(state).toEqual({ outputs: ['spare'], links: 0, targetLinked: false })
   })
 })

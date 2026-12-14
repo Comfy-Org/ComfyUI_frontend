@@ -2,6 +2,8 @@ import { afterEach, assert, describe, expect, it } from 'vitest'
 
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
@@ -76,6 +78,15 @@ describe('LGraphNode.connect by target node id', () => {
       })
     }
   )
+  it('reports a repeated missing target once per graph', () => {
+    const { source } = sourceAndTarget()
+
+    source.connect(0, toNodeId(999), 0)
+    source.connect(0, toNodeId(999), 0)
+
+    expect(reportError).toHaveBeenCalledTimes(1)
+  })
+
   describe('single-link event outputs', () => {
     const original = LiteGraph.allow_multi_output_for_events
     afterEach(() => {
@@ -123,6 +134,44 @@ describe('LGraphNode.connect by target node id', () => {
         source.connect(0, b.id, 0, undefined, { requestedId: existing.id })
       ).toBeNull()
       expect(a.getInputLink(0)).toBe(existing)
+    })
+
+    it('keeps the existing link when the requested link id is the sentinel', () => {
+      const { source, a, b } = eventSetup()
+      const existing = source.connect(0, a, 0)
+      assert.exists(existing)
+
+      expect(
+        source.connect(0, b.id, 0, undefined, { requestedId: toLinkId(-1) })
+      ).toBeNull()
+      expect(a.getInputLink(0)).toBe(existing)
+      expect(source.outputs[0].links).toEqual([existing.id])
+    })
+
+    it('refuses instead of connecting the wrong output when a disconnect callback removes a slot', () => {
+      LiteGraph.allow_multi_output_for_events = false
+      const graph = new LGraph()
+      const source = createTestNode(
+        graph,
+        [],
+        [LiteGraph.EVENT, LiteGraph.EVENT],
+        'Source'
+      )
+      const a = createTestNode(graph, [LiteGraph.ACTION], [], 'A')
+      const b = createTestNode(graph, [LiteGraph.ACTION], [], 'B')
+      const kept = source.outputs[1]
+      assert.exists(source.connect(0, a, 0))
+      source.onConnectionsChange = (type, index, connected) => {
+        if (type === NodeSlotType.OUTPUT && index === 0 && !connected)
+          source.removeOutput(0)
+      }
+
+      expect(source.connect(0, b.id, 0)).toBeNull()
+
+      expect(source.outputs).toEqual([kept])
+      expect(kept.links ?? []).toEqual([])
+      expect(b.getInputLink(0)).toBeFalsy()
+      expect(graph.links.size).toBe(0)
     })
 
     it('still replaces the link when the replacement is valid', () => {
