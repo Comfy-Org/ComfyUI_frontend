@@ -1,4 +1,4 @@
-import { sortBy, uniq } from 'es-toolkit'
+import { sortBy, uniq, uniqBy } from 'es-toolkit'
 import { z } from 'zod'
 
 import { promotedInputSource } from '@/core/graph/subgraph/promotedInputWidget'
@@ -193,7 +193,11 @@ export function legacyFavoritedWidgets(
       ? legacySourceOf(node, name)
       : [hostFavorite(node, name)]
   })
-  return legacy.length ? { favorites: legacy } : undefined
+  const unique = uniqBy(
+    legacy,
+    ({ nodeLocatorId, widgetName }) => `${nodeLocatorId}\0${widgetName}`
+  )
+  return unique.length ? { favorites: unique } : undefined
 }
 
 /**

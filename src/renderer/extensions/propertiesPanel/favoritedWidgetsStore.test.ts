@@ -127,6 +127,23 @@ describe('useFavoritedWidgetsStore', () => {
     })
   })
 
+  it('lists a promoted input favorited on two hosts once in the legacy list', () => {
+    const { subgraph } = createPromotingSubgraph()
+    const first = addHost(subgraph, 5)
+    const second = addHost(subgraph, 6)
+    const store = useFavoritedWidgetsStore()
+
+    store.toggleFavorite(first, widgetOf(first, 'Prompt'))
+    store.toggleFavorite(second, widgetOf(second, 'Prompt'))
+
+    expect(savedFavorites()).toEqual({
+      extra: {
+        favorites: [{ nodeLocatorId: `${subgraph.id}:40`, widgetName: 'text' }]
+      },
+      nodes: { 5: { Prompt: 0 }, 6: { Prompt: 1 } }
+    })
+  })
+
   it('leaves a promoted favorite with several interior sources out of the legacy list', () => {
     const { subgraph } = createPromotingSubgraph()
     const second = new LGraphNode('Second interior')
