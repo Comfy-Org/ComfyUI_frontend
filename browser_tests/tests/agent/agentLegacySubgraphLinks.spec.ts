@@ -18,7 +18,6 @@ import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
-// https://linear.app/comfyorg/issue/FRONT-5262
 const WORKFLOW_ID = '52620000-0000-4000-8000-000000000001'
 const DEFINITION = workflow.definitions.subgraphs[0]
 const CATALOG: WidgetCatalog = {
@@ -98,7 +97,13 @@ async function enterAndCheckLink(page: Page) {
 
 test.describe(
   'Saved subgraph links (FRONT-5262)',
-  { tag: ['@cloud', '@agent', '@canvas', '@subgraph', '@vue-nodes'] },
+  {
+    tag: ['@cloud', '@agent', '@canvas', '@subgraph', '@vue-nodes'],
+    annotation: {
+      type: 'issue',
+      description: 'https://linear.app/comfyorg/issue/FRONT-5262'
+    }
+  },
   () => {
     const cases = [
       { linkFormat: 'object', attachAgent: false },
@@ -174,9 +179,19 @@ test.describe(
           await topbar.closeWorkflowTab(name)
           await page.getByRole('button', { name: 'Close anyway' }).click()
           await expect(topbar.getWorkflowTab(name)).toHaveCount(0)
+          const subscribesBeforeReopen =
+            socket?.subscribeCount(WORKFLOW_ID) ?? 0
           await importWorkflow(page, name, saved)
           await expect(topbar.getWorkflowTab(name)).toBeVisible()
-          if (socket) await expect(panel.root).toBeVisible()
+          if (socket) {
+            await expect(panel.root).toBeVisible()
+            await panel.sendMessage('Take a look at the reopened workflow')
+            await expect
+              .poll(() => socket.subscribeCount(WORKFLOW_ID), {
+                message: 'Agent subscribes to the reopened workflow'
+              })
+              .toBeGreaterThan(subscribesBeforeReopen)
+          }
           await enterAndCheckLink(page)
         })
 
