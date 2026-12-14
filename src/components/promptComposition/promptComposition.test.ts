@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  adoptLibraryEntry,
+  libraryName,
   parsePromptComposition,
   previewPromptSamples
 } from './promptComposition'
@@ -100,5 +102,38 @@ describe('local prompt composition', () => {
         { id: 'n', label: 'N', value, batch: 'hold' }
       ])
     ).toEqual({ status: 'tooMany', count: 65 })
+  })
+})
+
+describe('saved variable library', () => {
+  it.for([
+    ['  red wool  scarf ', 'red_wool_scarf'],
+    ['café-2 [x]', 'café-2_x'],
+    ['@@!', '']
+  ])('names %j as %j', ([label, name]) => {
+    expect(libraryName(label)).toBe(name)
+  })
+
+  it('copies an entry under a free ID and reuses that copy afterwards', () => {
+    const document = {
+      text: '[[hat]] and [[hat_2]]',
+      variables: [{ id: 'hat', label: 'Hat', value: 'cap' }]
+    }
+    const first = adoptLibraryEntry(document, { name: 'hat', value: 'beret' })
+    expect(first.variableId).toBe('hat_3')
+    expect(first.document.variables.at(-1)).toEqual({
+      id: 'hat_3',
+      label: 'hat',
+      value: 'beret',
+      library: 'hat'
+    })
+    const edited = {
+      ...first.document,
+      variables: first.document.variables.map((variable) =>
+        variable.id === 'hat_3' ? { ...variable, value: 'fedora' } : variable
+      )
+    }
+    const again = adoptLibraryEntry(edited, { name: 'hat', value: 'beret' })
+    expect(again).toEqual({ document: edited, variableId: 'hat_3' })
   })
 })

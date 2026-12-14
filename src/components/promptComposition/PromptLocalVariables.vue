@@ -11,17 +11,27 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
 
-import type { BatchPolicy, PromptVariableSample } from './promptComposition'
+import type {
+  BatchPolicy,
+  PromptLibraryEntry,
+  PromptVariableSample
+} from './promptComposition'
 import { promptTextareaClass } from './promptEditorUi'
 
 const variables = defineModel<PromptVariableSample[]>({ required: true })
-const { readOnly = false, referencedIds } = defineProps<{
+const {
+  readOnly = false,
+  referencedIds,
+  library = []
+} = defineProps<{
   readOnly?: boolean
   referencedIds: string[]
+  library?: readonly PromptLibraryEntry[]
 }>()
 const emit = defineEmits<{
   insert: [variableId: string]
   remove: [variableId: string]
+  save: [variableId: string]
 }>()
 const { t } = useI18n()
 const id = useId()
@@ -44,6 +54,11 @@ function setBatch(variableId: string, value: string | number | undefined) {
 
 function isBatchPolicy(value: unknown): value is BatchPolicy {
   return value === 'hold' || value === 'cycle' || value === 'random'
+}
+
+function savedValue({ library: name, value }: PromptVariableSample) {
+  const saved = name && library.find((entry) => entry.name === name)
+  return saved && saved.value !== value ? saved.value : undefined
 }
 
 function updateVariable(
@@ -104,6 +119,19 @@ defineExpose({ focusVariable })
           :disabled="readOnly || referencedIds.includes(variable.id)"
           @click="emit('remove', variable.id)"
           >{{ t('promptComposition.removeVariable') }}</Button
+        >
+        <Button
+          variant="textonly"
+          :disabled="readOnly"
+          @click="emit('save', variable.id)"
+          >{{ t('promptComposition.library.save') }}</Button
+        >
+        <Button
+          v-if="savedValue(variable) !== undefined"
+          variant="textonly"
+          :disabled="readOnly"
+          @click="updateVariable(variable.id, 'value', savedValue(variable))"
+          >{{ t('promptComposition.library.useSaved') }}</Button
         >
       </div>
       <div class="min-w-0 space-y-2 @md:col-span-2">

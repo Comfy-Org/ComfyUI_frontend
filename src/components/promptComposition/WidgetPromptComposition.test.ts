@@ -12,11 +12,14 @@ import { defineComponent, nextTick, ref } from 'vue'
 
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { i18n } from '@/i18n'
+import { api } from '@/scripts/api'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 import WidgetPromptComposition from './WidgetPromptComposition.vue'
+
+vi.mock(import('@/scripts/api'))
 
 vi.mock(import('@/composables/widgetHistoryScope'), () => ({
   widgetHistoryScope: (widgetId) => ({ rootGraphId: 'root', widgetId })
@@ -67,6 +70,49 @@ describe('prompt composition variables', () => {
     expect(
       screen.getByRole('textbox', { name: 'Variable 2 value' })
     ).toBeVisible()
+  })
+})
+
+describe('prompt composition saved library', () => {
+  it('saves a variable under its label and offers the saved value back', async () => {
+    vi.mocked(api.getUserData).mockImplementation(async () =>
+      Response.json({ entries: [{ name: 'red_hat', value: 'beret' }] })
+    )
+    const { value } = renderWidget(
+      JSON.stringify({
+        text: '[[hat]]',
+        variables: [{ id: 'hat', label: 'red hat', value: 'cap' }]
+      })
+    )
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Save to library' }))
+    await waitFor(() =>
+      expect(api.storeUserData).toHaveBeenCalledWith(
+        'prompt-composition/library.json',
+        { entries: [{ name: 'red_hat', value: 'cap' }] },
+        expect.objectContaining({ overwrite: true })
+      )
+    )
+    expect(JSON.parse(value.value).variables[0].library).toBe('red_hat')
+    expect(screen.queryByRole('button', { name: 'Use saved value' })).toBeNull()
+  })
+
+  it('adopts a newer saved value only when asked', async () => {
+    vi.mocked(api.getUserData).mockImplementation(async () =>
+      Response.json({ entries: [{ name: 'hat', value: 'beret' }] })
+    )
+    const { value } = renderWidget(
+      JSON.stringify({
+        text: '[[hat]]',
+        variables: [{ id: 'hat', label: 'hat', value: 'cap', library: 'hat' }]
+      })
+    )
+    const button = await screen.findByRole('button', {
+      name: 'Use saved value'
+    })
+    expect(JSON.parse(value.value).variables[0].value).toBe('cap')
+    await userEvent.setup().click(button)
+    expect(JSON.parse(value.value).variables[0].value).toBe('beret')
   })
 })
 

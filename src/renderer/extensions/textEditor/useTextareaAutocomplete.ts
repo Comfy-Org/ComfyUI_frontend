@@ -23,11 +23,24 @@ function completionRange(
     : { search, from: caret - search.length, to: caret }
 }
 
+type Trigger = NonNullable<TextCompletionProvider['trigger']>
+type ClosedTrigger = Required<Trigger>
+
+function wordCompletionRange(value: string, caret: number, open: string) {
+  const before = value.slice(0, caret)
+  const from = before.lastIndexOf(open)
+  if (from < 0 || /\S/.test(before.charAt(from - 1))) return
+  const search = before.slice(from + open.length)
+  return /\s/.test(search) ? undefined : { search, from, to: caret }
+}
+
 function referenceCompletionRange(
   value: string,
   caret: number,
-  trigger: NonNullable<TextCompletionProvider['trigger']>
+  trigger: Trigger
 ) {
+  if (trigger.close === undefined)
+    return wordCompletionRange(value, caret, trigger.open)
   const before = value.slice(0, caret)
   const from = before.lastIndexOf(trigger.open)
   if (from < 0) return
@@ -45,10 +58,11 @@ function referenceCompletionRange(
 
 type TextRange = { from: number; to: number }
 
-function delimitedTokens(
-  value: string,
-  trigger: NonNullable<TextCompletionProvider['trigger']>
-): TextRange[] {
+function isClosed(trigger: Trigger | undefined): trigger is ClosedTrigger {
+  return trigger?.close !== undefined
+}
+
+function delimitedTokens(value: string, trigger: ClosedTrigger): TextRange[] {
   const tokens: TextRange[] = []
   let from = value.indexOf(trigger.open)
   while (from >= 0) {
@@ -86,7 +100,7 @@ function selectionRange(
   provider: TextCompletionProvider
 ) {
   if (start === end) return completionRange(value, start, provider.trigger)
-  if (!provider.atomic || !provider.trigger) return undefined
+  if (!provider.atomic || !isClosed(provider.trigger)) return undefined
   const token = delimitedTokens(value, provider.trigger).find(
     (candidate) => candidate.from === start && candidate.to === end
   )
@@ -173,6 +187,7 @@ export function useTextareaAutocomplete({
       detail?: string
       caret?: number
       selectionEnd?: number
+      onAccept?: () => void
       from: number
       to: number
     }[]
@@ -253,12 +268,13 @@ export function useTextareaAutocomplete({
         offset(Math.max(match.caret, match.selectionEnd ?? match.caret))
       )
     }
+    if (result.ok) match.onAccept?.()
     close()
   }
 
   function atomicTokens(value: string) {
     return providers().flatMap(({ atomic, trigger }) =>
-      atomic && trigger ? delimitedTokens(value, trigger) : []
+      atomic && isClosed(trigger) ? delimitedTokens(value, trigger) : []
     )
   }
 

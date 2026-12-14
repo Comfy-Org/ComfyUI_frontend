@@ -2,12 +2,13 @@
 import { computed, useTemplateRef, watch } from 'vue'
 
 import type { PromptToken } from './promptReferenceFormats'
-import { promptTokenColors, promptTokenIssueColor } from './promptEditorUi'
+import { promptTokenColor } from './promptEditorUi'
 
-const { text, tokens, scrollTop } = defineProps<{
+const { text, tokens, scrollTop, savedIds } = defineProps<{
   text: string
   tokens: readonly PromptToken[]
   scrollTop: number
+  savedIds: ReadonlySet<string>
 }>()
 const layer = useTemplateRef('layer')
 const segments = computed(() => {
@@ -31,7 +32,7 @@ watch(
 )
 
 function tokenStyle(token: PromptToken) {
-  const color = promptTokenIssueColor(token) ?? promptTokenColors[token.kind]
+  const color = promptTokenColor(token, savedIds)
   return {
     color: `color-mix(in srgb, ${color} 70%, var(--foreground))`,
     backgroundColor: `color-mix(in srgb, ${color} 18%, transparent)`,

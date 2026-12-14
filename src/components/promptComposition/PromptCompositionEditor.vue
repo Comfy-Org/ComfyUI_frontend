@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { omit } from 'es-toolkit'
-import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onMounted,
+  ref,
+  useId,
+  useTemplateRef,
+  watch
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
@@ -19,8 +27,18 @@ import PromptLocalVariables from './PromptLocalVariables.vue'
 import PromptReferences from './PromptReferences.vue'
 import PromptSampleOutput from './PromptSampleOutput.vue'
 import PromptTokenHighlights from './PromptTokenHighlights.vue'
-import type { PromptCompositionDocument, WiredInput } from './promptComposition'
-import { localVariableIds, previewPromptSamples } from './promptComposition'
+import type {
+  PromptCompositionDocument,
+  PromptLibraryEntry,
+  WiredInput
+} from './promptComposition'
+import {
+  adoptLibraryEntry,
+  libraryName,
+  localVariableIds,
+  previewPromptSamples
+} from './promptComposition'
+import { usePromptLibraryStore } from './promptLibraryStore'
 import type { PromptTokenKind } from './promptReferenceFormats'
 import {
   promptHistoryAction,
@@ -68,6 +86,16 @@ const preview = computed(() =>
   previewPromptSamples(draft.value.text, draft.value.variables, wiredInputs)
 )
 const referencedIds = computed(() => localVariableIds(draft.value.text))
+const libraryStore = usePromptLibraryStore()
+const savedIds = computed(
+  () =>
+    new Set(
+      draft.value.variables.flatMap(({ id, library }) => (library ? [id] : []))
+    )
+)
+onMounted(() => {
+  if (!readOnly) void libraryStore.load()
+})
 const format = computed(() => referenceFormat(draft.value.referenceFormat))
 const tokens = computed(() =>
   promptTokens(
@@ -114,6 +142,21 @@ const completions = computed(() => {
     : []
   return [
     ...modelReferences,
+    {
+      key: 'saved-variables',
+      trigger: { open: '@' },
+      suggest: (query: string) =>
+        libraryStore.entries
+          .filter(({ name }) =>
+            name.toLocaleLowerCase().includes(query.toLocaleLowerCase())
+          )
+          .map((entry) => ({
+            label: entry.name,
+            insert: `[[${adoptLibraryEntry(draft.value, entry).variableId}]]`,
+            detail: t('promptComposition.library.kind'),
+            onAccept: () => adoptAfterInsert(entry)
+          }))
+    },
     {
       key: 'local-variables',
       trigger: { open: '[[', close: ']]' },
@@ -222,6 +265,35 @@ async function addVariable() {
   variableEditor.value?.focusVariable(variableId)
 }
 
+function adoptAfterInsert(entry: PromptLibraryEntry) {
+  const text = textareaElement()?.value ?? draft.value.text
+  draft.value = adoptLibraryEntry({ ...draft.value, text }, entry).document
+}
+
+function adopt(entry: PromptLibraryEntry) {
+  if (readOnly) return
+  const { document, variableId } = adoptLibraryEntry(draft.value, entry)
+  const text = replaceSelection(`[[${variableId}]]`)
+  if (text === undefined) return
+  draft.value = { ...document, text }
+  textareaElement()?.focus()
+}
+
+async function saveToLibrary(variableId: string) {
+  const variable = draft.value.variables.find(({ id }) => id === variableId)
+  if (readOnly || !variable) return
+  const name =
+    variable.library ?? (libraryName(variable.label) || libraryName(variableId))
+  if (!name || !(await libraryStore.save({ name, value: variable.value })))
+    return
+  draft.value = {
+    ...draft.value,
+    variables: draft.value.variables.map((current) =>
+      current.id === variableId ? { ...current, library: name } : current
+    )
+  }
+}
+
 function removeVariable(variableId: string) {
   if (readOnly || referencedIds.value.includes(variableId)) return
   draft.value = {
@@ -305,6 +377,7 @@ function onHistoryKey(event: KeyboardEvent) {
         ref="highlights"
         :text="draft.text"
         :tokens
+        :saved-ids="savedIds"
         :scroll-top="scrollTop"
         :class="
           cn(
@@ -360,18 +433,23 @@ function onHistoryKey(event: KeyboardEvent) {
       :wired-inputs
       :format-label="format?.label"
       :read-only="readOnly"
+      :library="libraryStore.entries"
+      :saved-ids="savedIds"
       @activate="variableEditor?.focusVariable($event)"
       @create="createVariable"
       @add="addVariable"
+      @adopt="adopt"
     />
     <PromptLocalVariables
       ref="variableEditor"
       :model-value="draft.variables"
       :read-only="readOnly"
       :referenced-ids="referencedIds"
+      :library="libraryStore.entries"
       @update:model-value="draft = { ...draft, variables: $event }"
       @insert="insert"
       @remove="removeVariable"
+      @save="saveToLibrary"
     />
     <PropertiesAccordionItem
       v-model:collapse="syntaxCollapsed"

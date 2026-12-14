@@ -6,7 +6,7 @@ const textCompletionSchema = z.object({
   trigger: z
     .object({
       open: z.string().min(1),
-      close: z.string().min(1)
+      close: z.string().min(1).optional()
     })
     .optional(),
   atomic: z.boolean().optional()
@@ -32,10 +32,12 @@ type TextSuggestion =
       detail?: string
       caret?: number
       selectionEnd?: number
+      onAccept?: () => void
     }
 
 export interface TextCompletionProvider {
-  trigger?: { open: string; close: string }
+  /** Without `close`, the query runs from an `open` that starts a word to the caret. */
+  trigger?: { open: string; close?: string }
   /** Treat each complete `open…close` token as one unit: selected, deleted and replaced whole. */
   atomic?: boolean
   suggest: (

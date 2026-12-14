@@ -358,6 +358,76 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
     })
   })
 
+  test('saves a variable to the library and reuses it in another prompt', async ({
+    comfyPage
+  }) => {
+    const libraryFile = 'prompt-composition/library.json'
+    await comfyPage.page.evaluate(async (path) => {
+      await window.app!.api.storeUserData(
+        path,
+        { entries: [] },
+        { overwrite: true, stringify: true, throwOnError: true }
+      )
+    }, libraryFile)
+    await comfyPage.workflow.loadWorkflow('widgets/prompt_composition', {
+      nodes: {
+        1: {
+          widgets_values: [
+            JSON.stringify({
+              text: '[[hero]] at dawn',
+              variables: [
+                { id: 'hero', label: 'Hero', value: 'a cobalt knight' }
+              ]
+            })
+          ]
+        }
+      }
+    })
+    const node = comfyPage.vueNodes.getNodeLocator('1')
+    const prompt = node.getByRole('textbox', { name: 'Prompt', exact: true })
+
+    await test.step('Save the variable under its label', async () => {
+      await node.getByRole('button', { name: 'Save to library' }).click()
+      await expect
+        .poll(() =>
+          comfyPage.page.evaluate(async (path) => {
+            const response = await window.app!.api.getUserData(path)
+            return response.json()
+          }, libraryFile)
+        )
+        .toEqual({ entries: [{ name: 'Hero', value: 'a cobalt knight' }] })
+    })
+
+    await test.step('Reload and insert the saved variable with @', async () => {
+      await comfyPage.page.reload()
+      await comfyPage.page.waitForFunction(() => !!window.app)
+      await comfyPage.workflow.loadWorkflow('widgets/prompt_composition', {
+        nodes: {
+          1: {
+            widgets_values: [JSON.stringify({ text: 'A ', variables: [] })]
+          }
+        }
+      })
+      await prompt.press('End')
+      await prompt.pressSequentially('@he')
+      await comfyPage.page
+        .getByRole('option', { name: 'Hero Saved variable' })
+        .click()
+      await expect(prompt).toHaveValue('A [[Hero]]')
+      await expect(
+        node.getByRole('textbox', { name: 'Hero value' })
+      ).toHaveValue('a cobalt knight')
+    })
+
+    await test.step('Open the saved variables from the chip row', async () => {
+      await node.getByRole('button', { name: 'Saved variables' }).click()
+      await expect(
+        comfyPage.page.getByRole('menuitem', { name: /^Hero/ })
+      ).toBeVisible()
+      await comfyPage.page.keyboard.press('Escape')
+    })
+  })
+
   test('fills references from a connected text input', async ({
     comfyPage
   }) => {

@@ -5161,7 +5161,15 @@
       "section": "Prompt section"
     },
     "connectedInput": "Connected input",
-    "connectedTo": "Connected to {name}"
+    "connectedTo": "Connected to {name}",
+    "library": {
+      "title": "Saved variables",
+      "kind": "Saved variable",
+      "empty": "No saved variables yet",
+      "save": "Save to library",
+      "useSaved": "Use saved value",
+      "saveFailed": "Could not save the variable library"
+    }
   },
   "widgetFileUpload": {
     "dropPrompt": "Drop your file or",

@@ -15,7 +15,8 @@ const documentSchema = z.object({
           .refine((id) => !/[[\]\n]/.test(id)),
         label: z.string(),
         value: z.string(),
-        batch: z.enum(['hold', 'cycle', 'random']).optional()
+        batch: z.enum(['hold', 'cycle', 'random']).optional(),
+        library: z.string().min(1).optional()
       })
     )
     .refine(
@@ -45,6 +46,50 @@ export function localVariableIds(text: string) {
   return uniq(
     [...text.matchAll(localReferencePattern)].map((match) => match[1])
   )
+}
+
+/** A saved variable shared across workflows; `name` is also its reference ID. */
+export type PromptLibraryEntry = { name: string; value: string }
+
+/** A library name keeps letters, numbers, `-` and `_`; whitespace becomes `_`. */
+export function libraryName(label: string) {
+  return label
+    .trim()
+    .replace(/\s+/g, '_')
+    .replace(/[^\p{L}\p{N}_-]/gu, '')
+}
+
+/** Copies a saved variable into the document, reusing an earlier copy of the same entry. */
+export function adoptLibraryEntry(
+  document: PromptCompositionDocument,
+  entry: PromptLibraryEntry
+) {
+  const existing = document.variables.find(
+    ({ library }) => library === entry.name
+  )
+  if (existing) return { document, variableId: existing.id }
+  const taken = new Set([
+    ...document.variables.map(({ id }) => id),
+    ...localVariableIds(document.text)
+  ])
+  let variableId = entry.name
+  for (let number = 2; taken.has(variableId); number++)
+    variableId = `${entry.name}_${number}`
+  return {
+    variableId,
+    document: {
+      ...document,
+      variables: [
+        ...document.variables,
+        {
+          id: variableId,
+          label: entry.name,
+          value: entry.value,
+          library: entry.name
+        }
+      ]
+    }
+  }
 }
 
 /** The most prompts one run may produce; the backend rejects larger batches. */

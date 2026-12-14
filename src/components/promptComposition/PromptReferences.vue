@@ -5,14 +5,16 @@ import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 import Tag from '@comfyorg/design-system/chip/Tag'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
 
-import type { PromptVariableSample, WiredInput } from './promptComposition'
-import {
-  promptTokenColors,
-  promptTokenIssueColor,
-  promptTokenNote
-} from './promptEditorUi'
+import type {
+  PromptLibraryEntry,
+  PromptVariableSample,
+  WiredInput
+} from './promptComposition'
+import { promptTokenColor, promptTokenNote } from './promptEditorUi'
 import type { PromptToken, PromptTokenKind } from './promptReferenceFormats'
 
 const {
@@ -20,18 +22,23 @@ const {
   variables,
   wiredInputs = [],
   formatLabel,
-  readOnly = false
+  readOnly = false,
+  library = [],
+  savedIds = new Set()
 } = defineProps<{
   tokens: readonly PromptToken[]
   variables: PromptVariableSample[]
   wiredInputs?: readonly WiredInput[]
   formatLabel?: string
   readOnly?: boolean
+  library?: readonly PromptLibraryEntry[]
+  savedIds?: ReadonlySet<string>
 }>()
 const emit = defineEmits<{
   activate: [variableId: string]
   create: [variableId: string]
   add: []
+  adopt: [entry: PromptLibraryEntry]
 }>()
 const { t } = useI18n()
 const kindOrder: PromptTokenKind[] = [
@@ -64,12 +71,23 @@ function toReference(token: PromptToken) {
       ? 'icon-[lucide--circle-alert] size-3.5'
       : 'size-2 shrink-0 rounded-full',
     markerStyle: token.issue
-      ? { color: promptTokenIssueColor(token) }
-      : { backgroundColor: promptTokenColors[token.kind] },
+      ? { color: promptTokenColor(token, savedIds) }
+      : { backgroundColor: promptTokenColor(token, savedIds) },
     activatable: !!variable && !token.issue,
     creatable: token.issue === 'missingVariable'
   }
 }
+
+const libraryItems = computed<MenuItem[]>(() =>
+  library.length
+    ? library.map((entry) => ({
+        key: entry.name,
+        label: entry.name,
+        description: entry.value.split('\n')[0],
+        command: () => emit('adopt', entry)
+      }))
+    : [{ label: t('promptComposition.library.empty'), disabled: true }]
+)
 
 const references = computed(() =>
   sortBy(
@@ -133,5 +151,24 @@ const references = computed(() =>
         <i class="icon-[lucide--plus] size-3.5" aria-hidden="true" />
       </template>
     </Tag>
+    <Menu
+      v-if="!readOnly"
+      :items="libraryItems"
+      :label="t('promptComposition.library.title')"
+    >
+      <template #trigger>
+        <Tag
+          label=""
+          shape="rounded"
+          interactive
+          class="size-6 gap-0 px-0"
+          :aria-label="t('promptComposition.library.title')"
+        >
+          <template #icon>
+            <i class="icon-[lucide--bookmark] size-3.5" aria-hidden="true" />
+          </template>
+        </Tag>
+      </template>
+    </Menu>
   </div>
 </template>

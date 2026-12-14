@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { assert, describe, expect, it } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
@@ -8,6 +8,8 @@ import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { i18n } from '@/i18n'
 
 import PromptCompositionPrototype from './PromptCompositionPrototype.vue'
+
+vi.mock(import('@/scripts/api'))
 
 const PrototypeWithProvider = defineComponent({
   components: { TooltipProvider, PromptCompositionPrototype },
