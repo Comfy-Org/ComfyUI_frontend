@@ -109,6 +109,7 @@ const completions = computed(() => {
     {
       key: 'local-variables',
       trigger: { open: '[[', close: ']]' },
+      atomic: true,
       suggest: (query: string) =>
         variables
           .filter(({ label, id }) =>

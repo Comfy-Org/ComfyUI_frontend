@@ -43,7 +43,7 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(prompt).toHaveValue('A [[subject_id]]')
     })
 
-    await test.step('Complete inside a reference without leaving a duplicate suffix', async () => {
+    await test.step('Replace a reference from inside without leaving a duplicate suffix', async () => {
       await node.getByRole('button', { name: 'Expand', exact: true }).click()
       const editor = dialog.getByRole('textbox', {
         name: 'Prompt',
@@ -51,10 +51,6 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       })
       await editor.fill('A [[Submarine]] beside a cup')
       await editor.press('Home')
-      await editor.press('ArrowRight')
-      await editor.press('ArrowRight')
-      await editor.press('ArrowRight')
-      await editor.press('ArrowRight')
       await editor.press('ArrowRight')
       await editor.press('ArrowRight')
       await editor.press('ArrowRight')
@@ -139,6 +135,62 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(
         node.getByRole('textbox', { name: 'Brand value' })
       ).toHaveValue('cobalt')
+    })
+  })
+
+  test('keeps local references whole while editing around them', async ({
+    comfyPage
+  }) => {
+    await comfyPage.workflow.loadWorkflow('widgets/prompt_composition', {
+      nodes: {
+        1: {
+          widgets_values: [
+            JSON.stringify({
+              text: 'A [[color]] cup',
+              variables: [
+                { id: 'color', label: 'Color', value: 'red' },
+                { id: 'shade', label: 'Shade', value: 'blue' }
+              ]
+            })
+          ]
+        }
+      }
+    })
+    const node = comfyPage.vueNodes.getNodeLocator('1')
+    const prompt = node.getByRole('textbox', { name: 'Prompt', exact: true })
+    const selection = () =>
+      prompt.evaluate((element: HTMLTextAreaElement) => [
+        element.selectionStart,
+        element.selectionEnd
+      ])
+
+    await test.step('Move the caret into a reference to select it whole', async () => {
+      await prompt.focus()
+      await prompt.press('Home')
+      await prompt.press('ArrowRight')
+      await prompt.press('ArrowRight')
+      await prompt.press('ArrowRight')
+      await expect.poll(selection).toEqual([2, 11])
+      await expect(
+        comfyPage.page.getByRole('option', { name: /^Color/ })
+      ).toHaveAttribute('aria-selected', 'true')
+    })
+
+    await test.step('Swap the reference for another variable', async () => {
+      await comfyPage.page.getByRole('option', { name: /^Shade/ }).click()
+      await expect(prompt).toHaveValue('A [[shade]] cup')
+    })
+
+    await test.step('Delete the reference whole with one Backspace', async () => {
+      await prompt.press('End')
+      await prompt.press('ArrowLeft')
+      await prompt.press('ArrowLeft')
+      await prompt.press('ArrowLeft')
+      await prompt.press('ArrowLeft')
+      await prompt.press('Backspace')
+      await expect(prompt).toHaveValue('A  cup')
+      await prompt.press('ControlOrMeta+z')
+      await expect(prompt).toHaveValue('A [[shade]] cup')
     })
   })
 

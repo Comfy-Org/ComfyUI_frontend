@@ -145,6 +145,7 @@ const providers = computed(() =>
       {
         key: item.key,
         trigger: augmentation.trigger,
+        atomic: augmentation.atomic,
         suggest: (query, context) =>
           evaluate(item, () => {
             const result = suggestionsSchema.safeParse(

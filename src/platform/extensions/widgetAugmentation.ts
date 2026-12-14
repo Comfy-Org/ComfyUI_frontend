@@ -8,7 +8,8 @@ const textCompletionSchema = z.object({
       open: z.string().min(1),
       close: z.string().min(1)
     })
-    .optional()
+    .optional(),
+  atomic: z.boolean().optional()
 })
 
 export interface WidgetAugmentationTarget {
@@ -35,6 +36,8 @@ type TextSuggestion =
 
 export interface TextCompletionProvider {
   trigger?: { open: string; close: string }
+  /** Treat each complete `open…close` token as one unit: selected, deleted and replaced whole. */
+  atomic?: boolean
   suggest: (
     query: string,
     context: TextCompletionContext
