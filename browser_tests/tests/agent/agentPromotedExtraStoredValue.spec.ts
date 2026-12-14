@@ -26,7 +26,7 @@ import {
   AGENT_SUBGRAPH_HOST_ID,
   agentSubgraphNodeDefs
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
-import { withStoredHostValues } from '@e2e/fixtures/data/agent/promotedExtraStoredValue'
+import { withPositionalHostValues } from '@e2e/fixtures/data/agent/promotedExtraStoredValue'
 import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
 import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowPersistence'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
@@ -95,13 +95,11 @@ test.describe(
       await nextFrame(page)
     }
 
-    function hostText(host: HostDoc) {
-      const values = host
+    function hostValues(host: HostDoc) {
+      return host
         .projection()
-        .nodes.find(
-          (n) => Number(n.id) === AGENT_SUBGRAPH_HOST_ID
-        )?.widgets_values
-      return Array.isArray(values) ? values[0] : undefined
+        .nodes.find((n) => Number(n.id) === AGENT_SUBGRAPH_HOST_ID)
+        ?.widgets_values
     }
 
     for (const { name, storedValues, refused } of [
@@ -110,9 +108,12 @@ test.describe(
     ]) {
       test(name, async ({ page, agentFlagEnabled, toast }) => {
         test.setTimeout(90_000)
+        const expectedValues = refused
+          ? [demotedHostDocText, demotedHostDocSeed, 'stored extra value']
+          : [demotedHostEditedText, demotedHostDocSeed]
         const host = new HostDoc(
           demotedHostWorkflowId,
-          withStoredHostValues(declaredHostSeed(), storedValues),
+          withPositionalHostValues(declaredHostSeed(), storedValues),
           demotedHostCatalog
         )
         const hostSocket = new AgentFollowerHostSocket(
@@ -169,10 +170,10 @@ test.describe(
         await test.step('edit the promoted text by hand', () => editText(page))
 
         if (refused) {
-          await test.step('the edit is refused and the document keeps its text', async () => {
+          await test.step('the edit is refused and the document keeps every stored value', async () => {
             await expect(rejection).toBeVisible()
             await expect.poll(() => reports.length).toBe(1)
-            expect(hostText(host)).toBe(demotedHostDocText)
+            expect(hostValues(host)).toEqual(expectedValues)
           })
 
           await test.step('the canvas still shows the unsaved edit', async () => {
@@ -181,7 +182,7 @@ test.describe(
           })
         } else {
           await test.step('the edit is saved to the document', async () => {
-            await expect.poll(() => hostText(host)).toBe(demotedHostEditedText)
+            await expect.poll(() => hostValues(host)).toEqual(expectedValues)
             expect(reports).toEqual([])
             await expect(rejection).toHaveCount(0)
           })
@@ -227,6 +228,7 @@ test.describe(
           await expect(
             page.getByText(REOPENED_TITLE, { exact: true })
           ).toBeVisible()
+          expect(hostValues(host)).toEqual(expectedValues)
           await expectCanvasWidgets(page, expectedText)
           await expect(promotedText(page)).toHaveValue(expectedText)
         })
