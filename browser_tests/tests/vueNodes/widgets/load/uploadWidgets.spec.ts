@@ -209,6 +209,80 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
       )
     })
 
+    test('lines tiles up whatever their name length and draws the hovered image on top', async ({
+      comfyPage,
+      comfyFiles
+    }) => {
+      const { page } = comfyPage
+      const longName =
+        'an-absurdly-long-generated-image-name-that-wraps-well-past-two-lines-in-any-tile-size.png'
+      const shortName = 'a.png'
+      for (const name of [longName, shortName]) {
+        await uploadInputImage(
+          comfyPage,
+          comfyFiles,
+          name,
+          'images/picker-tiny-24x24.png'
+        )
+      }
+      await comfyPage.command.executeCommand('Comfy.RefreshNodeDefinitions')
+      const dropdown = WidgetSelectDropdownFixture.fromTrigger(
+        comfyPage.vueNodes
+          .getNodeByTitle('Load Image')
+          .getByRole('button', { name: 'image', exact: true })
+      )
+      await dropdown.open()
+      const tileOf = (name: string) =>
+        dropdown.menu.locator('[data-virtual-grid-item]').filter({
+          has: page.getByRole('img', { name, exact: true })
+        })
+      const imageOf = (name: string) =>
+        dropdown.menu.getByRole('img', { name, exact: true })
+      const dimensionsBelowImage = async (name: string) => {
+        const image = await imageOf(name).boundingBox()
+        const dimensions = await tileOf(name)
+          .getByText(/^\d+ x \d+$/)
+          .boundingBox()
+        return (dimensions?.y ?? 0) - (image?.y ?? 0)
+      }
+
+      await test.step('a one-letter name and a very long name take the same height', async () => {
+        await expect(tileOf(shortName).getByText('24 x 24')).toBeVisible()
+        await expect(tileOf(longName).getByText('24 x 24')).toBeVisible()
+        await expect
+          .poll(() => dimensionsBelowImage(shortName))
+          .toBeCloseTo(await dimensionsBelowImage(longName), 0)
+      })
+
+      await test.step('a hovered image draws over its neighbor', async () => {
+        await imageOf(shortName).hover()
+        await page.keyboard.down('Control')
+        await page.mouse.wheel(0, -800)
+        await page.keyboard.up('Control')
+        await imageOf(shortName).hover()
+        await expect
+          .poll(async () => {
+            const hovered = (await imageOf(shortName).boundingBox())!
+            const neighbor = (await imageOf(longName).boundingBox())!
+            return hovered.x + hovered.width - neighbor.x
+          }, 'The hovered image grows into its neighbor')
+          .toBeGreaterThan(2)
+        const hovered = (await imageOf(shortName).boundingBox())!
+        const neighbor = (await imageOf(longName).boundingBox())!
+        const point = {
+          x: (hovered.x + hovered.width + neighbor.x) / 2,
+          y: hovered.y + hovered.height / 2
+        }
+        expect(
+          await page.evaluate(
+            ({ x, y }) =>
+              document.elementFromPoint(x, y)?.getAttribute('alt') ?? null,
+            point
+          )
+        ).toBe(shortName)
+      })
+    })
+
     test('clamps a long name to two lines and shows it whole on hover or long press', async ({
       comfyPage,
       comfyFiles
