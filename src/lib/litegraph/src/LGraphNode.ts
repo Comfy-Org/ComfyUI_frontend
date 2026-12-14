@@ -66,8 +66,8 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
+import { connect } from './connectCompat'
 import {
-  connect,
   connectFloatingReroute,
   connectSlots,
   disconnectInput,
