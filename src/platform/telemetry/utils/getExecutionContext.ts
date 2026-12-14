@@ -127,20 +127,29 @@ function extractRawFilename(
   return workflow.path ? workflow.path.split('/').pop() : undefined
 }
 
-function resolveTemplateCandidateName(
-  filenameStem: string,
+function resolveTemplateIdentity(
+  filenameStem: string | undefined,
   workflow: WorkflowAttributionInput | null | undefined,
+  searchProps: Pick<QueuedExecutionSnapshot, 'search_id' | 'search_session_id'>,
   templatesStore: ReturnType<typeof useWorkflowTemplatesStore>
-): string {
-  if (templatesStore.isKnownTemplateName(filenameStem)) return filenameStem
-  if (
-    !workflow?.isPersisted &&
-    workflow?.templateName &&
-    templatesStore.isKnownTemplateName(workflow.templateName)
-  ) {
-    return workflow.templateName
+): { workflowName: string; isKnownTemplate: boolean } | undefined {
+  const stampedTemplateName = workflow?.templateName?.trim() || undefined
+  if (stampedTemplateName) {
+    return {
+      workflowName: stampedTemplateName,
+      isKnownTemplate: templatesStore.isKnownTemplateName(stampedTemplateName)
+    }
   }
-  return filenameStem
+  if (filenameStem && templatesStore.isKnownTemplateName(filenameStem)) {
+    return { workflowName: filenameStem, isKnownTemplate: true }
+  }
+  if (searchProps.search_id) {
+    const fallbackName = filenameStem ?? workflow?.filename
+    if (fallbackName) {
+      return { workflowName: fallbackName, isKnownTemplate: false }
+    }
+  }
+  return undefined
 }
 
 function resolveWorkflowIdentity(
@@ -156,34 +165,29 @@ function resolveWorkflowIdentity(
   const isAppMode = isAppModeValue(resolvedMode)
   const searchProps = buildSearchProps(workflow)
   const rawFullFilename = extractRawFilename(workflow)
+  const filenameStem = rawFullFilename?.replace(/\.json$/i, '')
 
-  if (!rawFullFilename) {
-    return {
-      is_template: false,
-      workflow_name: undefined,
-      is_app: isWorkflowLinearApp(workflow),
-      is_app_mode: isAppMode,
-      ...searchProps
-    }
-  }
-
-  const filenameStem = rawFullFilename.replace(/\.json$/i, '')
-  const candidateTemplateName = resolveTemplateCandidateName(
+  const templateIdentity = resolveTemplateIdentity(
     filenameStem,
     workflow,
+    searchProps,
     templatesStore
   )
 
-  if (templatesStore.isKnownTemplateName(candidateTemplateName)) {
-    const template = templatesStore.getTemplateByName(candidateTemplateName)
+  if (templateIdentity) {
+    const template = templateIdentity.isKnownTemplate
+      ? templatesStore.getTemplateByName(templateIdentity.workflowName)
+      : undefined
     const isApp =
       template?.isApp !== undefined
         ? isAppTemplate(template)
         : isWorkflowLinearApp(workflow)
     return {
       is_template: true,
-      workflow_name: candidateTemplateName,
-      resolvedTemplateName: candidateTemplateName,
+      workflow_name: templateIdentity.workflowName,
+      resolvedTemplateName: templateIdentity.isKnownTemplate
+        ? templateIdentity.workflowName
+        : undefined,
       is_app: isApp,
       is_app_mode: isAppMode,
       ...searchProps
@@ -192,7 +196,9 @@ function resolveWorkflowIdentity(
 
   return {
     is_template: false,
-    workflow_name: workflow?.filename ?? filenameStem,
+    workflow_name: rawFullFilename
+      ? (workflow?.filename ?? filenameStem)
+      : undefined,
     is_app: isWorkflowLinearApp(workflow),
     is_app_mode: isAppMode,
     ...searchProps
@@ -204,15 +210,19 @@ function buildTemplateMetadata(
   templatesStore: ReturnType<typeof useWorkflowTemplatesStore>
 ) {
   const template = templatesStore.getTemplateByName(resolvedTemplateName)
-  const englishMetadata =
-    templatesStore.getEnglishMetadata(resolvedTemplateName)
+  const english = templatesStore.getEnglishMetadata(resolvedTemplateName)
+  const pick = <
+    K extends 'category' | 'tags' | 'models' | 'useCase' | 'license'
+  >(
+    key: K
+  ) => english?.[key] ?? template?.[key]
   return {
     template_source: template?.sourceModule,
-    template_category: englishMetadata?.category ?? template?.category,
-    template_tags: englishMetadata?.tags ?? template?.tags,
-    template_models: englishMetadata?.models ?? template?.models,
-    template_use_case: englishMetadata?.useCase ?? template?.useCase,
-    template_license: englishMetadata?.license ?? template?.license
+    template_category: pick('category'),
+    template_tags: pick('tags'),
+    template_models: pick('models'),
+    template_use_case: pick('useCase'),
+    template_license: pick('license')
   }
 }
 

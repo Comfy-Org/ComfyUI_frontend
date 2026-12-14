@@ -648,7 +648,6 @@ export class ComfyWorkflow extends UserFile {
     this.content = JSON.stringify(
       requireActiveStateForSave(this, 'ComfyWorkflow.saveAs')
     )
-    this.templateName = undefined
     const result = await super.saveAs(path)
     workflowRuntime().removeDraft(path)
     return result

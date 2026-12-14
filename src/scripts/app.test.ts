@@ -2977,6 +2977,59 @@ describe('ComfyApp', () => {
       expect(imported.graph).toBe(graph)
     })
 
+    it('preserves search attribution and templateName when loading API JSON', async () => {
+      await useRealWorkflowService()
+      const workflowStore = useWorkflowStore()
+      workflowStore.provideChangeTracker(ChangeTracker)
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(mockCanvas, 'ds', createTestDragAndScale())
+      vi.mocked(workflowStore.createNewTemporary).mockRestore()
+      vi.mocked(workflowStore.getWorkflowByPath).mockRestore()
+      vi.mocked(workflowStore.isActive).mockRestore()
+      vi.mocked(workflowStore.openWorkflow).mockRestore()
+
+      const trackWorkflowOpened = vi.fn()
+      const trackWorkflowImported = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackWorkflowOpened, trackWorkflowImported })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+
+      await app.loadApiJson({}, 'Wan 2.2 API', {
+        searchId: 'search-api-123',
+        searchSessionId: 'session-api-456',
+        templateName: 'video_wan2_2_api'
+      })
+
+      expect(mockWorkflowService.afterLoadNewGraph).toHaveBeenCalledOnce()
+      expect(mockWorkflowService.afterLoadNewGraph.mock.calls[0]?.[5]).toEqual({
+        searchId: 'search-api-123',
+        searchSessionId: 'session-api-456',
+        templateName: 'video_wan2_2_api'
+      })
+      const imported = workflowStore.activeWorkflow
+      assert.exists(imported)
+      expect(imported.searchId).toBe('search-api-123')
+      expect(imported.searchSessionId).toBe('session-api-456')
+      expect(imported.templateName).toBe('video_wan2_2_api')
+      expect(trackWorkflowOpened).toHaveBeenCalledWith(
+        expect.objectContaining({
+          open_source: 'launcher_search',
+          search_id: 'search-api-123',
+          search_session_id: 'session-api-456'
+        })
+      )
+      expect(trackWorkflowImported).toHaveBeenCalledWith(
+        expect.objectContaining({
+          open_source: 'launcher_search',
+          search_id: 'search-api-123',
+          search_session_id: 'session-api-456'
+        })
+      )
+    })
+
     it('creates subgraph nodes from the returning root when graphs share a definition ID', () => {
       const first = new LGraph()
       Reflect.set(app, 'rootGraphInternal', first)

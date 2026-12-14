@@ -300,6 +300,25 @@ function reportUserGraphActivation(
   }
 }
 
+function buildGraphSearchAttribution(options: {
+  searchId?: string
+  searchSessionId?: string
+  templateName?: string
+}) {
+  const normalizedSearch = normalizeSearchAttribution({
+    searchId: options.searchId,
+    searchSessionId: options.searchSessionId
+  })
+  const { templateName } = options
+  if (normalizedSearch.searchId === undefined && templateName === undefined) {
+    return undefined
+  }
+  return {
+    ...normalizedSearch,
+    ...(templateName !== undefined && { templateName })
+  }
+}
+
 function forwardActivationOptions(options?: GraphActivationOptions) {
   const collect = options?.[dropActivationCollector]
   return {
@@ -1838,13 +1857,11 @@ export class ComfyApp implements IComfyApp {
         }
         useTelemetry()?.trackWorkflowOpened(telemetryPayload)
         useTelemetry()?.trackWorkflowImported(telemetryPayload)
-        const searchAttribution =
-          normalizedSearch.searchId !== undefined || templateName !== undefined
-            ? {
-                ...normalizedSearch,
-                ...(templateName !== undefined && { templateName })
-              }
-            : undefined
+        const searchAttribution = buildGraphSearchAttribution({
+          searchId: normalizedSearch.searchId,
+          searchSessionId: normalizedSearch.searchSessionId,
+          templateName
+        })
         try {
           options.beforeActivate?.()
           if (searchAttribution) {
@@ -2408,7 +2425,15 @@ export class ComfyApp implements IComfyApp {
   async loadApiJson(
     apiData: ComfyApiWorkflow,
     fileName?: string,
-    options: GraphActivationOptions & { deferWarnings?: boolean } = {}
+    options: GraphActivationOptions &
+      Pick<
+        LoadGraphDataOptions,
+        | 'deferWarnings'
+        | 'openSource'
+        | 'searchId'
+        | 'searchSessionId'
+        | 'templateName'
+      > = {}
   ): Promise<void | false> {
     return this.enqueueImport(() =>
       this.loadApiJsonNow(apiData, fileName, options)
@@ -2418,7 +2443,15 @@ export class ComfyApp implements IComfyApp {
   private async loadApiJsonNow(
     apiData: ComfyApiWorkflow,
     fileName: string | undefined,
-    options: GraphActivationOptions & { deferWarnings?: boolean }
+    options: GraphActivationOptions &
+      Pick<
+        LoadGraphDataOptions,
+        | 'deferWarnings'
+        | 'openSource'
+        | 'searchId'
+        | 'searchSessionId'
+        | 'templateName'
+      >
   ): Promise<void> {
     let lifecycleStarted = false
     let lifecycleCompleted = false
@@ -2630,13 +2663,51 @@ export class ComfyApp implements IComfyApp {
           { graph, workflow: null }
         )
       )
-      await useWorkflowService().afterLoadNewGraph(
-        fileName ?? null,
-        graph.serialize() as unknown as ComfyWorkflowJSON,
-        graph,
-        undefined,
-        options.newWorkflow
-      )
+      const normalizedSearch = normalizeSearchAttribution({
+        searchId: options.searchId,
+        searchSessionId: options.searchSessionId
+      })
+      const searchAttribution = buildGraphSearchAttribution({
+        searchId: normalizedSearch.searchId,
+        searchSessionId: normalizedSearch.searchSessionId,
+        templateName: options.templateName
+      })
+      const telemetryPayload = {
+        missing_node_count: missingNodeTypes.length,
+        missing_node_types: missingNodeTypes.map((node) =>
+          typeof node === 'string' ? node : node.type
+        ),
+        missing_node_packs: groupMissingNodesByPack(missingNodeTypes),
+        open_source:
+          options.openSource ??
+          (normalizedSearch.searchId ? 'launcher_search' : 'unknown'),
+        ...(normalizedSearch.searchId
+          ? { search_id: normalizedSearch.searchId }
+          : {}),
+        ...(normalizedSearch.searchSessionId
+          ? { search_session_id: normalizedSearch.searchSessionId }
+          : {})
+      }
+      useTelemetry()?.trackWorkflowOpened(telemetryPayload)
+      useTelemetry()?.trackWorkflowImported(telemetryPayload)
+      if (searchAttribution) {
+        await useWorkflowService().afterLoadNewGraph(
+          fileName ?? null,
+          graph.serialize() as unknown as ComfyWorkflowJSON,
+          graph,
+          undefined,
+          options.newWorkflow,
+          searchAttribution
+        )
+      } else {
+        await useWorkflowService().afterLoadNewGraph(
+          fileName ?? null,
+          graph.serialize() as unknown as ComfyWorkflowJSON,
+          graph,
+          undefined,
+          options.newWorkflow
+        )
+      }
       const activatedWorkflow = useWorkflowStore().activeWorkflow
       this.scheduleImportFit(graph)
       await useExtensionService().invokeExtensionsAsync('afterLoadGraph')

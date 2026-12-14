@@ -344,5 +344,82 @@ describe('getExecutionContext', () => {
         is_app_mode: false
       })
     })
+
+    it('preserves is_template and canonical workflow_name after saving a display-titled template tab', () => {
+      useWorkflowTemplatesStore().knownTemplateNames = new Set([
+        'video_wan2_2_14B_t2v'
+      ])
+      vi.mocked(useWorkflowTemplatesStore().getTemplateByName).mockReturnValue(
+        fromPartial({ sourceModule: 'default', isApp: false })
+      )
+      useWorkflowStore().activeWorkflow = fromPartial({
+        filename: 'Wan 2.2 14B Text to Video',
+        fullFilename: 'Wan 2.2 14B Text to Video.json',
+        isPersisted: true,
+        templateName: 'video_wan2_2_14B_t2v',
+        searchId: 'search-saved-1',
+        searchSessionId: 'session-saved-1'
+      })
+
+      expect(getExecutionContext()).toMatchObject({
+        is_template: true,
+        workflow_name: 'video_wan2_2_14B_t2v',
+        search_id: 'search-saved-1',
+        search_session_id: 'session-saved-1'
+      })
+      expect(getQueuedExecutionSnapshot()).toEqual({
+        is_template: true,
+        workflow_name: 'video_wan2_2_14B_t2v',
+        is_app: false,
+        is_app_mode: false,
+        search_id: 'search-saved-1',
+        search_session_id: 'session-saved-1'
+      })
+    })
+
+    it('preserves is_template and canonical workflow_name for CCC-only templates absent from local templates store', () => {
+      useWorkflowTemplatesStore().knownTemplateNames = new Set()
+      vi.mocked(useWorkflowTemplatesStore().getTemplateByName).mockReturnValue(
+        undefined
+      )
+      useWorkflowStore().activeWorkflow = fromPartial({
+        filename: 'Wan 2.2 14B Text to Video',
+        fullFilename: 'Wan 2.2 14B Text to Video.json',
+        isPersisted: true,
+        templateName: 'video_wan2_2_14B_t2v',
+        searchId: 'search-ccc-only-1',
+        searchSessionId: 'session-ccc-only-1'
+      })
+
+      const context = getExecutionContext()
+      expect(context).toMatchObject({
+        is_template: true,
+        workflow_name: 'video_wan2_2_14B_t2v',
+        is_app: false,
+        is_app_mode: false,
+        search_id: 'search-ccc-only-1',
+        search_session_id: 'session-ccc-only-1'
+      })
+      expect(context.template_source).toBeUndefined()
+    })
+
+    it('preserves is_template for CCC-only templates with searchId provenance even without templateName', () => {
+      useWorkflowTemplatesStore().knownTemplateNames = new Set()
+      vi.mocked(useWorkflowTemplatesStore().getTemplateByName).mockReturnValue(
+        undefined
+      )
+      useWorkflowStore().activeWorkflow = fromPartial({
+        filename: 'ccc_new_workflow',
+        fullFilename: 'ccc_new_workflow.json',
+        isPersisted: false,
+        searchId: 'search-ccc-only-2'
+      })
+
+      expect(getExecutionContext()).toMatchObject({
+        is_template: true,
+        workflow_name: 'ccc_new_workflow',
+        search_id: 'search-ccc-only-2'
+      })
+    })
   })
 })

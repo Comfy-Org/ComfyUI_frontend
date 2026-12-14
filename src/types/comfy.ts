@@ -246,7 +246,13 @@ export interface ComfyApp {
     fileName?: string,
     options?: Pick<
       LoadGraphDataOptions,
-      'deferWarnings' | 'initiator' | 'newWorkflow'
+      | 'deferWarnings'
+      | 'initiator'
+      | 'newWorkflow'
+      | 'openSource'
+      | 'searchId'
+      | 'searchSessionId'
+      | 'templateName'
     >
   ): Promise<void | false>
   registerExtension(extension: ComfyExtension): void
