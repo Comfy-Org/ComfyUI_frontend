@@ -13,7 +13,6 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { resizeBox } from '@comfyorg/graph-model/arrange/cornerResize'
 import type { ResizeBoxOptions } from '@comfyorg/graph-model/arrange/cornerResize'
 import { startResizeSnap } from '@/lib/litegraph/src/canvas/gestureSnap'
-import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
 import { useNodeSnap } from '@/renderer/extensions/vueNodes/composables/useNodeSnap'
@@ -27,6 +26,7 @@ interface ResizeOrigin {
   minAt?: ResizeBoxOptions['minAt']
   snapItem?: Positionable
   onDrag?: () => void
+  clickTolerance?: number
 }
 
 export interface ResizeCallbackPayload {
@@ -66,7 +66,8 @@ export function useNodeResize(
           rowSlack: 0
         }),
       snapItem,
-      onDrag
+      onDrag,
+      clickTolerance = 0
     }: ResizeOrigin
   ) => {
     event.stopPropagation()
@@ -105,7 +106,7 @@ export function useNodeResize(
           Math.hypot(
             moveEvent.clientX - event.clientX,
             moveEvent.clientY - event.clientY
-          ) <= CanvasPointer.maxClickDrift
+          ) <= clickTolerance
         )
           return
         layoutStore.isResizingVueNodes.value = true
