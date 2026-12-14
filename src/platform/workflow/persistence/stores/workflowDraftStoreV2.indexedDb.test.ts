@@ -584,15 +584,55 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
           releaseLoad = () => resolve(new Map(data))
         })
     )
+    let releaseClear = () => {}
+    const deletion = new Promise<void>((resolve) => {
+      releaseClear = resolve
+    })
+    const clearBackend = backend.clear
+    vi.mocked(backend.clear).mockImplementationOnce(async () => {
+      await deletion
+      await clearBackend()
+    })
     resetDraftPayloadStoreForTests({ next: 'pending' })
     const hydrated = hydrateDraftPayloads({ open: async () => backend })
     await vi.waitFor(() => expect(backend.loadAll).toHaveBeenCalled())
 
-    void clearMirroredPayloads()
+    let clearSettled = false
+    const cleared = clearMirroredPayloads().then(() => {
+      clearSettled = true
+    })
     releaseLoad()
-    await hydrated
+    await vi.waitFor(() => expect(backend.clear).toHaveBeenCalledOnce())
+    const settledBeforeDeletion = clearSettled
+    releaseClear()
+    await Promise.all([hydrated, cleared])
 
+    expect(settledBeforeDeletion).toBe(false)
     expect(readMirroredPayload(payloadId('workflows/k.json'))).toBeNull()
+    expect(data.size).toBe(0)
+  })
+
+  it('clears stored drafts when hydration fails during sign-out', async () => {
+    vi.stubGlobal('indexedDB', {})
+    const { data, backend } = createMemoryBackend({
+      seed: [[payloadId('workflows/k.json'), { data: '{"k":1}', updatedAt: 1 }]]
+    })
+    let failLoad = () => {}
+    vi.mocked(backend.loadAll).mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          failLoad = () => reject(new DOMException('blocked', 'SecurityError'))
+        })
+    )
+    resetDraftPayloadStoreForTests({ next: 'pending' })
+    const hydrated = hydrateDraftPayloads({ open: async () => backend })
+    await vi.waitFor(() => expect(backend.loadAll).toHaveBeenCalled())
+
+    const cleared = clearMirroredPayloads({ open: async () => backend })
+    failLoad()
+    await Promise.all([hydrated, cleared])
+
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
     expect(data.size).toBe(0)
   })
 
@@ -1129,6 +1169,83 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     ).toBe('{"legacy":1}')
     expect(legacyDraftKeys()).toHaveLength(2)
   })
+
+  it.for([
+    {
+      revision: 'the discarded legacy revision',
+      data: '{"legacy":1}',
+      updatedAt: 1000,
+      expected: null
+    },
+    {
+      revision: "another tab's newer legacy revision",
+      data: '{"legacy":2}',
+      updatedAt: 2000,
+      expected: '{"legacy":2}'
+    }
+  ])(
+    'preserves $revision correctly after discarding a failed migration and reloading',
+    async ({ data, updatedAt, expected }) => {
+      const path = 'workflows/legacy.json'
+      writeV3Index({}, 1)
+      seedLegacyDraft({ path, data: '{"legacy":1}', updatedAt: 1000 })
+      const { backend, failNextWrite } = createMemoryBackend()
+      failNextWrite()
+      await hydrateWith(backend)
+      const store = useWorkflowDraftStoreV2()
+      expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
+      expect(store.getDraft(path)?.data).toBe('{"legacy":1}')
+
+      localStorage.setItem(
+        `${V2_PAYLOAD_PREFIX}${hashPath(path)}`,
+        JSON.stringify({ data, updatedAt })
+      )
+      store.removeDraft(path)
+      await vi.waitFor(() => expect(backend.update).toHaveResolvedTimes(1))
+      store.reset()
+      await hydrateWith(backend)
+
+      expect(useWorkflowDraftStoreV2().getDraft(path)?.data ?? null).toBe(
+        expected
+      )
+    }
+  )
+
+  it.for([
+    { revision: 'the discarded revision absent', cutoff: 1000, expected: null },
+    {
+      revision: 'a newer revision recoverable',
+      cutoff: 999,
+      expected: '{"legacy":1}'
+    }
+  ])(
+    'keeps $revision after a remote delete and reload',
+    async ({ cutoff, expected }) => {
+      const path = 'workflows/legacy.json'
+      writeV3Index({}, 1)
+      seedLegacyDraft({ path, data: '{"legacy":1}', updatedAt: 1000 })
+      const { backend, failNextWrite } = createMemoryBackend()
+      failNextWrite()
+      await hydrateWith(backend)
+      const store = useWorkflowDraftStoreV2()
+      expect(store.getDraft(path)?.data).toBe('{"legacy":1}')
+
+      const received = nextBroadcast()
+      openOtherTab().postMessage({
+        type: 'delete',
+        id: payloadId(path),
+        updatedAt: cutoff
+      })
+      await received
+      await flushPromises()
+      store.reset()
+      await hydrateWith(backend)
+
+      expect(useWorkflowDraftStoreV2().getDraft(path)?.data ?? null).toBe(
+        expected
+      )
+    }
+  )
 
   it('falls back to localStorage when the first migration put fails', async () => {
     seedLegacyDraft({

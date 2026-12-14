@@ -64,6 +64,7 @@ const remoteWriters = new Map<string, string>()
 const pendingWrites = new Map<string, DraftPayloadV2>()
 const deletedUpTo = new Map<string, number>()
 const ownRescues = new Map<string, number[]>()
+const retainedLegacyCopies = new Map<string, LegacyMove[]>()
 const bufferedMessages: DraftPayloadMessage[] = []
 let totalBytes = 0
 
@@ -109,6 +110,7 @@ function clearMirror(): void {
   remoteWriters.clear()
   pendingWrites.clear()
   deletedUpTo.clear()
+  retainedLegacyCopies.clear()
   mirror.clear()
   totalBytes = 0
 }
@@ -156,6 +158,15 @@ function acceptDelete(id: string, updatedAt: number): void {
   dropIfUpTo(remoteUnconfirmed, id, updatedAt)
   const current = mirror.get(id)
   if (current && current.updatedAt <= updatedAt) dropMirror(id)
+  const copies = retainedLegacyCopies.get(id)
+  if (copies) {
+    removeCopiesUpTo(copies, updatedAt)
+    const remaining = copies.filter(
+      (copy) => copy.payload.updatedAt > updatedAt
+    )
+    if (remaining.length) retainedLegacyCopies.set(id, remaining)
+    else retainedLegacyCopies.delete(id)
+  }
 }
 
 const keepNewest =
@@ -387,7 +398,7 @@ interface ClearMirroredPayloadsOptions {
  * Drops every draft payload here, in IndexedDB and in other tabs. Resolves
  * once IndexedDB is cleared, including before hydration has started.
  */
-export function clearMirroredPayloads({
+export async function clearMirroredPayloads({
   open = openIndexedDbDraftBackend
 }: ClearMirroredPayloadsOptions = {}): Promise<void> {
   clearMirror()
@@ -397,12 +408,13 @@ export function clearMirroredPayloads({
     bufferedMessages.length = 0
   }
   post({ type: 'clear', at: clearedAt })
+  if (storage === 'pending' && hydration)
+    await hydration.catch(reportPersistFailure)
   if (backend) return backend.clear().catch(reportPersistFailure)
-  if (storage === 'pending' && !hydration)
+  if (storage === 'pending' || typeof indexedDB !== 'undefined')
     return open()
       .then((target) => target.clear())
       .catch(reportPersistFailure)
-  return Promise.resolve()
 }
 
 function applyMessage(message: DraftPayloadMessage): void {
@@ -617,6 +629,10 @@ async function migrateLegacyScope(
         })
       movedKeys.set(move.key, move.raw)
     } catch (error) {
+      retainedLegacyCopies.set(move.id, [
+        ...(retainedLegacyCopies.get(move.id) ?? []),
+        move
+      ])
       reportPersistFailure(error)
       if (acceptPayload(move.id, move.payload))
         post({
@@ -850,6 +866,7 @@ function withMigrationLock<T>(run: () => Promise<T>): Promise<T> {
 function fallBackToLocalStorage(): void {
   closeChannel()
   clearMirror()
+  clearRequested = false
   backend = null
   storage = 'localStorage'
 }
@@ -898,7 +915,6 @@ async function hydrate(
   if (clearRequested) {
     clearRequested = false
     clearMirror()
-    await opened.clear().catch(reportPersistFailure)
   }
   storage = 'indexedDB'
   for (const message of bufferedMessages.splice(0)) applyMessage(message)
