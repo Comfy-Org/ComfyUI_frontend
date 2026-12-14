@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { omit } from 'es-toolkit'
+import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -8,7 +9,9 @@ import Input from '@comfyorg/design-system/input/Input'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { cn } from '@comfyorg/tailwind-utils'
 
-import type { PromptVariableSample } from './promptComposition'
+import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
+
+import type { BatchPolicy, PromptVariableSample } from './promptComposition'
 import { promptTextareaClass } from './promptEditorUi'
 
 const variables = defineModel<PromptVariableSample[]>({ required: true })
@@ -22,6 +25,26 @@ const emit = defineEmits<{
 }>()
 const { t } = useI18n()
 const id = useId()
+const batchOptions = computed(() =>
+  (['single', 'hold', 'cycle', 'random'] as const).map((value) => ({
+    name: t(`promptComposition.batch.${value}`),
+    value
+  }))
+)
+
+function setBatch(variableId: string, value: string | number | undefined) {
+  if (readOnly) return
+  variables.value = variables.value.map((variable) => {
+    if (variable.id !== variableId) return variable
+    return isBatchPolicy(value)
+      ? { ...variable, batch: value }
+      : omit(variable, ['batch'])
+  })
+}
+
+function isBatchPolicy(value: unknown): value is BatchPolicy {
+  return value === 'hold' || value === 'cycle' || value === 'random'
+}
 
 function updateVariable(
   variableId: string,
@@ -84,13 +107,31 @@ defineExpose({ focusVariable })
         >
       </div>
       <div class="min-w-0 space-y-2 @md:col-span-2">
-        <label :for="`${id}-${variable.id}-value`" class="text-sm">{{
-          t(
-            'promptComposition.values',
-            { name: variable.label },
-            { escapeParameter: false }
-          )
-        }}</label>
+        <div class="flex items-center justify-between gap-2">
+          <label :for="`${id}-${variable.id}-value`" class="text-sm">{{
+            t(
+              variable.batch
+                ? 'promptComposition.batchValues'
+                : 'promptComposition.values',
+              { name: variable.label },
+              { escapeParameter: false }
+            )
+          }}</label>
+          <AppSingleSelect
+            :model-value="variable.batch ?? 'single'"
+            :options="batchOptions"
+            :disabled="readOnly"
+            :accessible-label="
+              t(
+                'promptComposition.batchFor',
+                { name: variable.label },
+                { escapeParameter: false }
+              )
+            "
+            class="w-44"
+            @update:model-value="setBatch(variable.id, $event)"
+          />
+        </div>
         <Textarea
           :id="`${id}-${variable.id}-value`"
           :model-value="variable.value"

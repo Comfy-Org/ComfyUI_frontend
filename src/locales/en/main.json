@@ -5124,6 +5124,16 @@
     "syntaxSelected": "Model reference format: {format}",
     "variableLabel": "Label",
     "values": "{name} value",
+    "batchValues": "{name} values, one per line",
+    "batchFor": "Batch for {name}",
+    "batch": {
+      "single": "Single value",
+      "hold": "Each line, hold last",
+      "cycle": "Each line, cycle",
+      "random": "Random line"
+    },
+    "batchCount": "{count} prompt | {count} prompts",
+    "tooManyPrompts": "{count} prompts exceed the limit of {max}",
     "preview": "Resolved text",
     "unresolved": "Cannot preview: {names}",
     "emptyPrompt": "Empty prompt",

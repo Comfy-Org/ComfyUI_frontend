@@ -61,7 +61,9 @@ const preview = computed(() =>
     </div>
     <Textarea
       :id="`${id}-compact`"
-      :model-value="preview.status === 'ready' ? preview.text : draft.text"
+      :model-value="
+        preview.status === 'ready' ? preview.texts.join('\n\n') : draft.text
+      "
       :readonly="readOnly || localVariableIds(draft.text).length > 0"
       class="min-h-36 leading-7"
       @update:model-value="draft = { ...draft, text: String($event) }"

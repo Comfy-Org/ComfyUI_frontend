@@ -20,7 +20,8 @@ describe('local prompt composition', () => {
     '{"text":7,"variables":[]}',
     '{"text":"","variables":[{"id":"x","label":"X","value":2}]}',
     '{"text":"","variables":[{"id":"x\\n","label":"X","value":""}]}',
-    '{"text":"","variables":[{"id":"x","label":"X","value":""},{"id":"x","label":"Y","value":""}]}'
+    '{"text":"","variables":[{"id":"x","label":"X","value":""},{"id":"x","label":"Y","value":""}]}',
+    '{"text":"","variables":[{"id":"x","label":"X","value":"","batch":"shuffle"}]}'
   ])('rejects malformed authoring data: %s', (raw) => {
     expect(parsePromptComposition(raw)).toBeUndefined()
   })
@@ -33,7 +34,7 @@ describe('local prompt composition', () => {
       )
     ).toEqual({
       status: 'ready',
-      text: '  [[other]]\n[[other]] {red|blue} <Picture 1>  '
+      texts: ['  [[other]]\n[[other]] {red|blue} <Picture 1>  ']
     })
   })
 
@@ -41,11 +42,63 @@ describe('local prompt composition', () => {
     const variables = [{ id: 'subject', label: 'Subject', value: '' }]
     expect(previewPromptSamples('[[subject]]!', variables)).toEqual({
       status: 'ready',
-      text: '!'
+      texts: ['!']
     })
     expect(previewPromptSamples('[[missing]] [[missing]]', variables)).toEqual({
       status: 'unresolved',
       variables: ['missing']
     })
+  })
+
+  it('expands batch variables to one prompt per line of the longest list', () => {
+    const variables = [
+      {
+        id: 'who',
+        label: 'Who',
+        value: 'knight\n\nwitch\nbard',
+        batch: 'hold' as const
+      },
+      {
+        id: 'where',
+        label: 'Where',
+        value: 'forest\ncity',
+        batch: 'cycle' as const
+      },
+      {
+        id: 'light',
+        label: 'Light',
+        value: 'dawn\ndusk',
+        batch: 'hold' as const
+      },
+      {
+        id: 'mood',
+        label: 'Mood',
+        value: 'a\nb\nc\nd\ne',
+        batch: 'random' as const
+      },
+      { id: 'note', label: 'Note', value: 'x\ny' }
+    ]
+    expect(
+      previewPromptSamples(
+        '[[who]]/[[where]]/[[light]]/[[mood]]/[[note]]',
+        variables
+      )
+    ).toEqual({
+      status: 'ready',
+      texts: [
+        'knight/forest/dawn/[[mood]]/x\ny',
+        'witch/city/dusk/[[mood]]/x\ny',
+        'bard/forest/dusk/[[mood]]/x\ny'
+      ]
+    })
+  })
+
+  it('refuses a batch larger than a run allows', () => {
+    const value = Array.from({ length: 65 }, (_, n) => `${n}`).join('\n')
+    expect(
+      previewPromptSamples('[[n]]', [
+        { id: 'n', label: 'N', value, batch: 'hold' }
+      ])
+    ).toEqual({ status: 'tooMany', count: 65 })
   })
 })

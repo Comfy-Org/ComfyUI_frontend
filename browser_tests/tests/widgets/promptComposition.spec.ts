@@ -293,6 +293,70 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
     })
   })
 
+  test('expands a batch variable into one prompt per line', async ({
+    comfyPage
+  }) => {
+    await comfyPage.workflow.loadWorkflow('widgets/prompt_composition', {
+      nodes: {
+        1: {
+          widgets_values: [
+            JSON.stringify({
+              text: '[[who]] in the [[where]]',
+              variables: [
+                { id: 'who', label: 'Who', value: 'a knight' },
+                { id: 'where', label: 'Where', value: 'forest' }
+              ]
+            })
+          ]
+        }
+      }
+    })
+    const node = comfyPage.vueNodes.getNodeLocator('1')
+    const dialog = comfyPage.page.getByRole('dialog')
+    await node.getByRole('button', { name: 'Expand', exact: true }).click()
+
+    await test.step('Turn both variables into lists', async () => {
+      await dialog.getByRole('combobox', { name: 'Batch for Who' }).click()
+      await comfyPage.page
+        .getByRole('option', { name: 'Each line, hold last' })
+        .click()
+      await dialog
+        .getByRole('textbox', { name: 'Who values, one per line' })
+        .fill('a knight\na witch\na bard')
+      await dialog.getByRole('combobox', { name: 'Batch for Where' }).click()
+      await comfyPage.page
+        .getByRole('option', { name: 'Each line, cycle' })
+        .click()
+      await dialog
+        .getByRole('textbox', { name: 'Where values, one per line' })
+        .fill('forest\ncity')
+    })
+
+    await test.step('Preview one prompt per line of the longest list', async () => {
+      await dialog.getByRole('button', { name: 'Resolved text' }).click()
+      const prompts = dialog
+        .getByRole('list', { name: '3 prompts' })
+        .getByRole('listitem')
+      await prompts.last().scrollIntoViewIfNeeded()
+      await expect(prompts).toHaveText([
+        'a knight in the forest',
+        'a witch in the city',
+        'a bard in the forest'
+      ])
+    })
+
+    await test.step('Reload the workflow with its batch policies intact', async () => {
+      await dialog.getByRole('button', { name: 'Close editor' }).click()
+      const workflow = await comfyPage.page.evaluate(() =>
+        window.app!.graph.serialize()
+      )
+      await comfyPage.workflow.loadGraphData(zComfyWorkflow.parse(workflow))
+      await expect(
+        node.getByRole('combobox', { name: 'Batch for Where' })
+      ).toHaveText('Each line, cycle')
+    })
+  })
+
   test('fills references from a connected text input', async ({
     comfyPage
   }) => {

@@ -14,7 +14,8 @@ const documentSchema = z.object({
           .min(1)
           .refine((id) => !/[[\]\n]/.test(id)),
         label: z.string(),
-        value: z.string()
+        value: z.string(),
+        batch: z.enum(['hold', 'cycle', 'random']).optional()
       })
     )
     .refine(
@@ -46,12 +47,28 @@ export function localVariableIds(text: string) {
   )
 }
 
+/** The most prompts one run may produce; the backend rejects larger batches. */
+export const maxBatchPrompts = 64
+
+export type BatchPolicy = NonNullable<PromptVariableSample['batch']>
+
+function batchItems({ value, batch }: PromptVariableSample) {
+  if (!batch) return [value]
+  const lines = value.split('\n').filter(Boolean)
+  return lines.length ? lines : ['']
+}
+
+function pickItem(items: string[], policy: BatchPolicy, index: number) {
+  if (policy === 'cycle') return items[index % items.length]
+  return items[Math.min(index, items.length - 1)]
+}
+
 export function previewPromptSamples(
   text: string,
   variables: readonly PromptVariableSample[],
   wiredInputs: readonly WiredInput[] = []
 ) {
-  const byId = new Map([
+  const byId = new Map<string, PromptVariableSample>([
     ...wiredInputs.map(({ id }): [string, PromptVariableSample] => [
       id,
       { id, label: id, value: `[[${id}]]` }
@@ -61,14 +78,34 @@ export function previewPromptSamples(
       variable
     ])
   ])
-  const missing = localVariableIds(text).filter((id) => !byId.has(id))
+  const ids = localVariableIds(text)
+  const missing = ids.filter((id) => !byId.has(id))
   if (missing.length)
     return { status: 'unresolved' as const, variables: missing }
+  const sources = new Map(
+    [...byId.values()].map((variable) => [
+      variable.id,
+      { items: batchItems(variable), policy: variable.batch ?? 'hold' }
+    ])
+  )
+  const referenced = ids.flatMap((id) => sources.get(id) ?? [])
+  const count = Math.max(
+    1,
+    ...referenced
+      .filter(({ policy }) => policy !== 'random')
+      .map(({ items }) => items.length)
+  )
+  if (count > maxBatchPrompts) return { status: 'tooMany' as const, count }
   return {
     status: 'ready' as const,
-    text: text.replace(
-      localReferencePattern,
-      (token: string, id: string) => byId.get(id)?.value ?? token
+    texts: Array.from({ length: count }, (_, index) =>
+      text.replace(localReferencePattern, (token: string, id: string) => {
+        const source = sources.get(id)
+        if (!source) return token
+        return source.policy === 'random'
+          ? token
+          : pickItem(source.items, source.policy, index)
+      })
     )
   }
 }
