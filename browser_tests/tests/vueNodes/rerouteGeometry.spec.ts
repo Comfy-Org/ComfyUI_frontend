@@ -33,7 +33,6 @@ test.describe('Native reroute geometry', { tag: '@vue-nodes' }, () => {
 })
 
 test.describe('Connected reroute persistence', { tag: '@canvas' }, () => {
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/17511
   for (const vueNodes of [false, true]) {
     test(
       `connected link keeps its reroute after reload in ${vueNodes ? 'Nodes 2.0' : 'legacy'}`,
