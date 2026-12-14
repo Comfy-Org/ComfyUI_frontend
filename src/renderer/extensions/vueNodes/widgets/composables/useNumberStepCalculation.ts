@@ -1,7 +1,7 @@
 import { computed, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-import { decimalUnit } from '@/utils/mathUtil'
+import { decimalUnit, divideDecimalByTen } from '@/utils/mathUtil'
 
 interface NumberWidgetOptions {
   step?: number
@@ -22,7 +22,7 @@ export function useNumberStepCalculation(
     }
     const step = options?.step
     if (step !== undefined && step > 10) {
-      return step / 10
+      return divideDecimalByTen(Number(step))
     }
 
     if (precision === undefined) {
