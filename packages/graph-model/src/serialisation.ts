@@ -19,21 +19,21 @@ import type {
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { INodeInputSlot, INodeOutputSlot } from './slots'
 import type { RenderShape } from './globalEnums'
-import type { SerialisedLLinkArray } from './serialisedLinkTuple'
+import type { SerializedLLinkArray } from './serialisedLinkTuple'
 import type { TWidgetValue } from './widgets'
 
 export type RendererType = 'LG' | 'Vue' | 'Vue-corrected'
 
 /**
- * An object that implements custom pre-serialization logic via {@link Serialisable.asSerialisable}.
+ * An object that implements custom pre-serialization logic via {@link Serializable.asSerializable}.
  */
-export interface Serialisable<SerialisableObject> {
+export interface Serializable<SerializableObject> {
   /**
    * Prepares this object for serialization.
-   * Creates a partial shallow copy of itself, with only the properties that should be serialised.
+   * Creates a partial shallow copy of itself, with only the properties that should be serialized.
    * @returns An object that can immediately be serialized to JSON.
    */
-  asSerialisable(): SerialisableObject
+  asSerialisable(): SerializableObject
 }
 
 interface BaseExportedGraph {
@@ -52,7 +52,7 @@ interface BaseExportedGraph {
   extensions?: ExtensionPayload
 }
 
-interface SerialisableGraphState {
+interface SerializableGraphState {
   /** Counter, not an id — brand at the point a group is constructed. */
   lastGroupId: number
   lastNodeId: number
@@ -61,9 +61,9 @@ interface SerialisableGraphState {
 }
 
 export interface SerialisableGraph extends BaseExportedGraph {
-  /** Schema version.  @remarks Version bump should add to const union, which is used to narrow type during deserialise. */
+  /** Schema version.  @remarks Version bump should add to const union, which is used to narrow type during deserialize. */
   version: 0 | 1
-  state: SerialisableGraphState
+  state: SerializableGraphState
   groups?: ISerialisedGroup[]
   nodes?: ISerialisedNode[]
   links?: SerialisableLLink[]
@@ -89,7 +89,7 @@ export type ISerialisableNodeOutput = Omit<
   widget?: { name: string }
 }
 
-/** Serialised LGraphNode */
+/** Serialized LGraphNode */
 export interface ISerialisedNode {
   title?: string
   id: SerializedNodeId
@@ -124,7 +124,7 @@ type NodeSubgraphSharedProps = Omit<
   'properties' | 'showAdvanced'
 >
 
-/** A single instance of a subgraph; where it is used on a graph, any customisation to shape / colour etc. */
+/** A single instance of a subgraph; where it is used on a graph, any customization to shape / color etc. */
 export interface ExportedSubgraphInstance extends NodeSubgraphSharedProps {
   /**
    * The ID of the actual subgraph definition.
@@ -143,7 +143,7 @@ export interface ISerialisedGraph extends BaseExportedGraph {
   last_node_id: SerializedNodeId
   last_link_id: number
   nodes: ISerialisedNode[]
-  links: SerialisedLLinkArray[]
+  links: SerializedLLinkArray[]
   floatingLinks?: SerialisableLLink[]
   groups: ISerialisedGroup[]
   version: LiteGraphGlobal['VERSION']
@@ -195,7 +195,7 @@ export interface ExposedWidget {
   name: string
 }
 
-/** Serialised LGraphGroup */
+/** Serialized LGraphGroup */
 export interface ISerialisedGroup {
   id: number
   title: string

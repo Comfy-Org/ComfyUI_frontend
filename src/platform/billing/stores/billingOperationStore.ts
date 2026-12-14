@@ -191,7 +191,7 @@ interface BillingOperation {
   canRetryAuthentication: boolean
   authenticationRequiredSeen: boolean
   // Latches once the server has reported a phase blocked on the customer. The
-  // phase itself moves on — an invoice being finalised reports in_progress —
+  // phase itself moves on — an invoice being finalized reports in_progress —
   // and elapsed time is counted from the start, so re-reading it would measure
   // the whole parked wait against the short budget the moment it advances.
   blockedOnCustomerSeen: boolean

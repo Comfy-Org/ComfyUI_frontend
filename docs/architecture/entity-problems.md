@@ -98,10 +98,10 @@ Negative sentinel values in the ID space. Links check `origin_id === SUBGRAPH_IN
 
 If a widget is renamed, all these lookups silently break.
 
-**Slots** are identified by their array index on the parent node. The serialized link format (`SerialisedLLinkArray`) stores slot indices:
+**Slots** are identified by their array index on the parent node. The serialized link format (`SerializedLLinkArray`) stores slot indices:
 
 ```ts
-type SerialisedLLinkArray = [
+type SerializedLLinkArray = [
   id,
   origin_id,
   origin_slot,

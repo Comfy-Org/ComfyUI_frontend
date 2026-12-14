@@ -15,7 +15,7 @@ export function useAuthDialogs() {
 
   /**
    * Shows a dialog requiring sign in for API nodes
-   * @returns Promise that resolves to true if user clicks login, false if cancelled
+   * @returns Promise that resolves to true if user clicks login, false if canceled
    */
   async function showApiNodesSignInDialog(
     apiNodeNames: string[]

@@ -140,7 +140,7 @@ export class VueNodeFixture {
     return this.root.locator(`[data-corner="${corner}"]`)
   }
 
-  /** Locator for the widget row whose control is labelled `name`. */
+  /** Locator for the widget row whose control is labeled `name`. */
   widgetRow(name: string): Locator {
     return this.root.getByTestId('node-widget').filter({
       has: this.locator.page().getByLabel(name, { exact: true })
@@ -164,7 +164,7 @@ export class VueNodeFixture {
       }, lines)
   }
 
-  /** Client-pixel distance between each rendered slot dot's centre and the link endpoint `getInputPos`/`getOutputPos` gives it, read in one task. */
+  /** Client-pixel distance between each rendered slot dot's center and the link endpoint `getInputPos`/`getOutputPos` gives it, read in one task. */
   async slotEndpointDeviations(): Promise<Record<string, number>> {
     const nodeId = toNodeId(
       (await this.root.getAttribute('data-node-id')) ?? ''

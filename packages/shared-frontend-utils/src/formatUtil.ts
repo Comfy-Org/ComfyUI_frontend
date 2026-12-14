@@ -115,7 +115,7 @@ export function formatCommitHash(value: string): string {
 
 /**
  * Returns various filename components.
- * Recognises compound extensions like `.app.json`.
+ * Recognizes compound extensions like `.app.json`.
  * Example:
  * - fullFilename: 'file.txt'       → { filename: 'file',  suffix: 'txt' }
  * - fullFilename: 'file.app.json'  → { filename: 'file',  suffix: 'app.json' }

@@ -50,7 +50,7 @@ function gapValues(comfyPage: ComfyPage) {
     )
 }
 
-async function centreOf(comfyPage: ComfyPage, index: number) {
+async function centerOf(comfyPage: ComfyPage, index: number) {
   const box = await comfyPage.page
     .getByRole('separator', GAP_HANDLE)
     .nth(index)
@@ -610,7 +610,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
         await distributeRow(comfyPage)
         const [evenGap] = await gapValues(comfyPage)
         const distributed = await leftsOf(comfyPage, ROW_TITLES)
-        const grip = await centreOf(comfyPage, 1)
+        const grip = await centerOf(comfyPage, 1)
 
         await comfyPage.canvasOps.dragAndDrop(grip, {
           x: grip.x + 30,
@@ -631,7 +631,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
       }) => {
         await distributeRow(comfyPage)
         const distributed = await leftsOf(comfyPage, ROW_TITLES)
-        const grip = await centreOf(comfyPage, 1)
+        const grip = await centerOf(comfyPage, 1)
         const { mouse, keyboard } = comfyPage.page
 
         await mouse.move(grip.x, grip.y)

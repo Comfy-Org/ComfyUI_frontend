@@ -75,9 +75,9 @@ describe('ProgressToastItem — cancellation', () => {
   })
 
   it('shows cancelled as terminal without another cancel button', () => {
-    const cancelled = { ...completedJob(), status: 'cancelled' as const }
+    const canceled = { ...completedJob(), status: 'cancelled' as const }
     render(ProgressToastItem, {
-      props: { job: cancelled },
+      props: { job: canceled },
       global: { plugins: [i18n] }
     })
 
@@ -88,7 +88,7 @@ describe('ProgressToastItem — cancellation', () => {
   it('disables duplicate cancellation while the request is pending', () => {
     const running = { ...completedJob(), status: 'running' as const }
     render(ProgressToastItem, {
-      props: { job: running, isCancelling: true },
+      props: { job: running, isCanceling: true },
       global: { plugins: [i18n] }
     })
 

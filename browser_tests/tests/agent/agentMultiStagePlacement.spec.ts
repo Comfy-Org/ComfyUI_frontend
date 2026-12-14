@@ -16,7 +16,7 @@ import {
 import {
   FAR_USER_NOTE,
   MAX_DRIFT,
-  MAX_NEIGHBOUR_GAP,
+  MAX_NEIGHBOR_GAP,
   SOURCE,
   TURNS,
   USER_NOTE
@@ -109,7 +109,7 @@ test(
             expect(
               gaps[node.id],
               `${turn.label}: node ${id} gap to its input`
-            ).toBeLessThanOrEqual(MAX_NEIGHBOUR_GAP)
+            ).toBeLessThanOrEqual(MAX_NEIGHBOR_GAP)
           }
           record = {
             turn: turn.label,

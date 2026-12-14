@@ -602,7 +602,7 @@ export function useErrorGroups(
       if (!toResolve.length) return
 
       const resolvingTypes = toResolve.map((n) => n.type)
-      const { cancel, isCancelled } = createCancelToken()
+      const { cancel, isCancelled: isCanceled } = createCancelToken()
       onCleanup(() => {
         cancel()
         const next = new Map(asyncResolvedIds.value)
@@ -622,7 +622,7 @@ export function useErrorGroups(
           packId: (await inferPackFromNodeName.call(n.type))?.id ?? null
         }))
       )
-      if (isCancelled()) return
+      if (isCanceled()) return
 
       const final = new Map(asyncResolvedIds.value)
       for (const r of results) {

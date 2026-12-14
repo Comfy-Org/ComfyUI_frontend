@@ -1,60 +1,7 @@
 {
-  ".github/scripts/crdt-skew-report.mjs": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "apps/billing-web/e2e/checkout.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "apps/billing-web/e2e/fixtures/stripe.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "apps/billing-web/e2e/full-page-cross-tab.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "apps/billing-web/src/config/env.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "apps/billing-web/src/session/billingWebAuth.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "apps/billing-web/src/telemetry/cancelTelemetry.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "apps/billing-web/src/views/CheckoutView.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-unread-hoisted-mock-state": {
       "count": 1
-    }
-  },
-  "apps/billing-web/src/views/SubscriptionView.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/fixtures/agentConversationFixture.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/fixtures/agentTurnLockFixture.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
     }
   },
   "browser_tests/fixtures/customNode/connectivityExpectations.test.ts": {
@@ -63,25 +10,12 @@
     }
   },
   "browser_tests/fixtures/customNode/manifest.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/prefer-array-containing": {
       "count": 1
-    }
-  },
-  "browser_tests/fixtures/customNode/manifest.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
     }
   },
   "browser_tests/fixtures/customNode/outputHashes.test.ts": {
     "comfy/prefer-array-containing": {
-      "count": 1
-    }
-  },
-  "browser_tests/fixtures/data/agent/agentAskFrames.ts": {
-    "comfy/no-british-spelling": {
       "count": 1
     }
   },
@@ -90,69 +24,9 @@
       "count": 1
     }
   },
-  "browser_tests/fixtures/data/agentMultiStagePlacement.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/fixtures/helpers/AgentEmptyCanvasFramingHarness.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/fixtures/helpers/RetentionFlowMockHelper.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "browser_tests/fixtures/utils/crossOriginSessionConfig.test.ts": {
     "comfy/prefer-array-containing": {
       "count": 1
-    }
-  },
-  "browser_tests/fixtures/utils/customNodeSuite.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "browser_tests/fixtures/utils/gesturePerf.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
-  "browser_tests/fixtures/utils/hitTestSweep.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/fixtures/utils/legacyWorkflowRoundTrip.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/fixtures/utils/vueNodeFixtures.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "browser_tests/tests/agent/NodeAppearanceEditor.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/tests/agent/agentApprovalSurvivesSocketDrop.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/tests/agent/agentAttachmentRefRehydration.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/tests/agent/agentCanvasPrimitives.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
     }
   },
   "browser_tests/tests/agent/agentCrdtMultiAutogrowRealign.spec.ts": {
@@ -160,53 +34,13 @@
       "count": 1
     }
   },
-  "browser_tests/tests/agent/agentEscapeStopsClickedTurn.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
   "browser_tests/tests/agent/agentFirstTurnOnUnsavedTab.spec.ts": {
     "comfy/prefer-array-containing": {
       "count": 1
     }
   },
-  "browser_tests/tests/agent/agentHumanLinkSeveranceSurvivesSaveReload.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/tests/agent/agentJobReopenedAsWorkflow.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/tests/agent/agentLocalNodeAppearanceSurvivesAgentEdit.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "browser_tests/tests/agent/agentLocalVideoLightboxPlayback.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
   "browser_tests/tests/agent/agentNewChatClearedCanvas.spec.ts": {
     "comfy/prefer-array-containing": {
-      "count": 1
-    }
-  },
-  "browser_tests/tests/agent/agentPromptWidgetLinking.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "browser_tests/tests/agent/agentSendRefusedByRunningTurn.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/tests/agent/agentTemplatePlacement.spec.ts": {
-    "comfy/no-british-spelling": {
       "count": 1
     }
   },
@@ -215,85 +49,12 @@
       "count": 1
     }
   },
-  "browser_tests/tests/autogrowSlotDrop.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/tests/canvas/smartGuides.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/tests/currentUserPopoverCredits.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/tests/dialogs/billingRailParitySdkRail.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/tests/dialogs/cancelSubscriptionDialog.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/tests/dialogs/enterpriseTierCloud.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/tests/dialogs/operationRecoverySdkRail.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/tests/dialogs/signInDialogRegionGate.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "browser_tests/tests/dialogs/subscriptionLifecycleSdkRail.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/tests/dialogs/subscriptionSdkRailOutcomes.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/tests/legacyDoNotReplicate/legacyComparerWidgetValue.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "browser_tests/tests/links/deviceScaleFactor.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "browser_tests/tests/sidebar/assets-output-dedupe.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "browser_tests/tests/subgraph/subgraphWrapNestedDefinition.spec.ts": {
     "comfy/prefer-array-containing": {
       "count": 1
     }
   },
-  "browser_tests/tests/templates.spec.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "packages/api-client/src/ComfyApi.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-new-error-throw": {
       "count": 14
     }
@@ -309,129 +70,23 @@
     }
   },
   "packages/api-client/src/jobs/fetchJobs.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-new-error-throw": {
       "count": 1
     }
   },
-  "packages/api-client/src/jobs/jobTypes.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "packages/api-client/src/jobs/taskItem.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "packages/api-client/src/statusRetryTelemetry.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "packages/comfyui-api-types/src/generated/types.gen.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "packages/design-system/src/components/common/CanvasBanner.vue": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "packages/graph-model/src/arrange/cornerResize.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "packages/graph-model/src/arrange/distributeGaps.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "packages/graph-model/src/entityRegistry.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "packages/graph-model/src/globalEnums.ts": {
-    "comfy/no-british-spelling": {
-      "count": 10
-    }
-  },
   "packages/graph-model/src/interfaces.ts": {
-    "comfy/no-british-spelling": {
-      "count": 7
-    }
-  },
-  "packages/graph-model/src/layout.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "packages/graph-model/src/nodeColorChoices.ts": {
-    "comfy/no-british-spelling": {
-      "count": 8
-    }
-  },
-  "packages/graph-model/src/rerouteChain.ts": {
     "comfy/no-british-spelling": {
       "count": 1
     }
   },
   "packages/graph-model/src/serialisation.ts": {
     "comfy/no-british-spelling": {
-      "count": 19
-    }
-  },
-  "packages/graph-model/src/serialisedLinkTuple.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "packages/graph-model/src/slots.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "packages/mask-editor/src/color.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "packages/object-info-parser/src/schemas/nodeDefSchema.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
+      "count": 8
     }
   },
   "packages/settings-core/src/settingStore.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-new-error-throw": {
       "count": 1
-    }
-  },
-  "packages/shared-frontend-utils/src/errorUtil.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "packages/shared-frontend-utils/src/formatUtil.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "packages/telemetry/src/types.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "packages/viewport3d/src/cameraInfo/handles/handlePicking.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
     }
   },
   "packages/viewport3d/src/load3d/HDRIManager.test.ts": {
@@ -449,39 +104,9 @@
       "count": 1
     }
   },
-  "packages/viewport3d/src/load3d/interfaces.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "scripts/agentConversationAssemble.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "scripts/agentConversationFromLangfuse.test.ts": {
     "comfy/prefer-array-containing": {
       "count": 1
-    }
-  },
-  "scripts/check-telemetry-events.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "scripts/qa-desktop-frontend-args.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "scripts/registry-census/matrix_runner.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 4
-    }
-  },
-  "scripts/registry-census/matrix_runner.ts": {
-    "comfy/no-british-spelling": {
-      "count": 9
     }
   },
   "src/base/assert.ts": {
@@ -492,11 +117,6 @@
   "src/base/common/downloadUtil.ts": {
     "comfy/no-new-error-throw": {
       "count": 4
-    }
-  },
-  "src/base/dom/menuLabel.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
     }
   },
   "src/components/breadcrumb/SubgraphBreadcrumb.vue": {
@@ -517,16 +137,6 @@
   "src/components/graph/NodeTooltip.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 2
-    }
-  },
-  "src/components/graph/selectionGrid/selectionGridLayout.ts": {
-    "comfy/no-british-spelling": {
-      "count": 5
-    }
-  },
-  "src/components/graph/selectionToolbox/LinkDestinationButton.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 4
     }
   },
   "src/components/helpcenter/HelpCenterMenuContent.test.ts": {
@@ -574,47 +184,14 @@
       "count": 1
     }
   },
-  "src/composables/useImageQuiet.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/composables/useServerReconnectLifecycle.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/composables/video/useVideoFilmstrip.ts": {
     "comfy/no-new-error-throw": {
       "count": 3
     }
   },
   "src/core/graph/clipboard/graphTransfer.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-new-error-throw": {
       "count": 6
-    }
-  },
-  "src/core/graph/clipboard/vintageClipboard.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
-  "src/core/graph/clipboard/workflowToClipboardItems.integration.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/core/graph/namedOutputs/namedOutputs.ts": {
-    "comfy/no-british-spelling": {
-      "count": 4
-    }
-  },
-  "src/core/graph/serialization/graphSerializer.ts": {
-    "comfy/no-british-spelling": {
-      "count": 9
     }
   },
   "src/core/graph/subgraph/migration/proxyWidgetMigration.ts": {
@@ -637,18 +214,8 @@
       "count": 7
     }
   },
-  "src/core/graph/widgets/valueControlWidgets.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/core/selection/selectionStore.ts": {
     "comfy/no-positional-boolean-params": {
-      "count": 1
-    }
-  },
-  "src/extensions/core/customWidgets.clone.test.ts": {
-    "comfy/no-british-spelling": {
       "count": 1
     }
   },
@@ -673,9 +240,6 @@
     }
   },
   "src/extensions/core/load3d/components/modelThumbnail.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    },
     "comfy/no-new-error-throw": {
       "count": 2
     }
@@ -716,9 +280,6 @@
     }
   },
   "src/extensions/core/widgetInputs.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-positional-boolean-params": {
       "count": 2
     }
@@ -742,9 +303,6 @@
     }
   },
   "src/lib/litegraph/src/DragAndScale.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    },
     "comfy/no-new-error-throw": {
       "count": 1
     },
@@ -752,50 +310,7 @@
       "count": 1
     }
   },
-  "src/lib/litegraph/src/LGraph.compoundUndo.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 6
-    }
-  },
-  "src/lib/litegraph/src/LGraph.configureStoreScope.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "src/lib/litegraph/src/LGraph.deepCollision.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 4
-    }
-  },
-  "src/lib/litegraph/src/LGraph.failedConfigure.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
-  "src/lib/litegraph/src/LGraph.remintLinkRemap.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/LGraph.roundTrip.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
-  "src/lib/litegraph/src/LGraph.serialise.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
-  "src/lib/litegraph/src/LGraph.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
   "src/lib/litegraph/src/LGraph.ts": {
-    "comfy/no-british-spelling": {
-      "count": 17
-    },
     "comfy/no-new-error-throw": {
       "count": 16
     },
@@ -806,30 +321,7 @@
       "count": 1
     }
   },
-  "src/lib/litegraph/src/LGraphBadge.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/LGraphCanvas.clipboard.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/LGraphCanvas.gesture.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "src/lib/litegraph/src/LGraphCanvas.subgraphPasteDelete.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
   "src/lib/litegraph/src/LGraphCanvas.ts": {
-    "comfy/no-british-spelling": {
-      "count": 19
-    },
     "comfy/no-new-error-throw": {
       "count": 64
     },
@@ -838,9 +330,6 @@
     }
   },
   "src/lib/litegraph/src/LGraphGroup.ts": {
-    "comfy/no-british-spelling": {
-      "count": 7
-    },
     "comfy/no-new-error-throw": {
       "count": 1
     },
@@ -848,25 +337,7 @@
       "count": 1
     }
   },
-  "src/lib/litegraph/src/LGraphNode.nodeState.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "src/lib/litegraph/src/LGraphNode.serialisedWidgetRegisters.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 5
-    }
-  },
-  "src/lib/litegraph/src/LGraphNode.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/lib/litegraph/src/LGraphNode.ts": {
-    "comfy/no-british-spelling": {
-      "count": 14
-    },
     "comfy/no-new-error-throw": {
       "count": 18
     },
@@ -874,25 +345,7 @@
       "count": 22
     }
   },
-  "src/lib/litegraph/src/LGraphNode.widgetOrder.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/LLink.store.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "src/lib/litegraph/src/LLink.ts": {
-    "comfy/no-british-spelling": {
-      "count": 7
-    }
-  },
   "src/lib/litegraph/src/LiteGraphGlobal.ts": {
-    "comfy/no-british-spelling": {
-      "count": 5
-    },
     "comfy/no-new-error-throw": {
       "count": 2
     },
@@ -900,15 +353,7 @@
       "count": 3
     }
   },
-  "src/lib/litegraph/src/Reroute.store.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/lib/litegraph/src/Reroute.ts": {
-    "comfy/no-british-spelling": {
-      "count": 8
-    },
     "comfy/no-new-error-throw": {
       "count": 1
     },
@@ -916,29 +361,9 @@
       "count": 1
     }
   },
-  "src/lib/litegraph/src/__fixtures__/assets/testGraphs.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/__fixtures__/testExtensions.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/lib/litegraph/src/canvas/FloatingRenderLink.ts": {
     "comfy/no-new-error-throw": {
       "count": 4
-    }
-  },
-  "src/lib/litegraph/src/canvas/InputIndicators.ts": {
-    "comfy/no-british-spelling": {
-      "count": 9
-    }
-  },
-  "src/lib/litegraph/src/canvas/LinkConnector.dropOnNode.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
     }
   },
   "src/lib/litegraph/src/canvas/MovingInputLink.ts": {
@@ -981,49 +406,9 @@
       "count": 1
     }
   },
-  "src/lib/litegraph/src/canvas/colorMenuEntries.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "src/lib/litegraph/src/canvas/getCanvasContextMenuTarget.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/canvas/getCanvasContextMenuTarget.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/canvas/ghostPlacement.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/canvas/linkBadges.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/canvas/resolvePointerTarget.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
   "src/lib/litegraph/src/connectivitySystem.ts": {
     "comfy/no-new-error-throw": {
       "count": 6
-    }
-  },
-  "src/lib/litegraph/src/draw.ts": {
-    "comfy/no-british-spelling": {
-      "count": 5
-    }
-  },
-  "src/lib/litegraph/src/extensionPersistence.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 13
     }
   },
   "src/lib/litegraph/src/extensionPersistence.ts": {
@@ -1031,69 +416,13 @@
       "count": 1
     }
   },
-  "src/lib/litegraph/src/idAllocation.property.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/infrastructure/Rectangle.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
-  "src/lib/litegraph/src/infrastructure/Rectangle.ts": {
-    "comfy/no-british-spelling": {
-      "count": 8
-    }
-  },
-  "src/lib/litegraph/src/infrastructure/externalWriteGuards.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/linkDeduplication.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/lib/litegraph/src/litegraph.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-reexports": {
       "count": 43
     }
   },
   "src/lib/litegraph/src/litegraphInstance.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    },
     "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/measure.ts": {
-    "comfy/no-british-spelling": {
-      "count": 14
-    }
-  },
-  "src/lib/litegraph/src/node/NodeInputSlot.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/node/NodeSlot.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/node/SlotBase.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/node/legacySlotLinkMutations.test.ts": {
-    "comfy/no-british-spelling": {
       "count": 1
     }
   },
@@ -1105,23 +434,8 @@
       "count": 2
     }
   },
-  "src/lib/litegraph/src/node/slotUtils.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 7
-    }
-  },
-  "src/lib/litegraph/src/node/slotUtils.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
   "src/lib/litegraph/src/node/widgetsView.ts": {
     "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/node/widgetsView.uniqueWidgetName.test.ts": {
-    "comfy/no-british-spelling": {
       "count": 1
     }
   },
@@ -1130,15 +444,7 @@
       "count": 1
     }
   },
-  "src/lib/litegraph/src/remintLinkRemap.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/lib/litegraph/src/subgraph/ExecutableNodeDTO.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-new-error-throw": {
       "count": 12
     }
@@ -1149,20 +455,7 @@
     }
   },
   "src/lib/litegraph/src/subgraph/SubgraphConversion.nestedDefinitions.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/prefer-array-containing": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/subgraph/SubgraphConversion.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 6
-    }
-  },
-  "src/lib/litegraph/src/subgraph/SubgraphInput.ts": {
-    "comfy/no-british-spelling": {
       "count": 1
     }
   },
@@ -1177,95 +470,16 @@
     }
   },
   "src/lib/litegraph/src/subgraph/SubgraphOutput.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-new-error-throw": {
       "count": 1
     }
   },
-  "src/lib/litegraph/src/subgraph/SubgraphWidgetPromotion.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/subgraph/danglingInnerLink.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/subgraph/pruneDanglingSubgraphLinks.ts": {
-    "comfy/no-british-spelling": {
-      "count": 4
-    }
-  },
-  "src/lib/litegraph/src/subgraph/subgraphDeduplication.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/lib/litegraph/src/subgraph/subgraphUtils.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    },
     "comfy/no-reexports": {
       "count": 1
     }
   },
-  "src/lib/litegraph/src/subgraph/unpackSubgraph.ts": {
-    "comfy/no-british-spelling": {
-      "count": 5
-    }
-  },
-  "src/lib/litegraph/src/utils/collections.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "src/lib/litegraph/src/utils/collections.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/utils/linkColors.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/utils/namedValuesShadowDiff.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/widgets/ColorWidget.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/widgets/widgetFormProof.serialize.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
-  "src/lib/litegraph/src/widgets/widgetFormProof.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/widgets/widgetFormProof.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
-  "src/lib/litegraph/src/widgets/widgetMap.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/lib/litegraph/src/widgets/widgetMap.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-positional-boolean-params": {
       "count": 1
     }
@@ -1275,37 +489,7 @@
       "count": 4
     }
   },
-  "src/platform/account/components/CurrentUserPopoverWorkspace.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/platform/account/components/CurrentUserPopoverWorkspace.vue": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/platform/account/components/SubscriptionPanelContentWorkspace.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 5
-    }
-  },
-  "src/platform/account/components/SubscriptionPanelContentWorkspace.vue": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "src/platform/account/composables/useAccountUI.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/platform/account/composables/useMembersPanel.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/platform/account/composables/useWorkspaceMenuItems.ts": {
     "comfy/no-british-spelling": {
       "count": 1
     }
@@ -1315,40 +499,12 @@
       "count": 2
     }
   },
-  "src/platform/assets/components/AssetExportProgressDialog.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/platform/assets/components/AssetExportProgressDialog.vue": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/platform/assets/components/ModelImportProgressDialog.vue": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/platform/assets/components/ModelImportProgressItem.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/platform/assets/components/ModelImportProgressItem.vue": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
   "src/platform/assets/composables/useAssetSelection.test.ts": {
     "comfy/prefer-array-containing": {
       "count": 1
     }
   },
   "src/platform/assets/composables/useMediaAssetActions.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-unread-hoisted-mock-state": {
       "count": 9
     }
@@ -1358,66 +514,18 @@
       "count": 2
     }
   },
-  "src/platform/assets/composables/useUploadModelFile.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/platform/assets/composables/useUploadModelWizard.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/platform/assets/services/assetService.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 1
     }
   },
   "src/platform/assets/services/assetService.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    },
     "comfy/no-new-error-throw": {
       "count": 24
     }
   },
-  "src/platform/assets/services/modelFileUploadApi.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/platform/assets/stores/assetDownloadStore.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "src/platform/assets/stores/assetDownloadStore.ts": {
-    "comfy/no-british-spelling": {
-      "count": 4
-    }
-  },
-  "src/platform/assets/stores/assetExportStore.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/platform/assets/stores/assetExportStore.ts": {
-    "comfy/no-british-spelling": {
-      "count": 4
-    }
-  },
-  "src/platform/assets/stores/assetsStore.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
   "src/platform/assets/stores/assetsStore.ts": {
     "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
-  "src/platform/assets/utils/assetDragUtil.ts": {
-    "comfy/no-british-spelling": {
       "count": 1
     }
   },
@@ -1428,11 +536,6 @@
   },
   "src/platform/auth/composables/useAuthActions.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
-      "count": 1
-    }
-  },
-  "src/platform/auth/composables/useAuthDialogs.ts": {
-    "comfy/no-british-spelling": {
       "count": 1
     }
   },
@@ -1497,25 +600,7 @@
       "count": 1
     }
   },
-  "src/platform/billing/components/PricingTableWorkspace.vue": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
-  "src/platform/billing/components/SubscriptionTransitionPreviewWorkspace.stories.ts": {
-    "comfy/no-british-spelling": {
-      "count": 10
-    }
-  },
-  "src/platform/billing/components/SubscriptionTransitionPreviewWorkspace.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/platform/billing/components/SubscriptionTransitionPreviewWorkspaceReactivation.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-unread-hoisted-mock-state": {
       "count": 1
     }
@@ -1530,43 +615,17 @@
       "count": 1
     }
   },
-  "src/platform/billing/components/UnifiedPricingTable.vue": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
-  "src/platform/billing/components/dialogs/DowngradeRemoveMembersDialogContent.vue": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/platform/billing/components/settings/BillingStatusBanner.stories.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
   "src/platform/billing/composables/readOnRail.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
     }
   },
-  "src/platform/billing/composables/types.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/platform/billing/composables/useBillingContext.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-new-error-throw": {
       "count": 4
     }
   },
   "src/platform/billing/composables/useBillingDialogs.downgrade.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    },
     "comfy/no-unread-hoisted-mock-state": {
       "count": 4
     }
@@ -1576,62 +635,27 @@
       "count": 1
     }
   },
-  "src/platform/billing/composables/useBillingUI.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/platform/billing/composables/useDowngradeToPersonal.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 4
-    },
     "comfy/no-unread-hoisted-mock-state": {
       "count": 2
     }
   },
   "src/platform/billing/composables/useDowngradeToPersonal.ts": {
-    "comfy/no-british-spelling": {
-      "count": 4
-    },
     "comfy/no-new-error-throw": {
       "count": 14
     }
   },
-  "src/platform/billing/composables/useNextInvoice.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "src/platform/billing/composables/usePlanEnded.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
   "src/platform/billing/composables/useResubscribe.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-unread-hoisted-mock-state": {
       "count": 1
     }
   },
-  "src/platform/billing/composables/useResubscribe.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/platform/billing/composables/useSubscriptionCheckout.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    },
     "comfy/no-unread-hoisted-mock-state": {
       "count": 2
     }
   },
   "src/platform/billing/composables/useSubscriptionCheckout.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    },
     "comfy/no-new-error-throw": {
       "count": 6
     }
@@ -1639,11 +663,6 @@
   "src/platform/billing/composables/useTeamPlan.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 5
-    }
-  },
-  "src/platform/billing/composables/useTeamPlan.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
     }
   },
   "src/platform/billing/composables/useTopupCheckoutBanner.ts": {
@@ -1666,11 +685,6 @@
       "count": 1
     }
   },
-  "src/platform/billing/legacy160/platform/billing/composables/useBillingBanner.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/platform/billing/legacy160/platform/billing/composables/useTopupCheckoutBanner.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
@@ -1681,25 +695,12 @@
       "count": 2
     }
   },
-  "src/platform/billing/sdk/operationRecordView.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/platform/billing/sdk/topupOperationView.ts": {
     "comfy/no-new-error-throw": {
       "count": 2
     }
   },
-  "src/platform/billing/stores/billingOperationStore.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/platform/billing/stores/billingOperationStore.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-new-error-throw": {
       "count": 1
     }
@@ -1719,15 +720,7 @@
       "count": 2
     }
   },
-  "src/platform/billing/subscription/composables/useSubscription.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
   "src/platform/billing/subscription/composables/useSubscription.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-new-error-throw": {
       "count": 2
     }
@@ -1738,9 +731,6 @@
     }
   },
   "src/platform/billing/subscription/composables/useSubscriptionDialog.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-unread-hoisted-mock-state": {
       "count": 10
     }
@@ -1752,11 +742,6 @@
   },
   "src/platform/billing/subscription/launchCancellationFlow.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
-      "count": 1
-    }
-  },
-  "src/platform/billing/utils/checkoutJourney.ts": {
-    "comfy/no-british-spelling": {
       "count": 1
     }
   },
@@ -1778,11 +763,6 @@
   "src/platform/cloud/onboarding/auth.ts": {
     "comfy/no-new-error-throw": {
       "count": 2
-    }
-  },
-  "src/platform/cloud/onboarding/components/CloudHeroCarousel.vue": {
-    "comfy/no-british-spelling": {
-      "count": 1
     }
   },
   "src/platform/cloud/onboarding/desktopLoginRedemption.test.ts": {
@@ -1810,11 +790,6 @@
       "count": 2
     }
   },
-  "src/platform/customNodes/lateLoading/waitingNodes.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/platform/customNodes/manager/composables/useApplyChanges.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
@@ -1825,19 +800,9 @@
       "count": 1
     }
   },
-  "src/platform/extensions/services/loadSerialisedNode.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/platform/extensions/stores/extensionStore.ts": {
     "comfy/no-new-error-throw": {
       "count": 2
-    }
-  },
-  "src/platform/graphRepair/rerouteNodeConversion.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
     }
   },
   "src/platform/keybindings/presetService.test.ts": {
@@ -1855,26 +820,6 @@
       "count": 2
     }
   },
-  "src/platform/messaging/messageDelivery.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/platform/onboarding/coachmarkLayout.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/platform/onboarding/onboardingTours.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
-  "src/platform/onboarding/useCoachmarkTarget.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/platform/openOnCloud/cloudCompatibilityApi.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
@@ -1882,21 +827,6 @@
   },
   "src/platform/openOnCloud/localModelUploadApi.ts": {
     "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
-  "src/platform/queue/components/QueueOverlayExpanded.vue": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/platform/queue/composables/useHeldJobResume.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
-  "src/platform/queue/composables/useJobMenu.test.ts": {
-    "comfy/no-british-spelling": {
       "count": 1
     }
   },
@@ -1960,11 +890,6 @@
       "count": 1
     }
   },
-  "src/platform/telemetry/imageFailureDiagnostics.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/platform/telemetry/perf/bootstrapTracer.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
@@ -1975,30 +900,12 @@
       "count": 1
     }
   },
-  "src/platform/telemetry/searchQuery/useSearchQueryTracking.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/platform/telemetry/utils/surveyNormalization.ts": {
     "regexp/no-empty-alternative": {
       "count": 2
     }
   },
-  "src/platform/workflow/core/services/workflowActionsService.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/platform/workflow/core/services/workflowService.insertWorkflow.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/platform/workflow/core/services/workflowService.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-new-error-throw": {
       "count": 3
     }
@@ -2061,21 +968,6 @@
       "count": 1
     }
   },
-  "src/platform/workflow/templates/components/WorkflowTemplateSelectorDialog.detail.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/platform/workflow/validation/composables/useWorkflowValidation.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/platform/workflowErrors/errorCatalog/catalogIds.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/platform/workflowErrors/errorCatalog/errorMessageResolver.ts": {
     "comfy/no-reexports": {
       "count": 1
@@ -2126,16 +1018,6 @@
       "count": 1
     }
   },
-  "src/platform/workflowErrors/panel/useErrorGroups.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/platform/workflowErrors/panel/useErrorReport.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/platform/workspace/api/partnerNodePolicyApi.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
@@ -2151,25 +1033,12 @@
       "count": 1
     }
   },
-  "src/platform/workspace/projects/chipKeyboard.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/platform/workspace/stores/deploymentPickStore.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
   "src/platform/workspace/stores/partnerNodeGovernanceStore.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
     }
   },
   "src/platform/workspace/stores/teamWorkspaceStore.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-unread-hoisted-mock-state": {
       "count": 1
     }
@@ -2185,9 +1054,6 @@
     }
   },
   "src/renderer/core/canvas/litegraph/litegraphLinkAdapter.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-positional-boolean-params": {
       "count": 1
     }
@@ -2202,24 +1068,9 @@
       "count": 3
     }
   },
-  "src/renderer/core/canvas/smartGuides/dragSnapSession.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/renderer/core/layout/slots/slotIdentifier.ts": {
     "comfy/no-positional-boolean-params": {
       "count": 1
-    }
-  },
-  "src/renderer/core/layout/store/layoutStore.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/renderer/extensions/embeddedChat/chatSessionStore.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
     }
   },
   "src/renderer/extensions/firstRunTour/gettingStarted/firstRunEntry.test.ts": {
@@ -2227,28 +1078,8 @@
       "count": 1
     }
   },
-  "src/renderer/extensions/firstRunTour/roles/heuristicRoles.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "src/renderer/extensions/firstRunTour/tour/cameraFraming.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
   "src/renderer/extensions/firstRunTour/tour/canvasCoachTarget.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
-      "count": 1
-    }
-  },
-  "src/renderer/extensions/firstRunTour/tour/useFirstRunTourController.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 6
-    }
-  },
-  "src/renderer/extensions/firstRunTour/tour/useFirstRunTourController.ts": {
-    "comfy/no-british-spelling": {
       "count": 1
     }
   },
@@ -2262,11 +1093,6 @@
       "count": 1
     }
   },
-  "src/renderer/extensions/linearMode/linearOutputStore.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/renderer/extensions/maskEditor/composables/useMaskEditorLoader.ts": {
     "comfy/no-new-error-throw": {
       "count": 8
@@ -2277,29 +1103,9 @@
       "count": 6
     }
   },
-  "src/renderer/extensions/minimap/composables/useMinimapGraph.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/renderer/extensions/painter/composables/usePainter.ts": {
     "comfy/no-new-error-throw": {
       "count": 4
-    }
-  },
-  "src/renderer/extensions/propertiesPanel/parentGroup.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/renderer/extensions/vueNodes/VideoPreview.agentReset.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/renderer/extensions/vueNodes/VueNodes.stories.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
     }
   },
   "src/renderer/extensions/vueNodes/composables/useProcessedWidgets.ts": {
@@ -2317,38 +1123,13 @@
       "count": 1
     }
   },
-  "src/renderer/extensions/vueNodes/layout/vueNodeBodyLayout.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
   "src/renderer/extensions/vueNodes/widgets/components/WidgetSelectDropdown.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 2
     }
   },
-  "src/renderer/extensions/vueNodes/widgets/components/WidgetToggleSwitch.stories.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
-  "src/renderer/extensions/vueNodes/widgets/components/form/dropdown/FormDropdown.vue": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/renderer/extensions/vueNodes/widgets/components/form/dropdown/FormDropdownMenu.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/renderer/extensions/vueNodes/widgets/composables/audio/useAudioRecorder.ts": {
     "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
-  "src/renderer/extensions/vueNodes/widgets/composables/audio/useAudioWaveform.ts": {
-    "comfy/no-british-spelling": {
       "count": 1
     }
   },
@@ -2437,25 +1218,12 @@
       "count": 11
     }
   },
-  "src/scripts/api.cancel.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/scripts/api.featureFlags.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/scripts/app.getNodeDefs.test.ts": {
     "comfy/prefer-array-containing": {
       "count": 1
     }
   },
   "src/scripts/app.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    },
     "comfy/no-unread-hoisted-mock-state": {
       "count": 1
     }
@@ -2481,11 +1249,6 @@
       "count": 1
     }
   },
-  "src/scripts/errorNodeWidgets.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/scripts/metadata/avif.ts": {
     "comfy/no-new-error-throw": {
       "count": 3
@@ -2507,27 +1270,11 @@
     }
   },
   "src/services/dialogService.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-reexports": {
       "count": 1
     }
   },
-  "src/services/graphLoadFailure.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/services/litegraphService.lateRegistration.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 6
-    }
-  },
   "src/services/litegraphService.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-new-error-throw": {
       "count": 2
     }
@@ -2540,11 +1287,6 @@
   "src/services/nodeOrganizationService.ts": {
     "comfy/no-new-error-throw": {
       "count": 2
-    }
-  },
-  "src/stores/appModeStore.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
     }
   },
   "src/stores/bootstrapStore.ts": {
@@ -2560,11 +1302,6 @@
   "src/stores/nodeBookmarkStore.ts": {
     "comfy/no-new-error-throw": {
       "count": 4
-    }
-  },
-  "src/stores/nodeDefStore.nodeText.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
     }
   },
   "src/stores/nodeOutputStore.workflowSwitch.test.ts": {
@@ -2587,11 +1324,6 @@
       "count": 3
     }
   },
-  "src/types/comfy.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/types/extensionTypes.ts": {
     "comfy/no-reexports": {
       "count": 2
@@ -2604,11 +1336,6 @@
   },
   "src/types/slotId.test.ts": {
     "comfy/prefer-array-containing": {
-      "count": 1
-    }
-  },
-  "src/types/widgetId.test.ts": {
-    "comfy/no-british-spelling": {
       "count": 1
     }
   },
@@ -2628,16 +1355,8 @@
     }
   },
   "src/utils/axiosRetryableStatus.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-new-error-throw": {
       "count": 10
-    }
-  },
-  "src/utils/createCancelToken.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
     }
   },
   "src/utils/executionUtil.stability.test.ts": {
@@ -2645,15 +1364,7 @@
       "count": 1
     }
   },
-  "src/utils/linkFixer.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
   "src/utils/linkFixer.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    },
     "comfy/no-new-error-throw": {
       "count": 4
     }
@@ -2673,16 +1384,6 @@
       "count": 1
     }
   },
-  "src/utils/sessionFeatureFlagOverride.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/utils/typeGuardUtil.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/utils/uuid.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
@@ -2694,21 +1395,8 @@
     }
   },
   "src/workbench/extensions/agent/AgentPanelRoot.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    },
     "comfy/no-unread-hoisted-mock-state": {
       "count": 4
-    }
-  },
-  "src/workbench/extensions/agent/AgentPanelRoot.vue": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    }
-  },
-  "src/workbench/extensions/agent/agentPageSession.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
     }
   },
   "src/workbench/extensions/agent/components/agent/ConversationView.test.ts": {
@@ -2718,36 +1406,6 @@
   },
   "src/workbench/extensions/agent/components/agent/DockedAgentPanel.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
-      "count": 1
-    }
-  },
-  "src/workbench/extensions/agent/components/agent/DockedAgentPanel.vue": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/workbench/extensions/agent/components/agent/FreeUseNotice.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "src/workbench/extensions/agent/components/agent/message/AskUserCheckboxOptions.vue": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/workbench/extensions/agent/components/agent/message/AskUserRadioOptions.vue": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/workbench/extensions/agent/components/agent/message/CodeBlock.vue": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/workbench/extensions/agent/composables/agent/useAgentDraftSubmission.test.ts": {
-    "comfy/no-british-spelling": {
       "count": 1
     }
   },
@@ -2762,9 +1420,6 @@
     }
   },
   "src/workbench/extensions/agent/composables/agent/useAgentSession.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    },
     "comfy/no-new-error-throw": {
       "count": 5
     },
@@ -2772,37 +1427,9 @@
       "count": 1
     }
   },
-  "src/workbench/extensions/agent/composables/agent/useAgentSubmissionPrerequisites.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/workbench/extensions/agent/composables/agent/useAgentTurnDispatch.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/workbench/extensions/agent/composables/agent/useAgentWorkflowResolver.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/workbench/extensions/agent/composables/agent/useAttachment.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-new-error-throw": {
       "count": 4
-    }
-  },
-  "src/workbench/extensions/agent/crdt/agentCrdtDocLifecycle.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/workbench/extensions/agent/crdt/agentInsertWorkflow.templates.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
     }
   },
   "src/workbench/extensions/agent/crdt/crdtDebugReport.ts": {
@@ -2810,51 +1437,17 @@
       "count": 1
     }
   },
-  "src/workbench/extensions/agent/crdt/docFrameClient.arrays.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/workbench/extensions/agent/crdt/docFrameClient.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "src/workbench/extensions/agent/crdt/docOpMinter.ts": {
-    "comfy/no-british-spelling": {
-      "count": 6
-    }
-  },
-  "src/workbench/extensions/agent/crdt/followerSubscription.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
   "src/workbench/extensions/agent/crdt/layoutFollowerBridge.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-new-error-throw": {
       "count": 1
     }
   },
-  "src/workbench/extensions/agent/crdt/liveGraphApplier.primitiveIntControl.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/workbench/extensions/agent/crdt/liveGraphApplier.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/prefer-array-containing": {
       "count": 1
     }
   },
   "src/workbench/extensions/agent/crdt/liveGraphApplier.ts": {
-    "comfy/no-british-spelling": {
-      "count": 3
-    },
     "comfy/no-new-error-throw": {
       "count": 3
     }
@@ -2864,18 +1457,8 @@
       "count": 1
     }
   },
-  "src/workbench/extensions/agent/crdt/mergeTrace.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/workbench/extensions/agent/crdt/schemaGuard.ts": {
     "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
-  "src/workbench/extensions/agent/crdt/useAgentCrdtFollower.rejectedWidgetWrite.test.ts": {
-    "comfy/no-british-spelling": {
       "count": 1
     }
   },
@@ -2884,23 +1467,8 @@
       "count": 2
     }
   },
-  "src/workbench/extensions/agent/crdt/widgetValuesForm.ts": {
-    "comfy/no-british-spelling": {
-      "count": 8
-    }
-  },
-  "src/workbench/extensions/agent/schemas/agentApiSchema.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/workbench/extensions/agent/services/agent/agentEventTransport.test.ts": {
     "comfy/prefer-array-containing": {
-      "count": 1
-    }
-  },
-  "src/workbench/extensions/agent/services/agent/agentMessageParts.ts": {
-    "comfy/no-british-spelling": {
       "count": 1
     }
   },
@@ -2919,20 +1487,12 @@
       "count": 6
     }
   },
-  "src/workbench/extensions/agent/stores/agent/agentComposerStore.thumbnail.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "src/workbench/extensions/agent/stores/agent/agentConsentStore.ts": {
     "comfy/no-new-error-throw": {
       "count": 6
     }
   },
   "src/workbench/extensions/agent/stores/agent/agentConversationStore.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/prefer-array-containing": {
       "count": 1
     }
@@ -2948,9 +1508,6 @@
     }
   },
   "src/workbench/extensions/agent/stores/agent/agentRunModeStore.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    },
     "comfy/no-new-error-throw": {
       "count": 2
     },
@@ -2958,63 +1515,8 @@
       "count": 1
     }
   },
-  "src/workbench/extensions/agent/stores/agent/agentSendGateStore.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/workbench/extensions/agent/stores/agent/promptQueueState.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "src/workbench/extensions/agent/stores/agent/promptQueueState.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "tools/ci/src/cicd/backport-label.ts": {
-    "comfy/no-british-spelling": {
-      "count": 2
-    }
-  },
-  "tools/ci/src/cicd/coverage-unit-baseline.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "tools/ci/src/cicd/package-e2e-coverage.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "tools/ci/src/coverage-slack-notify.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "tools/devtools/web/comparerWidget.js": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
   "tools/oxlint-plugins/restrictedSyntax.test.ts": {
     "comfy/prefer-array-containing": {
-      "count": 1
-    }
-  },
-  "tools/test-recorder/src/checks/devServer.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "tools/test-recorder/src/devserver/manager.test.ts": {
-    "comfy/no-british-spelling": {
-      "count": 1
-    }
-  },
-  "tools/test-recorder/src/ui/logger.test.ts": {
-    "comfy/no-british-spelling": {
       "count": 1
     }
   },

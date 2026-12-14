@@ -14,7 +14,7 @@ import { useErrorHandling } from '@/composables/useErrorHandling'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { TaskId } from '@/platform/tasks/services/taskService'
 import {
-  isDownloadCancelled,
+  isDownloadCanceled,
   useAssetDownloadStore
 } from '@/platform/assets/stores/assetDownloadStore'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -59,9 +59,9 @@ const completedJobs = computed(() =>
 const failedJobs = computed(() =>
   assetDownloadStore.finishedDownloads.filter((d) => d.status === 'failed')
 )
-const cancelledJobs = computed(() =>
+const canceledJobs = computed(() =>
   assetDownloadStore.downloadList.filter((download) =>
-    isDownloadCancelled(download.status)
+    isDownloadCanceled(download.status)
   )
 )
 
@@ -76,7 +76,7 @@ const outcomeLabel = computed(() => {
     return t('progressToast.downloadsFailed', {
       count: failedJobs.value.length
     })
-  if (cancelledJobs.value.length > 0) return t('electronFileDownload.cancelled')
+  if (canceledJobs.value.length > 0) return t('electronFileDownload.cancelled')
   if (downloadJobs.value.every((job) => job.source === 'build'))
     return t(
       'progressToast.modelsInBuild',
@@ -106,7 +106,7 @@ const completedCount = computed(
   () =>
     completedJobs.value.length +
     failedJobs.value.length +
-    cancelledJobs.value.length
+    canceledJobs.value.length
 )
 const totalCount = computed(() => downloadJobs.value.length)
 
@@ -214,9 +214,7 @@ async function cancelDownload(taskId: TaskId) {
             v-for="job in filteredJobs"
             :key="job.taskId"
             :job="job"
-            :is-cancelling="
-              assetDownloadStore.cancellingTaskIds.has(job.taskId)
-            "
+            :is-canceling="assetDownloadStore.cancellingTaskIds.has(job.taskId)"
             @cancel="cancelDownload"
           />
         </div>
@@ -251,7 +249,7 @@ async function cancelDownload(taskId: TaskId) {
               {{ outcomeLabel }}
             </span>
           </template>
-          <template v-else-if="cancelledJobs.length > 0">
+          <template v-else-if="canceledJobs.length > 0">
             <i class="icon-[lucide--circle-x] text-muted-foreground" />
             <span class="min-w-0 truncate font-bold">
               {{ outcomeLabel }}
