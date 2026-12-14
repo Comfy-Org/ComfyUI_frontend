@@ -1873,6 +1873,8 @@
           "src/utils/syncUtil.ts",
           "src/core/graph/rootGraphRelease.ts",
           "src/platform/workflow/management/workflowOwningRootGraph.ts",
+          "src/platform/workflow/management/viewedRootGraph.ts",
+          "src/platform/workflow/management/viewedRootGraph.test.ts",
           "src/platform/workflow/persistence/**",
           "src/platform/workflow/sharing/**",
           "src/components/actionbar/PartnerNodesEducationCard.vue",

@@ -2446,7 +2446,7 @@ describe('useNodeReplacement', () => {
       placeholder.last_serialization!.widgets_values = ['a.safetensors']
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
       const newNode = createNewNode([], [], [{ name: 'model', value: '' }])
       const assignmentError = new Error('assignment failed')
@@ -2499,7 +2499,7 @@ describe('useNodeReplacement', () => {
       const onNodeAdded = vi.fn()
       graph.onNodeAdded = onNodeAdded
       const dispatch = vi.spyOn(graph.events, 'dispatch')
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
       const newNode = createNewNode([
         { name: 'unused', link: null },

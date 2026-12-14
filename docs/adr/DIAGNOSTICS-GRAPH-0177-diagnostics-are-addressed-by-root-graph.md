@@ -76,10 +76,13 @@ where that workflow's diagnostics are filed once the owner is known.
 
 7. The canvas store owns which root graph is on screen
    (`canvasStore.rootGraph` and `rootGraphId`). The layer rule keeps
-   `platform/` from importing the renderer, so platform modules read the
-   viewed root from the projection of that root
-   (`executionErrorStore.viewedDiagnostics.rootGraph`), which the canvas
-   store selects.
+   `platform/` from importing the renderer, so platform modules that only
+   need the displayed root read it through a read-only port
+   (`platform/workflow/management/viewedRootGraph.ts`). The canvas store
+   registers a getter there when it is created and withdraws it when its
+   scope is disposed; the port stores no root of its own and reads stay
+   reactive. Modules that show diagnostics read the root from the
+   diagnostics projection (`viewedDiagnostics`).
 
 8. The execution error store keeps the run-error records per root graph and
    their absorption by missing resources. The projection

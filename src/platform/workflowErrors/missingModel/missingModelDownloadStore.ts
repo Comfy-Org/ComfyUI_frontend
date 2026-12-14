@@ -12,7 +12,7 @@ import {
 import type { ModelWithUrl } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
 
 export type MissingModelDownloadState =
   | { status: 'idle' }
@@ -189,7 +189,6 @@ export const useMissingModelDownloadStore = defineStore(
   'missingModelDownload',
   () => {
     const missingModelStore = useMissingModelStore()
-    const executionErrorStore = useExecutionErrorStore()
     const downloads = shallowReactive(new Map<string, HostDownload>())
     const controlsInFlight = shallowReactive(new Set<string>())
     let refreshPending = false
@@ -202,14 +201,14 @@ export const useMissingModelDownloadStore = defineStore(
     }
 
     function viewedMissingModelCandidates(): MissingModelCandidate[] | null {
-      const rootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
+      const rootGraphId = viewedRootGraphId()
       return rootGraphId
         ? missingModelStore.missingModelCandidatesFor(rootGraphId)
         : null
     }
 
     function isScanningViewedRoot() {
-      const rootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
+      const rootGraphId = viewedRootGraphId()
       return (
         rootGraphId !== undefined &&
         missingModelStore.isScanningMissingModels(rootGraphId)

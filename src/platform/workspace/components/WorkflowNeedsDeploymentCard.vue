@@ -51,7 +51,7 @@ import { watchBuildOfferShown } from '@/platform/workspace/platformFrame/watchBu
 import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { viewedMissingNodeTypes } from '@/platform/workspace/viewedMissingNodeTypes'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
 import {
   answersForWorkflow,
   canSwitchTo,
@@ -70,7 +70,6 @@ const { entry = 'workflow_dialog' } = defineProps<{
 const { t } = useI18n()
 const { markFor, failedCheckNodeTypes } = useDeploymentCompatibility()
 const missingModelStore = useMissingModelStore()
-const executionErrorStore = useExecutionErrorStore()
 const workflowStore = useWorkflowStore()
 const missingNodes = nodesNeedingDeployment(viewedMissingNodeTypes())
 const packs = missingPacksOf(missingNodes)
@@ -82,7 +81,7 @@ const models = computed<MissingBuildModel[]>((modelsWhenLastActive) =>
 )
 
 function viewedVisibleMissingModelCandidates() {
-  const rootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
+  const rootGraphId = viewedRootGraphId()
   if (!rootGraphId) return []
   return missingModelStore.visibleMissingModelCandidatesFor(rootGraphId) ?? []
 }

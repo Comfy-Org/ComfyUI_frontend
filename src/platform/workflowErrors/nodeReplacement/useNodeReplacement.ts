@@ -36,7 +36,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
 import { clearNodeOwnedStoreState } from '@/stores/clearNodeOwnedStoreState'
 import { useApp } from '@/scripts/appInstance'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { viewedRootGraph } from '@/platform/workflow/management/viewedRootGraph'
 import { useWidgetComponents } from '@/stores/widgetComponents'
 import type { EndpointPatch, EndpointUpdate } from '@/stores/linkStore'
 import { useLinkStore } from '@/stores/linkStore'
@@ -632,7 +632,7 @@ export function useNodeReplacement() {
     const failedTypes = new Set<string>()
     let replacementFailed: true | undefined
     let anyNodeReplaced = false
-    const graph = useExecutionErrorStore().viewedDiagnostics?.rootGraph
+    const graph = viewedRootGraph()
     if (!graph) return replacedTypes
     const recordReplacementFailure = (type: string) => {
       replacementFailed = true
@@ -713,7 +713,7 @@ export function useNodeReplacement() {
    * replaced types from pending warnings and rendered state.
    */
   function replaceGroup(group: ReplacementGroup): void {
-    const rootGraph = useExecutionErrorStore().viewedDiagnostics?.rootGraph
+    const rootGraph = viewedRootGraph()
     const replaced = replaceNodesInPlace(group.nodeTypes)
     if (rootGraph)
       removeReplacedServerTypes(rootGraph, group.nodeTypes, replaced)
@@ -725,7 +725,7 @@ export function useNodeReplacement() {
    */
   function replaceAllGroups(groups: ReplacementGroup[]): void {
     const allNodeTypes = groups.flatMap((g) => g.nodeTypes)
-    const rootGraph = useExecutionErrorStore().viewedDiagnostics?.rootGraph
+    const rootGraph = viewedRootGraph()
     const replaced = replaceNodesInPlace(allNodeTypes)
     if (rootGraph) removeReplacedServerTypes(rootGraph, allNodeTypes, replaced)
   }
