@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, effectScope, nextTick, reactive, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import type {
@@ -23,6 +23,7 @@ import enMessages from '@/locales/en/main.json'
 import { onBillingRefresh } from '@/platform/billing/billingRefresh'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import type {
   BalanceInfo,
@@ -180,6 +181,7 @@ function arrange(scenario: Scenario = {}) {
       ]),
       balance: computed(() => scenario.balance ?? null),
       renewalDate: computed(() => scenario.renewalDate ?? null),
+      renewalInvoice: computed(() => null),
       currentTeamCreditStop: computed(() => null),
       periodCreditGrant: computed(() => null),
       nextCreditRefillAt: computed(() => scenario.nextCreditRefillAt ?? null),
@@ -376,6 +378,12 @@ describe('BillingTab', () => {
           'rounded-xl',
           'p-3'
         )
+        expect(useTelemetry()?.trackPaymentRecoveryShown).toHaveBeenCalledWith({
+          surface: 'billing_tab_banner',
+          workspace_id: 'workspace-a',
+          can_manage_billing: canManageBilling,
+          renewal_invoice_available: false
+        })
       }
     )
 
@@ -401,6 +409,13 @@ describe('BillingTab', () => {
       )
 
       expect(manageSubscription).toHaveBeenCalledOnce()
+      expect(
+        useTelemetry()?.trackPaymentRecoveryClicked
+      ).toHaveBeenCalledExactlyOnceWith({
+        surface: 'billing_tab_banner',
+        workspace_id: 'workspace-a',
+        action: 'update_payment'
+      })
     })
 
     it('shows no paused banner when the workspace is not paused', () => {
@@ -409,6 +424,7 @@ describe('BillingTab', () => {
       expect(
         screen.queryByTestId('billing-banner-paused')
       ).not.toBeInTheDocument()
+      expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
     })
   })
 
@@ -2781,6 +2797,108 @@ describe('BillingTab plan not started banner', () => {
     expect(
       within(banner).queryByRole('button', { name: 'Finish payment' })
     ).not.toBeInTheDocument()
+  })
+
+  function serveSignupVerification(
+    recovery: SubscriptionPaymentRecovery = SIGNUP_RECOVERY
+  ) {
+    distribution.isCloud = true
+    onTestFinished(() => {
+      distribution.isCloud = false
+    })
+    vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = true
+    vi.mocked(billingApi.getBillingStatus).mockResolvedValue(
+      fromPartial({
+        latest_subscription_op_id: recovery.billing_op_id,
+        subscription_payment_recovery: recovery
+      })
+    )
+    const operation = {
+      id: recovery.billing_op_id,
+      started_at: '2026-11-05T17:15:54Z',
+      status: 'pending',
+      checkout_state: 'verify_payment',
+      cancelable: true,
+      action_url: 'https://invoice.stripe.example/i/signup',
+      plan: { slug: 'creator-monthly', duration: 'MONTHLY', tier: 'CREATOR' }
+    } as const
+    vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue(operation)
+    return operation
+  }
+
+  it('waits for the exact signup read before offering verification or cancel in Billing', async () => {
+    serveSignupVerification()
+    const scenario = reactive<Scenario>({ statusPaymentRecovery: null })
+    arrange(scenario)
+
+    const banner = within(
+      await screen.findByTestId('billing-banner-planCheckout')
+    )
+    expect(banner.queryByText('Complete verification')).not.toBeInTheDocument()
+
+    scenario.statusPaymentRecovery = SIGNUP_RECOVERY
+    expect(
+      await banner.findByRole('button', { name: 'Complete verification' })
+    ).toBeEnabled()
+    expect(banner.getByRole('button', { name: 'Cancel payment' })).toBeEnabled()
+  })
+
+  it('keeps verification locked and offers Refresh after leaving Plans during cancellation', async () => {
+    const recovery = { ...SIGNUP_RECOVERY, billing_op_id: 'op-cross-surface' }
+    const operation = serveSignupVerification(recovery)
+    const { unmount } = arrange({ statusPaymentRecovery: recovery })
+    unmount()
+    const billing = useBillingContext()
+    vi.mocked(useBillingContext).mockReturnValue({
+      ...billing,
+      subscriptionPaymentRecovery: computed(() => recovery),
+      fetchPlans: vi.fn(async () => {}),
+      fetchStatusFresh: vi.fn(async () => true)
+    })
+    vi.mocked(billingApi.cancelBillingOp).mockImplementation(
+      (_, signal) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(signal.reason), {
+            once: true
+          })
+        })
+    )
+    const plans = effectScope()
+    onTestFinished(() => plans.stop())
+    const payment = plans.run(() => useSubscriptionPaymentRecovery('plans'))!
+    await vi.waitFor(() => expect(payment.canCancel.value).toBe(true))
+    const cancel = payment.cancelPayment()
+    await vi.waitFor(() =>
+      expect(billingApi.cancelBillingOp).toHaveBeenCalledWith(
+        recovery.billing_op_id,
+        expect.any(AbortSignal)
+      )
+    )
+    plans.stop()
+    await cancel
+
+    vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
+      ...operation,
+      cancelable: false
+    })
+    mountBillingTab()
+    const banner = within(
+      await screen.findByTestId('billing-banner-planCheckout')
+    )
+    const refresh = await banner.findByRole('button', { name: 'Refresh' })
+    expect(banner.queryByText('Complete verification')).not.toBeInTheDocument()
+    expect(
+      banner.queryByRole('button', { name: 'Cancel payment' })
+    ).not.toBeInTheDocument()
+
+    vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
+      ...operation,
+      status: 'failed',
+      checkout_state: 'failed',
+      cancelable: false
+    })
+    await userEvent.click(refresh)
+    await vi.waitFor(() => expect(refresh).not.toBeInTheDocument())
   })
 
   it('shows no banner while the operation read is in flight', async () => {

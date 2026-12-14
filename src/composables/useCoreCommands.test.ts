@@ -25,6 +25,7 @@ import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStor
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import * as projectPermissions from '@/platform/workspace/projects/useProjectPermissions'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { LGraph } from '@/lib/litegraph/src/LGraph'
@@ -1307,6 +1308,52 @@ describe('useCoreCommands', () => {
           useSubscriptionPaywall().showSubscriptionDialog
         ).not.toHaveBeenCalled()
         expect(useToast().warning).toHaveBeenCalled()
+      }
+    )
+
+    it.for([
+      ['Comfy.QueuePrompt', 0],
+      ['Comfy.QueuePromptFront', -1]
+    ] as const)(
+      '%s preserves the button click time through billing initialization',
+      async ([id, number]) => {
+        mockDistributionState.isCloud = true
+        mockBillingState.initialized = false
+        mockBillingState.routing = 'unknown'
+        const now = vi.spyOn(performance, 'now').mockReturnValue(25)
+        onTestFinished(() => now.mockRestore())
+        mockBillingState.onInitialize = () => {
+          now.mockReturnValue(125)
+          mockBillingState.routing = 'workspace'
+          mockBillingState.initialized = true
+          mockBillingState.canAccessSubscriptionFeatures = true
+        }
+        const metadata = { trigger_source: 'button' }
+
+        await findCmd(id).function(metadata)
+
+        expect(app.queuePrompt).toHaveBeenCalledExactlyOnceWith(number, 1, {
+          intent: metadata,
+          runImageClickedAt: 25
+        })
+      }
+    )
+
+    it.for(['Comfy.QueuePrompt', 'Comfy.QueuePromptFront'])(
+      '%s does not queue or track a button Run without project queue permission',
+      async (id) => {
+        const permissions = projectPermissions.useProjectPermissions()
+        const can = vi.fn().mockReturnValue(false)
+        vi.spyOn(projectPermissions, 'useProjectPermissions').mockReturnValue({
+          ...permissions,
+          can
+        })
+
+        await findCmd(id).function({ trigger_source: 'button' })
+
+        expect(can).toHaveBeenCalledWith('project.queue', 'write_own')
+        expect(app.queuePrompt).not.toHaveBeenCalled()
+        expect(useTelemetry()?.trackWorkflowExecution).not.toHaveBeenCalled()
       }
     )
 

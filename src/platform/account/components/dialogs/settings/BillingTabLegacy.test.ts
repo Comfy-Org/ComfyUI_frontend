@@ -161,6 +161,7 @@ function arrange(scenario: Scenario = {}) {
       ]),
       balance: computed(() => scenario.balance ?? null),
       renewalDate: computed(() => scenario.renewalDate ?? null),
+      renewalInvoice: computed(() => null),
       currentTeamCreditStop: computed(() => null),
       periodCreditGrant: computed(() => null),
       nextCreditRefillAt: computed(() => scenario.nextCreditRefillAt ?? null),
@@ -308,6 +309,14 @@ describe('BillingTab', () => {
             .map((button) => button.textContent.trim())
         ).toEqual(buttons)
         expect(banner).toHaveClass('rounded-xl', 'p-3')
+        expect(
+          useTelemetry()?.trackPaymentRecoveryShown
+        ).toHaveBeenCalledExactlyOnceWith({
+          surface: 'billing_tab_banner',
+          workspace_id: 'workspace-a',
+          can_manage_billing: canManageBilling,
+          renewal_invoice_available: false
+        })
       }
     )
 
@@ -333,6 +342,13 @@ describe('BillingTab', () => {
       )
 
       expect(manageSubscription).toHaveBeenCalledOnce()
+      expect(
+        useTelemetry()?.trackPaymentRecoveryClicked
+      ).toHaveBeenCalledExactlyOnceWith({
+        surface: 'billing_tab_banner',
+        workspace_id: 'workspace-a',
+        action: 'update_payment'
+      })
     })
 
     it('shows no paused banner when the workspace is not paused', () => {
@@ -341,6 +357,7 @@ describe('BillingTab', () => {
       expect(
         screen.queryByTestId('billing-paused-banner')
       ).not.toBeInTheDocument()
+      expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
     })
   })
 

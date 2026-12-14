@@ -12,6 +12,7 @@
     :data-ghost="nodeData.flags?.ghost || undefined"
     :data-node-type="nodeData.type"
     :data-mode="stateAttributes.mode"
+    :data-translucent="nodeOpacity < 1 || undefined"
     :data-executing="stateAttributes.executing"
     :data-error="stateAttributes.error"
     :class="
@@ -131,8 +132,10 @@
             :show-missing-warning="
               errorSeverity === 'missing' && !showErrorsTabEnabled
             "
+            :title-buttons
             @collapse="handleCollapse"
             @update:title="handleHeaderTitleUpdate"
+            @title-button-click="handleTitleButtonClick"
           />
         </div>
 
@@ -278,10 +281,15 @@ import { useI18n } from 'vue-i18n'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import { useAppMode } from '@/composables/useAppMode'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { hasUnpromotedWidgets } from '@/core/graph/subgraph/promotionUtils'
 import { st } from '@/i18n'
-import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
+import type {
+  CompassCorners,
+  Size2D
+} from '@comfyorg/shared-frontend-utils/geometry'
+import type { LGraphButton } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
@@ -361,7 +369,9 @@ import { isTransparent } from '@comfyorg/shared-frontend-utils/colorUtil'
 import { minRowHeight } from '@/lib/litegraph/src/utils/widgetLayout'
 import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
+import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 
+import { measureNodeMinimum } from '@/renderer/extensions/vueNodes/interactions/resize/nodeMinimumSize'
 import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
 import { useNodeResize } from '@/renderer/extensions/vueNodes/interactions/resize/useNodeResize'
 import LivePreview from './LivePreview.vue'
@@ -394,6 +404,7 @@ const { handleNodeCollapse, handleNodeTitleUpdate, handleNodeRightClick } =
 const nodeId = computed(() => nodeData.id)
 
 const canvasStore = useCanvasStore()
+const transformState = useTransformState()
 
 const { isGhostPlacing } = storeToRefs(useCanvasStore())
 const isEmphasized = computed(() => {
@@ -483,7 +494,11 @@ const nodeRef = useTemplateRef<HTMLElement>('nodeRef')
 useMountedNodeSize(
   nodeRef,
   () => nodeId.value,
-  () => nodeData.type
+  () => nodeData.type,
+  (element) =>
+    canResizeNode.value
+      ? { minAt: minimumSizeAt(element), requestedSize }
+      : undefined
 )
 const nodeTransform = computed(
   () =>
@@ -553,6 +568,13 @@ const handleContextMenu = (event: MouseEvent) => {
   showNodeOptions(event, { nodeId: nodeData.id })
 }
 
+function requestedSize({ width, height }: Size2D): Size2D {
+  return {
+    width,
+    height: removeNodeTitleHeight(height) - imagePreviewGrowth.value
+  }
+}
+
 function resizeNodeTo(
   height: number,
   width = size.value.width,
@@ -560,14 +582,10 @@ function resizeNodeTo(
 ) {
   const node = resolveLGraphNode()
   if (!node) return
-  resizeNodeLayout(
-    node,
-    {
-      width,
-      height: removeNodeTitleHeight(height) - imagePreviewGrowth.value
-    },
-    { position, source: LayoutSource.Vue }
-  )
+  resizeNodeLayout(node, requestedSize({ width, height }), {
+    position,
+    source: LayoutSource.Vue
+  })
 }
 
 const canResizeNode = computed(
@@ -579,6 +597,14 @@ const canResizeNode = computed(
     !isSelectMode.value &&
     shouldHandleNodePointerEvents.value
 )
+
+function minimumSizeAt(element: HTMLElement) {
+  return (width: number) =>
+    measureNodeMinimum(element, width, {
+      scale: transformState.camera.z,
+      rowSlack: bodyLayout.value?.slack ?? 0
+    })
+}
 
 provide(growableRegionsKey, {
   heightOf: growable.heightOf,
@@ -656,7 +682,7 @@ const handleResizePointerDown = (
     startResize(event, corner, {
       element,
       position: position.value,
-      rowSlack: () => bodyLayout.value?.slack ?? 0,
+      minAt: minimumSizeAt(element),
       snapItem: resolveLGraphNode() ?? undefined
     })
 }
@@ -828,6 +854,26 @@ function resolveLGraphNode() {
 }
 
 const lgraphNode = computed(resolveLGraphNode)
+
+const titleButtons = computed(
+  () =>
+    lgraphNode.value?.title_buttons.filter((button) => button.iconClass) ?? []
+)
+
+function handleTitleButtonClick(button: LGraphButton) {
+  const canvas = canvasStore.canvas
+  const node = lgraphNode.value
+  if (!canvas || !node || !allowsNodeInteraction(canvas, node)) return
+  try {
+    node.onTitleButtonClick(button, canvas)
+  } catch (error) {
+    reportError(error, {
+      surface: 'graph',
+      errorType: 'failure_invoking_node_title_button_callback',
+      tags: { node_type: node.type, button: button.name ?? '' }
+    })
+  }
+}
 
 // TODO: Surface subgraph info more cleanly in NodeState instead of
 // reaching through lgraphNode for promoted preview resolution.
