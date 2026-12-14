@@ -2,7 +2,7 @@ import { getComfyWorkspaceOrigin } from '@/config/comfyApi'
 import { isCloud } from '@/platform/distribution/types'
 import { productLink } from '@/platform/links/productLink'
 
-/** What "Back home" does here: open Desktop's Home, or go to the Comfy Workspace from Cloud, in one tab that later clicks switch back to. `undefined` where there is no home to go back to. */
+/** What "Back home" does here: open Desktop's Home, or go to the Comfy Workspace from Cloud. `undefined` where there is no home to go back to. */
 export function backHomeAction(): (() => void) | undefined {
   const bridge = window.__comfyDesktop2
   if (bridge) {
