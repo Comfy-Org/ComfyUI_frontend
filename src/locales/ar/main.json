@@ -6667,6 +6667,7 @@
     "updateRequested": "تم طلب التحديث",
     "useApiKeyTip": "نصيحة: لا يمكنك الدخول عبر تسجيل الدخول العادي؟ استخدم خيار مفتاح API الخاص بـ Comfy.",
     "userNotAuthenticated": "المستخدم غير مصدق",
+    "workflowImageMissingMedia": "تعذر تضمين بعض الصور في صورة سير العمل",
     "workflowLinksFixed": "تم إصلاح {patched} من اتصالات العُقد وحذف {deleted} من الروابط غير الصالحة.",
     "workflowLinksFixedTitle": "تم إصلاح روابط سير العمل",
     "workflowValidationTitle": "التحقق من سير العمل"
@@ -6864,6 +6865,7 @@
     "enterFilename": "أدخل اسم الملف",
     "enterFilenamePrompt": "أدخل اسم الملف:",
     "exportWorkflow": "تصدير سير العمل",
+    "invalidWorkflowName": "لا يمكن استخدام هذا الاسم. استخدم أحرفًا أو أرقامًا، وليس نقاطًا أو مسافات أو شرطات مائلة فقط.",
     "pathInUse": "\"{path}\" مستخدم بالفعل. اختر اسمًا مختلفًا.",
     "saveWorkflow": "حفظ سير العمل",
     "savedAsApp": "تم التحويل إلى سير عمل تطبيق",
@@ -6871,7 +6873,8 @@
     "unreadableWorkflowMessage": "الملف المحفوظ لـ {name} فارغ أو تالف، لذا يتعذر فتحه. يمكنك حذفه من مهام سير العمل الخاصة بك.",
     "unreadableWorkflowTitle": "تعذّر فتح سير العمل هذا",
     "unsavedChangesLost": "لم تعد التغييرات غير المحفوظة على {name} متاحة، لذا بقي الملف المحفوظ كما هو.",
-    "unsavedChangesLostTitle": "لم تُحفظ التغييرات غير المحفوظة"
+    "unsavedChangesLostTitle": "لم تُحفظ التغييرات غير المحفوظة",
+    "workflowNameAdjusted": "تم تغيير الاسم إلى \"{name}\": أُزيلت أو استُبدلت الأحرف التي لا يمكن استخدامها في اسم ملف."
   },
   "workspace": {
     "addedToNamedWorkspace": "تمت إضافتك إلى {workspaceName}",

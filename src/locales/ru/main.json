@@ -6667,6 +6667,7 @@
     "updateRequested": "Запрошено обновление",
     "useApiKeyTip": "Совет: Нет доступа к обычному входу? Используйте опцию Comfy API Key.",
     "userNotAuthenticated": "Пользователь не аутентифицирован",
+    "workflowImageMissingMedia": "Некоторые изображения не удалось включить в изображение рабочего процесса",
     "workflowLinksFixed": "Исправлено {patched} подключений узлов и удалено {deleted} недопустимых связей.",
     "workflowLinksFixedTitle": "Связи workflow исправлены",
     "workflowValidationTitle": "Проверка workflow"
@@ -6864,6 +6865,7 @@
     "enterFilename": "Введите название файла",
     "enterFilenamePrompt": "Введите имя файла:",
     "exportWorkflow": "Экспорт рабочего процесса",
+    "invalidWorkflowName": "Это имя нельзя использовать. Используйте буквы или цифры, а не только точки, пробелы или косые черты.",
     "pathInUse": "\"{path}\" уже используется. Выберите другое имя.",
     "saveWorkflow": "Сохранить рабочий процесс",
     "savedAsApp": "Преобразовано в рабочий процесс приложения",
@@ -6871,7 +6873,8 @@
     "unreadableWorkflowMessage": "Сохранённый файл для {name} пуст или повреждён, поэтому его нельзя открыть. Вы можете удалить его из своих workflows.",
     "unreadableWorkflowTitle": "Не удалось открыть этот workflow",
     "unsavedChangesLost": "Несохранённые изменения в {name} стали недоступны, поэтому сохранённый файл остался без изменений.",
-    "unsavedChangesLostTitle": "Несохранённые изменения не были сохранены"
+    "unsavedChangesLostTitle": "Несохранённые изменения не были сохранены",
+    "workflowNameAdjusted": "Имя изменено на «{name}»: удалены или заменены символы, которые нельзя использовать в имени файла."
   },
   "workspace": {
     "addedToNamedWorkspace": "Вы добавлены в {workspaceName}",

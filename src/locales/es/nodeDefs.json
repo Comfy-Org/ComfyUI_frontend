@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "Aplica atención dispersa por bloques a las capas de atención del modelo aptas, reduciendo el cómputo para secuencias largas. La mejora de velocidad aumenta con la longitud de la secuencia, ya que las secuencias cortas suelen ser más rápidas con atención densa. Fuera de start/end_percent, con dense_blocks y por debajo de min_tokens, el modelo usa el backend de atención densa del modelo. Use el nodo Backend de atención del modelo para seleccionar esa alternativa.",
+    "description": "Aplica atención dispersa por bloques a las capas de atención del modelo aptas, lo que reduce el cálculo para secuencias largas. La mejora de velocidad aumenta con la longitud de la secuencia, ya que la atención densa suele ser más rápida para secuencias cortas. Fuera de start/end_percent, dense_blocks, por debajo de min_tokens y con Mosaico sin uniones, el modelo usa el backend de atención densa del modelo. Use el nodo Backend de atención del modelo para seleccionar esa alternativa.",
     "display_name": "Atención dispersa por bloques del modelo",
     "inputs": {
       "dense_blocks": {
@@ -4959,12 +4959,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "Varias cámaras alrededor del objetivo de la primera cámara: una plataforma giratoria de forma predeterminada, inclinada si se desea, además de vistas directamente desde arriba y abajo. Render Mesh renderiza una imagen por cámara; Bake Texture From Views las proyecta de vuelta.",
+    "description": "Varias cámaras alrededor del objetivo de la primera cámara: una plataforma giratoria de forma predeterminada, inclinada si se desea, además de vistas directamente desde abajo y desde arriba. Renderizar malla genera una imagen por cámara; Hornear textura desde vistas las proyecta de vuelta. Conecta una malla en lugar de una cámara para orbitar una cámara frontal que la encuadre.",
     "display_name": "Crear órbita de cámara",
     "inputs": {
       "camera_info": {
         "name": "camera_info",
-        "tooltip": "Primera cámara de la órbita. Una lista de cámaras crea una órbita para cada cámara que contiene."
+        "tooltip": "Primera cámara de la órbita. Una lista de cámaras orbita cada cámara que contiene. Una malla comienza desde una cámara frontal que la encuadra."
       },
       "count": {
         "name": "cantidad",
@@ -4976,7 +4976,15 @@
       },
       "poles": {
         "name": "polos",
-        "tooltip": "Vistas directamente desde arriba o abajo del objetivo, añadidas después de la órbita. La parte superior de su imagen apunta en dirección opuesta a la primera cámara."
+        "tooltip": "Vistas directamente desde abajo o desde arriba del objetivo, añadidas después de la órbita. La parte superior de su imagen apunta en dirección opuesta a la cámara de entrada."
+      },
+      "start_pitch": {
+        "name": "start_pitch",
+        "tooltip": "Inclinación desde la cámara de entrada hasta la primera cámara de la órbita; los valores positivos ascienden, como la inclinación de Crear información de cámara."
+      },
+      "start_yaw": {
+        "name": "start_yaw",
+        "tooltip": "Giro desde la cámara de entrada hasta la primera cámara de la órbita, en la dirección de guiñada de Crear información de cámara."
       },
       "yaw": {
         "name": "yaw",
@@ -5557,11 +5565,19 @@
     "inputs": {
       "back_image": {
         "name": "back_image",
-        "tooltip": "La parte trasera del personaje, vista en perpendicular, encuadrada (misma escala y altura) e iluminada como la imagen frontal. Cada paso también predice la malla de cada vista adicional y la integra donde la superficie mira hacia esa vista."
+        "tooltip": "La parte trasera del personaje, vista de frente y iluminada como la imagen frontal. Cada paso también predice la malla desde cada vista adicional, integrándola donde la superficie mira hacia esa vista."
       },
       "back_mask": {
         "name": "back_mask",
         "tooltip": "Máscara de primer plano de la imagen trasera."
+      },
+      "bottom_image": {
+        "name": "bottom_image",
+        "tooltip": "La parte inferior del personaje, vista directamente desde abajo con su espalda en la parte superior de la imagen e iluminada como la imagen frontal. Cada paso también predice la malla desde cada vista adicional, integrándola donde la superficie mira hacia esa vista."
+      },
+      "bottom_mask": {
+        "name": "bottom_mask",
+        "tooltip": "Máscara de primer plano de la imagen inferior."
       },
       "clip_vision": {
         "name": "clip_vision",
@@ -5577,7 +5593,7 @@
       },
       "left_image": {
         "name": "left_image",
-        "tooltip": "El lado izquierdo del personaje, visto directamente de lado, encuadrado (misma escala y altura) e iluminado como la imagen frontal. Cada paso también predice la malla desde cada vista adicional, combinándola donde la superficie mira hacia esa vista."
+        "tooltip": "El lado izquierdo del personaje, visto de frente y iluminado como la imagen frontal. Cada paso también predice la malla desde cada vista adicional, integrándola donde la superficie mira hacia esa vista."
       },
       "left_mask": {
         "name": "left_mask",
@@ -5593,11 +5609,19 @@
       },
       "right_image": {
         "name": "right_image",
-        "tooltip": "El lado derecho del personaje, visto en perpendicular, encuadrado (misma escala y altura) e iluminado como la imagen frontal. Cada paso también predice la malla de cada vista adicional y la integra donde la superficie mira hacia esa vista."
+        "tooltip": "El lado derecho del personaje, visto de frente y iluminado como la imagen frontal. Cada paso también predice la malla desde cada vista adicional, integrándola donde la superficie mira hacia esa vista."
       },
       "right_mask": {
         "name": "right_mask",
         "tooltip": "Máscara de primer plano de la imagen derecha."
+      },
+      "top_image": {
+        "name": "top_image",
+        "tooltip": "La parte superior del personaje, vista directamente desde arriba con su espalda en la parte superior de la imagen e iluminada como la imagen frontal. Cada paso también predice la malla desde cada vista adicional, integrándola donde la superficie mira hacia esa vista."
+      },
+      "top_mask": {
+        "name": "top_mask",
+        "tooltip": "Máscara de primer plano de la imagen superior."
       }
     },
     "outputs": {
@@ -11653,6 +11677,38 @@
       }
     }
   },
+  "ImageOffset": {
+    "description": "Desplaza la imagen con ajuste cíclico y, opcionalmente, la repite en una cuadrícula para comprobar si se repite sin uniones.",
+    "display_name": "Desplazar imagen",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "Número de copias unidas lado a lado."
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "Número de copias unidas de arriba abajo."
+      },
+      "unit": {
+        "name": "unit",
+        "tooltip": "Desplazamiento como porcentaje del tamaño de la imagen o en píxeles."
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "ImageOnlyCheckpointLoader": {
     "display_name": "Cargador de puntos de control solo de imagen (modelo img2vid)",
     "inputs": {
@@ -16737,7 +16793,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "Genera una malla de triángulos lista para videojuegos directamente con un número de caras objetivo.",
+    "description": "Genera una malla lista para videojuegos directamente con un recuento objetivo de caras: triángulos con meshy-t2.5, cuadriláteros o triángulos con meshy-t3-preview. Los cuadriláteros se conservan en la salida FBX; el GLB se triangula.",
     "display_name": "Meshy: Imagen a modelo (topología inteligente)",
     "inputs": {
       "control_after_generate": {
@@ -16770,7 +16826,7 @@
       },
       "target_polycount": {
         "name": "recuento_de_polígonos_objetivo",
-        "tooltip": "Número aproximado de triángulos en la malla generada."
+        "tooltip": "Número aproximado de caras de la malla generada. Cuadriláteros de meshy-t3-preview: de 100 a 15.000."
       }
     },
     "outputs": {
@@ -17129,7 +17185,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "Genera una malla de triángulos lista para videojuegos directamente con un número de caras objetivo.",
+    "description": "Genera una malla lista para videojuegos directamente con un recuento objetivo de caras: triángulos con meshy-t2.5, cuadriláteros o triángulos con meshy-t3-preview. Los cuadriláteros se conservan en la salida FBX; el GLB se triangula.",
     "display_name": "Meshy: Texto a modelo (topología inteligente)",
     "inputs": {
       "control_after_generate": {
@@ -17150,7 +17206,7 @@
       },
       "target_polycount": {
         "name": "recuento_de_polígonos_objetivo",
-        "tooltip": "Número aproximado de triángulos en la malla generada."
+        "tooltip": "Número aproximado de caras de la malla generada. Cuadriláteros de meshy-t3-preview: de 100 a 15.000."
       }
     },
     "outputs": {
@@ -27564,6 +27620,46 @@
       },
       "shift_y": {
         "name": "desplazamiento_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "description": "Hace que el modelo genere imágenes que se repiten sin uniones conectando la atención alrededor de los bordes de la imagen. Compatible con Flux.1, Flux.3, Krea 2, Qwen Image y Qwen Image Edit, Qwen Image 2.1, Z-Image, Ideogram 4 y 4.6, MOSS-Image, MiniMax H3 (cada fotograma de vídeo se conecta por los bordes) y MiniMax H3 Image. Combínelo con Mosaico sin uniones (VAE).",
+    "display_name": "Mosaico sin uniones",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "Hace que el VAE codifique y decodifique conectando los bordes de la imagen, para que las imágenes repetidas no tengan juntas.",
+    "display_name": "Mosaico sin uniones (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
       }
     },
     "outputs": {

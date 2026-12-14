@@ -6667,6 +6667,7 @@
     "updateRequested": "درخواست به‌روزرسانی ثبت شد",
     "useApiKeyTip": "نکته: به ورود عادی دسترسی ندارید؟ از گزینه Comfy API Key استفاده کنید.",
     "userNotAuthenticated": "کاربر احراز هویت نشده است",
+    "workflowImageMissingMedia": "برخی تصاویر نمی‌توانستند در تصویر workflow گنجانده شوند",
     "workflowLinksFixed": "{patched} اتصال node اصلاح و {deleted} پیوند نامعتبر حذف شد.",
     "workflowLinksFixedTitle": "پیوندهای workflow اصلاح شدند",
     "workflowValidationTitle": "اعتبارسنجی workflow"
@@ -6864,6 +6865,7 @@
     "enterFilename": "نام فایل را وارد کنید",
     "enterFilenamePrompt": "نام فایل را وارد کنید:",
     "exportWorkflow": "خروجی گرفتن از workflow",
+    "invalidWorkflowName": "این نام قابل استفاده نیست. از حروف یا اعداد استفاده کنید، نه فقط نقطه، فاصله یا اسلش.",
     "pathInUse": "\"{path}\" از پیش در حال استفاده است. نام دیگری انتخاب کنید.",
     "saveWorkflow": "ذخیره workflow",
     "savedAsApp": "به گردش‌کار اپلیکیشن تبدیل شد",
@@ -6871,7 +6873,8 @@
     "unreadableWorkflowMessage": "فایل ذخیره‌شده برای {name} خالی یا آسیب‌دیده است، بنابراین نمی‌توان آن را باز کرد. می‌توانید آن را از workflowهای خود حذف کنید.",
     "unreadableWorkflowTitle": "نمی‌توان این workflow را باز کرد",
     "unsavedChangesLost": "تغییرات ذخیره‌نشدهٔ {name} دیگر در دسترس نبودند، بنابراین فایل ذخیره‌شده بدون تغییر باقی ماند.",
-    "unsavedChangesLostTitle": "تغییرات ذخیره‌نشده ذخیره نشدند"
+    "unsavedChangesLostTitle": "تغییرات ذخیره‌نشده ذخیره نشدند",
+    "workflowNameAdjusted": "نام به \"{name}\" تغییر یافت: نویسه‌هایی که در نام فایل قابل استفاده نیستند حذف یا جایگزین شدند."
   },
   "workspace": {
     "addedToNamedWorkspace": "به {workspaceName} افزوده شدید",

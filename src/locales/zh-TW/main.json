@@ -6667,6 +6667,7 @@
     "updateRequested": "已請求更新",
     "useApiKeyTip": "提示：無法正常登入？請使用 Comfy API 金鑰選項。",
     "userNotAuthenticated": "使用者未驗證",
+    "workflowImageMissingMedia": "有些圖片無法包含在工作流程圖片中",
     "workflowLinksFixed": "已修正 {patched} 個節點連線，並移除 {deleted} 個無效連結。",
     "workflowLinksFixedTitle": "工作流程連結已修正",
     "workflowValidationTitle": "工作流程驗證"
@@ -6864,6 +6865,7 @@
     "enterFilename": "輸入檔案名稱",
     "enterFilenamePrompt": "請輸入檔案名稱：",
     "exportWorkflow": "匯出工作流程",
+    "invalidWorkflowName": "無法使用該名稱。請使用字母或數字，不要只使用句點、空格或斜線。",
     "pathInUse": "\"{path}\" 已在使用中。請選擇其他名稱。",
     "saveWorkflow": "儲存工作流程",
     "savedAsApp": "已轉換為應用程式工作流程",
@@ -6871,7 +6873,8 @@
     "unreadableWorkflowMessage": "{name} 的儲存檔案為空白或已損毀，因此無法開啟。您可以從工作流程中將其刪除。",
     "unreadableWorkflowTitle": "無法開啟此工作流程",
     "unsavedChangesLost": "{name} 的未儲存變更已無法取得，因此儲存檔案維持原樣。",
-    "unsavedChangesLostTitle": "未儲存的變更未被儲存"
+    "unsavedChangesLostTitle": "未儲存的變更未被儲存",
+    "workflowNameAdjusted": "名稱已變更為「{name}」：已移除或替換無法用於檔案名稱的字元。"
   },
   "workspace": {
     "addedToNamedWorkspace": "您已被加入 {workspaceName}",

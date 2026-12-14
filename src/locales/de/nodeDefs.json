@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "Wendet Block-Sparse-Attention auf geeignete Attention-Layer des Modells an und reduziert so den Rechenaufwand bei langen Sequenzen. Der Geschwindigkeitsgewinn steigt mit der Sequenzlänge, da kurze Sequenzen mit dichter Attention in der Regel schneller sind. Außerhalb von start/end_percent, bei dense_blocks und unter min_tokens verwendet das Modell das dichte Attention-Backend des Modells. Verwenden Sie den Node Modell-Attention-Backend, um diesen Fallback auszuwählen.",
+    "description": "Wendet Block-Sparse-Attention auf geeignete Attention-Layer des Modells an und reduziert so den Rechenaufwand bei langen Sequenzen. Der Geschwindigkeitsgewinn steigt mit der Sequenzlänge, da kurze Sequenzen mit dichter Attention in der Regel schneller sind. Außerhalb von start/end_percent, bei dense_blocks, unterhalb von min_tokens und mit Nahtlosem Kacheln verwendet das Modell das dichte Model-Attention-Backend. Verwenden Sie den Node Model Attention Backend, um diesen Fallback auszuwählen.",
     "display_name": "Modell-Sparse-Attention",
     "inputs": {
       "dense_blocks": {
@@ -4959,12 +4959,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "Mehrere Kameras um das Ziel der ersten Kamera: standardmäßig ein Drehteller, bei Bedarf geneigt, sowie Ansichten direkt von oben und unten. Render Mesh rendert ein Bild pro Kamera; Bake Texture From Views projiziert sie zurück.",
+    "description": "Mehrere Kameras um das Ziel der ersten Kamera: standardmäßig eine Drehscheibe, bei Bedarf geneigt, sowie Ansichten direkt von oben und unten. Render Mesh rendert ein Bild pro Kamera; Bake Texture From Views projiziert sie zurück. Verbinden Sie ein Mesh statt einer Kamera, um eine Frontkamera darum kreisen zu lassen, die es einrahmt.",
     "display_name": "Kameraorbit erstellen",
     "inputs": {
       "camera_info": {
         "name": "camera_info",
-        "tooltip": "Erste Kamera des Orbits. Bei einer Kameraliste wird jede darin enthaltene Kamera umkreist."
+        "tooltip": "Erste Kamera der Umlaufbahn. Eine Kameraliste lässt jede darin enthaltene Kamera kreisen. Bei einem Mesh wird von einer Frontkamera ausgegangen, die es einrahmt."
       },
       "count": {
         "name": "Anzahl",
@@ -4976,7 +4976,15 @@
       },
       "poles": {
         "name": "Pole",
-        "tooltip": "Ansichten direkt von oben und/oder unten auf das Ziel, die nach dem Orbit hinzugefügt werden. Der obere Bildrand zeigt von der ersten Kamera weg."
+        "tooltip": "Ansichten direkt von oben und/oder unten auf das Ziel, die nach der Umlaufbahn hinzugefügt werden. Der obere Bildrand zeigt von der Eingabekamera weg."
+      },
+      "start_pitch": {
+        "name": "Start-Neigung",
+        "tooltip": "Neigung von der Eingabekamera zur ersten Kamera der Umlaufbahn; positive Werte steigen wie der Pitch von Create Camera Info an."
+      },
+      "start_yaw": {
+        "name": "Start-Gieren",
+        "tooltip": "Drehung von der Eingabekamera zur ersten Kamera der Umlaufbahn, in der Gier-Richtung von Create Camera Info."
       },
       "yaw": {
         "name": "Yaw",
@@ -5557,11 +5565,19 @@
     "inputs": {
       "back_image": {
         "name": "back_image",
-        "tooltip": "Die Rückseite der Figur, frontal von hinten betrachtet, im gleichen Maßstab und auf derselben Höhe gerahmt und wie das Frontbild beleuchtet. Jeder Schritt sagt außerdem das Mesh aus jeder zusätzlichen Ansicht voraus, das dort eingemischt wird, wo die Oberfläche dieser Ansicht zugewandt ist."
+        "tooltip": "Die Rückseite der Figur, frontal gesehen und wie das Frontbild beleuchtet. Bei jedem Schritt wird außerdem das Mesh aus jeder zusätzlichen Ansicht vorhergesagt und dort eingeblendet, wo die Oberfläche dieser Ansicht zugewandt ist."
       },
       "back_mask": {
         "name": "back_mask",
         "tooltip": "Vordergrundmaske des Rückbilds."
+      },
+      "bottom_image": {
+        "name": "Unteres Bild",
+        "tooltip": "Die Unterseite der Figur, direkt von unten gesehen, mit ihrem Rücken am oberen Bildrand und wie das Frontbild beleuchtet. Bei jedem Schritt wird außerdem das Mesh aus jeder zusätzlichen Ansicht vorhergesagt und dort eingeblendet, wo die Oberfläche dieser Ansicht zugewandt ist."
+      },
+      "bottom_mask": {
+        "name": "Untere mask",
+        "tooltip": "Vordergrund-mask des unteren Bildes."
       },
       "clip_vision": {
         "name": "clip_vision",
@@ -5577,7 +5593,7 @@
       },
       "left_image": {
         "name": "left_image",
-        "tooltip": "Die linke Seite der Figur, frontal gesehen, eingerahmt (gleicher Maßstab und gleiche Höhe) und wie das Frontbild beleuchtet. Jeder Schritt sagt außerdem das Mesh aus jeder zusätzlichen Ansicht voraus und mischt es dort ein, wo die Oberfläche zu dieser Ansicht zeigt."
+        "tooltip": "Die linke Seite der Figur, frontal gesehen und wie das Frontbild beleuchtet. Bei jedem Schritt wird außerdem das Mesh aus jeder zusätzlichen Ansicht vorhergesagt und dort eingeblendet, wo die Oberfläche dieser Ansicht zugewandt ist."
       },
       "left_mask": {
         "name": "left_mask",
@@ -5593,11 +5609,19 @@
       },
       "right_image": {
         "name": "right_image",
-        "tooltip": "Die rechte Seite der Figur, frontal betrachtet, im gleichen Maßstab und auf derselben Höhe gerahmt und wie das Frontbild beleuchtet. Jeder Schritt sagt außerdem das Mesh aus jeder zusätzlichen Ansicht voraus, das dort eingemischt wird, wo die Oberfläche dieser Ansicht zugewandt ist."
+        "tooltip": "Die rechte Seite der Figur, frontal gesehen und wie das Frontbild beleuchtet. Bei jedem Schritt wird außerdem das Mesh aus jeder zusätzlichen Ansicht vorhergesagt und dort eingeblendet, wo die Oberfläche dieser Ansicht zugewandt ist."
       },
       "right_mask": {
         "name": "right_mask",
         "tooltip": "Vordergrundmaske des rechten Bilds."
+      },
+      "top_image": {
+        "name": "Oberes Bild",
+        "tooltip": "Die Oberseite der Figur, direkt von oben gesehen, mit ihrem Rücken am oberen Bildrand und wie das Frontbild beleuchtet. Bei jedem Schritt wird außerdem das Mesh aus jeder zusätzlichen Ansicht vorhergesagt und dort eingeblendet, wo die Oberfläche dieser Ansicht zugewandt ist."
+      },
+      "top_mask": {
+        "name": "Obere mask",
+        "tooltip": "Vordergrund-mask des oberen Bildes."
       }
     },
     "outputs": {
@@ -11653,6 +11677,38 @@
       }
     }
   },
+  "ImageOffset": {
+    "description": "Verschiebt das Bild mit Umlauf und wiederholt es optional in einem Raster, um zu prüfen, ob es nahtlos kachelt.",
+    "display_name": "Bild verschieben",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "Anzahl der nebeneinander zusammengesetzten Kopien."
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "Anzahl der von oben nach unten zusammengesetzten Kopien."
+      },
+      "unit": {
+        "name": "Einheit",
+        "tooltip": "Versatz als Prozentsatz der Bildgröße oder in Pixeln."
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "ImageOnlyCheckpointLoader": {
     "display_name": "Nur Checkpoint-Bild laden (img2vid-Modell)",
     "inputs": {
@@ -16737,7 +16793,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "Generiert direkt bei einer Zielanzahl an Flächen ein spielbereites Dreiecksmesh.",
+    "description": "Erzeugen Sie direkt ein für Spiele geeignetes Mesh mit einer Zielanzahl an Flächen: Dreiecke mit meshy-t2.5, Quads oder Dreiecke mit meshy-t3-preview. Quads bleiben in der FBX-Ausgabe erhalten; die GLB wird trianguliert.",
     "display_name": "Meshy: Bild zu Modell (Intelligente Topologie)",
     "inputs": {
       "control_after_generate": {
@@ -16770,7 +16826,7 @@
       },
       "target_polycount": {
         "name": "Ziel-Polycount",
-        "tooltip": "Ungefähre Anzahl der Dreiecke im generierten Mesh."
+        "tooltip": "Ungefähre Anzahl der Flächen im generierten Mesh. meshy-t3-preview-Quads: 100 bis 15.000."
       }
     },
     "outputs": {
@@ -17129,7 +17185,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "Generiert direkt bei einer Zielanzahl an Flächen ein spielbereites Dreiecksmesh.",
+    "description": "Erzeugen Sie direkt ein für Spiele geeignetes Mesh mit einer Zielanzahl an Flächen: Dreiecke mit meshy-t2.5, Quads oder Dreiecke mit meshy-t3-preview. Quads bleiben in der FBX-Ausgabe erhalten; die GLB wird trianguliert.",
     "display_name": "Meshy: Text zu Modell (Intelligente Topologie)",
     "inputs": {
       "control_after_generate": {
@@ -17150,7 +17206,7 @@
       },
       "target_polycount": {
         "name": "Ziel-Polycount",
-        "tooltip": "Ungefähre Anzahl der Dreiecke im generierten Mesh."
+        "tooltip": "Ungefähre Anzahl der Flächen im generierten Mesh. meshy-t3-preview-Quads: 100 bis 15.000."
       }
     },
     "outputs": {
@@ -27564,6 +27620,46 @@
       },
       "shift_y": {
         "name": "shift_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "description": "Ermöglicht dem Modell, Bilder zu generieren, die nahtlos kacheln, indem die Attention um die Bildränder herumgeführt wird. Unterstützt Flux.1, Flux.3, Krea 2, Qwen Image und Qwen Image Edit, Qwen Image 2.1, Z-Image, Ideogram 4 und 4.6, MOSS-Image, MiniMax H3 (jedes Videoframe wird um die Bildränder herumgeführt) und MiniMax H3 Image. Kombinieren Sie ihn mit Nahtloses Kacheln (VAE).",
+    "display_name": "Nahtloses Kacheln",
+    "inputs": {
+      "model": {
+        "name": "Modell"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "Lässt das VAE mit um die Bildränder herumgeführten Rändern encoden und dekoden, sodass gekachelte Bilder keine Naht haben.",
+    "display_name": "Nahtloses Kacheln (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
       }
     },
     "outputs": {

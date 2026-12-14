@@ -6667,6 +6667,7 @@
     "updateRequested": "Actualización solicitada",
     "useApiKeyTip": "Consejo: ¿No puedes acceder al inicio de sesión normal? Usa la opción de clave API de Comfy.",
     "userNotAuthenticated": "Usuario no autenticado",
+    "workflowImageMissingMedia": "No se pudieron incluir algunas imágenes en la imagen del flujo de trabajo",
     "workflowLinksFixed": "Se corrigieron {patched} conexiones de nodos y se eliminaron {deleted} enlaces no válidos.",
     "workflowLinksFixedTitle": "Enlaces del flujo de trabajo corregidos",
     "workflowValidationTitle": "Validación del flujo de trabajo"
@@ -6864,6 +6865,7 @@
     "enterFilename": "Introduzca el nombre del archivo",
     "enterFilenamePrompt": "Introduce el nombre del archivo:",
     "exportWorkflow": "Exportar flujo de trabajo",
+    "invalidWorkflowName": "Ese nombre no se puede usar. Usa letras o números, no solo puntos, espacios o barras.",
     "pathInUse": "\"{path}\" ya está en uso. Elige otro nombre.",
     "saveWorkflow": "Guardar flujo de trabajo",
     "savedAsApp": "Convertido a flujo de trabajo de aplicación",
@@ -6871,7 +6873,8 @@
     "unreadableWorkflowMessage": "El archivo guardado de {name} está vacío o dañado, por lo que no se puede abrir. Puedes eliminarlo de tus flujos de trabajo.",
     "unreadableWorkflowTitle": "No se puede abrir este flujo de trabajo",
     "unsavedChangesLost": "Los cambios sin guardar de {name} dejaron de estar disponibles, por lo que el archivo guardado se mantuvo como estaba.",
-    "unsavedChangesLostTitle": "No se guardaron los cambios sin guardar"
+    "unsavedChangesLostTitle": "No se guardaron los cambios sin guardar",
+    "workflowNameAdjusted": "Nombre cambiado a \"{name}\": se eliminaron o reemplazaron caracteres que no se pueden usar en un nombre de archivo."
   },
   "workspace": {
     "addedToNamedWorkspace": "Se te ha añadido a {workspaceName}",

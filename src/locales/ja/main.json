@@ -6667,6 +6667,7 @@
     "updateRequested": "更新が要求されました",
     "useApiKeyTip": "ヒント：通常のログインにアクセスできませんか？Comfy APIキーオプションを使用してください。",
     "userNotAuthenticated": "ユーザーが認証されていません",
+    "workflowImageMissingMedia": "一部の画像をワークフロー画像に含めることができませんでした",
     "workflowLinksFixed": "{patched} 個のノード接続を修正し、{deleted} 個の無効なリンクを削除しました。",
     "workflowLinksFixedTitle": "ワークフローリンクを修正しました",
     "workflowValidationTitle": "ワークフローの検証"
@@ -6864,6 +6865,7 @@
     "enterFilename": "ファイル名を入力",
     "enterFilenamePrompt": "ファイル名を入力してください：",
     "exportWorkflow": "ワークフローをエクスポート",
+    "invalidWorkflowName": "その名前は使用できません。英字または数字を使用してください。ドット、スペース、スラッシュだけは使用できません。",
     "pathInUse": "「{path}」はすでに使用されています。別の名前を選択してください。",
     "saveWorkflow": "ワークフローを保存",
     "savedAsApp": "アプリワークフローに変換されました",
@@ -6871,7 +6873,8 @@
     "unreadableWorkflowMessage": "{name} の保存ファイルが空または破損しているため、開けません。ワークフローから削除できます。",
     "unreadableWorkflowTitle": "このワークフローを開けません",
     "unsavedChangesLost": "{name} への未保存の変更が利用できなくなったため、保存ファイルはそのままになりました。",
-    "unsavedChangesLostTitle": "未保存の変更は保存されませんでした"
+    "unsavedChangesLostTitle": "未保存の変更は保存されませんでした",
+    "workflowNameAdjusted": "名前を「{name}」に変更しました：ファイル名に使用できない文字を削除または置換しました。"
   },
   "workspace": {
     "addedToNamedWorkspace": "{workspaceName}に追加されました",

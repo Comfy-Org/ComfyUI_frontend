@@ -906,7 +906,7 @@
   },
   "BlockSparseAttention": {
     "display_name": "Model Sparse Attention",
-    "description": "Applies block-sparse attention to eligible model attention layers, reducing compute for long sequences. The speed gain grows with sequence length since short sequences are usually faster dense. Outside the start/end_percent, dense_blocks and under min_tokens, the model uses the dense model attention backend. Use the node Model Attention Backend to select that fallback.",
+    "description": "Applies block-sparse attention to eligible model attention layers, reducing compute for long sequences. The speed gain grows with sequence length since short sequences are usually faster dense. Outside the start/end_percent, dense_blocks, under min_tokens and with Seamless Tiling, the model uses the dense model attention backend. Use the node Model Attention Backend to select that fallback.",
     "inputs": {
       "model": {
         "name": "model",
@@ -4960,11 +4960,11 @@
   },
   "CreateCameraOrbit": {
     "display_name": "Create Camera Orbit",
-    "description": "Several cameras around the first camera's target: a turntable by default, tilted if wanted, plus views straight down and up. Render Mesh renders one image per camera; Bake Texture From Views projects them back.",
+    "description": "Several cameras around the first camera's target: a turntable by default, tilted if wanted, plus views straight down and up. Render Mesh renders one image per camera; Bake Texture From Views projects them back. Connect a mesh instead of a camera to orbit a front camera that frames it.",
     "inputs": {
       "camera_info": {
         "name": "camera_info",
-        "tooltip": "First camera of the orbit. A camera list orbits every camera in it."
+        "tooltip": "First camera of the orbit. A camera list orbits every camera in it. A mesh starts from a front camera that frames it."
       },
       "count": {
         "name": "count",
@@ -4980,7 +4980,15 @@
       },
       "poles": {
         "name": "poles",
-        "tooltip": "Views straight down and/or up at the target, added after the orbit. Their image top points away from the first camera."
+        "tooltip": "Views straight down and/or up at the target, added after the orbit. Their image top points away from the input camera."
+      },
+      "start_yaw": {
+        "name": "start_yaw",
+        "tooltip": "Turn from the input camera to the first camera of the orbit, in Create Camera Info's yaw direction."
+      },
+      "start_pitch": {
+        "name": "start_pitch",
+        "tooltip": "Tilt from the input camera to the first camera of the orbit, positive rising like Create Camera Info's pitch."
       }
     },
     "outputs": {
@@ -5577,7 +5585,7 @@
       },
       "left_image": {
         "name": "left_image",
-        "tooltip": "The character's left side, seen square on, framed (same scale and height) and lit like the front image. Every step also predicts the mesh from each extra view, blended in where the surface faces that view."
+        "tooltip": "The character's left side, seen square on, lit like the front image. Every step also predicts the mesh from each extra view, blended in where the surface faces that view."
       },
       "left_mask": {
         "name": "left_mask",
@@ -5585,7 +5593,7 @@
       },
       "back_image": {
         "name": "back_image",
-        "tooltip": "The character's back side, seen square on, framed (same scale and height) and lit like the front image. Every step also predicts the mesh from each extra view, blended in where the surface faces that view."
+        "tooltip": "The character's back side, seen square on, lit like the front image. Every step also predicts the mesh from each extra view, blended in where the surface faces that view."
       },
       "back_mask": {
         "name": "back_mask",
@@ -5593,11 +5601,27 @@
       },
       "right_image": {
         "name": "right_image",
-        "tooltip": "The character's right side, seen square on, framed (same scale and height) and lit like the front image. Every step also predicts the mesh from each extra view, blended in where the surface faces that view."
+        "tooltip": "The character's right side, seen square on, lit like the front image. Every step also predicts the mesh from each extra view, blended in where the surface faces that view."
       },
       "right_mask": {
         "name": "right_mask",
         "tooltip": "Foreground mask of the right image."
+      },
+      "top_image": {
+        "name": "top_image",
+        "tooltip": "The character's top, seen from straight above with its back at the top of the image, lit like the front image. Every step also predicts the mesh from each extra view, blended in where the surface faces that view."
+      },
+      "top_mask": {
+        "name": "top_mask",
+        "tooltip": "Foreground mask of the top image."
+      },
+      "bottom_image": {
+        "name": "bottom_image",
+        "tooltip": "The character's underside, seen from straight below with its back at the top of the image, lit like the front image. Every step also predicts the mesh from each extra view, blended in where the surface faces that view."
+      },
+      "bottom_mask": {
+        "name": "bottom_mask",
+        "tooltip": "Foreground mask of the bottom image."
       }
     },
     "outputs": {
@@ -11653,6 +11677,38 @@
       }
     }
   },
+  "ImageOffset": {
+    "display_name": "Offset Image",
+    "description": "Shifts the image with wrap-around and optionally repeats it in a grid, to check whether it tiles seamlessly.",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "unit": {
+        "name": "unit",
+        "tooltip": "Offset as a percentage of the image size or in pixels."
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "Number of copies stitched side by side."
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "Number of copies stitched top to bottom."
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "ImageOnlyCheckpointLoader": {
     "display_name": "Load Checkpoint Image Only (img2vid model)",
     "inputs": {
@@ -16661,7 +16717,7 @@
   },
   "MeshyImageToModelSmartTopologyNode": {
     "display_name": "Meshy: Image to Model (Smart Topology)",
-    "description": "Generate a game-ready triangle mesh directly at a target face count.",
+    "description": "Generate a game-ready mesh directly at a target face count: triangles with meshy-t2.5, quads or triangles with meshy-t3-preview. Quads are kept in the FBX output; the GLB is triangulated.",
     "inputs": {
       "model": {
         "name": "model"
@@ -16671,7 +16727,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "Approximate number of triangles in the generated mesh."
+        "tooltip": "Approximate number of faces in the generated mesh. meshy-t3-preview quads: 100 to 15,000."
       },
       "should_texture": {
         "name": "should_texture"
@@ -17053,7 +17109,7 @@
   },
   "MeshyTextToModelSmartTopologyNode": {
     "display_name": "Meshy: Text to Model (Smart Topology)",
-    "description": "Generate a game-ready triangle mesh directly at a target face count.",
+    "description": "Generate a game-ready mesh directly at a target face count: triangles with meshy-t2.5, quads or triangles with meshy-t3-preview. Quads are kept in the FBX output; the GLB is triangulated.",
     "inputs": {
       "model": {
         "name": "model"
@@ -17063,7 +17119,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "Approximate number of triangles in the generated mesh."
+        "tooltip": "Approximate number of faces in the generated mesh. meshy-t3-preview quads: 100 to 15,000."
       },
       "pose_mode": {
         "name": "pose_mode"
@@ -27443,6 +27499,46 @@
       },
       "denoise": {
         "name": "denoise"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "display_name": "Seamless Tiling",
+    "description": "Makes the model generate images that tile seamlessly by wrapping attention around the image edges. Supports Flux.1, Flux.3, Krea 2, Qwen Image and Qwen Image Edit, Qwen Image 2.1, Z-Image, Ideogram 4 and 4.6, MOSS-Image, MiniMax H3 (each video frame wraps) and MiniMax H3 Image. Pair it with Seamless Tiling (VAE).",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "display_name": "Seamless Tiling (VAE)",
+    "description": "Makes the VAE encode and decode with the image edges wrapped around, so tiling images have no seam.",
+    "inputs": {
+      "vae": {
+        "name": "vae"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
       }
     },
     "outputs": {

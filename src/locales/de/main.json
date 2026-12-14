@@ -6667,6 +6667,7 @@
     "updateRequested": "Update angefordert",
     "useApiKeyTip": "Tipp: Kein Zugriff auf die normale Anmeldung? Verwenden Sie die Option „Comfy API Key“.",
     "userNotAuthenticated": "Benutzer nicht authentifiziert",
+    "workflowImageMissingMedia": "Einige Bilder konnten nicht in das Workflow-Bild aufgenommen werden.",
     "workflowLinksFixed": "{patched} Node-Verbindungen korrigiert und {deleted} ungültige Verknüpfungen entfernt.",
     "workflowLinksFixedTitle": "Workflow-Verknüpfungen korrigiert",
     "workflowValidationTitle": "Workflow-Validierung"
@@ -6864,6 +6865,7 @@
     "enterFilename": "Dateinamen eingeben",
     "enterFilenamePrompt": "Dateinamen eingeben:",
     "exportWorkflow": "Workflow exportieren",
+    "invalidWorkflowName": "Dieser Name kann nicht verwendet werden. Verwenden Sie Buchstaben oder Zahlen, nicht nur Punkte, Leerzeichen oder Schrägstriche.",
     "pathInUse": "„{path}“ wird bereits verwendet. Wählen Sie einen anderen Namen.",
     "saveWorkflow": "Workflow speichern",
     "savedAsApp": "In App-Workflow umgewandelt",
@@ -6871,7 +6873,8 @@
     "unreadableWorkflowMessage": "Die gespeicherte Datei für {name} ist leer oder beschädigt und kann daher nicht geöffnet werden. Sie können sie aus Ihren Workflows löschen.",
     "unreadableWorkflowTitle": "Dieser Workflow kann nicht geöffnet werden",
     "unsavedChangesLost": "Die ungespeicherten Änderungen an {name} waren nicht mehr verfügbar, daher blieb die gespeicherte Datei unverändert.",
-    "unsavedChangesLostTitle": "Ungespeicherte Änderungen wurden nicht gespeichert"
+    "unsavedChangesLostTitle": "Ungespeicherte Änderungen wurden nicht gespeichert",
+    "workflowNameAdjusted": "Name zu „{name}“ geändert: Zeichen, die nicht in Dateinamen verwendet werden können, wurden entfernt oder ersetzt."
   },
   "workspace": {
     "addedToNamedWorkspace": "Sie wurden zu {workspaceName} hinzugefügt",

@@ -6667,6 +6667,7 @@
     "updateRequested": "התבקש עדכון",
     "useApiKeyTip": "טיפ: לא מצליח לגשת להתחברות הרגילה? השתמש באפשרות מפתח ה-API של Comfy.",
     "userNotAuthenticated": "המשתמש לא אומת",
+    "workflowImageMissingMedia": "לא ניתן היה לכלול חלק מהתמונות בתמונת תהליך העבודה",
     "workflowLinksFixed": "תוקנו {patched} חיבורי צמתים והוסרו {deleted} קישורים לא תקינים.",
     "workflowLinksFixedTitle": "קישורי תהליך העבודה תוקנו",
     "workflowValidationTitle": "אימות תהליך העבודה"
@@ -6864,6 +6865,7 @@
     "enterFilename": "הזן את שם הקובץ",
     "enterFilenamePrompt": "הזן את שם הקובץ:",
     "exportWorkflow": "ייצוא תהליך העבודה",
+    "invalidWorkflowName": "לא ניתן להשתמש בשם זה. השתמש באותיות או במספרים, ולא רק בנקודות, רווחים או לוכסנים.",
     "pathInUse": "\"{path}\" כבר נמצא בשימוש. בחר שם אחר.",
     "saveWorkflow": "שמירת תהליך העבודה",
     "savedAsApp": "הומר לתהליך עבודה מסוג יישום",
@@ -6871,7 +6873,8 @@
     "unreadableWorkflowMessage": "הקובץ השמור עבור {name} ריק או פגום, ולכן לא ניתן לפתוח אותו. ניתן למחוק אותו מתהליכי העבודה שלך.",
     "unreadableWorkflowTitle": "לא ניתן לפתוח את תהליך העבודה הזה",
     "unsavedChangesLost": "השינויים שלא נשמרו ב-{name} כבר לא היו זמינים, ולכן הקובץ השמור נותר ללא שינוי.",
-    "unsavedChangesLostTitle": "שינויים שלא נשמרו לא נשמרו"
+    "unsavedChangesLostTitle": "שינויים שלא נשמרו לא נשמרו",
+    "workflowNameAdjusted": "השם שונה ל-\"{name}\": תווים שלא ניתן להשתמש בהם בשם קובץ הוסרו או הוחלפו."
   },
   "workspace": {
     "addedToNamedWorkspace": "נוספת אל {workspaceName}",
