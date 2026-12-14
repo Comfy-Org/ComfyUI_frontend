@@ -81,7 +81,7 @@ const NODE_CLASS_WIDGET_TEST_ID = 'node-class-widget'
 
 export function nodeClassWidgetStorage(options: {
   classes: string[]
-  outputsHiddenOn: string
+  outputsHiddenOn?: string
 }): Record<string, string> {
   return {
     'Comfy.DevTools.NodeClassWidget': JSON.stringify({
