@@ -182,9 +182,11 @@ export class ContextMenu {
     )
   }
 
-  async clickLitegraphMenuItem(name: string): Promise<void> {
+  async clickMenuEntry(name: string): Promise<void> {
     await this.page
-      .locator('.litemenu-entry:visible', { hasText: name })
+      .locator('.litemenu-entry:visible, [role="menuitem"]:visible', {
+        hasText: name
+      })
       .last()
       .click()
   }
@@ -193,6 +195,10 @@ export class ContextMenu {
     return this.litegraphContextMenu.filter({
       has: this.page.getByRole('menuitem', { name, exact: true })
     })
+  }
+
+  async waitForOpen(): Promise<void> {
+    await this.anyMenu.first().waitFor({ state: 'visible' })
   }
 
   async isVisible(): Promise<boolean> {

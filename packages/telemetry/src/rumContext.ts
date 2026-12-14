@@ -2,8 +2,6 @@ import type { DatadogRum } from '@datadog/browser-rum'
 
 import type { DeployEnv } from '@comfyorg/shared-frontend-utils/telemetry'
 
-export type FrontendBucket = 'canary' | 'stable'
-
 const DATADOG_ENV_BY_HOSTNAME = new Map<string, DeployEnv>([
   ['cloud.comfy.org', 'prod-v2'],
   ['stagingcloud.comfy.org', 'stg-v2'],
@@ -11,7 +9,6 @@ const DATADOG_ENV_BY_HOSTNAME = new Map<string, DeployEnv>([
 ])
 
 let installedRum: DatadogRum | undefined
-let resolvedBucket: FrontendBucket | undefined
 
 export function resolveDeployEnv(
   hostname = window.location.hostname
@@ -28,12 +25,4 @@ export function installDatadogRum(rum: DatadogRum): void {
 
 export function getDatadogRum(): DatadogRum | undefined {
   return installedRum
-}
-
-export function setFrontendBucket(bucket: FrontendBucket): void {
-  resolvedBucket = bucket
-}
-
-export function getFrontendBucket(): FrontendBucket | undefined {
-  return resolvedBucket
 }

@@ -1,7 +1,12 @@
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { computed, effectScope, nextTick, ref } from 'vue'
 
-import type { BillingPortalOutcome } from '@/platform/billing/composables/types'
+import { useTelemetry } from '@comfyorg/telemetry'
+
+import type {
+  BillingPortalOutcome,
+  SubscriptionInfo
+} from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -12,6 +17,7 @@ import {
 } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -19,10 +25,26 @@ vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(import('@/services/dialogService'))
 vi.mock(import('@/composables/useErrorHandling'))
+vi.mock(import('@comfyorg/telemetry'))
+
+const pausedSubscription: SubscriptionInfo = {
+  isActive: false,
+  tier: 'PRO',
+  duration: 'MONTHLY',
+  planSlug: null,
+  scheduledChange: null,
+  renewalDate: null,
+  endDate: null,
+  isCancelled: false,
+  hasFunds: false,
+  agentHasFunds: false,
+  agentScopedHasFundsAuthoritative: false
+}
 
 describe('usePaymentRecoveryDialog', () => {
   beforeEach(() => {
     vi.mocked(useBillingContext).mockReturnValue(useBillingContext())
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-paused' })
   })
 
   it.for([true, false])(
@@ -102,7 +124,9 @@ describe('usePaymentRecoveryDialog', () => {
   })
 
   it('closes the recovery dialog once the billing portal opens', async () => {
-    await expect(usePaymentRecoveryDialog().updatePayment()).resolves.toEqual({
+    await expect(
+      usePaymentRecoveryDialog().updatePayment('status_banner')
+    ).resolves.toEqual({
       ok: true
     })
 
@@ -121,9 +145,9 @@ describe('usePaymentRecoveryDialog', () => {
         reason
       })
 
-      await expect(usePaymentRecoveryDialog().updatePayment()).resolves.toEqual(
-        { ok: false, reason }
-      )
+      await expect(
+        usePaymentRecoveryDialog().updatePayment('status_banner')
+      ).resolves.toEqual({ ok: false, reason })
 
       expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
       expect(reportError).not.toHaveBeenCalled()
@@ -137,7 +161,7 @@ describe('usePaymentRecoveryDialog', () => {
     )
     const recovery = usePaymentRecoveryDialog()
 
-    await expect(recovery.updatePayment()).resolves.toEqual({
+    await expect(recovery.updatePayment('status_banner')).resolves.toEqual({
       ok: false,
       reason: 'failed'
     })
@@ -152,7 +176,7 @@ describe('usePaymentRecoveryDialog', () => {
     expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
     expect(recovery.isUpdatingPayment.value).toBe(false)
 
-    await recovery.updatePayment()
+    await recovery.updatePayment('status_banner')
     expect(useBillingContext().manageSubscription).toHaveBeenCalledTimes(2)
   })
 
@@ -164,7 +188,7 @@ describe('usePaymentRecoveryDialog', () => {
       })
     )
     const recovery = usePaymentRecoveryDialog()
-    const request = recovery.updatePayment()
+    const request = recovery.updatePayment('status_banner')
 
     recovery.showPaymentRecoveryDialog()
 
@@ -188,8 +212,8 @@ describe('usePaymentRecoveryDialog', () => {
     )
     const recovery = usePaymentRecoveryDialog()
 
-    const first = recovery.updatePayment()
-    const second = recovery.updatePayment()
+    const first = recovery.updatePayment('status_banner')
+    const second = recovery.updatePayment('status_banner')
 
     expect(recovery.isUpdatingPayment.value).toBe(true)
     expect(billing.manageSubscription).toHaveBeenCalledOnce()
@@ -198,5 +222,269 @@ describe('usePaymentRecoveryDialog', () => {
     await Promise.all([first, second])
 
     expect(recovery.isUpdatingPayment.value).toBe(false)
+  })
+
+  it.for([true, false])(
+    'reports the recovery dialog as shown when billing management is %s',
+    (granted) => {
+      useBillingCapabilities().canManageBilling = canManageBillingFact(granted)
+
+      usePaymentRecoveryDialog().showPaymentRecoveryDialog()
+
+      expect(
+        useTelemetry()?.trackPaymentRecoveryShown
+      ).toHaveBeenCalledExactlyOnceWith({
+        surface: 'paused_dialog',
+        workspace_id: 'ws-paused',
+        can_manage_billing: granted,
+        renewal_invoice_available: null
+      })
+    }
+  )
+
+  it('does not report the recovery dialog again while it is already open', () => {
+    vi.mocked(useDialogStore().isDialogOpen).mockImplementation(
+      (key) => key === 'subscription-paused'
+    )
+
+    usePaymentRecoveryDialog().showPaymentRecoveryDialog()
+
+    expect(useDialogService().showLayoutDialog).toHaveBeenCalledOnce()
+    expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
+  })
+
+  it('reports Update payment in the dialog as a paused_dialog click', async () => {
+    usePaymentRecoveryDialog().showPaymentRecoveryDialog()
+    const [args] = vi.mocked(useDialogService().showLayoutDialog).mock.calls[0]
+    assert('onUpdatePayment' in args.props)
+    assert(typeof args.props.onUpdatePayment === 'function')
+
+    await args.props.onUpdatePayment()
+
+    expect(
+      useTelemetry()?.trackPaymentRecoveryClicked
+    ).toHaveBeenCalledExactlyOnceWith({
+      surface: 'paused_dialog',
+      workspace_id: 'ws-paused',
+      action: 'update_payment'
+    })
+  })
+
+  it('reports each Update payment click with its surface, even while one is in flight', async () => {
+    const recovery = usePaymentRecoveryDialog()
+
+    await Promise.all([
+      recovery.updatePayment('status_banner'),
+      recovery.updatePayment('credits_flyout')
+    ])
+
+    const clicked = useTelemetry()?.trackPaymentRecoveryClicked
+    expect(clicked).toHaveBeenNthCalledWith(1, {
+      surface: 'status_banner',
+      workspace_id: 'ws-paused',
+      action: 'update_payment'
+    })
+    expect(clicked).toHaveBeenNthCalledWith(2, {
+      surface: 'credits_flyout',
+      workspace_id: 'ws-paused',
+      action: 'update_payment'
+    })
+    expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
+  })
+
+  it('reports a surface each time it appears once capabilities resolve and status is read', async () => {
+    const resolved = ref(false)
+    useBillingCapabilities().hasResolvedCapabilities = computed(
+      () => resolved.value
+    )
+    useBillingContext().subscription = computed(() => pausedSubscription)
+    useBillingContext().renewalInvoice = computed(() => ({
+      amount_due: 2000,
+      currency: 'usd',
+      hosted_invoice_url: 'https://invoice.stripe.test/i'
+    }))
+    const shown = ref(true)
+    const scope = effectScope()
+    scope.run(() =>
+      usePaymentRecoveryDialog().reportShownWhile('status_banner', shown)
+    )
+    const reported = useTelemetry()?.trackPaymentRecoveryShown
+    expect(reported).not.toHaveBeenCalled()
+
+    resolved.value = true
+    await nextTick()
+    shown.value = false
+    await nextTick()
+    shown.value = true
+    await nextTick()
+    scope.stop()
+
+    expect(reported).toHaveBeenCalledTimes(2)
+    expect(reported).toHaveBeenLastCalledWith({
+      surface: 'status_banner',
+      workspace_id: 'ws-paused',
+      can_manage_billing: true,
+      renewal_invoice_available: true
+    })
+  })
+
+  it.for([true, false])(
+    'counts a surface once across a capability reload (still shown while reloading: %s)',
+    async (shownWhileReloading) => {
+      const resolved = ref(true)
+      useBillingCapabilities().hasResolvedCapabilities = computed(
+        () => resolved.value
+      )
+      const shown = computed(() => shownWhileReloading || resolved.value)
+      const scope = effectScope()
+      scope.run(() =>
+        usePaymentRecoveryDialog().reportShownWhile('billing_tab_banner', shown)
+      )
+
+      resolved.value = false
+      await nextTick()
+      resolved.value = true
+      await nextTick()
+      scope.stop()
+
+      expect(useTelemetry()?.trackPaymentRecoveryShown).toHaveBeenCalledOnce()
+    }
+  )
+
+  it('counts a surface closed and reopened during a capability reload as a new appearance', async () => {
+    const resolved = ref(true)
+    useBillingCapabilities().hasResolvedCapabilities = computed(
+      () => resolved.value
+    )
+    const open = ref(true)
+    const scope = effectScope()
+    scope.run(() =>
+      usePaymentRecoveryDialog().reportShownWhile(
+        'credits_flyout',
+        () => open.value && resolved.value,
+        open
+      )
+    )
+    const reported = useTelemetry()?.trackPaymentRecoveryShown
+
+    resolved.value = false
+    await nextTick()
+    resolved.value = true
+    await nextTick()
+    expect(reported).toHaveBeenCalledOnce()
+
+    resolved.value = false
+    await nextTick()
+    open.value = false
+    await nextTick()
+    open.value = true
+    await nextTick()
+    resolved.value = true
+    await nextTick()
+    scope.stop()
+
+    expect(reported).toHaveBeenCalledTimes(2)
+  })
+
+  it('counts a surface that stays shown across a workspace switch once per workspace', async () => {
+    const scope = effectScope()
+    scope.run(() =>
+      usePaymentRecoveryDialog().reportShownWhile('billing_tab_banner', true)
+    )
+
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })
+    await nextTick()
+    scope.stop()
+
+    const reported = useTelemetry()?.trackPaymentRecoveryShown
+    expect(reported).toHaveBeenCalledTimes(2)
+    expect(reported).toHaveBeenLastCalledWith(
+      expect.objectContaining({ workspace_id: 'ws-other' })
+    )
+  })
+
+  it('counts a return to the first workspace before the second resolves as a new appearance', async () => {
+    const resolved = ref(true)
+    useBillingCapabilities().hasResolvedCapabilities = computed(
+      () => resolved.value
+    )
+    const workspaceStore = useTeamWorkspaceStore()
+    const scope = effectScope()
+    scope.run(() =>
+      usePaymentRecoveryDialog().reportShownWhile('billing_tab_banner', true)
+    )
+
+    resolved.value = false
+    Object.assign(workspaceStore, { activeWorkspaceId: 'ws-other' })
+    await nextTick()
+    Object.assign(workspaceStore, { activeWorkspaceId: 'ws-paused' })
+    await nextTick()
+    resolved.value = true
+    await nextTick()
+    scope.stop()
+
+    const reported = useTelemetry()?.trackPaymentRecoveryShown
+    expect(reported).toHaveBeenCalledTimes(2)
+    expect(reported).toHaveBeenLastCalledWith(
+      expect.objectContaining({ workspace_id: 'ws-paused' })
+    )
+  })
+
+  it('reports an exposure at once while status is pending, with the invoice unknown', async () => {
+    const status = ref<SubscriptionInfo | null>(null)
+    useBillingContext().subscription = computed(() => status.value)
+    useBillingContext().renewalInvoice = computed(() =>
+      status.value
+        ? {
+            amount_due: 2000,
+            currency: 'usd',
+            hosted_invoice_url: 'https://invoice.stripe.test/i'
+          }
+        : null
+    )
+    const scope = effectScope()
+    scope.run(() =>
+      usePaymentRecoveryDialog().reportShownWhile('credits_flyout', true)
+    )
+
+    status.value = pausedSubscription
+    await nextTick()
+    scope.stop()
+
+    expect(
+      useTelemetry()?.trackPaymentRecoveryShown
+    ).toHaveBeenCalledExactlyOnceWith({
+      surface: 'credits_flyout',
+      workspace_id: 'ws-paused',
+      can_manage_billing: true,
+      renewal_invoice_available: null
+    })
+  })
+
+  it('records the exposure before a click when the surface closes before status loads', async () => {
+    const shown = ref(true)
+    const scope = effectScope()
+    const recovery = scope.run(() => {
+      const dialog = usePaymentRecoveryDialog()
+      dialog.reportShownWhile('credits_flyout', shown)
+      return dialog
+    })
+    assert(recovery)
+
+    await recovery.updatePayment('credits_flyout')
+    shown.value = false
+    await nextTick()
+    scope.stop()
+
+    const telemetry = useTelemetry()
+    assert(telemetry)
+    const shownEvent = vi.mocked(telemetry.trackPaymentRecoveryShown)
+    const clickedEvent = vi.mocked(telemetry.trackPaymentRecoveryClicked)
+    expect(shownEvent).toHaveBeenCalledOnce()
+    expect(shownEvent.mock.calls[0][0].renewal_invoice_available).toBeNull()
+    expect(clickedEvent).toHaveBeenCalledOnce()
+    expect(shownEvent.mock.invocationCallOrder[0]).toBeLessThan(
+      clickedEvent.mock.invocationCallOrder[0]
+    )
   })
 })

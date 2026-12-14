@@ -167,8 +167,8 @@ describe('minimap painting and interaction', () => {
     const bounds = vi.spyOn(MinimapDataSource.prototype, 'getBounds')
     vi.mocked(context.clearRect).mockClear()
 
-    await minimap.updateOption('Comfy.Minimap.NodeColors', false)
-    await nextTick()
+    minimap.updateOption('Comfy.Minimap.NodeColors', false)
+    await vi.advanceTimersByTimeAsync(0)
 
     expect(api.storeSetting).toHaveBeenCalledWith(
       'Comfy.Minimap.NodeColors',

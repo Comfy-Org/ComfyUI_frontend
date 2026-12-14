@@ -25,6 +25,7 @@ export type OAuthConsentChallenge = Omit<
     client_application_type?: 'native' | 'web'
     user_email?: string
     user_display_name?: string
+    account_sign_in?: { workspace_id: string }
   }
 
 export function isFirstPartyClient(
@@ -128,7 +129,8 @@ function assertChallenge(
     !Array.isArray(challenge.workspaces) ||
     !challenge.workspaces.every(isValidWorkspace) ||
     !isOptionalString(challenge.user_email) ||
-    !isOptionalString(challenge.user_display_name)
+    !isOptionalString(challenge.user_display_name) ||
+    !isOptionalAccountSignIn(challenge.account_sign_in)
   ) {
     throw new Error('OAuth consent challenge is invalid')
   }
@@ -136,6 +138,13 @@ function assertChallenge(
 
 function isOptionalString(value: unknown): boolean {
   return value === undefined || typeof value === 'string'
+}
+
+function isOptionalAccountSignIn(value: unknown): boolean {
+  if (value === undefined) return true
+  if (typeof value !== 'object' || value === null) return false
+  const { workspace_id } = value as { workspace_id?: unknown }
+  return typeof workspace_id === 'string' && workspace_id !== ''
 }
 
 function isValidWorkspace(value: unknown): value is OAuthWorkspace {

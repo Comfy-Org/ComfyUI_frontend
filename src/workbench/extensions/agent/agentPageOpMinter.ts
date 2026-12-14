@@ -20,7 +20,12 @@ export interface AgentPanelOpMinterInputs {
   getGraph(): LGraph | null
   isBoundWorkflow(workflow: ComfyWorkflow): boolean
   boundRootGraphId(): RootGraphId | null
+  boundGraph?(): LGraph | null
   visibleWorkflowIdFor(rootGraph: LGraph): string | null
+  openWorkflowsHoldingNode?(
+    graphId: string,
+    nodeId: NodeId
+  ): readonly ComfyWorkflow[]
   tabPathForWorkflow?(workflowId: string): string | undefined
   showWaitingEdits?(tabPaths: readonly string[]): void
 }
@@ -44,7 +49,9 @@ export function retainDocOpMinterForPage(
   const existing = minters.get(transport)
   if (existing !== undefined) {
     existing.inputs = inputs
-    return { deliverHeldRestores: () => existing.minter?.deliverHeldRestores() }
+    return {
+      deliverHeldRestores: () => existing.minter?.deliverHeldRestores()
+    }
   }
   const owner: PageOpMinter = {
     transport,
@@ -77,6 +84,22 @@ export function retainDocOpMinterForPage(
     },
     getGraph: () => owner.inputs.getGraph(),
     boundRootGraphId: () => owner.inputs.boundRootGraphId(),
+    boundGraph: () => owner.inputs.boundGraph?.() ?? null,
+    isHeldByUnboundTab: (graphId: string, nodeId: NodeId) =>
+      (owner.inputs.openWorkflowsHoldingNode?.(graphId, nodeId) ?? []).some(
+        (workflow) => !owner.inputs.isBoundWorkflow(workflow)
+      ),
+    isBackgroundWorkflowWrite: (graphId: string, nodeId: NodeId) => {
+      const visible = owner.inputs.getGraph()?.rootGraph
+      if (visible?.id === graphId || visible?.subgraphs.has(graphId))
+        return false
+      const holders =
+        owner.inputs.openWorkflowsHoldingNode?.(graphId, nodeId) ?? []
+      return (
+        holders.length > 0 &&
+        !holders.some((workflow) => owner.inputs.isBoundWorkflow(workflow))
+      )
+    },
     docInputNames: (nodeId: NodeId) => session()?.docInputNames(nodeId) ?? null,
     docWidgetValue: (nodeId: NodeId, widgetName: string) =>
       session()?.docWidgetValue(nodeId, widgetName),
@@ -87,6 +110,18 @@ export function retainDocOpMinterForPage(
     isPreMintBinding: () => session()?.isPreMintBinding() ?? false,
     docHasSubgraphDefinition: (definitionId: string) =>
       session()?.docHasSubgraphDefinition(definitionId) ?? false,
+    docRoutesInteriorThroughHost: (
+      hostId: NodeId,
+      definitionId: string,
+      interiorNodeId: NodeId | string,
+      interiorLinkIds?: readonly (NodeId | string)[]
+    ) =>
+      session()?.docRoutesInteriorThroughHost(
+        hostId,
+        definitionId,
+        interiorNodeId,
+        interiorLinkIds
+      ) ?? false,
     onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) =>
       session()?.notifyWidgetWriteRefused(nodeId, widgetName)
   })

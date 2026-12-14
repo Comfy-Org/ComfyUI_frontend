@@ -163,7 +163,10 @@ export interface BillingCommands {
   ) => Promise<PreviewSubscribeResult>
   resubscribe: () => Promise<SubscriptionCommandResult>
   cancelSubscription: () => Promise<SubscriptionCommandResult>
-  cancelOperation: (operationId: string) => Promise<CancelOperationResult>
+  cancelOperation: (
+    operationId: string,
+    signal?: AbortSignal
+  ) => Promise<CancelOperationResult>
   openPaymentPortal: (input: {
     readonly returnUrl?: string
   }) => Promise<PaymentPortalResult>
@@ -255,7 +258,8 @@ export function createBillingCommands(
     route: string,
     body: unknown,
     parse: (body: unknown) => ParsedBillingBody<T>,
-    key?: string
+    key?: string,
+    signal?: AbortSignal
   ) {
     return readValidatedBillingResponse(
       transport,
@@ -263,7 +267,8 @@ export function createBillingCommands(
         method: 'POST',
         route,
         body,
-        ...(key === undefined ? {} : { idempotencyKey: key })
+        ...(key === undefined ? {} : { idempotencyKey: key }),
+        ...(signal === undefined ? {} : { signal })
       },
       parse
     )
@@ -450,12 +455,15 @@ export function createBillingCommands(
   }
 
   async function cancelOperation(
-    operationId: string
+    operationId: string,
+    signal?: AbortSignal
   ): Promise<CancelOperationResult> {
     const response = await post(
       cancelOperationRoute(operationId),
       undefined,
-      (body) => zCancelBillingOpResponse.safeParse(body)
+      (body) => zCancelBillingOpResponse.safeParse(body),
+      undefined,
+      signal
     )
     if (response.status === 'error') {
       const refusal = CANCEL_REFUSAL_SERVER_CODES.find((code) =>

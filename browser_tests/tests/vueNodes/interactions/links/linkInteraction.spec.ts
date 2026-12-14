@@ -1583,7 +1583,7 @@ test('Floating reroutes', { tag: '@vue-nodes' }, async ({ comfyPage }) => {
       .getSlot('images')
       .first()
       .dragTo(comfyPage.canvas, reroutePos)
-    await comfyPage.contextMenu.clickLitegraphMenuItem('Add Reroute')
+    await comfyPage.contextMenu.clickMenuEntry('Add Reroute')
     await comfyPage.searchBoxV2.addNode('Load Image')
   })
 
@@ -1600,7 +1600,7 @@ test('Floating reroutes', { tag: '@vue-nodes' }, async ({ comfyPage }) => {
       sourcePosition: { x: 680, y: 400 },
       targetPosition: { x: 500, y: 500 }
     })
-    await comfyPage.contextMenu.clickLitegraphMenuItem('LoadImage')
+    await comfyPage.contextMenu.clickMenuEntry('LoadImage')
   })
 
   await expect
@@ -1646,7 +1646,7 @@ test(
           .dragTo(comfyPage.canvas, {
             targetPosition: { x: 700, y: 400 }
           })
-        await comfyPage.contextMenu.clickLitegraphMenuItem('Add Reroute')
+        await comfyPage.contextMenu.clickMenuEntry('Add Reroute')
 
         return comfyPage.page.evaluate(() => {
           const reroute = [...window.app!.graph.reroutes.values()][0]
@@ -1665,7 +1665,7 @@ test(
         x: reroutePosition.x - 120,
         y: reroutePosition.y + 80
       })
-      await comfyPage.contextMenu.clickLitegraphMenuItem('Add Reroute')
+      await comfyPage.contextMenu.clickMenuEntry('Add Reroute')
 
       await expect
         .poll(() =>

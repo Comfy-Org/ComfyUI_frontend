@@ -38,40 +38,52 @@ vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 function createHistoryGroups() {
   return {
-    current: [],
-    today: [],
-    yesterday: [],
-    earlier: []
+    recent: [],
+    workflows: []
   }
 }
 
 function mountHistory(
   selectHistory: (id: string, isCurrent: () => boolean) => Promise<boolean>
 ) {
+  const sessions = [
+    {
+      id: 'first',
+      title: 'First chat',
+      updatedAt: 1,
+      titleSource: 'server' as const
+    },
+    {
+      id: 'second',
+      title: 'Second chat',
+      updatedAt: 2,
+      titleSource: 'server' as const
+    },
+    {
+      id: 'previous',
+      title: 'Previous chat',
+      updatedAt: 3,
+      titleSource: 'server' as const
+    }
+  ]
+  const items = sessions.map((session) => ({
+    session,
+    workflowName: 'Untitled workflow',
+    isCurrent: session.id === 'previous'
+  }))
   return render(AgentPanel, {
     props: {
       entries: [],
       sessionId: 'previous',
       historyGroups: {
-        ...createHistoryGroups(),
-        today: [
+        recent: items,
+        workflows: [
           {
-            id: 'first',
-            title: 'First chat',
-            updatedAt: 1,
-            titleSource: 'server'
-          },
-          {
-            id: 'second',
-            title: 'Second chat',
-            updatedAt: 2,
-            titleSource: 'server'
-          },
-          {
-            id: 'previous',
-            title: 'Previous chat',
-            updatedAt: 3,
-            titleSource: 'server'
+            key: '__unassigned__',
+            workflowName: 'Untitled workflow',
+            isOpen: false,
+            isCurrent: false,
+            items
           }
         ]
       },
@@ -432,13 +444,14 @@ describe('AgentPanel', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Show chat history' })
     )
-    await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
+    const recent = within(screen.getByRole('region', { name: 'Recent' }))
+    await userEvent.click(recent.getByRole('button', { name: 'First chat' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    expect(await recent.findByRole('alert')).toHaveTextContent(
       i18n.global.t('agent.historyOpenFailed')
     )
     expect(screen.getByRole('heading', { name: 'Chat history' })).toBeVisible()
-    await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
+    await userEvent.click(recent.getByRole('button', { name: 'First chat' }))
 
     await waitFor(() =>
       expect(screen.queryByRole('heading', { name: 'Chat history' })).toBeNull()
@@ -454,8 +467,9 @@ describe('AgentPanel', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Show chat history' })
     )
-    await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    const recent = within(screen.getByRole('region', { name: 'Recent' }))
+    await userEvent.click(recent.getByRole('button', { name: 'First chat' }))
+    expect(await recent.findByRole('alert')).toHaveTextContent(
       i18n.global.t('agent.historyOpenFailed')
     )
 
@@ -491,15 +505,16 @@ describe('AgentPanel', () => {
       await userEvent.click(
         screen.getByRole('button', { name: 'Show chat history' })
       )
-      await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
-      expect(screen.getByRole('button', { name: 'First chat' })).toBeDisabled()
-      await userEvent.click(screen.getByRole('button', { name: 'Second chat' }))
+      const recent = within(screen.getByRole('region', { name: 'Recent' }))
+      await userEvent.click(recent.getByRole('button', { name: 'First chat' }))
+      expect(recent.getByRole('button', { name: 'First chat' })).toBeDisabled()
+      await userEvent.click(recent.getByRole('button', { name: 'Second chat' }))
       finishFirst(result)
       await first
       await nextTick()
 
       expect(
-        screen.getByRole('button', { name: 'Second chat' })
+        recent.getByRole('button', { name: 'Second chat' })
       ).toHaveAttribute('aria-busy', 'true')
       expect(screen.queryByRole('alert')).toBeNull()
       expect(
@@ -530,7 +545,8 @@ describe('AgentPanel', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Show chat history' })
     )
-    await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
+    const recent = within(screen.getByRole('region', { name: 'Recent' }))
+    await userEvent.click(recent.getByRole('button', { name: 'First chat' }))
     expect(isCurrent()).toBe(true)
     await userEvent.click(
       screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
@@ -562,7 +578,8 @@ describe('AgentPanel', () => {
       await userEvent.click(
         screen.getByRole('button', { name: 'Show chat history' })
       )
-      await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
+      const recent = within(screen.getByRole('region', { name: 'Recent' }))
+      await userEvent.click(recent.getByRole('button', { name: 'First chat' }))
       await userEvent.click(
         screen.getByRole('button', { name: 'Back to previous chat' })
       )
@@ -591,9 +608,10 @@ describe('AgentPanel', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Show chat history' })
     )
-    await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
+    const recent = within(screen.getByRole('region', { name: 'Recent' }))
+    await userEvent.click(recent.getByRole('button', { name: 'First chat' }))
     await userEvent.click(
-      screen.getAllByRole('button', {
+      recent.getAllByRole('button', {
         name: i18n.global.t('agent.chatOptions')
       })[2]
     )

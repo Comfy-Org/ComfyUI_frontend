@@ -50,6 +50,8 @@ export class AgentPanel {
   public readonly fileInput: Locator
   public readonly footer: Locator
   public readonly historyButton: Locator
+  public readonly historyRecentRegion: Locator
+  public readonly historyWorkflowsRegion: Locator
   public readonly hostFenceNotice: Locator
   public readonly inlinePaywallCard: Locator
   public readonly loadFailedMessage: Locator
@@ -152,6 +154,12 @@ export class AgentPanel {
     this.historyButton = this.root.getByRole('button', {
       name: enMessages.agent.showChatHistory
     })
+    this.historyRecentRegion = this.root.getByRole('region', {
+      name: enMessages.agent.historyRecent
+    })
+    this.historyWorkflowsRegion = this.root.getByRole('region', {
+      name: enMessages.agent.workflows
+    })
     this.hostFenceNotice = this.root.getByTestId('agent-host-fence-notice')
     this.inlinePaywallCard = this.conversation.getByRole('alert').filter({
       hasText: enMessages.agent.paywall.title
@@ -237,7 +245,10 @@ export class AgentPanel {
 
   async openChatFromHistory(title: string): Promise<void> {
     await this.historyButton.click()
-    const row = this.root.getByRole('button', { name: title, exact: true })
+    const row = this.historyRecentRegion.getByRole('button', {
+      name: title,
+      exact: true
+    })
     await expect(row).toBeEnabled()
     await row.click()
   }
