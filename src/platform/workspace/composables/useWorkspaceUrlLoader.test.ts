@@ -1,4 +1,4 @@
-import { useTeamWorkspaceStore } from '../stores/teamWorkspaceStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent } from 'vue'
@@ -83,9 +83,7 @@ describe('useWorkspaceUrlLoader', () => {
   beforeEach(() => {
     mockRouteQuery.value = {}
     preservedQueryMocks.mergePreservedQueryIntoQuery.mockReturnValue(null)
-    vi.mocked(useTeamWorkspaceStore().switchWorkspace).mockResolvedValue(
-      undefined
-    )
+    vi.mocked(useTeamWorkspaceStore().switchWorkspace).mockResolvedValue(true)
     Object.assign(useTeamWorkspaceStore(), { activeWorkspace })
   })
 
@@ -110,7 +108,8 @@ describe('useWorkspaceUrlLoader', () => {
       query: { other: 'param' }
     })
     expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
-      'workspace-2'
+      'workspace-2',
+      undefined
     )
     expect(useToast().toasts).toEqual([])
   })
@@ -124,6 +123,7 @@ describe('useWorkspaceUrlLoader', () => {
     vi.mocked(useTeamWorkspaceStore().switchWorkspace).mockImplementationOnce(
       async () => {
         callOrder.push('switch')
+        return true
       }
     )
 
@@ -143,7 +143,8 @@ describe('useWorkspaceUrlLoader', () => {
     await loadWorkspaceFromUrl()
 
     expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
-      'workspace-2'
+      'workspace-2',
+      undefined
     )
   })
 
@@ -252,7 +253,8 @@ describe('useWorkspaceUrlLoader', () => {
       'workspace'
     )
     expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
-      'workspace-2'
+      'workspace-2',
+      undefined
     )
     expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
       'workspace'
@@ -275,7 +277,8 @@ describe('useWorkspaceUrlLoader', () => {
       query: { settings: 'plan-credits' }
     })
     expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
-      'workspace-2'
+      'workspace-2',
+      undefined
     )
   })
 })

@@ -1,20 +1,23 @@
+import { useAppMode } from '@/composables/useAppMode'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { ChangeTracker } from '@/scripts/changeTracker'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { assert, beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 
-import { useTelemetry } from '@/platform/telemetry'
+import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   OnboardingTourStepStage,
   OnboardingTourStepMetadata
-} from '@/platform/telemetry/types'
+} from '@comfyorg/telemetry/types'
 
 import { clearCoachmarks } from './coachmarkRegistry'
 import { TOUR_SEEN_SETTING, registerTour } from './onboardingTours'
 import type { SpotlightStep } from './onboardingTours'
 import { useOnboardingTourStore } from './onboardingTourStore'
 
-vi.mock(import('@/platform/telemetry'))
+vi.mock(import('@comfyorg/telemetry'))
 
 const dispatcher = useTelemetry()
 assert.exists(dispatcher)
@@ -42,7 +45,7 @@ beforeEach(() => {
   vi.mocked(useSettingStore().set).mockImplementation(
     (key: string, value: unknown) => {
       Object.assign(useSettingStore().settingValues, { [key]: value })
-      return Promise.resolve()
+      return Promise.resolve({ status: 'saved' })
     }
   )
   Object.assign(useAppModeStore(), { hasOutputs: false })
@@ -327,5 +330,25 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
     store.skip()
 
     expect(signal?.aborted).toBe(true)
+  })
+
+  it('starts an automatic tour it had blocked once its own context is lost', async () => {
+    const holds = ref(true)
+    registerTour('firstRun', () => Promise.resolve([step('run')]), holds)
+    const store = mountStore()
+    await store.startTour('firstRun')
+    useWorkflowStore().provideChangeTracker(ChangeTracker)
+    useWorkflowStore().activeWorkflow = await useWorkflowStore()
+      .createTemporary('test.json')
+      .load()
+    useAppMode().setMode('app')
+    Object.assign(useAppModeStore(), { hasOutputs: true })
+    await nextTick()
+    expect(store.activeTour).toBe('firstRun')
+
+    holds.value = false
+    await nextTick()
+
+    expect(store.activeTour).toBe('appMode')
   })
 })

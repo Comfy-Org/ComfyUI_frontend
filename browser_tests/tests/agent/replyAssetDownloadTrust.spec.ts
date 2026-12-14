@@ -13,6 +13,7 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 
 test.describe(
   'Agent reply asset download trust boundary',
@@ -63,7 +64,7 @@ test.describe(
       await page.route('**/api/experiment/models', (route) =>
         route.fulfill(jsonRoute([]))
       )
-      await page.route('**/api/agent/threads', (route) =>
+      await page.route('**/api/agent/threads?*', (route) =>
         route.fulfill(jsonRoute(threads))
       )
       await page.route('**/api/agent/run-mode', (route) =>
@@ -73,7 +74,7 @@ test.describe(
         route.fulfill(jsonRoute(messages))
       )
       await page.addInitScript(({ key, id }) => localStorage.setItem(key, id), {
-        key: StorageKeys.agentThread('personal'),
+        key: StorageKeys.agentThread(agentStorageScope()),
         id: threadId
       })
       cookieByAsset = new Map<string, string | null>()

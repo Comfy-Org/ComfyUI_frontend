@@ -6,13 +6,18 @@ import { AutoPanController } from '@/renderer/core/canvas/useAutoPan'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
+import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
+import {
+  hasModifierKey,
+  selectSlotLinks
+} from '@/lib/litegraph/src/canvas/linkSelection'
 import type { Reroute } from '@/lib/litegraph/src/Reroute'
 import type { RenderLink } from '@/lib/litegraph/src/canvas/RenderLink'
 import type {
   INodeInputSlot,
   INodeOutputSlot
-} from '@/lib/litegraph/src/types/slots'
-import { LinkDirection } from '@/lib/litegraph/src/types/globalEnums'
+} from '@comfyorg/graph-model/slots'
+import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
 import {
   clearCanvasPointerHistory,
   toCanvasPointerEvent
@@ -31,17 +36,19 @@ import type { SlotDropCandidate } from '@/renderer/core/canvas/links/slotLinkDra
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import type { Point } from '@/renderer/core/layout/types'
+import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { toPoint } from '@/renderer/core/layout/utils/geometry'
 import { createSlotLinkDragContext } from '@/renderer/extensions/vueNodes/composables/slotLinkDragContext'
+import { useSlotLinkReveal } from '@/renderer/extensions/vueNodes/composables/useSlotLinkReveal'
 import { augmentToCanvasPointerEvent } from '@/renderer/extensions/vueNodes/utils/eventUtils'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
+import { allowsNodeInteraction } from '@/renderer/core/canvas/allowsNodeInteraction'
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import { UNASSIGNED_NODE_ID, toNodeId } from '@/types/nodeId'
-import type { NodeId } from '@/types/nodeId'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { createRafBatch } from '@/utils/rafBatch'
 
 interface SlotInteractionOptions {
@@ -54,6 +61,13 @@ interface SlotInteractionHandlers {
   onClick: (event: PointerEvent) => void
   onDoubleClick: (event: PointerEvent) => void
   onPointerDown: (event: PointerEvent) => void
+}
+
+interface SlotPress {
+  readonly pointerId: number
+  readonly client: Point
+  readonly node: LGraphNode | undefined
+  readonly withModifier: boolean
 }
 
 interface PointerSession {
@@ -156,13 +170,38 @@ export function useSlotLinkInteraction({
   const pointerSession = createPointerSession()
   let activeAdapter: LinkConnectorAdapter | null = null
   let autoPan: AutoPanController | null = null
+  let press: SlotPress | null = null
+  let hasDragged = false
+  let startDrag: ((event: PointerEvent) => void) | null = null
 
-  // Per-drag drag-state context (non-reactive caches + RAF batching)
+  const latchDragPastClickDrift = (event: PointerEvent) => {
+    if (hasDragged || !press) return
+    hasDragged =
+      Math.hypot(
+        event.clientX - press.client.x,
+        event.clientY - press.client.y
+      ) > CanvasPointer.maxClickDrift
+  }
+
+  const isSlotClick = (event: PointerEvent) => {
+    latchDragPastClickDrift(event)
+    return press !== null && !hasDragged && !press.withModifier
+  }
+
+  const selectClickedSlotLinks = (node: LGraphNode | undefined) => {
+    const { graph } = useApp().canvas
+    if (!graph || !node) return
+    const layout = getGraphSlotLayout(graph, node.id, index, type === 'input')
+    if (!layout) return
+    selectSlotLinks(useApp().canvas, node, type, index, layout.position)
+  }
+
   const dragContext = createSlotLinkDragContext()
+  const dragReveal = useSlotLinkReveal({ nodeId, index, type, kind: 'drag' })
 
   const resolveRenderLinkSource = (link: RenderLink): Point | null => {
     if (link.fromReroute) {
-      const graphId = app.canvas.graph?.rootGraph.id
+      const graphId = useApp().canvas.graph?.rootGraph.id
       const rerouteLayout = graphId
         ? layoutStore.getRerouteLayout(graphId, link.fromReroute.id)
         : null
@@ -173,7 +212,7 @@ export function useSlotLinkInteraction({
 
     const nodeId = link.node.id
     const isInputFrom = link.toType === 'output'
-    const graph = app.canvas.graph
+    const graph = useApp().canvas.graph
     const layout = graph
       ? getGraphSlotLayout(graph, nodeId, link.fromSlotIndex, isInputFrom)
       : null
@@ -252,7 +291,7 @@ export function useSlotLinkInteraction({
     if (!link) return null
     if (link.origin_id === UNASSIGNED_NODE_ID) return null
 
-    const graph = app.canvas.graph
+    const graph = useApp().canvas.graph
     const layout = graph
       ? getGraphSlotLayout(graph, link.origin_id, link.origin_slot, false)
       : null
@@ -331,15 +370,17 @@ export function useSlotLinkInteraction({
   const cleanupInteraction = () => {
     autoPan?.stop()
     autoPan = null
-    if (state.pointerId != null) {
-      clearCanvasPointerHistory(state.pointerId)
-    }
+    if (press) clearCanvasPointerHistory(press.pointerId)
     activeAdapter?.reset()
     pointerSession.clear()
+    press = null
+    hasDragged = false
+    startDrag = null
     endDrag()
     activeAdapter = null
     raf.cancel()
     dragContext.dispose()
+    dragReveal.unrevealLinks()
     clearCompatible()
   }
 
@@ -395,7 +436,7 @@ export function useSlotLinkInteraction({
 
     if (hoverChanged) {
       const adapter = activeAdapter
-      const graph = app.canvas.graph ?? null
+      const graph = useApp().canvas.graph ?? null
       const context = { adapter, graph, session: dragContext }
       const slotCandidate = resolveSlotTargetCandidate(target, context)
       const nodeCandidate = resolveNodeSurfaceSlotCandidate(target, context)
@@ -453,19 +494,31 @@ export function useSlotLinkInteraction({
     }
 
     const shouldRedraw = candidateChanged || snapPosChanged
-    if (shouldRedraw) app.canvas.setDirty(true, true)
+    if (shouldRedraw) useApp().canvas.setDirty(true, true)
   }
   const raf = createRafBatch(processPointerMoveFrame)
 
-  const canvas = app.canvas
+  const canvas = useApp().canvas
   const node = nodeId ? canvas.graph?.getNodeById(nodeId) : null
   const handlePointerMove = (event: PointerEvent) => {
-    if (!pointerSession.matches(event) || canvasStore.isReadOnly) return
+    if (!pointerSession.matches(event)) return
+    latchDragPastClickDrift(event)
+    if (canvasStore.isReadOnly) {
+      autoPan?.stop()
+      return
+    }
 
     event.stopPropagation()
+    if (!hasDragged) return
+    if (startDrag) {
+      const start = startDrag
+      startDrag = null
+      start(event)
+    }
 
-    app.canvas.last_mouse = [event.clientX, event.clientY]
+    useApp().canvas.last_mouse = [event.clientX, event.clientY]
     autoPan?.updatePointer(event.clientX, event.clientY)
+    autoPan?.start()
 
     if (canvas.subgraph && node) {
       augmentToCanvasPointerEvent(event, node, canvas)
@@ -481,12 +534,11 @@ export function useSlotLinkInteraction({
     raf.schedule()
   }
 
-  // Attempt to finalize by connecting to a DOM slot candidate
   const tryConnectToCandidate = (
     candidate: SlotDropCandidate | null
   ): boolean => {
     if (!candidate?.compatible) return false
-    const graph = app.canvas.graph
+    const graph = useApp().canvas.graph
     const adapter = activeAdapter
     if (!graph || !adapter) return false
 
@@ -509,9 +561,8 @@ export function useSlotLinkInteraction({
     )
   }
 
-  // Attempt to finalize by dropping on a reroute under the pointer
   const tryConnectViaRerouteAtPointer = (): boolean => {
-    const graph = app.canvas.graph
+    const graph = useApp().canvas.graph
     const adapter = activeAdapter
     if (!graph || !adapter) return false
 
@@ -577,9 +628,18 @@ export function useSlotLinkInteraction({
 
     raf.flush()
 
+    if (isSlotClick(event)) {
+      const pressedNode = press?.node
+      cleanupInteraction()
+      selectClickedSlotLinks(pressedNode)
+      useApp().canvas.setDirty(true, true)
+      useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+      return
+    }
+
     if (!state.source) {
       cleanupInteraction()
-      app.canvas.setDirty(true, true)
+      useApp().canvas.setDirty(true, true)
       return
     }
 
@@ -594,12 +654,18 @@ export function useSlotLinkInteraction({
     )
     const hasConnected = connectByPriority(dropTarget, snappedCandidate)
 
-    if (!hasConnected && dropTarget === app.canvas.canvas) {
+    const isCanvasSurface =
+      dropTarget === useApp().canvas.canvas ||
+      !!useApp().canvas.subgraph?.getIoNodeOnPos(
+        canvasEvent.canvasX,
+        canvasEvent.canvasY
+      )
+    if (!hasConnected && isCanvasSurface) {
       activeAdapter?.dropOnCanvas(canvasEvent)
     }
 
     cleanupInteraction()
-    app.canvas.setDirty(true, true)
+    useApp().canvas.setDirty(true, true)
     useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
   }
 
@@ -614,7 +680,7 @@ export function useSlotLinkInteraction({
     raf.flush()
     toCanvasPointerEvent(event)
     cleanupInteraction()
-    app.canvas.setDirty(true, true)
+    useApp().canvas.setDirty(true, true)
   }
 
   function connectByPriority(
@@ -622,7 +688,7 @@ export function useSlotLinkInteraction({
     snappedCandidate: SlotDropCandidate | null
   ): boolean {
     const adapter = activeAdapter
-    const graph = app.canvas.graph ?? null
+    const graph = useApp().canvas.graph ?? null
     const context = { adapter, graph, session: dragContext }
 
     const domSlotCandidate = resolveSlotTargetCandidate(target, context)
@@ -643,10 +709,12 @@ export function useSlotLinkInteraction({
     if (event.button !== 0) return
     if (!nodeId) return
     if (pointerSession.isActive()) return
+    const canvas = useApp().canvas
+    if (!allowsNodeInteraction(canvas, canvas.graph?.getNodeById(nodeId)))
+      return
     event.preventDefault()
     event.stopPropagation()
 
-    const canvas = app.canvas
     const graph = canvas.graph
     if (!graph) return
 
@@ -727,53 +795,110 @@ export function useSlotLinkInteraction({
     const shouldMoveExistingInput =
       isInputSlot && !shouldBreakExistingInputLink && hasExistingInputLink
 
-    if (isOutputSlot) {
-      activeAdapter.beginFromOutput(localNodeId, index, {
-        moveExisting: shouldMoveExistingOutput
-      })
-    } else {
-      activeAdapter.beginFromInput(localNodeId, index, {
-        moveExisting: shouldMoveExistingInput,
-        layout
-      })
+    const beginLinkDrag = (moveEvent: PointerEvent) => {
+      if (!activeAdapter) return
+      const wasConnecting = activeAdapter.linkConnector.isConnecting
+      if (isOutputSlot) {
+        activeAdapter.beginFromOutput(localNodeId, index, {
+          moveExisting: shouldMoveExistingOutput
+        })
+      } else {
+        activeAdapter.beginFromInput(localNodeId, index, {
+          moveExisting: shouldMoveExistingInput,
+          layout
+        })
+      }
+
+      if (!wasConnecting && activeAdapter.linkConnector.isConnecting) {
+        dragReveal.revealLinks()
+        const { linkConnector } = activeAdapter
+        linkConnector.events.addEventListener(
+          'reset',
+          () =>
+            queueMicrotask(() => {
+              if (!linkConnector.isConnecting) dragReveal.unrevealLinks()
+            }),
+          { once: true }
+        )
+      }
+
+      if (shouldMoveExistingInput && existingInputLink) {
+        existingInputLink._dragging = true
+      }
+
+      syncRenderLinkOrigins()
+
+      beginDrag(
+        {
+          nodeId: localNodeId,
+          slotIndex: index,
+          type,
+          direction: existingAnchor?.direction ?? baseDirection,
+          position: existingAnchor?.position ?? {
+            x: layout.position.x,
+            y: layout.position.y
+          },
+          linkId: !shouldBreakExistingInputLink
+            ? existingInputLink?.id
+            : undefined,
+          movingExistingOutput: shouldMoveExistingOutput
+        },
+        moveEvent.pointerId
+      )
+
+      updatePointerState(moveEvent)
+      activeAdapter.linkConnector.state.snapLinksPos = [
+        state.pointer.canvas.x,
+        state.pointer.canvas.y
+      ]
+
+      const targetType =
+        activeAdapter.linkConnector.state.connectingTo ??
+        (type === 'input' ? 'output' : 'input')
+      const adapter = activeAdapter
+      const markCompatibleSlots = (candidateNode: LGraphNode) => {
+        const slots =
+          targetType === 'input' ? candidateNode.inputs : candidateNode.outputs
+        for (const [slotIndex] of slots.entries()) {
+          const key = getSlotKey(
+            candidateNode.id,
+            slotIndex,
+            targetType === 'input'
+          )
+          const compatible =
+            targetType === 'input'
+              ? adapter.isInputValidDrop(candidateNode.id, slotIndex)
+              : adapter.isOutputValidDrop(candidateNode.id, slotIndex)
+          setCompatibleForKey(key, compatible)
+        }
+      }
+      clearCompatible()
+      for (const candidateNode of graph.nodes)
+        markCompatibleSlots(candidateNode)
+      const onNodeAdded = ({
+        detail: { node: addedNode }
+      }: CustomEvent<{ node: LGraphNode }>) =>
+        queueMicrotask(() => {
+          if (pointerSession.isActive()) markCompatibleSlots(addedNode)
+        })
+      const graphEvents: LGraph['events'] = graph.events
+      graphEvents.addEventListener('node:added', onNodeAdded)
+      pointerSession.register(() =>
+        graphEvents.removeEventListener('node:added', onNodeAdded)
+      )
+      canvas.setDirty(true, true)
     }
-
-    if (shouldMoveExistingInput && existingInputLink) {
-      existingInputLink._dragging = true
-    }
-
-    syncRenderLinkOrigins()
-
-    const direction = existingAnchor?.direction ?? baseDirection
-    const startPosition = existingAnchor?.position ?? {
-      x: layout.position.x,
-      y: layout.position.y
-    }
-
-    beginDrag(
-      {
-        nodeId,
-        slotIndex: index,
-        type,
-        direction,
-        position: startPosition,
-        linkId: !shouldBreakExistingInputLink
-          ? existingInputLink?.id
-          : undefined,
-        movingExistingOutput: shouldMoveExistingOutput
-      },
-      event.pointerId
-    )
 
     pointerSession.begin(event.pointerId)
+    press = {
+      pointerId: event.pointerId,
+      client: { x: event.clientX, y: event.clientY },
+      node: resolvedNode ?? undefined,
+      withModifier: hasModifierKey(event)
+    }
+    startDrag = beginLinkDrag
 
     toCanvasPointerEvent(event)
-    updatePointerState(event)
-
-    activeAdapter.linkConnector.state.snapLinksPos = [
-      state.pointer.canvas.x,
-      state.pointer.canvas.y
-    ]
 
     pointerSession.register(
       useEventListener('pointermove', handlePointerMove, {
@@ -786,47 +911,20 @@ export function useSlotLinkInteraction({
         capture: true
       })
     )
-    const targetType: 'input' | 'output' = type === 'input' ? 'output' : 'input'
-    clearCompatible()
-    for (const candidateNode of graph.nodes) {
-      const slots =
-        targetType === 'input' ? candidateNode.inputs : candidateNode.outputs
-      for (const [slotIndex] of slots.entries()) {
-        const key = getSlotKey(
-          candidateNode.id,
-          slotIndex,
-          targetType === 'input'
-        )
-        const compatible =
-          targetType === 'input'
-            ? activeAdapter.isInputValidDrop(candidateNode.id, slotIndex)
-            : activeAdapter.isOutputValidDrop(candidateNode.id, slotIndex)
-        setCompatibleForKey(key, compatible)
-      }
-    }
     autoPan = new AutoPanController({
-      canvas: canvas.canvas,
-      ds: canvas.ds,
+      canvas,
       maxPanSpeed: canvas.auto_pan_speed,
       onPan: () => {
-        const [canvasX, canvasY] = conversion.clientPosToCanvasPos([
-          state.pointer.client.x,
-          state.pointer.client.y
-        ])
-        updatePointerPosition(
-          state.pointer.client.x,
-          state.pointer.client.y,
-          canvasX,
-          canvasY
-        )
-        if (activeAdapter) {
-          activeAdapter.linkConnector.state.snapLinksPos = [canvasX, canvasY]
+        dragContext.pendingPointerMove ??= {
+          clientX: state.pointer.client.x,
+          clientY: state.pointer.client.y,
+          target: null
         }
+        raf.schedule()
         canvas.setDirty(true, true)
       }
     })
     autoPan.updatePointer(event.clientX, event.clientY)
-    autoPan.start()
 
     canvas.setDirty(true, true)
   }
@@ -839,20 +937,20 @@ export function useSlotLinkInteraction({
 
   function onDoubleClick(e: PointerEvent) {
     if (!nodeId) return
-    const { graph } = app.canvas
+    const { graph } = useApp().canvas
     if (!graph) return
     const node = graph.getNodeById(nodeId)
     if (!node) return
-    augmentToCanvasPointerEvent(e, node, app.canvas)
+    augmentToCanvasPointerEvent(e, node, useApp().canvas)
     node.onInputDblClick?.(index, e)
   }
   function onClick(e: PointerEvent) {
     if (!nodeId) return
-    const { graph } = app.canvas
+    const { graph } = useApp().canvas
     if (!graph) return
     const node = graph.getNodeById(nodeId)
     if (!node) return
-    augmentToCanvasPointerEvent(e, node, app.canvas)
+    augmentToCanvasPointerEvent(e, node, useApp().canvas)
     node.onInputClick?.(index, e)
   }
 

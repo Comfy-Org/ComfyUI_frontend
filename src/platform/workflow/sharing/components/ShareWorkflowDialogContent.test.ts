@@ -6,12 +6,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useTelemetry } from '@/platform/telemetry'
+import { useTelemetry } from '@comfyorg/telemetry'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import ShareWorkflowDialogContent from '@/platform/workflow/sharing/components/ShareWorkflowDialogContent.vue'
 
-vi.mock(import('@/platform/telemetry'))
+vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@formkit/auto-animate/vue'), () => ({
   vAutoAnimate: {}
@@ -153,6 +153,7 @@ describe('ShareWorkflowDialogContent', () => {
       }
     ]
     mockPublishWorkflow.mockResolvedValue({
+      ok: true,
       shareId: 'test-123',
       shareUrl: 'https://comfy.org/shared/test-123',
       publishedAt: new Date('2026-01-15')
@@ -463,6 +464,29 @@ describe('ShareWorkflowDialogContent', () => {
       expect(useToast().error).toHaveBeenCalledWith(
         'Failed to load publish status'
       )
+    })
+
+    it('shows error toast and stays unshared on project_content_not_publishable refusal', async () => {
+      mockGetShareableAssets.mockResolvedValue([])
+
+      const { container } = renderComponent()
+      await flushPromises()
+
+      mockPublishWorkflow.mockResolvedValue({
+        ok: false,
+        reason: 'project_content_not_publishable',
+        message: 'Content in a project cannot be published.'
+      })
+
+      await userEvent.click(
+        screen.getByRole('button', { name: /Create link/i })
+      )
+      await flushPromises()
+
+      expect(container.textContent).not.toContain('Anyone with this link...')
+      expect(useToast().error).toHaveBeenCalledWith('Error', {
+        description: 'Content in a project cannot be published.'
+      })
     })
 
     it('shows error toast when publishWorkflow rejects', async () => {

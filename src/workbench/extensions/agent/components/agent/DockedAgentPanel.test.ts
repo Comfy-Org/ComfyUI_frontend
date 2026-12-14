@@ -3,29 +3,38 @@ import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, defineComponent, nextTick, ref } from 'vue'
+import type { PropType } from 'vue'
 
-import type { SubscriptionInfo } from '@/composables/billing/types'
+import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import { i18n } from '@/i18n'
 import { WORKSPACE_INSET_RIGHT } from '@/composables/useWorkspaceInset'
 import { api } from '@/scripts/api'
-import { reportError } from '@/platform/telemetry/reportError'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
-import { useBillingContext } from '@/composables/billing/useBillingContext'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useProactiveGreetingAssignment } from '@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'
+import type { AgentGreetingAssignment } from '@/workbench/extensions/agent/types/proactiveGreeting'
 
 import DockedAgentPanel from './DockedAgentPanel.vue'
 
-vi.mock(import('@/platform/telemetry'))
-vi.mock(import('@/composables/billing/useBillingContext'))
+vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/platform/billing/composables/useBillingContext'))
 const billingContext = useBillingContext()
-vi.mock(import('@/platform/telemetry/reportError'))
+vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
+vi.mock(
+  import('@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment')
+)
 
 const fetchApi = vi.hoisted(() =>
   vi.fn<(route: string, init?: RequestInit) => Promise<Response>>()
 )
 beforeEach(() => {
+  vi.mocked(useProactiveGreetingAssignment).mockReturnValue(
+    computed(() => undefined)
+  )
   vi.spyOn(api, 'fetchApi').mockImplementation(fetchApi)
 })
 
@@ -36,21 +45,48 @@ function jsonResponse(status: number, body: unknown): Response {
   })
 }
 
-const rootLiveness = vi.hoisted(() => ({ live: 0, maxLive: 0 }))
+const rootLiveness = vi.hoisted(() => ({
+  live: 0,
+  maxLive: 0,
+  setupFailures: 0
+}))
 
 vi.mock(import('@/workbench/extensions/agent/AgentPanelRoot.vue'), async () => {
-  const { defineComponent, h, onUnmounted } = await import('vue')
+  const { defineComponent, h, onMounted, onUnmounted } = await import('vue')
+  const { useAgentPanelRenderStore } =
+    await import('@/workbench/extensions/agent/stores/agent/agentPanelRenderStore')
   return {
     __esModule: true,
     default: defineComponent({
       name: 'AgentPanelRoot',
-      setup() {
+      props: {
+        proactiveAssignment: Object as PropType<AgentGreetingAssignment>
+      },
+      setup(props) {
+        if (rootLiveness.setupFailures > 0) {
+          rootLiveness.setupFailures--
+          throw new Error('panel root setup failed')
+        }
         rootLiveness.live++
         rootLiveness.maxLive = Math.max(rootLiveness.maxLive, rootLiveness.live)
         onUnmounted(() => {
           rootLiveness.live--
         })
-        return () => h('div', { 'data-testid': 'agent-panel-root-stub' })
+        const renderStore = useAgentPanelRenderStore()
+        onMounted(() => renderStore.reach('drawn'))
+        return () =>
+          h('div', { 'data-testid': 'agent-panel-root-stub' }, [
+            h('span', props.proactiveAssignment?.variant ?? 'unassigned'),
+            h(
+              'button',
+              {
+                onClick: () => {
+                  throw new Error('panel action failed')
+                }
+              },
+              'Fail action'
+            )
+          ])
       }
     })
   }
@@ -71,6 +107,22 @@ function renderPanel() {
 }
 
 describe('DockedAgentPanel', () => {
+  it('passes current assignment to the mounted root and removes it when disabled', async () => {
+    const assignment = ref<AgentGreetingAssignment | undefined>({
+      userId: 'user-a',
+      workspaceId: 'workspace-a',
+      variant: 'C'
+    })
+    vi.mocked(useProactiveGreetingAssignment).mockReturnValue(
+      computed(() => assignment.value)
+    )
+    openPanel()
+    renderPanel()
+    expect(await screen.findByText('C')).toBeVisible()
+    assignment.value = undefined
+    expect(await screen.findByText('unassigned')).toBeVisible()
+  })
+
   beforeEach(() => {
     window.innerWidth = 1024
     localStorage.clear()
@@ -79,6 +131,7 @@ describe('DockedAgentPanel', () => {
     vi.mocked(reportError).mockClear()
     rootLiveness.live = 0
     rootLiveness.maxLive = 0
+    rootLiveness.setupFailures = 0
     vi.mocked(useBillingContext).mockReturnValue({
       ...billingContext,
       subscription: computed(() =>
@@ -180,6 +233,44 @@ describe('DockedAgentPanel', () => {
     await nextTick()
 
     expect(await screen.findByTestId('agent-panel-root-stub')).toBeTruthy()
+  })
+
+  it('replaces a panel root that throws while mounting with a reported, retryable error', async () => {
+    rootLiveness.setupFailures = 1
+    openPanel()
+    renderPanel()
+
+    const retry = await screen.findByRole('button', { name: 'Retry' })
+    expect(screen.getByText('The agent panel failed to load.')).toBeVisible()
+    expect(screen.queryByTestId('agent-panel-root-stub')).toBeNull()
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'panel root setup failed' }),
+      { surface: 'agent', errorType: 'failure_mounting_agent_panel' }
+    )
+
+    await userEvent.click(retry)
+
+    expect(await screen.findByTestId('agent-panel-root-stub')).toBeVisible()
+    expect(screen.queryByText('The agent panel failed to load.')).toBeNull()
+  })
+
+  it('leaves errors raised after the panel root has drawn to the app handler', async () => {
+    const errorHandler = vi.fn()
+    openPanel()
+    render(DockedAgentPanel, {
+      global: { plugins: [i18n], config: { errorHandler } }
+    })
+    await screen.findByTestId('agent-panel-root-stub')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Fail action' }))
+
+    expect(errorHandler).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'panel action failed' }),
+      expect.anything(),
+      expect.anything()
+    )
+    expect(screen.getByTestId('agent-panel-root-stub')).toBeVisible()
+    expect(reportError).not.toHaveBeenCalled()
   })
 
   it('renders nothing while the feature is disabled', () => {

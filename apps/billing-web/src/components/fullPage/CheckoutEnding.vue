@@ -17,6 +17,7 @@ import { longDate } from '@/checkout/longDate'
 import { supportLinkWithCode } from '@/checkout/payVerdict'
 import type { SuccessBreakdown } from '@/checkout/successBreakdown'
 import { namedPlan } from '@/checkout/summaryLedger'
+import EndingAutoTopUpNote from '@/components/fullPage/EndingAutoTopUpNote.vue'
 import EndingCodeCard from '@/components/fullPage/EndingCodeCard.vue'
 import EndingFrame from '@/components/fullPage/EndingFrame.vue'
 import type { EndingPlan } from '@/components/fullPage/EndingPlanCard.vue'
@@ -64,12 +65,17 @@ const ENDINGS: Readonly<
   refused: { tone: 'refused', support: true },
   plan_unavailable: { tone: 'refused', primary: 'view_plans', support: true },
   link_invalid: { tone: 'refused', primary: 'add_credits', support: true },
+  amount_above_limit: {
+    tone: 'refused',
+    primary: 'add_credits',
+    support: true
+  },
   load_failed: { tone: 'refused', primary: 'retry', support: true }
 }
 
 const ICON: Readonly<Record<Tone, string>> = {
-  done: 'icon-[lucide--circle-check-big] text-success-background',
-  waiting: 'icon-[lucide--clock] text-warning-background',
+  done: 'icon-[lucide--circle-check-big] text-success',
+  waiting: 'icon-[lucide--clock] text-warning',
   refused: 'icon-[lucide--circle-alert] text-muted-foreground'
 }
 
@@ -162,6 +168,13 @@ const showsCode = computed(
     planCard.value === undefined &&
     !receipt.value.rowsReplaceCode
 )
+const autoTopUpNote = computed(() => {
+  const activation =
+    'receipt' in screen ? screen.receipt?.autoTopUpActivation : undefined
+  return activation === 'pending' || activation === 'failed'
+    ? activation
+    : undefined
+})
 const creditsAdded = computed(() =>
   'receipt' in screen ? screen.receipt?.creditsAdded : undefined
 )
@@ -220,6 +233,10 @@ function act() {
           </strong>
         </template>
       </i18n-t>
+      <EndingAutoTopUpNote
+        :activation="autoTopUpNote"
+        @open-billing="emit('addCredits')"
+      />
     </template>
 
     <EndingPlanCard
@@ -231,7 +248,7 @@ function act() {
 
     <dl
       v-if="receiptRows.length > 0"
-      class="m-0 flex w-full flex-col gap-2 rounded-lg bg-secondary-background p-4 text-left text-sm"
+      class="m-0 flex w-full flex-col gap-2 rounded-lg bg-secondary p-4 text-left text-sm"
       data-testid="checkout-ending-receipt"
     >
       <div
@@ -240,12 +257,10 @@ function act() {
         class="flex items-baseline justify-between gap-4"
       >
         <dt class="text-muted-foreground">{{ row.label }}</dt>
-        <dd
-          class="m-0 flex items-center gap-1.5 text-base-foreground tabular-nums"
-        >
+        <dd class="m-0 flex items-center gap-1.5 text-foreground tabular-nums">
           <i
             v-if="row.kind === 'added'"
-            class="icon-[lucide--coins] size-4 shrink-0"
+            class="icon-[lucide--coins]"
             aria-hidden="true"
             data-testid="checkout-ending-credits-icon"
           />
@@ -272,10 +287,11 @@ function act() {
         type="button"
         :class="
           cn(
-            'h-10 w-full cursor-pointer rounded-lg px-4 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-base-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-base-background focus-visible:outline-none',
-            primary === 'close'
-              ? 'bg-secondary-background text-base-foreground hover:bg-secondary-background-hover'
-              : 'bg-base-foreground text-base-background hover:opacity-90'
+            buttonVariants({
+              variant: primary === 'close' ? 'secondary' : 'inverted',
+              size: 'lg'
+            }),
+            'w-full font-semibold'
           )
         "
         @click="act"

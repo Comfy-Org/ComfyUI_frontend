@@ -1,14 +1,49 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useCommandStore } from '@/stores/commandStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { isModalOpen } from '@/utils/modalUtil'
 
 import { CORE_KEYBINDINGS } from './defaults'
 import { consultEscapeOverride } from './escapeOverride'
-import { KeyComboImpl } from './keyCombo'
-import { KeybindingImpl } from './keybinding'
-import { useKeybindingStore } from './keybindingStore'
+import { KeyComboImpl } from '@comfyorg/keybindings/keyCombo'
+import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
+import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import { zKeybinding } from '@comfyorg/keybindings/types'
+
+function readSavedBindings(saved: unknown[]) {
+  const valid = saved.flatMap((entry) => {
+    const parsed = zKeybinding.safeParse(entry)
+    return parsed.success ? [parsed.data] : []
+  })
+  return {
+    bindings: valid
+      .filter((binding) => !isExcludedFromDistribution(binding))
+      .map((binding) => new KeybindingImpl(binding)),
+    invalidCount: saved.length - valid.length
+  }
+}
+
+function reportDegradedRestore(
+  message: string,
+  context: Record<string, unknown>
+) {
+  reportError(new Error(message), {
+    errorType: 'failure_restoring_user_keybindings',
+    surface: 'platform',
+    tags: { outcome: 'degraded' },
+    context
+  })
+}
+
+function isExcludedFromDistribution(keybinding: { commandId: string }) {
+  return (
+    isCloud &&
+    keybinding.commandId === 'Workspace.ToggleBottomPanelTab.logs-terminal'
+  )
+}
 
 export function useKeybindingService() {
   const keybindingStore = useKeybindingStore()
@@ -43,10 +78,6 @@ export function useKeybindingService() {
     }
 
     const target = event.composedPath()[0] as HTMLElement
-    // Let the active menu own Escape without also triggering the global shortcut.
-    // `target` is usually the focused element, but when nothing has focus some
-    // browsers (e.g. Safari) target the event at `document` instead of
-    // `document.body`, which has no `closest` method.
     if (
       event.key === 'Escape' &&
       target instanceof Element &&
@@ -79,23 +110,24 @@ export function useKeybindingService() {
         }
       }
       if (isModalOpen(dialogStore.dialogStack.length)) {
-        // Bare keys still have to reach inputs inside the dialog.
         if (keyCombo.ctrl) {
           event.preventDefault()
         }
         return
       }
 
-      // A registered override (e.g. the agent composer owning Escape while a
-      // turn is running) wins over the default keybinding, but only once an
-      // open menu or dialog has already had first refusal above - those are
-      // more specific to the moment than "some feature elsewhere is running".
       if (event.key === 'Escape' && consultEscapeOverride(event)) {
         if (!event.defaultPrevented) event.preventDefault()
         return
       }
 
       event.preventDefault()
+      if (
+        event.repeat &&
+        keybinding.targetElementId === 'graph-canvas-container'
+      ) {
+        return
+      }
       const runCommandIds = new Set([
         'Comfy.QueuePrompt',
         'Comfy.QueuePromptFront',
@@ -136,33 +168,37 @@ export function useKeybindingService() {
 
   function registerCoreKeybindings() {
     for (const keybinding of CORE_KEYBINDINGS) {
-      if (
-        isCloud &&
-        keybinding.commandId === 'Workspace.ToggleBottomPanelTab.logs-terminal'
-      ) {
-        continue
-      }
+      if (isExcludedFromDistribution(keybinding)) continue
       keybindingStore.addDefaultKeybinding(new KeybindingImpl(keybinding))
     }
   }
 
   function registerUserKeybindings() {
-    const unsetBindings = settingStore.get('Comfy.Keybinding.UnsetBindings')
-    for (const keybinding of unsetBindings) {
-      if (!commandStore.isRegistered(keybinding.commandId)) {
-        continue
-      }
-      keybindingStore.unsetKeybinding(new KeybindingImpl(keybinding))
+    const unset = readSavedBindings(
+      settingStore.get('Comfy.Keybinding.UnsetBindings')
+    )
+    const added = readSavedBindings(
+      settingStore.get('Comfy.Keybinding.NewBindings')
+    )
+    const conflicts = keybindingStore.restoreSavedChoices({
+      unsetBindings: unset.bindings,
+      newBindings: added.bindings
+    })
+
+    const invalidCount = unset.invalidCount + added.invalidCount
+    if (invalidCount > 0) {
+      reportDegradedRestore('Saved keybindings contain malformed entries', {
+        invalidCount
+      })
     }
-    const newBindings = settingStore.get('Comfy.Keybinding.NewBindings')
-    for (const keybinding of newBindings) {
-      if (
-        isCloud &&
-        keybinding.commandId === 'Workspace.ToggleBottomPanelTab.logs-terminal'
-      ) {
-        continue
-      }
-      keybindingStore.addUserKeybinding(new KeybindingImpl(keybinding))
+    const conflict = conflicts.at(0)
+    if (conflict) {
+      reportDegradedRestore('Saved keybindings claim the same key combo', {
+        combo: conflict.incoming.combo.serialize(),
+        existingCommandId: conflict.existing.commandId,
+        incomingCommandId: conflict.incoming.commandId,
+        conflictCount: conflicts.length
+      })
     }
   }
 

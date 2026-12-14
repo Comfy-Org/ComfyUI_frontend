@@ -1,0 +1,28 @@
+name: Telemetry Cost Contract
+
+on:
+  workflow_run:
+    workflows: ['Telemetry Cost Contract Signal']
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  validate:
+    if: github.event.workflow_run.conclusion == 'success'
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      statuses: write
+    uses: Comfy-Org/github-workflows/.github/workflows/telemetry-cost-contract.yml@7d17ca5e443bd7767ef5bb8e4ceb94c79077056e
+    with:
+      workflows_ref: 7d17ca5e443bd7767ef5bb8e4ceb94c79077056e
+      patterns: |
+        \breportError\(
+        \b(?:useTelemetry\(\)|telemetry)\??\.trackUiButtonClicked\(
+        \b(?:datadogRum|getDatadogRum\(\))\??\.(?:addAction|addError|addTiming|startView)\(
+        \b(?:posthog|mixpanel|analytics)\??\.(?:capture|track)\(
+        \bwindow\.__comfyDesktop2\?\.Telemetry\?\.capture\(
+      exempt-label: cost-exempt
+      enforce: false

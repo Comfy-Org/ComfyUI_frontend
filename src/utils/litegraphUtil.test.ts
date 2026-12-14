@@ -4,15 +4,16 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
-import type { InputSpec } from '@/schemas/nodeDef/nodeDefSchemaV2'
-import { toNodeId } from '@/types/nodeId'
-import { widgetId } from '@/types/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 import { createNode } from './createNode'
 import {
   getWidgetIdForNode,
+  isVideoOutput,
   mapLiveWidgetsById,
   migrateWidgetsValues,
   resolveNode
@@ -382,5 +383,24 @@ describe('migrateWidgetsValues', () => {
     const widgets = [makeWidget('steps')]
 
     expect(migrateWidgetsValues(inputDefs, widgets, [1, 20])).toEqual([20])
+  })
+})
+
+describe('isVideoOutput', () => {
+  it('tolerates null image entries in merged outputs', () => {
+    const output = fromAny<Parameters<typeof isVideoOutput>[0], unknown>({
+      animated: [true],
+      images: [null, { filename: 'clip.webp', type: 'output' }]
+    })
+    expect(isVideoOutput(output)).toBe(false)
+  })
+
+  it('reports video when animated outputs are not webp or png', () => {
+    expect(
+      isVideoOutput({
+        animated: [true],
+        images: [{ filename: 'clip.mp4', type: 'output' }]
+      })
+    ).toBe(true)
   })
 })

@@ -1,10 +1,12 @@
-import { websiteTranslationConfig } from '@comfyorg/website/translation-config'
 import type { Reasoning } from 'openai/resources/shared'
+
+import { RUSSIAN_PLURAL_FORM_COUNT } from '@/i18nPluralForms'
 
 export interface OutputLocale {
   code: string
   name: string
   guidance?: string
+  pluralFormCount?: number
 }
 
 export interface TranslationPipelineConfig {
@@ -28,7 +30,8 @@ export interface TranslationPipelineConfig {
 
 const glossary = `Keep these names untranslated: flux, photomaker, clip, vae, cfg, stable audio, stable cascade, stable zero, controlnet, lora, HiDream, Civitai, Hugging Face.
 'latent' is the short form of 'latent space'.
-'mask' is in the context of image processing.`
+'mask' is in the context of image processing.
+'Custom Build' is a product feature name. Translate it the same way every time it appears, whole, never half in English.`
 
 const chineseSimplifiedGuidance = `Use ONLY Simplified Chinese characters (简体中文). Common examples: 节点 (not 節點), 画布 (not 畫布), 图像 (not 圖像), 选择 (not 選擇), 减小 (not 減小). NEVER mix Simplified and Traditional Chinese characters.`
 
@@ -77,7 +80,11 @@ const appTranslationConfig: TranslationPipelineConfig = {
       name: 'Traditional Chinese (Taiwan)',
       guidance: chineseTraditionalGuidance
     },
-    { code: 'ru', name: 'Russian' },
+    {
+      code: 'ru',
+      name: 'Russian',
+      pluralFormCount: RUSSIAN_PLURAL_FORM_COUNT
+    },
     { code: 'ja', name: 'Japanese' },
     { code: 'ko', name: 'Korean' },
     { code: 'fr', name: 'French' },
@@ -93,6 +100,5 @@ const appTranslationConfig: TranslationPipelineConfig = {
 }
 
 export const translationTargets = {
-  app: appTranslationConfig,
-  website: { ...generationDefaults, ...websiteTranslationConfig }
+  app: appTranslationConfig
 } as const satisfies Record<string, TranslationPipelineConfig>

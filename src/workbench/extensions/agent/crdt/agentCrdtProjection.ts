@@ -1,13 +1,17 @@
+import { nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
+import type * as Y from 'yjs'
 
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import type { NodeId } from '@/types/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
-import { recordDevEvent } from './devPanelLog'
+import { recordDevEvent } from './crdtLog'
 import { DocChangeCollector } from './docChangeCollector'
 import type { DocUpdate } from './docFrameClient'
 import type { FollowerDoc } from './followerDoc'
 import type { GraphOperation } from './graphOperations'
+import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
+import { isLiveAgentUpdate } from './layoutFollowerBridge'
 import { LiveGraphApplier, readDocWidgetValue } from './liveGraphApplier'
 import type {
   ApplyMode,
@@ -23,6 +27,14 @@ interface BoundTarget {
   follower: FollowerDoc
   collector: DocChangeCollector
   reportedPendingNodes: Map<string, NodeChange>
+  failedProjections: FailedProjection[]
+  deferred: 'none' | 'catch-up' | 'mixed'
+}
+
+interface FailedProjection {
+  changes: FrameChanges
+  context: RemoteApplyContext
+  mode: ApplyMode
 }
 
 /**
@@ -40,6 +52,7 @@ export type FrameOutcome =
   | { applied: false; nodes: DocNodeDelta }
   | {
       applied: true
+      hadChanges: boolean
       nodes: DocNodeDelta
       createdNodeIds: NodeId[]
       failureCount: number
@@ -55,6 +68,30 @@ function docNodeDelta(changes: FrameChanges): DocNodeDelta {
     else if (change === 'delete') removed.push(id)
   }
   return { added, removed }
+}
+
+function changesAgainstDoc(doc: Y.Doc, changes: FrameChanges): FrameChanges {
+  const docNodes = nodesMap(doc)
+  const nodes = new Map<string, NodeChange>()
+  for (const [id, change] of changes.nodes) {
+    if (!docNodes.has(id)) nodes.set(id, 'delete')
+    else nodes.set(id, change === 'delete' ? 'update' : change)
+  }
+  return { ...changes, nodes }
+}
+
+function hasFrameChanges(changes: FrameChanges): boolean {
+  const collections = [
+    changes.nodes,
+    changes.widgets,
+    changes.resyncNodes,
+    changes.links,
+    changes.interiors,
+    changes.interiorDefinitions,
+    changes.interiorDeletes,
+    changes.groups
+  ]
+  return collections.some((collection) => collection && collection.size > 0)
 }
 
 function pendingNodeDelta(target: BoundTarget, changes: FrameChanges) {
@@ -75,7 +112,8 @@ function pendingNodeDelta(target: BoundTarget, changes: FrameChanges) {
 export class AgentCrdtProjection {
   private readonly targets = new Map<string, BoundTarget>()
   private readonly replacedLineages = new Set<string>()
-  private readonly localWrites = new LocalWidgetWrites()
+  private readonly localWrites = new Map<string, LocalWidgetWrites>()
+  private projectingWorkflowId: string | null = null
   private readonly applier: LiveGraphApplier
 
   constructor(
@@ -86,14 +124,17 @@ export class AgentCrdtProjection {
       ...deps,
       getGraph,
       holdsLocalWrite: (nodeId, widget, docValue) => {
-        const held = this.localWrites.holds(nodeId, widget, docValue)
+        const workflowId = this.projectingWorkflowId
+        const held =
+          workflowId !== null &&
+          this.localWrites.get(workflowId)?.holds(nodeId, widget, docValue)
         if (held) {
           recordDevEvent('local_widget_write_held', {
             node_id: nodeId,
             name: widget
           })
         }
-        return held
+        return held ?? false
       }
     })
   }
@@ -103,13 +144,21 @@ export class AgentCrdtProjection {
    * registers is held back until the document holds the local value; see
    * `LocalWidgetWrites`.
    */
-  noteLocalWrites(operations: readonly GraphOperation[]): void {
-    this.localWrites.note(operations)
+  noteLocalWrites(
+    operations: readonly GraphOperation[],
+    workflowId: string
+  ): void {
+    const writes = this.localWrites.get(workflowId) ?? new LocalWidgetWrites()
+    writes.note(operations)
+    this.localWrites.set(workflowId, writes)
   }
 
   /** The host has answered for these ops, or they will never reach it. */
-  settleLocalWrites(operations: readonly GraphOperation[]): void {
-    this.localWrites.settle(operations)
+  settleLocalWrites(
+    operations: readonly GraphOperation[],
+    workflowId: string
+  ): void {
+    this.localWrites.get(workflowId)?.settle(operations)
   }
 
   /** Binding the same follower again keeps its collected, unapplied changes. */
@@ -119,7 +168,9 @@ export class AgentCrdtProjection {
     this.targets.set(workflowId, {
       follower,
       collector: new DocChangeCollector(follower.doc),
-      reportedPendingNodes: new Map()
+      reportedPendingNodes: new Map(),
+      failedProjections: [],
+      deferred: 'none'
     })
   }
 
@@ -134,22 +185,31 @@ export class AgentCrdtProjection {
    * Applies one delivered frame's changes to the live graph. Without a graph
    * the changes stay collected for `applyCollected` once one appears.
    */
-  applyFrame(update: DocUpdate): FrameOutcome {
+  applyFrame(
+    update: DocUpdate & Partial<Pick<ClassifiedDocUpdate, 'catchUp'>>
+  ): FrameOutcome {
     const target = this.targets.get(update.workflowId)
     if (!target) return { applied: false, nodes: EMPTY_DELTA }
     if (!this.getGraph()) {
+      target.deferred =
+        update.catchUp === true && target.deferred !== 'mixed'
+          ? 'catch-up'
+          : 'mixed'
       const changes = target.collector.peek()
       return { applied: false, nodes: pendingNodeDelta(target, changes) }
     }
     const changes = target.collector.take()
     target.reportedPendingNodes.clear()
+    target.deferred = 'none'
     return this.apply(
       update.workflowId,
       target,
       changes,
       {
         actor: update.actor ?? 'agent-remote',
-        opIds: update.opIds?.filter((id) => id.length > 0) ?? []
+        opIds: update.opIds?.filter((id) => id.length > 0) ?? [],
+        liveAgentTurn: isLiveAgentUpdate(update),
+        catchUp: update.catchUp === true
       },
       this.takeApplyMode(update.workflowId)
     )
@@ -165,22 +225,61 @@ export class AgentCrdtProjection {
     if (!target || !this.getGraph())
       return { applied: false, nodes: EMPTY_DELTA }
     target.reportedPendingNodes.clear()
+    const catchUp = target.deferred === 'catch-up'
+    target.deferred = 'none'
     return this.apply(
       workflowId,
       target,
       target.collector.take(),
-      { actor: 'agent-collected', opIds: [] },
+      { actor: 'agent-collected', opIds: [], catchUp },
       this.takeApplyMode(workflowId)
     )
   }
 
+  /** Replays failed frames oldest first until one fails again. */
+  retryFailed(workflowId: string): {
+    applied: true
+    createdNodeIds: NodeId[]
+    failureCount: number
+  } | null {
+    const target = this.targets.get(workflowId)
+    if (!target || target.failedProjections.length === 0 || !this.getGraph())
+      return null
+    const createdNodeIds: NodeId[] = []
+    while (target.failedProjections.length > 0) {
+      const failed = target.failedProjections[0]
+      const outcome = this.project(
+        workflowId,
+        target,
+        changesAgainstDoc(target.follower.doc, failed.changes),
+        failed.context,
+        failed.mode
+      )
+      createdNodeIds.push(...outcome.createdNodeIds)
+      if (outcome.failureCount > 0)
+        return {
+          applied: true,
+          createdNodeIds,
+          failureCount: outcome.failureCount
+        }
+      target.failedProjections.shift()
+    }
+    return { applied: true, createdNodeIds, failureCount: 0 }
+  }
+
+  hasPendingFailure(workflowId: string): boolean {
+    return (this.targets.get(workflowId)?.failedProjections.length ?? 0) > 0
+  }
+
   /**
-   * Puts the registers a rejected human batch claimed back the way the
-   * document has them. Only those registers are touched: the rejection says
-   * nothing about the rest of the live graph.
+   * Ends the local-write holds of a rejected human batch and puts the
+   * registers it claimed back the way the document has them. Only those
+   * registers are touched: the rejection says nothing about the rest of the
+   * live graph.
    * @returns the apply result for the rejected operations.
    */
   revertRejected(workflowId: string, ops: readonly Op[]): FrameOutcome {
+    this.settleLocalWrites(ops, workflowId)
     const target = this.targets.get(workflowId)
     if (!target || ops.length === 0 || !this.getGraph())
       return { applied: false, nodes: EMPTY_DELTA }
@@ -203,10 +302,15 @@ export class AgentCrdtProjection {
    * nothing visible.
    */
   replaceOnNextFrame(workflowId: string): void {
-    this.targets.get(workflowId)?.collector.discard()
-    this.targets.get(workflowId)?.reportedPendingNodes.clear()
+    const target = this.targets.get(workflowId)
+    target?.collector.discard()
+    target?.reportedPendingNodes.clear()
+    if (target) {
+      target.failedProjections.length = 0
+      target.deferred = 'none'
+    }
     this.replacedLineages.add(workflowId)
-    this.localWrites.clear()
+    this.localWrites.delete(workflowId)
   }
 
   private takeApplyMode(workflowId: string): ApplyMode {
@@ -223,9 +327,12 @@ export class AgentCrdtProjection {
     if (!target) return EMPTY_DELTA
     const changes = target.collector.take()
     target.reportedPendingNodes.clear()
-    this.localWrites.settleAgainst((nodeId, widget) =>
-      readDocWidgetValue(target.follower.doc, nodeId, widget)
-    )
+    target.deferred = 'none'
+    this.localWrites
+      .get(workflowId)
+      ?.settleAgainst((nodeId, widget) =>
+        readDocWidgetValue(target.follower.doc, nodeId, widget)
+      )
     return docNodeDelta(changes)
   }
 
@@ -243,12 +350,33 @@ export class AgentCrdtProjection {
     context: RemoteApplyContext,
     mode: ApplyMode = 'merge'
   ): Extract<FrameOutcome, { applied: true }> {
-    const { createdNodeIds, failureCount } = this.applier.applyChanges(
-      target.follower.doc,
-      changes,
-      context,
-      mode
-    )
+    const outcome = this.project(workflowId, target, changes, context, mode)
+    if (outcome.failureCount > 0)
+      target.failedProjections.push({ changes, context, mode })
+    return outcome
+  }
+
+  private project(
+    workflowId: string,
+    target: BoundTarget,
+    changes: FrameChanges,
+    context: RemoteApplyContext,
+    mode: ApplyMode
+  ): Extract<FrameOutcome, { applied: true }> {
+    const previous = this.projectingWorkflowId
+    this.projectingWorkflowId = workflowId
+    const { createdNodeIds, failureCount } = (() => {
+      try {
+        return this.applier.applyChanges(
+          target.follower.doc,
+          changes,
+          context,
+          mode
+        )
+      } finally {
+        this.projectingWorkflowId = previous
+      }
+    })()
     if (createdNodeIds.length > 0) {
       recordDevEvent('agent_node_adapters_materialized', {
         workflowId,
@@ -257,6 +385,7 @@ export class AgentCrdtProjection {
     }
     return {
       applied: true,
+      hadChanges: mode === 'replace' || hasFrameChanges(changes),
       nodes: docNodeDelta(changes),
       createdNodeIds,
       failureCount

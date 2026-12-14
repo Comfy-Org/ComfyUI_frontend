@@ -1,10 +1,14 @@
 import { computed } from 'vue'
 import { mapValues } from 'es-toolkit'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory, createRouter } from 'vue-router'
-import type { RouteLocationNormalized, RouteRecordRaw } from 'vue-router'
+import { START_LOCATION, createMemoryHistory, createRouter } from 'vue-router'
+import type {
+  RouteLocationNormalized,
+  RouteLocationRaw,
+  RouteRecordRaw
+} from 'vue-router'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   cloudOnboardingRoutes,
   oauthConsentRedirect
@@ -22,7 +26,7 @@ vi.mock<unknown>(import('@/platform/auth/session/useSessionCookie'), () => ({
   useSessionCookie: () => ({ createSessionOrThrow })
 }))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 const oauthLayout = cloudOnboardingRoutes.find((r) => r.path === '/oauth')
 const consentRoute = oauthLayout?.children?.find(
@@ -50,7 +54,7 @@ const resolvedComponents = await Promise.all(
  * before guards run, so the guard observes the final destination and its
  * `redirectedFrom` says where the navigation started.
  */
-async function attemptNavigation(target: string) {
+async function attemptNavigation(target: RouteLocationRaw) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: cloudOnboardingRoutes
@@ -217,6 +221,19 @@ describe('legacy /login through the cloud-login guard', () => {
     expect(to.name).toBe('cloud-user-check')
   })
 
+  it('keeps the workspace return path when login restores the session', async () => {
+    useCurrentUser().isLoggedIn = computed(() => true)
+    const previousFullPath = encodeURIComponent(
+      '/?workspace=team-a&workspace_open=1'
+    )
+    const to = await completeNavigation(
+      `/cloud/login?previousFullPath=${encodeURIComponent(previousFullPath)}`
+    )
+
+    expect(to.name).toBe('cloud-user-check')
+    expect(to.query).toEqual({ previousFullPath })
+  })
+
   it('honours switchAccount through the redirect, leaving the guard inert', async () => {
     useCurrentUser().isLoggedIn = computed(() => true)
     vi.mocked(useCurrentUser).mockClear()
@@ -290,25 +307,17 @@ const guardedRoutes = ['cloud-login', 'cloud-signup'].map((name) => {
   if (typeof route?.beforeEnter !== 'function') {
     throw new Error(`${name} has no beforeEnter guard`)
   }
-  return [name, route.beforeEnter, `/cloud/${route.path}`] as const
+  return [name, route.beforeEnter] as const
 })
 
 type GuardedRoute = (typeof guardedRoutes)[number]
 
 async function runGuard(
-  [name, guard, path]: GuardedRoute,
+  [name, guard]: GuardedRoute,
   query: Record<string, string>
 ) {
-  const next = vi.fn()
-  const to = { query, name, path }
-  await (
-    guard as unknown as (
-      to: unknown,
-      from: unknown,
-      next: unknown
-    ) => Promise<void>
-  )(to, undefined, next)
-  return next.mock.calls[0]?.[0]
+  const to = await attemptNavigation({ name, query })
+  return guard.call(undefined, to, START_LOCATION, () => {})
 }
 
 describe.for(guardedRoutes)('%s beforeEnter', (route) => {
@@ -327,11 +336,30 @@ describe.for(guardedRoutes)('%s beforeEnter', (route) => {
     expect(await runGuard(route, {})).toEqual({ name: 'cloud-user-check' })
   })
 
+  it('keeps an existing account check and its workspace destination after session restoration', async () => {
+    useCurrentUser().isLoggedIn = computed(() => true)
+    const workspace = '/?workspace=team-a&workspace_open=1'
+    const query = new URLSearchParams({
+      previousFullPath: encodeURIComponent(workspace)
+    })
+    const destination = `/cloud/user-check?${query}`
+
+    expect(
+      await runGuard(route, {
+        previousFullPath: encodeURIComponent(destination)
+      })
+    ).toBe(destination)
+  })
+
   it('sends a signed-in visitor straight to consent mid-OAuth', async () => {
     useCurrentUser().isLoggedIn = computed(() => true)
     captureOAuthRequestId({ oauth_request_id: VALID_REQUEST_ID })
 
-    expect(await runGuard(route, {})).toEqual({
+    expect(
+      await runGuard(route, {
+        previousFullPath: encodeURIComponent('/?workspace=team-a')
+      })
+    ).toEqual({
       name: 'cloud-oauth-consent',
       query: { oauth_request_id: VALID_REQUEST_ID }
     })

@@ -18,6 +18,7 @@ const deployment: WorkspaceDeployment = {
   build_name: 'Studio Build',
   release_version: 1,
   status: 'ready',
+  can_start: false,
   created_at: '2026-10-01T00:00:00Z'
 }
 
@@ -28,6 +29,7 @@ const loaded: DeploymentPickEvent = {
   pickSource: 'browser',
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: true
 }
@@ -39,6 +41,7 @@ const ready: DeploymentPickState = {
   pickSource: 'browser',
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: true
 }
@@ -149,6 +152,7 @@ describe('reduceDeploymentPick', () => {
       pickSource: null,
       defaultDeploymentId: 'dep-1',
       gonePickedDeploymentId: null,
+      pickRequired: false,
       goneDefaultDeploymentId: null,
       buildsVisible: true
     })
@@ -222,6 +226,23 @@ describe('reduceDeploymentPick', () => {
       })
     ).toBe(hidden)
   })
+
+  it('following the default in place ends the switch on the same deployment', () => {
+    expect(
+      reduceDeploymentPick(
+        { ...switching, defaultDeploymentId: 'dep-1' },
+        { type: 'followedInPlace' }
+      )
+    ).toEqual({
+      ...ready,
+      defaultDeploymentId: 'dep-1',
+      pickSource: 'workspace_default'
+    })
+    const hidden: DeploymentPickState = { phase: 'hidden' }
+    expect(reduceDeploymentPick(hidden, { type: 'followedInPlace' })).toBe(
+      hidden
+    )
+  })
 })
 
 describe('loadedEvent', () => {
@@ -237,6 +258,7 @@ describe('loadedEvent', () => {
       pickedDeploymentId: null,
       defaultDeploymentId: null,
       gonePickedDeploymentId: 'dep-9',
+      pickRequired: false,
       goneDefaultDeploymentId: 'dep-8'
     })
   })
@@ -255,6 +277,7 @@ describe('loadedEvent', () => {
       pickSource: 'browser',
       defaultDeploymentId: null,
       gonePickedDeploymentId: null,
+      pickRequired: false,
       goneDefaultDeploymentId: null,
       buildsVisible: false
     })

@@ -7,7 +7,7 @@ import * as Y from 'yjs'
 
 import { definitionsObserverRoot } from './agentSubgraphDefinitions'
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
-import { SYNCED_NODE_FIELDS } from './liveGraphApplier'
+import { readDocGroups, SYNCED_NODE_FIELDS } from './liveGraphApplier'
 
 /**
  * Collects what the Y observers on one follower document report between two
@@ -20,24 +20,29 @@ import { SYNCED_NODE_FIELDS } from './liveGraphApplier'
 export class DocChangeCollector {
   private readonly nodes = new Map<string, NodeChange>()
   private readonly widgets = new Map<string, Set<string> | 'all'>()
-  private readonly resyncNodes = new Set<string>()
+  private readonly resyncNodes = new Map<string, Set<string>>()
   private readonly links = new Set<string>()
   private readonly interiors = new Map<
     string,
     Map<string, Set<string> | 'all'>
   >()
   private readonly interiorDefinitions = new Set<string>()
+  private readonly interiorDeletes = new Map<string, Set<string>>()
+  private readonly groups = new Set<string>()
   private readonly nodesMap: Y.Map<Y.Map<unknown>>
   private readonly linksMap: Y.Map<unknown>
   private readonly definitionsMap: Y.Map<unknown>
+  private readonly metaMap: Y.Map<unknown>
 
   constructor(doc: Y.Doc) {
     this.nodesMap = nodesMap(doc)
     this.linksMap = linksMap(doc)
     this.definitionsMap = definitionsObserverRoot(doc)
+    this.metaMap = doc.getMap<unknown>('meta')
     this.nodesMap.observeDeep(this.onNodesChanged)
     this.linksMap.observe(this.onLinksChanged)
     this.definitionsMap.observeDeep(this.onDefinitionsChanged)
+    this.metaMap.observe(this.onMetaChanged)
   }
 
   /** Returns everything collected so far without clearing it. */
@@ -45,7 +50,9 @@ export class DocChangeCollector {
     return {
       nodes: new Map(this.nodes),
       widgets: new Map(this.widgets),
-      resyncNodes: new Set(this.resyncNodes),
+      resyncNodes: new Map(
+        [...this.resyncNodes].map(([id, keys]) => [id, new Set(keys)])
+      ),
       links: new Set(this.links),
       interiors: new Map(
         [...this.interiors].map(([definitionId, nodes]) => [
@@ -53,7 +60,14 @@ export class DocChangeCollector {
           new Map(nodes)
         ])
       ),
-      interiorDefinitions: new Set(this.interiorDefinitions)
+      interiorDefinitions: new Set(this.interiorDefinitions),
+      interiorDeletes: new Map(
+        [...this.interiorDeletes].map(([definitionId, nodeIds]) => [
+          definitionId,
+          new Set(nodeIds)
+        ])
+      ),
+      groups: new Set(this.groups)
     }
   }
 
@@ -71,12 +85,15 @@ export class DocChangeCollector {
     this.links.clear()
     this.interiors.clear()
     this.interiorDefinitions.clear()
+    this.interiorDeletes.clear()
+    this.groups.clear()
   }
 
   destroy(): void {
     this.nodesMap.unobserveDeep(this.onNodesChanged)
     this.linksMap.unobserve(this.onLinksChanged)
     this.definitionsMap.unobserveDeep(this.onDefinitionsChanged)
+    this.metaMap.unobserve(this.onMetaChanged)
     this.discard()
   }
 
@@ -143,8 +160,23 @@ export class DocChangeCollector {
         ? path[subgraphsIndex + 1]
         : path[0]
     if (definitionId) this.interiorDefinitions.add(definitionId)
+    if (definitionId && path.at(-1) === 'nodes')
+      this.collectInteriorDeletes(event, definitionId)
     if (event.target === this.definitionsMap && event instanceof Y.YMapEvent) {
       for (const id of event.keysChanged) this.interiorDefinitions.add(id)
+    }
+  }
+
+  private collectInteriorDeletes(
+    event: Y.YEvent<Y.AbstractType<unknown>>,
+    definitionId: string
+  ): void {
+    if (!(event instanceof Y.YMapEvent)) return
+    for (const [nodeId, change] of event.changes.keys) {
+      if (change.action !== 'delete') continue
+      const deleted = this.interiorDeletes.get(definitionId) ?? new Set()
+      deleted.add(nodeId)
+      this.interiorDeletes.set(definitionId, deleted)
     }
   }
 
@@ -162,7 +194,10 @@ export class DocChangeCollector {
     else if (event.path.length === 1) this.onNodeFieldsChanged(event)
     else if (event.path[1] === 'widgets') this.onNamedWidgetsChanged(event)
     else if (event.path[1] === 'flags')
-      this.resyncNodes.add(String(event.path[0]))
+      this.markFields(
+        String(event.path[0]),
+        [...event.keysChanged].map((key) => `flags.${key}`)
+      )
   }
 
   private onOpaqueWidgetsChanged(event: Y.YArrayEvent<unknown>): void {
@@ -191,11 +226,29 @@ export class DocChangeCollector {
       event.keysChanged.has(OPAQUE_WIDGETS_KEY)
     )
       this.widgets.set(id, 'all')
-    if ([...event.keysChanged].some((key) => SYNCED_NODE_FIELDS.has(key)))
-      this.resyncNodes.add(id)
+    this.markFields(id, event.keysChanged)
+  }
+
+  private markFields(id: string, keys: Iterable<string>): void {
+    const synced = [...keys].filter(
+      (key) => SYNCED_NODE_FIELDS.has(key) || key.startsWith('flags.')
+    )
+    if (synced.length === 0) return
+    const current = this.resyncNodes.get(id) ?? new Set<string>()
+    for (const key of synced) current.add(key)
+    this.resyncNodes.set(id, current)
   }
 
   private readonly onLinksChanged = (event: Y.YMapEvent<unknown>): void => {
     for (const id of event.keysChanged) this.links.add(id)
+  }
+
+  private readonly onMetaChanged = (event: Y.YMapEvent<unknown>): void => {
+    const change = event.changes.keys.get('groups')
+    if (!change) return
+    const before = readDocGroups(change.oldValue)
+    const after = readDocGroups(this.metaMap.get('groups'))
+    for (const id of before.keys()) if (!after.has(id)) this.groups.add(id)
+    for (const id of after.keys()) if (!before.has(id)) this.groups.add(id)
   }
 }

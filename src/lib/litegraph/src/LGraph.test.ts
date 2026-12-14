@@ -1,8 +1,9 @@
-import { toGroupId } from '@/types/groupId'
-import { graphScopeOf } from '@/types/graphScopeId'
+import { toGroupId } from '@comfyorg/graph-model/groupId'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { NodeLifecycleEvent } from '@/lib/litegraph/src/infrastructure/LGraphEventMap'
+import type { NodeLifecycleEvent } from '@comfyorg/graph-model/LGraphEventMap'
+import { AGENT_RESERVED_BIT } from '@/lib/litegraph/src/idAllocation'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
@@ -22,13 +23,14 @@ import type {
   SerialisableGraph,
   SerialisableLLink,
   SerialisableReroute
-} from '@/lib/litegraph/src/types/serialisation'
+} from '@comfyorg/graph-model/serialisation'
 import {
   isRootGraphDocBound,
   registerDocBoundRootGraphProbe
 } from '@/lib/litegraph/src/docBoundGraphs'
 import type { UUID } from '@/utils/uuid'
-import { createUuidv4, zeroUuid } from '@/utils/uuid'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import { createUuidv4 } from '@/utils/uuid'
 import { useEntityIdStore } from '@/stores/entityIdStore'
 import { useLinkStore } from '@/stores/linkStore'
 import { useExecutionOrderStore } from '@/stores/executionOrderStore'
@@ -37,11 +39,15 @@ import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useRerouteStore } from '@/stores/rerouteStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { slotFloatingLinks } from '@/lib/litegraph/src/LLink'
-import { toLinkId } from '@/types/linkId'
-import { createNodeLocatorId } from '@/types/nodeIdentification'
-import { toRerouteId } from '@/types/rerouteId'
-import { UNASSIGNED_NODE_ID, compareNodeIds, toNodeId } from '@/types/nodeId'
-import { widgetId } from '@/types/widgetId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
+import {
+  UNASSIGNED_NODE_ID,
+  compareNodeIds,
+  toNodeId
+} from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import {
   createNestedSubgraphs,
   createTestSubgraph,
@@ -62,7 +68,7 @@ import { uniqueSubgraphNodeIds } from './__fixtures__/uniqueSubgraphNodeIds'
 import { test } from './__fixtures__/testExtensions'
 
 const mockReportError = vi.hoisted(() => vi.fn())
-vi.mock(import('@/platform/telemetry/reportError'), () => ({
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
   reportError: mockReportError
 }))
 
@@ -517,6 +523,62 @@ describe('node id minting for a graph that shares its id space', () => {
     expect(graph.state.lastNodeId).toBe(0)
   })
 
+  it.for([
+    {
+      name: 'a node id',
+      load: (graph: LGraph) => {
+        const node = new DummyNode()
+        node.id = toNodeId(9_000_000_000_000)
+        graph.add(node)
+      }
+    },
+    {
+      name: 'a counter at the edge of the range',
+      load: (graph: LGraph) => {
+        graph.last_node_id = Number(AGENT_RESERVED_BIT) - 1
+      }
+    },
+    {
+      name: 'a saved v1 counter',
+      load: (graph: LGraph) => {
+        const data = graph.asSerialisable()
+        data.state.lastNodeId = 9_000_000_000_000
+        graph.configure(data)
+      }
+    },
+    {
+      name: 'a saved v0.4 counter',
+      load: (graph: LGraph) => {
+        const data = graph.serialize()
+        data.last_node_id = 9_000_000_000_000
+        graph.configure(data)
+      }
+    }
+  ])(
+    'keeps sequential mints out of the reserved range after $name',
+    ({ load }) => {
+      const graph = new LGraph()
+      load(graph)
+
+      const node = new DummyNode()
+      graph.add(node)
+
+      expect(Number(node.id)).toBeLessThan(Number(AGENT_RESERVED_BIT))
+    }
+  )
+
+  it('continues above a saved ordinary legacy counter', () => {
+    const graph = new LGraph()
+    const data = graph.serialize()
+    data.last_node_id = 37
+    graph.configure(data)
+
+    const node = new DummyNode()
+    graph.add(node)
+
+    expect(node.id).toBe(toNodeId(38))
+  })
+
   it('returns to sequential mints once the graph is no longer doc-bound', () => {
     const graph = new LGraph()
     const unbind = bindRootGraph(graph.id)
@@ -918,8 +980,17 @@ describe('Store-driven serialization parity', () => {
   test('falls back safely when a stored node has no live adapter', ({
     expect
   }) => {
-    const graph = createGraph(new DummyNode())
+    const stranded = new DummyNode()
+    const rootGraph = new LGraph()
+    const graph = createTestSubgraph({ rootGraph })
+    graph.add(stranded)
+    const strandedId = stranded.id
+    stranded._state.graphId = 'stored-state-graph-id'
     graph._nodes = []
+
+    expect(
+      new Set([graph.id, rootGraph.id, stranded._state.graphId]).size
+    ).toBe(3)
 
     expect(graph.asSerialisable().nodes).toEqual([])
     expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
@@ -929,9 +1000,18 @@ describe('Store-driven serialization parity', () => {
       {
         surface: 'graph',
         errorType: 'graph_serialization_state_mismatch',
+        sentryMode: 'once_per_page',
+        tags: {
+          outcome: 'degraded',
+          mismatch_kind: 'stored_without_live_adapter'
+        },
         context: {
           graphId: graph.id,
-          mismatch: expect.stringMatching(/stored node .* has no live adapter/)
+          rootGraphId: rootGraph.id,
+          mismatch: `stored node ${strandedId} has no live adapter`,
+          mismatchKind: 'stored_without_live_adapter',
+          nodeId: strandedId,
+          stateGraphId: 'stored-state-graph-id'
         }
       }
     )
@@ -972,6 +1052,33 @@ describe('Store-driven serialization parity', () => {
 })
 
 describe('Graph Clearing and Callbacks', () => {
+  it('reports configured and keeps its nodes when a payload cannot be copied', () => {
+    const graph = new LGraph()
+    const existing = new LGraphNode('Existing')
+    graph.add(existing)
+    const configured = vi.fn()
+    graph.events.addEventListener('configured', configured)
+    const cyclic: Record<string, unknown> = {}
+    cyclic.self = cyclic
+    const saved: ISerialisedGraph = {
+      id: createUuidv4(),
+      revision: 0,
+      last_node_id: 0,
+      last_link_id: 0,
+      nodes: [],
+      links: [],
+      groups: [],
+      config: {},
+      extra: { cyclic },
+      version: 0.4
+    }
+
+    expect(() => graph.configure(saved)).toThrow(TypeError)
+    expect({ calls: configured.mock.calls.length, nodes: graph.nodes }).toEqual(
+      { calls: 1, nodes: [existing] }
+    )
+  })
+
   test('clear() calls both node.onRemoved() and graph.onNodeRemoved()', ({
     expect
   }) => {
@@ -2418,9 +2525,8 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
     })
   })
 
-  it('remaps duplicate subgraph IDs when a reserved-range mint has raised the counters', () => {
+  it('remaps duplicate subgraph IDs when a reserved-range mint is in the workflow', () => {
     const graph = new LGraph()
-    const observedNodeId = 4_462_758_126_524_329
     const observedLinkId = toLinkId(7_729_209_487_955_825)
 
     expect(() => {
@@ -2428,13 +2534,9 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
     }).not.toThrow()
 
     expect(nodeIdSet(graph, SUBGRAPH_B)).toEqual(
-      new Set([
-        toNodeId(observedNodeId + 2),
-        toNodeId(observedNodeId + 3),
-        toNodeId(observedNodeId + 4)
-      ])
+      new Set([toNodeId(38), toNodeId(39), toNodeId(40)])
     )
-    expect(graph.state.lastNodeId).toBe(observedNodeId + 4)
+    expect(graph.state.lastNodeId).toBe(103)
 
     expect(nodeIdSet(graph, SUBGRAPH_A)).toEqual(
       new Set([toNodeId(3), toNodeId(8), toNodeId(37)])

@@ -6,10 +6,12 @@ import { createI18n } from 'vue-i18n'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import messages from '@/locales/en/main.json'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { createNodeLocatorId } from '@/types/nodeIdentification'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import WidgetImageCompare from './WidgetImageCompare.vue'
 
@@ -53,15 +55,16 @@ const i18n = createI18n({
 })
 
 function renderWidget(compare: LGraphNode) {
+  const id = widgetId(app.rootGraph.id, compare.id, 'compare_view')
+  useWidgetValueStore().registerWidget(id, {
+    type: 'imagecompare',
+    value: [],
+    options: {}
+  })
   return render(WidgetImageCompare, {
     global: { plugins: [i18n] },
     props: {
-      widget: {
-        name: 'compare_view',
-        type: 'imagecompare',
-        value: [],
-        nodeLocatorId: createNodeLocatorId(null, compare.id)
-      },
+      widgetId: id,
       nodeId: compare.id
     }
   })
@@ -69,6 +72,7 @@ function renderWidget(compare: LGraphNode) {
 
 describe('WidgetImageCompare', () => {
   beforeEach(() => {
+    useCanvasStore().currentGraph = app.rootGraph
     vi.mocked(api.apiURL).mockImplementation((path) => `/api${path}`)
     useNodeOutputStore().resetAllOutputsAndPreviews()
   })

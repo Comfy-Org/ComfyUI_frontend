@@ -53,6 +53,18 @@ const reconciling: PayVerdict = {
 }
 
 describe('payVerdictOf', () => {
+  it('uses the support action when the server says a failed signup needs help', () => {
+    const operation = {
+      ...failedOperation('card_declined'),
+      recoveryAction: 'contact_support'
+    } as const
+
+    expect(payVerdictOf(settledAs(operation))).toEqual({
+      kind: 'needsSupport',
+      operation
+    })
+  })
+
   it.for<{
     name: string
     result: SubscriptionCommandResult
@@ -219,7 +231,7 @@ describe('operationOutcomeOf', () => {
         authenticationState: 'failed_retryable',
         declineReason: 'payment_not_completed'
       },
-      outcome: { kind: 'not_completed', operationId: 'op_x' }
+      outcome: { kind: 'not_verified', operationId: 'op_x' }
     },
     {
       name: 'an Alipay payment the customer backed out of, still pending',
@@ -228,7 +240,7 @@ describe('operationOutcomeOf', () => {
         authenticationState: 'failed_retryable',
         declineReason: 'authentication_failed'
       },
-      outcome: { kind: 'not_completed', operationId: 'op_x' }
+      outcome: { kind: 'not_verified', operationId: 'op_x' }
     },
     {
       name: 'a pending payment the bank refused for missing authentication',
@@ -237,7 +249,7 @@ describe('operationOutcomeOf', () => {
         authenticationState: 'failed_retryable',
         declineReason: 'authentication_required'
       },
-      outcome: { kind: 'not_completed', operationId: 'op_x' }
+      outcome: { kind: 'not_verified', operationId: 'op_x' }
     },
     {
       name: 'an attempt the server ended unpaid and marks a plain retry',
@@ -257,6 +269,7 @@ describe('operationOutcomeOf', () => {
       outcome: {
         kind: 'declined',
         reason: 'card_declined',
+        replacePaymentMethod: true,
         operationId: 'op_x'
       }
     },

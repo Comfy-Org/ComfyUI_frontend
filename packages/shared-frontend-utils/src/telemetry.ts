@@ -8,6 +8,13 @@ export const COMFY_RUM_APPLICATION = {
   site: 'us5.datadoghq.com'
 } as const
 
+/** Session storage mechanisms that RUM tries in order. */
+export const COMFY_RUM_SESSION_PERSISTENCE: (
+  | 'cookie'
+  | 'local-storage'
+  | 'memory'
+)[] = ['cookie', 'local-storage', 'memory']
+
 export const DEFAULT_POSTHOG_API_HOST = 'https://t.comfy.org'
 
 /** PostHog settings every Comfy web surface shares; each adds its own token, host and before_send. */
@@ -29,11 +36,12 @@ export const REPORTED_ERROR_PREFIX = '[Reported error]: '
 
 const EXTENSION_ERROR_MESSAGES = [
   'Invalid call to runtime.sendMessage(). Tab not found.',
-  '[messaging] In this JS context, only one listener can be setup for'
+  '[messaging] In this JS context, only one listener can be setup for',
+  "Failed to execute 'readText' on 'Clipboard': Document is not focused."
 ]
 
 const ERROR_MESSAGE_PREFIX =
-  /^(?:Unhandled promise rejection:\s*)?(?:Error:\s*)?$/
+  /^(?:Unhandled promise rejection:\s*)?(?:(?:NotAllowed)?Error:\s*)?$/
 
 const RUM_NOISE_HOSTS = [
   'facebook.com',

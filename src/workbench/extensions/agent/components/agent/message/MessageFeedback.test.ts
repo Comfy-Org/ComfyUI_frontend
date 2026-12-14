@@ -6,10 +6,8 @@ import { i18n } from '@/i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { api } from '@/scripts/api'
 
-import type { ReplyAsset } from '../../../utils/replyAssets'
+import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 import MessageFeedback from './MessageFeedback.vue'
-
-vi.mock(import('@/platform/telemetry/reportError'))
 
 vi.mock(import('@/scripts/api'))
 
@@ -20,10 +18,10 @@ vi.mock(import('@/platform/assets/utils/assetPreviewUtil'), () => ({
 
 const markdownSource = '# Title\n\n**bold** move'
 
-function renderFeedback(assets?: ReplyAsset[]) {
+function renderFeedback(assets?: ReplyAsset[], markdown = markdownSource) {
   const user = userEvent.setup()
   const utils = render(MessageFeedback, {
-    props: { markdown: markdownSource, assets },
+    props: { markdown, assets },
     global: { plugins: [i18n] }
   })
   return { user, ...utils }
@@ -82,7 +80,9 @@ describe('MessageFeedback', () => {
 
       await user.hover(action)
 
-      expect(await screen.findByRole('tooltip')).toHaveTextContent(label)
+      expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
+        label
+      )
     }
   )
 
@@ -95,6 +95,15 @@ describe('MessageFeedback', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
+  it('copies single tildes with the plain text', async () => {
+    const reply = 'Set to ~81 frames @ 16fps (~5s)'
+    const { user } = renderFeedback(undefined, reply)
+
+    await user.click(screen.getByRole('button', { name: 'Copy' }))
+
+    expect(await navigator.clipboard.readText()).toBe(reply)
+  })
+
   it('keeps the Copy tooltip open to confirm the copy after a click', async () => {
     const { user } = renderFeedback()
     const copy = screen.getByRole('button', { name: 'Copy' })
@@ -103,7 +112,9 @@ describe('MessageFeedback', () => {
     await screen.findByRole('tooltip')
     await user.click(copy)
 
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Copied')
+    expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
+      'Copied'
+    )
   })
 
   it('the chevron menu exposes only Copy as markdown and copies the raw source', async () => {
@@ -155,8 +166,12 @@ describe('MessageFeedback', () => {
     await user.click(screen.getByRole('button', { name: 'Download assets' }))
 
     await waitFor(() => expect(api.fetchApi).toHaveBeenCalledTimes(2))
-    expect(api.fetchApi).toHaveBeenCalledWith('/view?filename=a.png')
-    expect(api.fetchApi).toHaveBeenCalledWith('/view?filename=mesh.glb')
+    expect(api.fetchApi).toHaveBeenCalledWith('/view?filename=a.png', {
+      onAuthCredential: expect.any(Function)
+    })
+    expect(api.fetchApi).toHaveBeenCalledWith('/view?filename=mesh.glb', {
+      onAuthCredential: expect.any(Function)
+    })
     await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledTimes(2))
   })
 

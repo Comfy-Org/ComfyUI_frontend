@@ -2,16 +2,19 @@ import type {
   LGraph,
   LLink,
   Reroute
-} from '@/lib/litegraph/src/types/entityRegistry'
-import { st, t } from '@/i18n'
-import type { IContextMenuValue } from '../types/contextMenu'
+} from '@comfyorg/graph-model/entityRegistry'
+import { st } from '@/i18n'
+import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import type { GraphScope } from '@/types/graphScopeId'
-import type { LinkId } from '@/types/linkId'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 
-import { Subgraph } from '../subgraph/Subgraph'
-import type { CanvasPointerEvent } from '../types/events'
+import {
+  cancelLinkHideTransition,
+  startLinkHideTransitions
+} from '@/lib/litegraph/src/canvas/linkHideTransition'
 
 export interface LinkMutationHost {
   emitBeforeChange(): void
@@ -19,16 +22,7 @@ export interface LinkMutationHost {
   setDirty(fgcanvas: boolean, bgcanvas?: boolean): void
 }
 
-interface LinkRenameHost extends LinkMutationHost {
-  prompt(
-    title: string,
-    value: string | number,
-    callback: (value: string) => void,
-    event: CanvasPointerEvent
-  ): unknown
-}
-
-function mutateLink(host: LinkMutationHost, mutation: () => void): void {
+export function mutateLink(host: LinkMutationHost, mutation: () => void): void {
   host.emitBeforeChange()
   try {
     mutation()
@@ -43,9 +37,7 @@ export function hideLink(
   scope: GraphScope,
   linkId: LinkId
 ): void {
-  mutateLink(host, () =>
-    useLinkPresentationStore().patch(scope, linkId, { hidden: true })
-  )
+  hideLinks(host, scope, [linkId])
 }
 
 export function hideLinks(
@@ -55,28 +47,48 @@ export function hideLinks(
 ): void {
   mutateLink(host, () => {
     const store = useLinkPresentationStore()
-    for (const linkId of linkIds) store.patch(scope, linkId, { hidden: true })
+    const newlyHidden: LinkId[] = []
+    for (const linkId of linkIds) {
+      if (store.getPresentation(scope, linkId)?.hidden === true) continue
+      store.patch(scope, linkId, { hidden: true })
+      if (store.getPresentation(scope, linkId)?.hidden === true)
+        newlyHidden.push(linkId)
+    }
+    startLinkHideTransitions(scope.rootGraphId, newlyHidden, performance.now())
   })
 }
 
-export function deleteLinks(
+export function showLinks(
   host: LinkMutationHost,
-  graph: LGraph,
-  links: Iterable<LLink>
+  scope: GraphScope,
+  linkIds: Iterable<LinkId>
 ): void {
   mutateLink(host, () => {
-    for (const link of links) {
-      const outputSlot =
-        link.targetIsIoNode && graph instanceof Subgraph
-          ? graph.outputNode.slots[link.target_slot]
-          : undefined
-      if (outputSlot?.linkIds.includes(link.id)) {
-        outputSlot.disconnect()
-      } else {
-        graph.removeLink(link.id)
-      }
-    }
+    const store = useLinkPresentationStore()
+    for (const linkId of linkIds) store.patch(scope, linkId, { hidden: false })
   })
+}
+
+/** The visible links among a slot's links, with the menu label that hides them; undefined when none is visible. */
+export function getSlotLinksToHide(
+  scope: GraphScope,
+  direction: SlotDirection,
+  slotLinkIds: readonly LinkId[]
+): { label: string; linkIds: LinkId[] } | undefined {
+  const store = useLinkPresentationStore()
+  const linkIds = slotLinkIds.filter(
+    (linkId) => store.getPresentation(scope, linkId)?.hidden !== true
+  )
+  if (!linkIds.length) return
+  const label = direction === 'output' ? 'Hide Links' : 'Hide Link'
+  return { label: st(`contextMenu.${label}`, label), linkIds }
+}
+
+export function getLinkStackMenuOptions(): IContextMenuValue<string>[] {
+  return ['Rename', 'Show Links'].map((value) => ({
+    content: st(`contextMenu.${value}`, value),
+    value
+  }))
 }
 
 export function getVisibleRerouteLink(
@@ -97,41 +109,16 @@ export function showLink(
   scope: GraphScope,
   linkId: LinkId
 ): void {
-  mutateLink(host, () =>
+  mutateLink(host, () => {
+    cancelLinkHideTransition(scope.rootGraphId, linkId)
     useLinkPresentationStore().patch(scope, linkId, { hidden: false })
-  )
-}
-
-export function renameLink(
-  host: LinkMutationHost,
-  scope: GraphScope,
-  linkId: LinkId,
-  value: string
-): void {
-  mutateLink(host, () =>
-    useLinkPresentationStore().patch(scope, linkId, {
-      label: value.trim() || undefined
-    })
-  )
-}
-
-export function promptRenameLinkBadge(
-  host: LinkRenameHost,
-  scope: GraphScope,
-  linkId: LinkId,
-  event: CanvasPointerEvent
-): void {
-  host.prompt(
-    t('contextMenu.Rename'),
-    useLinkPresentationStore().getPresentation(scope, linkId)?.label ?? '',
-    (value) => renameLink(host, scope, linkId, value),
-    event
-  )
+  })
 }
 
 export function getLinkMenuOptions(
   scope: GraphScope,
-  linkId?: LinkId
+  linkId: LinkId | undefined,
+  addNodeItem: IContextMenuValue<string>
 ): (IContextMenuValue<string> | string | null)[] {
   const options: (IContextMenuValue<string> | string | null)[] = []
   const hidden =
@@ -144,7 +131,7 @@ export function getLinkMenuOptions(
     }
     options.push(null)
   }
-  options.push('Add Node')
+  options.push(addNodeItem)
   if (!hidden) options.push('Add Reroute')
   options.push(null, 'Delete', null)
   return options

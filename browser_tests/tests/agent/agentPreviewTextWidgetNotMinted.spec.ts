@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-import type { ComfyNodeDef } from '@/schemas/nodeDefSchema'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
 import { AgentNonValueWidgetRig } from '@e2e/fixtures/agentNonValueWidgetRig'
 import type { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -20,7 +20,6 @@ const SAMPLER_NODE_ID = 612
 const WORKFLOW_ID = 'd5f3e6c4-0000-4000-8000-000000000070'
 const MESSAGE_ID = 'd5f3e6c4-0000-4000-8000-000000000071'
 const THREAD_ID = 'd5f3e6c4-0000-4000-8000-000000000072'
-const SOCKET_SID = 'd5f3e6c4-0000-4000-8000-000000000073'
 const JOB_ID = 'd5f3e6c4-0000-4000-8000-000000000074'
 
 const PREVIEW_WIDGET = 'preview_text'
@@ -115,7 +114,6 @@ const rigConfig = {
   },
   samplerNodeId: SAMPLER_NODE_ID,
   seed,
-  socketSid: SOCKET_SID,
   threadId: THREAD_ID,
   visibleNodeId: PREVIEW_NODE_ID,
   workflowId: WORKFLOW_ID
@@ -150,6 +148,7 @@ test.describe(
 
       await test.step('stream a text output into the preview widget', async () => {
         // Through the node's own `onExecuted` hook.
+        rig.startRun(JOB_ID)
         sendTextOutput(hostSocket, 'tensor([1, 2, 3])')
 
         // The widget really was written, so this test cannot pass by never

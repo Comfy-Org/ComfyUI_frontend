@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import type { CanvasPointerEvent } from '@/lib/litegraph/src/types/events'
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
@@ -31,6 +31,10 @@ export const useSearchBoxStore = defineStore('searchBox', () => {
   }
 
   const visible = ref(false)
+  function showAt(event: CanvasPointerEvent) {
+    popoverRef.value?.showSearchBox(event)
+  }
+
   function toggleVisible() {
     if (newSearchBoxEnabled.value) {
       visible.value = !visible.value
@@ -50,6 +54,7 @@ export const useSearchBoxStore = defineStore('searchBox', () => {
     useSearchBoxV2,
     newSearchBoxEnabled,
     setPopoverRef,
+    showAt,
     toggleVisible,
     visible
   }

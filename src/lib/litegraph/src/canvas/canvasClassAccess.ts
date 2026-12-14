@@ -1,13 +1,7 @@
-import type {
-  ContextMenu,
-  LGraphNode
-} from '@/lib/litegraph/src/types/entityRegistry'
+import type { ContextMenu } from '@comfyorg/graph-model/entityRegistry'
 
-import type { ColorOption } from '../interfaces'
-import type {
-  IContextMenuOptions,
-  IContextMenuValue
-} from '../types/contextMenu'
+import type { ColorOption } from '@comfyorg/graph-model/interfaces'
+import type { IContextMenuOptions } from '@/lib/litegraph/src/types/contextMenu'
 
 interface CanvasClassAccess {
   [Symbol.hasInstance](value: unknown): boolean
@@ -20,13 +14,6 @@ interface CanvasClassAccess {
     menu: ContextMenu<string>,
     node: { title: string; font_size?: number }
   ): void
-  onMenuNodeColors(
-    value: IContextMenuValue<string | null>,
-    options: IContextMenuOptions,
-    event: MouseEvent,
-    menu: ContextMenu<string | null>,
-    node: LGraphNode
-  ): boolean
   onMenuNodeRemove(): void
 }
 

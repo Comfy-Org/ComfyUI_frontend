@@ -1,19 +1,19 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { FakeWebSessionState } from '../testing.js'
-import { createFakeWebSessionEndpoint, fakeWebSessionUser } from '../testing.js'
-import type { WebSessionFailure } from './sessionContracts.js'
+import type { FakeWebSessionState } from '#/testing'
+import { createFakeWebSessionEndpoint, fakeWebSessionUser } from '#/testing'
+import type { WebSessionFailure } from './sessionContracts'
 import type {
   RememberedLogin,
   ScheduleRetry,
   WebSessionBootstrapEvent,
   WebSessionIdentity,
   WebSessionIdentityState
-} from './webSessionIdentity.js'
+} from './webSessionIdentity'
 import {
   createWebSessionIdentity,
   transitionWebSessionIdentity
-} from './webSessionIdentity.js'
+} from './webSessionIdentity'
 
 const API = 'https://cloud.example/api'
 const ORIGIN = 'https://www.comfy.example'
@@ -201,6 +201,21 @@ describe('how a site boots', () => {
 })
 
 describe('network errors', () => {
+  it('clears a mismatched remembered login after verification recovers', async () => {
+    const login = fakeRememberedLogin('user-2')
+    login.currentUserId.mockRejectedValueOnce(new Error('identity unavailable'))
+    const { identity } = bootIdentity({
+      state: { kind: 'live', user: SESSION_USER },
+      login
+    })
+
+    expect(summarize(await nextRest(identity))).toBe('signed_in:user-1')
+    expect(login.signOutLocally).not.toHaveBeenCalled()
+
+    await identity.refresh()
+    expect(login.signOutLocally).toHaveBeenCalledOnce()
+  })
+
   it('retries with doubling backoff until the session answers', async () => {
     const login = fakeRememberedLogin('user-1')
     const { endpoint, scheduler, identity } = bootIdentity({

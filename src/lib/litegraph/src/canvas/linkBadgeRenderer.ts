@@ -1,11 +1,23 @@
-import type { LGraph, LLink } from '@/lib/litegraph/src/types/entityRegistry'
+import type { LGraph, LLink } from '@comfyorg/graph-model/entityRegistry'
 
 import type { HiddenLinkBadge } from './linkBadges'
-import { graphScopeOf } from '@/types/graphScopeId'
+import type { LinkConnector } from './LinkConnector'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { layoutHiddenLinkBadges, queryLinkBadgeAtPoint } from './linkBadges'
-import { getLinkEndpointPositions } from './linkGeometry'
-import { slotTypeKey } from '../utils/type'
+import {
+  getUnshownOutputNames,
+  isUnboundGetter
+} from '@/core/graph/namedOutputs/namedOutputs'
+import {
+  layoutHiddenLinkBadges,
+  queryLinkBadgeAtPoint,
+  queryLinkBadgeHitAtPoint
+} from './linkBadges'
+import {
+  getLinkEndpointPositions,
+  renderedSocketPosition
+} from './linkGeometry'
+import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
 
 export function queryHiddenLinkBadgeAtPoint(
   host: object,
@@ -23,6 +35,44 @@ export function queryHiddenLinkBadgeAtPoint(
   ) {
     return link
   }
+}
+
+export function queryHiddenLinkStackAtPoint(
+  host: object,
+  graph: LGraph,
+  x: number,
+  y: number
+): { stackKey: string; links: LLink[] } | undefined {
+  const hit = queryLinkBadgeHitAtPoint(host, x, y)
+  if (!hit?.stackKey) return
+  const scope = graphScopeOf(graph)
+  const presentationStore = useLinkPresentationStore()
+  const links = hit.linkIds
+    .map((linkId) => graph.getLink(linkId))
+    .filter(
+      (link): link is LLink =>
+        !!link && !!presentationStore.getPresentation(scope, link.id)?.hidden
+    )
+  if (links.length) return { stackKey: hit.stackKey, links }
+}
+
+/** Starts dragging the links of an output-side badge to another output; false when their output is gone. */
+export function moveBadgeLinks(
+  connector: LinkConnector,
+  graph: LGraph,
+  links: readonly LLink[]
+): boolean {
+  const [{ origin_id, origin_slot }] = links
+  const node = graph.getNodeById(origin_id)
+  const output = node?.outputs[origin_slot]
+  if (!node || !output) return false
+  connector.moveOutputLink(
+    graph,
+    node,
+    output,
+    links.map(({ id }) => id)
+  )
+  return true
 }
 
 export function layoutGraphLinkBadges(
@@ -50,8 +100,25 @@ export function layoutGraphLinkBadges(
       color:
         (typeof link.color === 'string' && link.color) ||
         linkTypeColors[slotTypeKey(link.type)] ||
-        defaultLinkColor
+        defaultLinkColor,
+      unbound: isUnboundGetter(graph, link, presentation)
     })
   }
-  return layoutHiddenLinkBadges(host, ctx, hiddenLinks)
+  const nameTags = getUnshownOutputNames(graph)
+    .filter(({ node }) => !node.flags.collapsed)
+    .map(({ node, slot, label }) => ({
+      nodeId: node.id,
+      slot,
+      label,
+      socket: renderedSocketPosition(node, slot, 'output'),
+      color:
+        linkTypeColors[slotTypeKey(node.outputs[slot].type)] || defaultLinkColor
+    }))
+  return layoutHiddenLinkBadges(
+    host,
+    ctx,
+    hiddenLinks,
+    scope.owningGraphId,
+    nameTags
+  )
 }

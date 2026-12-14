@@ -8,9 +8,10 @@ import {
   requestOnboardingReplay
 } from '@/platform/onboarding/onboardingReplay'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
-import { reportError } from '@/platform/telemetry/reportError'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 import {
   getSurveyCompletedStatus as getSurveyCompletedStatusFor,
@@ -22,7 +23,6 @@ type IdentityListener = (user: User | null) => void
 const identityListeners = vi.hoisted(() => new Set<IdentityListener>())
 
 vi.mock(import('@/scripts/api'))
-vi.mock(import('@/platform/telemetry/reportError'))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true
@@ -332,6 +332,10 @@ describe('onboarding replay', () => {
 })
 
 describe('aborted requests', () => {
+  beforeEach(() => {
+    vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockResolvedValue(true)
+  })
+
   function changeAccount() {
     for (const listener of identityListeners) {
       listener(fromPartial<User>({ uid: 'account-b' }))

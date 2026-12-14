@@ -6,24 +6,18 @@ import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPi
 
 import DeploymentSwitcher from './DeploymentSwitcher.vue'
 
-/**
- * The deployment switcher under the workspace selector in the user popover:
- * which developer-platform deployment this browser runs its Cloud jobs on,
- * and the list it may pick from. Each row is titled by the deployment's name,
- * with the Build and Release it runs now in its caption; a pick follows the deployment when its owner updates it. Each story seeds the store's state directly; the
- * Storybook team-workspace stub has no active workspace, so the store never
- * calls the listing route here. Click the trigger to open the panel.
- */
+/** The Run bar's engine button and its Run on list; click it to open. */
 const meta: Meta<typeof DeploymentSwitcher> = {
   title: 'Components/DeploymentSwitcher',
   component: DeploymentSwitcher,
   tags: ['autodocs'],
+  args: { onTeamPlan: true },
   parameters: { layout: 'centered' },
   decorators: [
     (story) => ({
       components: { story },
       template:
-        '<div class="ml-96 w-80 rounded-lg border border-border-default bg-base-background p-2"><story /></div>'
+        '<div class="flex h-10 items-center gap-2 floating-panel"><story /></div>'
     })
   ]
 }
@@ -39,6 +33,7 @@ const studioProd: WorkspaceDeployment = {
   build_name: 'Studio Build',
   release_version: 2,
   status: 'ready',
+  can_start: false,
   created_at: '2026-09-16T18:00:00Z'
 }
 
@@ -50,6 +45,7 @@ const studioStaging: WorkspaceDeployment = {
   build_name: 'Studio Build',
   release_version: 3,
   status: 'starting',
+  can_start: false,
   created_at: '2026-09-12T09:30:00Z'
 }
 
@@ -60,6 +56,7 @@ const experiments: WorkspaceDeployment = {
   build_name: 'Experiments',
   release_version: 3,
   status: 'stopped',
+  can_start: true,
   created_at: '2026-09-15T12:00:00Z'
 }
 
@@ -88,11 +85,12 @@ export const Default: Story = seeded({
   pickSource: null,
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: true
 })
 
-/** A deployment picked; the trigger names it. */
+/** A deployment picked; the button shows its status dot. */
 export const Picked: Story = seeded({
   phase: 'ready',
   deployments: [studioProd, experiments, studioStaging],
@@ -100,14 +98,12 @@ export const Picked: Story = seeded({
   pickSource: 'browser',
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: true
 })
 
-/**
- * An owner set a workspace default (BE-17480) and this browser has no pick
- * of its own, so it follows it; the trigger says so.
- */
+/** No pick of its own, so this browser follows the workspace default. */
 export const FollowingWorkspaceDefault: Story = seeded({
   phase: 'ready',
   deployments: [studioProd, experiments, studioStaging],
@@ -115,14 +111,12 @@ export const FollowingWorkspaceDefault: Story = seeded({
   pickSource: 'workspace_default',
   defaultDeploymentId: studioProd.deployment_id,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: true
 })
 
-/**
- * This browser picked for itself while the workspace has a default: the
- * panel offers the default as a row to go back to.
- */
+/** An own pick; choosing the default's row follows the default again. */
 export const OwnPickOverWorkspaceDefault: Story = seeded({
   phase: 'ready',
   deployments: [studioProd, experiments, studioStaging],
@@ -130,13 +124,14 @@ export const OwnPickOverWorkspaceDefault: Story = seeded({
   pickSource: 'browser',
   defaultDeploymentId: studioProd.deployment_id,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: true
 })
 
 /**
  * The workspace default this browser followed is gone (deleted, or no
- * longer the workspace's): ingest serves Comfy Cloud, and the trigger says why.
+ * longer the workspace's): ingest serves Comfy Cloud, and the list says why.
  */
 export const DefaultGone: Story = seeded({
   phase: 'ready',
@@ -145,6 +140,7 @@ export const DefaultGone: Story = seeded({
   pickSource: null,
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: studioStaging.deployment_id,
   buildsVisible: true
 })
@@ -157,14 +153,15 @@ export const Empty: Story = seeded({
   pickSource: null,
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: true
 })
 
 /**
  * comfy-builder refused the caller (its routes sit behind the Builds beta):
- * the deployments are listed by name without their Build and Release, an
- * unnamed one by id, and the panel says why.
+ * the deployments are listed by name without their Build and Release, and
+ * an unnamed one by id.
  */
 export const BuildsHidden: Story = seeded({
   phase: 'ready',
@@ -174,12 +171,14 @@ export const BuildsHidden: Story = seeded({
       deployment_name: studioProd.deployment_name,
       release_id: studioProd.release_id,
       status: 'ready',
+      can_start: false,
       created_at: studioProd.created_at
     },
     {
       deployment_id: experiments.deployment_id,
       release_id: experiments.release_id,
       status: 'stopped',
+      can_start: true,
       created_at: experiments.created_at
     }
   ],
@@ -187,6 +186,7 @@ export const BuildsHidden: Story = seeded({
   pickSource: 'browser',
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: false
 })
@@ -206,6 +206,7 @@ export const NamedDeployments: Story = seeded({
   pickSource: 'workspace_default',
   defaultDeploymentId: studioProd.deployment_id,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: true
 })

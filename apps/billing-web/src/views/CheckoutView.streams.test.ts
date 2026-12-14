@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/vue'
 import { defineComponent, h, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import type { BillingStatusResponse } from '@comfyorg/ingest-types'
 import type { BillingSession } from '@comfyorg/account-core/billing'
 import type { AccountCredential } from '@comfyorg/account-core/session'
 import {
@@ -65,7 +66,8 @@ const PaymentFormStub = defineComponent({
   name: 'CheckoutPaymentForm',
   props: {
     submitLabel: { type: String, default: '' },
-    canSubmit: { type: Boolean, default: true }
+    canSubmit: { type: Boolean, default: true },
+    isLoading: { type: Boolean, default: false }
   },
   emits: ['confirm', 'phase'],
   setup(props, { emit }) {
@@ -73,7 +75,7 @@ const PaymentFormStub = defineComponent({
     return () =>
       h(
         'button',
-        { type: 'submit', disabled: !props.canSubmit },
+        { type: 'submit', disabled: !props.canSubmit || props.isLoading },
         props.submitLabel
       )
   }
@@ -120,13 +122,15 @@ function stubBillingRoutes() {
   const answers: Record<string, unknown> = {
     '/api/billing/status': {
       billing_rail: 'stripe',
+      ended_at: null,
       has_funds: true,
       is_active: true,
       max_seats: 1,
       occupied_seats: 1,
       scheduled_change: null,
+      next_charge: null,
       team_credit_stop: null
-    },
+    } satisfies BillingStatusResponse,
     '/api/billing/preview-subscribe': previewOf({
       quote_id: 'q_1',
       quote_version: 3,
@@ -213,7 +217,11 @@ describe('the embedded checkout journey beside the attempt and the SDK stream', 
         stubs: { CheckoutPaymentForm: PaymentFormStub }
       }
     })
-    await screen.findByRole('button', { name: 'Pay and subscribe' })
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Pay and subscribe' })
+      ).toBeEnabled()
+    )
 
     reportConfirm('ctoken_1', 'card')
 

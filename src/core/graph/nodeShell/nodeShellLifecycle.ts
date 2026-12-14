@@ -2,20 +2,23 @@ import type {
   LGraph,
   LGraphNode,
   Subgraph
-} from '@/lib/litegraph/src/types/entityRegistry'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
+} from '@comfyorg/graph-model/entityRegistry'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { WidgetRefusalReport } from '@/lib/litegraph/src/node/widgetsView'
 import { refuseAmbiguousNodeWidgets } from '@/lib/litegraph/src/node/widgetsView'
 import { isNodeBindable } from '@/lib/litegraph/src/utils/type'
 import { getWidgetIds } from '@/lib/litegraph/src/utils/widget'
-import { reportError } from '@/platform/telemetry/reportError'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { RefusedWidget } from '@/types/widgetId'
+import { useWidgetComponents } from '@/stores/widgetComponents'
+import type { RefusedWidget } from '@comfyorg/graph-model/widgetId'
+
+import { claimOutputNames } from '@/core/graph/namedOutputs/namedOutputs'
 
 import { registerNodeState, unregisterNodeState } from './nodeShellState'
 
-import type { NodeId } from '@/types/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import type { UUID } from '@/utils/uuid'
 
@@ -84,6 +87,15 @@ function reportWidgetRefusal(
   })
 }
 
+/** Loads a node's saved components into their stores, renaming any output name another output in the graph already holds. */
+export function adoptNodeComponents(
+  graph: LGraph | Subgraph,
+  node: LGraphNode
+): void {
+  useWidgetComponents().adoptNode(graph.rootGraph.id, node.id, node.properties)
+  claimOutputNames(graph, node)
+}
+
 /**
  * Registers a node's shell state and its widget bindings with the app
  * stores. Call once the node has a valid id and graph reference. Retries
@@ -102,6 +114,7 @@ export function attachNodeToStores(
     )
   }
 
+  adoptNodeComponents(graph, node)
   refuseAmbiguousNodeWidgets(node, (report) =>
     reportWidgetRefusal(node, report)
   )
@@ -145,6 +158,7 @@ export function detachNodeFromStores(
   mode: WidgetDetachMode = 'keep-values'
 ): void {
   const rootGraphId = graph.rootGraph.id
+  useWidgetComponents().detachNode(rootGraphId, node.id, node.properties)
   unregisterNodeState(node)
   useWidgetValueStore().releaseNodeWidgets(rootGraphId, node.id, {
     discardValues: mode === 'discard-values'

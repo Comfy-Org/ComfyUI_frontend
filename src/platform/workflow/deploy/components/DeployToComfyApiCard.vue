@@ -10,14 +10,14 @@
       rel="noopener noreferrer"
     >
       {{ $t('deployToComfyApi.readDocs') }}
-      <span class="icon-[lucide--square-arrow-out-up-right] size-4" />
+      <i aria-hidden="true" class="icon-[lucide--square-arrow-out-up-right]" />
     </Button>
   </DefineDocsLink>
 
   <div class="@container w-[min(640px,calc(100vw-2rem))]">
     <div
       data-testid="deploy-to-comfy-api-card"
-      class="relative max-h-[85dvh] overflow-y-auto rounded-2xl border border-component-node-border bg-base-background shadow-[0_20px_24px_-4px_rgba(10,13,18,0.4),0_8px_8px_-4px_rgba(10,13,18,0.25),0_3px_3px_-1.5px_rgba(10,13,18,0.2)]"
+      class="relative max-h-[85dvh] overflow-y-auto rounded-2xl border bg-background shadow-2xl"
     >
       <Button
         variant="muted-textonly"
@@ -37,17 +37,17 @@
           muted
           loop
           plays-inline
-          playback-control
+          :playback-labels="{ play: $t('g.play'), pause: $t('g.pause') }"
           data-testid="deploy-to-comfy-api-video"
           class="aspect-video w-full rounded-lg object-cover"
         >
           <template #fallback>
             <div
               data-testid="deploy-to-comfy-api-video-placeholder"
-              class="grid aspect-video w-full place-items-center rounded-lg bg-secondary-background"
+              class="grid aspect-video w-full place-items-center rounded-lg bg-secondary"
             >
               <span
-                class="grid size-16 place-items-center rounded-full border border-base-foreground/30 bg-base-foreground/10 text-base-foreground"
+                class="grid size-16 place-items-center rounded-full border border-foreground/30 bg-foreground/10"
                 aria-hidden="true"
               >
                 <i class="icon-[lucide--play] size-6" />
@@ -84,25 +84,30 @@
             class="w-full @xl:w-auto"
             data-testid="deploy-to-comfy-api-agent"
             :loading="isCopying"
-            @click="copyHandoff"
+            @click="copyAgentBrief"
           >
             <template v-if="copied">
-              <i class="icon-[lucide--check] size-4" aria-hidden="true" />
+              <i class="icon-[lucide--check]" aria-hidden="true" />
               {{ $t('deployToComfyApi.copied') }}
             </template>
             <template v-else>
-              <i class="icon-[lucide--copy] size-4" aria-hidden="true" />
+              <i class="icon-[lucide--copy]" aria-hidden="true" />
               {{ $t('deployToComfyApi.deployWithAgent') }}
             </template>
           </Button>
+          <DeployInstallationButton
+            v-if="deploysInstallation"
+            @opened="emit('done')"
+          />
           <Button
+            v-else
             variant="inverted"
             size="lg"
             class="w-full @xl:w-auto"
             as="a"
             :href="platformUrl"
             target="_blank"
-            rel="noopener noreferrer"
+            :rel="platformLinkRel()"
             data-testid="deploy-to-comfy-api-platform"
             @click="emit('done')"
           >
@@ -116,20 +121,31 @@
 
 <script setup lang="ts">
 import { createReusableTemplate } from '@vueuse/core'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ComponentProps } from 'vue-component-type-helpers'
 
-import Video from '@/components/common/Video.vue'
-import Button from '@/components/ui/button/Button.vue'
-import DialogTitle from '@/components/ui/dialog/DialogTitle.vue'
+import Video from '@comfyorg/design-system/media/Video'
+import Button from '@comfyorg/design-system/button/Button'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { useExternalLink } from '@/composables/useExternalLink'
-import { getComfyPlatformBaseUrl } from '@/config/comfyApi'
+import DeployInstallationButton from '@/platform/workflow/deploy/components/DeployInstallationButton.vue'
 import { useAgentHandoff } from '@/platform/workflow/deploy/composables/useAgentHandoff'
+import { useBriefCopy } from '@/platform/workspace/composables/useBriefCopy'
+import {
+  platformSurfaceLink,
+  platformLinkRel
+} from '@/platform/workspace/utils/platformLink'
 
-const { videoSources = [], posterSrc = '' } = defineProps<{
+const {
+  videoSources = [],
+  posterSrc = '',
+  deploysInstallation = false
+} = defineProps<{
   videoSources?: ComponentProps<typeof Video>['sources']
   posterSrc?: string
+  deploysInstallation?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -143,12 +159,27 @@ const { t } = useI18n()
 const { buildDocsUrl } = useExternalLink()
 const { captureInputs, copyBrief } = useAgentHandoff()
 const [DefineDocsLink, ReuseDocsLink] = createReusableTemplate()
-const isCopying = ref(false)
-const copied = ref(false)
+const { isCopying, copied, copyWith } = useBriefCopy()
 
-const docsUrl = buildDocsUrl('/development/overview', { includeLocale: true })
+function copyAgentBrief() {
+  useTelemetry()?.trackUiButtonClicked({
+    button_id: 'deploy_to_comfy_api_agent_clicked',
+    element_group: 'deploy_to_comfy_api'
+  })
+  return copyWith(copyBrief)
+}
+
+const docsUrl = buildDocsUrl('/development/overview', {
+  campaign: 'deploy_card',
+  includeLocale: true
+})
 const inputs = captureInputs()
-const platformUrl = getComfyPlatformBaseUrl()
+const platformUrl = computed(() =>
+  platformSurfaceLink(
+    '/profile/deploy?onboarding=comfy_api',
+    'deploy-to-comfy-api-card'
+  )
+)
 
 const summary = computed(() =>
   [
@@ -157,15 +188,4 @@ const summary = computed(() =>
     t('deployToComfyApi.summaryClasses', inputs.nodeClasses.length)
   ].join(' · ')
 )
-
-async function copyHandoff() {
-  if (isCopying.value) return
-  isCopying.value = true
-  copied.value = false
-  try {
-    copied.value = await copyBrief()
-  } finally {
-    isCopying.value = false
-  }
-}
 </script>

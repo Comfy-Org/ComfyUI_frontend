@@ -53,6 +53,11 @@ export function isAgentAttachable(file: File): boolean {
   return agentAttachCapability(file.name) !== undefined
 }
 
+/** Whether a drag event carries desktop files. */
+export function isFileDrag(event: DragEvent): boolean {
+  return (event.dataTransfer?.types ?? []).includes('Files')
+}
+
 export type AgentAttachVerdict = 'accepted' | 'rejected' | 'unknown'
 
 export function agentAttachVerdict(filename: string): AgentAttachVerdict {
@@ -102,7 +107,7 @@ const VIDEO_CONTAINER_CHECKS: Partial<Record<string, VideoContainerCheck>> = {
 } satisfies Record<VideoExtension, VideoContainerCheck>
 
 export function isValidAgentAttachment(file: File): boolean | Promise<boolean> {
-  const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
+  const extension = extensionOf(file.name).slice(1)
   const check = Object.hasOwn(VIDEO_CONTAINER_CHECKS, extension)
     ? VIDEO_CONTAINER_CHECKS[extension]
     : undefined

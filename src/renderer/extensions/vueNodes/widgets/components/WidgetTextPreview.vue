@@ -6,51 +6,43 @@
       <Button
         variant="textonly"
         size="icon"
-        class="hover:bg-base-foreground/10"
+        class="hover:bg-foreground/10"
         :title="$t('g.copyToClipboard')"
         :aria-label="$t('g.copyToClipboard')"
         @click="handleCopy"
         @pointerdown.capture.stop
       >
-        <i class="icon-[lucide--copy] size-4 text-component-node-foreground" />
+        <i class="icon-[lucide--copy] text-foreground" />
       </Button>
       <Button
         v-if="downloadUrl"
         variant="textonly"
         size="icon"
-        class="hover:bg-base-foreground/10"
+        class="hover:bg-foreground/10"
         :title="$t('g.download')"
         :aria-label="$t('g.download')"
         @click="handleDownload"
         @pointerdown.capture.stop
       >
-        <i
-          class="icon-[lucide--download] size-4 text-component-node-foreground"
-        />
+        <i class="icon-[lucide--download] text-foreground" />
       </Button>
     </div>
 
-    <SanitizedHtml
+    <MarkdownView
       v-if="showMarkdown"
-      class="comfy-markdown-content size-full min-h-[60px] overflow-y-auto rounded-lg text-sm"
-      data-capture-wheel="true"
-      role="textarea"
-      :aria-label="widget.name"
-      aria-readonly="true"
-      :html="renderedMarkdown"
+      class="text-sm"
+      :aria-label="previewName"
+      :markdown="modelValue"
     />
     <Textarea
       v-else
       :model-value="modelValue"
       readonly
-      :aria-label="widget.name"
+      :aria-label="previewName"
       :class="
         cn(
           WidgetInputBaseClass,
-          'size-full resize-none text-(length:--comfy-textarea-font-size) leading-normal',
-          // Keep overflow stable so the scrollbar-gutter (from the base
-          // Textarea) stays reserved; a hover overflow toggle would reflow the
-          // content when the gutter appears.
+          'size-full min-h-0 resize-none font-mono text-(length:--comfy-textarea-font-size) leading-normal',
           'overflow-y-auto'
         )
       "
@@ -66,9 +58,8 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import SanitizedHtml from '@/components/common/SanitizedHtml.vue'
-import Button from '@/components/ui/button/Button.vue'
-import Textarea from '@/components/ui/textarea/Textarea.vue'
+import Button from '@comfyorg/design-system/button/Button'
+import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -77,20 +68,21 @@ import { downloadFile } from '@/base/common/downloadUtil'
 import type {
   NodeOutputWith,
   ResultItem
-} from '@/platform/remote/comfyui/execution/types'
+} from '@comfyorg/api-client/executionTypes'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   stripGraphPrefix,
   useWidgetValueStore
 } from '@/stores/widgetValueStore'
-import type { NodeId } from '@/types/nodeId'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
-import { widgetId } from '@/types/widgetId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetName } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { widgetId as toWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { resolveNode } from '@/utils/litegraphUtil'
-import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 
+import MarkdownView from './MarkdownView.vue'
 import { WidgetInputBaseClass } from './layout'
 
 type SaveTextOutput = NodeOutputWith<{
@@ -99,10 +91,12 @@ type SaveTextOutput = NodeOutputWith<{
 
 const MODE_WIDGET_NAME = 'preview_mode'
 
-const { widget, nodeId } = defineProps<{
-  widget: SimplifiedWidget<string>
+const { widgetId, nodeId } = defineProps<{
+  widgetId: WidgetId
   nodeId?: NodeId
 }>()
+
+const previewName = computed(() => widgetName(widgetId))
 
 const modelValue = defineModel<string>({ default: '' })
 
@@ -122,14 +116,10 @@ const showMarkdown = computed<boolean>(() => {
   if (!graphId || localNodeId.value === null) return false
   return (
     widgetValueStore.getWidget(
-      widgetId(graphId, localNodeId.value, MODE_WIDGET_NAME)
+      toWidgetId(graphId, localNodeId.value, MODE_WIDGET_NAME)
     )?.value === true
   )
 })
-
-const renderedMarkdown = computed(() =>
-  showMarkdown.value ? renderMarkdownToHtml(modelValue.value || '') : ''
-)
 
 const savedFile = computed(() => {
   if (nodeId === undefined) return undefined
@@ -159,7 +149,7 @@ function handleCopy() {
 function handleDownload() {
   if (!downloadUrl.value) return
   try {
-    downloadFile(downloadUrl.value, savedFile.value?.filename)
+    downloadFile(downloadUrl.value, savedFile.value?.filename, 'node_preview')
   } catch {
     useToast().error(t('g.error'), { description: t('g.failedToDownloadFile') })
   }

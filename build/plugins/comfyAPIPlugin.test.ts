@@ -70,15 +70,47 @@ describe('comfyAPIPlugin transform', () => {
   })
 
   it.for([
-    'addValueControlWidget',
-    'addValueControlWidgets',
-    'updateControlWidgetLabel'
-  ])('keeps %s in the scripts/widgets.js shim for custom nodes', (name) => {
-    const id = path.join(root, 'src/scripts/widgets.ts')
+    {
+      module: 'widgets',
+      names: [
+        'addValueControlWidget',
+        'addValueControlWidgets',
+        'updateControlWidgetLabel'
+      ]
+    },
+    {
+      module: 'pnginfo',
+      names: [
+        'getAvifMetadata',
+        'getFlacMetadata',
+        'getLatentMetadata',
+        'getPngMetadata',
+        'getWebpMetadata'
+      ]
+    }
+  ])(
+    'keeps compatibility exports in the scripts/ shim for $module',
+    ({ module, names }) => {
+      const id = path.join(root, `src/scripts/${module}.ts`)
+      const { emitFile } = runTransform(false, id, readFileSync(id, 'utf8'))
+
+      expect(emitFile.mock.calls[0][0].source.split('\n')).toEqual(
+        expect.arrayContaining(
+          names.map(
+            (name) =>
+              `export const ${name} = window.comfyAPI.${module}.${name};`
+          )
+        )
+      )
+    }
+  )
+
+  it('keeps ClipspaceDialog in the extensions/core/clipspace.js shim for custom nodes', () => {
+    const id = path.join(root, 'src/extensions/core/clipspace.ts')
     const { emitFile } = runTransform(false, id, readFileSync(id, 'utf8'))
 
     expect(emitFile.mock.calls[0][0].source).toContain(
-      `export const ${name} = window.comfyAPI.widgets.${name};`
+      'export const ClipspaceDialog = window.comfyAPI.clipspace.ClipspaceDialog;'
     )
   })
 

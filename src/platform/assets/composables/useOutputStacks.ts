@@ -1,19 +1,28 @@
 import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 
-import { getOutputAssetMetadata } from '@/platform/assets/schemas/assetMetadataSchema'
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
-import { resolveOutputAssetItems } from '@/platform/assets/utils/outputAssetUtil'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
 
 export type OutputStackListItem = {
-  key: string
+  id: string
   asset: AssetItem
   isChild?: boolean
 }
 
 type UseOutputStacksOptions = {
   assets: Ref<AssetItem[]>
+}
+
+function withParentCanModify(
+  child: AssetItem,
+  canModify: boolean | undefined
+): AssetItem {
+  if (typeof child.can_modify === 'boolean') return child
+  if (typeof canModify !== 'boolean') return child
+  return { ...child, can_modify: canModify }
 }
 
 export function useOutputStacks({ assets }: UseOutputStacksOptions) {
@@ -27,7 +36,7 @@ export function useOutputStacks({ assets }: UseOutputStacksOptions) {
     for (const asset of assets.value) {
       const jobId = getStackJobId(asset)
       items.push({
-        key: `asset-${asset.id}`,
+        id: asset.id,
         asset
       })
 
@@ -38,8 +47,8 @@ export function useOutputStacks({ assets }: UseOutputStacksOptions) {
       const children = stackChildrenByJobId.value[jobId] ?? []
       for (const child of children) {
         items.push({
-          key: `asset-${child.id}`,
-          asset: child,
+          id: child.id,
+          asset: withParentCanModify(child, asset.can_modify),
           isChild: true
         })
       }

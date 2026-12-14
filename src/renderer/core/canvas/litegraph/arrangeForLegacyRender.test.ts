@@ -8,7 +8,7 @@ import {
 import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
-import { toNodeId } from '@/types/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 function addedNode(graph: LGraph, id?: number) {
   const node = new LGraphNode('widgets')
@@ -48,7 +48,7 @@ describe('arrangeForLegacyRender', () => {
     expect(node._widgetSlotsDirty).toBe(true)
   })
 
-  it('returns authoritative render order without changing graph membership', () => {
+  it('preserves membership order for equal z-indices without mutating the graph', () => {
     const graph = new LGraph()
     const first = addedNode(graph, 10)
     const second = addedNode(graph, 2)
@@ -58,7 +58,7 @@ describe('arrangeForLegacyRender', () => {
     mutations.setNodeZIndex(graph.id, second.id, 1)
     mutations.setNodeZIndex(graph.id, third.id, 1)
 
-    expect(nodesInRenderOrder(graph)).toEqual([third, second, first])
+    expect(nodesInRenderOrder(graph)).toEqual([second, third, first])
     expect(graph._nodes).toEqual([first, second, third])
   })
 

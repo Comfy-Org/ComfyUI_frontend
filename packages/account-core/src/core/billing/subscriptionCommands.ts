@@ -24,26 +24,26 @@ import {
 } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
-import type { BillingFailure, BillingTransport } from './billingContracts.js'
-import { matchesServerCode } from './billingContracts.js'
-import type { CapabilitiesReader } from './capabilities.js'
-import type { CreditsReader } from './credits.js'
+import type { BillingFailure, BillingTransport } from './billingContracts'
+import { matchesServerCode } from './billingContracts'
+import type { CapabilitiesReader } from './capabilities'
+import type { CreditsReader } from './credits'
 import type {
   BillingOperationLifecycle,
   IssuedBillingOperation
-} from './operationLifecycle.js'
-import { operationRoute } from './operationLifecycle.js'
+} from './operationLifecycle'
+import { operationRoute } from './operationLifecycle'
 import type {
   BillingOperationKind,
   BillingOperationState,
   PendingBillingOperation
-} from './operationState.js'
-import { validateActionUrl } from './operationState.js'
-import type { ParsedBillingBody } from './sharedRead.js'
-import { readValidatedBillingResponse } from './sharedRead.js'
-import type { BillingStatusReader } from './status.js'
-import { SubscriptionDiscountSchema } from './subscriptionDiscount.js'
-import { wireCents } from './wireCents.js'
+} from './operationState'
+import { validateActionUrl } from './operationState'
+import type { ParsedBillingBody } from './sharedRead'
+import { readValidatedBillingResponse } from './sharedRead'
+import type { BillingStatusReader } from './status'
+import { SubscriptionDiscountSchema } from './subscriptionDiscount'
+import { wireCents } from './wireCents'
 
 export const SUBSCRIBE_ROUTE = '/billing/subscribe'
 export const RESUBSCRIBE_ROUTE = '/billing/subscription/resubscribe'
@@ -225,7 +225,10 @@ export interface BillingCommands {
    * authentication. Any answer that names the operation's fate wakes the
    * lifecycle, so the operation it follows catches up with the server.
    */
-  cancelOperation: (operationId: string) => Promise<CancelOperationResult>
+  cancelOperation: (
+    operationId: string,
+    signal?: AbortSignal
+  ) => Promise<CancelOperationResult>
   /** Returns the portal URL; the host decides how to open it. */
   openPaymentPortal: (input: {
     readonly returnUrl?: string
@@ -329,7 +332,8 @@ export function createBillingCommands(
     route: string,
     body: unknown,
     parse: (body: unknown) => ParsedBillingBody<T>,
-    key?: string
+    key?: string,
+    signal?: AbortSignal
   ) {
     return readValidatedBillingResponse(
       transport,
@@ -337,7 +341,8 @@ export function createBillingCommands(
         method: 'POST',
         route,
         body,
-        ...(key === undefined ? {} : { idempotencyKey: key })
+        ...(key === undefined ? {} : { idempotencyKey: key }),
+        ...(signal === undefined ? {} : { signal })
       },
       parse
     )
@@ -531,12 +536,15 @@ export function createBillingCommands(
   }
 
   async function cancelOperation(
-    operationId: string
+    operationId: string,
+    signal?: AbortSignal
   ): Promise<CancelOperationResult> {
     const response = await post(
       cancelOperationRoute(operationId),
       undefined,
-      (body) => zCancelBillingOpResponse.safeParse(body)
+      (body) => zCancelBillingOpResponse.safeParse(body),
+      undefined,
+      signal
     )
     if (response.status === 'error') {
       const refusal = CANCEL_REFUSAL_SERVER_CODES.find((code) =>

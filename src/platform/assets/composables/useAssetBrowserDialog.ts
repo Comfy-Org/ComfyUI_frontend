@@ -1,8 +1,11 @@
 import type { Component } from 'vue'
 
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
-import type { AssetBrowserModalProps } from '@/platform/assets/types/assetBrowserModalProps'
-import { reportError } from '@/platform/telemetry/reportError'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type {
+  AssetBrowserModalProps,
+  AssetPickTarget
+} from '@/platform/assets/types/assetBrowserModalProps'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -13,6 +16,8 @@ interface ShowOptions {
   inputName: string
   /** Current selected asset value */
   currentValue?: string
+  /** The node widget the browser picks a model for */
+  pickingFor?: AssetPickTarget
   onAssetSelected?: (asset: AssetItem) => void
 }
 
@@ -69,6 +74,7 @@ export const useAssetBrowserDialog = () => {
 
     openModal({
       nodeType: props.nodeType,
+      pickingFor: props.pickingFor,
       onSelect: handleAssetSelected,
       onClose: hide
     })

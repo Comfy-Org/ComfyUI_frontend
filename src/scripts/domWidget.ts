@@ -8,9 +8,9 @@ import { useChainCallback } from '@/composables/functional/useChainCallback'
 // LGraphNode import re-triggers the LGraph<->Subgraph cycle.
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { wasWidgetRefused } from '@/lib/litegraph/src/node/widgetsView'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { LegacyWidget } from '@/lib/litegraph/src/widgets/LegacyWidget'
-import type { InputSpec } from '@/schemas/nodeDef/nodeDefSchemaV2'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import type {
   BaseDOMWidget,
@@ -20,6 +20,24 @@ import type {
   DOMWidgetOptions
 } from '@/types/domWidget'
 import { generateUUID } from '@/utils/formatUtil'
+
+function readDomWidgetValue<V extends object | string>(
+  options: DOMWidgetOptions<V>
+): V {
+  const { getValue } = options
+  return (
+    (typeof getValue === 'function' ? getValue.call(options) : null) ??
+    ('' as V)
+  )
+}
+
+function writeDomWidgetValue<V extends object | string>(
+  options: DOMWidgetOptions<V>,
+  value: V
+): void {
+  const { setValue } = options
+  if (typeof setValue === 'function') setValue.call(options, value)
+}
 
 export const isDOMWidget = <T extends HTMLElement, V extends object | string>(
   widget: IBaseWidget
@@ -63,11 +81,11 @@ abstract class BaseDOMWidgetImpl<V extends object | string>
   }
 
   override get value(): V {
-    return this.options.getValue?.() ?? ('' as V)
+    return readDomWidgetValue(this.options)
   }
 
   override set value(v: V) {
-    this.options.setValue?.(v)
+    writeDomWidgetValue(this.options, v)
     this.callback?.(this.value)
   }
 
@@ -129,22 +147,6 @@ export class DOMWidgetImpl<T extends HTMLElement, V extends object | string>
     this.element = obj.element
   }
 
-  override createCopyForNode(node: LGraphNode): this {
-    const Widget = this.constructor as new (init: DOMWidgetInit<T, V>) => this
-    const cloned = new Widget({
-      node,
-      name: this.name,
-      type: this.type,
-      element: this.element,
-      options: this.options
-    })
-    cloned.value = this.value
-    // Preserve the Y position from the original widget to maintain proper positioning
-    // when widgets are promoted through subgraph nesting
-    cloned.y = this.y
-    return cloned
-  }
-
   /** Extract DOM widget size info */
   override computeLayoutSize() {
     if (this.type === 'hidden') {
@@ -203,26 +205,6 @@ export class ComponentWidgetImpl<
     this.props = obj.props
   }
 
-  override createCopyForNode(node: LGraphNode): this {
-    const Widget = this.constructor as new (
-      init: ComponentWidgetInit<V, P>
-    ) => this
-    const cloned = new Widget({
-      node,
-      name: this.name,
-      type: this.type,
-      component: this.component,
-      inputSpec: this.inputSpec,
-      props: this.props,
-      options: this.options
-    })
-    cloned.value = this.value
-    // Preserve the Y position from the original widget to maintain proper positioning
-    // when widgets are promoted through subgraph nesting
-    cloned.y = this.y
-    return cloned
-  }
-
   override computeLayoutSize() {
     const minHeight = this.options.getMinHeight?.() ?? 50
     const maxHeight = this.options.getMaxHeight?.()
@@ -253,7 +235,10 @@ export const addWidget = (node: LGraphNode, widget: BaseDOMWidget) => {
   })
 
   node.onRemoved = useChainCallback(node.onRemoved, () => {
-    widget.onRemove?.()
+    const stillOwned =
+      node.widgets?.includes(widget) ||
+      useDomWidgetStore().widgetStates.has(widget.id)
+    if (stillOwned) widget.onRemove?.()
   })
 
   node.onResize = useChainCallback(node.onResize, () => {
@@ -287,10 +272,10 @@ LGraphNode.prototype.addDOMWidget = function <
   // property to be on instance instead of prototype.
   Object.defineProperty(widget, 'value', {
     get(this: DOMWidgetImpl<T, V>): V {
-      return this.options.getValue?.() ?? ('' as V)
+      return readDomWidgetValue(this.options)
     },
     set(this: DOMWidgetImpl<T, V>, v: V) {
-      this.options.setValue?.(v)
+      writeDomWidgetValue(this.options, v)
       this.callback?.(this.value)
     }
   })

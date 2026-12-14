@@ -32,19 +32,17 @@ import {
   createTestSubgraphNode,
   enableSubgraphNodeCreation
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { reportError } from '@/platform/telemetry/reportError'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import { toLinkId } from '@/types/linkId'
-import { toNodeId } from '@/types/nodeId'
-import type { WidgetValue } from '@/types/simplifiedWidget'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { readSubgraphDefinitions } from './agentSubgraphDefinitions'
 import { FollowerDoc } from './followerDoc'
 import type { GraphOperation } from './graphOperations'
-
-vi.mock(import('@/platform/telemetry/reportError'))
 
 class PromotedWidgetNode extends LGraphNode {
   constructor() {
@@ -131,11 +129,7 @@ function promotedWorkflow(options: FixtureOptions = {}): WorkflowJSON {
   graph.subgraphs.set(subgraph.id, subgraph)
   // `new PromotedWidgetNode()` leaves `type` unset; only `createNode` stamps
   // it, and cmp's mint drops nodes whose serialized `type` is empty.
-  const interior = LiteGraph.createNode('promoted-widget')!
-  interior.id = toNodeId(7)
-  subgraph.add(interior)
   const valueSlot = subgraph.inputNode.slots[options.extraInput ? 1 : 0]
-  valueSlot.connect(interior.inputs[0], interior)
   if (options.promoteExtra) {
     const extraInterior = LiteGraph.createNode('promoted-widget')
     assert.exists(extraInterior)
@@ -143,6 +137,10 @@ function promotedWorkflow(options: FixtureOptions = {}): WorkflowJSON {
     subgraph.add(extraInterior)
     subgraph.inputNode.slots[0].connect(extraInterior.inputs[0], extraInterior)
   }
+  const interior = LiteGraph.createNode('promoted-widget')!
+  interior.id = toNodeId(7)
+  subgraph.add(interior)
+  valueSlot.connect(interior.inputs[0], interior)
 
   if (options.secondDefinition) {
     const second = createTestSubgraph({
@@ -161,9 +159,9 @@ function promotedWorkflow(options: FixtureOptions = {}): WorkflowJSON {
 
   const host = createTestSubgraphNode(subgraph, { id: 1 })
   graph.add(host)
-  // Host value differs from the interior default (1) so an initial load that
-  // silently falls back to the definition's default is caught.
-  host.widgets[0].value = HOST_INITIAL_VALUE
+  const valueWidget = host.widgets.find((widget) => widget.name === 'value')
+  assert.exists(valueWidget)
+  valueWidget.value = HOST_INITIAL_VALUE
 
   const source = LiteGraph.createNode('source')!
   source.id = toNodeId(2)
@@ -1170,7 +1168,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     // reconciled as if the type had not changed.
     const state = startFollower({ secondDefinition: true })
     const secondId = readSubgraphDefinitions(state.follower.doc)
-      .map((d) => d.id)
+      .definitions.map((d) => d.id)
       .find((id) => id !== state.instance.type)
     expect(secondId).toBeDefined()
 

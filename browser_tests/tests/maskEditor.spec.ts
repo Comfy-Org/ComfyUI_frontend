@@ -4,7 +4,8 @@ import { expect, mergeTests } from '@playwright/test'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { maskEditorTest as test } from '@e2e/fixtures/helpers/MaskEditorHelper'
 import { webSocketFixture } from '@e2e/fixtures/ws'
-import { toNodeId } from '@/types/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 const wstest = mergeTests(test, webSocketFixture)
 
@@ -135,7 +136,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
       await dialog.getByText('Brush Settings').hover()
       await expect(dialog.getByTestId('brush-cursor')).toHaveCSS('opacity', '0')
 
-      await comfyPage.expectScreenshot(dialog, 'mask-editor-dialog-open.png')
+      await expectElementScreenshot(dialog, 'mask-editor-dialog-open.png')
     }
   )
 
@@ -144,10 +145,11 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
     { tag: ['@smoke', '@screenshot'] },
     async ({ comfyPage, maskEditor }) => {
       const { nodeId } = await maskEditor.loadImageOnNode()
-      // Center the node so its header clears the view-mode toggle floating
-      // at the top-left of the canvas.
       const nodeRef = await comfyPage.nodeOps.getNodeRefById(nodeId)
       await nodeRef.centerOnNode()
+      await expect
+        .poll(() => nodeRef.getDecodedPreviewImageSrc())
+        .not.toBeNull()
 
       const nodeHeader = comfyPage.vueNodes
         .getNodeLocator(nodeId)
@@ -165,8 +167,11 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
       await expect(
         dialog.getByRole('heading', { name: 'Mask Editor' })
       ).toBeVisible()
+      await dialog.getByTestId('pointer-zone').hover()
+      await comfyPage.page.mouse.move(0, 0)
+      await expect(dialog.getByTestId('brush-cursor')).toHaveCSS('opacity', '0')
 
-      await comfyPage.expectScreenshot(
+      await expectElementScreenshot(
         dialog,
         'mask-editor-dialog-from-context-menu.png',
         { maxDiffPixels: 25 }
@@ -217,7 +222,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
 
     await maskEditor.drawStrokeAndExpectPixels(dialog)
 
-    const undoButton = dialog.locator('button[title="Undo"]')
+    const undoButton = dialog.getByRole('button', { name: 'Undo' })
     await expect(undoButton).toBeVisible()
     await undoButton.click()
 
@@ -229,12 +234,12 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
 
     await maskEditor.drawStrokeAndExpectPixels(dialog)
 
-    const undoButton = dialog.locator('button[title="Undo"]')
+    const undoButton = dialog.getByRole('button', { name: 'Undo' })
     await undoButton.click()
 
     await expect.poll(() => maskEditor.pollMaskPixelCount()).toBe(0)
 
-    const redoButton = dialog.locator('button[title="Redo"]')
+    const redoButton = dialog.getByRole('button', { name: 'Redo' })
     await expect(redoButton).toBeVisible()
     await redoButton.click()
 
@@ -289,7 +294,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
     expect(dataBefore).not.toBeNull()
     const pixelsBefore = dataBefore!.nonTransparentPixels
 
-    const invertButton = dialog.getByRole('button', { name: 'Invert' })
+    const invertButton = dialog.getByRole('button', { name: 'Invert Mask' })
     await expect(invertButton).toBeVisible()
     await invertButton.click()
 
@@ -491,14 +496,17 @@ wstest(
       )
     }
 
-    executionHelper.executed('', '1', { images: [{ filename: 'test1.png' }] })
+    const jobId = await executionHelper.run()
+    executionHelper.executed(jobId, '1', {
+      images: [{ filename: 'test1.png' }]
+    })
     await comfyPage.page.evaluate(() => app!.canvas.setDirty(true))
     await expect.poll(getNodeOutput).toBe('test1.png')
 
     await comfyPage.menu.topbar.setVueNodesEnabled(true)
 
     const resolvableFile = { filename: 'example.png', type: 'input' }
-    executionHelper.executed('', '1', { images: [resolvableFile] })
+    executionHelper.executed(jobId, '1', { images: [resolvableFile] })
     await expect.poll(getNodeOutput).toBe('example.png')
 
     const node = await comfyPage.vueNodes.getFixtureByTitle('Preview Image')

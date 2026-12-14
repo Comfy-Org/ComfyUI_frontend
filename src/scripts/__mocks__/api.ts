@@ -1,6 +1,7 @@
 import { TestRunner, assert, vi } from 'vitest'
+import { ref } from 'vue'
 
-import type { api as RealApi } from '../api'
+import type { api as RealApi } from '@/scripts/api'
 
 type ApiState = Pick<
   typeof RealApi,
@@ -61,11 +62,13 @@ const actions = vi.mockObject<
     | 'getNodeDefs'
     | 'getEmbeddings'
     | 'getQueue'
+    | 'getHeldJobs'
     | 'getHistory'
     | 'clearItems'
     | 'deleteItem'
     | 'cancelJob'
     | 'getJobDetail'
+    | 'getJobStatus'
     | 'getJobAssets'
     | 'getModels'
     | 'getModelFolders'
@@ -77,6 +80,7 @@ const actions = vi.mockObject<
     | 'getLogs'
     | 'getRawLogs'
     | 'getShareableAssets'
+    | 'socketAuthParams'
   >
 >(
   {
@@ -119,11 +123,13 @@ const actions = vi.mockObject<
     getNodeDefs: async () => ({}),
     getEmbeddings: async () => [],
     getQueue: async () => ({ Running: [], Pending: [] }),
+    getHeldJobs: async () => [],
     getHistory: async () => [],
-    async clearItems() {},
-    async deleteItem() {},
+    clearItems: async () => true,
+    deleteItem: async () => true,
     async cancelJob() {},
     getJobDetail: async () => undefined,
+    getJobStatus: async () => undefined,
     async getJobAssets() {
       assert.fail('Configure api.getJobAssets for this test')
     },
@@ -142,13 +148,15 @@ const actions = vi.mockObject<
     getRawLogs: async () => ({ entries: [], size: { cols: 80, row: 24 } }),
     async getShareableAssets() {
       assert.fail('Configure api.getShareableAssets for this test')
-    }
+    },
+    socketAuthParams: async () => new URLSearchParams()
   },
   { spy: true }
 )
 
 export const api = {
   ...actions,
+  serverFeatureFlagsSettled: ref(true),
   get socket() {
     return state().socket
   },

@@ -6,6 +6,7 @@ import {
   agentAttachRefVerdict,
   agentAttachVerdict,
   isAgentAttachable,
+  isFileDrag,
   isValidAgentAttachment
 } from './attachableFiles'
 
@@ -46,7 +47,8 @@ describe('isAgentAttachable', () => {
     'cloud.ply',
     'cloud.spz',
     'cloud.splat',
-    'cloud.ksplat'
+    'cloud.ksplat',
+    'plate.exr'
   ])('accepts %s', (name) => {
     expect(isAgentAttachable(fileNamed(name))).toBe(true)
   })
@@ -62,8 +64,7 @@ describe('isAgentAttachable', () => {
     'env.hdr',
     'track.aac',
     'track.aiff',
-    'track.wma',
-    'plate.exr'
+    'track.wma'
   ])('rejects %s', (name) => {
     expect(isAgentAttachable(fileNamed(name))).toBe(false)
   })
@@ -121,6 +122,7 @@ describe('agentAttachCapability', () => {
     ['cloud.spz', 'reference'],
     ['cloud.splat', 'reference'],
     ['cloud.ksplat', 'reference'],
+    ['plate.exr', 'reference'],
     ['photo.avif', 'retain']
   ] as const)('reports %s as %s', ([name, capability]) => {
     expect(agentAttachCapability(name)).toBe(capability)
@@ -258,4 +260,21 @@ describe('isValidAgentAttachment', () => {
       expect(isValidAgentAttachment(new File(['plain text'], name))).toBe(true)
     }
   )
+})
+
+describe('isFileDrag', () => {
+  function dragWithTypes(types: string[] | undefined): DragEvent {
+    const event = new Event('dragenter')
+    Object.defineProperty(event, 'dataTransfer', {
+      value: types ? { types } : null
+    })
+    return event as DragEvent
+  }
+
+  it('returns true only when dataTransfer carries Files', () => {
+    expect(isFileDrag(dragWithTypes(['Files']))).toBe(true)
+    expect(isFileDrag(dragWithTypes(['text/plain', 'Files']))).toBe(true)
+    expect(isFileDrag(dragWithTypes(['text/plain']))).toBe(false)
+    expect(isFileDrag(dragWithTypes(undefined))).toBe(false)
+  })
 })

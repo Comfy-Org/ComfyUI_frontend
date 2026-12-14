@@ -1,16 +1,22 @@
 import type {
+  BillingFailure,
+  BillingOperationKind,
   BillingOperationState,
   BillingResult,
   PaymentProjection,
   PaymentReasonKey,
   SubscriptionCommandResult,
-  TopupResult
+  TopupResult,
+  BillingServerCode
 } from '@comfyorg/account-core/billing'
 import {
+  isPurchaseRefusal,
   matchesServerCode,
-  projectPaymentStep
+  projectPaymentStep,
+  unwrapServerCode
 } from '@comfyorg/account-core/billing'
 
+import { signupNeedsPaymentSupport } from '@/checkout/checkoutPage'
 import type {
   CheckoutPageEvent,
   InlineOutcome,
@@ -19,6 +25,9 @@ import type {
 
 /** The server refused the quote the customer consented to; re-price before asking again. */
 const STALE_QUOTE_SERVER_CODES = ['PRORATION_QUOTE_EXPIRED'] as const
+
+const PAUSED_DENIAL = 'topup_purchases_paused'
+const PAUSED_CODE = 'TOPUP_PURCHASES_PAUSED'
 
 /**
  * What a Pay's result asks of the page. `settled` needs nothing from
@@ -33,7 +42,13 @@ export type PayVerdict =
       readonly because: 'quote_expired' | 'reactivation_required'
     }
 
-export function payVerdictOf(result: SubscriptionCommandResult): PayVerdict {
+type SignupPayVerdict =
+  | PayVerdict
+  | { readonly kind: 'needsSupport'; readonly operation: BillingOperationState }
+
+export function payVerdictOf(
+  result: SubscriptionCommandResult
+): SignupPayVerdict {
   if (result.status === 'error') {
     if (
       'serverCode' in result &&
@@ -51,6 +66,8 @@ export function payVerdictOf(result: SubscriptionCommandResult): PayVerdict {
   }
   const { operation } = result.value
   if (operation === undefined) return { kind: 'settled' }
+  if (signupNeedsPaymentSupport(operation))
+    return { kind: 'needsSupport', operation }
   if (
     operation.phase === 'timed_out' ||
     operation.phase === 'reconciliation_needed'
@@ -62,13 +79,24 @@ export function payVerdictOf(result: SubscriptionCommandResult): PayVerdict {
     : { kind: 'outcome', outcome }
 }
 
-/**
- * A Pay the server refused before any operation settled: one already under
- * way is re-read, never a decline (rule 18); any other is the coded card.
- */
-function refusalVerdict(result: {
+function refusalCodeOf(result: {
   readonly code: string
+  readonly serverCode?: BillingServerCode
+  readonly denial?: string
+}): string {
+  if (result.serverCode !== undefined && isPurchaseRefusal(result))
+    return unwrapServerCode(result.serverCode)
+  if (result.code === 'ACCESS_DENIED' && result.denial === PAUSED_DENIAL)
+    return PAUSED_CODE
+  return result.code
+}
+
+export function refusalVerdict(result: {
+  readonly code: string
+  readonly serverCode?: BillingServerCode
   readonly serverMessage?: string
+  readonly details?: BillingFailure['details']
+  readonly denial?: string
 }): PayVerdict {
   if (result.code === 'OPERATION_ALREADY_PENDING' || result.code === 'CONFLICT')
     return { kind: 'outcome', outcome: { kind: 'reconciling' } }
@@ -76,10 +104,11 @@ function refusalVerdict(result: {
     kind: 'outcome',
     outcome: {
       kind: 'processing_error',
-      code: result.code,
+      code: refusalCodeOf(result),
       ...(result.serverMessage === undefined
         ? {}
-        : { serverMessage: result.serverMessage })
+        : { serverMessage: result.serverMessage }),
+      ...(result.details === undefined ? {} : { details: result.details })
     }
   }
 }
@@ -108,12 +137,7 @@ export function topupVerdictOf(result: TopupResult): PayVerdict {
   }
 }
 
-/**
- * The card an operation's own verdict earns, through the shared projection.
- * Nothing for one still pending or succeeded, and nothing for a poll budget
- * that ran out or an operation parked for a human: an unknown outcome never
- * gets the card (rule 12).
- */
+/** The card an operation's own verdict earns, or none when its outcome is unknown. */
 export function operationOutcomeOf(
   operation: BillingOperationState
 ): OperationOutcome | undefined {
@@ -125,13 +149,22 @@ export function operationOutcomeOf(
     return undefined
   const projection = projectPaymentStep(operation, 'preview')
   const operationId = operation.id
-  if (isNotCompleted(projection)) return { kind: 'not_completed', operationId }
+  if (isNotCompleted(projection))
+    return operation.phase === 'pending'
+      ? { kind: 'not_verified', operationId }
+      : { kind: 'not_completed', operationId }
   if (projection.step === 'processing_error')
     return { kind: 'processing_error', operationId }
   if (projection.step !== 'declined') return undefined
   return {
     kind: 'declined',
     operationId,
+    ...(operation.kind === 'subscription' &&
+    operation.phase === 'failed' &&
+    operation.retryable &&
+    operation.recoveryAction === 'replace_payment_method'
+      ? { replacePaymentMethod: true as const }
+      : {}),
     ...(projection.reasonKey === undefined
       ? {}
       : { reason: projection.reasonKey })
@@ -150,7 +183,8 @@ export function outcomeFor(operation: BillingOperationState) {
  * money it cannot see.
  */
 export function reconciledEvent(
-  recovered: BillingResult<BillingOperationState | undefined>
+  recovered: BillingResult<BillingOperationState | undefined>,
+  follows: BillingOperationKind
 ): CheckoutPageEvent {
   if (recovered.status === 'error')
     return { type: 'recheckFailed', code: recovered.code }
@@ -158,6 +192,7 @@ export function reconciledEvent(
   return {
     type: 'reconciled',
     operation,
+    follows,
     ...(operation === undefined ? {} : outcomeFor(operation))
   }
 }

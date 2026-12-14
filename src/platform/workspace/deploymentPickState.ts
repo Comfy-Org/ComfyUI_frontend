@@ -24,12 +24,8 @@ interface DeploymentListing {
   pickSource: DeploymentPickSource | null
   /** The workspace's default deployment an owner set, or null. */
   defaultDeploymentId: string | null
-  /**
-   * This browser's own pick, when ingest found it gone (deleted, or no
-   * longer the workspace's) and cleared it. Only the listing that cleared
-   * it says so; the browser is on Comfy Cloud.
-   */
   gonePickedDeploymentId: string | null
+  pickRequired: boolean
   /**
    * The workspace's default deployment, when it is gone; then
    * `defaultDeploymentId` is null. Said on every listing until an owner
@@ -86,6 +82,8 @@ export type DeploymentPickEvent =
    * answers, and end the switch.
    */
   | { type: 'defaultChanged'; defaultDeploymentId: string | null }
+  /** This browser dropped its own pick of the default and now follows it. */
+  | { type: 'followedInPlace' }
   /** Another workspace or account: nothing shown belongs to it. */
   | { type: 'workspaceChanged' }
 
@@ -100,6 +98,7 @@ export function loadedEvent(
     pickSource: listing.pick_source ?? null,
     defaultDeploymentId: listing.default_deployment_id ?? null,
     gonePickedDeploymentId: listing.gone_picked_deployment_id ?? null,
+    pickRequired: listing.pick_required === true,
     goneDefaultDeploymentId: listing.gone_default_deployment_id ?? null,
     buildsVisible: listing.builds_visible
   }
@@ -113,6 +112,7 @@ function listingOf(source: DeploymentListing): DeploymentListing {
     pickSource: source.pickSource,
     defaultDeploymentId: source.defaultDeploymentId,
     gonePickedDeploymentId: source.gonePickedDeploymentId,
+    pickRequired: source.pickRequired,
     goneDefaultDeploymentId: source.goneDefaultDeploymentId,
     buildsVisible: source.buildsVisible
   }
@@ -142,6 +142,11 @@ export function reduceDeploymentPick(
         ...listing,
         defaultDeploymentId: event.defaultDeploymentId,
         goneDefaultDeploymentId: null
+      }))
+    case 'followedInPlace':
+      return endSwitch(state, (listing) => ({
+        ...listing,
+        pickSource: 'workspace_default'
       }))
     case 'workspaceChanged':
       return { phase: 'idle' }
