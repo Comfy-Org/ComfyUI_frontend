@@ -48,9 +48,19 @@ export function localVariableIds(text: string) {
 
 export function previewPromptSamples(
   text: string,
-  variables: readonly PromptVariableSample[]
+  variables: readonly PromptVariableSample[],
+  wiredInputs: readonly string[] = []
 ) {
-  const byId = new Map(variables.map((variable) => [variable.id, variable]))
+  const byId = new Map([
+    ...wiredInputs.map((id): [string, PromptVariableSample] => [
+      id,
+      { id, label: id, value: `[[${id}]]` }
+    ]),
+    ...variables.map((variable): [string, PromptVariableSample] => [
+      variable.id,
+      variable
+    ])
+  ])
   const missing = localVariableIds(text).filter((id) => !byId.has(id))
   if (missing.length)
     return { status: 'unresolved' as const, variables: missing }
@@ -61,4 +71,13 @@ export function previewPromptSamples(
       (token: string, id: string) => byId.get(id)?.value ?? token
     )
   }
+}
+
+/** Names of connected `wired.text_N` inputs, which fill `[[text_N]]` references at run time. */
+export function connectedWiredInputs(
+  inputs: readonly { name: string; link?: unknown }[]
+) {
+  return inputs
+    .filter(({ name, link }) => link != null && name.startsWith('wired.'))
+    .map(({ name }) => name.slice('wired.'.length))
 }

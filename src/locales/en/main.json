@@ -5039,7 +5039,8 @@
       "object": "Layout box",
       "control": "Dialogue tag",
       "section": "Prompt section"
-    }
+    },
+    "connectedInput": "Connected input"
   },
   "widgetFileUpload": {
     "dropPrompt": "Drop your file or",

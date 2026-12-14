@@ -39,9 +39,14 @@ import {
 const draft = defineModel<PromptCompositionDocument>({
   required: true
 })
-const { readOnly = false, teleported = false } = defineProps<{
+const {
+  readOnly = false,
+  teleported = false,
+  wiredInputs = []
+} = defineProps<{
   readOnly?: boolean
   teleported?: boolean
+  wiredInputs?: readonly string[]
 }>()
 const emit = defineEmits<{ undo: []; redo: [] }>()
 const { t } = useI18n()
@@ -60,14 +65,14 @@ const syntaxCollapsed = ref(true)
 const previewCollapsed = ref(true)
 const selection = ref({ start: 0, end: 0 })
 const preview = computed(() =>
-  previewPromptSamples(draft.value.text, draft.value.variables)
+  previewPromptSamples(draft.value.text, draft.value.variables, wiredInputs)
 )
 const referencedIds = computed(() => localVariableIds(draft.value.text))
 const format = computed(() => referenceFormat(draft.value.referenceFormat))
 const tokens = computed(() =>
   promptTokens(
     draft.value.text,
-    new Set(draft.value.variables.map(({ id }) => id)),
+    new Set([...wiredInputs, ...draft.value.variables.map(({ id }) => id)]),
     format.value?.id
   )
 )
@@ -111,16 +116,27 @@ const completions = computed(() => {
       trigger: { open: '[[', close: ']]' },
       atomic: true,
       suggest: (query: string) =>
-        variables
+        [
+          ...wiredInputs.map((id) => ({
+            id,
+            label: id,
+            detail: t('promptComposition.connectedInput')
+          })),
+          ...variables.map(({ id, label }) => ({
+            id,
+            label,
+            detail: `[[${id}]]`
+          }))
+        ]
           .filter(({ label, id }) =>
             `${label}\n${id}`
               .toLocaleLowerCase()
               .includes(query.toLocaleLowerCase())
           )
-          .map(({ id, label }) => ({
+          .map(({ id, label, detail }) => ({
             label: label || id,
             insert: `[[${id}]]`,
-            detail: `[[${id}]]`
+            detail
           }))
     }
   ]

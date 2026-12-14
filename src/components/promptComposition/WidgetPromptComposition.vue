@@ -9,11 +9,16 @@ import Textarea from '@comfyorg/design-system/textarea/Textarea'
 
 import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
 import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { widgetOptions } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { useNodeDataStore } from '@/stores/nodeDataStore'
 
 import PromptCompositionDialog from './PromptCompositionDialog.vue'
 import PromptCompositionEditor from './PromptCompositionEditor.vue'
-import { parsePromptComposition } from './promptComposition'
+import {
+  connectedWiredInputs,
+  parsePromptComposition
+} from './promptComposition'
 import type { PromptCompositionDocument } from './promptComposition'
 import { promptHistoryAction } from './promptEditorUi'
 
@@ -25,6 +30,16 @@ const modelValue = defineModel<string>({ required: true })
 const [DefineRecovery, ReuseRecovery] = createReusableTemplate()
 const open = ref(false)
 const draft = computed(() => parsePromptComposition(modelValue.value))
+const canvasStore = useCanvasStore()
+const nodeDataStore = useNodeDataStore()
+const wiredInputs = computed(() => {
+  const root = canvasStore.currentGraph?.rootGraph
+  const node =
+    root && nodeId !== undefined
+      ? nodeDataStore.getNode(root.id, nodeId)
+      : undefined
+  return connectedWiredInputs(node?.inputs ?? [])
+})
 const readOnly = computed(
   () =>
     !!(widgetOptions(widgetId).disabled || widgetOptions(widgetId).read_only)
@@ -106,6 +121,7 @@ function onRecoveryHistoryKey(event: KeyboardEvent) {
       teleported
       :model-value="draft"
       :read-only="readOnly"
+      :wired-inputs
       @update:model-value="updateDocument"
       @undo="undo"
       @redo="redo"
@@ -116,6 +132,7 @@ function onRecoveryHistoryKey(event: KeyboardEvent) {
         v-if="draft"
         :model-value="draft"
         :read-only="readOnly"
+        :wired-inputs
         class="p-5"
         @update:model-value="updateDocument"
         @undo="undo"

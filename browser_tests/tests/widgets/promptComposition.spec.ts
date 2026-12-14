@@ -293,6 +293,39 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
     })
   })
 
+  test('fills references from a connected text input', async ({
+    comfyPage
+  }) => {
+    await comfyPage.workflow.loadWorkflow('widgets/prompt_composition_wired')
+    const node = comfyPage.vueNodes.getNodeLocator('1')
+    const prompt = node.getByRole('textbox', { name: 'Prompt', exact: true })
+
+    await test.step('Treat the connected input as a defined reference', async () => {
+      await expect(
+        node
+          .getByLabel('References in this prompt')
+          .getByText('[[text_0]]', { exact: true })
+      ).toBeVisible()
+      await expect(
+        node.locator('[data-token-issue="missingVariable"]')
+      ).toHaveCount(0)
+    })
+
+    await test.step('Complete the connected input by name', async () => {
+      await prompt.press('End')
+      await prompt.pressSequentially(' and [[te')
+      await comfyPage.page
+        .getByRole('option', {
+          name: 'text_0 Connected input',
+          exact: true
+        })
+        .click()
+      await expect(prompt).toHaveValue(
+        '[[text_0]] holding a cup and [[text_0]]'
+      )
+    })
+  })
+
   test('completes and checks references in the saved model format', async ({
     comfyPage
   }) => {

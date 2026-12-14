@@ -1,41 +1,39 @@
 import json
-import re
+
+from comfy_api.latest import io
+
+from .prompt_document import compose_prompt
 
 
-class PromptComposition:
+class PromptComposition(io.ComfyNode):
     @classmethod
-    def INPUT_TYPES(cls):
-        return {"required": {"document": ("STRING", {
-            "widgetType": "PROMPT_COMPOSITION",
-            "socketless": True,
-            "default": json.dumps({"text": "A studio photograph of a ceramic cup.", "variables": []}),
-        })}}
+    def define_schema(cls):
+        return io.Schema(
+            node_id="DevToolsPromptComposition",
+            display_name="Prompt Composition (DevTools)",
+            category="DevTools",
+            description="Experimental prompt variables. Connect text to fill [[text_N]] references; connect prompt to an encoder's text input.",
+            is_output_node=True,
+            inputs=[
+                io.String.Input(
+                    "document",
+                    socketless=True,
+                    default=json.dumps({"text": "A studio photograph of a ceramic cup.", "variables": []}),
+                    extra_dict={"widgetType": "PROMPT_COMPOSITION"},
+                ),
+                io.Autogrow.Input(
+                    "wired",
+                    optional=True,
+                    template=io.Autogrow.TemplatePrefix(io.String.Input("text"), prefix="text_", min=0, max=10),
+                ),
+            ],
+            outputs=[io.String.Output("prompt", display_name="prompt")],
+        )
 
-    RETURN_TYPES = ("STRING",)
-    RETURN_NAMES = ("prompt",)
-    FUNCTION = "compose"
-    CATEGORY = "DevTools"
-    OUTPUT_NODE = True
-    DESCRIPTION = "Experimental local prompt variables. Connect prompt to an encoder's text input."
-
-    def compose(self, document):
-        data = json.loads(document)
-        if not isinstance(data, dict) or not isinstance(data.get("text"), str) or not isinstance(data.get("variables"), list):
-            raise ValueError("Expected a prompt document with text and variables")
-        values = {}
-        for variable in data["variables"]:
-            if not isinstance(variable, dict) or not all(isinstance(variable.get(key), str) for key in ("id", "label", "value")):
-                raise ValueError("Each local variable must have a string id, label and value")
-            identifier = variable["id"]
-            if not re.fullmatch(r"[^\[\]\n]+", identifier) or identifier in values:
-                raise ValueError("Local variable IDs must be unique and contain no brackets or newlines")
-            values[identifier] = variable["value"]
-        pattern = r"\[\[([^\[\]\n]+)\]\]"
-        missing = list(dict.fromkeys(identifier for identifier in re.findall(pattern, data["text"]) if identifier not in values))
-        if missing:
-            raise ValueError("Missing local variables: " + ", ".join(missing))
-        text = re.sub(pattern, lambda match: values[match[1]], data["text"])
-        return {"ui": {"text": [text]}, "result": (text,)}
+    @classmethod
+    def execute(cls, document, wired=None):
+        text = compose_prompt(document, wired)
+        return io.NodeOutput(text, ui={"text": [text]})
 
 
 NODE_CLASS_MAPPINGS = {"DevToolsPromptComposition": PromptComposition}
