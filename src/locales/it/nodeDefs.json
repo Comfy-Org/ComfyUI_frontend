@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "Applica l'attenzione sparsa a blocchi ai livelli di attenzione del modello idonei, riducendo il calcolo per le sequenze lunghe. Il guadagno di velocità aumenta con la lunghezza della sequenza, poiché le sequenze brevi sono generalmente più rapide con l'attenzione densa. Al di fuori di start/end_percent, nei dense_blocks e sotto min_tokens, il modello utilizza il backend di attenzione densa. Usa il nodo Backend di attenzione del modello per selezionare tale alternativa.",
+    "description": "Applica l'attenzione a blocchi sparsi ai livelli di attenzione idonei del modello, riducendo il calcolo per le sequenze lunghe. Il guadagno di velocità aumenta con la lunghezza della sequenza, poiché le sequenze brevi sono solitamente più veloci con l'attenzione densa. Al di fuori di start/end_percent, con dense_blocks, al di sotto di min_tokens e con Seamless Tiling, il modello usa il backend di attenzione densa del modello. Usa il nodo Backend di attenzione del modello per selezionare tale fallback.",
     "display_name": "Attenzione sparsa del modello",
     "inputs": {
       "dense_blocks": {
@@ -11669,6 +11669,38 @@
       },
       "overlap": {
         "name": "sovrapposizione"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ImageOffset": {
+    "description": "Sposta l'immagine con avvolgimento e, facoltativamente, la ripete in una griglia per verificare se è perfettamente piastrellabile.",
+    "display_name": "Sposta immagine",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "Numero di copie unite fianco a fianco."
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "Numero di copie unite dall'alto verso il basso."
+      },
+      "unit": {
+        "name": "unit",
+        "tooltip": "Spostamento come percentuale delle dimensioni dell'immagine o in pixel."
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
       }
     },
     "outputs": {
@@ -27588,6 +27620,46 @@
       },
       "shift_y": {
         "name": "shift_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "description": "Fa sì che il modello generi immagini perfettamente piastrellabili avvolgendo l'attenzione attorno ai bordi dell'immagine. Supporta Flux.1, Flux.3, Krea 2, Qwen Image e Qwen Image Edit, Qwen Image 2.1, Z-Image, Ideogram 4 e 4.6, MOSS-Image, MiniMax H3 (ogni fotogramma video viene avvolto) e MiniMax H3 Image. Abbinalo a Piastrellatura senza giunzioni (VAE).",
+    "display_name": "Piastrellatura senza giunzioni",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "Fa sì che il VAE codifichi e decodifichi con i bordi dell'immagine avvolti, così le immagini piastrellabili non presentano giunzioni.",
+    "display_name": "Piastrellatura senza giunzioni (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
       }
     },
     "outputs": {

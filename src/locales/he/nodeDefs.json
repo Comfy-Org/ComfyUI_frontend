@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "מחיל קשב דליל-בלוקים על שכבות קשב מתאימות במודל, ומפחית את החישוב עבור רצפים ארוכים. שיפור המהירות גדל עם אורך הרצף, שכן רצפים קצרים בדרך כלל מהירים יותר עם קשב צפוף. מחוץ לטווח start/end_percent, עבור dense_blocks ומתחת ל-min_tokens, המודל משתמש במנגנון הקשב הצפוף של המודל. השתמשו בצומת Model Attention Backend כדי לבחור מנגנון חלופי זה.",
+    "description": "מחיל קשב דליל־בלוקים על שכבות הקשב המתאימות של המודל, ומפחית את עלות החישוב עבור רצפים ארוכים. שיפור המהירות גדל עם אורך הרצף, מכיוון שרצפים קצרים בדרך כלל מהירים יותר בקשב צפוף. מחוץ לטווח start/end_percent, עבור dense_blocks, מתחת ל-min_tokens ובעת שימוש ב-Seamless Tiling, המודל משתמש בקצה העורפי של קשב המודל הצפוף. השתמשו בצומת Model Attention Backend כדי לבחור חלופת גיבוי זו.",
     "display_name": "קשב דליל-בלוקים למודל",
     "inputs": {
       "dense_blocks": {
@@ -11669,6 +11669,38 @@
       },
       "overlap": {
         "name": "overlap"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ImageOffset": {
+    "description": "מזיז את התמונה עם גלישה מחזורית, ובאופן אופציונלי משכפל אותה ברשת כדי לבדוק אם ניתן לרצף אותה ללא תפרים.",
+    "display_name": "הזחת תמונה",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "מספר העותקים המחוברים זה לצד זה."
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "מספר העותקים המחוברים מלמעלה למטה."
+      },
+      "unit": {
+        "name": "unit",
+        "tooltip": "ההזחה כאחוז מגודל התמונה או בפיקסלים."
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
       }
     },
     "outputs": {
@@ -27588,6 +27620,46 @@
       },
       "shift_y": {
         "name": "shift_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "description": "גורם למודל ליצור תמונות שניתן לרצף ללא תפרים באמצעות גלישת הקשב סביב קצוות התמונה. תומך ב-Flux.1, Flux.3, Krea 2, Qwen Image ו-Qwen Image Edit, Qwen Image 2.1, Z-Image, Ideogram 4 ו-4.6, MOSS-Image, MiniMax H3 (כל פריים וידאו נעטף סביב הקצוות) ו-MiniMax H3 Image. שלבו אותו עם ריצוף רציף (VAE).",
+    "display_name": "ריצוף רציף",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "גורם ל-VAE לקודד ולפענח כאשר קצוות התמונה עטופים זה סביב זה, כך שלתמונות מרוצפות אין תפר.",
+    "display_name": "ריצוף רציף (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
       }
     },
     "outputs": {

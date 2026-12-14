@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "Aplica atención dispersa por bloques a las capas de atención del modelo aptas, reduciendo el cómputo para secuencias largas. La mejora de velocidad aumenta con la longitud de la secuencia, ya que las secuencias cortas suelen ser más rápidas con atención densa. Fuera de start/end_percent, con dense_blocks y por debajo de min_tokens, el modelo usa el backend de atención densa del modelo. Use el nodo Backend de atención del modelo para seleccionar esa alternativa.",
+    "description": "Aplica atención dispersa por bloques a las capas de atención del modelo aptas, lo que reduce el cálculo para secuencias largas. La mejora de velocidad aumenta con la longitud de la secuencia, ya que la atención densa suele ser más rápida para secuencias cortas. Fuera de start/end_percent, dense_blocks, por debajo de min_tokens y con Mosaico sin uniones, el modelo usa el backend de atención densa del modelo. Use el nodo Backend de atención del modelo para seleccionar esa alternativa.",
     "display_name": "Atención dispersa por bloques del modelo",
     "inputs": {
       "dense_blocks": {
@@ -11669,6 +11669,38 @@
       },
       "overlap": {
         "name": "superposición"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ImageOffset": {
+    "description": "Desplaza la imagen con ajuste cíclico y, opcionalmente, la repite en una cuadrícula para comprobar si se repite sin uniones.",
+    "display_name": "Desplazar imagen",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "Número de copias unidas lado a lado."
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "Número de copias unidas de arriba abajo."
+      },
+      "unit": {
+        "name": "unit",
+        "tooltip": "Desplazamiento como porcentaje del tamaño de la imagen o en píxeles."
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
       }
     },
     "outputs": {
@@ -27588,6 +27620,46 @@
       },
       "shift_y": {
         "name": "desplazamiento_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "description": "Hace que el modelo genere imágenes que se repiten sin uniones conectando la atención alrededor de los bordes de la imagen. Compatible con Flux.1, Flux.3, Krea 2, Qwen Image y Qwen Image Edit, Qwen Image 2.1, Z-Image, Ideogram 4 y 4.6, MOSS-Image, MiniMax H3 (cada fotograma de vídeo se conecta por los bordes) y MiniMax H3 Image. Combínelo con Mosaico sin uniones (VAE).",
+    "display_name": "Mosaico sin uniones",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "Hace que el VAE codifique y decodifique conectando los bordes de la imagen, para que las imágenes repetidas no tengan juntas.",
+    "display_name": "Mosaico sin uniones (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
       }
     },
     "outputs": {

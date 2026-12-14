@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "적격 모델 어텐션 레이어에 블록 희소 어텐션을 적용하여 긴 시퀀스의 연산량을 줄입니다. 짧은 시퀀스는 일반적으로 밀집 어텐션이 더 빠르므로, 속도 향상은 시퀀스 길이에 따라 커집니다. start_percent/end_percent 범위 밖, dense_blocks 및 min_tokens 미만에서는 모델이 밀집 모델 어텐션 백엔드를 사용합니다. 해당 대체 방식을 선택하려면 모델 어텐션 백엔드 노드를 사용하세요.",
+    "description": "적격 모델 어텐션 레이어에 블록 희소 어텐션을 적용하여 긴 시퀀스의 연산량을 줄입니다. 짧은 시퀀스에서는 일반적으로 밀집 방식이 더 빠르므로, 시퀀스 길이가 길어질수록 속도 향상 폭도 커집니다. start/end_percent 범위 밖, dense_blocks, min_tokens 미만 및 Seamless Tiling 사용 시에는 모델이 밀집 모델 어텐션 백엔드를 사용합니다. 해당 대체 방식을 선택하려면 Model Attention Backend 노드를 사용하세요.",
     "display_name": "모델 희소 어텐션",
     "inputs": {
       "dense_blocks": {
@@ -11669,6 +11669,38 @@
       },
       "overlap": {
         "name": "overlap"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ImageOffset": {
+    "description": "이미지를 순환 이동하고 선택적으로 격자 형태로 반복하여, 이음새 없이 타일링되는지 확인합니다.",
+    "display_name": "이미지 오프셋",
+    "inputs": {
+      "image": {
+        "name": "이미지"
+      },
+      "repeat_x": {
+        "name": "가로_반복",
+        "tooltip": "가로로 나란히 이어 붙일 복사본 수입니다."
+      },
+      "repeat_y": {
+        "name": "세로_반복",
+        "tooltip": "위에서 아래로 이어 붙일 복사본 수입니다."
+      },
+      "unit": {
+        "name": "단위",
+        "tooltip": "이미지 크기의 백분율 또는 픽셀 단위로 오프셋합니다."
+      },
+      "unit_offset_x": {
+        "name": "오프셋_x"
+      },
+      "unit_offset_y": {
+        "name": "오프셋_y"
       }
     },
     "outputs": {
@@ -27588,6 +27620,46 @@
       },
       "shift_y": {
         "name": "Y축 이동"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "description": "이미지 가장자리 너머로 어텐션을 순환시켜 모델이 이음새 없이 타일링되는 이미지를 생성하도록 합니다. Flux.1, Flux.3, Krea 2, Qwen Image 및 Qwen Image Edit, Qwen Image 2.1, Z-Image, Ideogram 4 및 4.6, MOSS-Image, MiniMax H3(각 비디오 프레임이 순환됨) 및 MiniMax H3 Image를 지원합니다. Seamless Tiling (VAE)와 함께 사용하세요.",
+    "display_name": "심리스 타일링",
+    "inputs": {
+      "model": {
+        "name": "모델"
+      },
+      "tile_x": {
+        "name": "타일_x"
+      },
+      "tile_y": {
+        "name": "타일_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "VAE가 이미지 가장자리를 순환시킨 상태로 인코딩 및 디코딩하도록 하여, 타일링 이미지에 이음새가 없게 합니다.",
+    "display_name": "심리스 타일링 (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "타일_x"
+      },
+      "tile_y": {
+        "name": "타일_y"
+      },
+      "vae": {
+        "name": "vae"
       }
     },
     "outputs": {

@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "يطبّق انتباهًا متناثرًا على مستوى الكتل على طبقات الانتباه المؤهلة في النموذج، مما يقلل الحوسبة للتسلسلات الطويلة. تزداد مكاسب السرعة مع طول التسلسل، إذ يكون الانتباه الكثيف أسرع عادةً للتسلسلات القصيرة. خارج نطاق start/end_percent، ومع dense_blocks وتحت min_tokens، يستخدم النموذج الواجهة الخلفية للانتباه الكثيف. استخدم عقدة الواجهة الخلفية لانتباه النموذج لاختيار ذلك البديل.",
+    "description": "يطبّق انتباهًا متناثرًا بالكتل على طبقات انتباه النموذج المؤهلة، مما يقلل العمليات الحسابية للتسلسلات الطويلة. تزداد مكاسب السرعة مع طول التسلسل، لأن التسلسلات القصيرة تكون عادةً أسرع باستخدام الانتباه الكثيف. خارج start/end_percent، ومع dense_blocks، وتحت min_tokens، ومع التبليط السلس، يستخدم النموذج الواجهة الخلفية للانتباه الكثيف. استخدم عقدة الواجهة الخلفية لانتباه النموذج لتحديد هذا الخيار الاحتياطي.",
     "display_name": "انتباه متناثر للكتل في النموذج",
     "inputs": {
       "dense_blocks": {
@@ -11669,6 +11669,38 @@
       },
       "overlap": {
         "name": "overlap"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ImageOffset": {
+    "description": "يزيح الصورة مع التفافها دوريًا، ويكررها اختياريًا ضمن شبكة للتحقق مما إذا كانت تتكرر بسلاسة.",
+    "display_name": "إزاحة الصورة",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "عدد النسخ المتصلة جنبًا إلى جنب."
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "عدد النسخ المتصلة من الأعلى إلى الأسفل."
+      },
+      "unit": {
+        "name": "unit",
+        "tooltip": "الإزاحة كنسبة مئوية من حجم الصورة أو بالبكسل."
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
       }
     },
     "outputs": {
@@ -27588,6 +27620,46 @@
       },
       "shift_y": {
         "name": "تحويل_ص"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "description": "يجعل النموذج يولّد صورًا تتكرر بسلاسة عبر التفاف الانتباه حول حواف الصورة. يدعم Flux.1 وFlux.3 وKrea 2 وQwen Image وQwen Image Edit وQwen Image 2.1 وZ-Image وIdeogram 4 و4.6 وMOSS-Image وMiniMax H3 (يلتف كل إطار فيديو) وMiniMax H3 Image. استخدمه مع التبليط السلس (VAE).",
+    "display_name": "التبليط السلس",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "يجعل VAE يشفّر ويفكّ التشفير مع التفاف حواف الصورة، بحيث لا تحتوي الصور المتكررة على فاصل.",
+    "display_name": "التبليط السلس (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
       }
     },
     "outputs": {

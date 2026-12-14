@@ -906,7 +906,7 @@
   },
   "BlockSparseAttention": {
     "display_name": "Model Sparse Attention",
-    "description": "Applies block-sparse attention to eligible model attention layers, reducing compute for long sequences. The speed gain grows with sequence length since short sequences are usually faster dense. Outside the start/end_percent, dense_blocks and under min_tokens, the model uses the dense model attention backend. Use the node Model Attention Backend to select that fallback.",
+    "description": "Applies block-sparse attention to eligible model attention layers, reducing compute for long sequences. The speed gain grows with sequence length since short sequences are usually faster dense. Outside the start/end_percent, dense_blocks, under min_tokens and with Seamless Tiling, the model uses the dense model attention backend. Use the node Model Attention Backend to select that fallback.",
     "inputs": {
       "model": {
         "name": "model",
@@ -11669,6 +11669,38 @@
       },
       "overlap": {
         "name": "overlap"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ImageOffset": {
+    "display_name": "Offset Image",
+    "description": "Shifts the image with wrap-around and optionally repeats it in a grid, to check whether it tiles seamlessly.",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "unit": {
+        "name": "unit",
+        "tooltip": "Offset as a percentage of the image size or in pixels."
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "Number of copies stitched side by side."
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "Number of copies stitched top to bottom."
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
       }
     },
     "outputs": {
@@ -27467,6 +27499,46 @@
       },
       "denoise": {
         "name": "denoise"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "display_name": "Seamless Tiling",
+    "description": "Makes the model generate images that tile seamlessly by wrapping attention around the image edges. Supports Flux.1, Flux.3, Krea 2, Qwen Image and Qwen Image Edit, Qwen Image 2.1, Z-Image, Ideogram 4 and 4.6, MOSS-Image, MiniMax H3 (each video frame wraps) and MiniMax H3 Image. Pair it with Seamless Tiling (VAE).",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "display_name": "Seamless Tiling (VAE)",
+    "description": "Makes the VAE encode and decode with the image edges wrapped around, so tiling images have no seam.",
+    "inputs": {
+      "vae": {
+        "name": "vae"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
       }
     },
     "outputs": {

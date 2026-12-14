@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "Wendet Block-Sparse-Attention auf geeignete Attention-Layer des Modells an und reduziert so den Rechenaufwand bei langen Sequenzen. Der Geschwindigkeitsgewinn steigt mit der Sequenzlänge, da kurze Sequenzen mit dichter Attention in der Regel schneller sind. Außerhalb von start/end_percent, bei dense_blocks und unter min_tokens verwendet das Modell das dichte Attention-Backend des Modells. Verwenden Sie den Node Modell-Attention-Backend, um diesen Fallback auszuwählen.",
+    "description": "Wendet Block-Sparse-Attention auf geeignete Attention-Layer des Modells an und reduziert so den Rechenaufwand bei langen Sequenzen. Der Geschwindigkeitsgewinn steigt mit der Sequenzlänge, da kurze Sequenzen mit dichter Attention in der Regel schneller sind. Außerhalb von start/end_percent, bei dense_blocks, unterhalb von min_tokens und mit Nahtlosem Kacheln verwendet das Modell das dichte Model-Attention-Backend. Verwenden Sie den Node Model Attention Backend, um diesen Fallback auszuwählen.",
     "display_name": "Modell-Sparse-Attention",
     "inputs": {
       "dense_blocks": {
@@ -11669,6 +11669,38 @@
       },
       "overlap": {
         "name": "overlap"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ImageOffset": {
+    "description": "Verschiebt das Bild mit Umlauf und wiederholt es optional in einem Raster, um zu prüfen, ob es nahtlos kachelt.",
+    "display_name": "Bild verschieben",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "Anzahl der nebeneinander zusammengesetzten Kopien."
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "Anzahl der von oben nach unten zusammengesetzten Kopien."
+      },
+      "unit": {
+        "name": "Einheit",
+        "tooltip": "Versatz als Prozentsatz der Bildgröße oder in Pixeln."
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
       }
     },
     "outputs": {
@@ -27588,6 +27620,46 @@
       },
       "shift_y": {
         "name": "shift_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "description": "Ermöglicht dem Modell, Bilder zu generieren, die nahtlos kacheln, indem die Attention um die Bildränder herumgeführt wird. Unterstützt Flux.1, Flux.3, Krea 2, Qwen Image und Qwen Image Edit, Qwen Image 2.1, Z-Image, Ideogram 4 und 4.6, MOSS-Image, MiniMax H3 (jedes Videoframe wird um die Bildränder herumgeführt) und MiniMax H3 Image. Kombinieren Sie ihn mit Nahtloses Kacheln (VAE).",
+    "display_name": "Nahtloses Kacheln",
+    "inputs": {
+      "model": {
+        "name": "Modell"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "Lässt das VAE mit um die Bildränder herumgeführten Rändern encoden und dekoden, sodass gekachelte Bilder keine Naht haben.",
+    "display_name": "Nahtloses Kacheln (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
       }
     },
     "outputs": {

@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "対応するモデルのアテンション層にブロックスパースアテンションを適用し、長いシーケンスの計算量を削減します。短いシーケンスでは通常、密なアテンションの方が高速なため、速度向上はシーケンス長に応じて大きくなります。start_percent/end_percent の範囲外、dense_blocks の場合、および min_tokens 未満では、モデルは密なモデルアテンションバックエンドを使用します。このフォールバックの選択には、Model Attention Backend ノードを使用してください。",
+    "description": "対象となるモデルのアテンション層にブロックスパース・アテンションを適用し、長いシーケンスの計算量を削減します。短いシーケンスでは通常、密なアテンションの方が高速なため、速度向上はシーケンス長に応じて大きくなります。start/end_percent の範囲外、dense_blocks、min_tokens 未満、およびシームレスタイリング使用時には、モデルは密なモデルアテンションバックエンドを使用します。そのフォールバックを選択するには、Model Attention Backend ノードを使用してください。",
     "display_name": "モデルのブロックスパースアテンション",
     "inputs": {
       "dense_blocks": {
@@ -11669,6 +11669,38 @@
       },
       "overlap": {
         "name": "overlap"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ImageOffset": {
+    "description": "画像をラップアラウンドして移動し、必要に応じてグリッド状に繰り返して、シームレスにタイルできるか確認します。",
+    "display_name": "画像をオフセット",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "横に並べてつなぐコピーの数。"
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "上から下へ並べてつなぐコピーの数。"
+      },
+      "unit": {
+        "name": "unit",
+        "tooltip": "画像サイズに対するパーセンテージ、またはピクセル単位でオフセットします。"
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
       }
     },
     "outputs": {
@@ -27588,6 +27620,46 @@
       },
       "shift_y": {
         "name": "Y軸シフト"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "description": "画像の端をまたぐようにアテンションをラップし、シームレスにタイル可能な画像をモデルに生成させます。Flux.1、Flux.3、Krea 2、Qwen Image および Qwen Image Edit、Qwen Image 2.1、Z-Image、Ideogram 4 および 4.6、MOSS-Image、MiniMax H3（各動画フレームをラップ）、MiniMax H3 Image に対応しています。Seamless Tiling (VAE) と組み合わせてください。",
+    "display_name": "シームレスタイリング",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "画像の端をまたぐように vae でエンコードおよびデコードを行うため、タイル画像に継ぎ目がなくなります。",
+    "display_name": "シームレスタイリング (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
       }
     },
     "outputs": {

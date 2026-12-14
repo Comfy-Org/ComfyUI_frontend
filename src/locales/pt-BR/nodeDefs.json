@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "Aplica atenção esparsa em blocos às camadas de atenção do modelo qualificadas, reduzindo o processamento para sequências longas. O ganho de velocidade aumenta com o comprimento da sequência, pois sequências curtas geralmente são mais rápidas com atenção densa. Fora de start_percent/end_percent, com dense_blocks e abaixo de min_tokens, o modelo usa o backend de atenção densa do modelo. Use o nó Backend de Atenção do Modelo para selecionar essa alternativa.",
+    "description": "Aplica atenção esparsa por blocos às camadas de atenção elegíveis do modelo, reduzindo o processamento para sequências longas. O ganho de velocidade aumenta com o comprimento da sequência, pois sequências curtas geralmente são mais rápidas com atenção densa. Fora de start/end_percent, em dense_blocks, abaixo de min_tokens e com Ladrilhamento sem emendas, o modelo usa o backend de atenção densa do modelo. Use o nó Backend de atenção do modelo para selecionar essa alternativa.",
     "display_name": "Atenção Esparsa em Blocos do Modelo",
     "inputs": {
       "dense_blocks": {
@@ -11669,6 +11669,38 @@
       },
       "overlap": {
         "name": "overlap"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ImageOffset": {
+    "description": "Desloca a imagem com retorno nas bordas e, opcionalmente, a repete em uma grade para verificar se ela se repete perfeitamente.",
+    "display_name": "Deslocar imagem",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "Número de cópias unidas lado a lado."
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "Número de cópias unidas de cima a baixo."
+      },
+      "unit": {
+        "name": "unit",
+        "tooltip": "Deslocamento como porcentagem do tamanho da imagem ou em pixels."
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
       }
     },
     "outputs": {
@@ -27588,6 +27620,46 @@
       },
       "shift_y": {
         "name": "deslocamento_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "description": "Faz o modelo gerar imagens que se repetem perfeitamente ao envolver a atenção nas bordas da imagem. Compatível com Flux.1, Flux.3, Krea 2, Qwen Image e Qwen Image Edit, Qwen Image 2.1, Z-Image, Ideogram 4 e 4.6, MOSS-Image, MiniMax H3 (cada quadro de vídeo é envolvido) e MiniMax H3 Image. Combine-o com Ladrilhamento sem emendas (VAE).",
+    "display_name": "Ladrilhamento sem emendas",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "Faz o VAE codificar e decodificar com as bordas da imagem envolvidas, para que imagens repetidas não tenham emendas.",
+    "display_name": "Ladrilhamento sem emendas (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
       }
     },
     "outputs": {

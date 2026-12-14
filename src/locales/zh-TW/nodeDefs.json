@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "對符合條件的模型注意力層套用區塊稀疏注意力，以減少長序列的運算量。序列越長，速度提升越明顯，因為短序列通常使用密集注意力更快。在 start/end_percent 範圍外、使用 dense_blocks 時，以及 token 數低於 min_tokens 時，模型會使用密集模型注意力後端。請使用「模型注意力後端」節點選擇該備援後端。",
+    "description": "將區塊稀疏注意力套用至符合資格的模型注意力層，以減少長序列的運算量。由於短序列通常使用稠密注意力較快，因此速度增益會隨序列長度增加而提升。在 start/end_percent 範圍外、屬於 dense_blocks、低於 min_tokens，或使用無縫平鋪時，模型會使用稠密模型注意力後端。請使用「模型注意力後端」節點選擇該備援後端。",
     "display_name": "模型區塊稀疏注意力",
     "inputs": {
       "dense_blocks": {
@@ -11669,6 +11669,38 @@
       },
       "overlap": {
         "name": "overlap"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ImageOffset": {
+    "description": "以環繞方式平移影像，並可選擇將其重複排列成格狀，以檢查是否能無縫平鋪。",
+    "display_name": "偏移影像",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "橫向拼接的副本數量。"
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "由上至下拼接的副本數量。"
+      },
+      "unit": {
+        "name": "unit",
+        "tooltip": "以影像大小的百分比或像素為單位進行偏移。"
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
       }
     },
     "outputs": {
@@ -27588,6 +27620,46 @@
       },
       "shift_y": {
         "name": "y軸平移"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "description": "透過讓注意力繞過影像邊緣，使模型產生可無縫平鋪的影像。支援 Flux.1、Flux.3、Krea 2、Qwen Image 與 Qwen Image Edit、Qwen Image 2.1、Z-Image、Ideogram 4 與 4.6、MOSS-Image、MiniMax H3（每個影片影格皆會環繞）以及 MiniMax H3 Image。請搭配無縫平鋪 (VAE) 使用。",
+    "display_name": "無縫平鋪",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "使 VAE 以影像邊緣環繞的方式進行編碼與解碼，因此平鋪影像不會有接縫。",
+    "display_name": "無縫平鋪 (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
       }
     },
     "outputs": {

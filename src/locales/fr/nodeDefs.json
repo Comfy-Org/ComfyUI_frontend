@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "Applique une attention clairsemée par blocs aux couches d’attention éligibles du modèle, réduisant les calculs pour les longues séquences. Le gain de vitesse augmente avec la longueur de séquence, car les séquences courtes sont généralement plus rapides en dense. En dehors de start_percent/end_percent, pour dense_blocks et sous min_tokens, le modèle utilise le backend d’attention dense du modèle. Utilisez le nœud Backend d’attention du modèle pour sélectionner ce repli.",
+    "description": "Applique une attention clairsemée par blocs aux couches d’attention éligibles du modèle, réduisant les calculs pour les longues séquences. Le gain de vitesse augmente avec la longueur de séquence, car les séquences courtes sont généralement plus rapides avec une attention dense. En dehors de start/end_percent, avec dense_blocks, sous min_tokens et avec le carrelage sans raccord, le modèle utilise le backend d’attention dense du modèle. Utilisez le nœud Backend d’attention du modèle pour sélectionner cette solution de repli.",
     "display_name": "Attention clairsemée par blocs du modèle",
     "inputs": {
       "dense_blocks": {
@@ -11669,6 +11669,38 @@
       },
       "overlap": {
         "name": "chevauchement"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ImageOffset": {
+    "description": "Décale l’image avec rebouclage et la répète éventuellement dans une grille, afin de vérifier si elle se répète sans raccord.",
+    "display_name": "Décalage d’image",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "Nombre de copies assemblées côte à côte."
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "Nombre de copies assemblées de haut en bas."
+      },
+      "unit": {
+        "name": "unité",
+        "tooltip": "Décalage exprimé en pourcentage de la taille de l’image ou en pixels."
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
       }
     },
     "outputs": {
@@ -27588,6 +27620,46 @@
       },
       "shift_y": {
         "name": "décalage_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "description": "Permet au modèle de générer des images se répétant sans raccord en rebouclant l’attention autour des bords de l’image. Prend en charge Flux.1, Flux.3, Krea 2, Qwen Image et Qwen Image Edit, Qwen Image 2.1, Z-Image, Ideogram 4 et 4.6, MOSS-Image, MiniMax H3 (chaque image de la vidéo est rebouclée) et MiniMax H3 Image. Associez-le à Carrelage sans raccord (VAE).",
+    "display_name": "Carrelage sans raccord",
+    "inputs": {
+      "model": {
+        "name": "modèle"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "Permet au VAE d’encoder et de décoder avec les bords de l’image rebouclés, afin que les images en mosaïque n’aient pas de raccord.",
+    "display_name": "Carrelage sans raccord (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
       }
     },
     "outputs": {
