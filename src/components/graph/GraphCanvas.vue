@@ -95,7 +95,11 @@
           <ComfyMenuButton tooltip-side="bottom" />
         </div>
         <ProjectSwitcher :show-divider="workflowTabsPosition === 'Topbar'" />
-        <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'" />
+        <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'">
+          <template #actions>
+            <TopbarActions />
+          </template>
+        </WorkflowTabs>
       </div>
     </template>
     <template #side-toolbar>
@@ -185,6 +189,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { useStartScreenChrome } from '@/renderer/extensions/newTabStart/startScreenShell'
 import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitterOverlay.vue'
 import TopMenuSection from '@/components/TopMenuSection.vue'
+import TopbarActions from '@/components/TopbarActions.vue'
 import BottomPanel from '@/components/bottomPanel/BottomPanel.vue'
 import AppBuilder from '@/components/builder/AppBuilder.vue'
 import VueNodeSwitchPopup from '@/components/builder/VueNodeSwitchPopup.vue'

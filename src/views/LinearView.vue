@@ -13,6 +13,7 @@ import AppBuilder from '@/components/builder/AppBuilder.vue'
 import AppModeToolbar from '@/components/appMode/AppModeToolbar.vue'
 import ExtensionSlot from '@/components/common/ExtensionSlot.vue'
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
+import TopbarActions from '@/components/TopbarActions.vue'
 import WorkflowTabs from '@/platform/workflow/management/components/tabs/WorkflowTabs.vue'
 import SplitterGroup from '@comfyorg/design-system/splitter/SplitterGroup'
 import SplitterPanel from '@comfyorg/design-system/splitter/SplitterPanel'
@@ -142,7 +143,11 @@ function dragDrop(e: DragEvent) {
     <div
       class="workflow-tabs-container pointer-events-auto h-(--workflow-tabs-height) w-full border-b border-border/50 shadow-md"
     >
-      <WorkflowTabs />
+      <WorkflowTabs>
+        <template #actions>
+          <TopbarActions />
+        </template>
+      </WorkflowTabs>
     </div>
     <div class="flex min-h-0 flex-1 bg-secondary">
       <div

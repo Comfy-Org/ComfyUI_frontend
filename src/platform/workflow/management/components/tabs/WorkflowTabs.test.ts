@@ -17,13 +17,6 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import WorkflowTabs from './WorkflowTabs.vue'
 
 vi.mock(import('firebase/auth'))
-vi.mock(import('@comfyorg/telemetry'))
-
-const distribution = vi.hoisted(() => ({
-  isCloud: false,
-  isDesktop: false,
-  isNightly: false
-}))
 
 const overflowObservers = vi.hoisted<
   Array<{
@@ -31,18 +24,6 @@ const overflowObservers = vi.hoisted<
     checkOverflow: Mock<() => void>
   }>
 >(() => [])
-
-vi.mock(import('@/platform/distribution/types'), () => ({
-  get isCloud() {
-    return distribution.isCloud
-  },
-  get isDesktop() {
-    return distribution.isDesktop
-  },
-  get isNightly() {
-    return distribution.isNightly
-  }
-}))
 
 vi.mock(import('@/composables/useWorkflowStatusDismissal'), () => ({
   useWorkflowStatusDismissal: vi.fn()
@@ -66,13 +47,6 @@ vi.mock(import('@/composables/element/useOverflowObserver'), async () => {
 })
 
 vi.mock(import('@/platform/workflow/management/services/workflowService'))
-
-vi.mock(import('@/components/TopbarActions.vue'), () => ({
-  default: defineComponent({
-    name: 'TopbarActionsStub',
-    render: () => h('div', { 'data-testid': 'topbar-actions' })
-  })
-}))
 
 vi.mock(import('./WorkflowOverflowMenu.vue'), () => ({
   default: defineComponent({
@@ -128,6 +102,7 @@ function renderComponent(errorHandler?: (error: unknown) => void) {
   })
 
   const result = render(WorkflowTabs, {
+    slots: { actions: '<div data-testid="tab-strip-actions" />' },
     global: {
       config: { errorHandler },
       plugins: [i18n]
@@ -139,10 +114,6 @@ function renderComponent(errorHandler?: (error: unknown) => void) {
 
 beforeEach(() => {
   useWorkflowStore().provideChangeTracker(ChangeTracker)
-  delete window.__comfyDesktop2
-  distribution.isCloud = false
-  distribution.isDesktop = false
-  distribution.isNightly = false
   useSettingStore().$patch({
     settingValues: { 'Comfy.UI.TabBarLayout': 'Default' }
   })
@@ -305,9 +276,9 @@ describe('WorkflowTabs selection and overflow', () => {
     ).toHaveAttribute('aria-selected', 'false')
   })
 
-  it('renders the topbar actions beside the tabs', () => {
+  it('renders the actions slot beside the tabs', () => {
     renderComponent()
-    expect(screen.getByTestId('topbar-actions')).toBeInTheDocument()
+    expect(screen.getByTestId('tab-strip-actions')).toBeInTheDocument()
   })
 
   it('renders the overflow menu only while the strip overflows', async () => {
