@@ -207,4 +207,19 @@ describe('slot identity', () => {
     expect(node.inputs[0]).toBe(retained)
     expect(node.inputs.indexOf(retained)).toBe(0)
   })
+
+  it('calls an indexed accessor with the slot list as its receiver', () => {
+    const node = new LGraphNode('Node')
+    const retained = node.addInput('input', 'INT')
+    const inputs = node.inputs
+
+    Object.defineProperty(inputs, '0', {
+      configurable: true,
+      get(this: unknown) {
+        return this === inputs ? retained : undefined
+      }
+    })
+
+    expect(node.inputs[0]).toBe(retained)
+  })
 })

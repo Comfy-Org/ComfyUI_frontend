@@ -15,7 +15,7 @@ implementation. At that date, the implemented subset was held in dedicated
 Pinia stores — `widgetValueStore`, `domWidgetStore`, `layoutStore`,
 `nodeOutputStore`, `subgraphNavigationStore`, and `previewExposureStore`.
 Widget values are keyed by `WidgetId` (`graphId:nodeId:name`, see
-`src/types/widgetId.ts`); the `world/*` layer (`widgetValueIO`, `entityIds`,
+`packages/graph-model/src/widgetId.ts`); the `world/*` layer (`widgetValueIO`, `entityIds`,
 `brand`, `WidgetEntityId`) was deleted. The ECS principles below still hold —
 plain-data components, separation of data from behavior, and no god-object
 growth — realized incrementally across those stores. This amendment did not
@@ -64,6 +64,16 @@ Entity registration collision and recovery policy is defined by
 [ADR COLLISIONS](ECS-IDENTITY-0016-entity-id-collision-policy-and-recovery.md).
 Node ID reminting policy is defined by
 [ADR MINT](CRDT-MINT-0018-merge-identity-for-node-transfers.md).
+
+### Amendment (2026-11-16): runtime slot identities
+
+Slot records have independently minted runtime UUIDs, separate from positional
+slot locators. Node registration rejects a distinct slot record at an occupied
+identity without changing the incumbent. Aliasing the same raw record is
+allowed across node arrays and roots. Slot-ID conflicts refuse the new node;
+node-ID reminting is not a recovery for them. See
+[the runtime slot identity decision](ECS-SLOTS-0058-independent-runtime-slot-identity.md)
+for lifetime, serialization, and lookup tradeoffs.
 
 ## Context
 
@@ -122,7 +132,7 @@ type GraphId = string & { readonly __brand: 'GraphId' }
 ```
 
 > **Amended (PR 12617):** Widgets are keyed by a branded composite **string**,
-> `WidgetId = graphId:nodeId:name` (`src/types/widgetId.ts`). See
+> `WidgetId = graphId:nodeId:name` (`packages/graph-model/src/widgetId.ts`). See
 > [Widget identity keys on `name`](#widget-identity-keys-on-name) for why the
 > tail segment is the widget's name rather than a minted id. The numeric
 > per-kind brands above for Node/Link/Reroute/Group remain aspirational and
@@ -145,7 +155,7 @@ belongs here rather than in a thread.
   indirection layer, and `IBaseWidget.entityId`, and declared `WidgetId` the
   single canonical widget identity.
 
-Note that the deleted `WidgetEntityId` (`src/world/entityIds.ts`) was **not** a
+Note that the deleted `WidgetEntityId` (src/world/entityIds.ts) was **not** a
 synthetic id. It was `Brand<string, 'WidgetEntityId'>` over the same
 `graphId:nodeId:name` composite — the same key under a different brand, removed
 as a duplicate. What PR 12617 actually retired was the synthetic _widget-object
