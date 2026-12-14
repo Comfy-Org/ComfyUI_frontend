@@ -368,8 +368,6 @@ export function useMediaAssetActions() {
     const deletedVariants = new Set<string>()
     const invalidatedModelTags = new Set<string>()
     let deletedAssetCount = 0
-    // Caps in-flight delete requests only; gating performDelete itself would
-    // deadlock a job waiting on its dependents.
     const deleteSlots = new Semaphore(MAX_CONCURRENT_DELETES)
     async function withDeleteSlot<T>(request: () => Promise<T>): Promise<T> {
       await deleteSlots.acquire()

@@ -1823,6 +1823,50 @@ describe('useMediaAssetActions', () => {
     })
   })
 
+  async function flushMicrotasks() {
+    for (let i = 0; i < 20; i++) await Promise.resolve()
+  }
+
+  function createHeldRequests() {
+    const pending = new Map<
+      string,
+      { resolve: (value: never) => void; reject: (error: Error) => void }
+    >()
+    const started: string[] = []
+    let autoRelease = false
+    let inFlight = 0
+    let peak = 0
+    function finish(label: string, settle: () => void) {
+      inFlight--
+      pending.delete(label)
+      settle()
+    }
+    return {
+      started,
+      peak: () => peak,
+      hold<T>(label: string, result?: T): Promise<T> {
+        started.push(label)
+        inFlight++
+        peak = Math.max(peak, inFlight)
+        return new Promise<T>((resolve, reject) => {
+          pending.set(label, {
+            resolve: () => finish(label, () => resolve(result as T)),
+            reject: (error) => finish(label, () => reject(error))
+          })
+          if (autoRelease) pending.get(label)?.resolve(undefined as never)
+        })
+      },
+      release: (label: string) =>
+        pending.get(label)?.resolve(undefined as never),
+      fail: (label: string, error: Error) => pending.get(label)?.reject(error),
+      releaseAll() {
+        autoRelease = true
+        for (const request of pending.values())
+          request.resolve(undefined as never)
+      }
+    }
+  }
+
   describe('deleteAssets - concurrency cap', () => {
     const total = 12
 
@@ -1837,45 +1881,50 @@ describe('useMediaAssetActions', () => {
       mockAppGraph.value = { nodes: [] }
     })
 
-    function trackInFlight(failId?: string) {
-      let inFlight = 0
-      let peak = 0
-      mockDeleteAsset.mockImplementation(async (id) => {
-        inFlight++
-        peak = Math.max(peak, inFlight)
-        await new Promise((resolve) => setTimeout(resolve, 0))
-        inFlight--
-        if (id === failId) throw new Error('503 Service Unavailable')
-      })
-      return () => peak
-    }
-
     const assets = Array.from({ length: total }, (_, i) =>
       createMockAsset({ id: `asset-${i}`, name: `file-${i}.png` })
     )
 
-    it('never has more than the cap of delete requests in flight', async () => {
-      const peak = trackInFlight()
+    it('starts at most the cap of delete requests and refills as each one finishes', async () => {
+      const requests = createHeldRequests()
+      mockDeleteAsset.mockImplementation((id) => requests.hold(id))
 
-      await expect(useMediaAssetActions().deleteAssets(assets)).resolves.toBe(
-        true
-      )
+      const deletion = useMediaAssetActions().deleteAssets(assets)
+      await vi.waitFor(() => expect(requests.started).toHaveLength(4))
+      await flushMicrotasks()
+      expect(requests.started).toHaveLength(4)
 
-      expect(mockDeleteAsset).toHaveBeenCalledTimes(total)
-      expect(new Set(mockDeleteAsset.mock.calls.map(([id]) => id)).size).toBe(
-        total
-      )
-      expect(peak()).toBe(4)
+      requests.release('asset-0')
+      await vi.waitFor(() => expect(requests.started).toHaveLength(5))
+      await flushMicrotasks()
+      expect(requests.started).toHaveLength(5)
+
+      requests.releaseAll()
+      await expect(deletion).resolves.toBe(true)
+
+      expect(requests.started).toHaveLength(total)
+      expect(new Set(requests.started).size).toBe(total)
+      expect(requests.peak()).toBe(4)
       expect(useToast().success).toHaveBeenCalled()
     })
 
-    it('still reports a partial failure while deleting the rest', async () => {
-      const peak = trackInFlight('asset-3')
+    it('frees the permit of a failed request and still reports the failure', async () => {
+      const requests = createHeldRequests()
+      mockDeleteAsset.mockImplementation((id) => requests.hold(id))
 
-      await useMediaAssetActions().deleteAssets(assets)
+      const deletion = useMediaAssetActions().deleteAssets(assets)
+      await vi.waitFor(() => expect(requests.started).toHaveLength(4))
 
-      expect(mockDeleteAsset).toHaveBeenCalledTimes(total)
-      expect(peak()).toBeLessThanOrEqual(4)
+      requests.fail('asset-1', new Error('503 Service Unavailable'))
+      await vi.waitFor(() => expect(requests.started).toHaveLength(5))
+      await flushMicrotasks()
+      expect(requests.started).toHaveLength(5)
+
+      requests.releaseAll()
+      await deletion
+
+      expect(requests.started).toHaveLength(total)
+      expect(requests.peak()).toBeLessThanOrEqual(4)
       expect(useToast().warning).toHaveBeenCalled()
       expect(useToast().success).not.toHaveBeenCalled()
     })
@@ -1969,36 +2018,38 @@ describe('useMediaAssetActions', () => {
       vi.mocked(assetService.getAssetDetails).mockImplementation(async (id) =>
         createMockAsset({ id, name: `${id}.png`, tags: ['output'] })
       )
-      const requests: string[] = []
-      let inFlight = 0
-      let peak = 0
-      async function track<T>(label: string, result: T): Promise<T> {
-        requests.push(label)
-        inFlight++
-        peak = Math.max(peak, inFlight)
-        await new Promise((resolve) => setTimeout(resolve, 0))
-        inFlight--
-        return result
-      }
-      mockDeleteAsset.mockImplementation((id) =>
-        track(`asset:${id}`, undefined)
-      )
+      const requests = createHeldRequests()
+      mockDeleteAsset.mockImplementation((id) => requests.hold(`asset:${id}`))
       vi.mocked(api.deleteItem).mockImplementation((_type, id) =>
-        track(`job:${id}`, true)
+        requests.hold(`job:${id}`, true)
       )
 
-      await useMediaAssetActions().deleteAssets(selections)
+      const deletion = useMediaAssetActions().deleteAssets(selections)
+      await vi.waitFor(() => expect(requests.started).toHaveLength(4))
+      await flushMicrotasks()
+      expect(requests.started).toEqual(
+        jobIds.slice(0, 4).map((id) => `asset:${id}-asset`)
+      )
 
-      expect(peak).toBeLessThanOrEqual(4)
+      requests.release('asset:job-0-asset')
+      await vi.waitFor(() => expect(requests.started).toHaveLength(5))
+      await flushMicrotasks()
+      for (const id of ['job-1', 'job-2', 'job-3'])
+        expect(requests.started).not.toContain(`job:${id}`)
+
+      requests.releaseAll()
+      await deletion
+
       const expected = jobIds.flatMap((id) => [
         `asset:${id}-asset`,
         `job:${id}`
       ])
-      expect(requests).toHaveLength(expected.length)
-      expect(requests).toEqual(expect.arrayContaining(expected))
+      expect(requests.started).toHaveLength(expected.length)
+      expect(requests.started).toEqual(expect.arrayContaining(expected))
+      expect(requests.peak()).toBeLessThanOrEqual(4)
       for (const id of jobIds)
-        expect(requests.indexOf(`asset:${id}-asset`)).toBeLessThan(
-          requests.indexOf(`job:${id}`)
+        expect(requests.started.indexOf(`asset:${id}-asset`)).toBeLessThan(
+          requests.started.indexOf(`job:${id}`)
         )
     })
 
