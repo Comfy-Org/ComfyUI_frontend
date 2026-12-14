@@ -601,7 +601,7 @@ test.describe(
       }) => {
         await comfyPage.page
           .getByRole('menuitem', { name: 'Red', exact: true })
-          .click()
+          .press('Enter')
         await comfyPage.contextMenu.waitForHidden()
         const node = await comfyPage.nodeOps.getFirstNodeRef()
         if (!node) throw new Error('Workflow should have a first node')
@@ -617,7 +617,7 @@ test.describe(
       }) => {
         await comfyPage.page
           .getByRole('menuitem', { name: 'No Color', exact: true })
-          .click()
+          .press('Enter')
         await comfyPage.contextMenu.waitForHidden()
         const node = await comfyPage.nodeOps.getFirstNodeRef()
         if (!node) throw new Error('Workflow should have a first node')

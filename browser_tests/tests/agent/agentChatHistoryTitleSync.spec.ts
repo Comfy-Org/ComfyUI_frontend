@@ -13,6 +13,7 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 
 const WORKSPACE_ID = 'personal'
 const THREAD_ID = 'thread-title-sync-e2e'
@@ -101,7 +102,10 @@ test.describe(
 
       await page.addInitScript(
         ({ key, threadId }) => localStorage.setItem(key, threadId),
-        { key: StorageKeys.agentThread(WORKSPACE_ID), threadId: THREAD_ID }
+        {
+          key: StorageKeys.agentThread(agentStorageScope(WORKSPACE_ID)),
+          threadId: THREAD_ID
+        }
       )
 
       await bootAgentApp(page, agentFlagEnabled)

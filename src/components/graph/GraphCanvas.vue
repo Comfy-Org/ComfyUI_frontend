@@ -133,7 +133,7 @@ let activeStartup: symbol | undefined
 </script>
 
 <script setup lang="ts">
-import { until, useEventListener } from '@vueuse/core'
+import { until, useEventListener, whenever } from '@vueuse/core'
 import {
   computed,
   defineAsyncComponent,
@@ -225,6 +225,10 @@ import { useWorkflowPersistenceV2 as useWorkflowPersistence } from '@/platform/w
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
+import { getSlotLinkCanvasMenu } from '@/composables/graph/slotLinkMenu'
+import { setSlotMenuSource } from '@/lib/litegraph/src/canvas/slotMenuSource'
+import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
 import { arrangeForLegacyRender } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { notifyLayoutChanges } from '@/renderer/core/canvas/litegraph/notifyLayoutChanges'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
@@ -374,9 +378,11 @@ const canvasMenuEnabled = computed(() =>
   settingStore.get('Comfy.Graph.CanvasMenu')
 )
 const tooltipEnabled = computed(() => settingStore.get('Comfy.EnableTooltips'))
+const nameFieldStore = useNameFieldStore()
 const selectionToolboxEnabled = computed(
   () =>
-    settingStore.get('Comfy.Canvas.SelectionToolbox') &&
+    (settingStore.get('Comfy.Canvas.SelectionToolbox') ||
+      !!nameFieldStore.target) &&
     !canvasStore.isPickingNodes
 )
 const activeSidebarTab = computed(() => {
@@ -684,6 +690,16 @@ watch(
     await useCommandStore().execute('Comfy.RefreshNodeDefinitions')
     await useWorkflowService().reloadCurrentWorkflow()
   }
+)
+const { goToSocketLinkDestination } = useLinkDestinationNavigation()
+whenever(
+  () => canvasStore.canvas,
+  (canvas) => {
+    setSlotMenuSource(canvas, (graph, target) =>
+      getSlotLinkCanvasMenu(canvas, graph, target, goToSocketLinkDestination)
+    )
+  },
+  { immediate: true }
 )
 useEventListener(
   () => canvasStore.canvas?.canvas,

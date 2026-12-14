@@ -1,5 +1,6 @@
 import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
 import { expect } from '@playwright/test'
+import { escapeRegExp } from 'es-toolkit'
 import type { Locator, Page } from '@playwright/test'
 
 export class ContextMenu {
@@ -30,8 +31,11 @@ export class ContextMenu {
     await this.waitForHidden()
   }
 
+  /** The item named `name`, or the submenu item litegraph names `name >`. */
   menuItem(name: string): Locator {
-    return this.anyMenu.getByRole('menuitem', { name, exact: true })
+    return this.anyMenu.getByRole('menuitem', {
+      name: new RegExp(`^${escapeRegExp(name)}( >)?$`)
+    })
   }
 
   async distanceFrom(point: Point2D): Promise<number> {
