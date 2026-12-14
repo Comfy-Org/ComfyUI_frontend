@@ -81,15 +81,9 @@ test.describe(
       await expect
         .poll(() => page.evaluate(() => window.devicePixelRatio))
         .toBe(nextDpr)
-      await expect
-        .poll(async () => {
-          const box = await readCanvasBox(page)
-          return [
-            box.backingWidth - Math.round(box.layoutWidth * nextDpr),
-            box.backingHeight - Math.round(box.layoutHeight * nextDpr)
-          ]
-        })
-        .toEqual([0, 0])
+      await expect(async () => {
+        expectDevicePixelBackingStore(await readCanvasBox(page), nextDpr)
+      }).toPass({ timeout: 5_000 })
       const after = await readCanvasBox(page)
       expect(after.layoutWidth).toBeCloseTo(before.layoutWidth, 0)
       expect(after.layoutHeight).toBeCloseTo(before.layoutHeight, 0)

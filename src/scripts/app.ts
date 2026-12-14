@@ -1127,12 +1127,12 @@ export class ComfyApp implements IComfyApp {
     return isOwnedByWorkflow(current) ? this.createRootGraph() : current
   }
 
-  private canvasResize?: { canvas: HTMLCanvasElement; stop: () => void }
+  private canvasResize?: { canvas: HTMLCanvasElement; stop?: () => void }
 
   /** Stops re-measuring `canvas`, unless a later setup already replaced it. */
   disposeCanvasResize(canvas: HTMLCanvasElement) {
     if (this.canvasResize?.canvas !== canvas) return
-    this.canvasResize.stop()
+    this.canvasResize.stop?.()
     this.canvasResize = undefined
   }
 
@@ -1146,6 +1146,9 @@ export class ComfyApp implements IComfyApp {
     this.bodyBottom = document.getElementById('comfyui-body-bottom')!
     this.canvasContainer = document.getElementById('graph-canvas-container')!
 
+    this.canvasResize?.stop?.()
+    const owner = { canvas: canvasEl }
+    this.canvasResize = owner
     this.canvasElRef.value = canvasEl
 
     const defaultWorkflowReady = initDefaultWorkflow()
@@ -1153,6 +1156,8 @@ export class ComfyApp implements IComfyApp {
     await bootstrapTracer.settle('bootstrap/sync-workflows', () =>
       useWorkspaceStore().workflow.syncWorkflows()
     )
+
+    if (this.canvasResize !== owner) return
 
     this.addProcessKeyHandler()
     this.addConfigureHandler()
@@ -1214,11 +1219,10 @@ export class ComfyApp implements IComfyApp {
       }
     )
 
-    this.canvasResize?.stop()
-    this.canvasResize = {
-      canvas: canvasEl,
-      stop: useCanvasResize(this.canvasElRef, (el) => this.resizeCanvas(el))
-    }
+    if (this.canvasResize !== owner) return
+    this.canvasResize.stop = useCanvasResize(this.canvasElRef, (el) =>
+      this.resizeCanvas(el)
+    )
 
     await useSettingStore().activateExtensionSettingCallbacks()
 

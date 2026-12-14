@@ -11,6 +11,7 @@ import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
+import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
@@ -61,7 +62,10 @@ import {
   useWorkflowStore
 } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
+import {
+  getDefaultWorkflow,
+  initDefaultWorkflow
+} from '@/platform/workflow/core/services/defaultWorkflowService'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { useWorkflowValidation } from '@/platform/workflow/validation/composables/useWorkflowValidation'
 import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
@@ -10015,16 +10019,23 @@ describe('ComfyApp', () => {
 })
 
 describe('ComfyApp.disposeCanvasResize', () => {
-  it('only stops the registration owned by the given canvas', () => {
+  it('does not start the canvas after its view unmounts during workflow sync', async () => {
     const app = new ComfyApp()
-    const replacement = document.createElement('canvas')
-    const stop = vi.fn()
-    Reflect.set(app, 'canvasResize', { canvas: replacement, stop })
+    const canvas = document.createElement('canvas')
+    vi.mocked(initDefaultWorkflow).mockResolvedValueOnce(undefined)
+    const sync = vi
+      .spyOn(bootstrapTracer, 'settle')
+      .mockResolvedValueOnce(undefined)
+    const createGraph = vi.spyOn(app, 'createRootGraph')
 
-    app.disposeCanvasResize(document.createElement('canvas'))
-    expect(stop).not.toHaveBeenCalled()
+    const setup = app.setup(canvas)
+    expect(sync).toHaveBeenCalledWith(
+      'bootstrap/sync-workflows',
+      expect.any(Function)
+    )
+    app.disposeCanvasResize(canvas)
+    await setup
 
-    app.disposeCanvasResize(replacement)
-    expect(stop).toHaveBeenCalledOnce()
+    expect(createGraph).not.toHaveBeenCalled()
   })
 })

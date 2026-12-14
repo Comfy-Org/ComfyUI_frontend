@@ -523,10 +523,6 @@ describe('GraphCanvas canvas resize lifetime', () => {
     return pending
   }
 
-  async function flush() {
-    for (let i = 0; i < 10; i++) await Promise.resolve()
-  }
-
   it('stops re-measuring its canvas when the graph view unmounts', async () => {
     await mountGraphCanvas()
     const [canvas] = vi.mocked(app.setup).mock.lastCall!
@@ -544,9 +540,9 @@ describe('GraphCanvas canvas resize lifetime', () => {
     vi.mocked(app.disposeCanvasResize).mockClear()
 
     setup.finish()
-    await flush()
-
-    expect(app.disposeCanvasResize).toHaveBeenCalledWith(setup.canvas)
+    await vi.waitFor(() => {
+      expect(app.disposeCanvasResize).toHaveBeenCalledWith(setup.canvas)
+    })
   })
 
   it('stops re-measuring its canvas when setup rejects after unmount', async () => {
@@ -557,9 +553,9 @@ describe('GraphCanvas canvas resize lifetime', () => {
     vi.mocked(app.disposeCanvasResize).mockClear()
 
     setup.fail()
-    await flush()
-
-    expect(app.disposeCanvasResize).toHaveBeenCalledWith(setup.canvas)
+    await vi.waitFor(() => {
+      expect(app.disposeCanvasResize).toHaveBeenCalledWith(setup.canvas)
+    })
   })
 })
 
