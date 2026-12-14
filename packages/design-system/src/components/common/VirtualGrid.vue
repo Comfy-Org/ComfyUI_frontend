@@ -22,7 +22,6 @@ import {
   useElementSize,
   useEventListener,
   useInfiniteScroll,
-  useResizeObserver,
   useScroll,
   whenever
 } from '@vueuse/core'
@@ -64,7 +63,7 @@ const {
   maxItemWidth?: number
   onLoadMore?: () => unknown
   canLoadMore?: boolean
-  /** Index of the item kept in view until the user scrolls, re-armed when it changes; -1 for none. */
+  /** Index of the item scrolled into view on mount and whenever it names another item; -1 for none. */
   revealIndex?: number
 }>()
 
@@ -75,21 +74,6 @@ const rowTop = ref(0)
 const rowPitch = computed(() => itemHeight.value + rowGap.value)
 const container = ref<HTMLElement | null>(null)
 const grid = ref<HTMLElement | null>(null)
-
-let revealedScrollTop = 0
-let hasUserScrolled = false
-function isHoldingReveal(): boolean {
-  return revealIndex >= 0 && !hasUserScrolled
-}
-useEventListener(
-  container,
-  'scroll',
-  () => {
-    if (container.value?.scrollTop !== revealedScrollTop) hasUserScrolled = true
-  },
-  { passive: true }
-)
-
 const { width, height } = useElementSize(container)
 const { y: scrollY } = useScroll(container, {
   eventListenerOptions: { passive: true }
@@ -160,6 +144,9 @@ useInfiniteScroll(
   { canLoadMore: () => canLoadMore, distance }
 )
 
+let isMeasured = false
+let pendingReveal = revealIndex >= 0
+
 function updateItemSize(): void {
   if (container.value) {
     const firstItem = container.value.querySelector('[data-virtual-grid-item]')
@@ -177,42 +164,51 @@ function updateItemSize(): void {
       rowGap.value = pixels(style.rowGap)
       rowTop.value = pixels(style.paddingTop)
     }
-    if (isHoldingReveal()) void nextTick(revealItem)
+    isMeasured = true
+    if (pendingReveal) void nextTick(revealItem)
   }
 }
 
-function revealedItemBounds(el: HTMLElement): { top: number; height: number } {
-  const rendered = grid.value?.children[revealIndex - state.value.start]
-  if (revealIndex >= state.value.start && rendered) {
-    const offset =
-      rendered.getBoundingClientRect().top - el.getBoundingClientRect().top
-    return { top: el.scrollTop + offset, height: rendered.clientHeight }
-  }
-  return {
-    top: rowTop.value + Math.floor(revealIndex / cols.value) * rowPitch.value,
-    height: itemHeight.value
-  }
+function renderedItem(index: number): Element | undefined {
+  if (index < state.value.start) return undefined
+  return grid.value?.children[index - state.value.start]
 }
 
 function revealItem(): void {
   const el = container.value
-  if (!el || !isValidGrid.value || !isHoldingReveal()) return
-  el.scrollTop = scrollTopToShow(revealedItemBounds(el), {
+  if (!pendingReveal || !el || !isValidGrid.value) return
+  const rendered = renderedItem(revealIndex)
+  const item = rendered
+    ? {
+        top:
+          el.scrollTop +
+          rendered.getBoundingClientRect().top -
+          el.getBoundingClientRect().top,
+        height: rendered.clientHeight
+      }
+    : {
+        top:
+          rowTop.value + Math.floor(revealIndex / cols.value) * rowPitch.value,
+        height: itemHeight.value
+      }
+  el.scrollTop = scrollTopToShow(item, {
     scrollTop: el.scrollTop,
     viewHeight: el.clientHeight
   })
-  revealedScrollTop = el.scrollTop
+  if (isMeasured && rendered) pendingReveal = false
 }
 watch(state, revealItem, { flush: 'post' })
 watch(
-  () => revealIndex,
   () => {
-    hasUserScrolled = false
+    const item = items[revealIndex]
+    return item ? (item.key ?? item.id) : undefined
+  },
+  (target) => {
+    pendingReveal = target !== undefined
     revealItem()
   },
   { flush: 'post' }
 )
-useResizeObserver(grid, revealItem)
 let pointer: { clientX: number; clientY: number } | undefined
 useEventListener(
   container,
@@ -254,7 +250,7 @@ function trackGeometry(
 
 watch([cols, () => maxItemWidth], async ([nextCols], [prevCols]) => {
   const el = container.value
-  if (!el || !isValidGrid.value || isHoldingReveal()) return
+  if (!el || !isValidGrid.value || pendingReveal) return
   const anchor = anchorAt(focusPoint(el), {
     scrollTop: el.scrollTop,
     rowTop: rowTop.value,
