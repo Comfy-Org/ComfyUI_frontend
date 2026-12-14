@@ -113,10 +113,10 @@ follows. The replay workflow is in
 
 ## Development
 
+The CLI runs from source through `tsx`, so there is no build step. Type-check it with:
+
 ```bash
-cd tools/test-recorder
-pnpm build     # Compile TypeScript
-pnpm dev       # Watch mode
+pnpm --filter @comfyorg/test-recorder typecheck
 ```
 
 Run unit tests from the repo root:

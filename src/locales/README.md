@@ -2,23 +2,6 @@
 
 Our project supports multiple languages using `vue-i18n`. This allows users around the world to use the application in their preferred language.
 
-## Supported Languages
-
-- en (English)
-- zh (中文)
-- zh-TW (繁體中文)
-- ru (Русский)
-- ja (日本語)
-- ko (한국어)
-- fr (Français)
-- es (Español)
-- ar (عربي)
-- tr (Türkçe)
-- pt-BR (Português (BR))
-- fa (فارسی)
-- he (עברית)
-- it (Italiano)
-
 ## How to Add a New Language
 
 Want to add a new language to ComfyUI? See our detailed [Contributing Guide](./CONTRIBUTING.md) with step-by-step instructions and confirmed working process.
@@ -32,7 +15,7 @@ Want to add a new language to ComfyUI? See our detailed [Contributing Guide](./C
 
 ### File Structure
 
-Each language has 4 translation files in `src/locales/[language-code]/`:
+Each language has these translation files in `src/locales/[language-code]/`:
 
 - `main.json` - Main UI text
 - `commands.json` - Command descriptions

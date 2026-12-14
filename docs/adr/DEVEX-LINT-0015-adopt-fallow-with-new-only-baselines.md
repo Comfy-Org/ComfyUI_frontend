@@ -6,8 +6,6 @@ Date: 2026-06-29
 
 Proposed
 
-<!-- [Proposed | Accepted | Rejected | Deprecated | Superseded by [ADR-IDENTIFIER](IDENTIFIER-title.md)] -->
-
 ## Context
 
 We already run [knip](https://knip.dev/) in CI (the lint-format check) and in

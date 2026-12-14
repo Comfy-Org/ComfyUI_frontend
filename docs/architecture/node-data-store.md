@@ -8,7 +8,7 @@ Status: Implemented. Follow-up to the
 Design record for extracting the remaining Node-owned components into a
 dedicated store per [ADR-ECS-0008](../adr/ECS-0008-entity-component-system.md),
 eliminating the `VueNodeData` mirror and, ultimately, all of
-`src/composables/graph/useGraphNodeManager.ts`.
+`useGraphNodeManager`.
 
 ## Decision 1: One store, one plain state object per node
 
@@ -230,8 +230,8 @@ extension authors:
   node instead of mutating an existing one.
 
 `inputs` and `outputs` are reinstated as enumerable own accessors in the
-constructor (`LGraphNode.ts:1003-1011`), while `initializeWidgetsView` installs
-the equivalent `widgets` accessor (`widgetsView.ts:45-65`). They therefore
+constructor (`LGraphNode.ts`), while `initializeWidgetsView` installs
+the equivalent `widgets` accessor (`widgetsView.ts`). They therefore
 appear in `Object.keys(node)` and `{ ...node }` — unlike the eight shell-state
 fields above. `serialize()` also reads them explicitly so the wire format is
 unchanged. Assigning

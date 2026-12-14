@@ -1,6 +1,6 @@
 # Core Extensions
 
-This directory contains the core extensions that provide essential functionality to the ComfyUI frontend.
+`src/extensions/core/` contains the core extensions that provide essential functionality to the ComfyUI frontend.
 
 ## Table of Contents
 
@@ -32,87 +32,14 @@ in `index.ts` registers them from an explicit ordered list and decides which
 ones load — some are unconditional, some are gated on the build distribution,
 and the 3D stack is deferred behind a lazy loader. Two modules export a
 registration function instead of an object: `electronAdapter.ts` and
-`agentPanel.ts`. `load3dLazy.ts` registers the 3D extensions from its own list
-when the first 3D node appears. The tables below follow that grouping.
-
-### Always Loaded
-
-| Extension               | Registered name                                               | Description                                           | Category |
-| ----------------------- | ------------------------------------------------------------- | ----------------------------------------------------- | -------- |
-| clipspace.ts            | `Comfy.Clipspace`                                             | Clipspace feature for passing images between nodes    | Image    |
-| contextMenuFilter.ts    | `Comfy.ContextMenuFilter`                                     | Filter box for long context menus                     | UI       |
-| createBoundingBoxes.ts  | `Comfy.CreateBoundingBoxes`                                   | Bounding-box editor widget                            | Image    |
-| customWidgets.ts        | `Comfy.CustomWidgets`                                         | Registers the custom widget types used by core nodes  | Widgets  |
-| dynamicPrompts.ts       | `Comfy.DynamicPrompts`                                        | Wildcard/dynamic prompt expansion                     | Prompts  |
-| editAttention.ts        | `Comfy.EditAttention`                                         | Ctrl+Up/Down attention weight editing in text widgets | Text     |
-| electronAdapter.ts      | `Comfy.ElectronAdapter`                                       | Desktop (Electron) environment adaptations            | Platform |
-| groupNode.ts            | `Comfy.GroupNode`                                             | Migrates deprecated group nodes to subgraphs on load  | Graph    |
-| groupOptions.ts         | `Comfy.GroupOptions`                                          | Group context-menu options                            | Graph    |
-| imageCompare.ts         | `Comfy.ImageCompare`                                          | Side-by-side / slider image comparison widget         | Image    |
-| imageCompositor.ts      | `Comfy.ImageCompositor`                                       | Layer compositing widget                              | Image    |
-| imageCrop.ts            | `Comfy.ImageCrop`                                             | Image crop widget                                     | Image    |
-| layerEditor.ts          | `Comfy.LayerEditor`                                           | Layer editing widget                                  | Image    |
-| load3dLazy.ts           | `Comfy.Load3DLazy`                                            | Defers the THREE.js 3D stack until a 3D node is used  | 3D       |
-| maskeditor.ts           | `Comfy.MaskEditor`                                            | Mask editor for image masking operations              | Image    |
-| noteNode.ts             | `Comfy.NoteNode`                                              | Note nodes for documentation within workflows         | Graph    |
-| painter.ts              | `Comfy.Painter`                                               | Freehand painting widget                              | Image    |
-| previewAny.ts           | `Comfy.PreviewAny`                                            | Universal preview for arbitrary output types          | Preview  |
-| rerouteNode.ts          | `Comfy.RerouteNode`                                           | Native reroute nodes for cleaner workflow connections | Graph    |
-| saveImageExtraOutput.ts | `Comfy.SaveImageExtraOutput`                                  | Additional image output saving                        | Image    |
-| saveText.ts             | `Comfy.saveText`                                              | Text output saving and preview                        | Text     |
-| selectionBorder.ts      | `Comfy.SelectionBorder`                                       | Selection border rendering on canvas                  | UI       |
-| simpleTouchSupport.ts   | `Comfy.SimpleTouchSupport`                                    | Basic touch and pinch-zoom interaction support        | Input    |
-| slotDefaults.ts         | `Comfy.SlotDefaults`                                          | Default node suggestions for slot drag-release        | Nodes    |
-| uploadAudio.ts          | `Comfy.AudioWidget`, `Comfy.UploadAudio`, `Comfy.RecordAudio` | Audio playback, upload, and recording widgets         | Audio    |
-| uploadImage.ts          | `Comfy.UploadImage`                                           | Image file upload widget                              | Image    |
-| webcamCapture.ts        | `Comfy.WebcamCapture`                                         | Webcam capture widget                                 | Media    |
-| widgetInputs.ts         | `Comfy.WidgetInputs`                                          | Widget-to-input conversion and primitive wiring       | Widgets  |
-
-### Conditionally Loaded
-
-| Extension                    | Registered name             | Loads when                                                             |
-| ---------------------------- | --------------------------- | ---------------------------------------------------------------------- |
-| nodeTemplates.ts             | `Comfy.NodeTemplates`       | not a Cloud build                                                      |
-| cloudRemoteConfig.ts         | `Comfy.Cloud.RemoteConfig`  | Cloud build                                                            |
-| agentPanel.ts                | `Comfy.AgentPanel`          | Cloud build, or `VITE_AGENT_STANDALONE=true` in any other distribution |
-| cloudBadges.ts               | `Comfy.Cloud.Badges`        | Cloud build                                                            |
-| cloudSessionCookie.ts        | `Comfy.Cloud.SessionCookie` | Cloud build                                                            |
-| cloudFeedbackTopbarButton.ts | `Comfy.FeedbackButton`      | Cloud or nightly build                                                 |
-| nightlyBadges.ts             | `Comfy.Nightly.Badges`      | nightly build that is not Cloud                                        |
+`agentPanel.ts`. `load3d/load3dLazy.ts` registers the 3D extensions from its
+own list when the first 3D node appears.
 
 The Cloud block is gated on a literal `__DISTRIBUTION__ === 'cloud'` comparison
 rather than the `isCloud` constant — that literal is what lets the bundler
 dead-code-eliminate the block, and its `posthog-js` import, from OSS builds.
 `agentPanel.ts` registers through an exported `registerAgentPanelExtension()`
 rather than on import.
-
-### Lazily Loaded (3D)
-
-`load3dLazy.ts` dynamically imports the following the first time a 3D node
-appears, so THREE.js (~1.8 MB) stays out of the initial bundle:
-
-| Extension                  | Registered name(s)                                                                                         | Description                        |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| load3d.ts                  | `Comfy.Load3D`, `Comfy.Preview3D`                                                                          | 3D model loading and visualization |
-| load3dAdvanced.ts          | `Comfy.Load3DAdvanced`                                                                                     | Advanced 3D loading options        |
-| load3dPreviewExtensions.ts | `Comfy.PreviewGaussianSplat`, `Comfy.PreviewPointCloud`, `Comfy.SaveGaussianSplat`, `Comfy.SavePointCloud` | Splat and point-cloud preview/save |
-| saveMesh.ts                | `Comfy.SaveGLB`                                                                                            | 3D mesh saving                     |
-| cameraInfo.ts              | `Comfy.CreateCameraInfo`                                                                                   | Interactive camera-info widget     |
-
-### Shared Helper Modules
-
-These live alongside the extensions but register nothing themselves; they are
-imported by the extensions above:
-
-| File                      | Used by                               |
-| ------------------------- | ------------------------------------- |
-| textPreviewWidgets.ts     | `previewAny.ts`, `saveText.ts`        |
-| widgetValuePropagation.ts | `customWidgets.ts`, `widgetInputs.ts` |
-
-The `load3d/` subdirectory holds the TypeScript manager classes backing the 3D
-viewport (`SceneManager`, `CameraManager`, `ControlsManager`, `LoaderManager`,
-`AnimationManager`, the `*ModelAdapter` implementations, and others), and
-`cameraInfo/` holds the camera overlay, viewport, and drag handles.
 
 ## Extension Development
 

@@ -132,7 +132,7 @@ The alternative would have been breaking all existing extensions or staying with
 
 ### Option 1: Develop as Core Extension (Recommended)
 
-1. Copy your extension to `src/extensions/core/` (see [Core Extensions Documentation](./core.md) for existing core extensions and architecture)
+1. Copy your extension to `src/extensions/core/` (see [Core Extensions Documentation](./core.md) for the architecture)
 2. Update imports to relative paths, and call `useApp()` wherever the extension used `app`:
    ```javascript
    import { useApp } from '../../scripts/appInstance'
@@ -170,7 +170,7 @@ DEV_SERVER_COMFYUI_URL=https://stagingcloud.comfy.org/
 
 - Python nodes work normally in dev mode
 - JavaScript extensions require workarounds or production builds
-- Core extensions provide built-in functionality - see [Core Extensions Documentation](./core.md) for the complete list
+- Core extensions provide built-in functionality - see [Core Extensions Documentation](./core.md)
 - The `ComfyExtension` interface defines all available hooks for extending the frontend
 
 ## Further Reading

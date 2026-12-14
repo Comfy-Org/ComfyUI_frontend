@@ -25,8 +25,7 @@ Use this package import rather than a filesystem path into the package. Its
 published export registers the compiled component sources for Tailwind.
 
 This pulls in the fonts, the color palette, the Tailwind theme and utilities
-layers, `tw-animate-css`, the PrimeUI plugin, and the Comfy and Lucide icon
-plugins.
+layers, `tw-animate-css`, and the Comfy and Lucide icon plugins.
 
 For the palette and fonts without the Tailwind layers or icon plugins:
 

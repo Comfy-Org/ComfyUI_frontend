@@ -108,7 +108,7 @@ The documents present branded IDs as an unqualified improvement. They are an imp
 
 > **Resolved (PR 12617).** The pivot honored this concern. `WidgetValueStore`
 > keeps the self-documenting composite as its key, branded as a string
-> (`WidgetId = graphId:nodeId:name`, `src/types/widgetId.ts`), gaining cross-kind
+> (`WidgetId = graphId:nodeId:name`, `packages/graph-model/src/widgetId.ts`), gaining cross-kind
 > safety while preserving the structural meaning the synthetic integer would have
 > shed.
 
@@ -134,13 +134,9 @@ This is sound. The documents would benefit from being equally realistic about th
 
 ### Factual Corrections Required
 
-| Document              | Error                              | Correction                                            |
-| --------------------- | ---------------------------------- | ----------------------------------------------------- |
-| `entity-problems.md`  | `toJSON() (line 1033)`             | `toString() (line 1033)`                              |
-| `entity-problems.md`  | `execute() (line 1418)`            | `doExecute() (line 1411)`                             |
-| `entity-problems.md`  | `~539 method/property definitions` | ~848; methodology should be stated                    |
-| `entity-problems.md`  | `configure()` ~180 lines           | ~247 lines                                            |
-| `proto-ecs-stores.md` | `resolveDeepest()` in diagram      | moot — `PromotedWidgetViewManager` removed (PR 12617) |
+| Document              | Error                         | Correction                                            |
+| --------------------- | ----------------------------- | ----------------------------------------------------- |
+| `proto-ecs-stores.md` | `resolveDeepest()` in diagram | moot — `PromotedWidgetViewManager` removed (PR 12617) |
 
 ### Analytical Gaps
 

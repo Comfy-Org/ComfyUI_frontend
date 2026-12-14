@@ -2,12 +2,6 @@
 
 This directory contains development tools and test utilities for ComfyUI, previously maintained as a separate repository at `https://github.com/Comfy-Org/ComfyUI_devtools`.
 
-## Contents
-
-- `__init__.py` - Server endpoints for development tools (`/api/devtools/*`)
-- `dev_nodes.py` - Development and testing nodes for ComfyUI
-- `fake_model.safetensors` - Test fixture for model loading tests
-
 ## Purpose
 
 These tools provide:

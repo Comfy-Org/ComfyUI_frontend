@@ -88,7 +88,7 @@ so the destination stays readable and searchable.
 | Repository       | Helper                                             | Lint rule                                                            |
 | ---------------- | -------------------------------------------------- | -------------------------------------------------------------------- |
 | ComfyUI_frontend | `src/platform/links/productLink.ts`                | `product-links/require-utm` (`tools/eslint-plugins/productLinks.ts`) |
-| Comfy-Desktop    | `src/shared/productLink.ts`                        | `desktop/product-link-utm` (`scripts/eslint/product-link-utm.ts`)    |
+| Comfy-Desktop    | src/shared/productLink.ts                          | `desktop/product-link-utm` (scripts/eslint/product-link-utm.ts)      |
 | platform         | `utils/productLink.ts`                             | `product-links/require-utm` (`eslint-rules/productLinks.js`)         |
 | comfy-website    | not enforced yet; same-site links never carry UTMs | none                                                                 |
 
