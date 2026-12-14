@@ -309,11 +309,10 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
     () => {
       test.beforeEach(async ({ comfyPage }) => {
         await setupNodeReplacement(comfyPage, mockDeprecatedNodeReplacements)
-        await registerNodeClassWidget(
-          comfyPage,
-          ['ImageBatch', 'BatchImagesNode'],
-          'ImageBatch'
-        )
+        await registerNodeClassWidget(comfyPage, {
+          classes: ['ImageBatch', 'BatchImagesNode'],
+          outputsHiddenOn: 'ImageBatch'
+        })
         await comfyPage.workflow.loadWorkflow('nodes/deprecated_image_batch')
       })
 

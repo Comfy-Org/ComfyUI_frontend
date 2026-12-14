@@ -81,8 +81,7 @@ const NODE_CLASS_WIDGET_TEST_ID = 'node-class-widget'
 
 export async function registerNodeClassWidget(
   comfyPage: ComfyPage,
-  classes: string[],
-  outputsHiddenOn: string
+  { classes, outputsHiddenOn }: { classes: string[]; outputsHiddenOn: string }
 ): Promise<void> {
   await comfyPage.page.evaluate(
     ({ classes, outputsHiddenOn, testId }) => {
