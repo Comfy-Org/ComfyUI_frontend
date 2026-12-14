@@ -87,12 +87,16 @@ export async function bindTitleBarOverlapTab(
   getAgentSocket: () => Promise<WebSocketRoute>
 ) {
   await page.setViewportSize({ width: 1920, height: 1280 })
-  const socket = await bootSubscribedAgentTab(
+  const socket = await bootSubscribedAgentTab({
     page,
     getAgentSocket,
-    { message_id: MESSAGE_ID, thread_id: THREAD_ID, workflow_id: WORKFLOW_ID },
-    'Add a node below the one already here'
-  )
+    turn: {
+      message_id: MESSAGE_ID,
+      thread_id: THREAD_ID,
+      workflow_id: WORKFLOW_ID
+    },
+    prompt: 'Add a node below the one already here'
+  })
 
   const host = new HostDoc(
     WORKFLOW_ID,

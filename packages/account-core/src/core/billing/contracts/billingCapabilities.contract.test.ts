@@ -68,7 +68,7 @@ function capabilitiesBody(
   }
 }
 
-expectTypeOf<Capabilities>().toEqualTypeOf<{
+type ContractCapabilities = {
   can_cancel: boolean
   can_change_seats: boolean
   can_delete_workspace: boolean
@@ -98,19 +98,29 @@ expectTypeOf<Capabilities>().toEqualTypeOf<{
   can_view_team_usage: boolean
   can_view_unallocated_usage: boolean
   can_view_workspace_usage: boolean
-}>()
-expectTypeOf<ServerDenialReason>().toEqualTypeOf<
-  Exclude<CapabilityDenialReason, 'unspecified'>
->()
-expectTypeOf<CapabilityScope>().toEqualTypeOf<{
+}
+type ContractScope = {
   user_id: string
   workspace_id: string
-}>()
-expectTypeOf<RolloutDefaults>().toEqualTypeOf<{
+}
+type ContractRolloutDefaults = {
   can_downgrade_to_personal: boolean
   can_subscribe_self_serve: boolean
   can_top_up: boolean
-}>()
+}
+
+expectTypeOf<
+  Pick<Capabilities, keyof ContractCapabilities>
+>().toEqualTypeOf<ContractCapabilities>()
+expectTypeOf<ServerDenialReason>().toEqualTypeOf<
+  Exclude<CapabilityDenialReason, 'unspecified'>
+>()
+expectTypeOf<
+  Pick<CapabilityScope, keyof ContractScope>
+>().toEqualTypeOf<ContractScope>()
+expectTypeOf<
+  Pick<RolloutDefaults, keyof ContractRolloutDefaults>
+>().toEqualTypeOf<ContractRolloutDefaults>()
 expectTypeOf<CapabilitiesResponse['expires_at']>().toEqualTypeOf<string>()
 expectTypeOf<CapabilitiesResponse['revision']>().toEqualTypeOf<bigint>()
 

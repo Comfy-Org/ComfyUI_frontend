@@ -1052,6 +1052,33 @@ describe('Store-driven serialization parity', () => {
 })
 
 describe('Graph Clearing and Callbacks', () => {
+  it('reports configured and keeps its nodes when a payload cannot be copied', () => {
+    const graph = new LGraph()
+    const existing = new LGraphNode('Existing')
+    graph.add(existing)
+    const configured = vi.fn()
+    graph.events.addEventListener('configured', configured)
+    const cyclic: Record<string, unknown> = {}
+    cyclic.self = cyclic
+    const saved: ISerialisedGraph = {
+      id: createUuidv4(),
+      revision: 0,
+      last_node_id: 0,
+      last_link_id: 0,
+      nodes: [],
+      links: [],
+      groups: [],
+      config: {},
+      extra: { cyclic },
+      version: 0.4
+    }
+
+    expect(() => graph.configure(saved)).toThrow(TypeError)
+    expect({ calls: configured.mock.calls.length, nodes: graph.nodes }).toEqual(
+      { calls: 1, nodes: [existing] }
+    )
+  })
+
   test('clear() calls both node.onRemoved() and graph.onNodeRemoved()', ({
     expect
   }) => {

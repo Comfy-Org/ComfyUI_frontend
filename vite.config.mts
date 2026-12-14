@@ -25,6 +25,7 @@ import {
   devServerAgentRoutes
 } from './build/devAgentConfig.ts'
 import { comfyAPIPlugin } from './build/plugins/comfyAPIPlugin.ts'
+import { devShareSnapshots } from './build/plugins/devShareSnapshots.ts'
 import { vueDevtoolsKitStub } from './build/plugins/vueDevtoolsKitStub.ts'
 import {
   hasCompleteSentryUploadConfig,
@@ -555,6 +556,7 @@ export default defineConfig({
     tailwindcss(),
     typegpuPlugin({}),
     comfyAPIPlugin(IS_DEV),
+    devShareSnapshots(resolve(import.meta.dirname, 'dev-share-snapshots')),
     {
       name: 'emit-build-manifest',
       generateBundle() {
