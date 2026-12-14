@@ -2119,13 +2119,18 @@ describe('useMediaAssetActions', () => {
 
       const deletion = useMediaAssetActions().deleteAssets(job)
       await vi.waitFor(() => expect(reads.started).toHaveLength(4))
-      reads.fail('member-0', new Error('503 Service Unavailable'))
+      const failure = new Error('503 Service Unavailable')
+      reads.fail('member-0', failure)
       reads.releaseAll()
 
       await expect(deletion).resolves.toBe(false)
       await flushMicrotasks()
       expect(reads.started).toEqual(ids.slice(0, 4))
       expect(mockDeleteAsset).not.toHaveBeenCalled()
+      expect(mockReportError).toHaveBeenCalledWith(failure, {
+        errorType: 'failure_resolving_asset_deletion',
+        surface: 'assets'
+      })
     })
 
     it('caps in-flight requests across jobs with dependents without hanging', async () => {
