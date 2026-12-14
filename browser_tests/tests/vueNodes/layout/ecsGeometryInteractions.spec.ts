@@ -337,7 +337,7 @@ test.describe(
             initialSlotPosition.x,
             initialSlotPosition.y
           )
-          await comfyPage.contextMenu.clickLitegraphMenuItem('Rename Slot')
+          await comfyPage.contextMenu.clickMenuItemExact('Rename Slot')
           await comfyPage.nodeOps.fillLegacyWidgetDialog(renamedLabel)
         })
 
