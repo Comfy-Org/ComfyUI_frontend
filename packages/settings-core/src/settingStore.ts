@@ -330,29 +330,45 @@ export function settingStoreSetup(persistence: SettingPersistence) {
   }
 
   /**
-   * Set a setting value without waiting for the save, for callers that cannot
-   * act on its outcome (computed setters, dismiss flags). The first save on
-   * the page that fails in transit (timeout, offline) is reported as a
-   * warning; none escapes as an unhandled rejection. The value stays applied,
-   * as `set` keeps it when the save cannot be confirmed; a refused save still
-   * reverts.
-   * @param key - The key of the setting to set.
-   * @param value - The value to set.
+   * Set a setting value without awaiting the save; the first failed save on
+   * the page is reported as a warning and none escapes as a rejection.
    */
   function setInBackground<K extends keyof Settings>(
     key: K,
     value: Settings[K]
   ): void {
-    set(key, value).catch((error: unknown) => {
-      if (isSessionEnded(error) || backgroundWriteFailureReported) return
-      backgroundWriteFailureReported = true
-      reportError(error, {
-        surface: 'platform',
-        errorType: 'failure_writing_setting',
-        level: 'warning',
-        sentryMode: 'once_per_page',
-        tags: { setting: key }
-      })
+    set(key, value).then(
+      (outcome) => {
+        if (outcome.status !== 'indeterminate' || outcome.statusCode === 401)
+          return
+        reportBackgroundWriteFailure(
+          key,
+          new Error(
+            `Setting save returned ${outcome.statusCode} ${outcome.statusText}`.trimEnd()
+          ),
+          { status_code: outcome.statusCode }
+        )
+      },
+      (error: unknown) => {
+        if (isSessionEnded(error)) return
+        reportBackgroundWriteFailure(key, error)
+      }
+    )
+  }
+
+  function reportBackgroundWriteFailure(
+    key: keyof Settings,
+    error: unknown,
+    tags: Record<string, number> = {}
+  ): void {
+    if (backgroundWriteFailureReported) return
+    backgroundWriteFailureReported = true
+    reportError(error, {
+      surface: 'platform',
+      errorType: 'failure_writing_setting',
+      level: 'warning',
+      sentryMode: 'once_per_page',
+      tags: { setting: key, ...tags }
     })
   }
 

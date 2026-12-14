@@ -11,8 +11,11 @@ on:
   merge_group:
   workflow_dispatch:
 
+# main pushes get their own group so every merge is tested; other refs
+# still supersede. The ref stays in the key so a release-branch push of the
+# same commit cannot cancel main's run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'edited' && !github.event.changes.base && '-metadata' || '' }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && github.sha || (github.event.action == 'edited' && !github.event.changes.base) && 'metadata' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -256,7 +259,7 @@ jobs:
         run: pnpm exec playwright test --project=cloud --list --reporter=./tools/ci/src/cicd/plan-playwright-shards.ts
         env:
           PLAYWRIGHT_SHARD_TIMINGS_DIR: ${{ runner.temp }}/playwright-shard-timings
-          PLAYWRIGHT_SHARD_TOTAL: '4'
+          PLAYWRIGHT_SHARD_TOTAL: '6'
           PLAYWRIGHT_SHARD_PLAN_DIR: ${{ runner.temp }}/playwright-shard-plans/cloud
 
       - name: Plan chromium shards by historical duration
@@ -463,8 +466,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shardIndex: [1, 2, 3, 4]
-        shardTotal: [4]
+        shardIndex: [1, 2, 3, 4, 5, 6]
+        shardTotal: [6]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
