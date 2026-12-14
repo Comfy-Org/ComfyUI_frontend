@@ -1823,6 +1823,64 @@ describe('useMediaAssetActions', () => {
     })
   })
 
+  describe('deleteAssets - concurrency cap', () => {
+    const total = 12
+
+    beforeEach(() => {
+      mockIsCloud.value = true
+      vi.mocked(api.getServerFeature).mockReturnValue(true)
+      mockGetAssetType.mockReturnValue('input')
+      mockShowDialog.mockImplementation(
+        ({ props }: { props: { onConfirm: (confirmed: boolean) => void } }) =>
+          props.onConfirm(true)
+      )
+      mockAppGraph.value = { nodes: [] }
+    })
+
+    function trackInFlight(failId?: string) {
+      let inFlight = 0
+      let peak = 0
+      mockDeleteAsset.mockImplementation(async (id) => {
+        inFlight++
+        peak = Math.max(peak, inFlight)
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        inFlight--
+        if (id === failId) throw new Error('503 Service Unavailable')
+      })
+      return () => peak
+    }
+
+    const assets = Array.from({ length: total }, (_, i) =>
+      createMockAsset({ id: `asset-${i}`, name: `file-${i}.png` })
+    )
+
+    it('never has more than the cap of delete requests in flight', async () => {
+      const peak = trackInFlight()
+
+      await expect(useMediaAssetActions().deleteAssets(assets)).resolves.toBe(
+        true
+      )
+
+      expect(mockDeleteAsset).toHaveBeenCalledTimes(total)
+      expect(new Set(mockDeleteAsset.mock.calls.map(([id]) => id)).size).toBe(
+        total
+      )
+      expect(peak()).toBe(4)
+      expect(useToast().success).toHaveBeenCalled()
+    })
+
+    it('still reports a partial failure while deleting the rest', async () => {
+      const peak = trackInFlight('asset-3')
+
+      await useMediaAssetActions().deleteAssets(assets)
+
+      expect(mockDeleteAsset).toHaveBeenCalledTimes(total)
+      expect(peak()).toBeLessThanOrEqual(4)
+      expect(useToast().warning).toHaveBeenCalled()
+      expect(useToast().success).not.toHaveBeenCalled()
+    })
+  })
+
   describe('deleteAssets - job-backed App history', () => {
     const record = createMockAsset({
       id: 'real-asset-record',

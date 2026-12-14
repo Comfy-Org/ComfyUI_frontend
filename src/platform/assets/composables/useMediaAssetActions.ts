@@ -1,3 +1,4 @@
+import { Semaphore } from 'es-toolkit'
 import { inject } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useI18n } from 'vue-i18n'
@@ -44,6 +45,7 @@ import type { AssetFileDownload } from '@/platform/assets/types/assetDownload'
 import { useAssetZipExport } from './useAssetZipExport'
 
 const EXCLUDED_TAGS = new Set(['models', 'input', 'output'])
+const MAX_CONCURRENT_DELETES = 4
 
 type AssetDeleteOutcome = 'cancelled' | 'success' | 'warning' | 'error'
 
@@ -366,8 +368,19 @@ export function useMediaAssetActions() {
     const deletedVariants = new Set<string>()
     const invalidatedModelTags = new Set<string>()
     let deletedAssetCount = 0
+    // Caps in-flight delete requests only; gating performDelete itself would
+    // deadlock a job waiting on its dependents.
+    const deleteSlots = new Semaphore(MAX_CONCURRENT_DELETES)
+    async function withDeleteSlot<T>(request: () => Promise<T>): Promise<T> {
+      await deleteSlots.acquire()
+      try {
+        return await request()
+      } finally {
+        deleteSlots.release()
+      }
+    }
     async function deleteAsset(operation: AssetDeletion) {
-      await assetService.deleteAsset(operation.id)
+      await withDeleteSlot(() => assetService.deleteAsset(operation.id))
       deletedAssetCount++
       for (const variant of operation.variants) deletedVariants.add(variant)
       for (const tag of operation.tags ?? []) {
@@ -378,7 +391,9 @@ export function useMediaAssetActions() {
     }
     let deletedJobCount = 0
     async function deleteJob(operation: JobDeletion) {
-      const deleted = await api.deleteItem('history', operation.id)
+      const deleted = await withDeleteSlot(() =>
+        api.deleteItem('history', operation.id)
+      )
       if (deleted) deletedJobCount++
       return deleted
     }
