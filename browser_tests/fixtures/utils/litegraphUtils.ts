@@ -470,7 +470,7 @@ export class NodeReference {
     await handle.dispose()
     return this.comfyPage.page
       .locator(`[data-widget-id="${widgetId}"]`)
-      .getByLabel('Video player')
+      .locator('video')
   }
   /** Source of the node's first preview image once decoded, otherwise null. */
   async getDecodedPreviewImageSrc(): Promise<string | null> {
