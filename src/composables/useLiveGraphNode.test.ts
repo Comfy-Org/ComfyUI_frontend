@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope } from 'vue'
 
 import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
@@ -17,17 +17,23 @@ function configureRootGraph() {
   app.rootGraph.events.dispatch('configured')
 }
 
+function scopedLiveNode(resolve: () => LGraphNode | undefined) {
+  const scope = effectScope()
+  onTestFinished(() => scope.stop())
+  return scope.run(() => useLiveGraphNode(resolve))
+}
+
 describe(useLiveGraphNode, () => {
   it('resolves the node immediately', () => {
     const node = createMockLGraphNode({ id: 1 })
-    const live = effectScope().run(() => useLiveGraphNode(() => node))
+    const live = scopedLiveNode(() => node)
 
     expect(live?.value).toBe(node)
   })
 
   it('resolves again after the root graph is configured', () => {
     let current: LGraphNode | undefined = createMockLGraphNode({ id: 1 })
-    const live = effectScope().run(() => useLiveGraphNode(() => current))
+    const live = scopedLiveNode(() => current)
 
     const replacement = createMockLGraphNode({ id: 1 })
     current = replacement
@@ -43,7 +49,7 @@ describe(useLiveGraphNode, () => {
     const graph = app.rootGraph
     const original = createMockLGraphNode({ id: 1, graph })
     let current: LGraphNode = original
-    const live = effectScope().run(() => useLiveGraphNode(() => current))
+    const live = scopedLiveNode(() => current)
 
     const replacement = createMockLGraphNode({ id: 1, graph })
     current = replacement
@@ -62,7 +68,7 @@ describe(useLiveGraphNode, () => {
   it('follows a replacement of the node it found when the root graph was configured', () => {
     const graph = app.rootGraph
     let current: LGraphNode | undefined
-    const live = effectScope().run(() => useLiveGraphNode(() => current))
+    const live = scopedLiveNode(() => current)
 
     current = createMockLGraphNode({ id: 1, graph })
     configureRootGraph()
