@@ -16,7 +16,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: pr-static-preview-report-${{ github.event.sha }}
+  group: pr-static-preview-report-${{ github.event.context == 'preview/static' && format('{0}-{1}', github.event.sha, github.event.target_url) || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -63,7 +63,7 @@ jobs:
             skip "the status names no full commit SHA"
           fi
 
-          numbers=$(gh api "repos/${REPOSITORY}/commits/${SHA}/pulls" \
+          numbers=$(gh api --paginate "repos/${REPOSITORY}/commits/${SHA}/pulls" \
             | jq -r --arg sha "$SHA" --arg repo "$REPOSITORY" \
               '.[] | select(.state == "open" and .head.sha == $sha and .head.repo.full_name == $repo) | .number')
 
@@ -76,7 +76,7 @@ jobs:
                 echo ""
                 echo "Preview: ${url} @ \`${SHA:0:7}\`"
                 echo ""
-                echo "<sub>A static cloud build of this commit against shared testcloud, behind Cloudflare Access. Removed when the PR closes or merges.</sub>"
+                echo "<sub>A static cloud build of this commit against shared testcloud, behind Cloudflare Access. Deleted after the PR closes or merges, at the latest by the cloud reconcile scan every 6 hours; this link then stops working.</sub>"
               } > "$REPORT_FILE"
               {
                 echo "skip=false"

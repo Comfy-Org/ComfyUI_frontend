@@ -7,7 +7,10 @@
 #   `preview-cpu` and `preview-gpu` labels, on close or when the label goes.
 # - frontend-static-preview-cleanup: the static preview prefix
 #   versions/preview-<PR>-*/ in the test bucket, on close or merge of any
-#   same-repo PR. The cloud reconcile cron removes whatever this misses.
+#   same-repo PR not opened or closed by Dependabot (Dependabot PRs get no
+#   static preview, and its runs get no repo secrets). The cloud reconcile
+#   cron removes whatever this misses, including PRs closed by GITHUB_TOKEN
+#   workflows, which emit no `closed` event.
 #
 # The PR number is the only payload field. It is checked to be a positive
 # integer and the JSON is built with jq, never by interpolating into a string.
@@ -58,7 +61,9 @@ jobs:
     if: >
       github.repository == 'Comfy-Org/ComfyUI_frontend' &&
       github.event.action == 'closed' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      github.event.sender.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions: {}
     steps:

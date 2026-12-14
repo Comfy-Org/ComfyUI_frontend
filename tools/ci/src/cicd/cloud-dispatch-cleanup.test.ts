@@ -7,6 +7,8 @@ import { describe, expect, it, onTestFinished } from 'vitest'
 import { parse } from 'yaml'
 import { z } from 'zod'
 
+import { evaluateExpression } from './github-expression'
+
 const step = z.object({
   id: z.string().optional(),
   run: z.string().optional(),
@@ -14,7 +16,10 @@ const step = z.object({
 })
 const workflow = z
   .object({
-    jobs: z.record(z.string(), z.object({ steps: z.array(step) }))
+    jobs: z.record(
+      z.string(),
+      z.object({ if: z.string(), steps: z.array(step) })
+    )
   })
   .parse(
     parse(readFileSync('.github/workflows/cloud-dispatch-cleanup.yaml', 'utf8'))
@@ -71,4 +76,116 @@ describe('cloud cleanup dispatch', () => {
       }
     )
   })
+})
+
+const REPOSITORY = 'Comfy-Org/ComfyUI_frontend'
+
+type CloseEvent = {
+  action?: string
+  labels?: string[]
+  removedLabel?: string
+  headRepo?: string | null
+  author?: string
+  sender?: string
+}
+
+function runsFor(
+  job: string,
+  {
+    action = 'closed',
+    labels = [],
+    removedLabel,
+    headRepo = REPOSITORY,
+    author = 'contributor',
+    sender = 'contributor'
+  }: CloseEvent
+) {
+  return evaluateExpression(workflow.jobs[job].if, {
+    github: {
+      repository: REPOSITORY,
+      event: {
+        action,
+        label: removedLabel === undefined ? undefined : { name: removedLabel },
+        sender: { login: sender },
+        pull_request: {
+          user: { login: author },
+          labels: labels.map((name) => ({ name })),
+          head: {
+            repo:
+              headRepo === null
+                ? null
+                : { full_name: headRepo, fork: headRepo !== REPOSITORY }
+          }
+        }
+      }
+    }
+  })
+}
+
+describe('static preview teardown eligibility', () => {
+  it.for<CloseEvent & { case: string; dispatches: boolean }>([
+    { case: 'an unlabeled same-repo PR closes', dispatches: true },
+    {
+      case: 'a labeled same-repo PR closes',
+      labels: ['preview'],
+      dispatches: true
+    },
+    {
+      case: 'a preview label is removed',
+      action: 'unlabeled',
+      labels: [],
+      removedLabel: 'preview',
+      dispatches: false
+    },
+    {
+      case: 'a fork PR closes',
+      headRepo: 'someone/ComfyUI_frontend',
+      dispatches: false
+    },
+    {
+      case: 'a PR whose fork was deleted closes',
+      headRepo: null,
+      dispatches: false
+    },
+    {
+      case: 'a Dependabot PR closes',
+      author: 'dependabot[bot]',
+      dispatches: false
+    },
+    {
+      case: 'Dependabot closes a PR it superseded',
+      sender: 'dependabot[bot]',
+      dispatches: false
+    }
+  ])('$case: dispatches $dispatches', ({ case: _, dispatches, ...event }) => {
+    expect(runsFor('static-preview', event)).toBe(dispatches)
+  })
+
+  it.for<CloseEvent & { case: string; dispatches: boolean }>([
+    { case: 'an unlabeled PR closes', dispatches: false },
+    { case: 'a labeled PR closes', labels: ['preview-gpu'], dispatches: true },
+    {
+      case: 'a preview label is removed',
+      action: 'unlabeled',
+      removedLabel: 'preview-cpu',
+      dispatches: true
+    },
+    {
+      case: 'another label is removed',
+      action: 'unlabeled',
+      removedLabel: 'bug',
+      dispatches: false
+    },
+    {
+      case: 'a labeled fork PR closes',
+      labels: ['preview'],
+      headRepo: 'someone/ComfyUI_frontend',
+      dispatches: false
+    }
+  ])(
+    'environment teardown when $case: dispatches $dispatches',
+    ({ case: _, dispatches, ...event }) => {
+      expect(runsFor('dispatch', event)).toBe(dispatches)
+    }
+  )
 })

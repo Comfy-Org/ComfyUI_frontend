@@ -7,8 +7,11 @@ import { describe, expect, it, onTestFinished } from 'vitest'
 import { parse } from 'yaml'
 import { z } from 'zod'
 
+import { renderTemplate } from './github-expression'
+
 const workflow = z
   .object({
+    concurrency: z.object({ group: z.string() }),
     jobs: z.object({
       comment: z.object({
         steps: z.array(
@@ -62,10 +65,12 @@ function resolve({
   onTestFinished(() => rmSync(directory, { recursive: true, force: true }))
   const output = join(directory, 'output')
   const report = join(directory, 'report.md')
+  const ghArgs = join(directory, 'gh-args')
   writeFileSync(output, '')
+  writeFileSync(ghArgs, '')
   writeFileSync(
     join(directory, 'gh'),
-    '#!/bin/sh\nprintf "%s" "$FAKE_PULLS"\n',
+    '#!/bin/sh\nprintf "%s" "$*" > "$GH_ARGS"\nprintf "%s" "$FAKE_PULLS"\n',
     { mode: 0o755 }
   )
   const result = spawnSync('bash', ['--noprofile', '--norc', '-c', script], {
@@ -80,6 +85,7 @@ function resolve({
       EXPECTED_SENDER: expectedSender,
       PREVIEW_DOMAIN: domain,
       REPORT_FILE: report,
+      GH_ARGS: ghArgs,
       FAKE_PULLS: JSON.stringify(
         pulls.map((pull) => ({
           number: pull.number,
@@ -99,7 +105,12 @@ function resolve({
       .filter(Boolean)
       .map((line) => line.split(/=(.*)/s).slice(0, 2))
   )
-  return { status: result.status, outputs, report }
+  return {
+    status: result.status,
+    outputs,
+    report,
+    ghArgs: readFileSync(ghArgs, 'utf8')
+  }
 }
 
 describe('static preview report', () => {
@@ -117,6 +128,12 @@ describe('static preview report', () => {
     })
     expect(readFileSync(result.report, 'utf8')).toContain(
       'Preview: https://pr-42.previews.example.dev @ `abcdef1`'
+    )
+  })
+
+  it('reads every page of the PRs that contain the commit', () => {
+    expect(resolve().ghArgs).toBe(
+      `api --paginate repos/${REPOSITORY}/commits/${SHA}/pulls`
     )
   })
 
@@ -167,5 +184,37 @@ describe('static preview report', () => {
 
     expect(result.status).toBe(1)
     expect(result.outputs).toEqual({})
+  })
+})
+
+describe('static preview report concurrency', () => {
+  const groupFor = (event: { context: string; target_url?: string }) =>
+    renderTemplate(workflow.concurrency.group, {
+      github: { run_id: 'run-1', event: { sha: SHA, ...event } }
+    })
+  const preview = (targetUrl: string) => ({
+    context: 'preview/static',
+    target_url: targetUrl
+  })
+
+  it('lets a newer status for the same preview replace an older one', () => {
+    expect(groupFor(preview('https://pr-42.previews.example.dev'))).toBe(
+      groupFor(preview('https://pr-42.previews.example.dev'))
+    )
+  })
+
+  it('keeps reports for two PRs at one commit apart', () => {
+    expect(groupFor(preview('https://pr-42.previews.example.dev'))).not.toBe(
+      groupFor(preview('https://pr-43.previews.example.dev'))
+    )
+  })
+
+  it('never lets another status at the commit cancel a preview report', () => {
+    expect(groupFor({ context: 'codecov/patch' })).not.toBe(
+      groupFor(preview('https://pr-42.previews.example.dev'))
+    )
+    expect(groupFor({ context: 'codecov/patch' })).toBe(
+      'pr-static-preview-report-run-1'
+    )
   })
 })
