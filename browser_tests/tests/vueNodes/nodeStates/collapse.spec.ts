@@ -72,8 +72,9 @@ test.describe('Vue Node Collapse', { tag: '@vue-nodes' }, () => {
   }) => {
     const vueNode = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
     const nodeId = await vueNode.root.getAttribute('data-node-id')
-    const selectOtherNode = () =>
-      comfyPage.page.getByText('Load Checkpoint').click()
+    async function selectOtherNode() {
+      await comfyPage.page.getByText('Load Checkpoint').click()
+    }
 
     await selectOtherNode()
     await vueNode.collapseButton.click({ position: { x: 15, y: 15 } })
