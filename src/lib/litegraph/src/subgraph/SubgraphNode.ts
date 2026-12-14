@@ -1119,9 +1119,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       widget,
       subgraphNode: this
     })
-    for (const input of this.inputs) {
-      if (input._widget === widget) this._bindPromotedWidget(input, undefined)
-    }
   }
 
   override onRemoved(): void {

@@ -2080,7 +2080,7 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     )
   })
 
-  it('releases a promoted widget that is unbound outside the promotion helpers', async () => {
+  it('releases a directly unbound promoted widget on the next widgets read', async () => {
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'text', type: 'STRING' }]
     })
@@ -2098,21 +2098,5 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     await collectGarbage()
 
     expect(released.deref()).toBeUndefined()
-  })
-
-  it('unbinds a promoted widget removed through removeWidget', () => {
-    const subgraph = createTestSubgraph({
-      inputs: [{ name: 'text', type: 'STRING' }]
-    })
-    const textNode = makeTextareaInteriorNode('TextNode')
-    subgraph.add(textNode)
-
-    const hostNode = createSettledDomHostSubgraphNode(subgraph)
-    subgraph.inputNode.slots[0].connect(textNode.inputs[0], textNode)
-    const widget = hostNode.inputs[0]._widget!
-
-    hostNode.removeWidget(widget)
-
-    expect(hostNode.inputs[0]._widget).not.toBe(widget)
   })
 })
