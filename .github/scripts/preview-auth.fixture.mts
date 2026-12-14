@@ -8,9 +8,13 @@ process.env.PR_NUMBER = '123'
 process.env.HEAD_SHA = 'a'.repeat(40)
 const { run } = await import('./preview-auth.mts')
 const identity = { email: 'preview@example.invalid', password: 'fixture' }
-const guest = `
+const legacyLogin = `
+  <h1>Log in to your account</h1>
+  <button onclick="document.querySelector('form').hidden=false">Use email instead</button>`
+const login = `
   <h1 data-testid="cloud-login-title">Welcome back</h1>
-  <button data-testid="cloud-login-email" onclick="document.querySelector('form').hidden=false">Continue with email</button>
+  <button data-testid="cloud-login-email" onclick="document.querySelector('form').hidden=false">Continue with email</button>`
+const form = `
   <form hidden onsubmit="
     event.preventDefault();
     if (this.elements.email.value !== '${identity.email}' || this.elements.password.value !== '${identity.password}') return;
@@ -42,7 +46,8 @@ const server = createServer((req, res) => {
       'Content-Type': 'text/html',
       'x-frontend-version': process.env.HEAD_SHA
     })
-    res.end(status === 'authenticated' ? member : guest)
+    const prompt = req.url === '/legacy' ? legacyLogin : login
+    res.end(status === 'authenticated' ? member : prompt + form)
     return
   }
   session(req.method, status, res)
@@ -81,14 +86,18 @@ try {
   const origin = 'http://localhost:' + address.port
   const browser = await chromium.launch()
   try {
-    await run(browser, { origin, cloud: origin, path: '/' }, identity)
-    assert.deepEqual(events, [
-      'no_session',
-      'create',
-      'authenticated',
-      'logout',
-      'session_revoked'
-    ])
+    for (const path of ['/legacy', '/']) {
+      revoked = false
+      events.length = 0
+      await run(browser, { origin, cloud: origin, path }, identity)
+      assert.deepEqual(events, [
+        'no_session',
+        'create',
+        'authenticated',
+        'logout',
+        'session_revoked'
+      ])
+    }
   } finally {
     await browser.close()
   }

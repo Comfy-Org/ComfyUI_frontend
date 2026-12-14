@@ -255,12 +255,24 @@ async function matches(response: APIResponse) {
   )
 }
 async function guest(page: Page) {
-  await expect(page.getByTestId('cloud-login-title')).toBeVisible({
+  await expect(
+    page
+      .getByTestId('cloud-login-title')
+      .or(
+        page.getByRole('heading', {
+          name: 'Log in to your account',
+          exact: true
+        })
+      )
+  ).toBeVisible({
     timeout: 60000
   })
 }
 async function form(page: Page) {
-  await page.getByTestId('cloud-login-email').click()
+  await page
+    .getByTestId('cloud-login-email')
+    .or(page.getByRole('button', { name: 'Use email instead', exact: true }))
+    .click()
 }
 async function submit(page: Page, identity: Identity) {
   const login = page
