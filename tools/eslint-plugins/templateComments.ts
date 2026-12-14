@@ -27,6 +27,7 @@ const TEMPLATE_INSTRUCTIONS: readonly (readonly [string, RegExp])[] = [
 ]
 
 function templateInstruction(comment: TemplateComment): string | null {
+  if (comment.type !== 'HTMLComment') return null
   const text = comment.value.trim()
   const match = TEMPLATE_INSTRUCTIONS.find(([, pattern]) => pattern.test(text))
   return match ? match[0] : null

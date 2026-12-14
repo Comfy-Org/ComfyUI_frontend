@@ -44,6 +44,10 @@ const d = /* @__PURE__ */ make()
 export const e = 1
 /** @deprecated */
 export const f = 1
+/** @deprecated Use {@link f} instead. */
+export const f2 = 1
+const f3 = import(/* webpackChunkName: "some chunk" */ './chunk')
+/* eslint no-restricted-syntax: ["error", "CallExpression[callee.name='eval']"] */
 // @vitest-environment-options {"settings":{"disableIframePageLoading":false}}
 switch (f) {
   case 1:
@@ -82,6 +86,11 @@ function parse(argv) {}
  * @returns {T}
  */
 function identity(value) {}
+/**
+ * @callback Visitor
+ * @param {string} [name='guest']
+ * @returns {void}
+ */
 `
     },
     {
@@ -95,6 +104,10 @@ export class Group {
   /** @deprecated Use {@link recomputeInsideNodes}. */
   recompute() {}
 }
+const holder = { size: 1 }
+/** Size shared by every group. */
+const { size } = holder
+export { size }
 `
     },
     {
@@ -132,11 +145,17 @@ console.log(1)
 // @ts-expect-error the fixture is deliberately malformed
 const a: string = 1
 /* c8 ignore start — requires a live GPU device */
+/**
+ * Combo input spec.
+ * @deprecated Use the V2 spec.
+ */
+const legacy = 1
 /** @vitest-environment happy-dom
  * because the canvas needs a DOM */
 /* eslint no-console: "off" -- logging util */
 `,
       errors: [
+        { messageId: 'instructionWithProse' },
         { messageId: 'instructionWithProse' },
         { messageId: 'instructionWithProse' },
         { messageId: 'instructionWithProse' },
@@ -215,12 +234,14 @@ export class Group {
 }
 /* a block note */
 export const c = 1
+export const d = Number(/** Seed before rounding. */ 1.5)
 `,
       errors: [
         { messageId: 'jsdoc' },
         { messageId: 'jsdoc' },
         { messageId: 'line' },
-        { messageId: 'block' }
+        { messageId: 'block' },
+        { messageId: 'jsdoc' }
       ]
     },
     {
@@ -244,10 +265,7 @@ export const bounding = [0, 0, 0, 0]
 /** @deprecated Use {@link bounding}. */
 export const box = bounding
 `,
-      errors: [
-        { messageId: 'exportedJsdoc' },
-        { messageId: 'instructionWithProse' }
-      ]
+      errors: [{ messageId: 'exportedJsdoc' }]
     },
     {
       name: 'JSDoc type annotations are documentation in a TypeScript file',
