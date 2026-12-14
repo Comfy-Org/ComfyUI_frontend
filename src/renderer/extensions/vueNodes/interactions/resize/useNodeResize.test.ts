@@ -531,14 +531,20 @@ describe('useNodeResize', () => {
       expect(onClick).not.toHaveBeenCalled()
     })
 
-    it('does not click when released past the click drift without a move in between', () => {
+    it('resizes once and ends, rather than clicks, when released past the click drift without a move', () => {
       const { pressResize } = useNodeResize(callback)
       const onClick = vi.fn()
       pressAt(pressResize, onClick)
 
-      pointer('pointerup', { clientX: 600 })
+      pointer('pointerup', { clientX: 450, clientY: 470 })
+      pointer('pointermove', { clientX: 300, clientY: 300 })
 
       expect(onClick).not.toHaveBeenCalled()
+      expect(callback).toHaveBeenCalledWith(
+        { size: { width: 350, height: 430 }, position: { x: 50, y: 170 } },
+        nodeElement
+      )
+      expect(callback).toHaveBeenCalledOnce()
     })
 
     it('ignores other pointers while the press is held', () => {

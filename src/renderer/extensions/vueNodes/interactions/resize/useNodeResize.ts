@@ -221,9 +221,10 @@ export function useNodeResize(
       gesture = state
       if (state.phase === 'pressed') return
       endPress()
-      if (state.phase === 'dragging')
+      if (effects.includes('startDrag'))
         beginResize(event, corner, origin, handle)(pointerEvent)
-      else if (effects.includes('click')) onClick()
+      if (effects.includes('endDrag')) endActiveResize?.()
+      if (effects.includes('click')) onClick()
     }
 
     function endPress() {
