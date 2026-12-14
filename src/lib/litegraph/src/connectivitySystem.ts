@@ -274,7 +274,12 @@ export function connectSlots(
 
   if (options?.beforeCommit) {
     options.beforeCommit()
+    // The callback may have removed either endpoint or changed a slot's type
+    // in place, so re-check the live facts the earlier validation relied on.
     if (
+      outputNode.graph !== graph ||
+      inputNode.graph !== graph ||
+      !LiteGraph.isValidConnection(output.type, input.type) ||
       outputNode.outputs[outputIndex] !== output ||
       inputNode.inputs[inputIndex] !== input
     ) {

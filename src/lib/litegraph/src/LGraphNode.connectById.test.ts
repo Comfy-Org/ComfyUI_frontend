@@ -100,7 +100,7 @@ describe('LGraphNode.connect by target node id', () => {
       const a = createTestNode(graph, [LiteGraph.ACTION], [], 'A')
       const b = createTestNode(graph, [LiteGraph.ACTION], [], 'B')
       const clip = createTestNode(graph, ['CLIP'], [], 'Clip')
-      return { source, a, b, clip }
+      return { graph, source, a, b, clip }
     }
 
     it('keeps the existing link when the replacement type is refused', () => {
@@ -172,6 +172,63 @@ describe('LGraphNode.connect by target node id', () => {
       expect(kept.links ?? []).toEqual([])
       expect(b.getInputLink(0)).toBeFalsy()
       expect(graph.links.size).toBe(0)
+    })
+
+    it.for([
+      {
+        name: 'changes the proposed input to an incompatible type',
+        mutate: ({ b }: ReturnType<typeof eventSetup>) => {
+          b.inputs[0].type = 'CLIP'
+        }
+      },
+      {
+        name: 'removes the source from the graph',
+        mutate: ({ graph, source }: ReturnType<typeof eventSetup>) => {
+          graph.remove(source)
+        }
+      },
+      {
+        name: 'removes the proposed target from the graph',
+        mutate: ({ graph, b }: ReturnType<typeof eventSetup>) => {
+          graph.remove(b)
+        }
+      }
+    ])(
+      'refuses the replacement when the disconnect callback $name',
+      ({ mutate }) => {
+        const setup = eventSetup()
+        const { graph, source, a, b } = setup
+        assert.exists(source.connect(0, a, 0))
+        const disconnects: number[] = []
+        a.onConnectionsChange = (type, index, connected) => {
+          if (type !== NodeSlotType.INPUT || connected) return
+          disconnects.push(index)
+          mutate(setup)
+        }
+
+        expect(source.connect(0, b.id, 0)).toBeNull()
+
+        expect(disconnects).toEqual([0])
+        expect(a.getInputLink(0)).toBeFalsy()
+        expect(source.outputs[0].links ?? []).toEqual([])
+        expect(graph.links.size).toBe(0)
+        if (b.graph) expect(b.getInputLink(0)).toBeFalsy()
+      }
+    )
+
+    it('notifies the replaced target when a valid replacement commits', () => {
+      const { source, a, b } = eventSetup()
+      assert.exists(source.connect(0, a, 0))
+      const disconnects: number[] = []
+      a.onConnectionsChange = (type, index, connected) => {
+        if (type === NodeSlotType.INPUT && !connected) disconnects.push(index)
+      }
+
+      const replacement = source.connect(0, b.id, 0)
+
+      assert.exists(replacement)
+      expect(disconnects).toEqual([0])
+      expect(b.getInputLink(0)).toBe(replacement)
     })
 
     it('still replaces the link when the replacement is valid', () => {
