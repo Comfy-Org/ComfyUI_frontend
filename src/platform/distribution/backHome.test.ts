@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { backHomeAction } from './backHome'
@@ -68,7 +69,9 @@ describe('backHomeAction', () => {
   it('opens the Comfy Workspace from Cloud in a new tab', () => {
     runtime.isCloud = true
     const { tab, replace } = workspaceTab(() => 'about:blank')
-    const open = vi.spyOn(window, 'open').mockReturnValue(tab as never)
+    const open = vi
+      .spyOn(window, 'open')
+      .mockReturnValue(fromPartial<Window>(tab))
     const assign = vi.spyOn(window.location, 'assign')
 
     backHomeAction()?.()
@@ -88,7 +91,7 @@ describe('backHomeAction', () => {
     const { tab, replace } = workspaceTab(() => {
       throw new DOMException('cross-origin', 'SecurityError')
     })
-    vi.spyOn(window, 'open').mockReturnValue(tab as never)
+    vi.spyOn(window, 'open').mockReturnValue(fromPartial<Window>(tab))
 
     backHomeAction()?.()
 
