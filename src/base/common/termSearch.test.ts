@@ -53,6 +53,13 @@ describe('createTermMatcher', () => {
     { query: 'lod', fields: ['Load VAE'], matches: false },
     { query: 'upscale', fields: ['Scale Image'], matches: false },
     { query: 'image', fields: ['Mage Tool'], matches: false },
+    { query: 'chekpo', fields: ['Checkpoint Loader'], matches: true },
+    { query: 'sampel', fields: ['Sampler Custom'], matches: true },
+    { query: 'model', fields: ['Link Render Mode'], matches: false },
+    { query: 'model', fields: ['Modern Node Design'], matches: false },
+    { query: 'sampler', fields: ['Sample Images'], matches: false },
+    { query: 'image', fields: ['Imagine'], matches: false },
+    { query: 'latent', fields: ['Latency'], matches: false },
     { query: 'wan22', fields: ['wan21_t2v.safetensors'], matches: false }
   ])(
     '"$query" against $fields matches: $matches',

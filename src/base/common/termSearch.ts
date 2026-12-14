@@ -63,7 +63,11 @@ function editDistanceToPrefix(
     beforePrevious = previous
     previous = current
   }
-  return Math.min(...previous)
+  const lastLetter = term[term.length - 1]
+  return Math.min(
+    limit + 1,
+    ...previous.filter((_, j) => j > 0 && word[j - 1] === lastLetter)
+  )
 }
 
 function matchTerm(
