@@ -507,7 +507,7 @@ test.describe(
       )
       await comfyPage.settings.setSetting('Comfy.Node.Opacity', 0.5)
 
-      await comfyPage.page.mouse.move(-1, -1)
+      await comfyPage.canvasOps.moveMouseToEmptyArea()
       await comfyPage.nextFrame()
       await region.expectScreenshot('node-opacity-0.5.png')
 

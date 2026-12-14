@@ -187,15 +187,20 @@ describe('SideToolbar', () => {
       .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
       .mockImplementation(() => containerHeight)
     onTestFinished(() => clientHeight.mockRestore())
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
     const { rerender } = renderToolbar({ hideMenuButton: true })
     const toolbar = screen.getByTestId('side-toolbar')
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await vi.runAllTimersAsync()
     expect(toolbar).not.toHaveClass('overflowing-sidebar')
 
     containerHeight = 0
     await rerender({ hideMenuButton: false })
+    await vi.runAllTimersAsync()
 
-    await waitFor(() => expect(toolbar).toHaveClass('overflowing-sidebar'))
+    expect(toolbar).toHaveClass('overflowing-sidebar')
   })
 
   describe('profile button', () => {
