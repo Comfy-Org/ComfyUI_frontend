@@ -19,6 +19,7 @@ import {
   widgetValue
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { app } from '@/scripts/app'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import {
@@ -269,6 +270,58 @@ describe('widgetEntity', () => {
     expect(onWidgetChanged).toHaveBeenCalledWith('steps', 1.51, 1.5, steps)
     expect(graph._version).toBeGreaterThan(versionBefore)
     expect(node.properties.bound).toBe(1.51)
+  })
+
+  it('finishes a write when the node’s onWidgetChanged throws, and reports the failure', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const node = new LGraphNode('Target')
+    node.addWidget('number', 'steps', 1, () => {})
+    node.onWidgetChanged = () => {
+      throw new Error('pack hook failed')
+    }
+    graph.add(node)
+    const id = widgetId(graph.id, node.id, 'steps')
+    const clearErrors = vi.spyOn(
+      useExecutionErrorStore(),
+      'clearWidgetRelatedErrors'
+    )
+    const versionBefore = graph._version
+
+    setWidgetValue(id, 2)
+
+    expect(widgetValue(id)).toBe(2)
+    expect(graph._version).toBeGreaterThan(versionBefore)
+    expect(clearErrors).toHaveBeenCalled()
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'pack hook failed' }),
+      expect.objectContaining({
+        errorType: 'widget_change_hook_failed',
+        context: expect.objectContaining({ hook: 'onWidgetChanged' })
+      })
+    )
+  })
+
+  it('ends a text edit when the node’s onWidgetChanged throws at commit', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const node = new LGraphNode('Prompt')
+    node.addWidget('text', 'prompt', 'a', () => {})
+    const onWidgetChanged = vi.fn(() => {
+      throw new Error('pack hook failed')
+    })
+    node.onWidgetChanged = onWidgetChanged
+    graph.add(node)
+    const id = widgetId(graph.id, node.id, 'prompt')
+    const versionBefore = graph._version
+
+    const commitEdit = beginWidgetValueEdit(id)
+    setWidgetValue(id, 'ab')
+    commitEdit()
+    setWidgetValue(id, 'abc')
+
+    expect(onWidgetChanged).toHaveBeenCalledTimes(2)
+    expect(graph._version).toBeGreaterThan(versionBefore)
   })
 
   it('calls only the callback when the value written is unchanged', () => {

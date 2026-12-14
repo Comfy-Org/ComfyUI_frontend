@@ -1,6 +1,6 @@
 // oxlint-disable no-misused-spread -- spreading a widget is the compatibility contract under test
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
@@ -19,6 +19,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { isWidgetHidden } from '@/types/widgetVisibility'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 function createTestWidget(
   node: LGraphNode,
@@ -795,6 +796,31 @@ describe('BaseWidget.setValue', () => {
     expect(callbackPositions).toEqual([[3, 4]])
     expect(changes).toEqual([['testWidget', 7, 42, widget]])
     expect(node.graph!._version).toBeGreaterThan(versionBefore)
+  })
+
+  it('reports each failing extension hook and still runs the rest of the change', () => {
+    node.properties.bound = 42
+    const widget = createTestWidget(node, {
+      options: { min: 0, max: 100, property: 'bound' }
+    })
+    const fail = (hook: string) => () => {
+      throw new Error(hook)
+    }
+    node.onPropertyChanged = vi.fn(fail('onPropertyChanged'))
+    widget.callback = vi.fn(fail('callback'))
+    node.onWidgetChanged = vi.fn(fail('onWidgetChanged'))
+    const versionBefore = node.graph!._version
+
+    widget.setValue(7, { node })
+
+    expect(widget.value).toBe(7)
+    expect(node.onWidgetChanged).toHaveBeenCalledOnce()
+    expect(node.graph!._version).toBeGreaterThan(versionBefore)
+    expect(
+      vi
+        .mocked(reportError)
+        .mock.calls.map(([, options]) => options.context?.hook)
+    ).toEqual(['onPropertyChanged', 'callback', 'onWidgetChanged'])
   })
 
   it('keeps the value and skips the callback when a number widget receives NaN', () => {

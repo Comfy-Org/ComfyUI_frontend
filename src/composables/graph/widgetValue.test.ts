@@ -103,6 +103,34 @@ describe('useSetWidgetValue', () => {
     ])
   })
 
+  it('reports an edit to the widget that took its writes when the graph is reconfigured mid-edit', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('Prompt')
+    const before = node.addWidget('text', 'prompt', 'a', () => {})
+    graph.add(node)
+    const setWidgetValue = useSetWidgetValue()
+
+    const commitEdit = beginWidgetEdit(node, before)
+    setWidgetValue(node, before, 'ab')
+    graph.remove(node)
+    const replacement = new LGraphNode('Prompt')
+    replacement.id = node.id
+    const after = replacement.addWidget('text', 'prompt', 'ab', () => {})
+    const onWidgetChanged = vi.fn()
+    replacement.onWidgetChanged = onWidgetChanged
+    graph.add(replacement)
+    setWidgetValue(replacement, after, 'abc')
+    expect(onWidgetChanged).not.toHaveBeenCalled()
+    commitEdit()
+
+    expect(onWidgetChanged).toHaveBeenCalledExactlyOnceWith(
+      'prompt',
+      'abc',
+      'a',
+      after
+    )
+  })
+
   it('leaves a bound property the node never set unset', () => {
     const graph = new LGraph()
     const node = new LGraphNode('Target')

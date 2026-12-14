@@ -15,6 +15,7 @@ import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import type { LinkedUpstreamInfo } from '@/composables/useUpstreamValue'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
+  callNodeHook,
   notifyWidgetEditCommitted,
   notifyWidgetValueChanged
 } from '@/lib/litegraph/src/widgets/BaseWidget'
@@ -336,6 +337,7 @@ function normalizeWidgetValue(value: unknown): WidgetValue {
 interface EditSession {
   startValue: unknown
   editors: number
+  writtenTo: { node: LGraphNode; widget: IBaseWidget }
 }
 
 const editSessions = new Map<WidgetId | IBaseWidget, EditSession>()
@@ -346,8 +348,9 @@ export type CommitWidgetEdit = (options?: { keepEditing?: boolean }) => void
 
 /**
  * Starts one editor's text edit: until every editor commits, writes only fire
- * the callback. The returned commit reports the edit to the node once, if it
- * changed the value, and does nothing after the editor has finished.
+ * the callback. The returned commit reports the edit once, if it changed the
+ * value, to the widget that took the latest write, and does nothing after the
+ * editor has finished.
  */
 export function beginWidgetEdit(
   node: LGraphNode,
@@ -356,21 +359,23 @@ export function beginWidgetEdit(
   const key = editKey(widget)
   const session = editSessions.get(key) ?? {
     startValue: widget.value,
-    editors: 0
+    editors: 0,
+    writtenTo: { node, widget }
   }
   session.editors++
   editSessions.set(key, session)
   let isFinished = false
   return ({ keepEditing = false } = {}) => {
     if (isFinished) return
+    const { node: target, widget: written } = session.writtenTo
     const oldValue = session.startValue
-    session.startValue = widget.value
+    session.startValue = written.value
     if (!keepEditing) {
       isFinished = true
       if (--session.editors === 0) editSessions.delete(key)
     }
-    if (!isEqual(widget.value, oldValue))
-      notifyWidgetEditCommitted(widget, widget.value, oldValue, node)
+    if (!isEqual(written.value, oldValue))
+      notifyWidgetEditCommitted(written, written.value, oldValue, target)
   }
 }
 
@@ -387,8 +392,10 @@ export function reportWidgetWrite(
   oldValue: unknown
 ): void {
   const canvas = useApp().canvas
-  if (editSessions.has(editKey(widget)) || isEqual(value, oldValue)) {
-    widget.callback?.(value, canvas, node)
+  const session = editSessions.get(editKey(widget))
+  if (session) session.writtenTo = { node, widget }
+  if (session || isEqual(value, oldValue)) {
+    callNodeHook('callback', node, () => widget.callback?.(value, canvas, node))
     return
   }
   notifyWidgetValueChanged(widget, value, oldValue, { node, canvas })

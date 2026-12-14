@@ -4,6 +4,8 @@ import type {
 } from '@comfyorg/graph-model/entityRegistry'
 import { reactive } from 'vue'
 
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { t } from '@/i18n'
 import { drawTextInArea } from '@/lib/litegraph/src/draw'
 import { cachedMeasureText } from '@/lib/litegraph/src/utils/textMeasureCache'
@@ -132,6 +134,24 @@ export function extensionValue<T>(value: T): T | null | undefined {
   return value
 }
 
+/** Runs an extension's widget-change hook so that its failure is reported, not thrown into the write. */
+export function callNodeHook(
+  hook: 'callback' | 'onPropertyChanged' | 'onWidgetChanged',
+  node: LGraphNode,
+  call: () => void
+): void {
+  try {
+    call()
+  } catch (error) {
+    reportError(error, {
+      surface: 'graph',
+      errorType: 'widget_change_hook_failed',
+      context: { hook, nodeType: node.type },
+      sentryMode: 'once_per_page'
+    })
+  }
+}
+
 /**
  * Reports a widget value that has just changed, as the canvas does: syncs the
  * bound property, calls the widget callback and the node's `onWidgetChanged`,
@@ -144,7 +164,9 @@ export function notifyWidgetValueChanged(
   { e, node, canvas, pos }: WidgetValueOptions & { pos?: Point }
 ): void {
   syncBoundProperty(widget, value, node)
-  widget.callback?.(widget.value, canvas, node, pos, e)
+  callNodeHook('callback', node, () =>
+    widget.callback?.(widget.value, canvas, node, pos, e)
+  )
   reportChangeToNode(widget, value, oldValue, node)
 }
 
@@ -166,7 +188,9 @@ function syncBoundProperty(
 ) {
   const property = extensionValue(widget.options)?.property
   if (property && node.properties[property] !== undefined) {
-    node.setProperty(property, value)
+    callNodeHook('onPropertyChanged', node, () =>
+      node.setProperty(property, value)
+    )
   }
 }
 
@@ -176,11 +200,13 @@ function reportChangeToNode(
   oldValue: unknown,
   node: LGraphNode
 ) {
-  node.onWidgetChanged?.(
-    extensionValue(widget.name) ?? '',
-    value,
-    oldValue,
-    widget
+  callNodeHook('onWidgetChanged', node, () =>
+    node.onWidgetChanged?.(
+      extensionValue(widget.name) ?? '',
+      value,
+      oldValue,
+      widget
+    )
   )
   if (node.graph) node.graph.incrementVersion()
 }
