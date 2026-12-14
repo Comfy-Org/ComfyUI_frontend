@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope } from 'vue'
 
 import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
@@ -20,7 +20,9 @@ function configureRootGraph() {
 function scopedLiveNode(resolve: () => LGraphNode | undefined) {
   const scope = effectScope()
   onTestFinished(() => scope.stop())
-  return scope.run(() => useLiveGraphNode(resolve))
+  const live = scope.run(() => useLiveGraphNode(resolve))
+  assert.exists(live)
+  return live
 }
 
 describe(useLiveGraphNode, () => {
@@ -28,7 +30,7 @@ describe(useLiveGraphNode, () => {
     const node = createMockLGraphNode({ id: 1 })
     const live = scopedLiveNode(() => node)
 
-    expect(live?.value).toBe(node)
+    expect(live.value).toBe(node)
   })
 
   it('resolves again after the root graph is configured', () => {
@@ -38,11 +40,11 @@ describe(useLiveGraphNode, () => {
     const replacement = createMockLGraphNode({ id: 1 })
     current = replacement
     configureRootGraph()
-    expect(live?.value).toBe(replacement)
+    expect(live.value).toBe(replacement)
 
     current = undefined
     configureRootGraph()
-    expect(live?.value).toBeUndefined()
+    expect(live.value).toBeUndefined()
   })
 
   it('resolves again when another node is attached under its id in its graph', () => {
@@ -59,10 +61,10 @@ describe(useLiveGraphNode, () => {
     graphNodeEvents.dispatch('node:attached', {
       node: createMockLGraphNode({ id: 1, graph: createMockLGraph() })
     })
-    expect(live?.value).toBe(original)
+    expect(live.value).toBe(original)
 
     graphNodeEvents.dispatch('node:attached', { node: replacement })
-    expect(live?.value).toBe(replacement)
+    expect(live.value).toBe(replacement)
   })
 
   it('follows a replacement of the node it found when the root graph was configured', () => {
@@ -76,7 +78,7 @@ describe(useLiveGraphNode, () => {
     current = replacement
     graphNodeEvents.dispatch('node:attached', { node: replacement })
 
-    expect(live?.value).toBe(replacement)
+    expect(live.value).toBe(replacement)
   })
 
   it('stops following the graph once its scope is disposed', () => {
