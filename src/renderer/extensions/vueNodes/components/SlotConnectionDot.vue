@@ -15,10 +15,13 @@ const props = defineProps<{
   multi?: boolean
   slotKey?: SlotId
   connected?: boolean
+  shape?: RenderShape
 }>()
 
+const drawnShape = computed(() => props.shape ?? props.slotData?.shape)
+
 const clipPath = computed(() => {
-  switch (props.slotData?.shape) {
+  switch (drawnShape.value) {
     case 6:
       return 'url(#square)'
     case 7:
@@ -28,16 +31,14 @@ const clipPath = computed(() => {
   }
 })
 
-const isArrow = computed(() => props.slotData?.shape === RenderShape.ARROW)
+const isArrow = computed(() => drawnShape.value === RenderShape.ARROW)
 
 const singleFillShapes: ReadonlySet<RenderShape | undefined> = new Set([
   RenderShape.BOX,
   RenderShape.ARROW,
   RenderShape.GRID
 ])
-const isSingleFillShape = computed(() =>
-  singleFillShapes.has(props.slotData?.shape)
-)
+const isSingleFillShape = computed(() => singleFillShapes.has(drawnShape.value))
 
 const slotColor = computed(() => {
   const color = props.connected
@@ -62,7 +63,7 @@ const fillColors = computed(() => {
   return typeColors
 })
 
-const isListShape = computed(() => props.slotData?.shape === RenderShape.GRID)
+const isListShape = computed(() => drawnShape.value === RenderShape.GRID)
 
 const dotClass = 'slot-dot transition-all duration-150'
 const pointerClass = 'size-2 cursor-crosshair group-hover/slot:scale-125'
@@ -92,9 +93,7 @@ const slotClass = computed(() =>
     "
   >
     <div
-      v-if="
-        fillColors.length === 1 && (slotData?.shape == undefined || isListShape)
-      "
+      v-if="fillColors.length === 1 && (drawnShape == undefined || isListShape)"
       :data-slot-key="slotKey"
       :style="{
         backgroundColor: fillColors.length === 1 ? fillColors[0] : undefined

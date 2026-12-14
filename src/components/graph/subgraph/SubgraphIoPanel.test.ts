@@ -18,6 +18,7 @@ import { app } from '@/scripts/app'
 import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
 import { testI18n } from '@/utils/__tests__/testI18n'
 import { isSubgraph } from '@/utils/typeGuardUtil'
+import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 
 import SubgraphIoPanel from './SubgraphIoPanel.vue'
 
@@ -256,6 +257,17 @@ describe('subgraph input node ports', () => {
       })
     }
   )
+
+  it('draws an ARROW boundary port as a circle, as the canvas IO node does', async () => {
+    const { graph } = await renderInputNode()
+    const input = graph.addInput('arrow', 'STRING')
+    input.shape = RenderShape.ARROW
+    await nextTick()
+
+    const portRow = within(screen.getByLabelText('arrow'))
+    expect(portRow.queryByTestId('slot-arrow')).not.toBeInTheDocument()
+    expect(portRow.getByTestId('slot-dot')).toHaveClass('rounded-full')
+  })
 
   it('ignores Alt+ArrowDown while a handle drag is in progress', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20)

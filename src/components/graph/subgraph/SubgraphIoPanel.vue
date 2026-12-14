@@ -30,6 +30,7 @@ import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resi
 import { useLinkStore } from '@/stores/linkStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { getNodeByState } from '@/utils/graphTraversalUtil'
+import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
@@ -139,7 +140,8 @@ function portFieldsOf(port: TNode['allSlots'][number]) {
     portTestId: isAddPort
       ? `subgraph-add-${direction}`
       : `subgraph-${direction}-port`,
-    portLabel: isAddPort ? undefined : port.displayName
+    portLabel: isAddPort ? undefined : port.displayName,
+    dotShape: port.shape === RenderShape.ARROW ? RenderShape.CIRCLE : port.shape
   }
 }
 
@@ -371,6 +373,7 @@ function forwardUnlessOnButton(event: PointerEvent) {
             class="shrink-0"
             :slot-data="row.port"
             :connected="isConnected(index)"
+            :shape="row.dotShape"
           />
         </div>
       </div>
