@@ -3,6 +3,7 @@ import { assert, describe, expect, it } from 'vitest'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 function sourceAndTarget() {
   const graph = new LGraph()
@@ -27,6 +28,7 @@ describe('LGraphNode.connect by target node id', () => {
 
     expect(restored?.target_id).toBe(target.id)
     expect(target.getInputLink(0)).toBe(restored)
+    expect(reportError).not.toHaveBeenCalled()
   })
 
   it('still accepts a numeric id', () => {
@@ -37,19 +39,41 @@ describe('LGraphNode.connect by target node id', () => {
     expect(link?.target_id).toBe(target.id)
   })
 
-  it('refuses an id with no node by returning null, leaving links unchanged', () => {
-    const { graph, source, target } = sourceAndTarget()
-    const saved = source.connect(0, target, 0)
-    assert.exists(saved)
+  it.for([
+    {
+      name: 'unknown string id',
+      targetId: toNodeId(999),
+      reportedTargetId: '999',
+      message: 'Connect: no node with id 999 in this graph'
+    },
+    {
+      name: 'unknown numeric id',
+      targetId: 999,
+      reportedTargetId: '999',
+      message: 'Connect: no node with id 999 in this graph'
+    },
+    {
+      name: 'null target',
+      targetId: null,
+      reportedTargetId: null,
+      message: 'Connect: target node is null'
+    }
+  ])(
+    'reports and refuses $name, leaving links unchanged',
+    ({ targetId, reportedTargetId, message }) => {
+      const { graph, source, target } = sourceAndTarget()
+      const saved = source.connect(0, target, 0)
+      assert.exists(saved)
 
-    expect(source.connect(0, toNodeId(999), 0)).toBeNull()
-    expect(source.connect(0, 999, 0)).toBeNull()
-    expect(source.connect(0, null, 0)).toBeNull()
+      expect(source.connect(0, targetId, 0)).toBeNull()
 
-    expect(graph.getLink(saved.id)).toBe(saved)
-    expect(target.getInputLink(0)).toBe(saved)
-    expect(console.error).toHaveBeenCalledWith(
-      'Connect: no node with id 999 in this graph'
-    )
-  })
+      expect(graph.getLink(saved.id)).toBe(saved)
+      expect(target.getInputLink(0)).toBe(saved)
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(new Error(message), {
+        errorType: 'error_connecting_node',
+        surface: 'graph',
+        context: { sourceNodeId: source.id, targetNodeId: reportedTargetId }
+      })
+    }
+  )
 })

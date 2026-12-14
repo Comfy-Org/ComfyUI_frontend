@@ -17,6 +17,7 @@ import type {
   INodeInputSlot,
   INodeOutputSlot
 } from '@comfyorg/graph-model/slots'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { SUBGRAPH_INPUT_ID, SUBGRAPH_OUTPUT_ID } from './constants'
 import { linkIdReservations, mintLinkId } from './idAllocation'
@@ -71,14 +72,25 @@ export function connect(
       typeof target_node === 'number' ? toNodeId(target_node) : target_node
     const nodeById = graph.getNodeById(targetId)
     if (!nodeById) {
-      console.error(`Connect: no node with id ${targetId} in this graph`)
+      reportError(
+        new Error(`Connect: no node with id ${targetId} in this graph`),
+        {
+          errorType: 'error_connecting_node',
+          surface: 'graph',
+          context: { sourceNodeId: node.id, targetNodeId: targetId }
+        }
+      )
       return null
     }
 
     target_node = nodeById
   }
   if (!target_node) {
-    console.error('Connect: target node is null')
+    reportError(new Error('Connect: target node is null'), {
+      errorType: 'error_connecting_node',
+      surface: 'graph',
+      context: { sourceNodeId: node.id, targetNodeId: null }
+    })
     return null
   }
 
