@@ -57,19 +57,25 @@ describe('SlotConnectionDot', () => {
     )
   })
 
-  it('fills a multi-type ARROW with the slot color, as the canvas does', () => {
-    renderDot({
-      slotData: {
-        ...defaultSlot,
-        type: 'IMAGE,MASK',
-        shape: RenderShape.ARROW,
-        color_on: '#f00'
-      },
-      connected: true
-    })
+  it.for([
+    { name: 'ARROW', shape: RenderShape.ARROW, fillTestId: 'slot-arrow' },
+    { name: 'BOX', shape: RenderShape.BOX, fillTestId: 'slot-fill' }
+  ])(
+    'fills a multi-type $name with the slot color, as the canvas does',
+    ({ shape, fillTestId }) => {
+      renderDot({
+        slotData: {
+          ...defaultSlot,
+          type: 'IMAGE,MASK',
+          shape,
+          color_on: '#f00'
+        },
+        connected: true
+      })
 
-    expect(screen.getByTestId('slot-arrow')).toHaveAttribute('fill', '#f00')
-  })
+      expect(screen.getByTestId(fillTestId)).toHaveAttribute('fill', '#f00')
+    }
+  )
 
   it('fills a "*" ARROW with the ink fallback color', () => {
     renderDot({
@@ -96,20 +102,6 @@ describe('SlotConnectionDot', () => {
     expect(screen.getByTestId('slot-dot')).toHaveStyle({
       backgroundColor: '#f00'
     })
-  })
-
-  it('fills a multi-type BOX with the slot color, as the canvas does', () => {
-    renderDot({
-      slotData: {
-        ...defaultSlot,
-        type: 'IMAGE,MASK',
-        shape: RenderShape.BOX,
-        color_on: '#f00'
-      },
-      connected: true
-    })
-
-    expect(screen.getByTestId('slot-fill')).toHaveAttribute('fill', '#f00')
   })
 
   it('keeps the type color when the slot sets no color for its state', () => {
