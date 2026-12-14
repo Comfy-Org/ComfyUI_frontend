@@ -195,16 +195,16 @@ test.describe(
   () => {
     test.use({ initialSettings: { 'Comfy.PromptFilename': false } })
 
-    for (const { title, metadata, hasWorkflow } of [
+    for (const { title, metadata, chunkKeys } of [
       {
         title: 'embeds the workflow by default',
         metadata: undefined,
-        hasWorkflow: true
+        chunkKeys: expect.arrayContaining(['workflow'])
       },
       {
         title: 'leaves out the workflow when embedWorkflow is false',
         metadata: { embedWorkflow: false },
-        hasWorkflow: false
+        chunkKeys: expect.not.arrayContaining(['workflow'])
       }
     ]) {
       test(title, async ({ comfyPage }) => {
@@ -217,14 +217,10 @@ test.describe(
         )
 
         const download = await downloading
-        const png = new Uint8Array(await readFile(await download.path()))
-        expect(Buffer.from(png.subarray(1, 4)).toString()).toBe('PNG')
-        const chunks = await getFromPngBuffer(png.buffer)
-        expect(Object.keys(chunks)).toEqual(
-          hasWorkflow
-            ? expect.arrayContaining(['workflow'])
-            : expect.not.arrayContaining(['workflow'])
-        )
+        const png = await readFile(await download.path())
+        expect(png.subarray(1, 4).toString()).toBe('PNG')
+        const chunks = await getFromPngBuffer(new Uint8Array(png).buffer)
+        expect(Object.keys(chunks)).toEqual(chunkKeys)
       })
     }
   }
