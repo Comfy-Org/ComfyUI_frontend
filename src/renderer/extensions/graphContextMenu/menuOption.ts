@@ -15,10 +15,12 @@ export interface MenuOption {
   isShapePicker?: boolean
 }
 
-interface SubMenuOption {
+export interface SubMenuOption {
   label: string
+  detail?: string
   icon?: string
-  action: () => void
+  action?: () => void
+  submenu?: SubMenuOption[]
   color?: string
   disabled?: boolean
 }
