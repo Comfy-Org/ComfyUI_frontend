@@ -727,7 +727,8 @@ const plansAskForInvoice = computed(
     payInvoiceAmount.value !== null &&
     !showSignupPaymentNotice.value &&
     !noPersonalPlanToChoose.value &&
-    !teamPlanLockedOnCurrent.value
+    !teamPlanLockedOnCurrent.value &&
+    outstandingPaymentRefusals === 0
 )
 const showPastDueNotice = computed(
   () =>
