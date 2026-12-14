@@ -36,6 +36,15 @@
       <Badge v-if="nodeDef.deprecated" severity="danger">
         {{ $t('g.deprecated') }}
       </Badge>
+      <Badge
+        v-if="supersededLabel"
+        data-testid="superseded-badge"
+        severity="warning"
+        :title="supersededLabel.title"
+      >
+        {{ supersededLabel.text }}
+        <span class="sr-only">{{ supersededLabel.title }}</span>
+      </Badge>
       <Badge v-if="nodeDef.experimental" severity="primary">
         {{ $t('g.experimental') }}
       </Badge>
@@ -65,6 +74,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
+import { useNodeSupersededLabel } from '@/components/searchbox/useNodeSupersededLabel'
 import { NodeSourceType } from '@/types/nodeSource'
 import { formatNumberWithSuffix } from '@/utils/formatUtil'
 
@@ -82,6 +92,8 @@ const nodeFrequencyStore = useNodeFrequencyStore()
 const nodeFrequency = computed(() =>
   nodeFrequencyStore.getNodeFrequency(props.nodeDef)
 )
+
+const supersededLabel = useNodeSupersededLabel(() => props.nodeDef)
 
 const nodeBookmarkStore = useNodeBookmarkStore()
 const isBookmarked = computed(() =>

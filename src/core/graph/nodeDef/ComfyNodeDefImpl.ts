@@ -76,6 +76,8 @@ export class ComfyNodeDefImpl
    * or old names after renaming a node.
    */
   readonly search_aliases?: string[]
+  readonly superseded_by?: string
+  readonly sunset_date?: string
   /** Category for the Essentials tab. If set, the node appears in Essentials. */
   readonly essentials_category?: string
   /** Whether the blueprint is a global/installed blueprint (not user-created). */
@@ -167,6 +169,8 @@ export class ComfyNodeDefImpl
     this.output_tooltips = obj.output_tooltips
     this.input_order = obj.input_order
     this.price_badge = obj.price_badge
+    this.superseded_by = obj.superseded_by ?? undefined
+    this.sunset_date = obj.sunset_date ?? undefined
     this.essentials_category =
       NODE_TO_ESSENTIALS_CATEGORY[obj.name] ?? obj.essentials_category
     this.isGlobal = obj.isGlobal

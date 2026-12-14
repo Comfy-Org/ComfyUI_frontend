@@ -4,6 +4,53 @@ import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type { FuseFilterWithValue } from '@/utils/fuseUtil'
 import { FuseFilter, FuseSearch } from '@/utils/fuseUtil'
 
+type SupersedableNode = { name: string; superseded_by?: string }
+
+function findReplacementRoot<T extends SupersedableNode>(
+  node: T,
+  byName: Map<string, T>
+): T | undefined {
+  const visited = new Set([node.name])
+  let current = node
+  for (;;) {
+    const replacementName = current.superseded_by
+    const replacement = replacementName
+      ? byName.get(replacementName)
+      : undefined
+    if (!replacement) return current === node ? undefined : current
+    if (visited.has(replacement.name)) return undefined
+    visited.add(replacement.name)
+    current = replacement
+  }
+}
+
+export function placeSupersededBelowReplacements<T extends SupersedableNode>(
+  nodes: T[]
+): T[] {
+  const byName = new Map(nodes.map((node) => [node.name, node]))
+  const dependents = new Map<string, T[]>()
+  const attached = new Set<string>()
+
+  for (const node of nodes) {
+    if (!node.superseded_by || !findReplacementRoot(node, byName)) continue
+    attached.add(node.name)
+    dependents.set(node.superseded_by, [
+      ...(dependents.get(node.superseded_by) ?? []),
+      node
+    ])
+  }
+
+  const result: T[] = []
+  const emit = (node: T) => {
+    result.push(node)
+    dependents.get(node.name)?.forEach(emit)
+  }
+  for (const node of nodes) {
+    if (!attached.has(node.name)) emit(node)
+  }
+  return result
+}
+
 export class NodeSearchService {
   public readonly nodeFuseSearch: FuseSearch<ComfyNodeDefImpl>
   public readonly inputTypeFilter: FuseFilter<ComfyNodeDefImpl>
@@ -69,21 +116,24 @@ export class NodeSearchService {
     options?: FuseSearchOptions,
     extraOptions: {
       matchWildcards?: boolean
+      include?: (node: ComfyNodeDefImpl) => boolean
     } = {}
   ): ComfyNodeDefImpl[] {
-    const { matchWildcards = true } = extraOptions
+    const { matchWildcards = true, include } = extraOptions
     const wildcard = matchWildcards ? '*' : undefined
-    const matchedNodes = this.nodeFuseSearch.search(query)
+    const searched = this.nodeFuseSearch.search(query)
+    const matchedNodes = include ? searched.filter(include) : searched
 
-    const results = matchedNodes.filter((node) => {
+    const exactMatches = matchedNodes.filter((node) => {
       return filters.every((filterAndValue) => {
         const { filterDef, value } = filterAndValue
         return filterDef.matches(node, value)
       })
     })
+    const wildcardMatches: ComfyNodeDefImpl[] = []
     if (matchWildcards) {
-      const alreadyValid = new Set(results.map((result) => result.name))
-      results.push(
+      const alreadyValid = new Set(exactMatches.map((result) => result.name))
+      wildcardMatches.push(
         ...matchedNodes
           .filter((node) => !alreadyValid.has(node.name))
           .filter((node) => {
@@ -95,7 +145,15 @@ export class NodeSearchService {
       )
     }
 
-    return options?.limit ? results.slice(0, options.limit) : results
+    const limit = options?.limit
+    const limitedExact = limit ? exactMatches.slice(0, limit) : exactMatches
+    const limitedWildcard = limit
+      ? wildcardMatches.slice(0, Math.max(0, limit - limitedExact.length))
+      : wildcardMatches
+    return placeSupersededBelowReplacements([
+      ...limitedExact,
+      ...limitedWildcard
+    ])
   }
 
   get nodeFilters(): FuseFilter<ComfyNodeDefImpl>[] {
