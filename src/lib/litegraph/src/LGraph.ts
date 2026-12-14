@@ -3179,6 +3179,13 @@ export class Subgraph
       newName: name
     })
 
+    const scope = graphScopeOf(this)
+    const presentations = useLinkPresentationStore()
+    for (const linkId of input.linkIds) {
+      const presentation = presentations.getPresentation(scope, linkId)
+      if (presentation?.hidden && presentation.label === oldName)
+        presentations.patch(scope, linkId, { label: name })
+    }
     input.label = name
   }
 

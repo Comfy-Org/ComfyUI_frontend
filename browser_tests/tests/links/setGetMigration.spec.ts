@@ -51,14 +51,22 @@ for (const { renderer, tag } of [
               .sort((a, b) => a.localeCompare(b))
           return { root: titles(rootGraph), subgraph: titles(subgraph) }
         }, setGetTypes)
-      const innerClipOrigin = () =>
+      const innerClipLink = () =>
         comfyPage.page.evaluate(() => {
           const [subgraph] = window.app!.rootGraph.subgraphs.values()
           const linkId = subgraph.nodes
             .find(({ type }) => type === 'CLIPTextEncode')
             ?.inputs.find(({ name }) => name === 'clip')?.link
-          const link = linkId == null ? undefined : subgraph.getLink(linkId)
-          return link && String(link.origin_id)
+          const link = subgraph
+            .asSerialisable()
+            .links?.find(({ id }) => id === linkId)
+          return (
+            link && {
+              originId: String(link.origin_id),
+              hidden: link.hidden,
+              label: link.label
+            }
+          )
         })
       const named = { hidden: true, label: 'CLIP' }
       const convertEntry = comfyPage.contextMenu.menuItem(
@@ -123,7 +131,11 @@ for (const { renderer, tag } of [
             originSlot: clipSlot,
             presentation: named
           })
-        await softExpect.poll(innerClipOrigin).toBe('-10')
+        await softExpect
+          .poll(innerClipLink, {
+            message: 'inside the subgraph, the encoder is a getter of the input'
+          })
+          .toEqual({ originId: '-10', ...named })
         await softExpect
           .poll(() => namedOutputs.getLinkInto(vaeDecode, 'vae'), {
             message: 'an Easy-Use pair converts the same way'

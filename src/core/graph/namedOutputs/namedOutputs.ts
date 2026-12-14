@@ -17,6 +17,7 @@ import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { outputKeys, useOutputNameStore } from '@/stores/outputNameStore'
 import type { OutputName } from '@/stores/outputNameStore'
+import { isSubgraph } from '@/utils/typeGuardUtil'
 
 /** A slot of a node, by index. */
 export interface SlotRef {
@@ -439,7 +440,13 @@ export function makeSetter(
   mutateLink(host, () => rebind(graph, holder, output))
 }
 
-/** Relabels hidden links as one undo step; their outputs gain the new name and lose an old one no getter shows any more. */
+function subgraphInputOf(graph: LGraph, link: LLink) {
+  return isSubgraph(graph) && link.origin_id === graph.inputNode.id
+    ? { subgraph: graph, input: graph.inputs[link.origin_slot] }
+    : undefined
+}
+
+/** Relabels hidden links as one undo step; their outputs gain the new name and lose an old one no getter shows any more, and a subgraph input they read takes the new name with all its getters. */
 export function renameNamedLinks(
   host: LinkMutationHost,
   graph: LGraph,
@@ -452,6 +459,11 @@ export function renameNamedLinks(
   mutateLink(host, () => {
     const renamed = linkIds.flatMap((linkId) => {
       const link = graph.getLink(linkId)
+      const read = link && subgraphInputOf(graph, link)
+      if (read && label) {
+        read.subgraph.renameInput(read.input, label)
+        return []
+      }
       const node = link && graph.getNodeById(link.origin_id)
       const previous = labelOf(store.getPresentation(scope, linkId))
       store.patch(scope, linkId, { label })
