@@ -1,6 +1,7 @@
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
@@ -13,11 +14,13 @@ import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projec
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import CopyToProjectDialogContent from '@/platform/workspace/projects/CopyToProjectDialogContent.vue'
 import { openCopiedWorkflow } from '@/platform/workspace/projects/openCopiedWorkflow'
+import { COPY_TO_PROJECT_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { workflowCopyApi } from '@/platform/workspace/projects/workflowCopyApi'
 import { useDialogStore } from '@/stores/dialogStore'
 
+vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock(import('@/platform/workspace/projects/projectWorkflowsApi'), {
@@ -247,6 +250,61 @@ describe('CopyToProjectDialogContent', () => {
       await user.click(copyButton())
 
       await waitFor(() => expect(syncSpy).toHaveBeenCalledOnce())
+    } finally {
+      setSelectedProjectId(undefined)
+    }
+  })
+
+  it('closes the dialog, reports the error, and avoids a failed toast or event when a post-copy step throws', async () => {
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(
+      structuredClone(listProjectsByRole.owner)
+    )
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    vi.spyOn(useWorkflowStore(), 'syncWorkflows').mockResolvedValue(undefined)
+    const toastError = new Error('toast failed')
+    vi.spyOn(useToast(), 'success').mockImplementationOnce(() => {
+      throw toastError
+    })
+    const closeSpy = vi.spyOn(useDialogStore(), 'closeDialog')
+    vi.mocked(projectWorkflowsApi.fork).mockResolvedValueOnce({
+      ...mirror,
+      id: 'wf-studio-copy',
+      project_id: 'proj-studio'
+    })
+    try {
+      const user = userEvent.setup()
+      render(CopyToProjectDialogContent, {
+        props: {
+          workflowName: 'foo',
+          mirrorName: 'foo',
+          sourceWorkflow: { id: 'wf-studio-foo', latestVersion: 4 }
+        },
+        global: { plugins: [i18n] }
+      })
+
+      await user.click(copyButton())
+
+      await waitFor(() =>
+        expect(closeSpy).toHaveBeenCalledWith({
+          key: COPY_TO_PROJECT_DIALOG_KEY
+        })
+      )
+      expect(useToast().toasts).toEqual([])
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(toastError, {
+        errorType: 'failure_copying_workflow',
+        surface: 'workspace'
+      })
+      expect(
+        useTelemetry()!.trackProjectsEvent
+      ).toHaveBeenCalledExactlyOnceWith({
+        name: 'projects:workflow_copied',
+        properties: {
+          outcome: 'succeeded',
+          destination_is_default: false
+        }
+      })
     } finally {
       setSelectedProjectId(undefined)
     }

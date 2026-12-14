@@ -64,7 +64,7 @@ export function composerReferenceName(reference: ComposerReference): string {
     case 'skill':
       return reference.name
     case 'node':
-      return `${reference.node.title} #${reference.node.id}`
+      return `${reference.node.title} #${reference.node.address ?? reference.node.id}`
     case 'asset':
       return reference.attachment.name
     case 'error':

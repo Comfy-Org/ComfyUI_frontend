@@ -1,3 +1,4 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -74,6 +75,8 @@ vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 vi.mock(import('@/composables/useFeatureFlags'))
 
+vi.mock(import('@comfyorg/telemetry'))
+
 vi.mock<unknown>(
   import('@/platform/billing/composables/useBillingContext'),
   () => ({
@@ -93,6 +96,7 @@ vi.mock<unknown>(
         { slug: 'standard-monthly', tier: 'STANDARD', duration: 'MONTHLY' }
       ]),
       renewalDate: computed(() => '2026-12-15T00:00:00Z'),
+      renewalInvoice: computed(() => null),
       nextCreditRefillAt: computed(() => state.nextCreditRefillAt),
       manageSubscription: state.manageSubscription,
       fetchStatus: vi.fn(),
@@ -778,6 +782,21 @@ describe('BillingStatusBanner', () => {
 
     expect(state.manageSubscription).toHaveBeenCalledOnce()
     expect(useBillingDialogs().showTopUpCreditsDialog).not.toHaveBeenCalled()
+    expect(
+      useTelemetry()?.trackPaymentRecoveryShown
+    ).toHaveBeenCalledExactlyOnceWith({
+      surface: 'status_banner',
+      workspace_id: null,
+      can_manage_billing: true,
+      renewal_invoice_available: false
+    })
+    expect(
+      useTelemetry()?.trackPaymentRecoveryClicked
+    ).toHaveBeenCalledExactlyOnceWith({
+      surface: 'status_banner',
+      workspace_id: null,
+      action: 'update_payment'
+    })
   })
 
   describe('past-due Update payment', () => {
@@ -958,6 +977,39 @@ describe('BillingStatusBanner', () => {
     )
 
     expect(state.manageSubscription).toHaveBeenCalledOnce()
+    expect(
+      useTelemetry()?.trackPaymentRecoveryShown
+    ).toHaveBeenCalledExactlyOnceWith({
+      surface: 'status_banner',
+      workspace_id: null,
+      can_manage_billing: true,
+      renewal_invoice_available: false
+    })
+    expect(
+      useTelemetry()?.trackPaymentRecoveryClicked
+    ).toHaveBeenCalledExactlyOnceWith({
+      surface: 'status_banner',
+      workspace_id: null,
+      action: 'update_payment'
+    })
+  })
+
+  it('reports the paused banner as shown to a member, and not on the Billing tab', () => {
+    pausedState()
+    useBillingCapabilities().canManageBilling = canManageBillingFact(false)
+
+    renderBanner('billing')
+    expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
+
+    renderBanner()
+    expect(
+      useTelemetry()?.trackPaymentRecoveryShown
+    ).toHaveBeenCalledExactlyOnceWith({
+      surface: 'status_banner',
+      workspace_id: null,
+      can_manage_billing: false,
+      renewal_invoice_available: false
+    })
   })
 
   it('lets a promoted owner reactivate an ending plan', async () => {

@@ -1,6 +1,7 @@
 import type {
   MenuItem,
   MenuItemCommandEvent,
+  MenuItemFilter,
   MenuItemRadioGroup,
   MenuItemSubmenu
 } from '@comfyorg/design-system/lib/menu/types'
@@ -20,12 +21,28 @@ import type { MenuOption } from './menuOption'
 type LegacyItems = readonly (IContextMenuValue | string | null)[]
 interface Presentation {
   icon?: string
+  trailingIcon?: string
   shortcut?: string
-  color?: string
+  swatch?: string
   shape?: string
 }
 
 const presentation = new WeakMap<IContextMenuValue, Presentation>()
+const filters = new WeakMap<IContextMenuValue, MenuItemFilter>()
+
+export function setLegacyMenuTrailingIcon(
+  item: IContextMenuValue,
+  trailingIcon: string
+) {
+  presentation.set(item, { trailingIcon })
+}
+
+export function setLegacyMenuFilter(
+  item: IContextMenuValue,
+  filter: MenuItemFilter
+) {
+  filters.set(item, filter)
+}
 
 export function toLegacyNodeMenu(
   options: MenuOption[],
@@ -42,7 +59,7 @@ export function toLegacyNodeMenu(
       shortcut: option.shortcut
     }
     if ('color' in option && typeof option.color === 'string')
-      metadata.color = option.color
+      metadata.swatch = option.color
     if (option.submenu) {
       item.has_submenu = true
       item.submenu = {
@@ -70,10 +87,10 @@ export function projectNodeMenu(
   items: LegacyItems,
   node: LGraphNode | undefined
 ): MenuItem[] {
-  return projectItems(items, { extra: node })
+  return projectLegacyMenu(items, { extra: node })
 }
 
-function projectItems(
+export function projectLegacyMenu(
   items: LegacyItems,
   menuOptions: IContextMenuOptions
 ): MenuItem[] {
@@ -100,7 +117,10 @@ function projectItem(
     class: item.className
   }
   if (item.submenu)
-    return { ...base, ...projectSubmenu(item.submenu, metadata) }
+    return {
+      ...base,
+      ...projectSubmenu(item.submenu, metadata, filters.get(item))
+    }
   return {
     ...base,
     command:
@@ -118,15 +138,16 @@ function legacyLabel(item: IContextMenuValue): string {
 
 function projectSubmenu(
   submenu: NonNullable<IContextMenuValue['submenu']>,
-  metadata: Presentation | undefined
+  metadata: Presentation | undefined,
+  filter: MenuItemFilter | undefined
 ): MenuItemSubmenu | MenuItemRadioGroup {
-  const children = projectItems(submenu.options, submenu)
+  const children = projectLegacyMenu(submenu.options, submenu)
   const shape = metadata?.shape
   if (
     shape === undefined ||
     children.some((child) => child.disabled || child.separator || child.items)
   )
-    return { items: children }
+    return { items: children, filter }
   return {
     radioGroup: {
       value: shape,

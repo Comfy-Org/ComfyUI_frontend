@@ -1,3 +1,5 @@
+import { shallowRef } from 'vue'
+
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { isCloud } from '@/platform/distribution/types'
@@ -20,6 +22,33 @@ export function getWorkspaceId(): string {
   } catch {
     return 'personal'
   }
+}
+
+const accountSubject = shallowRef<string | null | undefined>(undefined)
+
+const apiKeySubject = shallowRef<string | null>(null)
+
+export function setStorageAccountSubject(
+  subject: string | null | undefined
+): void {
+  accountSubject.value = subject
+}
+
+export function setStorageApiKeySubject(subject: string | null): void {
+  apiKeySubject.value = subject
+}
+
+export function getAccountStorageSubject(): string | null | undefined {
+  if (!isCloud) return undefined
+  const identity = accountSubject.value
+  return identity === undefined ? undefined : (identity ?? apiKeySubject.value)
+}
+
+export function getAccountStorageScope(): string {
+  const workspaceId = getWorkspaceId()
+  const subject = getAccountStorageSubject()
+  if (subject === undefined) return workspaceId
+  return `${encodeURIComponent(subject ?? 'unauthenticated')}:${workspaceId}`
 }
 
 export function getWorkflowPersistenceScope(): string {

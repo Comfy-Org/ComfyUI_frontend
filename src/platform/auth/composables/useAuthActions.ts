@@ -16,6 +16,10 @@ import { st, t } from '@/i18n'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { cancelWorkspaceSignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
+import {
+  reloadPreservingSafeExtensionBoot,
+  withSafeExtensionBootPath
+} from '@/platform/customNodes/safeExtensionBoot'
 import { isCloud } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { AuthFlowAction } from '@comfyorg/telemetry/types'
@@ -104,14 +108,24 @@ export const useAuthActions = () => {
     }
   }
 
+  function navigateToCloudSignIn(path: string) {
+    try {
+      window.location.href = withSafeExtensionBootPath(path)
+    } catch {
+      reloadPreservingSafeExtensionBoot()
+    }
+  }
+
   const logout = wrapWithErrorHandlingAsync(
     async ({
       beforeSignOut,
-      signInPath = '/cloud/login'
+      signInPath = '/cloud/login',
+      continueToSignInOnError = false
     }: {
       beforeSignOut?: () => Promise<boolean>
       signInPath?: string
-    } = {}): Promise<boolean> => {
+      continueToSignInOnError?: boolean
+    } = {}): Promise<boolean | undefined> => {
       if (isCloud) {
         const workflowStore = useWorkflowStore()
         const modifiedWorkflows = workflowStore.modifiedWorkflows
@@ -132,9 +146,12 @@ export const useAuthActions = () => {
                 const saved = await workflowService.saveWorkflow(workflow)
                 if (!saved) return false
               } catch {
-                throw new Error(
-                  t('auth.signOut.saveFailed', { workflow: workflow.path })
+                reportError(
+                  new Error(
+                    t('auth.signOut.saveFailed', { workflow: workflow.path })
+                  )
                 )
+                return
               }
             }
           }
@@ -143,7 +160,15 @@ export const useAuthActions = () => {
 
       if (beforeSignOut && !(await beforeSignOut())) return false
 
-      await authStore.logout()
+      try {
+        await authStore.logout()
+      } catch (error) {
+        reportError(error)
+        if (isCloud && continueToSignInOnError) {
+          navigateToCloudSignIn(signInPath)
+        }
+        return
+      }
       if (isCloud) clearAllWorkspaceStorage()
 
       toast.success(t('auth.signOut.success'), {
@@ -151,13 +176,7 @@ export const useAuthActions = () => {
         duration: 5000
       })
 
-      if (isCloud) {
-        try {
-          window.location.href = signInPath
-        } catch {
-          window.location.reload()
-        }
-      }
+      if (isCloud) navigateToCloudSignIn(signInPath)
       return true
     },
     reportError

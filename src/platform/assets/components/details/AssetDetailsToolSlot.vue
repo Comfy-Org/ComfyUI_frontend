@@ -1,5 +1,5 @@
 <template>
-  <div :class="cn(!shown && 'invisible')" :aria-hidden="!shown" :inert="!shown">
+  <div :class="cn(!shown && 'hidden')" :aria-hidden="!shown" :inert="!shown">
     <slot />
   </div>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, toValue } from 'vue'
 
+import MenuFilter from './MenuFilter.vue'
 import MenuRadioGroup from './MenuRadioGroup.vue'
 import MenuSub from './MenuSub.vue'
 import MenuSubContent from './MenuSubContent.vue'
@@ -28,7 +29,15 @@ const disabled = computed(
       <slot />
     </MenuSubTrigger>
     <MenuSubContent :side-offset="2" :align-offset="-5">
-      <slot v-if="item.items" name="content" :items="item.items" />
+      <MenuFilter
+        v-if="item.items && item.filter"
+        v-slot="{ items }"
+        :filter="item.filter"
+        :items="item.items"
+      >
+        <slot name="content" :items />
+      </MenuFilter>
+      <slot v-else-if="item.items" name="content" :items="item.items" />
       <MenuRadioGroup
         v-else
         :model-value="toValue(item.radioGroup.value)"

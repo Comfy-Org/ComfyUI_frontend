@@ -5,6 +5,7 @@ import type { MaybeRefOrGetter } from 'vue'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { billingApi } from '@/platform/billing/api/billingApi'
+import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import type { ProcessingTopupPayment } from '@/platform/billing/processingTopupPayment'
@@ -65,7 +66,8 @@ export function useProcessingTopupPayment(
     failureReported = true
     reportError(cause, {
       errorType: 'failure_reading_topup_checkout',
-      surface: 'billing'
+      surface: 'billing',
+      ...transientReadReporting(cause)
     })
   }
 

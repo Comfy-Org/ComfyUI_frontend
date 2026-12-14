@@ -12,19 +12,10 @@ import { rumBeforeSend } from './datadogRumBeforeSend'
 import { trackUserManualRefresh } from './manualRefreshTracker'
 import {
   installDatadogRum,
-  resolveDeployEnv,
-  setFrontendBucket
+  resolveDeployEnv
 } from '@comfyorg/telemetry/rumContext'
-import type { FrontendBucket } from '@comfyorg/telemetry/rumContext'
 
 const FRONTEND_CONTEXT_FETCH_TIMEOUT_MS = 1_000
-const FRONTEND_BUCKETS: readonly FrontendBucket[] = ['canary', 'stable']
-
-function parseFrontendBucket(value: string | null): FrontendBucket {
-  return FRONTEND_BUCKETS.includes(value as FrontendBucket)
-    ? (value as FrontendBucket)
-    : 'stable'
-}
 
 async function setFrontendContext(): Promise<void> {
   const response = await fetch(window.location.origin, {
@@ -37,9 +28,6 @@ async function setFrontendContext(): Promise<void> {
   const frontendVersion = response.headers.get('X-Frontend-Version')
   if (frontendVersion !== __COMFYUI_FRONTEND_COMMIT__) return
 
-  const bucket = parseFrontendBucket(response.headers.get('X-Frontend-Bucket'))
-  setFrontendBucket(bucket)
-  datadogRum.setGlobalContextProperty('bucket', bucket)
   datadogRum.setGlobalContextProperty('version', frontendVersion)
 }
 

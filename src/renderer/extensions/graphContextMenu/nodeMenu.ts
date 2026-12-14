@@ -1,3 +1,5 @@
+const WIDGET_ITEMS = 'widgets'
+
 export const NODE_MENU_SECTIONS = {
   slot: ['hideSlotLinks'],
   media: [
@@ -12,6 +14,7 @@ export const NODE_MENU_SECTIONS = {
   selection: ['rename', 'copy', 'duplicate'],
   actions: [
     'runBranch',
+    'replaceWithCoreEquivalent',
     'pin',
     'bypass',
     'groupAlways',
@@ -30,14 +33,58 @@ export const NODE_MENU_SECTIONS = {
     'collapse',
     'fitHeight'
   ],
-  properties: ['nodeInfo', 'shape', 'color', 'advanced'],
-  legacy: ['editSubgraphWidgets', 'pasteClipspace'],
+  properties: ['nodeInfo', 'propertiesPanel', 'shape', 'color', 'advanced'],
+  legacy: ['editSubgraphWidgets', 'copyClipspace', 'pasteClipspace'],
+  widgets: [WIDGET_ITEMS],
   delete: ['delete']
 } as const
 
+type NodeMenuEntry =
+  (typeof NODE_MENU_SECTIONS)[keyof typeof NODE_MENU_SECTIONS][number]
+
 export type NodeMenuItemId =
-  | (typeof NODE_MENU_SECTIONS)[keyof typeof NODE_MENU_SECTIONS][number]
+  | Exclude<NodeMenuEntry, typeof WIDGET_ITEMS>
   | `widget:${string}`
+
+export type NodeMenuLayout = Record<string, readonly NodeMenuEntry[]> & {
+  delete: readonly NodeMenuEntry[]
+}
+
+export const CLASSIC_NODE_MENU_SECTIONS = {
+  slot: ['hideSlotLinks'],
+  media: NODE_MENU_SECTIONS.media,
+  header: [
+    WIDGET_ITEMS,
+    'convertSubgraph',
+    'addSubgraphToLibrary',
+    'unpackSubgraph',
+    'propertiesPanel',
+    'advanced',
+    'nodeInfo'
+  ],
+  node: ['rename', 'fitHeight', 'collapse', 'pin', 'color', 'shape'],
+  actions: [
+    'runBranch',
+    'replaceWithCoreEquivalent',
+    'bypass',
+    'groupAlways',
+    'groupNever',
+    'groupBypass',
+    'copyClipspace',
+    'pasteClipspace',
+    'copy',
+    'duplicate'
+  ],
+  structure: ['frameNodes', 'align', 'distribute', 'tidyUp', 'fitGroup'],
+  legacy: ['editSubgraphWidgets'],
+  delete: ['delete']
+} as const satisfies NodeMenuLayout
+
+export function isWidgetItems(
+  entry: NodeMenuEntry
+): entry is typeof WIDGET_ITEMS {
+  return entry === WIDGET_ITEMS
+}
 
 const callbackIds = new WeakMap<object, NodeMenuItemId>()
 

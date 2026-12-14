@@ -2611,6 +2611,7 @@ describe('AgentPanel extension flag gate', () => {
       {
         id: 'shared',
         locatorId: createNodeLocatorId(subgraph.id, subgraphNode.id),
+        address: '11/shared',
         title: 'Old subgraph'
       },
       { id: 'missing', title: 'Missing' }
@@ -2635,6 +2636,7 @@ describe('AgentPanel extension flag gate', () => {
       {
         id: 'shared',
         locatorId: '12345678-1234-1234-1234-123456789abc:shared',
+        address: '11/shared',
         title: 'Renamed subgraph'
       }
     ])

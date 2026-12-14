@@ -164,6 +164,33 @@ describe('DocChangeCollector', () => {
     expect(changes.nodes.size).toBe(0)
   })
 
+  it('records interior node deletes under their definition', () => {
+    const { doc, collector } = setup()
+    doc.transact(() => {
+      const nodes = new Y.Map<unknown>([
+        ['7', new Y.Map<unknown>([['type', 'Test']])],
+        ['8', new Y.Map<unknown>([['type', 'Test']])]
+      ])
+      doc.getMap<Y.Map<unknown>>('definitions').set(
+        'def-1',
+        new Y.Map<unknown>([
+          ['id', 'def-1'],
+          ['nodes', nodes]
+        ])
+      )
+    })
+    collector.take()
+
+    const definition = doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get('def-1') as Y.Map<unknown>
+    ;(definition.get('nodes') as Y.Map<unknown>).delete('7')
+
+    const changes = collector.take()
+    expect(changes.interiorDeletes?.get('def-1')).toEqual(new Set(['7']))
+    expect(collector.take().interiorDeletes?.size).toBe(0)
+  })
+
   it('records the group ids meta.groups gains or loses, ignoring other meta keys', () => {
     const { doc, collector } = setup()
     const group = (id: number) => ({

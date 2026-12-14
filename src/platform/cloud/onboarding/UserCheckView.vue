@@ -31,14 +31,17 @@ import {
   getSurveyCompletedStatus,
   getUserCloudStatus
 } from '@/platform/cloud/onboarding/auth'
+import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 import { hasPendingDesktopLoginCode } from '@/platform/cloud/onboarding/desktopLoginRedemption'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { withSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 
 import CloudLoginViewSkeleton from './skeletons/CloudLoginViewSkeleton.vue'
 import CloudSurveyViewSkeleton from './skeletons/CloudSurveyViewSkeleton.vue'
 
 const route = useRoute()
 const router = useRouter()
+const destination = () => getSafePreviousFullPath(route.query) ?? '/'
 const { wrapWithErrorHandlingAsync } = useErrorHandling()
 const { flags } = useFeatureFlags()
 const onboardingSurveyEnabled = computed(
@@ -68,7 +71,7 @@ const {
       await router.replace(
         hasDesktopSignInToApprove()
           ? desktopLoginApprovalRoute()
-          : { path: '/' }
+          : destination()
       )
       return
     }
@@ -80,13 +83,13 @@ const {
 
     if (!cloudUserStats) {
       skeletonType.value = 'login'
-      await router.replace({ name: 'cloud-login' })
+      await router.replace({ name: 'cloud-login', query: route.query })
       return
     }
 
     if (!surveyStatus) {
       skeletonType.value = 'survey'
-      await router.replace({ name: 'cloud-survey' })
+      await router.replace({ name: 'cloud-survey', query: route.query })
       return
     }
 
@@ -95,7 +98,7 @@ const {
       return
     }
 
-    globalThis.location.href = '/'
+    globalThis.location.href = withSafeExtensionBoot(destination())
   }),
   null,
   { resetOnExecute: false }

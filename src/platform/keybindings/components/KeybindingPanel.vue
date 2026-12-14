@@ -226,6 +226,13 @@ const menuEntries = computed<MenuItem[]>(() => [
   }
 ])
 
+function commandLabel(commandId: string) {
+  return t(
+    `commands.${normalizeI18nKey(commandId)}.label`,
+    commandStore.getCommand(commandId)?.label ?? commandId
+  )
+}
+
 const commandsData = computed<KeybindingCommand[]>(() => {
   return Object.values(commandStore.commands).map((command) => {
     const keybindings = keybindingStore.getKeybindingsByCommandId(command.id)
@@ -234,10 +241,7 @@ const commandsData = computed<KeybindingCommand[]>(() => {
       id: command.id,
       isModified: keybindingStore.isCommandKeybindingModified(command.id),
       keybindings,
-      label: t(
-        `commands.${normalizeI18nKey(command.id)}.label`,
-        command.label ?? command.id
-      ),
+      label: commandLabel(command.id),
       rowId: `keybinding-row-${command.id}`,
       source: command.source
     }
@@ -435,7 +439,17 @@ function changeKeybinding(command: KeybindingCommand) {
 }
 
 async function resetKeybinding(command: KeybindingCommand) {
-  if (keybindingStore.resetKeybindingForCommand(command.id)) {
+  const reset = keybindingStore.resetKeybindingForCommand(command.id)
+  if (!reset.ok) {
+    toast.error(
+      t('g.keybindingResetConflict', {
+        key: reset.conflict.incoming.combo.toString(),
+        command: commandLabel(reset.conflict.existing.commandId)
+      })
+    )
+    return
+  }
+  if (reset.changed) {
     expandedCommandIds.value.delete(command.id)
     await keybindingService.persistUserKeybindings()
   } else {

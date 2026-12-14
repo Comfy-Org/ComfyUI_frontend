@@ -170,7 +170,7 @@ a new version when a rebuild is needed. To pause releases, set
 
 Publishing and consumer adoption remain separate stages of
 [FE-3237](https://linear.app/comfyorg/issue/FE-3237). Consumers use
-`ghcr.io/comfy-org/comfyui-ci-container:0.0.28`, the first monorepo release. Changing the updater to discover
+`ghcr.io/comfy-org/comfyui-ci-container:0.0.29` (ComfyUI v0.48.0). Changing the updater to discover
 monorepo source tags, updating consumers, and archiving the old repository
 belong to FE-3240. Keep the old package versions available for rollback.
 Keep the archived repository readable: every publication checks that its
