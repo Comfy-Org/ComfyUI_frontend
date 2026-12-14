@@ -1,10 +1,13 @@
 import { promiseTimeout } from '@vueuse/core'
 import { computed, shallowRef, watch } from 'vue'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useAppMode } from '@/composables/useAppMode'
+import { t } from '@/i18n'
 
 import { deploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
 /** Why the picked deployment cannot take a Run. */
@@ -13,6 +16,20 @@ export type UnreadyDeploymentReason =
   | 'starting'
   | 'failed'
   | 'notReady'
+  | 'noPick'
+  | 'noTargets'
+
+export const UNREADY_DEPLOYMENT_TOOLTIP_KEYS: Record<
+  UnreadyDeploymentReason,
+  string
+> = {
+  stopped: 'deploymentSwitcher.runBlocked.stopped',
+  starting: 'deploymentSwitcher.runBlocked.starting',
+  failed: 'deploymentSwitcher.runBlocked.failed',
+  notReady: 'deploymentSwitcher.runBlocked.notReady',
+  noPick: 'deploymentSwitcher.runBlocked.noPick',
+  noTargets: 'deploymentSwitcher.runBlocked.noTargets'
+}
 
 function reasonFor(status: string): UnreadyDeploymentReason | null {
   const tone = deploymentStatusTone(status)
@@ -41,21 +58,61 @@ export function useUnreadyDeploymentRun() {
   const isSwitcherOffered = useDeploymentSwitcherOffered()
   const { isAppMode } = useAppMode()
 
-  const isSwitcherOnScreen = computed(
+  const isSwitcherMounted = computed(
     () =>
       isSwitcherOffered.value &&
       !isAppMode.value &&
       useDeploymentPickStore().switcherMounts > 0
   )
 
-  const unreadyReason = computed(() => {
+  const isSwitcherOnScreen = computed(
+    () =>
+      isSwitcherMounted.value &&
+      (!useProjectsStore().available || useDeploymentPickStore().isVisible)
+  )
+
+  const unreadyReason = computed<UnreadyDeploymentReason | null>(() => {
+    const store = useDeploymentPickStore()
+    if (useProjectsStore().available && isSwitcherOffered.value) {
+      if (store.awaitingProjectListing) return 'noPick'
+      if (store.noPickReason === 'noTargets') return 'noTargets'
+      if (store.noPickReason !== null) return 'noPick'
+    }
     if (!isSwitcherOnScreen.value) return null
-    const picked = useDeploymentPickStore().pickedDeployment
+    const picked = store.pickedDeployment
     return picked === null ? null : reasonFor(picked.status)
   })
 
   function isRunBlocked(): boolean {
     return unreadyReason.value !== null
+  }
+
+  function surfaceBlockedRun(reason: UnreadyDeploymentReason): void {
+    if (isSwitcherOnScreen.value) {
+      useDeploymentPickStore().requestSwitcherOpen()
+      return
+    }
+    useToast().warning(t(UNREADY_DEPLOYMENT_TOOLTIP_KEYS[reason]), {
+      duration: 5000
+    })
+  }
+
+  function shouldRecheckRun(startedOnScreen: boolean): boolean {
+    if (startedOnScreen) return true
+    return useProjectsStore().available && isRunBlocked()
+  }
+
+  function watchRunInterrupted(
+    startedOnScreen: boolean,
+    runStillStands: () => boolean,
+    onInterrupted: () => void
+  ) {
+    const watchOnScreen = () => isSwitcherOnScreen.value && runStillStands()
+    return watch(
+      startedOnScreen ? watchOnScreen : runStillStands,
+      onInterrupted,
+      { flush: 'sync', once: true }
+    )
   }
 
   /**
@@ -65,21 +122,23 @@ export function useUnreadyDeploymentRun() {
   async function openSwitcherInsteadOfRun(
     runStillStands: () => boolean
   ): Promise<boolean> {
-    if (!isSwitcherOnScreen.value) return false
+    const startedOnScreen = isSwitcherOnScreen.value
+    if (!shouldRecheckRun(startedOnScreen)) return false
     if (pendingRecheck) return true
     if (!isRunBlocked()) return false
     const changedMeanwhile = shallowRef(false)
-    const stopWatchingRun = watch(
-      () => isSwitcherOnScreen.value && runStillStands(),
+    const stopWatchingRun = watchRunInterrupted(
+      startedOnScreen,
+      runStillStands,
       () => {
         changedMeanwhile.value = true
-      },
-      { flush: 'sync', once: true }
+      }
     )
     await recheckListingOnce().finally(stopWatchingRun)
     if (changedMeanwhile.value || !runStillStands()) return true
-    if (!isRunBlocked()) return false
-    useDeploymentPickStore().requestSwitcherOpen()
+    const reason = unreadyReason.value
+    if (reason === null) return false
+    surfaceBlockedRun(reason)
     return true
   }
 
