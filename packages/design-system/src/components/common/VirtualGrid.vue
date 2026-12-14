@@ -20,13 +20,13 @@
 <script setup lang="ts" generic="T">
 import {
   useElementSize,
-  useEventListener,
   useInfiniteScroll,
+  usePointer,
   useScroll,
-  whenever
+  watchDebounced
 } from '@vueuse/core'
-import { clamp, debounce } from 'es-toolkit/compat'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { clamp } from 'es-toolkit/compat'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 
 import { anchorAt, scrollTopFor, scrollTopToShow } from './virtualGridAnchor'
@@ -36,6 +36,13 @@ type HasKeyOrId = { key: string; id?: string } | { key?: string; id: string }
 type GridState = {
   start: number
   end: number
+}
+
+type GridMetrics = {
+  itemHeight: number
+  itemWidth: number
+  rowGap: number
+  rowTop: number
 }
 
 const {
@@ -67,17 +74,24 @@ const {
   revealIndex?: number
 }>()
 
-const itemHeight = ref(defaultItemHeight)
-const itemWidth = ref(defaultItemWidth)
-const rowGap = ref(0)
-const rowTop = ref(0)
-const rowPitch = computed(() => itemHeight.value + rowGap.value)
+const metrics = shallowRef<GridMetrics>()
+const itemHeight = computed(
+  () => metrics.value?.itemHeight ?? defaultItemHeight
+)
+const itemWidth = computed(() => metrics.value?.itemWidth ?? defaultItemWidth)
+const rowTop = computed(() => metrics.value?.rowTop ?? 0)
+const rowPitch = computed(() => itemHeight.value + (metrics.value?.rowGap ?? 0))
 const container = ref<HTMLElement | null>(null)
 const grid = ref<HTMLElement | null>(null)
 const { width, height } = useElementSize(container)
 const { y: scrollY } = useScroll(container, {
   eventListenerOptions: { passive: true }
 })
+const {
+  x: pointerX,
+  y: pointerY,
+  isInside: isPointerInside
+} = usePointer({ target: container })
 
 const cols = computed(() => {
   if (maxColumns === Infinity) {
@@ -112,12 +126,11 @@ const state = computed<GridState>(() => {
   const windowSize = Math.max(toCol - fromCol, 0)
 
   const end = clamp(toCol, 0, total)
-  let start = clamp(fromCol, 0, end)
+  const start = clamp(fromCol, 0, end)
 
   if (start === end && total > 0) {
-    start = Math.max(0, end - windowSize)
+    return { start: Math.max(0, end - windowSize), end }
   }
-
   return { start, end }
 })
 const renderedItems = computed(() =>
@@ -144,22 +157,27 @@ useInfiniteScroll(
   { canLoadMore: () => canLoadMore, distance }
 )
 
-let isMeasured = false
-let pendingReveal = revealIndex >= 0
-let revealTargetChanges = 0
+const revealKey = computed(() => {
+  const item = items[revealIndex]
+  return item ? (item.key ?? item.id) : undefined
+})
+const revealedKey = shallowRef<string>()
+const isRevealPending = computed(
+  () => revealKey.value !== undefined && revealKey.value !== revealedKey.value
+)
 
 function updateItemSize(): void {
   const gridEl = grid.value
   const firstItem = gridEl?.querySelector('[data-virtual-grid-item]')
   if (!gridEl || !firstItem?.clientHeight || !firstItem.clientWidth) return
 
-  itemHeight.value = firstItem.clientHeight
-  itemWidth.value = firstItem.clientWidth
   const style = getComputedStyle(gridEl)
-  rowGap.value = pixels(style.rowGap)
-  rowTop.value = pixels(style.paddingTop)
-  isMeasured = true
-  if (pendingReveal) void nextTick(revealItem)
+  metrics.value = {
+    itemHeight: firstItem.clientHeight,
+    itemWidth: firstItem.clientWidth,
+    rowGap: pixels(style.rowGap),
+    rowTop: pixels(style.paddingTop)
+  }
 }
 
 function renderedItem(index: number): Element | undefined {
@@ -169,7 +187,7 @@ function renderedItem(index: number): Element | undefined {
 
 function revealItem(): void {
   const el = container.value
-  if (!pendingReveal || !el || !isValidGrid.value) return
+  if (!isRevealPending.value || !el || !isValidGrid.value) return
   const rendered = renderedItem(revealIndex)
   const item = rendered
     ? {
@@ -188,38 +206,13 @@ function revealItem(): void {
     scrollTop: el.scrollTop,
     viewHeight: el.clientHeight
   })
-  if (isMeasured && rendered) pendingReveal = false
+  revealedKey.value = metrics.value && rendered ? revealKey.value : undefined
 }
-watch(state, revealItem, { flush: 'post' })
-watch(
-  () => {
-    const item = items[revealIndex]
-    return item ? (item.key ?? item.id) : undefined
-  },
-  (target) => {
-    revealTargetChanges++
-    pendingReveal = target !== undefined
-    updateItemSize()
-  },
-  { flush: 'post' }
-)
-let pointer: { clientX: number; clientY: number } | undefined
-useEventListener(
-  container,
-  'pointermove',
-  ({ clientX, clientY }: PointerEvent) => {
-    pointer = { clientX, clientY }
-  },
-  { passive: true }
-)
-useEventListener(container, 'pointerleave', () => {
-  pointer = undefined
-})
 
 function focusPoint(el: HTMLElement): { x: number; y: number } {
-  if (!pointer) return { x: 0, y: 0 }
+  if (!isPointerInside.value) return { x: 0, y: 0 }
   const rect = el.getBoundingClientRect()
-  return { x: pointer.clientX - rect.left, y: pointer.clientY - rect.top }
+  return { x: pointerX.value - rect.left, y: pointerY.value - rect.top }
 }
 
 function pixels(length: string): number {
@@ -244,8 +237,8 @@ function trackGeometry(
 
 watch([cols, () => maxItemWidth], async ([nextCols], [prevCols]) => {
   const el = container.value
-  if (!el || !isValidGrid.value || pendingReveal) return
-  const targetChangesBefore = revealTargetChanges
+  if (!el || !isValidGrid.value || isRevealPending.value) return
+  const target = revealKey.value
   const anchor = anchorAt(focusPoint(el), {
     scrollTop: el.scrollTop,
     rowTop: rowTop.value,
@@ -256,18 +249,19 @@ watch([cols, () => maxItemWidth], async ([nextCols], [prevCols]) => {
   await nextTick()
   updateItemSize()
   await nextTick()
-  if (revealTargetChanges !== targetChangesBefore) return
+  if (revealKey.value !== target) return
   el.scrollTop = scrollTopFor(anchor, nextCols, {
     rowTop: rowTop.value,
     rowPitch: rowPitch.value
   })
 })
 
-const onResize = debounce(updateItemSize, resizeDebounce)
-watch([width, height], onResize, { flush: 'post' })
-watch(() => gridStyle, updateItemSize, { flush: 'post' })
-whenever(() => items, updateItemSize, { flush: 'post' })
-onBeforeUnmount(() => {
-  onResize.cancel()
+watch([state, metrics], revealItem, { flush: 'post' })
+watch([() => gridStyle, () => items, revealKey], updateItemSize, {
+  flush: 'post'
+})
+watchDebounced([width, height], updateItemSize, {
+  debounce: resizeDebounce,
+  flush: 'post'
 })
 </script>
