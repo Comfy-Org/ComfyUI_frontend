@@ -1,13 +1,13 @@
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import { getActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
-import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import type { Subgraph, SubgraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode
@@ -211,6 +211,49 @@ describe('subgraph input node ports', () => {
       ).toEqual(expected)
       expect(hostNames(host)).toEqual(expected)
       expect(firstHandle).toHaveFocus()
+    }
+  )
+
+  it.for([
+    {
+      side: 'inputNode',
+      portTestId: 'subgraph-input-port',
+      connect(subgraph: Subgraph) {
+        const interior = new LGraphNode('Interior')
+        subgraph.add(interior)
+        const input = interior.addInput('value', 'STRING')
+        subgraph.inputNode.slots[1].connect(input, interior)
+      }
+    },
+    {
+      side: 'outputNode',
+      portTestId: 'subgraph-output-port',
+      connect(subgraph: Subgraph) {
+        const interior = new LGraphNode('Interior')
+        subgraph.add(interior)
+        const output = interior.addOutput('mask', 'MASK')
+        subgraph.outputNode.slots[1].connect(output, interior)
+      }
+    }
+  ] as const)(
+    'paints the $side port dot with its connected and disconnected colors',
+    async ({ side, portTestId, connect }) => {
+      const { graph } = await renderInputNode(side)
+      const port = graph[side].slots[1]
+      Object.assign(port, { color_on: '#f00', color_off: '#0f0' })
+      const portRow = within(screen.getAllByTestId(portTestId)[1])
+
+      connect(graph)
+      await nextTick()
+      expect(portRow.getByTestId('slot-dot')).toHaveStyle({
+        backgroundColor: '#f00'
+      })
+
+      port.disconnect()
+      await nextTick()
+      expect(portRow.getByTestId('slot-dot')).toHaveStyle({
+        backgroundColor: '#0f0'
+      })
     }
   )
 

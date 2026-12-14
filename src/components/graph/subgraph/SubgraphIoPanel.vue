@@ -27,8 +27,10 @@ import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDra
 import NodeResizeHandle from '@/renderer/extensions/vueNodes/components/NodeResizeHandle.vue'
 import SlotConnectionDot from '@/renderer/extensions/vueNodes/components/SlotConnectionDot.vue'
 import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
+import { useLinkStore } from '@/stores/linkStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { getNodeByState } from '@/utils/graphTraversalUtil'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -41,6 +43,7 @@ const { ioNode } = defineProps<{ ioNode: TNode }>()
 const { t } = useI18n()
 const navigationStore = useSubgraphNavigationStore()
 const canvasStore = useCanvasStore()
+const linkStore = useLinkStore()
 const {
   handleWheel,
   handlePointerDown,
@@ -69,6 +72,12 @@ useEventListener(
   slots.trigger
 )
 const isInputNode = computed(() => ioNode === ioNode.subgraph.inputNode)
+const graphScope = computed(() => graphScopeOf(ioNode.subgraph))
+function isConnected(index: number) {
+  return isInputNode.value
+    ? linkStore.isOutputSlotConnected(graphScope.value, ioNode.id, index)
+    : linkStore.isInputSlotConnected(graphScope.value, ioNode.id, index)
+}
 const side = computed(() =>
   isInputNode.value
     ? {
@@ -361,6 +370,7 @@ function forwardUnlessOnButton(event: PointerEvent) {
             data-port-anchor
             class="shrink-0"
             :slot-data="row.port"
+            :connected="isConnected(index)"
           />
         </div>
       </div>
