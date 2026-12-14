@@ -42,6 +42,8 @@ import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useExtensionServiceAccess } from '@/platform/extensions/services/extensionServiceAccess'
 import { useJobPreviewStore } from '@/stores/jobPreviewStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
@@ -232,6 +234,14 @@ export const WORKFLOW_STATUS_I18N_KEYS: Record<
 export const useExecutionStore = defineStore('execution', () => {
   const workflowStore = useWorkflowStore()
   const executionErrorStore = useExecutionErrorStore()
+
+  function showExecutionErrorIfViewed(
+    rootGraphId: RootGraphId,
+    detail: ExecutionErrorWsMessage
+  ) {
+    if (useCanvasStore().rootGraphId === rootGraphId)
+      useErrorOverlayStore().showExecutionError(rootGraphId, detail)
+  }
   const { mode, isAppMode } = useAppMode()
 
   const clientId = ref<string | null>(null)
@@ -1134,7 +1144,7 @@ export const useExecutionStore = defineStore('execution', () => {
       // Cloud wraps validation errors (400) in exception_message as embedded JSON.
       // Pre-flight validation isn't a runtime failure — no badge.
       if (handleCloudValidationError(detail, rootGraphId)) {
-        executionErrorStore.showExecutionError(rootGraphId, detail)
+        showExecutionErrorIfViewed(rootGraphId, detail)
         return
       }
     }
@@ -1145,7 +1155,7 @@ export const useExecutionStore = defineStore('execution', () => {
 
     // Service-level errors (e.g. "Job has stagnated") have no associated node.
     if (handleServiceLevelError(detail, rootGraphId)) {
-      executionErrorStore.showExecutionError(rootGraphId, detail)
+      showExecutionErrorIfViewed(rootGraphId, detail)
       return
     }
 
@@ -1155,7 +1165,7 @@ export const useExecutionStore = defineStore('execution', () => {
       failureReason: 'execution_failed'
     })
     executionErrorStore.recordExecutionError(rootGraphId, detail)
-    executionErrorStore.showExecutionError(rootGraphId, detail)
+    showExecutionErrorIfViewed(rootGraphId, detail)
     clearInitializationByJobId(detail.prompt_id)
     resetExecutionState(detail.prompt_id)
   }

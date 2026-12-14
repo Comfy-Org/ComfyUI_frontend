@@ -1,3 +1,4 @@
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -219,7 +220,7 @@ describe('ErrorOverlay', () => {
         blockedLastRun: false
       }
     ]
-    useExecutionErrorStore().showErrorOverlay(ROOT)
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     renderOverlay()
 
     expect(screen.getByRole('status')).toHaveTextContent('2 issues found')
@@ -266,7 +267,7 @@ describe('ErrorOverlay', () => {
     mockErrorGroups.missingModelGroups.value = [
       downloadableMissingModelGroup(names)
     ]
-    useExecutionErrorStore().showErrorOverlay(ROOT)
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     return renderOverlay()
   }
 
@@ -301,7 +302,7 @@ describe('ErrorOverlay', () => {
     mockErrorGroups.missingModelGroups.value = [
       downloadableMissingModelGroup(['a.safetensors'])
     ]
-    useExecutionErrorStore().showErrorOverlay(ROOT)
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     renderOverlay()
 
     expect(screen.getByRole('status')).toBeVisible()
@@ -361,7 +362,7 @@ describe('ErrorOverlay', () => {
     executionErrorStore.recordNodeErrors(ROOT, {
       '1': makeNodeError(['Only error'])
     })
-    executionErrorStore.showErrorOverlay(ROOT)
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     expect(screen.getByRole('status')).toHaveTextContent('Only error')
@@ -403,7 +404,7 @@ describe('ErrorOverlay', () => {
     executionErrorStore.recordNodeErrors(ROOT, {
       '1': makeNodeError(['Only error'])
     })
-    executionErrorStore.showErrorOverlay(ROOT)
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     const askAgent = screen.getByTestId('error-overlay-ask-agent')
@@ -461,7 +462,7 @@ describe('ErrorOverlay', () => {
       }
     ]
     renderOverlay()
-    useExecutionErrorStore().showErrorOverlay(ROOT)
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     const askAgent = screen.getByTestId('error-overlay-ask-agent')
@@ -494,7 +495,7 @@ describe('ErrorOverlay', () => {
       }
     ]
     renderOverlay()
-    useExecutionErrorStore().showErrorOverlay(ROOT)
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     await userEvent.click(screen.getByTestId('error-overlay-ask-agent'))
@@ -520,7 +521,7 @@ describe('ErrorOverlay', () => {
     ]
     askAgentMock.canAskAgent.value = false
     renderOverlay()
-    useExecutionErrorStore().showErrorOverlay(ROOT)
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     expect(screen.queryByTestId('error-overlay-ask-agent')).toBeNull()
@@ -551,7 +552,7 @@ describe('ErrorOverlay', () => {
     executionErrorStore.recordNodeErrors(ROOT, {
       '1': makeNodeError(['Only error'])
     })
-    executionErrorStore.showErrorOverlay(ROOT)
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     expect(screen.getByTestId('error-overlay-see-errors')).toHaveTextContent(
@@ -588,7 +589,7 @@ describe('ErrorOverlay', () => {
       }
     ]
     const { emitted } = renderOverlay()
-    useExecutionErrorStore().showErrorOverlay(ROOT)
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     await userEvent
@@ -619,7 +620,7 @@ describe('ErrorOverlay', () => {
         }
       ]
       renderOverlay(props)
-      useExecutionErrorStore().showErrorOverlay(ROOT)
+      useErrorOverlayStore().showErrorOverlay(ROOT)
       await nextTick()
     }
 
@@ -691,7 +692,7 @@ describe('ErrorOverlay', () => {
         screen.getByTestId('error-overlay-custom-build')
       )
 
-      useExecutionErrorStore().dismissErrorOverlay()
+      useErrorOverlayStore().dismissErrorOverlay(ROOT)
       await nextTick()
 
       expect(issuesToastBuildOfferButton.value).toBeNull()
@@ -712,7 +713,7 @@ describe('ErrorOverlay', () => {
         }
       ]
       renderOverlay()
-      useExecutionErrorStore().showErrorOverlay(ROOT)
+      useErrorOverlayStore().showErrorOverlay(ROOT)
       await nextTick()
 
       expect(screen.getByRole('status')).toHaveTextContent(

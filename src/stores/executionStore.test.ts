@@ -1,3 +1,4 @@
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type {
   ComfyWorkflow,
@@ -16,6 +17,7 @@ import '@/scripts/changeTracker'
 import { defaultGraph } from '@/scripts/defaultGraph'
 import { MAX_PROGRESS_JOBS, useExecutionStore } from '@/stores/executionStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useDialogStore } from '@/stores/dialogStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
@@ -1414,14 +1416,16 @@ describe('useExecutionStore - background workflow error routing', () => {
       inputError,
       { type: 'error', message: 'Image is not valid', details: '' }
     ])
-    expect(errorStore.isErrorOverlayOpenFor(toRootGraphId(graphAId))).toBe(true)
+    expect(
+      useErrorOverlayStore().isErrorOverlayOpenFor(toRootGraphId(graphAId))
+    ).toBe(true)
   })
 
   it('ignores a skipped-outputs message with no error to show', () => {
     useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] = true
     callStoreJob('job-a', workflowA)
     fireOutputsSkipped('job-a', '9')
-    errorStore.dismissErrorOverlay()
+    useErrorOverlayStore().dismissErrorOverlay(toRootGraphId(graphAId))
 
     apiEvents.dispatchEvent(
       new CustomEvent('prompt_outputs_skipped', {
@@ -1439,9 +1443,9 @@ describe('useExecutionStore - background workflow error routing', () => {
     )
 
     expect(nodeErrorIdsOf(graphAId)).toEqual(['9'])
-    expect(errorStore.isErrorOverlayOpenFor(toRootGraphId(graphAId))).toBe(
-      false
-    )
+    expect(
+      useErrorOverlayStore().isErrorOverlayOpenFor(toRootGraphId(graphAId))
+    ).toBe(false)
   })
 
   it('does not route an unattributable failure to the visible workflow', () => {
@@ -2268,7 +2272,7 @@ describe('useExecutionStore - WebSocket event handlers', () => {
         message: "You've reached your spending limit in this workspace.",
         details: ''
       })
-      errorStore.showErrorOverlay(VISIBLE_ROOT)
+      useErrorOverlayStore().showErrorOverlay(VISIBLE_ROOT)
       vi.mocked(performance.now).mockRestore()
       return errorStore
     }
@@ -2287,7 +2291,9 @@ describe('useExecutionStore - WebSocket event handlers', () => {
       expect(errorStore.promptErrorFor(VISIBLE_ROOT)?.type).toBe(
         'budget_exceeded'
       )
-      expect(errorStore.isErrorOverlayOpenFor(VISIBLE_ROOT)).toBe(true)
+      expect(useErrorOverlayStore().isErrorOverlayOpenFor(VISIBLE_ROOT)).toBe(
+        true
+      )
     })
 
     it("lets a later run clear an earlier run's runtime error that arrived after it was queued", () => {
@@ -2328,12 +2334,16 @@ describe('useExecutionStore - WebSocket event handlers', () => {
       expect(errorStore.promptErrorFor(VISIBLE_ROOT)?.type).toBe(
         'budget_exceeded'
       )
-      expect(errorStore.isErrorOverlayOpenFor(VISIBLE_ROOT)).toBe(true)
+      expect(useErrorOverlayStore().isErrorOverlayOpenFor(VISIBLE_ROOT)).toBe(
+        true
+      )
 
       fire('execution_start', { prompt_id: 'job-2', timestamp: 0 })
 
       expect(errorStore.promptErrorFor(VISIBLE_ROOT)).toBeNull()
-      expect(errorStore.isErrorOverlayOpenFor(VISIBLE_ROOT)).toBe(false)
+      expect(useErrorOverlayStore().isErrorOverlayOpenFor(VISIBLE_ROOT)).toBe(
+        false
+      )
     })
   })
 
@@ -2381,14 +2391,16 @@ describe('useExecutionStore - WebSocket event handlers', () => {
         details: ''
       })
       errorStore.recordNodeErrors(VISIBLE_ROOT, nodeErrors)
-      errorStore.showErrorOverlay(VISIBLE_ROOT)
+      useErrorOverlayStore().showErrorOverlay(VISIBLE_ROOT)
 
       fire('execution_start', { prompt_id: 'job-1', timestamp: 0 })
 
       expect(errorStore.executionErrorFor(VISIBLE_ROOT)).toBeNull()
       expect(errorStore.promptErrorFor(VISIBLE_ROOT)).toBeNull()
       expect(errorStore.nodeErrorsFor(VISIBLE_ROOT)).toEqual(nodeErrors)
-      expect(errorStore.isErrorOverlayOpenFor(VISIBLE_ROOT)).toBe(true)
+      expect(useErrorOverlayStore().isErrorOverlayOpenFor(VISIBLE_ROOT)).toBe(
+        true
+      )
     })
 
     it('clears initializing state for the starting job', () => {
@@ -2826,6 +2838,30 @@ describe('useExecutionStore - WebSocket event handlers', () => {
         node_id: 'n1',
         exception_message: 'CUDA OOM'
       })
+    })
+
+    it('keeps a background workflow runtime error out of the overlay and dialog', () => {
+      useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+        false
+      storeVisibleJob('job-1')
+      useCanvasStore().currentGraph = new LGraph()
+
+      fire('execution_error', {
+        prompt_id: 'job-1',
+        node_id: 'n1',
+        node_type: 'KSampler',
+        exception_type: 'RuntimeError',
+        exception_message: 'CUDA OOM',
+        traceback: []
+      })
+
+      expect(useExecutionErrorStore().executionErrorFor(VISIBLE_ROOT)).not.toBe(
+        null
+      )
+      expect(useErrorOverlayStore().isErrorOverlayOpenFor(VISIBLE_ROOT)).toBe(
+        false
+      )
+      expect(useDialogStore().dialogStack).toEqual([])
     })
 
     it('keeps a subscription precondition (no node_id) out of the error panel', () => {

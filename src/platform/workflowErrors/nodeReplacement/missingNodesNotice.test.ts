@@ -1,3 +1,4 @@
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -5,7 +6,6 @@ import {
   showMissingNodesNotice
 } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 const NODES: MissingNodeType[] = [{ type: 'BiRefNet', isReplaceable: false }]
@@ -18,13 +18,13 @@ describe(showMissingNodesNotice, () => {
     showMissingNodesNotice(ROOT, NODES)
 
     expect(notice).toHaveBeenCalledWith(ROOT, NODES, 'brought_in')
-    expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(false)
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(ROOT)).toBe(false)
 
     restore()
     showMissingNodesNotice(ROOT, NODES)
 
     expect(notice).toHaveBeenCalledOnce()
-    expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
   })
 
   it('tells the notice a workflow was reopened', () => {

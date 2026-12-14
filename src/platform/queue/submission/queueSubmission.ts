@@ -76,6 +76,7 @@ import { useDialogService } from '@/services/dialogService'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
@@ -651,7 +652,7 @@ export class QueueSubmission {
               queueingGraphKeepsId() &&
               executionErrorStore.nodeErrorsFor(queuedRootGraphId)
             ) {
-              executionErrorStore.showErrorOverlayIfErrorsTabShown(
+              useErrorOverlayStore().showErrorOverlayIfErrorsTabShown(
                 queuedRootGraphId
               )
               this.app.canvas.draw(true, true)
@@ -835,7 +836,7 @@ export class QueueSubmission {
                 )
               }
 
-              executionErrorStore.showErrorOverlayIfErrorsTabShown(
+              useErrorOverlayStore().showErrorOverlayIfErrorsTabShown(
                 queuedRootGraphId
               )
               this.app.canvas.draw(true, true)

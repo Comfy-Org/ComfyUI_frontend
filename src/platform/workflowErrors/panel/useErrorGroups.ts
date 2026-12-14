@@ -322,6 +322,10 @@ export function useErrorGroups(
   const collapseState = reactive<Record<string, boolean>>({})
 
   const errorClassification = useErrorClassification()
+
+  function viewedRootGraph() {
+    return executionErrorStore.viewedDiagnostics?.rootGraph ?? null
+  }
   const viewedResources = computed(() => {
     const rootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
     if (rootGraphId === undefined) return NO_VIEWED_RESOURCES
@@ -343,7 +347,7 @@ export function useErrorGroups(
   const buildLabel = isCloud ? useBootBuildName() : undefined
 
   const selectedNodeInfo = computed(() => {
-    const rootGraph = executionErrorStore.viewedRootGraph
+    const rootGraph = viewedRootGraph()
     const items = toValue(selectedItems)
     const nodeIds = new Set<string>()
     const containerExecutionIds = new Set<NodeExecutionId>()
@@ -383,7 +387,7 @@ export function useErrorGroups(
 
   const errorNodeCache = computed(() => {
     const map = new Map<string, LGraphNode>()
-    const rootGraph = executionErrorStore.viewedRootGraph
+    const rootGraph = viewedRootGraph()
     const diagnostics = executionErrorStore.viewedDiagnostics
     if (!rootGraph || !diagnostics) return map
     for (const execId of diagnostics.allErrorExecutionIds) {
@@ -395,7 +399,7 @@ export function useErrorGroups(
 
   const missingNodeCache = computed(() => {
     const map = new Map<string, LGraphNode>()
-    const rootGraph = executionErrorStore.viewedRootGraph
+    const rootGraph = viewedRootGraph()
     if (!rootGraph) return map
     const nodeTypes = visibleMissingNodeTypes.value
     for (const nodeType of nodeTypes) {
@@ -443,7 +447,7 @@ export function useErrorGroups(
       cards.set(
         nodeId,
         createErrorCard({
-          rootGraph: executionErrorStore.viewedRootGraph,
+          rootGraph: viewedRootGraph(),
           nodeId,
           classType,
           idPrefix
@@ -534,7 +538,7 @@ export function useErrorGroups(
       const { rawNodeId, nodeId, nodeError } = classifiedNodeError
       if (filterBySelection && !nodeId) continue
       const nodeDisplayName = nodeId
-        ? resolveNodeInfo(executionErrorStore.viewedRootGraph, nodeId).title ||
+        ? resolveNodeInfo(viewedRootGraph(), nodeId).title ||
           nodeError.class_type
         : nodeError.class_type
 
@@ -596,8 +600,7 @@ export function useErrorGroups(
         kind: 'execution',
         error,
         nodeDisplayName: nodeId
-          ? resolveNodeInfo(executionErrorStore.viewedRootGraph, nodeId)
-              .title || error.node_type
+          ? resolveNodeInfo(viewedRootGraph(), nodeId).title || error.node_type
           : error.node_type
       })
     }
@@ -878,7 +881,7 @@ export function useErrorGroups(
     const cachedNode = missingNodeCache.value.get(executionNodeId)
     if (cachedNode && nodeIds.has(String(cachedNode.id))) return true
 
-    const rootGraph = executionErrorStore.viewedRootGraph
+    const rootGraph = viewedRootGraph()
     const graphNode = rootGraph
       ? getNodeByExecutionId(rootGraph, executionNodeId)
       : null

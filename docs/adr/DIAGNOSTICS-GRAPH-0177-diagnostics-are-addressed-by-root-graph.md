@@ -66,14 +66,26 @@ where that workflow's diagnostics are filed once the owner is known.
    them. Cleaning any root aborts its verifications first. Switching views
    disposes nothing.
 
-6. The error overlay records which root graph it was opened for. Views show
-   it only for the root they render and dismiss it when the viewed root
-   changes. Run errors from a background job and background resource
-   verification are recorded but open neither the overlay nor the
-   execution-error dialog, so they cannot take the one overlay slot from
-   the graph on screen. A submission response still opens the overlay for
-   the graph that queued it, so the overlay shows when the user returns to
-   that tab.
+6. The error overlay is open or closed per root graph, in the workflow
+   errors overlay store. Views show it only for the root they render, and
+   leaving a root closes that root's overlay. Run errors from a background
+   job and background resource verification are recorded but open neither
+   the overlay nor the execution-error dialog. A submission response opens
+   the overlay for the graph that queued it without closing the overlay on
+   screen, so it shows when the user returns to that tab.
+
+7. The canvas store owns which root graph is on screen
+   (`canvasStore.rootGraph` and `rootGraphId`). The layer rule keeps
+   `platform/` from importing the renderer, so platform modules read the
+   viewed root from the projection of that root
+   (`executionErrorStore.viewedDiagnostics.rootGraph`), which the canvas
+   store selects.
+
+8. The execution error store keeps the run-error records per root graph and
+   their absorption by missing resources. The projection
+   (`platform/execution/diagnostics/graphDiagnostics.ts`) and the widget and slot
+   clearing policy (`platform/execution/diagnostics/nodeErrorClearing.ts`) are
+   separate modules of the execution domain; the clearing policy is pure.
 
 ## Consequences
 

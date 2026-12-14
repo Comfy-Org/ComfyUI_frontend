@@ -16,7 +16,7 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import type { GraphDiagnostics } from '@/stores/executionErrorStore'
+import type { GraphDiagnostics } from '@/platform/execution/diagnostics/graphDiagnostics'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'

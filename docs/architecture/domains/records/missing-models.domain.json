@@ -35,6 +35,9 @@
     },
     {
       "path": "src/platform/workflowErrors/missingModel/types.ts"
+    },
+    {
+      "path": "src/platform/workflowErrors/rootGraphCandidates.ts"
     }
   ],
   "publicEntryPoints": [],

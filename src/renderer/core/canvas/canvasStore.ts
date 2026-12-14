@@ -133,10 +133,10 @@ export const useCanvasStore = defineStore('canvas', () => {
   }
 
   const currentGraph = shallowRef<LGraph | null>(null)
-  const rootGraphId = computed(() => {
-    const rootGraph = currentGraph.value?.rootGraph
-    return rootGraph ? toRootGraphId(rootGraph.id) : undefined
-  })
+  const rootGraph = computed(() => currentGraph.value?.rootGraph ?? null)
+  const rootGraphId = computed(() =>
+    rootGraph.value ? toRootGraphId(rootGraph.value.id) : undefined
+  )
   const isInSubgraph = ref(false)
   const isGhostPlacing = ref(false)
   const isPickingNodes = ref(false)
@@ -253,6 +253,7 @@ export const useCanvasStore = defineStore('canvas', () => {
     initScaleSync,
     cleanupScaleSync,
     currentGraph,
+    rootGraph,
     rootGraphId,
     isInSubgraph,
     isGhostPlacing,

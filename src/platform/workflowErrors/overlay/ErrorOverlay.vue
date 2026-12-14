@@ -106,6 +106,7 @@ import { useI18n } from 'vue-i18n'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import Button from '@comfyorg/design-system/button/Button'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
@@ -119,6 +120,7 @@ const { appMode = false } = defineProps<{ appMode?: boolean }>()
 const emit = defineEmits<{ viewErrors: [groupKeys: readonly string[]] }>()
 
 const { t } = useI18n()
+const errorOverlayStore = useErrorOverlayStore()
 const executionErrorStore = useExecutionErrorStore()
 const { canAskAgent, askAgentAboutIssues } = useAskAgentPort()
 
@@ -149,13 +151,17 @@ const message = computed(() =>
 )
 
 function dismiss() {
-  executionErrorStore.dismissErrorOverlay()
+  errorOverlayStore.dismissErrorOverlay(
+    executionErrorStore.viewedDiagnostics?.rootGraphId
+  )
 }
 
 function askAgent() {
   const context = askAgentContext.value
   if (!context) return
   askAgentAboutIssues(context)
-  executionErrorStore.dismissErrorOverlay()
+  errorOverlayStore.dismissErrorOverlay(
+    executionErrorStore.viewedDiagnostics?.rootGraphId
+  )
 }
 </script>

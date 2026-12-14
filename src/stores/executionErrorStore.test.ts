@@ -1,3 +1,4 @@
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -640,7 +641,7 @@ describe.for([
 
       surface(store, id, false, options)
 
-      expect(store.isErrorOverlayOpenFor(id)).toBe(opens)
+      expect(useErrorOverlayStore().isErrorOverlayOpenFor(id)).toBe(opens)
     }
   )
 
@@ -651,7 +652,7 @@ describe.for([
 
     surface(store, id, true)
 
-    expect(store.isErrorOverlayOpenFor(id)).toBe(false)
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(id)).toBe(false)
   })
 })
 
@@ -686,7 +687,7 @@ describe('per-kind visibility', () => {
       surface(store, id)
 
       expect(rawCount(id)).toBe(1)
-      expect(store.isErrorOverlayOpenFor(id)).toBe(false)
+      expect(useErrorOverlayStore().isErrorOverlayOpenFor(id)).toBe(false)
       expect(diagnostics.hasMissingError).toBe(false)
 
       useSettingStore().settingValues[settingId] = true
@@ -718,7 +719,7 @@ describe('surfaceNodeErrors', () => {
     store.surfaceNodeErrors(id, nodeErrors, 'job-1')
 
     expect(store.nodeErrorsFor(id)).toEqual(nodeErrors)
-    expect(store.isErrorOverlayOpenFor(id)).toBe(true)
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(id)).toBe(true)
   })
 })
 
@@ -732,11 +733,6 @@ describe('background root graphs', () => {
       label: 'surfaceNodeErrors',
       surface: (store: Store, id: RootGraphId) =>
         store.surfaceNodeErrors(id, nodeErrors, 'job-b')
-    },
-    {
-      label: 'showExecutionError',
-      surface: (store: Store, id: RootGraphId) =>
-        store.showExecutionError(id, runtimeError('1'))
     },
     {
       label: 'surfaceMissingModels',
@@ -757,25 +753,16 @@ describe('background root graphs', () => {
       const viewed = createRoot()
       const background = createRoot()
       useCanvasStore().currentGraph = viewed.graph
-      store.showErrorOverlay(viewed.id)
+      useErrorOverlayStore().showErrorOverlay(viewed.id)
 
       surface(store, background.id)
 
-      expect(store.isErrorOverlayOpenFor(viewed.id)).toBe(true)
-      expect(store.isErrorOverlayOpenFor(background.id)).toBe(false)
+      expect(useErrorOverlayStore().isErrorOverlayOpenFor(viewed.id)).toBe(true)
+      expect(useErrorOverlayStore().isErrorOverlayOpenFor(background.id)).toBe(
+        false
+      )
     }
   )
-
-  it('does not open the execution error dialog for a background graph', () => {
-    const store = useExecutionErrorStore()
-    const viewed = createRoot()
-    const background = createRoot()
-    useCanvasStore().currentGraph = viewed.graph
-
-    store.showExecutionError(background.id, runtimeError('1'))
-
-    expect(useDialogStore().dialogStack).toEqual([])
-  })
 })
 
 describe('recordNodeErrors', () => {
@@ -876,12 +863,12 @@ describe('submission refusal outlives earlier jobs', () => {
     const { id } = createRoot()
     store.recordExecutionError(id, runtimeError('1'))
     store.recordSubmissionRefusal(id, promptFailure)
-    store.showErrorOverlay(id)
+    useErrorOverlayStore().showErrorOverlay(id)
 
     store.clearExecutionStartErrors(id, jobSubmittedAt)
 
     expect(store.executionErrorFor(id)).toBeNull()
-    expect(store.isErrorOverlayOpenFor(id)).toBe(true)
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(id)).toBe(true)
   })
 })
 
@@ -933,10 +920,10 @@ describe('hasMissingError', () => {
 })
 
 it('opens the runtime error dialog with details when the Issues tab is disabled', () => {
-  const store = useExecutionErrorStore()
+  useExecutionErrorStore()
   const { graph, id } = createRoot()
   useCanvasStore().currentGraph = graph
-  store.showExecutionError(id, {
+  useErrorOverlayStore().showExecutionError(id, {
     prompt_id: 'test',
     timestamp: 0,
     node_id: '1',
@@ -947,7 +934,7 @@ it('opens the runtime error dialog with details when the Issues tab is disabled'
     traceback: ['first frame', 'second frame']
   })
 
-  expect(store.isErrorOverlayOpenFor(id)).toBe(false)
+  expect(useErrorOverlayStore().isErrorOverlayOpenFor(id)).toBe(false)
   expect(useDialogStore().dialogStack).toEqual([
     expect.objectContaining({
       key: 'global-execution-error',
@@ -1011,14 +998,14 @@ describe('clearRunErrors', () => {
     missingNodesStore.setMissingNodeTypes(id, [
       { type: 'MissingNode', hint: '' }
     ])
-    executionErrorStore.showErrorOverlay(id)
+    useErrorOverlayStore().showErrorOverlay(id)
 
     executionErrorStore.clearRunErrors(id)
 
     expect(executionErrorStore.executionErrorFor(id)).toBeNull()
     expect(executionErrorStore.promptErrorFor(id)).toBeNull()
     expect(executionErrorStore.nodeErrorsFor(id)).toBeNull()
-    expect(executionErrorStore.isErrorOverlayOpenFor(id)).toBe(false)
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(id)).toBe(false)
     expect(missingNodesStore.missingNodesErrorFor(id)?.nodeTypes).toEqual([
       { type: 'MissingNode', hint: '' }
     ])
@@ -1493,14 +1480,14 @@ describe('graph-addressed diagnostics', () => {
   })
 
   it('reports the overlay open for the graph it was opened for only', () => {
-    const store = useExecutionErrorStore()
+    useExecutionErrorStore()
     const a = createRoot()
     const b = createRoot()
 
-    store.showErrorOverlay(a.id)
+    useErrorOverlayStore().showErrorOverlay(a.id)
 
-    expect(store.isErrorOverlayOpenFor(a.id)).toBe(true)
-    expect(store.isErrorOverlayOpenFor(b.id)).toBe(false)
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(a.id)).toBe(true)
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(b.id)).toBe(false)
   })
 
   it('releasing a root graph drops only its diagnostics and closes its overlay', () => {
@@ -1518,7 +1505,7 @@ describe('graph-addressed diagnostics', () => {
       mediaStore.setMissingMedia(id, [missingMedia()])
       nodesStore.setMissingNodeTypes(id, [{ type: 'GoneNode', hint: '' }])
     }
-    store.showErrorOverlay(a.id)
+    useErrorOverlayStore().showErrorOverlay(a.id)
 
     releaseRootGraph(a.id)
 
@@ -1528,7 +1515,7 @@ describe('graph-addressed diagnostics', () => {
     expect(modelStore.missingModelCandidatesFor(a.id)).toBeNull()
     expect(mediaStore.missingMediaCandidatesFor(a.id)).toBeNull()
     expect(nodesStore.missingNodesErrorFor(a.id)).toBeNull()
-    expect(store.isErrorOverlayOpenFor(a.id)).toBe(false)
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(a.id)).toBe(false)
 
     expect(store.nodeErrorsFor(b.id)).toEqual(sharedNodeErrors('steps'))
     expect(store.executionErrorFor(b.id)).not.toBeNull()
@@ -1567,14 +1554,14 @@ describe('graph-addressed diagnostics', () => {
   })
 
   it("releasing a root graph leaves another graph's overlay open", () => {
-    const store = useExecutionErrorStore()
+    useExecutionErrorStore()
     const a = createRoot()
     const b = createRoot()
-    store.showErrorOverlay(b.id)
+    useErrorOverlayStore().showErrorOverlay(b.id)
 
     releaseRootGraph(a.id)
 
-    expect(store.isErrorOverlayOpenFor(b.id)).toBe(true)
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(b.id)).toBe(true)
   })
 
   it("follows the graph's current id when the same graph object is rekeyed", () => {

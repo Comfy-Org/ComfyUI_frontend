@@ -1,3 +1,4 @@
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { getActivePinia } from 'pinia'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -195,7 +196,7 @@ describe('useErrorOverlayState', () => {
     executionErrorStore.recordNodeErrors(ROOT, {
       '1': makeNodeError(['Only error'])
     })
-    executionErrorStore.showErrorOverlay(ROOT)
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     expect(screen.getByTestId('visible')).toHaveTextContent('true')
@@ -235,7 +236,7 @@ describe('useErrorOverlayState', () => {
     executionErrorStore.recordNodeErrors(ROOT, {
       '1': makeNodeError(['Required input is missing'])
     })
-    executionErrorStore.showErrorOverlay(ROOT)
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     expect(screen.getByTestId('title')).toHaveTextContent(
@@ -276,7 +277,7 @@ describe('useErrorOverlayState', () => {
     executionErrorStore.recordNodeErrors(ROOT, {
       '1': makeNodeError(['Raw validation error'])
     })
-    executionErrorStore.showErrorOverlay(ROOT)
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     expect(screen.getByTestId('title')).toHaveTextContent(
@@ -326,7 +327,7 @@ describe('useErrorOverlayState', () => {
       traceback: [],
       timestamp: Date.now()
     })
-    executionErrorStore.showErrorOverlay(ROOT)
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     expect(screen.getByTestId('title')).toHaveTextContent('Generation failed')
@@ -378,7 +379,7 @@ describe('useErrorOverlayState', () => {
     ]
     mountOverlayState()
 
-    const executionErrorStore = useExecutionErrorStore()
+    useExecutionErrorStore()
     const missingMediaStore = useMissingMediaStore()
     missingMediaStore.setMissingMedia(ROOT, [
       {
@@ -390,7 +391,7 @@ describe('useErrorOverlayState', () => {
         isMissing: true
       }
     ])
-    executionErrorStore.showErrorOverlay(ROOT)
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     expect(screen.getByTestId('title')).toHaveTextContent('Media input missing')
@@ -440,8 +441,8 @@ describe('useErrorOverlayState', () => {
     ]
     mountOverlayState()
 
-    const executionErrorStore = useExecutionErrorStore()
-    executionErrorStore.showErrorOverlay(ROOT)
+    useExecutionErrorStore()
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     expect(screen.getByTestId('title')).toHaveTextContent('Missing Models')
@@ -475,8 +476,8 @@ describe('useErrorOverlayState', () => {
     ]
     mountOverlayState()
 
-    const executionErrorStore = useExecutionErrorStore()
-    executionErrorStore.showErrorOverlay(ROOT)
+    useExecutionErrorStore()
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     expect(screen.getByTestId('title')).toHaveTextContent('Missing connection')
@@ -536,8 +537,8 @@ describe('useErrorOverlayState', () => {
     ]
     mountOverlayState()
 
-    const executionErrorStore = useExecutionErrorStore()
-    executionErrorStore.showErrorOverlay(ROOT)
+    useExecutionErrorStore()
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     expect(screen.getByTestId('title')).toHaveTextContent('2 issues found')
@@ -561,12 +562,12 @@ describe('useErrorOverlayState', () => {
     ]
     mountOverlayState()
 
-    const executionErrorStore = useExecutionErrorStore()
-    executionErrorStore.showErrorOverlay(OTHER_ROOT)
+    useExecutionErrorStore()
+    useErrorOverlayStore().showErrorOverlay(OTHER_ROOT)
     await nextTick()
     expect(screen.getByTestId('visible')).toHaveTextContent('false')
 
-    executionErrorStore.showErrorOverlay(ROOT)
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
     expect(screen.getByTestId('visible')).toHaveTextContent('true')
   })
@@ -602,7 +603,7 @@ describe('useErrorOverlayState', () => {
     executionErrorStore.recordNodeErrors(ROOT, {
       '1': makeNodeError(['Required input is missing'])
     })
-    executionErrorStore.showErrorOverlay(ROOT)
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
     expect(screen.getByTestId('visible')).toHaveTextContent('true')
 
@@ -625,7 +626,7 @@ describe('useErrorOverlayState', () => {
     executionErrorStore.recordNodeErrors(ROOT, {
       '1': makeNodeError(['Only error'])
     })
-    executionErrorStore.showErrorOverlay(ROOT)
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     expect(screen.getByTestId('visible')).toHaveTextContent('false')
@@ -671,8 +672,8 @@ describe('useErrorOverlayState', () => {
     ]
     mountOverlayState()
 
-    const executionErrorStore = useExecutionErrorStore()
-    executionErrorStore.showErrorOverlay(ROOT)
+    useExecutionErrorStore()
+    useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
     expect(screen.getByTestId('visible')).toHaveTextContent('true')

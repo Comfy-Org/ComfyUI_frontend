@@ -43,6 +43,7 @@ import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplaceme
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { getCnrIdFromNode } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
@@ -545,7 +546,7 @@ function handleNodeModeChange(
     scanAncestorSubgraphHosts(rootGraph, execId)
     const executionErrorStore = useExecutionErrorStore()
     if (executionErrorStore.diagnosticsFor(rootGraph).hasMissingError) {
-      executionErrorStore.showErrorOverlay(toRootGraphId(rootGraph.id))
+      useErrorOverlayStore().showErrorOverlay(toRootGraphId(rootGraph.id))
     }
   }
 }

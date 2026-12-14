@@ -2,6 +2,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { isIssuesTabEnabled } from '@/platform/settings/missingWarningVisibility'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useErrorGroups } from '@/platform/workflowErrors/panel/useErrorGroups'
 import type {
@@ -147,7 +148,6 @@ function shouldUseAggregateCopyForSingleGroup(
 
 export function useErrorOverlayState() {
   const { t } = useI18n()
-  const executionErrorStore = useExecutionErrorStore()
   const {
     allErrorGroups,
     missingPackGroups,
@@ -239,10 +239,10 @@ export function useErrorOverlayState() {
   })
 
   const isVisible = computed(() => {
-    const viewedRootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
     return (
-      viewedRootGraphId !== undefined &&
-      executionErrorStore.isErrorOverlayOpenFor(viewedRootGraphId) &&
+      useErrorOverlayStore().isErrorOverlayOpenFor(
+        useExecutionErrorStore().viewedDiagnostics?.rootGraphId
+      ) &&
       isIssuesTabEnabled() &&
       totalErrorCount.value > 0 &&
       overlayMessage.value.trim().length > 0

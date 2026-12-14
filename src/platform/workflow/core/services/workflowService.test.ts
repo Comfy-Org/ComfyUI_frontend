@@ -53,6 +53,7 @@ import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/work
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { showMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import {
@@ -428,7 +429,7 @@ describe('useWorkflowService', () => {
           rootGraphIdOf(workflow)
         )?.nodeTypes
       ).toEqual(['CustomNode1'])
-      expect(useExecutionErrorStore().showErrorOverlay).not.toHaveBeenCalled()
+      expect(useErrorOverlayStore().showErrorOverlay).not.toHaveBeenCalled()
     })
 
     it('should call showErrorOverlay when silent is false and missing nodes exist', () => {
@@ -451,7 +452,7 @@ describe('useWorkflowService', () => {
           rootGraphIdOf(workflow)
         )?.nodeTypes
       ).toEqual(['CustomNode1'])
-      expect(useExecutionErrorStore().showErrorOverlay).toHaveBeenCalled()
+      expect(useErrorOverlayStore().showErrorOverlay).toHaveBeenCalled()
     })
   })
 

@@ -2,7 +2,7 @@ import type {
   MissingNodeType,
   WorkflowOpening
 } from '@/platform/workflowErrors/nodeReplacement/types'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 type MissingNodesNotice = (
@@ -12,7 +12,7 @@ type MissingNodesNotice = (
 ) => void
 
 const showErrorOverlay: MissingNodesNotice = (rootGraphId) =>
-  useExecutionErrorStore().showErrorOverlay(rootGraphId)
+  useErrorOverlayStore().showErrorOverlay(rootGraphId)
 
 let notice: MissingNodesNotice = showErrorOverlay
 

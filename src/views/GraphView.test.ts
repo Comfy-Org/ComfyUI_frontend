@@ -1,3 +1,4 @@
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,7 +21,6 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { app } from '@/scripts/app'
 import { api as apiMock } from '@/scripts/api'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useMenuItemStore } from '@/stores/menuItemStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
@@ -609,9 +609,7 @@ describe('GraphView - missing nodes notice', () => {
     showMissingNodesNotice(rootGraphId, nodeTypes)
 
     expect(noticeMissingNodes).not.toHaveBeenCalled()
-    expect(useExecutionErrorStore().isErrorOverlayOpenFor(rootGraphId)).toBe(
-      true
-    )
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(rootGraphId)).toBe(true)
   })
 })
 

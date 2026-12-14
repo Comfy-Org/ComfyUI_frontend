@@ -615,7 +615,7 @@ export function useNodeReplacement() {
     const failedTypes = new Set<string>()
     let replacementFailed: true | undefined
     let anyNodeReplaced = false
-    const graph = useExecutionErrorStore().viewedRootGraph
+    const graph = useExecutionErrorStore().viewedDiagnostics?.rootGraph
     if (!graph) return replacedTypes
     const recordReplacementFailure = (type: string) => {
       replacementFailed = true
@@ -696,7 +696,7 @@ export function useNodeReplacement() {
    * replaced types from pending warnings and rendered state.
    */
   function replaceGroup(group: ReplacementGroup): void {
-    const rootGraph = useExecutionErrorStore().viewedRootGraph
+    const rootGraph = useExecutionErrorStore().viewedDiagnostics?.rootGraph
     const replaced = replaceNodesInPlace(group.nodeTypes)
     if (rootGraph)
       removeReplacedServerTypes(rootGraph, group.nodeTypes, replaced)
@@ -708,7 +708,7 @@ export function useNodeReplacement() {
    */
   function replaceAllGroups(groups: ReplacementGroup[]): void {
     const allNodeTypes = groups.flatMap((g) => g.nodeTypes)
-    const rootGraph = useExecutionErrorStore().viewedRootGraph
+    const rootGraph = useExecutionErrorStore().viewedDiagnostics?.rootGraph
     const replaced = replaceNodesInPlace(allNodeTypes)
     if (rootGraph) removeReplacedServerTypes(rootGraph, allNodeTypes, replaced)
   }

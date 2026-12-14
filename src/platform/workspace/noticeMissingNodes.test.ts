@@ -1,3 +1,4 @@
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, markRaw, shallowRef } from 'vue'
@@ -29,7 +30,6 @@ import type {
   MarkFor
 } from '@/platform/workspace/workflowDeploymentOffer'
 import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -250,7 +250,7 @@ describe(noticeMissingNodes, () => {
       await vi.advanceTimersByTimeAsync(COMPATIBILITY_WAIT_MS)
 
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
-      expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
+      expect(useErrorOverlayStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
     })
 
     it('opens no dialog when the check answers only after the wait', async () => {
@@ -294,7 +294,7 @@ describe(noticeMissingNodes, () => {
       await vi.advanceTimersByTimeAsync(COMPATIBILITY_WAIT_MS)
 
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
-      expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
+      expect(useErrorOverlayStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
     })
 
     it('opens no switch dialog for a reopened workflow once this page already showed the dialog', async () => {
@@ -308,7 +308,7 @@ describe(noticeMissingNodes, () => {
       await vi.advanceTimersByTimeAsync(COMPATIBILITY_WAIT_MS)
 
       expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
-      expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
+      expect(useErrorOverlayStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
     })
 
     it('opens no dialog once another workflow is active', async () => {
@@ -328,7 +328,7 @@ describe(noticeMissingNodes, () => {
     await noticeMissingNodes(ROOT, UNSUPPORTED, check)
 
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
-    expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
   })
 
   it.for([
@@ -372,7 +372,7 @@ describe(noticeMissingNodes, () => {
 
       await noticeMissingNodes(ROOT, nodes, check)
 
-      expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
+      expect(useErrorOverlayStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
     }
   )
@@ -384,7 +384,7 @@ describe(noticeMissingNodes, () => {
 
     void noticeMissingNodes(ROOT, UNSUPPORTED, check)
 
-    expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
   })
 
   it.for([
@@ -445,7 +445,7 @@ describe(noticeMissingNodes, () => {
   it.for([
     {
       when: 'the user closed the error overlay',
-      meanwhile: () => useExecutionErrorStore().dismissErrorOverlay()
+      meanwhile: () => useErrorOverlayStore().dismissErrorOverlay(ROOT)
     },
     {
       when: 'another workflow is in front',
@@ -474,7 +474,7 @@ describe(noticeMissingNodes, () => {
 
     await noticeMissingNodes(ROOT, UNSUPPORTED, check)
 
-    expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
     expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
   })
 
@@ -485,7 +485,7 @@ describe(noticeMissingNodes, () => {
 
     await noticeMissingNodes(ROOT, UNSUPPORTED, check)
 
-    expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
     expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
   })
 
@@ -499,7 +499,7 @@ describe(noticeMissingNodes, () => {
     answer()
     await noticed
 
-    expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
     expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
   })
 
@@ -510,7 +510,7 @@ describe(noticeMissingNodes, () => {
     await noticeMissingNodes(ROOT, UNSUPPORTED, check, 'reopened')
 
     expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
-    expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
   })
 
   it('still opens the dialog for nodes a reopened workflow left to the error overlay, once a workflow with them is brought in', async () => {
@@ -540,7 +540,7 @@ describe(noticeMissingNodes, () => {
     await noticeMissingNodes(ROOT, others, check)
 
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
-    expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
   })
 
   it('keeps the page offer for a later workflow when the dialog fails to open', async () => {

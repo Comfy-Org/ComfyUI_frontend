@@ -1,3 +1,4 @@
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
 import { cleanup, fireEvent, render, screen } from '@testing-library/vue'
@@ -2437,10 +2438,9 @@ describe('GraphCanvas run error diagnostics', () => {
   it('closes the error overlay when the canvas shows another root graph', async () => {
     await mountGraphCanvas()
     const errored = new LGraph()
-    const executionErrorStore = useExecutionErrorStore()
     useCanvasStore().currentGraph = errored
     await nextTick()
-    executionErrorStore.showErrorOverlay(toRootGraphId(errored.id))
+    useErrorOverlayStore().showErrorOverlay(toRootGraphId(errored.id))
 
     useCanvasStore().currentGraph = new LGraph()
     await nextTick()
@@ -2448,7 +2448,23 @@ describe('GraphCanvas run error diagnostics', () => {
     await nextTick()
 
     expect(
-      executionErrorStore.isErrorOverlayOpenFor(toRootGraphId(errored.id))
+      useErrorOverlayStore().isErrorOverlayOpenFor(toRootGraphId(errored.id))
     ).toBe(false)
+  })
+
+  it("keeps a background root graph's overlay open for when the user returns", async () => {
+    await mountGraphCanvas()
+    const background = new LGraph()
+    const viewed = new LGraph()
+    useCanvasStore().currentGraph = viewed
+    await nextTick()
+
+    useErrorOverlayStore().showErrorOverlay(toRootGraphId(background.id))
+    useCanvasStore().currentGraph = background
+    await nextTick()
+
+    expect(
+      useErrorOverlayStore().isErrorOverlayOpenFor(toRootGraphId(background.id))
+    ).toBe(true)
   })
 })

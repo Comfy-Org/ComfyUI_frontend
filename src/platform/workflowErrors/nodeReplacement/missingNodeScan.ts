@@ -4,7 +4,7 @@ import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import type {
   MissingNodeType,
@@ -83,7 +83,7 @@ export function rescanAndSurfaceMissingNodes(rootGraph: LGraph): void {
   const types = scanMissingNodes(rootGraph)
   const rootGraphId = toRootGraphId(rootGraph.id)
   if (useMissingNodesErrorStore().surfaceMissingNodes(rootGraphId, types)) {
-    useExecutionErrorStore().showErrorOverlay(rootGraphId)
+    useErrorOverlayStore().showErrorOverlay(rootGraphId)
   }
 }
 

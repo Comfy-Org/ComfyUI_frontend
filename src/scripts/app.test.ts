@@ -1,3 +1,4 @@
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { customWidgetsExtension } from '@/extensions/core/customWidgets'
@@ -4757,9 +4758,9 @@ describe('ComfyApp', () => {
       expect(errorStore.nodeErrorsFor(toRootGraphId(graph.id))).toEqual(
         nodeErrors
       )
-      expect(errorStore.isErrorOverlayOpenFor(toRootGraphId(graph.id))).toBe(
-        true
-      )
+      expect(
+        useErrorOverlayStore().isErrorOverlayOpenFor(toRootGraphId(graph.id))
+      ).toBe(true)
       expect(executionStore.queuedJobs['job-1']?.nodes).toEqual({ '1': false })
       expect(executionStore.jobIdToSessionWorkflowPath.get('job-1')).toBe(
         'workflows/review.json'
@@ -4812,7 +4813,9 @@ describe('ComfyApp', () => {
       expect(errorStore.nodeErrorsFor(rootGraphIdOf(app))).toEqual(
         skippedErrors
       )
-      expect(errorStore.isErrorOverlayOpenFor(rootGraphIdOf(app))).toBe(true)
+      expect(
+        useErrorOverlayStore().isErrorOverlayOpenFor(rootGraphIdOf(app))
+      ).toBe(true)
     })
 
     it("drops an older job's skipped-output errors when a newer submission comes back clean", async () => {
@@ -5448,7 +5451,7 @@ describe('ComfyApp', () => {
       await vi.waitFor(() => expect(api.queuePrompt).toHaveBeenCalledOnce())
       app.clean()
       const executionErrorStore = useExecutionErrorStore()
-      executionErrorStore.showErrorOverlay(rootGraphIdOf(app))
+      useErrorOverlayStore().showErrorOverlay(rootGraphIdOf(app))
       resolveQueue({
         prompt_id: 'job-stale',
         node_errors: {
@@ -5459,7 +5462,7 @@ describe('ComfyApp', () => {
 
       expect({
         clearedErrors: executionErrorStore.nodeErrorsFor(clearedRootGraphId),
-        overlayOnShown: executionErrorStore.isErrorOverlayOpenFor(
+        overlayOnShown: useErrorOverlayStore().isErrorOverlayOpenFor(
           rootGraphIdOf(app)
         )
       }).toEqual({ clearedErrors: null, overlayOnShown: true })
@@ -5698,7 +5701,7 @@ describe('ComfyApp', () => {
         useExecutionErrorStore().nodeErrorsFor(rootGraphIdOf(app))
       ).toEqual(nodeErrors)
       expect(
-        useExecutionErrorStore().isErrorOverlayOpenFor(rootGraphIdOf(app))
+        useErrorOverlayStore().isErrorOverlayOpenFor(rootGraphIdOf(app))
       ).toBe(true)
       expect(showDialog).not.toHaveBeenCalled()
     })
@@ -7715,14 +7718,14 @@ describe('ComfyApp', () => {
           isMissing: true
         }
       ])
-      useExecutionErrorStore().showErrorOverlay(rootGraphId)
+      useErrorOverlayStore().showErrorOverlay(rootGraphId)
 
       app.clean()
 
       expect([
         useMissingModelStore().missingModelCandidatesFor(rootGraphId),
         useMissingMediaStore().missingMediaCandidatesFor(rootGraphId),
-        useExecutionErrorStore().isErrorOverlayOpenFor(rootGraphId)
+        useErrorOverlayStore().isErrorOverlayOpenFor(rootGraphId)
       ]).toEqual([null, null, false])
     })
 
@@ -7926,7 +7929,7 @@ describe('ComfyApp', () => {
         workflow: workflowB,
         mode: 'graph'
       })
-      const executionErrorStore = useExecutionErrorStore()
+      useExecutionErrorStore()
 
       const addEventListener = vi.spyOn(api, 'addEventListener')
       Reflect.apply(Reflect.get(app, 'addApiUpdateHandlers'), app, [])
@@ -7949,7 +7952,7 @@ describe('ComfyApp', () => {
 
       expect(executionErrorHandler).toBeTypeOf('function')
       expect(
-        executionErrorStore.isErrorOverlayOpenFor(toRootGraphId(workflowAId))
+        useErrorOverlayStore().isErrorOverlayOpenFor(toRootGraphId(workflowAId))
       ).toBe(false)
     })
 

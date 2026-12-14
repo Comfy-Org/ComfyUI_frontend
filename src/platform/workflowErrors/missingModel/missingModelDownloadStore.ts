@@ -13,7 +13,6 @@ import type { ModelWithUrl } from '@/platform/workflowErrors/missingModel/missin
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 export type MissingModelDownloadState =
   | { status: 'idle' }
@@ -202,22 +201,17 @@ export const useMissingModelDownloadStore = defineStore(
       return downloads.get(getModelFileKey(model))?.state ?? IDLE
     }
 
-    function viewedRootGraphId() {
-      const rootGraph = executionErrorStore.viewedRootGraph
-      return rootGraph ? toRootGraphId(rootGraph.id) : null
-    }
-
     function viewedMissingModelCandidates(): MissingModelCandidate[] | null {
-      const rootGraphId = viewedRootGraphId()
+      const rootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
       return rootGraphId
         ? missingModelStore.missingModelCandidatesFor(rootGraphId)
         : null
     }
 
     function isScanningViewedRoot() {
-      const rootGraphId = viewedRootGraphId()
+      const rootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
       return (
-        rootGraphId !== null &&
+        rootGraphId !== undefined &&
         missingModelStore.isScanningMissingModels(rootGraphId)
       )
     }

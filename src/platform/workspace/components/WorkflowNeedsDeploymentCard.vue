@@ -22,7 +22,6 @@ import type {
   CustomDeploymentEntry,
   CustomDeploymentOfferKind
 } from '@comfyorg/telemetry/types'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -83,13 +82,9 @@ const models = computed<MissingBuildModel[]>((modelsWhenLastActive) =>
 )
 
 function viewedVisibleMissingModelCandidates() {
-  const rootGraph = executionErrorStore.viewedRootGraph
-  if (!rootGraph) return []
-  return (
-    missingModelStore.visibleMissingModelCandidatesFor(
-      toRootGraphId(rootGraph.id)
-    ) ?? []
-  )
+  const rootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
+  if (!rootGraphId) return []
+  return missingModelStore.visibleMissingModelCandidatesFor(rootGraphId) ?? []
 }
 
 const deploymentPickStore = useDeploymentPickStore()

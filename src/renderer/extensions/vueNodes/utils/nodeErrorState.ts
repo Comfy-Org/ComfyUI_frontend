@@ -1,5 +1,5 @@
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { GraphDiagnostics } from '@/stores/executionErrorStore'
+import type { GraphDiagnostics } from '@/platform/execution/diagnostics/graphDiagnostics'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { locatorIdFromState } from '@/utils/graphTraversalUtil'
 

@@ -68,6 +68,7 @@ import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
@@ -1196,7 +1197,7 @@ function surfaceAgentError(type: 'agent_api_failed', details: string): void {
     message: t(`errorCatalog.promptErrors.${type}.desc`),
     details
   })
-  executionErrorStore.showErrorOverlay(rootGraphId)
+  useErrorOverlayStore().showErrorOverlay(rootGraphId)
 }
 
 let noticesSeen = 0

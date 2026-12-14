@@ -251,6 +251,7 @@ import { useBootstrapStore } from '@/stores/bootstrapStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
@@ -599,7 +600,7 @@ watch(
 )
 
 watch(
-  () => executionErrorStore.viewedRootGraph,
+  () => canvasStore.rootGraph,
   (root) => {
     if (root) executionErrorStore.syncLegacyErrorFlags(root)
   },
@@ -608,9 +609,8 @@ watch(
 
 watch(
   () => canvasStore.rootGraphId,
-  (rootGraphId) => {
-    if (!executionErrorStore.isErrorOverlayOpenFor(rootGraphId))
-      executionErrorStore.dismissErrorOverlay()
+  (_, previousRootGraphId) => {
+    useErrorOverlayStore().dismissErrorOverlay(previousRootGraphId)
   }
 )
 

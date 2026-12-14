@@ -145,6 +145,7 @@ import { createCanvasInteractionMode } from '@/renderer/core/canvas/interaction/
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
@@ -2811,8 +2812,7 @@ export class ComfyApp implements IComfyApp {
       if (!owned || !keepResourceVerdicts) {
         useMissingModelStore().clearMissingModels(rootGraphId)
         useMissingMediaStore().clearMissingMedia(rootGraphId)
-        if (useExecutionErrorStore().isErrorOverlayOpenFor(rootGraphId))
-          useExecutionErrorStore().dismissErrorOverlay()
+        useErrorOverlayStore().dismissErrorOverlay(rootGraphId)
       }
       this.rootGraph.clear()
       if (owned) this.rootGraph.id = rootGraphId
