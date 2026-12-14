@@ -378,13 +378,7 @@
           :disabled="isUpdatingPayment"
           @click="updatePayment('pricing_notice')"
         >
-          {{
-            payInvoiceAmount
-              ? t('subscription.paymentRecovery.payInvoiceCta', {
-                  amount: payInvoiceAmount
-                })
-              : t('subscription.paymentRecovery.ownerCta')
-          }}
+          {{ updatePaymentLabel }}
         </button>
       </div>
       <div
@@ -704,6 +698,14 @@ const {
   refreshCapabilities,
   payInvoiceAmount
 } = usePaymentRecoveryDialog()
+
+const updatePaymentLabel = computed(() =>
+  payInvoiceAmount.value
+    ? t('subscription.paymentRecovery.payInvoiceCta', {
+        amount: payInvoiceAmount.value
+      })
+    : t('subscription.paymentRecovery.ownerCta')
+)
 const updatePaymentButtonEl = ref<HTMLElement | null>(null)
 const showPastDueNotice = computed(
   () => isCloud && paymentRecoveryLock.value !== null

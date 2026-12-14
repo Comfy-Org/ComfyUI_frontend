@@ -73,13 +73,7 @@
           :loading="isUpdatingPayment"
           @click="updatePayment('status_banner')"
         >
-          {{
-            payInvoiceAmount
-              ? $t('subscription.paymentRecovery.payInvoiceCta', {
-                  amount: payInvoiceAmount
-                })
-              : $t('workspacePanel.billingStatus.updatePayment')
-          }}
+          {{ updatePaymentLabel }}
         </Button>
       </div>
     </div>
@@ -159,6 +153,14 @@ const {
 const { showTopUpCreditsDialog } = useBillingDialogs()
 const { updatePayment, reportShownWhile, isUpdatingPayment, payInvoiceAmount } =
   usePaymentRecoveryDialog()
+
+const updatePaymentLabel = computed(() =>
+  payInvoiceAmount.value
+    ? t('subscription.paymentRecovery.payInvoiceCta', {
+        amount: payInvoiceAmount.value
+      })
+    : t('workspacePanel.billingStatus.updatePayment')
+)
 const { button: plansButton, open: openPlans } = usePlatformPlansLink()
 const { isSalesManagedPlan, isEnterprisePlan: isEndedEnterprisePlan } =
   usePlanEnded()
