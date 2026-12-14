@@ -15,7 +15,13 @@ const defaultSlot: INodeSlot = {
   boundingRect: [0, 0, 0, 0]
 }
 
-function renderDot(slotData?: INodeSlot, connected = false) {
+function renderDot({
+  slotData,
+  connected = false
+}: {
+  slotData?: INodeSlot
+  connected?: boolean
+}) {
   return render(SlotConnectionDot, {
     props: { slotData, connected }
   })
@@ -23,7 +29,7 @@ function renderDot(slotData?: INodeSlot, connected = false) {
 
 describe('SlotConnectionDot', () => {
   it('renders circle shape by default', () => {
-    renderDot(defaultSlot)
+    renderDot({ slotData: defaultSlot })
 
     const dot = screen.getByTestId('slot-dot')
     expect(dot).toHaveClass('rounded-full')
@@ -31,10 +37,7 @@ describe('SlotConnectionDot', () => {
   })
 
   it('renders rounded square for GRID shape', () => {
-    renderDot({
-      ...defaultSlot,
-      shape: RenderShape.GRID
-    })
+    renderDot({ slotData: { ...defaultSlot, shape: RenderShape.GRID } })
 
     const dot = screen.getByTestId('slot-dot')
     expect(dot).toHaveClass('rounded-[1px]')
@@ -55,10 +58,10 @@ describe('SlotConnectionDot', () => {
   })
 
   it('draws a right-pointing triangle in the slot color for ARROW, as the canvas does', () => {
-    renderDot(
-      { ...defaultSlot, shape: RenderShape.ARROW, color_on: '#f00' },
-      true
-    )
+    renderDot({
+      slotData: { ...defaultSlot, shape: RenderShape.ARROW, color_on: '#f00' },
+      connected: true
+    })
 
     const arrow = screen.getByTestId('slot-arrow')
     expect(arrow).toHaveAttribute('points', '0,0 100,50 0,100')
@@ -66,7 +69,7 @@ describe('SlotConnectionDot', () => {
   })
 
   it('keeps the type color when the slot sets no color for its state', () => {
-    renderDot({ ...defaultSlot, color_on: '#f00' })
+    renderDot({ slotData: { ...defaultSlot, color_on: '#f00' } })
 
     expect(screen.getByTestId('slot-dot')).toHaveAttribute(
       'style',
@@ -75,7 +78,10 @@ describe('SlotConnectionDot', () => {
   })
 
   it('keeps one slice per type for a multi-type dot, as the canvas does', () => {
-    renderDot({ ...defaultSlot, type: 'IMAGE,MASK', color_on: '#f00' }, true)
+    renderDot({
+      slotData: { ...defaultSlot, type: 'IMAGE,MASK', color_on: '#f00' },
+      connected: true
+    })
 
     expect(screen.getByTestId('slot-dot').tagName).toBe('svg')
   })
