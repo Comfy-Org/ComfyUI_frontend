@@ -506,6 +506,8 @@ export interface ComfyApiPorts {
     | undefined
   readonly onProjectNotFound?: (projectId: string) => void
   readonly socketPolicy?: ServerSocketPolicy
+  /** Sees every response `fetchApi` resolves with. */
+  readonly onResponse?: (response: Response) => void
 }
 
 export interface ServerSocketPolicy {
@@ -934,6 +936,7 @@ export class ComfyApi extends EventTarget {
         )
     return response
       .then((res) => {
+        this.ports.onResponse?.(res)
         if (project && res.status === 404) {
           this.ports.onProjectNotFound?.(project.projectId)
         }
