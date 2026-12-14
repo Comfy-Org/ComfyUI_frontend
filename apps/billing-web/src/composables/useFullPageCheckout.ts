@@ -1,8 +1,6 @@
 import type { StripeAddressElementChangeEvent } from '@stripe/stripe-js'
-import type { BillingAddress } from '@comfyorg/ingest-types'
 import {
   tryOnScopeDispose,
-  useDebounceFn,
   useEventListener,
   useIntervalFn
 } from '@vueuse/core'
@@ -11,8 +9,7 @@ import { computed, nextTick, shallowReadonly, shallowRef, watch } from 'vue'
 import {
   useBillingClient,
   useCheckout,
-  usePaymentMethods,
-  usePreviewSubscribe
+  usePaymentMethods
 } from '@comfyorg/account-ui/billing'
 import type { StripePaymentPhase } from '@comfyorg/account-ui/billing/stripe'
 import type {
@@ -88,6 +85,7 @@ import {
 import { acceptsPromoCode } from '@/checkout/summaryLedger'
 import { useBilledWorkspace } from '@/composables/useBilledWorkspace'
 import { useCheckoutExit } from '@/composables/useCheckoutExit'
+import { useCheckoutTaxQuote } from '@/composables/useCheckoutTaxQuote'
 import { useCheckoutJourney } from '@/composables/useCheckoutJourney'
 import { useCheckoutPromo } from '@/composables/useCheckoutPromo'
 import {
@@ -255,19 +253,15 @@ export function useFullPageCheckout() {
   const { capabilities, commands, lifecycle, plans, status } = useBillingClient<
     'capabilities' | 'commands' | 'lifecycle' | 'plans' | 'status'
   >(undefined)
-  const { preview, quote, loading: quoteLoading } = usePreviewSubscribe()
-  const billingAddress = shallowRef<BillingAddress>()
-  const quotedAddress = shallowRef<BillingAddress>()
-  const taxQuoteFailed = shallowRef(false)
-  let addressQuoteGeneration = 0
-  const taxQuoteReady = computed(
-    () =>
-      !preview.value?.automatic_tax ||
-      (billingAddress.value !== undefined &&
-        quotedAddress.value === billingAddress.value &&
-        preview.value.tax_cents !== undefined &&
-        !quoteLoading.value)
+  const taxQuote = useCheckoutTaxQuote(() =>
+    checkoutIdentity(entry.value, billedWorkspace())
   )
+  const {
+    preview,
+    quote,
+    ready: taxQuoteReady,
+    failed: taxQuoteFailed
+  } = taxQuote
   const saved = usePaymentMethods({ immediate: false })
   const journey = useCheckoutJourney('full_page')
   journey.enter()
@@ -422,73 +416,37 @@ export function useFullPageCheckout() {
     }
   }
 
-  async function quoteArrival(arrival: PlannedEntry, promotionCode?: string) {
-    const address = billingAddress.value
-    const mine = ++addressQuoteGeneration
-    const result = await quote({
+  function previewInput(arrival: PlannedEntry, promotionCode?: string) {
+    return {
       planSlug: arrival.plan,
       ...(arrival.teamCreditStopId === undefined
         ? {}
         : { teamCreditStopId: arrival.teamCreditStopId }),
-      ...(promotionCode === undefined ? {} : { promotionCode }),
-      ...(address === undefined ? {} : { billingAddress: address })
-    })
-    if (mine === addressQuoteGeneration && result.status === 'ok')
-      quotedAddress.value = address
-    return result
-  }
-
-  async function requoteTaxAddress() {
-    const arrival = entry.value
-    if (disposed || arrival?.plan === undefined) return
-    const address = billingAddress.value
-    taxQuoteFailed.value = false
-    const result = await quoteArrival(
-      { ...arrival, plan: arrival.plan },
-      promo.appliedCode.value
-    )
-    if (
-      billingAddress.value === address &&
-      result.status === 'error' &&
-      result.code !== 'SUPERSEDED'
-    ) {
-      taxQuoteFailed.value = true
+      ...(promotionCode === undefined ? {} : { promotionCode })
     }
   }
 
-  const scheduleTaxQuote = useDebounceFn(requoteTaxAddress, 250)
+  function quoteArrival(arrival: PlannedEntry, promotionCode?: string) {
+    return quote(previewInput(arrival, promotionCode))
+  }
+
+  function taxQuoteInput() {
+    const arrival = entry.value
+    return arrival?.plan === undefined
+      ? undefined
+      : previewInput(
+          { ...arrival, plan: arrival.plan },
+          promo.appliedCode.value
+        )
+  }
+
+  const requoteTaxAddress = () => taxQuote.retry(taxQuoteInput)
 
   function changeBillingAddress(
     value: StripeAddressElementChangeEvent['value']['address'] | undefined
   ) {
-    if (!preview.value?.automatic_tax || isLocked(page.value)) return
-    const next =
-      value === undefined
-        ? undefined
-        : {
-            line1: value.line1,
-            ...(value.line2 ? { line2: value.line2 } : {}),
-            city: value.city,
-            state: value.state,
-            postal_code: value.postal_code,
-            country: value.country
-          }
-    if (JSON.stringify(billingAddress.value) === JSON.stringify(next)) return
-    billingAddress.value = next
-    taxQuoteFailed.value = false
-    void scheduleTaxQuote()
+    if (!isLocked(page.value)) taxQuote.change(value, taxQuoteInput)
   }
-
-  watch(
-    () => checkoutIdentity(entry.value, billedWorkspace()),
-    () => {
-      billingAddress.value = undefined
-      quotedAddress.value = undefined
-      taxQuoteFailed.value = false
-      addressQuoteGeneration++
-    },
-    { flush: 'sync' }
-  )
 
   /** When the plan is set to end, for the notice's title; read only once a quote asks for consent. */
   const cancelAt = shallowRef<string>()

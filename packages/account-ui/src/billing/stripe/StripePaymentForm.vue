@@ -52,6 +52,7 @@
       </div>
     </div>
     <slot
+      v-if="!addressOnly"
       name="submit"
       :disabled="submitDisabled"
       :loading="isLoading || isSubmitting"

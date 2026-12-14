@@ -139,6 +139,7 @@ const elementLive = computed(() => {
 })
 
 const formMounted = computed(() => elementLive.value && charge !== undefined)
+const formVisible = computed(() => formShown.value || requiresBillingAddress)
 
 watch(formMounted, (mounted) => {
   if (!mounted) tokenizing.value = false
@@ -273,7 +274,7 @@ const copy = computed<StripePaymentCopy>(() => ({
         </PaymentTabsRail>
         <StripePaymentForm
           v-if="elementLive && charge"
-          v-show="formShown || requiresBillingAddress"
+          v-show="formVisible"
           :address-only="!formShown"
           :publishable-key
           :amount-cents="charge.amountCents"
@@ -296,7 +297,6 @@ const copy = computed<StripePaymentCopy>(() => ({
         >
           <template #submit="{ disabled, loading }">
             <CheckoutPayAction
-              v-if="formShown"
               :purchase
               v-bind="payContext"
               :disabled
