@@ -61,8 +61,14 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
-import { connect, connectFloatingReroute, connectSlots, disconnectInput, disconnectOutput } from './connectivitySystem';
-import type { ConnectSlotsOptions } from './connectivitySystem';
+import {
+  connect,
+  connectFloatingReroute,
+  connectSlots,
+  disconnectInput,
+  disconnectOutput
+} from './connectivitySystem'
+import type { ConnectSlotsOptions } from './connectivitySystem'
 import {
   UNASSIGNED_NODE_ID,
   toNodeId,
