@@ -37,6 +37,12 @@ import { isSubgraph } from './subgraph/subgraphTypeGuards'
 import { legacyArrayItem } from './utils/collections'
 import { commonType } from './utils/type'
 
+export interface ConnectSlotsOptions {
+  requestedId?: LinkId
+  /** Runs once the connection is accepted, immediately before it commits. */
+  beforeCommit?: () => void
+}
+
 export function connect(
   node: LGraphNode,
   slot: number | string,
@@ -132,23 +138,22 @@ export function connect(
 
   if (!output) return null
 
-  if (outputHasLinks(graph, node.id, outputIndex)) {
-    if (
-      output.type === LiteGraph.EVENT &&
-      !LiteGraph.allow_multi_output_for_events
-    ) {
-      graph.beforeChange()
-      node.disconnectOutput(outputIndex)
-    }
-  }
+  // Single-link event outputs drop their old link, but only once the
+  // replacement has passed validation; a refused connect keeps the old wire.
+  const replacesEventLink =
+    output.type === LiteGraph.EVENT &&
+    !LiteGraph.allow_multi_output_for_events &&
+    outputHasLinks(graph, node.id, outputIndex)
 
-  const link = node.connectSlots(
-    output,
-    targetNode,
-    input,
-    afterRerouteId,
-    options
-  )
+  const link = node.connectSlots(output, targetNode, input, afterRerouteId, {
+    ...options,
+    beforeCommit: replacesEventLink
+      ? () => {
+          graph.beforeChange()
+          node.disconnectOutput(outputIndex)
+        }
+      : undefined
+  })
   return link ?? null
 }
 
@@ -210,7 +215,7 @@ export function connectSlots(
   inputNode: LGraphNode,
   input: INodeInputSlot,
   afterRerouteId: RerouteId | undefined,
-  options?: { requestedId: LinkId }
+  options?: ConnectSlotsOptions
 ): LLink | null | undefined {
   const outputIndex = outputNode.outputs.indexOf(output)
   if (outputIndex === -1) {
@@ -249,6 +254,13 @@ export function connectSlots(
   )
     return null
 
+  const requestedId = options?.requestedId
+  if (requestedId !== undefined) {
+    if (linkIdReservations(graph.rootGraph).has(requestedId)) return null
+  }
+
+  options?.beforeCommit?.()
+
   const replacingLink = inputLink(graph, inputNode.id, inputIndex)
   if (replacingLink) {
     graph.beforeChange()
@@ -258,7 +270,6 @@ export function connectSlots(
     input.type && output.type && commonType(input.type, output.type)
 
   const reservedIds = linkIdReservations(graph.rootGraph)
-  const requestedId = options?.requestedId
   if (requestedId !== undefined && reservedIds.has(requestedId)) {
     if (replacingLink) graph.afterChange()
     return null
