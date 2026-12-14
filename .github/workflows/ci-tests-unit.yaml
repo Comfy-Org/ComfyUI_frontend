@@ -115,17 +115,23 @@ jobs:
           if-no-files-found: error
 
   test-report:
-    needs: [test-shards, test-packages]
-    if: ${{ !cancelled() }}
+    needs: [changes, test-shards, test-packages]
+    if: ${{ !cancelled() && needs.changes.outputs.should-run == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
 
       - name: Setup frontend
         uses: ./.github/actions/setup-frontend
 
+      # A shard that died before uploading must not stop the merge: the
+      # results of the shards that did report still go to Datadog. The
+      # coverage uploads below still require every shard to succeed.
       - name: Download shard reports
+        continue-on-error: true
         uses: actions/download-artifact@v8
         with:
           pattern: unit-shard-*
@@ -163,6 +169,7 @@ jobs:
           files: .vitest/junit/junit.xml
           auto-discovery: 'false'
           service: comfyui-frontend-vitest
+          datadog-ci-version: v5.29.0
           env: ci
 
       - name: Upload unit coverage artifact

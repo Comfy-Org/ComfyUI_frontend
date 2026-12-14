@@ -437,6 +437,8 @@ jobs:
       ]
     runs-on: ubuntu-latest
     if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.changes.outputs.should-run == 'true' }}
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -505,6 +507,7 @@ jobs:
           files: playwright-junit/junit.xml
           auto-discovery: 'false'
           service: comfyui-frontend-playwright-${{ matrix.project }}
+          datadog-ci-version: v5.29.0
           env: ci
 
       - name: Upload HTML report
