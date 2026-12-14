@@ -321,6 +321,7 @@ export class ComfyPage {
 
     await this.page.waitForFunction(() => document.fonts.ready)
     await this.waitForAppReady()
+    await this.page.mouse.move(-1, -1)
     if ((await this.settings.getSetting('Comfy.UseNewMenu')) === 'Disabled')
       await this.startInFocusMode()
   }

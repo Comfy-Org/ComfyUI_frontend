@@ -9,28 +9,23 @@
         variant="textonly"
         size="unset"
         :tooltip="t('sideToolbar.labels.menu')"
-        tooltip-side="right"
+        :tooltip-side
         data-testid="comfy-menu-button"
         type="button"
         :aria-label="t('sideToolbar.labels.menu')"
         :class="
           cn(
-            'flex h-(--sidebar-item-height) w-(--sidebar-width) shrink-0 flex-col rounded-none p-2',
+            'flex h-(--sidebar-item-height) w-(--sidebar-width) shrink-0 flex-col rounded-none p-2 focus-visible:ring-inset',
             open && 'bg-muted hover:bg-muted'
           )
         "
         @click="onLogoMenuClick"
       >
-        <div class="grid place-items-center-safe gap-0.5">
-          <i
-            class="col-span-full row-span-full icon-[lucide--chevron-down] size-3 translate-x-4 text-muted-foreground"
-          />
-          <ComfyLogo
-            alt="ComfyUI Logo"
-            class="comfyui-logo col-span-full row-span-full size-4.5"
-            mode="fill"
-          />
-        </div>
+        <ComfyLogo
+          alt="ComfyUI Logo"
+          class="comfyui-logo size-4.5"
+          mode="fill"
+        />
       </Button>
     </template>
   </Menu>
@@ -61,6 +56,10 @@ import { normalizeI18nKey } from '@/utils/formatUtil'
 import { useManagerDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerDialog'
 import { backHomeAction } from '@/platform/distribution/backHome'
 import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
+
+const { tooltipSide = 'right' } = defineProps<{
+  tooltipSide?: 'right' | 'bottom'
+}>()
 
 const { t } = useI18n()
 const menuItemStore = useMenuItemStore()
