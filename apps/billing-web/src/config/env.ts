@@ -59,6 +59,10 @@ export function currentHostname(): string | undefined {
   }
 }
 
+export function isSb122BillingPreview(): boolean {
+  return currentHostname() === SB122_BILLING_HOST
+}
+
 /**
  * Which family this deployment talks to must agree with the origin it is
  * actually served from, or the mismatch is silent and total: wrong backend,

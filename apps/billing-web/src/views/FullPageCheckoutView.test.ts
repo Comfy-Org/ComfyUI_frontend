@@ -69,7 +69,8 @@ vi.mock(import('@datadog/browser-rum'))
 vi.mock<unknown>(import('@/config/env'), () => ({
   BILLING_WEB_ENV: 'test',
   CLOUD_BASE_URL: 'https://testcloud.comfy.org',
-  PLATFORM_BASE_URL: 'https://testplatform.comfy.org'
+  PLATFORM_BASE_URL: 'https://testplatform.comfy.org',
+  isSb122BillingPreview: () => false
 }))
 
 /** The Stripe key this origin resolves; a test clears it to play a deployment without one. */
