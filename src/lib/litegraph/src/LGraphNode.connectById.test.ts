@@ -250,10 +250,11 @@ describe('LGraphNode.connect', () => {
     })
   })
 
-  it('reports a detached source without serializing either node', () => {
+  it('reports a detached source once and allows connecting after reattachment', () => {
     const { graph, source, target } = sourceAndTarget()
     graph.remove(source)
 
+    expect(source.connect('output_0', target, 'input_0')).toBeNull()
     expect(source.connect('output_0', target, 'input_0')).toBeNull()
 
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
@@ -271,6 +272,27 @@ describe('LGraphNode.connect', () => {
       }
     )
     expect(target.getInputLink(0)).toBeFalsy()
+
+    graph.add(source)
+    const link = source.connect(0, target, 0)
+    assert.exists(link)
+    expect(target.getInputLink(0)).toBe(link)
+    expect(reportError).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports distinct detached source instances with the same id', () => {
+    const first = sourceAndTarget()
+    const second = sourceAndTarget()
+    expect(first.source.id).toBe(second.source.id)
+    first.graph.remove(first.source)
+    second.graph.remove(second.source)
+
+    expect(first.source.connect(0, first.target, 0)).toBeNull()
+    expect(second.source.connect(0, second.target, 0)).toBeNull()
+
+    expect(reportError).toHaveBeenCalledTimes(2)
+    expect(first.target.getInputLink(0)).toBeFalsy()
+    expect(second.target.getInputLink(0)).toBeFalsy()
   })
 
   it.for([

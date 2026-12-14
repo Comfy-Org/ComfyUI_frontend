@@ -14,6 +14,7 @@ import { legacyArrayItem } from './utils/collections'
 
 const reportedMissingTargets = new WeakMap<LGraph, Set<string>>()
 const reportedSlotRefusals = new WeakMap<LGraph, Set<string>>()
+const reportedDetachedSources = new WeakSet<LGraphNode>()
 
 function shouldReportMissingTarget(graph: LGraph, key: string): boolean {
   let seen = reportedMissingTargets.get(graph)
@@ -33,13 +34,7 @@ export function connect(
 ): LLink | null {
   const { graph, outputs } = sourceNode
   if (!graph) {
-    return refuseConnection('Connect: source node does not belong to a graph', {
-      sourceNodeId: sourceNode.id,
-      sourceNodeType: sourceNode.type,
-      requestedOutputSlot: outputSlot,
-      targetNodeId: typeof target === 'object' ? target?.id : target,
-      requestedInputSlot: inputSlot
-    })
+    return refuseDetachedSource(sourceNode, outputSlot, target, inputSlot)
   }
 
   const outputIndex = resolveOutputIndex(sourceNode, outputSlot, outputs, graph)
@@ -102,6 +97,23 @@ export function connect(
     }
   )
   return link ?? null
+}
+
+function refuseDetachedSource(
+  sourceNode: LGraphNode,
+  outputSlot: number | string,
+  target: LGraphNode | NodeId | number | null,
+  inputSlot: number | string
+): null {
+  if (reportedDetachedSources.has(sourceNode)) return null
+  reportedDetachedSources.add(sourceNode)
+  return refuseConnection('Connect: source node does not belong to a graph', {
+    sourceNodeId: sourceNode.id,
+    sourceNodeType: sourceNode.type,
+    requestedOutputSlot: outputSlot,
+    targetNodeId: typeof target === 'object' ? target?.id : target,
+    requestedInputSlot: inputSlot
+  })
 }
 
 function resolveOutputIndex(
