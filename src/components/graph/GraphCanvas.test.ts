@@ -2322,6 +2322,9 @@ describe('GraphCanvas project switcher placement', () => {
     LiteGraphCanvasSplitterOverlay: {
       template: '<div><slot name="workflow-tabs" /></div>'
     },
+    TopbarHomeButton: {
+      template: '<div data-testid="topbar-home-stub" />'
+    },
     ProjectSwitcher: {
       props: ['showDivider'],
       template:
@@ -2363,6 +2366,20 @@ describe('GraphCanvas project switcher placement', () => {
     expect(row).toContainElement(screen.getByTestId('workflow-tabs-stub'))
   })
 
+  it.for(['Topbar', 'Sidebar'] as const)(
+    'renders the home button before the switcher when position is %s',
+    async (position) => {
+      await mountWithPlacement({ position, available: true })
+
+      const home = screen.getByTestId('topbar-home-stub')
+      expect(
+        home.compareDocumentPosition(
+          screen.getByTestId('project-switcher-stub')
+        )
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    }
+  )
+
   it('renders the switcher in its own top row without tabs when position is Sidebar', async () => {
     await mountWithPlacement({ position: 'Sidebar', available: true })
 
@@ -2392,12 +2409,14 @@ describe('GraphCanvas project switcher placement', () => {
     await mountGraphCanvas({
       LiteGraphCanvasSplitterOverlay:
         overlayStubs.LiteGraphCanvasSplitterOverlay,
+      TopbarHomeButton: overlayStubs.TopbarHomeButton,
       ProjectSwitcher: false,
       WorkflowTabs: overlayStubs.WorkflowTabs
     })
 
     expect(screen.getByTestId('topbar-workflow-tabs')).toBeInTheDocument()
     expect(screen.queryByTestId('project-switcher')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('topbar-home-stub')).not.toBeInTheDocument()
   })
 
   it('renders nothing in focus mode', async () => {
