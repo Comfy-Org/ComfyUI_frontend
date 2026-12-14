@@ -140,6 +140,7 @@ const elementLive = computed(() => {
 
 const formMounted = computed(() => elementLive.value && charge !== undefined)
 const formVisible = computed(() => formShown.value || requiresBillingAddress)
+const formPhase = computed(() => (formShown.value ? phase.value : undefined))
 
 watch(formMounted, (mounted) => {
   if (!mounted) tokenizing.value = false
@@ -303,7 +304,7 @@ const copy = computed<StripePaymentCopy>(() => ({
               :loading
               :locked
               :reopening
-              :phase="phase"
+              :phase="formPhase"
               @confirm-reactivation="emit('confirmReactivation', $event)"
               @consent-missing="emit('consentMissing')"
               @cancel="emit('cancel')"
