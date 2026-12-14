@@ -30,18 +30,18 @@ describe('RankedSearch', () => {
     ]
 
     for (const { query, item, tier } of cases) {
-      expect(search.calcAuxSingle(query, item, 0)[0]).toBe(tier)
+      expect(search.calcAuxSingle(query, item)[0]).toBe(tier)
     }
   })
 
   it('penalizes deprecated non-exact matches without penalizing exact matches', () => {
     const search = makeSearch<SearchItem>()
 
+    expect(search.calcAuxScores('image', { name: 'Image Deprecated' })[0]).toBe(
+      6
+    )
     expect(
-      search.calcAuxScores('image', { name: 'Image Deprecated' }, 0)[0]
-    ).toBe(6)
-    expect(
-      search.calcAuxScores('deprecated node', { name: 'Deprecated Node' }, 0)[0]
+      search.calcAuxScores('deprecated node', { name: 'Deprecated Node' })[0]
     ).toBe(0)
   })
 
@@ -52,7 +52,7 @@ describe('RankedSearch', () => {
       postProcessSearchScores: (scores) => [scores[0] + 2, ...scores.slice(1)]
     }
 
-    expect(search.calcAuxScores('image', entry, 0)[0]).toBe(3)
+    expect(search.calcAuxScores('image', entry)[0]).toBe(3)
   })
 
   it('sorts advanced search results by auxiliary ranking instead of match order', () => {

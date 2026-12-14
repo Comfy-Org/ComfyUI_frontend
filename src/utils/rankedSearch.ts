@@ -127,7 +127,7 @@ export class RankedSearch<T> {
           scores: [
             matchTiers.indexOf(match),
             looseTerms,
-            ...this.calcAuxScores(query.toLocaleLowerCase(), item, 0)
+            ...this.calcAuxScores(query.toLocaleLowerCase(), item)
           ]
         }))
         .sort((a, b) => this.compareAux(a.scores, b.scores))
@@ -135,7 +135,7 @@ export class RankedSearch<T> {
     }
   }
 
-  public calcAuxScores(query: string, entry: T, score: number): SearchAuxScore {
+  public calcAuxScores(query: string, entry: T): SearchAuxScore {
     let values: string[] = []
     if (typeof entry === 'string') {
       values = [entry]
@@ -144,7 +144,7 @@ export class RankedSearch<T> {
         .map((key) => entry[key])
         .filter((value) => typeof value === 'string')
     }
-    const scores = values.map((x) => this.calcAuxSingle(query, x, score))
+    const scores = values.map((x) => this.calcAuxSingle(query, x))
     let result = scores.sort(this.compareAux)[0]
 
     const deprecated = values.some((x) =>
@@ -157,11 +157,7 @@ export class RankedSearch<T> {
     return result
   }
 
-  public calcAuxSingle(
-    query: string,
-    item: string,
-    score: number
-  ): SearchAuxScore {
+  public calcAuxSingle(query: string, item: string): SearchAuxScore {
     const itemWords = item
       .split(/ |\b|(?<=[a-z])(?=[A-Z])|(?=[A-Z][a-z])/)
       .map((x) => x.toLocaleLowerCase())
@@ -205,7 +201,7 @@ export class RankedSearch<T> {
       (1 -
         Math.min(item.length, query.length) /
           Math.max(item.length, query.length))
-    return [main, aux1, aux2, score + lengthPenalty]
+    return [main, aux1, aux2, lengthPenalty]
   }
 
   public compareAux(a: SearchAuxScore, b: SearchAuxScore) {
