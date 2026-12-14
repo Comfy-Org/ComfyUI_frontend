@@ -19,11 +19,11 @@ compatibility accessors; Decision 6 records the shipped result.
 
 ## Motivation
 
-`SlotConnectionDot.vue` colors slots by type only. It carries a
-`//TODO Support connected/disconnected colors?`. `InputSlot` and
-`OutputSlot` already declare `connected` / `compatible` props and apply
-the `lg-slot--connected` / `lg-slot--compatible` classes, but
-`NodeSlots.vue` passes neither, so the styling path is built but unwired.
+When this phase began, `SlotConnectionDot.vue` colored slots by type only
+and carried a `//TODO Support connected/disconnected colors?`. `InputSlot`
+and `OutputSlot` already declared `connected` / `compatible` props and
+applied the `lg-slot--connected` / `lg-slot--compatible` classes, but
+`NodeSlots.vue` passed neither, so the styling path was built but unwired.
 
 Input connectivity is already answerable through
 `linkStore.isInputSlotConnected` (shipped in #13455). The matching output
@@ -187,8 +187,7 @@ enumerate links → `outputLinks(graph, node.id, slot)` / `outputLinkIds`
 
 In scope: the maintained output-side index, the two queries, the output-dot
 reader migration, and wiring `connected` from `NodeSlots` into
-`InputSlot` / `OutputSlot` (whose `lg-slot--connected` class reaches the
-dot via CSS).
+`InputSlot` / `OutputSlot`, which forward it to the dot (Decision 5).
 
 Since implemented by Decision 6: `output.links` reader migration, write
 sites, and field deletion — and the same for `input.link` (PR 13498).
@@ -213,6 +212,9 @@ Out of scope, each a piece of the deferred `SlotConnection` phase:
    `LinkTopology`, per Decision 3. Bare ids looked sufficient until the
    reader migration surfaced both the endpoint needs (minimap, widget
    value propagation) and the floating-id collision hazard.
-3. **Dot visual.** What "connected" looks like on the dot (fill, ring, or
-   opacity) is a design-standards question rather than an architecture
-   one. Check the Comfy Design Standards before implementing Decision 5.
+3. **Dot visual.** Partly resolved: a slot's own `color_on` / `color_off`
+   fill the dot as on the canvas, and the classic theme sets a connected
+   fallback color (Decision 5). What "connected" looks like on a dot with
+   neither (fill, ring, or opacity) is a design-standards question rather
+   than an architecture one. Check the Comfy Design Standards before
+   deciding it.
