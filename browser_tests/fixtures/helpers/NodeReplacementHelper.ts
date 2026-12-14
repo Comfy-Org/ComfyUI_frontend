@@ -79,26 +79,16 @@ export function getDeprecatedNodesGroup(page: Page): Locator {
 
 const NODE_CLASS_WIDGET_TEST_ID = 'node-class-widget'
 
-export async function registerNodeClassWidget(
-  comfyPage: ComfyPage,
-  { classes, outputsHiddenOn }: { classes: string[]; outputsHiddenOn: string }
-): Promise<void> {
-  await comfyPage.page.evaluate(
-    ({ classes, outputsHiddenOn, testId }) => {
-      window.app!.registerExtension({
-        name: 'test.nodeReplacement.nodeClassWidget',
-        nodeCreated(node) {
-          if (!node.comfyClass || !classes.includes(node.comfyClass)) return
-          if (node.comfyClass === outputsHiddenOn) node.hideOutputImages = true
-          const element = document.createElement('div')
-          element.dataset.testid = testId
-          element.textContent = node.comfyClass
-          node.addDOMWidget('nodeClass', 'nodeClass', element)
-        }
-      })
-    },
-    { classes, outputsHiddenOn, testId: NODE_CLASS_WIDGET_TEST_ID }
-  )
+export function nodeClassWidgetStorage(options: {
+  classes: string[]
+  outputsHiddenOn: string
+}): Record<string, string> {
+  return {
+    'Comfy.DevTools.NodeClassWidget': JSON.stringify({
+      ...options,
+      testId: NODE_CLASS_WIDGET_TEST_ID
+    })
+  }
 }
 
 export function getNodeClassWidget(vueNode: Locator): Locator {

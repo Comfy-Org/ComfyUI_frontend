@@ -16,7 +16,7 @@ import {
   getDeprecatedNodesGroup,
   getNodeClassWidget,
   getSwapNodesGroup,
-  registerNodeClassWidget,
+  nodeClassWidgetStorage,
   setupNodeReplacement
 } from '@e2e/fixtures/helpers/NodeReplacementHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
@@ -307,12 +307,15 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
     'Deprecated node replacement (vue nodes)',
     { tag: '@vue-nodes' },
     () => {
-      test.beforeEach(async ({ comfyPage }) => {
-        await setupNodeReplacement(comfyPage, mockDeprecatedNodeReplacements)
-        await registerNodeClassWidget(comfyPage, {
+      test.use({
+        initialLocalStorage: nodeClassWidgetStorage({
           classes: ['ImageBatch', 'BatchImagesNode'],
           outputsHiddenOn: 'ImageBatch'
         })
+      })
+
+      test.beforeEach(async ({ comfyPage }) => {
+        await setupNodeReplacement(comfyPage, mockDeprecatedNodeReplacements)
         await comfyPage.workflow.loadWorkflow('nodes/deprecated_image_batch')
       })
 
