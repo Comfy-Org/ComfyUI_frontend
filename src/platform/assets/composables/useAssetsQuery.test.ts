@@ -243,6 +243,47 @@ describe('useAssetsQuery stale invalidation', () => {
     expect(toValue(list.items).map(({ id }) => id)).toEqual(['newest', 'older'])
   })
 
+  it.for(['loadMore', 'loadNew'] as const)(
+    'keeps a %s that is in flight when stale items are removed',
+    async (load) => {
+      const list = await createList(
+        `stale-keeps-${load}`,
+        ['deleted', 'kept'],
+        {
+          hasMore: true,
+          nextCursor: 'page-2'
+        }
+      )
+      let resolvePage!: (response: Response) => void
+      fetchApiMock.mockImplementationOnce(
+        (_url, init) =>
+          new Promise((resolve, reject) => {
+            resolvePage = resolve
+            init?.signal?.addEventListener('abort', () =>
+              reject(new DOMException('aborted', 'AbortError'))
+            )
+          })
+      )
+
+      const loading = list[load]()
+      await vi.waitFor(() => expect(fetchApiMock).toHaveBeenCalledTimes(2))
+      const invalidating = list.invalidate(['deleted'])
+      await vi.waitFor(() =>
+        expect(toValue(list.items).map(({ id }) => id)).not.toContain('deleted')
+      )
+      resolvePage(
+        load === 'loadMore'
+          ? response(['deleted', 'older'])
+          : response(['newest', 'deleted'])
+      )
+      await Promise.all([loading, invalidating])
+
+      expect(toValue(list.items).map(({ id }) => id)).toEqual(
+        load === 'loadMore' ? ['kept', 'older'] : ['newest', 'kept']
+      )
+    }
+  )
+
   it('runs a full invalidation queued behind a stale-item invalidation', async () => {
     const list = await createList('stale-then-full', ['deleted', 'old'])
     fetchApiMock.mockResolvedValueOnce(response(['fresh']))
