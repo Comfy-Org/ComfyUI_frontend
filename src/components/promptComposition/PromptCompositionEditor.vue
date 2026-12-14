@@ -19,7 +19,7 @@ import PromptLocalVariables from './PromptLocalVariables.vue'
 import PromptReferences from './PromptReferences.vue'
 import PromptSampleOutput from './PromptSampleOutput.vue'
 import PromptTokenHighlights from './PromptTokenHighlights.vue'
-import type { PromptCompositionDocument } from './promptComposition'
+import type { PromptCompositionDocument, WiredInput } from './promptComposition'
 import { localVariableIds, previewPromptSamples } from './promptComposition'
 import type { PromptTokenKind } from './promptReferenceFormats'
 import {
@@ -46,7 +46,7 @@ const {
 } = defineProps<{
   readOnly?: boolean
   teleported?: boolean
-  wiredInputs?: readonly string[]
+  wiredInputs?: readonly WiredInput[]
 }>()
 const emit = defineEmits<{ undo: []; redo: [] }>()
 const { t } = useI18n()
@@ -72,7 +72,10 @@ const format = computed(() => referenceFormat(draft.value.referenceFormat))
 const tokens = computed(() =>
   promptTokens(
     draft.value.text,
-    new Set([...wiredInputs, ...draft.value.variables.map(({ id }) => id)]),
+    new Set([
+      ...wiredInputs.map(({ id }) => id),
+      ...draft.value.variables.map(({ id }) => id)
+    ]),
     format.value?.id
   )
 )
@@ -117,9 +120,9 @@ const completions = computed(() => {
       atomic: true,
       suggest: (query: string) =>
         [
-          ...wiredInputs.map((id) => ({
+          ...wiredInputs.map(({ id, label }) => ({
             id,
-            label: id,
+            label,
             detail: t('promptComposition.connectedInput')
           })),
           ...variables.map(({ id, label }) => ({
@@ -249,9 +252,17 @@ function setReferenceFormat(value: string | number | undefined) {
     : rest
 }
 
+function wiredInputNote(id: string | undefined) {
+  const input = wiredInputs.find((wired) => wired.id === id)
+  return input && t('promptComposition.connectedTo', { name: input.label })
+}
+
 function hoverToken(event: MouseEvent) {
   const hit = highlights.value?.tokenAt(event.clientX, event.clientY)
-  const note = hit && promptTokenNote(hit.token, format.value?.label)
+  const note =
+    hit &&
+    (promptTokenNote(hit.token, format.value?.label) ??
+      wiredInputNote(hit.token.variableId))
   const origin = field.value?.getBoundingClientRect()
   hoveredToken.value =
     hit && note && origin

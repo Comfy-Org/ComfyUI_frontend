@@ -12,6 +12,7 @@ import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { widgetOptions } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
+import { getNodeByState } from '@/utils/graphTraversalUtil'
 
 import PromptCompositionDialog from './PromptCompositionDialog.vue'
 import PromptCompositionEditor from './PromptCompositionEditor.vue'
@@ -38,7 +39,15 @@ const wiredInputs = computed(() => {
     root && nodeId !== undefined
       ? nodeDataStore.getNode(root.id, nodeId)
       : undefined
-  return connectedWiredInputs(node?.inputs ?? [])
+  const live = root && node ? getNodeByState(root, node) : null
+  return connectedWiredInputs(node?.inputs ?? []).map(({ id, slot }) => {
+    const upstream = live?.getInputNode(slot)
+    const title =
+      root && upstream
+        ? (nodeDataStore.getNode(root.id, upstream.id)?.title ?? upstream.title)
+        : undefined
+    return { id, label: title || id }
+  })
 })
 const readOnly = computed(
   () =>

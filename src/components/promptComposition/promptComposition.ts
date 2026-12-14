@@ -49,10 +49,10 @@ export function localVariableIds(text: string) {
 export function previewPromptSamples(
   text: string,
   variables: readonly PromptVariableSample[],
-  wiredInputs: readonly string[] = []
+  wiredInputs: readonly WiredInput[] = []
 ) {
   const byId = new Map([
-    ...wiredInputs.map((id): [string, PromptVariableSample] => [
+    ...wiredInputs.map(({ id }): [string, PromptVariableSample] => [
       id,
       { id, label: id, value: `[[${id}]]` }
     ]),
@@ -73,11 +73,16 @@ export function previewPromptSamples(
   }
 }
 
-/** Names of connected `wired.text_N` inputs, which fill `[[text_N]]` references at run time. */
+/** A connected `wired.text_N` input, which fills `[[text_N]]` at run time, labeled by its upstream node. */
+export type WiredInput = { id: string; label: string }
+
+/** Connected `wired.text_N` inputs with their slot index, in slot order. */
 export function connectedWiredInputs(
   inputs: readonly { name: string; link?: unknown }[]
 ) {
-  return inputs
-    .filter(({ name, link }) => link != null && name.startsWith('wired.'))
-    .map(({ name }) => name.slice('wired.'.length))
+  return inputs.flatMap(({ name, link }, slot) =>
+    link != null && name.startsWith('wired.')
+      ? [{ id: name.slice('wired.'.length), slot }]
+      : []
+  )
 }

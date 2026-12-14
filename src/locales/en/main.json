@@ -5040,7 +5040,8 @@
       "control": "Dialogue tag",
       "section": "Prompt section"
     },
-    "connectedInput": "Connected input"
+    "connectedInput": "Connected input",
+    "connectedTo": "Connected to {name}"
   },
   "widgetFileUpload": {
     "dropPrompt": "Drop your file or",

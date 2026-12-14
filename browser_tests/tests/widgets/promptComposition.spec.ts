@@ -311,12 +311,20 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       ).toHaveCount(0)
     })
 
-    await test.step('Complete the connected input by name', async () => {
+    await test.step('Hover the reference to see its upstream node', async () => {
+      const box = await prompt.boundingBox()
+      await comfyPage.page.mouse.move(box!.x + 30, box!.y + 14)
+      await expect(
+        comfyPage.page.getByRole('tooltip', { name: 'Connected to Character' })
+      ).toBeVisible()
+    })
+
+    await test.step('Complete the connected input by its node title', async () => {
       await prompt.press('End')
       await prompt.pressSequentially(' and [[te')
       await comfyPage.page
         .getByRole('option', {
-          name: 'text_0 Connected input',
+          name: 'Character Connected input',
           exact: true
         })
         .click()

@@ -60,7 +60,8 @@
         }
       ],
       "properties": {},
-      "widgets_values": ["A knight"]
+      "widgets_values": ["A knight"],
+      "title": "Character"
     }
   ],
   "links": [[1, 2, 0, 1, 0, "STRING"]],
