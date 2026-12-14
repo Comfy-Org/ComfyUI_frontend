@@ -11,7 +11,8 @@ import type { DocumentHandles } from '@/platform/nodeApi/shared/documentHandles'
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import { savedCopier, savedRecord } from '@/platform/nodeApi/shared/savedCopy'
 import type { SavedCopier } from '@/platform/nodeApi/shared/savedCopy'
-import type { Bounds, NodeHandle, NodeMode } from './types'
+import type { Bounds, NodeMode } from '@/platform/extApi/types'
+import type { NodeHandle } from './types'
 
 export interface NodeHandles {
   /** The handle for the node with `id` in `graph`, if there is one. */

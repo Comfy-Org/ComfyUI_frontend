@@ -11,11 +11,11 @@ import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import { optionalCallback } from '@/platform/nodeApi/v4/checkedFields'
 import { savedCopier, savedRecord } from '@/platform/nodeApi/shared/savedCopy'
 import type { ComfyExtension } from '@/types/comfy'
+import type { Unsubscribe } from '@/platform/extApi/types'
 import type {
   DefRegistry,
   NodeDefBuilder,
-  Resolver,
-  Unsubscribe
+  Resolver
 } from '@/platform/nodeApi/v4/types'
 import type { NodeHandles } from '@/platform/nodeApi/v4/nodeHandle'
 import type { Packs } from '@/platform/nodeApi/v4/packs'

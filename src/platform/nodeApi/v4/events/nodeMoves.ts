@@ -5,11 +5,8 @@ import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import { createHostEvent } from '@/platform/nodeApi/shared/hostEvent'
 import type { CanvasSource } from '@/platform/nodeApi/shared/canvasSource'
 import type { NodeHandles } from '@/platform/nodeApi/v4/nodeHandle'
-import type {
-  NodeHandle,
-  NodeMoveEvent,
-  Unsubscribe
-} from '@/platform/nodeApi/v4/types'
+import type { Unsubscribe } from '@/platform/extApi/types'
+import type { NodeHandle, NodeMoveEvent } from '@/platform/nodeApi/v4/types'
 
 export function createNodeMoves(
   nodes: NodeHandles,

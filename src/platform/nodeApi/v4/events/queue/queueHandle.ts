@@ -16,11 +16,11 @@ import {
   reportIfRejected
 } from '@/platform/nodeApi/shared/listeners'
 import type { NodeHandles } from '@/platform/nodeApi/v4/nodeHandle'
+import type { Unsubscribe } from '@/platform/extApi/types'
 import type {
   QueueHandle,
   RunSubmission,
-  RunSubmittedEvent,
-  Unsubscribe
+  RunSubmittedEvent
 } from '@/platform/nodeApi/v4/types'
 
 import { executionIdsToRun } from './runNodes'

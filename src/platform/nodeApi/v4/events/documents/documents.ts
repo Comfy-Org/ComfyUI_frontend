@@ -7,7 +7,8 @@ import { createUuidv4 } from '@/utils/uuid'
 import { createHostEvent } from '@/platform/nodeApi/shared/hostEvent'
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import { createListeners } from '@/platform/nodeApi/shared/listeners'
-import type { DocumentHandle, Unsubscribe } from '@/platform/nodeApi/v4/types'
+import type { Unsubscribe } from '@/platform/extApi/types'
+import type { DocumentHandle } from '@/platform/nodeApi/v4/types'
 
 type Session = NonNullable<ComfyWorkflow['changeTracker']>
 

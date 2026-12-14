@@ -10,11 +10,8 @@ import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import { createHostEvent } from '@/platform/nodeApi/shared/hostEvent'
 import type { GroupsOf } from '@/platform/nodeApi/v4/edit/groupHandles'
 import type { NodeHandles } from '@/platform/nodeApi/v4/nodeHandle'
-import type {
-  GroupHandle,
-  NodeHandle,
-  Unsubscribe
-} from '@/platform/nodeApi/v4/types'
+import type { Unsubscribe } from '@/platform/extApi/types'
+import type { GroupHandle, NodeHandle } from '@/platform/nodeApi/v4/types'
 
 /** The selected nodes of `graph`, in its order, from the host's selection store. */
 export function selectedNodes(

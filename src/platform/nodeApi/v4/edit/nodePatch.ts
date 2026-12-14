@@ -12,12 +12,8 @@ import {
 import { checkedFields, isStoreKey } from '@/platform/nodeApi/v4/checkedFields'
 import { MODE_NAMES } from '@/platform/nodeApi/v4/nodeHandle'
 import { refusePackProperty } from '@/platform/nodeApi/v4/packs'
-import type {
-  NodeMode,
-  NodeShape,
-  Point,
-  Size
-} from '@/platform/nodeApi/v4/types'
+import type { NodeMode, Point, Size } from '@/platform/extApi/types'
+import type { NodeShape } from '@/platform/nodeApi/v4/types'
 import {
   checkedBoolean,
   checkedChoice,

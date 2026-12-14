@@ -6,7 +6,8 @@ import { isReissuable } from '@/platform/nodeApi/shared/documentHandles'
 import type { DocumentHandles } from '@/platform/nodeApi/shared/documentHandles'
 import { boundsOnCanvas } from '@/platform/nodeApi/v4/nodeHandle'
 import type { NodeHandles } from '@/platform/nodeApi/v4/nodeHandle'
-import type { Bounds, GroupHandle } from '@/platform/nodeApi/v4/types'
+import type { Bounds } from '@/platform/extApi/types'
+import type { GroupHandle } from '@/platform/nodeApi/v4/types'
 
 /** The one handle for each group of a graph, in draw order. */
 export type GroupsOf = (graph: LGraph) => readonly GroupHandle[]

@@ -1,7 +1,8 @@
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import { callListener } from '@/platform/nodeApi/shared/listeners'
-import type { GraphOverlayViewport, Point } from '@/platform/nodeApi/v4/types'
+import type { Point } from '@/platform/extApi/types'
+import type { GraphOverlayViewport } from '@/platform/nodeApi/v4/types'
 import {
   isFiniteNumber,
   packObject

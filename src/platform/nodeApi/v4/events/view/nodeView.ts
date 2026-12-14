@@ -4,7 +4,8 @@ import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import type { CanvasSource } from '@/platform/nodeApi/shared/canvasSource'
 import { boundsOnCanvas } from '@/platform/nodeApi/v4/nodeHandle'
 import type { NodeHandles } from '@/platform/nodeApi/v4/nodeHandle'
-import type { Bounds, NodeHandle } from '@/platform/nodeApi/v4/types'
+import type { Bounds } from '@/platform/extApi/types'
+import type { NodeHandle } from '@/platform/nodeApi/v4/types'
 
 type NodeView = Pick<NodeHandle, 'getScreenRect' | 'getSlotPosition'>
 

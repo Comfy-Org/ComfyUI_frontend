@@ -6,12 +6,12 @@ import { createHostEvent } from '@/platform/nodeApi/shared/hostEvent'
 import { checkedFields } from '@/platform/nodeApi/v4/checkedFields'
 import { checkedScope } from '@/platform/nodeApi/v4/nodeQuery'
 import type { NodeHandles } from '@/platform/nodeApi/v4/nodeHandle'
+import type { Unsubscribe } from '@/platform/extApi/types'
 import type {
   NodeChangeEvent,
   NodeChangeOptions,
   NodeHandle,
-  NodeQueryScope,
-  Unsubscribe
+  NodeQueryScope
 } from '@/platform/nodeApi/v4/types'
 import { followGraphs } from './followGraphs'
 

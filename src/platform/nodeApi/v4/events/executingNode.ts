@@ -7,7 +7,8 @@ import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 import { createHostEvent } from '@/platform/nodeApi/shared/hostEvent'
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import type { NodeHandles } from '@/platform/nodeApi/v4/nodeHandle'
-import type { NodeHandle, Unsubscribe } from '@/platform/nodeApi/v4/types'
+import type { Unsubscribe } from '@/platform/extApi/types'
+import type { NodeHandle } from '@/platform/nodeApi/v4/types'
 
 export function createExecutingNode(
   nodes: NodeHandles,

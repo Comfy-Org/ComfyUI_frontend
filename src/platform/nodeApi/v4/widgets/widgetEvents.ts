@@ -4,8 +4,8 @@ import type { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import { createListeners } from '@/platform/nodeApi/shared/listeners'
 import type { SavedCopier } from '@/platform/nodeApi/shared/savedCopy'
+import type { Unsubscribe } from '@/platform/extApi/types'
 import type {
-  Unsubscribe,
   WidgetSerializeEvent,
   WidgetValue
 } from '@/platform/nodeApi/v4/types'

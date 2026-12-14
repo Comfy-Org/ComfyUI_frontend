@@ -1,5 +1,6 @@
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
-import type { SidebarTabDef, Unsubscribe } from '@/platform/nodeApi/v4/types'
+import type { Unsubscribe } from '@/platform/extApi/types'
+import type { SidebarTabDef } from '@/platform/nodeApi/v4/types'
 import {
   isCallback,
   isName,

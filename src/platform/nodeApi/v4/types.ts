@@ -1,7 +1,12 @@
-type ApiVersion = readonly [major: number, minor: number, patch: number]
+import type {
+  Bounds,
+  NodeMode,
+  Point,
+  Size,
+  Unsubscribe
+} from '@/platform/extApi/types'
 
-/** Ends one registration. Safe to call more than once. */
-export type Unsubscribe = () => void
+type ApiVersion = readonly [major: number, minor: number, patch: number]
 
 /**
  * A pack's identity: `[project] name` and `version` of its `pyproject.toml`, as the backend verified them; against a
@@ -271,21 +276,6 @@ export interface NodeHandle {
    */
   setProgress(packId: PackHandle, fraction: number | null): boolean
 }
-
-/** `'never'` mutes the node and `'bypass'` passes its inputs through; the host's other modes read as `undefined`. */
-export type NodeMode = 'always' | 'never' | 'bypass'
-
-export interface Point {
-  readonly x: number
-  readonly y: number
-}
-
-export interface Size {
-  readonly width: number
-  readonly height: number
-}
-
-export interface Bounds extends Point, Size {}
 
 export type NodeShape = 'default' | 'box' | 'round' | 'circle' | 'card'
 

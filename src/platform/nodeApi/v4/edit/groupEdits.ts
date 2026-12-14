@@ -2,7 +2,7 @@ import type { LGraphGroup } from '@/lib/litegraph/src/LGraphGroup'
 
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import { checkedFields } from '@/platform/nodeApi/v4/checkedFields'
-import type { Bounds } from '@/platform/nodeApi/v4/types'
+import type { Bounds } from '@/platform/extApi/types'
 import { checkedNonNegative, checkedFinite } from './checkedArguments'
 import type { EditRunner } from './editRunner'
 import type { GroupHandles } from './groupHandles'

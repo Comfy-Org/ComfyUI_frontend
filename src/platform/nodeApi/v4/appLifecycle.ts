@@ -1,5 +1,5 @@
 import { createListeners } from '@/platform/nodeApi/shared/listeners'
-import type { Unsubscribe } from './types'
+import type { Unsubscribe } from '@/platform/extApi/types'
 
 interface AppLifecycle {
   onReady(listener: () => void): Unsubscribe

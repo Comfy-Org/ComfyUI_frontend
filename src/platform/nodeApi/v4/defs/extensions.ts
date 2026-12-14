@@ -7,11 +7,8 @@ import {
   reportIfRejected
 } from '@/platform/nodeApi/shared/listeners'
 import type { IssuedPack } from '@/platform/nodeApi/v4/packs'
-import type {
-  NodeDef,
-  NodeDefBuilder,
-  Unsubscribe
-} from '@/platform/nodeApi/v4/types'
+import type { Unsubscribe } from '@/platform/extApi/types'
+import type { NodeDef, NodeDefBuilder } from '@/platform/nodeApi/v4/types'
 import type { TypeSelection } from './defSelector'
 import { HOOK_NAMES, createNodeDefBuilder } from './nodeHooks'
 import type { HookCallbackLists, HookEntry, HookName } from './nodeHooks'

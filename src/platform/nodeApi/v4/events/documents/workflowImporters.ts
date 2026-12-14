@@ -3,8 +3,8 @@ import { isPlainObject } from 'es-toolkit'
 
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import { checkedFields } from '@/platform/nodeApi/v4/checkedFields'
+import type { Unsubscribe } from '@/platform/extApi/types'
 import type {
-  Unsubscribe,
   WorkflowData,
   WorkflowImportContext,
   WorkflowFileImporter,

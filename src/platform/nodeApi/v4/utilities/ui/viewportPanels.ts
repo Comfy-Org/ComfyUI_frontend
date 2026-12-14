@@ -3,8 +3,8 @@ import { watch } from 'vue'
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import type { CanvasSource } from '@/platform/nodeApi/shared/canvasSource'
 import { callListener } from '@/platform/nodeApi/shared/listeners'
+import type { Unsubscribe } from '@/platform/extApi/types'
 import type {
-  Unsubscribe,
   ViewportPanelAnchor,
   ViewportPanelDef
 } from '@/platform/nodeApi/v4/types'

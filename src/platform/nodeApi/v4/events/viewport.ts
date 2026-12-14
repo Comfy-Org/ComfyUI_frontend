@@ -4,7 +4,7 @@ import type { DragAndScale } from '@/lib/litegraph/src/DragAndScale'
 
 import { createHostEvent } from '@/platform/nodeApi/shared/hostEvent'
 import type { CanvasSource } from '@/platform/nodeApi/shared/canvasSource'
-import type { Unsubscribe } from '@/platform/nodeApi/v4/types'
+import type { Unsubscribe } from '@/platform/extApi/types'
 
 type ViewChangeHandler = NonNullable<DragAndScale['onChanged']>
 

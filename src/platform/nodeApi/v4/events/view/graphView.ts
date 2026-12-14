@@ -7,7 +7,8 @@ import type { CanvasSource } from '@/platform/nodeApi/shared/canvasSource'
 import { checkedPoint } from '@/platform/nodeApi/v4/edit/checkedArguments'
 import { selectedNodes } from '@/platform/nodeApi/v4/events/selection'
 import type { NodeHandles } from '@/platform/nodeApi/v4/nodeHandle'
-import type { Bounds, GraphHandle } from '@/platform/nodeApi/v4/types'
+import type { Bounds } from '@/platform/extApi/types'
+import type { GraphHandle } from '@/platform/nodeApi/v4/types'
 
 type GraphView = Pick<
   GraphHandle,
