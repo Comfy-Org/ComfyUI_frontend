@@ -553,6 +553,38 @@ describe('ModelLibrarySidebarTab', () => {
       ).toBeInTheDocument()
     })
 
+    it('keeps exact matches within the cap ahead of typo matches', async () => {
+      const user = userEvent.setup()
+      renderComponent()
+      await nextTick()
+      const model = (name: string) =>
+        fromPartial<ComfyModelDef>({
+          key: `checkpoints/${name}.safetensors`,
+          file_name: `${name}.safetensors`,
+          simplified_file_name: name,
+          title: name,
+          directory: 'checkpoints',
+          searchable: [`checkpoints/${name}.safetensors`],
+          load: () => Promise.resolve()
+        })
+      Object.assign(useModelStore(), {
+        models: [
+          ...Array.from({ length: 520 }, (_, i) => model(`smapler-${i}`)),
+          model('sampler-exact')
+        ]
+      })
+
+      await user.type(screen.getByRole('combobox'), 'sampler')
+      await vi.advanceTimersByTimeAsync(300)
+
+      const { children: folders = [] } = getRoot()
+      const leafLabels = folders.flatMap(({ children: leaves = [] }) =>
+        leaves.map((leaf) => leaf.label)
+      )
+      expect(leafLabels).toHaveLength(500)
+      expect(leafLabels).toContain('sampler-exact')
+    })
+
     it('does not re-expand a collapsed folder when a reload lands mid-search', async () => {
       const user = userEvent.setup()
       renderComponent()
