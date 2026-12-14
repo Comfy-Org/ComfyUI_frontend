@@ -1,6 +1,6 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -9,6 +9,10 @@ import { useWorkflowBookmarkStore } from '@/platform/workflow/management/stores/
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 
 import AppsSidebarTab from './AppsSidebarTab.vue'
 vi.mock(import('firebase/auth'))
@@ -172,4 +176,53 @@ describe('AppsSidebarTab', () => {
       ).toBeInTheDocument()
     })
   })
+
+  it.for([
+    ['viewer in project', listProjectsByRole.viewer, 'proj-studio', false],
+    ['editor in project', listProjectsByRole.editor, 'proj-studio', true],
+    [
+      'project_admin in project',
+      listProjectsByRole.projectAdmin,
+      'proj-studio',
+      true
+    ],
+    [
+      'workspace_admin in project',
+      listProjectsByRole.workspaceAdmin,
+      'proj-studio',
+      true
+    ],
+    ['owner in project', listProjectsByRole.owner, 'proj-studio', true],
+    [
+      'viewer in default project',
+      listProjectsByRole.viewer,
+      'proj-default',
+      true
+    ],
+    ['projects off', null, null, true]
+  ] as const)(
+    'gates header Create and empty-state Create app by project.workflow permission for %s',
+    async ([, response, projectId, expected]) => {
+      onTestFinished(() => setSelectedProjectId(undefined))
+      if (response) {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+        const store = useProjectsStore()
+        await store.load()
+        store.select(projectId)
+      }
+
+      renderTab({ hasResults: true })
+
+      expect(screen.queryByRole('button', { name: 'Create' }) !== null).toBe(
+        expected
+      )
+      expect(
+        screen.queryByRole('button', { name: 'Create app' }) !== null
+      ).toBe(expected)
+      expect(screen.getByText(/No apps yet/)).toBeInTheDocument()
+      expect(screen.queryByText(/Create one to get started/) !== null).toBe(
+        expected
+      )
+    }
+  )
 })

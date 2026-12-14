@@ -169,6 +169,26 @@ describe('useAssetBrowserDialog', () => {
   })
 
   describe('.show() behavior', () => {
+    it('tells the browser which node widget it is picking for', async () => {
+      const { mockShowDialog } = setupDialogMocks()
+
+      await useAssetBrowserDialog().show({
+        nodeType: 'CheckpointLoaderSimple',
+        inputName: 'ckpt_name',
+        pickingFor: {
+          nodeId: '12',
+          nodeTitle: 'Load Checkpoint',
+          widgetName: 'ckpt_name'
+        }
+      })
+
+      expect(mockShowDialog.mock.calls[0][0].props.pickingFor).toEqual({
+        nodeId: '12',
+        nodeTitle: 'Load Checkpoint',
+        widgetName: 'ckpt_name'
+      })
+    })
+
     it('opens dialog without pre-fetched assets', async () => {
       const { mockShowDialog } = setupDialogMocks()
       const assetBrowserDialog = useAssetBrowserDialog()

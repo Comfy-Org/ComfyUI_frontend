@@ -1,4 +1,4 @@
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import type { FeedbackSource } from '@/platform/support/config'
 import { openFeedbackDialog as openGeneralFeedbackDialog } from '@/platform/support/feedbackDialog'
 

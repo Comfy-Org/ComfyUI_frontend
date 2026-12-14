@@ -88,7 +88,7 @@ export function useMinimap({
   } = useMinimapSettings()
 
   const updateOption = (key: MinimapSettingsKey, value: boolean) =>
-    settingStore.set(key, value)
+    settingStore.setInBackground(key, value)
 
   const viewport = useMinimapViewport(canvas, width, height)
 

@@ -2,6 +2,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import type { Component, ComputedRef } from 'vue'
 import { computed, defineAsyncComponent, watch } from 'vue'
 
+import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentPanelRenderStore } from '@/workbench/extensions/agent/stores/agent/agentPanelRenderStore'
@@ -13,6 +14,8 @@ interface AgentDockMount {
   docked: ComputedRef<boolean>
   DockedAgentPanel: Component
 }
+
+const ACCEPTANCE_FUNDS_RECHECK_TIMEOUT_MS = 31_000
 
 export function useAgentDockMount(): AgentDockMount {
   const agentPanelStore = useAgentPanelStore()
@@ -34,7 +37,8 @@ export function useAgentDockMount(): AgentDockMount {
   function reportBillingRefreshError(error: unknown): void {
     reportError(error, {
       errorType: 'error_refreshing_agent_billing_status',
-      surface: 'agent'
+      surface: 'agent',
+      ...transientReadReporting(error)
     })
   }
 
@@ -55,19 +59,45 @@ export function useAgentDockMount(): AgentDockMount {
     (count) => {
       if (!count || count <= agentPanelStore.billingRefreshedAcceptances) return
       agentPanelStore.billingRefreshedAcceptances = count
-      if (fetchStatusFresh === undefined || type.value === 'unknown') {
+      const identity = billingIdentity.value
+      if (type.value === 'unknown') {
         void fetchStatus({ fresh: true }).catch(reportBillingRefreshError)
         return
       }
-      const identity = billingIdentity.value
+      const recheck = agentPanelStore.beginFundsRecheck(
+        identity,
+        undefined,
+        ACCEPTANCE_FUNDS_RECHECK_TIMEOUT_MS
+      )
+      const settle = () => agentPanelStore.finishFundsRecheck(recheck)
+      if (fetchStatusFresh === undefined) {
+        void fetchStatus({ fresh: true })
+          .catch(reportBillingRefreshError)
+          .finally(settle)
+        return
+      }
       const read = agentPanelStore.refreshBillingStatus(
         acceptanceRefreshKey(type.value, identity, count),
         readBillingFresh,
         false,
-        reportBillingRefreshError
+        reportBillingRefreshError,
+        settle
       )
-      agentPanelStore.recordAcceptanceBillingRefresh(type.value, identity, read)
-      void read.catch(reportBillingRefreshError)
+      agentPanelStore.recordAcceptanceBillingRefresh(
+        type.value,
+        identity,
+        read,
+        settle
+      )
+      void read.then(
+        (adopted) => {
+          if (adopted) settle()
+        },
+        (error: unknown) => {
+          reportBillingRefreshError(error)
+          settle()
+        }
+      )
     },
     { immediate: true, flush: 'sync' }
   )
@@ -150,19 +180,19 @@ export function useAgentDockMount(): AgentDockMount {
     epoch: number,
     readStatus?: () => Promise<boolean>,
     afterCurrent = true
-  ): void {
+  ): Promise<boolean> | undefined {
     const statusReader = readStatus ?? fetchStatusFresh
     if (statusReader === undefined) return
     if (!agentPanelStore.isOpen || agentPanelStore.panelOpenEpoch !== epoch)
       return
-    void agentPanelStore
-      .refreshBillingStatus(
-        `${type.value}:${identity}:reopen:${epoch}`,
-        statusReader,
-        afterCurrent,
-        reportBillingRefreshError
-      )
-      .catch(reportBillingRefreshError)
+    const read = agentPanelStore.refreshBillingStatus(
+      `${type.value}:${identity}:reopen:${epoch}`,
+      statusReader,
+      afterCurrent,
+      reportBillingRefreshError
+    )
+    void read.catch(reportBillingRefreshError)
+    return read
   }
 
   watch(
@@ -181,16 +211,27 @@ export function useAgentDockMount(): AgentDockMount {
         identity
       )
       if (accepted) {
-        void accepted.then(
+        void accepted.read.then(
           (adopted) => {
-            if (!adopted)
-              refreshOnOpen(identity, epoch, readBillingFresh, false)
+            if (adopted) return
+            const retry = refreshOnOpen(
+              identity,
+              epoch,
+              readBillingFresh,
+              false
+            )
+            if (!retry) return
+            void retry.then((retryAdopted) => {
+              if (retryAdopted) accepted.settle()
+            }, accepted.settle)
           },
-          () => refreshOnOpen(identity, epoch, readBillingFresh, false)
+          () => {
+            void refreshOnOpen(identity, epoch, readBillingFresh, false)
+          }
         )
         return
       }
-      refreshOnOpen(identity, epoch)
+      void refreshOnOpen(identity, epoch)
     }
   )
 

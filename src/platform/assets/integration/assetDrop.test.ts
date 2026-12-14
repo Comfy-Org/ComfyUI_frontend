@@ -1,6 +1,8 @@
+import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import {
   extractFilesFromDragEvent,
-  getDroppedAsset
+  getDroppedAsset,
+  parseAssetInfo
 } from '@/platform/assets/integration/assetDrop'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -244,6 +246,64 @@ describe('assetDrop', () => {
       })
     })
 
+    it.for([
+      {
+        uri: 'https://cloud.comfy.org/api/view?filename=ComfyUI_00001_.png&type=output&subfolder=',
+        name: 'ComfyUI_00001_.png'
+      },
+      {
+        uri: 'https://image.civitai.com/abc/f54b/original=true/Jab%20v2.jpeg',
+        name: 'Jab v2.jpeg'
+      },
+      { uri: 'https://example.com/', name: 'example.com' },
+      { uri: 'https://example.com/a%2Fb.json', name: 'a_b.json' },
+      { uri: 'https://example.com/view?filename=a%5Cb.json', name: 'a_b.json' }
+    ])(
+      'names a URI-only drop from the URI, not the full URL ($uri)',
+      ({ uri, name }) => {
+        const dataTransfer = new DataTransfer()
+        dataTransfer.setData('text/uri-list', uri)
+
+        expect(getDroppedAsset(dataTransfer)).toMatchObject({ name, uri })
+      }
+    )
+
+    it('names the fetched canvas-drop file from the URI so the workflow name has no URL', async () => {
+      const uri =
+        'https://image.civitai.com/abc/f54b/original=true/Jab.png?token=1'
+      vi.mocked(fetch).mockResolvedValue(
+        new Response(new Blob(['{}'], { type: 'image/png' }))
+      )
+      const dataTransfer = new DataTransfer()
+      dataTransfer.setData('text/uri-list', uri)
+
+      const [file] = await extractFilesFromDragEvent(
+        new FakeDragEvent('drop', { dataTransfer })
+      )
+
+      expect(file.name).toBe('Jab.png')
+    })
+
+    it('keeps an extensionless name and a JSON parser hint', async () => {
+      vi.mocked(fetch).mockResolvedValue(
+        new Response('{}', {
+          headers: { 'Content-Type': 'application/octet-stream' }
+        })
+      )
+      const dataTransfer = new DataTransfer()
+      dataTransfer.setData(
+        'text/uri-list',
+        'https://example.com/download?filename=download&source=workflow.json'
+      )
+
+      const [file] = await extractFilesFromDragEvent(
+        new FakeDragEvent('drop', { dataTransfer })
+      )
+
+      expect(file.name).toBe('download')
+      expect(file.type).toBe('application/json')
+    })
+
     it('returns undefined when a Media card has no URI', () => {
       const dataTransfer = new DataTransfer()
       dataTransfer.setData(
@@ -252,6 +312,54 @@ describe('assetDrop', () => {
       )
 
       expect(getDroppedAsset(dataTransfer)).toBeUndefined()
+    })
+  })
+
+  describe('parseAssetInfo', () => {
+    const baseItem = {
+      filename: 'render.png',
+      subfolder: 'outputs',
+      type: 'output'
+    }
+
+    function transferWith(payload: unknown): DataTransfer {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.setData(MIME_ASSET_INFO, JSON.stringify(payload))
+      return dataTransfer
+    }
+
+    it('parses a fully enriched drag payload', () => {
+      const payload = {
+        ...baseItem,
+        attachment_ref: 'ref-1',
+        media_kind: 'image',
+        preview_url: 'https://example.com/p.png'
+      }
+
+      expect(parseAssetInfo(transferWith(payload))).toEqual(payload)
+    })
+
+    it.for([
+      { name: 'attachment_ref', extra: { attachment_ref: '' } },
+      { name: 'media_kind', extra: { media_kind: 'hologram' } },
+      { name: 'preview_url', extra: { preview_url: 'not a url' } }
+    ])('rejects the whole payload when $name is malformed', ({ extra }) => {
+      expect(
+        parseAssetInfo(transferWith({ ...baseItem, ...extra }))
+      ).toBeUndefined()
+    })
+
+    it('rejects a payload whose base fields are malformed', () => {
+      expect(
+        parseAssetInfo(transferWith({ ...baseItem, type: 'bogus' }))
+      ).toBeUndefined()
+    })
+
+    it('returns undefined for an unparsable payload', () => {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.setData(MIME_ASSET_INFO, '{not json')
+
+      expect(parseAssetInfo(dataTransfer)).toBeUndefined()
     })
   })
 })

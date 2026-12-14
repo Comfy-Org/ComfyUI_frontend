@@ -3,12 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { i18n } from '@/i18n'
 
 import AgentCostNotice from './AgentCostNotice.vue'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 function mount() {
   vi.mocked(useCurrentUser).mockReturnValue({
@@ -30,7 +30,7 @@ describe('AgentCostNotice', () => {
     )
     expect(screen.getByRole('link', { name: 'Learn more' })).toHaveAttribute(
       'href',
-      'https://docs.comfy.org/agent-tools/in-app-agent#what-it-costs'
+      'https://docs.comfy.org/agent-tools/in-app-agent?utm_source=comfyui_local&utm_medium=product&utm_campaign=agent_panel#what-it-costs'
     )
   })
 

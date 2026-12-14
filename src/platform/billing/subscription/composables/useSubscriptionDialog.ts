@@ -26,9 +26,10 @@ import { provideSubscriptionDialog } from '@/platform/billing/subscription/compo
 import { toCurrentTier } from '@/platform/billing/subscription/utils/billingPlanTelemetry'
 import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
+import { provideProjectPlans } from '@/platform/workspace/ports/projectPlans'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { getWorkspaceTelemetryContext } from '@/platform/billing/telemetry/workspaceTelemetryContext'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   clearPendingSubscriptionCheckout,
   clearPendingSubscriptionCheckoutIfTerminal,
@@ -145,6 +146,14 @@ export const useSubscriptionDialog = () => {
     }
   }
 
+  function googleSignInCopy(): PlansLinkCopy {
+    return {
+      title: t('subscription.plansLink.runRefusedGoogleSignInTitle'),
+      body: t('subscription.plansLink.runRefusedGoogleSignIn'),
+      linkLabel: t('subscription.plansLink.choosePlan')
+    }
+  }
+
   async function showPlansLinkDialog(copy: PlansLinkCopy): Promise<void> {
     dialogService.showLayoutDialog({
       key: DIALOG_KEY,
@@ -213,6 +222,12 @@ export const useSubscriptionDialog = () => {
       }
       const trackEntry = () =>
         trackPaywallEntry(reason, paymentIntentSource, refusalType)
+
+      if (options?.runRefused && options.googleSignInRequired) {
+        await showPlansLinkDialog(googleSignInCopy())
+        trackEntry()
+        return true
+      }
 
       if (flags.billingNewUxEnabled) {
         await handOffToPlatformPlans(options, trackEntry)
@@ -382,3 +397,4 @@ export const useSubscriptionDialog = () => {
 }
 
 provideSubscriptionDialog(useSubscriptionDialog)
+provideProjectPlans(useSubscriptionDialog)

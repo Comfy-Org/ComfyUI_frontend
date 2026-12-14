@@ -179,6 +179,19 @@ export interface OpSender {
    * re-addressing them to the new lineage would apply them twice.
    */
   abortAll(): void
+  /**
+   * Seal the open admission group and return the op ids of every unsettled
+   * op. Ops admitted afterwards land in later batches, so `abortOps` with
+   * this set settles exactly the work that was pending now.
+   */
+  sealPendingOpIds(): ReadonlySet<string>
+  /**
+   * Settle, as `abortAll` would, every unsettled batch carrying one of
+   * `opIds`. Later batches stay queued in mint order and the Lamport cursors
+   * are kept, because those batches were minted above them. Returns whether
+   * any batch was settled.
+   */
+  abortOps(opIds: ReadonlySet<string>, code?: string): boolean
   /** Settle outstanding work, unsubscribe, and permanently stop this sender. */
   detach(): void
 }
@@ -468,6 +481,10 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
         settle({ state: 'unacknowledged', ops: batch.ops }, 'result_timeout')
         return
       }
+      if (shouldPark(batch)) {
+        batch.parked = true
+        return
+      }
       batch.resent = true
       batch.reportedThrow = false
       transmit(batch, 0)
@@ -513,7 +530,10 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
     if (queueHead >= queue.length) return
     const queued = queue[queueHead]
     queueHead++
-    if (queueHead >= 1_024 && queueHead * 2 >= queue.length) {
+    if (queueHead === queue.length) {
+      queue.length = 0
+      queueHead = 0
+    } else if (queueHead >= 1_024 && queueHead * 2 >= queue.length) {
       queue.splice(0, queueHead)
       queueHead = 0
     }
@@ -799,6 +819,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
       suspended = false
       if (inFlight?.parked) {
         inFlight.parked = false
+        inFlight.resent = inFlight.sends > 0
         transmit(inFlight, 0)
       }
     },
@@ -838,6 +859,50 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
           'doc_reset'
         )
       )
+    },
+    sealPendingOpIds() {
+      seal()
+      pump()
+      const ids = new Set<string>()
+      if (inFlight) for (const opId of inFlight.opIds) ids.add(opId)
+      for (const batch of queue.slice(queueHead))
+        for (const op of batch.ops) ids.add(op.op_id)
+      return ids
+    },
+    abortOps(opIds, code = 'doc_reset') {
+      if (opIds.size === 0) return false
+      const carries = (ops: readonly Op[]) =>
+        ops.some((op) => opIds.has(op.op_id))
+      const notify = guardedSettlementNotifier(
+        'failure_settling_agent_op_sender_abort',
+        code
+      )
+      let settled = false
+      const queued = queue.slice(queueHead)
+      queue.length = 0
+      queueHead = 0
+      for (const batch of queued) if (!carries(batch.ops)) queue.push(batch)
+      const active = inFlight
+      if (active && carries(active.ops)) {
+        if (active.timer) clearTimeout(active.timer)
+        inFlight = null
+        retire(active, 0)
+        settled = true
+        notify(
+          {
+            state: active.sends > 0 ? 'unconfirmed' : 'undeliverable',
+            ops: active.ops
+          },
+          active.workflowId
+        )
+      }
+      for (const batch of queued) {
+        if (!carries(batch.ops)) continue
+        settled = true
+        notify({ state: 'undeliverable', ops: batch.ops }, batch.workflowId)
+      }
+      pump()
+      return settled
     },
     detach() {
       if (detached) return

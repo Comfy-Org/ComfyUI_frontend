@@ -149,6 +149,37 @@ export class PropertiesPanel {
     }
   }
 
+  async renameParameterLabel(
+    currentLabel: string,
+    nextLabel: string,
+    defaultLabel: string
+  ): Promise<void> {
+    await this.root
+      .getByRole('tab', { name: 'Parameters', exact: true })
+      .click()
+    await this.root.getByText(currentLabel, { exact: true }).click()
+    const labelInput = this.root.getByPlaceholder(defaultLabel, { exact: true })
+    await labelInput.fill(nextLabel)
+    await labelInput.press('Enter')
+    await expect(this.root.getByText(nextLabel, { exact: true })).toBeVisible()
+  }
+
+  async clearParameterLabel(
+    currentLabel: string,
+    defaultLabel: string
+  ): Promise<void> {
+    await this.root.getByText(currentLabel, { exact: true }).click()
+    const labelInput = this.root.getByPlaceholder(defaultLabel, { exact: true })
+    await labelInput.clear()
+    await labelInput.press('Enter')
+    await expect(
+      this.root.getByText(defaultLabel, { exact: true })
+    ).toBeVisible()
+    await expect(
+      this.root.getByText(currentLabel, { exact: true })
+    ).toHaveCount(0)
+  }
+
   async close(): Promise<void> {
     if (await this.root.isVisible()) {
       await this.closeButton.click()

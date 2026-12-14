@@ -3,7 +3,7 @@ import { getActivePinia } from 'pinia'
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -23,6 +23,8 @@ import type {
 import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
 import { useMissingModelDownloadStore } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
+import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
 
@@ -148,7 +150,8 @@ function renderRow(
   onLocateModel = vi.fn(),
   isAssetSupported = true,
   directory: string | null = 'checkpoints',
-  canCloudImport = true
+  canCloudImport = true,
+  askAgentPort?: AskAgentPort
 ) {
   const pinia = getActivePinia()!
 
@@ -162,6 +165,7 @@ function renderRow(
     },
     global: {
       plugins: [pinia, i18n],
+      provide: askAgentPort ? { [AskAgentPortKey]: askAgentPort } : {},
       stubs: {
         TransitionCollapse: TransitionCollapseStub
       }
@@ -169,6 +173,23 @@ function renderRow(
   })
 
   return { onLocateModel }
+}
+
+function agentPort() {
+  return { canAskAgent: ref(true), askAgentAboutIssues: vi.fn() }
+}
+
+function makeDownloadableModel() {
+  const model = makeModel([{ nodeId: '1', widgetName: 'ckpt_name' }])
+  model.representative.url =
+    'https://huggingface.co/comfy/test/resolve/main/model.safetensors'
+  return model
+}
+
+function makeUnresolvableModel() {
+  const model = makeModel([{ nodeId: '1', widgetName: 'ckpt_name' }])
+  model.representative.url = 'http://localhost:6379/model.safetensors'
+  return model
 }
 
 describe('MissingModelRow', () => {
@@ -189,6 +210,123 @@ describe('MissingModelRow', () => {
     mockFetchModelMetadata.mockResolvedValue({
       fileSize: null,
       gatedRepoUrl: null
+    })
+  })
+
+  describe('ask agent', () => {
+    it('offers the agent when no download or import can resolve the model', async () => {
+      mockIsCloud.value = false
+      const port = agentPort()
+
+      renderRow(
+        makeUnresolvableModel(),
+        vi.fn(),
+        true,
+        'checkpoints',
+        true,
+        port
+      )
+
+      const button = screen.getByTestId('missing-model-ask-agent')
+      expect(button).toHaveAccessibleName('Ask agent about model.safetensors')
+
+      await userEvent.click(button)
+
+      expect(port.askAgentAboutIssues).toHaveBeenCalledWith(
+        expect.objectContaining({
+          scope: 'card',
+          count: 1,
+          label: 'model.safetensors',
+          severity: 'warning',
+          problems: [
+            expect.objectContaining({
+              category: 'missing_model',
+              message: expect.stringContaining(
+                'Missing model "model.safetensors" in checkpoints'
+              ),
+              nodeId: '1',
+              nodeType: 'CheckpointLoaderSimple'
+            })
+          ]
+        })
+      )
+    })
+
+    it('offers the agent in cloud when the model cannot be imported', () => {
+      renderRow(
+        makeModel([{ nodeId: '1', widgetName: 'ckpt_name' }]),
+        vi.fn(),
+        true,
+        'checkpoints',
+        false,
+        agentPort()
+      )
+
+      expect(screen.getByTestId('missing-model-ask-agent')).toBeInTheDocument()
+    })
+
+    it('stays out of the way of a download that can resolve the model', () => {
+      mockIsCloud.value = false
+
+      renderRow(
+        makeDownloadableModel(),
+        vi.fn(),
+        true,
+        'checkpoints',
+        true,
+        agentPort()
+      )
+
+      expect(screen.getByTestId('missing-model-download')).toBeInTheDocument()
+      expect(screen.queryByTestId('missing-model-ask-agent')).toBeNull()
+    })
+
+    it('stays out of the way of an import that can resolve the model', () => {
+      renderRow(
+        makeModel([{ nodeId: '1', widgetName: 'ckpt_name' }]),
+        vi.fn(),
+        true,
+        'checkpoints',
+        true,
+        agentPort()
+      )
+
+      expect(screen.getByTestId('missing-model-import')).toBeInTheDocument()
+      expect(screen.queryByTestId('missing-model-ask-agent')).toBeNull()
+    })
+
+    it('keeps the model path intact in the accessible name', () => {
+      mockIsCloud.value = false
+      const model = makeUnresolvableModel()
+      model.name = 'SD1.5/model.safetensors'
+
+      renderRow(model, vi.fn(), true, 'checkpoints', true, agentPort())
+
+      expect(
+        screen.getByTestId('missing-model-ask-agent')
+      ).toHaveAccessibleName('Ask agent about SD1.5/model.safetensors')
+    })
+
+    it('stays out of the way of an available replacement', () => {
+      mockIsCloud.value = false
+      const model = makeUnresolvableModel()
+      model.replacements = ['other-model.safetensors']
+
+      renderRow(model, vi.fn(), true, 'checkpoints', true, agentPort())
+
+      expect(
+        screen.getByTestId('missing-model-use-replacement')
+      ).toBeInTheDocument()
+      expect(screen.queryByTestId('missing-model-ask-agent')).toBeNull()
+    })
+
+    it('offers nothing when the agent is unavailable', () => {
+      mockIsCloud.value = false
+
+      renderRow(makeUnresolvableModel())
+
+      expect(screen.queryByTestId('missing-model-download')).toBeNull()
+      expect(screen.queryByTestId('missing-model-ask-agent')).toBeNull()
     })
   })
 

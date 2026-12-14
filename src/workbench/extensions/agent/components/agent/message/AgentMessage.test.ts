@@ -1261,3 +1261,100 @@ describe('AgentMessage ask the panel cannot render', () => {
     expect(screen.queryByText('Working...')).not.toBeInTheDocument()
   })
 })
+
+describe('AgentMessage turn wait status', () => {
+  it.for([
+    { reason: 'turn_user_full', expected: 'Waiting to start…' },
+    { reason: 'user_inflight', expected: 'Waiting to start…' },
+    { reason: 'turn_queue_position', expected: 'Waiting to start…' },
+    { reason: 'queue_position', expected: 'Waiting to start…' },
+    { reason: 'queue_full', expected: 'Waiting to start…' },
+    { reason: 'workspace_inflight', expected: 'Agent is busy. Starting soon…' },
+    { reason: 'fleet_capacity', expected: 'Agent is busy. Starting soon…' },
+    { reason: 'upstream_throttled', expected: 'Agent is busy. Starting soon…' },
+    {
+      reason: 'turn_capacity_unavailable',
+      expected: 'Agent is busy. Starting soon…'
+    },
+    { reason: 'unexpected_reason', expected: 'Agent is busy. Starting soon…' }
+  ])(
+    'replaces Thinking with "$expected" for wait reason $reason',
+    ({ reason, expected }) => {
+      render(AgentMessage, {
+        props: {
+          message: {
+            ...createAssistantMessage(toTurnId('msg-wait')),
+            waitHint: { reason, position: 0, episode: 1 }
+          }
+        },
+        global: { plugins: [i18n] }
+      })
+
+      expect(screen.getByText(expected)).toBeInTheDocument()
+      expect(screen.queryByText('Thinking...')).not.toBeInTheDocument()
+      expect(screen.queryByText('Working...')).not.toBeInTheDocument()
+    }
+  )
+
+  it('replaces Working with the wait row after an earlier tool call finished', () => {
+    render(AgentMessage, {
+      props: {
+        message: {
+          ...createAssistantMessage(toTurnId('msg-midturn-wait')),
+          parts: [
+            {
+              type: 'tool',
+              callId: 'c-1',
+              name: 'read_graph',
+              state: 'done',
+              ok: true
+            }
+          ],
+          waitHint: { reason: 'fleet_capacity', position: 0, episode: 1 }
+        }
+      },
+      global: { plugins: [i18n] }
+    })
+
+    expect(
+      screen.getByText('Agent is busy. Starting soon…')
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Working...')).not.toBeInTheDocument()
+  })
+
+  it('hides the wait row while an open ask card is visible', () => {
+    const askPart: RunApprovalPart = {
+      type: 'runApproval',
+      askId: 'ask-1',
+      workflowName: 'Portrait'
+    }
+    render(AgentMessage, {
+      props: {
+        message: {
+          ...createAssistantMessage(toTurnId('msg-wait-ask')),
+          parts: [askPart],
+          waitHint: { reason: 'turn_user_full', position: 0, episode: 1 }
+        }
+      },
+      global: { plugins: [i18n] }
+    })
+
+    expect(screen.queryByText('Waiting to start…')).not.toBeInTheDocument()
+  })
+
+  it('hides the wait row once the message finishes streaming', () => {
+    render(AgentMessage, {
+      props: {
+        message: {
+          ...createAssistantMessage(toTurnId('msg-wait-done')),
+          streaming: false,
+          parts: [{ type: 'text', text: 'Done.', state: 'done' }],
+          waitHint: { reason: 'turn_user_full', position: 0, episode: 1 }
+        }
+      },
+      global: { plugins: [i18n] }
+    })
+
+    expect(screen.queryByText('Waiting to start…')).not.toBeInTheDocument()
+  })
+})

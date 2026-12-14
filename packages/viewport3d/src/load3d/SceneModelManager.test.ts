@@ -7,16 +7,13 @@ import { createRendererViewState } from '#/three/sharedWebGLRenderer'
 import { DEFAULT_MODEL_CAPABILITIES } from './ModelAdapter'
 import type { ModelAdapterCapabilities } from './ModelAdapter'
 import {
-  cloneObject3DResources,
   disposeObject3D,
-  SceneModelManager
+  SceneModelManager,
+  shareObject3DResources
 } from './SceneModelManager'
 import type { EventManagerInterface } from './interfaces'
 import { QuadWireframeOverlay } from './quadWireframe/QuadWireframeManager'
-import {
-  faceSizesFor,
-  registerFaceSizes
-} from './quadWireframe/faceSizesRegistry'
+import { registerFaceSizes } from './quadWireframe/faceSizesRegistry'
 
 function createMockEventManager(): EventManagerInterface {
   return {
@@ -150,21 +147,26 @@ describe('line resource ownership', () => {
       createLine: (geometry: THREE.BufferGeometry, material: THREE.Material) =>
         new THREE.LineSegments(geometry, material)
     }
-  ])('$name clones and disposes geometry and material', ({ createLine }) => {
-    const sourceGeometry = new THREE.BufferGeometry()
-    const sourceMaterial = new THREE.LineBasicMaterial()
-    const line = createLine(sourceGeometry, sourceMaterial)
+  ])(
+    '$name shares geometry with its copy and frees it after both are disposed',
+    ({ createLine }) => {
+      const geometry = new THREE.BufferGeometry()
+      const source = createLine(geometry, new THREE.LineBasicMaterial())
+      const copy = source.clone()
+      shareObject3DResources(copy)
+      const geometryDispose = vi.spyOn(geometry, 'dispose')
+      const copyMaterialDispose = vi.spyOn(copy.material, 'dispose')
 
-    cloneObject3DResources(line)
+      disposeObject3D(copy, new Set())
+      expect(copy.geometry).toBe(geometry)
+      expect(copy.material).not.toBe(source.material)
+      expect(copyMaterialDispose).toHaveBeenCalledOnce()
+      expect(geometryDispose).not.toHaveBeenCalled()
 
-    expect(line.geometry).not.toBe(sourceGeometry)
-    expect(line.material).not.toBe(sourceMaterial)
-    const geometryDispose = vi.spyOn(line.geometry, 'dispose')
-    const materialDispose = vi.spyOn(line.material, 'dispose')
-    disposeObject3D(line, new Set())
-    expect(geometryDispose).toHaveBeenCalledOnce()
-    expect(materialDispose).toHaveBeenCalledOnce()
-  })
+      disposeObject3D(source, new Set())
+      expect(geometryDispose).toHaveBeenCalledOnce()
+    }
+  )
 })
 
 describe('disposeObject3D', () => {
@@ -195,18 +197,51 @@ describe('disposeObject3D', () => {
   })
 })
 
-describe('cloneObject3DResources', () => {
-  it('keeps n-gon face sizes on cloned mesh geometry', () => {
-    const sourceGeometry = new THREE.BoxGeometry()
-    const faceSizes = new Uint32Array([4, 4, 4, 4, 4, 4])
-    registerFaceSizes(sourceGeometry, faceSizes)
-    const mesh = new THREE.Mesh(sourceGeometry, new THREE.MeshBasicMaterial())
+describe('shareObject3DResources', () => {
+  function texturedMesh(materialCount: number) {
+    const texture = new THREE.Texture()
+    const materials = Array.from(
+      { length: materialCount },
+      () => new THREE.MeshStandardMaterial({ map: texture })
+    )
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(),
+      materialCount === 1 ? materials[0] : materials
+    )
+    return { mesh, texture, dispose: vi.spyOn(texture, 'dispose') }
+  }
 
-    cloneObject3DResources(mesh)
+  it.for([
+    { materialCount: 1, copies: 1, order: 'copies first' },
+    { materialCount: 1, copies: 1, order: 'source first' },
+    { materialCount: 2, copies: 1, order: 'copies first' },
+    { materialCount: 1, copies: 2, order: 'source first' }
+  ] as const)(
+    'frees a texture on $materialCount material(s) shared by $copies copies only after the last holder ($order)',
+    ({ materialCount, copies, order }) => {
+      const { mesh, texture, dispose } = texturedMesh(materialCount)
+      const clones = Array.from({ length: copies }, () => {
+        const copy = mesh.clone()
+        shareObject3DResources(copy)
+        return copy
+      })
+      const holders =
+        order === 'copies first' ? [...clones, mesh] : [mesh, ...clones]
 
-    expect(mesh.geometry).not.toBe(sourceGeometry)
-    expect(faceSizesFor(mesh.geometry)).toBe(faceSizes)
-  })
+      for (const holder of holders.slice(0, -1)) {
+        disposeObject3D(holder, new Set())
+        expect(dispose).not.toHaveBeenCalled()
+      }
+      disposeObject3D(holders[holders.length - 1], new Set())
+
+      expect(dispose).toHaveBeenCalledOnce()
+      for (const copy of clones) {
+        const [material] = [copy.material].flat()
+        expect(material).not.toBe([mesh.material].flat()[0])
+        expect(material).toMatchObject({ map: texture })
+      }
+    }
+  )
 })
 
 describe('SceneModelManager', () => {

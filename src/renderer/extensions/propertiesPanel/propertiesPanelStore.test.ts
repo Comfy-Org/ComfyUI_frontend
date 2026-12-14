@@ -92,7 +92,7 @@ describe('usePropertiesPanelStore', () => {
     const store = usePropertiesPanelStore()
 
     store.focusSection('advanced-inputs')
-    store.togglePanel()
+    store.openPanel()
 
     expect(store.focusedSection).toBeNull()
     expect(useSettingStore().get('Comfy.RightSidePanel.IsOpen')).toBe(false)
@@ -112,16 +112,5 @@ describe('usePropertiesPanelStore', () => {
 
     expect(requests.focusedNodeId).toBeNull()
     expect(requests.detailsRequest).toBeNull()
-  })
-
-  it('toggles open and closed', () => {
-    useMenu('Top')
-    const store = usePropertiesPanelStore()
-
-    store.togglePanel()
-    expect(store.isOpen).toBe(true)
-
-    store.togglePanel()
-    expect(store.isOpen).toBe(false)
   })
 })

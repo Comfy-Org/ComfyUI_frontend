@@ -6,6 +6,7 @@ import type {
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import {
   isInaccessible,
@@ -37,13 +38,14 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { api } from '@/scripts/api'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
+import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
 import Composer from './Composer.vue'
 import { setupInlinePromptEditorDom } from './composer/inlinePromptEditorTestSetup'
 
 setupInlinePromptEditorDom()
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
@@ -437,6 +439,38 @@ describe('Composer', () => {
     render(Harness, { global: { plugins: [i18n] } })
   }
 
+  it('replaces an untouched entry point ask after it round-trips through the editor', async () => {
+    useAgentPanelStore().open('topbar_button')
+    renderComposerWhenPanelOpens()
+    await nextTick()
+    const store = useAgentComposerStore()
+
+    store.setErrorContext(
+      buildEntryPointContext('template_search', {
+        label: 'gguf',
+        problems: [{ message: 'gguf' }]
+      }),
+      'Help me find or build a workflow for this.'
+    )
+    await nextTick()
+    await nextTick()
+    store.setErrorContext(
+      buildEntryPointContext('node_search', {
+        label: 'ipadapter',
+        problems: [{ message: 'ipadapter' }]
+      }),
+      'Find the node pack for this and install it.'
+    )
+    await nextTick()
+
+    expect(store.prompt.text).toBe(
+      ' Find the node pack for this and install it.'
+    )
+    expect(screen.getByRole('textbox')).toHaveTextContent(
+      'ipadapter Find the node pack for this and install it.'
+    )
+  })
+
   it.for(['closed', 'open'] as const)(
     'an error attachment focuses the %s composer after the chip',
     async (panelState) => {
@@ -469,6 +503,55 @@ describe('Composer', () => {
       expect(useAgentComposerStore().pendingCaret).toBeNull()
     }
   )
+
+  it('a focus request focuses the already open composer at the end of the draft', async () => {
+    useAgentPanelStore().open('topbar_button')
+    renderComposerWhenPanelOpens()
+    await nextTick()
+    useAgentComposerStore().applyEditorPrompt({ text: 'draft', references: [] })
+    await nextTick()
+    await userEvent.click(screen.getByRole('button', { name: 'Elsewhere' }))
+
+    useAgentComposerStore().focusAtEnd()
+    await nextTick()
+
+    const textbox = screen.getByRole('textbox')
+    expect(textbox).toHaveFocus()
+    await userEvent.keyboard('!')
+    expect(useAgentComposerStore().prompt.text).toBe('draft!')
+  })
+
+  it('a focus request made before the draft is restored lands at the end of the restored draft', async () => {
+    renderComposerWhenPanelOpens()
+    await nextTick()
+    await userEvent.click(screen.getByRole('button', { name: 'Elsewhere' }))
+
+    useAgentComposerStore().focusAtEnd()
+    useAgentComposerStore().applyEditorPrompt({ text: 'hello', references: [] })
+    useAgentPanelStore().open('topbar_button')
+    await nextTick()
+
+    expect(screen.getByRole('textbox')).toHaveFocus()
+    await userEvent.keyboard('!')
+    expect(useAgentComposerStore().prompt.text).toBe('hello!')
+  })
+
+  it('puts the caret at the end of a draft restored into the empty editor', async () => {
+    useAgentPanelStore().open('topbar_button')
+    renderComposerWhenPanelOpens()
+    await nextTick()
+    useAgentComposerStore().focusAtEnd()
+    await nextTick()
+    expect(screen.getByRole('textbox')).toHaveFocus()
+
+    const store = useAgentComposerStore()
+    store.setText('hello')
+    store.resetPromptHistory()
+    await nextTick()
+
+    await userEvent.keyboard('!')
+    expect(store.prompt.text).toBe('hello!')
+  })
 
   it('blocks all node entry points and explains why while workflow references remain available', async () => {
     const reason = 'Please select a workflow first'
@@ -593,11 +676,12 @@ describe('Composer', () => {
     expect(getMentionNodes).not.toHaveBeenCalled()
   })
 
-  it('opens the node and workflow reference picker from the @ control', async () => {
+  it('opens the node and workflow reference picker when typing @', async () => {
     mount({ getMentionNodes: () => [{ id: '7', title: 'KSampler' }] })
     const textbox = screen.getByRole('textbox')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Reference' }))
+    await userEvent.click(textbox)
+    await userEvent.keyboard('@')
 
     expect(textbox).toHaveTextContent('@')
     expect(screen.getByRole('menuitem', { name: 'Nodes' })).toBeVisible()
@@ -617,34 +701,43 @@ describe('Composer', () => {
   })
 
   it.for([
-    { preceding: 'a word', text: 'edit this', draft: 'edit this @' },
-    { preceding: 'a space', text: 'edit this ', draft: 'edit this @' }
+    {
+      preceding: 'a word followed by a space',
+      text: 'edit this',
+      typed: ' @',
+      draft: 'edit this @'
+    },
+    {
+      preceding: 'a space',
+      text: 'edit this ',
+      typed: '@',
+      draft: 'edit this @'
+    }
   ])(
-    'inserts a Reference trigger after $preceding',
-    async ({ text, draft }) => {
+    'opens the Reference menu when typing @ after $preceding',
+    async ({ text, typed, draft }) => {
       mount({ getMentionNodes: () => [{ id: '7', title: 'KSampler' }] })
       await userEvent.click(screen.getByRole('textbox'))
       await userEvent.paste(text)
 
-      await userEvent.click(screen.getByRole('button', { name: 'Reference' }))
+      await userEvent.keyboard(typed)
 
       expect(useAgentComposerStore().draft).toBe(draft)
       expect(screen.getByRole('menuitem', { name: 'Nodes' })).toBeVisible()
     }
   )
 
-  it('replaces selected text with a Reference trigger', async () => {
+  it('replaces selected text with a Reference trigger when typing @', async () => {
     mount()
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('edit this')
-    await userEvent.keyboard('{Control>}a{/Control}')
-
-    await userEvent.click(screen.getByRole('button', { name: 'Reference' }))
+    await userEvent.keyboard('{Control>}a{/Control}@')
 
     expect(useAgentComposerStore().draft).toBe('@')
+    expect(screen.getByRole('menuitem', { name: 'Nodes' })).toBeVisible()
   })
 
-  it('inserts a Reference trigger before an adjacent reference chip', async () => {
+  it('opens the Reference picker when typing @ before an adjacent reference chip', async () => {
     const store = useAgentComposerStore()
     store.replaceDraft({
       text: 'hello world',
@@ -664,12 +757,13 @@ describe('Composer', () => {
     document.getSelection()?.addRange(caret)
     document.dispatchEvent(new Event('selectionchange'))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Reference' }))
+    await userEvent.keyboard(' @')
 
     expect(store.draft).toBe('hello @ world')
     expect(store.workflowReferences).toEqual([
       { id: 'workflow', name: 'Reference', textOffset: 7 }
     ])
+    expect(screen.getByRole('menuitem', { name: 'Nodes' })).toBeVisible()
   })
 
   it('retains the draft on Enter while a workflow selection is saving', async () => {
@@ -795,6 +889,40 @@ describe('Composer', () => {
     expect(emitted().stop).toBeUndefined()
   })
 
+  it('keeps the same Stop control as a draft is typed during a turn', async () => {
+    const { emitted } = mount({ streaming: true })
+    const stop = screen.getByRole('button', { name: 'Stop' })
+    await userEvent.type(screen.getByRole('textbox'), 'stop')
+
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Stop' })).toBe(stop)
+    await userEvent.click(stop)
+
+    expect(emitted().stop).toEqual([['button']])
+    expect(emitted().send).toBeUndefined()
+    expect(screen.getByRole('textbox')).toHaveTextContent('stop')
+    expect(screen.getByRole('textbox')).toHaveFocus()
+  })
+
+  it('still queues a typed draft on Enter while running, even when it reads "stop"', async () => {
+    const { emitted } = mount({ streaming: true })
+    await userEvent.type(screen.getByRole('textbox'), 'stop{Enter}')
+
+    expect(emitted().send).toEqual([['stop', []]])
+    expect(emitted().stop).toBeUndefined()
+  })
+
+  it('shows a single Stop while running with an empty draft and no Stop when idle', async () => {
+    const { rerender } = mount({ streaming: true })
+    expect(screen.getAllByRole('button', { name: 'Stop' })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+
+    await rerender({ streaming: false })
+    await userEvent.type(screen.getByRole('textbox'), 'next')
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
+  })
+
   it('keeps Stop available while a workflow reference is saving', async () => {
     const { emitted } = mount({ streaming: true, workflowSelecting: true })
     const stop = screen.getByRole('button', { name: 'Stop' })
@@ -864,19 +992,19 @@ describe('Composer', () => {
     expect(event.defaultPrevented).toBe(false)
   })
 
-  it('stops the run on Escape after submitting by clicking Send with the mouse', async () => {
-    // A plain click moves focus onto the Send button (Chrome's behavior), so
-    // the event never reaches the editor-scoped keydown handler. This is
-    // exactly the case the registered Escape override exists for, so it's
-    // consulted directly rather than dispatched through the DOM - the same
-    // way `keybindHandler` consults it in the real app.
+  it('keeps focus in the composer after clicking Send and stops on Escape', async () => {
     useAgentComposerStore().setText('run this')
     const { rerender, emitted } = mount()
 
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(emitted().send).toHaveLength(1)
 
+    useAgentComposerStore().setText('')
     await rerender({ streaming: true })
+    expect(
+      screen.queryByRole('button', { name: 'Send' })
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox')).toHaveFocus()
     const event = new KeyboardEvent('keydown', {
       key: 'Escape',
       cancelable: true
@@ -2481,11 +2609,12 @@ describe('Composer', () => {
   it('removes an inline node without focusing its canvas node', async () => {
     const store = useAgentComposerStore()
     store.setNodeScope('workflow-a')
-    store.setNodes([{ id: '5', title: 'KSampler' }])
+    const node = { id: '5', title: 'KSampler' }
+    store.setNodes([node])
     const { emitted } = mount({ selectionTags: store.nodes })
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.keyboard('{Control>}a{/Control}{Backspace}')
-    expect(emitted().removeTag).toEqual([['5']])
+    expect(emitted().removeTag).toEqual([[selectedNodeKey(node)]])
     expect(emitted().focusTag).toBeUndefined()
     expect(store.nodes).toEqual([])
   })

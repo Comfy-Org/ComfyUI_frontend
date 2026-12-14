@@ -7,6 +7,7 @@ import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import type { LLink } from '@/lib/litegraph/src/LLink'
 import { isSubgraphInput } from '@/lib/litegraph/src/subgraph/subgraphTypeGuards'
 import { commonType } from '@/lib/litegraph/src/utils/type'
@@ -23,6 +24,11 @@ import {
   zMatchTypeOptions
 } from '@comfyorg/object-info-parser'
 import { useLitegraphServiceAccess } from '@/core/graph/litegraphServiceAccess'
+import {
+  claimOutputNames,
+  followOutputMoves,
+  readOutputNames
+} from '@/core/graph/namedOutputs/namedOutputs'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyApp } from '@/types/comfy'
 import {
@@ -38,6 +44,7 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { dynamicGroupWidget } from './dynamicGroupWidget'
+import { findLastIndex } from '@/utils/arrayUtil'
 import { realignInputLinkSlots } from '@/lib/litegraph/src/linkDeduplication'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 
@@ -374,10 +381,12 @@ function changeOutputType(
 ) {
   const output = node.outputs[slot]
   if (output.type === combinedType) return
+  const previousNames = node.graph ? readOutputNames(node.graph, node) : []
   output.type = combinedType
 
-  //check and potentially remove links
   if (!node.graph) return
+  followOutputMoves(node.graph, node, previousNames, [...node.outputs.keys()])
+  claimOutputNames(node.graph, node)
   const topologies = useLinkStore().getOutputSlotLinks(
     graphScopeOf(node.graph),
     node.id,
@@ -408,7 +417,7 @@ function withComfyMatchType(node: LGraphNode): asserts node is MatchTypeNode {
   node.comfyDynamic ??= {}
   node.comfyDynamic.matchType = {}
 
-  const outputGroups = node.constructor.nodeData?.output_matchtypes
+  const outputGroups = nodeDefinition(node)?.output_matchtypes
   node.onConnectionsChange = useChainCallback(
     node.onConnectionsChange,
     function (
@@ -431,7 +440,6 @@ function withComfyMatchType(node: LGraphNode): asserts node is MatchTypeNode {
         const connectingType = (output ?? subgraphInput)?.type
         if (connectingType) linf.type = connectingType
       }
-      //NOTE: inputs contains input
       const groupInputs: INodeInputSlot[] = node.inputs.filter(
         (inp) => inp.name in matchGroup
       )
@@ -441,11 +449,6 @@ function withComfyMatchType(node: LGraphNode): asserts node is MatchTypeNode {
         const { output, subgraphInput } = link.resolve(graph)
         return (output ?? subgraphInput)?.type ?? '*'
       })
-      //An input slot can accept a connection that is
-      // - Compatible with original type
-      // - Compatible with all other input types
-      //An output slot can output
-      // - Only what every input can output
       groupInputs.forEach((input, idx) => {
         const otherConnected = [
           ...connectedTypes.slice(0, idx),
@@ -566,7 +569,8 @@ function addAutogrowGroup(
     groupName,
     node
   ).name
-  const lastIndex = node.inputs.findLastIndex(
+  const lastIndex = findLastIndex(
+    node.inputs,
     (inp) => inp.name.startsWith(targetName) || inp.name === groupName
   )
   const insertionIndex =
@@ -623,15 +627,6 @@ export function liveAutogrowGroupOf(
     }
   }
   return undefined
-}
-
-export function autogrowInputRole(
-  node: LGraphNode,
-  input: INodeInputSlot
-): 'group' | 'child' | undefined {
-  if (!hasAutogrowGroups(node) || input.widget) return undefined
-  if (Object.hasOwn(node.comfyDynamic.autogrow, input.name)) return 'group'
-  return liveAutogrowGroupOf(node, input.name) ? 'child' : undefined
 }
 
 /**

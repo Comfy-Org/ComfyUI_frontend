@@ -177,6 +177,7 @@ function capabilitiesBody(overrides: Record<string, unknown> = {}) {
       can_view_pending_invites: false,
       can_view_team_usage: false,
       can_view_workspace_usage: false,
+      can_view_unallocated_usage: false,
       can_reactivate: false,
       can_revert_scheduled_change: false,
       can_edit_workspace: false,

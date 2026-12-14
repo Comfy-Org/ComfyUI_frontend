@@ -11,13 +11,13 @@
       @keydown="handleSearchKeydown"
     />
   </div>
-  <DropdownMenuSeparator class="my-1 h-px bg-border/50" />
+  <MenuSeparator />
 
   <template v-if="isSearching">
     <template v-if="matchingMediaTypes.length">
-      <DropdownMenuLabel :class="groupLabelClass">
+      <MenuLabel>
         {{ $t('sideToolbar.mediaAssets.filterMediaType') }}
-      </DropdownMenuLabel>
+      </MenuLabel>
       <DropdownMenuCheckboxItem
         v-for="filter in matchingMediaTypes"
         :key="filter.value"
@@ -35,9 +35,10 @@
     </template>
 
     <template v-if="matchingDates.length">
-      <DropdownMenuLabel :class="groupLabelClass">
+      <MenuSeparator v-if="matchingMediaTypes.length" />
+      <MenuLabel>
         {{ $t('sideToolbar.mediaAssets.filterDate') }}
-      </DropdownMenuLabel>
+      </MenuLabel>
       <DropdownMenuRadioGroup :model-value="dateFilter">
         <DropdownMenuRadioItem
           v-for="filter in matchingDates"
@@ -64,9 +65,9 @@
     </div>
   </template>
 
-  <DropdownMenuLabel v-if="!isSearching" :class="groupLabelClass">
+  <MenuLabel v-if="!isSearching">
     {{ $t('sideToolbar.mediaAssets.filterGroupAttribute') }}
-  </DropdownMenuLabel>
+  </MenuLabel>
 
   <MenuSub v-if="!isSearching">
     <DropdownMenuSubTrigger :class="menuItemClass">
@@ -137,12 +138,12 @@
 import {
   DropdownMenuCheckboxItem,
   DropdownMenuItemIndicator,
-  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuSubTrigger
 } from 'reka-ui'
+import MenuLabel from '@comfyorg/design-system/menu/MenuLabel'
+import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
 import MenuSub from '@comfyorg/design-system/menu/MenuSub'
 import MenuSubContent from '@comfyorg/design-system/menu/MenuSubContent'
 import { computed, nextTick, onMounted, ref } from 'vue'
@@ -180,9 +181,6 @@ const matchingDates = computed(() =>
 const hasSearchResults = computed(
   () => matchingMediaTypes.value.length > 0 || matchingDates.value.length > 0
 )
-
-const groupLabelClass =
-  'px-2 pt-1 pb-1.5 text-xs font-semibold text-muted-foreground uppercase'
 
 onMounted(() => {
   void nextTick(() => searchInput.value?.focus())

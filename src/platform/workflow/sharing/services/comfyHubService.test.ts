@@ -188,4 +188,33 @@ describe('useComfyHubService', () => {
       coverImageUrl: undefined
     })
   })
+
+  it('returns project_content_not_publishable refusal as data when publishing from a project', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValue(
+      mockJsonResponse(
+        {
+          code: 'project_content_not_publishable',
+          message: 'Project content cannot be published'
+        },
+        false,
+        403
+      )
+    )
+
+    const service = useComfyHubService()
+
+    await expect(
+      service.publishWorkflow({
+        username: 'builder',
+        name: 'My Workflow',
+        workflowFilename: 'workflows/test.json',
+        assetIds: []
+      })
+    ).resolves.toEqual({
+      ok: false,
+      reason: 'project_content_not_publishable',
+      message:
+        'Content in a project cannot be published. Switch to the default project to publish.'
+    })
+  })
 })
