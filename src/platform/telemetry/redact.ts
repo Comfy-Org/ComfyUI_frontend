@@ -62,29 +62,54 @@ function sanitizeSecretAssignments(value: string): string {
 }
 const PRIVATE_DIAGNOSTIC_URL =
   /(?<![a-z\d+.-])(?=[a-z\d+.-]*?\b[a-z])[a-z\d+.-]+:\/\/[^\s"'<>]+/gi
-const BRACKETED_DIAGNOSTIC_PATH =
-  /(?<=\[)(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])[^\r\n[\]]+(?=\])/i
 const AUTH_SCHEME_TOKEN = /\b(?:Bearer|Basic|Token)\s+[\w.~+/=-]{8,}/gi
 const DIAGNOSTIC_SECRET_OR_PRIVATE_SPAN = new RegExp(
-  `${SECRET_VALUE_PATTERN.source}|${PRIVATE_DIAGNOSTIC_URL.source}|${AUTH_SCHEME_TOKEN.source}|${BRACKETED_DIAGNOSTIC_PATH.source}`,
+  `${SECRET_VALUE_PATTERN.source}|${PRIVATE_DIAGNOSTIC_URL.source}|${AUTH_SCHEME_TOKEN.source}`,
   'gi'
 )
-const PRIVATE_DIAGNOSTIC_PATH =
-  /(["'])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])[^\r\n]*?\1|(^|[\s(=])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])[^\s"'<>),]+/gim
-const DIAGNOSTIC_RUN = /(?:\b[a-z]:(?=[\\/])|[^:\r\n"'<>),])+(?=(:[ \t])?)/gi
-const SPACED_PATH_START =
-  /[\s(=](?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])(?=.)/i
+const DIAGNOSTIC_PATH_START =
+  /(^|[\s(="'[])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])(?=\S)/gim
 
-function redactSpacedPaths(value: string): string {
-  return value.replace(
-    DIAGNOSTIC_RUN,
-    (run, colon: string | undefined, offset: number) => {
-      if (!colon) return run
-      const bounded = (value[offset - 1] ?? '\n') + run
-      const start = SPACED_PATH_START.exec(bounded)
-      return start ? bounded.slice(1, start.index + 1) + REDACTED : run
+function diagnosticPathEnd(
+  value: string,
+  start: number,
+  prefix: string
+): number {
+  let brackets = prefix === '[' ? 1 : 0
+  const quoted = prefix === '"' || prefix === "'"
+  for (let i = start; i < value.length; i++) {
+    const char = value[i]
+    if (char === '\r' || char === '\n') return i
+    if (quoted) {
+      if (char === prefix) return i
+      continue
     }
-  )
+    if (char === '[') brackets++
+    if (char === ']' && brackets > 0) {
+      brackets--
+      if (brackets === 0 && prefix === '[') return i
+    }
+    if (brackets > 0) continue
+    if (/["'<>),]/.test(char)) return i
+    if (char === ':' && /[ \t]/.test(value[i + 1] ?? '')) return i
+    if (char === ' ' && value[i + 1] === '/' && /\S/.test(value[i + 2] ?? ''))
+      return i
+  }
+  return brackets > 0 ? value.length : value.trimEnd().length
+}
+
+function redactDiagnosticPaths(value: string): string {
+  const pattern = new RegExp(DIAGNOSTIC_PATH_START)
+  const parts: string[] = []
+  let offset = 0
+  for (let match = pattern.exec(value); match; match = pattern.exec(value)) {
+    const prefix = match[1]
+    parts.push(value.slice(offset, match.index), prefix, REDACTED)
+    offset = diagnosticPathEnd(value, pattern.lastIndex, prefix)
+    pattern.lastIndex = offset
+  }
+  parts.push(value.slice(offset))
+  return parts.join('')
 }
 
 export function sanitizeDiagnosticText(value: string): string {
@@ -95,10 +120,8 @@ export function sanitizeDiagnosticText(value: string): string {
       (_match, prefix: string | undefined, quote: string | undefined) =>
         prefix ? `${prefix}${quote ?? ''}${REDACTED}${quote ?? ''}` : REDACTED
     )
-  return redactSpacedPaths(withoutSecrets).replace(
-    PRIVATE_DIAGNOSTIC_PATH,
-    (_match, quote: string | undefined, prefix: string | undefined) =>
-      quote ? `${quote}${REDACTED}${quote}` : `${prefix ?? ''}${REDACTED}`
+  return redactDiagnosticPaths(
+    withoutSecrets.replace(PREFIXED_SECRET, REDACTED)
   )
 }
 

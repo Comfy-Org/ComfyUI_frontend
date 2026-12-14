@@ -83,6 +83,21 @@ describe('formatAgentErrorContext redaction', () => {
     }
   )
 
+  it('omits a diagnostic cut in the middle of an oversized line', () => {
+    const ctx = context({
+      problems: [
+        {
+          category: 'validation',
+          message: 'Invalid input',
+          details: 'First line\n' + 'private-fragment'.repeat(5000)
+        }
+      ]
+    })
+    const block = formatAgentErrorContext(ctx)
+    expect(block).toContain('First line… (truncated)')
+    expect(block).not.toContain('private-fragment')
+  })
+
   it('leaves typed text and workflow and node names unchanged', () => {
     const typed = 'why does /home/robin/model.bin fail?'
     const ctx = context({

@@ -192,7 +192,7 @@ describe('report source safety', () => {
     {
       label: 'repeated unclosed bracketed path starts',
       input: '[/x '.repeat(30_000),
-      expected: '[/x '.repeat(30_000)
+      expected: '[' + REDACTED
     },
     {
       label: 'a dotted run',
@@ -227,6 +227,15 @@ describe('report source safety', () => {
   })
 
   it.for([
+    ['open [/home/a/[v2]/m.bin] failed', 'open [' + REDACTED + '] failed'],
+    ['open [/home/a/model.bin', 'open [' + REDACTED],
+    [
+      'open /home/a/[/private]/model file.bin: failed',
+      'open ' + REDACTED + ': failed'
+    ],
+    ['open /home/a/private models/file.bin before retry', 'open ' + REDACTED],
+    ['Expected CPU / GPU: unavailable', 'Expected CPU / GPU: unavailable'],
+    ['Provider rejected sk-live-1234567890', 'Provider rejected ' + REDACTED],
     ['Failed [/home/user/m.bin]', `Failed [${REDACTED}]`],
     ['open [/home/user/model files/m.bin] failed', `open [${REDACTED}] failed`],
     [String.raw`[C:\Users\user\m.bin]: missing`, `[${REDACTED}]: missing`],

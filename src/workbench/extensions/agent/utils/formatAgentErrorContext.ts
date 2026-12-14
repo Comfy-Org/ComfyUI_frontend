@@ -76,6 +76,17 @@ function truncateDetails(details: string): string {
   return `${trimmed.slice(0, MAX_PROBLEM_DETAILS_LENGTH)}… (truncated)`
 }
 
+function inlineDiagnostic(value: string): string {
+  if (value.length <= MAX_ATTACHED_PROBLEMS_LENGTH)
+    return sanitizeDiagnosticText(value)
+  const prefix = value.slice(0, MAX_ATTACHED_PROBLEMS_LENGTH)
+  const end = prefix.lastIndexOf('\n')
+  return (
+    sanitizeDiagnosticText(end < 0 ? '' : prefix.slice(0, end)) +
+    '… (truncated)'
+  )
+}
+
 function formatProblem(
   problem: AgentErrorProblem,
   index: number,
@@ -85,16 +96,16 @@ function formatProblem(
   const heading = `${index + 1}. [${CATEGORY_LABELS[problem.category]}]${
     reference ? ` ${reference}` : ''
   }`
-  const message = singleLine(sanitizeDiagnosticText(problem.message))
+  const message = singleLine(inlineDiagnostic(problem.message))
   const ref = formatProblemRef(problem)
   if (reportAttached && problem.category === 'execution_failure') {
     return `${heading}: ${message}${ref ? ` ${ref.trimStart()}` : ''}`
   }
   const lines = [heading, `   ${message}`]
   if (ref) lines.push(ref)
-  if (problem.details?.trim()) {
+  if (problem.details?.slice(0, MAX_ATTACHED_PROBLEMS_LENGTH).trim()) {
     const details = dataText(
-      truncateDetails(sanitizeDiagnosticText(problem.details))
+      truncateDetails(inlineDiagnostic(problem.details))
     ).replaceAll('\n', '\n   ')
     lines.push(`   Details: ${details}`)
   }
