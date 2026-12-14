@@ -71,6 +71,17 @@ describe('SlotConnectionDot', () => {
     expect(screen.getByTestId('slot-arrow')).toHaveAttribute('fill', '#f00')
   })
 
+  it('fills a "*" ARROW with the ink fallback color', () => {
+    renderDot({
+      slotData: { ...defaultSlot, type: '*', shape: RenderShape.ARROW }
+    })
+
+    expect(screen.getByTestId('slot-arrow')).toHaveAttribute(
+      'fill',
+      'var(--color-ink-100)'
+    )
+  })
+
   it.for([
     { name: 'ARROW', shape: RenderShape.ARROW },
     { name: 'GRID', shape: RenderShape.GRID },
