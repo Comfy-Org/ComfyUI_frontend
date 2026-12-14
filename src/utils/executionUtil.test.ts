@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { CurveData } from '@comfyorg/graph-model/curve'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
-import { graphToPrompt } from './executionUtil'
+import { graphToPrompt, takeVirtualNodeFailure } from './executionUtil'
 
 function makeNode(title: string, comfyClass: string, virtual = false) {
   const node = new LGraphNode(title)
@@ -198,6 +198,25 @@ describe('graphToPrompt', () => {
     expect(Object.keys(output)).toHaveLength(2)
     expect(output[String(node1.id)].class_type).toBe('KSampler')
     expect(output[String(node2.id)].class_type).toBe('SaveImage')
+  })
+
+  it('rejects with the error its virtual node threw and records that node against it once', async () => {
+    const thrown = new Error('preset missing')
+    const node = makeNode('Preset Text', 'PresetText', true)
+    node.type = 'PresetText|pysssss'
+    Object.assign(node, {
+      applyToGraph() {
+        throw thrown
+      }
+    })
+
+    await expect(graphToPrompt(buildGraph(node))).rejects.toBe(thrown)
+
+    expect(takeVirtualNodeFailure(thrown)).toStrictEqual({
+      id: node.id,
+      type: 'PresetText|pysssss'
+    })
+    expect(takeVirtualNodeFailure(thrown)).toBeUndefined()
   })
 })
 
