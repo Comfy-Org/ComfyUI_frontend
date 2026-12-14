@@ -8,10 +8,10 @@ import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   agentTest as test,
   bootAgentApp,
-  mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockAgentTurnApi
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   declaredHostSeed,
   demotedHostCatalog,
@@ -27,9 +27,14 @@ import {
   agentSubgraphNodeDefs
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { withStoredHostValues } from '@e2e/fixtures/data/agent/promotedExtraStoredValue'
+import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
+import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowPersistence'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { subgraphHostWidgets } from '@e2e/fixtures/utils/subgraphHostInputs'
 
+const REOPENED_MESSAGE_ID = 'c2827000-0000-4000-8000-000000000004'
+const REOPENED_THREAD_ID = 'c2827000-0000-4000-8000-000000000005'
+const REOPENED_TITLE = 'Subgraph after Agent reattachment'
 const DRIFT = /agent_crdt_promoted_widget_order_drift/
 
 test.describe(
@@ -42,24 +47,33 @@ test.describe(
     }
   },
   () => {
-    async function bind(
+    async function promptAndAttach(
       page: Page,
       hostSocket: AgentFollowerHostSocket,
-      expectedText: string
+      prompt: string,
+      messageId: string,
+      threadId: string
     ) {
-      const seed = declaredHostSeed()
-      await loadSeedIntoActiveTab(page, seed)
+      const before = hostSocket.subscribeCount()
       const panel = new AgentPanel(page)
       await panel.open()
-      await panel.sendMessage('Have a look at this workflow')
-      await hostSocket.waitForSubscribe()
+      await panel.sendMessage(prompt)
+      await expect(panel.userMessageBubbles.last()).toHaveText(prompt)
+      await expect(panel.sendingSpinner).toHaveCount(0)
+      await expect
+        .poll(() => hostSocket.subscribeCount())
+        .toBeGreaterThan(before)
       hostSocket.send({
         type: 'agent_message_done',
         data: {
-          message_id: demotedHostMessageId,
-          thread_id: demotedHostThreadId
+          message_id: messageId,
+          thread_id: threadId
         }
       })
+      await panel.expectTurnSettled()
+    }
+
+    async function expectCanvasWidgets(page: Page, expectedText: string) {
       await expect
         .poll(() => subgraphHostWidgets(page, AGENT_SUBGRAPH_HOST_ID))
         .toEqual([
@@ -114,16 +128,38 @@ test.describe(
         })
         await bootAgentApp(page, agentFlagEnabled, {
           objectInfo: agentSubgraphNodeDefs,
+          vueNodes: true,
           beforeNavigate: async (page) => {
             await mockAgentTurnApi(page, {
               message_id: demotedHostMessageId,
               thread_id: demotedHostThreadId,
               workflow_id: demotedHostWorkflowId
             })
-            await mockWorkflowPersistence(page, demotedHostWorkflowId)
           }
         })
-        await bind(page, hostSocket, demotedHostDocText)
+        const saved = await mockSavedWorkflowPersistence(
+          page,
+          demotedHostWorkflowId
+        )
+        await mockAgentSavedWorkflowSidebarFile(
+          page,
+          demotedHostWorkflowId,
+          saved
+        )
+        await loadSeedIntoActiveTab(page, declaredHostSeed())
+        await promptAndAttach(
+          page,
+          hostSocket,
+          'Have a look at this workflow',
+          demotedHostMessageId,
+          demotedHostThreadId
+        )
+        await expectCanvasWidgets(page, demotedHostDocText)
+
+        const savedName = 'Promoted widget reload'
+        const topbar = new Topbar(page)
+        // Save before editing so the file cannot carry the edit on its own.
+        await topbar.saveWorkflowAs(savedName)
         const rejection = page.getByText(
           enMessages.agent.editRejected.widgetWrite
         )
@@ -152,6 +188,54 @@ test.describe(
             await expect(rejection).toHaveCount(0)
           })
         }
+
+        await test.step('reopen the saved workflow and reattach to its Agent document', async () => {
+          // The title is only on the host. Seeing it proves the reopened
+          // canvas applied catch-up before we read the promoted text.
+          host.apply([
+            {
+              op: 'set_node_field',
+              node_id: AGENT_SUBGRAPH_HOST_ID,
+              field: 'title',
+              value: REOPENED_TITLE
+            }
+          ])
+          const previousGets = saved.servedContentGets()
+          await page.reload({ waitUntil: 'domcontentloaded' })
+          await expect(topbar.getWorkflowTab(savedName)).toBeVisible({
+            timeout: 30_000
+          })
+          await topbar.getWorkflowTab(savedName).click()
+          await expect
+            .poll(saved.servedContentGets)
+            .toBeGreaterThan(previousGets)
+          await mockAgentTurnApi(page, {
+            message_id: REOPENED_MESSAGE_ID,
+            thread_id: REOPENED_THREAD_ID,
+            workflow_id: demotedHostWorkflowId
+          })
+          const panel = new AgentPanel(page)
+          await panel.open()
+          await panel.newChatButton.click()
+          await expect(panel.composer).toBeEditable()
+          await promptAndAttach(
+            page,
+            hostSocket,
+            'Check the reopened workflow',
+            REOPENED_MESSAGE_ID,
+            REOPENED_THREAD_ID
+          )
+          const expectedText = refused
+            ? demotedHostDocText
+            : demotedHostEditedText
+          await expect(
+            page.getByText(REOPENED_TITLE, { exact: true })
+          ).toBeVisible()
+          await expectCanvasWidgets(page, expectedText)
+          await expect(
+            page.getByRole('textbox', { name: 'text', exact: true })
+          ).toHaveValue(expectedText)
+        })
       })
     }
   }
