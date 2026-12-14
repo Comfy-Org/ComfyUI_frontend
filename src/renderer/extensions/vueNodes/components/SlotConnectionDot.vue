@@ -134,6 +134,7 @@ const slotClass = computed(() =>
       </defs>
       <circle
         v-if="fillColors.length === 1"
+        data-testid="slot-fill"
         :clip-path
         cx="50"
         cy="50"

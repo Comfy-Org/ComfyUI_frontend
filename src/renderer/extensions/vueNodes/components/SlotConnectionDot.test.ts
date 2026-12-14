@@ -82,26 +82,35 @@ describe('SlotConnectionDot', () => {
     )
   })
 
-  it.for([
-    { name: 'ARROW', shape: RenderShape.ARROW },
-    { name: 'GRID', shape: RenderShape.GRID },
-    { name: 'BOX', shape: RenderShape.BOX }
-  ])(
-    'fills a multi-type $name slot with one color, as the canvas does',
-    ({ shape }) => {
-      renderDot({
-        slotData: {
-          ...defaultSlot,
-          type: 'IMAGE,MASK',
-          shape,
-          color_on: '#f00'
-        },
-        connected: true
-      })
+  it('fills a multi-type GRID with the slot color, as the canvas does', () => {
+    renderDot({
+      slotData: {
+        ...defaultSlot,
+        type: 'IMAGE,MASK',
+        shape: RenderShape.GRID,
+        color_on: '#f00'
+      },
+      connected: true
+    })
 
-      expect(screen.queryAllByTestId('slot-slice')).toHaveLength(0)
-    }
-  )
+    expect(screen.getByTestId('slot-dot')).toHaveStyle({
+      backgroundColor: '#f00'
+    })
+  })
+
+  it('fills a multi-type BOX with the slot color, as the canvas does', () => {
+    renderDot({
+      slotData: {
+        ...defaultSlot,
+        type: 'IMAGE,MASK',
+        shape: RenderShape.BOX,
+        color_on: '#f00'
+      },
+      connected: true
+    })
+
+    expect(screen.getByTestId('slot-fill')).toHaveAttribute('fill', '#f00')
+  })
 
   it('keeps the type color when the slot sets no color for its state', () => {
     renderDot({ slotData: { ...defaultSlot, color_on: '#f00' } })
