@@ -160,6 +160,7 @@ test(
       .getByRole('button', { name: enMessages.agent.showChatHistory })
       .click()
     await reopenedPanel
+      .getByRole('region', { name: enMessages.agent.historyRecent })
       .getByRole('button', { name: 'Inline reference round trip', exact: true })
       .click()
     await expect

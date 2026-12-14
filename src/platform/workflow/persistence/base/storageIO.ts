@@ -690,6 +690,21 @@ export function isIdentityTransition(): boolean {
   )
 }
 
+function isV1DraftKey(key: string): boolean {
+  return (
+    key === 'Comfy.Workflow.Drafts' ||
+    key === 'Comfy.Workflow.DraftOrder' ||
+    key.startsWith('Comfy.Workflow.Drafts:') ||
+    key.startsWith('Comfy.Workflow.DraftOrder:')
+  )
+}
+
+export function clearV1DraftStorage(): void {
+  for (const key of safeLocalStorage.keys()) {
+    if (isV1DraftKey(key)) safeLocalStorage.removeItem(key)
+  }
+}
+
 export function clearUnscopedDraftStorage(): void {
   const { draftIndex, draftPayload } = StorageKeys.prefixes
   const scopedSegments = [
@@ -698,16 +713,29 @@ export function clearUnscopedDraftStorage(): void {
   ] as const
   for (const key of safeLocalStorage.keys()) {
     const unscoped =
-      key === 'Comfy.Workflow.Drafts' ||
-      key === 'Comfy.Workflow.DraftOrder' ||
-      key.startsWith('Comfy.Workflow.Drafts:') ||
-      key.startsWith('Comfy.Workflow.DraftOrder:') ||
+      isV1DraftKey(key) ||
       scopedSegments.some(
         ([prefix, segments]) =>
           key.startsWith(prefix) &&
           key.slice(prefix.length).split(':').length < segments
       )
     if (unscoped) safeLocalStorage.removeItem(key)
+  }
+}
+
+export function clearUnscopedAgentStorage(): void {
+  const prefixes = [
+    StorageKeys.prefixes.agentThread,
+    StorageKeys.prefixes.agentWorkflowTabBindings,
+    StorageKeys.prefixes.agentChatTitles,
+    StorageKeys.prefixes.agentDeletedThreads,
+    StorageKeys.prefixes.agentComposerDraft,
+    StorageKeys.prefixes.agentPendingSendDraft
+  ]
+  for (const key of safeLocalStorage.keys()) {
+    const prefix = prefixes.find((candidate) => key.startsWith(candidate))
+    if (prefix && !key.slice(prefix.length).includes(':'))
+      safeLocalStorage.removeItem(key)
   }
 }
 

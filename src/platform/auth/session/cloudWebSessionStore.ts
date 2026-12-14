@@ -200,8 +200,13 @@ function sessionOptions(): WebSessionOptions {
   }
 }
 
-export async function readsSignedInWebSession(): Promise<boolean> {
-  return (await readWebSession(sessionOptions())).status === 'ok'
+export async function readsSignedInWebSession({
+  requireSso = false
+}: { requireSso?: boolean } = {}): Promise<boolean> {
+  const result = await readWebSession(sessionOptions())
+  return (
+    result.status === 'ok' && (!requireSso || isSsoSession(result.session.user))
+  )
 }
 
 function createCloudIdentity(

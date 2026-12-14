@@ -53,6 +53,10 @@ export function isAgentAttachable(file: File): boolean {
   return agentAttachCapability(file.name) !== undefined
 }
 
+export function isFileDrag(event: DragEvent): boolean {
+  return (event.dataTransfer?.types ?? []).includes('Files')
+}
+
 export type AgentAttachVerdict = 'accepted' | 'rejected' | 'unknown'
 
 export function agentAttachVerdict(filename: string): AgentAttachVerdict {

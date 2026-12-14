@@ -94,7 +94,7 @@ interface BillingBannerLook {
 export function planCheckoutBannerView(
   banner: PlanCheckoutBanner,
   copy: BillingBannerCopy
-): BillingBannerView {
+): Extract<BillingBannerView, { kind: 'planCheckout' }> {
   const text = copy.planCheckout[banner.kind]
   if (banner.kind === 'verifyPayment') {
     return {

@@ -286,7 +286,7 @@ describe('GettingStartedScreen', () => {
       expect(
         mocks.dismiss,
         'A first-run user must always have a visible way out of the takeover'
-      ).toHaveBeenCalled()
+      ).toHaveBeenCalledExactlyOnceWith('start_blank')
     })
 
     it('exits on Escape', async () => {
@@ -297,7 +297,7 @@ describe('GettingStartedScreen', () => {
       expect(
         mocks.dismiss,
         'Escape must follow the same safe dismissal path as the blank-canvas action'
-      ).toHaveBeenCalled()
+      ).toHaveBeenCalledExactlyOnceWith('escape')
     })
   })
 

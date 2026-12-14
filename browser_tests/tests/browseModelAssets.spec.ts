@@ -162,7 +162,10 @@ cloudAppFixture.describe(
         )
         await page.locator('[data-attr="upload-model-button"]').click()
 
-        const dialog = page.getByRole('dialog', { name: /Import a model/ })
+        const dialog = page.getByRole('dialog', {
+          name: 'Import a model',
+          exact: true
+        })
         const cancelButton = dialog.locator(
           '[data-attr="upload-model-step1-cancel-button"]'
         )

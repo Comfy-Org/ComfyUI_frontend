@@ -57,7 +57,8 @@ test.describe('Agent chat history rename', { tag: '@cloud' }, () => {
       exact: true
     })
     await expect(openButton).toBeVisible()
-    await new AgentPanel(page).open()
+    const agentPanel = new AgentPanel(page)
+    await agentPanel.open()
 
     await expect(
       page.getByTestId('docked-agent-panel'),
@@ -69,13 +70,15 @@ test.describe('Agent chat history rename', { tag: '@cloud' }, () => {
 
     await page.getByRole('button', { name: SHOW_HISTORY_LABEL }).click()
 
-    const row = page.getByText(SEEDED_TITLE)
+    const row = agentPanel.historyRecentRegion.getByText(SEEDED_TITLE)
     await expect(
       row,
       'positive anchor: if this fails the threads mock is wrong, and the run says nothing about the focus race'
     ).toBeVisible()
 
-    await page.getByRole('button', { name: CHAT_OPTIONS_LABEL }).click()
+    await agentPanel.historyRecentRegion
+      .getByRole('button', { name: CHAT_OPTIONS_LABEL })
+      .click()
     const renameItem = page.getByRole('menuitem', { name: RENAME_LABEL })
     await expect(renameItem).toBeVisible()
     await renameItem.click()
@@ -97,7 +100,9 @@ test.describe('Agent chat history rename', { tag: '@cloud' }, () => {
     await test.step('the editor is usable, not merely present: typing lands and Enter commits', async () => {
       await editor.fill('Renamed by fence')
       await editor.press('Enter')
-      await expect(page.getByText('Renamed by fence')).toBeVisible()
+      await expect(
+        agentPanel.historyRecentRegion.getByText('Renamed by fence')
+      ).toBeVisible()
       await expect(editor).toHaveCount(0)
     })
   })

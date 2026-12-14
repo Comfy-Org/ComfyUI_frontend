@@ -5,8 +5,9 @@ import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { promptHistoryTest as test } from '@e2e/fixtures/agentPromptHistoryFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 
-const THREAD_KEY = StorageKeys.agentThread('personal')
+const THREAD_KEY = StorageKeys.agentThread(agentStorageScope())
 
 test.describe.configure({ timeout: 120_000 })
 test.use({ connectWebSocketToServer: false })

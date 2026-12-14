@@ -1,3 +1,6 @@
+import { take, uniqBy } from 'es-toolkit'
+
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { productLink } from '@/platform/links/productLink'
 
 export const CURATED_TEMPLATE_IDS = [
@@ -13,6 +16,32 @@ export const FALLBACK_TEMPLATE_IDS = [
   'flux_fill_inpaint_example',
   'video_ltx2_i2v_distilled'
 ] as const
+
+export function resolveCuratedTemplates<T extends TemplateInfo>(
+  store: {
+    getTemplateByName: (name: string) => T | undefined
+    enhancedTemplates: T[]
+    catalogTemplateList?: T[]
+  },
+  count: number
+): T[] {
+  const resolve = (ids: readonly string[]) =>
+    ids
+      .map((id) => store.getTemplateByName(id))
+      .filter((template) => template !== undefined)
+  return take(
+    uniqBy(
+      [
+        ...resolve(CURATED_TEMPLATE_IDS),
+        ...resolve(FALLBACK_TEMPLATE_IDS),
+        ...store.enhancedTemplates,
+        ...(store.catalogTemplateList ?? [])
+      ],
+      (template) => template.name
+    ),
+    count
+  )
+}
 
 export const TUTORIAL_BADGE_ICON = 'icon-[lucide--graduation-cap]'
 

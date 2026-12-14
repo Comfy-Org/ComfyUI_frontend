@@ -159,7 +159,8 @@ export function promptRenameLinkBadge(
 
 export function getLinkMenuOptions(
   scope: GraphScope,
-  linkId?: LinkId
+  linkId: LinkId | undefined,
+  addNodeItem: IContextMenuValue<string>
 ): (IContextMenuValue<string> | string | null)[] {
   const options: (IContextMenuValue<string> | string | null)[] = []
   const hidden =
@@ -172,7 +173,7 @@ export function getLinkMenuOptions(
     }
     options.push(null)
   }
-  options.push('Add Node')
+  options.push(addNodeItem)
   if (!hidden) options.push('Add Reroute')
   options.push(null, 'Delete', null)
   return options
