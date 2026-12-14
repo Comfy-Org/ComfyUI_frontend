@@ -5168,6 +5168,13 @@
       "empty": "No saved variables yet",
       "save": "Save to library",
       "useSaved": "Use saved value",
+      "insert": "Insert",
+      "rename": "Rename",
+      "renameTitle": "Rename saved variable",
+      "renameMessage": "Letters, numbers, - and _ only",
+      "deleteTitle": "Delete saved variable",
+      "deleteMessage": "Remove this variable from the library? Prompts that already use it keep their copy.",
+      "nameTaken": "A saved variable named {name} already exists",
       "saveFailed": "Could not save the variable library"
     }
   },

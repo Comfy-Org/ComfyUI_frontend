@@ -22,6 +22,7 @@ import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
 import type { TextCompletionContext } from '@/platform/extensions/widgetAugmentation'
 import { useTextareaView } from '@/composables/useTextareaView'
 import TextareaAutocomplete from '@/renderer/extensions/textEditor/components/TextareaAutocomplete.vue'
+import { useDialogService } from '@/services/dialogService'
 
 import PromptLocalVariables from './PromptLocalVariables.vue'
 import PromptReferences from './PromptReferences.vue'
@@ -294,6 +295,38 @@ async function saveToLibrary(variableId: string) {
   }
 }
 
+function relinkCopies(from: string, to?: string) {
+  draft.value = {
+    ...draft.value,
+    variables: draft.value.variables.map((variable) => {
+      if (variable.library !== from) return variable
+      return to ? { ...variable, library: to } : omit(variable, ['library'])
+    })
+  }
+}
+
+async function renameSaved(from: string) {
+  const answer = await useDialogService().prompt({
+    title: t('promptComposition.library.renameTitle'),
+    message: t('promptComposition.library.renameMessage'),
+    defaultValue: from
+  })
+  const to = libraryName(answer ?? '')
+  if (readOnly || !to || to === from) return
+  if (await libraryStore.rename(from, to)) relinkCopies(from, to)
+}
+
+async function deleteSaved(name: string) {
+  const confirmed = await useDialogService().confirm({
+    title: t('promptComposition.library.deleteTitle'),
+    message: t('promptComposition.library.deleteMessage'),
+    type: 'delete',
+    itemList: [name]
+  })
+  if (readOnly || !confirmed) return
+  if (await libraryStore.remove(name)) relinkCopies(name)
+}
+
 function removeVariable(variableId: string) {
   if (readOnly || referencedIds.value.includes(variableId)) return
   draft.value = {
@@ -439,6 +472,8 @@ function onHistoryKey(event: KeyboardEvent) {
       @create="createVariable"
       @add="addVariable"
       @adopt="adopt"
+      @rename="renameSaved"
+      @remove="deleteSaved"
     />
     <PromptLocalVariables
       ref="variableEditor"

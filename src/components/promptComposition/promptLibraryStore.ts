@@ -54,6 +54,10 @@ async function writeLibrary(entries: PromptLibraryEntry[]) {
   }
 }
 
+type LibraryEdit = (
+  entries: PromptLibraryEntry[]
+) => PromptLibraryEntry[] | undefined
+
 /** The saved variables every workflow can adopt, stored per user. */
 export const usePromptLibraryStore = defineStore('promptLibrary', () => {
   const entries = ref<PromptLibraryEntry[]>([])
@@ -75,24 +79,54 @@ export const usePromptLibraryStore = defineStore('promptLibrary', () => {
     return loaded
   }
 
-  async function save(entry: PromptLibraryEntry) {
-    const saved = await enqueue(async () => {
+  async function change(edit: LibraryEdit, refusal: string) {
+    const outcome = await enqueue(async () => {
       const read = await readLibrary()
-      if (!read.ok) return false
-      const next = [
-        ...read.entries.filter(({ name }) => name !== entry.name),
-        entry
-      ]
+      if (!read.ok) return 'failed'
+      const next = edit(read.entries)
+      if (!next) {
+        entries.value = read.entries
+        return 'refused'
+      }
       const ok = await writeLibrary(next)
       entries.value = ok ? next : read.entries
-      return ok
+      return ok ? 'saved' : 'failed'
     })
-    if (!saved)
+    if (outcome !== 'saved')
       useToast().error(t('g.error'), {
-        description: t('promptComposition.library.saveFailed')
+        description:
+          outcome === 'refused'
+            ? refusal
+            : t('promptComposition.library.saveFailed')
       })
-    return saved
+    return outcome === 'saved'
   }
 
-  return { entries, load, save }
+  const save = (entry: PromptLibraryEntry) =>
+    change(
+      (current) => [
+        ...current.filter(({ name }) => name !== entry.name),
+        entry
+      ],
+      t('promptComposition.library.saveFailed')
+    )
+
+  const rename = (from: string, to: string) =>
+    change(
+      (current) =>
+        current.some(({ name }) => name === to)
+          ? undefined
+          : current.map((entry) =>
+              entry.name === from ? { ...entry, name: to } : entry
+            ),
+      t('promptComposition.library.nameTaken', { name: to })
+    )
+
+  const remove = (name: string) =>
+    change(
+      (current) => current.filter((entry) => entry.name !== name),
+      t('promptComposition.library.saveFailed')
+    )
+
+  return { entries, load, save, rename, remove }
 })

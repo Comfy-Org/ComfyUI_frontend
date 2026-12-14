@@ -39,6 +39,8 @@ const emit = defineEmits<{
   create: [variableId: string]
   add: []
   adopt: [entry: PromptLibraryEntry]
+  rename: [name: string]
+  remove: [name: string]
 }>()
 const { t } = useI18n()
 const kindOrder: PromptTokenKind[] = [
@@ -84,7 +86,24 @@ const libraryItems = computed<MenuItem[]>(() =>
         key: entry.name,
         label: entry.name,
         description: entry.value.split('\n')[0],
-        command: () => emit('adopt', entry)
+        items: [
+          {
+            label: t('promptComposition.library.insert'),
+            icon: 'icon-[lucide--text-cursor-input]',
+            command: () => emit('adopt', entry)
+          },
+          {
+            label: t('promptComposition.library.rename'),
+            icon: 'icon-[lucide--pencil]',
+            command: () => emit('rename', entry.name)
+          },
+          {
+            label: t('g.delete'),
+            icon: 'icon-[lucide--trash-2]',
+            variant: 'destructive' as const,
+            command: () => emit('remove', entry.name)
+          }
+        ]
       }))
     : [{ label: t('promptComposition.library.empty'), disabled: true }]
 )

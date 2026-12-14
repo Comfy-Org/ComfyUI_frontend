@@ -419,12 +419,33 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       ).toHaveValue('a cobalt knight')
     })
 
-    await test.step('Open the saved variables from the chip row', async () => {
+    const readLibrary = () =>
+      comfyPage.page.evaluate(async (path) => {
+        const response = await window.app!.api.getUserData(path)
+        return response.json()
+      }, libraryFile)
+    const openEntry = async (name: RegExp) => {
       await node.getByRole('button', { name: 'Saved variables' }).click()
+      await comfyPage.page.getByRole('menuitem', { name }).hover()
+    }
+
+    await test.step('Rename the saved variable from the chip row', async () => {
+      await openEntry(/^Hero/)
+      await comfyPage.page.getByRole('menuitem', { name: 'Rename' }).click()
+      await comfyPage.nodeOps.fillPromptDialog('Lead hero')
+      await expect
+        .poll(readLibrary)
+        .toEqual({ entries: [{ name: 'Lead_hero', value: 'a cobalt knight' }] })
+    })
+
+    await test.step('Delete it, keeping the copy in this prompt', async () => {
+      await openEntry(/^Lead_hero/)
+      await comfyPage.page.getByRole('menuitem', { name: 'Delete' }).click()
+      await comfyPage.confirmDialog.click('delete')
+      await expect.poll(readLibrary).toEqual({ entries: [] })
       await expect(
-        comfyPage.page.getByRole('menuitem', { name: /^Hero/ })
-      ).toBeVisible()
-      await comfyPage.page.keyboard.press('Escape')
+        node.getByRole('textbox', { name: 'Hero value' })
+      ).toHaveValue('a cobalt knight')
     })
   })
 
