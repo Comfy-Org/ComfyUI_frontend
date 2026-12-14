@@ -55,49 +55,47 @@ export function connect(
     return null
   }
 
+  const outputIndex =
+    typeof slot === 'string' ? node.findOutputSlot(slot) : slot
   if (typeof slot === 'string') {
-    slot = node.findOutputSlot(slot)
-    if (slot == -1) {
+    if (outputIndex == -1) {
       if (LiteGraph.debug)
-        console.error(`Connect: Error, no slot of name ${slot}`)
+        console.error(`Connect: Error, no slot of name ${outputIndex}`)
       return null
     }
-  } else if (slot >= outputs.length) {
+  } else if (outputIndex >= outputs.length) {
     if (LiteGraph.debug) console.error('Connect: Error, slot number not found')
     return null
   }
 
-  if (typeof target_node === 'number' || typeof target_node === 'string') {
-    const targetId =
-      typeof target_node === 'number' ? toNodeId(target_node) : target_node
-    const nodeById = graph.getNodeById(targetId)
-    if (!nodeById) {
-      reportError(
-        new Error(`Connect: no node with id ${targetId} in this graph`),
-        {
-          errorType: 'error_connecting_node',
-          surface: 'graph',
-          context: { sourceNodeId: node.id, targetNodeId: targetId }
-        }
-      )
-      return null
-    }
-
-    target_node = nodeById
-  }
-  if (!target_node) {
-    reportError(new Error('Connect: target node is null'), {
-      errorType: 'error_connecting_node',
-      surface: 'graph',
-      context: { sourceNodeId: node.id, targetNodeId: null }
-    })
+  const targetId =
+    typeof target_node === 'number'
+      ? toNodeId(target_node)
+      : typeof target_node === 'string'
+        ? target_node
+        : null
+  const targetNode =
+    typeof target_node === 'object' ? target_node : graph.getNodeById(targetId)
+  if (!targetNode) {
+    reportError(
+      new Error(
+        targetId === null
+          ? 'Connect: target node is null'
+          : `Connect: no node with id ${targetId} in this graph`
+      ),
+      {
+        errorType: 'error_connecting_node',
+        surface: 'graph',
+        context: { sourceNodeId: node.id, targetNodeId: targetId }
+      }
+    )
     return null
   }
 
-  if (target_node == node) return null
+  if (targetNode == node) return null
 
   if (typeof target_slot === 'string') {
-    targetIndex = target_node.findInputSlot(target_slot)
+    targetIndex = targetNode.findInputSlot(target_slot)
     if (targetIndex == -1) {
       if (LiteGraph.debug)
         console.error(`Connect: Error, no slot of name ${targetIndex}`)
@@ -105,8 +103,8 @@ export function connect(
     }
   } else if (target_slot === LiteGraph.EVENT) {
     if (LiteGraph.do_add_triggers_slots) {
-      target_node.changeMode(LGraphEventMode.ON_TRIGGER)
-      targetIndex = target_node.findInputSlot('onTrigger')
+      targetNode.changeMode(LGraphEventMode.ON_TRIGGER)
+      targetIndex = targetNode.findInputSlot('onTrigger')
     } else {
       return null
     }
@@ -116,37 +114,37 @@ export function connect(
     targetIndex = 0
   }
 
-  if (target_node.onBeforeConnectInput) {
-    const requestedIndex = target_node.onBeforeConnectInput(
+  if (targetNode.onBeforeConnectInput) {
+    const requestedIndex = targetNode.onBeforeConnectInput(
       targetIndex,
       target_slot
     )
     targetIndex = typeof requestedIndex === 'number' ? requestedIndex : null
   }
 
-  if (targetIndex === null || targetIndex >= target_node.inputs.length) {
+  if (targetIndex === null || targetIndex >= targetNode.inputs.length) {
     if (LiteGraph.debug) console.error('Connect: Error, slot number not found')
     return null
   }
 
-  const input = target_node.inputs[targetIndex]
-  const output = legacyArrayItem(outputs, slot)
+  const input = targetNode.inputs[targetIndex]
+  const output = legacyArrayItem(outputs, outputIndex)
 
   if (!output) return null
 
-  if (outputHasLinks(graph, node.id, slot)) {
+  if (outputHasLinks(graph, node.id, outputIndex)) {
     if (
       output.type === LiteGraph.EVENT &&
       !LiteGraph.allow_multi_output_for_events
     ) {
       graph.beforeChange()
-      node.disconnectOutput(slot)
+      node.disconnectOutput(outputIndex)
     }
   }
 
   const link = node.connectSlots(
     output,
-    target_node,
+    targetNode,
     input,
     afterRerouteId,
     options
