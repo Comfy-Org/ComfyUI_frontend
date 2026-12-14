@@ -42,6 +42,7 @@ export interface WorkflowStore {
     path?: string,
     workflowData?: ComfyWorkflowJSON
   ) => ComfyWorkflow
+  isPathClaimable: (workflow: ComfyWorkflow, path: string) => boolean
   renameWorkflow: (
     workflow: ComfyWorkflow,
     newPath: string
@@ -86,3 +87,10 @@ export interface WorkflowStore {
     targetSubgraph?: Subgraph
   ) => NodeExecutionId | null
 }
+
+/** `reported`: the store already told the user, or the session ended. */
+export type SyncWorkflowsOutcome =
+  | 'synced'
+  | 'superseded'
+  | 'failed'
+  | 'reported'

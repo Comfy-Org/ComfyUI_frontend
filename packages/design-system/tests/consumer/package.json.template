@@ -6,6 +6,7 @@
     "check": "tsc --noEmit && node runtime.ts && vite build && node verifyStyles.ts"
   },
   "dependencies": {
+    "@tanstack/vue-virtual": "3.13.32",
     "@vueuse/core": "14.4.0",
     "@vueuse/integrations": "14.4.0",
     "reka-ui": "2.11.0",

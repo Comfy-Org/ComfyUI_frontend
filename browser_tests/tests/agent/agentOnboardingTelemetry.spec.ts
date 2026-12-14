@@ -23,7 +23,7 @@ test.describe(
 
     test('reports Escape on the last card as finish', async ({
       page,
-      hostTelemetry
+      hostTelemetryWithoutBuildStamp
     }) => {
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
@@ -51,7 +51,10 @@ test.describe(
       await expect(page.getByRole('dialog')).toHaveCount(0)
       await expect
         .poll(() =>
-          capturedProperties(hostTelemetry, 'app:agent_onboarding_step')
+          capturedProperties(
+            hostTelemetryWithoutBuildStamp,
+            'app:agent_onboarding_step'
+          )
         )
         .toEqual([
           { step: 1, card: 'intro', total: 3, action: 'next' },
@@ -60,9 +63,10 @@ test.describe(
         ])
     })
 
-    test('reports Escape on the first card as skip', async ({
+    test('reports Escape on the first card as skip, stamped with the frontend build', async ({
       page,
-      hostTelemetry
+      hostTelemetryWithoutBuildStamp,
+      hostTelemetryRaw
     }) => {
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
@@ -77,9 +81,26 @@ test.describe(
       await expect(page.getByRole('dialog')).toHaveCount(0)
       await expect
         .poll(() =>
-          capturedProperties(hostTelemetry, 'app:agent_onboarding_step')
+          capturedProperties(
+            hostTelemetryWithoutBuildStamp,
+            'app:agent_onboarding_step'
+          )
         )
         .toEqual([{ step: 1, card: 'intro', total: 3, action: 'skip' }])
+      await expect
+        .poll(() =>
+          capturedProperties(hostTelemetryRaw, 'app:agent_onboarding_step')
+        )
+        .toEqual([
+          {
+            step: 1,
+            card: 'intro',
+            total: 3,
+            action: 'skip',
+            frontend_version: expect.stringMatching(/^\d+\.\d+\.\d+/),
+            frontend_commit: expect.stringMatching(/\S/)
+          }
+        ])
     })
   }
 )

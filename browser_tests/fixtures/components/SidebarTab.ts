@@ -273,6 +273,13 @@ export class WorkflowsSidebarTab extends SidebarTab {
       .getByRole('menuitem', { name: 'Insert', exact: true })
       .click()
   }
+
+  async openSavedWorkflow(name: string) {
+    await this.open()
+    const item = this.getPersistedItem(name)
+    await item.waitFor({ state: 'visible' })
+    await item.click()
+  }
 }
 
 export class ModelLibrarySidebarTab extends SidebarTab {

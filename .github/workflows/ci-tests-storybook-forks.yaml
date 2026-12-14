@@ -6,6 +6,8 @@ on:
     workflows: ['CI: Tests Storybook']
     types: [requested, completed]
 
+permissions: {}
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: true
@@ -16,6 +18,7 @@ jobs:
     if: |
       github.repository == 'Comfy-Org/ComfyUI_frontend' &&
       github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/ci-tests-storybook.yaml' &&
       github.event.workflow_run.head_repository != null &&
       github.event.workflow_run.repository != null &&
       github.event.workflow_run.head_repository.full_name != github.event.workflow_run.repository.full_name
@@ -24,69 +27,100 @@ jobs:
       actions: read
     steps:
       - name: Log workflow trigger info
+        env:
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+          RUN_HEAD_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
+          RUN_BASE_REPOSITORY: ${{ github.event.workflow_run.repository.full_name }}
         run: |
-          echo "Repository: ${{ github.repository }}"
-          echo "Event: ${{ github.event.workflow_run.event }}"
-          echo "Head repo: ${{ github.event.workflow_run.head_repository.full_name || 'null' }}"
-          echo "Base repo: ${{ github.event.workflow_run.repository.full_name || 'null' }}"
-          echo "Is forked: ${{ github.event.workflow_run.head_repository.full_name != github.event.workflow_run.repository.full_name }}"
+          echo "Repository: $GITHUB_REPOSITORY"
+          echo "Event: $RUN_EVENT"
+          echo "Head repo: ${RUN_HEAD_REPOSITORY:-null}"
+          echo "Base repo: ${RUN_BASE_REPOSITORY:-null}"
 
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Resolve PR from workflow_run context
         id: pr
         uses: ./.github/actions/resolve-pr-from-workflow-run
 
+      - name: Verify PR and derive deploy target
+        id: target
+        if: steps.pr.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESOLVED_PR_NUMBER: ${{ steps.pr.outputs.number }}
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_HEAD_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
+          STORYBOOK_PAGES_PROJECT: ${{ vars.STORYBOOK_FORK_PAGES_PROJECT || 'comfy-storybook' }}
+        run: bash tools/ci/src/cicd/resolve-fork-storybook-target.sh
+
       - name: Handle Storybook Start — upsert storybook starting section
-        if: steps.pr.outputs.skip != 'true' && github.event.action == 'requested'
+        if: steps.target.outputs.number != '' && github.event.action == 'requested'
         uses: ./.github/actions/upsert-comment-section
         with:
-          pr-number: ${{ steps.pr.outputs.number }}
+          pr-number: ${{ steps.target.outputs.number }}
           section-name: storybook
           section-content: '## 🎨 Storybook: 🚧 Building...'
           comment-marker: '<!-- COMFYUI_FRONTEND_PR_REPORT -->'
           token: ${{ github.token }}
 
       - name: Download and Deploy Storybook
-        if: steps.pr.outputs.skip != 'true' && github.event.action == 'completed' && github.event.workflow_run.conclusion == 'success'
+        if: steps.target.outputs.number != '' && github.event.action == 'completed' && github.event.workflow_run.conclusion == 'success'
         uses: dawidd6/action-download-artifact@0bd50d53a6d7fb5cb921e607957e9cc12b4ce392 # v12
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           run_id: ${{ github.event.workflow_run.id }}
           name: storybook-static
-          path: storybook-static
+          path: ${{ runner.temp }}/fork-storybook/storybook-static
           if_no_artifact_found: warn
 
-      - name: Handle Storybook Completion — deploy and generate section
-        if: steps.pr.outputs.skip != 'true' && github.event.action == 'completed'
+      - name: Strip server-side code from the fork artifact
+        if: steps.target.outputs.number != '' && github.event.action == 'completed' && github.event.workflow_run.conclusion == 'success'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          FORK_STORYBOOK_DIR: ${{ runner.temp }}/fork-storybook/storybook-static
+        run: |
+          if [ -d "$FORK_STORYBOOK_DIR" ]; then
+            bash tools/ci/src/cicd/sanitize-fork-storybook-artifact.sh "$FORK_STORYBOOK_DIR"
+          fi
+
+      - name: Handle Storybook Completion — deploy and generate section
+        if: steps.target.outputs.number != '' && github.event.action == 'completed'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STORYBOOK_FORK_CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GITHUB_TOKEN: ${{ github.token }}
           WORKFLOW_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           WORKFLOW_URL: ${{ github.event.workflow_run.html_url }}
           SUMMARY_FILE: storybook-section.md
-          BRANCH_NAME: ${{ github.event.workflow_run.head_branch }}
+          STORYBOOK_DIR: ${{ runner.temp }}/fork-storybook/storybook-static
+          STORYBOOK_PAGES_PROJECT: ${{ steps.target.outputs.project }}
+          PR_NUMBER: ${{ steps.target.outputs.number }}
+          DEPLOY_BRANCH: ${{ steps.target.outputs.branch }}
         run: |
-          chmod +x tools/ci/src/cicd/pr-storybook-deploy-and-comment.sh
-          ./tools/ci/src/cicd/pr-storybook-deploy-and-comment.sh \
-            "${{ steps.pr.outputs.number }}" \
-            "$BRANCH_NAME" \
+          if ! [[ "$DEPLOY_BRANCH" =~ ^fork-pr-[1-9][0-9]*$ ]]; then
+            echo "Error: refusing to deploy fork Storybook to branch '$DEPLOY_BRANCH'" >&2
+            exit 1
+          fi
+          bash tools/ci/src/cicd/pr-storybook-deploy-and-comment.sh \
+            "$PR_NUMBER" \
+            "$DEPLOY_BRANCH" \
             "completed"
 
       - name: Read storybook section
         id: section
-        if: steps.pr.outputs.skip != 'true' && github.event.action == 'completed' && hashFiles('storybook-section.md') != ''
+        if: steps.target.outputs.number != '' && github.event.action == 'completed' && hashFiles('storybook-section.md') != ''
         uses: juliangruber/read-file-action@271ff311a4947af354c6abcd696a306553b9ec18 # v1.1.8
         with:
           path: storybook-section.md
 
       - name: Upsert storybook section into unified report
-        if: steps.pr.outputs.skip != 'true' && github.event.action == 'completed' && steps.section.outputs.content != ''
+        if: steps.target.outputs.number != '' && github.event.action == 'completed' && steps.section.outputs.content != ''
         uses: ./.github/actions/upsert-comment-section
         with:
-          pr-number: ${{ steps.pr.outputs.number }}
+          pr-number: ${{ steps.target.outputs.number }}
           section-name: storybook
           section-content: ${{ steps.section.outputs.content }}
           comment-marker: '<!-- COMFYUI_FRONTEND_PR_REPORT -->'

@@ -71,7 +71,7 @@
           variant="inverted"
           size="lg"
           :loading="isUpdatingPayment"
-          @click="updatePayment"
+          @click="updatePayment('status_banner')"
         >
           {{ $t('workspacePanel.billingStatus.updatePayment') }}
         </Button>
@@ -162,7 +162,8 @@ const {
   isDisplayable: canShowScheduledChange
 } = useScheduledPlanChange()
 const { showTopUpCreditsDialog } = useBillingDialogs()
-const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
+const { updatePayment, reportShownWhile, isUpdatingPayment } =
+  usePaymentRecoveryDialog()
 const { button: plansButton, open: openPlans } = usePlatformPlansLink()
 const { isSalesManagedPlan, isEnterprisePlan: isEndedEnterprisePlan } =
   usePlanEnded()
@@ -192,6 +193,7 @@ interface BannerView {
   body: string
   action: BannerAction | null
   dismissible: boolean
+  paymentRecovery?: true
 }
 
 const bs = 'workspacePanel.billingStatus'
@@ -310,7 +312,8 @@ const pausedView = (): BannerView => {
     title: t(paused.titleKey),
     body: t(paused.bodyKey),
     action: paused.action,
-    dismissible: false
+    dismissible: false,
+    paymentRecovery: true
   }
 }
 
@@ -327,7 +330,8 @@ const pastDueView = (): BannerView => ({
   title: t(`${bs}.outOfCredits.title`),
   body: t(pastDueBodyKey()),
   action: canManageBilling.value ? 'updatePayment' : null,
-  dismissible: true
+  dismissible: true,
+  paymentRecovery: true
 })
 
 function refusedOutOfCreditsBody(): string {
@@ -432,6 +436,7 @@ const banner = computed<BannerView | null>(() => {
   const view = bannerViews[kind.value]()
   return view && section === 'billing' ? forBillingTab(view) : view
 })
+reportShownWhile('status_banner', () => banner.value?.paymentRecovery === true)
 
 function handleAddCredits() {
   void showTopUpCreditsDialog()

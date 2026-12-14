@@ -1,3 +1,4 @@
+import { isArrayLike } from 'es-toolkit/compat'
 import type {
   Size2D,
   PointTuple as Point,
@@ -20,12 +21,13 @@ import type {
 import type { LGraphNodeConstructor } from '@/lib/litegraph/src/types/nodeConstructor'
 import { NODE_CREATION_GRAPH_FACTORY, nodeDefinition } from './nodeConstruction'
 import type { NodeConstructionCapability } from './nodeConstruction'
-import { toValue } from 'vue'
+import { shallowReactive, toValue } from 'vue'
 
 import {
   createNodeShellState,
   setTrackedNodeState
 } from '@/core/graph/nodeShell/nodeShellState'
+import { adoptNodeComponents } from '@/core/graph/nodeShell/nodeShellLifecycle'
 import {
   calculateInputSlotPosFromSlot,
   getSlotPosition
@@ -56,6 +58,10 @@ import type { DOMWidget, DOMWidgetOptions } from '@/types/domWidget'
 import { useExecutionOrderStore } from '@/stores/executionOrderStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetComponents } from '@/stores/widgetComponents'
+import {
+  followOutputMoves,
+  readOutputNames
+} from '@/core/graph/namedOutputs/namedOutputs'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
@@ -160,6 +166,7 @@ import {
   snapPoint
 } from './measure'
 import { NodeInputSlot } from './node/NodeInputSlot'
+import { isOwnedPayload } from './ownedPayload'
 import { NodeOutputSlot } from './node/NodeOutputSlot'
 import {
   inputAsSerialisable,
@@ -268,7 +275,8 @@ function serialiseWidgetValues(widgets: IBaseWidget[]) {
 function configureCanonicalField(
   target: Partial<Record<NodeCanonicalField, unknown>>,
   key: NodeCanonicalField,
-  incoming: unknown
+  incoming: unknown,
+  owned: boolean
 ): void {
   if (incoming == null) return
   if (typeof incoming !== 'object') {
@@ -276,6 +284,12 @@ function configureCanonicalField(
     return
   }
   const current = target[key]
+  if (key === 'pos' || key === 'size') {
+    target[key] = isArrayLike(current)
+      ? Object.assign(Array.from(current), incoming)
+      : incoming
+    return
+  }
   if (
     current &&
     typeof current === 'object' &&
@@ -283,12 +297,15 @@ function configureCanonicalField(
     typeof current.configure === 'function'
   ) {
     current.configure(incoming)
-  } else {
-    target[key] = LiteGraph.cloneObject(
-      incoming,
-      typeof current === 'object' && current !== null ? current : undefined
-    )
+    return
   }
+  const existing =
+    typeof current === 'object' && current !== null ? current : undefined
+  if (!owned) {
+    target[key] = LiteGraph.cloneObject(incoming, existing)
+    return
+  }
+  target[key] = existing ? Object.assign(existing, incoming) : incoming
 }
 
 export function createWidgetRestorationState(
@@ -764,7 +781,7 @@ export class LGraphNode
       this
     )
   }
-  title_buttons: LGraphButton[] = []
+  title_buttons: LGraphButton[] = shallowReactive([])
   onOutputRemoved?(this: LGraphNode, slot: number): void
   onInputRemoved?(this: LGraphNode, slot: number, input: INodeInputSlot): void
   /**
@@ -1161,13 +1178,8 @@ export class LGraphNode
     e: CanvasPointerEvent
   ): void
   onGetPropertyInfo?(this: LGraphNode, property: string): INodePropertyInfo
-  onNodeOutputAdd?(this: LGraphNode, value: unknown): void
   onNodeInputAdd?(this: LGraphNode, value: unknown): void
   onMenuNodeInputs?(
-    this: LGraphNode,
-    entries: (IContextMenuValue<INodeSlotContextItem> | null)[]
-  ): (IContextMenuValue<INodeSlotContextItem> | null)[]
-  onMenuNodeOutputs?(
     this: LGraphNode,
     entries: (IContextMenuValue<INodeSlotContextItem> | null)[]
   ): (IContextMenuValue<INodeSlotContextItem> | null)[]
@@ -1296,6 +1308,7 @@ export class LGraphNode
    * configure a node from an object containing the serialized info
    */
   configure(info: ISerialisedNode): void {
+    const owned = isOwnedPayload(info)
     hydrateExtensionPayload(this, info, NODE_CANONICAL_FIELDS)
     if (this.graph) {
       this.graph.incrementVersion()
@@ -1319,7 +1332,7 @@ export class LGraphNode
         continue
       }
 
-      configureCanonicalField(this, j, info[j])
+      configureCanonicalField(this, j, info[j], owned)
     }
 
     if (!info.title) {
@@ -1433,7 +1446,7 @@ export class LGraphNode
       useWidgetValueStore().clearNodeWidgetRestoration(graphId, this.id)
     }
     if (info.properties && this.graph?.getNodeById(this.id) === this)
-      useWidgetComponents().adoptNode(graphId, this.id, this.properties)
+      adoptNodeComponents(this.graph, this)
   }
 
   /**
@@ -2120,6 +2133,7 @@ export class LGraphNode
       this.disconnectOutput(slot)
     }
     const { outputs } = this
+    const previousNames = this.graph ? readOutputNames(this.graph, this) : []
     outputs.splice(slot, 1)
 
     // Only update link indices if node is part of a graph. Ascending order:
@@ -2139,6 +2153,12 @@ export class LGraphNode
         )
           floatingLink.origin_slot--
       }
+      followOutputMoves(
+        this.graph,
+        this,
+        previousNames,
+        outputs.map((_, index) => (index < slot ? index : index + 1))
+      )
     }
 
     this.onOutputRemoved?.(slot)
@@ -2473,6 +2493,10 @@ export class LGraphNode
     return widget
   }
 
+  /**
+   * Adds an icon button to the node header. Vue nodes render only buttons
+   * with an `iconClass`; pass `label` to name the button for screen readers.
+   */
   addTitleButton(options: LGraphButtonOptions): LGraphButton {
     const button = new LGraphButton(options)
     this.title_buttons.push(button)

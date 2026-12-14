@@ -28,7 +28,7 @@ test.describe(
       initialSettings: { 'Comfy.TutorialCompleted': false }
     })
 
-    test('shows only the templates on the first launch, then opens the Agent on the next', async ({
+    test('shows only the start screen on the first launch, then opens the Agent on the next', async ({
       agentPanel,
       comfyPage
     }) => {
@@ -36,8 +36,9 @@ test.describe(
       const page = comfyPage.page
       const deferralRecorded = () => firstSessionDeferralRecorded(page)
 
-      await test.step('The first launch shows the templates and no Agent', async () => {
-        await expect(comfyPage.templates.content).toBeVisible()
+      await test.step('The first launch shows the start screen and no Agent', async () => {
+        await expect(comfyPage.newTabStart.root).toBeVisible()
+        await expect(comfyPage.templates.content).toBeHidden()
         await expect
           .poll(
             async () =>
@@ -50,9 +51,8 @@ test.describe(
         await expect(agentPanel.consentDialog).toHaveCount(0)
       })
 
-      await test.step('Closing the templates does not bring the Agent up', async () => {
-        await page.keyboard.press('Escape')
-        await expect(comfyPage.templates.content).toBeHidden()
+      await test.step('Leaving the start screen does not bring the Agent up', async () => {
+        await comfyPage.newTabStart.dismiss()
         await expect(agentPanel.openButton).toBeVisible()
         await expect(agentPanel.openButton).toHaveAttribute(
           'aria-pressed',
@@ -83,9 +83,7 @@ test.describe(
       agentPanel,
       comfyPage
     }) => {
-      await expect(comfyPage.templates.content).toBeVisible()
-      await comfyPage.page.keyboard.press('Escape')
-      await expect(comfyPage.templates.content).toBeHidden()
+      await comfyPage.newTabStart.dismiss()
       await expect(agentPanel.consentDialog).toHaveCount(0)
 
       await agentPanel.openButton.click()
@@ -112,12 +110,11 @@ test.describe(
       const page = comfyPage.page
 
       await test.step('The first launch keeps the panel hidden', async () => {
-        await expect(comfyPage.templates.content).toBeVisible()
+        await expect(comfyPage.newTabStart.root).toBeVisible()
         await expect
           .poll(() => firstSessionDeferralRecorded(page))
           .not.toBeNull()
-        await page.keyboard.press('Escape')
-        await expect(comfyPage.templates.content).toBeHidden()
+        await comfyPage.newTabStart.dismiss()
         await expect(agentPanel.root).toHaveCount(0)
       })
 

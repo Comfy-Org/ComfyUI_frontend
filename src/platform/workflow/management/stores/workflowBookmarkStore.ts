@@ -17,10 +17,14 @@ function emptyBookmarkIndex(): BookmarkIndexRead {
   return { ok: true, index: {}, favorites: [] }
 }
 
-function bookmarkReadFailed(cause: unknown): BookmarkIndexRead {
+function bookmarkReadFailed(
+  cause: unknown,
+  status?: number
+): BookmarkIndexRead {
   reportError(cause, {
     errorType: 'failure_loading_workflow_bookmarks',
-    surface: 'platform'
+    surface: 'platform',
+    ...(status === 401 ? { sentryMode: 'never' as const } : {})
   })
   return { ok: false }
 }
@@ -32,7 +36,8 @@ async function readBookmarkIndex(): Promise<BookmarkIndexRead> {
     if (resp.status === 404) return emptyBookmarkIndex()
     if (resp.status !== 200) {
       return bookmarkReadFailed(
-        new Error(`Bookmark index read failed: ${resp.status}`)
+        new Error(`Bookmark index read failed: ${resp.status}`),
+        resp.status
       )
     }
     index = await resp.json()

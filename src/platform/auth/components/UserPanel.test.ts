@@ -109,7 +109,7 @@ describe('UserPanel update password', () => {
     )
     expect(useAuthDialogs().showUpdatePasswordDialog).not.toHaveBeenCalled()
     expect(location.assign).toHaveBeenCalledWith(
-      '/cloud/login?switchAccount=true&previousFullPath=%252F%253Ftab%253Dassets'
+      '/cloud/login?switchAccount=true&previousFullPath=%252F%253Ftab%253Dassets%2526settings%253Daccount'
     )
   })
 
