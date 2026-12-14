@@ -342,6 +342,44 @@ test.describe(
       })
     })
 
+    test('Preview Image follows an If/Else Switch driven by Contains Text', async ({
+      comfyPage
+    }) => {
+      await comfyPage.workflow.loadWorkflow(
+        'widgets/preview_image_through_text_switch'
+      )
+      const loadedImage = comfyPage.vueNodes.getNodeLocator('1').locator('img')
+      const preview = comfyPage.vueNodes.getNodeLocator('3').locator('img')
+      const substring = comfyPage.vueNodes
+        .getNodeLocator('5')
+        .getByRole('textbox', { name: 'substring' })
+
+      await test.step('Open the workflow: the text contains cat', async () => {
+        await expect
+          .poll(
+            async () =>
+              isInverted(
+                await imagePixel(loadedImage, 0.5, 0.5),
+                await imagePixel(preview, 0.5, 0.5)
+              ),
+            { message: 'the Switch passes on Invert Image Colors' }
+          )
+          .toBe(true)
+      })
+
+      await test.step('Change the substring to dog', async () => {
+        await substring.fill('dog')
+      })
+
+      await test.step('Preview Image shows the original image', async () => {
+        await expect
+          .poll(() => imagePixel(preview, 0.5, 0.5), {
+            message: 'the Switch passes on Load Image'
+          })
+          .toEqual(await imagePixel(loadedImage, 0.5, 0.5))
+      })
+    })
+
     test('Preview Image shows an unrun rotation of the loaded image', async ({
       comfyPage
     }) => {
