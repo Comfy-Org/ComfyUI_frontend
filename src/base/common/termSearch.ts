@@ -21,6 +21,16 @@ function toSearchText(value: string): SearchText {
   }
 }
 
+const searchTextsByFields = new WeakMap<readonly string[], SearchText[]>()
+
+function toCachedSearchTexts(fields: readonly string[]): SearchText[] {
+  const cached = searchTextsByFields.get(fields)
+  if (cached) return cached
+  const searchTexts = fields.map(toSearchText)
+  searchTextsByFields.set(fields, searchTexts)
+  return searchTexts
+}
+
 function typoAllowance(compact: string): number {
   return /\p{N}/u.test(compact) ? 0 : Math.floor(compact.length / 5)
 }
@@ -113,14 +123,14 @@ export function createTermMatcher(
   return (fields) => matchTerms(terms, fields.map(toSearchText)) !== 'none'
 }
 
-/** Returns a search over `items` that matches like `createTermMatcher`, listing exact matches before typo-tolerant ones, each in their original order. */
+/** Returns a search over `items` that matches like `createTermMatcher`, listing exact matches before typo-tolerant ones, each in their original order; each array `fieldsOf` returns must not be mutated afterwards. */
 export function createTermSearch<T>(
   items: readonly T[],
   fieldsOf: (item: T) => readonly string[]
 ): (query: string) => T[] {
   const index = items.map((item) => ({
     item,
-    fields: fieldsOf(item).map(toSearchText)
+    fields: toCachedSearchTexts(fieldsOf(item))
   }))
   return (query) => {
     const terms = toSearchTerms(query)
