@@ -9,9 +9,9 @@ import type {
 
 type Result = (expression: string) => ExpressionTemplate
 
-const float: Result = (expression) => ({ expression, output: 0 })
-const int: Result = (expression) => ({ expression, output: 1 })
-const bool: Result = (expression) => ({ expression, output: 2 })
+const float: Result = (expression) => ({ expression, output: 'FLOAT' })
+const int: Result = (expression) => ({ expression, output: 'INT' })
+const bool: Result = (expression) => ({ expression, output: 'BOOL' })
 
 function chosenBy(
   widgetName: string,
