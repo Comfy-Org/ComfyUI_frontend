@@ -782,6 +782,14 @@
     "Advanced Node Search": "Advanced Node Search",
     "Hide Link": "Hide Link",
     "Hide Links": "Hide Links",
+    "Connect to Named Output": "Connect to Named Output",
+    "Connect to Input": "Connect to Input",
+    "Name Output": "Name Output",
+    "Make Setter": "Make Setter",
+    "Go to Setter": "Go to Setter",
+    "Getters": "Getters",
+    "Disconnect Links": "Disconnect Links",
+    "Remove Name": "Remove Name",
     "Show Link": "Show Link",
     "Show Links": "Show Links",
     "Disconnect Links": "Disconnect Links",
@@ -818,6 +826,7 @@
     "Unpack Subgraph": "Unpack Subgraph",
     "Edit Subgraph Widgets": "Edit Subgraph Widgets",
     "Convert to Subgraph": "Convert to Subgraph",
+    "Convert to Named Links": "Convert to Named Links",
     "Align Selected To": "Align Selected To",
     "Distribute Nodes": "Distribute Nodes",
     "Remove Bypass": "Remove Bypass",
@@ -1304,6 +1313,7 @@
     "dark": "Dark",
     "light": "Light",
     "manageExtensions": "Extensions",
+    "backHome": "Back home",
     "customNodesManager": "Custom Nodes Manager",
     "settings": "Settings",
     "help": "Help",
@@ -1468,7 +1478,12 @@
     "focusMode": "Focus Mode",
     "hideLinks": "Hide Links",
     "showLinks": "Show Links",
-    "toggleLinkVisibility": "Toggle Link Visibility"
+    "toggleLinkVisibility": "Toggle Link Visibility",
+    "linkVisibility": {
+      "hideHidden": "Links: hiding hidden links",
+      "showAll": "Links: showing all",
+      "hideAll": "Links: hiding all"
+    }
   },
   "zoomControls": {
     "label": "Zoom Controls",
@@ -1805,12 +1820,14 @@
     "Select All": "Select All",
     "Show Selected Links": "Show Selected Links",
     "Node Links": "Node Links",
+    "Hidden Links": "Hidden Links",
     "Canvas Toggle Lock": "Canvas Toggle Lock",
     "Minimap": "Minimap",
     "Pin/Unpin Selected Items": "Pin/Unpin Selected Items",
     "Bypass/Unbypass Selected Nodes": "Bypass/Unbypass Selected Nodes",
     "Collapse/Expand Selected Nodes": "Collapse/Expand Selected Nodes",
     "Hide/Show Links on Selected Nodes": "Hide/Show Links on Selected Nodes",
+    "Convert Outputs of Selected Nodes to Named Links": "Convert Outputs of Selected Nodes to Named Links",
     "Mute/Unmute Selected Nodes": "Mute/Unmute Selected Nodes",
     "Pin/Unpin Selected Nodes": "Pin/Unpin Selected Nodes",
     "Unlock Canvas": "Unlock Canvas",
@@ -1855,6 +1872,7 @@
     "Unload Models": "Unload Models",
     "Unload Models and Execution Cache": "Unload Models and Execution Cache",
     "New": "New",
+    "Focus start screen search": "Focus start screen search",
     "Replay Onboarding": "Replay Onboarding",
     "Clipspace": "Clipspace",
     "Manager": "Manager",
@@ -2359,6 +2377,7 @@
     "LUMA_RAY32_KEYFRAME": "LUMA_RAY32_KEYFRAME",
     "MASK": "MASK",
     "MESH": "MESH",
+    "MESHY_MOTION_TASK_ID": "MESHY_MOTION_TASK_ID",
     "MESHY_RIGGED_TASK_ID": "MESHY_RIGGED_TASK_ID",
     "MESHY_TASK_ID": "MESHY_TASK_ID",
     "MHR_POSE_DATA": "MHR_POSE_DATA",
@@ -3730,12 +3749,17 @@
     "paymentRecovery": {
       "title": "Subscription paused",
       "ownerDescription": "Update your payment method to restore the workspace's subscription and run workflows.",
+      "ownerInvoiceDescription": "Pay the {amount} invoice to restore the workspace's subscription and run workflows, or update your payment method.",
       "memberDescription": "Ask your workspace owner to restore the workspace's subscription.",
       "paymentFailedOwnerTitle": "Your payment didn't go through",
       "paymentFailedMemberTitle": "This workspace's payment didn't go through",
       "paymentFailedOwnerDescription": "Update your payment method to keep running workflows.",
       "paymentFailedMemberDescription": "Ask your workspace owner to update the workspace's payment method.",
+      "outstandingPaymentTitle": "You have an outstanding payment",
+      "outstandingPaymentDescription": "Update your payment method to change plans.",
+      "outstandingPaymentInvoiceDescription": "Pay the {amount} invoice to change plans, or update your payment method.",
       "ownerCta": "Update payment",
+      "payInvoiceCta": "Pay invoice",
       "memberCta": "Ok, got it",
       "ownerRunLabel": "Update payment to run",
       "memberRunLabel": "Run",
@@ -4235,7 +4259,8 @@
         "contactSales": "Contact sales"
       },
       "paused": {
-        "body": "This workspace's subscription is paused. Update payment to resume."
+        "body": "This workspace's subscription is paused. Update payment to resume.",
+        "invoiceBody": "This workspace's subscription is paused. Pay the {amount} invoice to resume, or update your payment method."
       },
       "planCheckout": {
         "dismiss": "Dismiss",

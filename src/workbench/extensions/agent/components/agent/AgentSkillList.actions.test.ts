@@ -238,6 +238,30 @@ describe('AgentSkillList row actions', () => {
     expect(options).toHaveFocus()
   })
 
+  it('uses a pointer cursor on skill row menu items', async () => {
+    seedDraft('landscape', { ...DRAFT, name: 'landscape' })
+    const { user } = mount()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Options for landscape' })
+    )
+    const editWithAgent = await screen.findByRole('menuitem', {
+      name: 'Edit with the agent'
+    })
+    const editManually = screen.getByRole('menuitem', {
+      name: 'Edit manually'
+    })
+    const discardChanges = screen.getByRole('menuitem', {
+      name: 'Discard draft changes'
+    })
+    const remove = screen.getByRole('menuitem', { name: 'Delete' })
+
+    for (const item of [editWithAgent, editManually, discardChanges, remove]) {
+      expect(item).toHaveClass('cursor-pointer')
+      expect(item).not.toHaveClass('cursor-default')
+    }
+  })
+
   describe('deleting a skill', () => {
     it('asks for confirmation that names the skill, and deletes nothing yet', async () => {
       const { user } = mount()
