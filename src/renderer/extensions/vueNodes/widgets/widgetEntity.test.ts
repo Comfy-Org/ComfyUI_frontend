@@ -296,7 +296,7 @@ describe('widgetEntity', () => {
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'pack hook failed' }),
       expect.objectContaining({
-        errorType: 'widget_change_hook_failed',
+        errorType: 'failure_invoking_widget_change_hook',
         context: expect.objectContaining({ hook: 'onWidgetChanged' })
       })
     )
@@ -394,7 +394,7 @@ describe('widgetEntity', () => {
     expect(onWidgetChanged).not.toHaveBeenCalled()
   })
 
-  it('holds a text edit until every editor of the widget has committed', () => {
+  it('keeps an edit open until every editor has committed, reporting each commit’s change', () => {
     const graph = new LGraph()
     vi.mocked(app).rootGraph = graph
     const node = new LGraphNode('Prompt')
@@ -421,6 +421,24 @@ describe('widgetEntity', () => {
       ['prompt', 'abc', 'ab', prompt],
       ['prompt', 'abcd', 'abc', prompt]
     ])
+  })
+
+  it('reports nothing when an edit is committed after its node was removed', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const node = new LGraphNode('Prompt')
+    node.addWidget('text', 'prompt', 'a', () => {})
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
+    graph.add(node)
+    const id = widgetId(graph.id, node.id, 'prompt')
+
+    const commitEdit = beginWidgetValueEdit(id)
+    setWidgetValue(id, 'ab')
+    graph.remove(node)
+    commitEdit()
+
+    expect(onWidgetChanged).not.toHaveBeenCalled()
   })
 
   it('reports an object value only when its contents change', () => {

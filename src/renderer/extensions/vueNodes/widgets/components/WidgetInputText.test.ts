@@ -47,7 +47,6 @@ describe('WidgetInputText Value Binding', () => {
     if (trigger === 'blur') {
       await fireEvent.blur(input)
     } else {
-      // oxlint-disable-next-line testing-library/prefer-user-event
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
     }
     return input
@@ -189,30 +188,36 @@ describe('WidgetInputText Value Binding', () => {
     ])
   })
 
-  it('does not commit on an Enter that confirms an IME composition', async () => {
-    const graph = new LGraph()
-    vi.mocked(app).rootGraph = graph
-    const node = new LGraphNode('Prompt')
-    node.addWidget('text', 'prompt', 'a', () => {})
-    const onWidgetChanged = vi.fn()
-    node.onWidgetChanged = onWidgetChanged
-    graph.add(node)
-    const id = widgetId(graph.id, node.id, 'prompt')
-    renderComponent(id, 'a', {
-      'onUpdate:modelValue': (value: string) => setWidgetValue(id, value)
-    })
+  it.for([
+    ['an IME composition', { isComposing: true }],
+    ['a Safari IME conversion', { keyCode: 229 }]
+  ] as const)(
+    'does not commit on an Enter that confirms %s',
+    async ([, imeEnter]) => {
+      const graph = new LGraph()
+      vi.mocked(app).rootGraph = graph
+      const node = new LGraphNode('Prompt')
+      node.addWidget('text', 'prompt', 'a', () => {})
+      const onWidgetChanged = vi.fn()
+      node.onWidgetChanged = onWidgetChanged
+      graph.add(node)
+      const id = widgetId(graph.id, node.id, 'prompt')
+      renderComponent(id, 'a', {
+        'onUpdate:modelValue': (value: string) => setWidgetValue(id, value)
+      })
 
-    const input = screen.getByRole('textbox')
-    await fireEvent.focus(input)
-    await fireEvent.update(input, 'ab')
-    input.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', isComposing: true })
-    )
-    expect(onWidgetChanged).not.toHaveBeenCalled()
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+      const input = screen.getByRole('textbox')
+      await fireEvent.focus(input)
+      await fireEvent.update(input, 'ab')
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', ...imeEnter })
+      )
+      expect(onWidgetChanged).not.toHaveBeenCalled()
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
 
-    expect(onWidgetChanged).toHaveBeenCalledOnce()
-  })
+      expect(onWidgetChanged).toHaveBeenCalledOnce()
+    }
+  )
 
   describe('Component Rendering', () => {
     it('renders a single-line text input', () => {

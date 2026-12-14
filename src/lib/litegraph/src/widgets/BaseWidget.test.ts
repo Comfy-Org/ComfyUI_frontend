@@ -820,7 +820,19 @@ describe('BaseWidget.setValue', () => {
       vi
         .mocked(reportError)
         .mock.calls.map(([, options]) => options.context?.hook)
-    ).toEqual(['onPropertyChanged', 'callback', 'onWidgetChanged'])
+    ).toEqual(['setProperty', 'callback', 'onWidgetChanged'])
+  })
+
+  it('reports a failing hook once per node, however often it fails', () => {
+    const widget = createTestWidget(node)
+    node.onWidgetChanged = () => {
+      throw new Error('pack hook failed')
+    }
+
+    widget.setValue(7, { node })
+    widget.setValue(8, { node })
+
+    expect(reportError).toHaveBeenCalledOnce()
   })
 
   it('keeps the value and skips the callback when a number widget receives NaN', () => {

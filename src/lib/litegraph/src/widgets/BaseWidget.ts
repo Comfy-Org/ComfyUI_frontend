@@ -134,20 +134,29 @@ export function extensionValue<T>(value: T): T | null | undefined {
   return value
 }
 
-/** Runs an extension's widget-change hook so that its failure is reported, not thrown into the write. */
+type WidgetChangeHook = 'callback' | 'setProperty' | 'onWidgetChanged'
+
+const reportedHookFailures = new WeakMap<LGraphNode, Set<WidgetChangeHook>>()
+
+/** Runs an extension's widget-change hook so that its failure is reported once per node and hook, not thrown into the write. */
 export function callNodeHook(
-  hook: 'callback' | 'onPropertyChanged' | 'onWidgetChanged',
+  hook: WidgetChangeHook,
   node: LGraphNode,
   call: () => void
 ): void {
   try {
     call()
   } catch (error) {
+    const reported = reportedHookFailures.get(node) ?? new Set()
+    if (reported.has(hook)) {
+      console.error(error)
+      return
+    }
+    reportedHookFailures.set(node, reported.add(hook))
     reportError(error, {
       surface: 'graph',
-      errorType: 'widget_change_hook_failed',
-      context: { hook, nodeType: node.type },
-      sentryMode: 'once_per_page'
+      errorType: 'failure_invoking_widget_change_hook',
+      context: { hook, nodeType: node.type }
     })
   }
 }
@@ -188,9 +197,7 @@ function syncBoundProperty(
 ) {
   const property = extensionValue(widget.options)?.property
   if (property && node.properties[property] !== undefined) {
-    callNodeHook('onPropertyChanged', node, () =>
-      node.setProperty(property, value)
-    )
+    callNodeHook('setProperty', node, () => node.setProperty(property, value))
   }
 }
 

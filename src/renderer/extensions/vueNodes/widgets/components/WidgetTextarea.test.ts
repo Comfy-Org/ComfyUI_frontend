@@ -17,6 +17,7 @@ import { app } from '@/scripts/app'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { usePromptEditorExperimentStore } from '@/renderer/extensions/textEditor/promptEditorExperimentStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { HideLayoutFieldKey } from '@/types/widgetTypes'
@@ -652,5 +653,63 @@ describe('WidgetTextarea expand to editor', () => {
     view.unmount()
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+})
+
+describe('WidgetTextarea edit reporting', () => {
+  function renderLiveTextarea() {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const node = new LGraphNode('Prompt')
+    node.addWidget('textarea', 'text', 'a', () => {})
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
+    graph.add(node)
+    const id = widgetId(graph.id, node.id, 'text')
+    render(GlobalDialog, { global: { plugins: [i18n] } })
+    render(WidgetTextarea, {
+      props: {
+        widgetId: id,
+        modelValue: 'a',
+        'onUpdate:modelValue': (value: unknown) =>
+          setWidgetValue(id, String(value))
+      },
+      global: { plugins: [i18n], mocks: { $t: (msg: string) => msg } }
+    })
+    return { id, onWidgetChanged }
+  }
+
+  it('reports inline typing to the node once, when the textarea loses focus', async () => {
+    const { onWidgetChanged } = renderLiveTextarea()
+
+    await userEvent.type(screen.getByRole('textbox'), 'b')
+    expect(onWidgetChanged).not.toHaveBeenCalled()
+    await userEvent.tab()
+
+    expect(onWidgetChanged).toHaveBeenCalledOnce()
+    expect(onWidgetChanged.mock.calls[0].slice(0, 3)).toEqual([
+      'text',
+      'ab',
+      'a'
+    ])
+  })
+
+  it('reports dialog typing once when the dialog closes, and later writes still report', async () => {
+    const { id, onWidgetChanged } = renderLiveTextarea()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'textEditor.expand' })
+    )
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.type(within(dialog).getByRole('textbox'), 'b')
+    expect(onWidgetChanged).not.toHaveBeenCalled()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    setWidgetValue(id, 'abc')
+
+    expect(onWidgetChanged.mock.calls.map((call) => call.slice(0, 3))).toEqual([
+      ['text', 'ab', 'a'],
+      ['text', 'abc', 'ab']
+    ])
   })
 })

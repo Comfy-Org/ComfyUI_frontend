@@ -16,7 +16,8 @@ export function useWidgetEditSession(begin: () => CommitWidgetEdit) {
   }
 
   function commitAndContinue(event?: KeyboardEvent) {
-    if (!event?.isComposing) commit?.({ keepEditing: true })
+    if (event?.isComposing || event?.keyCode === 229) return
+    commit?.({ keepEditing: true })
   }
 
   onBeforeUnmount(end)

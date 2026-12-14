@@ -374,7 +374,7 @@ export function beginWidgetEdit(
       isFinished = true
       if (--session.editors === 0) editSessions.delete(key)
     }
-    if (!isEqual(written.value, oldValue))
+    if (target.graph && !isEqual(written.value, oldValue))
       notifyWidgetEditCommitted(written, written.value, oldValue, target)
   }
 }
@@ -395,7 +395,9 @@ export function reportWidgetWrite(
   const session = editSessions.get(editKey(widget))
   if (session) session.writtenTo = { node, widget }
   if (session || isEqual(value, oldValue)) {
-    callNodeHook('callback', node, () => widget.callback?.(value, canvas, node))
+    callNodeHook('callback', node, () =>
+      widget.callback?.(value, canvas, node, undefined, undefined)
+    )
     return
   }
   notifyWidgetValueChanged(widget, value, oldValue, { node, canvas })
