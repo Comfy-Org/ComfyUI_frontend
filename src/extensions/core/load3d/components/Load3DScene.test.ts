@@ -93,6 +93,20 @@ describe('Load3DScene', () => {
     expect(cleanup).toHaveBeenCalledOnce()
   })
 
+  it('cleans up while the container is still in the document', () => {
+    const connectedAtCleanup: boolean[] = []
+    const { unmount, initializeLoad3d } = renderComponent({
+      cleanup: () => {
+        const container = vi.mocked(initializeLoad3d).mock.lastCall?.[0]
+        connectedAtCleanup.push(container?.isConnected ?? false)
+      }
+    })
+
+    unmount()
+
+    expect(connectedAtCleanup).toEqual([true])
+  })
+
   it('does not render the drag overlay when not dragging', () => {
     dragState.isDragging!.value = false
     dragState.dragMessage!.value = 'Drop'

@@ -667,6 +667,27 @@ describe('SceneManager', () => {
       expect(manager.backgroundScene.children).toHaveLength(0)
     })
 
+    it('releases the splat renderer and the grid helper it created', () => {
+      const spark = manager.scene.children.find(
+        (child): child is SparkRenderer => child instanceof SparkRenderer
+      )!
+      const disposeSpark = vi.spyOn(spark, 'dispose')
+      const disposeGridGeometry = vi.spyOn(
+        manager.gridHelper.geometry,
+        'dispose'
+      )
+      const disposeGridMaterial = vi.spyOn(
+        manager.gridHelper.material,
+        'dispose'
+      )
+
+      manager.dispose()
+
+      expect(disposeSpark).toHaveBeenCalledOnce()
+      expect(disposeGridGeometry).toHaveBeenCalled()
+      expect(disposeGridMaterial).toHaveBeenCalled()
+    })
+
     it('clears the scene background when one was set', () => {
       manager.scene.background = makeImageTexture()
 
