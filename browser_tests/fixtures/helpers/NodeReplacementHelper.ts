@@ -79,10 +79,6 @@ export function getDeprecatedNodesGroup(page: Page): Locator {
 
 const NODE_CLASS_WIDGET_TEST_ID = 'node-class-widget'
 
-/**
- * Gives every node of `classes` a DOM widget named `nodeClass` that shows its
- * class, and hides the outputs of `outputsHiddenOn`, for nodes created later.
- */
 export async function registerNodeClassWidget(
   comfyPage: ComfyPage,
   classes: string[],
