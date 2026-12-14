@@ -284,6 +284,27 @@ describe('useAssetsQuery stale invalidation', () => {
     }
   )
 
+  it('drops an item staged from an earlier loadNew page when it is removed before the walk ends', async () => {
+    const list = await createList('stale-staged-load-new', ['kept'])
+    fetchApiMock.mockResolvedValueOnce(
+      response(['deleted'], { hasMore: true, nextCursor: 'page-2' })
+    )
+    let resolvePage!: (response: Response) => void
+    fetchApiMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolvePage = resolve
+      })
+    )
+
+    const loading = list.loadNew()
+    await vi.waitFor(() => expect(fetchApiMock).toHaveBeenCalledTimes(3))
+    await list.invalidate(['deleted'])
+    resolvePage(response(['kept']))
+    await loading
+
+    expect(toValue(list.items).map(({ id }) => id)).toEqual(['kept'])
+  })
+
   it('runs a full invalidation queued behind a stale-item invalidation', async () => {
     const list = await createList('stale-then-full', ['deleted', 'old'])
     fetchApiMock.mockResolvedValueOnce(response(['fresh']))

@@ -119,7 +119,11 @@ function assetsQueryInternal(
         if (reachedKnownId || !has_more || next_cursor === undefined) break
         headCursor = next_cursor
       }
-      items.value.splice(0, 0, ...newItems)
+      items.value.splice(
+        0,
+        0,
+        ...newItems.filter(({ id }) => !removedIds.has(id))
+      )
     })
   }
 
