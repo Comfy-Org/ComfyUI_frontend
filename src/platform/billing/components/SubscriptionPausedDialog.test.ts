@@ -26,6 +26,7 @@ const i18n = createI18n({
           paymentFailedMemberDescription:
             "Ask your workspace owner to update the workspace's payment method.",
           ownerCta: 'Update payment',
+          payInvoiceCta: 'Pay {amount}',
           memberCta: 'Ok, got it'
         }
       }
@@ -36,12 +37,20 @@ const i18n = createI18n({
 function renderDialog(
   canManage: boolean,
   isUpdatingPayment = false,
-  status: 'paused' | 'payment_failed' = 'paused'
+  status: 'paused' | 'payment_failed' = 'paused',
+  payInvoiceAmount: string | null = null
 ) {
   const onClose = vi.fn()
   const onUpdatePayment = vi.fn()
   render(SubscriptionPausedDialog, {
-    props: { canManage, status, isUpdatingPayment, onClose, onUpdatePayment },
+    props: {
+      canManage,
+      status,
+      isUpdatingPayment,
+      payInvoiceAmount,
+      onClose,
+      onUpdatePayment
+    },
     global: { plugins: [i18n] }
   })
   return { onClose, onUpdatePayment }
@@ -56,6 +65,22 @@ describe('SubscriptionPausedDialog', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Update payment' })
     )
+
+    expect(onUpdatePayment).toHaveBeenCalledOnce()
+  })
+
+  it('offers owners the served invoice amount as the payment action', async () => {
+    const { onUpdatePayment } = renderDialog(
+      true,
+      false,
+      'payment_failed',
+      '$20'
+    )
+
+    expect(
+      screen.queryByRole('button', { name: 'Update payment' })
+    ).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Pay $20' }))
 
     expect(onUpdatePayment).toHaveBeenCalledOnce()
   })

@@ -2269,7 +2269,7 @@ export interface PaymentRecoveryShownMetadata {
 export interface PaymentRecoveryClickedMetadata {
   surface: PaymentRecoverySurface
   workspace_id: string | null
-  action: 'update_payment'
+  action: 'update_payment' | 'pay_invoice'
 }
 
 export interface BeginCheckoutMetadata

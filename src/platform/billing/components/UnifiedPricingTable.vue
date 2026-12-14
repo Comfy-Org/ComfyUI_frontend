@@ -378,7 +378,13 @@
           :disabled="isUpdatingPayment"
           @click="updatePayment('pricing_notice')"
         >
-          {{ t('subscription.paymentRecovery.ownerCta') }}
+          {{
+            payInvoiceAmount
+              ? t('subscription.paymentRecovery.payInvoiceCta', {
+                  amount: payInvoiceAmount
+                })
+              : t('subscription.paymentRecovery.ownerCta')
+          }}
         </button>
       </div>
       <div
@@ -695,7 +701,8 @@ const {
   reportShownWhile,
   isUpdatingPayment,
   paymentRecoveryLock,
-  refreshCapabilities
+  refreshCapabilities,
+  payInvoiceAmount
 } = usePaymentRecoveryDialog()
 const updatePaymentButtonEl = ref<HTMLElement | null>(null)
 const showPastDueNotice = computed(

@@ -73,7 +73,13 @@
           :loading="isUpdatingPayment"
           @click="updatePayment('status_banner')"
         >
-          {{ $t('workspacePanel.billingStatus.updatePayment') }}
+          {{
+            payInvoiceAmount
+              ? $t('subscription.paymentRecovery.payInvoiceCta', {
+                  amount: payInvoiceAmount
+                })
+              : $t('workspacePanel.billingStatus.updatePayment')
+          }}
         </Button>
       </div>
     </div>
@@ -151,7 +157,7 @@ const {
   isDisplayable: canShowScheduledChange
 } = useScheduledPlanChange()
 const { showTopUpCreditsDialog } = useBillingDialogs()
-const { updatePayment, reportShownWhile, isUpdatingPayment } =
+const { updatePayment, reportShownWhile, isUpdatingPayment, payInvoiceAmount } =
   usePaymentRecoveryDialog()
 const { button: plansButton, open: openPlans } = usePlatformPlansLink()
 const { isSalesManagedPlan, isEnterprisePlan: isEndedEnterprisePlan } =

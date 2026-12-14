@@ -105,6 +105,7 @@ function renderFlyout(served: Partial<Served> = {}) {
     updatePayment: vi.fn(),
     reportShownWhile: vi.fn(),
     isUpdatingPayment: computed(() => false),
+    payInvoiceAmount: computed(() => null),
     paymentRecoveryLock: computed(() => null),
     refreshCapabilities: vi.fn(async () => undefined)
   })

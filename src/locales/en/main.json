@@ -3754,6 +3754,7 @@
       "paymentFailedOwnerDescription": "Update your payment method to keep running workflows.",
       "paymentFailedMemberDescription": "Ask your workspace owner to update the workspace's payment method.",
       "ownerCta": "Update payment",
+      "payInvoiceCta": "Pay {amount}",
       "memberCta": "Ok, got it",
       "ownerRunLabel": "Update payment to run",
       "memberRunLabel": "Run",

@@ -15,6 +15,7 @@ import { createI18n } from 'vue-i18n'
 import Button from '@comfyorg/design-system/button/Button'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import enMessages from '@/locales/en/main.json'
 import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
@@ -88,6 +89,7 @@ const mockFinishPayment = vi.hoisted(() => vi.fn())
 const mockRecoveryPlanTier = ref<SubscriptionTier | null>(null)
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
+vi.mock(import('@/composables/useFeatureFlags'))
 
 vi.mock(
   import('@/platform/billing/composables/useSubscriptionPaymentRecovery'),
@@ -1212,6 +1214,33 @@ describe('UnifiedPricingTable past-due notice', () => {
       useTelemetry()?.trackPaymentRecoveryClicked
     ).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ surface: 'pricing_notice' })
+    )
+  })
+
+  it('offers the served invoice amount as the owner notice action', async () => {
+    const user = userEvent.setup()
+    vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
+    useBillingCapabilities().paymentRecoveryAvailable =
+      paymentRecoveryAvailableFact(true)
+    useBillingContext().renewalInvoice = computed(() => ({
+      amount_due: 2000,
+      currency: 'usd',
+      hosted_invoice_url: 'https://invoice.stripe.test/i'
+    }))
+
+    renderComponent()
+
+    expect(screen.queryByRole('button', { name: 'Update payment' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Pay $20' }))
+
+    expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
+    expect(
+      useTelemetry()?.trackPaymentRecoveryClicked
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        surface: 'pricing_notice',
+        action: 'pay_invoice'
+      })
     )
   })
 

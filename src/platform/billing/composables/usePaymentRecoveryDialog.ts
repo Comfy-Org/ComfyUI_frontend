@@ -3,6 +3,8 @@ import type { MaybeRefOrGetter } from 'vue'
 
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { PaymentRecoverySurface } from '@comfyorg/telemetry/types'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { i18n } from '@/i18n'
 import type { BillingPortalOutcome } from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useErrorHandling } from '@/composables/useErrorHandling'
@@ -12,6 +14,7 @@ import { useBillingCapabilities } from '@/platform/billing/composables/useBillin
 import { useDialogService } from '@/services/dialogService'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { useDialogStore } from '@/stores/dialogStore'
+import { formatCurrencyCents } from '@/utils/numberUtil'
 
 const DIALOG_KEY = 'subscription-paused'
 
@@ -39,6 +42,18 @@ export function usePaymentRecoveryDialog() {
   const dialogService = useDialogService()
   const dialogStore = useDialogStore()
   const { toastErrorHandler } = useErrorHandling()
+  const { flags } = useFeatureFlags()
+
+  const payInvoiceAmount = computed(() => {
+    const invoice = flags.v1PaymentRecovery ? renewalInvoice.value : null
+    return invoice
+      ? formatCurrencyCents(
+          i18n.global.locale.value,
+          invoice.amount_due,
+          invoice.currency
+        )
+      : null
+  })
 
   const isUpdatingPayment = computed(() => paymentPortalRequest.value !== null)
   const runDeniedPaymentPastDue = computed(
@@ -140,7 +155,7 @@ export function usePaymentRecoveryDialog() {
     useTelemetry()?.trackPaymentRecoveryClicked({
       surface,
       workspace_id: workspaceIdentity.activeWorkspaceId,
-      action: 'update_payment'
+      action: payInvoiceAmount.value ? 'pay_invoice' : 'update_payment'
     })
     paymentPortalRequest.value ??= openPaymentPortal().finally(() => {
       paymentPortalRequest.value = null
@@ -163,6 +178,7 @@ export function usePaymentRecoveryDialog() {
         canManage: canManageBilling.value,
         status: 'payment_failed',
         isUpdatingPayment: isUpdatingPayment.value,
+        payInvoiceAmount: payInvoiceAmount.value,
         onClose: closePaymentRecoveryDialog,
         onUpdatePayment: () => updatePaymentFromDialog(onPortalOpened)
       },
@@ -177,6 +193,7 @@ export function usePaymentRecoveryDialog() {
     updatePayment,
     reportShownWhile,
     isUpdatingPayment,
+    payInvoiceAmount,
     paymentRecoveryLock,
     refreshCapabilities
   }

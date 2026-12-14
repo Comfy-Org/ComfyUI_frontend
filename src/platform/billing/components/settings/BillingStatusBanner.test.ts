@@ -18,7 +18,11 @@ import type {
   BillingPortalOutcome,
   SubscriptionInfo
 } from '@/platform/billing/composables/types'
-import type { BillingStatus, BillingTopUpDenial } from '@comfyorg/billing-core'
+import type {
+  BillingStatus,
+  BillingTopUpDenial,
+  RenewalInvoice
+} from '@comfyorg/billing-core'
 import type { WorkspaceWithRole } from '@comfyorg/ingest-types'
 import type { PlanCommandOutcome } from '@comfyorg/account-core/billing'
 import BillingStatusBanner from '@/platform/billing/components/settings/BillingStatusBanner.vue'
@@ -52,6 +56,7 @@ const state = await vi.hoisted(async () => {
     canManageSubscriptionLifecycle: true,
     canReactivatePlan: true,
     shouldUseWorkspaceBilling: true,
+    renewalInvoice: null as RenewalInvoice | null,
     manageSubscription: vi.fn(async (): Promise<BillingPortalOutcome> => ({
       ok: true
     })),
@@ -96,7 +101,7 @@ vi.mock<unknown>(
         { slug: 'standard-monthly', tier: 'STANDARD', duration: 'MONTHLY' }
       ]),
       renewalDate: computed(() => '2026-12-15T00:00:00Z'),
-      renewalInvoice: computed(() => null),
+      renewalInvoice: computed(() => state.renewalInvoice),
       nextCreditRefillAt: computed(() => state.nextCreditRefillAt),
       manageSubscription: state.manageSubscription,
       fetchStatus: vi.fn(),
@@ -301,6 +306,7 @@ const i18n = createI18n({
         },
         paymentRecovery: {
           title: 'Subscription paused',
+          payInvoiceCta: 'Pay {amount}',
           memberDescription:
             "Ask your workspace owner to restore the workspace's subscription."
         }
@@ -392,6 +398,7 @@ describe('BillingStatusBanner', () => {
     useBillingCapabilities().canReactivate = computed(() => true)
     state.canReactivatePlan = true
     state.shouldUseWorkspaceBilling = true
+    state.renewalInvoice = null
   })
 
   describe('on the Billing tab', () => {
@@ -991,6 +998,31 @@ describe('BillingStatusBanner', () => {
       surface: 'status_banner',
       workspace_id: null,
       action: 'update_payment'
+    })
+  })
+
+  it('offers the served invoice amount on the paused banner', async () => {
+    pausedState()
+    useBillingCapabilities().canManageBilling = canManageBillingFact(true)
+    state.renewalInvoice = {
+      amount_due: 2000,
+      currency: 'usd',
+      hosted_invoice_url: 'https://invoice.stripe.test/i'
+    }
+
+    renderBanner()
+    expect(
+      screen.queryByRole('button', { name: 'Update payment' })
+    ).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Pay $20' }))
+
+    expect(state.manageSubscription).toHaveBeenCalledOnce()
+    expect(
+      useTelemetry()?.trackPaymentRecoveryClicked
+    ).toHaveBeenCalledExactlyOnceWith({
+      surface: 'status_banner',
+      workspace_id: null,
+      action: 'pay_invoice'
     })
   })
 

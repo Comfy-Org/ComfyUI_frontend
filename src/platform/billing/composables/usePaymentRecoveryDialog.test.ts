@@ -9,6 +9,7 @@ import type {
 } from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useErrorHandling } from '@/composables/useErrorHandling'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   canManageBillingFact,
@@ -25,6 +26,7 @@ vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(import('@/services/dialogService'))
 vi.mock(import('@/composables/useErrorHandling'))
+vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@comfyorg/telemetry'))
 
 const pausedSubscription: SubscriptionInfo = {
@@ -290,6 +292,53 @@ describe('usePaymentRecoveryDialog', () => {
       action: 'update_payment'
     })
     expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
+  })
+
+  it.for([
+    { flag: true, served: true, amount: '$665.50', action: 'pay_invoice' },
+    { flag: false, served: true, amount: null, action: 'update_payment' },
+    { flag: true, served: false, amount: null, action: 'update_payment' }
+  ] as const)(
+    'offers Pay invoice only with the flag on and an invoice served (flag $flag, invoice $served)',
+    async ({ flag, served, amount, action }) => {
+      vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = flag
+      useBillingContext().renewalInvoice = computed(() =>
+        served
+          ? {
+              amount_due: 66550,
+              currency: 'usd',
+              hosted_invoice_url: 'https://invoice.stripe.test/i'
+            }
+          : null
+      )
+      const recovery = usePaymentRecoveryDialog()
+
+      await recovery.updatePayment('status_banner')
+
+      expect(recovery.payInvoiceAmount.value).toBe(amount)
+      expect(
+        useTelemetry()?.trackPaymentRecoveryClicked
+      ).toHaveBeenCalledExactlyOnceWith({
+        surface: 'status_banner',
+        workspace_id: 'ws-paused',
+        action
+      })
+      expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
+    }
+  )
+
+  it('opens the recovery dialog with the Pay invoice amount', () => {
+    vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
+    useBillingContext().renewalInvoice = computed(() => ({
+      amount_due: 2000,
+      currency: 'usd',
+      hosted_invoice_url: 'https://invoice.stripe.test/i'
+    }))
+
+    usePaymentRecoveryDialog().showPaymentRecoveryDialog()
+
+    const [args] = vi.mocked(useDialogService().showLayoutDialog).mock.calls[0]
+    expect(args.props).toMatchObject({ payInvoiceAmount: '$20' })
   })
 
   it('reports a surface each time it appears once capabilities resolve and status is read', async () => {

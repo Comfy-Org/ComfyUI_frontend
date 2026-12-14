@@ -19,13 +19,7 @@
           v-if="canManage && isUpdatingPayment"
           class="icon-[lucide--loader-circle] animate-spin motion-reduce:animate-none"
         />
-        {{
-          $t(
-            canManage
-              ? 'subscription.paymentRecovery.ownerCta'
-              : 'subscription.paymentRecovery.memberCta'
-          )
-        }}
+        {{ ctaLabel }}
       </Button>
     </template>
   </AppDialogPanel>
@@ -34,6 +28,7 @@
 <script setup lang="ts">
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 
@@ -41,15 +36,28 @@ const {
   canManage,
   status,
   isUpdatingPayment = false,
+  payInvoiceAmount = null,
   onClose,
   onUpdatePayment
 } = defineProps<{
   canManage: boolean
   status: 'paused' | 'payment_failed'
   isUpdatingPayment?: boolean
+  payInvoiceAmount?: string | null
   onClose: () => void
   onUpdatePayment: () => void
 }>()
+
+const { t } = useI18n()
+
+const ctaLabel = computed(() => {
+  if (!canManage) return t('subscription.paymentRecovery.memberCta')
+  return payInvoiceAmount
+    ? t('subscription.paymentRecovery.payInvoiceCta', {
+        amount: payInvoiceAmount
+      })
+    : t('subscription.paymentRecovery.ownerCta')
+})
 
 const titleKey = computed(() =>
   status === 'payment_failed'
