@@ -1,4 +1,6 @@
 import { fromAny } from '@total-typescript/shoehorn'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
@@ -50,6 +52,17 @@ import {
 } from './__fixtures__/subgraphHelpers'
 
 vi.mock(import('@/services/litegraphService'))
+
+setFlagsFromString('--expose-gc')
+const forceGc = runInNewContext('gc') as () => void
+
+async function collectGarbage(): Promise<void> {
+  // Recorded mock calls would keep their arguments reachable.
+  vi.clearAllMocks()
+  // WeakRef targets stay alive until the current job ends.
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  forceGc()
+}
 
 function createNodeWithWidget(
   title: string,
@@ -1992,6 +2005,14 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     return hostNode.widgets.filter((widget) => widget.name === 'text').length
   }
 
+  function unregisterDomWidgetsOf(hostNode: SubgraphNode): void {
+    const store = useDomWidgetStore()
+    const ids = [...store.widgetStates.values()]
+      .filter((state) => state.widget.node === hostNode)
+      .map((state) => state.widget.id)
+    for (const id of ids) store.unregisterWidget(id)
+  }
+
   function domStoreEntryCount(hostNode: SubgraphNode): number {
     return [...useDomWidgetStore().widgetStates.values()].filter(
       (state) => state.widget.node === hostNode
@@ -2038,5 +2059,28 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
 
     expect(textRowCount(hostNode)).toBe(1)
     expect(domStoreEntryCount(hostNode)).toBe(1)
+  })
+
+  it('keeps the promoted textarea after its graph is deactivated and garbage is collected', async () => {
+    const subgraph = createTestSubgraph({
+      inputs: [{ name: 'text', type: 'STRING' }]
+    })
+    const textNode = makeTextareaInteriorNode('TextNode')
+    subgraph.add(textNode)
+
+    const hostNode = createSettledDomHostSubgraphNode(subgraph)
+    subgraph.inputNode.slots[0].connect(textNode.inputs[0], textNode)
+    expect(domStoreEntryCount(hostNode)).toBe(1)
+
+    // Switching workflow tabs unregisters the inactive graph's DOM widgets.
+    // The host node must still own its textarea when the tab comes back.
+    unregisterDomWidgetsOf(hostNode)
+    await collectGarbage()
+
+    const widget = hostNode.inputs[0]._widget
+    expect(widget).toBeDefined()
+    expect(widget && 'element' in widget && widget.element).toBeInstanceOf(
+      HTMLTextAreaElement
+    )
   })
 })
