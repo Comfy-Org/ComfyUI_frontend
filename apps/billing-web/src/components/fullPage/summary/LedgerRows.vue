@@ -26,7 +26,11 @@ const continuesItems = computed(
 </script>
 
 <template>
-  <template v-if="ledger.items.length + deductions.length > 0">
+  <template
+    v-if="
+      ledger.items.length + deductions.length > 0 || ledger.tax !== undefined
+    "
+  >
     <hr class="mt-8 mb-0" />
     <ul
       v-if="ledger.items.length > 0"
@@ -62,5 +66,12 @@ const continuesItems = computed(
         :row
       />
     </ul>
+    <div
+      v-if="ledger.tax !== undefined"
+      class="flex items-baseline justify-between gap-4 pt-4 text-sm text-muted-foreground"
+    >
+      <span>{{ t('checkout.fullPage.summary.tax') }}</span>
+      <span class="tabular-nums">{{ ledger.tax }}</span>
+    </div>
   </template>
 </template>

@@ -25,7 +25,7 @@
       :inert="locked"
       class="flex flex-col gap-6 xl:min-h-0 xl:flex-1 xl:overflow-x-hidden xl:overflow-y-auto xl:pr-1"
     >
-      <div ref="paymentElementTarget" />
+      <div v-show="!addressOnly" ref="paymentElementTarget" />
       <div class="flex flex-col gap-3">
         <h4
           :class="
@@ -40,7 +40,7 @@
         <div ref="addressElementTarget" />
       </div>
       <div
-        v-if="selectedMethodType === 'alipay'"
+        v-if="!addressOnly && selectedMethodType === 'alipay'"
         class="flex items-start gap-3 rounded-xl bg-background/60 px-4 py-3 text-xs text-muted-foreground"
       >
         <i
@@ -73,6 +73,7 @@ import type {
   Appearance,
   Stripe,
   StripeAddressElement,
+  StripeAddressElementChangeEvent,
   StripeElements,
   StripeError,
   StripePaymentElement
@@ -101,7 +102,8 @@ const {
   themeKey = '',
   pageLayout = false,
   payOnce = false,
-  savesCardOffSession = false
+  savesCardOffSession = false,
+  addressOnly = false
 } = defineProps<{
   publishableKey: string
   amountCents: number
@@ -128,12 +130,16 @@ const {
   payOnce?: boolean
   /** Paying once also saves the card for off-session charges. */
   savesCardOffSession?: boolean
+  addressOnly?: boolean
 }>()
 
 const emit = defineEmits<{
   /** `paymentMethodType` is the token's method (`card`, `alipay`, …), so the host knows a redirect is coming. */
   confirm: [confirmationToken: string, paymentMethodType: string]
   submittingChange: [submitting: boolean]
+  billingAddressChange: [
+    address: StripeAddressElementChangeEvent['value']['address'] | undefined
+  ]
   phase: [phase: StripePaymentPhase]
 }>()
 
@@ -236,6 +242,10 @@ function mountAddressElement(
 ): void {
   addressElement = elements.create('address', { mode: 'billing' })
   addressElement.mount(target)
+  addressElement.on('change', ({ complete, value }) => {
+    if (!isUnmounted)
+      emit('billingAddressChange', complete ? value.address : undefined)
+  })
   addressElement.on('ready', () => {
     reportPhase({ phase: 'payment_element_ready', element: 'address' })
   })

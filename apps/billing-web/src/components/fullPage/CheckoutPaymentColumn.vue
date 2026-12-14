@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { StripeAddressElementChangeEvent } from '@stripe/stripe-js'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -41,7 +42,8 @@ const {
   savedMethods = [],
   purchase = 'subscribe',
   savesCardOffSession = false,
-  optionBelow = false
+  optionBelow = false,
+  requiresBillingAddress = false
 } = defineProps<{
   page: Extract<CheckoutPage, { kind: 'resolving' | 'capture' | 'waiting' }>
   charge?: CheckoutCharge
@@ -57,10 +59,14 @@ const {
   savesCardOffSession?: boolean
   /** Another way to pay sits under Pay, so the terms note moves below it. */
   optionBelow?: boolean
+  requiresBillingAddress?: boolean
 }>()
 
 const emit = defineEmits<{
   phase: [phase: StripePaymentPhase]
+  billingAddressChange: [
+    address: StripeAddressElementChangeEvent['value']['address'] | undefined
+  ]
   pay: [choice: PayChoice]
   retryElement: []
   retrySaved: []
@@ -267,19 +273,21 @@ const copy = computed<StripePaymentCopy>(() => ({
         </PaymentTabsRail>
         <StripePaymentForm
           v-if="elementLive && charge"
-          v-show="formShown"
+          v-show="formShown || requiresBillingAddress"
+          :address-only="!formShown"
           :publishable-key
           :amount-cents="charge.amountCents"
           :currency="charge.currency"
           :copy
           :payment-method-configuration-id="charge.paymentMethodConfigurationId"
           :is-loading="locked"
-          :can-submit="canPay"
+          :can-submit="canPay && formShown"
           :locked
           :pay-once="purchase === 'credits'"
           :saves-card-off-session
           page-layout
           @phase="emit('phase', $event)"
+          @billing-address-change="emit('billingAddressChange', $event)"
           @submitting-change="tokenizing = $event"
           @confirm="
             (token, methodType) =>
@@ -288,13 +296,14 @@ const copy = computed<StripePaymentCopy>(() => ({
         >
           <template #submit="{ disabled, loading }">
             <CheckoutPayAction
+              v-if="formShown"
               :purchase
               v-bind="payContext"
               :disabled
               :loading
               :locked
               :reopening
-              :phase="formShown ? phase : undefined"
+              :phase="phase"
               @confirm-reactivation="emit('confirmReactivation', $event)"
               @consent-missing="emit('consentMissing')"
               @cancel="emit('cancel')"

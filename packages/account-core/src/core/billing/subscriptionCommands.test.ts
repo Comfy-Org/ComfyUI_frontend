@@ -870,6 +870,7 @@ describe('createBillingCommands', () => {
       'credits_today_cents',
       'renewal_amount_cents',
       'subtotal_cents',
+      'tax_cents',
       'balance_applied_cents',
       'proration_remaining_cents',
       'proration_unused_cents'

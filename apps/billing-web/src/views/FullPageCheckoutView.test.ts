@@ -185,7 +185,7 @@ vi.mock<unknown>(import('@comfyorg/account-ui/billing/stripe'), async () => {
         isLoading: { type: Boolean, default: false },
         locked: { type: Boolean, default: false }
       },
-      emits: ['confirm', 'phase', 'submittingChange'],
+      emits: ['confirm', 'phase', 'submittingChange', 'billingAddressChange'],
       setup(
         props: { canSubmit: boolean; isLoading: boolean; locked: boolean },
         {
@@ -265,6 +265,45 @@ afterEach(() => {
 describe('FullPageCheckoutView', () => {
   beforeEach(() => {
     form.mounts = 0
+  })
+
+  it('requires an address-specific automatic-tax quote before paying', async () => {
+    const fake = await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) }
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    reportPhase({ phase: 'payment_element_ready', element: 'payment' })
+    expect(payButton()).toBeDisabled()
+
+    const address = {
+      line1: '123 Market Street',
+      city: 'San Francisco',
+      state: 'CA',
+      postal_code: '94105',
+      country: 'US'
+    }
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        tax_cents: 173,
+        amount_due_cents: 2173,
+        quote_id: 'tax_quote'
+      })
+    })
+    form.emit('billingAddressChange', address)
+    expect(await screen.findByText('$1.73')).toBeInTheDocument()
+    expect(screen.getAllByText('$21.73')).toHaveLength(2)
+    expect(payButton()).toBeEnabled()
+    expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
+      expect.objectContaining({ billingAddress: address }),
+      expect.anything()
+    )
+
+    form.emit('billingAddressChange', { ...address, postal_code: '94102' })
+    await nextTick()
+    expect(payButton()).toBeDisabled()
+    expect(fake.subscribe).not.toHaveBeenCalled()
   })
 
   it('holds the skeleton with Pay disabled until the quote and the element are both ready', async () => {

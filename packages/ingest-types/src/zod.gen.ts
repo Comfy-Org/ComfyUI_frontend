@@ -5014,6 +5014,7 @@ export const zPlatformPassthroughBody = z.record(z.string(), z.unknown())
  * Request body for previewing the cost of a plan subscription change.
  */
 export const zPreviewSubscribeRequest = z.object({
+  billing_address: zBillingAddress.optional(),
   checkout_attempt_id: z.string().optional(),
   plan_slug: z.string(),
   promotion_code: z.string().optional(),
@@ -6208,6 +6209,12 @@ export const zPreviewPlanInfo = z.object({
  * Itemized cost preview for a pending subscription change.
  */
 export const zPreviewSubscribeResponse = z.object({
+  automatic_tax: z.boolean().optional(),
+  tax_cents: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'))
+    .max(BigInt('9223372036854775807'))
+    .optional(),
   allowed: z.boolean(),
   amount_due_cents: z.coerce
     .bigint()

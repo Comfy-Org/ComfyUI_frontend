@@ -413,6 +413,10 @@
       "summary": {
         "label": "Order summary",
         "subtotal": "Subtotal",
+        "tax": "Tax",
+        "taxPending": "Pending tax calculation",
+        "taxUnavailable": "We couldn’t calculate tax for this billing address. Check the address and try again.",
+        "taxRetry": "Retry",
         "balance": {
           "label": "Account balance",
           "subline": "Credit already on your account"

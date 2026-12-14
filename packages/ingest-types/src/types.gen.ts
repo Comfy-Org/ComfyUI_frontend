@@ -9606,6 +9606,7 @@ export type PreviewPlanInfo = {
  * Request body for previewing the cost of a plan subscription change.
  */
 export type PreviewSubscribeRequest = {
+  billing_address?: BillingAddress
   /**
    * Client-minted identifier for one checkout attempt, generated when
    * the customer starts checkout and sent on every request and
@@ -9638,6 +9639,8 @@ export type PreviewSubscribeRequest = {
  * Itemized cost preview for a pending subscription change.
  */
 export type PreviewSubscribeResponse = {
+  automatic_tax?: boolean
+  tax_cents?: number
   /**
    * Whether this subscription change is allowed
    */

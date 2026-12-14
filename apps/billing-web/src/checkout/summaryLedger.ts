@@ -67,6 +67,7 @@ export interface SummaryLedger {
   readonly subtotal?: string
   /** Credit already on the account that the server applied to today's charge. */
   readonly balance?: DiscountRow
+  readonly tax?: string
   readonly chips: readonly PromoChip[]
   /** Codes apply to a charge made today, so only those families take one. */
   readonly acceptsPromo: boolean
@@ -255,7 +256,9 @@ function moneyItems(
   rows: readonly LedgerRow[]
 ): readonly LedgerRow[] {
   const itemized =
-    r.promotions.length > 0 || r.quote.balance_applied_cents !== undefined
+    r.promotions.length > 0 ||
+    r.quote.balance_applied_cents !== undefined ||
+    r.quote.automatic_tax === true
   return netCents === r.dueCents || itemized ? rows : []
 }
 
@@ -542,11 +545,20 @@ function chargeNowLedger(r: QuoteReading): FamilyLedger {
  */
 export function buildSummaryLedger(
   quote: SubscriptionPreview,
-  context: LedgerContext
+  context: LedgerContext,
+  taxQuoteReady = true
 ): SummaryLedger {
   const reading = readQuote(quote, context)
   const ledger = familyLedger(reading)
-  return { ...ledger, ...discountSlots(reading, ledger.items.length) }
+  const summary = { ...ledger, ...discountSlots(reading, ledger.items.length) }
+  if (!quote.automatic_tax) return summary
+  return taxQuoteReady && quote.tax_cents !== undefined
+    ? { ...summary, tax: reading.money(quote.tax_cents) }
+    : {
+        ...summary,
+        tax: context.t(`${S}.taxPending`, {}),
+        total: context.t(`${S}.taxPending`, {})
+      }
 }
 
 function familyLedger(r: QuoteReading): FamilyLedger {
