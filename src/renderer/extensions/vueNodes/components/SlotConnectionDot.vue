@@ -32,13 +32,11 @@ const clipPath = computed(() => {
 })
 
 const isArrow = computed(() => drawnShape.value === RenderShape.ARROW)
-
-const singleFillShapes: ReadonlySet<RenderShape | undefined> = new Set([
-  RenderShape.BOX,
-  RenderShape.ARROW,
-  RenderShape.GRID
-])
-const isSingleFillShape = computed(() => singleFillShapes.has(drawnShape.value))
+const isListShape = computed(() => drawnShape.value === RenderShape.GRID)
+const isSingleFillShape = computed(
+  () =>
+    drawnShape.value === RenderShape.BOX || isArrow.value || isListShape.value
+)
 
 const slotColor = computed(() => {
   const color = props.connected
@@ -62,8 +60,6 @@ const fillColors = computed(() => {
     return [slotColor.value]
   return typeColors
 })
-
-const isListShape = computed(() => drawnShape.value === RenderShape.GRID)
 
 const dotClass = 'slot-dot transition-all duration-150'
 const pointerClass = 'size-2 cursor-crosshair group-hover/slot:scale-125'
@@ -95,9 +91,7 @@ const slotClass = computed(() =>
     <div
       v-if="fillColors.length === 1 && (drawnShape == undefined || isListShape)"
       :data-slot-key="slotKey"
-      :style="{
-        backgroundColor: fillColors.length === 1 ? fillColors[0] : undefined
-      }"
+      :style="{ backgroundColor: fillColors[0] }"
       :class="slotClass"
       data-testid="slot-dot"
     />
