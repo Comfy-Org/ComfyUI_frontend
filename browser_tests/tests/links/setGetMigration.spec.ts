@@ -57,14 +57,15 @@ for (const { renderer, tag } of [
           const linkId = subgraph.nodes
             .find(({ type }) => type === 'CLIPTextEncode')
             ?.inputs.find(({ name }) => name === 'clip')?.link
-          const link = subgraph
-            .asSerialisable()
-            .links?.find(({ id }) => id === linkId)
+          const saved = subgraph.asSerialisable()
+          const link = saved.links?.find(({ id }) => id === linkId)
           return (
             link && {
               originId: String(link.origin_id),
+              originInput: saved.inputs?.[link.origin_slot]?.name,
               hidden: link.hidden,
-              label: link.label
+              label: link.label,
+              savedNames: saved.extra.outputNames
             }
           )
         })
@@ -133,9 +134,15 @@ for (const { renderer, tag } of [
           })
         await softExpect
           .poll(innerClipLink, {
-            message: 'inside the subgraph, the encoder is a getter of the input'
+            message:
+              'inside the subgraph, the encoder is a getter of the CLIP input, which holds and saves the name'
           })
-          .toEqual({ originId: '-10', ...named })
+          .toEqual({
+            originId: '-10',
+            originInput: 'CLIP',
+            ...named,
+            savedNames: { CLIP: [{ name: 'CLIP', label: 'CLIP' }] }
+          })
         await softExpect
           .poll(() => namedOutputs.getLinkInto(vaeDecode, 'vae'), {
             message: 'an Easy-Use pair converts the same way'

@@ -6,6 +6,7 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import {
   getUnshownOutputNames,
+  isSubgraphInputNode,
   isUnboundGetter
 } from '@/core/graph/namedOutputs/namedOutputs'
 import {
@@ -104,16 +105,26 @@ export function layoutGraphLinkBadges(
       unbound: isUnboundGetter(graph, link, presentation)
     })
   }
-  const nameTags = getUnshownOutputNames(graph)
-    .filter(({ node }) => !node.flags.collapsed)
-    .map(({ node, slot, label }) => ({
-      nodeId: node.id,
-      slot,
-      label,
-      socket: renderedSocketPosition(node, slot, 'output'),
-      color:
-        linkTypeColors[slotTypeKey(node.outputs[slot].type)] || defaultLinkColor
-    }))
+  const nameTags = getUnshownOutputNames(graph).flatMap(
+    ({ node, slot, label }) => {
+      const socket = isSubgraphInputNode(node)
+        ? { position: node.slots[slot].pos, type: node.slots[slot].type }
+        : !node.flags.collapsed && {
+            position: renderedSocketPosition(node, slot, 'output'),
+            type: node.outputs[slot].type
+          }
+      if (!socket) return []
+      return [
+        {
+          nodeId: node.id,
+          slot,
+          label,
+          socket: socket.position,
+          color: linkTypeColors[slotTypeKey(socket.type)] || defaultLinkColor
+        }
+      ]
+    }
+  )
   return layoutHiddenLinkBadges(
     host,
     ctx,
