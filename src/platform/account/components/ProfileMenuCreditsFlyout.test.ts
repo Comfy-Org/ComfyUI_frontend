@@ -102,6 +102,7 @@ function renderFlyout(served: Partial<Served> = {}) {
     paymentRecoveryAvailableFact(paymentRecovery)
   vi.mocked(usePaymentRecoveryDialog).mockReturnValue({
     showPaymentRecoveryDialog: vi.fn(),
+    showPlanChangeRecoveryDialog: vi.fn(),
     updatePayment: vi.fn(),
     reportShownWhile: vi.fn(),
     isUpdatingPayment: computed(() => false),

@@ -61,6 +61,7 @@ vi.mock(
       typeof usePaymentRecoveryDialog
     > => ({
       showPaymentRecoveryDialog: vi.fn(),
+      showPlanChangeRecoveryDialog: vi.fn(),
       updatePayment: vi.fn(),
       reportShownWhile: vi.fn(),
       isUpdatingPayment: computed(() => false),

@@ -125,6 +125,7 @@ describe('CloudRunButtonWrapper', () => {
     useBillingCapabilities().hasResolvedCapabilities = computed(() => true)
     vi.mocked(usePaymentRecoveryDialog).mockReturnValue({
       showPaymentRecoveryDialog,
+      showPlanChangeRecoveryDialog: vi.fn(),
       updatePayment: vi.fn(),
       reportShownWhile: vi.fn(),
       isUpdatingPayment: computed(() => false),

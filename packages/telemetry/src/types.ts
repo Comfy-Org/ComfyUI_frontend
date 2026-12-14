@@ -2254,6 +2254,7 @@ export type PaymentRecoverySurface =
   | 'billing_tab_banner'
   | 'credit_banner'
   | 'pricing_notice'
+  | 'plan_change_dialog'
   | 'credits_flyout'
   | 'workspace_popover'
   | 'credits_tile'

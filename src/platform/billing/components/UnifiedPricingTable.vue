@@ -192,7 +192,7 @@
                 )
               "
               :data-dd-action-name="planCtaActionName(tier.key)"
-              @click="() => handleSubscribe(tier.key)"
+              @click="() => choosePlan(() => handleSubscribe(tier.key))"
             >
               {{ getButtonLabel(tier) }}
             </Button>
@@ -264,7 +264,7 @@
                 :disabled="isTeamButtonDisabled"
                 class="mt-auto h-10 w-full text-sm/normal font-bold"
                 :data-dd-action-name="BILLING_ACTION_NAME.subscribeTeamPlan"
-                @click="handleSubscribeTeam"
+                @click="choosePlan(handleSubscribeTeam)"
               >
                 {{ teamButtonLabel }}
               </Button>
@@ -378,7 +378,7 @@
           :disabled="isUpdatingPayment"
           @click="updatePayment('pricing_notice')"
         >
-          {{ updatePaymentLabel }}
+          {{ t('subscription.paymentRecovery.ownerCta') }}
         </button>
       </div>
       <div
@@ -696,26 +696,33 @@ const {
   isUpdatingPayment,
   paymentRecoveryLock,
   refreshCapabilities,
-  payInvoiceAmount
+  payInvoiceAmount,
+  showPlanChangeRecoveryDialog
 } = usePaymentRecoveryDialog()
 
-const updatePaymentLabel = computed(() =>
-  payInvoiceAmount.value
-    ? t('subscription.paymentRecovery.payInvoiceCta', {
-        amount: payInvoiceAmount.value
-      })
-    : t('subscription.paymentRecovery.ownerCta')
-)
 const updatePaymentButtonEl = ref<HTMLElement | null>(null)
-const showPastDueNotice = computed(
-  () => isCloud && paymentRecoveryLock.value !== null
-)
 const isOwnerNotice = computed(() => paymentRecoveryLock.value === 'owner')
 const signupPayment = useSubscriptionPaymentRecovery()
 const { subscriptionPaymentRecovery, recoveryPlanTier } = signupPayment
 const showSignupPaymentNotice = computed(
   () => isCloud && subscriptionPaymentRecovery.value !== null
 )
+const plansAskForInvoice = computed(
+  () =>
+    isCloud &&
+    isOwnerNotice.value &&
+    payInvoiceAmount.value !== null &&
+    !showSignupPaymentNotice.value
+)
+const showPastDueNotice = computed(
+  () =>
+    isCloud && paymentRecoveryLock.value !== null && !plansAskForInvoice.value
+)
+
+function choosePlan(subscribe: () => void) {
+  if (plansAskForInvoice.value) showPlanChangeRecoveryDialog()
+  else subscribe()
+}
 reportShownWhile(
   'pricing_notice',
   () => visible && showPastDueNotice.value && !showSignupPaymentNotice.value

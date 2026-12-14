@@ -25,6 +25,7 @@ import type {
 } from '@comfyorg/ingest-types'
 import type { BillingSubscriptionStatus, Plan } from '@comfyorg/billing-core'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useDialogService } from '@/services/dialogService'
 import UnifiedPricingTable from '@/platform/billing/components/UnifiedPricingTable.vue'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
@@ -90,6 +91,7 @@ const mockRecoveryPlanTier = ref<SubscriptionTier | null>(null)
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@/services/dialogService'))
 
 vi.mock(
   import('@/platform/billing/composables/useSubscriptionPaymentRecovery'),
@@ -1217,32 +1219,84 @@ describe('UnifiedPricingTable past-due notice', () => {
     )
   })
 
-  it('offers the served invoice amount as the owner notice action', async () => {
-    const user = userEvent.setup()
+  function serveRenewalInvoice() {
     vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
-    useBillingCapabilities().paymentRecoveryAvailable =
-      paymentRecoveryAvailableFact(true)
     useBillingContext().renewalInvoice = computed(() => ({
       amount_due: 2000,
       currency: 'usd',
       hosted_invoice_url: 'https://invoice.stripe.test/i'
     }))
+  }
 
-    renderComponent()
+  it.for([
+    { planMode: 'personal', plan: 'Subscribe to Standard Yearly' },
+    { planMode: 'team', plan: 'Subscribe to Team Yearly' }
+  ] as const)(
+    'asks an owner with a served invoice to pay it when choosing $plan, in place of the notice',
+    async ({ planMode, plan }) => {
+      const user = userEvent.setup()
+      serveRenewalInvoice()
+      useBillingCapabilities().paymentRecoveryAvailable =
+        paymentRecoveryAvailableFact(true)
 
-    expect(screen.queryByRole('button', { name: 'Update payment' })).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Pay $20' }))
+      const { emitted } = renderComponent({ initialPlanMode: planMode })
 
-    expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
-    expect(
-      useTelemetry()?.trackPaymentRecoveryClicked
-    ).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        surface: 'pricing_notice',
-        action: 'pay_invoice'
-      })
-    )
-  })
+      expect(screen.queryByTestId('pricing-past-due-notice')).toBeNull()
+      await user.click(screen.getByRole('button', { name: plan }))
+
+      expect(
+        useDialogService().showLayoutDialog
+      ).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          key: 'subscription-paused',
+          props: expect.objectContaining({
+            status: 'outstanding_payment',
+            payInvoiceAmount: '$20.00'
+          })
+        })
+      )
+      expect(emitted().subscribe).toBeFalsy()
+      expect(emitted().subscribeTeam).toBeFalsy()
+      expect(useBillingContext().manageSubscription).not.toHaveBeenCalled()
+    }
+  )
+
+  it.for([
+    {
+      audience: 'owner without a served invoice',
+      available: true,
+      denial: undefined,
+      invoice: false
+    },
+    {
+      audience: 'member',
+      available: false,
+      denial: 'payment_past_due',
+      invoice: true
+    }
+  ] as const)(
+    'keeps the notice and today’s plan choice for an $audience',
+    async ({ available, denial, invoice }) => {
+      const user = userEvent.setup()
+      if (invoice) serveRenewalInvoice()
+      useBillingCapabilities().paymentRecoveryAvailable =
+        paymentRecoveryAvailableFact(available)
+      useBillingCapabilities().runWorkflowsDenial =
+        runWorkflowsDenialFact(denial)
+
+      const { emitted } = renderComponent()
+
+      expect(screen.getByTestId('pricing-past-due-notice')).toBeInTheDocument()
+      await user.click(
+        screen.getByRole('button', { name: 'Subscribe to Standard Yearly' })
+      )
+
+      expect(useDialogService().showLayoutDialog).not.toHaveBeenCalled()
+      expect(emitted().subscribe).toEqual([
+        [{ tierKey: 'standard', billingCycle: 'yearly' }]
+      ])
+    }
+  )
 
   it.for([
     { audience: 'owner', available: true, denial: undefined },

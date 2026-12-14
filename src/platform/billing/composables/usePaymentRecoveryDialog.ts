@@ -14,17 +14,15 @@ import { useBillingCapabilities } from '@/platform/billing/composables/useBillin
 import { useDialogService } from '@/services/dialogService'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { useDialogStore } from '@/stores/dialogStore'
-import { formatCurrencyCents } from '@/utils/numberUtil'
+import type { PaymentRecoveryAction } from '@/platform/billing/utils/paymentRecoveryChoices'
+import { formatInvoiceAmount } from '@/platform/billing/utils/invoiceAmount'
 
 const DIALOG_KEY = 'subscription-paused'
 
-const PAY_INVOICE_SURFACES: ReadonlySet<PaymentRecoverySurface> = new Set([
-  'paused_dialog',
-  'status_banner',
-  'pricing_notice'
-])
-
-type PaymentRecoveryAction = 'update_payment' | 'pay_invoice'
+type RecoveryDialogSurface = Extract<
+  PaymentRecoverySurface,
+  'paused_dialog' | 'plan_change_dialog'
+>
 
 const paymentPortalRequest = shallowRef<Promise<BillingPortalOutcome> | null>(
   null
@@ -55,11 +53,7 @@ export function usePaymentRecoveryDialog() {
   const payInvoiceAmount = computed(() => {
     const invoice = flags.v1PaymentRecovery ? renewalInvoice.value : null
     return invoice
-      ? formatCurrencyCents(
-          i18n.global.locale.value,
-          invoice.amount_due,
-          invoice.currency
-        )
+      ? formatInvoiceAmount(i18n.global.locale.value, invoice)
       : null
   })
 
@@ -157,15 +151,9 @@ export function usePaymentRecoveryDialog() {
   }
 
   /** Opens the billing portal once at a time; the dialog closes only when the portal opened. */
-  function shownAction(surface: PaymentRecoverySurface): PaymentRecoveryAction {
-    return payInvoiceAmount.value && PAY_INVOICE_SURFACES.has(surface)
-      ? 'pay_invoice'
-      : 'update_payment'
-  }
-
   function updatePayment(
     surface: PaymentRecoverySurface,
-    action: PaymentRecoveryAction = shownAction(surface)
+    action: PaymentRecoveryAction = 'update_payment'
   ): Promise<BillingPortalOutcome> {
     useTelemetry()?.trackPaymentRecoveryClicked({
       surface,
@@ -179,27 +167,33 @@ export function usePaymentRecoveryDialog() {
   }
 
   async function updatePaymentFromDialog(
+    surface: RecoveryDialogSurface,
     action: PaymentRecoveryAction,
     onPortalOpened?: () => void
   ) {
-    const outcome = await updatePayment('paused_dialog', action)
+    const outcome = await updatePayment(surface, action)
     if (outcome.ok) onPortalOpened?.()
   }
 
-  /** `onPortalOpened` runs each time the billing portal opens from this dialog. */
-  function showPaymentRecoveryDialog(onPortalOpened?: () => void) {
-    if (!dialogStore.isDialogOpen(DIALOG_KEY)) reportShown('paused_dialog')
-    const action = shownAction('paused_dialog')
+  function showRecoveryDialog(
+    surface: RecoveryDialogSurface,
+    status: 'payment_failed' | 'outstanding_payment',
+    onPortalOpened?: () => void
+  ) {
+    if (!dialogStore.isDialogOpen(DIALOG_KEY)) reportShown(surface)
     return dialogService.showLayoutDialog({
       key: DIALOG_KEY,
       component: SubscriptionPausedDialog,
       props: {
         canManage: canManageBilling.value,
-        status: 'payment_failed',
+        status,
         isUpdatingPayment: isUpdatingPayment.value,
         payInvoiceAmount: payInvoiceAmount.value,
         onClose: closePaymentRecoveryDialog,
-        onUpdatePayment: () => updatePaymentFromDialog(action, onPortalOpened)
+        onUpdatePayment: () =>
+          updatePaymentFromDialog(surface, 'update_payment', onPortalOpened),
+        onPayInvoice: () =>
+          updatePaymentFromDialog(surface, 'pay_invoice', onPortalOpened)
       },
       dialogComponentProps: {
         headless: true
@@ -207,8 +201,18 @@ export function usePaymentRecoveryDialog() {
     })
   }
 
+  /** `onPortalOpened` runs each time the billing portal opens from this dialog. */
+  function showPaymentRecoveryDialog(onPortalOpened?: () => void) {
+    return showRecoveryDialog('paused_dialog', 'payment_failed', onPortalOpened)
+  }
+
+  function showPlanChangeRecoveryDialog() {
+    return showRecoveryDialog('plan_change_dialog', 'outstanding_payment')
+  }
+
   return {
     showPaymentRecoveryDialog,
+    showPlanChangeRecoveryDialog,
     updatePayment,
     reportShownWhile,
     isUpdatingPayment,

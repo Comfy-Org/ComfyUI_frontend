@@ -230,7 +230,9 @@ const i18n = createI18n({
             salesMemberBody: 'Ask your workspace owner to contact sales.'
           },
           paused: {
-            body: "This workspace's subscription is paused. Update payment to resume."
+            body: "This workspace's subscription is paused. Update payment to resume.",
+            invoiceBody:
+              "This workspace's subscription is paused. Pay the {amount} invoice to resume, or update your payment method."
           },
           planChange: {
             title: 'Your plan changes to {plan} on {date}.',
@@ -251,7 +253,7 @@ const i18n = createI18n({
         },
         paymentRecovery: {
           title: 'Subscription paused',
-          payInvoiceCta: 'Pay {amount}',
+          payInvoiceCta: 'Pay invoice',
           memberDescription:
             "Ask your workspace owner to restore the workspace's subscription."
         }
@@ -720,6 +722,27 @@ describe('BillingStatusBanner', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('keeps the single Update payment action on the past-due out-of-credits banner when an invoice is served', () => {
+    exhausted()
+    useBillingCapabilities().canTopUp = computed(() => false)
+    useBillingCapabilities().topUpDenial = computed(() => 'payment_past_due')
+    useBillingCapabilities().canManageBilling = canManageBillingFact(true)
+    state.renewalInvoice = {
+      amount_due: 2000,
+      currency: 'usd',
+      hosted_invoice_url: 'https://invoice.stripe.test/i'
+    }
+
+    renderBanner()
+
+    expect(
+      screen.getByRole('button', { name: 'Update payment' })
+    ).toHaveAttribute('data-variant', 'inverted')
+    expect(
+      screen.queryByRole('button', { name: 'Pay invoice' })
+    ).not.toBeInTheDocument()
+  })
+
   it('opens the billing portal from the past-due out-of-credits banner', async () => {
     exhausted()
     useBillingCapabilities().canTopUp = computed(() => false)
@@ -945,7 +968,7 @@ describe('BillingStatusBanner', () => {
     })
   })
 
-  it('offers the served invoice amount on the paused banner', async () => {
+  it('puts Update payment beside Pay invoice, the main action, and the amount in the paused banner body', () => {
     pausedState()
     useBillingCapabilities().canManageBilling = canManageBillingFact(true)
     state.renewalInvoice = {
@@ -955,19 +978,87 @@ describe('BillingStatusBanner', () => {
     }
 
     renderBanner()
-    expect(
-      screen.queryByRole('button', { name: 'Update payment' })
-    ).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Pay $20' }))
 
-    expect(state.manageSubscription).toHaveBeenCalledOnce()
     expect(
-      useTelemetry()?.trackPaymentRecoveryClicked
-    ).toHaveBeenCalledExactlyOnceWith({
-      surface: 'status_banner',
-      workspace_id: null,
-      action: 'pay_invoice'
-    })
+      screen.getByText(
+        "This workspace's subscription is paused. Pay the $20.00 invoice to resume, or update your payment method."
+      )
+    ).toBeInTheDocument()
+    const updatePayment = screen.getByRole('button', { name: 'Update payment' })
+    const payInvoice = screen.getByRole('button', { name: 'Pay invoice' })
+    expect(updatePayment).toHaveAttribute('data-variant', 'secondary')
+    expect(payInvoice).toHaveAttribute('data-variant', 'inverted')
+    expect(
+      updatePayment.compareDocumentPosition(payInvoice) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(screen.queryByText(/invoice\.stripe\.test/)).not.toBeInTheDocument()
+  })
+
+  it.for(['Pay invoice', 'Update payment'] as const)(
+    'opens the portal home from the paused banner %s button and reports that action',
+    async (button) => {
+      const user = userEvent.setup()
+      pausedState()
+      useBillingCapabilities().canManageBilling = canManageBillingFact(true)
+      state.renewalInvoice = {
+        amount_due: 2000,
+        currency: 'usd',
+        hosted_invoice_url: 'https://invoice.stripe.test/i'
+      }
+
+      renderBanner()
+      await user.click(screen.getByRole('button', { name: button }))
+
+      expect(state.manageSubscription).toHaveBeenCalledOnce()
+      expect(
+        useTelemetry()?.trackPaymentRecoveryClicked
+      ).toHaveBeenCalledExactlyOnceWith({
+        surface: 'status_banner',
+        workspace_id: null,
+        action: button === 'Pay invoice' ? 'pay_invoice' : 'update_payment'
+      })
+    }
+  )
+
+  it('keeps the single Update payment action and body on the paused banner without an invoice', () => {
+    pausedState()
+    useBillingCapabilities().canManageBilling = canManageBillingFact(true)
+
+    renderBanner()
+
+    expect(
+      screen.getByText(
+        "This workspace's subscription is paused. Update payment to resume."
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Update payment' })
+    ).toHaveAttribute('data-variant', 'inverted')
+    expect(
+      screen.queryByRole('button', { name: 'Pay invoice' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps the member paused banner without actions when an invoice is served', () => {
+    pausedState()
+    useBillingCapabilities().canManageBilling = canManageBillingFact(false)
+    state.renewalInvoice = {
+      amount_due: 2000,
+      currency: 'usd',
+      hosted_invoice_url: 'https://invoice.stripe.test/i'
+    }
+
+    renderBanner()
+
+    expect(
+      screen.getByText(
+        "Ask your workspace owner to restore the workspace's subscription."
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Pay invoice' })
+    ).not.toBeInTheDocument()
   })
 
   it('reports the paused banner as shown to a member, and not on the Billing tab', () => {
