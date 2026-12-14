@@ -6,7 +6,10 @@ import {
 } from '@e2e/reporters/nodes2Acceptance/acceptancePage'
 import type { BaselineEntry } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
 import { triageNode } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
-import { surveyed } from '@e2e/reporters/nodes2Acceptance/layoutTestData'
+import {
+  hookDrawingOf,
+  surveyed
+} from '@e2e/reporters/nodes2Acceptance/layoutTestData'
 import type {
   Nodes2Status,
   Row,
@@ -208,6 +211,39 @@ describe('acceptanceItems', () => {
       ['Node inputs: size and layout', 'size'],
       ['Node inputs: value behavior', 'value'],
       ['Node inputs: events, states and menus', 'event']
+    ])
+  })
+
+  it('skips a punted broken node, rather than passing it, when this run could not measure it', () => {
+    const entry = broken({ kind: 'drawingMissing', punted: "WON'T FIX: minor" })
+    const unmeasured = triageNode(
+      PACK,
+      {
+        ...surveyed({ drawing: hookDrawingOf(0) }, { drawCalls: 0 }),
+        type: 'Broken Node'
+      },
+      [entry]
+    )
+
+    expect(outcomes([], [unmeasured], [entry])).toEqual([
+      ['Broken Node', 'SKIP', false]
+    ])
+  })
+
+  it('reports a new difference on a known broken node', () => {
+    const entry = broken()
+    const grown = triageNode(
+      PACK,
+      {
+        ...surveyed({}, { rect: { x: 0, y: 0, width: 200, height: 300 } }),
+        type: 'Broken Node'
+      },
+      [entry]
+    )
+
+    expect(outcomes([], [grown], [entry])).toEqual([
+      ['Broken Node', 'PASS', false],
+      ['Broken Node', 'NO RESULT', true]
     ])
   })
 

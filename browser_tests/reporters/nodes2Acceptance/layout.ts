@@ -283,22 +283,27 @@ export function couldDetect(
 ): boolean {
   const { classic, nodes2, probes } = node
   if (!classic.rendered || !classic.rect) return false
+  if (!nodes2.rendered || !nodes2.rect) return false
   if (classic.settleCapped?.length || nodes2.settleCapped?.length) return false
   switch (kind) {
     case 'drawingMissing':
       return (
-        (nodes2.rendered && nodes2.drawCalls === null) ||
+        nodes2.drawCalls === null ||
         ((classic.drawing?.distinctPixels ?? 0) >= MIN_DRAWN_PIXELS &&
           (nodes2.drawCalls !== 0 || nodes2.drawingFound !== null))
       )
     case 'noResponse':
     case 'differentResponse':
-      return probes.classic.some(
-        (outcome) =>
-          !outcome.unavailable &&
-          probes.nodes2.some(
-            (other) => samePoint(other, outcome) && !other.unavailable
-          )
+      return (
+        probes.classic.length > 0 &&
+        probes.classic.every(
+          (outcome) =>
+            !outcome.unavailable &&
+            (!responded(outcome) ||
+              probes.nodes2.some(
+                (other) => samePoint(other, outcome) && !other.unavailable
+              ))
+        )
       )
     default:
       return true

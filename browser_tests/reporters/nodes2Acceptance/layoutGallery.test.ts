@@ -156,6 +156,56 @@ describe('triageNode', () => {
     expect(triaged.unmeasured).toEqual([clicks])
   })
 
+  it.for(['tooBig', 'noResponse'] as const)(
+    'does not report a %s breakage as fixed when Nodes 2.0 did not render',
+    (kind) => {
+      const known = entry({ kind })
+      const click = probe({ changed: ['widget slider'], pixels: 300 })
+      const missing = {
+        ...surveyed(
+          {},
+          { rendered: false },
+          {
+            classic: [click],
+            nodes2: [click]
+          }
+        ),
+        type: 'Broken Node'
+      }
+
+      const triaged = triageNode(PACK, missing, [known])
+
+      expect(triaged.fixed).toEqual([])
+      expect(triaged.unmeasured).toEqual([known])
+    }
+  )
+
+  it.for([
+    [
+      'one of its clicks went unmade on Nodes 2.0',
+      [
+        probe({ changed: ['widget slider'], pixels: 300 }),
+        probe({ x: 0.2, changed: ['widget slider'], pixels: 300 })
+      ],
+      [probe({ changed: ['widget slider'], pixels: 300 })]
+    ],
+    ['classic made no clicks', [], []]
+  ] as const)(
+    'does not report a click breakage as fixed when %s',
+    ([, classic, nodes2]) => {
+      const clicks = entry({ kind: 'noResponse' })
+      const partial = {
+        ...surveyed({}, {}, { classic: [...classic], nodes2: [...nodes2] }),
+        type: 'Broken Node'
+      }
+
+      const triaged = triageNode(PACK, partial, [clicks])
+
+      expect(triaged.fixed).toEqual([])
+      expect(triaged.unmeasured).toEqual([clicks])
+    }
+  )
+
   it.for([
     ['the original', undefined, 'new'],
     ['its stand-in', 'Broken Node (Compat)', 'byDesign']

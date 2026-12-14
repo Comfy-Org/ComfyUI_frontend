@@ -125,31 +125,28 @@ function knownBrokenState(
   entries: BaselineEntry[],
   triaged: TriagedNode | undefined
 ) {
+  const kinds = new Set(triaged?.findings.map(({ finding }) => finding.kind))
+  const unmeasuredKinds = new Set(triaged?.unmeasured.map(({ kind }) => kind))
+  const isUnmeasured = (entry: BaselineEntry) =>
+    !triaged || unmeasuredKinds.has(entry.kind)
   const open = entries.filter((entry) => !entry.punted)
-  if (!triaged)
-    return { open, stillBroken: [], unmeasured: open, anyBroken: true }
-  const kinds = new Set(triaged.findings.map(({ finding }) => finding.kind))
-  const unmeasuredKinds = new Set(triaged.unmeasured.map(({ kind }) => kind))
   return {
-    open,
     stillBroken: open.filter((entry) => kinds.has(entry.kind)),
-    unmeasured: open.filter((entry) => unmeasuredKinds.has(entry.kind)),
-    anyBroken: entries.some((entry) => kinds.has(entry.kind))
+    unmeasured: open.filter(isUnmeasured),
+    puntedUnmet: entries.some(
+      (entry) => entry.punted && (kinds.has(entry.kind) || isUnmeasured(entry))
+    )
   }
 }
 
-function knownBrokenOutcome(
-  entries: BaselineEntry[],
-  {
-    open,
-    stillBroken,
-    unmeasured,
-    anyBroken
-  }: ReturnType<typeof knownBrokenState>
-): Outcome {
+function knownBrokenOutcome({
+  stillBroken,
+  unmeasured,
+  puntedUnmet
+}: ReturnType<typeof knownBrokenState>): Outcome {
   if (stillBroken.length) return 'FAIL'
   if (unmeasured.length) return 'NO RESULT'
-  return open.length < entries.length && anyBroken ? 'SKIP' : 'PASS'
+  return puntedUnmet ? 'SKIP' : 'PASS'
 }
 
 function knownBrokenItem(
@@ -159,7 +156,7 @@ function knownBrokenItem(
   const [{ pack, type }] = entries
   const state = knownBrokenState(entries, triaged)
   const { stillBroken } = state
-  const outcome = knownBrokenOutcome(entries, state)
+  const outcome = knownBrokenOutcome(state)
   const summaries = [...new Set(entries.map((entry) => entry.summary))]
   const reasons = [
     ...new Set(entries.flatMap((entry) => (entry.punted ? [entry.punted] : [])))
@@ -227,14 +224,12 @@ function surveyItems(
       item: knownBrokenItem(entries, surveyed.get(key)),
       users: surveyed.get(key)?.node.cloudUsers ?? 0
     })),
-    ...triaged
-      .filter((node) => !known.has(nodeKey(node.pack, node.node.type)))
-      .flatMap((node) =>
-        untriagedItem(node).map((item) => ({
-          item,
-          users: node.node.cloudUsers ?? 0
-        }))
-      )
+    ...triaged.flatMap((node) =>
+      untriagedItem(node).map((item) => ({
+        item,
+        users: node.node.cloudUsers ?? 0
+      }))
+    )
   ]
 }
 
