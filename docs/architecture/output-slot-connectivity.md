@@ -99,13 +99,14 @@ a mirror read plus a `slotFloatingLinks` scan), widget value propagation
 - output: `linkStore.isOutputSlotConnected(graphScopeOf(graph), nodeId, index)`
   (Decision 3)
 
-`InputSlot` and `OutputSlot` already forward `connected` to the
-`lg-slot--connected` class. `SlotConnectionDot` needs no prop of its own:
-the wrapper class is an ancestor styling hook
-(`.lg-slot--connected .slot-dot`), so the visual is one CSS rule away once
-the design-standards check (open question 3) picks it. Threading a
-`connected` prop into the dot before that would be plumbing with no
-consumer. `compatible` stays driven by the existing drag state
+`InputSlot` and `OutputSlot` forward `connected` to the
+`lg-slot--connected` class and to `SlotConnectionDot`. The class is the
+ancestor styling hook the classic theme uses for the fallback color
+(`.lg-slot--connected [data-part='slot-dot']`). The dot's `connected` prop
+picks the slot's own `color_on` or `color_off`, which a CSS rule cannot
+read, as `SlotBase.renderingColor` does on the canvas. `SubgraphIoPanel`
+passes the same state for boundary ports, keyed by the IO node id.
+`compatible` stays driven by the existing drag state
 (`useSlotLinkDragUIState`), which this phase leaves alone.
 
 ## Decision 6: Delete the mirrors (implemented; extended to `input.link`)
