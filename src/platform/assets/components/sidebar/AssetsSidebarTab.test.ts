@@ -435,6 +435,36 @@ describe('AssetsSidebarTab list view stacks', () => {
     expect(screen.getByText('multi-output.png')).toBeVisible()
   })
 
+  it('reloads the list and drops the child after deleting it from the details modal', async () => {
+    for (const key of ['assets', 'asset_management'])
+      localStorage.setItem(`ff:${key}`, 'true')
+    onTestFinished(() => {
+      localStorage.removeItem('Comfy.Assets.Sidebar.ViewMode')
+      for (const key of ['assets', 'asset_management'])
+        localStorage.removeItem(`ff:${key}`)
+    })
+    const { outputAssets } = useAssetsStore()
+    const invalidate = vi.spyOn(outputAssets, 'invalidate')
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([stackChild])
+    vi.mocked(useMediaAssetActions().deleteAssetsWithOutcome).mockResolvedValue(
+      'success'
+    )
+    renderTab({ realList: true })
+    await userEvent.click(screen.getByRole('button', { name: 'List view' }))
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'mediaAsset.actions.seeMoreOutputs'
+      })
+    )
+    await userEvent.dblClick(await screen.findByText('multi-output-child.png'))
+    invalidate.mockClear()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith())
+    expect(screen.queryByText('multi-output-child.png')).not.toBeInTheDocument()
+  })
+
   it.for(['warning', 'error'] as const)(
     'keeps the child in its stack when the delete ends as %s',
     async (outcome) => {

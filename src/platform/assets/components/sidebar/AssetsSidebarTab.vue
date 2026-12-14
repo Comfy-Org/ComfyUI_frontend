@@ -610,7 +610,7 @@ async function deleteFromDetails(asset: AssetItem) {
   if (deletingFromDetails.has(asset.id)) return
   deletingFromDetails.add(asset.id)
   try {
-    const outcome = await deleteAndForgetAssets(asset)
+    const outcome = await deleteAssetsWithOutcome(asset)
     if (outcome === 'warning') await refreshAssets()
     if (outcome !== 'success') return
     assetDetails.leave(asset)
@@ -622,6 +622,7 @@ async function deleteFromDetails(asset: AssetItem) {
       return
     }
     const stillListed = detailsAssets.value.some((item) => item.id === asset.id)
+    removeListViewStackChildren([asset])
     if (stillListed) await refreshAssets()
   } finally {
     deletingFromDetails.delete(asset.id)
