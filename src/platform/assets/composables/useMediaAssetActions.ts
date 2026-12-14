@@ -46,13 +46,18 @@ import { useAssetZipExport } from './useAssetZipExport'
 
 const EXCLUDED_TAGS = new Set(['models', 'input', 'output'])
 const MAX_CONCURRENT_DELETES = 4
+const MAX_CONCURRENT_DETAIL_READS = 4
 const deleteSlots = new Semaphore(MAX_CONCURRENT_DELETES)
-async function withDeleteSlot<T>(request: () => Promise<T>): Promise<T> {
-  await deleteSlots.acquire()
+const detailSlots = new Semaphore(MAX_CONCURRENT_DETAIL_READS)
+async function withSlot<T>(
+  slots: Semaphore,
+  request: () => Promise<T>
+): Promise<T> {
+  await slots.acquire()
   try {
     return await request()
   } finally {
-    deleteSlots.release()
+    slots.release()
   }
 }
 
@@ -361,7 +366,9 @@ export function useMediaAssetActions() {
         const jobAssets = await api.getJobAssets(metadata.jobId)
         if (!jobAssets.complete) return null
         const records = await Promise.all(
-          jobAssets.assets.map(({ id }) => assetService.getAssetDetails(id))
+          jobAssets.assets.map(({ id }) =>
+            withSlot(detailSlots, () => assetService.getAssetDetails(id))
+          )
         )
         operations.push({
           kind: 'job',
@@ -378,7 +385,7 @@ export function useMediaAssetActions() {
     const invalidatedModelTags = new Set<string>()
     let deletedAssetCount = 0
     async function deleteAsset(operation: AssetDeletion) {
-      await withDeleteSlot(() => assetService.deleteAsset(operation.id))
+      await withSlot(deleteSlots, () => assetService.deleteAsset(operation.id))
       deletedAssetCount++
       for (const variant of operation.variants) deletedVariants.add(variant)
       for (const tag of operation.tags ?? []) {
@@ -389,7 +396,7 @@ export function useMediaAssetActions() {
     }
     let deletedJobCount = 0
     async function deleteJob(operation: JobDeletion) {
-      const deleted = await withDeleteSlot(() =>
+      const deleted = await withSlot(deleteSlots, () =>
         api.deleteItem('history', operation.id)
       )
       if (deleted) deletedJobCount++
