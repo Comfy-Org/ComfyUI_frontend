@@ -13,6 +13,10 @@ import {
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { reorderSubgraphInputs } from '@/lib/litegraph/src/subgraph/subgraphUtils'
+import {
+  connectGetter,
+  getOutputLabels
+} from '@/core/graph/namedOutputs/namedOutputs'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
 import { useDialogService } from '@/services/dialogService'
@@ -239,6 +243,30 @@ describe('subgraph input node ports', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Remove Slot' }))
 
     expect(host.inputs.map(({ name }) => name)).toEqual(['first'])
+  })
+
+  it('removes a name a port holds, with its getters, from its menu, as on a node output', async () => {
+    const { graph } = await renderInputNode('inputNode', ['first'])
+    const reader = new LGraphNode('Reader')
+    reader.addInput('text', 'STRING')
+    graph.add(reader)
+    const input = { node: graph.inputNode, slot: 0 }
+    connectGetter(graph, input, { node: reader, slot: 0 }, 'prompt')
+    const user = userEvent.setup({
+      advanceTimers: vi.advanceTimersByTime,
+      pointerEventsCheck: 0
+    })
+
+    await user.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByText('first')
+    })
+    await user.click(screen.getByRole('menuitem', { name: 'Remove Name' }))
+
+    expect([graph.inputs[0].linkIds, getOutputLabels(graph, input)]).toEqual([
+      [],
+      []
+    ])
   })
 
   it('hides the links of the port whose widget is right-clicked', async () => {

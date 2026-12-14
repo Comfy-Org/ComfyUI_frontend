@@ -12,6 +12,7 @@ import Menu from '@comfyorg/design-system/menu/Menu'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
+import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
 import { resolveInputValueSources } from '@/core/graph/subgraph/resolveInputValueSource'
 import type {
   EditableInputValueSource,
@@ -34,6 +35,8 @@ import {
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
+import { optionsToMenuItems } from '@/renderer/extensions/graphContextMenu/menuOption'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import NodeResizeHandle from '@/renderer/extensions/vueNodes/components/NodeResizeHandle.vue'
 import SlotConnectionDot from '@/renderer/extensions/vueNodes/components/SlotConnectionDot.vue'
@@ -263,8 +266,22 @@ function isEditable(port: Port) {
   return port !== ioNode.emptySlot && !canvasStore.isReadOnly
 }
 
-function portMenu(port: Port): MenuItem[] {
-  if (!isEditable(port)) return []
+const { goToSocketLinkDestination } = useLinkDestinationNavigation()
+
+function inputPortLinkItems(port: Port): MenuItem[] {
+  const { canvas } = canvasStore
+  const node = ioNode.subgraph.inputNode
+  const slot = node.slots.findIndex((input) => input === port)
+  if (!canvas || slot === -1) return []
+  const target = { node, slot, direction: 'output' as const }
+  return optionsToMenuItems(
+    getSlotLinkOptions(canvas, ioNode.subgraph, target, {
+      goTo: goToSocketLinkDestination
+    })
+  )
+}
+
+function outputPortLinkItems(port: Port): MenuItem[] {
   return [
     {
       label: t('contextMenu.Disconnect Links'),
@@ -275,7 +292,17 @@ function portMenu(port: Port): MenuItem[] {
       label: () => linksToHide(port)?.label ?? '',
       visible: () => !!linksToHide(port),
       command: () => hidePortLinks(port)
-    },
+    }
+  ]
+}
+
+function portMenu(port: Port): MenuItem[] {
+  if (!isEditable(port)) return []
+  return [
+    ...(isInputNode.value
+      ? inputPortLinkItems(port)
+      : outputPortLinkItems(port)),
+    { separator: true },
     { label: t('contextMenu.Rename Slot'), command: () => renamePort(port) },
     { separator: true },
     {

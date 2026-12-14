@@ -25,7 +25,14 @@ import { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
 import type { LinkSegment } from '@comfyorg/graph-model/interfaces'
 import { nodeLinkIds, slotLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
-import { getLinkEnd, linkEndTop, renderedSocketPosition } from './linkGeometry'
+import { sourceNodeById } from '@/lib/litegraph/src/subgraph/sourceNode'
+import type { SlotMenuTarget } from './slotMenuSource'
+import {
+  getLinkEnd,
+  linkEndTop,
+  renderedSocketPosition,
+  sourceSocketPosition
+} from './linkGeometry'
 import type { LinkEnd } from './linkGeometry'
 import { hideLinks, mutateLink, showLinks } from './linkVisibility'
 import type { LinkMutationHost } from './linkVisibility'
@@ -198,14 +205,22 @@ function selectSocket(
   })
 }
 
-/** The slot the selection was made from, while its node is still in the graph. */
-export function getSelectedSocket(
-  graph: LGraph
-): { node: LGraphNode; slot: number; direction: SlotDirection } | undefined {
-  const socket = useLinkSelectionStore().selection?.socket
-  if (!socket) return undefined
+function resolveSocket(
+  graph: LGraph,
+  socket: SocketRef
+): SlotMenuTarget | undefined {
+  if (socket.direction === 'output') {
+    const node = sourceNodeById(graph, socket.nodeId)
+    return node && { ...socket, direction: socket.direction, node }
+  }
   const node = graph.getNodeById(socket.nodeId)
-  return node ? { ...socket, node } : undefined
+  return node ? { ...socket, direction: socket.direction, node } : undefined
+}
+
+/** The slot the selection was made from, while its node is still in the graph. */
+export function getSelectedSocket(graph: LGraph): SlotMenuTarget | undefined {
+  const socket = useLinkSelectionStore().selection?.socket
+  return socket && resolveSocket(graph, socket)
 }
 
 function selectedArrivalDirection(): SlotDirection | undefined {
@@ -261,9 +276,12 @@ export function getLinkDestinations(
 
 /** Selects a socket's links as clicking the socket does. */
 export function selectSocketLinks(graph: LGraph, socket: SocketRef): void {
-  const node = graph.getNodeById(socket.nodeId)
-  if (!node) return
-  const [x, y] = renderedSocketPosition(node, socket.slot, socket.direction)
+  const resolved = resolveSocket(graph, socket)
+  if (!resolved) return
+  const [x, y] =
+    resolved.direction === 'output'
+      ? sourceSocketPosition(resolved.node, resolved.slot)
+      : renderedSocketPosition(resolved.node, resolved.slot, 'input')
   selectSocket(graph, socket, { x, y })
 }
 

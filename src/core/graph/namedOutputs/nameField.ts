@@ -13,6 +13,7 @@ import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
 import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
 import type { NameFieldTarget } from '@/core/graph/namedOutputs/nameFieldStore'
+import { sourceNodeById } from '@/lib/litegraph/src/subgraph/sourceNode'
 
 import {
   defaultOutputLabel,
@@ -20,7 +21,7 @@ import {
   renameNamedLinks,
   setOutputName
 } from './namedOutputs'
-import type { SlotRef } from './namedOutputs'
+import type { SourceRef } from './namedOutputs'
 
 /** A canvas that can open the name field: it clears its node selection so the toolbox anchors at the socket. */
 export interface NameFieldHost extends LinkMutationHost {
@@ -59,7 +60,7 @@ export function closeNameField(host: LinkMutationHost): void {
 export function openOutputNameField(
   host: NameFieldHost,
   graph: LGraph,
-  { node, slot }: SlotRef
+  { node, slot }: SourceRef
 ): void {
   const output = { nodeId: node.id, slot }
   openAtOutput(host, graph, output, { kind: 'output', ...output })
@@ -91,7 +92,7 @@ export function nameFieldValue(graph: LGraph, target: NameFieldTarget): string {
         target.linkIds[0]
       )?.label ?? ''
     )
-  const node = graph.getNodeById(target.nodeId)
+  const node = sourceNodeById(graph, target.nodeId)
   if (!node) return ''
   const output = { node, slot: target.slot }
   return getOutputLabels(graph, output).length
@@ -112,6 +113,6 @@ export function submitNameField(
       collapseRenamedLinkBadgeStack(host, target.stackKey, value.trim())
     return
   }
-  const node = graph.getNodeById(target.nodeId)
+  const node = sourceNodeById(graph, target.nodeId)
   if (node) setOutputName(host, graph, { node, slot: target.slot }, value)
 }

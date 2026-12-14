@@ -3,15 +3,13 @@ import type {
   LGraphCanvas,
   LGraphNode
 } from '@comfyorg/graph-model/entityRegistry'
-import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
+import type { SourceNode } from '@/lib/litegraph/src/subgraph/sourceNode'
 
-/** The slot a slot menu opened on. */
-export interface SlotMenuTarget {
-  node: LGraphNode
-  slot: number
-  direction: SlotDirection
-}
+/** The slot a slot menu opened on: an output of a node or a subgraph input, or an input of a node. */
+export type SlotMenuTarget =
+  | { node: SourceNode; slot: number; direction: 'output' }
+  | { node: LGraphNode; slot: number; direction: 'input' }
 
 type SlotMenuSource = (
   graph: LGraph,

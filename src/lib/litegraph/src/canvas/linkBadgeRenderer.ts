@@ -6,18 +6,18 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import {
   getUnshownOutputNames,
-  isSubgraphInputNode,
   isUnboundGetter
 } from '@/core/graph/namedOutputs/namedOutputs'
+import {
+  isSubgraphInputNode,
+  sourceSlots
+} from '@/lib/litegraph/src/subgraph/sourceNode'
 import {
   layoutHiddenLinkBadges,
   queryLinkBadgeAtPoint,
   queryLinkBadgeHitAtPoint
 } from './linkBadges'
-import {
-  getLinkEndpointPositions,
-  renderedSocketPosition
-} from './linkGeometry'
+import { getLinkEndpointPositions, sourceSocketPosition } from './linkGeometry'
 import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
 
 export function queryHiddenLinkBadgeAtPoint(
@@ -107,20 +107,16 @@ export function layoutGraphLinkBadges(
   }
   const nameTags = getUnshownOutputNames(graph).flatMap(
     ({ node, slot, label }) => {
-      const socket = isSubgraphInputNode(node)
-        ? { position: node.slots[slot].pos, type: node.slots[slot].type }
-        : !node.flags.collapsed && {
-            position: renderedSocketPosition(node, slot, 'output'),
-            type: node.outputs[slot].type
-          }
-      if (!socket) return []
+      if (!isSubgraphInputNode(node) && node.flags.collapsed) return []
       return [
         {
           nodeId: node.id,
           slot,
           label,
-          socket: socket.position,
-          color: linkTypeColors[slotTypeKey(socket.type)] || defaultLinkColor
+          socket: sourceSocketPosition(node, slot),
+          color:
+            linkTypeColors[slotTypeKey(sourceSlots(node)[slot].type)] ||
+            defaultLinkColor
         }
       ]
     }
