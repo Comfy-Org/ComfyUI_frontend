@@ -62,16 +62,19 @@ describe('widgetEntity', () => {
   it('shows no linked value from a node that computes its output from its widget', () => {
     const graph = new LGraph()
     vi.mocked(app).rootGraph = graph
-    const source = new LGraphNode('StringLength')
-    source.type = 'StringLength'
-    source.addOutput('length', 'INT')
-    source.addWidget('text', 'string', 'hello world', () => {})
+    const source = new LGraphNode('SamplingPercentToSigma')
+    source.type = 'SamplingPercentToSigma'
+    source.addOutput('sigma_value', 'FLOAT')
+    source.addWidget('number', 'sampling_percent', 0.3, () => {})
     graph.add(source)
-    const target = nodeWithNumberWidget(graph, 'Target')
+    const target = new LGraphNode('Target')
+    target.addInput('sigma', 'FLOAT', { widget: { name: 'sigma' } })
+    target.addWidget('number', 'sigma', 1, () => {})
+    graph.add(target)
     source.connect(0, target, 0)
 
     expect(
-      widgetLinkedValue(widgetId(graph.id, target.id, 'steps'))
+      widgetLinkedValue(widgetId(graph.id, target.id, 'sigma'))
     ).toBeUndefined()
   })
 
