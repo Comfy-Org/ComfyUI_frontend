@@ -146,6 +146,7 @@ useInfiniteScroll(
 
 let isMeasured = false
 let pendingReveal = revealIndex >= 0
+let revealTargetChanges = 0
 
 function updateItemSize(): void {
   const gridEl = grid.value
@@ -196,6 +197,7 @@ watch(
     return item ? (item.key ?? item.id) : undefined
   },
   (target) => {
+    revealTargetChanges++
     pendingReveal = target !== undefined
     updateItemSize()
   },
@@ -243,6 +245,7 @@ function trackGeometry(
 watch([cols, () => maxItemWidth], async ([nextCols], [prevCols]) => {
   const el = container.value
   if (!el || !isValidGrid.value || pendingReveal) return
+  const targetChangesBefore = revealTargetChanges
   const anchor = anchorAt(focusPoint(el), {
     scrollTop: el.scrollTop,
     rowTop: rowTop.value,
@@ -253,6 +256,7 @@ watch([cols, () => maxItemWidth], async ([nextCols], [prevCols]) => {
   await nextTick()
   updateItemSize()
   await nextTick()
+  if (revealTargetChanges !== targetChangesBefore) return
   el.scrollTop = scrollTopFor(anchor, nextCols, {
     rowTop: rowTop.value,
     rowPitch: rowPitch.value
