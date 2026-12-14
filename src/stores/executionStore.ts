@@ -659,25 +659,28 @@ export const useExecutionStore = defineStore('execution', () => {
   }
 
   async function adoptOwnersAtLoad() {
-    const load = loadWorkflowInBackground
-    if (load)
-      await Promise.allSettled(
-        workflowStore.openWorkflows
-          .filter((workflow) => !workflow.isLoaded)
-          .map((workflow) => load(workflow))
-      )
-    for (const jobId of jobIdsAtLoad ?? []) {
+    const unowned = [...(jobIdsAtLoad ?? [])].filter(
+      (jobId) => !jobIdToWorkflow.has(jobId)
+    )
+    if (!unowned.length) return
+    const tabs = await Promise.all(
+      workflowStore.openWorkflows.map(async (workflow) => ({
+        workflow,
+        graphId: routableWorkflowId(
+          workflow.changeTracker
+            ? (workflow.activeState?.id ?? workflow.initialState?.id)
+            : await workflow.readGraphId().catch(() => undefined)
+        )
+      }))
+    )
+    for (const jobId of unowned) {
       if (jobIdToWorkflow.has(jobId)) continue
       const graphId =
         jobIdToStampedWorkflowId.get(jobId) ??
         jobIdToWorkflowId.value.get(jobId)
-      const matches = workflowStore.openWorkflows.filter(
-        (workflow) =>
-          routableWorkflowId(
-            workflow.activeState?.id ?? workflow.initialState?.id
-          ) === graphId
-      )
-      if (graphId && matches.length === 1) registerJobOwner(jobId, matches[0])
+      if (!graphId) continue
+      const matches = tabs.filter((tab) => tab.graphId === graphId)
+      if (matches.length === 1) registerJobOwner(jobId, matches[0].workflow)
     }
   }
 

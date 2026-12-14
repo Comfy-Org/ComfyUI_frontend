@@ -280,6 +280,18 @@ function readUsableDraft(
   }
 }
 
+function readJsonId(content: string | null): string | undefined {
+  if (!content) return
+  try {
+    const parsed: unknown = JSON.parse(content)
+    if (typeof parsed !== 'object' || parsed === null) return
+    const id: unknown = (parsed as { id?: unknown }).id
+    return typeof id === 'string' ? id : undefined
+  } catch {
+    return
+  }
+}
+
 function withTabId(
   draft: ComfyWorkflowJSON,
   tab: ComfyWorkflowJSON
@@ -576,6 +588,20 @@ export class ComfyWorkflow extends UserFile {
     })
     pendingLoads.set(key, shared)
     return shared
+  }
+
+  async readGraphId(): Promise<string | undefined> {
+    if (this.changeTracker) return this.changeTracker.activeState.id
+    const runtime = workflowRuntime()
+    const draft = runtime.isDraftPersistenceEnabled()
+      ? runtime.getDraft(runtime.getDraftKey(this))
+      : null
+    if (draft && draft.updatedAt >= this.lastModified) {
+      const draftId = readJsonId(draft.data)
+      if (isValidUuid(draftId)) return draftId
+    }
+    await loadStoredWorkflowContent(this, runtime, false, () => super.load())
+    return readJsonId(this.originalContent)
   }
 
   /** Take ownership of `graph`, disposing any previously owned instance. */
