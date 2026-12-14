@@ -354,6 +354,7 @@ test.describe(
       await node.resizeFromCorner('SE', 0, 50)
       await expect.poll(() => heightOf(text)).toBeCloseTo(initialText + 90, 0)
       await expect.poll(getDeadSpace).toBeCloseTo(initialDeadSpace, 0)
+      await comfyPage.canvasOps.pan({ x: 200, y: 0 }, { x: 900, y: 300 })
 
       for (const { corner, position } of [
         { corner: 'SE' },
