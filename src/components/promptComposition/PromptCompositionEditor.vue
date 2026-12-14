@@ -357,6 +357,7 @@ function onHistoryKey(event: KeyboardEvent) {
     <PromptReferences
       :tokens
       :variables="draft.variables"
+      :wired-inputs
       :format-label="format?.label"
       :read-only="readOnly"
       @activate="variableEditor?.focusVariable($event)"

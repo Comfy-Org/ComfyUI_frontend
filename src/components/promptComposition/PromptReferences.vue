@@ -7,7 +7,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import Tag from '@comfyorg/design-system/chip/Tag'
 import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
 
-import type { PromptVariableSample } from './promptComposition'
+import type { PromptVariableSample, WiredInput } from './promptComposition'
 import {
   promptTokenColors,
   promptTokenIssueColor,
@@ -18,11 +18,13 @@ import type { PromptToken, PromptTokenKind } from './promptReferenceFormats'
 const {
   tokens,
   variables,
+  wiredInputs = [],
   formatLabel,
   readOnly = false
 } = defineProps<{
   tokens: readonly PromptToken[]
   variables: PromptVariableSample[]
+  wiredInputs?: readonly WiredInput[]
   formatLabel?: string
   readOnly?: boolean
 }>()
@@ -52,11 +54,11 @@ function create(reference: { variableId?: string }) {
 }
 
 function toReference(token: PromptToken) {
+  const variable = variables.find(({ id }) => id === token.variableId)
+  const wired = wiredInputs.find(({ id }) => id === token.variableId)
   return {
     ...token,
-    label:
-      variables.find((variable) => variable.id === token.variableId)?.label ??
-      token.text,
+    label: variable?.label ?? wired?.label ?? token.text,
     issue: token.issue && promptTokenNote(token, formatLabel),
     marker: token.issue
       ? 'icon-[lucide--circle-alert] size-3.5'
@@ -64,7 +66,7 @@ function toReference(token: PromptToken) {
     markerStyle: token.issue
       ? { color: promptTokenIssueColor(token) }
       : { backgroundColor: promptTokenColors[token.kind] },
-    activatable: !!token.variableId && !token.issue,
+    activatable: !!variable && !token.issue,
     creatable: token.issue === 'missingVariable'
   }
 }

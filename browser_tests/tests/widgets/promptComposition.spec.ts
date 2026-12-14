@@ -304,7 +304,7 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(
         node
           .getByLabel('References in this prompt')
-          .getByText('[[text_0]]', { exact: true })
+          .getByText('Character', { exact: true })
       ).toBeVisible()
       await expect(
         node.locator('[data-token-issue="missingVariable"]')
