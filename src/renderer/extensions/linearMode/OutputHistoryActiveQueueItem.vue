@@ -6,7 +6,8 @@ import Loader from '@/components/loader/Loader.vue'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import Button from '@comfyorg/design-system/button/Button'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useQueueStore } from '@/stores/queueStore'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 
 const { queueCount } = defineProps<{
   queueCount: number
@@ -15,6 +16,7 @@ const { queueCount } = defineProps<{
 const { t } = useI18n()
 const commandStore = useCommandStore()
 const queueStore = useQueueStore()
+const { canCancelQueue } = useProjectPermissions()
 
 function clearQueue(close: () => void) {
   void commandStore.execute('Comfy.ClearPendingTasks')
@@ -26,7 +28,7 @@ function clearQueue(close: () => void) {
     class="relative shrink-0 border-2 border-transparent p-1"
     data-testid="linear-job"
   >
-    <PopoverRoot v-slot="{ close }">
+    <PopoverRoot v-if="canCancelQueue()" v-slot="{ close }">
       <PopoverTrigger as-child>
         <Button
           :tooltip="t('linearMode.queue.clickToClear')"
@@ -62,6 +64,16 @@ function clearQueue(close: () => void) {
         </Button>
       </PopoverContent>
     </PopoverRoot>
+    <div
+      v-else
+      class="flex size-10 items-center justify-center rounded-sm bg-secondary"
+    >
+      <Loader
+        :variant="queueStore.runningTasks.length ? 'loader-circle' : 'loader'"
+        size="sm"
+        class="text-muted-foreground"
+      />
+    </div>
     <div
       v-if="queueCount > 1"
       aria-hidden="true"

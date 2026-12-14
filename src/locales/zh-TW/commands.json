@@ -245,6 +245,9 @@
   "Comfy_NewBlankWorkflow": {
     "label": "新增空白工作流程"
   },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "將焦點移至開始畫面搜尋欄"
+  },
   "Comfy_Onboarding_Replay": {
     "label": "重新播放新手導覽"
   },

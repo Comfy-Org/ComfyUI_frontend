@@ -1,5 +1,10 @@
 import {
   ACCESS_REQUIRED_CATALOG_ID,
+  BUDGET_EXCEEDED_CATALOG_ID,
+  BUDGET_EXCEEDED_API_KEY_CATALOG_ID,
+  BUDGET_EXCEEDED_DEPLOYMENT_CATALOG_ID,
+  BUDGET_EXCEEDED_USER_CATALOG_ID,
+  BUDGET_EXCEEDED_WORKSPACE_CATALOG_ID,
   CONTENT_BLOCKED_CATALOG_ID,
   GENERATION_STALLED_CATALOG_ID,
   IMAGE_NOT_LOADED_CATALOG_ID,
@@ -10,6 +15,7 @@ import {
   MODEL_ACCESS_ERROR_CATALOG_ID,
   MODEL_DOWNLOAD_FAILED_CATALOG_ID,
   OUT_OF_MEMORY_CATALOG_ID,
+  PERSONAL_WALLET_INSUFFICIENT_CREDITS_CATALOG_ID,
   PREPROCESSING_FAILED_CATALOG_ID,
   PREPROCESSING_TIMEOUT_CATALOG_ID,
   RATE_LIMITED_CATALOG_ID,
@@ -28,6 +34,8 @@ import {
 } from './catalogIds'
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 
+import { resolveLocalRuntimeCatalogId } from './localRuntimeErrorRules'
+
 import type { CatalogParams } from './catalogI18n'
 
 // Runtime errors can share generic exception labels, so targeted cataloging
@@ -35,6 +43,10 @@ import type { CatalogParams } from './catalogI18n'
 const INSUFFICIENT_CREDITS_MESSAGES = new Set([
   'Payment Required: Please add credits to your account to use this node.'
 ])
+const PERSONAL_WALLET_SESSION_PREFIX =
+  'Payment Required: This session is set to bill your personal account,'
+const PERSONAL_WALLET_API_KEY_PREFIX =
+  'Payment Required: This API key bills your personal account,'
 const WORKSPACE_INSUFFICIENT_CREDITS_MESSAGES = new Set([
   // Execution-time (pre-GPU) WebSocket failure for a queued team job.
   'Payment Required: Please add credits to your workspace to continue.',
@@ -43,6 +55,25 @@ const WORKSPACE_INSUFFICIENT_CREDITS_MESSAGES = new Set([
   // with the subscription-required rejection, so it can only be told apart by
   // message.
   'Insufficient credits to queue workflows'
+])
+const BUDGET_EXCEEDED_CATALOG_ID_BY_MESSAGE = new Map([
+  [
+    'Payment Required: a workspace budget has been reached.',
+    BUDGET_EXCEEDED_WORKSPACE_CATALOG_ID
+  ],
+  ['A workspace budget has been reached.', BUDGET_EXCEEDED_CATALOG_ID],
+  [
+    'Payment Required: your member budget has been reached.',
+    BUDGET_EXCEEDED_USER_CATALOG_ID
+  ],
+  [
+    "Payment Required: this API key's budget has been reached.",
+    BUDGET_EXCEEDED_API_KEY_CATALOG_ID
+  ],
+  [
+    "Payment Required: this deployment's budget has been reached.",
+    BUDGET_EXCEEDED_DEPLOYMENT_CATALOG_ID
+  ]
 ])
 const SUBSCRIPTION_REQUIRED_MESSAGES = new Set([
   'Workspace has no active subscription. Please subscribe to a plan to continue.',
@@ -181,7 +212,7 @@ function catalogMatchWithMessageFallback(
 
 function isGpuOutOfMemoryError(message: string): boolean {
   return pendingServerFact(
-    'BE-27004',
+    'BE-28180',
     GPU_OOM_SIGNATURES.some((signature) => message.includes(signature))
   )
 }
@@ -191,7 +222,7 @@ function isHostOutOfMemoryError(
   message: string
 ): boolean {
   return pendingServerFact(
-    'BE-27004',
+    'BE-28180',
     info.exceptionType === CLOUD_HOST_OOM_EXCEPTION_TYPE ||
       message === CLOUD_HOST_OOM_CONTAINER_MESSAGE ||
       message.includes(CLOUD_HOST_OOM_SIDECAR_PREFIX)
@@ -233,6 +264,20 @@ function hasEmbeddedApiErrorPayload(message: string): boolean {
   // Embedded validation responses are parsed by a more specific path, so do not
   // catalog them as a generic request failure here.
   return /request returned error status \d{3}:\s*\{/.test(message)
+}
+
+export type PersonalWalletCredential = 'session' | 'api_key'
+
+function isPersonalWalletMessage(message: string, prefix: string): boolean {
+  return pendingServerFact('BE-23739', message.startsWith(prefix))
+}
+
+function personalWalletMatch(
+  credential: PersonalWalletCredential
+): RuntimeCatalogMatch {
+  return catalogMatch(PERSONAL_WALLET_INSUFFICIENT_CREDITS_CATALOG_ID, {
+    params: { credential }
+  })
 }
 
 function isSubscriptionUpgradeMessage(message: string): boolean {
@@ -281,6 +326,16 @@ const RUNTIME_MATCH_RULES: RuntimeMatchRule[] = [
     matches: (_info, message) =>
       WORKSPACE_INSUFFICIENT_CREDITS_MESSAGES.has(message),
     resolve: () => catalogMatch(WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID)
+  },
+  {
+    matches: (_info, message) =>
+      isPersonalWalletMessage(message, PERSONAL_WALLET_SESSION_PREFIX),
+    resolve: () => personalWalletMatch('session')
+  },
+  {
+    matches: (_info, message) =>
+      isPersonalWalletMessage(message, PERSONAL_WALLET_API_KEY_PREFIX),
+    resolve: () => personalWalletMatch('api_key')
   },
   {
     // 'insufficient_credits' is the error.type BE-2866 will emit on the
@@ -439,9 +494,20 @@ export function resolveRuntimeCatalogMatch(
   }
   if (info.exceptionType === 'FREE_TIER_UNAVAILABLE') return undefined
 
+  const budgetExceededCatalogId =
+    BUDGET_EXCEEDED_CATALOG_ID_BY_MESSAGE.get(message)
+  if (budgetExceededCatalogId) return catalogMatch(budgetExceededCatalogId)
+
   for (const rule of RUNTIME_MATCH_RULES) {
     if (rule.matches(info, message)) return rule.resolve(info, message)
   }
+
+  const localCatalogId = resolveLocalRuntimeCatalogId(
+    info.exceptionType,
+    message
+  )
+  if (localCatalogId)
+    return catalogMatchWithMessageFallback(localCatalogId, message)
 
   return undefined
 }

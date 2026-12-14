@@ -1,19 +1,19 @@
+import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { t } from '@/i18n'
+import { takeLeavePromptSkip } from '@/platform/workflow/management/leavePrompt'
+import type { ReloadProjectSelection } from '@/platform/workspace/deploymentSwitchProject'
+import { writeDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchProject'
+import { currentReloadProjectSelection } from '@/platform/workspace/projects/reloadProjectSelection'
+
 const SWITCH_LANDING_KEY = 'Comfy.DeploymentSwitch.Reloading'
 
 function forgetSwitchLanding() {
-  try {
-    sessionStorage.removeItem(SWITCH_LANDING_KEY)
-  } catch {
-    return
-  }
+  safeSessionStorage.removeItem(SWITCH_LANDING_KEY)
 }
 
 function markSwitchLanding() {
-  try {
-    sessionStorage.setItem(SWITCH_LANDING_KEY, '1')
-  } catch {
-    return
-  }
+  safeSessionStorage.setItem(SWITCH_LANDING_KEY, '1')
 }
 
 let stayWatch = new AbortController()
@@ -34,8 +34,21 @@ function onNextInteraction(callback: () => void) {
   }
 }
 
-/** Reloads for a switch; `onStay` runs on the next interaction if it stays. */
-export function reloadForDeploymentSwitch(onStay: () => void): void {
+/** Persists the active non-default project selection before a switch request; returns false and shows a toast on failure. */
+export function prepareDeploymentSwitchReload(
+  project: ReloadProjectSelection | null = currentReloadProjectSelection()
+): boolean {
+  if (writeDeploymentSwitchProject(project) === 'ok') return true
+  forgetSwitchLanding()
+  takeLeavePromptSkip()
+  useToast().error(t('deploymentSwitcher.failedToSwitch'), {
+    duration: 8000
+  })
+  return false
+}
+
+/** Reloads after `prepareDeploymentSwitchReload` already persisted the project selection. */
+export function reloadPreparedDeploymentSwitch(onStay: () => void): void {
   markSwitchLanding()
   onNextInteraction(() => {
     forgetSwitchLanding()
@@ -44,13 +57,20 @@ export function reloadForDeploymentSwitch(onStay: () => void): void {
   window.location.reload()
 }
 
+/** Reloads for a switch; `onStay` runs on the next interaction if it stays. */
+export function reloadForDeploymentSwitch(
+  onStay: () => void,
+  project: ReloadProjectSelection | null = currentReloadProjectSelection()
+): void {
+  if (!prepareDeploymentSwitchReload(project)) {
+    onStay()
+    return
+  }
+  reloadPreparedDeploymentSwitch(onStay)
+}
+
 /** True once, on the first boot after a deployment switch reloaded this tab. */
 export function takeDeploymentSwitchLanding(): boolean {
-  try {
-    const landed = sessionStorage.getItem(SWITCH_LANDING_KEY) !== null
-    sessionStorage.removeItem(SWITCH_LANDING_KEY)
-    return landed
-  } catch {
-    return false
-  }
+  const landed = safeSessionStorage.getItem(SWITCH_LANDING_KEY) !== null
+  return safeSessionStorage.remove(SWITCH_LANDING_KEY).ok && landed
 }

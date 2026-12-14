@@ -5,6 +5,7 @@ import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { MeshModelAdapter } from './MeshModelAdapter'
 import type { ModelLoadContext } from './ModelAdapter'
+import { previewTexturesPlugin } from './previewTextures'
 import { faceSizesFor } from './quadWireframe/faceSizesRegistry'
 
 const stlLoaderStub = {
@@ -17,6 +18,7 @@ const fbxLoaderStub = {
 }
 vi.mock(import('@comfyorg/quad-wireframe-three'), { spy: true })
 const gltfLoaderStub = {
+  register: vi.fn(),
   setPath: vi.fn(),
   parseAsync:
     vi.fn<
@@ -68,6 +70,10 @@ vi.mock(import('three/examples/jsm/loaders/GLTFLoader'), () => ({
     class {
       setPath = gltfLoaderStub.setPath
       parseAsync = gltfLoaderStub.parseAsync
+      register(plugin: unknown) {
+        gltfLoaderStub.register(plugin)
+        return this
+      }
     }
   )
 }))
@@ -507,6 +513,16 @@ describe('MeshModelAdapter', () => {
 
       return { ctx, gltf, scene, result }
     }
+
+    it('caps texture sizes for preview on its GLTF loader', () => {
+      gltfLoaderStub.register.mockClear()
+
+      new MeshModelAdapter()
+
+      expect(gltfLoaderStub.register).toHaveBeenCalledWith(
+        previewTexturesPlugin
+      )
+    })
 
     it('loads a .glb and returns its scene', async () => {
       const { ctx, gltf, scene, result } =

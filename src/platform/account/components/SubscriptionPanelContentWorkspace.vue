@@ -391,7 +391,7 @@
 <script setup lang="ts">
 import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
 
-import { BILLING_ACTION_NAME } from '@/platform/telemetry/billingActionNames'
+import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
 import { useSettingsHeaderCollapse } from '@/platform/settings/composables/useSettingsHeaderCollapse'
 import { cn } from '@comfyorg/tailwind-utils'
 import { createReusableTemplate, useTimestamp } from '@vueuse/core'
@@ -407,13 +407,11 @@ import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import {
   hasEndingNoticeStarted,
-  isWithinEnterpriseEndingNotice,
   isSalesManagedTier
 } from '@/platform/billing/subscription/constants/tierPricing'
 import type { IngestSubscriptionTier } from '@/platform/billing/subscription/constants/tierPricing'
@@ -435,6 +433,7 @@ import {
   formatSubscriptionDate,
   resolveSubscriptionTierKey
 } from '@/platform/billing/components/subscriptionPanelWorkspace.logic'
+import { productLink } from '@/platform/links/productLink'
 
 const { handlePanelScroll } = useSettingsHeaderCollapse()
 
@@ -578,7 +577,10 @@ function handleUpgrade() {
 }
 
 function handleViewMoreDetails() {
-  window.open('https://comfy.org/cloud/pricing/', '_blank')
+  window.open(
+    productLink('https://comfy.org/cloud/pricing/', 'subscription_panel'),
+    '_blank'
+  )
 }
 
 async function handleRetry() {
@@ -607,37 +609,20 @@ const isNonCatalogPlan = computed(() =>
   isSalesManagedTier(subscription.value?.tier)
 )
 
-const isEnterprisePlan = computed(() =>
-  pendingServerFact('BE-25244', subscription.value?.tier === 'ENTERPRISE')
-)
-
 const isEndedEnterprise = computed(
-  () =>
-    (flags.billingNewUxEnabled
-      ? planKind.value === 'sales_managed'
-      : isEnterprisePlan.value) && isSubscriptionEnded.value
+  () => planKind.value === 'sales_managed' && isSubscriptionEnded.value
 )
 
-const hasScheduledEnterpriseEnd = computed(() => {
-  if (flags.billingNewUxEnabled) return endingNoticeStartsAt.value !== null
-  const endDate = subscription.value?.endDate
-  return pendingServerFact(
-    'BE-25244',
-    isEnterprisePlan.value && !!endDate && !Number.isNaN(Date.parse(endDate))
-  )
-})
+const hasScheduledEnterpriseEnd = computed(
+  () => endingNoticeStartsAt.value !== null
+)
 
 const now = useTimestamp({ interval: 60_000 })
 
 const isQuietEnterpriseEnding = computed(
   () =>
     hasScheduledEnterpriseEnd.value &&
-    !(flags.billingNewUxEnabled
-      ? hasEndingNoticeStarted(endingNoticeStartsAt.value, now.value)
-      : pendingServerFact(
-          'BE-25244',
-          isWithinEnterpriseEndingNotice(subscription.value?.endDate, now.value)
-        ))
+    !hasEndingNoticeStarted(endingNoticeStartsAt.value, now.value)
 )
 
 const currentBillingBanner = useBillingBanner()

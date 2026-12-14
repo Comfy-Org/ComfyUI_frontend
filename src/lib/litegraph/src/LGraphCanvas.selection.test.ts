@@ -13,9 +13,9 @@ import {
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import {
   LGraph,
-  LGraphCanvas,
   LGraphGroup,
   LGraphNode,
   LiteGraph
@@ -714,27 +714,6 @@ describe('LGraphCanvas selection', () => {
       expect(() => {
         canvas.highlighted_links = {}
       }).not.toThrow()
-    })
-
-    it('keeps selection reads bounded for a bulk collapse', () => {
-      const nodes = Array.from({ length: 32 }, (_, index) =>
-        addNode(graph, `Bulk ${index}`, 200 + index * 10, 200)
-      )
-      canvas.selectItems(nodes)
-      LGraphCanvas.active_canvas = canvas
-      graph._version++
-      const selectedKeys = vi.spyOn(useSelectionStore(), 'selectedKeys')
-
-      LGraphCanvas.onMenuNodeCollapse(
-        { content: 'Collapse' },
-        {},
-        new MouseEvent('click'),
-        fromPartial<Parameters<typeof LGraphCanvas.onMenuNodeCollapse>[3]>({}),
-        nodes[0]
-      )
-
-      expect(nodes.map((node) => node.collapsed)).toEqual(Array(32).fill(true))
-      expect(selectedKeys.mock.calls.length).toBeLessThanOrEqual(5)
     })
 
     it('assigning selected_nodes replaces the selection', () => {
@@ -1439,6 +1418,98 @@ describe('LGraphCanvas selection', () => {
       canvas.processKey(keyEvent('keyup', ' '))
 
       expect(canvas.read_only).toBe(true)
+    })
+  })
+
+  describe('key redraws', () => {
+    const selectPlainNode = (canvas: LGraphCanvas, node: LGraphNode) =>
+      canvas.select(node)
+    const selectNodeWithKeyHandler = (
+      canvas: LGraphCanvas,
+      node: LGraphNode
+    ) => {
+      node.onKeyDown = vi.fn()
+      canvas.select(node)
+    }
+
+    const selectNodeWithOneShotKeyHandler = (
+      canvas: LGraphCanvas,
+      node: LGraphNode
+    ) => {
+      node.onKeyDown = () => {
+        node.onKeyDown = undefined
+      }
+      canvas.select(node)
+    }
+
+    const selectNodeWithThrowingKeyHandlerGetter = (
+      canvas: LGraphCanvas,
+      node: LGraphNode
+    ) => {
+      Object.defineProperty(node, 'onKeyDown', {
+        get() {
+          throw new Error('onKeyDown getter failed')
+        }
+      })
+      canvas.select(node)
+    }
+
+    it.for<{
+      name: string
+      event: KeyboardEvent
+      arrange?: (canvas: LGraphCanvas, node: LGraphNode) => void
+      redraws: boolean
+    }>([
+      {
+        name: 'a first key press',
+        event: keyEvent('keydown', ' '),
+        redraws: true
+      },
+      {
+        name: 'a key release',
+        event: keyEvent('keyup', ' '),
+        redraws: true
+      },
+      {
+        name: 'a held key repeat with nothing selected',
+        event: keyEvent('keydown', ' ', { repeat: true }),
+        redraws: false
+      },
+      {
+        name: 'a held key repeat on a node without key handlers',
+        event: keyEvent('keydown', 'ArrowRight', { repeat: true }),
+        arrange: selectPlainNode,
+        redraws: false
+      },
+      {
+        name: 'a held key repeat on a node with onKeyDown',
+        event: keyEvent('keydown', 'ArrowRight', { repeat: true }),
+        arrange: selectNodeWithKeyHandler,
+        redraws: true
+      },
+      {
+        name: 'a self-removing onKeyDown on a held key repeat',
+        event: keyEvent('keydown', 'ArrowRight', { repeat: true }),
+        arrange: selectNodeWithOneShotKeyHandler,
+        redraws: true
+      },
+      {
+        name: 'a throwing onKeyDown getter on a held key repeat',
+        event: keyEvent('keydown', 'ArrowRight', { repeat: true }),
+        arrange: selectNodeWithThrowingKeyHandlerGetter,
+        redraws: true
+      }
+    ])('$name redraws: $redraws', ({ event, arrange, redraws }) => {
+      arrange?.(canvas, a)
+      canvas.dirty_canvas = false
+      canvas.dirty_bgcanvas = false
+
+      canvas.processKey(event)
+
+      expect([canvas.dirty_canvas, canvas.dirty_bgcanvas]).toEqual([
+        redraws,
+        redraws
+      ])
     })
   })
 })

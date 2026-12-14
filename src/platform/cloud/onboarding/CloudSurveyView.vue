@@ -17,7 +17,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { isNavigationFailure, useRouter } from 'vue-router'
+import {
+  isNavigationFailure,
+  NavigationFailureType,
+  useRouter
+} from 'vue-router'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -32,12 +36,16 @@ import {
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 import DynamicSurveyForm from './survey/DynamicSurveyForm.vue'
 import { defaultOnboardingSurvey } from './survey/defaultSurveySchema'
 
 const router = useRouter()
+const userCheckRoute = () => ({
+  name: 'cloud-user-check',
+  query: router.currentRoute.value.query
+})
 const { t } = useI18n()
 const { flags } = useFeatureFlags()
 const onboardingSurveyEnabled = computed(() => flags.onboardingSurveyEnabled)
@@ -51,7 +59,7 @@ const isSubmitting = ref(false)
 
 onMounted(async () => {
   if (!onboardingSurveyEnabled.value) {
-    await router.replace({ name: 'cloud-user-check' })
+    await router.replace(userCheckRoute())
     return
   }
   try {
@@ -59,7 +67,7 @@ onMounted(async () => {
       useAuthStore().userId
     )
     if (surveyCompleted) {
-      await router.replace({ name: 'cloud-user-check' })
+      await router.replace(userCheckRoute())
       return
     }
     if (!isSurveyReplayRequested(useAuthStore().userId))
@@ -70,8 +78,9 @@ onMounted(async () => {
 })
 
 const onSubmitSurvey = async (payload: Record<string, unknown>) => {
+  if (isSubmitting.value) return
   if (!onboardingSurveyEnabled.value) {
-    await router.replace({ name: 'cloud-user-check' })
+    await router.replace(userCheckRoute())
     return
   }
   isSubmitting.value = true
@@ -103,7 +112,8 @@ const onSubmitSurvey = async (payload: Record<string, unknown>) => {
 
 async function advanceFromSurvey(replaying: boolean, replayOwner: string) {
   try {
-    const failure = await router.push({ name: 'cloud-user-check' })
+    const failure = await router.push(userCheckRoute())
+    if (isNavigationFailure(failure, NavigationFailureType.cancelled)) return
     if (isNavigationFailure(failure)) throw failure
   } catch (error) {
     if (replaying && useAuthStore().userId === replayOwner)

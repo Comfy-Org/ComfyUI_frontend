@@ -13,10 +13,12 @@ import {
 import { computed, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import type { AddCreditsPlanLine } from '@comfyorg/account-core/billing'
 import type { HostedTopupCheckout } from '@comfyorg/ingest-types'
 
 import { useTelemetry } from '@comfyorg/telemetry'
 
+import { usdToCredits } from '@/base/credits/comfyCredits'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { readAutoTopUpActivation } from '@/platform/billing/addCredits/autoTopUpActivation'
@@ -27,7 +29,8 @@ import {
 } from '@/platform/billing/composables/__mocks__/useBillingAutoTopUpCard'
 import {
   autoTopUpEnabledFact,
-  canManageAutoTopUpFact
+  canManageAutoTopUpFact,
+  canOpenPlansFact
 } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
@@ -37,6 +40,7 @@ import {
   setLocalAutoTopUpAtCheckoutEnabled,
   setLocalBillingWebEnabled
 } from '@/platform/billing/localBillingWebEnabled'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
@@ -44,14 +48,16 @@ import {
   clearCheckoutJourney,
   resolveCheckoutJourney
 } from '@/platform/billing/utils/checkoutJourney'
-import { useAuthStore } from '@/stores/authStore'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 import type { BillingTab } from '@/platform/billing/billingTab'
+import type { BalanceInfo } from '@/platform/billing/composables/types'
 import type { watchForTopupBalanceUpdate } from '@/platform/billing/composables/topupBalanceRefresh'
 import type { issueLocalBillingHandoff } from '@/platform/billing/localBillingHandoff'
 
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import AddCreditsDialogContent from './AddCreditsDialogContent.vue'
@@ -71,8 +77,10 @@ const hoisted = vi.hoisted(() => ({
   handoffTabs: [] as (BillingTab | null)[],
   openPlatformBilling: vi.fn<() => Promise<void>>(async () => undefined),
   reopenTopUp: vi.fn<() => Promise<unknown>>(async () => undefined),
+  showSubscription: vi.fn<() => Promise<boolean>>(async () => true),
   cloudTabNavigate: vi.fn<(url: string) => void>(),
   paymentConfigured: true,
+  planLine: undefined as AddCreditsPlanLine | undefined,
   openTopupPurchase:
     vi.fn<
       (
@@ -149,7 +157,7 @@ vi.mock(
   import('@/platform/billing/composables/useTopUpPlanCreditCopy'),
   async () => {
     const { computed } = await import('vue')
-    return { useAddCreditsPlanLine: () => computed(() => undefined) }
+    return { useAddCreditsPlanLine: () => computed(() => hoisted.planLine) }
   }
 )
 vi.mock(import('@/platform/billing/composables/usePendingTopup'), () => ({
@@ -178,7 +186,7 @@ vi.mock(
     provideBillingDialogs: vi.fn(),
     useBillingDialogsAccess: () => ({
       showTopUpCreditsDialog: hoisted.reopenTopUp,
-      showSubscriptionRequiredDialog: vi.fn(),
+      showSubscriptionRequiredDialog: hoisted.showSubscription,
       showDowngradeToPersonalDialog: vi.fn()
     })
   })
@@ -1043,6 +1051,90 @@ describe('AddCreditsDialogContent top-up telemetry', () => {
     expect(trackedJourneyPhases()).toEqual(['entered', 'submitted'])
   })
 
+  it.for<{ shown: AddCreditsPlanLine | undefined; reported: string }>([
+    { shown: 'no_plan', reported: 'no_plan' },
+    { shown: undefined, reported: 'none' }
+  ])(
+    'reports plan line $reported on the top-up started',
+    async ({ shown, reported }) => {
+      hoisted.planLine = shown
+      onTestFinished(() => {
+        hoisted.planLine = undefined
+      })
+      hoisted.createHostedCheckout.mockResolvedValue({
+        url: CHECKOUT_URL,
+        sessionId: 'cs_1'
+      })
+      const { user } = renderDialog({ atCheckout: false })
+
+      await user.click(continueButton())
+
+      await waitFor(() =>
+        expect(useTelemetry()!.trackBillingEvent).toHaveBeenCalledWith(
+          expect.objectContaining({ stage: 'started', plan_line: reported })
+        )
+      )
+    }
+  )
+
+  it('offers no Choose a plan when the server denies opening Plans', async () => {
+    hoisted.planLine = 'ended'
+    onTestFinished(() => {
+      hoisted.planLine = undefined
+    })
+    renderDialog({ atCheckout: false, inGlobalDialog: true })
+
+    expect(
+      await screen.findByTestId('add-credits-plan-line')
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Choose a plan' })).toBeNull()
+  })
+
+  it('closes Add credits and opens the plans from Choose a plan', async () => {
+    hoisted.planLine = 'no_plan'
+    useBillingCapabilities().canOpenPlans = canOpenPlansFact(true)
+    onTestFinished(() => {
+      hoisted.planLine = undefined
+    })
+    const { user } = renderDialog({ atCheckout: false, inGlobalDialog: true })
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Choose a plan' })
+    )
+
+    await waitFor(() =>
+      expect(hoisted.showSubscription).toHaveBeenCalledWith({
+        reason: 'subscribe_to_run'
+      })
+    )
+    expect(useDialogStore().isDialogOpen('top-up-credits')).toBe(false)
+    expect(hoisted.reopenTopUp).not.toHaveBeenCalled()
+  })
+
+  it('shows an error and reopens Add credits when the plans dialog cannot open', async () => {
+    hoisted.planLine = 'no_plan'
+    useBillingCapabilities().canOpenPlans = canOpenPlansFact(true)
+    hoisted.showSubscription.mockResolvedValueOnce(false)
+    onTestFinished(() => {
+      hoisted.planLine = undefined
+    })
+    const { user } = renderDialog({ atCheckout: false, inGlobalDialog: true })
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Choose a plan' })
+    )
+
+    await waitFor(() =>
+      expect(hoisted.reopenTopUp).toHaveBeenCalledWith({
+        isInsufficientCredits: false,
+        source: undefined
+      })
+    )
+    expect(useToast().toasts).toContainEqual(
+      expect.objectContaining({ title: 'Couldn’t open plans. Try again.' })
+    )
+  })
+
   it('does not count closing the dialog on the opened checkout as abandoning it', async () => {
     hoisted.createHostedCheckout.mockResolvedValue({
       url: CHECKOUT_URL,
@@ -1149,4 +1241,79 @@ describe('AddCreditsDialogContent top-up telemetry', () => {
     )
     expect(hoisted.balanceIncreased).toBeUndefined()
   })
+})
+
+describe('AddCreditsDialogContent above the served maximum', () => {
+  beforeEach(() => {
+    stubFirebaseAuthHarness()
+    hoisted.setupUrl.mockResolvedValue(null)
+  })
+
+  it.for([
+    { maxTopupCents: 2000, opening: '20' },
+    { maxTopupCents: 500, opening: '5' }
+  ])(
+    'opens at the served $opening maximum and disables the presets above it',
+    ({ maxTopupCents, opening }) => {
+      const balance: BalanceInfo = {
+        amountMicros: 10_000,
+        currency: 'usd',
+        effectiveBalanceMicros: 10_000,
+        effectiveBalanceAuthoritative: true,
+        suggestedTopupAmountCents: null,
+        maxTopupCents,
+        maxTopupCredits: usdToCredits(maxTopupCents / 100)
+      }
+      Object.assign(mockBillingContext(), { balance: computed(() => balance) })
+      renderDialog({ atCheckout: false })
+
+      expect(screen.getByLabelText('Or enter an amount')).toHaveValue(opening)
+      expect(screen.getByRole('radio', { name: '$25' })).toBeDisabled()
+      expect(screen.getByRole('radio', { name: '$50' })).toBeDisabled()
+      expect(screen.getByRole('radio', { name: '$100' })).toBeDisabled()
+    }
+  )
+
+  it.for([
+    {
+      name: 'the server',
+      error: new WorkspaceApiError(
+        "Amount is above this workspace's top-up limit.",
+        400,
+        'INVALID_AMOUNT',
+        'api_rejected',
+        undefined,
+        undefined,
+        { reason: 'above_max' }
+      )
+    },
+    {
+      name: 'the served-max check',
+      error: new WorkspaceApiError(
+        'Unknown error',
+        undefined,
+        'INVALID_AMOUNT',
+        'validation',
+        undefined,
+        undefined,
+        { reason: 'above_max' }
+      )
+    }
+  ])(
+    'explains a checkout $name refuses above the workspace top-up limit',
+    async ({ error }) => {
+      hoisted.createHostedCheckout.mockRejectedValue(error)
+      const { user } = renderDialog({ atCheckout: false })
+
+      await user.click(continueButton())
+
+      const notice = await screen.findByTestId('add-credits-notice')
+      expect(notice).toHaveTextContent(
+        "This amount is above your workspace's top-up limit."
+      )
+      expect(notice).toHaveTextContent(
+        'Nothing has been charged. Choose a smaller amount, or contact support to raise your limit.'
+      )
+    }
+  )
 })

@@ -38,15 +38,6 @@ function resolveFlag<T>(
   return remoteConfigValue ?? api.getServerFeature(flagKey, defaultValue)
 }
 
-/**
- * A flag that enables a payment flow: same channels as `resolveFlag`, but only
- * a literal `true` counts. A malformed wire value (`'true'`, `1`) or a failed
- * lookup resolves to false rather than switching a charge onto a new transport.
- *
- * Needs no auth gate: the server returns a concrete `false` for these keys to
- * an unauthenticated caller, so the anonymous window resolves to the legacy
- * rail and cannot enable a flow before authenticated config confirms it.
- */
 function resolveStrictBooleanFlag(
   flagKey: string,
   remoteConfigValue: unknown
@@ -291,6 +282,12 @@ export function useFeatureFlags() {
         false
       )
     },
+    get customDeploymentsEditorEnabled() {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.CUSTOM_DEPLOYMENTS_EDITOR_ENABLED,
+        remoteConfig().custom_deployments_editor_enabled
+      )
+    },
     get hostedBillingDestination() {
       return hostedBillingDestination()
     },
@@ -327,6 +324,15 @@ export function useFeatureFlags() {
         remoteConfig().local_web_sso
       )
     },
+    /** Comfy MCP connect surface; local installs only, off unless served true. */
+    get localMcpConnectEnabled() {
+      if (isCloud) return false
+
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.LOCAL_MCP_CONNECT,
+        remoteConfig().local_mcp_connect
+      )
+    },
     get billingControlEnabled() {
       return resolveAuthGatedFlag(
         remoteConfigStore(),
@@ -339,6 +345,12 @@ export function useFeatureFlags() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.MEMBER_CREDIT_LIMITS_ENABLED,
         remoteConfig().member_credit_limits_enabled
+      )
+    },
+    get workspaceBudgetsHardCapsEnabled() {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.WORKSPACE_BUDGETS_HARD_CAPS_ENABLED,
+        remoteConfig().workspace_budgets_hard_caps_enabled
       )
     },
     get billingNewUxEnabled() {
@@ -364,12 +376,6 @@ export function useFeatureFlags() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.UNIFIED_BILLING_SETTINGS,
         remoteConfig().unified_billing_settings
-      )
-    },
-    get pricingTableFallback() {
-      return resolveStrictBooleanFlag(
-        ServerFeatureFlag.PRICING_TABLE_FALLBACK,
-        remoteConfig().pricing_table_fallback
       )
     },
     get oauthConsentSwitchAccountEnabled() {
@@ -402,7 +408,23 @@ export function useFeatureFlags() {
       )
     },
     get assetsEnabled() {
-      return isCloud || resolveFlag('assets', undefined, false)
+      const cloudAssets = isCloud ? (remoteConfig().assets ?? true) : undefined
+      return resolveFlag('assets', cloudAssets, false)
+    },
+    get assetManagementEnabled(): boolean {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.ASSET_MANAGEMENT,
+        undefined
+      )
+    },
+    get assetFoldersEnabled(): boolean {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.ASSET_FOLDERS,
+        undefined
+      )
+    },
+    get assetSearchEnabled(): boolean {
+      return resolveStrictBooleanFlag(ServerFeatureFlag.ASSET_SEARCH, undefined)
     },
     get agentCrdtDebugEnabled() {
       return resolveStrictBooleanFlag(
@@ -459,6 +481,8 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.COMFYHUB_UPLOAD_ENABLED]: flags.comfyHubUploadEnabled,
       [ServerFeatureFlag.COMFYHUB_PROFILE_GATE_ENABLED]:
         flags.comfyHubProfileGateEnabled,
+      [ServerFeatureFlag.CUSTOM_DEPLOYMENTS_EDITOR_ENABLED]:
+        flags.customDeploymentsEditorEnabled,
       [ServerFeatureFlag.HOSTED_BILLING_DESTINATION]:
         flags.hostedBillingDestination,
       [ServerFeatureFlag.SHOW_SIGNIN_BUTTON]: flags.showSignInButton,
@@ -468,12 +492,13 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.BILLING_CONTROL_ENABLED]: flags.billingControlEnabled,
       [ServerFeatureFlag.MEMBER_CREDIT_LIMITS_ENABLED]:
         flags.memberCreditLimitsEnabled,
+      [ServerFeatureFlag.WORKSPACE_BUDGETS_HARD_CAPS_ENABLED]:
+        flags.workspaceBudgetsHardCapsEnabled,
       [ServerFeatureFlag.BILLING_NEW_UX_ENABLED]: flags.billingNewUxEnabled,
       [ServerFeatureFlag.BILLING_AUTO_TOP_UP_AT_CHECKOUT_ENABLED]:
         flags.billingAutoTopUpAtCheckoutEnabled,
       [ServerFeatureFlag.UNIFIED_BILLING_SETTINGS]:
         flags.unifiedBillingSettingsEnabled,
-      [ServerFeatureFlag.PRICING_TABLE_FALLBACK]: flags.pricingTableFallback,
       [ServerFeatureFlag.OAUTH_CONSENT_SWITCH_ACCOUNT_ENABLED]:
         flags.oauthConsentSwitchAccountEnabled,
       [ServerFeatureFlag.V1_PAYMENT_RECOVERY]: flags.v1PaymentRecovery,
@@ -482,6 +507,9 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.AGENT_IN_APP_EXPERIENCE]:
         flags.agentInAppExperienceEnabled,
       [ServerFeatureFlag.AGENT_CRDT_DEBUG]: flags.agentCrdtDebugEnabled,
+      [ServerFeatureFlag.ASSET_MANAGEMENT]: flags.assetManagementEnabled,
+      [ServerFeatureFlag.ASSET_FOLDERS]: flags.assetFoldersEnabled,
+      [ServerFeatureFlag.ASSET_SEARCH]: flags.assetSearchEnabled,
       assets: flags.assetsEnabled
     }
 

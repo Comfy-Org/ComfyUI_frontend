@@ -1,5 +1,6 @@
 import { getActivePinia } from 'pinia'
 import { render, screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, markRaw, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -14,16 +15,16 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
-import '@/scripts/changeTracker'
+import { ChangeTracker } from '@/scripts/changeTracker'
 
 const mockApp = vi.hoisted(() => ({
   isGraphReady: true,
@@ -287,12 +288,39 @@ describe('PropertiesPanel errors tab icon', () => {
   })
 })
 
+describe('PropertiesPanel prompt panel session', () => {
+  function openSessionInNodeSettings() {
+    const { graph } = renderPanel('parameters')
+    const node = new LGraphNode('CLIP Text Encode')
+    graph.add(node)
+    const widget = node.addWidget('textarea', 'text', 'a portrait', () => {})
+    const promptPanelStore = usePromptPanelStore()
+    promptPanelStore.open({ node, widget })
+    promptPanelStore.isPromptViewShown = false
+    return promptPanelStore
+  }
+
+  it('offers no Prompt button without a session', () => {
+    renderPanel('parameters')
+
+    expect(screen.queryByRole('button', { name: 'Prompt' })).toBeNull()
+  })
+
+  it('returns to the prompt view from the Prompt button during a session', async () => {
+    const promptPanelStore = openSessionInNodeSettings()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Prompt' }))
+
+    expect(promptPanelStore.isPromptViewShown).toBe(true)
+  })
+})
+
 describe('PropertiesPanel global parameters tab', () => {
   beforeEach(() => {
     mockApp.rootGraph = null
   })
 
-  function renderWithNoSelection(
+  async function renderWithNoSelection(
     activeWorkflowPath: string | null,
     pinia = getActivePinia()!
   ) {
@@ -317,8 +345,9 @@ describe('PropertiesPanel global parameters tab', () => {
     propertiesPanelStore.activeTab = 'parameters'
 
     const workflowStore = useWorkflowStore()
+    workflowStore.provideChangeTracker(ChangeTracker)
     workflowStore.activeWorkflow = activeWorkflowPath
-      ? ({ path: activeWorkflowPath } as LoadedComfyWorkflow)
+      ? await workflowStore.createTemporary(activeWorkflowPath).load()
       : null
 
     const rendered = render(PropertiesPanel, {
@@ -338,16 +367,15 @@ describe('PropertiesPanel global parameters tab', () => {
   }
 
   it('remounts TabGlobalParameters when the active workflow changes', async () => {
-    const { onTabGlobalParametersSetup } =
-      renderWithNoSelection('workflows/a.json')
+    const { onTabGlobalParametersSetup } = await renderWithNoSelection('a.json')
 
     const first = screen.getByTestId('tab-global-parameters')
     expect(onTabGlobalParametersSetup).toHaveBeenCalledTimes(1)
 
     const workflowStore = useWorkflowStore()
-    workflowStore.activeWorkflow = {
-      path: 'workflows/b.json'
-    } as LoadedComfyWorkflow
+    workflowStore.activeWorkflow = await workflowStore
+      .createTemporary('b.json')
+      .load()
     await nextTick()
 
     expect(onTabGlobalParametersSetup).toHaveBeenCalledTimes(2)

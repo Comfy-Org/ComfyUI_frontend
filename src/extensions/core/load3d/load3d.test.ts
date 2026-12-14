@@ -106,7 +106,11 @@ vi.mock(
 vi.mock(import('@/scripts/api'))
 
 vi.mock(import('@/scripts/app'), () => ({
-  app: fromPartial<ComfyApp>({ canvas: { selected_nodes: {} }, rootGraph: {} }),
+  app: fromPartial<ComfyApp>({
+    canvas: { selected_nodes: {} },
+    rootGraph: {},
+    rootGraphOrUndefined: {}
+  }),
   ComfyApp: fromAny({ copyToClipspace: vi.fn(), clipspace_return_node: null })
 }))
 

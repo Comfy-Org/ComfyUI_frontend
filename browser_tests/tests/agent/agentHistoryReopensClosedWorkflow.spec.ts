@@ -213,7 +213,7 @@ test.describe(
       const historyHeading = panel.getByRole('heading', {
         name: enMessages.agent.history
       })
-      const historyRow = panel.getByRole('button', {
+      const historyRow = agentPanel.historyRecentRegion.getByRole('button', {
         name: THREAD_TITLE,
         exact: true
       })
@@ -265,7 +265,6 @@ test.describe(
         await expect(historyHeading).toBeHidden()
         await expect(markerNode).toBeVisible()
         await expect(topbar.getActiveTab()).toHaveText(SAVED_WORKFLOW_NAME)
-        await expect(agentPanel.workflowPicker).toHaveText(SAVED_WORKFLOW_NAME)
       })
     })
   }

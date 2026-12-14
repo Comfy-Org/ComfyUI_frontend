@@ -19,14 +19,15 @@ import { computed, defineComponent, h, nextTick, onMounted, ref } from 'vue'
 import type { Component } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { openDeployToComfyApiDialog } from '@/platform/workflow/deploy/composables/lazyDeployToComfyApiDialog'
 
-import QueueNotificationBannerHost from '@/components/queue/QueueNotificationBannerHost.vue'
+import QueueNotificationBannerHost from '@/platform/queue/components/QueueNotificationBannerHost.vue'
 import TopMenuSection from '@/components/TopMenuSection.vue'
-import type { JobListItem, JobStatus } from '@comfyorg/api-client/jobTypes'
+import type { JobListItem, JobStatus } from '@comfyorg/api-client/jobs/jobTypes'
+import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
 import { useLocalModelUploadStore } from '@/platform/openOnCloud/stores/localModelUploadStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { DEPLOYMENT_LISTING_EXTENSIONS_WAIT_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
@@ -39,8 +40,11 @@ import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPi
 import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
-import { TaskItemImpl, useQueueStore } from '@/stores/queueStore'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
 vi.mock(import('firebase/auth'))
@@ -59,7 +63,7 @@ vi.mock(
   () => ({ useManagerSurveyDialog: () => managerSurveyDialog })
 )
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 const distribution = vi.hoisted(() => ({ isCloud: false, isDesktop: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -334,6 +338,29 @@ describe('TopMenuSection', () => {
       element_group: 'top_menu'
     })
   })
+
+  it.for([
+    { name: 'opens on the errors tab', hasAnyError: true, tab: 'errors' },
+    { name: 'keeps the last tab', hasAnyError: false, tab: 'settings' }
+  ])(
+    'when the workflow has errors=$hasAnyError, the panel button $name',
+    async ({ hasAnyError, tab }) => {
+      const pinia = getActivePinia()!
+      vi.mocked(useSettingStore(pinia).get).mockImplementation(
+        (key) => key === 'Comfy.RightSidePanel.ShowErrorsTab' || undefined
+      )
+      Object.assign(useExecutionErrorStore(pinia), { hasAnyError })
+      const propertiesPanelStore = usePropertiesPanelStore(pinia)
+      propertiesPanelStore.activeTab = 'settings'
+      const { user } = createWrapper({ pinia })
+
+      await user.click(
+        screen.getByRole('button', { name: 'Toggle properties panel' })
+      )
+
+      expect(propertiesPanelStore.activeTab).toBe(tab)
+    }
+  )
 
   it('hides queue progress overlay when QPO V2 is enabled', async () => {
     const pinia = getActivePinia()!
@@ -771,7 +798,11 @@ describe('TopMenuSection', () => {
 
     it.for([
       { origin: 'http://127.0.0.1:8188', count: 1 },
-      { origin: 'http://192.168.1.20:8188', count: 1 },
+      { origin: 'http://localhost:8000', count: 1 },
+      { origin: 'http://192.168.1.20:8188', count: 0 },
+      { origin: 'http://comfy-box.local:8188', count: 0 },
+      { origin: 'http://[::1]:8188', count: 0 },
+      { origin: 'https://localhost:8188', count: 0 },
       { origin: 'https://comfy.example.com', count: 0 }
     ])(
       'renders $count Cloud button when ComfyUI is served from $origin',
@@ -819,6 +850,32 @@ describe('TopMenuSection', () => {
         expect(screen.getByTestId('cloud-button')).toBeInTheDocument()
       }
     )
+
+    it('hides the Cloud button on Desktop when ComfyUI is served from a LAN address', () => {
+      window.__comfyDesktop2 = {}
+      onTestFinished(() => {
+        delete window.__comfyDesktop2
+      })
+      servedFrom('http://192.168.1.20:8188')
+      Object.assign(useFeatureFlags().flags, { openOnCloudEnabled: true })
+
+      createWrapper({ stubs: { FreeTierQuota: true, CloudButton: true } })
+
+      expect(document.querySelectorAll('cloud-button-stub')).toHaveLength(0)
+    })
+
+    it('hides the Cloud button once Comfy Cloud has switched the check off', async () => {
+      servedFrom('http://127.0.0.1:8188')
+      Object.assign(useFeatureFlags().flags, { openOnCloudEnabled: true })
+
+      createWrapper({ stubs: { FreeTierQuota: true, CloudButton: true } })
+      expect(document.querySelectorAll('cloud-button-stub')).toHaveLength(1)
+
+      useCloudWorkflowCheckStore().isSwitchedOffOnCloud = true
+      await nextTick()
+
+      expect(document.querySelectorAll('cloud-button-stub')).toHaveLength(0)
+    })
 
     it.for([
       { openOnCloudEnabled: false, cloud: 0, deploy: 1 },

@@ -3,6 +3,10 @@ import { computed, onScopeDispose, reactive, ref, toValue } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
+import type {
+  AgentSkillSaveMode,
+  AgentSkillSaveOutcome
+} from '@comfyorg/telemetry/types'
 
 import {
   publishSkillPack,
@@ -15,78 +19,60 @@ import {
   CONTROL_CHARACTERS,
   codePointLength,
   MAX_DESCRIPTION_CODE_POINTS,
-  MAX_NAME_LENGTH,
-  PACK_NAME_PATTERN,
-  RESERVED_PACK_NAMES,
   utf8ByteLength
 } from '@/platform/skills/types'
 
+type SkillPackSaveFailureOutcome = Exclude<AgentSkillSaveOutcome, 'saved'>
+
 interface UseSkillPackFormOptions {
-  pack?: MaybeRefOrGetter<SkillPack | undefined>
-  onSaved?: (saved: SkillPack, submitted: SkillDraftFields) => void
+  pack: MaybeRefOrGetter<SkillPack>
+  onSaved?: (
+    saved: SkillPack,
+    submitted: SkillDraftFields,
+    mode: AgentSkillSaveMode
+  ) => void
+  onFailed?: (
+    outcome: SkillPackSaveFailureOutcome,
+    mode: AgentSkillSaveMode
+  ) => void
   onUnavailable?: () => void
+}
+
+function classifyPublishFailure(error: unknown): SkillPackSaveFailureOutcome {
+  if (!(error instanceof SkillPacksApiError)) return 'other'
+  if (error.status === 400) return 'rejected'
+  if (error.status === 409) return 'budget_full'
+  if (error.status === 404) return 'unavailable'
+  return 'other'
 }
 
 export function useSkillPackForm(options: UseSkillPackFormOptions) {
   const { t } = useI18n()
-  const { pack: packRef, onSaved, onUnavailable } = options
+  const { pack: packRef, onSaved, onFailed, onUnavailable } = options
   const store = useSkillPacksStore()
 
   const loading = ref(false)
   let disposed = false
   const fieldError = ref<string | null>(null)
-  // The server's 409 message names the configured limit and overage.
   const budgetError = ref<string | null>(null)
 
   const initialPack = toValue(packRef)
   const form = reactive({
-    name: initialPack?.name ?? '',
-    description: initialPack?.description ?? '',
-    body: initialPack?.body ?? ''
+    name: initialPack.name,
+    description: initialPack.description,
+    body: initialPack.body
   })
 
   const errors = reactive({
-    name: '',
     description: '',
     body: ''
   })
-
-  const isReplacing = computed(() =>
-    store.packs.some((existing) => existing.name === form.name.trim())
-  )
 
   const bodyBytes = computed(() => utf8ByteLength(form.body))
 
   onScopeDispose(() => {
     disposed = true
   })
-
-  function validateName(): boolean {
-    const name = form.name.trim()
-    if (!name) {
-      errors.name = t('skillPacks.errors.nameRequired')
-      return false
-    }
-    if (name.length > MAX_NAME_LENGTH) {
-      errors.name = t('skillPacks.errors.nameTooLong', {
-        max: MAX_NAME_LENGTH
-      })
-      return false
-    }
-    if (!PACK_NAME_PATTERN.test(name)) {
-      errors.name = t('skillPacks.errors.nameCharset')
-      return false
-    }
-    if (RESERVED_PACK_NAMES.some((reserved) => reserved === name)) {
-      errors.name = t('skillPacks.errors.nameReserved', { name })
-      return false
-    }
-    if (!toValue(packRef) && isReplacing.value) {
-      errors.name = t('skillPacks.errors.nameAlreadyExists', { name })
-      return false
-    }
-    return true
-  }
 
   function validateDescription(): boolean {
     if (!form.description.trim()) {
@@ -115,21 +101,22 @@ export function useSkillPackForm(options: UseSkillPackFormOptions) {
   }
 
   function validate(): boolean {
-    errors.name = ''
     errors.description = ''
     errors.body = ''
     fieldError.value = null
     budgetError.value = null
 
-    if (!validateName() || !validateDescription() || !validateBody()) {
+    if (!validateDescription() || !validateBody()) {
       return false
     }
     return true
   }
 
-  function handlePublishFailure(error: unknown) {
-    if (error instanceof SkillPacksApiError && error.status === 404) {
+  function handlePublishFailure(error: unknown, mode: AgentSkillSaveMode) {
+    const outcome = classifyPublishFailure(error)
+    if (outcome === 'unavailable') {
       store.markUnavailable()
+      onFailed?.(outcome, mode)
       onUnavailable?.()
       return
     }
@@ -139,6 +126,7 @@ export function useSkillPackForm(options: UseSkillPackFormOptions) {
         surface: 'agent'
       })
     }
+    onFailed?.(outcome, mode)
     if (disposed) return
     if (error instanceof SkillPacksApiError && error.status === 409) {
       budgetError.value = error.message
@@ -154,24 +142,27 @@ export function useSkillPackForm(options: UseSkillPackFormOptions) {
     if (!validate()) return
 
     const requestScope = store.scope
+    const requestGeneration = store.catalogGeneration
+    const name = toValue(packRef).name
+    const mode: AgentSkillSaveMode = 'edit'
     const submitted: SkillDraftFields = {
-      name: form.name,
+      name,
       description: form.description,
       body: form.body
     }
     loading.value = true
     try {
       const saved = await publishSkillPack({
-        name: form.name.trim(),
+        name,
         description: form.description,
         body: form.body
       })
-      if (!store.isCurrentScope(requestScope)) return
+      if (!store.isCurrentScope(requestScope, requestGeneration)) return
       store.upsertPack(saved, requestScope)
-      onSaved?.(saved, submitted)
+      onSaved?.(saved, submitted, mode)
     } catch (error) {
-      if (!store.isCurrentScope(requestScope)) return
-      handlePublishFailure(error)
+      if (!store.isCurrentScope(requestScope, requestGeneration)) return
+      handlePublishFailure(error, mode)
     } finally {
       loading.value = false
     }

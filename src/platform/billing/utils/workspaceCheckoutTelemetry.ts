@@ -6,7 +6,7 @@ import type {
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
 import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 interface TrackWorkspaceCheckoutStartedOptions {
   tier: SubscriptionCheckoutTier

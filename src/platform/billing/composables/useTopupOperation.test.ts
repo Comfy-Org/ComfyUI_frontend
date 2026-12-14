@@ -15,7 +15,7 @@ import { billingOperation } from '@/platform/billing/composables/billingOperatio
 import { useTopupOperation } from '@/platform/billing/composables/useTopupOperation'
 import type { HostedCheckoutSession } from '@/platform/billing/sdk/topupOperationView'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { stubAccountIdentityPort } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'))
 

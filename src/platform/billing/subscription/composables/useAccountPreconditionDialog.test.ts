@@ -1,16 +1,48 @@
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { getPreservedQueryParam } from '@/platform/navigation/preservedQueryManager'
+import { useWorkspaceCreditsSource } from '@/platform/workspace/ports/workspaceCreditsSource'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useDialogStore } from '@/stores/dialogStore'
 import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
 
 import { useAccountPreconditionDialog } from './useAccountPreconditionDialog'
 
+vi.mock(import('firebase/auth'))
 vi.mock(import('@/services/dialogService'))
-vi.mock(import('@/composables/auth/useAuthDialogs'))
+vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
+vi.mock(import('@/platform/workspace/ports/workspaceCreditsSource'))
+vi.mock(import('@/config/comfyApi'), () => ({
+  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org'
+}))
+
+function mockCreditsSource(
+  personalSwitch: 'active' | 'reloading' | 'failed' = 'active'
+) {
+  const source = {
+    teamWorkspaces: [{ id: 'ws-acme', name: 'Acme' }],
+    switchWorkspace: vi.fn().mockResolvedValue(true),
+    switchToPersonalWorkspace: vi.fn().mockResolvedValue(personalSwitch)
+  }
+  vi.mocked(useWorkspaceCreditsSource).mockReturnValue(source)
+  return source
+}
+
+function personalWalletDialogProps() {
+  const dialog = useDialogStore().dialogStack.find(
+    (d) => d.key === 'personal-wallet-credits'
+  )
+  return dialog?.contentProps as
+    | { credential: string; onAddCredits: () => Promise<void> }
+    | undefined
+}
 
 describe('useAccountPreconditionDialog', () => {
   it('routes a sign-in precondition to the API sign-in dialog with the node type', async () => {
@@ -31,6 +63,53 @@ describe('useAccountPreconditionDialog', () => {
     await useAccountPreconditionDialog().open('sign_in')
 
     expect(useAuthDialogs().showApiNodesSignInDialog).toHaveBeenCalledWith([])
+  })
+
+  describe('when a signed-in user is refused for sign-in', () => {
+    const MINUTE = 60 * 1000
+    let clock = Date.UTC(2026, 0, 1)
+
+    beforeEach(() => {
+      clock += 24 * 60 * MINUTE
+      vi.useFakeTimers({ now: clock })
+      Object.assign(useAuthStore(), { isAuthenticated: true })
+    })
+
+    const refusedSignIn = () =>
+      useAccountPreconditionDialog().open('sign_in', { nodeType: 'ApiNode' })
+    const toastTitles = () => useToast().toasts.map((toast) => toast.title)
+
+    it('drops the cached partner-node tokens and asks to run again instead of opening sign-in', async () => {
+      const revokeAll = vi
+        .spyOn(partnerNodeTokens, 'revokeAll')
+        .mockResolvedValue()
+
+      await refusedSignIn()
+
+      expect(revokeAll).toHaveBeenCalledOnce()
+      expect(useAuthDialogs().showApiNodesSignInDialog).not.toHaveBeenCalled()
+      expect(toastTitles()).toEqual([
+        'Your sign-in was refreshed. Run the workflow again.'
+      ])
+    })
+
+    it.for([
+      { gapMinutes: 1, opensSignIn: true },
+      { gapMinutes: 11, opensSignIn: false }
+    ])(
+      'a second refusal $gapMinutes minutes later opens sign-in: $opensSignIn',
+      async ({ gapMinutes, opensSignIn }) => {
+        vi.spyOn(partnerNodeTokens, 'revokeAll').mockResolvedValue()
+
+        await refusedSignIn()
+        vi.advanceTimersByTime(gapMinutes * MINUTE)
+        await refusedSignIn()
+
+        expect(
+          vi.mocked(useAuthDialogs().showApiNodesSignInDialog).mock.calls
+        ).toEqual(opensSignIn ? [[['ApiNode']]] : [])
+      }
+    )
   })
 
   it('routes a subscription precondition to the subscription dialog', async () => {
@@ -55,6 +134,21 @@ describe('useAccountPreconditionDialog', () => {
       reason: 'subscription_required',
       creditsLocked: true,
       refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED'
+    })
+  })
+
+  it('carries the Google sign-in refusal to the subscription dialog', async () => {
+    await useAccountPreconditionDialog().open('subscription', {
+      runRefused: true,
+      googleSignInRequired: true
+    })
+
+    expect(
+      useBillingDialogs().showSubscriptionRequiredDialog
+    ).toHaveBeenCalledExactlyOnceWith({
+      reason: 'subscription_required',
+      runRefused: true,
+      googleSignInRequired: true
     })
   })
 
@@ -135,5 +229,55 @@ describe('useAccountPreconditionDialog', () => {
 
     expect(billing.fetchStatus).not.toHaveBeenCalled()
     expect(billing.fetchBalance).not.toHaveBeenCalled()
+  })
+
+  it('replaces an open personal-wallet dialog with the latest credential', async () => {
+    mockCreditsSource()
+    const dialog = useAccountPreconditionDialog()
+
+    await dialog.open('personal_wallet_session')
+    await dialog.open('personal_wallet_api_key')
+
+    expect(personalWalletDialogProps()?.credential).toBe('api_key')
+    expect(
+      useDialogStore().dialogStack.filter(
+        (d) => d.key === 'personal-wallet-credits'
+      )
+    ).toHaveLength(1)
+  })
+
+  it('switches to the personal workspace before topping up personal credits', async () => {
+    const source = mockCreditsSource()
+    await useAccountPreconditionDialog().open('personal_wallet_api_key')
+
+    await personalWalletDialogProps()?.onAddCredits()
+
+    expect(source.switchToPersonalWorkspace).toHaveBeenCalledOnce()
+    expect(useBillingDialogs().showTopUpCreditsDialog).toHaveBeenCalledWith({
+      isInsufficientCredits: true
+    })
+    expect(personalWalletDialogProps()).toBeUndefined()
+    expect(getPreservedQueryParam('topup', 'topup')).toBeUndefined()
+  })
+
+  it('keeps the personal-wallet dialog open when the personal workspace switch fails', async () => {
+    mockCreditsSource('failed')
+    await useAccountPreconditionDialog().open('personal_wallet_session')
+
+    await personalWalletDialogProps()?.onAddCredits()
+
+    expect(useBillingDialogs().showTopUpCreditsDialog).not.toHaveBeenCalled()
+    expect(personalWalletDialogProps()).toBeDefined()
+    expect(getPreservedQueryParam('topup', 'topup')).toBeUndefined()
+  })
+
+  it('defers the top-up to the next boot when the personal workspace switch reloads the page', async () => {
+    mockCreditsSource('reloading')
+    await useAccountPreconditionDialog().open('personal_wallet_api_key')
+
+    await personalWalletDialogProps()?.onAddCredits()
+
+    expect(useBillingDialogs().showTopUpCreditsDialog).not.toHaveBeenCalled()
+    expect(getPreservedQueryParam('topup', 'topup')).toBe('out_of_credits')
   })
 })

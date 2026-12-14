@@ -41,7 +41,8 @@ const SUBSCRIBE_NOTE =
   "Buying credits doesn't start a Cloud plan. Subscribe to run workflows on Cloud."
 
 const CARD_NOTES = [
-  'Your runs used 211 more credits than you had.',
+  'You used 211 more credits than you had. Add credits to keep running.',
+  'Already subtracts 286 credits from recent runs',
   SUBSCRIBE_NOTE,
   "Couldn't load your balance."
 ]
@@ -91,6 +92,21 @@ describe('BillingCreditsCard', () => {
       notes: []
     },
     {
+      case: 'an active plan with pending usage deducted from Available',
+      facts: {
+        balance: {
+          ...balanceOf({ effective: 564.5, plan: 400, topUp: 300 }),
+          pendingChargesCents: 135.5
+        }
+      },
+      available: '1,191',
+      plan: '844 of 1,000',
+      topUp: '633',
+      inUse: false,
+      addCredits: true,
+      notes: ['Already subtracts 286 credits from recent runs']
+    },
+    {
       case: 'plan credits used up while top-up remains',
       facts: { balance: balanceOf({ effective: 1000, plan: 0, topUp: 1000 }) },
       available: '2,110',
@@ -128,7 +144,9 @@ describe('BillingCreditsCard', () => {
       topUp: '0',
       inUse: false,
       addCredits: true,
-      notes: ['Your runs used 211 more credits than you had.']
+      notes: [
+        'You used 211 more credits than you had. Add credits to keep running.'
+      ]
     },
     {
       case: 'no plan with the served plan-required note',

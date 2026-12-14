@@ -27,6 +27,8 @@ import {
   scanNodeModelCandidates,
   verifyAssetSupportedCandidates
 } from '@/platform/workflowErrors/missingModel/missingModelScan'
+import { commitRewrittenValues } from '@/platform/workflowErrors/missingModel/commitRewrittenValues'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { cloudReleaseModelOptions } from '@/platform/workflowErrors/missingModel/releaseModelOptions'
 import {
@@ -144,21 +146,33 @@ function restoreNodeHooks(node: LGraphNode): void {
   hookedNodes.delete(node)
 }
 
-function installNodeHooksRecursive(node: LGraphNode): void {
+function installNodeHooksRecursive(
+  node: LGraphNode,
+  visited: Set<Subgraph> = new Set()
+): void {
   installNodeHooks(node)
   if (node.isSubgraphNode()) {
+    if (visited.has(node.subgraph)) return
+    visited.add(node.subgraph)
     for (const innerNode of node.subgraph._nodes) {
-      installNodeHooksRecursive(innerNode)
+      installNodeHooksRecursive(innerNode, visited)
     }
+    visited.delete(node.subgraph)
   }
 }
 
-function restoreNodeHooksRecursive(node: LGraphNode): void {
+function restoreNodeHooksRecursive(
+  node: LGraphNode,
+  visited: Set<Subgraph> = new Set()
+): void {
   restoreNodeHooks(node)
   if (node.isSubgraphNode()) {
+    if (visited.has(node.subgraph)) return
+    visited.add(node.subgraph)
     for (const innerNode of node.subgraph._nodes) {
-      restoreNodeHooksRecursive(innerNode)
+      restoreNodeHooksRecursive(innerNode, visited)
     }
+    visited.delete(node.subgraph)
   }
 }
 
@@ -220,6 +234,7 @@ function scanSingleNodeModelsAndTypes(
     (nodeType) => useModelToNodeStore().getCategoryForNodeType(nodeType),
     cloudReleaseModelOptions()
   )
+  commitRewrittenValues(useWorkflowStore().activeWorkflow, modelCandidates)
   const confirmedModels = modelCandidates.filter((c) => c.isMissing === true)
   if (confirmedModels.length) {
     useMissingModelStore().addMissingModels(confirmedModels)
@@ -339,14 +354,11 @@ async function verifyAndAddPendingModels(
       useApp().rootGraphOrUndefined !== rootGraphAtScan
     )
       return
-    const verified = pending.filter(
-      (candidate) =>
-        hasSameNodeOwner(
-          rootGraphAtScan,
-          candidate,
-          ownersAtScan.get(candidate)
-        ) && isModelCandidateStillMissingAndActive(candidate)
+    const owned = pending.filter((candidate) =>
+      hasSameNodeOwner(rootGraphAtScan, candidate, ownersAtScan.get(candidate))
     )
+    const verified = owned.filter(isModelCandidateStillMissingAndActive)
+    commitRewrittenValues(useWorkflowStore().activeWorkflow, owned)
     if (verified.length) useMissingModelStore().addMissingModels(verified)
   } catch (error: unknown) {
     console.warn('[useErrorClearingHooks] model verification failed:', error)

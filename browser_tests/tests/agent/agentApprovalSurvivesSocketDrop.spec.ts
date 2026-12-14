@@ -39,14 +39,14 @@ test.describe(
       await turnLock.startTurn(PROMPT)
     })
 
-    test('surfaces an approval whose frame the drop swallowed, and resumes on it', async ({
+    test('restores and answers an earlier row’s approval after a socket drop', async ({
       turnLock
     }) => {
       const nextPrompt = 'now raise the video length to 48 frames'
 
       const reconnected =
         await test.step('the turn parks on an approval whose frame never arrives', async () => {
-          turnLock.parkOnApproval()
+          turnLock.parkOnApproval({ followedByStreamingRow: true })
           await expect(turnLock.approvalCard).toHaveCount(0)
           return turnLock.dropSocket()
         })
@@ -93,6 +93,69 @@ test.describe(
         ).toHaveCount(0)
         expect(turnLock.rejectedPosts()).toBe(0)
       })
+    })
+
+    test('waits to show the next recovered approval until the current answer settles', async ({
+      turnLock,
+      page
+    }) => {
+      let releaseAnswer = () => {}
+      const answerResponse = new Promise<void>((resolve) => {
+        releaseAnswer = resolve
+      })
+      const answerRoute = '**/api/agent/threads/*/asks/*/answer'
+      await page.route(answerRoute, async (route) => {
+        await answerResponse
+        await route.fulfill({
+          json: { status: 'answered', selected: [APPROVAL_RUN_OPTION_ID] }
+        })
+      })
+
+      turnLock.holdNextTranscript()
+      const reconnected = await turnLock.dropSocket()
+      try {
+        await turnLock.waitForHeldTranscript()
+        turnLock.push(reconnected, RUN_APPROVAL_EVENT)
+        const answerStarted = page.waitForRequest(answerRoute)
+        await turnLock.runApprovalButton.click()
+        await answerStarted
+        await expect(turnLock.runApprovalButton).toBeDisabled()
+        turnLock.primePendingAsk({
+          ...RUN_APPROVAL_EVENT,
+          data: { ...RUN_APPROVAL_EVENT.data, ask_id: 'next-run-approval' }
+        })
+
+        let recoveryResponses = 0
+        const confirmedReplacement = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'GET' &&
+            new URL(response.url()).pathname.endsWith('/messages') &&
+            ++recoveryResponses === 3
+        )
+        turnLock.releaseHeldTranscript()
+        await (await confirmedReplacement).finished()
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve())
+              )
+            )
+        )
+        await expect(turnLock.approvalCard).toHaveCount(1)
+        await expect(turnLock.runApprovalButton).toBeDisabled()
+      } finally {
+        turnLock.releaseHeldTranscript()
+        releaseAnswer()
+      }
+
+      turnLock.resolveApproval(reconnected)
+      await expect(turnLock.runApprovalButton).toBeEnabled({ timeout: 20_000 })
+      const nextAnswer = page.waitForRequest(
+        '**/api/agent/threads/*/asks/next-run-approval/answer'
+      )
+      await turnLock.runApprovalButton.click()
+      await nextAnswer
     })
 
     // Recovery re-reads the persisted row on every poll, so an ask the socket

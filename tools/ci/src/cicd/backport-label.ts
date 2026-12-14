@@ -25,7 +25,7 @@
  * encoding here would stop recognising the branches the workflow actually
  * creates. Divergence, not the shared collision, would be the bug — and it is
  * harmless in practice because the label grants nothing on its own and real
- * targets are `core/x.y` / `cloud/x.y`, which have no dashed twin.
+ * targets are `core/x.y`, which have no dashed twin.
  */
 export function toSafeBranchName(branch: string): string {
   return branch.replaceAll('/', '-')
@@ -51,7 +51,7 @@ const BACKPORT_BRANCH_PATTERN = /^(?:.*\/)?backport-\d+-to-(.+)$/
  * have generated for a backport targeting `baseRef`.
  *
  * The target encoded in the branch name must match the PR's actual base, so a
- * `backport-123-to-cloud-1.47` branch retargeted at `main` is not treated as a
+ * `backport-123-to-core-1.47` branch retargeted at `main` is not treated as a
  * backport.
  */
 export function isBackportBranchForBase(

@@ -10,6 +10,7 @@ import { insertItems } from '@/core/graph/clipboard/graphTransfer'
 import { t } from '@/i18n'
 import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
+import { isProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyApp } from '@/types/comfy'
@@ -147,7 +148,9 @@ async function pasteText(
   }
 
   if (isWorkflow(workflow)) {
-    await useApp().loadGraphData(workflow)
+    await useApp().loadGraphData(workflow, true, true, null, {
+      initiator: 'user'
+    })
   } else {
     if (
       (target instanceof HTMLTextAreaElement && target.type === 'textarea') ||
@@ -172,6 +175,7 @@ export const usePaste = () => {
 
   useEventListener(document, 'paste', async (e) => {
     if (e.defaultPrevented) return
+    if (isProjectSwitching()) return
     if (shouldIgnoreCopyPaste(e.target)) {
       return
     }
@@ -185,9 +189,10 @@ export const usePaste = () => {
       return
     }
     const data = cloneDataTransfer(e.clipboardData)
-    const selectedNode = canvas.current_node?.is_selected
-      ? canvas.current_node
-      : undefined
+    const selectedNode =
+      canvas.selectedItems.size === 1 && canvas.current_node?.is_selected
+        ? canvas.current_node
+        : undefined
     const mediaPaste = pasteMediaFile(canvas, data.items, selectedNode)
     if (mediaPaste) {
       await mediaPaste

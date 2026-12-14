@@ -2,10 +2,7 @@ import { effectScope, toValue, watch } from 'vue'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useAssetsQuery } from '@/platform/assets/composables/useAssetsQuery'
-import type {
-  AssetItem,
-  AssetResponse
-} from '@/platform/assets/schemas/assetSchema'
+import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
 import { api } from '@/scripts/api'
 
 // Ported from the deleted useAssetsQuery.test.ts (fe #16254, 606c2ac30b). Only the
@@ -499,5 +496,22 @@ describe('useAssetsQuery capped totals', () => {
     expect(toValue(list.items).map(({ id }) => id)).toEqual(['newest', 'older'])
     expect(toValue(list.hasMore)).toBe(true)
     expect(requestedAfterCursors()).toEqual(['page-2'])
+  })
+
+  it('stays silent and avoids backoff on AbortError', async () => {
+    fetchApiMock.mockRejectedValueOnce(
+      new DOMException('The selected project changed', 'AbortError')
+    )
+    const scope = effectScope()
+    const list = scope.run(() =>
+      useAssetsQuery({ name_contains: 'project-switch-abort' })
+    )!
+    onTestFinished(() => scope.stop())
+
+    await vi.waitFor(() => expect(fetchApiMock).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(toValue(list.isLoading)).toBe(false))
+
+    expect(console.error).not.toHaveBeenCalled()
+    expect(toValue(list.hasMore)).toBe(true)
   })
 })

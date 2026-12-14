@@ -1,12 +1,18 @@
-import { paymentRecoveryAvailableFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
+import type { AutoTopUpSetup } from '@comfyorg/ingest-types'
+import { autoTopUpCard } from '@/platform/billing/composables/__mocks__/useBillingAutoTopUpCard'
+import {
+  autoTopUpEnabledFact,
+  canManageAutoTopUpFact,
+  paymentRecoveryAvailableFact
+} from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
+import { useBillingAutoTopUpCard } from '@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import type {
@@ -69,11 +75,15 @@ vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 
+vi.mock(
+  import('@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'),
+  () =>
+    import('@/platform/billing/composables/__mocks__/useBillingAutoTopUpCard')
+)
+
 vi.mock(import('@/platform/billing/subscription/composables/useSubscription'))
 
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
-
-vi.mock(import('@/platform/billing/composables/usePaymentRecoveryDialog'))
 
 vi.mock(import('@comfyorg/telemetry'))
 
@@ -263,13 +273,6 @@ describe('CreditsTile', () => {
     state.telemetryUnavailable = false
     mockIsCloud.value = true
     useBillingCapabilities().topUpDenial = computed(() => 'not_workspace_owner')
-    vi.mocked(usePaymentRecoveryDialog).mockReturnValue({
-      showPaymentRecoveryDialog: vi.fn(),
-      updatePayment: vi.fn(),
-      isUpdatingPayment: computed(() => false),
-      paymentRecoveryLock: computed(() => null),
-      refreshCapabilities: vi.fn(async () => undefined)
-    })
   })
 
   it('renders the total balance (cents converted to credits) with the remaining suffix', () => {
@@ -647,8 +650,37 @@ describe('CreditsTile', () => {
       screen.getByRole('button', { name: 'Update payment' })
     )
 
-    expect(usePaymentRecoveryDialog().updatePayment).toHaveBeenCalledOnce()
+    expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
+    expect(
+      useTelemetry()?.trackPaymentRecoveryClicked
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ surface: 'credits_tile' })
+    )
     expect(useBillingDialogs().showTopUpCreditsDialog).not.toHaveBeenCalled()
+  })
+
+  it('reports the payment recovery offer as shown once it is available', async () => {
+    activeProSubscription()
+    useBillingCapabilities().canTopUp = computed(() => false)
+    useBillingCapabilities().topUpDenial = computed(() => 'payment_past_due')
+    const available = ref(false)
+    useBillingCapabilities().paymentRecoveryAvailable =
+      paymentRecoveryAvailableFact(available)
+    renderTile()
+
+    expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
+
+    available.value = true
+    await nextTick()
+
+    expect(
+      screen.getByRole('button', { name: 'Update payment' })
+    ).toBeInTheDocument()
+    expect(
+      useTelemetry()?.trackPaymentRecoveryShown
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ surface: 'credits_tile' })
+    )
   })
 
   it('gives an inactive sales-managed plan the disabled shape with account-manager copy', () => {
@@ -1299,5 +1331,48 @@ describe('CreditsTile', () => {
     await waitFor(() =>
       expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledWith(failure)
     )
+  })
+
+  describe('auto top-up settings read for the Add credits dialog', () => {
+    type Served = {
+      enabled: boolean
+      canManage: boolean
+      setup: AutoTopUpSetup | null
+    }
+    const settable: Served = {
+      enabled: true,
+      canManage: true,
+      setup: { state: 'ready' }
+    }
+
+    function renderWithAutoTopUp(served: Served) {
+      const capabilities = useBillingCapabilities()
+      capabilities.autoTopUpEnabled = autoTopUpEnabledFact(served.enabled)
+      capabilities.canManageAutoTopUp = canManageAutoTopUpFact(served.canManage)
+      capabilities.autoTopUpSetup = computed(() => served.setup)
+      const card = autoTopUpCard()
+      vi.mocked(useBillingAutoTopUpCard).mockReturnValue(card)
+      renderTile()
+      return card
+    }
+
+    it('reads the settings before Add credits is clicked when the owner can set up auto top-up', () => {
+      const card = renderWithAutoTopUp(settable)
+
+      expect(card.ensureRead).toHaveBeenCalledOnce()
+    })
+
+    it.for<{ case: string; served: Served }>([
+      { case: 'the flag is off', served: { ...settable, enabled: false } },
+      {
+        case: 'the actor cannot manage auto top-up',
+        served: { ...settable, canManage: false }
+      },
+      { case: 'no setup fact is served', served: { ...settable, setup: null } }
+    ])('skips the read when $case', ({ served }) => {
+      const card = renderWithAutoTopUp(served)
+
+      expect(card.ensureRead).not.toHaveBeenCalled()
+    })
   })
 })

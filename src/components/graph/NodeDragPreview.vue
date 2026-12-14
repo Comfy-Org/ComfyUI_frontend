@@ -7,6 +7,7 @@
     >
       <div class="origin-top-left scale-50 opacity-80">
         <LGraphNodePreview
+          data-translucent
           :node-def="draggedNode!"
           :widget-values="pendingWidgetValues"
           position="relative"

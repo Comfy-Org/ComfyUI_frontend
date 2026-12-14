@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
 import { i18n, mergeCustomNodesI18n } from '@/i18n'
 import {
   LGraphNode,
@@ -63,12 +64,17 @@ const mockCanvas = vi.hoisted((): MockCanvas => ({
   getWidgetAtCursor: vi.fn<() => MockWidget | null>()
 }))
 
+const mockApp = vi.hoisted(() => ({
+  canvas: mockCanvas as MockCanvas | undefined,
+  get canvasOrUndefined() {
+    return this.canvas
+  }
+}))
+
 vi.mock(import('@/lib/litegraph/src/litegraph'), { spy: true })
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: {
-    canvas: mockCanvas
-  }
+  app: mockApp
 }))
 
 vi.mock<unknown>(import('@/scripts/domWidget'), () => ({
@@ -163,6 +169,7 @@ describe('NodeTooltip', () => {
       }
     )
 
+    mockApp.canvas = mockCanvas
     mockCanvas.mouse = [100, 80]
     mockCanvas.graph_mouse = [10, 10]
     mockCanvas.linkConnector.isConnecting = false
@@ -231,12 +238,41 @@ describe('NodeTooltip', () => {
     expect(screen.queryByText(jsonTooltip)).not.toBeInTheDocument()
 
     await user.pointer({ keys: '[TouchA>]', target: canvas })
-    await vi.advanceTimersByTimeAsync(1499)
+    await vi.advanceTimersByTimeAsync(
+      appTooltipProviderDefaults.delayDuration - 1
+    )
     expect(screen.queryByText(jsonTooltip)).not.toBeInTheDocument()
     await vi.advanceTimersByTimeAsync(1)
     expect(screen.getByText(jsonTooltip)).toBeVisible()
     await user.pointer({ keys: '[/TouchA]', target: canvas })
     expect(screen.queryByText(jsonTooltip)).not.toBeInTheDocument()
+  })
+
+  it('ignores a touch drag before the graph canvas exists', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const errors: unknown[] = []
+    const onError = (event: ErrorEvent) => errors.push(event.error)
+    window.addEventListener('error', onError)
+    try {
+      mockApp.canvas = undefined
+      render(NodeTooltip)
+      const canvas = document.createElement('canvas')
+      document.body.appendChild(canvas)
+
+      await user.pointer({
+        keys: '[TouchA>]',
+        target: canvas,
+        coords: { clientX: 100, clientY: 80 }
+      })
+      await user.pointer({
+        pointerName: 'TouchA',
+        coords: { clientX: 130, clientY: 80 }
+      })
+    } finally {
+      window.removeEventListener('error', onError)
+    }
+
+    expect(errors).toEqual([])
   })
 
   it('suppresses a stationary touch hint while connecting a slot', async () => {
