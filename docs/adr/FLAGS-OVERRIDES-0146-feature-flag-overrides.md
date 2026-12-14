@@ -16,9 +16,10 @@ comments when the repository adopted a no-comments policy.
 
 ### Session overrides apply only to Comfy employees
 
-Every flag can be overridden by `?ff=`, so the employee check in
-`isComfyEmployee` is the only thing between a shared link and the app's
-behaviour; it fails closed, so a link given to a customer is inert. It reads
+Every flag can be overridden by `?ff=`. `getSessionOverride` ignores the
+request outside Cloud builds, resolves the flag's prerequisites, and then
+applies the override only when `isComfyEmployee` passes. That check fails
+closed, so a link given to a customer is inert. It reads
 the identity modules rather than `authStore`, because `authStore` imports
 `useFeatureFlags` and would pull the whole app module graph into every flag
 read. A web-session sign-in has no Firebase user, so its server-verified user
