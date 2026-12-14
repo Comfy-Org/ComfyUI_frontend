@@ -58,10 +58,13 @@ type WriteHook = (id: string) => Promise<void>
 
 interface MemoryBackendOptions {
   seed?: [string, DraftPayloadV2][]
+  data?: Map<string, DraftPayloadV2>
 }
 
-function createMemoryBackend({ seed = [] }: MemoryBackendOptions = {}) {
-  const data = new Map<string, DraftPayloadV2>(seed)
+function createMemoryBackend({
+  seed = [],
+  data = new Map<string, DraftPayloadV2>(seed)
+}: MemoryBackendOptions = {}) {
   const hooks: WriteHook[] = []
   const beforeWrite = async (id: string) => {
     await hooks.shift()?.(id)
@@ -75,8 +78,9 @@ function createMemoryBackend({ seed = [] }: MemoryBackendOptions = {}) {
       else if (next !== undefined) data.set(id, structuredClone(next))
       return data.get(id)
     }),
-    clear: vi.fn(async () => {
-      data.clear()
+    clear: vi.fn(async (at = Infinity) => {
+      for (const [id, payload] of data)
+        if (payload.updatedAt <= at) data.delete(id)
     })
   } satisfies DraftPayloadBackend
   function holdNextWrite() {
@@ -186,10 +190,11 @@ interface SerialLocks {
 }
 
 function installLocks(locks: SerialLocks | undefined): void {
-  Object.defineProperty(navigator, 'locks', {
-    configurable: true,
-    value: locks
-  })
+  vi.spyOn<{ locks?: SerialLocks }, 'locks'>(
+    navigator,
+    'locks',
+    'get'
+  ).mockReturnValue(locks)
 }
 
 function createLockManager(): SerialLocks {
@@ -207,10 +212,13 @@ function createLockManager(): SerialLocks {
 
 beforeEach(() => {
   installLocks(createLockManager())
+  api.clientId = 'test-client'
+  api.initialClientId = 'test-client'
+  resetStorageAvailable()
 })
 
 afterEach(() => {
-  Reflect.deleteProperty(navigator, 'locks')
+  resetDraftPayloadStoreForTests()
 })
 
 const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -229,16 +237,6 @@ function nextBroadcast(count = 1): Promise<void> {
 }
 
 describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
-  beforeEach(() => {
-    api.clientId = 'test-client'
-    api.initialClientId = 'test-client'
-    resetStorageAvailable()
-  })
-
-  afterEach(() => {
-    resetDraftPayloadStoreForTests()
-  })
-
   it('saves a draft while localStorage refuses draft payloads (quota full)', async () => {
     const { data, backend } = createMemoryBackend()
     await hydrateWith(backend)
@@ -512,7 +510,7 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
     const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw new DOMException('Quota exceeded', 'QuotaExceededError')
     })
-    expect(secureUnconfirmedPayloads()).toBe(false)
+    expect(secureUnconfirmedPayloads()).toBe(true)
     setItem.mockRestore()
 
     useWorkflowDraftStoreV2().reset()
@@ -593,10 +591,10 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
       markClearStarted = resolve
     })
     const clearBackend = backend.clear
-    vi.mocked(backend.clear).mockImplementationOnce(async () => {
+    vi.mocked(backend.clear).mockImplementationOnce(async (at) => {
       markClearStarted()
       await deletion
-      await clearBackend()
+      await clearBackend(at)
     })
     resetDraftPayloadStoreForTests({ next: 'pending' })
     const hydrated = hydrateDraftPayloads({ open: async () => backend })
@@ -633,12 +631,90 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
     const hydrated = hydrateDraftPayloads({ open: async () => backend })
     await vi.waitFor(() => expect(backend.loadAll).toHaveBeenCalled())
 
-    const cleared = clearMirroredPayloads({ open: async () => backend })
+    let releaseClear = () => {}
+    const deletion = new Promise<void>((resolve) => {
+      releaseClear = resolve
+    })
+    let markClearStarted = () => {}
+    const clearStarted = new Promise<void>((resolve) => {
+      markClearStarted = resolve
+    })
+    const clearBackend = backend.clear
+    vi.mocked(backend.clear).mockImplementationOnce(async (at) => {
+      markClearStarted()
+      await deletion
+      await clearBackend(at)
+    })
+    let finished = false
+    const cleared = clearMirroredPayloads({ open: async () => backend }).then(
+      () => {
+        finished = true
+      }
+    )
+    onTestFinished(async () => {
+      releaseClear()
+      await cleared
+    })
     failLoad()
+    await clearStarted
+    expect(finished).toBe(false)
+    releaseClear()
     await Promise.all([hydrated, cleared])
 
     expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
     expect(data.size).toBe(0)
+  })
+
+  it('preserves edits committed after a clear request while hydration is pending', async () => {
+    const path = 'workflows/newer-peer.json'
+    const id = payloadId(path)
+    writeV3Index({ [hashPath(path)]: path }, 1000)
+    vi.spyOn(Date, 'now').mockReturnValue(1000)
+    const { data, backend } = createMemoryBackend({
+      seed: [[id, { data: '{"revision":"old"}', updatedAt: 1000 }]]
+    })
+    let releaseLoad = () => {}
+    const loaded = new Promise<Map<string, DraftPayloadV2>>((resolve) => {
+      releaseLoad = () => resolve(new Map(data))
+    })
+    vi.mocked(backend.loadAll).mockReturnValueOnce(loaded)
+    resetDraftPayloadStoreForTests({ next: 'pending' })
+    const hydrated = hydrateDraftPayloads({ open: async () => backend })
+    await vi.waitFor(() => expect(backend.loadAll).toHaveBeenCalled())
+
+    const cleared = clearMirroredPayloads()
+    data.set(id, { data: '{"revision":"new peer edit"}', updatedAt: 1001 })
+    releaseLoad()
+    await Promise.all([hydrated, cleared])
+    useWorkflowDraftStoreV2().reset()
+    await hydrateWith(backend)
+
+    expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe(
+      '{"revision":"new peer edit"}'
+    )
+  })
+
+  it('reports failed durable deletion instead of successful cleanup', async () => {
+    writeV3Index({
+      [hashPath('workflows/private.json')]: 'workflows/private.json'
+    })
+    const { data, backend } = createMemoryBackend({
+      seed: [
+        [
+          payloadId('workflows/private.json'),
+          { data: '{"private":1}', updatedAt: 1 }
+        ]
+      ]
+    })
+    await hydrateWith(backend)
+    vi.mocked(backend.clear).mockRejectedValueOnce(
+      new DOMException('aborted', 'AbortError')
+    )
+
+    const cleared = await clearMirroredPayloads()
+
+    expect(cleared).toBe(false)
+    expect(data.size).toBe(1)
   })
 
   it('clears IndexedDB drafts on a sign-out before hydration starts', async () => {
@@ -661,8 +737,6 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
         seed: [[payloadId(kept), { data: '{"kept":1}', updatedAt: 1000 }]]
       }).backend
     )
-    vi.mocked(app.loadGraphData).mockClear()
-
     const loaded = await useWorkflowDraftStoreV2().loadPersistedWorkflow({
       fallbackToLatestDraft: true
     })
@@ -676,16 +750,6 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
 })
 
 describe('IndexedDB drafts under concurrent tabs', () => {
-  beforeEach(() => {
-    api.clientId = 'test-client'
-    api.initialClientId = 'test-client'
-    resetStorageAvailable()
-  })
-
-  afterEach(() => {
-    resetDraftPayloadStoreForTests()
-  })
-
   function openOtherTab(): BroadcastChannel {
     const otherTab = new BroadcastChannel('comfy-workflow-drafts')
     onTestFinished(() => otherTab.close())
@@ -1407,6 +1471,53 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     expect(data.get(payloadId('workflows/b.json'))?.data).toBe('{"b":2}')
   })
 
+  it('recovers both drafts when a failed migration overlaps another tab starting up', async () => {
+    const first = 'workflows/first.json'
+    const second = 'workflows/second.json'
+    seedLegacyDraft({ path: first, data: '{"first":1}', updatedAt: 1000 })
+    seedLegacyDraft({ path: second, data: '{"second":2}', updatedAt: 2000 })
+    const initial = createMemoryBackend()
+    initial.passNextWrite()
+    const failingWrite = initial.holdNextWrite()
+    resetDraftPayloadStoreForTests({ next: 'pending' })
+    const firstHydration = hydrateDraftPayloads({
+      open: async () => initial.backend
+    })
+    await vi.waitFor(() => expect(failingWrite.started()).toBe(true))
+
+    vi.resetModules()
+    const otherTab =
+      await import('@/platform/workflow/persistence/base/draftPayloadStore')
+    onTestFinished(() => otherTab.resetDraftPayloadStoreForTests())
+    otherTab.resetDraftPayloadStoreForTests({ next: 'pending' })
+    const overlapping = createMemoryBackend({ data: initial.data })
+    overlapping.passNextWrite()
+    const secondWrite = overlapping.holdNextWrite()
+    const secondHydration = otherTab.hydrateDraftPayloads({
+      open: async () => overlapping.backend
+    })
+    onTestFinished(async () => {
+      failingWrite.release()
+      secondWrite.release()
+      await Promise.all([firstHydration, secondHydration])
+    })
+    await vi.waitFor(() =>
+      expect(overlapping.backend.loadAll).toHaveBeenCalled()
+    )
+    await flushPromises()
+
+    failingWrite.fail(new DOMException('Quota exceeded', 'QuotaExceededError'))
+    await firstHydration
+    secondWrite.release()
+    await secondHydration
+    useWorkflowDraftStoreV2().reset()
+    await hydrateWith(createMemoryBackend({ data: initial.data }).backend)
+
+    const store = useWorkflowDraftStoreV2()
+    expect(store.getDraft(first)?.data).toBe('{"first":1}')
+    expect(store.getDraft(second)?.data).toBe('{"second":2}')
+  })
+
   it('does not bring back a draft deleted after the first migration failed', async () => {
     seedLegacyDraft({
       path: 'workflows/first.json',
@@ -1455,41 +1566,92 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     )
   })
 
-  it("keeps another tab's newer rescue copy written while replaying its older one", async () => {
-    const path = 'workflows/r.json'
+  it.for([1000, 2000])(
+    "keeps another tab's changed rescue copy at %i while replaying its older one",
+    async (updatedAt) => {
+      const path = 'workflows/r.json'
+      const id = payloadId(path)
+      writeV3Index({ [hashPath(path)]: path }, 1000)
+      vi.resetModules()
+      const otherTab =
+        await import('@/platform/workflow/persistence/base/draftPayloadStore')
+      otherTab.writeMirroredPayload(id, { data: '{"r":1}', updatedAt: 1000 })
+      otherTab.secureUnconfirmedPayloads()
+      const [olderCopy] = rescueKeysFor(id)
+      const { backend, holdNextWrite } = createMemoryBackend()
+      const replay = holdNextWrite()
+      resetDraftPayloadStoreForTests({ next: 'pending' })
+      const hydrated = hydrateDraftPayloads({ open: async () => backend })
+      await vi.waitFor(() => expect(replay.started()).toBe(true))
+
+      let raced = false
+      const realGetItem = localStorage.getItem.bind(localStorage)
+      vi.spyOn(localStorage, 'getItem').mockImplementation((key: string) => {
+        const value = realGetItem(key)
+        if (key === olderCopy && !raced) {
+          raced = true
+          otherTab.writeMirroredPayload(id, { data: '{"r":2}', updatedAt })
+          otherTab.secureUnconfirmedPayloads()
+        }
+        return value
+      })
+      replay.release()
+      await hydrated
+
+      expect(raced).toBe(true)
+      useWorkflowDraftStoreV2().reset()
+      await hydrateWith(backend)
+
+      expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe('{"r":2}')
+    }
+  )
+
+  it('recovers the latest equal-time edit after retiring its previous rescue fails', async () => {
+    const path = 'workflows/interrupted-rescue.json'
     const id = payloadId(path)
     writeV3Index({ [hashPath(path)]: path }, 1000)
-    vi.resetModules()
-    const otherTab =
-      await import('@/platform/workflow/persistence/base/draftPayloadStore')
-    otherTab.writeMirroredPayload(id, { data: '{"r":1}', updatedAt: 1000 })
-    otherTab.secureUnconfirmedPayloads()
-    const [olderCopy] = rescueKeysFor(id)
+    writeMirroredPayload(id, { data: '{"revision":1}', updatedAt: 1000 })
+    expect(secureUnconfirmedPayloads()).toBe(true)
+    const removal = vi
+      .spyOn(safeLocalStorage, 'removeItem')
+      .mockImplementation(() => {})
+
+    writeMirroredPayload(id, { data: '{"revision":2}', updatedAt: 1000 })
+    expect(secureUnconfirmedPayloads()).toBe(true)
+    removal.mockRestore()
+    await hydrateWith(createMemoryBackend().backend)
+
+    expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe(
+      '{"revision":2}'
+    )
+  })
+
+  it('recovers the accepted remote edit when an equal-time own write remains pending', async () => {
+    const path = 'workflows/accepted-remote.json'
+    const id = payloadId(path)
+    writeV3Index({ [hashPath(path)]: path }, 1000)
     const { backend, holdNextWrite } = createMemoryBackend()
-    const replay = holdNextWrite()
-    resetDraftPayloadStoreForTests({ next: 'pending' })
-    const hydrated = hydrateDraftPayloads({ open: async () => backend })
-    await vi.waitFor(() => expect(replay.started()).toBe(true))
-
-    let raced = false
-    const realGetItem = localStorage.getItem.bind(localStorage)
-    vi.spyOn(localStorage, 'getItem').mockImplementation((key: string) => {
-      const value = realGetItem(key)
-      if (key === olderCopy && !raced) {
-        raced = true
-        otherTab.writeMirroredPayload(id, { data: '{"r":2}', updatedAt: 2000 })
-        otherTab.secureUnconfirmedPayloads()
-      }
-      return value
-    })
-    replay.release()
-    await hydrated
-
-    expect(raced).toBe(true)
-    useWorkflowDraftStoreV2().reset()
     await hydrateWith(backend)
+    const pending = holdNextWrite()
+    writeMirroredPayload(id, { data: '{"revision":1}', updatedAt: 1000 })
+    await vi.waitFor(() => expect(pending.started()).toBe(true))
+    const received = nextBroadcast()
+    openOtherTab().postMessage({
+      type: 'put',
+      id,
+      payload: { data: '{"revision":2}', updatedAt: 1000 },
+      writer: 'peer'
+    })
+    await received
 
-    expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe('{"r":2}')
+    expect(readMirroredPayload(id)?.data).toBe('{"revision":2}')
+    expect(secureUnconfirmedPayloads()).toBe(true)
+    await hydrateWith(createMemoryBackend().backend)
+    pending.release()
+
+    expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe(
+      '{"revision":2}'
+    )
   })
 
   it.for(['sessionStorage', 'memory'] as const)(

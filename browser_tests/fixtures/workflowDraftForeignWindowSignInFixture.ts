@@ -57,7 +57,7 @@ class WorkflowDraftForeignWindowSignInHelper {
     })
   }
 
-  async getDraftKeys(): Promise<string[]> {
+  async getDraftIds(): Promise<string[]> {
     const drafts = await readPersistedDraftPayloads(this.page)
     return drafts.map(toDraftId).sort()
   }

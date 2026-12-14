@@ -24,7 +24,7 @@ export interface DraftPayloadBackend {
     id: string,
     decide: DraftPayloadDecision
   ): Promise<DraftPayloadV2 | undefined>
-  clear(): Promise<void>
+  clear(at: number): Promise<void>
 }
 
 type DraftPayloadMessage =
@@ -57,13 +57,16 @@ let reportedPersistFailure = false
 let clearRequested = false
 let clearedAt = -Infinity
 let writerId = createWriterId()
+let rescueGeneration = 0
 const mirror = new Map<string, DraftPayloadV2>()
 const unconfirmed = new Map<string, DraftPayloadV2>()
-const remoteUnconfirmed = new Map<string, DraftPayloadV2>()
-const remoteWriters = new Map<string, string>()
+const remoteUnconfirmed = new Map<
+  string,
+  { payload: DraftPayloadV2; writer?: string }
+>()
 const pendingWrites = new Map<string, DraftPayloadV2>()
 const deletedUpTo = new Map<string, number>()
-const ownRescues = new Map<string, number[]>()
+const ownRescues = new Map<string, { key: string; payload: DraftPayloadV2 }>()
 const retainedLegacyCopies = new Map<string, LegacyMove[]>()
 const bufferedMessages: DraftPayloadMessage[] = []
 let totalBytes = 0
@@ -107,7 +110,6 @@ function dropMirror(id: string): void {
 function clearMirror(): void {
   unconfirmed.clear()
   remoteUnconfirmed.clear()
-  remoteWriters.clear()
   pendingWrites.clear()
   deletedUpTo.clear()
   retainedLegacyCopies.clear()
@@ -119,18 +121,8 @@ function isSameVersion(a: DraftPayloadV2, b: DraftPayloadV2): boolean {
   return a.updatedAt === b.updatedAt && a.data === b.data
 }
 
-function dropIfUpTo(
-  map: Map<string, DraftPayloadV2>,
-  id: string,
-  updatedAt: number
-): void {
-  const current = map.get(id)
-  if (current && current.updatedAt <= updatedAt) map.delete(id)
-}
-
-/** Retires another tab's unload obligation only when `stored` holds its content. */
 function dropRemoteCoveredBy(id: string, stored: DraftPayloadV2): void {
-  const current = remoteUnconfirmed.get(id)
+  const current = remoteUnconfirmed.get(id)?.payload
   if (
     current &&
     (current.updatedAt < stored.updatedAt || isSameVersion(current, stored))
@@ -155,7 +147,9 @@ function acceptPayload(id: string, payload: DraftPayloadV2): boolean {
 
 function acceptDelete(id: string, updatedAt: number): void {
   deletedUpTo.set(id, Math.max(updatedAt, deletedUpTo.get(id) ?? -Infinity))
-  dropIfUpTo(remoteUnconfirmed, id, updatedAt)
+  const pending = remoteUnconfirmed.get(id)
+  if (pending && pending.payload.updatedAt <= updatedAt)
+    remoteUnconfirmed.delete(id)
   const current = mirror.get(id)
   if (current && current.updatedAt <= updatedAt) dropMirror(id)
   const copies = retainedLegacyCopies.get(id)
@@ -223,16 +217,7 @@ function parseStored<T>(
 }
 
 function rescueKey(id: string, updatedAt: number): string {
-  return `${StorageKeys.prefixes.draftPayloadRescue}${writerId}.${updatedAt}|${id}`
-}
-
-function ownRescueVersions(id: string): number[] {
-  const versions = (ownRescues.get(id) ?? []).filter(
-    (updatedAt) => safeLocalStorage.getItem(rescueKey(id, updatedAt)) !== null
-  )
-  if (versions.length) ownRescues.set(id, versions)
-  else ownRescues.delete(id)
-  return versions
+  return `${StorageKeys.prefixes.draftPayloadRescue}${writerId}.${updatedAt}.${++rescueGeneration}|${id}`
 }
 
 function rescueIdOf(key: string): string | null {
@@ -242,30 +227,37 @@ function rescueIdOf(key: string): string | null {
 }
 
 function writeRescueCopy(id: string, payload: DraftPayloadV2): boolean {
-  const versions = ownRescueVersions(id)
-  if (versions.some((updatedAt) => updatedAt > payload.updatedAt)) return true
+  const previous = ownRescues.get(id)
+  if (
+    previous &&
+    safeLocalStorage.getItem(previous.key) !== null &&
+    (previous.payload.updatedAt > payload.updatedAt ||
+      isSameVersion(previous.payload, payload))
+  )
+    return true
   const key = rescueKey(id, payload.updatedAt)
   if (
     safeLocalStorage.write(key, JSON.stringify(payload)).result !== 'ok' ||
     safeLocalStorage.backend !== 'localStorage'
   )
     return false
-  ownRescues.set(id, [...new Set([...versions, payload.updatedAt])])
-  removeOwnRescues(id, (version) => version < payload.updatedAt)
+  if (previous) safeLocalStorage.removeItem(previous.key)
+  ownRescues.set(id, { key, payload })
   return true
 }
 
-function removeOwnRescues(id: string, isStale: (version: number) => boolean) {
-  const versions = ownRescues.get(id) ?? []
-  for (const version of versions.filter(isStale))
-    safeLocalStorage.removeItem(rescueKey(id, version))
-  const kept = versions.filter((version) => !isStale(version))
-  if (kept.length) ownRescues.set(id, kept)
-  else ownRescues.delete(id)
+function removeOwnRescues(
+  id: string,
+  isStale: (payload: DraftPayloadV2) => boolean
+) {
+  const copy = ownRescues.get(id)
+  if (!copy || !isStale(copy.payload)) return
+  safeLocalStorage.removeItem(copy.key)
+  ownRescues.delete(id)
 }
 
 function removeOwnRescueUpTo(id: string, updatedAt: number): void {
-  removeOwnRescues(id, (version) => version <= updatedAt)
+  removeOwnRescues(id, (version) => version.updatedAt <= updatedAt)
 }
 
 function settle(id: string, payload: DraftPayloadV2): void {
@@ -285,7 +277,13 @@ function persist(id: string, payload: DraftPayloadV2): void {
       }
       if (unconfirmed.get(id) !== payload) return
       settle(id, payload)
-      removeOwnRescueUpTo(id, payload.updatedAt)
+      if (stored)
+        removeOwnRescues(
+          id,
+          (version) =>
+            version.updatedAt < stored.updatedAt ||
+            isSameVersion(version, stored)
+        )
     },
     (error: unknown) => {
       reportPersistFailure(error)
@@ -301,9 +299,18 @@ function persist(id: string, payload: DraftPayloadV2): void {
  */
 export function secureUnconfirmedPayloads(): boolean {
   let secured = true
-  const newest = new Map(remoteUnconfirmed)
+  const newest = new Map(
+    [...remoteUnconfirmed].map(([id, obligation]) => [id, obligation.payload])
+  )
   for (const [id, payload] of unconfirmed) {
-    if (isNewerOrSame(payload, newest.get(id))) newest.set(id, payload)
+    const remote = newest.get(id)
+    if (
+      !remote ||
+      payload.updatedAt > remote.updatedAt ||
+      (payload.updatedAt === remote.updatedAt &&
+        mirror.get(id)?.data === payload.data)
+    )
+      newest.set(id, payload)
   }
   for (const [id, payload] of newest) {
     if (!writeRescueCopy(id, payload)) secured = false
@@ -394,15 +401,12 @@ interface ClearMirroredPayloadsOptions {
   open?: () => Promise<DraftPayloadBackend>
 }
 
-/**
- * Drops every draft payload here, in IndexedDB and in other tabs. Resolves
- * once IndexedDB is cleared, including before hydration has started.
- */
 export async function clearMirroredPayloads({
   open = openIndexedDbDraftBackend
-}: ClearMirroredPayloadsOptions = {}): Promise<void> {
+}: ClearMirroredPayloadsOptions = {}): Promise<boolean> {
   clearMirror()
-  clearedAt = Date.now()
+  const at = Date.now()
+  clearedAt = at
   if (storage === 'pending' && hydration) {
     clearRequested = true
     bufferedMessages.length = 0
@@ -410,11 +414,17 @@ export async function clearMirroredPayloads({
   post({ type: 'clear', at: clearedAt })
   if (storage === 'pending' && hydration)
     await hydration.catch(reportPersistFailure)
-  if (backend) return backend.clear().catch(reportPersistFailure)
-  if (storage === 'pending' || typeof indexedDB !== 'undefined')
-    return open()
-      .then((target) => target.clear())
-      .catch(reportPersistFailure)
+  if (!backend && storage !== 'pending' && typeof indexedDB === 'undefined')
+    return true
+  const target = backend ?? (await open().catch(reportPersistFailure))
+  if (!target) return false
+  return target.clear(at).then(
+    () => true,
+    (error: unknown) => {
+      reportPersistFailure(error)
+      return false
+    }
+  )
 }
 
 function applyMessage(message: DraftPayloadMessage): void {
@@ -435,9 +445,10 @@ function applyMessage(message: DraftPayloadMessage): void {
         acceptPayload(message.id, message.payload) &&
         !message.durable
       ) {
-        remoteUnconfirmed.set(message.id, message.payload)
-        if (message.writer) remoteWriters.set(message.id, message.writer)
-        else remoteWriters.delete(message.id)
+        remoteUnconfirmed.set(message.id, {
+          payload: message.payload,
+          writer: message.writer
+        })
       }
       return
     default: {
@@ -454,9 +465,9 @@ function applyRemoteSettled(
 ): void {
   const current = remoteUnconfirmed.get(id)
   if (!current) return
-  const isOlder = current.updatedAt < updatedAt
+  const isOlder = current.payload.updatedAt < updatedAt
   const isSameWrite =
-    current.updatedAt === updatedAt && remoteWriters.get(id) === writer
+    current.payload.updatedAt === updatedAt && current.writer === writer
   if (isOlder || isSameWrite) remoteUnconfirmed.delete(id)
 }
 
@@ -468,7 +479,7 @@ function applyRemoteClear(at: number): void {
   }
   for (const [id, payload] of unconfirmed)
     if (payload.updatedAt <= at) unconfirmed.delete(id)
-  for (const [id, payload] of remoteUnconfirmed)
+  for (const [id, { payload }] of remoteUnconfirmed)
     if (payload.updatedAt <= at) remoteUnconfirmed.delete(id)
 }
 
@@ -671,7 +682,19 @@ function removeCopiesUpTo(copies: LegacyMove[], updatedAt: number): void {
 }
 
 function newestRescueCopy(a: LegacyMove, b: LegacyMove): LegacyMove {
-  return b.payload.updatedAt > a.payload.updatedAt ? b : a
+  if (a.payload.updatedAt !== b.payload.updatedAt)
+    return b.payload.updatedAt > a.payload.updatedAt ? b : a
+  const [aWriter, , aGeneration = '0'] = a.key
+    .slice(StorageKeys.prefixes.draftPayloadRescue.length)
+    .split('|')[0]
+    .split('.')
+  const [bWriter, , bGeneration = '0'] = b.key
+    .slice(StorageKeys.prefixes.draftPayloadRescue.length)
+    .split('|')[0]
+    .split('.')
+  return aWriter === bWriter && Number(bGeneration) > Number(aGeneration)
+    ? b
+    : a
 }
 
 async function replayRescueCopy(
@@ -845,10 +868,17 @@ async function openIndexedDbDraftBackend(): Promise<DraftPayloadBackend> {
       await done
       return result
     },
-    async clear() {
+    async clear(at) {
       const transaction = readwrite()
       const done = transactionDone(transaction)
-      transaction.objectStore(DB_STORE).clear()
+      const request = transaction.objectStore(DB_STORE).openCursor()
+      request.onsuccess = () => {
+        const cursor = request.result
+        if (!cursor) return
+        const value: unknown = cursor.value
+        if (!isPayload(value) || value.updatedAt <= at) cursor.delete()
+        cursor.continue()
+      }
       await done
     }
   }
@@ -956,6 +986,7 @@ export function resetDraftPayloadStoreForTests({
   clearRequested = false
   clearedAt = -Infinity
   writerId = createWriterId()
+  rescueGeneration = 0
   ownRescues.clear()
   clearMirror()
   storage = next

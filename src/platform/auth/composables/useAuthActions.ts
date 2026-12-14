@@ -184,7 +184,13 @@ export const useAuthActions = () => {
         }
         return
       }
-      if (isCloud) await clearAllWorkspaceStorage()
+      if (isCloud && !(await clearAllWorkspaceStorage())) {
+        toast.warning(t('g.warning'), {
+          description: t('auth.signOut.cleanupFailed'),
+          duration: 10000
+        })
+        return false
+      }
 
       toast.success(t('auth.signOut.success'), {
         description: t('auth.signOut.successDetail'),

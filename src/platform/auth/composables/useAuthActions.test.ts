@@ -19,6 +19,7 @@ import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBo
 import { st, t } from '@/i18n'
 import enLocale from '@/locales/en/main.json'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import type { clearAllWorkspaceStorage } from '@/platform/workflow/persistence/base/storageIO'
 import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
@@ -37,7 +38,9 @@ const mockDistributionState = vi.hoisted(() => ({
   isCloud: false,
   isDesktop: false
 }))
-const mockClearAllWorkspaceStorage = vi.hoisted(() => vi.fn())
+const mockClearAllWorkspaceStorage = vi.hoisted(() =>
+  vi.fn<typeof clearAllWorkspaceStorage>(async () => true)
+)
 
 const authErrorMessages: Record<string, string> = enLocale.auth.errors
 
@@ -158,21 +161,49 @@ describe('useAuthActions.logout', () => {
     expect(mockAuthStore.logout).toHaveBeenCalledTimes(1)
   })
 
-  it('clears persisted workflows after cloud logout and before navigation', async () => {
-    const navigationSpy = vi
+  it('waits for local cleanup before confirming cloud logout', async () => {
+    const navigation = vi
       .spyOn(window.location, 'href', 'set')
       .mockImplementation(() => {})
+    let finishCleanup = (_cleared: boolean) => {}
+    const cleanup = new Promise<boolean>((resolve) => {
+      finishCleanup = resolve
+    })
+    mockClearAllWorkspaceStorage.mockReturnValueOnce(cleanup)
     const { logout } = useAuthActions()
 
-    await logout()
+    const signingOut = logout()
+    await vi.waitFor(() =>
+      expect(mockClearAllWorkspaceStorage).toHaveBeenCalled()
+    )
+    expect(useToast().success).not.toHaveBeenCalled()
+    expect(navigation).not.toHaveBeenCalled()
+    finishCleanup(true)
+    await signingOut
 
-    expect(mockClearAllWorkspaceStorage).toHaveBeenCalledExactlyOnceWith()
-    expect(
-      vi.mocked(mockAuthStore.logout).mock.invocationCallOrder[0]
-    ).toBeLessThan(mockClearAllWorkspaceStorage.mock.invocationCallOrder[0])
-    expect(
-      mockClearAllWorkspaceStorage.mock.invocationCallOrder[0]
-    ).toBeLessThan(navigationSpy.mock.invocationCallOrder[0])
+    expect(useToast().success).toHaveBeenCalledWith(
+      'auth.signOut.success',
+      expect.any(Object)
+    )
+    expect(navigation).toHaveBeenCalledWith('/cloud/login')
+  })
+
+  it('warns that local drafts remain when cloud logout cleanup fails', async () => {
+    const navigation = vi
+      .spyOn(window.location, 'href', 'set')
+      .mockImplementation(() => {})
+    mockClearAllWorkspaceStorage.mockResolvedValueOnce(false)
+    const { logout } = useAuthActions()
+
+    const result = await logout()
+
+    expect(result).toBe(false)
+    expect(useToast().success).not.toHaveBeenCalled()
+    expect(useToast().warning).toHaveBeenCalledWith('g.warning', {
+      description: 'auth.signOut.cleanupFailed',
+      duration: 10000
+    })
+    expect(navigation).not.toHaveBeenCalled()
   })
 
   it.for([

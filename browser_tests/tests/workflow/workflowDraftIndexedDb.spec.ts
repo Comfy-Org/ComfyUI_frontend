@@ -49,8 +49,7 @@ test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
         .getByRole('textbox', { name: 'text', exact: true })
         .fill('An edited prompt survives forty tabs and a full localStorage.')
       await topbar.openBlankWorkflows(40 - (await topbar.tabs.count()))
-      await topbar.getTab(0).click()
-      await comfyPage.workflow.waitForWorkflowIdle()
+      await comfyPage.workflow.switchToTab('quota-scale-edit')
       await expect
         .poll(() => comfyPage.workflow.getDraftWorkflows(), {
           timeout: 20_000
@@ -85,79 +84,88 @@ test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
     comfyPage
   }) => {
     const { page } = comfyPage
-    await comfyPage.workflow.loadWorkflow('widgets/multiline_single_node', {
-      nodes: {
-        1: { widgets_values: ['A recognizable prompt from the legacy draft.'] }
-      }
-    })
-    await comfyPage.menu.topbar.openBlankWorkflows(1)
-    await comfyPage.workflow.switchToTab('multiline_single_node')
-    await comfyPage.workflow.waitForWorkflowIdle()
-    await comfyPage.workflow.waitForDraftPersisted()
-
     const legacyPath = 'workflows/Legacy draft.json'
-    const seeded = await page.evaluate(
-      ({ path, draftKey }) => {
-        const indexKey = Object.keys(localStorage).find((key) =>
-          key.startsWith('Comfy.Workflow.DraftIndex.v3:')
-        )
-        if (!indexKey) throw new Error('no IndexedDB-backed draft index')
-        const scope = indexKey.slice('Comfy.Workflow.DraftIndex.v3:'.length)
-        const updatedAt = Date.now()
-        localStorage.setItem(
-          `Comfy.Workflow.Draft.v2:${scope}:${draftKey}`,
-          JSON.stringify({
-            data: JSON.stringify(window.app!.graph.serialize()),
-            updatedAt
-          })
-        )
-        localStorage.setItem(
-          `Comfy.Workflow.DraftIndex.v2:${scope}`,
-          JSON.stringify({
-            v: 2,
-            updatedAt,
-            order: [draftKey],
-            entries: {
-              [draftKey]: {
-                path,
-                name: 'Legacy draft',
-                isTemporary: true,
-                updatedAt
-              }
+
+    const seeded =
+      await test.step('prepare a recognizable legacy draft', async () => {
+        await comfyPage.workflow.loadWorkflow('widgets/multiline_single_node', {
+          nodes: {
+            1: {
+              widgets_values: ['A recognizable prompt from the legacy draft.']
             }
-          })
-        )
-        return { scope, draftKey }
-      },
-      { path: legacyPath, draftKey: hashPath(legacyPath) }
-    )
+          }
+        })
+        await comfyPage.menu.topbar.openBlankWorkflows(1)
+        await comfyPage.workflow.switchToTab('multiline_single_node')
+        await comfyPage.workflow.waitForDraftPersisted()
 
-    await comfyPage.workflow.reloadAndWaitForApp()
-
-    await expect
-      .poll(async () =>
-        (await readPersistedDraftPayloads(page)).find(
-          ({ id }) => id === `${seeded.scope}:${seeded.draftKey}`
+        return await page.evaluate(
+          ({ path, draftKey }) => {
+            const indexKey = Object.keys(localStorage).find((key) =>
+              key.startsWith('Comfy.Workflow.DraftIndex.v3:')
+            )
+            if (!indexKey) throw new Error('no IndexedDB-backed draft index')
+            const scope = indexKey.slice('Comfy.Workflow.DraftIndex.v3:'.length)
+            const updatedAt = Date.now()
+            localStorage.setItem(
+              `Comfy.Workflow.Draft.v2:${scope}:${draftKey}`,
+              JSON.stringify({
+                data: JSON.stringify(window.app!.graph.serialize()),
+                updatedAt
+              })
+            )
+            localStorage.setItem(
+              `Comfy.Workflow.DraftIndex.v2:${scope}`,
+              JSON.stringify({
+                v: 2,
+                updatedAt,
+                order: [draftKey],
+                entries: {
+                  [draftKey]: {
+                    path,
+                    name: 'Legacy draft',
+                    isTemporary: true,
+                    updatedAt
+                  }
+                }
+              })
+            )
+            return { scope, draftKey }
+          },
+          { path: legacyPath, draftKey: hashPath(legacyPath) }
         )
-      )
-      .toMatchObject({
-        payload: {
-          data: expect.stringContaining(
-            'A recognizable prompt from the legacy draft.'
-          )
-        }
       })
-    const storage = await page.evaluate((scope) => {
-      return {
-        legacyKeys: Object.keys(localStorage).filter(
-          (key) =>
-            key.startsWith('Comfy.Workflow.Draft.v2:') ||
-            key.startsWith('Comfy.Workflow.DraftIndex.v2:')
-        ),
-        index: localStorage.getItem(`Comfy.Workflow.DraftIndex.v3:${scope}`)
-      }
-    }, seeded.scope)
-    expect(storage.legacyKeys).toEqual([])
-    expect(storage.index).toContain(legacyPath)
+
+    await test.step('reload into the IndexedDB-backed build', async () => {
+      await comfyPage.workflow.reloadAndWaitForApp()
+    })
+
+    await test.step('verify migrated content and removal of legacy keys', async () => {
+      await expect
+        .poll(async () =>
+          (await readPersistedDraftPayloads(page)).find(
+            ({ id }) => id === `${seeded.scope}:${seeded.draftKey}`
+          )
+        )
+        .toMatchObject({
+          payload: {
+            data: expect.stringContaining(
+              'A recognizable prompt from the legacy draft.'
+            )
+          }
+        })
+      const storage = await page.evaluate((scope) => {
+        return {
+          legacyKeys: Object.keys(localStorage).filter(
+            (key) =>
+              key.startsWith('Comfy.Workflow.Draft.v2:') ||
+              key.startsWith('Comfy.Workflow.DraftIndex.v2:')
+          ),
+          index: localStorage.getItem(`Comfy.Workflow.DraftIndex.v3:${scope}`)
+        }
+      }, seeded.scope)
+      expect(storage.legacyKeys).toEqual([])
+      expect(storage.index).toContain(legacyPath)
+    })
   })
 })

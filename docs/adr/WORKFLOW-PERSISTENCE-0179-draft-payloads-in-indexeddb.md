@@ -60,8 +60,10 @@ synchronously whether recovery is certain.
   delete of that version, and a delete only to that version or older.
   Messages that arrive while hydrating are replayed after the snapshot under
   the same rules; a sign-out clear drops the ones buffered before it. A
-  received clear drops only copies at or older than its time; newer ones are
-  kept and written again (the sender's IndexedDB clear may have removed them).
+  received clear drops only copies at or older than its time. The sender
+  deletes IndexedDB records under the same cutoff in one transaction, so
+  delayed cleanup cannot remove a newer committed edit. Sign-out waits for
+  cleanup and warns when the browser refuses durable deletion.
 - Migrations run under a Web Lock (`comfy-workflow-drafts-migration`), so two
   tabs never migrate and undo at once. A browser without Web Locks keeps the
   localStorage layout instead of starting a first migration (an unlocked
@@ -81,12 +83,17 @@ synchronously whether recovery is certain.
   obligation until its own write settles (another tab's broadcast does not
   prove durability). Another tab's put stays rescue-eligible here too until
   that tab broadcasts that its write settled (matched by writer, since two
-  tabs can save the same draft in the same millisecond). The newest of these is copied to a per-tab localStorage rescue key
-  (`Comfy.Workflow.Draft.v3:<tab>.<updatedAt>|<id>`: one writer per key and
-  one immutable copy per version, so a tab replaying an older copy can never
-  remove a newer one written in between) on page hide, at
-  the unload checkpoint and on failure. The next hydration moves the newest
-  copy back; if that write fails, the newest copy is served and kept. If a
+  tabs can save the same draft in the same millisecond). The newest of these
+  is copied to localStorage on page hide, at the unload checkpoint, and on
+  failure. Each changed copy gets its own immutable per-tab generation,
+  including changes with equal timestamps. A tab replaying an older copy
+  therefore cannot delete different content written in between. A committed
+  write retires equal-time rescue copies only when their content matches.
+  Recovery orders equal-time copies from the same tab by generation, so an
+  interrupted replacement cannot restore its older copy. When local and remote
+  obligations tie, the unload checkpoint secures the accepted mirror content.
+  The next hydration moves the newest copy back; if that write fails, the
+  newest copy is served and kept. If a
   copy does not fit, the unload checkpoint reports recovery as uncertain.
 - The mirror is capped at 64 MiB of payload. Past it a write fails like a
   full localStorage did and is reported as `storage_quota_exhausted` (tagged

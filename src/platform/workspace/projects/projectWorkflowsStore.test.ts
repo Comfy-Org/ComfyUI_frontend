@@ -1174,13 +1174,10 @@ describe('project workflows panel integration', () => {
       update: () => new Promise(() => {}),
       clear: async () => {}
     }
-    Object.defineProperty(navigator, 'locks', {
-      configurable: true,
-      value: { request: (_name: string, run: () => Promise<unknown>) => run() }
-    })
-    onTestFinished(() => {
-      Reflect.deleteProperty(navigator, 'locks')
-    })
+    localStorage.setItem(
+      StorageKeys.draftIndexV3('personal'),
+      JSON.stringify({ v: 2, updatedAt: 1, order: [], entries: {} })
+    )
     resetDraftPayloadStoreForTests({ next: 'pending' })
     onTestFinished(() => resetDraftPayloadStoreForTests())
     await hydrateDraftPayloads({ open: async () => neverCommits })

@@ -5,14 +5,86 @@ import type { Page } from '@playwright/test'
 import { comfyPageFixture as base } from '@e2e/fixtures/ComfyPage'
 import { mockCloudBootRoutes } from '@e2e/fixtures/utils/cloudBootMocks'
 import { assetPath } from '@e2e/fixtures/utils/paths'
-import type { DraftPayloadV2 } from '@/platform/workflow/persistence/base/draftTypes'
 
 class WorkflowDraftSignOutHelper {
-  constructor(private readonly storagePage: Page) {}
+  constructor(
+    private readonly storagePage: Page,
+    private readonly page: Page
+  ) {}
+
+  async seedPrivateDraft(): Promise<void> {
+    await this.storagePage.evaluate(
+      async (payload) => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const request = indexedDB.open('comfy-workflow-drafts', 1)
+          request.onupgradeneeded = () => {
+            request.result.createObjectStore('payloads')
+          }
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        })
+        try {
+          const transaction = db.transaction('payloads', 'readwrite')
+          const completed = new Promise<void>((resolve, reject) => {
+            transaction.oncomplete = () => resolve()
+            transaction.onerror = () => reject(transaction.error)
+            transaction.onabort = () =>
+              reject(new DOMException('Transaction aborted', 'AbortError'))
+          })
+          transaction
+            .objectStore('payloads')
+            .put(payload, 'test-user-e2e:personal:private-sign-out-draft')
+          await completed
+        } finally {
+          db.close()
+        }
+      },
+      {
+        data: (
+          await readFile(
+            assetPath('widgets/multiline_single_node.json'),
+            'utf8'
+          )
+        ).replace(
+          'Resize alignment probe text',
+          'Private workflow prompt left behind after sign-out.'
+        ),
+        updatedAt: Date.now()
+      }
+    )
+  }
+
+  async armCleanupTransactionAbort(): Promise<void> {
+    await this.page.evaluate(() => {
+      const deleteRecord = IDBCursor.prototype.delete
+      IDBCursor.prototype.delete = function () {
+        const request = deleteRecord.call(this)
+        const transaction = request.transaction
+        if (
+          this.key === 'test-user-e2e:personal:private-sign-out-draft' &&
+          transaction?.db.name === 'comfy-workflow-drafts' &&
+          transaction.mode === 'readwrite' &&
+          transaction.objectStoreNames.contains('payloads')
+        ) {
+          transaction.addEventListener('abort', () => {
+            Reflect.set(window, 'workflowDraftCleanupTransactionAborted', true)
+          })
+          request.addEventListener('success', () => transaction.abort())
+        }
+        return request
+      }
+    })
+  }
+
+  async waitForCleanupTransactionAbort(): Promise<void> {
+    await this.page.waitForFunction(() =>
+      Reflect.get(window, 'workflowDraftCleanupTransactionAborted')
+    )
+  }
 
   async holdDraftStorage(): Promise<void> {
     await this.storagePage.evaluate(
-      async (payload: DraftPayloadV2) => {
+      async (payload) => {
         const db = await new Promise<IDBDatabase>((resolve, reject) => {
           const request = indexedDB.open('comfy-workflow-drafts', 1)
           request.onupgradeneeded = () => {
@@ -87,7 +159,7 @@ export const workflowDraftSignOutTest = base.extend<{
     const storagePage = await comfyPage.page.context().newPage()
     try {
       await storagePage.goto(`${comfyPage.url}/api/users`)
-      await use(new WorkflowDraftSignOutHelper(storagePage))
+      await use(new WorkflowDraftSignOutHelper(storagePage, comfyPage.page))
     } finally {
       await storagePage.close()
     }

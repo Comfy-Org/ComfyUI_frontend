@@ -8,7 +8,7 @@ test.describe('Workflow draft quota recovery', { tag: ['@slow'] }, () => {
     initialSettings: { 'Comfy.Workflow.Persist': true }
   })
 
-  test('preserves existing drafts and accepts a later draft after quota pressure', async ({
+  test('recovers a failed edit, preserves other drafts and accepts a later draft after quota pressure', async ({
     comfyPage
   }) => {
     test.setTimeout(60_000)
@@ -48,13 +48,19 @@ test.describe('Workflow draft quota recovery', { tag: ['@slow'] }, () => {
       originalTabNames = await topbar.getTabNames()
     })
 
-    await test.step('fail the next workflow draft payload write', async () => {
+    await test.step('fail the payload write containing a new prompt edit', async () => {
       await comfyPage.page.evaluate(() => {
         const put = IDBObjectStore.prototype.put
         let failNextDraftPayload = true
 
         IDBObjectStore.prototype.put = function (value, key) {
-          if (failNextDraftPayload && this.name === 'payloads') {
+          if (
+            failNextDraftPayload &&
+            this.name === 'payloads' &&
+            JSON.stringify(value).includes(
+              'This newly edited prompt must survive its failed native put.'
+            )
+          ) {
             failNextDraftPayload = false
             Reflect.set(window, 'workflowDraftQuotaFaultFired', true)
             throw new DOMException('Quota exceeded', 'QuotaExceededError')
@@ -64,6 +70,9 @@ test.describe('Workflow draft quota recovery', { tag: ['@slow'] }, () => {
         }
       })
 
+      await comfyPage.page
+        .getByRole('textbox', { name: 'text', exact: true })
+        .fill('This newly edited prompt must survive its failed native put.')
       await comfyPage.workflow.switchToTab('quota-second')
       await expect
         .poll(() =>
@@ -81,7 +90,9 @@ test.describe('Workflow draft quota recovery', { tag: ['@slow'] }, () => {
       await comfyPage.workflow.switchToTab('quota-first')
       await expect(
         comfyPage.page.getByRole('textbox', { name: 'text', exact: true })
-      ).toHaveValue('The first prompt must survive quota pressure.')
+      ).toHaveValue(
+        'This newly edited prompt must survive its failed native put.'
+      )
       await comfyPage.workflow.switchToTab('quota-second')
       await expect(
         comfyPage.page.getByRole('textbox', { name: 'text', exact: true })
@@ -121,7 +132,9 @@ test.describe('Workflow draft quota recovery', { tag: ['@slow'] }, () => {
       await comfyPage.workflow.switchToTab('quota-first')
       await expect(
         comfyPage.page.getByRole('textbox', { name: 'text', exact: true })
-      ).toHaveValue('The first prompt must survive quota pressure.')
+      ).toHaveValue(
+        'This newly edited prompt must survive its failed native put.'
+      )
       await comfyPage.workflow.switchToTab('quota-second')
       await expect(
         comfyPage.page.getByRole('textbox', { name: 'text', exact: true })
