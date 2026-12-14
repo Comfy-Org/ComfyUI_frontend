@@ -14,8 +14,6 @@ export function withStoredHostValues(
   const values = [...(host.widgets_values as unknown[])]
   while (values.length < count) values.push('stored extra value')
   host.widgets_values = values
-  // No `widgets_values_form`: the document keeps the positional array
-  // (`opaque_widgets`) that a promoted write indexes.
   delete (host as { widgets_values_form?: unknown }).widgets_values_form
   return seed
 }

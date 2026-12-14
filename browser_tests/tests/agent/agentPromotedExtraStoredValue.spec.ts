@@ -31,6 +31,7 @@ import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSa
 import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowPersistence'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { subgraphHostWidgets } from '@e2e/fixtures/utils/subgraphHostInputs'
+import { nextFrame } from '@e2e/fixtures/utils/timing'
 
 const REOPENED_MESSAGE_ID = 'c2827000-0000-4000-8000-000000000004'
 const REOPENED_THREAD_ID = 'c2827000-0000-4000-8000-000000000005'
@@ -40,7 +41,7 @@ const DRIFT = /agent_crdt_promoted_widget_order_drift/
 test.describe(
   'FRONT-5168: editing a promoted widget when the document stores one more value than the host promotes',
   {
-    tag: ['@cloud', '@agent', '@subgraph', '@widget'],
+    tag: ['@cloud', '@agent', '@subgraph', '@widget', '@vue-nodes'],
     annotation: {
       type: 'issue',
       description: 'https://linear.app/comfyorg/issue/FRONT-5168'
@@ -82,17 +83,16 @@ test.describe(
         ])
     }
 
-    function editText(page: Page) {
-      return page.evaluate(
-        ([id, text]) => {
-          const widget = window
-            .app!.graph.nodes.find((n) => String(n.id) === String(id))
-            ?.widgets?.find((w) => w.name === 'text')
-          if (!widget) throw new Error('no promoted text widget')
-          widget.value = text
-        },
-        [AGENT_SUBGRAPH_HOST_ID, demotedHostEditedText] as const
-      )
+    function promotedText(page: Page) {
+      return page.getByRole('textbox', { name: 'text', exact: true })
+    }
+
+    async function editText(page: Page) {
+      const widget = promotedText(page)
+      await expect(widget).toHaveValue(demotedHostDocText)
+      await widget.fill(demotedHostEditedText)
+      await widget.blur()
+      await nextFrame(page)
     }
 
     function hostText(host: HostDoc) {
@@ -108,7 +108,7 @@ test.describe(
       { name: 'control: two stored values', storedValues: 2, refused: false },
       { name: 'three stored values', storedValues: 3, refused: true }
     ]) {
-      test(name, async ({ page, agentFlagEnabled }) => {
+      test(name, async ({ page, agentFlagEnabled, toast }) => {
         test.setTimeout(90_000)
         const host = new HostDoc(
           demotedHostWorkflowId,
@@ -128,7 +128,6 @@ test.describe(
         })
         await bootAgentApp(page, agentFlagEnabled, {
           objectInfo: agentSubgraphNodeDefs,
-          vueNodes: true,
           beforeNavigate: async (page) => {
             await mockAgentTurnApi(page, {
               message_id: demotedHostMessageId,
@@ -158,9 +157,12 @@ test.describe(
 
         const savedName = 'Promoted widget reload'
         const topbar = new Topbar(page)
-        // Save before editing so the file cannot carry the edit on its own.
-        await topbar.saveWorkflowAs(savedName)
-        const rejection = page.getByText(
+
+        await test.step('save the workflow before editing the promoted text', async () => {
+          await topbar.saveWorkflowAs(savedName)
+        })
+
+        const rejection = toast.withText(
           enMessages.agent.editRejected.widgetWrite
         )
 
@@ -168,18 +170,14 @@ test.describe(
 
         if (refused) {
           await test.step('the edit is refused and the document keeps its text', async () => {
+            await expect(rejection).toBeVisible()
             await expect.poll(() => reports.length).toBe(1)
-            await expect(rejection.first()).toBeVisible()
             expect(hostText(host)).toBe(demotedHostDocText)
           })
 
           await test.step('the canvas still shows the unsaved edit', async () => {
-            expect(
-              await subgraphHostWidgets(page, AGENT_SUBGRAPH_HOST_ID)
-            ).toEqual([
-              ['text', demotedHostEditedText],
-              ['seed', demotedHostDocSeed]
-            ])
+            await expect(promotedText(page)).toHaveValue(demotedHostEditedText)
+            await expectCanvasWidgets(page, demotedHostEditedText)
           })
         } else {
           await test.step('the edit is saved to the document', async () => {
@@ -190,8 +188,6 @@ test.describe(
         }
 
         await test.step('reopen the saved workflow and reattach to its Agent document', async () => {
-          // The title is only on the host. Seeing it proves the reopened
-          // canvas applied catch-up before we read the promoted text.
           host.apply([
             {
               op: 'set_node_field',
@@ -232,9 +228,7 @@ test.describe(
             page.getByText(REOPENED_TITLE, { exact: true })
           ).toBeVisible()
           await expectCanvasWidgets(page, expectedText)
-          await expect(
-            page.getByRole('textbox', { name: 'text', exact: true })
-          ).toHaveValue(expectedText)
+          await expect(promotedText(page)).toHaveValue(expectedText)
         })
       })
     }
