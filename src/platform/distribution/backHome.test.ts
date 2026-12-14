@@ -27,7 +27,6 @@ function setActiveWorkspace(id: string | null) {
 afterEach(() => {
   runtime.isCloud = false
   runtime.workspaceOrigin = 'https://app.comfy.org'
-  setActiveWorkspace(null)
 })
 
 describe('backHomeAction', () => {
@@ -110,6 +109,7 @@ describe('backHomeAction', () => {
 
   it('switches back to the Comfy Workspace tab it opened before, as it was', () => {
     runtime.isCloud = true
+    setActiveWorkspace('ws_team-2')
     const { tab, replace } = workspaceTab(() => {
       throw new DOMException('cross-origin', 'SecurityError')
     })
