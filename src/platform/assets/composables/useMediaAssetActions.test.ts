@@ -1952,6 +1952,56 @@ describe('useMediaAssetActions', () => {
       }
     )
 
+    it('caps in-flight requests across jobs with dependents without hanging', async () => {
+      const jobIds = Array.from({ length: 6 }, (_, i) => `job-${i}`)
+      const selections = jobIds.map((id) =>
+        createMockAsset({
+          id,
+          name: `${id}.png`,
+          tags: ['output'],
+          user_metadata: { jobId: id }
+        })
+      )
+      vi.mocked(api.getJobAssets).mockImplementation(async (jobId) => ({
+        assets: [createMockAsset({ id: `${jobId}-asset`, tags: ['output'] })],
+        complete: true
+      }))
+      vi.mocked(assetService.getAssetDetails).mockImplementation(async (id) =>
+        createMockAsset({ id, name: `${id}.png`, tags: ['output'] })
+      )
+      const requests: string[] = []
+      let inFlight = 0
+      let peak = 0
+      async function track<T>(label: string, result: T): Promise<T> {
+        requests.push(label)
+        inFlight++
+        peak = Math.max(peak, inFlight)
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        inFlight--
+        return result
+      }
+      mockDeleteAsset.mockImplementation((id) =>
+        track(`asset:${id}`, undefined)
+      )
+      vi.mocked(api.deleteItem).mockImplementation((_type, id) =>
+        track(`job:${id}`, true)
+      )
+
+      await useMediaAssetActions().deleteAssets(selections)
+
+      expect(peak).toBeLessThanOrEqual(4)
+      const expected = jobIds.flatMap((id) => [
+        `asset:${id}-asset`,
+        `job:${id}`
+      ])
+      expect(requests).toHaveLength(expected.length)
+      expect(requests).toEqual(expect.arrayContaining(expected))
+      for (const id of jobIds)
+        expect(requests.indexOf(`asset:${id}-asset`)).toBeLessThan(
+          requests.indexOf(`job:${id}`)
+        )
+    })
+
     it.for([
       {
         name: 'successful history deletion',
