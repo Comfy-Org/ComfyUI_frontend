@@ -212,13 +212,12 @@ while the locator entry still carries that entry's generation, so such a
 write sends every host back to the locator entry, and a later execution
 cannot revive what ran before it.
 
-A `value` preview is a widget value carried along a link. Primitive float,
-int, boolean, and bounding box nodes, the custom combo's choice and its index
-among the options, and the colour-to-RGB node register one. An output with no
-registration publishes the widget it is named after, such as the curve
-editor's `curve`, else its only widget whose type matches the output's slot
-type, where `INT` and `FLOAT` match a `number` widget, else the only widget of a node with one output, which covers most custom
-value nodes. A virtual node with no inputs, such as the legacy Primitive node,
+A `value` preview is a widget value carried along a link. Only nodes whose
+output is their widget's value register one: the primitive float, int,
+boolean, string, multiline string, and bounding box nodes, the legacy
+Primitive node, the curve editor, the custom combo's choice and its index
+among the options, and the colour-to-RGB node. An output with no registration
+publishes no value. A virtual node with no inputs, such as the legacy Primitive node,
 is the source of its own outputs. A consumer reads the value an input receives with
 `inputValue(input)`: its source's `value` preview when linked, else the widget
 of the outermost host input the input is promoted to, else its own widget.
@@ -256,6 +255,12 @@ with a video recipe kind.
   evicting an entry revokes a URL a mounted preview may still show, and with
   more previews mounted than the cache holds, each eviction forces another
   render that evicts the next entry.
+- **Publish an unregistered output's widget value.** Guessing by the widget
+  named after the output, else the only widget of a single-output node,
+  covers custom value nodes without registrations, but publishes the input as
+  the output for nodes that compute it, such as String Length or
+  TextToUppercase. No rule visible on the node separates a passthrough from a
+  computation, so a wrong value reaches every consumer.
 - **Declare preview behavior on `LGraphNode` subclasses.** Violates the
   no-god-object rule in ADR-ECS-0008 and ties the behavior to class
   inheritance that extensions replace.

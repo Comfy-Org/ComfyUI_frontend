@@ -41,11 +41,13 @@ describe('widgetEntity', () => {
   it('renders a widget whose input is linked as disabled, showing the value its source publishes', () => {
     const graph = new LGraph()
     vi.mocked(app).rootGraph = graph
-    const source = nodeWithNumberWidget(graph, 'Source')
-    source.addOutput('steps', 'INT')
+    const source = new LGraphNode('PrimitiveInt')
+    source.type = 'PrimitiveInt'
+    source.addOutput('INT', 'INT')
+    source.addWidget('number', 'value', 42, () => {})
+    graph.add(source)
     const target = nodeWithNumberWidget(graph, 'Target')
     source.connect(0, target, 0)
-    setWidgetValue(widgetId(graph.id, source.id, 'steps'), 42)
 
     const id = widgetId(graph.id, target.id, 'steps')
 
@@ -55,6 +57,22 @@ describe('widgetEntity', () => {
       disabled: true
     })
     expect(widgetLinkedValue(id)).toBe(42)
+  })
+
+  it('shows no linked value from a node that computes its output from its widget', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const source = new LGraphNode('StringLength')
+    source.type = 'StringLength'
+    source.addOutput('length', 'INT')
+    source.addWidget('text', 'string', 'hello world', () => {})
+    graph.add(source)
+    const target = nodeWithNumberWidget(graph, 'Target')
+    source.connect(0, target, 0)
+
+    expect(
+      widgetLinkedValue(widgetId(graph.id, target.id, 'steps'))
+    ).toBeUndefined()
   })
 
   it('ignores a live node that shares the node id of a widget from another graph', () => {
@@ -123,24 +141,21 @@ describe('widgetEntity', () => {
   it('follows the source output when the widget input is relinked', () => {
     const graph = new LGraph()
     vi.mocked(app).rootGraph = graph
-    const first = new LGraphNode('First')
-    first.addOutput('seed', 'INT')
-    const second = new LGraphNode('Second')
-    second.addOutput('ignored', 'FLOAT')
-    second.addOutput('count', 'INT')
+    const first = new LGraphNode('PrimitiveInt')
+    first.type = 'PrimitiveInt'
+    first.addOutput('INT', 'INT')
+    first.addWidget('number', 'value', 7, () => {})
+    const second = new LGraphNode('CustomCombo')
+    second.type = 'CustomCombo'
+    second.addOutput('STRING', 'STRING')
+    second.addOutput('INDEX', 'INT')
+    second.addWidget('combo', 'choice', 'd', () => {}, { values: [] })
+    second.addWidget('text', 'option1', 'a', () => {})
+    second.addWidget('text', 'option2', 'b', () => {})
+    second.addWidget('text', 'option3', 'c', () => {})
+    second.addWidget('text', 'option4', 'd', () => {})
     graph.add(first)
     graph.add(second)
-    const store = useWidgetValueStore()
-    store.registerWidget(widgetId(graph.id, first.id, 'seed'), {
-      type: 'number',
-      value: 7,
-      options: {}
-    })
-    store.registerWidget(widgetId(graph.id, second.id, 'count'), {
-      type: 'number',
-      value: 3,
-      options: {}
-    })
     const target = nodeWithNumberWidget(graph, 'Target')
     const id = widgetId(graph.id, target.id, 'steps')
     first.connect(0, target, 0)

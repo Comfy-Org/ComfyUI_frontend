@@ -1,3 +1,5 @@
+import { PRIMITIVE_NODE_TYPE } from '@/constants/primitiveNodeConstants'
+
 /** A node output's preview as plain data: an image, a recipe over one, or a widget value. */
 export type PreviewValue =
   | { readonly kind: 'image'; readonly urls: readonly string[] }
@@ -96,6 +98,9 @@ const previewFunctions: ReadonlyMap<
   ['PrimitiveFloat', { FLOAT: widgetAsValue('value') }],
   ['PrimitiveInt', { INT: widgetAsValue('value') }],
   ['PrimitiveBoolean', { BOOLEAN: widgetAsValue('value') }],
+  ['PrimitiveString', { STRING: widgetAsValue('value') }],
+  ['PrimitiveStringMultiline', { STRING: widgetAsValue('value') }],
+  ['CurveEditor', { curve: widgetAsValue('curve') }],
   ['PrimitiveBoundingBox', { BOUNDING_BOX: boundingBox }],
   ['CustomCombo', { STRING: widgetAsValue('choice'), INDEX: customComboIndex }],
   ['ColorToRGBInt', { rgb_int: rgbInt }],
@@ -121,49 +126,16 @@ function paintedImage({
   return base && overlay ? { kind: 'composite', base, overlay } : base
 }
 
+const legacyPrimitiveValue = widgetAsValue('value')
+
 /** The registered preview function for a node type's named output slot. */
 export function previewFunctionFor(
   nodeType: string,
   outputName: string
 ): PreviewFunction | undefined {
-  return previewFunctions.get(nodeType)?.[outputName]
-}
-
-interface NamedWidget {
-  readonly name: string
-  readonly type: string
-}
-
-const numberSlotTypes = new Set(['INT', 'FLOAT'])
-
-function widgetTypeOf(slotType: string): string {
-  return numberSlotTypes.has(slotType)
-    ? 'number'
-    : slotType.toLowerCase().replaceAll('_', '')
-}
-
-function onlyWidget(
-  widgets: readonly NamedWidget[],
-  matches: (widget: NamedWidget) => boolean
-): string | undefined {
-  const matching = widgets.filter(matches)
-  return matching.length === 1 ? matching[0].name : undefined
-}
-
-/** An unregistered output publishes the widget it is named after, else its only widget of the output's type, else the only widget of a single-output node. */
-export function widgetOutputFunction(
-  output: { readonly name: string; readonly type: string },
-  widgets: readonly NamedWidget[],
-  outputCount: number
-): PreviewFunction | undefined {
-  const name =
-    widgets.find((widget) => widget.name === output.name)?.name ??
-    onlyWidget(
-      widgets,
-      (widget) => widget.type === widgetTypeOf(output.type)
-    ) ??
-    (outputCount === 1 ? onlyWidget(widgets, () => true) : undefined)
-  return name === undefined ? undefined : widgetAsValue(name)
+  return nodeType === PRIMITIVE_NODE_TYPE
+    ? legacyPrimitiveValue
+    : previewFunctions.get(nodeType)?.[outputName]
 }
 
 /** The image a recipe starts from: a filter's source, or a composite's base. */

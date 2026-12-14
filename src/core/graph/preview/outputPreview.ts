@@ -4,10 +4,7 @@ import {
   widgetInputOf
 } from '@/core/graph/preview/slotSource'
 import type { InstanceSlot } from '@/core/graph/preview/slotSource'
-import {
-  previewFunctionFor,
-  widgetOutputFunction
-} from '@/core/graph/preview/previewRegistry'
+import { previewFunctionFor } from '@/core/graph/preview/previewRegistry'
 import { createPromotedHostWidgetIdLookup } from '@/core/graph/subgraph/promotionUtils'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -35,25 +32,6 @@ function widgetValue(output: InstanceSlot, name: string): unknown {
     (promoted && store.getWidget(promoted)) ||
     (id && store.getWidget(id))
   )?.value
-}
-
-function widgetsOf({ node }: InstanceSlot) {
-  const graphId = node.graph?.rootGraph.id
-  return graphId ? useWidgetValueStore().getNodeWidgets(graphId, node.id) : []
-}
-
-function outputPreviewFunction(output: InstanceSlot) {
-  const { node, name } = output
-  const slot = node.outputs.find((candidate) => candidate.name === name)
-  return (
-    previewFunctionFor(node.type, name) ??
-    (slot &&
-      widgetOutputFunction(
-        { name, type: String(slot.type) },
-        widgetsOf(output),
-        node.outputs.length
-      ))
-  )
 }
 
 function widgetPreview(
@@ -85,7 +63,10 @@ function executedPreview(output: InstanceSlot): PreviewValue | undefined {
 
 function derive(output: InstanceSlot): PreviewValue | undefined {
   const { node, hosts } = output
-  const derived = outputPreviewFunction(output)?.({
+  const derived = previewFunctionFor(
+    node.type,
+    output.name
+  )?.({
     input(name) {
       const source = sourceOf({ node, hosts, name })
       return source && outputPreview(source)
