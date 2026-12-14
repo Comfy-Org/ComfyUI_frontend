@@ -130,6 +130,22 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
   private readonly _extraWidgets: IBaseWidget[] = []
 
   /**
+   * Strong owner of each input's promoted host widget. `input._widget` is only
+   * a WeakRef, and once an inactive workflow tab's DOM widgets leave the DOM
+   * widget store nothing else holds the host textarea, so GC could drop it.
+   */
+  private readonly _promotedWidgets = new WeakMap<INodeInputSlot, IBaseWidget>()
+
+  private _bindPromotedWidget(
+    input: INodeInputSlot,
+    widget: IBaseWidget | undefined
+  ): void {
+    input._widget = widget
+    if (widget) this._promotedWidgets.set(input, widget)
+    else this._promotedWidgets.delete(input)
+  }
+
+  /**
    * Retained as a no-op for extension compatibility: promoted host widgets are
    * now store-backed and addressed by widgetId, so there is no view cache to
    * invalidate.
@@ -344,8 +360,9 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     const id = input.widgetId
     if (!id) return
 
-    input._widget = createPromotedWidgetStoreProjection(input, id)
-    return input._widget
+    const projection = createPromotedWidgetStoreProjection(input, id)
+    this._bindPromotedWidget(input, projection)
+    return projection
   }
 
   private _addSubgraphInputListeners(
@@ -435,7 +452,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     input.pos = undefined
     input.widget = undefined
     input.widgetId = undefined
-    input._widget = undefined
+    this._bindPromotedWidget(input, undefined)
     this.invalidatePromotedViews()
   }
 
@@ -818,7 +835,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       input.pos = undefined
       input.widget = undefined
       input.widgetId = undefined
-      input._widget = undefined
+      this._bindPromotedWidget(input, undefined)
       return
     }
 
@@ -839,7 +856,10 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     })
     const hostWidget = this.createPromotedHostWidget(input, id, interiorWidget)
     if (hostWidget) registered.type = hostWidget.type
-    input._widget = hostWidget ?? this._projectPromotedWidget(input)
+    this._bindPromotedWidget(
+      input,
+      hostWidget ?? this._projectPromotedWidget(input)
+    )
     orderHostWidgetsByInputs(this)
     store.setWidgetRenderFacts(id, {
       renderer: input._widget && widgetRenderer(input._widget)
@@ -885,7 +905,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
    */
   private _clearPromotedWidget(input: INodeInputSlot): void {
     input._widget?.onRemove?.()
-    input._widget = undefined
+    this._bindPromotedWidget(input, undefined)
   }
 
   override onAdded(_graph: LGraph): void {
@@ -924,7 +944,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       if (input._subgraphSlot) {
         this._resolveInputWidget(input._subgraphSlot, input)
       }
-      input._widget ??= this._projectPromotedWidget(input)
+      this._projectPromotedWidget(input)
     }
   }
 
