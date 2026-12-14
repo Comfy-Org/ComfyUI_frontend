@@ -1,6 +1,8 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+
 import { backHomeAction } from './backHome'
 
 const runtime = vi.hoisted(() => ({
@@ -17,6 +19,10 @@ vi.mock(import('./types'), () => ({
 vi.mock(import('@/config/comfyApi'), () => ({
   getComfyWorkspaceOrigin: () => runtime.workspaceOrigin
 }))
+
+function setActiveWorkspace(id: string | null) {
+  Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: id })
+}
 
 afterEach(() => {
   runtime.isCloud = false
@@ -82,12 +88,28 @@ describe('backHomeAction', () => {
     expect(target.origin).toBe('https://app.comfy.org')
     expect(target.pathname).toBe('/')
     expect(target.searchParams.get('utm_campaign')).toBe('comfy_menu_back_home')
+    expect(target.searchParams.has('workspace')).toBe(false)
     expect(tab.focus).toHaveBeenCalledOnce()
     expect(assign).not.toHaveBeenCalled()
   })
 
+  it('opens the Comfy Workspace in the team the user is working in', () => {
+    runtime.isCloud = true
+    const backHome = backHomeAction()
+    setActiveWorkspace('ws_team-1')
+    const { tab, replace } = workspaceTab(() => 'about:blank')
+    vi.spyOn(window, 'open').mockReturnValue(fromPartial<Window>(tab))
+
+    backHome?.()
+
+    const target = new URL(String(replace.mock.calls[0][0]))
+    expect(target.searchParams.get('workspace')).toBe('ws_team-1')
+    expect(target.searchParams.get('utm_campaign')).toBe('comfy_menu_back_home')
+  })
+
   it('switches back to the Comfy Workspace tab it opened before, as it was', () => {
     runtime.isCloud = true
+    setActiveWorkspace('ws_team-2')
     const { tab, replace } = workspaceTab(() => {
       throw new DOMException('cross-origin', 'SecurityError')
     })
