@@ -8,6 +8,8 @@ on:
     secrets:
       CODECOV_TOKEN:
         required: false
+      DATADOG_API_KEY:
+        required: false
   workflow_dispatch:
 
 # main pushes get their own group so every merge is measured; other refs
@@ -139,6 +141,26 @@ jobs:
         run: >-
           pnpm test:coverage --merge-reports=.vitest/blob
           --reporter=default --reporter=./tools/ci/src/cicd/unique-vitest-names.ts
+          --reporter=junit --outputFile.junit=.vitest/junit/junit.xml
+
+      # Fork PRs and Dependabot get no secret: the gate step then reports
+      # "false" and the upload is skipped. Test visibility must never fail CI.
+      - name: Check Datadog upload is configured
+        id: datadog
+        env:
+          DATADOG_API_KEY: ${{ secrets.DATADOG_API_KEY }}
+        run: echo "enabled=$([ -n "$DATADOG_API_KEY" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload test results to Datadog
+        if: ${{ always() && steps.datadog.outputs.enabled == 'true' }}
+        continue-on-error: true
+        uses: DataDog/junit-upload-github-action@d7f44d0bc4cf89ec72b30a424d7cf710fecacc1f # v4.2.0
+        with:
+          api_key: ${{ secrets.DATADOG_API_KEY }}
+          site: us5.datadoghq.com
+          files: .vitest/junit/junit.xml
+          auto-discovery: 'false'
+          service: comfyui-frontend-vitest
 
       - name: Upload unit coverage artifact
         if: always() && github.event_name == 'push'
