@@ -350,5 +350,21 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
         'Restyle <Picture 2> like <Video 4> <d>[English] <whisper>hi</whisper> </d>\nsummary: A vase'
       )
     })
+
+    await test.step('Insert a dialogue with its language selected', async () => {
+      await prompt.press('Enter')
+      await prompt.pressSequentially('<d')
+      await expect(
+        comfyPage.page.getByRole('option', {
+          name: '<d>[English] </d> Dialogue tag',
+          exact: true
+        })
+      ).toBeVisible()
+      await prompt.press('Enter')
+      await prompt.pressSequentially('French')
+      await expect(prompt).toHaveValue(
+        /\nsummary: A vase\n<d>\[French\] <\/d>$/
+      )
+    })
   })
 })

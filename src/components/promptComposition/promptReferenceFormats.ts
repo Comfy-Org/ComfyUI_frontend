@@ -340,12 +340,25 @@ function dialogueTagSuggestions(query: string, openTags: readonly string[]) {
   )
 }
 
+function languagePlaceholder(insert: string) {
+  const language = /\[([^\]]+)\]/.exec(insert)
+  if (!language) return {}
+  const caret = language.index + 1
+  return { caret, selectionEnd: caret + language[1].length }
+}
+
 /** Completions typed after `<` that are allowed at the caret: closing and delivery tags inside a MiniMax dialogue (given its open paired tags), otherwise model references such as `<Picture 2>` for `pic2`. */
 export function referenceSuggestions(
   formatId: string,
   query: string,
   { openTags }: { openTags?: readonly string[] } = {}
-): { kind: PromptTokenKind; label: string; insert: string; caret?: number }[] {
+): {
+  kind: PromptTokenKind
+  label: string
+  insert: string
+  caret?: number
+  selectionEnd?: number
+}[] {
   const format = referenceFormat(formatId)
   if (format?.dialogue && openTags && /^\/?[a-z ]*$/i.test(query))
     return dialogueTagSuggestions(query, openTags)
@@ -374,7 +387,8 @@ export function referenceSuggestions(
           .map((insert) => ({
             kind: 'control' as const,
             label: insert,
-            insert
+            insert,
+            ...languagePlaceholder(insert)
           }))
       : []
   return [...references, ...controls]

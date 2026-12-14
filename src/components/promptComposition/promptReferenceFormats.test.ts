@@ -206,6 +206,14 @@ describe('model reference formats', () => {
     }
   )
 
+  it('selects the language placeholder of an inserted dialogue', () => {
+    expect(
+      referenceSuggestions('minimax-h3', 'd').find(
+        ({ insert }) => insert === '<d>[English] </d>'
+      )
+    ).toMatchObject({ caret: 4, selectionEnd: 11 })
+  })
+
   it('offers no closing tags outside a dialogue', () => {
     expect(referenceSuggestions('minimax-h3', '/d')).toEqual([])
   })

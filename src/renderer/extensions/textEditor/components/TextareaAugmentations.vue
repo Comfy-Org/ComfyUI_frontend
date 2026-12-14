@@ -131,7 +131,8 @@ const suggestionsSchema = z.array(
       label: z.string(),
       insert: z.string(),
       detail: z.string().optional(),
-      caret: z.number().int().nonnegative().optional()
+      caret: z.number().int().nonnegative().optional(),
+      selectionEnd: z.number().int().nonnegative().optional()
     })
   ])
 )

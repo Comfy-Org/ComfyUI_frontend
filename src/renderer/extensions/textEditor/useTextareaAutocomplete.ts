@@ -121,6 +121,7 @@ export function useTextareaAutocomplete({
       insert: string
       detail?: string
       caret?: number
+      selectionEnd?: number
       from: number
       to: number
     }[]
@@ -199,8 +200,12 @@ export function useTextareaAutocomplete({
       match.insert
     )
     if (result.ok && match.caret !== undefined) {
-      const caret = match.from + Math.min(match.caret, match.insert.length)
-      element()?.setSelectionRange(caret, caret)
+      const offset = (position: number) =>
+        match.from + Math.min(position, match.insert.length)
+      element()?.setSelectionRange(
+        offset(match.caret),
+        offset(Math.max(match.caret, match.selectionEnd ?? match.caret))
+      )
     }
     close()
   }
