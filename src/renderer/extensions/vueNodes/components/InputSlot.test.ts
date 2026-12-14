@@ -1,5 +1,5 @@
 import { getActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
 import { render, screen } from '@testing-library/vue'
@@ -172,6 +172,8 @@ describe('InputSlot', () => {
   ])(
     'fills the dot with the slot color when connected is $connected, as the canvas does',
     ({ connected, fill }) => {
+      const pinia = getActivePinia()
+      assert.exists(pinia)
       render(InputSlot, {
         props: {
           slotData: {
@@ -184,7 +186,7 @@ describe('InputSlot', () => {
           index: 0,
           connected
         },
-        global: { plugins: [i18n, getActivePinia()!] }
+        global: { plugins: [i18n, pinia] }
       })
 
       expect(screen.getByTestId('slot-dot')).toHaveStyle({
