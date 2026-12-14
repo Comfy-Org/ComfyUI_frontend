@@ -16,11 +16,12 @@ export type PreviewValue =
       readonly overlay: PreviewValue
     }
 
-/** What a preview function may read: its inputs' previews, its widget values, and images its widgets show. */
-interface PreviewContext {
+/** What a preview function may read: its inputs' previews, the values its inputs receive, images its widgets show, and which inputs of a group are linked. */
+export interface PreviewContext {
   input(name: string): PreviewValue | undefined
   widget(name: string): unknown
   widgetPreview(name: string): PreviewValue | undefined
+  linkedInputs(group: string): readonly string[]
 }
 
 /** Derives one output's preview purely from its node's inputs and widgets. */
@@ -75,6 +76,121 @@ function rgbInt({ widget }: PreviewContext): PreviewValue | undefined {
     : undefined
 }
 
+function asValue(value: unknown): PreviewValue | undefined {
+  return value === undefined ? undefined : { kind: 'value', value }
+}
+
+function textsOf(
+  widget: PreviewContext['widget'],
+  names: readonly string[]
+): string[] | undefined {
+  const texts = names.map((name) => widget(name))
+  return texts.every((text) => typeof text === 'string') ? texts : undefined
+}
+
+function textFunction(
+  names: readonly string[],
+  compute: (texts: string[]) => unknown
+): PreviewFunction {
+  return ({ widget }) => {
+    const texts = textsOf(widget, names)
+    return texts && asValue(compute(texts))
+  }
+}
+
+function caseAwareTexts(
+  { widget }: PreviewContext,
+  names: readonly string[]
+): string[] | undefined {
+  const caseSensitive = widget('case_sensitive')
+  const texts = textsOf(widget, names)
+  if (typeof caseSensitive !== 'boolean' || !texts) return undefined
+  return caseSensitive ? texts : texts.map((text) => text.toLowerCase())
+}
+
+function capitalized(text: string): string {
+  return text.slice(0, 1).toUpperCase() + text.slice(1).toLowerCase()
+}
+
+const caseConversions = new Map<string, (text: string) => string>([
+  ['UPPERCASE', (text) => text.toUpperCase()],
+  ['lowercase', (text) => text.toLowerCase()],
+  ['Capitalize', capitalized],
+  ['Title Case', (text) => text.replace(/\p{L}+/gu, capitalized)]
+])
+
+const trims = new Map<string, (text: string) => string>([
+  ['Both', (text) => text.trim()],
+  ['Left', (text) => text.trimStart()],
+  ['Right', (text) => text.trimEnd()]
+])
+
+const comparisons = new Map<string, (a: string, b: string) => boolean>([
+  ['Equal', (a, b) => a === b],
+  ['Starts With', (a, b) => a.startsWith(b)],
+  ['Ends With', (a, b) => a.endsWith(b)]
+])
+
+function substring({ widget }: PreviewContext): PreviewValue | undefined {
+  const text = widget('string')
+  const start = widget('start')
+  const end = widget('end')
+  return typeof text === 'string' &&
+    typeof start === 'number' &&
+    typeof end === 'number'
+    ? asValue(Array.from(text).slice(start, end).join(''))
+    : undefined
+}
+
+function containsText(context: PreviewContext): PreviewValue | undefined {
+  const texts = caseAwareTexts(context, ['string', 'substring'])
+  return texts && asValue(texts[0].includes(texts[1]))
+}
+
+function compareTexts(context: PreviewContext): PreviewValue | undefined {
+  const mode = context.widget('mode')
+  const compare = typeof mode === 'string' ? comparisons.get(mode) : undefined
+  const texts = caseAwareTexts(context, ['string_a', 'string_b'])
+  return compare && texts && asValue(compare(texts[0], texts[1]))
+}
+
+function pythonTruth(value: unknown): boolean | undefined {
+  if (typeof value === 'boolean') return value
+  if (typeof value === 'number') return value !== 0
+  if (typeof value === 'string') return value !== ''
+  return undefined
+}
+
+function notValue({ widget }: PreviewContext): PreviewValue | undefined {
+  const truth = pythonTruth(widget('value'))
+  return truth === undefined ? undefined : asValue(!truth)
+}
+
+function linkedTruths({
+  widget,
+  linkedInputs
+}: PreviewContext): boolean[] | undefined {
+  const truths = linkedInputs('values').map((name) => pythonTruth(widget(name)))
+  return truths.length > 0 && truths.every((truth) => truth !== undefined)
+    ? truths
+    : undefined
+}
+
+function andValue(context: PreviewContext): PreviewValue | undefined {
+  const truths = linkedTruths(context)
+  return truths && asValue(truths.every(Boolean))
+}
+
+function orValue(context: PreviewContext): PreviewValue | undefined {
+  const truths = linkedTruths(context)
+  return truths && asValue(truths.some(Boolean))
+}
+
+function switched({ input, widget }: PreviewContext): PreviewValue | undefined {
+  const on = pythonTruth(widget('switch'))
+  return on === undefined ? undefined : input(on ? 'on_true' : 'on_false')
+}
+
 const blurred = imageFilter('blur', ['blur_radius', 'sigma'])
 const sharpened = imageFilter('sharpen', ['sharpen_radius', 'sigma', 'alpha'])
 
@@ -105,7 +221,54 @@ const previewFunctions: ReadonlyMap<
   ['CustomCombo', { STRING: widgetAsValue('choice'), INDEX: customComboIndex }],
   ['ColorToRGBInt', { rgb_int: rgbInt }],
   ['ImageCrop', { IMAGE: imageFilter('crop', ['x', 'y', 'width', 'height']) }],
-  ['ImageCropV2', { IMAGE: croppedRegion }]
+  ['ImageCropV2', { IMAGE: croppedRegion }],
+  [
+    'StringConcatenate',
+    {
+      STRING: textFunction(
+        ['string_a', 'string_b', 'delimiter'],
+        ([a, b, delimiter]) => a + delimiter + b
+      )
+    }
+  ],
+  ['StringSubstring', { STRING: substring }],
+  [
+    'StringLength',
+    { length: textFunction(['string'], ([text]) => Array.from(text).length) }
+  ],
+  [
+    'CaseConverter',
+    {
+      STRING: textFunction(
+        ['string', 'mode'],
+        ([text, mode]) => caseConversions.get(mode)?.(text) ?? text
+      )
+    }
+  ],
+  [
+    'StringTrim',
+    {
+      STRING: textFunction(
+        ['string', 'mode'],
+        ([text, mode]) => trims.get(mode)?.(text) ?? text
+      )
+    }
+  ],
+  [
+    'StringReplace',
+    {
+      STRING: textFunction(
+        ['string', 'find', 'replace'],
+        ([text, find, replacement]) => text.replaceAll(find, () => replacement)
+      )
+    }
+  ],
+  ['StringContains', { contains: containsText }],
+  ['StringCompare', { BOOLEAN: compareTexts }],
+  ['ComfyNotNode', { BOOLEAN: notValue }],
+  ['ComfyAndNode', { BOOLEAN: andValue }],
+  ['ComfyOrNode', { BOOLEAN: orValue }],
+  ['ComfySwitchNode', { output: switched }]
 ])
 
 function croppedRegion(context: PreviewContext): PreviewValue | undefined {

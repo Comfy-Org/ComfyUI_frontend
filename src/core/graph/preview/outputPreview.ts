@@ -72,7 +72,14 @@ function derive(output: InstanceSlot): PreviewValue | undefined {
       return source && outputPreview(source)
     },
     widget: (name) => inputValue({ node, hosts, name }),
-    widgetPreview: (name) => widgetPreview(output, name)
+    widgetPreview: (name) => widgetPreview(output, name),
+    linkedInputs: (group) =>
+      node.inputs
+        .map((input) => input.name)
+        .filter(
+          (name) =>
+            name.startsWith(`${group}.`) && sourceOf({ node, hosts, name })
+        )
   })
   return derived ?? executedPreview(output)
 }

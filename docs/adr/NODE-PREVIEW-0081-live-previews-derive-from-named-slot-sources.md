@@ -216,8 +216,13 @@ A `value` preview is a widget value carried along a link. Only nodes whose
 output is their widget's value register one: the primitive float, int,
 boolean, string, multiline string, and bounding box nodes, the legacy
 Primitive node, the curve editor, the custom combo's choice and its index
-among the options, and the colour-to-RGB node. An output with no registration
-publishes no value. A virtual node with no inputs, such as the legacy Primitive node,
+among the options, and the colour-to-RGB node. Text and logic nodes compute
+one with Python's semantics: Concatenate, Replace, Substring, Trim, Convert
+Case, Length, Contains, Compare, And, Or, and Not, where And and Or read only
+their linked inputs, and the If/Else Switch passes on its selected input's
+preview of any kind. Nodes whose Python behaviour the client cannot match,
+such as Format Text, the regular expression nodes, and Math Expression,
+register none. An output with no registration publishes no value. A virtual node with no inputs, such as the legacy Primitive node,
 is the source of its own outputs. A consumer reads the value an input receives with
 `inputValue(input)`: its source's `value` preview when linked, else the widget
 of the outermost host input the input is promoted to, else its own widget.

@@ -78,6 +78,36 @@ describe('widgetEntity', () => {
     ).toBeUndefined()
   })
 
+  it('shows a text computed before running from a linked Primitive String', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const primitive = new LGraphNode('PrimitiveString')
+    primitive.type = 'PrimitiveString'
+    primitive.addOutput('STRING', 'STRING')
+    primitive.addWidget('text', 'value', 'cat', () => {})
+    const concatenate = new LGraphNode('StringConcatenate')
+    concatenate.type = 'StringConcatenate'
+    concatenate.addInput('string_a', 'STRING', {
+      widget: { name: 'string_a' }
+    })
+    concatenate.addWidget('text', 'string_a', '', () => {})
+    concatenate.addWidget('text', 'string_b', 'dog', () => {})
+    concatenate.addWidget('text', 'delimiter', ' & ', () => {})
+    concatenate.addOutput('STRING', 'STRING')
+    const target = new LGraphNode('CLIPTextEncode')
+    target.addInput('text', 'STRING', { widget: { name: 'text' } })
+    target.addWidget('text', 'text', '', () => {})
+    graph.add(primitive)
+    graph.add(concatenate)
+    graph.add(target)
+    primitive.connect(0, concatenate, 0)
+    concatenate.connect(0, target, 0)
+
+    expect(widgetLinkedValue(widgetId(graph.id, target.id, 'text'))).toBe(
+      'cat & dog'
+    )
+  })
+
   it('ignores a live node that shares the node id of a widget from another graph', () => {
     const graph = new LGraph()
     vi.mocked(app).rootGraph = graph
