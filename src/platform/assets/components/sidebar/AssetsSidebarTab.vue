@@ -365,7 +365,6 @@ const marqueePanelRef = computed(() => {
 
 const {
   downloadAssets,
-  deleteAssets,
   deleteAssetsWithOutcome,
   addWorkflow,
   openWorkflow,
@@ -453,7 +452,8 @@ const {
   assetItems: listViewAssetItems,
   selectableAssets: listViewSelectableAssets,
   isStackExpanded: isListViewStackExpanded,
-  toggleStack: toggleListViewStack
+  toggleStack: toggleListViewStack,
+  removeStackChildren: removeListViewStackChildren
 } = useOutputStacks({
   assets: filteredAssets
 })
@@ -598,13 +598,19 @@ const canDeleteOpenAsset = computed(() => {
   return open !== undefined && canDeleteAsset(open)
 })
 
+async function deleteAndForgetAssets(assets: AssetItem[] | AssetItem) {
+  const outcome = await deleteAssetsWithOutcome(assets)
+  if (outcome === 'success') removeListViewStackChildren([assets].flat())
+  return outcome
+}
+
 const deletingFromDetails = new Set<string>()
 
 async function deleteFromDetails(asset: AssetItem) {
   if (deletingFromDetails.has(asset.id)) return
   deletingFromDetails.add(asset.id)
   try {
-    const outcome = await deleteAssetsWithOutcome(asset)
+    const outcome = await deleteAndForgetAssets(asset)
     if (outcome === 'warning') await refreshAssets()
     if (outcome !== 'success') return
     assetDetails.leave(asset)
@@ -745,7 +751,8 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
         command: async () => {
           const current = resolveCurrentAsset(assetId)
           if (!current || !canDeleteAsset(current)) return
-          if (await deleteAssets(current)) await refreshAssets()
+          if ((await deleteAndForgetAssets(current)) !== 'cancelled')
+            await refreshAssets()
         }
       }
     ]
@@ -759,7 +766,7 @@ const handleBulkDownload = (assets: AssetItem[]) => {
 }
 
 const handleBulkDelete = async (assets: AssetItem[]) => {
-  if (await deleteAssets(assets)) {
+  if ((await deleteAndForgetAssets(assets)) !== 'cancelled') {
     clearSelection()
   }
 }
