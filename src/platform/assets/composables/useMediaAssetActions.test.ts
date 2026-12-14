@@ -2029,6 +2029,110 @@ describe('useMediaAssetActions', () => {
       }
     )
 
+    it('caps in-flight asset detail reads while planning a job deletion, in order', async () => {
+      const ids = Array.from({ length: 12 }, (_, i) => `member-${i}`)
+      const job = createMockAsset({
+        id: 'job-0',
+        name: 'job-0.png',
+        tags: ['output'],
+        user_metadata: { jobId: 'job-0' }
+      })
+      vi.mocked(api.getJobAssets).mockResolvedValue({
+        assets: ids.map((id) => createMockAsset({ id, tags: ['output'] })),
+        complete: true
+      })
+      const reads = createHeldRequests()
+      vi.mocked(assetService.getAssetDetails).mockImplementation((id) =>
+        reads.hold(
+          id,
+          createMockAsset({ id, name: `${id}.png`, tags: ['output'] })
+        )
+      )
+      const deletes = createHeldRequests()
+      mockDeleteAsset.mockImplementation((id) => deletes.hold(id))
+      vi.mocked(api.deleteItem).mockResolvedValue(true)
+
+      const deletion = useMediaAssetActions().deleteAssets(job)
+      await vi.waitFor(() => expect(reads.started).toHaveLength(4))
+      await flushMicrotasks()
+      expect(reads.started).toEqual(ids.slice(0, 4))
+
+      reads.release('member-0')
+      await vi.waitFor(() => expect(reads.started).toHaveLength(5))
+
+      reads.releaseAll()
+      deletes.releaseAll()
+      await deletion
+
+      expect(reads.started).toEqual(ids)
+      expect(reads.peak()).toBeLessThanOrEqual(4)
+      expect(deletes.started).toEqual(ids)
+    })
+
+    it('does not let stalled detail reads in one plan block another deletion plan', async () => {
+      const jobs = ['job-a', 'job-b'].map((id) =>
+        createMockAsset({
+          id,
+          name: `${id}.png`,
+          tags: ['output'],
+          user_metadata: { jobId: id }
+        })
+      )
+      vi.mocked(api.getJobAssets).mockImplementation(async (jobId) => ({
+        assets: Array.from({ length: jobId === 'job-a' ? 4 : 1 }, (_, i) =>
+          createMockAsset({ id: `${jobId}-${i}`, tags: ['output'] })
+        ),
+        complete: true
+      }))
+      const reads = createHeldRequests()
+      vi.mocked(assetService.getAssetDetails).mockImplementation((id) =>
+        reads.hold(id, createMockAsset({ id, tags: ['output'] }))
+      )
+      mockDeleteAsset.mockResolvedValue(undefined)
+      vi.mocked(api.deleteItem).mockResolvedValue(true)
+
+      const first = useMediaAssetActions().deleteAssets(jobs[0])
+      await vi.waitFor(() => expect(reads.started).toHaveLength(4))
+      const second = useMediaAssetActions().deleteAssets(jobs[1])
+      await vi.waitFor(() => expect(reads.started).toContain('job-b-0'))
+
+      reads.releaseAll()
+      await Promise.all([first, second])
+    })
+
+    it('skips queued detail reads once one read in the plan fails', async () => {
+      const ids = Array.from({ length: 8 }, (_, i) => `member-${i}`)
+      const job = createMockAsset({
+        id: 'job-0',
+        name: 'job-0.png',
+        tags: ['output'],
+        user_metadata: { jobId: 'job-0' }
+      })
+      vi.mocked(api.getJobAssets).mockResolvedValue({
+        assets: ids.map((id) => createMockAsset({ id, tags: ['output'] })),
+        complete: true
+      })
+      const reads = createHeldRequests()
+      vi.mocked(assetService.getAssetDetails).mockImplementation((id) =>
+        reads.hold(id, createMockAsset({ id, tags: ['output'] }))
+      )
+
+      const deletion = useMediaAssetActions().deleteAssets(job)
+      await vi.waitFor(() => expect(reads.started).toHaveLength(4))
+      const failure = new Error('503 Service Unavailable')
+      reads.fail('member-0', failure)
+      reads.releaseAll()
+
+      await expect(deletion).resolves.toBe(false)
+      await flushMicrotasks()
+      expect(reads.started).toEqual(ids.slice(0, 4))
+      expect(mockDeleteAsset).not.toHaveBeenCalled()
+      expect(mockReportError).toHaveBeenCalledWith(failure, {
+        errorType: 'failure_resolving_asset_deletion',
+        surface: 'assets'
+      })
+    })
+
     it('caps in-flight requests across jobs with dependents without hanging', async () => {
       const jobIds = Array.from({ length: 6 }, (_, i) => `job-${i}`)
       const selections = jobIds.map((id) =>
