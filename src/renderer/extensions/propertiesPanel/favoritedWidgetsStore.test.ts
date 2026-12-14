@@ -294,7 +294,6 @@ describe('useFavoritedWidgetsStore', () => {
           { nodeLocatorId: '3', widgetName: 'steps' },
           { nodeLocatorId: '2', widgetName: '' },
           { nodeLocatorId: '3', widgetName: '\ud800' },
-          { nodeId: 3, widgetName: '\ud800' },
           'garbage',
           { nodeLocatorId: '9', widgetName: 'gone' },
           { nodeLocatorId: '2', widgetName: 'ckpt_name' },
@@ -324,6 +323,19 @@ describe('useFavoritedWidgetsStore', () => {
           widgetOf(sampler, 'seed')
         )
       ).toBe(false)
+    })
+
+    it('skips an unversioned nodeId favorite whose widget name is unreadable', () => {
+      addNode(3, 'KSampler', ['seed', 'steps'])
+
+      adoptIntoLiveGraph({
+        favorites: [
+          { nodeId: 3, widgetName: '\ud800' },
+          { nodeId: 3, widgetName: 'steps' }
+        ]
+      })
+
+      expect(favoriteNames(useFavoritedWidgetsStore())).toEqual(['steps'])
     })
 
     it('moves an unversioned favorite on a promoted interior source to its host input', () => {
