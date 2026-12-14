@@ -349,6 +349,18 @@ describe('job output drag', () => {
         previewUrl: undefined,
         mediaUrl: undefined
       }
+    },
+    {
+      label: 'a saved text file',
+      output: { filename: 'notes.txt', mediaType: 'text' },
+      expected: {
+        name: 'notes.txt',
+        ref: 'notes.txt',
+        kind: 'text',
+        uri: 'http://localhost:8188/api/view?filename=notes.txt&type=output&subfolder=',
+        previewUrl: undefined,
+        mediaUrl: undefined
+      }
     }
   ])(
     'hands the canvas and agent composer the file of $label',
@@ -359,11 +371,12 @@ describe('job output drag', () => {
     }
   )
 
-  it.for([
-    ['a text result', { filename: '', mediaType: 'text', content: 'hello' }],
-    ['a saved text file', { filename: 'notes.txt', mediaType: 'text' }]
-  ] as const)('leaves %s undraggable and carrying nothing', ([, output]) => {
-    const item = buildOutput(output)
+  it('leaves a text result with no stored file undraggable and carrying nothing', () => {
+    const item = buildOutput({
+      filename: '',
+      mediaType: 'text',
+      content: 'hello'
+    })
 
     expect(isDraggableResultItem(item)).toBe(false)
     expect(dragOutput(item).types).toEqual([])

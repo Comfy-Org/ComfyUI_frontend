@@ -26,6 +26,7 @@ import {
   is3DResult,
   isAudioResult,
   isImageResult,
+  isTextResult,
   isVideoResult
 } from '@comfyorg/api-client/results/resultItem'
 import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
@@ -112,18 +113,21 @@ function writeAssetDrag(
   if (fileUrl) dataTransfer.setData('text/uri-list', fileUrl.toString())
 }
 
-function resultItemMediaKind(item: AugmentedResultItem): MediaKind | undefined {
-  if (!item.filename) return undefined
+function resultItemMediaKind(item: AugmentedResultItem): MediaKind {
   if (isImageResult(item)) return 'image'
   if (isVideoResult(item)) return 'video'
   if (isAudioResult(item)) return 'audio'
   if (is3DResult(item)) return '3D'
-  return undefined
+  if (isTextResult(item)) return 'text'
+  return getMediaTypeFromFilename(item.display_name ?? item.filename)
 }
 
-/** Whether {@link startResultItemDrag} can carry `item`: a stored image, video, audio or 3D file. */
+/**
+ * Whether {@link startResultItemDrag} can carry `item`: any output stored as
+ * a file. Each drop target decides which kinds it accepts.
+ */
 export function isDraggableResultItem(item: AugmentedResultItem): boolean {
-  return resultItemMediaKind(item) !== undefined
+  return !!item.filename
 }
 
 export function startResultItemDrag(
@@ -131,9 +135,10 @@ export function startResultItemDrag(
   item: AugmentedResultItem
 ): void {
   const { dataTransfer } = event
-  const mediaKind = resultItemMediaKind(item)
   const fileUrl = parseUrl(resultItemUrl(item), location.href)
-  if (!dataTransfer || !mediaKind || !fileUrl) return
+  if (!dataTransfer || !isDraggableResultItem(item) || !fileUrl) return
+
+  const mediaKind = resultItemMediaKind(item)
 
   const playable = mediaKind === 'video' || mediaKind === 'audio'
   writeAssetDrag(

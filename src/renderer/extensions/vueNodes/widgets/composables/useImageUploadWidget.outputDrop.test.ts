@@ -110,7 +110,7 @@ describe('dropping a finished output on a loader node', () => {
     },
     {
       loader: 'Load Image',
-      output: { filename: 'voice.wav', media_kind: 'audio' },
+      output: { filename: 'notes.txt', media_kind: 'text' },
       ...rejected
     },
     {
