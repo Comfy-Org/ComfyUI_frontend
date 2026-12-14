@@ -1,9 +1,9 @@
 import { assert } from '@/base/assert'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import type { DocOp } from '@comfyorg/api-client/docFrames'
 
 import type {
   DocFrameClient,
-  DocOp,
   DocReseedResult,
   DocReset,
   DocSubscribed,

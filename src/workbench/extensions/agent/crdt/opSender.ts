@@ -12,8 +12,9 @@
 import type { Op } from '@comfyorg/comfy-multi-player'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
+import type { DocOp } from '@comfyorg/api-client/docFrames'
 
-import type { DocOp, DocOpsResult } from './docFrameClient'
+import type { DocOpsResult } from './docFrameClient'
 import type { GraphOperation } from './graphOperations'
 import {
   chunkWireOps,

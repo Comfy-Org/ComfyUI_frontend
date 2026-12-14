@@ -4,7 +4,7 @@ import * as Y from 'yjs'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import type { DocFrameTransport, ServerDocFrame } from './docFrameClient'
+import type { DocFrameTransport, DecodedServerDocFrame } from './docFrameClient'
 import {
   DocFrameClient,
   encodeBase64,
@@ -17,9 +17,19 @@ import { LayoutFollowerBridge } from './layoutFollowerBridge'
 class TestTransport extends EventTarget implements DocFrameTransport {
   readonly sent: string[] = []
 
-  send(frame: string): boolean {
-    this.sent.push(frame)
+  sendDocFrame(
+    frame: Parameters<DocFrameTransport['sendDocFrame']>[0]
+  ): boolean {
+    this.sent.push(JSON.stringify(frame))
     return true
+  }
+
+  registerFrameHandler(type: string, handler: (data: unknown) => void) {
+    const listener = (event: Event) => {
+      if (event instanceof CustomEvent) handler(event.detail)
+    }
+    this.addEventListener(type, listener)
+    return () => this.removeEventListener(type, listener)
   }
 
   receive(type: string, data: unknown): void {
@@ -35,7 +45,9 @@ function updateAfter(doc: Y.Doc, mutate: () => void): Uint8Array {
 
 describe('doc frame client', () => {
   it('names every server frame type in SERVER_DOC_FRAME_TYPES', () => {
-    expectTypeOf<ServerDocFrame['type']>().toEqualTypeOf<ServerDocFrameType>()
+    expectTypeOf<
+      DecodedServerDocFrame['type']
+    >().toEqualTypeOf<ServerDocFrameType>()
   })
 
   it('decodes a base64 doc_update that converges through Y.applyUpdate', () => {
@@ -254,6 +266,47 @@ describe('doc frame client', () => {
     })
   })
 
+  it('distinguishes an overwritten edit from a harmless replay', () => {
+    expect(
+      parseServerDocFrame({
+        type: 'doc_ops_result',
+        data: {
+          v: 1,
+          workflow_id: 'wf-1',
+          ok: true,
+          seq: 7,
+          skipped: ['op-replay', 'op-overwritten'],
+          lww_dropped: ['op-overwritten']
+        }
+      })
+    ).toEqual({
+      type: 'doc_ops_result',
+      data: {
+        workflowId: 'wf-1',
+        ok: true,
+        seq: 7,
+        applied: [],
+        skipped: ['op-replay', 'op-overwritten'],
+        lwwDropped: ['op-overwritten']
+      }
+    })
+  })
+
+  it('rejects an lww-dropped id absent from skipped', () => {
+    expect(
+      parseServerDocFrame({
+        type: 'doc_ops_result',
+        data: {
+          v: 1,
+          workflow_id: 'wf-1',
+          ok: true,
+          skipped: ['op-1'],
+          lww_dropped: ['op-2']
+        }
+      })
+    ).toBeNull()
+  })
+
   it('replaces a restored follower when the subscribed lineage differs', () => {
     const transport = new TestTransport()
     const client = new DocFrameClient(transport)
@@ -348,6 +401,7 @@ describe('doc frame client', () => {
       v: 1,
       workflow_id: 'wf-1',
       seq: 1,
+      lineage_seq: 0,
       update_b64: 'not-base64'
     }
     transport.receive('doc_update', malformed)

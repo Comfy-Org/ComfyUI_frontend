@@ -74,8 +74,8 @@ describe('useAgentPageSession', () => {
     const tap = vi.spyOn(agentSocket.socket, 'subscribe')
     const { docTransport } = useAgentPageSession(readIdentity)
 
-    docTransport.addEventListener('doc_update', () => {})
-    useAgentPageSession(readIdentity).docTransport.addEventListener(
+    docTransport.registerFrameHandler('doc_update', () => {})
+    useAgentPageSession(readIdentity).docTransport.registerFrameHandler(
       'doc_update',
       () => {}
     )
