@@ -148,25 +148,17 @@ let isMeasured = false
 let pendingReveal = revealIndex >= 0
 
 function updateItemSize(): void {
-  if (container.value) {
-    const firstItem = container.value.querySelector('[data-virtual-grid-item]')
+  const gridEl = grid.value
+  const firstItem = gridEl?.querySelector('[data-virtual-grid-item]')
+  if (!gridEl || !firstItem?.clientHeight || !firstItem.clientWidth) return
 
-    if (!firstItem?.clientHeight || !firstItem?.clientWidth) return
-
-    if (itemHeight.value !== firstItem.clientHeight) {
-      itemHeight.value = firstItem.clientHeight
-    }
-    if (itemWidth.value !== firstItem.clientWidth) {
-      itemWidth.value = firstItem.clientWidth
-    }
-    if (grid.value) {
-      const style = getComputedStyle(grid.value)
-      rowGap.value = pixels(style.rowGap)
-      rowTop.value = pixels(style.paddingTop)
-    }
-    isMeasured = true
-    if (pendingReveal) void nextTick(revealItem)
-  }
+  itemHeight.value = firstItem.clientHeight
+  itemWidth.value = firstItem.clientWidth
+  const style = getComputedStyle(gridEl)
+  rowGap.value = pixels(style.rowGap)
+  rowTop.value = pixels(style.paddingTop)
+  isMeasured = true
+  if (pendingReveal) void nextTick(revealItem)
 }
 
 function renderedItem(index: number): Element | undefined {
