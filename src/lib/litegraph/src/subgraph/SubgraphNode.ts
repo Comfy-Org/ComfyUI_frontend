@@ -129,11 +129,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
   /** Widgets added programmatically (e.g. addDOMWidget) outside the promotion system. */
   private readonly _extraWidgets: IBaseWidget[] = []
 
-  /**
-   * Strong owner of each input's promoted host widget. `input._widget` is only
-   * a WeakRef, and once an inactive workflow tab's DOM widgets leave the DOM
-   * widget store nothing else holds the host textarea, so GC could drop it.
-   */
   private readonly _promotedWidgets = new WeakMap<INodeInputSlot, IBaseWidget>()
 
   private _bindPromotedWidget(
@@ -355,7 +350,12 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
   private _projectPromotedWidget(
     input: INodeInputSlot
   ): IBaseWidget | undefined {
-    if (input._widget) return input._widget
+    const widget = input._widget
+    if (this._promotedWidgets.get(input) !== widget) {
+      if (widget) this._promotedWidgets.set(input, widget)
+      else this._promotedWidgets.delete(input)
+    }
+    if (widget) return widget
 
     const id = input.widgetId
     if (!id) return
@@ -1119,6 +1119,9 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       widget,
       subgraphNode: this
     })
+    for (const input of this.inputs) {
+      if (input._widget === widget) this._bindPromotedWidget(input, undefined)
+    }
   }
 
   override onRemoved(): void {

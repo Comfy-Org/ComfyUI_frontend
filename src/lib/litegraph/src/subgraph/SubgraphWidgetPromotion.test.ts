@@ -14,6 +14,10 @@ import type {
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
+import {
+  registerDomWidgets,
+  unregisterDomWidgets
+} from '@/scripts/rootGraphDomWidgets'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import {
   LegacyWidget,
@@ -57,11 +61,11 @@ setFlagsFromString('--expose-gc')
 const forceGc = runInNewContext('gc') as () => void
 
 async function collectGarbage(): Promise<void> {
-  // Recorded mock calls would keep their arguments reachable.
   vi.clearAllMocks()
-  // WeakRef targets stay alive until the current job ends.
+  const canary = new WeakRef({})
   await new Promise((resolve) => setTimeout(resolve, 0))
   forceGc()
+  if (canary.deref()) throw new Error('garbage collection did not run')
 }
 
 function createNodeWithWidget(
@@ -2005,14 +2009,6 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     return hostNode.widgets.filter((widget) => widget.name === 'text').length
   }
 
-  function unregisterDomWidgetsOf(hostNode: SubgraphNode): void {
-    const store = useDomWidgetStore()
-    const ids = [...store.widgetStates.values()]
-      .filter((state) => state.widget.node === hostNode)
-      .map((state) => state.widget.id)
-    for (const id of ids) store.unregisterWidget(id)
-  }
-
   function domStoreEntryCount(hostNode: SubgraphNode): number {
     return [...useDomWidgetStore().widgetStates.values()].filter(
       (state) => state.widget.node === hostNode
@@ -2072,15 +2068,51 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     subgraph.inputNode.slots[0].connect(textNode.inputs[0], textNode)
     expect(domStoreEntryCount(hostNode)).toBe(1)
 
-    // Switching workflow tabs unregisters the inactive graph's DOM widgets.
-    // The host node must still own its textarea when the tab comes back.
-    unregisterDomWidgetsOf(hostNode)
+    unregisterDomWidgets(hostNode.rootGraph)
     await collectGarbage()
+    registerDomWidgets(hostNode.rootGraph)
 
+    expect(textRowCount(hostNode)).toBe(1)
+    expect(domStoreEntryCount(hostNode)).toBe(1)
     const widget = hostNode.inputs[0]._widget
-    expect(widget).toBeDefined()
     expect(widget && 'element' in widget && widget.element).toBeInstanceOf(
       HTMLTextAreaElement
     )
+  })
+
+  it('releases a promoted widget that is unbound outside the promotion helpers', async () => {
+    const subgraph = createTestSubgraph({
+      inputs: [{ name: 'text', type: 'STRING' }]
+    })
+    const textNode = makeTextareaInteriorNode('TextNode')
+    subgraph.add(textNode)
+
+    const hostNode = createSettledDomHostSubgraphNode(subgraph)
+    subgraph.inputNode.slots[0].connect(textNode.inputs[0], textNode)
+    const released = new WeakRef(hostNode.inputs[0]._widget!)
+
+    unregisterDomWidgets(hostNode.rootGraph)
+    hostNode.inputs[0].widgetId = undefined
+    hostNode.inputs[0]._widget = undefined
+    void hostNode.widgets
+    await collectGarbage()
+
+    expect(released.deref()).toBeUndefined()
+  })
+
+  it('unbinds a promoted widget removed through removeWidget', () => {
+    const subgraph = createTestSubgraph({
+      inputs: [{ name: 'text', type: 'STRING' }]
+    })
+    const textNode = makeTextareaInteriorNode('TextNode')
+    subgraph.add(textNode)
+
+    const hostNode = createSettledDomHostSubgraphNode(subgraph)
+    subgraph.inputNode.slots[0].connect(textNode.inputs[0], textNode)
+    const widget = hostNode.inputs[0]._widget!
+
+    hostNode.removeWidget(widget)
+
+    expect(hostNode.inputs[0]._widget).not.toBe(widget)
   })
 })
