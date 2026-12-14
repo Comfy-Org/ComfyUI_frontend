@@ -15,9 +15,9 @@ jobs:
       contents: read
       pull-requests: write
       statuses: write
-    uses: Comfy-Org/github-workflows/.github/workflows/telemetry-cost-contract.yml@15deef69ae4a2233bf0cca9f7c90ecaa03934ff7
+    uses: Comfy-Org/github-workflows/.github/workflows/telemetry-cost-contract.yml@7d17ca5e443bd7767ef5bb8e4ceb94c79077056e
     with:
-      workflows_ref: 15deef69ae4a2233bf0cca9f7c90ecaa03934ff7
+      workflows_ref: 7d17ca5e443bd7767ef5bb8e4ceb94c79077056e
       patterns: |
         \breportError\(
         \b(?:useTelemetry\(\)|telemetry)\??\.trackUiButtonClicked\(

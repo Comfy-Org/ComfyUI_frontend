@@ -13,6 +13,7 @@ import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { createNode } from './createNode'
 import {
   getWidgetIdForNode,
+  isVideoOutput,
   mapLiveWidgetsById,
   migrateWidgetsValues,
   resolveNode
@@ -382,5 +383,24 @@ describe('migrateWidgetsValues', () => {
     const widgets = [makeWidget('steps')]
 
     expect(migrateWidgetsValues(inputDefs, widgets, [1, 20])).toEqual([20])
+  })
+})
+
+describe('isVideoOutput', () => {
+  it('tolerates null image entries in merged outputs', () => {
+    const output = fromAny<Parameters<typeof isVideoOutput>[0], unknown>({
+      animated: [true],
+      images: [null, { filename: 'clip.webp', type: 'output' }]
+    })
+    expect(isVideoOutput(output)).toBe(false)
+  })
+
+  it('reports video when animated outputs are not webp or png', () => {
+    expect(
+      isVideoOutput({
+        animated: [true],
+        images: [{ filename: 'clip.mp4', type: 'output' }]
+      })
+    ).toBe(true)
   })
 })

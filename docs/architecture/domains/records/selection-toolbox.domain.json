@@ -1,11 +1,8 @@
 {
   "id": "selection-toolbox",
   "capability": "Selection toolbox",
-  "description": "Canvas selection actions and their context menus: toolbox state and placement, node and group actions, arrangement, framing, deletion, and subgraph conversion. The selection store and graph mutations remain separate.",
+  "description": "Canvas selection actions: toolbox state and placement, arrangement handles, framing, and subgraph conversion. The selection store, graph mutations, and graph context menus remain separate.",
   "modules": [
-    {
-      "path": "src/components/graph/NodeContextMenu.vue"
-    },
     {
       "path": "src/components/graph/SelectionToolbox.vue"
     },
@@ -19,52 +16,13 @@
       "path": "src/composables/canvas/**"
     },
     {
-      "path": "src/composables/graph/contextMenuConverter.ts"
-    },
-    {
-      "path": "src/composables/graph/useCanvasRefresh.ts"
-    },
-    {
       "path": "src/composables/graph/useFrameNodes.ts"
-    },
-    {
-      "path": "src/composables/graph/useGroupContextMenu.ts"
-    },
-    {
-      "path": "src/composables/graph/useGroupMenuOptions.ts"
-    },
-    {
-      "path": "src/composables/graph/useImageMenuOptions.ts"
-    },
-    {
-      "path": "src/composables/graph/useMoreOptionsMenu.ts"
-    },
-    {
-      "path": "src/composables/graph/useNodeArrangement.ts"
-    },
-    {
-      "path": "src/composables/graph/useNodeCustomization.ts"
-    },
-    {
-      "path": "src/composables/graph/useNodeMenuOptions.ts"
-    },
-    {
-      "path": "src/composables/graph/useSelectedNodeActions.ts"
-    },
-    {
-      "path": "src/composables/graph/useSelectionMenuOptions.ts"
-    },
-    {
-      "path": "src/composables/graph/useSelectionOperations.ts"
     },
     {
       "path": "src/composables/graph/useSelectionState.ts"
     },
     {
       "path": "src/composables/graph/useSubgraphOperations.ts"
-    },
-    {
-      "path": "src/composables/useContextMenuTranslation.ts"
     },
     {
       "path": "src/composables/useRefreshableSelection.ts"
@@ -86,22 +44,6 @@
       ]
     },
     {
-      "name": "Node context menu renders node options for the selection",
-      "checks": ["src/components/graph/NodeContextMenu.test.ts"]
-    },
-    {
-      "name": "Node, group, image, and selection menus offer the right actions and convert to LiteGraph menus",
-      "checks": [
-        "src/composables/graph/useNodeMenuOptions.test.ts",
-        "src/composables/graph/useGroupMenuOptions.test.ts",
-        "src/composables/graph/useImageMenuOptions.test.ts",
-        "src/composables/graph/useSelectionMenuOptions.test.ts",
-        "src/composables/graph/contextMenuConverter.test.ts",
-        "src/composables/graph/useGroupContextMenu.test.ts",
-        "src/composables/useContextMenuTranslation.test.ts"
-      ]
-    },
-    {
       "name": "Selection state and toolbox position follow the canvas selection",
       "checks": [
         "src/composables/graph/useSelectionState.test.ts",
@@ -117,7 +59,6 @@
         "src/components/graph/selectionGrid/useTidySession.test.ts",
         "src/components/graph/selectionGrid/useSelectionGrid.test.ts",
         "src/components/graph/selectionGrid/useGapDragSession.test.ts",
-        "src/composables/graph/useSelectionOperations.deleteGuard.test.ts",
         "src/composables/graph/useSubgraphOperations.test.ts"
       ]
     }

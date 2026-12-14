@@ -1,6 +1,6 @@
 import { default as DOMPurify } from 'dompurify'
 import { Renderer, marked } from 'marked'
-import type { Tokens } from 'marked'
+import type { Tokenizer, Tokens } from 'marked'
 
 const ALLOWED_TAGS = ['video', 'source']
 const ALLOWED_ATTRS = [
@@ -56,6 +56,11 @@ export function resolveMarkdownUrl(href: string, baseUrl: string): string {
   return href
 }
 
+interface MarkdownOverrides {
+  table?: Renderer['table']
+  tokenizer?: Tokenizer
+}
+
 function createMarkdownRenderer(
   baseUrl?: string,
   renderTable?: Renderer['table']
@@ -85,12 +90,13 @@ function createMarkdownRenderer(
 export function renderMarkdownToHtml(
   markdown: string,
   baseUrl?: string,
-  renderTable?: Renderer['table']
+  { table, tokenizer }: MarkdownOverrides = {}
 ): string {
   if (!markdown) return ''
 
   let html = marked.parse(markdown, {
-    renderer: createMarkdownRenderer(baseUrl, renderTable),
+    renderer: createMarkdownRenderer(baseUrl, table),
+    ...(tokenizer && { tokenizer }),
     gfm: true
   }) as string
 

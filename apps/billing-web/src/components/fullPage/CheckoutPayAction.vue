@@ -10,7 +10,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import type { InlineOutcome, SubmitPhase } from '@/checkout/checkoutPage'
 import { isChallengeReopenable } from '@/checkout/checkoutPage'
 import { unbrokenDate } from '@/checkout/longDate'
-import { supportLinkFor } from '@/checkout/payVerdict'
+import { supportLinkFor, supportLinkWithCode } from '@/checkout/payVerdict'
 import { termsCopy } from '@/checkout/termsCopy'
 import type { PlanPurchase } from '@/checkout/summaryLedger'
 import CancelPaymentControl from '@/components/fullPage/CancelPaymentControl.vue'
@@ -90,7 +90,9 @@ const supportLink = computed(() =>
   ('operationId' in outcome ||
     (outcome.kind === 'processing_error' && 'code' in outcome))
     ? supportLinkFor(outcome)
-    : undefined
+    : phase?.kind === 'unknown' && phase.operationId
+      ? supportLinkWithCode(phase.operationId)
+      : undefined
 )
 
 /** Pay without the tick submits nothing and hands the click back to the consent. */
@@ -115,6 +117,7 @@ const footnote = computed(() => {
   if (
     phase === undefined ||
     phase.kind === 'capture' ||
+    phase.kind === 'payment_action' ||
     phase.kind === 'unknown'
   )
     return ''
@@ -127,12 +130,14 @@ const footnote = computed(() => {
     : t('checkout.fullPage.phase.redirectingUnnamed')
 })
 
-const challenge = computed(() =>
-  phase?.kind === 'challenge' ? phase.operation : undefined
+const paymentAction = computed(() =>
+  phase?.kind === 'challenge' || phase?.kind === 'payment_action'
+    ? phase
+    : undefined
 )
-
+const challenge = computed(() => paymentAction.value?.operation)
 const cancel = computed(() =>
-  phase?.kind === 'challenge' ? phase.cancel : undefined
+  phase?.kind === 'processing' ? phase.cancel : paymentAction.value?.cancel
 )
 
 const canceling = computed(() => cancel.value === 'canceling')
@@ -144,6 +149,15 @@ const reopenable = computed(
     challenge.value !== undefined &&
     isChallengeReopenable(challenge.value)
 )
+
+const continueLabel = computed(() => {
+  const operation = challenge.value
+  return t(
+    operation?.actionUrl && operation.authenticationState !== 'requires_action'
+      ? 'checkout.fullPage.phase.finishPayment'
+      : 'checkout.fullPage.phase.completeVerification'
+  )
+})
 
 const PRIMARY_BUTTON =
   'flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-secondary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40'
@@ -184,7 +198,7 @@ const PRIMARY_BUTTON =
         :class="PRIMARY_BUTTON"
         @click="emit('continueVerification')"
       >
-        {{ t('checkout.fullPage.phase.completeVerification') }}
+        {{ continueLabel }}
       </button>
       <button
         v-else

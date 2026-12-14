@@ -63,7 +63,7 @@
                 {{ hero.title }}
               </span>
               <Button
-                v-if="canAskAgent && !offersCustomDeployment"
+                v-if="canAskAgent && !showsCustomDeploymentActions"
                 variant="outline"
                 size="sm"
                 class="shrink-0"
@@ -82,11 +82,18 @@
             </p>
           </div>
           <div
-            v-if="offersCustomDeployment"
+            v-if="showsCustomDeploymentActions"
             data-testid="errors-summary-custom-deployment"
             class="flex flex-wrap items-center gap-2 px-2 pb-2"
           >
+            <RunningBuildLink
+              v-if="firstBuild"
+              :build="firstBuild"
+              surface="errors-summary"
+              class="w-auto min-w-0 flex-1"
+            />
             <Button
+              v-else
               variant="inverted"
               size="md"
               class="flex-1"
@@ -485,6 +492,9 @@ import CloudErrorAction from '@/platform/openOnCloud/components/CloudErrorAction
 import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import DeploymentBuildActions from './DeploymentBuildActions.vue'
+import RunningBuildLink from './RunningBuildLink.vue'
+import { useBuildInstall } from './useBuildInstall'
+import { useRunningBuild } from './useRunningBuild'
 import {
   useBootBuildName,
   useBootDeploymentLabel
@@ -497,6 +507,8 @@ import {
 } from './buildAgentErrorContext'
 import { useErrorGroups } from './useErrorGroups'
 import type { SwapNodeGroup } from './useErrorGroups'
+import { buildErrorReportForHandoff } from './buildErrorReportForHandoff'
+
 import type { ErrorGroup, ErrorGroupSeverity } from './types'
 import { isExecutionItemListGroup } from './executionItemList'
 import { selectionEmphasisClass } from './selectionEmphasis'
@@ -695,11 +707,32 @@ const buildFixesAllSetup = computed(
     )
 )
 
+const { installsModelsInFrame } = useBuildInstall(
+  missingPackGroups,
+  missingModelGroups
+)
+
 const customDeploymentSetup = isCloud ? useCustomDeploymentSetup() : null
 const offersCustomDeployment = computed(
   () =>
     (customDeploymentSetup?.offered.value ?? false) &&
     filteredGroups.value.some((group) => group.type === 'missing_node')
+)
+const runningFirstBuild = useRunningBuild(
+  (build, followed) =>
+    isCloud &&
+    bootDeployment.value === null &&
+    build.kind === 'new' &&
+    !build.adopted &&
+    (followed || build.deploymentId !== '')
+)
+const firstBuild = computed(() =>
+  filteredGroups.value.some((group) => group.type === 'missing_node')
+    ? runningFirstBuild.value
+    : null
+)
+const showsCustomDeploymentActions = computed(
+  () => offersCustomDeployment.value || firstBuild.value !== null
 )
 const customDeploymentFixesAllSetup = computed(
   () =>
@@ -828,6 +861,18 @@ watch(selectionEmphasisSignature, () => {
 })
 
 function setupDescription(): string {
+  if (buildFixesAllSetup.value && installsModelsInFrame.value)
+    return bootBuildName.value
+      ? t(
+          'rightSidePanel.addModelsToBuild',
+          { build: bootBuildName.value },
+          { escapeParameter: false }
+        )
+      : t(
+          'rightSidePanel.addModelsToDeploymentBuild',
+          { deployment: bootDeploymentLabel.value },
+          { escapeParameter: false }
+        )
   if (buildFixesAllSetup.value && bootBuildName.value)
     return t(
       'rightSidePanel.addToBuild',
@@ -1105,12 +1150,23 @@ watch(
   { immediate: true }
 )
 
+function cardsOf(groups: readonly ErrorGroup[]) {
+  return groups.flatMap((group) =>
+    group.type === 'execution' ? group.cards : []
+  )
+}
+
+function reportFor(groups: readonly ErrorGroup[]) {
+  return { report: () => buildErrorReportForHandoff(cardsOf(groups)) }
+}
+
 function handleAskAgent() {
   const groups = filteredGroups.value
   if (groups.length === 0) return
   if (groups.length === 1) {
     askAgentAboutIssues(
-      buildGroupErrorContext(groups[0], missingGroupContext.value)
+      buildGroupErrorContext(groups[0], missingGroupContext.value),
+      reportFor(groups)
     )
     return
   }
@@ -1118,13 +1174,14 @@ function handleAskAgent() {
     buildAllErrorContext(groups, missingGroupContext.value, {
       label: hero.value.title,
       scope: 'card'
-    })
+    }),
+    reportFor(groups)
   )
 }
 
 function askAboutAllIssues() {
   if (allIssuesContext.value.count === 0) return
-  askAgentAboutIssues(allIssuesContext.value)
+  askAgentAboutIssues(allIssuesContext.value, reportFor(allErrorGroups.value))
 }
 
 defineExpose({ askAboutAllIssues })

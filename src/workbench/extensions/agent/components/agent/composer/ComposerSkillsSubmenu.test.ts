@@ -16,7 +16,7 @@ import Composer from '@/workbench/extensions/agent/components/agent/Composer.vue
 import { setupInlinePromptEditorDom } from './inlinePromptEditorTestSetup'
 
 setupInlinePromptEditorDom()
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
@@ -508,5 +508,59 @@ describe('Composer skills submenu groups', () => {
     expect(
       within(comfyGroup).queryByRole('menuitem', { name: 'Retry' })
     ).toBeNull()
+  })
+
+  it('uses a pointer cursor on skill menu items', async () => {
+    mountComposer()
+    await openSkillsSubmenu()
+
+    const back = await screen.findByRole('menuitem', { name: 'Back' })
+    const userSkill = screen.getByRole('menuitem', { name: 'portrait' })
+    const comfySkill = screen.getByRole('menuitem', {
+      name: 'batch-generation'
+    })
+    const manage = screen.getByRole('menuitem', { name: 'Manage skills' })
+
+    expect(back).toHaveClass('cursor-pointer')
+    expect(back).not.toHaveClass('cursor-default')
+    expect(userSkill).toHaveClass('cursor-pointer')
+    expect(userSkill).not.toHaveClass('cursor-default')
+    expect(comfySkill).toHaveClass('cursor-pointer')
+    expect(comfySkill).not.toHaveClass('cursor-default')
+    expect(manage).toHaveClass('cursor-pointer')
+    expect(manage).not.toHaveClass('cursor-default')
+  })
+
+  it('uses a pointer cursor on user and Comfy skill retry items', async () => {
+    vi.mocked(listSkillPacks).mockRejectedValueOnce(
+      new SkillPacksApiError('server error', 500)
+    )
+    vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
+      status: 'error',
+      error: new SkillPacksApiError('server error', 500)
+    })
+    const { skills, builtinStore } = mountComposer({
+      userPacks: [],
+      comfySkills: []
+    })
+    skills.hasLoaded = false
+    skills.catalogConfirmed = false
+    builtinStore.hasLoaded = false
+    builtinStore.catalogConfirmed = false
+    builtinStore.catalogRequested = false
+
+    await openSkillsSubmenu()
+
+    const userRetry = within(
+      await screen.findByRole('group', { name: 'Your skills' })
+    ).getByRole('menuitem', { name: 'Retry' })
+    const comfyRetry = within(
+      screen.getByRole('group', { name: 'Comfy skills' })
+    ).getByRole('menuitem', { name: 'Retry' })
+
+    expect(userRetry).toHaveClass('cursor-pointer')
+    expect(userRetry).not.toHaveClass('cursor-default')
+    expect(comfyRetry).toHaveClass('cursor-pointer')
+    expect(comfyRetry).not.toHaveClass('cursor-default')
   })
 })

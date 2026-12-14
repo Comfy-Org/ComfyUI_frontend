@@ -296,6 +296,13 @@
       }
     },
     {
+      "files": ["{src,apps,packages}/**/*.{ts,vue}"],
+      "excludeFiles": ["**/*.{test,spec,stories}.ts", "**/__mocks__/**"],
+      "rules": {
+        "comfy/no-floating-setting-write": "error"
+      }
+    },
+    {
       "files": ["src/**/*.{ts,vue}"],
       "excludeFiles": [
         "src/**/*.{test,spec,stories}.ts",
@@ -460,7 +467,7 @@
       "files": ["src/schemas/**/*.ts"],
       "excludeFiles": [
         "src/schemas/**/*.test.ts",
-        "src/schemas/signInSchema.ts"
+        "src/platform/auth/signin/signInSchema.ts"
       ],
       "rules": {
         "comfy/no-new-zod-server-response-schema": "warn"

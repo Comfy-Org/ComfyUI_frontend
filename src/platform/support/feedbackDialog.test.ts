@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useTelemetry } from '@comfyorg/telemetry'
 
 import { openTypeformDialog } from '@/platform/surveys/openTypeformDialog'
@@ -17,7 +17,7 @@ vi.mock(import('@/platform/surveys/openTypeformDialog'), () => ({
 
 vi.mock(import('@comfyorg/telemetry'))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true,

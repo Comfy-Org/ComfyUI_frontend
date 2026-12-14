@@ -281,6 +281,22 @@ describe('useJobList', () => {
     expect(instance.selectedJobTab.value).toBe('All')
   })
 
+  it('shows cancelled jobs on the Failed tab', async () => {
+    useQueueStore().historyTasks = [
+      createTask({ id: 'c', priority: 3, status: 'completed' }),
+      createTask({ id: 'x', priority: 2, status: 'cancelled' })
+    ]
+
+    const instance = initComposable()
+    await flush()
+
+    expect(instance.hasFailedJobs.value).toBe(true)
+
+    instance.selectedJobTab.value = 'Failed'
+    await flush()
+    expect(instance.filteredTasks.value.map((t) => t.jobId)).toEqual(['x'])
+  })
+
   it('shows only held jobs on the On hold tab and leaves it when none remain', async () => {
     useQueueStore().heldTasks = [
       createTask({ id: 'held', priority: 2, status: 'held_budget' })

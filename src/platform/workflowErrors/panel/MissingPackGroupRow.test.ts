@@ -160,6 +160,15 @@ describe('MissingPackGroupRow', () => {
       expect(screen.getByText(/my-pack/)).toBeInTheDocument()
     })
 
+    it('exposes the full pack name as a tooltip', () => {
+      renderRow({
+        group: makeGroup({
+          nodeTypes: [{ type: 'MissingA', isReplaceable: false }]
+        })
+      })
+      expect(screen.getByTitle(/my-pack/)).toBeInTheDocument()
+    })
+
     it('renders "Unknown pack" when packId is null', () => {
       renderRow({ group: makeGroup({ packId: null }) })
       expect(screen.getByText(/Unknown pack/)).toBeInTheDocument()

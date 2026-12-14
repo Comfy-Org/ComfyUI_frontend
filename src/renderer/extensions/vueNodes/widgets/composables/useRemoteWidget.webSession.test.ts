@@ -8,10 +8,10 @@ import { COMFY_CLIENT } from '@comfyorg/account-core/requestAuth'
 import type { IWidget } from '@/lib/litegraph/src/litegraph'
 import { useSessionCookie } from '@/platform/auth/session/useSessionCookie'
 import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
-import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { useRemoteWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useRemoteWidget'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 type IdentityObserver = (user: User | null) => void

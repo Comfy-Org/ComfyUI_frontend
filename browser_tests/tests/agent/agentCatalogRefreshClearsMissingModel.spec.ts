@@ -11,6 +11,7 @@ import {
 import { TestIds } from '@e2e/fixtures/selectors'
 import { agentTest, pushAgentEvent } from '@e2e/tests/agent/agentPanelMocks'
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
+import { resolveSetupApiUrl } from '@e2e/utils/e2eConfig'
 
 const test = mergeTests(agentTest, webSocketFixture)
 
@@ -48,7 +49,21 @@ test.describe(
           TestIds.dialogs.missingModelsGroup
         )
 
-        await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models')
+        await loadWorkflowAndOpenErrorsTab(
+          comfyPage,
+          'missing/missing_models',
+          {
+            workflow: {
+              models: [
+                {
+                  name: 'fake_model.safetensors',
+                  url: `${resolveSetupApiUrl()}/api/devtools/fake_model.safetensors`,
+                  directory: 'checkpoints'
+                }
+              ]
+            }
+          }
+        )
         await expect(missingModelsGroup).toBeVisible()
 
         await page.route(/\/object_info$/, async (route) => {

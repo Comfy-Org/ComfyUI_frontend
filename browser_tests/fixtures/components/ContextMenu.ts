@@ -183,13 +183,14 @@ export class ContextMenu {
   }
 
   /**
-   * Click a litegraph menu entry. Selects the most recently opened matching
-   * entry so nested submenu items can be reached without being shadowed by
-   * the parent menu still visible behind them.
+   * Click a native or Vue menu entry. Selects the most recently opened
+   * matching entry so nested submenu items are not shadowed by their parents.
    */
-  async clickLitegraphMenuItem(name: string): Promise<void> {
+  async clickMenuEntry(name: string): Promise<void> {
     await this.page
-      .locator('.litemenu-entry:visible', { hasText: name })
+      .locator('.litemenu-entry:visible, [role="menuitem"]:visible', {
+        hasText: name
+      })
       .last()
       .click()
   }
@@ -198,6 +199,10 @@ export class ContextMenu {
     return this.litegraphContextMenu.filter({
       has: this.page.getByRole('menuitem', { name, exact: true })
     })
+  }
+
+  async waitForOpen(): Promise<void> {
+    await this.anyMenu.first().waitFor({ state: 'visible' })
   }
 
   async isVisible(): Promise<boolean> {

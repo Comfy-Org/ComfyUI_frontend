@@ -6,7 +6,7 @@ import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 
-export function createSlotMetadata(
+function createSlotMetadata(
   input: INodeInputSlot,
   index: number,
   link: LinkTopology | undefined,

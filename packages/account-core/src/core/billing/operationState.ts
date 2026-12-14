@@ -1,16 +1,3 @@
-/**
- * One billing operation as the SDK sees it: a discriminated union over the
- * lifecycle a `billing_op_id` moves through, and the pure transition that
- * advances it. The identity is fixed at adoption and survives every
- * presentation change, so switching a checkout from the embedded challenge
- * to the hosted page (or back) is a transition on the same operation, never
- * a replacement one.
- *
- * The transition consumes the generated `BillingOpStatusResponse`. It reads
- * the coded `decline_reason` and `recovery_action` and never `error_message`,
- * so no server or payment-provider text can reach a consumer through this
- * state.
- */
 import {
   zAcceptedAutoTopUpSettings,
   zBillingOpChargeBreakdown,
@@ -171,6 +158,7 @@ export type PendingBillingOperation = BillingOperationIdentity & {
 
 export type FailedBillingOperation = BillingOperationIdentity & {
   readonly phase: 'failed'
+  readonly hostedCheckoutAmountCents?: number
   readonly declineReason: BillingDeclineReason
   readonly recoveryAction?: BillingRecoveryAction
   readonly retryable: boolean
@@ -317,22 +305,32 @@ function nextChallenge(
   return { clientSecret: secret, status: 'required' }
 }
 
+function failedOperation(
+  state: PendingBillingOperation,
+  status: BillingOpStatus
+): FailedBillingOperation {
+  return {
+    ...identityOf(state),
+    phase: 'failed',
+    ...(status.topup_checkout_recovery === undefined
+      ? {}
+      : {
+          hostedCheckoutAmountCents: status.topup_checkout_recovery.amount_cents
+        }),
+    declineReason: status.decline_reason ?? 'generic',
+    ...(status.recovery_action === undefined
+      ? {}
+      : { recoveryAction: status.recovery_action }),
+    retryable: status.retryable === true
+  }
+}
+
 function terminalFromStatus(
   state: PendingBillingOperation,
   status: BillingOpStatus
 ): BillingOperationState | undefined {
   if (status.status === 'succeeded') return succeeded(state, status)
-  if (status.status === 'failed') {
-    return {
-      ...identityOf(state),
-      phase: 'failed',
-      declineReason: status.decline_reason ?? 'generic',
-      ...(status.recovery_action === undefined
-        ? {}
-        : { recoveryAction: status.recovery_action }),
-      retryable: status.retryable === true
-    }
-  }
+  if (status.status === 'failed') return failedOperation(state, status)
   if (
     status.status === 'reconciliation_needed' ||
     status.authentication_state === 'reconciliation_needed'

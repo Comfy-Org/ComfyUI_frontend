@@ -3,8 +3,12 @@
   "capability": "Graph clipboard",
   "description": "Graph serialization and insertion, clipboard cache transport, workflow and legacy conversion, and browser copy/paste routing. Feature callers retain history, feedback, and persistence.",
   "modules": [
-    { "path": "src/core/graph/clipboard/**" },
-    { "path": "src/renderer/core/clipboard/**" }
+    {
+      "path": "src/core/graph/clipboard/**"
+    },
+    {
+      "path": "src/renderer/core/clipboard/**"
+    }
   ],
   "publicEntryPoints": [
     "src/core/graph/clipboard/graphTransfer.ts",
@@ -25,7 +29,7 @@
       "name": "Cache refusal preserves system copy while in-memory duplication leaves the clipboard unchanged",
       "checks": [
         "src/core/graph/clipboard/clipboardStorage.test.ts",
-        "src/composables/graph/useSelectionOperations.clipboard.test.ts"
+        "src/renderer/extensions/graphContextMenu/useSelectionOperations.clipboard.test.ts"
       ]
     },
     {
