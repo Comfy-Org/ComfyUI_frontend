@@ -258,6 +258,7 @@ function verdict(
 describe('candidate prerequisites', () => {
   it('limits selection and enforcement to the same eligible PRs', () => {
     const scope = pipeline.jobs['auth-scope'].if
+    expect(scope).toContain("github.repository == 'Comfy-Org/ComfyUI_frontend'")
     expect(scope).toContain(
       "github.event.pull_request.user.login != 'dependabot[bot]'"
     )
@@ -687,6 +688,8 @@ it.for([
     'src/platform/remote/ingest/ingestApi.ts',
     'src/platform/remote/ingest/ingestApiUrl.ts',
     'src/platform/remote/ingest/webSessionAdapter.ts',
+    'src/components/common/AppPasswordInput.vue',
+    'packages/design-system/src/components/input/PasswordInput.vue',
     'src/components/TopbarActions.vue',
     'src/components/TopMenuSection.vue',
     'src/components/sidebar/SideToolbar.vue',
