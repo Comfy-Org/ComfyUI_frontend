@@ -9,7 +9,11 @@ import {
   clearRootLinkReveals,
   isLinkRevealed
 } from '@/lib/litegraph/src/canvas/linkRevealState'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  CanvasPointer,
+  LGraph,
+  LGraphNode
+} from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import { app } from '@/scripts/app'
@@ -90,7 +94,17 @@ function createFixture() {
         })
       )
     }
-    return { ...handlers, down, stop: () => slotScope.stop() }
+    function drag(pointerId = 1, modifiers: PointerEventInit = {}) {
+      down(pointerId, modifiers)
+      window.dispatchEvent(
+        new PointerEvent('pointermove', {
+          pointerId,
+          clientX: 400 + CanvasPointer.maxClickDrift + 1,
+          clientY: 300
+        })
+      )
+    }
+    return { ...handlers, down, drag, stop: () => slotScope.stop() }
   }
   return {
     graph,
@@ -118,6 +132,16 @@ function finish(type: 'pointerup' | 'pointercancel') {
 }
 
 describe('hidden link visibility during slot drags', () => {
+  it('starts no link drag and reveals nothing while a press stays within the click drift', () => {
+    const f = createFixture()
+    f.slot(f.source).down()
+
+    expect([
+      f.canvas.linkConnector.isConnecting,
+      isLinkRevealed(f.graphScope.rootGraphId, f.link.id)
+    ]).toEqual([false, false])
+  })
+
   it.for(['input', 'output'] as const)(
     'keeps a hidden reroute available after leaving the %s slot',
     (type) => {
@@ -126,7 +150,7 @@ describe('hidden link visibility during slot drags', () => {
       assert.exists(reroute)
       const slot = f.slot({ input: f.target, output: f.source }[type], type)
       slot.revealLinks()
-      slot.down()
+      slot.drag()
       slot.unrevealLinks()
 
       expect(isRerouteVisibleForLinkDrag(f.graph, reroute)).toBe(true)
@@ -139,7 +163,7 @@ describe('hidden link visibility during slot drags', () => {
       const f = createFixture()
       const slot = f.slot(f.source)
       slot.revealLinks()
-      slot.down()
+      slot.drag()
       slot.unrevealLinks()
       expect(isLinkRevealed(f.graphScope.rootGraphId, f.link.id)).toBe(true)
       await nextTick()
@@ -158,7 +182,7 @@ describe('hidden link visibility during slot drags', () => {
     const f = createFixture()
     const source = f.slot(f.source)
     const other = f.slot(f.otherSource)
-    source.down()
+    source.drag()
     other.revealLinks()
     expect(isLinkRevealed(f.graphScope.rootGraphId, f.link.id)).toBe(true)
     await nextTick()
@@ -170,8 +194,8 @@ describe('hidden link visibility during slot drags', () => {
 
   it('does not replace the drag reveal when the connector rejects another start', () => {
     const f = createFixture()
-    f.slot(f.source).down(1)
-    f.slot(f.otherSource).down(2)
+    f.slot(f.source).drag(1)
+    f.slot(f.otherSource).drag(2)
 
     expect(isLinkRevealed(f.graphScope.rootGraphId, f.link.id)).toBe(true)
     expect(isLinkRevealed(f.graphScope.rootGraphId, f.otherLink.id)).toBe(false)
@@ -181,8 +205,8 @@ describe('hidden link visibility during slot drags', () => {
     'preserves the %s disconnect shortcut during another drag',
     (type) => {
       const f = createFixture()
-      f.slot(f.source).down(1)
-      f.slot({ input: f.otherTarget, output: f.otherSource }[type], type).down(
+      f.slot(f.source).drag(1)
+      f.slot({ input: f.otherTarget, output: f.otherSource }[type], type).drag(
         2,
         { ctrlKey: true, altKey: true }
       )
@@ -200,7 +224,7 @@ describe('hidden link visibility during slot drags', () => {
     )
     const slot = f.slot(f.target, 'input')
     slot.revealLinks()
-    slot.down()
+    slot.drag()
     slot.unrevealLinks()
 
     expect(isLinkRevealed(f.graphScope.rootGraphId, f.link.id)).toBe(false)
@@ -208,7 +232,7 @@ describe('hidden link visibility during slot drags', () => {
 
   it('clears the drag reveal when the connector resets before release', async () => {
     const f = createFixture()
-    f.slot(f.source).down()
+    f.slot(f.source).drag()
     f.canvas.linkConnector.reset()
     await Promise.resolve()
 
@@ -217,7 +241,7 @@ describe('hidden link visibility during slot drags', () => {
 
   it('keeps the drag reveal when an extension cancels the connector reset', async () => {
     const f = createFixture()
-    f.slot(f.source).down()
+    f.slot(f.source).drag()
     f.canvas.linkConnector.events.addEventListener(
       'reset',
       (event) => event.preventDefault(),
@@ -231,7 +255,7 @@ describe('hidden link visibility during slot drags', () => {
 
   it('clears the drag reveal when the graph is reset', () => {
     const f = createFixture()
-    f.slot(f.source).down()
+    f.slot(f.source).drag()
     expect(isLinkRevealed(f.graphScope.rootGraphId, f.link.id)).toBe(true)
     f.canvas.setGraph(f.graph)
 

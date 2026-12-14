@@ -101,7 +101,7 @@ test.describe(
         })
 
         await test.step('The Agent replies with a clip from a temp subfolder', async () => {
-          await page.mouse.move(0, 0)
+          await page.mouse.move(-1, -1)
           await agentPanel.open()
           await agentPanel.sendMessage('Make a short clip')
           await expect.poll(() => postedMessages.length).toBe(1)

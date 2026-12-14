@@ -11,6 +11,7 @@ export const PRESERVED_QUERY_NAMESPACES = {
   ASSETS: 'assets',
   DESKTOP_LOGIN: 'desktop_login',
   WORKSPACE: 'workspace',
+  PROJECT: 'project',
   DEPLOYMENT: 'deployment',
   WORKFLOWS: 'workflows',
   LOCAL_HANDOFF: 'local_handoff',

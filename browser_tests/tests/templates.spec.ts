@@ -534,7 +534,7 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
     await overflow.hover()
     await expect(disclosure).toHaveText('Upscale, Inpaint')
     await expectOnTop()
-    await comfyPage.page.mouse.move(0, 0)
+    await comfyPage.page.mouse.move(-1, -1)
     await expect(disclosure).toBeHidden()
 
     await overflow.focus()

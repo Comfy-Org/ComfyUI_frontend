@@ -190,28 +190,56 @@ describe('LinearPreview', () => {
   })
 
   it.for([
-    ['editor on own asset', listProjectsByRole.editor, true, true],
-    ['editor on another member asset', listProjectsByRole.editor, false, false],
     [
-      'project admin on another member asset',
-      listProjectsByRole.projectAdmin,
+      'projects on, default project with can_delete absent',
+      listProjectsByRole.editor,
+      'proj-default',
+      undefined,
+      false
+    ],
+    [
+      'projects on with can_delete true',
+      listProjectsByRole.editor,
+      'proj-studio',
       true,
       true
-    ]
+    ],
+    [
+      'projects on with can_delete false',
+      listProjectsByRole.editor,
+      'proj-studio',
+      false,
+      false
+    ],
+    [
+      'projects on with project admin and can_delete false',
+      listProjectsByRole.projectAdmin,
+      'proj-studio',
+      false,
+      false
+    ],
+    ['projects off with can_delete absent', null, null, undefined, true],
+    ['projects off with can_delete false', null, null, false, true]
   ] as const)(
-    'gates selected asset Delete menu by can_modify for %s',
-    async ([, response, canModify, expected]) => {
+    'gates selected asset Delete menu by job can_delete for %s',
+    async ([, response, projectId, canDelete, expected]) => {
       try {
-        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
-        const store = useProjectsStore()
-        await store.load()
-        store.select('proj-studio')
+        if (response) {
+          vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+          const store = useProjectsStore()
+          await store.load()
+          store.select(projectId)
+        }
 
         const asset = fromPartial<AssetItem>({
-          id: 'a1',
+          id: 'job-1',
           name: 'out.png',
-          tags: [],
-          can_modify: canModify
+          tags: ['output'],
+          user_metadata: {
+            jobId: 'job-1',
+            subfolder: '',
+            ...(typeof canDelete === 'boolean' && { can_delete: canDelete })
+          }
         })
         renderPreview({}, { asset, canShowPreview: true })
         await screen.findByText('Reuse Parameters')

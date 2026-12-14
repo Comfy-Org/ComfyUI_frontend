@@ -792,6 +792,13 @@ export const CORE_SETTINGS: SettingParams[] = [
     ]
   },
   {
+    id: 'Comfy.Canvas.RevealHiddenLinks',
+    name: 'Show hidden links on canvas',
+    type: 'hidden',
+    defaultValue: false,
+    versionAdded: '1.62.0'
+  },
+  {
     id: 'Comfy.Node.AutoSnapLinkToSlot',
     category: ['LiteGraph', 'Node', 'AutoSnapLinkToSlot'],
     name: 'Auto snap link to node slot',
@@ -1137,6 +1144,15 @@ export const CORE_SETTINGS: SettingParams[] = [
     type: 'boolean',
     defaultValue: true,
     versionAdded: '1.10.5'
+  },
+  {
+    id: 'LiteGraph.Reroute.PreferLinkReroutes',
+    name: 'Use link reroutes instead of Reroute nodes',
+    tooltip:
+      'Converts supported Reroute nodes to link reroutes when a workflow loads, hides the Reroute node from node search, and makes reroute shortcuts create link reroutes.',
+    type: 'boolean',
+    defaultValue: false,
+    versionAdded: '1.62.0'
   },
   {
     id: 'LiteGraph.Reroute.SplineOffset',
