@@ -22,6 +22,7 @@
         data-part="node-header-lead"
       >
         <Button
+          ref="collapseButton"
           size="icon-sm"
           variant="inherit"
           class="mx-0.5 shrink-0"
@@ -96,7 +97,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onErrorCaptured, ref } from 'vue'
+import { computed, onErrorCaptured, ref, useTemplateRef } from 'vue'
 
 import EditableText from '@comfyorg/design-system/common/EditableText'
 import Button from '@comfyorg/design-system/button/Button'
@@ -132,6 +133,13 @@ const emit = defineEmits<{
   'update:title': [newTitle: string]
   titleButtonClick: [button: LGraphButton]
 }>()
+
+const collapseButton =
+  useTemplateRef<InstanceType<typeof Button>>('collapseButton')
+defineExpose({
+  collapseButtonRect: (): DOMRect | undefined =>
+    collapseButton.value?.$el?.getBoundingClientRect()
+})
 
 // Error boundary implementation
 const renderError = ref<string | null>(null)

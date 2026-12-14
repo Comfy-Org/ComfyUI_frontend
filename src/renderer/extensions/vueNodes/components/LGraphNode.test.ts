@@ -156,6 +156,7 @@ vi.mock(
       mockData.resizeCallback = resizeCallback
       return {
         startResize: vi.fn(),
+        pressResize: vi.fn(),
         isResizing: ref(false)
       }
     })

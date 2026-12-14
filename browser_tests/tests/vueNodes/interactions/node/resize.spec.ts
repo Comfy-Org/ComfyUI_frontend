@@ -69,6 +69,44 @@ test.describe(
       }
     })
 
+    for (const palette of ['classic', 'morning-class']) {
+      test.describe(`with the ${palette} theme`, () => {
+        test.use({
+          initialSettings: {
+            'Comfy.Minimap.Visible': false,
+            'Comfy.ColorPalette': palette
+          }
+        })
+
+        test('resizes from the top-left, without collapsing, when dragged from the collapse button under the grip', async ({
+          comfyPage
+        }) => {
+          const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
+          await expect(comfyPage.page.locator(':root')).toHaveAttribute(
+            'data-theme',
+            palette
+          )
+          const box = await node.boundingBox()
+          if (!box) throw new Error('KSampler has no bounding box')
+          const { x, y } = await node.collapseGripOverlapCenter()
+
+          await comfyPage.page.mouse.move(x, y)
+          await comfyPage.page.mouse.down()
+          await comfyPage.page.mouse.move(x - 50, y - 40, { steps: 5 })
+          await comfyPage.page.mouse.up()
+          await comfyPage.nextFrame()
+
+          await expect(node.body).toBeVisible()
+          await expect
+            .poll(async () => (await node.boundingBox())?.width)
+            .toBeGreaterThan(box.width)
+          await expect
+            .poll(async () => (await node.boundingBox())?.x)
+            .toBeLessThan(box.x)
+        })
+      })
+    }
+
     test('should keep a resized width across a save and reload', async ({
       comfyPage
     }) => {

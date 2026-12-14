@@ -127,6 +127,7 @@
             <NodeSlots :node-data unified />
           </template>
           <NodeHeader
+            ref="header"
             :node-data
             :collapsed="isCollapsed"
             :show-missing-warning="
@@ -291,6 +292,7 @@ import type {
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { LGraphButton } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { isInRectangle } from '@/lib/litegraph/src/measure'
 import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { TitleMode } from '@comfyorg/graph-model/globalEnums'
@@ -491,6 +493,7 @@ onErrorCaptured((error) => {
 const { position, size, zIndex } = useNodeLayout(() => nodeData.id)
 
 const nodeRef = useTemplateRef<HTMLElement>('nodeRef')
+const header = useTemplateRef<InstanceType<typeof NodeHeader>>('header')
 useMountedNodeSize(
   nodeRef,
   () => nodeId.value,
@@ -659,7 +662,7 @@ function fillsWithUnsizedRow() {
   )
 }
 
-const { startResize } = useNodeResize((result) => {
+const { startResize, pressResize } = useNodeResize((result) => {
   if (isCollapsed.value) return
   resizeNodeTo(
     result.size.height,
@@ -667,6 +670,21 @@ const { startResize } = useNodeResize((result) => {
     result.position
   )
 })
+
+function isOverCollapseButton(event: PointerEvent) {
+  const rect = header.value?.collapseButtonRect()
+  return (
+    rect !== undefined &&
+    isInRectangle(
+      event.clientX,
+      event.clientY,
+      rect.left,
+      rect.top,
+      rect.width,
+      rect.height
+    )
+  )
+}
 
 const handleResizePointerDown = (
   event: PointerEvent,
@@ -678,13 +696,16 @@ const handleResizePointerDown = (
     return
   }
   const element = nodeRef.value
-  if (element)
-    startResize(event, corner, {
-      element,
-      position: position.value,
-      minAt: minimumSizeAt(element),
-      snapItem: resolveLGraphNode() ?? undefined
-    })
+  if (!element) return
+  const origin = {
+    element,
+    position: position.value,
+    minAt: minimumSizeAt(element),
+    snapItem: resolveLGraphNode() ?? undefined
+  }
+  if (corner === 'NW' && isOverCollapseButton(event))
+    pressResize(event, corner, origin, handleCollapse)
+  else startResize(event, corner, origin)
 }
 
 const mediaRegions = computed(() => [

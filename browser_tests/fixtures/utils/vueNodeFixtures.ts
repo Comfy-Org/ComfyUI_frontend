@@ -213,6 +213,23 @@ export class VueNodeFixture {
     await this.dragHandle(this.getResizeHandle(corner), deltaX, deltaY)
   }
 
+  /** Viewport centre of the area where the top-left grip covers the collapse button. */
+  async collapseGripOverlapCenter(): Promise<{ x: number; y: number }> {
+    const [grip, button] = await Promise.all([
+      this.getResizeHandle('NW').boundingBox(),
+      this.collapseButton.boundingBox()
+    ])
+    if (!grip || !button)
+      throw new Error('The top-left grip or collapse button has no box')
+    const left = Math.max(grip.x, button.x)
+    const top = Math.max(grip.y, button.y)
+    const right = Math.min(grip.x + grip.width, button.x + button.width)
+    const bottom = Math.min(grip.y + grip.height, button.y + button.height)
+    if (right <= left || bottom <= top)
+      throw new Error('The top-left grip does not cover the collapse button')
+    return { x: (left + right) / 2, y: (top + bottom) / 2 }
+  }
+
   /** Drag `handle` by (deltaX, deltaY) viewport pixels. */
   async dragHandle(
     handle: Locator,

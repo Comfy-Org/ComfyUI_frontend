@@ -40,6 +40,33 @@ test.describe('Vue Node Collapse', { tag: '@vue-nodes' }, () => {
       .toBeGreaterThanOrEqual(expandedBoundingBox.height)
   })
 
+  for (const palette of ['classic', 'morning-class']) {
+    test.describe(`with the ${palette} theme`, () => {
+      test.use({
+        initialSettings: {
+          'Comfy.EnableTooltips': true,
+          'Comfy.ColorPalette': palette
+        }
+      })
+
+      test('collapses when the part of the collapse button under the top-left grip is clicked', async ({
+        comfyPage
+      }) => {
+        const vueNode = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
+        await expect(comfyPage.page.locator(':root')).toHaveAttribute(
+          'data-theme',
+          palette
+        )
+        await expect(vueNode.body).toBeVisible()
+        const { x, y } = await vueNode.collapseGripOverlapCenter()
+
+        await comfyPage.page.mouse.click(x, y)
+
+        await expect(vueNode.body).toBeHidden()
+      })
+    })
+  }
+
   test('should show collapse/expand icon state', async ({ comfyPage }) => {
     const vueNode = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
     await expect(vueNode.root).toBeVisible()
