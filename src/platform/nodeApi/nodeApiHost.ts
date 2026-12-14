@@ -47,11 +47,11 @@ async function joinRuntime(): Promise<JoinedRuntime> {
     import('./runtime'),
     import('@/platform/extApi/loader')
   ])
-  const store = useComfyApiStore()
+  const { host } = useComfyApiStore()
   return {
-    version: store,
+    version: host,
     runtime: createNodeApiRuntime(
-      store.identifyPack,
+      host.identifyPack,
       getSharedExtensionRuntime()
     )
   }

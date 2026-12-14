@@ -197,8 +197,8 @@ describe('viewport panels', () => {
   it('mounts over the canvas the renderer gives the app', () => {
     const { view, source } = graphViewSource()
     const store = useComfyApiStore()
-    store.provideCanvas(source)
-    store.publish()
+    store.host.provideCanvas(source)
+    store.host.publish()
 
     store.comfy.ui.mountViewportPanel(panel())
 

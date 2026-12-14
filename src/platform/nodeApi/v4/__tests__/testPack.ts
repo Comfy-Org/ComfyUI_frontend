@@ -25,6 +25,6 @@ export function registerPublishedTestPack(
   comfy: Comfy,
   served: ServedPack = TEST_PACK
 ): PackId {
-  useComfyApiStore().providePacks([served])
+  useComfyApiStore().host.providePacks([served])
   return comfy.registerPack({ url: moduleUrl(served.segment) })
 }

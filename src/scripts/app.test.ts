@@ -3236,7 +3236,7 @@ describe('ComfyApp', () => {
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
       mockCanvas.graph = graph
-      useComfyApiStore().publish()
+      useComfyApiStore().host.publish()
       const { comfy } = useComfyApiStore()
       const packId = registerPublishedTestPack(comfy)
 
@@ -4035,7 +4035,7 @@ describe('ComfyApp', () => {
       })
 
       function showTheRootGraph() {
-        useComfyApiStore().provideCanvas({
+        useComfyApiStore().host.provideCanvas({
           visibleGraph: () => app.rootGraph,
           canvas: () => null,
           followMoves: () => () => {},
@@ -7261,7 +7261,7 @@ describe('ComfyApp', () => {
         output: { '1': { class_type: 'PreviewAny', inputs: {} } },
         workflow: createWorkflowGraphData()
       })
-      useComfyApiStore().publish()
+      useComfyApiStore().host.publish()
       return useComfyApiStore().comfy.queue
     }
 

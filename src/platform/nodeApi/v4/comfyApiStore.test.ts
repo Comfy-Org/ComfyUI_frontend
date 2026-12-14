@@ -72,14 +72,14 @@ describe("the app's node API", () => {
 
     expect(listener).not.toHaveBeenCalled()
 
-    useComfyApiStore().markReady()
+    useComfyApiStore().host.markReady()
 
     expect(listener).toHaveBeenCalledOnce()
   })
 
   it('makes a listener added while the canvas starts up again wait for that startup to be ready', async () => {
     const comfy = v4Handles()
-    useComfyApiStore().markReady()
+    useComfyApiStore().host.markReady()
     const listener = vi.fn()
 
     v4Handles()
@@ -88,7 +88,7 @@ describe("the app's node API", () => {
 
     expect(listener).not.toHaveBeenCalled()
 
-    useComfyApiStore().markReady()
+    useComfyApiStore().host.markReady()
 
     expect(listener).toHaveBeenCalledOnce()
   })
@@ -102,7 +102,7 @@ describe("the app's node API", () => {
     const kept = comfy.graph.node(node.id)
     assert(kept)
 
-    useComfyApiStore().beginDocument()
+    useComfyApiStore().host.beginDocument()
 
     expect(kept.isDeleted).toBe(true)
     expect(comfy.graph.node(node.id)?.isDeleted).toBe(false)
@@ -122,7 +122,7 @@ describe("the app's node API", () => {
     assert(staysHandle && removedHandle)
 
     graph.configure(beforeAdding)
-    useComfyApiStore().afterHistoryRestore()
+    useComfyApiStore().host.afterHistoryRestore()
     const sameId = new LGraphNode('Added under the removed id')
     graph.add(sameId)
 

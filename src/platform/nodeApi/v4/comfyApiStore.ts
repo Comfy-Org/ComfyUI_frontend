@@ -30,32 +30,17 @@ export const useComfyApiStore = defineStore('comfyApiV4', () => {
     useExtensionService().registerExtension(host.nodeTypeHooks)
   )
 
-  function provideCanvas(source: CanvasSource): void {
-    canvas = source
-  }
-
-  function publish(): void {
-    host.markStarting()
-    installNodeTypeHooks()
-  }
-
   return {
     comfy,
-    identifyPack: host.identifyPack,
-    publish,
-    provideCanvas,
-    workflowLoaded: host.workflowLoaded,
-    importWorkflowFile: host.importWorkflowFile,
-    queue: host.queue,
-    frontendExecution: host.frontendExecution,
-    deliverPreview: host.deliverPreview,
-    markReady: host.markReady,
-    providePacks: host.providePacks,
-    endDocument: host.endDocument,
-    loadEnded: host.loadEnded,
-    beginDocument: host.beginDocument,
-    startHistoryRestore: host.startHistoryRestore,
-    beforeHistoryRestore: host.beforeHistoryRestore,
-    afterHistoryRestore: host.afterHistoryRestore
+    host: {
+      ...host,
+      provideCanvas(source: CanvasSource) {
+        canvas = source
+      },
+      publish() {
+        host.markStarting()
+        installNodeTypeHooks()
+      }
+    }
   }
 })

@@ -11,7 +11,7 @@ const NODE_API_LOADER = Symbol.for('comfyui.nodeApi')
 /** V4's internal handles from the store, published; not the `comfy` a pack imports. */
 export function v4Handles(): Comfy {
   const store = useComfyApiStore()
-  store.publish()
+  store.host.publish()
   return store.comfy
 }
 
