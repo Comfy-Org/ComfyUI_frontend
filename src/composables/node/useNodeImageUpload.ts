@@ -1,11 +1,14 @@
-import { useNodeDragAndDrop } from '@/composables/node/useNodeDragAndDrop'
+import type { DroppedFileInfo } from '@/composables/node/useNodeDragAndDrop'
+import {
+  describeDroppedOutput,
+  useNodeDragAndDrop
+} from '@/composables/node/useNodeDragAndDrop'
 import { useNodeFileInput } from '@/composables/node/useNodeFileInput'
 import { useNodePaste } from '@/composables/node/useNodePaste'
 import { t } from '@/i18n'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { DraggedAssetInfo } from '@/platform/assets/integration/assetDrop'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
@@ -73,8 +76,7 @@ const uploadFile = async (
 }
 
 interface ImageUploadOptions {
-  fileFilter?: (file: File) => boolean
-  resultItemFilter?: (item: DraggedAssetInfo) => boolean
+  fileFilter?: (file: DroppedFileInfo) => boolean
   onUploadComplete: (paths: (string | ResultItem)[]) => void
   allow_batch?: boolean
   /**
@@ -99,13 +101,7 @@ export const useNodeImageUpload = (
   node: LGraphNode,
   options: ImageUploadOptions
 ) => {
-  const {
-    fileFilter,
-    resultItemFilter = () => true,
-    onUploadComplete,
-    allow_batch,
-    accept
-  } = options
+  const { fileFilter, onUploadComplete, allow_batch, accept } = options
 
   const handleUpload = async (
     file: File,
@@ -166,7 +162,7 @@ export const useNodeImageUpload = (
     onReject: options.onReject,
     onDrop: handleUploadBatch,
     async onResultItemDrop(item, uploadFromUri) {
-      if (!resultItemFilter(item)) {
+      if (fileFilter && !fileFilter(describeDroppedOutput(item))) {
         useToast().warning(t('mediaAsset.unsupportedFileType'))
         return
       }

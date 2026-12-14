@@ -1,10 +1,10 @@
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useNodeImage, useNodeVideo } from '@/composables/node/useNodeImage'
+import type { DroppedFileInfo } from '@/composables/node/useNodeDragAndDrop'
 import { useNodeImageUpload } from '@/composables/node/useNodeImageUpload'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { IComboWidget } from '@comfyorg/graph-model/widgets'
-import type { DraggedAssetInfo } from '@/platform/assets/integration/assetDrop'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
 import type { InputSpec } from '@comfyorg/object-info-parser'
@@ -14,7 +14,6 @@ import type { ComfyWidgetConstructor } from '@/types/comfy'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { isImageUploadInput } from '@/types/nodeDefAugmentation'
 import { createAnnotatedPath } from '@/utils/createAnnotatedPath'
-import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 import { addToComboValues } from '@/utils/litegraphUtil'
 
 import {
@@ -24,7 +23,7 @@ import {
   isUploadableVideo
 } from '@/utils/mediaUploadUtil'
 
-function isImageFile(file: File) {
+function isImageFile(file: DroppedFileInfo) {
   return file.type.startsWith('image/')
 }
 
@@ -64,11 +63,10 @@ export const useImageUploadWidget = () => {
       if (isVideo || !LiteGraph.vueNodesMode) showPreview({ block: false })
     }
 
-    const fileFilter = isVideo ? isUploadableVideo : isImageFile
     const loadableKind = isVideo ? 'video' : 'image'
-    function isLoadableOutput({ filename, media_kind }: DraggedAssetInfo) {
-      const kind = media_kind ?? getMediaTypeFromFilename(filename)
-      return kind === 'other' || kind === loadableKind
+    function fileFilter(file: DroppedFileInfo) {
+      if (file.kind) return file.kind === loadableKind || file.kind === 'other'
+      return isVideo ? isUploadableVideo(file) : isImageFile(file)
     }
     function alertExtensionlessVideo(files: File[]) {
       if (!files.some(isUntypedOrVideoWithoutExtension)) return false
@@ -89,7 +87,6 @@ export const useImageUploadWidget = () => {
     const { openFileSelection } = useNodeImageUpload(node, {
       allow_batch,
       fileFilter,
-      resultItemFilter: isLoadableOutput,
       accept,
       folder,
       onReject: isVideo ? alertExtensionlessVideo : undefined,

@@ -4,8 +4,9 @@ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { DraggedAssetInfo } from '@/platform/assets/integration/assetDrop'
 import { parseAssetInfo } from '@/platform/assets/integration/assetDrop'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import type { MediaKind } from '@comfyorg/assets-core/media'
 import { withHdrImageType } from '@/utils/eventUtils'
-import { getPathDetails } from '@/utils/formatUtil'
+import { getMediaTypeFromFilename, getPathDetails } from '@/utils/formatUtil'
 import { parseUrl } from '@/utils/urlSafety'
 
 const UNSAFE_FILENAME_CHARACTERS = /[\\:*?"<>|]/
@@ -29,6 +30,24 @@ function getFetchedAssetFileName({
     : filename
 }
 
+/**
+ * What a drop filter can read from any dropped file: a `File`, or a stored
+ * output dragged in by reference. `type` is the MIME type, as on `File`, and
+ * is empty for a stored output, which carries its media kind instead.
+ */
+export type DroppedFileInfo = Pick<File, 'name' | 'type'> & {
+  kind?: MediaKind
+}
+
+export function describeDroppedOutput(item: DraggedAssetInfo): DroppedFileInfo {
+  const name = getFetchedAssetFileName(item) ?? ''
+  return {
+    name,
+    type: '',
+    kind: item.media_kind ?? getMediaTypeFromFilename(name)
+  }
+}
+
 type DragHandler = (e: DragEvent) => boolean
 type DropHandler<T> = (files: File[]) => Promise<T[]>
 
@@ -39,7 +58,7 @@ interface DragAndDropOptions<T> {
     item: DraggedAssetInfo,
     uploadFromUri: () => Promise<boolean>
   ) => void | Promise<void>
-  fileFilter?: (file: File) => boolean
+  fileFilter?: (file: DroppedFileInfo) => boolean
   onReject?: (files: File[]) => boolean
 }
 

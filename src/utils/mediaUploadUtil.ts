@@ -4,11 +4,11 @@ export const ACCEPTED_IMAGE_TYPES = 'image/png,image/jpeg,image/webp'
 /** Accepted MIME types for the video upload file picker. */
 export const ACCEPTED_VIDEO_TYPES = 'video/webm,video/mp4'
 
-export function hasFilenameExtension(file: File) {
+export function hasFilenameExtension(file: Pick<File, 'name'>) {
   return /^\.*[^.].*\.[^.\s/\\]+$/.test(file.name)
 }
 
-export function isUploadableVideo(file: File) {
+export function isUploadableVideo(file: Pick<File, 'name' | 'type'>) {
   return file.type.startsWith('video/') && hasFilenameExtension(file)
 }
 
