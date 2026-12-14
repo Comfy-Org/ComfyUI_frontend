@@ -6667,6 +6667,7 @@
     "updateRequested": "Aggiornamento richiesto",
     "useApiKeyTip": "Suggerimento: Non riesci ad accedere con il login normale? Usa l'opzione Comfy API Key.",
     "userNotAuthenticated": "Utente non autenticato",
+    "workflowImageMissingMedia": "Alcune immagini non hanno potuto essere incluse nell'immagine del workflow",
     "workflowLinksFixed": "Corrette {patched} connessioni dei nodi e rimossi {deleted} collegamenti non validi.",
     "workflowLinksFixedTitle": "Collegamenti del workflow corretti",
     "workflowValidationTitle": "Convalida del workflow"
@@ -6864,6 +6865,7 @@
     "enterFilename": "Inserisci il nome del file",
     "enterFilenamePrompt": "Inserisci il nome del file:",
     "exportWorkflow": "Esporta workflow",
+    "invalidWorkflowName": "Quel nome non può essere usato. Usa lettere o numeri, non solo punti, spazi o barre.",
     "pathInUse": "\"{path}\" è già in uso. Scegli un nome diverso.",
     "saveWorkflow": "Salva workflow",
     "savedAsApp": "Convertito in workflow app",
@@ -6871,7 +6873,8 @@
     "unreadableWorkflowMessage": "Il file salvato per {name} è vuoto o danneggiato, quindi non può essere aperto. Puoi eliminarlo dai tuoi workflow.",
     "unreadableWorkflowTitle": "Impossibile aprire questo workflow",
     "unsavedChangesLost": "Le modifiche non salvate a {name} non erano più disponibili, quindi il file salvato è rimasto invariato.",
-    "unsavedChangesLostTitle": "Le modifiche non salvate non sono state salvate"
+    "unsavedChangesLostTitle": "Le modifiche non salvate non sono state salvate",
+    "workflowNameAdjusted": "Nome modificato in \"{name}\": rimossi o sostituiti i caratteri che non possono essere usati in un nome file."
   },
   "workspace": {
     "addedToNamedWorkspace": "Sei stato aggiunto a {workspaceName}",

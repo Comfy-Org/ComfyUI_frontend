@@ -6667,6 +6667,7 @@
     "updateRequested": "已请求更新",
     "useApiKeyTip": "提示：无法正常登录？请使用 Comfy API Key 选项。",
     "userNotAuthenticated": "用户未认证",
+    "workflowImageMissingMedia": "部分图像无法包含在工作流图像中",
     "workflowLinksFixed": "已修复 {patched} 个节点连接，并移除 {deleted} 个无效链接。",
     "workflowLinksFixedTitle": "工作流链接已修复",
     "workflowValidationTitle": "工作流验证"
@@ -6864,6 +6865,7 @@
     "enterFilename": "输入文件名",
     "enterFilenamePrompt": "输入文件名：",
     "exportWorkflow": "导出工作流",
+    "invalidWorkflowName": "该名称无法使用。请使用字母或数字，不能只使用句点、空格或斜杠。",
     "pathInUse": "“{path}”已被占用。请选择其他名称。",
     "saveWorkflow": "保存工作流",
     "savedAsApp": "已转换为应用工作流",
@@ -6871,7 +6873,8 @@
     "unreadableWorkflowMessage": "{name} 的已保存文件为空或已损坏，无法打开。你可以在工作流中将其删除。",
     "unreadableWorkflowTitle": "无法打开此工作流",
     "unsavedChangesLost": "{name} 的未保存更改已不再可用，因此已保存文件保持原样。",
-    "unsavedChangesLostTitle": "未保存的更改未能保存"
+    "unsavedChangesLostTitle": "未保存的更改未能保存",
+    "workflowNameAdjusted": "名称已更改为“{name}”：已移除或替换无法用于文件名的字符。"
   },
   "workspace": {
     "addedToNamedWorkspace": "您已被添加到 {workspaceName}",

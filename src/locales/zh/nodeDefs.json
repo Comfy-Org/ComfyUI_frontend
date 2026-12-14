@@ -4959,12 +4959,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "围绕第一台相机目标创建多台相机：默认形成转台环绕，可按需倾斜，并添加从正上方和正下方直视目标的视角。Render Mesh 为每台相机渲染一张图像；Bake Texture From Views 将它们投影回去。",
+    "description": "围绕第一台相机目标的多个相机：默认形成转台式环绕，按需可倾斜，并包含正上方和正下方视角。渲染网格会为每台相机渲染一张图像；从视图烘焙纹理会将这些图像投射回去。连接网格而非相机，即可从将其完整纳入画面的正面相机开始环绕。",
     "display_name": "创建相机环绕",
     "inputs": {
       "camera_info": {
         "name": "camera_info",
-        "tooltip": "环绕中的第一台相机。相机列表会使其中的每台相机都进行环绕。"
+        "tooltip": "环绕的第一台相机。相机列表会环绕其中的每台相机。网格会从将其完整纳入画面的正面相机开始。"
       },
       "count": {
         "name": "数量",
@@ -4976,7 +4976,15 @@
       },
       "poles": {
         "name": "极点",
-        "tooltip": "在环绕后添加从正下方和/或正上方直视目标的视角。其图像顶部指向远离第一台相机的方向。"
+        "tooltip": "从正上方和/或正下方观察目标的视图，会添加在环绕视图之后。其图像顶部指向远离输入相机的方向。"
+      },
+      "start_pitch": {
+        "name": "start_pitch",
+        "tooltip": "从输入相机倾斜至环绕的第一台相机，正值向上，与创建相机信息的俯仰角一致。"
+      },
+      "start_yaw": {
+        "name": "start_yaw",
+        "tooltip": "从输入相机转向环绕的第一台相机，方向与创建相机信息的偏航方向一致。"
       },
       "yaw": {
         "name": "偏航",
@@ -5557,11 +5565,19 @@
     "inputs": {
       "back_image": {
         "name": "back_image",
-        "tooltip": "角色的背面，正对视角，与正面图像采用相同的尺度和高度构图及照明。每一步还会从每个额外视角预测网格，并在表面朝向该视角的区域将其融合。"
+        "tooltip": "角色的背面，以正面视角观察，光照与正面图像相同。每一步还会从每个额外视图预测网格，并在表面朝向该视图的区域进行融合。"
       },
       "back_mask": {
         "name": "back_mask",
         "tooltip": "背面图像的前景遮罩。"
+      },
+      "bottom_image": {
+        "name": "bottom_image",
+        "tooltip": "角色的底部，从正下方观察，且其背部位于图像顶部，光照与正面图像相同。每一步还会从每个额外视图预测网格，并在表面朝向该视图的区域进行融合。"
+      },
+      "bottom_mask": {
+        "name": "bottom_mask",
+        "tooltip": "底部图像的前景mask。"
       },
       "clip_vision": {
         "name": "clip_vision",
@@ -5577,7 +5593,7 @@
       },
       "left_image": {
         "name": "left_image",
-        "tooltip": "角色的左侧面，需为正侧视角、构图一致（相同比例和高度），并采用与正面图像相同的光照。每一步还会根据每个额外视图预测网格，并在表面朝向该视图的位置进行混合。"
+        "tooltip": "角色的左侧面，以正侧视角观察，光照与正面图像相同。每一步还会从每个额外视图预测网格，并在表面朝向该视图的区域进行融合。"
       },
       "left_mask": {
         "name": "left_mask",
@@ -5593,11 +5609,19 @@
       },
       "right_image": {
         "name": "right_image",
-        "tooltip": "角色的右侧面，正对视角，与正面图像采用相同的尺度和高度构图及照明。每一步还会从每个额外视角预测网格，并在表面朝向该视角的区域将其融合。"
+        "tooltip": "角色的右侧面，以正侧视角观察，光照与正面图像相同。每一步还会从每个额外视图预测网格，并在表面朝向该视图的区域进行融合。"
       },
       "right_mask": {
         "name": "right_mask",
         "tooltip": "右侧图像的前景遮罩。"
+      },
+      "top_image": {
+        "name": "top_image",
+        "tooltip": "角色的顶部，从正上方观察，且其背部位于图像顶部，光照与正面图像相同。每一步还会从每个额外视图预测网格，并在表面朝向该视图的区域进行融合。"
+      },
+      "top_mask": {
+        "name": "top_mask",
+        "tooltip": "顶部图像的前景mask。"
       }
     },
     "outputs": {
@@ -16737,7 +16761,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "直接按目标面数生成可用于游戏的三角形网格。",
+    "description": "直接按目标面数生成可用于游戏的网格：使用meshy-t2.5生成三角形面，使用meshy-t3-preview生成四边形面或三角形面。四边形面会保留在FBX输出中；GLB会被三角化。",
     "display_name": "Meshy：图像转模型（智能拓扑）",
     "inputs": {
       "control_after_generate": {
@@ -16770,7 +16794,7 @@
       },
       "target_polycount": {
         "name": "目标面数",
-        "tooltip": "生成网格中三角形的大致数量。"
+        "tooltip": "生成网格中面的大致数量。meshy-t3-preview四边形面：100 至 15,000。"
       }
     },
     "outputs": {
@@ -17129,7 +17153,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "直接按目标面数生成可用于游戏的三角形网格。",
+    "description": "直接按目标面数生成可用于游戏的网格：使用meshy-t2.5生成三角形面，使用meshy-t3-preview生成四边形面或三角形面。四边形面会保留在FBX输出中；GLB会被三角化。",
     "display_name": "Meshy：文本转模型（智能拓扑）",
     "inputs": {
       "control_after_generate": {
@@ -17150,7 +17174,7 @@
       },
       "target_polycount": {
         "name": "目标面数",
-        "tooltip": "生成网格中三角形的大致数量。"
+        "tooltip": "生成网格中面的大致数量。meshy-t3-preview四边形面：100 至 15,000。"
       }
     },
     "outputs": {

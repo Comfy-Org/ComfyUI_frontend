@@ -6667,6 +6667,7 @@
     "updateRequested": "Güncelleme istendi",
     "useApiKeyTip": "İpucu: Normal girişe erişemiyor musunuz? Comfy API Anahtarı seçeneğini kullanın.",
     "userNotAuthenticated": "Kullanıcı doğrulanmadı",
+    "workflowImageMissingMedia": "Bazı görseller iş akışı görseline dahil edilemedi",
     "workflowLinksFixed": "{patched} düğüm bağlantısı düzeltildi ve {deleted} geçersiz bağlantı kaldırıldı.",
     "workflowLinksFixedTitle": "İş Akışı Bağlantıları Düzeltildi",
     "workflowValidationTitle": "İş Akışı Doğrulaması"
@@ -6864,6 +6865,7 @@
     "enterFilename": "Dosya adını girin",
     "enterFilenamePrompt": "Dosya adını girin:",
     "exportWorkflow": "İş Akışını Dışa Aktar",
+    "invalidWorkflowName": "Bu ad kullanılamaz. Yalnızca nokta, boşluk veya eğik çizgi değil, harf ya da rakam kullanın.",
     "pathInUse": "\"{path}\" zaten kullanılıyor. Farklı bir ad seçin.",
     "saveWorkflow": "İş akışını kaydet",
     "savedAsApp": "Uygulama iş akışına dönüştürüldü",
@@ -6871,7 +6873,8 @@
     "unreadableWorkflowMessage": "{name} için kaydedilen dosya boş veya hasarlı olduğundan açılamıyor. İş akışlarınızdan silebilirsiniz.",
     "unreadableWorkflowTitle": "Bu iş akışı açılamıyor",
     "unsavedChangesLost": "{name} üzerindeki kaydedilmemiş değişikliklere artık erişilemediği için kaydedilen dosya olduğu gibi bırakıldı.",
-    "unsavedChangesLostTitle": "Kaydedilmemiş değişiklikler kaydedilemedi"
+    "unsavedChangesLostTitle": "Kaydedilmemiş değişiklikler kaydedilemedi",
+    "workflowNameAdjusted": "Ad \"{name}\" olarak değiştirildi: dosya adında kullanılamayan karakterler kaldırıldı veya değiştirildi."
   },
   "workspace": {
     "addedToNamedWorkspace": "{workspaceName} çalışma alanına eklendiniz",

@@ -4959,12 +4959,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "İlk kameranın hedefinin çevresinde birkaç kamera: varsayılan olarak bir döner tabla, istenirse eğik, ayrıca doğrudan aşağı ve yukarı bakan görünümler. Render Mesh her kamera için bir görüntü işler; Bake Texture From Views ise bunları geri yansıtır.",
+    "description": "İlk kameranın hedefinin çevresinde birkaç kamera: varsayılan olarak bir döner tabla, istenirse eğik olarak; ayrıca doğrudan aşağı ve yukarı bakan görünümler. Render Mesh kamera başına bir görüntü oluşturur; Bake Texture From Views bunları tekrar yüzeye yansıtır. Bir kameranın yerine, onu kadraja alan ön kameranın çevresinde dönmek için bir mesh bağlayın.",
     "display_name": "Kamera Yörüngesi Oluştur",
     "inputs": {
       "camera_info": {
         "name": "camera_info",
-        "tooltip": "Yörüngedeki ilk kamera. Bir kamera listesi, içindeki her kameranın yörüngesini oluşturur."
+        "tooltip": "Yörüngenin ilk kamerası. Bir kamera listesi, içindeki her kameranın çevresinde döner. Bir mesh, onu kadraja alan bir ön kamerayla başlar."
       },
       "count": {
         "name": "sayı",
@@ -4976,7 +4976,15 @@
       },
       "poles": {
         "name": "kutuplar",
-        "tooltip": "Yörüngeden sonra eklenen, hedefe doğrudan aşağı ve/veya yukarı bakan görünümler. Görüntülerinin üst kısmı ilk kameranın aksi yönünü gösterir."
+        "tooltip": "Hedefe doğrudan aşağı ve/veya yukarı bakan görünümler, yörüngeden sonra eklenir. Görüntülerinin üst tarafı giriş kamerasından uzağı gösterir."
+      },
+      "start_pitch": {
+        "name": "start_pitch",
+        "tooltip": "Giriş kamerasından yörüngenin ilk kamerasına eğim; Create Camera Info'nun pitch'i gibi pozitif değerler yukarı çıkar."
+      },
+      "start_yaw": {
+        "name": "start_yaw",
+        "tooltip": "Giriş kamerasından yörüngenin ilk kamerasına, Create Camera Info'nun yaw yönünde dönüş."
       },
       "yaw": {
         "name": "sapma",
@@ -5557,11 +5565,19 @@
     "inputs": {
       "back_image": {
         "name": "back_image",
-        "tooltip": "Karakterin arka tarafı; tam karşıdan görülmüş, ön görüntüyle aynı şekilde kadrajlanmış (aynı ölçek ve yükseklikte) ve aydınlatılmıştır. Her adım ayrıca her ek görünümden mesh'i tahmin eder ve yüzeyin o görünüme baktığı yerlerde bunu harmanlar."
+        "tooltip": "Karakterin arka tarafı; doğrudan karşıdan görülür ve ön görüntü gibi aydınlatılır. Her adımda mesh, her ek görünümden de tahmin edilir ve yüzeyin o görünüme baktığı yerlerde harmanlanır."
       },
       "back_mask": {
         "name": "back_mask",
         "tooltip": "Arka görüntünün ön plan mask'i."
+      },
+      "bottom_image": {
+        "name": "bottom_image",
+        "tooltip": "Karakterin alt tarafı; doğrudan aşağıdan görülür, sırtı görüntünün üst tarafındadır ve ön görüntü gibi aydınlatılır. Her adımda mesh, her ek görünümden de tahmin edilir ve yüzeyin o görünüme baktığı yerlerde harmanlanır."
+      },
+      "bottom_mask": {
+        "name": "bottom_mask",
+        "tooltip": "Alt görüntünün ön plan mask'i."
       },
       "clip_vision": {
         "name": "clip_vision",
@@ -5577,7 +5593,7 @@
       },
       "left_image": {
         "name": "left_image",
-        "tooltip": "Karakterin, doğrudan yandan görülen; kadrajı (aynı ölçek ve yükseklik) ve ışıklandırması ön görüntüyle aynı olan sol tarafı. Her adım ayrıca ağı her ek görünümden tahmin eder ve yüzey o görünüme baktığı yerlerde bunları harmanlar."
+        "tooltip": "Karakterin sol tarafı; doğrudan karşıdan görülür ve ön görüntü gibi aydınlatılır. Her adımda mesh, her ek görünümden de tahmin edilir ve yüzeyin o görünüme baktığı yerlerde harmanlanır."
       },
       "left_mask": {
         "name": "left_mask",
@@ -5593,11 +5609,19 @@
       },
       "right_image": {
         "name": "right_image",
-        "tooltip": "Karakterin sağ tarafı; tam karşıdan görülmüş, ön görüntüyle aynı şekilde kadrajlanmış (aynı ölçek ve yükseklikte) ve aydınlatılmıştır. Her adım ayrıca her ek görünümden mesh'i tahmin eder ve yüzeyin o görünüme baktığı yerlerde bunu harmanlar."
+        "tooltip": "Karakterin sağ tarafı; doğrudan karşıdan görülür ve ön görüntü gibi aydınlatılır. Her adımda mesh, her ek görünümden de tahmin edilir ve yüzeyin o görünüme baktığı yerlerde harmanlanır."
       },
       "right_mask": {
         "name": "right_mask",
         "tooltip": "Sağ görüntünün ön plan mask'i."
+      },
+      "top_image": {
+        "name": "top_image",
+        "tooltip": "Karakterin üstü; doğrudan yukarıdan görülür, sırtı görüntünün üst tarafındadır ve ön görüntü gibi aydınlatılır. Her adımda mesh, her ek görünümden de tahmin edilir ve yüzeyin o görünüme baktığı yerlerde harmanlanır."
+      },
+      "top_mask": {
+        "name": "top_mask",
+        "tooltip": "Üst görüntünün ön plan mask'i."
       }
     },
     "outputs": {
@@ -16737,7 +16761,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "Doğrudan hedef yüz sayısında, oyuna hazır bir üçgen ağ oluşturun.",
+    "description": "Doğrudan hedef yüz sayısında, oyuna hazır bir mesh oluşturun: meshy-t2.5 ile üçgenler, meshy-t3-preview ile dörtgenler veya üçgenler. Dörtgenler FBX çıktısında korunur; GLB üçgenlere dönüştürülür.",
     "display_name": "Meshy: Görüntüden Modele (Akıllı Topoloji)",
     "inputs": {
       "control_after_generate": {
@@ -16770,7 +16794,7 @@
       },
       "target_polycount": {
         "name": "hedef_poligon_sayısı",
-        "tooltip": "Oluşturulan ağdaki yaklaşık üçgen sayısı."
+        "tooltip": "Oluşturulan mesh'teki yaklaşık yüz sayısı. meshy-t3-preview dörtgenleri: 100 ila 15.000."
       }
     },
     "outputs": {
@@ -17129,7 +17153,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "Doğrudan hedef yüz sayısında, oyuna hazır bir üçgen ağ oluşturun.",
+    "description": "Doğrudan hedef yüz sayısında, oyuna hazır bir mesh oluşturun: meshy-t2.5 ile üçgenler, meshy-t3-preview ile dörtgenler veya üçgenler. Dörtgenler FBX çıktısında korunur; GLB üçgenlere dönüştürülür.",
     "display_name": "Meshy: Metinden Modele (Akıllı Topoloji)",
     "inputs": {
       "control_after_generate": {
@@ -17150,7 +17174,7 @@
       },
       "target_polycount": {
         "name": "hedef_poligon_sayısı",
-        "tooltip": "Oluşturulan ağdaki yaklaşık üçgen sayısı."
+        "tooltip": "Oluşturulan mesh'teki yaklaşık yüz sayısı. meshy-t3-preview dörtgenleri: 100 ila 15.000."
       }
     },
     "outputs": {

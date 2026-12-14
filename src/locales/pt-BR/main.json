@@ -6667,6 +6667,7 @@
     "updateRequested": "Atualização solicitada",
     "useApiKeyTip": "Dica: Não consegue acessar o login normal? Use a opção Comfy API Key.",
     "userNotAuthenticated": "Usuário não autenticado",
+    "workflowImageMissingMedia": "Não foi possível incluir algumas imagens na imagem do fluxo de trabalho",
     "workflowLinksFixed": "Corrigidas {patched} conexões de nós e removidos {deleted} links inválidos.",
     "workflowLinksFixedTitle": "Links do fluxo de trabalho corrigidos",
     "workflowValidationTitle": "Validação do fluxo de trabalho"
@@ -6864,6 +6865,7 @@
     "enterFilename": "Digite o nome do arquivo",
     "enterFilenamePrompt": "Digite o nome do arquivo:",
     "exportWorkflow": "Exportar Fluxo de Trabalho",
+    "invalidWorkflowName": "Esse nome não pode ser usado. Use letras ou números, não apenas pontos, espaços ou barras.",
     "pathInUse": "\"{path}\" já está em uso. Escolha um nome diferente.",
     "saveWorkflow": "Salvar fluxo de trabalho",
     "savedAsApp": "Convertido para fluxo de aplicativo",
@@ -6871,7 +6873,8 @@
     "unreadableWorkflowMessage": "O arquivo salvo de {name} está vazio ou corrompido, então não pode ser aberto. Você pode excluí-lo dos seus fluxos de trabalho.",
     "unreadableWorkflowTitle": "Não é possível abrir este fluxo de trabalho",
     "unsavedChangesLost": "As alterações não salvas em {name} não estavam mais disponíveis, então o arquivo salvo foi mantido como estava.",
-    "unsavedChangesLostTitle": "As alterações não salvas não foram salvas"
+    "unsavedChangesLostTitle": "As alterações não salvas não foram salvas",
+    "workflowNameAdjusted": "Nome alterado para \"{name}\": caracteres que não podem ser usados em um nome de arquivo foram removidos ou substituídos."
   },
   "workspace": {
     "addedToNamedWorkspace": "Você foi adicionado(a) a {workspaceName}",
