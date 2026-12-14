@@ -9,3 +9,10 @@ export function isHostTelemetryEnabled(): boolean {
 
   return useRemoteConfigStore().config.enable_telemetry === true
 }
+
+export function isHostTelemetryOptedOut(): boolean {
+  const override = getDevOverride<boolean>(ENABLE_TELEMETRY_FEATURE)
+  if (override !== undefined) return !override
+
+  return useRemoteConfigStore().config.enable_telemetry === false
+}

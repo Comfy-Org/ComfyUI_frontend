@@ -7,3 +7,11 @@ export class WorkspaceAuthError extends Error {
     this.name = 'WorkspaceAuthError'
   }
 }
+
+export function isWorkspaceSelectionDenied(code: string | undefined): boolean {
+  return (
+    code === 'ACCESS_DENIED' ||
+    code === 'SSO_REQUIRED' ||
+    code === 'WORKSPACE_NOT_FOUND'
+  )
+}

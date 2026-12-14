@@ -198,6 +198,7 @@ function isAutogrowGroupInput(node: LGraphNode, inputName: string): boolean {
   )
 }
 
+/** Realigns group-widget child links before their widget values are restored. */
 export function realignGroupWidgetChildLinks(
   node: LGraphNode,
   nodeData: Pick<ISerialisedNode, 'id' | 'inputs'>

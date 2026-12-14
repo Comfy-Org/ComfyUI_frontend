@@ -53,7 +53,10 @@ const dontShowAgain = ref(false)
 
 function dismiss() {
   if (dontShowAgain.value) {
-    void settingStore.set('Comfy.AppBuilder.VueNodeSwitchDismissed', true)
+    settingStore.setInBackground(
+      'Comfy.AppBuilder.VueNodeSwitchDismissed',
+      true
+    )
   }
   appModeStore.showVueNodeSwitchPopup = false
 }

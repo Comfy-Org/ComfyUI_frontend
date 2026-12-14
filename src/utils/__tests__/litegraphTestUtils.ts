@@ -60,6 +60,7 @@ export function createMockLGraphNode(
     title: 'Test Node',
     mode: LGraphEventMode.ALWAYS,
     flags: {},
+    title_buttons: [],
     ...nodeOverrides
   })
 }

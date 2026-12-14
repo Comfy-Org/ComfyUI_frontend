@@ -69,6 +69,7 @@ import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { withLiveAgentTurnWrites } from './agentRemoteProvenance'
 import {
   allSubgraphDefinitions,
+  declaredInputNames,
   readSubgraphDefinitions,
   readSubgraphInteriorTypes,
   readSubgraphInteriorWidgets
@@ -78,7 +79,11 @@ import type {
   ReadOnlyRect,
   Rect
 } from '@comfyorg/shared-frontend-utils/geometry'
-import { placementOffset } from './batchPlacement'
+import {
+  MAX_SEPARATED_BATCH,
+  placementOffset,
+  separateBatch
+} from './batchPlacement'
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
@@ -100,6 +105,8 @@ export interface FrameChanges {
 
   interiorDefinitions?: ReadonlySet<string>
 
+  interiorDeletes?: ReadonlyMap<string, ReadonlySet<string>>
+
   groups?: ReadonlySet<string>
 }
 
@@ -107,6 +114,7 @@ export interface RemoteApplyContext {
   actor: string
   opIds: readonly string[]
   liveAgentTurn?: boolean
+  catchUp?: boolean
 }
 
 export interface LiveGraphApplierDeps {
@@ -975,26 +983,57 @@ function deferredRowCounts(
   )
 }
 
+function optionSelectorNames(node: LGraphNode): ReadonlySet<string> {
+  const { branches, selectors } = optionLayout(node)
+  return new Set([
+    ...selectors.map(({ name }) => name),
+    ...branches.flatMap(({ gates }) => gates.map(({ selector }) => selector))
+  ])
+}
+
+function deferredSelectors(
+  node: LGraphNode,
+  constructed: readonly IBaseWidget[],
+  widgets: DocNode['widgets']
+): ReadonlySet<string> {
+  if (widgets === undefined || Array.isArray(widgets)) return new Set()
+  const selectors = optionSelectorNames(node)
+  return new Set(
+    constructed
+      .filter(
+        ({ name, value }) =>
+          selectors.has(name) &&
+          Object.hasOwn(widgets, name) &&
+          !Object.is(widgets[name], value)
+      )
+      .map(({ name }) => name)
+  )
+}
+
 function mountedWidgetValues(
   node: LGraphNode,
   widgets: DocNode['widgets'],
   constructed: readonly IBaseWidget[],
   constructedNames: ReadonlySet<string>,
-  deferred: ReadonlySet<string>
+  deferred: ReadonlySet<string>,
+  selectors: ReadonlySet<string> = new Set()
 ): Record<string, unknown> | undefined {
   if (widgets === undefined || Array.isArray(widgets)) return undefined
-  const promptOnlyControllers = (node.widgets ?? [])
-    .filter((widget) => isReplicatedValueWidget(widget))
-    .map(({ name }) => name)
+  const prefixOwners = [
+    ...(node.widgets ?? [])
+      .filter((widget) => isReplicatedValueWidget(widget))
+      .map(({ name }) => name),
+    ...selectors
+  ]
   const mounted = Object.entries(widgets).filter(([name]) => {
     const index = overflowWidgetIndex(name)
     return index === null
       ? !constructedNames.has(name) ||
           deferred.has(name) ||
-          promptOnlyControllers.some((controller) =>
-            name.startsWith(`${controller}.`)
-          )
-      : overflowWidget(node, name) === undefined || index >= constructed.length
+          prefixOwners.some((owner) => name.startsWith(`${owner}.`))
+      : selectors.size > 0 ||
+          overflowWidget(node, name) === undefined ||
+          index >= constructed.length
   })
   return mounted.length === 0 ? undefined : Object.fromEntries(mounted)
 }
@@ -1002,7 +1041,8 @@ function mountedWidgetValues(
 function positionalWidgetValues(
   node: LGraphNode,
   widgets: DocNode['widgets'],
-  deferred: ReadonlySet<string>
+  deferred: ReadonlySet<string>,
+  aliasesAfterConfigure = false
 ): WidgetValue[] | undefined {
   if (widgets === undefined) return undefined
   if (Array.isArray(widgets)) {
@@ -1015,7 +1055,9 @@ function positionalWidgetValues(
     const alias = `_extra_${index}`
     const name = Object.hasOwn(widgets, widget.name)
       ? widget.name
-      : overflowWidget(node, alias) === widget && Object.hasOwn(widgets, alias)
+      : !aliasesAfterConfigure &&
+          overflowWidget(node, alias) === widget &&
+          Object.hasOwn(widgets, alias)
         ? alias
         : widget.name
     const value = widgets[name]
@@ -1093,6 +1135,7 @@ export class LiveGraphApplier {
   private readonly reported = new Set<string>()
   private readonly interiorIds = new Map<string, Map<string, NodeId>>()
   private readonly failureCounts: number[] = []
+  private readonly frameDocs: Y.Doc[] = []
   private readonly rebuiltHostArrays = new WeakMap<
     LGraphNode,
     { array: unknown[] | null; pairedKeys: readonly string[] }
@@ -1115,6 +1158,7 @@ export class LiveGraphApplier {
     const graph = this.deps.getGraph()
     if (!graph) return { createdNodeIds: [], failureCount: 0 }
     this.failureCounts.push(0)
+    this.frameDocs.push(doc)
     try {
       return this.write(graph, context, () => {
         if (mode === 'replace') this.removeAbsent(graph, doc, context)
@@ -1149,6 +1193,7 @@ export class LiveGraphApplier {
           this.try(context, () => this.syncWidgets(graph, doc, id, names, mode))
         }
 
+        this.applyInteriorDeletes(graph, doc, changes.interiorDeletes, context)
         this.applyInteriors(graph, doc, changes, context, mode)
 
         this.applyLinks(graph, doc, [...changes.links], context)
@@ -1169,6 +1214,7 @@ export class LiveGraphApplier {
       })
     } finally {
       this.failureCounts.pop()
+      this.frameDocs.pop()
     }
   }
 
@@ -1359,22 +1405,18 @@ export class LiveGraphApplier {
     if (!live || !definition.nodes) return
     this.recordInteriorMapping(
       definition.id,
-      definition.nodes.map((node) => String(node.id)),
+      definition.nodes.map(toDocInterior),
       live.nodes
     )
   }
 
   private recordInteriorMapping(
     definitionId: string,
-    orderedDocIds: readonly string[],
+    docInteriors: readonly DocInterior[],
     liveNodes: readonly LGraphNode[]
   ): void {
-    if (orderedDocIds.length !== liveNodes.length) return
-    const mapping = new Map<string, NodeId>()
-    for (const [index, docId] of orderedDocIds.entries()) {
-      mapping.set(docId, liveNodes[index].id)
-    }
-    this.interiorIds.set(definitionId, mapping)
+    if (docInteriors.length !== liveNodes.length) return
+    this.interiorIds.set(definitionId, pairInteriors(docInteriors, liveNodes))
   }
 
   private deleteNode(graph: LGraph, id: string): void {
@@ -1412,10 +1454,7 @@ export class LiveGraphApplier {
     const docNode = this.readDocNode(doc, id)
     if (!docNode) return 'skipped'
     const live = graph.getNodeById(toNodeId(id))
-    if (!live) {
-      this.createNode(graph, docNode, mode, context)
-      return 'created'
-    }
+    if (!live) return this.createAbsentNode(graph, docNode, mode, context)
     const replacement = this.createPlaceholderReplacement(graph, live, docNode)
     if (live.type === docNode.type && !replacement) {
       this.updateLiveNode(live, docNode, mode)
@@ -1451,6 +1490,60 @@ export class LiveGraphApplier {
       this.createNode(graph, docNode, mode, context)
     }
     return 'recreated'
+  }
+
+  private createAbsentNode(
+    graph: LGraph,
+    docNode: DocNode,
+    mode: ApplyMode,
+    context: RemoteApplyContext
+  ): 'created' | 'skipped' {
+    if (
+      mode === 'merge' &&
+      this.isHeldBySubgraphInterior(graph, docNode, context)
+    )
+      return 'skipped'
+    this.reported.delete(`held-by-subgraph:${docNode.id}`)
+    this.createNode(graph, docNode, mode, context)
+    return 'created'
+  }
+
+  private isHeldBySubgraphInterior(
+    graph: LGraph,
+    docNode: DocNode,
+    context: RemoteApplyContext
+  ): boolean {
+    if (context.catchUp !== true) return false
+    const nodeId = toNodeId(docNode.id)
+    const holder = [...graph.rootGraph.subgraphs.values()].find(
+      (subgraph) => subgraph.getNodeById(nodeId)?.type === docNode.type
+    )
+    if (!holder) return false
+    const key = `held-by-subgraph:${docNode.id}`
+    if (!this.reported.has(key)) {
+      this.reported.add(key)
+      reportError(
+        new Error(
+          `Live subgraph interior holds document root node ${docNode.id}`
+        ),
+        {
+          surface: 'agent',
+          errorType: 'agent_graph_node_held_by_subgraph',
+          level: 'warning',
+          sentryMode: 'never',
+          tags: { ...AGENT_APPLY_TAGS, outcome: 'skipped' },
+          context: boundedContext({
+            nodeId: docNode.id,
+            nodeType: docNode.type,
+            existingOwnerKind: 'subgraph',
+            existingOwnerGraphId: holder.id,
+            ...diagnosticApplyContext(context),
+            catchUp: true
+          })
+        }
+      )
+    }
+    return true
   }
 
   private createPlaceholderReplacement(
@@ -1611,12 +1704,21 @@ export class LiveGraphApplier {
         )
         .map((widget) => widget.name)
     )
-    const deferred = deferredRowCounts(node, constructed, docNode.widgets)
+    const selectors = deferredSelectors(node, constructed, docNode.widgets)
+    const deferred = new Set([
+      ...deferredRowCounts(node, constructed, docNode.widgets),
+      ...selectors
+    ])
     configureRemoteNode(node, {
       ...info,
       widgets_values:
         docNode.widgetRecord === undefined
-          ? positionalWidgetValues(node, docNode.widgets, deferred)
+          ? positionalWidgetValues(
+              node,
+              docNode.widgets,
+              deferred,
+              selectors.size > 0
+            )
           : info.widgets_values
     })
     const mounted = mountedWidgetValues(
@@ -1624,13 +1726,16 @@ export class LiveGraphApplier {
       docNode.widgets,
       constructed,
       constructedNames,
-      deferred
+      deferred,
+      selectors
     )
-    if (mounted)
-      this.applyWidgets(node, mounted, mode, {
-        documentWidgets: docNode.widgets,
-        reportMissing: false
-      })
+    if (!mounted) return
+    const [width, height] = node.size
+    this.applyWidgets(node, mounted, mode, {
+      documentWidgets: docNode.widgets,
+      reportMissing: false
+    })
+    if (selectors.size > 0) node.setSize([width, height])
   }
 
   private applyFields(
@@ -1745,6 +1850,37 @@ export class LiveGraphApplier {
     return regrown
   }
 
+  private applyInteriorDeletes(
+    graph: LGraph,
+    doc: Y.Doc,
+    deletes: FrameChanges['interiorDeletes'],
+    context: RemoteApplyContext
+  ): void {
+    if (!deletes || deletes.size === 0) return
+    const docTypes = readSubgraphInteriorTypes(doc)
+    for (const [definitionId, nodeIds] of deletes) {
+      const subgraph = graph.rootGraph.subgraphs.get(definitionId)
+      const kept = docTypes.get(definitionId)
+      for (const nodeId of nodeIds) {
+        if (kept?.has(nodeId)) continue
+        const live = this.takeInteriorNode(subgraph, definitionId, nodeId)
+        if (live) this.try(context, () => subgraph?.remove(live))
+      }
+    }
+  }
+
+  private takeInteriorNode(
+    subgraph: LGraph | undefined,
+    definitionId: string,
+    nodeId: string
+  ): LGraphNode | null {
+    const mapping = this.interiorIds.get(definitionId)
+    const liveId = mapping ? mapping.get(nodeId) : toNodeId(nodeId)
+    mapping?.delete(nodeId)
+    if (!subgraph || liveId === undefined) return null
+    return subgraph.getNodeById(liveId) ?? null
+  }
+
   private applyInteriors(
     graph: LGraph,
     doc: Y.Doc,
@@ -1789,7 +1925,7 @@ export class LiveGraphApplier {
     if (!this.interiorIds.has(definitionId)) {
       this.recordInteriorMapping(
         definitionId,
-        [...docNodes.keys()],
+        [...docNodes.keys()].map((id) => ({ id, type: docTypes?.get(id) })),
         subgraph.nodes
       )
     }
@@ -2194,6 +2330,7 @@ export class LiveGraphApplier {
     const input = promotedInputs(node).find(
       (candidate) => candidate.name === name
     )
+    if (!input && this.removedFromLiveDefinition(node, name)) return
     const widget = input ? node.getWidgetFromSlot(input) : undefined
     if (!widget) {
       this.reportOnce(
@@ -2216,6 +2353,16 @@ export class LiveGraphApplier {
         context: { nodeId: String(node.id), widget: name }
       })
     }
+  }
+
+  private removedFromLiveDefinition(node: LGraphNode, name: string): boolean {
+    const doc = this.frameDocs.at(-1)
+    return (
+      doc !== undefined &&
+      node.isSubgraphNode() &&
+      !node.subgraph.inputs.some((input) => input.name === name) &&
+      declaredInputNames(doc, node.type).includes(name)
+    )
   }
 
   private holdsLocalWrite(
@@ -2463,13 +2610,14 @@ export class LiveGraphApplier {
       createdNodes.length > 0 &&
       placedGroups.length === 0 &&
       hasLinkToExistingNode(graph, createdSet)
+    const existing = [
+      ...existingNodes.map((node) => toPlacementRect(measureNow(node))),
+      ...graph.groups
+        .filter((group) => !placedGroups.includes(group))
+        .map(groupRect)
+    ]
     const offset = placementOffset({
-      existing: [
-        ...existingNodes.map((node) => toPlacementRect(measureNow(node))),
-        ...graph.groups
-          .filter((group) => !placedGroups.includes(group))
-          .map(groupRect)
-      ],
+      existing,
       viewport: this.deps.viewportBounds?.() ?? null,
       incoming: [
         ...createdBounds.map(toPlacementRect),
@@ -2478,10 +2626,18 @@ export class LiveGraphApplier {
       moveCollisions,
       connectedBatch
     })
-    if (!offset) return
-    for (const item of incoming) {
-      item.pos = [item.pos[0] + offset.dx, item.pos[1] + offset.dy]
+    if (offset) {
+      for (const item of incoming) {
+        item.pos = [item.pos[0] + offset.dx, item.pos[1] + offset.dy]
+      }
     }
+    if (moveCollisions)
+      separateUnframedNodes({
+        createdNodes,
+        placedGroups,
+        obstacles: [...existing, ...placedGroups.map(groupRect)],
+        measure: measureNow
+      })
   }
 }
 
@@ -2520,6 +2676,34 @@ function pendingBounds(
   }
   node._collapsed_width = collapsedWidth
   return out
+}
+
+type SeparateUnframedNodesOptions = {
+  createdNodes: readonly LGraphNode[]
+  placedGroups: readonly LGraphGroup[]
+  obstacles: readonly PlacementRect[]
+  measure: (node: LGraphNode) => ReadOnlyRect
+}
+
+function separateUnframedNodes({
+  createdNodes,
+  placedGroups,
+  obstacles,
+  measure
+}: SeparateUnframedNodesOptions): void {
+  if (createdNodes.length > MAX_SEPARATED_BATCH) return
+  const framed = createdNodes.filter((node) =>
+    placedGroups.some((group) => framesAny(group, [measure(node)]))
+  )
+  const unframed = createdNodes.filter((node) => !framed.includes(node))
+  const separations = separateBatch(
+    [...obstacles, ...framed.map((node) => toPlacementRect(measure(node)))],
+    unframed.map((node) => toPlacementRect(measure(node)))
+  )
+  unframed.forEach((node, index) => {
+    const { dx, dy } = separations[index]
+    if (dx !== 0 || dy !== 0) node.pos = [node.pos[0] + dx, node.pos[1] + dy]
+  })
 }
 
 function framesAny(
@@ -2613,6 +2797,38 @@ function changed(
   if (names.has(name)) return true
   const positional = overflowWidget(node, name)
   return positional !== undefined && names.has(positional.name)
+}
+
+interface DocInterior {
+  id: string
+  type: string | undefined
+}
+
+function toDocInterior(node: ISerialisedNode): DocInterior {
+  return { id: String(node.id), type: node.type }
+}
+
+function pairInteriors(
+  docInteriors: readonly DocInterior[],
+  liveNodes: readonly LGraphNode[]
+): Map<string, NodeId> {
+  const liveById = new Map(liveNodes.map((node) => [String(node.id), node]))
+  const mapping = new Map<string, NodeId>()
+  const unpaired: string[] = []
+  for (const { id, type } of docInteriors) {
+    const live = liveById.get(id)
+    if (live && (type === undefined || live.type === type)) {
+      mapping.set(id, live.id)
+    } else {
+      unpaired.push(id)
+    }
+  }
+  const claimed = new Set(mapping.values())
+  const remaining = liveNodes.filter((node) => !claimed.has(node.id))
+  for (const [index, id] of unpaired.entries()) {
+    mapping.set(id, remaining[index].id)
+  }
+  return mapping
 }
 
 type InteriorSyncTargets = Map<string, Map<string, ReadonlySet<string> | 'all'>>

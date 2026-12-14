@@ -34,6 +34,8 @@ import {
 } from './catalogIds'
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 
+import { resolveLocalRuntimeCatalogId } from './localRuntimeErrorRules'
+
 import type { CatalogParams } from './catalogI18n'
 
 const INSUFFICIENT_CREDITS_MESSAGES = new Set([
@@ -487,6 +489,13 @@ export function resolveRuntimeCatalogMatch(
   for (const rule of RUNTIME_MATCH_RULES) {
     if (rule.matches(info, message)) return rule.resolve(info, message)
   }
+
+  const localCatalogId = resolveLocalRuntimeCatalogId(
+    info.exceptionType,
+    message
+  )
+  if (localCatalogId)
+    return catalogMatchWithMessageFallback(localCatalogId, message)
 
   return undefined
 }

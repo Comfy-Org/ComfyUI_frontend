@@ -341,6 +341,29 @@ export type WorkflowExecutionFailureReason =
   | 'execution_failed'
   | 'execution_interrupted'
 
+export type RunImageOutputOutcome =
+  | 'visible'
+  | 'freshness_unknown'
+  | 'cache_only'
+  | 'submission_failed'
+  | 'execution_failed'
+  | 'cancelled'
+  | 'queue_status_unknown'
+  | 'timed_out'
+
+export type RunImageOutputMetadata = {
+  workspace_target?: 'workspace_web'
+  product_version?: string
+  surface: 'vue_graph'
+  output_kind: 'persisted_image'
+  execution_mode: 'cloud' | 'local'
+  started_at_unix_ms: number
+  duration_ms: number
+} & (
+  | { phase: 'started' }
+  | { phase: 'resolved'; outcome: RunImageOutputOutcome }
+)
+
 interface ExecutionOutcomeBaseMetadata extends WorkflowExecutionIntent {
   startTime: number
   submissionAcceptedAt?: number
@@ -483,7 +506,13 @@ export type WorkflowOpenSource = NonNullable<
 >
 
 export interface TemplateLibraryMetadata {
-  source: 'sidebar' | 'menu' | 'command' | 'appbuilder' | 'first_run_nudge'
+  source:
+    | 'sidebar'
+    | 'menu'
+    | 'command'
+    | 'appbuilder'
+    | 'first_run_nudge'
+    | 'new_tab'
 }
 
 export interface TemplateLibraryClosedMetadata {
@@ -584,6 +613,8 @@ export interface TemplateFilterMetadata {
 export interface UiButtonClickMetadata {
   button_id: string
   element_group: string
+  /** Set on a click that opens Platform: the same id rides the link as `correlation_id`, so Platform's arrival joins this click. */
+  correlation_id?: string
 }
 
 export type RunOnCloudHandoffAction =
@@ -625,7 +656,10 @@ export type RunOnCloudTelemetryEvent =
       readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_DIALOG_SHOWN
       readonly properties: {
         readonly source: 'cloud_button' | 'errors_panel'
+        /** One id per cloud button dialog. The same id is on its `check_started`, its close and its first Deploy on Platform click; `check_failed` does not carry it. */
+        readonly correlation_id?: string
       } & (
+        | { readonly state: 'consent' }
         | {
             readonly state: 'ready'
             readonly asks_to_sign_in: boolean
@@ -663,6 +697,39 @@ export type RunOnCloudTelemetryEvent =
       readonly properties: {
         readonly action: RunOnCloudHandoffAction
         readonly reason: 'unsaved' | 'modified'
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_DIALOG_CLOSED
+      readonly properties: {
+        readonly source: 'cloud_button'
+        /** The last screen the dialog showed before it closed; `consent` is the ask before the check. */
+        readonly state:
+          | 'consent'
+          | 'checking'
+          | 'ready'
+          | 'deploy_setup'
+          | 'missing_models'
+        /** `done` when a card opened Cloud, Platform or an agent and closed itself; `dismissed` when the user pressed a card's close control; `closed` for any other close (Escape, a click outside, or the app closing it). */
+        readonly outcome: 'done' | 'dismissed' | 'closed'
+        readonly correlation_id: string
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_CHECK_STARTED
+      readonly properties: {
+        readonly source: 'cloud_button'
+        /** `button` when the user pressed Check compatibility; `remembered` when the check started on its own because they chose "Don't ask again" before. */
+        readonly trigger: 'button' | 'remembered'
+        /** Whether "Don't ask again" was ticked on this click. Always false for `remembered`. */
+        readonly dont_ask_again: boolean
+        readonly correlation_id: string
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_PLATFORM_TAB_BLOCKED
+      readonly properties: {
+        readonly correlation_id: string
       }
     }
 
@@ -772,6 +839,128 @@ export type CustomDeploymentTelemetryEvent =
       }
     }
 
+export type ProjectCountBucket = '0' | '1' | '2-5' | '6-20' | '21+'
+
+export type ProjectSwitchOutcome = 'switched' | 'stayed' | 'failed'
+
+export type ProjectUnsavedDialogChoice =
+  | 'save_and_switch'
+  | 'switch_without_saving'
+  | 'stay'
+
+export type ProjectMutationOutcome = 'succeeded' | 'failed'
+
+export type ProjectCopyOpenOutcome =
+  | 'opened'
+  | 'stayed'
+  | 'not_found'
+  | 'failed'
+
+export type ProjectActionRefusedCode =
+  | 'permission_denied'
+  | 'project_frozen'
+  | 'deployment_not_permitted'
+
+export type ProjectActionRefusedSurface =
+  | 'project_form'
+  | 'workflows'
+  | 'workflow_copy'
+  | 'deployments'
+
+export type ProjectRunTargetRepickSource = 'dialog' | 'menu' | 'auto'
+
+export type ProjectRunTargetRepickOutcome = 'picked' | 'not_now'
+
+export type ProjectRunTargetUnavailableReason = 'pick_gone' | 'nothing_allowed'
+
+export type ProjectsTelemetryEvent =
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_SWITCHER_OPENED
+      readonly properties: {
+        readonly project_count_bucket: ProjectCountBucket
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_PROJECT_SWITCHED
+      readonly properties: {
+        readonly to_default: boolean
+        readonly from_default: boolean
+        readonly had_unsaved: boolean
+        readonly outcome: ProjectSwitchOutcome
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_UNSAVED_DIALOG_RESOLVED
+      readonly properties: {
+        readonly choice: ProjectUnsavedDialogChoice
+        readonly unsaved_count_bucket: ProjectCountBucket
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_PROJECT_CREATED
+      readonly properties: {
+        readonly outcome: ProjectMutationOutcome
+        readonly name_left_default: boolean
+        readonly member_count_bucket: ProjectCountBucket
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_MANAGE_PROJECT_CLICKED
+      readonly properties?: undefined
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_WORKFLOW_COPIED
+      readonly properties: {
+        readonly outcome: ProjectMutationOutcome
+        readonly destination_is_default: boolean
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_COPY_OPENED
+      readonly properties: {
+        readonly outcome: ProjectCopyOpenOutcome
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_WORKFLOW_DELETED
+      readonly properties: {
+        readonly restorable: boolean
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_OWNER_NOTICE_VIEWED
+      readonly properties?: undefined
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_ACTION_REFUSED
+      readonly properties: {
+        readonly code: ProjectActionRefusedCode
+        readonly surface: ProjectActionRefusedSurface
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_RUN_TARGET_REPICKED
+      readonly properties: {
+        readonly source: ProjectRunTargetRepickSource
+        readonly option_count_bucket: ProjectCountBucket
+        readonly outcome: ProjectRunTargetRepickOutcome
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_RUN_TARGET_FALLBACK_APPLIED
+      readonly properties?: undefined
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_RUN_TARGET_UNAVAILABLE_SHOWN
+      readonly properties: {
+        readonly reason: ProjectRunTargetUnavailableReason
+      }
+    }
+
+/**
+ * In-App Agent message rating metadata (PM-98). `vote` is null when the user retracts a
+ * prior thumb, which the eval pipeline records as a retraction rather than dropping.
+ */
 export interface AgentMessageFeedbackMetadata extends Record<string, unknown> {
   message_id: string
   turn_id: string
@@ -784,6 +973,43 @@ export type AgentPanelCloseSource =
   | 'workflow_switch'
   | 'topbar_button'
   | 'pagehide'
+
+/** Carried by every start-screen event: whether the Recent list had rows, rather than popular templates. */
+export interface NewTabContext {
+  has_recents: boolean
+}
+export interface NewTabScreenShownMetadata
+  extends Record<string, unknown>, NewTabContext {
+  /** True when the user came back to a start-screen tab it was already shown on. */
+  is_return: boolean
+}
+export type NewTabAction =
+  | 'templates'
+  | 'open_file'
+  | 'ask_agent'
+  | 'agent_sent'
+  | 'empty_workflow'
+  | 'recent'
+  | 'popular_template'
+  | 'search_opened'
+  | 'search_result'
+  | 'search_ask_agent'
+  | 'search_abandoned'
+  | 'see_all'
+  | 'dismiss_esc'
+  | 'dismiss_double_click'
+/** Detail for an action: a pick's 1-based position, search section and open-tab state, or for agent_sent whether agent consent came before the Ask agent click. */
+export interface NewTabActionDetails {
+  position?: number
+  section?: 'recent' | 'templates'
+  is_open_tab?: boolean
+  already_consented?: boolean
+}
+export interface NewTabActionMetadata
+  extends Record<string, unknown>, NewTabContext, NewTabActionDetails {
+  action: NewTabAction
+}
+
 export interface AgentCompareMetadata extends Record<string, unknown> {
   kind: 'upscale' | 'edit'
   surface: 'chat'
@@ -808,6 +1034,7 @@ export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
     | 'template_search'
     | 'model_search'
     | 'download_failure'
+    | 'new_tab'
 }
 export type AgentConsentNotOfferedReason =
   | 'first_run_screen'
@@ -925,6 +1152,19 @@ type AgentSendGateOutcome =
 export type AgentSendGatedMetadata = AgentSendGateOutcome & {
   thread_id: string | null
   client_session_id: string
+}
+export type FirstRunScreenDismissMethod =
+  | 'start_blank'
+  | 'escape'
+  | 'template_selected'
+  | 'user_changed'
+/** Emitted once when the Getting Started screen transitions from visible to hidden. */
+export interface FirstRunScreenDismissedMetadata extends Record<
+  string,
+  unknown
+> {
+  method: FirstRunScreenDismissMethod
+  visible_duration_ms: number | null
 }
 export interface AgentPanelClosedMetadata extends Record<string, unknown> {
   source: AgentPanelCloseSource
@@ -1060,7 +1300,11 @@ export interface AgentMessageSentMetadata extends Record<string, unknown> {
   canvas_live_node_count: number | null
   /** A recorded edit left the targeted tab empty since the previous send (agent projections excluded). */
   canvas_cleared_since_last_send: boolean
+  /** Source of the edit that emptied the targeted tab since the previous send; omitted when it did not empty. */
+  canvas_emptied_by?: AgentCanvasEmptiedBy
 }
+/** Edit source that left an Agent-bound tab empty. */
+export type AgentCanvasEmptiedBy = 'local' | 'undo_redo' | 'load' | 'agent'
 /** Stale causes reported by the Agent follower. */
 export type AgentSendCanvasStaleCause =
   | 'doc_reset'
@@ -1504,6 +1748,31 @@ export interface ResubscribeClickMetadata {
   payment_intent_source?: PaymentIntentSource
 }
 
+/** Where a paused or past-due subscription offers the owner a way to pay. */
+export type PaymentRecoverySurface =
+  | 'paused_dialog'
+  | 'status_banner'
+  | 'billing_tab_banner'
+  | 'credit_banner'
+  | 'pricing_notice'
+  | 'credits_flyout'
+  | 'workspace_popover'
+  | 'credits_tile'
+
+export interface PaymentRecoveryShownMetadata {
+  surface: PaymentRecoverySurface
+  workspace_id: string | null
+  /** The served `can_manage_billing` fact when the surface was shown. */
+  can_manage_billing: boolean
+  renewal_invoice_available: boolean | null
+}
+
+export interface PaymentRecoveryClickedMetadata {
+  surface: PaymentRecoverySurface
+  workspace_id: string | null
+  action: 'update_payment'
+}
+
 export interface BeginCheckoutMetadata
   extends Record<string, unknown>, CheckoutAttributionMetadata {
   user_id: string
@@ -1581,6 +1850,20 @@ export interface FetchStatusRetryMetadata {
   outcome: FetchStatusRetryOutcome
 }
 
+/**
+ * A job whose execution frames this tab could not place in any workflow: no
+ * tab instance or session path mapping, and no `workflow_id` stamp. Sent once
+ * per job per page load, so a rising count means the backend stopped stamping.
+ */
+export interface UnroutableJobFrameMetadata {
+  /** Whether the job already existed when this page loaded. */
+  predates_load: boolean
+}
+
+/**
+ * Telemetry provider interface for individual providers.
+ * All methods are optional - providers only implement what they need.
+ */
 export interface TelemetryProvider {
   trackFeatureFlagEvaluation?(key: string, value: unknown): void
 
@@ -1615,6 +1898,8 @@ export interface TelemetryProvider {
     metadata?: SubscriptionCancellationMetadata
   ): void
   trackResubscribeClicked?(metadata: ResubscribeClickMetadata): void
+  trackPaymentRecoveryShown?(metadata: PaymentRecoveryShownMetadata): void
+  trackPaymentRecoveryClicked?(metadata: PaymentRecoveryClickedMetadata): void
   trackAddApiCreditButtonClicked?(metadata?: AddCreditsClickMetadata): void
   trackApiCreditTopupButtonPurchaseClicked?(amount: number): void
   trackApiCreditTopupSucceeded?(): void
@@ -1692,6 +1977,7 @@ export interface TelemetryProvider {
 
   trackWorkflowExecution?(): void
   trackExecutionOutcome?(metadata: ExecutionOutcomeMetadata): void
+  trackRunImageOutput?(metadata: RunImageOutputMetadata): void
   trackExecutionError?(metadata: ExecutionErrorMetadata): void
   trackExecutionSuccess?(metadata: ExecutionSuccessMetadata): void
   trackSharedWorkflowRun?(metadata: SharedWorkflowRunMetadata): void
@@ -1706,11 +1992,15 @@ export interface TelemetryProvider {
 
   trackCustomDeploymentEvent?(event: CustomDeploymentTelemetryEvent): void
 
+  trackProjectsEvent?(event: ProjectsTelemetryEvent): void
+
   trackAgentMessageFeedback?(metadata: AgentMessageFeedbackMetadata): void
   trackAgentCompareShown?(metadata: AgentCompareMetadata): void
   trackAgentCompareDragged?(metadata: AgentCompareMetadata): void
   trackAgentCompareInspected?(metadata: AgentCompareInspectedMetadata): void
   trackAgentPanelOpened?(metadata: AgentPanelOpenedMetadata): void
+  trackNewTabScreenShown?(metadata: NewTabScreenShownMetadata): void
+  trackNewTabAction?(metadata: NewTabActionMetadata): void
   trackAgentPanelClosed?(metadata: AgentPanelClosedMetadata): void
   trackAgentPanelRenderStalled?(metadata: AgentPanelRenderStalledMetadata): void
   trackAgentEntryButtonClicked?(metadata: AgentEntryButtonClickedMetadata): void
@@ -1770,6 +2060,8 @@ export interface TelemetryProvider {
   trackAgentOnboardingNotShown?(metadata: AgentOnboardingNotShownMetadata): void
   trackAgentSendGated?(metadata: AgentSendGatedMetadata): void
 
+  trackFirstRunScreenDismissed?(metadata: FirstRunScreenDismissedMetadata): void
+
   trackWidgetFavoriteToggled?(metadata: WidgetFavoriteToggledMetadata): void
 
   trackPromptEditorExposure?(metadata: PromptEditorExposureMetadata): void
@@ -1789,6 +2081,7 @@ export interface TelemetryProvider {
 
   trackFetchTimeout?(metadata: FetchTimeoutMetadata): void
   trackFetchStatusRetry?(metadata: FetchStatusRetryMetadata): void
+  trackUnroutableJobFrame?(metadata: UnroutableJobFrameMetadata): void
 }
 
 /**
@@ -1823,6 +2116,8 @@ export const TelemetryEvents = {
   SSO_SIGN_IN_COMPLETED: SSO_TELEMETRY_EVENT.signInCompleted,
   SSO_WORKSPACE_LANDED: SSO_TELEMETRY_EVENT.workspaceLanded,
   IMAGE_LOAD_FAILED: 'app:image_load_failed',
+  WORKFLOW_RUN_IMAGE_OUTPUT_STARTED: 'app:workflow_run_image_output_started',
+  WORKFLOW_RUN_IMAGE_OUTPUT_RESOLVED: 'app:workflow_run_image_output_resolved',
   AGENT_REPLY_MEDIA_LOAD_FAILED: 'agent:reply_media_load_failed',
   ASSET_DOWNLOAD_COMPLETED: 'app:asset_download_completed',
   ASSET_DOWNLOAD_FAILED: 'app:asset_download_failed',
@@ -1850,6 +2145,9 @@ export const TelemetryEvents = {
   AGENT_PAYWALL_SHOWN: 'app:agent_paywall_shown',
   AGENT_PAYWALL_CTA_CLICKED: 'app:agent_paywall_cta_clicked',
 
+  PAYMENT_RECOVERY_SHOWN: 'billing:payment_recovery_shown',
+  PAYMENT_RECOVERY_CLICKED: 'billing:payment_recovery_clicked',
+
   ...BILLING_TELEMETRY_EVENTS,
 
   USER_SURVEY_OPENED: 'app:user_survey_opened',
@@ -1867,6 +2165,8 @@ export const TelemetryEvents = {
   ONBOARDING_TOUR_NUDGE_SHOWN: 'app:onboarding_tour_nudge_shown',
   ONBOARDING_TOUR_EXPLORE_TEMPLATES_CLICKED:
     'app:onboarding_tour_explore_templates_clicked',
+
+  FIRST_RUN_SCREEN_DISMISSED: 'app:first_run_screen_dismissed',
 
   USER_EMAIL_VERIFY_OPENED: 'app:user_email_verify_opened',
   USER_EMAIL_VERIFY_REQUESTED: 'app:user_email_verify_requested',
@@ -1917,6 +2217,8 @@ export const TelemetryEvents = {
   AGENT_COMPARE_DRAGGED: 'app:agent_compare_dragged',
   AGENT_COMPARE_INSPECTED: 'app:agent_compare_inspected',
   AGENT_PANEL_OPENED: 'app:agent_panel_opened',
+  NEW_TAB_SCREEN_SHOWN: 'app:new_tab_screen_shown',
+  NEW_TAB_ACTION: 'app:new_tab_action_taken',
   AGENT_PANEL_CLOSED: 'app:agent_panel_closed',
   AGENT_PANEL_RENDER_STALLED: 'app:agent_panel_render_stalled',
   AGENT_ENTRY_BUTTON_CLICKED: 'app:agent_entry_button_clicked',
@@ -1977,10 +2279,14 @@ export const TelemetryEvents = {
 
   FETCH_TIMEOUT: 'app:fetch_timeout',
   FETCH_STATUS_RETRY: 'app:fetch_status_retry',
+  JOB_FRAME_UNROUTED: 'app:job_frame_unrouted',
 
   RUN_ON_CLOUD_DIALOG_SHOWN: 'app:run_on_cloud_dialog_shown',
   RUN_ON_CLOUD_CHECK_FAILED: 'app:run_on_cloud_check_failed',
   RUN_ON_CLOUD_SAVE_FIRST_BLOCKED: 'app:run_on_cloud_save_first_blocked',
+  RUN_ON_CLOUD_DIALOG_CLOSED: 'app:run_on_cloud_dialog_closed',
+  RUN_ON_CLOUD_CHECK_STARTED: 'app:run_on_cloud_check_started',
+  RUN_ON_CLOUD_PLATFORM_TAB_BLOCKED: 'app:run_on_cloud_platform_tab_blocked',
 
   LOCAL_MCP_EXPOSED: 'app:local_mcp_exposed',
   LOCAL_MCP_OPENED: 'app:local_mcp_opened',
@@ -1994,6 +2300,21 @@ export const TelemetryEvents = {
   CUSTOM_DEPLOYMENT_OFFER_CLICKED: 'platform:editor_build_offer_clicked',
   CUSTOM_DEPLOYMENT_SWITCH_CLICKED: 'platform:editor_deployment_switch_clicked',
   CUSTOM_DEPLOYMENT_BUILD_FAILED: 'platform:editor_build_failed',
+
+  PROJECTS_SWITCHER_OPENED: 'projects:switcher_opened',
+  PROJECTS_PROJECT_SWITCHED: 'projects:project_switched',
+  PROJECTS_UNSAVED_DIALOG_RESOLVED: 'projects:unsaved_dialog_resolved',
+  PROJECTS_PROJECT_CREATED: 'projects:project_created',
+  PROJECTS_MANAGE_PROJECT_CLICKED: 'projects:manage_project_clicked',
+  PROJECTS_WORKFLOW_COPIED: 'projects:workflow_copied',
+  PROJECTS_COPY_OPENED: 'projects:copy_opened',
+  PROJECTS_WORKFLOW_DELETED: 'projects:workflow_deleted',
+  PROJECTS_OWNER_NOTICE_VIEWED: 'projects:owner_notice_viewed',
+  PROJECTS_ACTION_REFUSED: 'projects:action_refused',
+  PROJECTS_RUN_TARGET_REPICKED: 'projects:run_target_repicked',
+  PROJECTS_RUN_TARGET_FALLBACK_APPLIED: 'projects:run_target_fallback_applied',
+  PROJECTS_RUN_TARGET_UNAVAILABLE_SHOWN:
+    'projects:run_target_unavailable_shown',
 
   WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch'
 } as const
@@ -2080,6 +2401,7 @@ export type TelemetryEventProperties =
   | RunOnCloudTelemetryEvent['properties']
   | LocalMcpTelemetryEvent['properties']
   | CustomDeploymentTelemetryEvent['properties']
+  | Exclude<ProjectsTelemetryEvent['properties'], undefined>
   | WidgetFavoriteToggledMetadata
   | PromptEditorExposureMetadata
   | PromptEditorOpenedMetadata
@@ -2103,10 +2425,13 @@ export type TelemetryEventProperties =
   | SubscriptionSuccessMetadata
   | WorkspaceInviteFailedMetadata
   | BillingTelemetryEvent
+  | PaymentRecoveryShownMetadata
+  | PaymentRecoveryClickedMetadata
   | CheckoutJourneyTelemetryEventPayload
   | AgentPaywallShownMetadata
   | AgentPaywallCtaMetadata
   | AgentCreditTransitionNoticeMetadata
   | FetchTimeoutMetadata
   | FetchStatusRetryMetadata
+  | UnroutableJobFrameMetadata
   | WorkspaceScopeMismatchMetadata

@@ -204,7 +204,7 @@ test.describe(
       const historyHeading = panel.getByRole('heading', {
         name: enMessages.agent.history
       })
-      const historyRow = panel.getByRole('button', {
+      const historyRow = agentPanel.historyRecentRegion.getByRole('button', {
         name: THREAD_TITLE,
         exact: true
       })

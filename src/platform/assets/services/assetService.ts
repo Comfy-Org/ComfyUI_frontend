@@ -38,6 +38,7 @@ import {
   MISSING_TAG
 } from '@comfyorg/assets-core/metadata'
 import { cappedTotalParams } from '@/platform/assets/utils/cappedTotalParams'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { isCloud } from '@/platform/distribution/types'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { api } from '@/scripts/api'
@@ -447,7 +448,12 @@ function createAssetService() {
   }
 
   function isWidgetAssetPickerEnabled(): boolean {
-    return isCloud && !useDeploymentPickStore().bootDeployment
+    return (
+      isCloud &&
+      !useDeploymentPickStore().bootDeployment &&
+      !isSignedOutPreview() &&
+      useFeatureFlags().flags.assetsEnabled
+    )
   }
 
   function shouldUseWidgetAssetPicker(

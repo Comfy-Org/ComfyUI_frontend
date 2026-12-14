@@ -93,6 +93,7 @@ test.describe('Batch run refused partway', { tag: '@cloud' }, () => {
     await waitForCloudApp(page)
     const execution = new ExecutionHelper(comfyPage, await getWebSocket())
     await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
+    await comfyPage.newTabStart.dismiss()
 
     const batchCount = page.getByRole('textbox', { name: 'Batch Count' })
     await batchCount.fill('3')

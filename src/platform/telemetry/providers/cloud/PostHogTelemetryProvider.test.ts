@@ -16,6 +16,7 @@ import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import type {
   BootstrapCompleteMetadata,
   CustomDeploymentTelemetryEvent,
+  ProjectsTelemetryEvent,
   OnboardingTourStage,
   RunButtonProperties,
   RunOnCloudTelemetryEvent
@@ -683,6 +684,36 @@ describe('PostHogTelemetryProvider', () => {
       ])
     })
 
+    it('captures the new-tab start screen events', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      const context = { has_recents: false }
+      provider.trackNewTabScreenShown({ ...context, is_return: false })
+      provider.trackNewTabAction({
+        action: 'search_result',
+        section: 'templates',
+        position: 2,
+        ...context
+      })
+
+      expect(hoisted.mockCapture.mock.calls).toEqual([
+        [
+          TelemetryEvents.NEW_TAB_SCREEN_SHOWN,
+          { ...context, is_return: false }
+        ],
+        [
+          TelemetryEvents.NEW_TAB_ACTION,
+          {
+            action: 'search_result',
+            section: 'templates',
+            position: 2,
+            ...context
+          }
+        ]
+      ])
+    })
+
     it('captures the agent message with its thread, workflow and origin', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
@@ -817,6 +848,41 @@ describe('PostHogTelemetryProvider', () => {
       expect(hoisted.mockCapture).toHaveBeenCalledWith(
         TelemetryEvents.LINK_DEDUP_DROP,
         { droppedLinkId: 7, survivorLinkId: 3, target: '12:0' }
+      )
+    })
+
+    it('captures payment recovery impressions and clicks by surface', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackPaymentRecoveryShown({
+        surface: 'paused_dialog',
+        workspace_id: 'ws-paused',
+        can_manage_billing: true,
+        renewal_invoice_available: null
+      })
+      provider.trackPaymentRecoveryClicked({
+        surface: 'paused_dialog',
+        workspace_id: 'ws-paused',
+        action: 'update_payment'
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        'billing:payment_recovery_shown',
+        {
+          surface: 'paused_dialog',
+          workspace_id: 'ws-paused',
+          can_manage_billing: true,
+          renewal_invoice_available: null
+        }
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        'billing:payment_recovery_clicked',
+        {
+          surface: 'paused_dialog',
+          workspace_id: 'ws-paused',
+          action: 'update_payment'
+        }
       )
     })
 
@@ -997,6 +1063,32 @@ describe('PostHogTelemetryProvider', () => {
           workspace_id: 'ws-1',
           deployment_id: null
         }
+      )
+    })
+
+    it('captures projects telemetry events with and without properties', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+      const withProps: ProjectsTelemetryEvent = {
+        name: 'projects:switcher_opened',
+        properties: { project_count_bucket: '2-5' }
+      }
+      const withoutProps: ProjectsTelemetryEvent = {
+        name: 'projects:owner_notice_viewed'
+      }
+
+      provider.trackProjectsEvent(withProps)
+      provider.trackProjectsEvent(withoutProps)
+
+      expect(hoisted.mockCapture).toHaveBeenNthCalledWith(
+        1,
+        'projects:switcher_opened',
+        { project_count_bucket: '2-5' }
+      )
+      expect(hoisted.mockCapture).toHaveBeenNthCalledWith(
+        2,
+        'projects:owner_notice_viewed',
+        {}
       )
     })
 
@@ -1381,6 +1473,18 @@ describe('PostHogTelemetryProvider', () => {
         track: (provider: PostHogTelemetryProvider) =>
           provider.trackAgentConsentNotOffered({ reason: 'tour_active' }),
         properties: { reason: 'tour_active' }
+      },
+      {
+        event: TelemetryEvents.FIRST_RUN_SCREEN_DISMISSED,
+        track: (provider: PostHogTelemetryProvider) =>
+          provider.trackFirstRunScreenDismissed({
+            method: 'template_selected',
+            visible_duration_ms: 8400
+          }),
+        properties: {
+          method: 'template_selected',
+          visible_duration_ms: 8400
+        }
       },
       {
         event: TelemetryEvents.AGENT_PANEL_RENDER_STALLED,

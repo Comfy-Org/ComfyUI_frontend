@@ -1,5 +1,5 @@
 <template>
-  <template v-if="isCloud">
+  <template v-if="isCloud && !hidden">
     <div class="-mx-2 border-t" />
     <Button
       variant="muted-textonly"
@@ -24,7 +24,7 @@
     </Button>
   </template>
   <div
-    v-else
+    v-else-if="!isCloud && !hidden"
     class="flex items-center gap-2 px-2 pt-1 text-xs text-muted-foreground"
   >
     <Tooltip>
@@ -54,6 +54,8 @@ import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { isCloud } from '@/platform/distribution/types'
 import { useCreateWorkspaceRefusal } from '@/platform/workspace/composables/useCreateWorkspaceRefusal'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+
+const { hidden } = defineProps<{ hidden?: boolean }>()
 
 const emit = defineEmits<{
   create: []

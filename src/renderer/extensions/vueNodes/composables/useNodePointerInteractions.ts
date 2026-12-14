@@ -201,6 +201,7 @@ export function useNodePointerInteractions(
         type: 'down',
         position: { x: event.clientX, y: event.clientY },
         timeStamp: event.timeStamp,
+        button: event.button,
         policy: CanvasPointer.gesturePolicy()
       },
       event

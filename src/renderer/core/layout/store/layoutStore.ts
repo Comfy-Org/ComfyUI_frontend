@@ -342,6 +342,16 @@ class LayoutStoreImpl {
     return this.version.value
   }
 
+  readReroutePosition(
+    rootGraphId: UUID,
+    rerouteId: RerouteId
+  ): RerouteLayout['position'] | undefined {
+    const yreroute = this.yreroutes.get(
+      makeScopedLayoutKey(rootGraphId, rerouteId)
+    )
+    return yreroute && this.getRerouteField(yreroute, 'position')
+  }
+
   readNodeRect(rootGraphId: UUID, nodeId: NodeId, out: Float64Array): boolean {
     const rect = this.ynodes
       .get(makeScopedLayoutKey(rootGraphId, nodeId))
@@ -678,6 +688,10 @@ class LayoutStoreImpl {
     }, this.currentActor)
 
     for (const change of appliedChanges) this.finalizeOperation(change)
+  }
+
+  transact<T>(fn: () => T): T {
+    return this.ydoc.transact(fn, this.currentActor)
   }
 
   private stampActor(operation: LayoutOperation): LayoutOperation {

@@ -41,6 +41,7 @@ import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { handleDesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowRelay'
 import { startLocalOpenOnCloudRollout } from '@/platform/openOnCloud/localOpenOnCloudRollout'
 
+import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
 import App from './App.vue'
 import './assets/css/style.css'
 import { i18n, syncDocumentLanguage, t } from './i18n'
@@ -194,6 +195,10 @@ async function bootstrap(pinia: Pinia): Promise<void> {
   api.captureLaunchContext()
   captureSafeExtensionBoot()
 
+  const workspaceLaunchUrl =
+    isCloud && !hasHostTelemetryBridge
+      ? new URL(window.location.href)
+      : undefined
   if (isCloud) {
     stripPaymentReturnParams()
     captureSignInHandoff()
@@ -212,6 +217,8 @@ async function bootstrap(pinia: Pinia): Promise<void> {
   initFirebaseIdentity()
 
   const router = await bootstrapTracer.settle('startup/router', createAppRouter)
+  if (workspaceLaunchUrl)
+    workspaceRunEntry.captureStartup(workspaceLaunchUrl, window.history, router)
   installTranslationSafeDomOps()
   syncDocumentLanguage()
   const app = createApp(App)

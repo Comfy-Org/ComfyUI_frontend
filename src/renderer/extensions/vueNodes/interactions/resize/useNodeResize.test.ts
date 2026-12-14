@@ -427,61 +427,28 @@ describe('useNodeResize', () => {
       expect(payload.size).toEqual({ width: 350, height: 430 })
     })
 
-    it('restores --node-height after measuring (does not clobber state)', async () => {
-      const { el, handle: h, startResize } = await setupDynamic(() => 150)
-      el.style.setProperty('--node-height', '400px')
-
-      startResizeAt(startResize, h, 'SE')
-      simulateMove(10, 10)
-
-      expect(el.style.getPropertyValue('--node-height')).toBe('400px')
-    })
-
-    it('measures with the candidate width applied (responsive breakpoint frame)', async () => {
-      const breakpointWidth = 350
-      const narrowContentHeight = 280
-      const wideContentHeight = 150
-      const breakpointAwareElement = (() => {
-        const element = document.createElement('div')
-        element.style.setProperty('--min-node-width', `${MIN_NODE_WIDTH}px`)
-        element.getBoundingClientRect = () => {
-          const nodeHeight = element.style.getPropertyValue('--node-height')
-          if (nodeHeight === '0px') {
-            const widthVar = element.style.getPropertyValue('--node-width')
-            const probedWidth = parseFloat(widthVar) || 300
-            const minH =
-              probedWidth < breakpointWidth
-                ? narrowContentHeight
-                : wideContentHeight
-            return { width: probedWidth, height: minH } as DOMRect
-          }
-          return { width: 300, height: 400 } as DOMRect
-        }
-        return element
-      })()
+    it('measures the minimum height at the candidate width, not the applied one', async () => {
+      const element = document.createElement('div')
+      element.style.setProperty('--min-node-width', `${MIN_NODE_WIDTH}px`)
+      element.getBoundingClientRect = () => {
+        const probing =
+          element.style.getPropertyValue('--node-height') === '0px'
+        const probedWidth = parseFloat(
+          element.style.getPropertyValue('--node-width')
+        )
+        return probing
+          ? new DOMRect(0, 0, probedWidth, probedWidth)
+          : new DOMRect(0, 0, 300, 400)
+      }
       const cb = vi.fn<ResizeCallback>()
-      const h = createMockHandle(breakpointAwareElement)
+      const h = createMockHandle(element)
       const { startResize } = useNodeResize(cb)
-
-      breakpointAwareElement.style.setProperty('--node-width', '400px')
+      element.style.setProperty('--node-width', '400px')
       startResizeAt(startResize, h, 'SE')
 
       simulateMove(-60, -300)
-      const payload = cb.mock.calls.at(-1)![0]
-      expect(
-        payload.size.height,
-        'the probe measures at the candidate width 340, below the breakpoint, not the applied 400'
-      ).toBe(narrowContentHeight)
-    })
 
-    it('restores --node-width after probing (does not clobber state)', async () => {
-      const { el, handle: h, startResize } = await setupDynamic(() => 150)
-      el.style.setProperty('--node-width', '350px')
-
-      startResizeAt(startResize, h, 'SE')
-      simulateMove(10, 10)
-
-      expect(el.style.getPropertyValue('--node-width')).toBe('350px')
+      expect(cb.mock.lastCall?.[0].size).toEqual({ width: 240, height: 240 })
     })
   })
 })

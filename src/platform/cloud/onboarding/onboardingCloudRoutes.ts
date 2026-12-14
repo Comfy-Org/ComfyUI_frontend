@@ -1,10 +1,24 @@
-import type { RouteRecordRaw } from 'vue-router'
+import type { LocationQuery, RouteRecordRaw } from 'vue-router'
 
+import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 import { getOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
 
-export async function oauthConsentRedirect() {
+export async function oauthConsentRedirect(query: LocationQuery = {}) {
   const oauthRequestId = getOAuthRequestId()
-  if (!oauthRequestId) return { name: 'cloud-user-check' }
+  if (!oauthRequestId) {
+    const destination = getSafePreviousFullPath(query)
+    if (
+      destination &&
+      new URL(destination, location.origin).pathname === '/cloud/user-check'
+    )
+      return destination
+    return {
+      name: 'cloud-user-check',
+      ...(destination && {
+        query: { previousFullPath: encodeURIComponent(destination) }
+      })
+    }
+  }
 
   try {
     const { useSessionCookie } =
@@ -49,7 +63,7 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
             const { isLoggedIn } = useCurrentUser()
 
             if (isLoggedIn.value) {
-              return oauthConsentRedirect()
+              return oauthConsentRedirect(to.query)
             }
           }
         }
@@ -67,7 +81,7 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
             const { isLoggedIn } = useCurrentUser()
 
             if (isLoggedIn.value) {
-              return oauthConsentRedirect()
+              return oauthConsentRedirect(to.query)
             }
           }
         }
