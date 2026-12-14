@@ -11,6 +11,7 @@ import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import WidgetImageCompare from './WidgetImageCompare.vue'
@@ -40,10 +41,13 @@ function setSavedImages(
   before: string[],
   after: string[]
 ) {
-  useNodeOutputStore().nodeOutputs[String(compare.id)] = {
-    a_images: savedItems(before),
-    b_images: savedItems(after)
-  }
+  useNodeOutputStore().setOutputsByLocatorId(
+    createNodeLocatorId(null, compare.id),
+    {
+      a_images: savedItems(before),
+      b_images: savedItems(after)
+    }
+  )
 }
 
 const i18n = createI18n({

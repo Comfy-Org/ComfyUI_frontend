@@ -82,11 +82,6 @@ beforeEach(() => {
 })
 
 describe('GLSL live preview reads the shader written by the customtext widget', () => {
-  beforeEach(() => {
-    for (const key of Object.keys(useNodeOutputStore().nodeOutputs))
-      delete useNodeOutputStore().nodeOutputs[key]
-  })
-
   it('compiles the shader value written through the widget store path', async () => {
     const nodeId = 1
     const node = createDOMWidgetNode({
@@ -95,9 +90,12 @@ describe('GLSL live preview reads the shader written by the customtext widget', 
       graph: new LGraph()
     })
     seedShaderThroughWidget(node, SHADER)
-    useNodeOutputStore().nodeOutputs[String(nodeId)] = {
-      images: [{ filename: 'test.png', subfolder: '', type: 'temp' }]
-    }
+    useNodeOutputStore().setOutputsByLocatorId(
+      createNodeLocatorId(null, nodeId),
+      {
+        images: [{ filename: 'test.png', subfolder: '', type: 'temp' }]
+      }
+    )
 
     const nodeRef = shallowRef<LGraphNode | null>(null)
     useGLSLPreview(nodeRef)
