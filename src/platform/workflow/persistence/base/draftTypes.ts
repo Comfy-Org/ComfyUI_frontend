@@ -52,6 +52,7 @@ export interface DraftPayloadV2 {
   /** Last workflow content write timestamp. */
   updatedAt: number
   lineage?: DraftLineage
+  protectedFromEviction?: true
 }
 
 export interface DraftLineage {
@@ -85,6 +86,8 @@ export interface OpenPathsPointer {
   paths: string[]
   /** Index of the active workflow in paths array */
   activeIndex: number
+  /** Original draft key per remembered path when persisted across project switches */
+  draftKeys?: Record<string, string>
 }
 
 /** Default limit for explicitly bounded cache operations. */

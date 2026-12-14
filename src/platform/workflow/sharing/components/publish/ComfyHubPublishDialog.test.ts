@@ -142,7 +142,10 @@ describe('ComfyHubPublishDialog', () => {
       isModified: false
     })
     mockFetchProfile.mockResolvedValue(null)
-    mockSubmitToComfyHub.mockResolvedValue(undefined)
+    mockSubmitToComfyHub.mockResolvedValue({
+      ok: true,
+      data: { id: 'wf-1', name: 'My Workflow' }
+    })
     if (mockFormDataHolder.value) mockFormDataHolder.value.name = ''
     mockGetCachedPrefill.mockReturnValue(null)
     mockGetPublishStatus.mockResolvedValue({
@@ -310,6 +313,43 @@ describe('ComfyHubPublishDialog', () => {
         'Something went wrong while publishing your workflow. Please try again.'
     })
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('shows refusal toast without closing or caching on project_content_not_publishable and allows retry', async () => {
+    const refusalMessage =
+      'Content in a project cannot be published. Switch to the default project to publish.'
+    setActiveWorkflow({
+      path: 'workflows/project-refusal.json',
+      filename: 'project-refusal'
+    })
+    mockSubmitToComfyHub.mockResolvedValueOnce({
+      ok: false,
+      reason: 'project_content_not_publishable',
+      message: refusalMessage
+    })
+
+    renderComponent()
+    await flushPromises()
+    if (mockFormDataHolder.value) {
+      mockFormDataHolder.value.name = 'Project workflow'
+    }
+
+    await userEvent.click(screen.getByTestId('publish'))
+    await flushPromises()
+
+    expect(useToast().error).toHaveBeenCalledWith('Publish failed', {
+      description: refusalMessage
+    })
+    expect(useToast().success).not.toHaveBeenCalled()
+    expect(mockCachePublishPrefill).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByTestId('publish'))
+    await flushPromises()
+
+    expect(mockSubmitToComfyHub).toHaveBeenCalledTimes(2)
+    expect(useToast().success).toHaveBeenCalledOnce()
+    expect(onClose).toHaveBeenCalledOnce()
   })
 
   it('caches the Hub title under the unchanged workflow path', async () => {

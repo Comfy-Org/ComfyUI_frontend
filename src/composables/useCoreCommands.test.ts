@@ -1,6 +1,7 @@
 import { useDialogService } from '@/services/dialogService'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { pick } from 'es-toolkit'
@@ -20,9 +21,11 @@ import { LGraphNode, LGraphGroup } from '@/lib/litegraph/src/litegraph'
 
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import * as projectPermissions from '@/platform/workspace/projects/useProjectPermissions'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { LGraph } from '@/lib/litegraph/src/LGraph'
@@ -156,7 +159,7 @@ vi.mock<unknown>(import('@/composables/graph/useSubgraphOperations'), () => ({
 
 let mockWorkflowStore: ReturnType<typeof useWorkflowStore>
 
-vi.mock(import('@/composables/auth/useAuthActions'))
+vi.mock(import('@/platform/auth/composables/useAuthActions'))
 
 vi.mock(import('@/platform/billing/subscription/composables/useSubscription'))
 
@@ -903,6 +906,20 @@ describe('useCoreCommands', () => {
       })
     })
 
+    it('Comfy.NewBlankWorkflow opens the new tab on the start screen', async () => {
+      Object.assign(app.rootGraph, { _nodes: [] })
+      const tab = fromPartial<LoadedComfyWorkflow>({
+        path: 'workflows/Unsaved Workflow.json'
+      })
+      vi.mocked(useWorkflowService().loadBlankWorkflow).mockResolvedValueOnce(
+        tab
+      )
+
+      await findCmd('Comfy.NewBlankWorkflow').function()
+
+      expect(useNewTabStartStore().offer).toHaveBeenCalledWith(tab)
+    })
+
     it('Comfy.LoadDefaultWorkflow loads the default tab as a user activation', async () => {
       Object.assign(app.rootGraph, { _nodes: [] })
 
@@ -983,6 +1000,20 @@ describe('useCoreCommands', () => {
       expect(useMissingModelStore().refreshMissingModels).not.toHaveBeenCalled()
     })
   })
+
+  it.for([false, true])(
+    'reports the pending-clear outcome without a false success: %s',
+    async (cleared) => {
+      vi.mocked(api.clearItems).mockResolvedValue(cleared)
+      const commandStore = useCommandStore()
+      commandStore.registerCommands(useCoreCommands())
+
+      await commandStore.execute('Comfy.ClearPendingTasks')
+
+      expect(useToast().info).toHaveBeenCalledTimes(cleared ? 1 : 0)
+      expect(useToast().error).toHaveBeenCalledTimes(cleared ? 0 : 1)
+    }
+  )
 
   describe('Queue commands deployment gate', () => {
     const findCmd = (id: string) =>
@@ -1183,6 +1214,24 @@ describe('useCoreCommands', () => {
       ['Comfy.QueuePrompt', 0],
       ['Comfy.QueuePromptFront', -1]
     ] as const)(
+      '%s preserves batch count and trigger attribution through the central command registry',
+      async ([id, number]) => {
+        useQueueSettingsStore().batchCount = 3
+        const metadata = { trigger_source: 'keybinding' }
+
+        await findCmd(id).function(metadata)
+
+        expect(app.queuePrompt).toHaveBeenCalledExactlyOnceWith(number, 3, {
+          intent: metadata
+        })
+        expect(useTelemetry()?.trackWorkflowExecution).toHaveBeenCalledOnce()
+      }
+    )
+
+    it.for([
+      ['Comfy.QueuePrompt', 0],
+      ['Comfy.QueuePromptFront', -1]
+    ] as const)(
       '%s queues on Local without subscription features',
       async ([id, num]) => {
         mockBillingState.canAccessSubscriptionFeatures = false
@@ -1259,6 +1308,52 @@ describe('useCoreCommands', () => {
           useSubscriptionPaywall().showSubscriptionDialog
         ).not.toHaveBeenCalled()
         expect(useToast().warning).toHaveBeenCalled()
+      }
+    )
+
+    it.for([
+      ['Comfy.QueuePrompt', 0],
+      ['Comfy.QueuePromptFront', -1]
+    ] as const)(
+      '%s preserves the button click time through billing initialization',
+      async ([id, number]) => {
+        mockDistributionState.isCloud = true
+        mockBillingState.initialized = false
+        mockBillingState.routing = 'unknown'
+        const now = vi.spyOn(performance, 'now').mockReturnValue(25)
+        onTestFinished(() => now.mockRestore())
+        mockBillingState.onInitialize = () => {
+          now.mockReturnValue(125)
+          mockBillingState.routing = 'workspace'
+          mockBillingState.initialized = true
+          mockBillingState.canAccessSubscriptionFeatures = true
+        }
+        const metadata = { trigger_source: 'button' }
+
+        await findCmd(id).function(metadata)
+
+        expect(app.queuePrompt).toHaveBeenCalledExactlyOnceWith(number, 1, {
+          intent: metadata,
+          runImageClickedAt: 25
+        })
+      }
+    )
+
+    it.for(['Comfy.QueuePrompt', 'Comfy.QueuePromptFront'])(
+      '%s does not queue or track a button Run without project queue permission',
+      async (id) => {
+        const permissions = projectPermissions.useProjectPermissions()
+        const can = vi.fn().mockReturnValue(false)
+        vi.spyOn(projectPermissions, 'useProjectPermissions').mockReturnValue({
+          ...permissions,
+          can
+        })
+
+        await findCmd(id).function({ trigger_source: 'button' })
+
+        expect(can).toHaveBeenCalledWith('project.queue', 'write_own')
+        expect(app.queuePrompt).not.toHaveBeenCalled()
+        expect(useTelemetry()?.trackWorkflowExecution).not.toHaveBeenCalled()
       }
     )
 

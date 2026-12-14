@@ -4,6 +4,7 @@ import type { MaybeRefOrGetter } from 'vue'
 
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { allowsNodeInteraction } from '@/renderer/core/canvas/allowsNodeInteraction'
 import type { CanvasMouseEvent } from '@comfyorg/graph-model/events'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
@@ -127,26 +128,35 @@ export function useNodeMouseCallbacks(
     { capture: true }
   )
 
-  useEventListener(target, 'pointerdown', (event: PointerEvent) => {
+  function editableCanvas() {
     const canvas = canvasStore.canvas
-    const node = canvas?.graph?.getNodeById(toValue(nodeId))
     if (!canvas || canvasStore.isReadOnly || canvas.selectOnly) return
-    if (event.button !== 0 || !node?.onMouseDown) return
+    return canvas
+  }
+
+  function interactiveNode(canvas: LGraphCanvas) {
+    const node = canvas.graph?.getNodeById(toValue(nodeId)) ?? undefined
+    if (allowsNodeInteraction(canvas, node)) return node
+  }
+
+  useEventListener(target, 'pointerdown', (event: PointerEvent) => {
+    const canvas = editableCanvas()
+    if (!canvas || event.button !== 0) return
+    const node = interactiveNode(canvas)
+    if (!node?.onMouseDown) return
     holdCanvasPointerUntilRelease(canvas, event.pointerId)
     if (deliver(node, 'onMouseDown', event)) cancelNodePress(event.pointerId)
   })
 
   useEventListener(target, 'dblclick', (event: MouseEvent) => {
-    const canvas = canvasStore.canvas
-    if (!canvas || canvasStore.isReadOnly || canvas.selectOnly) return
+    const canvas = editableCanvas()
+    if (!canvas) return
     if (
       event.target instanceof Element &&
       event.target.closest(OWN_DOUBLE_CLICK_TARGETS)
     )
       return
-    const node = canvas.graph?.getNodeById(toValue(nodeId)) ?? undefined
-    if (!(canvas.allow_interaction || node?.flags.allow_interaction)) return
-    deliver(node, 'onDblClick', event)
+    deliver(interactiveNode(canvas), 'onDblClick', event)
   })
 
   useEventListener(target, 'pointerleave', (event: PointerEvent) => {

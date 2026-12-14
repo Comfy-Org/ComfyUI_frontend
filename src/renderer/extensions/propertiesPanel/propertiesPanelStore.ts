@@ -30,14 +30,15 @@ export const usePropertiesPanelStore = defineStore('propertiesPanel', () => {
     get: () =>
       isAvailable.value && settingStore.get('Comfy.RightSidePanel.IsOpen'),
     set: (value: boolean) =>
-      settingStore.set('Comfy.RightSidePanel.IsOpen', value)
+      settingStore.setInBackground('Comfy.RightSidePanel.IsOpen', value)
   })
   const activeTab = ref<PropertiesPanelTab>('parameters')
   const isEditingSubgraph = computed(() => activeTab.value === 'subgraph')
   const focusedSection = ref<PropertiesPanelSection | null>(null)
 
   watch(isAvailable, (available) => {
-    if (!available) void settingStore.set('Comfy.RightSidePanel.IsOpen', false)
+    if (!available)
+      settingStore.setInBackground('Comfy.RightSidePanel.IsOpen', false)
   })
 
   watch([isOpen, activeTab], ([open, tab]) => {
@@ -57,11 +58,6 @@ export const usePropertiesPanelStore = defineStore('propertiesPanel', () => {
     isOpen.value = false
   }
 
-  function togglePanel() {
-    if (isOpen.value) closePanel()
-    else openPanel()
-  }
-
   function focusSection(section: PropertiesPanelSection) {
     if (openPanel('parameters')) focusedSection.value = section
   }
@@ -78,7 +74,6 @@ export const usePropertiesPanelStore = defineStore('propertiesPanel', () => {
     focusedSection,
     openPanel,
     closePanel,
-    togglePanel,
     focusSection,
     clearFocusedSection
   }

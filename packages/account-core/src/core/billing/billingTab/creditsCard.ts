@@ -10,6 +10,7 @@ export interface CreditsCardBalance {
   amountMicros: number
   effectiveBalanceMicros?: number
   effectiveBalanceAuthoritative?: boolean
+  pendingChargesCents?: number
   prepaidBalanceMicros?: number
   cloudCreditBalanceMicros?: number
   cloudCreditDisplayBalanceCents?: number
@@ -31,6 +32,7 @@ export type CreditsCardState =
   | {
       kind: 'plan'
       availableCents: number
+      pendingChargesCents?: number
       planCents: number
       planPoolCredits: number | null
       topUpCents: number
@@ -78,6 +80,7 @@ export function deriveCreditsCard(facts: CreditsCardFacts): CreditsCardState {
   return {
     kind: 'plan',
     availableCents,
+    pendingChargesCents: overdrawn ? undefined : balance.pendingChargesCents,
     planCents: facts.billingStatus === 'paused' ? 0 : planCents,
     planPoolCredits: planPoolCreditsFor(facts),
     topUpCents,

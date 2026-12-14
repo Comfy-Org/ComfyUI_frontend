@@ -17,8 +17,8 @@ import {
 import { queueAuthToken } from '@/platform/auth/partnerNode/partnerNodeQueueToken'
 import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { useAuthStore } from '@/stores/authStore'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 

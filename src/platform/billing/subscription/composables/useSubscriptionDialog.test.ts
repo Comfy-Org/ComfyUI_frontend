@@ -3,7 +3,7 @@ import type { BillingOperationRecordView } from '@/platform/billing/sdk/operatio
 import { fakeBillingSdk } from '@/platform/billing/sdk/billingSdkTestUtils'
 import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, nextTick } from 'vue'
 
@@ -87,7 +87,7 @@ vi.mock<unknown>(import('@datadog/browser-rum'), () => ({
   datadogRum: { addAction: mockRumAddAction }
 }))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@/services/dialogService'))
 
@@ -369,6 +369,29 @@ describe('useSubscriptionDialog', () => {
         expect(shownDialogProps()).toMatchObject({
           title: "Your workflow didn't run",
           body,
+          linkLabel: 'Choose a plan'
+        })
+      }
+    )
+
+    it.for([true, false])(
+      'says free runs need Google sign-in for that refusal (new UX %s)',
+      async (newUx) => {
+        vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = newUx
+        const { showPricingTable } = useSubscriptionDialog()
+
+        await expect(
+          showPricingTable({
+            reason: 'subscription_required',
+            runRefused: true,
+            googleSignInRequired: true
+          })
+        ).resolves.toBe(true)
+
+        expect(openBillingUrl).not.toHaveBeenCalled()
+        expect(shownDialogProps()).toMatchObject({
+          title: 'Free runs need Google sign-in',
+          body: 'Free Cloud runs are only available to accounts signed in with Google. Sign in with Google, or choose a plan to run workflows on Cloud.',
           linkLabel: 'Choose a plan'
         })
       }

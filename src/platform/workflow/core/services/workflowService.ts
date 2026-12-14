@@ -20,7 +20,19 @@ import {
   ensureWorkflowId,
   getLegacyWorkflowId
 } from '@/platform/workflow/core/utils/workflowId'
+import { normalizeWorkflowSaveName } from '@/platform/workflow/core/utils/workflowSaveName'
+import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
+import {
+  getProjectWorkflowMeta,
+  projectWorkflowDraftKey
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { trackWorkflowDeleted } from '@/platform/workspace/projects/projectsTelemetry'
+import { useDialogStore } from '@/stores/dialogStore'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { isUnrecoveredDraftPath } from '@/platform/workspace/projects/projectSwitchState'
+import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
 import {
   ComfyWorkflow,
   useWorkflowStore
@@ -48,6 +60,7 @@ import {
 import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { blankGraph } from '@/scripts/defaultGraph'
+import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import { useDialogService } from '@/services/dialogService'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import {
@@ -83,9 +96,10 @@ import type { UUID } from '@/utils/uuid'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { ensureNonZeroUuid } from '@/utils/uuid'
 import { insertPngTextChunk } from '@comfyorg/mask-editor/pngEncodeUtil'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 
 export type WorkflowImageRender =
-  | { ok: true; image: Blob }
+  | { ok: true; image: Blob; omittedMedia?: number }
   | { ok: false; cause?: unknown }
 
 export function readWorkflowDraftLineage(path: string) {
@@ -326,6 +340,10 @@ export const useWorkflowService = () => {
     const activeState = activeWorkflow.activeState
     if (!activeState) return
 
+    const draftKey = projectWorkflowDraftKey(activeWorkflow)
+    if (isUnrecoveredDraftPath(workflowDraftStore.getScope(), draftKey)) {
+      return
+    }
     const savedState = activeWorkflow.changeTracker?.initialState
     try {
       if (
@@ -334,18 +352,21 @@ export const useWorkflowService = () => {
         savedState &&
         ChangeTracker.graphEqual(savedState, activeState)
       ) {
-        workflowDraftStore.removeDraft(activeWorkflow.path)
+        workflowDraftStore.removeDraft(draftKey)
         return
       }
 
       const saved = workflowDraftStore.saveDraft(
-        activeWorkflow.path,
+        draftKey,
         JSON.stringify(activeState),
         {
           name: activeWorkflow.key,
           isTemporary: activeWorkflow.isTemporary
         },
-        { minUpdatedAt: activeWorkflow.lastModified }
+        {
+          minUpdatedAt: activeWorkflow.lastModified,
+          evictionPolicy: createDraftEvictionPolicy(workflowStore)
+        }
       )
 
       if (!saved) {
@@ -422,6 +443,7 @@ export const useWorkflowService = () => {
     filename: string,
     promptProperty: 'workflow' | 'output'
   ): Promise<void> => {
+    if (blockForSignUp()) return
     const workflow = workflowStore.activeWorkflow
     if (workflow?.path) {
       filename = workflow.filename
@@ -466,6 +488,7 @@ export const useWorkflowService = () => {
     filename: string,
     renderImage: () => Promise<WorkflowImageRender>
   ): Promise<void> {
+    if (blockForSignUp()) return
     const workflow = workflowStore.activeWorkflow
     if (workflow?.path) {
       filename = workflow.filename
@@ -505,6 +528,16 @@ export const useWorkflowService = () => {
       return
     }
     downloadBlob(file, await insertPngTextChunk(render.image, 'workflow', json))
+    if (render.omittedMedia) {
+      reportError(new Error('Workflow image left out cross-origin media'), {
+        surface: 'graph',
+        errorType: 'workflow_image_omitted_media',
+        level: 'warning',
+        sentryMode: 'never',
+        tags: { omitted_media: render.omittedMedia }
+      })
+      toast.warning(t('toastMessages.workflowImageMissingMedia'))
+    }
   }
   /**
    * Save a workflow as a new file
@@ -515,8 +548,21 @@ export const useWorkflowService = () => {
     workflow: ComfyWorkflow,
     options: { filename?: string; isApp?: boolean } = {}
   ): Promise<boolean> => {
-    const newFilename = options.filename ?? (await workflow.promptSave())
-    if (!newFilename) return false
+    const enteredFilename = options.filename ?? (await workflow.promptSave())
+    if (!enteredFilename) return false
+    const newFilename = normalizeWorkflowSaveName(enteredFilename)
+    if (!newFilename) {
+      toast.error(t('g.error'), {
+        description: t('workflowService.invalidWorkflowName')
+      })
+      return false
+    }
+    if (newFilename !== enteredFilename.trim()) {
+      toast.info(
+        t('workflowService.workflowNameAdjusted', { name: newFilename }),
+        { duration: 5000 }
+      )
+    }
     if (!(await loadForSave(workflow))) return false
 
     const isApp = options.isApp ?? workflow.initialMode === 'app'
@@ -527,7 +573,10 @@ export const useWorkflowService = () => {
     const occupiedByOther =
       existingWorkflow !== null && toRaw(existingWorkflow) !== toRaw(workflow)
 
-    if (existingWorkflow?.isTemporary && occupiedByOther) {
+    if (
+      (existingWorkflow?.isTemporary && occupiedByOther) ||
+      !workflowStore.isPathClaimable(workflow, newPath)
+    ) {
       toast.error(t('g.error'), {
         description: t('workflowService.pathInUse', { path: newPath })
       })
@@ -594,7 +643,10 @@ export const useWorkflowService = () => {
     const isApp = workflow.initialMode === 'app'
     const expectedPath =
       workflow.directory + '/' + appendWorkflowJsonExt(workflow.filename, isApp)
-    if (workflow.path !== expectedPath) {
+    if (
+      workflow.path !== expectedPath &&
+      workflowStore.isPathClaimable(workflow, expectedPath)
+    ) {
       const existing = workflowStore.getWorkflowByPath(expectedPath)
       if (existing && !existing.isTemporary) {
         if ((await confirmOverwrite(expectedPath)) !== true) {
@@ -750,6 +802,8 @@ export const useWorkflowService = () => {
         useExecutionErrorStore().setActiveGraph(graph.id, loaded.path)
         useAppModeStore().loadSelections(loaded.activeState.extra?.linearData)
         loaded.changeTracker.restore()
+        if (loaded.changeTracker.leftEmpty)
+          app.frameNodesArrivingInEmptyWorkflow(graph)
         useNodeOutputStore().restorePreviewsForWorkflow(loaded.path)
         await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
         requestAnimationFrame(() => {
@@ -891,7 +945,8 @@ export const useWorkflowService = () => {
           (await switchToWorkflowGraph(
             workflow,
             workflow.graph,
-            navigationIntentId
+            navigationIntentId,
+            options.isCurrent
           ))
         ) {
           completeActivation(workflow, options.initiator, true, options.opening)
@@ -1005,6 +1060,7 @@ export const useWorkflowService = () => {
     options: {
       warnIfUnsaved: boolean
       hint?: string
+      keepDraft?: boolean
       onReplacementOpened?: (workflow: ComfyWorkflow) => void
     } = {
       warnIfUnsaved: true
@@ -1028,15 +1084,19 @@ export const useWorkflowService = () => {
       }
     }
 
-    const loadDefaultAsReplacement = async (): Promise<boolean> => {
-      if ((await loadDefaultWorkflow()) === false) return false
+    const loadBlankAsReplacement = async (): Promise<boolean> => {
+      if ((await loadBlankWorkflow()) === false) return false
       const opened = workflowStore.activeWorkflow
-      if (opened) options.onReplacementOpened?.(opened)
+      if (opened) {
+        useNewTabStartStore().offer(opened)
+        options.onReplacementOpened?.(opened)
+      }
       return true
     }
 
     // Captured once: a mid-close rename mutates workflow.path in place.
     const closingPath = workflow.path
+    const closingDraftKey = projectWorkflowDraftKey(workflow)
     const closing = closingKey(workflow)
     closingWorkflowCounts.set(
       closing,
@@ -1085,12 +1145,12 @@ export const useWorkflowService = () => {
             options.onReplacementOpened?.(replacementWorkflow)
           } else if (
             !isUnreadableWorkflow(replacementWorkflow) ||
-            !(await loadDefaultAsReplacement())
+            !(await loadBlankAsReplacement())
           ) {
             return false
           }
         } else {
-          if (!(await loadDefaultAsReplacement())) return false
+          if (!(await loadBlankAsReplacement())) return false
         }
       } else if (
         // Read live, post-drain: the awaits above can change the answer.
@@ -1099,12 +1159,18 @@ export const useWorkflowService = () => {
           closingWorkflowCounts.has(closingKey(open))
         )
       ) {
-        if (!(await loadDefaultAsReplacement())) return false
+        if (!(await loadBlankAsReplacement())) return false
       }
 
-      await workflowStore.closeWorkflow(workflow)
-      // Only after the close is real: a still-open tab keeps its draft.
-      workflowDraftStore.removeDraft(closingPath)
+      await (options.keepDraft
+        ? workflowStore.closeWorkflow(workflow, { keepDraft: true })
+        : workflowStore.closeWorkflow(workflow))
+      if (
+        !options.keepDraft &&
+        !isUnrecoveredDraftPath(workflowDraftStore.getScope(), closingDraftKey)
+      ) {
+        workflowDraftStore.removeDraft(closingDraftKey)
+      }
       useNodeOutputStore().discardPreviewsForWorkflow(closingPath)
       return true
     } finally {
@@ -1155,14 +1221,67 @@ export const useWorkflowService = () => {
     return true
   }
 
-  /**
-   * Delete a workflow
-   * @param workflow The workflow to delete
-   * @param options.stillTarget Checked after each wait; `false` aborts
-   * @returns `true` if the workflow was deleted; `false` if the user
-   * cancelled, the target changed or the close was aborted by a failed
-   * replacement load
-   */
+  const isProjectWorkflowDelete = (workflow: ComfyWorkflow): boolean =>
+    useProjectsStore().available &&
+    currentProjectId() !== undefined &&
+    Boolean(getProjectWorkflowMeta(workflow.instanceId))
+
+  const confirmProjectWorkflowDelete = (
+    workflowName: string,
+    showRestoreNotice: boolean
+  ): Promise<boolean> => {
+    const dialogStore = useDialogStore()
+    return new Promise((resolve) => {
+      let settled = false
+      const finish = (confirmed: boolean) => {
+        if (settled) return
+        settled = true
+        resolve(confirmed)
+      }
+
+      const dialog = showConfirmDialog({
+        headerProps: {
+          title: t('sideToolbar.workflowTab.confirmDeleteTitle')
+        },
+        props: {
+          promptText: t('sideToolbar.workflowTab.confirmDelete'),
+          itemList: [workflowName],
+          ...(showRestoreNotice
+            ? { secondaryText: t('projects.deleteWorkflow.restoreNotice') }
+            : {})
+        },
+        footerProps: {
+          cancelText: t('g.cancel'),
+          confirmText: t('projects.deleteWorkflow.confirm'),
+          confirmVariant: 'destructive',
+          onCancel: () => {
+            finish(false)
+            dialogStore.closeDialog(dialog)
+          },
+          onConfirm: () => {
+            finish(true)
+            dialogStore.closeDialog(dialog)
+          }
+        },
+        onRemoved: () => finish(false)
+      })
+    })
+  }
+
+  const confirmWorkflowDelete = (
+    workflow: ComfyWorkflow,
+    projectDelete: boolean,
+    restorable: boolean
+  ): Promise<boolean | null> =>
+    projectDelete
+      ? confirmProjectWorkflowDelete(workflow.filename, restorable)
+      : dialogService.confirm({
+          title: t('sideToolbar.workflowTab.confirmDeleteTitle'),
+          type: 'delete',
+          message: t('sideToolbar.workflowTab.confirmDelete'),
+          itemList: [workflow.path]
+        })
+
   const deleteWorkflow = async (
     workflow: ComfyWorkflow,
     silent = false,
@@ -1171,14 +1290,17 @@ export const useWorkflowService = () => {
     const stillTarget = options.stillTarget ?? (() => true)
     const bypassConfirm = !settingStore.get('Comfy.Workflow.ConfirmDelete')
     let confirmed: boolean | null = bypassConfirm || silent
+    const projectDelete = isProjectWorkflowDelete(workflow)
+    const restorable = projectDelete
+      ? getProjectWorkflowMeta(workflow.instanceId)?.delete_restorable === true
+      : false
 
     if (!confirmed) {
-      confirmed = await dialogService.confirm({
-        title: t('sideToolbar.workflowTab.confirmDeleteTitle'),
-        type: 'delete',
-        message: t('sideToolbar.workflowTab.confirmDelete'),
-        itemList: [workflow.path]
-      })
+      confirmed = await confirmWorkflowDelete(
+        workflow,
+        projectDelete,
+        restorable
+      )
       if (!confirmed || !stillTarget()) return false
     }
 
@@ -1191,6 +1313,7 @@ export const useWorkflowService = () => {
     }
     if (!stillTarget()) return false
     const unbookmarked = await workflowStore.deleteWorkflow(workflow)
+    if (projectDelete && !silent) trackWorkflowDeleted(restorable)
     if (!unbookmarked) {
       toast.warning(t('sideToolbar.workflowTab.deletedButBookmarksNotUpdated'))
     } else if (!silent) {
@@ -1267,9 +1390,16 @@ export const useWorkflowService = () => {
     value: string | ComfyWorkflow | null,
     workflowData: ComfyWorkflowJSON,
     graph: LGraph,
-    shareId?: string
+    shareId?: string,
+    newWorkflow = false
   ) => {
-    await activateLoadedWorkflow(value, workflowData, graph, shareId)
+    await activateLoadedWorkflow(
+      value,
+      workflowData,
+      graph,
+      shareId,
+      newWorkflow
+    )
     useNodeOutputStore().restorePreviewsForWorkflow(
       useWorkspaceStore().workflow.activeWorkflow?.path
     )
@@ -1279,7 +1409,8 @@ export const useWorkflowService = () => {
     value: string | ComfyWorkflow | null,
     workflowData: ComfyWorkflowJSON,
     graph: LGraph,
-    shareId?: string
+    shareId?: string,
+    newWorkflow = false
   ) => {
     const workflowStore = useWorkspaceStore().workflow
     const { isAppMode } = useAppMode()
@@ -1319,7 +1450,7 @@ export const useWorkflowService = () => {
     }
 
     if (value === null || typeof value === 'string') {
-      if (value) {
+      if (value && !newWorkflow) {
         const fullPath = ComfyWorkflow.basePath + appendJsonExt(value)
         const existingWorkflow = workflowStore.getWorkflowByPath(fullPath)
 
@@ -1449,7 +1580,12 @@ export const useWorkflowService = () => {
     {
       initiator,
       ...options
-    }: { warnIfUnsaved: boolean; hint?: string; initiator?: 'user' }
+    }: {
+      warnIfUnsaved: boolean
+      hint?: string
+      initiator?: 'user'
+      keepDraft?: boolean
+    }
   ): Promise<void> => {
     const opened: { replacement?: ComfyWorkflow } = {}
     const onReplacementOpened = (replacement: ComfyWorkflow) => {
@@ -1497,13 +1633,25 @@ export const useWorkflowService = () => {
     workflow: ComfyWorkflow,
     options: { initiator?: 'user' } = {}
   ) => {
+    const suffix = workflow.isPersisted ? ' (Copy)' : ''
+    const filename = workflow.filename.replace(/\s*\(\d+\)$/, '') + suffix
+    const dirPrefix = workflow.key.includes('/')
+      ? workflow.key.slice(0, workflow.key.lastIndexOf('/') + 1)
+      : ''
+    const forked = !workflow.isModified
+      ? await workflowStore.forkProjectWorkflow(
+          workflow,
+          `${dirPrefix}${filename}`
+        )
+      : null
+    if (forked) {
+      await openWorkflow(forked, options)
+      return
+    }
     if (!workflow.isLoaded) await workflow.load()
     const state = JSON.parse(JSON.stringify(workflow.activeState))
     // Ensure duplicates are always treated as distinct workflows.
     if (state) state.id = generateUUID()
-    const suffix = workflow.isPersisted ? ' (Copy)' : ''
-    // Remove the suffix `(2)` or similar
-    const filename = workflow.filename.replace(/\s*\(\d+\)$/, '') + suffix
     const duplicate = workflowStore.createNewTemporary(
       appendJsonExt(filename),
       state

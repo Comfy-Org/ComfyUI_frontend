@@ -56,8 +56,6 @@ jobs:
       version: ${{ needs.resolve.outputs.version }}
       dist_tag: ${{ needs.resolve.outputs.dist_tag }}
       ref: ${{ github.event.pull_request.merge_commit_sha }}
-    secrets:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   comment_design_system_publish:
     name: Comment Design System Publish Summary

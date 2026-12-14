@@ -37,5 +37,15 @@ describe('snapshotNodeMedia', () => {
 
     expect(fetch).toHaveBeenCalledWith(SRC)
     expect(result.ok && result.media[0].image).toBe(bitmap)
+    expect(result.ok && result.omitted).toBe(0)
+  })
+
+  it('counts a tainted image it could not refetch as omitted', async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 403 }))
+
+    const result = await snapshotTaintedImage()
+
+    expect(result.ok && result.media).toEqual([])
+    expect(result.ok && result.omitted).toBe(1)
   })
 })

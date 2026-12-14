@@ -52,8 +52,8 @@ COMMENT_MARKER="<!-- STORYBOOK_BUILD_STATUS -->"
 
 # Install wrangler if not available (output to stderr for debugging)
 if ! command -v wrangler > /dev/null 2>&1; then
-    echo "Installing wrangler v4..." >&2
-    npm install -g wrangler@^4.0.0 >&2 || {
+    echo "Installing wrangler 4.147.0..." >&2
+    npm install -g wrangler@4.147.0 >&2 || {
         echo "Failed to install wrangler" >&2
         echo "failed"
         return
@@ -67,7 +67,14 @@ deploy_storybook() {
     
     [ ! -d "$dir" ] && echo "failed" && return
     
-    project="comfy-storybook"
+    project="${STORYBOOK_PAGES_PROJECT:-comfy-storybook}"
+    case "$project" in
+        ''|*[!a-z0-9-]*)
+            echo "Error: invalid Pages project name" >&2
+            echo "failed"
+            return
+            ;;
+    esac
     
     echo "Deploying Storybook to project $project on branch $branch..." >&2
     
@@ -149,20 +156,21 @@ elif [ "$STATUS" = "completed" ]; then
     cloudflare_branch=$(echo "$BRANCH_NAME" | tr '[:upper:]' '[:lower:]' | \
         sed 's/[^a-z0-9-]/-/g' | sed 's/--*/-/g' | sed 's/^-\|-$//g')
     
-    echo "Looking for Storybook build in: $(pwd)/storybook-static"
+    STORYBOOK_DIR="${STORYBOOK_DIR:-storybook-static}"
+    echo "Looking for Storybook build in: $STORYBOOK_DIR"
     
     # Deploy Storybook if build exists
     deployment_url="Not deployed"
-    if [ -d "storybook-static" ]; then
+    if [ -d "$STORYBOOK_DIR" ]; then
         echo "Found Storybook build, deploying..."
-        url=$(deploy_storybook "storybook-static" "$cloudflare_branch")
+        url=$(deploy_storybook "$STORYBOOK_DIR" "$cloudflare_branch")
         if [ "$url" != "failed" ] && [ -n "$url" ]; then
             deployment_url="[View Storybook]($url)"
         else
             deployment_url="Deployment failed"
         fi
     else
-        echo "Storybook build not found at storybook-static"
+        echo "Storybook build not found at $STORYBOOK_DIR"
     fi
     
     # Get workflow conclusion from environment or default to success

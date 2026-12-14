@@ -35,7 +35,10 @@
         v-if="state.status === 'chosen' || state.status === 'failed'"
         class="flex flex-col gap-2"
       >
-        <span>{{ $t('assetBrowser.modelTypeSelectorLabel') }}</span>
+        <div class="flex flex-col gap-1">
+          <span>{{ $t('assetBrowser.modelTypeSelectorLabel') }}</span>
+          <ModelAvailabilityHint :visible="!goesToDeployment" />
+        </div>
         <AppSingleSelect
           v-model="modelType"
           :label="typeSelectorLabel"
@@ -155,6 +158,7 @@ import { useI18n } from 'vue-i18n'
 
 import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
 import Button from '@comfyorg/design-system/button/Button'
+import ModelAvailabilityHint from '@/platform/assets/components/ModelAvailabilityHint.vue'
 import UploadModelDestination from '@/platform/assets/components/UploadModelDestination.vue'
 import { useModelTypes } from '@/platform/assets/composables/useModelTypes'
 import type {
@@ -166,11 +170,13 @@ import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
 const {
   state,
   folders,
-  canChooseDestination = false
+  canChooseDestination = false,
+  goesToDeployment = false
 } = defineProps<{
   state: Exclude<ModelFileUpload, { status: 'idle' }>
   folders: readonly string[]
   canChooseDestination?: boolean
+  goesToDeployment?: boolean
 }>()
 
 const modelType = defineModel<string>({ required: true })

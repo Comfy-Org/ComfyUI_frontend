@@ -15,6 +15,11 @@ const i18n = createI18n({
       subscription: {
         monthlyUsageProgress: '{used} of {total} monthly credits used'
       },
+      workspaceSwitcher: {
+        roleOwner: 'Owner',
+        roleMember: 'Member',
+        roleWorkspaceAdmin: 'Workspace admin'
+      },
       workspacePanel: {
         members: { columns: { creditsUsed: 'Monthly credits' } }
       }
@@ -37,7 +42,7 @@ function member(overrides: Partial<WorkspaceMember>): WorkspaceMember {
 function renderRow(
   props: Pick<
     ComponentProps<typeof MemberListItem>,
-    'member' | 'showCreditsColumn'
+    'member' | 'showCreditsColumn' | 'showRoleColumn'
   >
 ) {
   return render(MemberListItem, {
@@ -112,5 +117,27 @@ describe('MemberListItem credits column', () => {
       showCreditsColumn: false
     })
     expect(screen.queryByText('546 / 3,000')).not.toBeInTheDocument()
+  })
+})
+
+describe('MemberListItem role label', () => {
+  function renderRole(overrides: Partial<WorkspaceMember>) {
+    renderRow({ member: member(overrides), showRoleColumn: true })
+  }
+
+  it('shows Workspace admin when the server marks the member an admin', () => {
+    renderRole({ workspaceAdmin: true })
+    expect(screen.getByText('Workspace admin')).toBeInTheDocument()
+  })
+
+  it('shows Member when the server sends no admin fact', () => {
+    renderRole({ workspaceAdmin: undefined })
+    expect(screen.getByText('Member')).toBeInTheDocument()
+    expect(screen.queryByText('Workspace admin')).not.toBeInTheDocument()
+  })
+
+  it('shows Owner for an owner even when flagged', () => {
+    renderRole({ role: 'owner', workspaceAdmin: true })
+    expect(screen.getByText('Owner')).toBeInTheDocument()
   })
 })

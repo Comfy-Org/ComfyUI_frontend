@@ -73,6 +73,7 @@ class TabChatTransitions {
   }[] = []
   readonly unexpectedMutations: string[] = []
   private agentSocket: WebSocketRoute | undefined
+  private graphLoadHeld = false
   private held:
     | {
         threadId: string
@@ -324,13 +325,18 @@ class TabChatTransitions {
     }
   }
 
-  sendDelta(index: number, delta: string): void {
+  private activeTurn(index: number) {
     const threadId = THREADS[index]
     const assistant = this.transcripts[threadId].findLast(
       (message) => message.role === 'assistant'
     )
     if (!assistant || !this.agentSocket)
       throw new Error('No accepted turn and connected fixture agent socket')
+    return { threadId, assistant, socket: this.agentSocket }
+  }
+
+  sendDelta(index: number, delta: string): void {
+    const { threadId, assistant, socket } = this.activeTurn(index)
     const currentText =
       typeof assistant.content?.text === 'string' ? assistant.content.text : ''
     assistant.content = { ...assistant.content, text: `${currentText}${delta}` }
@@ -338,7 +344,108 @@ class TabChatTransitions {
       type: 'agent_message_delta',
       data: { message_id: assistant.id, thread_id: threadId, delta }
     }
-    this.agentSocket.send(JSON.stringify(event))
+    socket.send(JSON.stringify(event))
+  }
+
+  sendThinking(index: number, delta: string): void {
+    const { threadId, assistant, socket } = this.activeTurn(index)
+    const event: AgentWsEvent = {
+      type: 'agent_thinking',
+      data: { message_id: assistant.id, thread_id: threadId, delta }
+    }
+    socket.send(JSON.stringify(event))
+  }
+
+  sendToolCall(
+    index: number,
+    toolCallId: string,
+    toolName: string,
+    status: 'running' | 'success' | 'error'
+  ): void {
+    const { threadId, assistant, socket } = this.activeTurn(index)
+    const event: AgentWsEvent = {
+      type: 'agent_tool_call',
+      data: {
+        tool_call_id: toolCallId,
+        tool_name: toolName,
+        status,
+        ...(status === 'success' && { duration_ms: 1200 }),
+        message_id: assistant.id,
+        thread_id: threadId
+      }
+    }
+    socket.send(JSON.stringify(event))
+  }
+
+  sendTurnStatus(
+    index: number,
+    status: {
+      phase?: 'wait' | 'pause' | 'fail'
+      reason: string
+      position?: number
+      wait_seconds?: number
+      limit?: number
+    }
+  ): void {
+    const { threadId, assistant, socket } = this.activeTurn(index)
+    const event: AgentWsEvent = {
+      type: 'agent_turn_status',
+      data: {
+        phase: status.phase ?? 'wait',
+        reason: status.reason,
+        position: status.position ?? 1,
+        wait_seconds: status.wait_seconds ?? 15,
+        ...(status.limit !== undefined && { limit: status.limit }),
+        message_id: assistant.id,
+        thread_id: threadId
+      }
+    }
+    socket.send(JSON.stringify(event))
+  }
+
+  sendAsk(
+    index: number,
+    askId = 'ask-1',
+    prompt = 'Which styles should I try?'
+  ): void {
+    const { threadId, assistant, socket } = this.activeTurn(index)
+    const event: AgentWsEvent = {
+      type: 'agent_ask',
+      data: {
+        thread_id: threadId,
+        message_id: assistant.id,
+        ask_id: askId,
+        kind: 'ask_user',
+        prompt,
+        options: [
+          { id: 'oil', label: 'Oil painting', description: 'Thick strokes' },
+          { id: 'ink', label: 'Ink sketch' }
+        ],
+        min_selections: 1,
+        max_selections: 1,
+        allow_other: false
+      }
+    }
+    socket.send(JSON.stringify(event))
+  }
+
+  resolveAsk(
+    index: number,
+    askId = 'ask-1',
+    selected: string[] = ['oil']
+  ): void {
+    const { threadId, assistant, socket } = this.activeTurn(index)
+    const event: AgentWsEvent = {
+      type: 'agent_ask_resolved',
+      data: {
+        thread_id: threadId,
+        message_id: assistant.id,
+        ask_id: askId,
+        status: 'answered',
+        selected
+      }
+    }
+    socket.send(JSON.stringify(event))
   }
 
   setAssistantReply(index: number, text: string): void {
@@ -350,22 +457,63 @@ class TabChatTransitions {
     assistant.content = { ...assistant.content, text }
   }
 
+  async holdNextGraphLoad() {
+    await this.page.evaluate(() => {
+      let release!: () => void
+      const held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const gate: NonNullable<typeof window.__heldGraphLoad> = {
+        reached: false,
+        release,
+        abortedLoads: []
+      }
+      window.__heldGraphLoad = gate
+      let holdNext = true
+      window.app!.registerExtension({
+        name: 'e2e.holdSwitchInsideBeforeLoadGraph',
+        beforeLoadGraph: async () => {
+          if (!holdNext) return
+          holdNext = false
+          gate.reached = true
+          await held
+        },
+        onGraphLoadError: (error) => {
+          gate.abortedLoads.push((error as Error).name)
+        }
+      })
+    })
+    this.graphLoadHeld = true
+    return {
+      reached: async () => {
+        await this.page.waitForFunction(
+          () => window.__heldGraphLoad?.reached === true
+        )
+      },
+      release: () => this.releaseGraphLoad(),
+      abortedLoads: () =>
+        this.page.evaluate(() => window.__heldGraphLoad!.abortedLoads)
+    }
+  }
+
+  private async releaseGraphLoad(): Promise<void> {
+    if (!this.graphLoadHeld) return
+    this.graphLoadHeld = false
+    await this.page.evaluate(() => window.__heldGraphLoad?.release())
+  }
+
   complete(index: number): void {
-    const threadId = THREADS[index]
-    const assistant = this.transcripts[threadId].findLast(
-      (message) => message.role === 'assistant'
-    )
-    if (!assistant || !this.agentSocket)
-      throw new Error('No accepted turn and connected fixture agent socket')
+    const { threadId, assistant, socket } = this.activeTurn(index)
     assistant.status = 'complete'
     const event: AgentWsEvent = {
       type: 'agent_message_done',
       data: { message_id: assistant.id, thread_id: threadId }
     }
-    this.agentSocket.send(JSON.stringify(event))
+    socket.send(JSON.stringify(event))
   }
 
   async dispose(): Promise<void> {
+    await this.releaseGraphLoad()
     const held = this.held
     held?.release.resolve()
     if (held?.started) await held.settled.promise

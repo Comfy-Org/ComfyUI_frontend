@@ -106,7 +106,10 @@ describe('LGraph Serialisation', () => {
         surface: 'graph',
         errorType: 'graph_serialization_state_mismatch',
         sentryMode: 'once_per_page',
-        tags: { outcome: 'degraded' },
+        tags: {
+          outcome: 'degraded',
+          mismatch_kind: 'live_without_stored_state'
+        },
         context: {
           graphId: graph.id,
           rootGraphId: graph.rootGraph.id,
@@ -120,6 +123,106 @@ describe('LGraph Serialisation', () => {
         }
       }
     )
+  })
+
+  test('reports each distinct mismatch once while the graph keeps serialising', ({
+    expect
+  }) => {
+    const graph = new LGraph()
+    graph.add(new LGraphNode('Registered'))
+    const detach = (id: number) => {
+      const node = new LGraphNode(`Detached ${id}`)
+      node.id = toNodeId(id)
+      graph._nodes.push(node)
+    }
+    detach(99)
+
+    graph.serialize()
+    graph.serialize()
+    graph.serialize()
+    expect(mockReportError).toHaveBeenCalledOnce()
+
+    graph._nodes.pop()
+    detach(100)
+    graph.serialize()
+    const serialized = graph.serialize()
+
+    expect(serialized.nodes.map(({ title }) => title)).toEqual([
+      'Registered',
+      'Detached 100'
+    ])
+    expect(mockReportError).toHaveBeenCalledTimes(2)
+    expect(mockReportError).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        tags: {
+          outcome: 'degraded',
+          mismatch_kind: 'live_without_stored_state'
+        },
+        context: expect.objectContaining({ nodeId: toNodeId(100) })
+      })
+    )
+  })
+
+  test.for([
+    {
+      scope: 'owning graph',
+      createPair: () => {
+        const rootGraph = new LGraph()
+        return [
+          createTestSubgraph({ rootGraph }),
+          createTestSubgraph({ rootGraph })
+        ] as const
+      }
+    },
+    {
+      scope: 'root graph',
+      createPair: () => {
+        const first = createTestSubgraph({ rootGraph: new LGraph() })
+        return [
+          first,
+          createTestSubgraph({ rootGraph: new LGraph(), id: first.id })
+        ] as const
+      }
+    }
+  ])(
+    'reports the same node mismatch independently across $scope',
+    ({ createPair }, { expect }) => {
+      const [first, second] = createPair()
+      const firstDetached = new LGraphNode('Detached')
+      firstDetached.id = toNodeId(99)
+      first._nodes.push(firstDetached)
+      first.asSerialisable()
+
+      const secondDetached = new LGraphNode('Detached')
+      secondDetached.id = toNodeId(99)
+      second._nodes.push(secondDetached)
+      second.asSerialisable()
+
+      expect(mockReportError).toHaveBeenCalledTimes(2)
+    }
+  )
+
+  test('reports a different mismatch kind for the same graph and node', ({
+    expect
+  }) => {
+    const graph = createTestSubgraph({ rootGraph: new LGraph() })
+    const node = new LGraphNode('Node')
+    node.id = toNodeId(99)
+    graph._nodes.push(node)
+    graph.asSerialisable()
+
+    graph._nodes.pop()
+    graph.add(node)
+    expect(node.id).toBe(toNodeId(99))
+    graph._nodes.pop()
+    graph.asSerialisable()
+
+    expect(
+      mockReportError.mock.calls.map(
+        ([, payload]) => payload.tags.mismatch_kind
+      )
+    ).toEqual(['live_without_stored_state', 'stored_without_live_adapter'])
   })
 
   test('reports absent graph provenance for a detached live node', ({
@@ -146,7 +249,10 @@ describe('LGraph Serialisation', () => {
         surface: 'graph',
         errorType: 'graph_serialization_state_mismatch',
         sentryMode: 'once_per_page',
-        tags: { outcome: 'degraded' },
+        tags: {
+          outcome: 'degraded',
+          mismatch_kind: 'live_without_stored_state'
+        },
         context: {
           graphId: graph.id,
           rootGraphId: graph.rootGraph.id,
@@ -191,7 +297,10 @@ describe('LGraph Serialisation', () => {
         surface: 'graph',
         errorType: 'graph_serialization_state_mismatch',
         sentryMode: 'once_per_page',
-        tags: { outcome: 'degraded' },
+        tags: {
+          outcome: 'degraded',
+          mismatch_kind: 'stored_and_live_diverged'
+        },
         context: {
           graphId: graph.id,
           rootGraphId: graph.rootGraph.id,
@@ -250,7 +359,10 @@ describe('LGraph Serialisation', () => {
         surface: 'graph',
         errorType: 'graph_serialization_state_mismatch',
         sentryMode: 'once_per_page',
-        tags: { outcome: 'degraded' },
+        tags: {
+          outcome: 'degraded',
+          mismatch_kind: 'live_without_stored_state'
+        },
         context: {
           graphId: subgraph.id,
           rootGraphId: rootGraph.id,

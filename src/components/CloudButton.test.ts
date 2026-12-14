@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import * as localOpenOnCloudRollout from '@/platform/openOnCloud/localOpenOnCloudRollout'
 import { openWorkflowOnCloud } from '@/platform/openOnCloud/openWorkflowOnCloud'
@@ -51,7 +51,7 @@ vi.mock(
 
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
@@ -64,6 +64,13 @@ await import('@/platform/openOnCloud/components/RunOnCloudDialog.vue')
 const checkLabel = 'Check compatibility'
 const openLabel = 'Open on Comfy Cloud'
 const dialogName = 'Run your workflows on Comfy Cloud'
+
+function checkFailedEvents() {
+  return vi
+    .mocked(useTelemetry()!.trackRunOnCloudEvent)
+    .mock.calls.map(([event]) => event)
+    .filter(({ name }) => name === 'app:run_on_cloud_check_failed')
+}
 
 function renderCloudButton() {
   return render(
@@ -922,12 +929,9 @@ describe('Cloud button compatibility checks', () => {
     await waitFor(() =>
       expect(useToast().toasts.map((toast) => toast.title)).toContain(message)
     )
-    expect(
-      useTelemetry()?.trackRunOnCloudEvent
-    ).toHaveBeenCalledExactlyOnceWith({
-      name: 'app:run_on_cloud_check_failed',
-      properties
-    })
+    expect(checkFailedEvents()).toEqual([
+      { name: 'app:run_on_cloud_check_failed', properties }
+    ])
     expect(useDialogStore().isDialogOpen('global-run-on-comfy-cloud')).toBe(
       false
     )
@@ -946,12 +950,12 @@ describe('Cloud button compatibility checks', () => {
       expect(screen.queryByTestId('cloud-button')).not.toBeInTheDocument()
     )
     expect(useToast().toasts).toEqual([])
-    expect(
-      useTelemetry()?.trackRunOnCloudEvent
-    ).toHaveBeenCalledExactlyOnceWith({
-      name: 'app:run_on_cloud_check_failed',
-      properties: { reason: 'switched_off' }
-    })
+    expect(checkFailedEvents()).toEqual([
+      {
+        name: 'app:run_on_cloud_check_failed',
+        properties: { reason: 'switched_off' }
+      }
+    ])
   })
 
   it('shows the button again once the workspace changes after a switch-off', async () => {
@@ -987,7 +991,7 @@ describe('Cloud button compatibility checks', () => {
     expect(await screen.findByTestId('cloud-button')).toBeInTheDocument()
   })
 
-  it('says nodes are missing and offers a Build when Cloud lacks a node pack', async () => {
+  it('names the missing nodes and offers a Build when Cloud lacks a node pack', async () => {
     vi.mocked(checkCloudCompatibility).mockResolvedValue({
       kind: 'missing',
       gaps: { nodePacks: ['ImpactWildcard'], models: [] }
@@ -998,10 +1002,12 @@ describe('Cloud button compatibility checks', () => {
     await requestCloudCheck(user)
 
     expect(
-      await screen.findByText(
-        /^Comfy Cloud doesn’t have some of the nodes this workflow uses\./
-      )
+      await screen.findByRole('heading', {
+        name: 'Deploy a Build to run this on Comfy Cloud'
+      })
     ).toBeVisible()
+    expect(screen.getByText('1 missing node')).toBeVisible()
+    expect(screen.getByText('ImpactWildcard')).toBeVisible()
     expect(
       screen.getByRole('link', { name: 'Deploy on Platform' })
     ).toBeVisible()

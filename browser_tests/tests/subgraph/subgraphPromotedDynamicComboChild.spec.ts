@@ -108,7 +108,7 @@ test.describe(
       await test.step('disconnect the promoted input', async () => {
         await comfyPage.vueNodes.enterSubgraph(hostId)
         await comfyPage.subgraph.rightClickInputSlot(COMBO)
-        await comfyPage.contextMenu.clickLitegraphMenuItem('Disconnect Links')
+        await comfyPage.contextMenu.clickMenuItemExact('Disconnect Links')
 
         await expect
           .poll(() => getInputNames(comfyPage, INTERIOR_ID, COMBO))

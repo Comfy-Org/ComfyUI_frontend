@@ -447,4 +447,51 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
       screen.getAllByText('subscription.preview.quoteUnavailable')
     ).toHaveLength(2)
   })
+
+  describe('project change notice', () => {
+    function renderWith(
+      project_change?: PreviewSubscribeResponse['project_change']
+    ) {
+      render(SubscriptionTransitionPreviewWorkspace, {
+        props: {
+          previewData: preview({
+            transition_type: 'downgrade',
+            is_immediate: false,
+            project_change
+          })
+        },
+        global: globalOptions
+      })
+    }
+
+    it('names the projects that freeze', () => {
+      renderWith({
+        freezes_projects: [
+          { id: 'p1', name: 'Marketing' },
+          { id: 'p2', name: 'Experiments' }
+        ],
+        over_project_limit: false
+      })
+      expect(screen.getByText('Marketing')).toBeTruthy()
+      expect(screen.getByText('Experiments')).toBeTruthy()
+      expect(
+        screen.getByText('subscription.projectChange.freezesOutro')
+      ).toBeTruthy()
+    })
+
+    it('says only new projects are blocked when nothing freezes', () => {
+      renderWith({ freezes_projects: [], over_project_limit: true })
+      expect(
+        screen.getByText('subscription.projectChange.limitIntro')
+      ).toBeTruthy()
+      expect(
+        screen.getByText('subscription.projectChange.limitBlocked')
+      ).toBeTruthy()
+    })
+
+    it('shows nothing about projects when the change does not affect them', () => {
+      renderWith({ freezes_projects: [], over_project_limit: false })
+      expect(screen.queryByTestId('project-change-notice')).toBeNull()
+    })
+  })
 })

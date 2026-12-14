@@ -7,14 +7,13 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import {
-  NO_COLOR_OPTION_NAME,
-  applyColorOption,
-  getNodeColorOptions
-} from '@/composables/graph/useNodeCustomization'
+  nodeColorChoiceName,
+  nodeColorChoices
+} from '@comfyorg/graph-model/nodeColorChoices'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { adjustColor } from '@comfyorg/shared-frontend-utils/colorUtil'
 import { cn } from '@comfyorg/tailwind-utils'
-import { getItemsColorOption } from '@/utils/litegraphUtil'
 
 import LayoutField from '@comfyorg/design-system/field/LayoutField'
 
@@ -25,7 +24,7 @@ const emit = defineEmits<{ (e: 'changed'): void }>()
 
 const { t } = useI18n()
 
-function getSwatchColors(color: string) {
+function getColorValue(color: string) {
   const adjusted = (lightness: number) => adjustColor(color, { lightness })
   return {
     swatch: `light-dark(${adjusted(0.4)}, ${adjusted(0.3)})`,
@@ -33,32 +32,28 @@ function getSwatchColors(color: string) {
   }
 }
 
-const nodeColorOptions = getNodeColorOptions()
-
-const colorOptions = nodeColorOptions.map(({ name, bgcolor }) => ({
-  name,
-  localizedName: () => t(`color.${name}`),
-  value: getSwatchColors(bgcolor)
-}))
+const colorOptions = nodeColorChoices(LGraphCanvas.node_colors).map(
+  ({ name, option }) => ({
+    name,
+    option,
+    localizedName: () => t(`color.${name}`),
+    value: getColorValue(option?.bgcolor ?? LiteGraph.NODE_DEFAULT_BGCOLOR)
+  })
+)
 
 const nodeColor = computed<string | null>({
   get() {
     if (nodes.length === 0) return null
-    const colorOption = getItemsColorOption(nodes)
-    if (colorOption === null) {
-      return nodes.every((node) => node.getColorOption() === null)
-        ? NO_COLOR_OPTION_NAME
-        : null
-    }
-    if (!colorOption.bgcolor && !colorOption.color) return NO_COLOR_OPTION_NAME
-    return (
-      nodeColorOptions.find((option) => option.bgcolor === colorOption.bgcolor)
-        ?.name ?? null
-    )
+    const [first, ...rest] = nodes.map((item) => item.getColorOption())
+    if (rest.some((option) => option !== first)) return null
+    return nodeColorChoiceName(LGraphCanvas.node_colors, first)
   },
   set(colorName) {
-    if (colorName === null) return
-    applyColorOption(nodes, colorName)
+    const choice = colorOptions.find((option) => option.name === colorName)
+    if (!choice) return
+
+    for (const item of nodes) item.setColorOption(choice.option)
+
     emit('changed')
   }
 })
@@ -82,7 +77,7 @@ const nodeColor = computed<string | null>({
             @click="nodeColor = option.name"
           >
             <div
-              class="size-4 rounded-full ring-2 ring-border"
+              :class="cn('size-4 rounded-full ring-2 ring-gray-500/10')"
               :style="{
                 backgroundColor: option.value.swatch,
                 '--tw-ring-color':
