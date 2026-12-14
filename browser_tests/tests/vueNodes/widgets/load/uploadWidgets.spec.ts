@@ -471,7 +471,7 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
 
       await test.step('Open the image picker', async () => {
         await dropdown.open()
-        await dropdown.expectItemShownWhole(selectedName)
+        await expect(selectedImage).toBeInViewport({ ratio: 1 })
       })
 
       await test.step('Scroll to the top', async () => {
@@ -487,7 +487,7 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
 
       await test.step('Open it again', async () => {
         await dropdown.open()
-        await dropdown.expectItemShownWhole(selectedName)
+        await expect(selectedImage).toBeInViewport({ ratio: 1 })
       })
     })
 
