@@ -187,8 +187,10 @@ function renderTab({
         MediaAssetFilterBar: realList
           ? {
               emits: ['update:viewMode'],
-              template:
-                "<button @click=\"$emit('update:viewMode', 'list')\">List view</button>"
+              template: `
+                <button @click="$emit('update:viewMode', 'list')">List view</button>
+                <button @click="$emit('update:viewMode', 'grid')">Grid view</button>
+              `
             }
           : sortable
             ? {
@@ -462,6 +464,42 @@ describe('AssetsSidebarTab list view stacks', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
 
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith())
+    expect(screen.queryByText('multi-output-child.png')).not.toBeInTheDocument()
+  })
+
+  it('drops a child deleted from the details modal inside its folder', async () => {
+    for (const key of ['assets', 'asset_management'])
+      localStorage.setItem(`ff:${key}`, 'true')
+    onTestFinished(() => {
+      localStorage.removeItem('Comfy.Assets.Sidebar.ViewMode')
+      for (const key of ['assets', 'asset_management'])
+        localStorage.removeItem(`ff:${key}`)
+    })
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([stackChild])
+    vi.mocked(useMediaAssetActions().deleteAssetsWithOutcome).mockResolvedValue(
+      'success'
+    )
+    renderTab({ realList: true })
+    await userEvent.click(screen.getByRole('button', { name: 'List view' }))
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'mediaAsset.actions.seeMoreOutputs'
+      })
+    )
+    expect(await screen.findByText('multi-output-child.png')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Grid view' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Zoom' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Back to all assets' })
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'List view' }))
+
+    expect(await screen.findByText('multi-output.png')).toBeVisible()
     expect(screen.queryByText('multi-output-child.png')).not.toBeInTheDocument()
   })
 
