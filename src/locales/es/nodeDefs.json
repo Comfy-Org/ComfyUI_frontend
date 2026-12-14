@@ -4959,12 +4959,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "Varias cámaras alrededor del objetivo de la primera cámara: una plataforma giratoria de forma predeterminada, inclinada si se desea, además de vistas directamente desde arriba y abajo. Render Mesh renderiza una imagen por cámara; Bake Texture From Views las proyecta de vuelta.",
+    "description": "Varias cámaras alrededor del objetivo de la primera cámara: una plataforma giratoria de forma predeterminada, inclinada si se desea, además de vistas directamente desde abajo y desde arriba. Render Mesh procesa una imagen por cámara; Bake Texture From Views las proyecta de vuelta. Conecta una malla en lugar de una cámara para orbitar una cámara frontal que la encuadre.",
     "display_name": "Crear órbita de cámara",
     "inputs": {
       "camera_info": {
         "name": "camera_info",
-        "tooltip": "Primera cámara de la órbita. Una lista de cámaras crea una órbita para cada cámara que contiene."
+        "tooltip": "Primera cámara de la órbita. Una lista de cámaras orbita cada una de las cámaras que contiene. Una malla empieza desde una cámara frontal que la encuadra."
       },
       "count": {
         "name": "cantidad",
@@ -4976,7 +4976,15 @@
       },
       "poles": {
         "name": "polos",
-        "tooltip": "Vistas directamente desde arriba o abajo del objetivo, añadidas después de la órbita. La parte superior de su imagen apunta en dirección opuesta a la primera cámara."
+        "tooltip": "Vistas directamente desde abajo o desde arriba del objetivo, añadidas después de la órbita. La parte superior de sus imágenes apunta en dirección contraria a la cámara de entrada."
+      },
+      "start_pitch": {
+        "name": "start_pitch",
+        "tooltip": "Inclinación desde la cámara de entrada hasta la primera cámara de la órbita; los valores positivos suben, como la inclinación de Create Camera Info."
+      },
+      "start_yaw": {
+        "name": "start_yaw",
+        "tooltip": "Giro desde la cámara de entrada hasta la primera cámara de la órbita, en la dirección de guiñada de Create Camera Info."
       },
       "yaw": {
         "name": "yaw",
@@ -5557,11 +5565,19 @@
     "inputs": {
       "back_image": {
         "name": "imagen_trasera",
-        "tooltip": "El lado trasero del personaje, visto de frente, encuadrado (misma escala y altura) e iluminado como la imagen frontal. Cada paso también predice la malla desde cada vista adicional y la integra donde la superficie mira hacia esa vista."
+        "tooltip": "La parte trasera del personaje, vista directamente e iluminada como la imagen frontal. Cada paso también predice la malla desde cada vista adicional y las combina donde la superficie mira hacia esa vista."
       },
       "back_mask": {
         "name": "máscara_trasera",
         "tooltip": "Máscara de primer plano de la imagen trasera."
+      },
+      "bottom_image": {
+        "name": "bottom_image",
+        "tooltip": "La parte inferior del personaje, vista directamente desde abajo con su espalda en la parte superior de la imagen e iluminada como la imagen frontal. Cada paso también predice la malla desde cada vista adicional y las combina donde la superficie mira hacia esa vista."
+      },
+      "bottom_mask": {
+        "name": "bottom_mask",
+        "tooltip": "Máscara de primer plano de la imagen inferior."
       },
       "clip_vision": {
         "name": "clip_vision",
@@ -5577,7 +5593,7 @@
       },
       "left_image": {
         "name": "imagen_izquierda",
-        "tooltip": "El lado izquierdo del personaje, visto de frente, encuadrado (misma escala y altura) e iluminado como la imagen frontal. Cada paso también predice la malla desde cada vista adicional y la integra donde la superficie mira hacia esa vista."
+        "tooltip": "El lado izquierdo del personaje, visto perpendicularmente e iluminado como la imagen frontal. Cada paso también predice la malla desde cada vista adicional y las combina donde la superficie mira hacia esa vista."
       },
       "left_mask": {
         "name": "máscara_izquierda",
@@ -5593,11 +5609,19 @@
       },
       "right_image": {
         "name": "imagen_derecha",
-        "tooltip": "El lado derecho del personaje, visto de frente, encuadrado (misma escala y altura) e iluminado como la imagen frontal. Cada paso también predice la malla desde cada vista adicional y la integra donde la superficie mira hacia esa vista."
+        "tooltip": "El lado derecho del personaje, visto perpendicularmente e iluminado como la imagen frontal. Cada paso también predice la malla desde cada vista adicional y las combina donde la superficie mira hacia esa vista."
       },
       "right_mask": {
         "name": "máscara_derecha",
         "tooltip": "Máscara de primer plano de la imagen derecha."
+      },
+      "top_image": {
+        "name": "top_image",
+        "tooltip": "La parte superior del personaje, vista directamente desde arriba con su espalda en la parte superior de la imagen e iluminada como la imagen frontal. Cada paso también predice la malla desde cada vista adicional y las combina donde la superficie mira hacia esa vista."
+      },
+      "top_mask": {
+        "name": "top_mask",
+        "tooltip": "Máscara de primer plano de la imagen superior."
       }
     },
     "outputs": {
@@ -16737,7 +16761,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "Genera una malla de triángulos lista para videojuegos directamente con un número de caras objetivo.",
+    "description": "Genera una malla lista para juegos directamente con un recuento de caras objetivo: triángulos con meshy-t2.5, cuadriláteros o triángulos con meshy-t3-preview. Los cuadriláteros se conservan en la salida FBX; el GLB se triangula.",
     "display_name": "Meshy: Imagen a modelo (topología inteligente)",
     "inputs": {
       "control_after_generate": {
@@ -16770,7 +16794,7 @@
       },
       "target_polycount": {
         "name": "recuento_de_polígonos_objetivo",
-        "tooltip": "Número aproximado de triángulos en la malla generada."
+        "tooltip": "Número aproximado de caras de la malla generada. Cuadriláteros de meshy-t3-preview: de 100 a 15.000."
       }
     },
     "outputs": {
@@ -17129,7 +17153,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "Genera una malla de triángulos lista para videojuegos directamente con un número de caras objetivo.",
+    "description": "Genera una malla lista para juegos directamente con un recuento de caras objetivo: triángulos con meshy-t2.5, cuadriláteros o triángulos con meshy-t3-preview. Los cuadriláteros se conservan en la salida FBX; el GLB se triangula.",
     "display_name": "Meshy: Texto a modelo (topología inteligente)",
     "inputs": {
       "control_after_generate": {
@@ -17150,7 +17174,7 @@
       },
       "target_polycount": {
         "name": "recuento_de_polígonos_objetivo",
-        "tooltip": "Número aproximado de triángulos en la malla generada."
+        "tooltip": "Número aproximado de caras de la malla generada. Cuadriláteros de meshy-t3-preview: de 100 a 15.000."
       }
     },
     "outputs": {

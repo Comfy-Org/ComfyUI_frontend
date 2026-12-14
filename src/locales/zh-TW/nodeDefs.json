@@ -4959,12 +4959,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "在第一台相機的目標周圍建立多台相機：預設為轉盤環繞，可視需要傾斜，另加上從正上方及正下方觀看的視角。Render Mesh 會為每台相機算繪一張影像；Bake Texture From Views 會將影像投影回去。",
+    "description": "在第一部相機的目標周圍配置多部相機：預設為轉盤式，亦可依需要傾斜，另加上方與下方的垂直視角。Render Mesh 會為每部相機算繪一張影像；Bake Texture From Views 會將影像投影回網格。連接網格而非相機，即可從能將網格完整框入畫面的正面相機建立環繞視角。",
     "display_name": "建立環繞相機",
     "inputs": {
       "camera_info": {
         "name": "相機資訊",
-        "tooltip": "環繞中的第一台相機。相機清單會讓其中每台相機各自環繞。"
+        "tooltip": "環繞視角的第一部相機。相機清單會環繞其中的每部相機。網格會從能將其完整框入畫面的正面相機開始。"
       },
       "count": {
         "name": "數量",
@@ -4976,7 +4976,15 @@
       },
       "poles": {
         "name": "極點",
-        "tooltip": "直接從正下方及／或正上方觀看目標的視角，會在環繞相機後加入。其影像頂端指向遠離第一台相機的方向。"
+        "tooltip": "直接從目標正上方及／或正下方觀看的視角，會加在環繞視角之後。其影像頂端會指向遠離輸入相機的方向。"
+      },
+      "start_pitch": {
+        "name": "start_pitch",
+        "tooltip": "從輸入相機傾斜至環繞視角第一部相機的角度；正值會向上抬升，與 Create Camera Info 的 pitch 相同。"
+      },
+      "start_yaw": {
+        "name": "start_yaw",
+        "tooltip": "從輸入相機轉向環繞視角第一部相機的角度，方向依 Create Camera Info 的 yaw 定義。"
       },
       "yaw": {
         "name": "偏航",
@@ -5557,11 +5565,19 @@
     "inputs": {
       "back_image": {
         "name": "back_image",
-        "tooltip": "角色的背面，從正後方觀看，構圖（縮放比例與高度）及打光方式應與正面影像相同。每個步驟也會從每個額外視角預測網格，並在表面朝向該視角的區域混合結果。"
+        "tooltip": "從正後方觀看角色，並以與正面影像相同的方式打光。每個步驟也會從每個額外視角預測網格，並在表面朝向該視角的部位混合結果。"
       },
       "back_mask": {
         "name": "back_mask",
         "tooltip": "背面影像的前景 mask。"
+      },
+      "bottom_image": {
+        "name": "bottom_image",
+        "tooltip": "從正下方觀看角色底部，影像上方為角色背部，並以與正面影像相同的方式打光。每個步驟也會從每個額外視角預測網格，並在表面朝向該視角的部位混合結果。"
+      },
+      "bottom_mask": {
+        "name": "bottom_mask",
+        "tooltip": "底部影像的前景遮罩。"
       },
       "clip_vision": {
         "name": "clip_vision",
@@ -5577,7 +5593,7 @@
       },
       "left_image": {
         "name": "left_image",
-        "tooltip": "角色的左側面，從正側面觀看，構圖（縮放比例與高度）及打光方式應與正面影像相同。每個步驟也會從每個額外視角預測網格，並在表面朝向該視角的區域混合結果。"
+        "tooltip": "從正左側觀看角色，並以與正面影像相同的方式打光。每個步驟也會從每個額外視角預測網格，並在表面朝向該視角的部位混合結果。"
       },
       "left_mask": {
         "name": "left_mask",
@@ -5593,11 +5609,19 @@
       },
       "right_image": {
         "name": "right_image",
-        "tooltip": "角色的右側面，從正側面觀看，構圖（縮放比例與高度）及打光方式應與正面影像相同。每個步驟也會從每個額外視角預測網格，並在表面朝向該視角的區域混合結果。"
+        "tooltip": "從正右側觀看角色，並以與正面影像相同的方式打光。每個步驟也會從每個額外視角預測網格，並在表面朝向該視角的部位混合結果。"
       },
       "right_mask": {
         "name": "right_mask",
         "tooltip": "右側影像的前景 mask。"
+      },
+      "top_image": {
+        "name": "top_image",
+        "tooltip": "從正上方觀看角色頂部，影像上方為角色背部，並以與正面影像相同的方式打光。每個步驟也會從每個額外視角預測網格，並在表面朝向該視角的部位混合結果。"
+      },
+      "top_mask": {
+        "name": "top_mask",
+        "tooltip": "頂部影像的前景遮罩。"
       }
     },
     "outputs": {
@@ -16737,7 +16761,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "直接依目標面數產生可用於遊戲的三角形網格。",
+    "description": "直接依目標面數產生可用於遊戲的網格：使用 meshy-t2.5 產生三角面，使用 meshy-t3-preview 產生四邊形面或三角面。四邊形面會保留在 FBX 輸出中；GLB 會被三角化。",
     "display_name": "Meshy：圖片轉模型（智慧拓撲）",
     "inputs": {
       "control_after_generate": {
@@ -16770,7 +16794,7 @@
       },
       "target_polycount": {
         "name": "目標多邊形數",
-        "tooltip": "生成網格中三角形的大約數量。"
+        "tooltip": "所產生網格中的約略面數。meshy-t3-preview 的四邊形面：100 至 15,000。"
       }
     },
     "outputs": {
@@ -17129,7 +17153,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "直接依目標面數產生可用於遊戲的三角形網格。",
+    "description": "直接依目標面數產生可用於遊戲的網格：使用 meshy-t2.5 產生三角面，使用 meshy-t3-preview 產生四邊形面或三角面。四邊形面會保留在 FBX 輸出中；GLB 會被三角化。",
     "display_name": "Meshy：文字轉模型（智慧拓撲）",
     "inputs": {
       "control_after_generate": {
@@ -17150,7 +17174,7 @@
       },
       "target_polycount": {
         "name": "目標多邊形數",
-        "tooltip": "生成網格中三角形的大約數量。"
+        "tooltip": "所產生網格中的約略面數。meshy-t3-preview 的四邊形面：100 至 15,000。"
       }
     },
     "outputs": {

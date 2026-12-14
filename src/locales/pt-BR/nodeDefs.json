@@ -4959,12 +4959,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "Várias câmeras ao redor do alvo da primeira câmera: por padrão, uma rotação em plataforma giratória, inclinada se desejado, além de vistas diretamente de cima e de baixo. Render Mesh renderiza uma imagem por câmera; Bake Texture From Views as projeta de volta.",
+    "description": "Várias câmeras ao redor do alvo da primeira câmera: uma volta completa por padrão, inclinada se desejado, além de vistas diretamente de cima e de baixo. Render Mesh renderiza uma imagem por câmera; Bake Texture From Views as projeta de volta. Conecte uma malha em vez de uma câmera para orbitar uma câmera frontal que a enquadra.",
     "display_name": "Criar Órbita de Câmera",
     "inputs": {
       "camera_info": {
         "name": "camera_info",
-        "tooltip": "Primeira câmera da órbita. Uma lista de câmeras cria uma órbita para cada câmera nela."
+        "tooltip": "Primeira câmera da órbita. Uma lista de câmeras orbita todas as câmeras nela. Uma malha começa a partir de uma câmera frontal que a enquadra."
       },
       "count": {
         "name": "quantidade",
@@ -4976,7 +4976,15 @@
       },
       "poles": {
         "name": "polos",
-        "tooltip": "Vistas diretamente de cima e/ou de baixo do alvo, adicionadas após a órbita. O topo da imagem delas aponta para longe da primeira câmera."
+        "tooltip": "Vistas diretamente de cima e/ou de baixo do alvo, adicionadas após a órbita. O topo de suas imagens aponta para longe da câmera de entrada."
+      },
+      "start_pitch": {
+        "name": "start_pitch",
+        "tooltip": "Inclinação da câmera de entrada até a primeira câmera da órbita, positiva para cima, como o pitch de Create Camera Info."
+      },
+      "start_yaw": {
+        "name": "start_yaw",
+        "tooltip": "Giro da câmera de entrada até a primeira câmera da órbita, na direção de yaw de Create Camera Info."
       },
       "yaw": {
         "name": "guinada",
@@ -5557,11 +5565,19 @@
     "inputs": {
       "back_image": {
         "name": "back_image",
-        "tooltip": "A parte traseira do personagem, vista de frente, enquadrada (mesma escala e altura) e iluminada como a imagem frontal. Cada etapa também prevê a malha de cada visualização adicional, combinada onde a superfície está voltada para essa visualização."
+        "tooltip": "A parte traseira do personagem, vista de frente, iluminada como a imagem frontal. Cada etapa também prevê a malha a partir de cada vista extra, combinada onde a superfície está voltada para essa vista."
       },
       "back_mask": {
         "name": "back_mask",
         "tooltip": "mask de primeiro plano da imagem traseira."
+      },
+      "bottom_image": {
+        "name": "bottom_image",
+        "tooltip": "A parte inferior do personagem, vista diretamente de baixo, com suas costas no topo da imagem, iluminada como a imagem frontal. Cada etapa também prevê a malha a partir de cada vista extra, combinada onde a superfície está voltada para essa vista."
+      },
+      "bottom_mask": {
+        "name": "bottom_mask",
+        "tooltip": "Máscara de primeiro plano da imagem inferior."
       },
       "clip_vision": {
         "name": "clip_vision",
@@ -5577,7 +5593,7 @@
       },
       "left_image": {
         "name": "left_image",
-        "tooltip": "O lado esquerdo do personagem, visto de frente, enquadrado (mesma escala e altura) e iluminado como a imagem frontal. Cada etapa também prevê a malha de cada visualização adicional, combinada onde a superfície está voltada para essa visualização."
+        "tooltip": "O lado esquerdo do personagem, visto de frente, iluminado como a imagem frontal. Cada etapa também prevê a malha a partir de cada vista extra, combinada onde a superfície está voltada para essa vista."
       },
       "left_mask": {
         "name": "left_mask",
@@ -5593,11 +5609,19 @@
       },
       "right_image": {
         "name": "right_image",
-        "tooltip": "O lado direito do personagem, visto de frente, enquadrado (mesma escala e altura) e iluminado como a imagem frontal. Cada etapa também prevê a malha de cada visualização adicional, combinada onde a superfície está voltada para essa visualização."
+        "tooltip": "O lado direito do personagem, visto de frente, iluminado como a imagem frontal. Cada etapa também prevê a malha a partir de cada vista extra, combinada onde a superfície está voltada para essa vista."
       },
       "right_mask": {
         "name": "right_mask",
         "tooltip": "mask de primeiro plano da imagem direita."
+      },
+      "top_image": {
+        "name": "top_image",
+        "tooltip": "A parte superior do personagem, vista diretamente de cima, com suas costas no topo da imagem, iluminada como a imagem frontal. Cada etapa também prevê a malha a partir de cada vista extra, combinada onde a superfície está voltada para essa vista."
+      },
+      "top_mask": {
+        "name": "top_mask",
+        "tooltip": "Máscara de primeiro plano da imagem superior."
       }
     },
     "outputs": {
@@ -16737,7 +16761,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "Gere uma malha triangular pronta para jogos diretamente com uma contagem de faces alvo.",
+    "description": "Gere uma malha pronta para jogos diretamente com uma contagem-alvo de faces: triângulos com meshy-t2.5, quads ou triângulos com meshy-t3-preview. Os quads são mantidos na saída FBX; o GLB é triangulado.",
     "display_name": "Meshy: Imagem para Modelo (Topologia Inteligente)",
     "inputs": {
       "control_after_generate": {
@@ -16770,7 +16794,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "Número aproximado de triângulos na malha gerada."
+        "tooltip": "Número aproximado de faces na malha gerada. Quads do meshy-t3-preview: de 100 a 15.000."
       }
     },
     "outputs": {
@@ -17129,7 +17153,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "Gere uma malha triangular pronta para jogos diretamente com uma contagem de faces alvo.",
+    "description": "Gere uma malha pronta para jogos diretamente com uma contagem-alvo de faces: triângulos com meshy-t2.5, quads ou triângulos com meshy-t3-preview. Os quads são mantidos na saída FBX; o GLB é triangulado.",
     "display_name": "Meshy: Texto para Modelo (Topologia Inteligente)",
     "inputs": {
       "control_after_generate": {
@@ -17150,7 +17174,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "Número aproximado de triângulos na malha gerada."
+        "tooltip": "Número aproximado de faces na malha gerada. Quads do meshy-t3-preview: de 100 a 15.000."
       }
     },
     "outputs": {

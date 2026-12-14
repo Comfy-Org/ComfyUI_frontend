@@ -4959,12 +4959,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "Diverse fotocamere attorno al bersaglio della prima fotocamera: per impostazione predefinita una rotazione a 360°, inclinata se desiderato, più viste direttamente dall'alto e dal basso. Render Mesh esegue il rendering di un'immagine per fotocamera; Bake Texture From Views le riproietta indietro.",
+    "description": "Diverse camere attorno al bersaglio della prima camera: una piattaforma girevole per impostazione predefinita, inclinata se desiderato, più viste direttamente dall'alto e dal basso. Render Mesh genera un'immagine per camera; Bake Texture From Views le riproietta sulla mesh. Collega una mesh invece di una camera per orbitare attorno a una camera frontale che la inquadra.",
     "display_name": "Crea orbita della fotocamera",
     "inputs": {
       "camera_info": {
         "name": "camera_info",
-        "tooltip": "Prima fotocamera dell'orbita. Un elenco di fotocamere crea un'orbita attorno a ogni fotocamera contenuta."
+        "tooltip": "Prima camera dell'orbita. Un elenco di camere fa orbitare ogni camera in esso contenuta. Una mesh parte da una camera frontale che la inquadra."
       },
       "count": {
         "name": "conteggio",
@@ -4976,7 +4976,15 @@
       },
       "poles": {
         "name": "poli",
-        "tooltip": "Viste direttamente dall'alto e/o dal basso del bersaglio, aggiunte dopo l'orbita. La parte superiore della loro immagine punta lontano dalla prima fotocamera."
+        "tooltip": "Viste direttamente dall'alto e/o dal basso del bersaglio, aggiunte dopo l'orbita. La parte superiore delle loro immagini punta in direzione opposta alla camera di input."
+      },
+      "start_pitch": {
+        "name": "start_pitch",
+        "tooltip": "Inclinazione dalla camera di input alla prima camera dell'orbita, positiva verso l'alto come il pitch di Create Camera Info."
+      },
+      "start_yaw": {
+        "name": "start_yaw",
+        "tooltip": "Rotazione dalla camera di input alla prima camera dell'orbita, nella direzione di yaw di Create Camera Info."
       },
       "yaw": {
         "name": "imbardata",
@@ -5557,11 +5565,19 @@
     "inputs": {
       "back_image": {
         "name": "back_image",
-        "tooltip": "Il lato posteriore del personaggio, visto frontalmente, inquadrato (stessa scala e altezza) e illuminato come l'immagine frontale. Ogni passaggio predice inoltre la mesh da ciascuna vista aggiuntiva, fondendola dove la superficie è rivolta verso tale vista."
+        "tooltip": "Il lato posteriore del personaggio, visto direttamente da dietro e illuminato come l'immagine frontale. A ogni passaggio viene inoltre prevista la mesh da ciascuna vista aggiuntiva, fusa dove la superficie è rivolta verso quella vista."
       },
       "back_mask": {
         "name": "back_mask",
         "tooltip": "Maschera del primo piano dell'immagine posteriore."
+      },
+      "bottom_image": {
+        "name": "bottom_image",
+        "tooltip": "La parte inferiore del personaggio, vista direttamente dal basso con la schiena nella parte superiore dell'immagine e illuminata come l'immagine frontale. A ogni passaggio viene inoltre prevista la mesh da ciascuna vista aggiuntiva, fusa dove la superficie è rivolta verso quella vista."
+      },
+      "bottom_mask": {
+        "name": "bottom_mask",
+        "tooltip": "mask del primo piano dell'immagine inferiore."
       },
       "clip_vision": {
         "name": "clip_vision",
@@ -5577,7 +5593,7 @@
       },
       "left_image": {
         "name": "left_image",
-        "tooltip": "Il lato sinistro del personaggio, visto frontalmente, inquadrato (stessa scala e altezza) e illuminato come l'immagine frontale. Ogni passaggio predice inoltre la mesh da ciascuna vista aggiuntiva, fondendola dove la superficie è rivolta verso tale vista."
+        "tooltip": "Il lato sinistro del personaggio, visto direttamente di lato e illuminato come l'immagine frontale. A ogni passaggio viene inoltre prevista la mesh da ciascuna vista aggiuntiva, fusa dove la superficie è rivolta verso quella vista."
       },
       "left_mask": {
         "name": "left_mask",
@@ -5593,11 +5609,19 @@
       },
       "right_image": {
         "name": "right_image",
-        "tooltip": "Il lato destro del personaggio, visto frontalmente, inquadrato (stessa scala e altezza) e illuminato come l'immagine frontale. Ogni passaggio predice inoltre la mesh da ciascuna vista aggiuntiva, fondendola dove la superficie è rivolta verso tale vista."
+        "tooltip": "Il lato destro del personaggio, visto direttamente di lato e illuminato come l'immagine frontale. A ogni passaggio viene inoltre prevista la mesh da ciascuna vista aggiuntiva, fusa dove la superficie è rivolta verso quella vista."
       },
       "right_mask": {
         "name": "right_mask",
         "tooltip": "Maschera del primo piano dell'immagine destra."
+      },
+      "top_image": {
+        "name": "top_image",
+        "tooltip": "La parte superiore del personaggio, vista direttamente dall'alto con la schiena nella parte superiore dell'immagine e illuminata come l'immagine frontale. A ogni passaggio viene inoltre prevista la mesh da ciascuna vista aggiuntiva, fusa dove la superficie è rivolta verso quella vista."
+      },
+      "top_mask": {
+        "name": "top_mask",
+        "tooltip": "mask del primo piano dell'immagine superiore."
       }
     },
     "outputs": {
@@ -16737,7 +16761,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "Genera una mesh triangolare pronta per i giochi direttamente con un conteggio delle facce target.",
+    "description": "Genera una mesh pronta per i videogiochi direttamente con un numero di facce prefissato: triangoli con meshy-t2.5, quadrilateri o triangoli con meshy-t3-preview. I quadrilateri vengono mantenuti nell'output FBX; il GLB viene triangolato.",
     "display_name": "Meshy: da immagine a modello (topologia intelligente)",
     "inputs": {
       "control_after_generate": {
@@ -16770,7 +16794,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "Numero approssimativo di triangoli nella mesh generata."
+        "tooltip": "Numero approssimativo di facce nella mesh generata. Quadrilateri meshy-t3-preview: da 100 a 15.000."
       }
     },
     "outputs": {
@@ -17129,7 +17153,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "Genera una mesh triangolare pronta per i giochi direttamente con un conteggio delle facce target.",
+    "description": "Genera una mesh pronta per i videogiochi direttamente con un numero di facce prefissato: triangoli con meshy-t2.5, quadrilateri o triangoli con meshy-t3-preview. I quadrilateri vengono mantenuti nell'output FBX; il GLB viene triangolato.",
     "display_name": "Meshy: da testo a modello (topologia intelligente)",
     "inputs": {
       "control_after_generate": {
@@ -17150,7 +17174,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "Numero approssimativo di triangoli nella mesh generata."
+        "tooltip": "Numero approssimativo di facce nella mesh generata. Quadrilateri meshy-t3-preview: da 100 a 15.000."
       }
     },
     "outputs": {

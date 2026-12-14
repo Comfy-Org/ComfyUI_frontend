@@ -4959,12 +4959,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "Mehrere Kameras um das Ziel der ersten Kamera: standardmäßig ein Drehteller, bei Bedarf geneigt, sowie Ansichten direkt von oben und unten. Render Mesh rendert ein Bild pro Kamera; Bake Texture From Views projiziert sie zurück.",
+    "description": "Mehrere Kameras um das Ziel der ersten Kamera: standardmäßig ein Drehteller, bei Bedarf geneigt, sowie Ansichten direkt von oben und unten. Render Mesh rendert ein Bild pro Kamera; Bake Texture From Views projiziert sie zurück. Verbinden Sie ein Mesh statt einer Kamera, um eine Frontkamera darum kreisen zu lassen, die es einrahmt.",
     "display_name": "Kameraorbit erstellen",
     "inputs": {
       "camera_info": {
         "name": "camera_info",
-        "tooltip": "Erste Kamera des Orbits. Bei einer Kameraliste wird jede darin enthaltene Kamera umkreist."
+        "tooltip": "Erste Kamera der Umlaufbahn. Eine Kameraliste lässt jede darin enthaltene Kamera kreisen. Bei einem Mesh wird von einer Frontkamera ausgegangen, die es einrahmt."
       },
       "count": {
         "name": "Anzahl",
@@ -4976,7 +4976,15 @@
       },
       "poles": {
         "name": "Pole",
-        "tooltip": "Ansichten direkt von oben und/oder unten auf das Ziel, die nach dem Orbit hinzugefügt werden. Der obere Bildrand zeigt von der ersten Kamera weg."
+        "tooltip": "Ansichten direkt von oben und/oder unten auf das Ziel, die nach der Umlaufbahn hinzugefügt werden. Die Bildoberkante zeigt von der Eingabekamera weg."
+      },
+      "start_pitch": {
+        "name": "start_pitch",
+        "tooltip": "Neigung von der Eingabekamera zur ersten Kamera der Umlaufbahn, positiv aufwärts wie der pitch von Create Camera Info."
+      },
+      "start_yaw": {
+        "name": "start_yaw",
+        "tooltip": "Drehung von der Eingabekamera zur ersten Kamera der Umlaufbahn in der yaw-Richtung von Create Camera Info."
       },
       "yaw": {
         "name": "Yaw",
@@ -5557,11 +5565,19 @@
     "inputs": {
       "back_image": {
         "name": "back_image",
-        "tooltip": "Die Rückseite der Figur, frontal gesehen, eingerahmt (gleiche Skalierung und Höhe) und wie das Frontbild beleuchtet. Jeder Schritt sagt außerdem das Mesh aus jeder zusätzlichen Ansicht voraus und fügt es dort ein, wo die Oberfläche zu dieser Ansicht zeigt."
+        "tooltip": "Die Rückseite des Charakters, direkt von hinten betrachtet und wie das Frontbild beleuchtet. Bei jedem Schritt wird das Mesh auch aus jeder zusätzlichen Ansicht vorhergesagt und dort eingeblendet, wo die Oberfläche zu dieser Ansicht zeigt."
       },
       "back_mask": {
         "name": "back_mask",
         "tooltip": "Vordergrundmaske des hinteren Bilds."
+      },
+      "bottom_image": {
+        "name": "bottom_image",
+        "tooltip": "Die Unterseite des Charakters, direkt von unten betrachtet, mit dem Rücken an der Oberkante des Bildes, und wie das Frontbild beleuchtet. Bei jedem Schritt wird das Mesh auch aus jeder zusätzlichen Ansicht vorhergesagt und dort eingeblendet, wo die Oberfläche zu dieser Ansicht zeigt."
+      },
+      "bottom_mask": {
+        "name": "bottom_mask",
+        "tooltip": "Vordergrundmaske des unteren Bildes."
       },
       "clip_vision": {
         "name": "clip_vision",
@@ -5577,7 +5593,7 @@
       },
       "left_image": {
         "name": "left_image",
-        "tooltip": "Die linke Seite der Figur, frontal gesehen, eingerahmt (gleiche Skalierung und Höhe) und wie das Frontbild beleuchtet. Jeder Schritt sagt außerdem das Mesh aus jeder zusätzlichen Ansicht voraus und fügt es dort ein, wo die Oberfläche zu dieser Ansicht zeigt."
+        "tooltip": "Die linke Seite des Charakters, direkt von der Seite betrachtet und wie das Frontbild beleuchtet. Bei jedem Schritt wird das Mesh auch aus jeder zusätzlichen Ansicht vorhergesagt und dort eingeblendet, wo die Oberfläche zu dieser Ansicht zeigt."
       },
       "left_mask": {
         "name": "left_mask",
@@ -5593,11 +5609,19 @@
       },
       "right_image": {
         "name": "right_image",
-        "tooltip": "Die rechte Seite der Figur, frontal gesehen, eingerahmt (gleiche Skalierung und Höhe) und wie das Frontbild beleuchtet. Jeder Schritt sagt außerdem das Mesh aus jeder zusätzlichen Ansicht voraus und fügt es dort ein, wo die Oberfläche zu dieser Ansicht zeigt."
+        "tooltip": "Die rechte Seite des Charakters, direkt von der Seite betrachtet und wie das Frontbild beleuchtet. Bei jedem Schritt wird das Mesh auch aus jeder zusätzlichen Ansicht vorhergesagt und dort eingeblendet, wo die Oberfläche zu dieser Ansicht zeigt."
       },
       "right_mask": {
         "name": "right_mask",
         "tooltip": "Vordergrundmaske des rechten Bilds."
+      },
+      "top_image": {
+        "name": "top_image",
+        "tooltip": "Die Oberseite des Charakters, direkt von oben betrachtet, mit dem Rücken an der Oberkante des Bildes, und wie das Frontbild beleuchtet. Bei jedem Schritt wird das Mesh auch aus jeder zusätzlichen Ansicht vorhergesagt und dort eingeblendet, wo die Oberfläche zu dieser Ansicht zeigt."
+      },
+      "top_mask": {
+        "name": "top_mask",
+        "tooltip": "Vordergrundmaske des oberen Bildes."
       }
     },
     "outputs": {
@@ -16737,7 +16761,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "Generiert direkt bei einer Zielanzahl an Flächen ein spielbereites Dreiecksmesh.",
+    "description": "Erzeugen Sie direkt ein für Spiele geeignetes Mesh mit einer Zielanzahl an Flächen: Dreiecke mit meshy-t2.5, Quads oder Dreiecke mit meshy-t3-preview. Quads bleiben in der FBX-Ausgabe erhalten; die GLB wird trianguliert.",
     "display_name": "Meshy: Bild zu Modell (Intelligente Topologie)",
     "inputs": {
       "control_after_generate": {
@@ -16770,7 +16794,7 @@
       },
       "target_polycount": {
         "name": "Ziel-Polycount",
-        "tooltip": "Ungefähre Anzahl der Dreiecke im generierten Mesh."
+        "tooltip": "Ungefähre Anzahl der Flächen im erzeugten Mesh. Quads mit meshy-t3-preview: 100 bis 15.000."
       }
     },
     "outputs": {
@@ -17129,7 +17153,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "Generiert direkt bei einer Zielanzahl an Flächen ein spielbereites Dreiecksmesh.",
+    "description": "Erzeugen Sie direkt ein für Spiele geeignetes Mesh mit einer Zielanzahl an Flächen: Dreiecke mit meshy-t2.5, Quads oder Dreiecke mit meshy-t3-preview. Quads bleiben in der FBX-Ausgabe erhalten; die GLB wird trianguliert.",
     "display_name": "Meshy: Text zu Modell (Intelligente Topologie)",
     "inputs": {
       "control_after_generate": {
@@ -17150,7 +17174,7 @@
       },
       "target_polycount": {
         "name": "Ziel-Polycount",
-        "tooltip": "Ungefähre Anzahl der Dreiecke im generierten Mesh."
+        "tooltip": "Ungefähre Anzahl der Flächen im erzeugten Mesh. Quads mit meshy-t3-preview: 100 bis 15.000."
       }
     },
     "outputs": {

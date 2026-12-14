@@ -47,6 +47,9 @@
   "Comfy_Canvas_CopySelected": {
     "label": "Kopyala"
   },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "Tuval Bağlantı Görünürlüğünü Döngüsel Olarak Değiştir"
+  },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "Seçili Öğeleri Sil"
   },
@@ -88,6 +91,9 @@
   },
   "Comfy_Canvas_SelectAll": {
     "label": "Tümünü Seç"
+  },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "Seçili Düğümlerin Çıktılarını Adlandırılmış Bağlantılara Dönüştür"
   },
   "Comfy_Canvas_ShowSelectedLinks": {
     "label": "Seçili Bağlantıları Göster"

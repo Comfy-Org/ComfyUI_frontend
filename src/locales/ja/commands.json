@@ -47,6 +47,9 @@
   "Comfy_Canvas_CopySelected": {
     "label": "コピー"
   },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "キャンバスのリンク表示を切り替え"
+  },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "選択したアイテムを削除"
   },
@@ -88,6 +91,9 @@
   },
   "Comfy_Canvas_SelectAll": {
     "label": "すべて選択"
+  },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "選択したノードの出力を名前付きリンクに変換"
   },
   "Comfy_Canvas_ShowSelectedLinks": {
     "label": "選択したリンクを表示"

@@ -47,6 +47,9 @@
   "Comfy_Canvas_CopySelected": {
     "label": "کپی"
   },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "نمایش پیوندهای بوم را چرخه‌ای تغییر دهید"
+  },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "حذف آیتم‌های انتخاب‌شده"
   },
@@ -88,6 +91,9 @@
   },
   "Comfy_Canvas_SelectAll": {
     "label": "انتخاب همه"
+  },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "خروجی‌های nodeهای انتخاب‌شده را به پیوندهای نام‌دار تبدیل کنید"
   },
   "Comfy_Canvas_ShowSelectedLinks": {
     "label": "نمایش پیوندهای انتخاب‌شده"

@@ -4959,12 +4959,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "Plusieurs caméras autour de la cible de la première caméra : un plateau tournant par défaut, incliné si souhaité, ainsi que des vues directement vers le bas et vers le haut. Render Mesh effectue le rendu d’une image par caméra ; Bake Texture From Views les reprojette.",
+    "description": "Plusieurs caméras autour de la cible de la première caméra : un plateau tournant par défaut, incliné si souhaité, ainsi que des vues directement vers le bas et vers le haut. Render Mesh produit une image par caméra ; Bake Texture From Views les reprojette. Connectez un maillage au lieu d'une caméra pour faire orbiter une caméra frontale qui le cadre.",
     "display_name": "Créer une orbite de caméras",
     "inputs": {
       "camera_info": {
         "name": "camera_info",
-        "tooltip": "Première caméra de l’orbite. Une liste de caméras fait orbiter chaque caméra qu’elle contient."
+        "tooltip": "Première caméra de l'orbite. Une liste de caméras fait orbiter chaque caméra qu'elle contient. Un maillage commence par une caméra frontale qui le cadre."
       },
       "count": {
         "name": "nombre",
@@ -4976,7 +4976,15 @@
       },
       "poles": {
         "name": "pôles",
-        "tooltip": "Vues directement vers le bas et/ou vers le haut de la cible, ajoutées après l’orbite. Le haut de leur image est orienté à l’opposé de la première caméra."
+        "tooltip": "Vues directement vers le bas et/ou vers le haut de la cible, ajoutées après l'orbite. Le haut de leur image pointe à l'opposé de la caméra d'entrée."
+      },
+      "start_pitch": {
+        "name": "start_pitch",
+        "tooltip": "Inclinaison entre la caméra d'entrée et la première caméra de l'orbite, positive vers le haut comme le tangage de Create Camera Info."
+      },
+      "start_yaw": {
+        "name": "start_yaw",
+        "tooltip": "Rotation entre la caméra d'entrée et la première caméra de l'orbite, dans le sens du lacet de Create Camera Info."
       },
       "yaw": {
         "name": "lacet",
@@ -5557,11 +5565,19 @@
     "inputs": {
       "back_image": {
         "name": "image_arrière",
-        "tooltip": "Le côté arrière du personnage, vu de face, cadré (même échelle et hauteur) et éclairé comme l’image de face. Chaque étape prédit également le maillage depuis chaque vue supplémentaire, fusionnée là où la surface fait face à cette vue."
+        "tooltip": "Le dos du personnage, vu de face, éclairé comme l'image frontale. À chaque étape, le maillage est également prédit depuis chaque vue supplémentaire, puis fusionné là où la surface fait face à cette vue."
       },
       "back_mask": {
         "name": "mask_arrière",
         "tooltip": "mask du premier plan de l’image arrière."
+      },
+      "bottom_image": {
+        "name": "bottom_image",
+        "tooltip": "Le dessous du personnage, vu directement d'en bas avec son dos en haut de l'image, éclairé comme l'image frontale. À chaque étape, le maillage est également prédit depuis chaque vue supplémentaire, puis fusionné là où la surface fait face à cette vue."
+      },
+      "bottom_mask": {
+        "name": "bottom_mask",
+        "tooltip": "Masque de premier plan de l'image du dessous."
       },
       "clip_vision": {
         "name": "clip_vision",
@@ -5577,7 +5593,7 @@
       },
       "left_image": {
         "name": "image_gauche",
-        "tooltip": "Le côté gauche du personnage, vu de face, cadré (même échelle et hauteur) et éclairé comme l’image de face. Chaque étape prédit également le maillage depuis chaque vue supplémentaire, fusionnée là où la surface fait face à cette vue."
+        "tooltip": "Le côté gauche du personnage, vu de face, éclairé comme l'image frontale. À chaque étape, le maillage est également prédit depuis chaque vue supplémentaire, puis fusionné là où la surface fait face à cette vue."
       },
       "left_mask": {
         "name": "mask_gauche",
@@ -5593,11 +5609,19 @@
       },
       "right_image": {
         "name": "image_droite",
-        "tooltip": "Le côté droit du personnage, vu de face, cadré (même échelle et hauteur) et éclairé comme l’image de face. Chaque étape prédit également le maillage depuis chaque vue supplémentaire, fusionnée là où la surface fait face à cette vue."
+        "tooltip": "Le côté droit du personnage, vu de face, éclairé comme l'image frontale. À chaque étape, le maillage est également prédit depuis chaque vue supplémentaire, puis fusionné là où la surface fait face à cette vue."
       },
       "right_mask": {
         "name": "mask_droite",
         "tooltip": "mask du premier plan de l’image droite."
+      },
+      "top_image": {
+        "name": "top_image",
+        "tooltip": "Le dessus du personnage, vu directement d'en haut avec son dos en haut de l'image, éclairé comme l'image frontale. À chaque étape, le maillage est également prédit depuis chaque vue supplémentaire, puis fusionné là où la surface fait face à cette vue."
+      },
+      "top_mask": {
+        "name": "top_mask",
+        "tooltip": "Masque de premier plan de l'image du dessus."
       }
     },
     "outputs": {
@@ -16737,7 +16761,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "Générez un maillage triangulaire prêt pour les jeux directement avec un nombre cible de faces.",
+    "description": "Générez directement un maillage prêt pour les jeux avec un nombre cible de faces : triangles avec meshy-t2.5, quadrilatères ou triangles avec meshy-t3-preview. Les quadrilatères sont conservés dans la sortie FBX ; le GLB est triangulé.",
     "display_name": "Meshy : image vers modèle (topologie intelligente)",
     "inputs": {
       "control_after_generate": {
@@ -16770,7 +16794,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "Nombre approximatif de triangles dans le maillage généré."
+        "tooltip": "Nombre approximatif de faces du maillage généré. Quadrilatères meshy-t3-preview : de 100 à 15 000."
       }
     },
     "outputs": {
@@ -17129,7 +17153,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "Générez un maillage triangulaire prêt pour les jeux directement avec un nombre cible de faces.",
+    "description": "Générez directement un maillage prêt pour les jeux avec un nombre cible de faces : triangles avec meshy-t2.5, quadrilatères ou triangles avec meshy-t3-preview. Les quadrilatères sont conservés dans la sortie FBX ; le GLB est triangulé.",
     "display_name": "Meshy : texte vers modèle (topologie intelligente)",
     "inputs": {
       "control_after_generate": {
@@ -17150,7 +17174,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "Nombre approximatif de triangles dans le maillage généré."
+        "tooltip": "Nombre approximatif de faces du maillage généré. Quadrilatères meshy-t3-preview : de 100 à 15 000."
       }
     },
     "outputs": {
