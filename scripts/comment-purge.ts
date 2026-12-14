@@ -3,10 +3,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { groupBy } from 'es-toolkit'
+import { groupBy, partition } from 'es-toolkit'
 import { z } from 'zod'
 
-import { MACHINE_INSTRUCTIONS } from '../tools/oxlint-plugins/noComments'
+import {
+  MACHINE_INSTRUCTIONS,
+  laterLines
+} from '../tools/oxlint-plugins/noComments'
 
 const repoRoot = path.resolve(import.meta.dirname, '..')
 const oxlintEntry = path.join(repoRoot, 'node_modules/oxlint/bin/oxlint')
@@ -83,7 +86,12 @@ function reportedComment({
   ]
 }
 
-function listComments(paths: string[]): ReportedComment[] {
+interface Census {
+  comments: ReportedComment[]
+  unparsed: string[]
+}
+
+function listComments(paths: string[]): Census {
   const workDir = mkdtempSync(path.join(tmpdir(), 'comment-purge-'))
   try {
     writeFileSync(
@@ -113,13 +121,20 @@ function listComments(paths: string[]): ReportedComment[] {
     )
     const report = reportSchema.parse(JSON.parse(result.stdout))
     const excluded = excludedPatterns()
-    return report.diagnostics
-      .filter(
-        ({ code, filename }) =>
-          code?.includes('comment-census') &&
+    const [census, failures] = partition(
+      report.diagnostics.filter(
+        ({ filename }) =>
+          filename !== '' &&
           !excluded.some((pattern) => path.matchesGlob(filename, pattern))
+      ),
+      ({ code }) => code?.includes('comment-census') ?? false
+    )
+    return {
+      comments: census.flatMap(reportedComment),
+      unparsed: failures.map(
+        ({ filename, message }) => `${filename}: ${message}`
       )
-      .flatMap(reportedComment)
+    }
   } finally {
     rmSync(workDir, { recursive: true, force: true })
   }
@@ -145,22 +160,30 @@ function directivesIn(pattern: RegExp, text: string): string[] {
   return [...(directive ? [directive] : []), ...directivesIn(pattern, rest)]
 }
 
+const LINE_TERMINATOR = /[\n\r\u2028\u2029]/
+
 function withoutProse(comment: string, indent: string): string {
   const text = innerText(comment)
-  const instruction = MACHINE_INSTRUCTIONS.find(({ pattern }) =>
-    pattern.test(text)
-  )
+  const instruction =
+    MACHINE_INSTRUCTIONS.find(({ pattern }) => pattern.test(text)) ??
+    MACHINE_INSTRUCTIONS.find(({ pattern }) =>
+      laterLines(text).some((line) => pattern.test(line))
+    )
   if (!instruction) return comment
-  const directives = directivesIn(instruction.pattern, text)
-  const [directive] = directives
-  if (comment.startsWith('///')) return `//${directive}`
-  if (comment.startsWith('//')) return `// ${directive}`
+  const lines = directivesIn(instruction.pattern, text).flatMap((found) =>
+    found.split(/\s*\n\s*/)
+  )
+  if (comment.startsWith('///')) return `//${lines[0]}`
+  if (comment.startsWith('//')) return `// ${lines[0]}`
   const open = comment.startsWith('/**') ? '/**' : '/*'
-  if (directives.length === 1) return `${open} ${directive} */`
-  const lines = directives
-    .flatMap((found) => found.split(/\s*\n\s*/))
-    .map((line) => `${indent} * ${line}`)
-  return [open, ...lines, `${indent} */`].join('\n')
+  if (lines.length === 1 && !LINE_TERMINATOR.test(comment))
+    return `${open} ${lines[0]} */`
+  if (open === '/*') return `/* ${lines.join(`\n${indent}`)}\n${indent}*/`
+  return [
+    open,
+    ...lines.map((line) => `${indent} * ${line}`),
+    `${indent} */`
+  ].join('\n')
 }
 
 function commentLine(source: string, comment: ReportedComment) {
@@ -190,7 +213,7 @@ function removeInlineComment(source: string, comment: ReportedComment): string {
     )
   }
   const gap =
-    comment.text.includes('\n') && before.trim() !== ''
+    LINE_TERMINATOR.test(comment.text) && before.trim() !== ''
       ? '\n'
       : separator(before)
   return (
@@ -227,7 +250,11 @@ if ((command !== 'list' && command !== 'delete') || paths.length === 0) {
   console.error('Usage: comment-purge (list | delete) <path>...')
   process.exit(2)
 }
-const comments = listComments(paths)
+const { comments, unparsed } = listComments(paths)
+if (unparsed.length > 0) {
+  console.error(`Could not parse:\n${unparsed.join('\n')}`)
+  process.exit(1)
+}
 if (command === 'list') {
   process.stdout.write(
     comments
