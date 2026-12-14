@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
 import { ToastProvider } from 'reka-ui'
-import { computed, onBeforeUnmount } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
@@ -19,18 +19,49 @@ import type { ToastId } from '@/types/toastId'
 const { t } = useI18n()
 
 const toast = useToast()
-const { held, toasts } = storeToRefs(toast)
+const { isHeld, toasts } = storeToRefs(toast)
 
 onBeforeUnmount(toast.dismissAll)
 
-const shownToasts = computed(() => (held.value ? [] : toasts.value))
+const shownToasts = computed(() => (isHeld.value ? [] : toasts.value))
 
-const isAssertive = (item: Toast) =>
-  item.kind === 'error' || item.kind === 'warning'
-const politeToasts = computed(() =>
-  toasts.value.filter((item) => !isAssertive(item))
+interface Announcement {
+  id: ToastId
+  text: string
+  assertive: boolean
+}
+
+const announcements = ref<Announcement[]>([])
+
+watch(
+  [toasts, isHeld],
+  () => {
+    if (!isHeld.value) {
+      announcements.value = toasts.value.map(toAnnouncement)
+      return
+    }
+    const present = new Set(toasts.value.map((item) => item.id))
+    announcements.value = announcements.value.filter((item) =>
+      present.has(item.id)
+    )
+  },
+  { immediate: true, deep: true }
 )
-const assertiveToasts = computed(() => toasts.value.filter(isAssertive))
+
+const politeAnnouncements = computed(() =>
+  announcements.value.filter((item) => !item.assertive)
+)
+const assertiveAnnouncements = computed(() =>
+  announcements.value.filter((item) => item.assertive)
+)
+
+function toAnnouncement(item: Toast): Announcement {
+  return {
+    id: item.id,
+    text: announcement(item),
+    assertive: item.kind === 'error' || item.kind === 'warning'
+  }
+}
 
 function announcement(item: Toast) {
   return [
@@ -74,8 +105,8 @@ const icons = {
       aria-atomic="false"
       :aria-label="t('toastMessages.notificationsLabel')"
     >
-      <p v-for="item in politeToasts" :key="item.id">
-        {{ announcement(item) }}
+      <p v-for="item in politeAnnouncements" :key="item.id">
+        {{ item.text }}
       </p>
     </div>
     <div
@@ -84,8 +115,8 @@ const icons = {
       aria-atomic="false"
       :aria-label="t('toastMessages.notificationsLabel')"
     >
-      <p v-for="item in assertiveToasts" :key="item.id">
-        {{ announcement(item) }}
+      <p v-for="item in assertiveAnnouncements" :key="item.id">
+        {{ item.text }}
       </p>
     </div>
   </div>

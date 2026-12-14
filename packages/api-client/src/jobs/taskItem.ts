@@ -6,6 +6,7 @@ import { parseTaskOutput } from '@comfyorg/api-client/results/resultItemParsing'
 enum TaskItemDisplayStatus {
   Running = 'Running',
   Pending = 'Pending',
+  Held = 'Held',
   Completed = 'Completed',
   Failed = 'Failed',
   Cancelled = 'Cancelled'
@@ -41,7 +42,7 @@ export class TaskItemImpl {
   get previewOutput(): AugmentedResultItem | undefined {
     const previewable = this.previewableOutputs
     return (
-      previewable.findLast((output) => output.type === 'output') ??
+      [...previewable].reverse().find((output) => output.type === 'output') ??
       previewable.at(-1)
     )
   }
@@ -50,6 +51,7 @@ export class TaskItemImpl {
       case 'in_progress':
         return 'Running'
       case 'pending':
+      case 'held_budget':
         return 'Pending'
       default:
         return 'History'
@@ -116,6 +118,8 @@ export class TaskItemImpl {
         return TaskItemDisplayStatus.Failed
       case 'cancelled':
         return TaskItemDisplayStatus.Cancelled
+      case 'held_budget':
+        return TaskItemDisplayStatus.Held
     }
   }
   get executionStartTimestamp() {

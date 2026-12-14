@@ -447,6 +447,32 @@ describe('Reroute position lives only in layoutStore', () => {
     expect(reroute.boundingRect[0]).toBe(300 - Reroute.radius)
   })
 
+  it('keeps both coordinates written one at a time inside a layout transaction', () => {
+    const { graph, link } = connectedGraph()
+    const reroute = graph.createReroute([10, 20], link)
+    assert(reroute)
+
+    layoutStore.transact(() => {
+      reroute.pos[0] = 80
+      reroute.pos[1] = 90
+    })
+
+    expect([...reroute.pos]).toEqual([80, 90])
+  })
+
+  it('builds each move on the previous one inside a layout transaction', () => {
+    const { graph, link } = connectedGraph()
+    const reroute = graph.createReroute([10, 20], link)
+    assert(reroute)
+
+    layoutStore.transact(() => {
+      reroute.move(5, 0)
+      reroute.move(5, 0)
+    })
+
+    expect([...reroute.pos]).toEqual([20, 20])
+  })
+
   it('keeps canonical position after removal', () => {
     const { graph, link } = connectedGraph()
     const reroute = graph.createReroute([10, 10], link)

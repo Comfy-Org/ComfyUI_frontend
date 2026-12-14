@@ -15,7 +15,13 @@ function addsModels(build: FollowedBuild): build is FollowedBuild & {
 function stepOf(build: FollowedBuild): BuildModelStep {
   return build.stage === 'deploying'
     ? { kind: 'deploying' }
-    : { kind: 'building', ...build.progress }
+    : {
+        kind: 'building',
+        ...(build.progress && {
+          step: build.progress.step,
+          of: build.progress.of
+        })
+      }
 }
 
 function rowUpdateFor(

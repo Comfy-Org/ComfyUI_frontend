@@ -382,6 +382,114 @@ describe('awaitPlanChangeCardChoice', () => {
   })
 })
 
+describe('awaitServedPromotion', () => {
+  const PROMOTION_URL = 'https://testcloud.comfy.org/api/billing/promotion'
+
+  it.for<{ name: string; reply: () => Promise<Response>; expected: unknown }>([
+    {
+      name: 'a running promotion',
+      reply: async () =>
+        answer({
+          promotion: {
+            promotion_code: 'BLACKFRIDAY26',
+            auto_apply: true,
+            ends_at: '2026-12-01T08:00:00Z'
+          }
+        }),
+      expected: { promotionCode: 'BLACKFRIDAY26', autoApply: true }
+    },
+    {
+      name: 'a promotion that does not auto-apply',
+      reply: async () =>
+        answer({ promotion: { promotion_code: 'X', auto_apply: false } }),
+      expected: { promotionCode: 'X', autoApply: false }
+    },
+    {
+      name: 'a padded served promotion code',
+      reply: async () =>
+        answer({
+          promotion: { promotion_code: ' SPRING27 ', auto_apply: true }
+        }),
+      expected: { promotionCode: 'SPRING27', autoApply: true }
+    },
+    {
+      name: 'a non-boolean auto_apply',
+      reply: async () =>
+        answer({ promotion: { promotion_code: 'X', auto_apply: 'true' } }),
+      expected: null
+    },
+    {
+      name: 'no promotion',
+      reply: async () => answer({ promotion: null }),
+      expected: null
+    },
+    {
+      name: 'a promotion without a code',
+      reply: async () => answer({ promotion: { auto_apply: true } }),
+      expected: null
+    },
+    {
+      name: 'a server error',
+      reply: async () =>
+        answer({ promotion: { promotion_code: 'X', auto_apply: true } }, 500),
+      expected: null
+    },
+    {
+      name: 'a refused request',
+      reply: () => Promise.reject(new TypeError('Failed to fetch')),
+      expected: null
+    }
+  ])('answers $expected for $name', async ({ reply, expected }) => {
+    respondToFetch(PROMOTION_URL, reply)
+    const { awaitServedPromotion } = await freshCheckoutUi()
+
+    expect(await awaitServedPromotion()).toEqual(expected)
+  })
+
+  it('gives up on a stalled read after 4 seconds', async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => void vi.useRealTimers())
+    vi.mocked(fetch).mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError'))
+          )
+        })
+    )
+    const { awaitServedPromotion } = await freshCheckoutUi()
+    const settled = vi.fn()
+
+    void awaitServedPromotion().then(settled)
+    await vi.advanceTimersByTimeAsync(4000)
+
+    expect(settled).toHaveBeenCalledExactlyOnceWith(null)
+  })
+
+  it('asks anonymously, without minting a session', async () => {
+    h.phase = 'signed-out'
+    respondToFetch(PROMOTION_URL, async () => answer({ promotion: null }))
+    const { awaitServedPromotion } = await freshCheckoutUi()
+
+    await awaitServedPromotion()
+
+    expect(h.ensureFresh).not.toHaveBeenCalled()
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      PROMOTION_URL,
+      expect.not.objectContaining({ headers: expect.anything() })
+    )
+  })
+
+  it('never auto-applies in a billing handoff tab', async () => {
+    const { awaitServedPromotion } = await freshCheckoutUi()
+    const { handoffTab } = await import('@/handoff/handoffTab')
+    handoffTab.value = { kind: 'ended', ending: 'unconfirmed' }
+
+    expect(await awaitServedPromotion()).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
 describe('settleCheckoutUi', () => {
   it.for<{ variant: 'embedded' | 'full_page' }>([
     { variant: 'embedded' },

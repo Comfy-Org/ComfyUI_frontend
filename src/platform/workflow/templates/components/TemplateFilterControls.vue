@@ -53,7 +53,7 @@
 import AppMultiSelect from '@/components/common/AppMultiSelect.vue'
 import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
 import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
-import type { TemplateSortMode } from '@/platform/workflow/templates/composables/useTemplateFiltering'
+import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
 
 const {
   modelOptions,

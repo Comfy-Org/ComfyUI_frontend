@@ -8,6 +8,7 @@ import { resolveConcretePromotedWidget } from '@/core/graph/subgraph/resolveConc
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
@@ -243,7 +244,14 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
     return nodeDefsByName.value[nodeName]
   }
   function fromLGraphNode(node: LGraphNode): ComfyNodeDefImpl | null {
-    const nodeTypeName = node.constructor.nodeData?.name ?? node.type
+    const definition = nodeDefinition(node)
+    if (node.isSubgraphNode()) {
+      if (!definition) return null
+      return definition instanceof ComfyNodeDefImpl
+        ? definition
+        : new ComfyNodeDefImpl(definition)
+    }
+    const nodeTypeName = definition?.name ?? node.type
     if (!nodeTypeName) return null
     const nodeDef = nodeDefsByName.value[nodeTypeName] ?? null
     return nodeDef
@@ -327,7 +335,6 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
    * Register the core node definition filters.
    */
   function registerCoreNodeDefFilters() {
-    // Deprecated nodes filter
     registerNodeDefFilter({
       id: 'core.deprecated',
       name: t('nodeFilters.hideDeprecated'),
@@ -335,7 +342,6 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
       predicate: (nodeDef) => showDeprecated.value || !nodeDef.deprecated
     })
 
-    // Experimental nodes filter
     registerNodeDefFilter({
       id: 'core.experimental',
       name: t('nodeFilters.hideExperimental'),
@@ -343,7 +349,6 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
       predicate: (nodeDef) => showExperimental.value || !nodeDef.experimental
     })
 
-    // Dev-only nodes filter
     registerNodeDefFilter({
       id: 'core.dev_only',
       name: t('nodeFilters.hideDevOnly'),
@@ -351,14 +356,20 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
       predicate: (nodeDef) => showDevOnly.value || !nodeDef.dev_only
     })
 
-    // Subgraph nodes filter
-    // Filter out litegraph typed subgraphs, saved blueprints are added in separately
+    registerNodeDefFilter({
+      id: 'core.rerouteNode',
+      name: t('nodeFilters.hideRerouteNode'),
+      description: t('nodeFilters.hideRerouteNodeDescription'),
+      predicate: (nodeDef) =>
+        nodeDef.name !== 'Reroute' ||
+        !settingStore.get('LiteGraph.Reroute.PreferLinkReroutes')
+    })
+
     registerNodeDefFilter({
       id: 'core.subgraph',
       name: t('nodeFilters.hideSubgraph'),
       description: t('nodeFilters.hideSubgraphDescription'),
       predicate: (nodeDef) => {
-        // Hide subgraph nodes (identified by category='subgraph' and python_module='nodes')
         return !(
           nodeDef.category === 'subgraph' && nodeDef.python_module === 'nodes'
         )

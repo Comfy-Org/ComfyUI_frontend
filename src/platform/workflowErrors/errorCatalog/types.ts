@@ -21,6 +21,8 @@ export interface ResolvedErrorMessage {
   toastTitle?: string
   /** Message for single-error overlays/toasts. */
   toastMessage?: string
+  /** Show the whole overlay message instead of clamping it. */
+  toastUnclamped?: true
 }
 
 export type ResolvedCatalogErrorMessage = ResolvedErrorMessage & {

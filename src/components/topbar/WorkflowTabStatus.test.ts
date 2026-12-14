@@ -50,6 +50,18 @@ function renderStatus(
 }
 
 describe('resolvePrimaryTabStatus', () => {
+  it('ranks a failed run above a waiting edit', () => {
+    expect(
+      resolvePrimaryTabStatus({
+        awaitingApproval: false,
+        agentWorking: false,
+        agentReplied: false,
+        editWaiting: true,
+        workflowStatus: 'failed'
+      })?.kind
+    ).toBe('failed')
+  })
+
   it('follows the DES-1356 priority: waiting > failed > busy > unseen > completed', () => {
     expect(
       resolvePrimaryTabStatus({
@@ -125,6 +137,17 @@ describe('resolvePrimaryTabStatus', () => {
 })
 
 describe('resolveTabPopoverStatuses', () => {
+  it('lists a waiting edit', () => {
+    expect(
+      resolveTabPopoverStatuses({
+        awaitingApproval: false,
+        agentWorking: false,
+        agentReplied: false,
+        editWaiting: true
+      })
+    ).toEqual(['edit-waiting'])
+  })
+
   it('lists every applicable status in priority order without duplicating working while waiting', () => {
     expect(
       resolveTabPopoverStatuses({

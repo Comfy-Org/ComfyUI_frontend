@@ -22,6 +22,16 @@ export interface CapturedHostErrorReport {
   properties: Record<string, unknown>
 }
 
+const BUILD_STAMP_KEYS = ['frontend_version', 'frontend_commit'] as const
+
+function withoutBuildStamp(
+  properties: Record<string, unknown> | undefined
+): Record<string, unknown> {
+  const rest = { ...properties }
+  for (const key of BUILD_STAMP_KEYS) delete rest[key]
+  return rest
+}
+
 /** Properties of every captured `event`, in the order the host received them. */
 export function capturedProperties(
   captured: CapturedTelemetryEvent[],
@@ -33,20 +43,39 @@ export function capturedProperties(
 }
 
 export const hostTelemetryFixture = base.extend<{
-  hostTelemetry: CapturedTelemetryEvent[]
+  hostTelemetryWithoutBuildStamp: CapturedTelemetryEvent[]
+  hostTelemetryRaw: CapturedTelemetryEvent[]
   hostErrorReports: CapturedHostErrorReport[]
 }>({
-  hostTelemetry: async ({ browserName: _browserName }, use) => {
+  hostTelemetryWithoutBuildStamp: async (
+    { browserName: _browserName },
+    use
+  ) => {
+    await use([])
+  },
+  hostTelemetryRaw: async ({ browserName: _browserName }, use) => {
     await use([])
   },
   hostErrorReports: async ({ browserName: _browserName }, use) => {
     await use([])
   },
-  page: async ({ page, hostTelemetry, hostErrorReports }, use) => {
+  page: async (
+    {
+      page,
+      hostTelemetryWithoutBuildStamp,
+      hostTelemetryRaw,
+      hostErrorReports
+    },
+    use
+  ) => {
     await page.exposeFunction(
       '__captureHostTelemetry',
       (captured: CapturedTelemetryEvent) => {
-        hostTelemetry.push(captured)
+        hostTelemetryRaw.push(captured)
+        hostTelemetryWithoutBuildStamp.push({
+          event: captured.event,
+          properties: withoutBuildStamp(captured.properties)
+        })
       }
     )
     await page.exposeFunction(

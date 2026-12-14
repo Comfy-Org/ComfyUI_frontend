@@ -211,6 +211,59 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
     }
   })
 
+  test.describe('Dragging a subgraph input panel 5 units past the gap of the notes beside it', () => {
+    const cases = [
+      { name: 'repeats the gap', spacing: true, gap: 30 },
+      { name: 'stays put when spacing snap is off', spacing: false, gap: 35 }
+    ]
+
+    for (const { name, spacing, gap } of cases) {
+      test.describe(name, () => {
+        test.use({
+          initialSettings: { 'Comfy.Canvas.SmartGuides.SnapToSpacing': spacing }
+        })
+
+        test(`ends ${gap} units from the first note`, async ({
+          comfyPage,
+          comfyMouse
+        }) => {
+          await comfyPage.workflow.loadWorkflow(
+            'smartGuides/subgraph_panel_beside_notes_row'
+          )
+          await comfyPage.subgraph.enterSubgraphWithFallback('2')
+          await comfyPage.canvasOps.setScale(1)
+          await comfyPage.canvasOps.setOffset([150, 50])
+          const panelBounds = () =>
+            comfyPage.page.evaluate(() => [
+              ...window.app!.canvas.subgraph!.inputNode.boundingRect
+            ])
+          const firstLeft = await comfyPage.page.evaluate(
+            () => window.app!.canvas.subgraph!.nodes[0].pos[0]
+          )
+          const gapToFirst = async () => {
+            const [x, , width] = await panelBounds()
+            return Math.round(firstLeft - (x + width))
+          }
+          const [x, , width] = await panelBounds()
+          const shift = firstLeft - (x + width) - 35
+          const [origin, shifted] = await Promise.all([
+            comfyPage.canvasOps.canvasPosToClientPos([0, 0]),
+            comfyPage.canvasOps.canvasPosToClientPos([shift, 0])
+          ])
+          const panel = await comfyPage.subgraph.inputPanel.boundingBox()
+          if (!panel) throw new Error('Input panel has no layout')
+          const from = { x: panel.x + panel.width / 2, y: panel.y + 6 }
+
+          await comfyMouse.move(from)
+          await comfyMouse.drag({ x: from.x + shifted.x - origin.x, y: from.y })
+          await comfyMouse.drop()
+
+          await expect.poll(gapToFirst).toBe(gap)
+        })
+      })
+    }
+  })
+
   test.describe('Resizing a node 5 units past a neighbour’s right edge', () => {
     const cases = [
       { name: 'snaps onto the edge', settings: {}, keys: [], right: 375 },
@@ -248,6 +301,20 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
         })
       })
     }
+  })
+
+  test('resizing a node near a neighbour’s width matches that width', async ({
+    comfyPage,
+    comfyMouse
+  }) => {
+    await comfyPage.workflow.loadWorkflow('smartGuides/three_notes_row')
+    const node = await comfyPage.vueNodes.getFixtureByTitle('B')
+    const width = async () =>
+      Math.round((await boundsOf(comfyPage, ['B']))[0].width)
+
+    await comfyMouse.dragElementBy(node.resize.bottomRight, { x: 6 })
+
+    await expect.poll(width).toBe(240)
   })
 
   test.describe('Resizing a group', () => {
@@ -760,6 +827,28 @@ test.describe('Smart guides on the classic canvas', { tag: '@canvas' }, () => {
     )
 
     await expect.poll(rightEdge).toBe(375)
+  })
+
+  test('resizing a node near a neighbour’s width matches that width', async ({
+    comfyPage,
+    comfyMouse
+  }) => {
+    await comfyPage.workflow.loadWorkflow('smartGuides/three_notes_row')
+    const resized = await comfyPage.nodeOps.getNodeRefByTitle('B')
+    const { x, y, width, height } = await resized.getBounding()
+    const grip = await comfyPage.canvasOps.canvasPosToClientPos([
+      x + width - 3,
+      y + height - 3
+    ])
+
+    await comfyMouse.move(grip)
+    await comfyMouse.drag({ x: grip.x + 30, y: grip.y })
+    await comfyMouse.drag({ x: grip.x + 6, y: grip.y })
+    await comfyMouse.drop()
+
+    await expect
+      .poll(async () => Math.round((await resized.getBounding()).width))
+      .toBe(240)
   })
 
   test.describe('Inside a subgraph', () => {

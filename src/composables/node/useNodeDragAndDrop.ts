@@ -22,7 +22,8 @@ function getFetchedAssetFileName({
   const label = getPathDetails(display_name).fullFilename
   const labelSuffix = getLowercaseSuffix(label)
   return labelSuffix &&
-    labelSuffix === getLowercaseSuffix(filename) &&
+    (labelSuffix === getLowercaseSuffix(filename) ||
+      /^blake3:[0-9a-f]{64}$/.test(filename)) &&
     !UNSAFE_FILENAME_CHARACTERS.test(label)
     ? label
     : filename
@@ -34,7 +35,10 @@ type DropHandler<T> = (files: File[]) => Promise<T[]>
 interface DragAndDropOptions<T> {
   onDragOver?: DragHandler
   onDrop: DropHandler<T>
-  onResultItemDrop?: (item: DraggedAssetInfo) => void
+  onResultItemDrop?: (
+    item: DraggedAssetInfo,
+    uploadFromUri: () => Promise<boolean>
+  ) => void | Promise<void>
   fileFilter?: (file: File) => boolean
   onReject?: (files: File[]) => boolean
 }
@@ -86,12 +90,15 @@ export const useNodeDragAndDrop = <T>(
       return rejectedFilesClaimed
     }
     const asset = parseAssetInfo(dataTransfer)
+    const uri = dataTransfer.getData('text/uri-list')
     if (asset?.filename && options.onResultItemDrop) {
-      await options.onResultItemDrop(asset)
+      await options.onResultItemDrop(asset, () => handleUriDrop(uri, asset))
       return true
     }
+    return handleUriDrop(uri, asset)
+  }
 
-    const baseUri = dataTransfer.getData('text/uri-list')
+  async function handleUriDrop(baseUri: string, asset?: ResultItem) {
     if (!baseUri) return false
     const uri = parseUrl(baseUri, location.href)
     if (!uri || uri.origin !== location.origin) return false

@@ -52,7 +52,7 @@ import { useEventListener, useTimeoutFn } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 const DEFAULT_IFRAME_HEIGHT = 460

@@ -27,6 +27,100 @@ function context(
   }
 }
 
+function manyProblems(n: number) {
+  return Array.from({ length: n }, (_, i) => ({
+    category: 'execution_failure' as const,
+    message: `problem ${i + 1}`
+  }))
+}
+
+describe('formatAgentErrorContext with the report attached as a file', () => {
+  it('lists more than 40 short problems', () => {
+    const ctx = context({ count: 45, problems: manyProblems(45) })
+
+    const capped = formatAgentErrorContext(ctx, '')
+    const full = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(capped).toContain('5 more problems not listed')
+    expect(capped).not.toContain('problem 45')
+    expect(full).toContain('problem 45')
+    expect(full).not.toContain('more problems not listed')
+  })
+
+  it('keeps details in the attached file and summarizes inline', () => {
+    const details = 'x'.repeat(1600)
+    const ctx = context({
+      problems: [{ category: 'execution_failure', message: 'boom', details }]
+    })
+
+    const capped = formatAgentErrorContext(ctx, '')
+    const full = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(capped).toContain('… (truncated)')
+    expect(full).toContain('1. [Execution failure]: boom')
+    expect(full).not.toContain('Details:')
+  })
+
+  it('keeps bounded validation details inline beside a runtime report', () => {
+    const ctx = context({
+      scope: 'all',
+      count: 2,
+      problems: [
+        { category: 'execution_failure', message: 'boom', details: 'trace' },
+        {
+          category: 'validation',
+          message: 'Invalid input',
+          details: `Expected an integer: ${'x'.repeat(1600)}`
+        }
+      ]
+    })
+
+    const message = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(message).toContain('1. [Execution failure]: boom')
+    expect(message).not.toContain('Details: trace')
+    expect(message).toContain('Details: Expected an integer:')
+    expect(message).toContain('… (truncated)')
+  })
+
+  it('keeps validation problems beyond the attached preview budget', () => {
+    const validationProblems = Array.from({ length: 41 }, (_, index) => ({
+      category: 'validation' as const,
+      message: `Invalid input ${index + 1}`,
+      details: index < 25 ? 'x'.repeat(1500) : 'Expected an integer'
+    }))
+    const ctx = context({
+      count: 86,
+      problems: [...manyProblems(45), ...validationProblems]
+    })
+
+    const message = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(message).toContain('[Validation error]\n   Invalid input 40')
+    expect(message).not.toContain('Invalid input 41')
+    expect(message).toContain('1 more problems not listed')
+    expect(message).not.toContain('(see attached report)')
+  })
+
+  it('bounds summaries and points to the report for omitted problems', () => {
+    const ctx = context({
+      count: 80,
+      problems: manyProblems(80).map((problem) => ({
+        ...problem,
+        message: 'y'.repeat(900),
+        details: 'x'.repeat(100000)
+      }))
+    })
+
+    const preview = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(preview).toContain(`${'y'.repeat(500)}…`)
+    expect(preview).not.toContain('Details:')
+    expect(preview).toContain('more problems not listed (see attached report)')
+    expect(preview.length).toBeLessThan(33000)
+  })
+})
+
 describe('formatAgentErrorContext', () => {
   it('opens with the entry point intro instead of the issue count', () => {
     const block = formatAgentErrorContext(

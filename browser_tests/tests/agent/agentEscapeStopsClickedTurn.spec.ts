@@ -7,6 +7,7 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import {
+  MESSAGE_DONE_EVENT,
   agentTest,
   pushAgentEvent,
   thinkingEvent
@@ -17,22 +18,6 @@ import {
 // submitted by clicking Send rather than pressing Enter."
 // Sources: regr-26 (PM-1525, PM-1526, PRs 18296 ...), slack-51.
 //
-// Why the submit path matters, in the product's own words
-// (Composer.vue, `handleEscapeOverride`): the prompt editor only forwards
-// keydown while the ProseMirror contenteditable itself has focus, so the
-// Enter path is caught by the editor-scoped handler. A pointer click on Send
-// does not reliably leave focus anywhere that handler can see -- Chrome moves
-// it onto the button, Safari and Firefox leave it on <body>. The override in
-// `keybindingService` exists for exactly that case.
-//
-// That override is covered at component level (Composer.test.ts). This is the
-// browser-level case the harness-first rule asks for: a real pointer click on
-// a real button, real focus behaviour, and the stop judged the way the user
-// judges it -- the Stop button is gone and the composer takes a prompt again.
-//
-// Lands green: a regression guard on a fix that is already in the source.
-// It is not a repro of a live bug.
-
 const test = mergeTests(agentTest, webSocketFixture)
 
 const PROMPT = 'Build a rainy city at night'
@@ -44,7 +29,7 @@ test.describe(
   () => {
     test.use({ connectWebSocketToServer: false })
 
-    test('the turn stops without the composer ever regaining focus', async ({
+    test('Escape stops the turn after focus leaves the composer', async ({
       agentPanel,
       postedMessages,
       page
@@ -74,12 +59,12 @@ test.describe(
         await agentPanel.sendButton.click()
         await expect.poll(() => postedMessages.length).toBe(1)
         await expect(stopButton).toBeVisible()
+        await expect(agentPanel.composer).toBeFocused()
       })
 
-      // The distinguishing condition of this story. Asserting it keeps the
-      // case honest: if a future change made Send return focus to the editor,
-      // the case would silently degrade into the Enter path it is not about.
-      await test.step('focus is not inside the prompt editor', async () => {
+      await test.step('user moves focus to Stop', async () => {
+        await stopButton.focus()
+        await expect(stopButton).toBeFocused()
         await expect(agentPanel.composer).not.toBeFocused()
       })
 
@@ -95,6 +80,43 @@ test.describe(
           })
           .toBe(1)
       })
+    })
+
+    test('Stop keeps its position and preserves a draft typed during the turn', async ({
+      agentPanel,
+      getAgentSocket,
+      page,
+      postedMessages
+    }) => {
+      const draft = 'Use a wider shot'
+      await agentPanel.open()
+      await agentPanel.composer.fill(PROMPT)
+      await agentPanel.sendButton.click()
+
+      await expect(agentPanel.stopButton).toBeVisible()
+      const stopPosition = await agentPanel.stopButton.boundingBox()
+      expect(stopPosition).not.toBeNull()
+
+      await agentPanel.composer.fill(draft)
+      await expect(agentPanel.sendButton).toBeVisible()
+      await expect(agentPanel.stopButton).toBeVisible()
+      await expect
+        .poll(async () => (await agentPanel.stopButton.boundingBox())?.x)
+        .toBe(stopPosition?.x)
+
+      const cancelResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          response.url().endsWith('/cancel')
+      )
+      await agentPanel.stopButton.click()
+      expect((await cancelResponse).ok()).toBe(true)
+      pushAgentEvent(await getAgentSocket(), MESSAGE_DONE_EVENT)
+
+      await expect(agentPanel.stopButton).toHaveCount(0)
+      await expect(agentPanel.composer).toHaveText(draft)
+      await expect(agentPanel.composer).toBeFocused()
+      expect(postedMessages).toHaveLength(1)
     })
 
     test.describe('with an attachment preview', () => {

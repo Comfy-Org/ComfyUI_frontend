@@ -8,6 +8,13 @@ export const COMFY_RUM_APPLICATION = {
   site: 'us5.datadoghq.com'
 } as const
 
+/** Session storage mechanisms that RUM tries in order. */
+export const COMFY_RUM_SESSION_PERSISTENCE: (
+  | 'cookie'
+  | 'local-storage'
+  | 'memory'
+)[] = ['cookie', 'local-storage', 'memory']
+
 export const DEFAULT_POSTHOG_API_HOST = 'https://t.comfy.org'
 
 /** PostHog settings every Comfy web surface shares; each adds its own token, host and before_send. */

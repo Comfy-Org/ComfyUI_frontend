@@ -24,8 +24,7 @@ const i18n = createI18n({
       electronFileDownload: {
         cancel: 'Cancel Download',
         cancelled: 'Cancelled'
-      },
-      g: { cancel: 'Cancel' }
+      }
     }
   }
 })
@@ -69,7 +68,9 @@ describe('ProgressToastItem — cancellation', () => {
       global: { plugins: [i18n] }
     })
 
-    await user.click(screen.getByRole('button', { name: 'Cancel Download' }))
+    const cancelButton = screen.getByRole('button', { name: 'Cancel Download' })
+    expect(cancelButton).toHaveTextContent('Cancel Download')
+    await user.click(cancelButton)
     expect(emitted().cancel).toEqual([['task-1']])
   })
 
