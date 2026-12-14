@@ -336,9 +336,7 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await dialog.getByRole('button', { name: 'Resolved text' }).click()
       const list = dialog.getByRole('list', { name: '3 prompts' })
       const prompts = list.getByRole('listitem')
-      await list.evaluate((element) =>
-        element.scrollIntoView({ block: 'start' })
-      )
+      await prompts.last().scrollIntoViewIfNeeded()
       await expect(prompts.last()).toBeInViewport()
       await expect(prompts).toHaveText([
         'a knight in the forest',
