@@ -206,6 +206,14 @@
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_LoadVideo",
+      "kind": "noResponse",
+      "status": "by-design",
+      "summary": "Not a problem: the node is taller on Nodes 2.0 (empty preview space), so the fixed body probes land on different content; every widget probe matches. Triage: triage-hidden-rows.md (14 Dec).",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
       "type": "VHS_LoadVideoPath",
       "kind": "tooBig",
       "status": "by-design",
@@ -740,6 +748,22 @@
       "summary": "The curve's end handles are clipped at the plot corners.",
       "ticket": "FRONT-5114",
       "causes": ["NC-17"]
+    },
+    {
+      "pack": "comfy_mtb",
+      "type": "Curve (mtb)",
+      "kind": "differentResponse",
+      "status": "by-design",
+      "summary": "Not a problem: the plot is 255 px wide on Nodes 2.0 and 270 px on classic, so the same click maps to curve values up to 0.022 apart; the mapping is inexact on classic too. Triage: triage-hidden-rows.md (14 Dec).",
+      "ticket": null
+    },
+    {
+      "pack": "comfy_mtb",
+      "type": "Curve (mtb)",
+      "kind": "error",
+      "status": "by-design",
+      "summary": "Not a problem: the error is mtb's color picker bumping the graph version after its node is removed, on both renderers. Triage: triage-hidden-rows.md (14 Dec).",
+      "ticket": null
     },
     {
       "pack": "comfy_mtb",

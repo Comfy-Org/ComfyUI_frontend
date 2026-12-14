@@ -67,13 +67,12 @@ const packKey = (name: string) =>
     .replace(/^comfyui-/, '')
 
 function outcomeOf(row: Row): Outcome {
-  if (row.requirement.punted && row.nodes2 !== 'pass') return 'SKIP'
+  if (row.requirement.punted && row.nodes2 === 'fail') return 'SKIP'
   if (row.nodes2 === 'pass') return 'PASS'
   return row.nodes2 === 'fail' ? 'FAIL' : 'NO RESULT'
 }
 
-const counted = (section: string, row: Row) =>
-  !(row.requirement.punted && section !== PACKS_SECTION) &&
+const counted = (row: Row) =>
   !row.requirement.notGating &&
   !(row.nodes2 === 'notTested' && row.requirement.notTested)
 
@@ -94,7 +93,7 @@ function skipOf(row: Row, outcome: Outcome) {
 
 function rowItem(section: string, row: Row): Item[] {
   const { priority, ticket, nodeTypes, causes } = row.requirement
-  if (!counted(section, row)) return []
+  if (!counted(row)) return []
   const outcome = outcomeOf(row)
   const required = isRequired(priority)
   const customNode = section === PACKS_SECTION
@@ -127,15 +126,13 @@ function knownBrokenState(
 ) {
   const kinds = new Set(triaged?.findings.map(({ finding }) => finding.kind))
   const unmeasuredKinds = new Set(triaged?.unmeasured.map(({ kind }) => kind))
-  const isUnmeasured = (entry: BaselineEntry) =>
-    !triaged || unmeasuredKinds.has(entry.kind)
   const open = entries.filter((entry) => !entry.punted)
   return {
     stillBroken: open.filter((entry) => kinds.has(entry.kind)),
-    unmeasured: open.filter(isUnmeasured),
-    puntedUnmet: entries.some(
-      (entry) => entry.punted && (kinds.has(entry.kind) || isUnmeasured(entry))
-    )
+    unmeasured: entries.filter(
+      (entry) => !triaged || unmeasuredKinds.has(entry.kind)
+    ),
+    puntedUnmet: entries.some((entry) => entry.punted && kinds.has(entry.kind))
   }
 }
 
@@ -317,7 +314,7 @@ function totalsOf(category: string, outcomes: Outcome[]): TestTotals {
 function allTotals(sections: Section[], items: Item[]): TestTotals[] {
   const rowOutcomes = (section: string, keep: (row: Row) => boolean) =>
     currentRows(sections, section)
-      .filter((row) => counted(section, row) && keep(row))
+      .filter((row) => counted(row) && keep(row))
       .map(outcomeOf)
   return [
     totalsOf(
@@ -326,10 +323,13 @@ function allTotals(sections: Section[], items: Item[]): TestTotals[] {
         .filter((item) => item.category === PACKS)
         .map((item) => item.outcome)
     ),
-    ...Object.entries(INPUT_CATEGORIES).map(([group, category]) =>
+    ...CATEGORY_ORDER.slice(1, 4).map((category) =>
       totalsOf(
         category,
-        rowOutcomes(INPUTS_SECTION, (row) => row.group === group)
+        rowOutcomes(
+          INPUTS_SECTION,
+          (row) => categoryOf(INPUTS_SECTION, row.group) === category
+        )
       )
     ),
     totalsOf(

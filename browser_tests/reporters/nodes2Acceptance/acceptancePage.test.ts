@@ -119,6 +119,28 @@ describe('acceptanceItems', () => {
     ])
   })
 
+  it.for([
+    [PACKS, 'fail', 'SKIP', false],
+    [PACKS, 'testFailed', 'NO RESULT', true],
+    [PACKS, 'notTested', 'NO RESULT', true],
+    [INPUTS, 'fail', 'SKIP', false]
+  ] as const)(
+    'shows a punted %s test whose Nodes 2.0 result is %s as %s',
+    ([title, nodes2, outcome, blocks]) => {
+      expect(
+        outcomes([
+          section(title, [
+            row(nodes2, {
+              text: 'punted',
+              priority: 'MUST',
+              punted: "WON'T FIX: minor"
+            })
+          ])
+        ])
+      ).toEqual([['punted', outcome, blocks]])
+    }
+  )
+
   it('leaves out a pack feature whose tests run only in another run, and blocks one with no result', () => {
     expect(
       outcomes([
@@ -214,7 +236,7 @@ describe('acceptanceItems', () => {
     ])
   })
 
-  it('skips a punted broken node, rather than passing it, when this run could not measure it', () => {
+  it('shows a punted broken node this run could not measure as having no result', () => {
     const entry = broken({ kind: 'drawingMissing', punted: "WON'T FIX: minor" })
     const unmeasured = triageNode(
       PACK,
@@ -226,7 +248,7 @@ describe('acceptanceItems', () => {
     )
 
     expect(outcomes([], [unmeasured], [entry])).toEqual([
-      ['Broken Node', 'SKIP', false]
+      ['Broken Node', 'NO RESULT', true]
     ])
   })
 
@@ -362,6 +384,24 @@ describe('renderAcceptance', () => {
     expect(html).toContain("Skipped: 1 WON'T FIX, 2 KIJAI WILL FIX.")
     expect(html).toMatch(
       /<tr class="overall"><td>All tests<\/td><td>4<\/td><td class="pass">0<\/td><td class="fail">1<\/td><td>0<\/td><td>3<\/td>/
+    )
+  })
+
+  it('counts a node input test outside the named groups in the category it is listed under', () => {
+    const html = renderAcceptance(
+      [
+        section(INPUTS, [
+          row('fail', { group: 'Other tests', text: 'other', priority: 'MUST' })
+        ])
+      ],
+      [],
+      [],
+      ['main abc'],
+      'now'
+    )
+
+    expect(html).toContain(
+      '<tr><td>Node inputs: value behavior</td><td>1</td><td class="pass">0</td><td class="fail">1</td>'
     )
   })
 
