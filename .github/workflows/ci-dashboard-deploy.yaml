@@ -54,8 +54,17 @@ jobs:
 
       - name: Check both reports were found
         id: report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          REPO: ${{ github.repository }}
         run: |
-          if [ -f dashboard-site/playwright-report/index.html ] && [ -f dashboard-site/coverage/index.html ]; then
+          # Main runs finish out of order; never let an older commit overwrite a newer report.
+          MAIN_SHA=$(gh api "repos/$REPO/commits/main" --jq .sha)
+          if [ "$RUN_SHA" != "$MAIN_SHA" ]; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "Run commit is no longer the tip of main; keeping the existing Pages deployment." >> "$GITHUB_STEP_SUMMARY"
+          elif [ -f dashboard-site/playwright-report/index.html ] && [ -f dashboard-site/coverage/index.html ]; then
             echo "found=true" >> "$GITHUB_OUTPUT"
           else
             echo "found=false" >> "$GITHUB_OUTPUT"
