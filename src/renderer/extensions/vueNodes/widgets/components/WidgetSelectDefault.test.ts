@@ -417,6 +417,52 @@ describe('WidgetSelectDefault', () => {
     }
   )
 
+  it('lists an option flat when getOptionPath throws for it', async () => {
+    const { user } = renderComponent(
+      createWidget(['KSampler.scheduler', 'Broken.input'], {
+        getOptionPath: (value: string) => {
+          if (value === 'Broken.input') throw new Error('broken')
+          return ['Comfy Core', 'KSampler', 'scheduler']
+        }
+      }),
+      'Broken.input'
+    )
+    await openDropdown(user)
+    expect(optionLabels()).toEqual(['Comfy Core', 'Broken.input'])
+    expect(console.error).toHaveBeenCalledWith(
+      '[WidgetSelectDefault] Failed to map option path',
+      expect.any(Error)
+    )
+  })
+
+  it('browses folders from getOptionPath and opens at the selected option', async () => {
+    const paths: Record<string, string[]> = {
+      'KSampler.scheduler': ['Comfy Core', 'KSampler', 'scheduler'],
+      'KSampler.sampler_name': ['Comfy Core', 'KSampler', 'sampler_name'],
+      'Saver.scheduler': ['Image Saver', 'Saver', 'scheduler']
+    }
+    const { user, onUpdate } = renderComponent(
+      createWidget(Object.keys(paths), {
+        getOptionLabel: (value?: string | null) => `Label ${value}`,
+        getOptionPath: (value: string) => paths[value]
+      }),
+      'KSampler.scheduler'
+    )
+    await openDropdown(user)
+    expect(optionLabels()).toEqual(['scheduler', 'sampler_name'])
+    await user.click(
+      screen.getByRole('button', { name: 'Back: Comfy Core / KSampler' })
+    )
+    await user.click(screen.getByRole('button', { name: 'Back: Comfy Core' }))
+    expect(optionLabels()).toEqual(['Comfy Core', 'Image Saver'])
+    await user.click(
+      screen.getByRole('option', { name: 'Folder: Image Saver' })
+    )
+    await user.click(screen.getByRole('option', { name: 'Folder: Saver' }))
+    await user.click(screen.getByRole('option', { name: 'scheduler' }))
+    expect(onUpdate).toHaveBeenCalledWith('Saver.scheduler')
+  })
+
   it.for([
     'studio/models/portrait.safetensors',
     'studio\\models\\portrait.safetensors',

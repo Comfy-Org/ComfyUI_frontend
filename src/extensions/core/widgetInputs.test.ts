@@ -178,6 +178,30 @@ describe('PrimitiveNode', () => {
     expect(primitive.widgets?.[0].value).toBe(value)
   })
 
+  it('labels the control filter of a combo Primitive options_filter', () => {
+    const graph = new LGraph()
+    const target = new LGraphNode('Target')
+    graph.add(target)
+    target.addInput('sampler', 'COMBO')
+    target.inputs[0].widget = {
+      name: 'sampler',
+      [GET_CONFIG]: () => [['euler', 'heun'], {}]
+    }
+    target.addWidget('combo', 'sampler', 'euler', () => {}, {
+      values: ['euler', 'heun']
+    })
+    const primitive = new PrimitiveNode('Primitive')
+    graph.add(primitive)
+
+    primitive.connect(0, target, 0)
+
+    expect(primitive.widgets?.map((widget) => widget.label)).toEqual([
+      undefined,
+      'control after generate',
+      'options_filter'
+    ])
+  })
+
   it('restores named main and control values when enabled', () => {
     LiteGraph.namedValuesRestore = true
     const { primitive, target } = intFixture()

@@ -3,5 +3,6 @@ export const FrontendOnlyNodeType = {
   Note: 'Note',
   MarkdownNote: 'MarkdownNote',
   Reroute: 'Reroute',
-  PrimitiveNode: 'PrimitiveNode'
+  PrimitiveNode: 'PrimitiveNode',
+  PrimitiveCombo: 'PrimitiveCombo'
 } as const

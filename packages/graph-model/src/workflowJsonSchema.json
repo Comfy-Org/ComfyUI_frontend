@@ -31,7 +31,13 @@
   ],
   "x-frontendOnlyNodes": {
     "description": "Node types the frontend defines itself. A node set check skips them in top-level nodes and in every definitions.subgraphs[].nodes.",
-    "types": ["Note", "MarkdownNote", "Reroute", "PrimitiveNode"],
+    "types": [
+      "Note",
+      "MarkdownNote",
+      "Reroute",
+      "PrimitiveNode",
+      "PrimitiveCombo"
+    ],
     "subgraphTypesFrom": "/definitions/subgraphs/*/id"
   },
   "$defs": {

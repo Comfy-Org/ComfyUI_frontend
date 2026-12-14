@@ -31,7 +31,13 @@ describe('workflow JSON Schema export', () => {
   it('lists the node types the frontend registers itself', () => {
     expect(committed['x-frontendOnlyNodes']).toEqual({
       description: expect.any(String),
-      types: ['Note', 'MarkdownNote', 'Reroute', 'PrimitiveNode'],
+      types: [
+        'Note',
+        'MarkdownNote',
+        'Reroute',
+        'PrimitiveNode',
+        'PrimitiveCombo'
+      ],
       subgraphTypesFrom: '/definitions/subgraphs/*/id'
     })
   })

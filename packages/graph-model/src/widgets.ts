@@ -101,6 +101,8 @@ export interface IWidgetOptions<TValues = unknown> {
   values?: TValues
   /** Optional function to format values for display (e.g., hash → human-readable name) */
   getOptionLabel?: (value?: string | null) => string
+  /** Folder path of each option for the Vue select's folder browser, ending in the option's label. */
+  getOptionPath?: (value: string) => string[]
   callback?: IWidget['callback']
   iconClass?: string
 
