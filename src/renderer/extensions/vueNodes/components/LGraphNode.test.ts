@@ -1282,13 +1282,15 @@ describe('LGraphNode', () => {
   })
 })
 
+function resolveRootNode(graph: LGraph, locatorId: string) {
+  return graph.getNodeById(toNodeId(locatorId))
+}
+
 describe('LGraphNode after its graph node is replaced under the same id', () => {
   function renderInGraph() {
     LiteGraph.registerNodeType('OutputNode', class extends GraphNode {})
     LiteGraph.registerNodeType('OtherOutputNode', class extends GraphNode {})
-    vi.mocked(getNodeByLocatorId).mockImplementation((graph, locatorId) =>
-      graph.getNodeById(toNodeId(locatorId))
-    )
+    vi.mocked(getNodeByLocatorId).mockImplementation(resolveRootNode)
     const graph = new LGraph()
     const node = LiteGraph.createNode('OutputNode')
     assert.exists(node)
