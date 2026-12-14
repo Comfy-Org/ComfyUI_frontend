@@ -317,11 +317,15 @@ describe('usePaymentRecoveryDialog', () => {
   )
 
   it.for([
-    { chosen: undefined, action: 'update_payment' },
-    { chosen: 'update_payment', action: 'update_payment' },
-    { chosen: 'pay_invoice', action: 'pay_invoice' }
+    { passed: 'no action', chosen: undefined, action: 'update_payment' },
+    {
+      passed: 'update_payment',
+      chosen: 'update_payment',
+      action: 'update_payment'
+    },
+    { passed: 'pay_invoice', chosen: 'pay_invoice', action: 'pay_invoice' }
   ] as const)(
-    'opens the portal home and reports the $action button the person chose',
+    'opens the portal home and reports $action when called with $passed',
     async ({ chosen, action }) => {
       vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
       useBillingContext().renewalInvoice = computed(() => ({
