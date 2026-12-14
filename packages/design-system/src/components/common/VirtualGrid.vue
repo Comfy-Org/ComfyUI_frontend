@@ -205,7 +205,7 @@ watch(
   },
   (target) => {
     pendingReveal = target !== undefined
-    revealItem()
+    updateItemSize()
   },
   { flush: 'post' }
 )
