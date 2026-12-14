@@ -107,7 +107,8 @@ function startResizeAt(
   handle: HTMLElement,
   corner: CompassCorners,
   clientX = 500,
-  clientY = 500
+  clientY = 500,
+  fit?: Parameters<ReturnType<typeof useNodeResize>['startResize']>[2]['fit']
 ) {
   const downEvent = createPointerEvent('pointerdown', {
     currentTarget: handle,
@@ -117,7 +118,8 @@ function startResizeAt(
   assert.exists(handle.parentElement)
   startResize(downEvent, corner, {
     element: handle.parentElement,
-    position: { x: 100, y: 200 }
+    position: { x: 100, y: 200 },
+    fit
   })
 }
 
@@ -238,6 +240,20 @@ describe('useNodeResize', () => {
   })
 
   describe('NW corner', () => {
+    it('applies a fitted size from the drag start and keeps the bottom-right corner fixed', () => {
+      const fit = vi.fn(() => ({ width: 360, height: 180 }))
+      startResizeAt(getStartResize(), handle, 'NW', 500, 500, fit)
+      simulateMove(-50, -30)
+
+      expect(fit).toHaveBeenCalledWith(
+        expect.objectContaining({ width: 350, height: 430 }),
+        { width: 300, height: 400 }
+      )
+      const payload: ResizeCallbackPayload = callback.mock.calls[0][0]
+      expect(payload.size).toEqual({ width: 360, height: 180 })
+      expect(payload.position).toEqual({ x: 40, y: 420 })
+    })
+
     it('decreases width leftward, decreases height upward, shifts both x and y', () => {
       startResizeAt(getStartResize(), handle, 'NW')
       simulateMove(-50, -30)

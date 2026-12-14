@@ -38,6 +38,11 @@ const samples = {
       { name: 'backbone#1', label: 'backbone' },
       { name: 'refiner', label: 'refiner' }
     ]
+  },
+  widgetPreviewFit: {
+    wireKey: 'previewFit',
+    wire: true,
+    component: { fit: true }
   }
 } satisfies Record<
   ReturnType<(typeof nodeComponentStores)[number]>['$id'],
@@ -51,6 +56,12 @@ function configureWith(sample: (typeof samples)[keyof typeof samples]) {
       properties: { [sample.wireKey]: { model: sample.wire, broken: false } }
     })
 }
+
+it('registers every node component that has a wire sample', () => {
+  expect(new Set(nodeComponentStores.map((useStore) => useStore.$id))).toEqual(
+    new Set(Object.keys(samples))
+  )
+})
 
 describe.for(
   nodeComponentStores.map((useStore) => ({ name: useStore.$id, useStore }))
