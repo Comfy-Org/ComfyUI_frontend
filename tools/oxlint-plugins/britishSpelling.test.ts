@@ -92,12 +92,21 @@ const value = 1
       ]
     },
     {
-      name: 'renamed import binding and destructured name',
+      name: 'names this file chooses for imports and destructured values',
       code: `
 import { serialize as serialise } from './io'
+import greyscale from './greyscale'
 const { color: colour } = theme
 `,
       errors: [
+        {
+          messageId: 'british',
+          data: { british: 'serialise', american: 'serialize' }
+        },
+        {
+          messageId: 'british',
+          data: { british: 'greyscale', american: 'grayscale' }
+        },
         { messageId: 'british', data: { british: 'colour', american: 'color' } }
       ]
     }

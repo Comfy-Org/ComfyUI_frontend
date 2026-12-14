@@ -207,7 +207,15 @@ export const noBritishSpelling: Rule = {
           context.sourceCode.scopeManager.scopes.flatMap((scope) =>
             scope.variables.flatMap((variable) =>
               variable.defs
-                .filter((def) => def.type !== 'ImportBinding')
+                .filter(
+                  (def) =>
+                    !(
+                      def.type === 'ImportBinding' &&
+                      def.node.type === 'ImportSpecifier' &&
+                      def.node.imported.type === 'Identifier' &&
+                      def.node.imported.name === def.node.local.name
+                    )
+                )
                 .map((def) => def.name)
             )
           )
