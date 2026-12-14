@@ -486,16 +486,17 @@ jobs:
           PLAYWRIGHT_JUNIT_OUTPUT_FILE=playwright-junit/junit.xml \
           pnpm dlx "@playwright/test@$PLAYWRIGHT_VERSION" merge-reports --reporter=html,json,junit ./all-blob-reports
 
-      # Fork PRs and Dependabot get no secret: the gate step then reports
-      # "false" and the upload is skipped. Test visibility must never fail CI.
+      # No secret on fork PRs and Dependabot: skip the upload. The upload is
+      # continue-on-error so it cannot fail CI.
       - name: Check Datadog upload is configured
         id: datadog
+        if: ${{ !cancelled() }}
         env:
           DATADOG_API_KEY: ${{ secrets.DATADOG_API_KEY }}
         run: echo "enabled=$([ -n "$DATADOG_API_KEY" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
       - name: Upload test results to Datadog
-        if: ${{ always() && steps.datadog.outputs.enabled == 'true' }}
+        if: ${{ !cancelled() && steps.datadog.outputs.enabled == 'true' && hashFiles('playwright-junit/junit.xml') != '' }}
         continue-on-error: true
         uses: DataDog/junit-upload-github-action@d7f44d0bc4cf89ec72b30a424d7cf710fecacc1f # v4.2.0
         with:
@@ -504,6 +505,7 @@ jobs:
           files: playwright-junit/junit.xml
           auto-discovery: 'false'
           service: comfyui-frontend-playwright-${{ matrix.project }}
+          env: ci
 
       - name: Upload HTML report
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
