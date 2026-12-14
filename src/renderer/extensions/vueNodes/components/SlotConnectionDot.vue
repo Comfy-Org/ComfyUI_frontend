@@ -30,6 +30,15 @@ const clipPath = computed(() => {
 
 const isArrow = computed(() => props.slotData?.shape === RenderShape.ARROW)
 
+const singleFillShapes: ReadonlySet<RenderShape | undefined> = new Set([
+  RenderShape.BOX,
+  RenderShape.ARROW,
+  RenderShape.GRID
+])
+const isSingleFillShape = computed(() =>
+  singleFillShapes.has(props.slotData?.shape)
+)
+
 const slotColor = computed(() => {
   const color = props.connected
     ? props.slotData?.color_on
@@ -48,7 +57,7 @@ const types = computed(() => {
           .split(',')
           .map((type) => getSlotColor(type, fallback))
           .slice(0, MAX_MULTITYPE_SLICES)
-  if (slotColor.value && (typeColors.length === 1 || isArrow.value))
+  if (slotColor.value && (typeColors.length === 1 || isSingleFillShape.value))
     return [slotColor.value]
   return typeColors
 })
