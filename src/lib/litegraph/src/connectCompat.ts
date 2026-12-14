@@ -31,9 +31,18 @@ export function connect(
 ): LLink | null {
   const { graph, outputs } = node
   if (!graph) {
-    console.error(
-      "Connect: Error, node doesn't belong to any graph. Nodes must be added first to a graph before connecting them."
-    )
+    reportError(new Error('Connect: source node does not belong to a graph'), {
+      errorType: 'error_connecting_node',
+      surface: 'graph',
+      context: {
+        sourceNodeId: node.id,
+        sourceNodeType: node.type,
+        requestedOutputSlot: slot,
+        targetNodeId:
+          typeof target_node === 'object' ? target_node?.id : target_node,
+        requestedInputSlot: target_slot
+      }
+    })
     return null
   }
 
@@ -55,7 +64,21 @@ export function connect(
     typeof targetIndex !== 'number' ||
     targetIndex >= targetNode.inputs.length
   ) {
-    if (LiteGraph.debug) console.error('Connect: Error, slot number not found')
+    reportError(new Error('Connect: input slot unavailable'), {
+      errorType: 'error_connecting_node',
+      surface: 'graph',
+      context: {
+        graphId: graph.id,
+        sourceNodeId: node.id,
+        sourceNodeType: node.type,
+        requestedOutputSlot: slot,
+        targetNodeId: targetNode.id,
+        targetNodeType: targetNode.type,
+        requestedInputSlot: target_slot,
+        resolvedInputIndex: targetIndex,
+        inputCount: targetNode.inputs.length
+      }
+    })
     return null
   }
 
@@ -90,12 +113,32 @@ function resolveOutputIndex(
     typeof slot === 'string' ? node.findOutputSlot(slot) : slot
   if (typeof slot === 'string') {
     if (outputIndex == -1) {
-      if (LiteGraph.debug)
-        console.error(`Connect: Error, no slot of name ${outputIndex}`)
+      reportError(new Error('Connect: output slot name not found'), {
+        errorType: 'error_connecting_node',
+        surface: 'graph',
+        context: {
+          graphId: node.graph?.id,
+          sourceNodeId: node.id,
+          sourceNodeType: node.type,
+          requestedOutputSlot: slot,
+          resolvedOutputIndex: outputIndex,
+          outputCount: outputs.length
+        }
+      })
       return null
     }
   } else if (outputIndex >= outputs.length) {
-    if (LiteGraph.debug) console.error('Connect: Error, slot number not found')
+    reportError(new Error('Connect: output slot index out of range'), {
+      errorType: 'error_connecting_node',
+      surface: 'graph',
+      context: {
+        graphId: node.graph?.id,
+        sourceNodeId: node.id,
+        sourceNodeType: node.type,
+        requestedOutputSlot: slot,
+        outputCount: outputs.length
+      }
+    })
     return null
   }
   return outputIndex
@@ -125,7 +168,12 @@ function resolveTargetNode(
       {
         errorType: 'error_connecting_node',
         surface: 'graph',
-        context: { sourceNodeId: node.id, targetNodeId: targetId }
+        context: {
+          graphId: graph.id,
+          sourceNodeId: node.id,
+          sourceNodeType: node.type,
+          targetNodeId: targetId
+        }
       }
     )
     return null
@@ -142,8 +190,18 @@ function resolveInputIndex(
   if (typeof target_slot === 'string') {
     targetIndex = targetNode.findInputSlot(target_slot)
     if (targetIndex == -1) {
-      if (LiteGraph.debug)
-        console.error(`Connect: Error, no slot of name ${targetIndex}`)
+      reportError(new Error('Connect: input slot name not found'), {
+        errorType: 'error_connecting_node',
+        surface: 'graph',
+        context: {
+          graphId: targetNode.graph?.id,
+          targetNodeId: targetNode.id,
+          targetNodeType: targetNode.type,
+          requestedInputSlot: target_slot,
+          resolvedInputIndex: targetIndex,
+          inputCount: targetNode.inputs.length
+        }
+      })
       return null
     }
   } else if (target_slot === LiteGraph.EVENT) {

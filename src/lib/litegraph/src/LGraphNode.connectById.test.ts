@@ -14,7 +14,7 @@ function sourceAndTarget() {
   return { graph, source, target }
 }
 
-describe('LGraphNode.connect by target node id', () => {
+describe('LGraphNode.connect', () => {
   it('rewires to the id remembered from a link after a disconnect', () => {
     const { source, target } = sourceAndTarget()
     const original = source.connect(0, target, 0)
@@ -74,7 +74,12 @@ describe('LGraphNode.connect by target node id', () => {
       expect(reportError).toHaveBeenCalledExactlyOnceWith(new Error(message), {
         errorType: 'error_connecting_node',
         surface: 'graph',
-        context: { sourceNodeId: source.id, targetNodeId: reportedTargetId }
+        context: {
+          graphId: graph.id,
+          sourceNodeId: source.id,
+          sourceNodeType: source.type,
+          targetNodeId: reportedTargetId
+        }
       })
     }
   )
@@ -244,4 +249,106 @@ describe('LGraphNode.connect by target node id', () => {
       expect(source.outputs[0].links).toEqual([replacement.id])
     })
   })
+
+  it('reports a detached source without serializing either node', () => {
+    const { graph, source, target } = sourceAndTarget()
+    graph.remove(source)
+
+    expect(source.connect('output_0', target, 'input_0')).toBeNull()
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      new Error('Connect: source node does not belong to a graph'),
+      {
+        errorType: 'error_connecting_node',
+        surface: 'graph',
+        context: {
+          sourceNodeId: source.id,
+          sourceNodeType: source.type,
+          requestedOutputSlot: 'output_0',
+          targetNodeId: target.id,
+          requestedInputSlot: 'input_0'
+        }
+      }
+    )
+    expect(target.getInputLink(0)).toBeFalsy()
+  })
+
+  it.for([
+    { slot: 'missing_output', message: 'Connect: output slot name not found' },
+    { slot: 1, message: 'Connect: output slot index out of range' }
+  ])(
+    'reports the unavailable output $slot without changing links',
+    ({ slot, message }) => {
+      const { graph, source, target } = sourceAndTarget()
+      const saved = source.connect(0, target, 0)
+      assert.exists(saved)
+
+      expect(source.connect(slot, target, 0)).toBeNull()
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(new Error(message), {
+        errorType: 'error_connecting_node',
+        surface: 'graph',
+        context: expect.objectContaining({
+          graphId: graph.id,
+          sourceNodeId: source.id,
+          sourceNodeType: source.type,
+          requestedOutputSlot: slot,
+          outputCount: 1
+        })
+      })
+      expect(graph.getLink(saved.id)).toBe(saved)
+      expect(target.getInputLink(0)).toBe(saved)
+    }
+  )
+
+  it.for([
+    {
+      name: 'unknown name',
+      slot: 'missing_input',
+      redirect: undefined,
+      message: 'Connect: input slot name not found'
+    },
+    {
+      name: 'out-of-range index',
+      slot: 1,
+      redirect: undefined,
+      message: 'Connect: input slot unavailable'
+    },
+    {
+      name: 'redirected index',
+      slot: 'input_0',
+      redirect: (): number => 1,
+      message: 'Connect: input slot unavailable'
+    },
+    {
+      name: 'callback refusal',
+      slot: 0,
+      redirect: (): null => null,
+      message: 'Connect: input slot unavailable'
+    }
+  ])(
+    'reports an unavailable input ($name) without changing links',
+    ({ slot, redirect, message }) => {
+      const { graph, source, target } = sourceAndTarget()
+      const saved = source.connect(0, target, 0)
+      assert.exists(saved)
+      target.onBeforeConnectInput = redirect
+
+      expect(source.connect(0, target, slot)).toBeNull()
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(new Error(message), {
+        errorType: 'error_connecting_node',
+        surface: 'graph',
+        context: expect.objectContaining({
+          graphId: graph.id,
+          targetNodeId: target.id,
+          targetNodeType: target.type,
+          requestedInputSlot: slot,
+          inputCount: 1
+        })
+      })
+      expect(graph.getLink(saved.id)).toBe(saved)
+      expect(target.getInputLink(0)).toBe(saved)
+    }
+  )
 })
