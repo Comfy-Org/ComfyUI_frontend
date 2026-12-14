@@ -102,6 +102,12 @@ export type WorkflowImageRender =
   | { ok: true; image: Blob; omittedMedia?: number }
   | { ok: false; cause?: unknown }
 
+interface ExportWorkflowImageOptions {
+  filename: string
+  renderImage: () => Promise<WorkflowImageRender>
+  embedWorkflow?: boolean
+}
+
 export function readWorkflowDraftLineage(path: string) {
   return useWorkflowDraftStoreV2().getDraft(path)?.lineage ?? null
 }
@@ -484,17 +490,11 @@ export const useWorkflowService = () => {
     return false
   }
 
-  function workflowJson(graph: LGraph): string {
-    const snapshot = graph.serialize()
-    addViewRestore(snapshot)
-    return JSON.stringify(snapshot)
-  }
-
-  async function exportWorkflowImage(
-    filename: string,
-    renderImage: () => Promise<WorkflowImageRender>,
-    { embedWorkflow = true }: { embedWorkflow?: boolean } = {}
-  ): Promise<void> {
+  async function exportWorkflowImage({
+    filename,
+    renderImage,
+    embedWorkflow = true
+  }: ExportWorkflowImageOptions): Promise<void> {
     if (blockForSignUp()) return
     const workflow = workflowStore.activeWorkflow
     if (workflow?.path) {
@@ -509,7 +509,11 @@ export const useWorkflowService = () => {
       const app = useApp()
       const graph = app.rootGraph
       const activeGraph = app.canvas.graph
-      if (embedWorkflow) json = workflowJson(graph)
+      if (embedWorkflow) {
+        const snapshot = graph.serialize()
+        addViewRestore(snapshot)
+        json = JSON.stringify(snapshot)
+      }
       const version = graph._version
       const rendering = renderImage()
       const unchanged =

@@ -259,11 +259,11 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Export Workflow Image',
       menubarLabel: 'Export (Workflow Image)',
       function: async (metadata?: Record<string, unknown>) => {
-        await workflowService.exportWorkflowImage(
-          'workflow',
-          () => renderWorkflowImage(useApp().canvas),
-          { embedWorkflow: metadata?.embedWorkflow !== false }
-        )
+        await workflowService.exportWorkflowImage({
+          filename: 'workflow',
+          renderImage: () => renderWorkflowImage(useApp().canvas),
+          embedWorkflow: metadata?.embedWorkflow !== false
+        })
       }
     },
     {

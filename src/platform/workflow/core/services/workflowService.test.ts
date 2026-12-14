@@ -281,10 +281,10 @@ describe('useWorkflowService', () => {
       vi.mocked(downloadBlob).mockImplementation((_filename, blob) => {
         downloads.push(blob)
       })
-      const exporting = useWorkflowService().exportWorkflowImage(
-        'workflow',
-        async () => ({ ok: true, image })
-      )
+      const exporting = useWorkflowService().exportWorkflowImage({
+        filename: 'workflow',
+        renderImage: async () => ({ ok: true, image })
+      })
       node.properties.text = 'after: 日本語 🖼️'
       assert.isDefined(submitFilename)
       submitFilename('snapshot')
@@ -309,11 +309,11 @@ describe('useWorkflowService', () => {
         data: new Uint8ClampedArray([17, 39, 81, 255])
       })
 
-      await useWorkflowService().exportWorkflowImage(
-        'workflow',
-        async () => ({ ok: true, image }),
-        { embedWorkflow: false }
-      )
+      await useWorkflowService().exportWorkflowImage({
+        filename: 'workflow',
+        renderImage: async () => ({ ok: true, image }),
+        embedWorkflow: false
+      })
 
       expect(downloadBlob).toHaveBeenCalledWith('workflow.png', image)
     })
@@ -332,11 +332,11 @@ describe('useWorkflowService', () => {
           data: new Uint8ClampedArray([17, 39, 81, 255])
         })
 
-        await useWorkflowService().exportWorkflowImage(
-          'workflow',
-          async () => ({ ok: true, image, omittedMedia: 1 }),
-          { embedWorkflow }
-        )
+        await useWorkflowService().exportWorkflowImage({
+          filename: 'workflow',
+          renderImage: async () => ({ ok: true, image, omittedMedia: 1 }),
+          embedWorkflow
+        })
 
         expect(downloadBlob).toHaveBeenCalledOnce()
         expect(useToast().warning).toHaveBeenCalledWith(
@@ -361,10 +361,10 @@ describe('useWorkflowService', () => {
       })
       const cause = new DOMException('Image decoding failed', 'EncodingError')
 
-      await useWorkflowService().exportWorkflowImage('workflow', async () => ({
-        ok: false,
-        cause
-      }))
+      await useWorkflowService().exportWorkflowImage({
+        filename: 'workflow',
+        renderImage: async () => ({ ok: false, cause })
+      })
 
       expect(downloadBlob).not.toHaveBeenCalled()
       expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {

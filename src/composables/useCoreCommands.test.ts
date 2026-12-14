@@ -920,19 +920,24 @@ describe('useCoreCommands', () => {
       expect(useNewTabStartStore().offer).toHaveBeenCalledWith(tab)
     })
 
-    it('Comfy.ExportWorkflowImage asks the export to leave out the workflow only when told to', async () => {
-      const { exportWorkflowImage } = useWorkflowService()
+    it.for([
+      { metadata: undefined, embedWorkflow: true },
+      { metadata: { embedWorkflow: false }, embedWorkflow: false },
+      { metadata: { embedWorkflow: null }, embedWorkflow: true },
+      { metadata: { embedWorkflow: 0 }, embedWorkflow: true },
+      { metadata: { embedWorkflow: '' }, embedWorkflow: true }
+    ])(
+      'Comfy.ExportWorkflowImage passes embedWorkflow=$embedWorkflow for metadata $metadata',
+      async ({ metadata, embedWorkflow }) => {
+        await findCmd('Comfy.ExportWorkflowImage').function(metadata)
 
-      await findCmd('Comfy.ExportWorkflowImage').function()
-      await findCmd('Comfy.ExportWorkflowImage').function({
-        embedWorkflow: false
-      })
-
-      expect(vi.mocked(exportWorkflowImage).mock.calls).toEqual([
-        ['workflow', expect.any(Function), { embedWorkflow: true }],
-        ['workflow', expect.any(Function), { embedWorkflow: false }]
-      ])
-    })
+        expect(useWorkflowService().exportWorkflowImage).toHaveBeenCalledWith({
+          filename: 'workflow',
+          renderImage: expect.any(Function),
+          embedWorkflow
+        })
+      }
+    )
 
     it('Comfy.LoadDefaultWorkflow loads the default tab as a user activation', async () => {
       Object.assign(app.rootGraph, { _nodes: [] })

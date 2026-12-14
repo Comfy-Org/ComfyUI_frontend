@@ -8,6 +8,7 @@ import { assetPath } from '@e2e/fixtures/utils/paths'
 import { expectPngsToMatch } from '@e2e/fixtures/utils/pngComparison'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
 import { alignCanvasWithExport } from '@e2e/fixtures/utils/workflowImageExport'
+import { getFromPngBuffer } from '@/scripts/metadata/png'
 
 test.use({ launchOptions: { args: ['--disable-lcd-text'] } })
 
@@ -185,5 +186,34 @@ test.describe(
         comfyPage.toast.withText('Failed to export workflow image')
       ).toBeHidden()
     })
+  }
+)
+
+test.describe(
+  'Workflow image export metadata',
+  { tag: ['@vue-nodes', '@canvas'] },
+  () => {
+    test.use({ initialSettings: { 'Comfy.PromptFilename': false } })
+
+    for (const { embedWorkflow, hasWorkflow } of [
+      { embedWorkflow: undefined, hasWorkflow: true },
+      { embedWorkflow: false, hasWorkflow: false }
+    ]) {
+      test(`embedWorkflow=${embedWorkflow} ${hasWorkflow ? 'embeds' : 'leaves out'} the workflow`, async ({
+        comfyPage
+      }) => {
+        await comfyPage.workflow.loadWorkflow('default')
+
+        const downloading = comfyPage.page.waitForEvent('download')
+        await comfyPage.command.executeCommand('Comfy.ExportWorkflowImage', {
+          embedWorkflow
+        })
+
+        const download = await downloading
+        const png = new Uint8Array(await readFile(await download.path()))
+        const metadata = await getFromPngBuffer(png.buffer)
+        expect('workflow' in metadata).toBe(hasWorkflow)
+      })
+    }
   }
 )
