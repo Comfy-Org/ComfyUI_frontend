@@ -1,13 +1,22 @@
 import { useLinearOutputStore } from '@/renderer/extensions/linearMode/linearOutputStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useAppModeStore } from '@/stores/appModeStore'
+import { useDialogStore } from '@/stores/dialogStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 
 import type { RenderResult } from '@testing-library/vue'
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 import type { ComputedRef } from 'vue'
 import { computed, nextTick, ref } from 'vue'
 
@@ -141,6 +150,26 @@ function historyItems(): HTMLElement[] {
   return screen.queryAllByTestId('output-history-item')
 }
 
+function openModalDialog(): HTMLElement {
+  const dialog = document.createElement('div')
+  dialog.setAttribute('role', 'dialog')
+  dialog.setAttribute('aria-modal', 'true')
+  document.body.appendChild(dialog)
+  onTestFinished(() => dialog.remove())
+  return dialog
+}
+
+async function mountWithTwoHistoryItems() {
+  mediaRef.value = [makeAsset('a1'), makeAsset('a2')]
+  allOutputsFn.mockReturnValue([makeResult('out.png')])
+  Object.assign(useAppModeStore(), { hasOutputs: true })
+
+  mountComponent()
+  await nextTick()
+  useLinearOutputStore().selectedId = 'history:a1:0'
+  await nextTick()
+}
+
 describe('OutputHistory', () => {
   beforeEach(() => {
     mediaRef.value = []
@@ -153,6 +182,7 @@ describe('OutputHistory', () => {
     Object.assign(useAppModeStore(), { hasOutputs: false })
     useQueueStore().runningTasks = []
     useQueueStore().pendingTasks = []
+    useDialogStore().dialogStack = []
     mayBeActiveWorkflowPendingRef.value = false
     allOutputsFn.mockReturnValue([])
   })
@@ -725,6 +755,46 @@ describe('OutputHistory', () => {
       document.body.removeChild(input)
     })
 
+    it('ignores arrow keys while a modal dialog is open', async () => {
+      await mountWithTwoHistoryItems()
+      openModalDialog()
+
+      const event = new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        bubbles: true,
+        cancelable: true
+      })
+      document.body.dispatchEvent(event)
+      await nextTick()
+
+      expect(useLinearOutputStore().selectedId).toBe('history:a1:0')
+      expect(event.defaultPrevented).toBe(false)
+    })
+
+    it('ignores arrow keys while a dialog from the dialog store is open', async () => {
+      await mountWithTwoHistoryItems()
+      useDialogStore().dialogStack = [fromPartial({ key: 'settings' })]
+
+      pressKey('ArrowRight')
+      await nextTick()
+
+      expect(useLinearOutputStore().selectedId).toBe('history:a1:0')
+    })
+
+    it('resumes arrow key navigation after the modal dialog closes', async () => {
+      await mountWithTwoHistoryItems()
+      const dialog = openModalDialog()
+
+      pressKey('ArrowRight')
+      await nextTick()
+      expect(useLinearOutputStore().selectedId).toBe('history:a1:0')
+
+      dialog.remove()
+      pressKey('ArrowRight')
+      await nextTick()
+      expect(useLinearOutputStore().selectedId).toBe('history:a2:0')
+    })
+
     it('navigates across in-progress and history items', async () => {
       Object.assign(useLinearOutputStore(), {
         activeWorkflowInProgressItems: [makeInProgressItem('ip1', 'skeleton')]
@@ -755,6 +825,43 @@ describe('OutputHistory', () => {
       pressKey('ArrowRight')
       await nextTick()
       expect(useLinearOutputStore().selectedId).toBe('history:a1:0')
+    })
+  })
+
+  describe('ctrl+wheel navigation', () => {
+    function ctrlWheel(target: EventTarget, deltaY: number) {
+      const event = new WheelEvent('wheel', {
+        deltaY,
+        bubbles: true,
+        cancelable: true
+      })
+      Object.defineProperty(event, 'ctrlKey', { value: true })
+      target.dispatchEvent(event)
+      return event
+    }
+
+    it('steps through outputs with ctrl+wheel', async () => {
+      await mountWithTwoHistoryItems()
+
+      const event = ctrlWheel(document.body, 100)
+      await nextTick()
+
+      expect(useLinearOutputStore().selectedId).toBe('history:a2:0')
+      expect(event.defaultPrevented).toBe(true)
+    })
+
+    it('leaves ctrl+wheel over a modal dialog to the dialog', async () => {
+      await mountWithTwoHistoryItems()
+      const dialog = openModalDialog()
+      const dialogWheel = vi.fn()
+      dialog.addEventListener('wheel', dialogWheel)
+
+      const event = ctrlWheel(dialog, 100)
+      await nextTick()
+
+      expect(useLinearOutputStore().selectedId).toBe('history:a1:0')
+      expect(dialogWheel).toHaveBeenCalledOnce()
+      expect(event.defaultPrevented).toBe(false)
     })
   })
 })
