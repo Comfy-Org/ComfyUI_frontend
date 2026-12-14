@@ -134,8 +134,8 @@ the pure helpers in `node/slotLinks.ts` (`outputHasLinks`,
   graphs) and `null` when empty. `configure` fires its output
   `onConnectionsChange` callbacks from the serialized argument.
 - **Floating links are never returned by link queries.** They are
-  reroute-chain scaffolding, named by `isFloatingTopology`
-  (`src/types/linkTopology.ts`). `isOutputSlotConnected` /
+  reroute-chain scaffolding, named by `isFloatingTopology`.
+  `isOutputSlotConnected` /
   `getOutputSlotLinks` see fully-assigned links only, matching the
   mirror they replace; the one consumer with legacy floating-aware
   behavior (the slot-drag disconnect check) keeps its own
