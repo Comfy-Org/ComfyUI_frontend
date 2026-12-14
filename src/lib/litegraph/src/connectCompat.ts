@@ -13,6 +13,7 @@ import { outputHasLinks } from './node/slotLinks'
 import { legacyArrayItem } from './utils/collections'
 
 const reportedMissingTargets = new WeakMap<LGraph, Set<string>>()
+const reportedSlotRefusals = new WeakMap<LGraph, Set<string>>()
 
 function shouldReportMissingTarget(graph: LGraph, key: string): boolean {
   let seen = reportedMissingTargets.get(graph)
@@ -41,13 +42,13 @@ export function connect(
     })
   }
 
-  const outputIndex = resolveOutputIndex(sourceNode, outputSlot, outputs)
+  const outputIndex = resolveOutputIndex(sourceNode, outputSlot, outputs, graph)
   if (outputIndex === null) return null
 
   const targetNode = resolveTargetNode(graph, sourceNode, target)
   if (!targetNode || targetNode === sourceNode) return null
 
-  const inputIndex = resolveInputIndex(targetNode, inputSlot)
+  const inputIndex = resolveInputIndex(targetNode, inputSlot, graph)
   if (inputIndex === null) return null
 
   const targetIndex = targetNode.onBeforeConnectInput
@@ -58,17 +59,21 @@ export function connect(
     typeof targetIndex !== 'number' ||
     targetIndex >= targetNode.inputs.length
   ) {
-    return refuseConnection('Connect: input slot unavailable', {
-      graphId: graph.id,
-      sourceNodeId: sourceNode.id,
-      sourceNodeType: sourceNode.type,
-      requestedOutputSlot: outputSlot,
-      targetNodeId: targetNode.id,
-      targetNodeType: targetNode.type,
-      requestedInputSlot: inputSlot,
-      resolvedInputIndex: targetIndex,
-      inputCount: targetNode.inputs.length
-    })
+    return refuseConnection(
+      'Connect: input slot unavailable',
+      {
+        graphId: graph.id,
+        sourceNodeId: sourceNode.id,
+        sourceNodeType: sourceNode.type,
+        requestedOutputSlot: outputSlot,
+        targetNodeId: targetNode.id,
+        targetNodeType: targetNode.type,
+        requestedInputSlot: inputSlot,
+        resolvedInputIndex: targetIndex,
+        inputCount: targetNode.inputs.length
+      },
+      graph
+    )
   }
 
   const input = targetNode.inputs[targetIndex]
@@ -102,30 +107,39 @@ export function connect(
 function resolveOutputIndex(
   sourceNode: LGraphNode,
   outputSlot: number | string,
-  outputs: LGraphNode['outputs']
+  outputs: LGraphNode['outputs'],
+  graph: LGraph
 ): number | null {
   const outputIndex =
     typeof outputSlot === 'string'
       ? sourceNode.findOutputSlot(outputSlot)
       : outputSlot
   if (typeof outputSlot === 'string' && outputIndex === -1) {
-    return refuseConnection('Connect: output slot name not found', {
-      graphId: sourceNode.graph?.id,
-      sourceNodeId: sourceNode.id,
-      sourceNodeType: sourceNode.type,
-      requestedOutputSlot: outputSlot,
-      resolvedOutputIndex: outputIndex,
-      outputCount: outputs.length
-    })
+    return refuseConnection(
+      'Connect: output slot name not found',
+      {
+        graphId: sourceNode.graph?.id,
+        sourceNodeId: sourceNode.id,
+        sourceNodeType: sourceNode.type,
+        requestedOutputSlot: outputSlot,
+        resolvedOutputIndex: outputIndex,
+        outputCount: outputs.length
+      },
+      graph
+    )
   }
   if (typeof outputSlot === 'number' && outputIndex >= outputs.length) {
-    return refuseConnection('Connect: output slot index out of range', {
-      graphId: sourceNode.graph?.id,
-      sourceNodeId: sourceNode.id,
-      sourceNodeType: sourceNode.type,
-      requestedOutputSlot: outputSlot,
-      outputCount: outputs.length
-    })
+    return refuseConnection(
+      'Connect: output slot index out of range',
+      {
+        graphId: sourceNode.graph?.id,
+        sourceNodeId: sourceNode.id,
+        sourceNodeType: sourceNode.type,
+        requestedOutputSlot: outputSlot,
+        outputCount: outputs.length
+      },
+      graph
+    )
   }
   return outputIndex
 }
@@ -157,19 +171,24 @@ function resolveTargetNode(
 
 function resolveInputIndex(
   targetNode: LGraphNode,
-  inputSlot: number | string
+  inputSlot: number | string,
+  graph: LGraph
 ): number | null {
   if (typeof inputSlot === 'string') {
     const inputIndex = targetNode.findInputSlot(inputSlot)
     if (inputIndex === -1) {
-      return refuseConnection('Connect: input slot name not found', {
-        graphId: targetNode.graph?.id,
-        targetNodeId: targetNode.id,
-        targetNodeType: targetNode.type,
-        requestedInputSlot: inputSlot,
-        resolvedInputIndex: inputIndex,
-        inputCount: targetNode.inputs.length
-      })
+      return refuseConnection(
+        'Connect: input slot name not found',
+        {
+          graphId: targetNode.graph?.id,
+          targetNodeId: targetNode.id,
+          targetNodeType: targetNode.type,
+          requestedInputSlot: inputSlot,
+          resolvedInputIndex: inputIndex,
+          inputCount: targetNode.inputs.length
+        },
+        graph
+      )
     }
     return inputIndex
   }
@@ -185,8 +204,15 @@ function resolveInputIndex(
 
 function refuseConnection(
   message: string,
-  context: NonNullable<ReportErrorOptions['context']>
+  context: NonNullable<ReportErrorOptions['context']>,
+  graph?: LGraph
 ): null {
+  if (graph) {
+    const seen = reportedSlotRefusals.get(graph) ?? new Set<string>()
+    if (seen.has(message)) return null
+    seen.add(message)
+    reportedSlotRefusals.set(graph, seen)
+  }
   reportError(new Error(message), {
     errorType: 'error_connecting_node',
     surface: 'graph',
