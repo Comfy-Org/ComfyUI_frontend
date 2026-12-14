@@ -77,6 +77,21 @@ describe('SlotConnectionDot', () => {
     )
   })
 
+  it('gives hasError precedence over the slot color', () => {
+    render(SlotConnectionDot, {
+      props: {
+        slotData: { ...defaultSlot, color_on: '#f00' },
+        connected: true,
+        hasError: true
+      }
+    })
+
+    expect(screen.getByTestId('slot-dot')).toHaveAttribute(
+      'style',
+      'background-color: var(--destructive);'
+    )
+  })
+
   it('keeps one slice per type for a multi-type dot, as the canvas does', () => {
     renderDot({
       slotData: { ...defaultSlot, type: 'IMAGE,MASK', color_on: '#f00' },
