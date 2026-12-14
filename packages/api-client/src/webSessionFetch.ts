@@ -22,6 +22,8 @@ export interface WebSessionRequestScope {
   readonly session: WebSession
   readonly epoch: number
   readonly workspaceId?: string
+  /** Background workspace selection leaves SSO reporting to the caller. */
+  readonly suppressSsoPrompt?: boolean
 }
 
 export interface WebSessionFetchPorts {
@@ -81,7 +83,9 @@ export async function fetchOnWebSession(
     ) {
       ports.workspaceDenied(current.workspaceId)
     }
-    if (code === 'SSO_REQUIRED') ports.ssoRequired(current)
+    if (code === 'SSO_REQUIRED' && !current.suppressSsoPrompt) {
+      ports.ssoRequired(current)
+    }
     return { response, code }
   }
 

@@ -28,11 +28,13 @@ interface WorkflowHandoff extends HandedWorkflow {
 
 function workflowHandoffUrl(
   nonce: string,
-  surface: PlatformLinkSurface
+  surface: PlatformLinkSurface,
+  correlationId?: string
 ): string {
   return platformSurfaceLink(
     `/profile/builds/new?step=import&handoff=${encodeURIComponent(nonce)}`,
-    surface
+    surface,
+    correlationId
   )
 }
 
@@ -134,14 +136,34 @@ export function captureOpenWorkflow(): HandedWorkflow | null {
   }
 }
 
+function openWizardTab(url: string): Window | null {
+  if (__DISTRIBUTION__ === 'cloud') return window.open(url, '_blank')
+  const tab = window.open('', '_blank')
+  if (!tab || tab.closed) return tab
+  try {
+    const link = tab.document.createElement('a')
+    link.href = url
+    link.rel = 'noreferrer'
+    tab.document.body.append(link)
+    link.click()
+    return tab
+  } catch {
+    tab.close()
+    return null
+  }
+}
+
 export function openPlatformWithWorkflow(
-  surface: PlatformLinkSurface
+  surface: PlatformLinkSurface,
+  correlationId?: string
 ): boolean {
-  if (__DISTRIBUTION__ !== 'cloud' || handsPopupsToSystemBrowser()) return false
+  if (handsPopupsToSystemBrowser()) return false
   const handed = captureOpenWorkflow()
   if (!handed) return false
   const nonce = createUuidv4()
-  const wizard = window.open(workflowHandoffUrl(nonce, surface), '_blank')
+  const wizard = openWizardTab(
+    workflowHandoffUrl(nonce, surface, correlationId)
+  )
   if (!wizard || wizard.closed) return false
   answerWorkflowHandoff({
     ...handed,
@@ -158,8 +180,14 @@ export function asksForItsOwnTab(event: MouseEvent): boolean {
 
 export function handOverWorkflowOnClick(
   event: MouseEvent,
-  surface: PlatformLinkSurface
-): void {
-  if (asksForItsOwnTab(event)) return
-  if (openPlatformWithWorkflow(surface)) event.preventDefault()
+  surface: PlatformLinkSurface,
+  correlationId?: string
+): boolean {
+  if (
+    asksForItsOwnTab(event) ||
+    !openPlatformWithWorkflow(surface, correlationId)
+  )
+    return false
+  event.preventDefault()
+  return true
 }

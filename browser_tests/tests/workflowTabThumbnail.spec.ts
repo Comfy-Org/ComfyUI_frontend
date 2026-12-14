@@ -152,7 +152,7 @@ test.describe('Workflow Tab Thumbnails', { tag: '@workflow' }, () => {
     await comfyPage.nodeOps.addNode('VAELoader', undefined, { x: 200, y: 200 })
     await comfyPage.nextFrame()
 
-    await (await getTab(comfyPage, 1)).click()
+    await comfyPage.workflow.switchToTab('Unsaved Workflow (2)')
 
     const tab0ThumbnailAfterNewNode = await getNodeThumbnailBase64(comfyPage, 0)
 

@@ -16,6 +16,7 @@ import {
   unwrapServerCode
 } from '@comfyorg/account-core/billing'
 
+import { signupNeedsPaymentSupport } from '@/checkout/checkoutPage'
 import type {
   CheckoutPageEvent,
   InlineOutcome,
@@ -35,7 +36,13 @@ export type PayVerdict =
       readonly because: 'quote_expired' | 'reactivation_required'
     }
 
-export function payVerdictOf(result: SubscriptionCommandResult): PayVerdict {
+type SignupPayVerdict =
+  | PayVerdict
+  | { readonly kind: 'needsSupport'; readonly operation: BillingOperationState }
+
+export function payVerdictOf(
+  result: SubscriptionCommandResult
+): SignupPayVerdict {
   if (result.status === 'error') {
     if (
       'serverCode' in result &&
@@ -53,6 +60,8 @@ export function payVerdictOf(result: SubscriptionCommandResult): PayVerdict {
   }
   const { operation } = result.value
   if (operation === undefined) return { kind: 'settled' }
+  if (signupNeedsPaymentSupport(operation))
+    return { kind: 'needsSupport', operation }
   if (
     operation.phase === 'timed_out' ||
     operation.phase === 'reconciliation_needed'
@@ -138,6 +147,12 @@ export function operationOutcomeOf(
   return {
     kind: 'declined',
     operationId,
+    ...(operation.kind === 'subscription' &&
+    operation.phase === 'failed' &&
+    operation.retryable &&
+    operation.recoveryAction === 'replace_payment_method'
+      ? { replacePaymentMethod: true as const }
+      : {}),
     ...(projection.reasonKey === undefined
       ? {}
       : { reason: projection.reasonKey })

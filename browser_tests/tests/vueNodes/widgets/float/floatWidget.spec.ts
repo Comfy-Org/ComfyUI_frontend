@@ -28,7 +28,8 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
           .click()
         await expect(searchBoxV2.dialog).toBeHidden()
         await comfyPage.page.mouse.click(260, 120)
-        const [node] = await comfyPage.nodeOps.getNodeRefsByType('TextGenerate')
+        const [node] =
+          await comfyPage.nodeOps.getNodeRefsByType('TextGenerateV2')
         await node.centerOnNode()
         await expect(temperature).toHaveValue('0.700000')
         await expect(topP).toHaveValue('0.95')
@@ -49,7 +50,8 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
       })
 
       await test.step('Temperature shows 0.7 with no padding', async () => {
-        const [node] = await comfyPage.nodeOps.getNodeRefsByType('TextGenerate')
+        const [node] =
+          await comfyPage.nodeOps.getNodeRefsByType('TextGenerateV2')
         await node.centerOnNode()
         await expect(temperature).toHaveValue('0.7')
         await expect(topP).toHaveValue('0.95')
@@ -74,7 +76,7 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
       await test.step('Add a Generate Text node', async () => {
         await comfyPage.nodeOps.clearGraph()
         const node = await comfyPage.nodeOps.addNode(
-          'TextGenerate',
+          'TextGenerateV2',
           {},
           { x: 0, y: 0 }
         )

@@ -39,6 +39,7 @@ function renderMenu({
         search-query=""
         sort-by="newest"
         view-mode="grid"
+        show-filters
         :media-type-filters="mediaTypeFilters"
         :date-filter="dateFilter"
         @update:media-type-filters="onMediaTypeUpdate"

@@ -91,8 +91,8 @@
     "name": "Ativar opções de modo desenvolvedor (salvar API, etc.)"
   },
   "Comfy_DisableFloatRounding": {
-    "name": "Desativar o arredondamento padrão do widget de ponto flutuante (obsoleto).",
-    "tooltip": "(requer recarregamento da página) Obsoleto e ativado por padrão. Desativá-lo arredonda os valores de ponto flutuante editados para as casas decimais do passo do widget. O arredondamento declarado pelo nó sempre se aplica."
+    "name": "Desativar o arredondamento padrão de widgets de ponto flutuante (obsoleto)",
+    "tooltip": "Obsoleto: não tem mais efeito. Os widgets de ponto flutuante obtêm as casas decimais e o arredondamento do nó."
   },
   "Comfy_DisableSliders": {
     "name": "Desativar sliders dos widgets dos nós"
@@ -126,8 +126,8 @@
     "tooltip": "Método de visualização ao vivo durante a geração de imagem. \"padrão\" usa a configuração do servidor CLI."
   },
   "Comfy_FloatRoundingPrecision": {
-    "name": "Casas decimais de arredondamento do widget float [0 = auto].",
-    "tooltip": "(requer recarregar a página)"
+    "name": "Substituição das casas decimais dos widgets de ponto flutuante (obsoleto)",
+    "tooltip": "Obsoleto: não tem mais efeito. Os widgets de ponto flutuante obtêm as casas decimais e o arredondamento do nó."
   },
   "Comfy_Graph_AutoPanSpeed": {
     "name": "Velocidade de auto-deslocamento",
@@ -437,6 +437,10 @@
   "Comfy_TreeExplorer_ItemPadding": {
     "name": "Espaçamento dos itens do explorador em árvore"
   },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "Ocultar zeros à direita em widgets de ponto flutuante",
+    "tooltip": "Exibe 1.50 como 1.5 e 2.00 como 2."
+  },
   "Comfy_UI_TabBarLayout": {
     "name": "Layout da Barra de Abas",
     "options": {
@@ -456,6 +460,10 @@
   "Comfy_Validation_Workflows": {
     "name": "Validar fluxos de trabalho"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "Ordenação sem distinção entre maiúsculas e minúsculas",
+    "tooltip": "Somente Nodes 2.0. Ordena listas de arquivos, como modelos, em ordem alfabética independentemente de maiúsculas e minúsculas, inclusive para o controle após gerar. As listas que o servidor envia em uma ordem deliberada mantêm essa ordem."
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "Design Moderno de Nós (Nodes 2.0)",
     "tooltip": "Moderno: renderização baseada em DOM com interatividade aprimorada, recursos nativos do navegador e design visual atualizado. Clássico: renderização tradicional em canvas."
@@ -463,6 +471,15 @@
   "Comfy_VueNodes_HideSafeModelExtensions": {
     "name": "Ocultar as extensões .safetensors e .sft",
     "tooltip": "Apenas Nodes 2.0. Oculte essas extensões em widgets de modelo fechados. Outras extensões permanecem visíveis; as opções do menu suspenso e os valores salvos mantêm os nomes completos dos arquivos."
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "Mostrar o caminho que contém valores aninhados",
+    "options": {
+      "Always": "Sempre",
+      "Never": "Nunca",
+      "When Locked": "Quando bloqueado"
+    },
+    "tooltip": "Somente Nodes 2.0. Mostra o caminho da pasta antes do nome do arquivo em widgets de modelo fechados. \"Quando bloqueado\" o mostra apenas enquanto o widget está bloqueado em uma pasta. Enquanto estiver bloqueado, os valores dentro da pasta bloqueada mostram o caminho relativo a ela; os outros valores mostram o caminho completo."
   },
   "Comfy_WidgetControlMode": {
     "name": "Modo de controle do widget",
@@ -488,6 +505,15 @@
   },
   "Comfy_Workflow_ConfirmDelete": {
     "name": "Mostrar confirmação ao excluir fluxos de trabalho"
+  },
+  "Comfy_Workflow_DefaultGraph": {
+    "name": "Grafo carregado quando nenhum fluxo de trabalho está aberto",
+    "options": {
+      "Default": "Padrão",
+      "Empty": "Vazio",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
+    }
   },
   "Comfy_Workflow_NamedValuesRestore": {
     "name": "Restaurar valores do widget pelo nome"

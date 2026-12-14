@@ -17,15 +17,18 @@ function getRegistryOS(systemOS?: string): RegistryOS | undefined {
   return undefined
 }
 
-function getRegistryAccelerator(deviceType?: string): RegistryAccelerator {
-  if (!deviceType) return 'CPU'
+function getRegistryAccelerator(
+  deviceType?: string
+): RegistryAccelerator | undefined {
+  if (!deviceType) return undefined
 
   const lower = deviceType.toLowerCase()
   if (lower === 'cuda') return 'CUDA'
   if (lower === 'mps') return 'Metal'
   if (lower === 'rocm') return 'ROCm'
+  if (lower === 'cpu') return 'CPU'
 
-  return 'CPU'
+  return undefined
 }
 
 export function checkOSCompatibility(
@@ -61,6 +64,13 @@ export function checkAcceleratorCompatibility(
   if (isNil(supported) || isEmpty(supported)) return null
 
   const currentAcc = getRegistryAccelerator(current)
+  if (!currentAcc) {
+    return {
+      type: 'accelerator',
+      current_value: 'Unknown',
+      required_value: supported.join(', ')
+    }
+  }
 
   if (!supported.includes(currentAcc)) {
     return {

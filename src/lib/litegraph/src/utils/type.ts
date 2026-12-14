@@ -4,6 +4,19 @@ import { without } from 'es-toolkit'
 
 import type { IColorable, ISlotType } from '@comfyorg/graph-model/interfaces'
 
+/** Widens `value` to include `undefined`, for runtime data that may violate its declared type. */
+export function runtimeOptional<T>(value: T): T | undefined {
+  return value
+}
+
+/**
+ * Converts a plain object to a class instance if it is not already an instance of the class.
+ *
+ * Requires specific constructor signature; first parameter must be the object to convert.
+ * @param cls The class to convert to
+ * @param args The object to convert, followed by any other constructor arguments
+ * @returns The class instance
+ */
 export function toClass<P, C extends P, Args extends unknown[]>(
   cls: new (instance: P, ...args: Args) => C,
   ...args: [P, ...Args]

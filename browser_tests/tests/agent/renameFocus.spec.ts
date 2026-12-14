@@ -57,7 +57,8 @@ test.describe('Agent chat history rename', { tag: '@cloud' }, () => {
       exact: true
     })
     await expect(openButton).toBeVisible()
-    await new AgentPanel(page).open()
+    const agentPanel = new AgentPanel(page)
+    await agentPanel.open()
 
     await expect(page.getByTestId('docked-agent-panel')).toBeVisible()
     await expect(page.locator('#agent-panel-root')).toBeVisible({
@@ -66,10 +67,12 @@ test.describe('Agent chat history rename', { tag: '@cloud' }, () => {
 
     await page.getByRole('button', { name: SHOW_HISTORY_LABEL }).click()
 
-    const row = page.getByText(SEEDED_TITLE)
+    const row = agentPanel.historyRecentRegion.getByText(SEEDED_TITLE)
     await expect(row).toBeVisible()
 
-    await page.getByRole('button', { name: CHAT_OPTIONS_LABEL }).click()
+    await agentPanel.historyRecentRegion
+      .getByRole('button', { name: CHAT_OPTIONS_LABEL })
+      .click()
     const renameItem = page.getByRole('menuitem', { name: RENAME_LABEL })
     await expect(renameItem).toBeVisible()
     await renameItem.click()
@@ -77,14 +80,14 @@ test.describe('Agent chat history rename', { tag: '@cloud' }, () => {
     await expect(renameItem).toHaveCount(0)
 
     const editor = page.getByRole('textbox', { name: RENAME_LABEL })
-
     await expect(editor).toBeVisible()
-
     await expect(editor).toBeFocused()
 
     await editor.fill('Renamed by fence')
     await editor.press('Enter')
-    await expect(page.getByText('Renamed by fence')).toBeVisible()
+    await expect(
+      agentPanel.historyRecentRegion.getByText('Renamed by fence')
+    ).toBeVisible()
     await expect(editor).toHaveCount(0)
   })
 })

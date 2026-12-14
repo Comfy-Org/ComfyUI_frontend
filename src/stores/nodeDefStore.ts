@@ -313,6 +313,15 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
     })
 
     registerNodeDefFilter({
+      id: 'core.rerouteNode',
+      name: t('nodeFilters.hideRerouteNode'),
+      description: t('nodeFilters.hideRerouteNodeDescription'),
+      predicate: (nodeDef) =>
+        nodeDef.name !== 'Reroute' ||
+        !settingStore.get('LiteGraph.Reroute.PreferLinkReroutes')
+    })
+
+    registerNodeDefFilter({
       id: 'core.subgraph',
       name: t('nodeFilters.hideSubgraph'),
       description: t('nodeFilters.hideSubgraphDescription'),
