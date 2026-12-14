@@ -193,9 +193,8 @@ export function legacyFavoritedWidgets(
       ? legacySourceOf(node, name)
       : [hostFavorite(node, name)]
   })
-  const unique = uniqBy(
-    legacy,
-    ({ nodeLocatorId, widgetName }) => `${nodeLocatorId}\0${widgetName}`
+  const unique = uniqBy(legacy, ({ nodeLocatorId, widgetName }) =>
+    JSON.stringify([nodeLocatorId, widgetName])
   )
   return unique.length ? { favorites: unique } : undefined
 }
