@@ -7,6 +7,7 @@ const reportToasts = {
   rerouteConversion: createToastId(),
   textFormatFold: createToastId(),
   mathExpressionFold: createToastId(),
+  load3dSplit: createToastId(),
 }
 
 interface RepairReport {

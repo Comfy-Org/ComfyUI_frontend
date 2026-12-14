@@ -49,7 +49,7 @@ export interface ExpressionFoldRule {
   templates: Readonly<Record<string, FoldableNodeType>>
 }
 
-export type ExpressionFoldSkipReason =
+type ExpressionFoldSkipReason =
   | RewriteBlocker
   | 'unsupportedOperation'
   | 'linkedOperation'

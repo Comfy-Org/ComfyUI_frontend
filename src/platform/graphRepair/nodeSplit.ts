@@ -15,8 +15,8 @@ import type {
 
 interface SplitNode {
   type: string
-  /** Where the node goes, relative to the replaced node. */
-  offset: readonly [number, number]
+  /** Where the node goes, relative to the position of the replaced node. */
+  offset(replaced: LGraphNode): readonly [number, number]
   /** By widget name on this node: the replaced node's widget whose value it takes. */
   widgets: Readonly<Record<string, string>>
   /** The replaced node's properties this node takes. */
@@ -108,13 +108,16 @@ function splitRewrite(
   if (!rewire) return 'unmappedLink'
   return {
     remove: [node],
-    add: Object.entries(rule.nodes).map(([key, spec]) => ({
-      key,
-      type: spec.type,
-      pos: [node.pos[0] + spec.offset[0], node.pos[1] + spec.offset[1]],
-      widgets: widgetValues(node, spec),
-      properties: properties(node, spec),
-    })),
+    add: Object.entries(rule.nodes).map(([key, spec]) => {
+      const [x, y] = spec.offset(node)
+      return {
+        key,
+        type: spec.type,
+        pos: [node.pos[0] + x, node.pos[1] + y],
+        widgets: widgetValues(node, spec),
+        properties: properties(node, spec),
+      }
+    }),
     connect: rule.connect,
     rewire,
   }
