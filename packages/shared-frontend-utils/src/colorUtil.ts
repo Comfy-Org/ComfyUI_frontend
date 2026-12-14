@@ -173,10 +173,9 @@ export function parseToRgb(color: string): RGB {
   const format = identifyColorFormat(color)
   if (!format) return { r: 0, g: 0, b: 0 }
 
-  const hsla = parseToHSLA(color, format)
-  if (!isHSLA(hsla)) return { r: 0, g: 0, b: 0 }
+  const hsla = parseToHsla(color, format)
+  if (!isHsla(hsla)) return { r: 0, g: 0, b: 0 }
 
-  // Convert HSL to RGB
   const h = hsla.h / 360
   const s = hsla.s / 100
   const l = hsla.l / 100
@@ -237,7 +236,7 @@ const identifyColorFormat = (color: unknown): ColorFormatInternal | null => {
   return null
 }
 
-const isHSLA = (color: unknown): color is HSLA => {
+const isHsla = (color: unknown): color is HSLA => {
   if (typeof color !== 'object' || color === null) return false
 
   return ['h', 's', 'l', 'a'].every(
@@ -251,7 +250,7 @@ export function isColorFormat(v: unknown): v is ColorFormat {
   return v === 'hex' || v === 'rgb' || v === 'hsv' || v === 'hsb'
 }
 
-function isLegacyHSBObject(v: unknown): v is LegacyHSB {
+function isLegacyHsbObject(v: unknown): v is LegacyHSB {
   if (!v || typeof v !== 'object') return false
   const rec = v as Record<string, unknown>
   return (
@@ -264,7 +263,7 @@ function isLegacyHSBObject(v: unknown): v is LegacyHSB {
   )
 }
 
-function isHSVObject(v: unknown): v is HSV {
+function isHsvObject(v: unknown): v is HSV {
   if (!v || typeof v !== 'object') return false
   const rec = v as Record<string, unknown>
   return (
@@ -296,10 +295,10 @@ export function toHexFromFormat(val: unknown, format: ColorFormat): string {
   }
 
   if (format === 'hsv' || format === 'hsb') {
-    if (isLegacyHSBObject(val)) {
+    if (isLegacyHsbObject(val)) {
       return rgbToHex(hsvToRgb({ h: val.h, s: val.s, v: val.b })).toLowerCase()
     }
-    if (isHSVObject(val)) {
+    if (isHsvObject(val)) {
       return rgbToHex(hsvToRgb(val)).toLowerCase()
     }
     if (typeof val === 'string') {
@@ -314,58 +313,44 @@ export function toHexFromFormat(val: unknown, format: ColorFormat): string {
   return '#000000'
 }
 
-function parseToHSLA(color: string, format: ColorFormatInternal): HSLA | null {
-  let match: RegExpMatchArray | null
-
-  switch (format) {
-    case 'hex': {
-      let a = 1
-      let hexColor = color
-      if (color.length === 9) {
-        a = parseInt(color.slice(7, 9), 16) / 255
-        hexColor = color.slice(0, 7)
-      } else if (color.length === 5) {
-        const aChar = color[4]
-        a = parseInt(aChar + aChar, 16) / 255
-        hexColor = color.slice(0, 4)
-      }
-      const hsl = rgbToHsl(hexToRgb(hexColor))
-      return {
-        h: Math.round(hsl.h * 360),
-        s: +(hsl.s * 100).toFixed(1),
-        l: +(hsl.l * 100).toFixed(1),
-        a
-      }
+function parseToHsla(color: string, format: ColorFormatInternal): HSLA | null {
+  if (format === 'hex') {
+    let a = 1
+    let hexColor = color
+    if (color.length === 9) {
+      a = parseInt(color.slice(7, 9), 16) / 255
+      hexColor = color.slice(0, 7)
+    } else if (color.length === 5) {
+      const aChar = color[4]
+      a = parseInt(aChar + aChar, 16) / 255
+      hexColor = color.slice(0, 4)
     }
-
-    case 'rgb':
-    case 'rgba': {
-      match = color.match(/\d+(\.\d+)?/g)
-      if (!match || match.length < 3) return null
-      const [r, g, b] = match.map(Number)
-      const hsl = rgbToHsl({ r, g, b })
-
-      const a = format === 'rgba' && match[3] ? parseFloat(match[3]) : 1
-
-      return {
-        h: Math.round(hsl.h * 360),
-        s: +(hsl.s * 100).toFixed(1),
-        l: +(hsl.l * 100).toFixed(1),
-        a
-      }
+    const hsl = rgbToHsl(hexToRgb(hexColor))
+    return {
+      h: Math.round(hsl.h * 360),
+      s: +(hsl.s * 100).toFixed(1),
+      l: +(hsl.l * 100).toFixed(1),
+      a
     }
-
-    case 'hsl':
-    case 'hsla': {
-      match = color.match(/\d+(\.\d+)?/g)
-      if (!match || match.length < 3) return null
-      const [h, s, l] = match.map(Number)
-      const a = format === 'hsla' && match[3] ? parseFloat(match[3]) : 1
-      return { h, s, l, a }
-    }
-    default:
-      return null
   }
+
+  const match = color.match(/\d+(\.\d+)?/g)
+  if (!match || match.length < 3) return null
+  const a = format.endsWith('a') ? parseFloat(match.at(3) ?? '1') : 1
+
+  if (format === 'rgb' || format === 'rgba') {
+    const [r, g, b] = match.map(Number)
+    const hsl = rgbToHsl({ r, g, b })
+    return {
+      h: Math.round(hsl.h * 360),
+      s: +(hsl.s * 100).toFixed(1),
+      l: +(hsl.l * 100).toFixed(1),
+      a
+    }
+  }
+
+  const [h, s, l] = match.map(Number)
+  return { h, s, l, a }
 }
 
 export function rgbToHsv({ r, g, b }: RGB): HSV {
@@ -441,8 +426,8 @@ const applyColorAdjustments = (
     return color
   }
 
-  const hsla = parseToHSLA(color, format)
-  if (!isHSLA(hsla)) {
+  const hsla = parseToHsla(color, format)
+  if (!isHsla(hsla)) {
     console.warn(`Invalid color values in color palette: ${color}`)
     return color
   }

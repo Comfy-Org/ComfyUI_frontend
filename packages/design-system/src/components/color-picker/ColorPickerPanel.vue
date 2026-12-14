@@ -6,7 +6,7 @@
       :saturation="hsva.s"
       :value="hsva.v"
       :hue="hsva.h"
-      :aria-label="saturationBrightnessLabel"
+      :aria-label="saturationValueLabel"
       @update="updateSaturationValue"
     />
     <ColorPickerSlider v-model="hsva.h" type="hue" :aria-label="hueLabel" />
@@ -114,7 +114,7 @@ const {
   redLabel,
   greenLabel,
   blueLabel,
-  saturationBrightnessLabel,
+  saturationValueLabel,
   formatLabel
 } = defineProps<{
   alpha?: boolean
@@ -125,7 +125,7 @@ const {
   redLabel: string
   greenLabel: string
   blueLabel: string
-  saturationBrightnessLabel: string
+  saturationValueLabel: string
   formatLabel: string
 }>()
 

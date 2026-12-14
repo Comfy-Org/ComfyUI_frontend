@@ -33,7 +33,7 @@ const {
   redLabel,
   greenLabel,
   blueLabel,
-  saturationBrightnessLabel,
+  saturationValueLabel,
   formatLabel,
   ...restProps
 } = defineProps<ColorPickerProps>()
@@ -139,7 +139,7 @@ const isOpen = ref(false)
         :red-label
         :green-label
         :blue-label
-        :saturation-brightness-label
+        :saturation-value-label
         :format-label
       />
     </PopoverContent>
