@@ -334,15 +334,18 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
 
     await test.step('Preview one prompt per line of the longest list', async () => {
       await dialog.getByRole('button', { name: 'Resolved text' }).click()
-      const prompts = dialog
-        .getByRole('list', { name: '3 prompts' })
-        .getByRole('listitem')
-      await prompts.last().scrollIntoViewIfNeeded()
+      const list = dialog.getByRole('list', { name: '3 prompts' })
+      const prompts = list.getByRole('listitem')
+      await list.evaluate((element) =>
+        element.scrollIntoView({ block: 'start' })
+      )
+      await expect(prompts.last()).toBeInViewport()
       await expect(prompts).toHaveText([
         'a knight in the forest',
         'a witch in the city',
         'a bard in the forest'
       ])
+      await prompts.last().hover()
     })
 
     await test.step('Reload the workflow with its batch policies intact', async () => {
