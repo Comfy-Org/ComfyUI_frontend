@@ -28,11 +28,13 @@ import type {
 } from '@comfyorg/telemetry/types'
 import { clearLegacyAgentStorage } from '@/platform/workflow/persistence/base/storageIO'
 import {
-  getWorkspaceId,
+  getAccountStorageScope,
   StorageKeys
 } from '@/platform/workflow/persistence/base/storageKeys'
+import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { createUuidv4 } from '@/utils/uuid'
 import { agentClientSessionId } from '@/workbench/extensions/agent/agentClientSession'
+import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import type {
   AgentActiveTabData,
   AgentAnswerReceipt,
@@ -111,9 +113,11 @@ type SentAttachment = Pick<
   'ref' | 'name' | 'previewUrl' | 'mediaUrl' | 'mediaKind'
 >
 
-interface SentTag {
-  id: string
-  title: string
+type SentTag = Pick<SelectedNode, 'id' | 'locatorId' | 'address' | 'title'>
+
+function selectionNodeIds({ id, locatorId, address }: SentTag): string[] {
+  if (address !== undefined) return [address]
+  return locatorId && parseNodeLocatorId(locatorId)?.subgraphUuid ? [] : [id]
 }
 
 export interface WorkflowTurnContext {
@@ -573,7 +577,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     workspaceId,
     workflow
   } = deps
-  const threadStorageKey = StorageKeys.agentThread(getWorkspaceId())
+  const threadStorageKey = (): string =>
+    StorageKeys.agentThread(getAccountStorageScope())
   clearLegacyAgentStorage()
 
   const conversationStore = useAgentConversationStore()
@@ -719,6 +724,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   const reconnectWaiters = new Set<(back: boolean) => void>()
   const restartSendControllers = new Set<AbortController>()
   let receivedStatusSnapshot = false
+  let socketWasLive = false
   let resolutionChannelEpoch = 0
   interface RunningRecovery {
     threadId: string
@@ -935,7 +941,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     workflow?.initialize?.(hasThread)
     if (
       conversationStore.threadId === null &&
-      safeLocalStorage.getItem(threadStorageKey) === null
+      safeLocalStorage.getItem(threadStorageKey()) === null
     ) {
       rememberedWorkflowId = null
       boundWorkflowId.value = null
@@ -955,6 +961,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     )
     connection = 'initial'
     receivedStatusSnapshot = false
+    socketWasLive = false
     settleAnswersAfterChannelLoss(true)
     for (const awaiting of conversationStore.asksAwaitingResolution()) {
       if (awaiting.cleanupDeferred !== undefined) continue
@@ -984,7 +991,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const surviving = conversationStore.threadId
     const stored =
       conversationStore.messages.length === 0
-        ? safeLocalStorage.getItem(threadStorageKey)
+        ? safeLocalStorage.getItem(threadStorageKey())
         : null
     const initialThreadId = surviving ?? stored
     if (surviving !== null) drainPendingAskNotices(surviving)
@@ -1438,8 +1445,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function forgetMissingThread(threadId: string, clearActive: boolean): void {
     invalidateChat(threadId)
     deletedThreads.add(threadId)
-    if (safeLocalStorage.getItem(threadStorageKey) === threadId)
-      safeLocalStorage.removeItem(threadStorageKey)
+    if (safeLocalStorage.getItem(threadStorageKey()) === threadId)
+      safeLocalStorage.removeItem(threadStorageKey())
     if (clearActive && conversationStore.threadId === threadId) {
       resetToBlankChat()
       onThreadActivated?.(null)
@@ -1707,8 +1714,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       deletedThreads.add(threadId)
       if (conversationStore.threadId === threadId)
         conversationStore.setThreadId(null)
-      if (safeLocalStorage.getItem(threadStorageKey) === threadId)
-        safeLocalStorage.removeItem(threadStorageKey)
+      if (safeLocalStorage.getItem(threadStorageKey()) === threadId)
+        safeLocalStorage.removeItem(threadStorageKey())
       return false
     }
     const diagnostics = describeAgentRequestFailure(error)
@@ -1936,9 +1943,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
     tags: SentTag[] | undefined,
     selectedWorkflowId: string | undefined
   ) {
-    if (tags === undefined || tags.length === 0) return undefined
+    const nodeIds = tags?.flatMap(selectionNodeIds) ?? []
+    if (nodeIds.length === 0) return undefined
     return {
-      node_ids: tags.map((tag) => tag.id),
+      node_ids: nodeIds,
       ...(selectedWorkflowId !== undefined
         ? { workflow_id: selectedWorkflowId }
         : {})
@@ -1950,7 +1958,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     tags: SentTag[] | undefined,
     selectedWorkflowId: string | undefined
   ) {
-    const tagged = new Set((tags ?? []).map((tag) => tag.id))
+    const tagged = new Set((tags ?? []).flatMap(selectionNodeIds))
     const nodeIds = (canvasNodeIds ?? []).filter((id) => !tagged.has(id))
     if (nodeIds.length === 0) return undefined
     return {
@@ -2110,7 +2118,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   function toTagStrings(tags?: SentTag[]): string[] {
-    return (tags ?? []).map((tag) => `${tag.title} #${tag.id}`)
+    return (tags ?? []).map((tag) => `${tag.title} #${tag.address ?? tag.id}`)
   }
 
   function shouldAdoptWorkflow(
@@ -2207,7 +2215,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       'agent_thread_activated_callback_failed'
     )
     const threadPersistence = safeLocalStorage.write(
-      threadStorageKey,
+      threadStorageKey(),
       ack.thread_id
     )
     if (threadPersistence.result !== 'ok')
@@ -2421,16 +2429,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
         message: i18n.global.t('agent.sendFailedDisownedWorkflow')
       }
     }
-    const message = error instanceof Error ? error.message : String(error)
-    if (isUnreadableAckFailure(error)) {
-      return {
-        kind: 'request',
-        message: `${i18n.global.t('agent.sendFailed')}: ${message}`,
-        retryable: false,
-        uncertain: true
-      }
-    }
-    if (error instanceof DOMException && error.name === 'TimeoutError') {
+    if (
+      isUnreadableAckFailure(error) ||
+      (error instanceof DOMException && error.name === 'TimeoutError')
+    ) {
       return {
         kind: 'request',
         message: i18n.global.t('agent.sendFailedUncertain'),
@@ -2460,7 +2462,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       {
         retryable:
           !isUncertainGatewaySendStatus(error) &&
-          isRetryableRequestFailure(error, turnAccepted)
+          isRetryableRequestFailure(error, turnAccepted),
+        diagnostics: describeAgentRequestFailure(error)
       }
     )
   }
@@ -2961,7 +2964,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
   type PostedTurn = { ack: AgentTurnReceipt; postedInput: PostMessageInput }
 
   function postPreparedTurn(params: PreparedSend): Promise<PostedTurn | null> {
-    return !isCloud && params.threadAtSend !== 'new' && connection === 'dropped'
+    const holdForRestart =
+      !isCloud &&
+      connection === 'dropped' &&
+      (socketWasLive || params.threadAtSend !== 'new')
+    return holdForRestart
       ? postLocalTurnAfterReconnect(params)
       : dispatchPreparedTurn(params)
   }
@@ -2978,20 +2985,28 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return postTurnWithModelFallback(params)
   }
 
+  function retryableNetworkFailure(): PendingSendFailure {
+    return {
+      kind: 'network',
+      message: i18n.global.t('agent.sendFailedNetwork'),
+      retryable: true
+    }
+  }
+
   async function postLocalTurnAfterReconnect(
     params: PreparedSend
   ): Promise<PostedTurn | null> {
     const { sendId, origin, workspaceIdAtSend } = params
     const controller = new AbortController()
-    const cancelled = () =>
-      stopped ||
+    const userCancelled = () =>
       conversationStore.getPendingSend(sendId)?.stopRequested !== undefined ||
       isDeletedThreadOrigin(origin) ||
       currentWorkspaceId() !== workspaceIdAtSend
+    const cancelled = () => stopped || userCancelled()
     const stopWatching = watch(
       cancelled,
       (ended) => {
-        if (ended) controller.abort()
+        if (ended) controller.abort(userCancelled() ? 'user' : 'teardown')
       },
       { flush: 'sync', immediate: true }
     )
@@ -3000,7 +3015,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
     try {
       const reconnected = await waitForLocalAgentReturn(controller.signal)
       if (controller.signal.aborted || cancelled()) {
-        conversationStore.takePendingSend(sendId)
+        if (controller.signal.reason === 'user' || userCancelled())
+          conversationStore.takePendingSend(sendId)
+        else recordFailedPendingSend(sendId, origin, retryableNetworkFailure())
         return null
       }
       if (!reconnected || connection !== 'live' || Date.now() >= deadlineAt) {
@@ -3008,11 +3025,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
           surface: 'agent',
           errorType: 'failure_sending_agent_turn_reconnect_timeout'
         })
-        recordFailedPendingSend(sendId, origin, {
-          kind: 'network',
-          message: i18n.global.t('agent.sendFailedNetwork'),
-          retryable: true
-        })
+        recordFailedPendingSend(sendId, origin, retryableNetworkFailure())
         return null
       }
       const inFlight = inFlightSends.get(sendId)
@@ -3954,7 +3967,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function resetToBlankChat(blankChatId?: string): void {
     clearUnactivatedThread(blankChatId)
     onThreadActivated?.(null)
-    safeLocalStorage.removeItem(threadStorageKey)
+    safeLocalStorage.removeItem(threadStorageKey())
   }
 
   function newChat(
@@ -3975,7 +3988,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function activateLoadedThread(threadId: string): void {
     drainPendingAskNotices(threadId)
-    safeLocalStorage.setItem(threadStorageKey, threadId)
+    safeLocalStorage.setItem(threadStorageKey(), threadId)
     onThreadActivated?.(threadId)
   }
 
@@ -4725,6 +4738,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const reconnected = connection === 'dropped'
     const firstLive = connection === 'initial'
     connection = 'live'
+    socketWasLive = true
     if (firstLive) {
       for (const state of inFlightSends.values())
         state.missedCause ??= 'hydrate'
@@ -5639,7 +5653,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     pruneSkillTurns()
     onThreadActivated?.(null)
     forgetBinding()
-    safeLocalStorage.removeItem(threadStorageKey)
+    safeLocalStorage.removeItem(threadStorageKey())
   }
 
   const isSending = computed(() => conversationStore.hasSendingPendingSend)

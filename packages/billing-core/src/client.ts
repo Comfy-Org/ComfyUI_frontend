@@ -194,6 +194,23 @@ export function createBillingApi({
   function handleAxiosError(error: unknown, operation: string): never {
     return handleError(error, operation)
   }
+  async function billingReadAuth(signal: AbortSignal | undefined) {
+    if (!signal) return requestAuth()
+    throwIfSignalAborted(signal)
+    let rejectAbort: (reason: unknown) => void = () => {}
+    const aborted = new Promise<never>((_, reject) => {
+      rejectAbort = reject
+    })
+    const stop = () =>
+      rejectAbort(signal.reason ?? new DOMException('Aborted', 'AbortError'))
+    signal.addEventListener('abort', stop, { once: true })
+    try {
+      return await Promise.race([requestAuth(), aborted])
+    } finally {
+      signal.removeEventListener('abort', stop)
+    }
+  }
+
   return {
     async getBillingStatus(): Promise<BillingStatusResponse> {
       const auth = await requestAuth()
@@ -575,12 +592,29 @@ export function createBillingApi({
         handleAxiosError(err, 'getBillingEvents')
       }
     },
-    async getBillingOpStatus(opId: string): Promise<BillingOpStatusResponse> {
-      const auth = await requestAuth()
+    async cancelBillingOp(opId: string, signal?: AbortSignal): Promise<void> {
+      const auth = await billingReadAuth(signal)
+      throwIfSignalAborted(signal)
+      try {
+        await client.post(
+          resolveUrl(`/billing/ops/${encodeURIComponent(opId)}/cancel`),
+          undefined,
+          { ...auth, timeout: 30_000, ...(signal && { signal }) }
+        )
+      } catch (err) {
+        handleAxiosError(err, 'cancelBillingOp')
+      }
+    },
+    async getBillingOpStatus(
+      opId: string,
+      signal?: AbortSignal
+    ): Promise<BillingOpStatusResponse> {
+      const auth = await billingReadAuth(signal)
+      throwIfSignalAborted(signal)
       try {
         const response = await client.get<BillingOpStatusResponse>(
           resolveUrl(`/billing/ops/${encodeURIComponent(opId)}`),
-          { ...auth, timeout: 30_000 }
+          { ...auth, timeout: 30_000, ...(signal && { signal }) }
         )
         return response.data
       } catch (err) {

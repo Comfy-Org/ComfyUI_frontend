@@ -10,12 +10,42 @@ import type {
   JobStatus,
   RawJobListItem
 } from './jobTypes'
+import { JobsAuthSuppressedError, jobsAuthBackoff } from './jobsAuthBackoff'
 import {
   zJobAssetsResponse,
   zJobDetail,
   zJobsListResponse,
   zWorkflowContainer
 } from './jobTypes'
+
+const AUTH_FAILURE_STATUSES = new Set([401, 403])
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
+function stringField(body: unknown, key: string): string | undefined {
+  if (typeof body !== 'object' || body === null || !(key in body))
+    return undefined
+  const value: unknown = Reflect.get(body, key)
+  return typeof value === 'string' ? value : undefined
+}
+
+async function readErrorDetail(res: Response): Promise<string> {
+  const text = await res.text().catch(() => '')
+  if (!text) return res.statusText
+  const body = parseJson(text)
+  return (
+    stringField(body, 'message') ??
+    stringField(body, 'error') ??
+    stringField(body, 'code') ??
+    text.slice(0, 200)
+  )
+}
 
 interface FetchJobsRawResult {
   jobs: RawJobListItem[]
@@ -40,6 +70,52 @@ export interface FetchHistoryPageResult {
   hasMore: boolean
 }
 
+type JobsRequestOutcome =
+  | { kind: 'ok'; result: FetchJobsRawResult }
+  | { kind: 'suppressed' }
+  | { kind: 'failed'; cause: unknown }
+
+async function requestJobs(
+  fetchApi: (url: string) => Promise<Response>,
+  url: string
+): Promise<JobsRequestOutcome> {
+  if (jobsAuthBackoff.shouldSkip()) return { kind: 'suppressed' }
+
+  try {
+    const res = await fetchApi(url)
+    if (AUTH_FAILURE_STATUSES.has(res.status)) {
+      if (!jobsAuthBackoff.recordAuthFailure()) return { kind: 'suppressed' }
+      return {
+        kind: 'failed',
+        cause: new JobsApiError(
+          `Auth failure fetching jobs (${res.status}); backing off polling: ${await readErrorDetail(res)}`
+        )
+      }
+    }
+    jobsAuthBackoff.reset()
+    if (!res.ok) {
+      return {
+        kind: 'failed',
+        cause: new JobsApiError(`Failed to fetch jobs: ${res.status}`)
+      }
+    }
+    const data = zJobsListResponse.parse(await res.json())
+    return {
+      kind: 'ok',
+      result: {
+        jobs: data.jobs,
+        total: data.pagination.total,
+        offset: data.pagination.offset,
+        limit: data.pagination.limit,
+        hasMore: data.pagination.has_more
+      }
+    }
+  } catch (cause) {
+    jobsAuthBackoff.reset()
+    return { kind: 'failed', cause }
+  }
+}
+
 async function fetchJobsRaw(
   fetchApi: (url: string) => Promise<Response>,
   statuses: JobStatus[],
@@ -50,24 +126,18 @@ async function fetchJobsRaw(
   const statusParam = statuses.join(',')
   const cappedTotalParam = options?.cappedTotal ? '&capped_total=true' : ''
   const url = `/jobs?status=${statusParam}&limit=${maxItems}&offset=${offset}${cappedTotalParam}`
-  try {
-    const res = await fetchApi(url)
-    if (!res.ok) {
-      throw new JobsApiError(`Failed to fetch jobs: ${res.status}`)
-    }
-    const data = zJobsListResponse.parse(await res.json())
-    return {
-      jobs: data.jobs,
-      total: data.pagination.total,
-      offset: data.pagination.offset,
-      limit: data.pagination.limit,
-      hasMore: data.pagination.has_more
-    }
-  } catch (error) {
-    if (options?.throwOnError) throw error
-    console.error('[Jobs API] Error fetching jobs:', error)
-    return { jobs: [], total: 0, offset, limit: maxItems, hasMore: false }
+  const outcome = await requestJobs(fetchApi, url)
+  if (outcome.kind === 'ok') return outcome.result
+
+  if (options?.throwOnError) {
+    throw outcome.kind === 'failed'
+      ? outcome.cause
+      : new JobsAuthSuppressedError()
   }
+  if (outcome.kind === 'failed') {
+    console.error('[Jobs API] Error fetching jobs:', outcome.cause)
+  }
+  return { jobs: [], total: 0, offset, limit: maxItems, hasMore: false }
 }
 
 const QUEUE_PRIORITY_ABOVE_ANY_HISTORY = 1_000_000

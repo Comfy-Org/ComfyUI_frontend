@@ -5,6 +5,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { trackUnsavedDialogResolved } from '@/platform/workspace/projects/projectsTelemetry'
 import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialog'
 
 export function unsavedWorkflows(): ComfyWorkflow[] {
@@ -39,6 +40,7 @@ export interface UnsavedWorkPrompt {
   reload?: boolean
   project?: boolean
   onDiscard?: (workflows: ComfyWorkflow[]) => void
+  onSaveFailed?: () => void
 }
 
 function promptKind({ reload, project }: UnsavedWorkPrompt) {
@@ -78,6 +80,24 @@ async function withToastsHeld<T>(ask: () => Promise<T>): Promise<T> {
   }
 }
 
+async function saveUnsavedWorkflows(
+  workflows: ComfyWorkflow[],
+  onSaveFailed?: () => void
+): Promise<boolean> {
+  const workflowService = useWorkflowService()
+  const save = useErrorHandling().wrapWithErrorHandlingAsync(
+    (workflow: ComfyWorkflow) => workflowService.saveWorkflow(workflow)
+  )
+  for (const workflow of workflows) {
+    const saved = await save(workflow)
+    if (saved !== true) {
+      if (saved === undefined) onSaveFailed?.()
+      return false
+    }
+  }
+  return true
+}
+
 async function askThenSave(
   target: string,
   prompt: UnsavedWorkPrompt
@@ -100,19 +120,21 @@ async function askThenSave(
     denyLabel: t(keys.deny),
     confirmLabel: t(keys.confirm)
   })
+  if (kind === 'project') {
+    const choice =
+      confirmed === null
+        ? 'stay'
+        : confirmed
+          ? 'save_and_switch'
+          : 'switch_without_saving'
+    trackUnsavedDialogResolved(choice, workflows.length)
+  }
   if (confirmed === null) return false
   if (!confirmed) {
     prompt.onDiscard?.(workflows)
     return true
   }
-  const workflowService = useWorkflowService()
-  const save = useErrorHandling().wrapWithErrorHandlingAsync(
-    (workflow: ComfyWorkflow) => workflowService.saveWorkflow(workflow)
-  )
-  for (const workflow of workflows) {
-    if ((await save(workflow)) !== true) return false
-  }
-  return true
+  return saveUnsavedWorkflows(workflows, prompt.onSaveFailed)
 }
 
 export function switchReloadNote(): string {

@@ -10,6 +10,7 @@ import type {
   BillingStatusReadOptions,
   SubscriptionInfo
 } from '@/platform/billing/composables/types'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import type { AuthUserInfo } from '@comfyorg/api-client/authTypes'
 import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
@@ -760,6 +761,23 @@ describe('useAgentDockMount', () => {
         expect(reportError).toHaveBeenCalledWith(failure, {
           errorType: 'error_refreshing_agent_billing_status',
           surface: 'agent'
+        })
+      })
+
+      it('keeps an acceptance read that got no answer in Datadog only', async () => {
+        const dropped = new WorkspaceApiError('Failed to fetch')
+        const { consent, store, fetchStatusFresh } = mountWithFreshBilling()
+        fetchStatusFresh.mockRejectedValueOnce(dropped)
+
+        consent.confirmedAcceptances += 1
+
+        await vi.waitFor(() =>
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+        )
+        expect(reportError).toHaveBeenCalledWith(dropped, {
+          errorType: 'error_refreshing_agent_billing_status',
+          surface: 'agent',
+          sentryMode: 'never'
         })
       })
 

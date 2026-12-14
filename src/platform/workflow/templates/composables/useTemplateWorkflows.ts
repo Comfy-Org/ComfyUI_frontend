@@ -47,6 +47,11 @@ import { useDialogStore } from '@/stores/dialogStore'
 
 import { prepareTemplateInputs } from '@/platform/workflow/templates/services/templateInputService'
 
+export type TemplateActivationOptions = Pick<
+  NonNullable<Parameters<ComfyApp['loadGraphData']>[4]>,
+  'isReady' | 'isCurrent' | 'beforeActivate' | 'onActivated'
+>
+
 type TemplateLoadResult = 'loaded' | 'graph-failed' | 'not-started'
 
 type FetchedTemplate =
@@ -287,7 +292,8 @@ export function useTemplateWorkflows() {
       template
     }: Pick<PreparedWorkflowTemplate['data'], 'json' | 'template'>,
     workflowName: string,
-    sourceModule: string
+    sourceModule: string,
+    activation: TemplateActivationOptions
   ): Promise<TemplateLoadResult> {
     try {
       const loadedWorkflow = await useApp().loadGraphData(
@@ -295,7 +301,7 @@ export function useTemplateWorkflows() {
         true,
         true,
         workflowName,
-        { openSource: 'template', initiator: 'user' }
+        { openSource: 'template', initiator: 'user', ...activation }
       )
       if (loadedWorkflow === false) return 'graph-failed'
       if (loadedWorkflow === undefined) return 'not-started'
@@ -399,8 +405,9 @@ export function useTemplateWorkflows() {
     prepared: PreparedWorkflowTemplate,
     {
       downloadAssets,
-      inputAssets = []
-    }: {
+      inputAssets = [],
+      ...activation
+    }: TemplateActivationOptions & {
       downloadAssets?: boolean
       inputAssets?: readonly ComfyTemplateInputAsset[]
     } = {}
@@ -418,7 +425,10 @@ export function useTemplateWorkflows() {
           )
         : data
       throwIfAborted(controller.signal)
-      if (!workflowTemplatesStore.startTemplateGraphLoad(controller))
+      if (
+        activation.isReady?.() === false ||
+        !workflowTemplatesStore.startTemplateGraphLoad(controller)
+      )
         return 'not-started'
 
       useTelemetry()?.trackTemplate({
@@ -430,7 +440,12 @@ export function useTemplateWorkflows() {
 
       dialogStore.closeDialog()
       if (shouldDownloadAssets) startTemplateInputDownloads(id, sourceModule)
-      return await loadTemplateGraph(preparedData, workflowName, sourceModule)
+      return await loadTemplateGraph(
+        preparedData,
+        workflowName,
+        sourceModule,
+        activation
+      )
     } catch (error) {
       if (!controller.signal.aborted) reportTemplateError(error)
       return 'not-started'
@@ -450,11 +465,13 @@ export function useTemplateWorkflows() {
 
   async function loadWorkflowTemplate(
     id: string,
-    sourceModule: string
+    sourceModule: string,
+    activation?: TemplateActivationOptions
   ): Promise<TemplateLoadResult> {
+    if (activation?.isReady?.() === false) return 'not-started'
     const prepared = await prepareWorkflowTemplate(id, sourceModule)
     if (!prepared) return 'not-started'
-    return openPreparedWorkflowTemplate(prepared)
+    return openPreparedWorkflowTemplate(prepared, activation)
   }
 
   async function fetchCatalogGraph(

@@ -429,7 +429,7 @@ describe('workflow-id links', () => {
     expect(loader.hasLinkInFlight()).toBe(false)
   })
 
-  it.for(['workspace', 'deployment'])(
+  it.for(['workspace', 'deployment', 'project'])(
     'keeps a stashed link until the %s navigation finishes',
     async (namespace) => {
       const request = vi.spyOn(api, 'fetchApi')

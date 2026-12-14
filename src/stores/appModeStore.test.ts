@@ -797,7 +797,7 @@ describe('appModeStore', () => {
       store.enterBuilder()
       await nextTick()
 
-      expect(useSettingStore().set).toHaveBeenCalledWith(
+      expect(useSettingStore().setInBackground).toHaveBeenCalledWith(
         'Comfy.VueNodes.Enabled',
         true
       )
@@ -810,7 +810,7 @@ describe('appModeStore', () => {
       store.enterBuilder()
       await nextTick()
 
-      expect(useSettingStore().set).not.toHaveBeenCalledWith(
+      expect(useSettingStore().setInBackground).not.toHaveBeenCalledWith(
         'Comfy.VueNodes.Enabled',
         expect.anything()
       )
@@ -850,7 +850,7 @@ describe('appModeStore', () => {
       await nextTick()
 
       expect(workflowStore.activeWorkflow.activeMode).toBe('builder:arrange')
-      expect(useSettingStore().set).not.toHaveBeenCalledWith(
+      expect(useSettingStore().setInBackground).not.toHaveBeenCalledWith(
         'Comfy.VueNodes.Enabled',
         expect.anything()
       )
