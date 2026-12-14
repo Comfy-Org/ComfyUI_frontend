@@ -234,7 +234,11 @@ export function useAssetBrowser(
   const search = computed(() =>
     createTermSearch(categoryFilteredAssets.value, assetSearchFields)
   )
-  const searchFiltered = computed(() => search.value(searchQuery.value))
+  const searchFiltered = computed(() =>
+    searchQuery.value.trim()
+      ? search.value(searchQuery.value)
+      : categoryFilteredAssets.value
+  )
 
   const filteredAssets = computed(() => {
     const filtered = searchFiltered.value
