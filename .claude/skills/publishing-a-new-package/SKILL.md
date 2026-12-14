@@ -46,7 +46,7 @@ allows the first release.
 Run `version-bump-package.yaml` for the package. It opens a PR labelled
 `Release`; merge it, and `publish-package-on-merge.yaml` publishes the new
 version. Prerelease versions publish to `next`, others to `latest`, except that
-`scripts/cicd/resolve-npm-dist-tag.ts` moves a stable version lower than the
+`tools/ci/src/cicd/resolve-npm-dist-tag.ts` moves a stable version lower than the
 newest published stable version to `backport`. A publish at
 an already-published version is a **no-op**: the `Check if version already on
 npm` step finds it and skips. To test the pipeline you need a new version

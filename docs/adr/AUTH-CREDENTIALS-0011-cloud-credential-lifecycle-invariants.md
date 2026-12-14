@@ -6,8 +6,6 @@ Date: 2026-07-09
 
 Proposed
 
-<!-- [Proposed | Accepted | Rejected | Deprecated | Superseded by [ADR-IDENTIFIER](IDENTIFIER-title.md)] -->
-
 ## Context
 
 Cloud authentication derives several short-lived credentials from a single

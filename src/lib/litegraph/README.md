@@ -53,7 +53,7 @@ It can be integrated easily in any existing web applications and graphs can be r
 This library is integrated as a git subtree in the ComfyUI frontend project. To use it in your code:
 
 ```typescript
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph'
+import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 ```
 
 ## How to code a new Node type
@@ -68,6 +68,7 @@ class MyAddNode extends LGraphNode {
   title = 'Sum'
 
   constructor() {
+    super('Sum')
     this.addInput('A', 'number')
     this.addInput('B', 'number')
     this.addOutput('A+B', 'number')

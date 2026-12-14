@@ -410,8 +410,7 @@ Fork PRs can't auto-commit screenshots — a maintainer commits them for you.
 
 Reports deploy automatically for every PR and push to main branches, one
 Cloudflare Pages project per browser configuration
-(`comfyui-playwright-chromium`, `-mobile-chrome`, `-chromium-2x`,
-`-chromium-0-5x`), with branch-specific URLs
+(`comfyui-playwright-[browser]`), with branch-specific URLs
 (`https://[branch].comfyui-playwright-[browser].pages.dev`). PR comments carry
 ✅/❌ status and direct report links per browser.
 

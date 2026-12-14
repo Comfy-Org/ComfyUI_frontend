@@ -47,7 +47,7 @@ Collection of reusable UI components including:
 
 ## Integration with Vite
 
-All TypeScript exports are shimmed through Vite configuration to maintain compatibility with the legacy JavaScript codebase. The shimming logic can be found in `vite.config.mts`.
+All TypeScript exports are shimmed through Vite configuration to maintain compatibility with the legacy JavaScript codebase. The shimming logic can be found in `build/plugins/comfyAPIPlugin.ts`.
 
 ## Legacy Compatibility
 

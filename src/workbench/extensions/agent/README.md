@@ -239,7 +239,7 @@ flowchart TD
   package --> cloud --> frontend --> acceptance --> stable
 ```
 
-Cloud is the first runtime consumer, and frontend is the second. Update `package.json` and
+Cloud is the first runtime consumer, and frontend is the second. Update the `pnpm-workspace.yaml` catalog pin and
 `pnpm-lock.yaml` only after the accepted `@comfyorg/comfy-multi-player` version is installable and
 the compatible cloud consumer has deployed. Run package-pin/parity checks, unit and browser tests,
 and prove both product-flag states before normal frontend review and merge.

@@ -15,10 +15,8 @@ and emits host events for the Billing SDK adapter. It does not contain:
 - a server runtime or BFF
 - a cookie-backed session of its own: the shared web session is Cloud's, read
   through `@comfyorg/account-core`
-- Stripe Elements initialization
 
-The hosted views read the SDK client, but the checkout's confirm action stays
-disabled until the payment slice connects it. Billing data, quotes, commands,
+Billing data, quotes, commands,
 and operation state come from the shared `@comfyorg/account-core` Billing SDK;
 `src/session/billingWebClient.ts` is the single place the core is constructed.
 The billing backend remains owned by the Cloud repository. The existing
@@ -68,7 +66,7 @@ Configure these per deployment (see `.env_example`):
 | Variable                      | Required | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ----------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `VITE_BILLING_ENV`            | no       | Backend family: `production`, `staging` or `test`. Unset or misspelt resolves to `test`, so a misconfigured deployment cannot reach production Cloud. It selects the Cloud origin (`https://cloud.comfy.org`, `https://stagingcloud.comfy.org`, `https://testcloud.comfy.org`), whose `/api/features` names this deployment's Firebase project. Only needed when the deployment hostname isn't one of the three below — `billing.comfy.org`, `stagingbilling.comfy.org` and `testbilling.comfy.org` self-detect their family and need no override. |
-| `VITE_STRIPE_PUBLISHABLE_KEY` | no       | Stripe publishable key for the same family. Without it the checkout surface reports that payment is unavailable and takes no card: there is no hosted-page fallback on `/v1/checkout`. The portal-driven steps (payment methods, invoices) are unaffected, since they open the provider's own hosted portal and need no key.                                                                                                                                                                                                                       |
+| `VITE_STRIPE_PUBLISHABLE_KEY` | no       | Fallback Stripe publishable key for the same family, used until or unless the Cloud origin's `/api/features` supplies one. Without either the checkout surface reports that payment is unavailable and takes no card: there is no hosted-page fallback on `/v1/checkout`. The portal-driven steps (payment methods, invoices) are unaffected, since they open the provider's own hosted portal and need no key.                                                                                                                                    |
 
 ## Telemetry
 

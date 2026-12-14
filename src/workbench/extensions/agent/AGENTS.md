@@ -8,8 +8,7 @@ does not substitute: a store or composable test cannot show that the row
 appeared, the tab was marked, or the node landed.
 
 **Default route:** add to or extend a spec under `browser_tests/tests/agent/`.
-Read a nearby spec first — there are roughly 300 of them, so the pattern you
-need usually exists already. `pnpm comfy-test plan --description "<what to
+Read a nearby spec first; the pattern you need usually exists already. `pnpm comfy-test plan --description "<what to
 test>"` prints a scaffold. Set its `test-file` under
 `browser_tests/tests/agent/` and choose a nearby Agent spec as the seed before
 handing the plan to `playwright-test-generator`. Commit the generated spec on
