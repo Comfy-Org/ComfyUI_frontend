@@ -256,14 +256,12 @@ async function matches(response: APIResponse) {
 }
 async function guest(page: Page) {
   await expect(
-    page
-      .getByTestId('cloud-login-title')
-      .or(
-        page.getByRole('heading', {
-          name: 'Log in to your account',
-          exact: true
-        })
-      )
+    page.getByTestId('cloud-login-title').or(
+      page.getByRole('heading', {
+        name: 'Log in to your account',
+        exact: true
+      })
+    )
   ).toBeVisible({
     timeout: 60000
   })
