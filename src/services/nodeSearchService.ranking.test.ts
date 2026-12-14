@@ -1,23 +1,15 @@
 import axios from 'axios'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import nodeDefs from '@/locales/en/nodeDefs.json' with { type: 'json' }
 import { NodeSearchService } from '@/services/nodeSearchService'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 
-const nodeFrequencies: Record<string, number> = JSON.parse(
-  readFileSync(
-    join(process.cwd(), 'public', 'assets', 'sorted-custom-node-map.json'),
-    'utf8'
-  )
-)
+import coreNodes from './__fixtures__/coreNodeSearchRanking.json' with { type: 'json' }
 
 const service = new NodeSearchService(
-  Object.entries(nodeDefs).map(
-    ([name, { display_name }]) =>
+  Object.entries(coreNodes.nodes).map(
+    ([name, display_name]) =>
       new ComfyNodeDefImpl({
         name,
         display_name,
@@ -34,7 +26,7 @@ const service = new NodeSearchService(
 const search = (query: string) => service.searchNode(query, [], { limit: 64 })
 
 beforeEach(async () => {
-  vi.spyOn(axios, 'get').mockResolvedValue({ data: nodeFrequencies })
+  vi.spyOn(axios, 'get').mockResolvedValue({ data: coreNodes.frequencies })
   await useNodeFrequencyStore().loadNodeFrequencies()
 })
 
