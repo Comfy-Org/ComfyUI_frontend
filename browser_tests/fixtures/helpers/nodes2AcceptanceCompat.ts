@@ -21,7 +21,7 @@ async function standIns(comfyPage: ComfyPage): Promise<Map<string, string>> {
       { new_node_id: string; kind?: string }[]
     >
   })
-  return new Map(
+  const standInFor = new Map(
     Object.entries(replacements).flatMap(([original, entries]) =>
       entries
         .filter((entry) => entry.kind === 'compatibility')
@@ -29,6 +29,11 @@ async function standIns(comfyPage: ComfyPage): Promise<Map<string, string>> {
         .map((entry) => [original, entry.new_node_id] as const)
     )
   )
+  expect(
+    standInFor.size,
+    'Run A: ComfyCompatibilityNodes registered no stand-ins, so the original packs would be measured as stand-ins'
+  ).toBeGreaterThan(0)
+  return standInFor
 }
 
 async function nodesWithStandIns(comfyPage: ComfyPage): Promise<NodeId[]> {
