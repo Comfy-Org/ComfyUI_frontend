@@ -1827,6 +1827,11 @@ describe('useMediaAssetActions', () => {
     for (let i = 0; i < 20; i++) await Promise.resolve()
   }
 
+  const heldRequests: { releaseAll: () => void }[] = []
+  afterEach(() => {
+    for (const requests of heldRequests.splice(0)) requests.releaseAll()
+  })
+
   function createHeldRequests() {
     const pending = new Map<
       string,
@@ -1841,7 +1846,7 @@ describe('useMediaAssetActions', () => {
       pending.delete(label)
       settle()
     }
-    return {
+    const held = {
       started,
       peak: () => peak,
       hold<T>(label: string, result?: T): Promise<T> {
@@ -1865,6 +1870,8 @@ describe('useMediaAssetActions', () => {
           request.resolve(undefined as never)
       }
     }
+    heldRequests.push(held)
+    return held
   }
 
   describe('deleteAssets - concurrency cap', () => {
@@ -1927,6 +1934,27 @@ describe('useMediaAssetActions', () => {
       expect(requests.peak()).toBeLessThanOrEqual(4)
       expect(useToast().warning).toHaveBeenCalled()
       expect(useToast().success).not.toHaveBeenCalled()
+    })
+    it('shares one cap across overlapping bulk deletes', async () => {
+      const requests = createHeldRequests()
+      mockDeleteAsset.mockImplementation((id) => requests.hold(id))
+      const second = assets
+        .slice(0, 4)
+        .map((asset) =>
+          createMockAsset({ id: `other-${asset.id}`, name: asset.name })
+        )
+
+      const first = useMediaAssetActions().deleteAssets(assets.slice(4, 8))
+      const other = useMediaAssetActions().deleteAssets(second)
+      await vi.waitFor(() => expect(requests.started).toHaveLength(4))
+      await flushMicrotasks()
+      expect(requests.started).toHaveLength(4)
+
+      requests.releaseAll()
+      await Promise.all([first, other])
+
+      expect(requests.started).toHaveLength(8)
+      expect(requests.peak()).toBe(4)
     })
   })
 

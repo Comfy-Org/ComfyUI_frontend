@@ -46,6 +46,15 @@ import { useAssetZipExport } from './useAssetZipExport'
 
 const EXCLUDED_TAGS = new Set(['models', 'input', 'output'])
 const MAX_CONCURRENT_DELETES = 4
+const deleteSlots = new Semaphore(MAX_CONCURRENT_DELETES)
+async function withDeleteSlot<T>(request: () => Promise<T>): Promise<T> {
+  await deleteSlots.acquire()
+  try {
+    return await request()
+  } finally {
+    deleteSlots.release()
+  }
+}
 
 type AssetDeleteOutcome = 'cancelled' | 'success' | 'warning' | 'error'
 
@@ -368,15 +377,6 @@ export function useMediaAssetActions() {
     const deletedVariants = new Set<string>()
     const invalidatedModelTags = new Set<string>()
     let deletedAssetCount = 0
-    const deleteSlots = new Semaphore(MAX_CONCURRENT_DELETES)
-    async function withDeleteSlot<T>(request: () => Promise<T>): Promise<T> {
-      await deleteSlots.acquire()
-      try {
-        return await request()
-      } finally {
-        deleteSlots.release()
-      }
-    }
     async function deleteAsset(operation: AssetDeletion) {
       await withDeleteSlot(() => assetService.deleteAsset(operation.id))
       deletedAssetCount++
