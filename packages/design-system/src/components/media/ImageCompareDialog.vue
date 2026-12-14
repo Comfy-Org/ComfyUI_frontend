@@ -36,11 +36,30 @@ defineProps<{
 
 const open = defineModel<boolean>('open', { default: false })
 const position = defineModel<number>('position', { default: 50 })
-const emit = defineEmits<{ unavailable: [] }>()
+const emit = defineEmits<{
+  unavailable: []
+  inspected: [maxZoom: number]
+  dragged: []
+}>()
 
 const natural = ref({ width: 0, height: 0 })
 const viewport = ref({ width: 0, height: 0 })
 const view = ref({ zoom: 1, x: 0, y: 0 })
+let maxZoom = 1
+
+function setOpen(next: boolean) {
+  if (!next && open.value) emit('inspected', maxZoom)
+  open.value = next
+}
+
+watch(
+  () => view.value.zoom,
+  (zoom) => {
+    maxZoom = Math.max(maxZoom, zoom)
+  },
+  { flush: 'sync' }
+)
+
 const fixedDivider = ref<number | null>(null)
 const fitted = computed(() => fittedView(natural.value, viewport.value))
 
@@ -81,13 +100,14 @@ watch([view, natural, viewport], () => {
 
 watch(open, (isOpen) => {
   if (!isOpen) return
+  maxZoom = 1
   view.value = fitted.value
   fixedDivider.value = null
 })
 </script>
 
 <template>
-  <DialogRoot v-model:open="open">
+  <DialogRoot :open="open" @update:open="setOpen">
     <DialogPortal>
       <DialogOverlay class="bg-black/90" />
       <DialogContent
@@ -115,6 +135,7 @@ watch(open, (isOpen) => {
             v-model="screenPosition"
             :image-position="imagePosition"
             :label="dividerLabel"
+            @dragged.once="emit('dragged')"
           >
             <div
               data-testid="agent-compare-transform"

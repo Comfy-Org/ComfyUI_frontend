@@ -12,9 +12,11 @@ import {
   onTestFinished,
   vi
 } from 'vitest'
-import { computed, defineComponent, ref } from 'vue'
+import { computed, defineComponent, nextTick, ref } from 'vue'
 
+import { paymentRecoveryAvailableFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { createI18n } from 'vue-i18n'
 
@@ -121,7 +123,7 @@ function renderMenu(served: Partial<Served> = {}) {
   billing.isLoading = ref(loading)
 
   const emitted = vi.fn()
-  render(ProfileMenuWorkspace, {
+  const { rerender } = render(ProfileMenuWorkspace, {
     props: { accountActionsOnly, onClose: emitted },
     global: {
       plugins: [getActivePinia()!, i18n],
@@ -132,7 +134,7 @@ function renderMenu(served: Partial<Served> = {}) {
       }
     }
   })
-  return { closed: emitted }
+  return { closed: emitted, rerender }
 }
 
 describe('ProfileMenuWorkspace', () => {
@@ -498,6 +500,48 @@ describe('ProfileMenuWorkspace', () => {
       })
     })
 
+    it('reports payment recovery once when the hover preview is pinned', async () => {
+      useBillingCapabilities().paymentRecoveryAvailable =
+        paymentRecoveryAvailableFact(true)
+      const { user, credits } = setup()
+
+      await user.hover(credits)
+      await settleHoverTimers()
+      await user.click(credits)
+      await settleHoverTimers()
+
+      expect(credits).toHaveAttribute('aria-expanded', 'true')
+      expect(
+        useTelemetry()?.trackPaymentRecoveryShown
+      ).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ surface: 'credits_flyout' })
+      )
+    })
+
+    it('reports payment recovery only while the credits flyout is on screen', async () => {
+      const available = ref(false)
+      useBillingCapabilities().paymentRecoveryAvailable =
+        paymentRecoveryAvailableFact(available)
+      const { user, credits, rerender } = setup()
+
+      await user.click(credits)
+      await settleHoverTimers()
+      await rerender({ accountActionsOnly: true })
+      available.value = true
+      await nextTick()
+
+      expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
+
+      await rerender({ accountActionsOnly: false })
+
+      expect(screen.getByTestId('credits-flyout')).toBeInTheDocument()
+      expect(
+        useTelemetry()?.trackPaymentRecoveryShown
+      ).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ surface: 'credits_flyout' })
+      )
+    })
+
     it('previews on hover and closes once the pointer moves on', async () => {
       const { user, credits } = setup()
 
@@ -582,7 +626,7 @@ describe('ProfileMenuWorkspace', () => {
     renderMenu()
 
     expect(
-      await screen.findByRole('button', { name: 'Project' })
+      await screen.findByRole('button', { name: 'New project' })
     ).toBeInTheDocument()
   })
 
@@ -594,7 +638,7 @@ describe('ProfileMenuWorkspace', () => {
 
     await vi.waitFor(() => expect(projectsApi.list).toHaveBeenCalled())
     expect(
-      screen.queryByRole('button', { name: 'Project' })
+      screen.queryByRole('button', { name: 'New project' })
     ).not.toBeInTheDocument()
   })
 

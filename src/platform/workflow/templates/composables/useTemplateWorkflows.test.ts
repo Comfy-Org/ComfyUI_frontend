@@ -497,6 +497,25 @@ describe('useTemplateWorkflows', () => {
     })
   })
 
+  it('adds where the catalog list came from to template telemetry', async () => {
+    const { loadWorkflowTemplate } = mountTemplateWorkflows().loader
+    vi.mocked(mockWorkflowTemplatesStore.catalogTelemetry).mockReturnValue({
+      template_catalog_source: 'cache',
+      template_catalog_version: 'snap-1'
+    })
+
+    mockWorkflowTemplatesStore.isLoaded = true
+    await loadWorkflowTemplate('template1', 'default')
+    await flushPromises()
+
+    expect(mockTrackTemplate).toHaveBeenCalledWith({
+      workflow_name: 'template1',
+      template_source: 'default',
+      template_catalog_source: 'cache',
+      template_catalog_version: 'snap-1'
+    })
+  })
+
   it('does not fire template telemetry in OSS builds', async () => {
     mockIsCloud.value = false
     const { loadWorkflowTemplate } = mountTemplateWorkflows().loader
@@ -997,6 +1016,21 @@ describe('useTemplateWorkflows', () => {
       expect(app.loadGraphData).toHaveBeenCalledOnce()
       expect(loader.loadingTemplateId.value).toBeNull()
       expect(prepared.controller.signal.aborted).toBe(false)
+    })
+
+    it('does not activate a prepared template after its graph is replaced', async () => {
+      const { loader } = mountTemplateWorkflows()
+      mockWorkflowTemplatesStore.isLoaded = true
+      const prepared = await loader.prepareWorkflowTemplate(
+        'template1',
+        'default'
+      )
+      assert.exists(prepared)
+
+      await expect(
+        loader.openPreparedWorkflowTemplate(prepared, { isReady: () => false })
+      ).resolves.toBe('not-started')
+      expect(app.loadGraphData).not.toHaveBeenCalled()
     })
 
     it('does not open when the store refuses graph admission', async () => {
@@ -1751,6 +1785,25 @@ describe('useTemplateWorkflows', () => {
     expect(app.loadGraphData).toHaveBeenCalledOnce()
     expect(nextLoader.loadingTemplateId.value).toBeNull()
     expect(useToast().toasts).toEqual([])
+  })
+
+  it('keeps the selected template loading when an outdated startup link resolves', async () => {
+    mockWorkflowTemplatesStore.isLoaded = true
+    const selectedJson = deferred<Response>()
+    vi.mocked(fetch).mockReturnValueOnce(selectedJson.promise)
+    const { loader: startup } = mountTemplateWorkflows()
+    const { loader: picker } = mountTemplateWorkflows()
+    const selected = picker.loadWorkflowTemplate('template2', 'default')
+
+    await expect(
+      startup.loadWorkflowTemplate('template1', 'default', {
+        isReady: () => false
+      })
+    ).resolves.toBe('not-started')
+
+    selectedJson.resolve(Response.json(loadableWorkflow))
+    await expect(selected).resolves.toBe('loaded')
+    expect(app.loadGraphData).toHaveBeenCalledOnce()
   })
 
   it('does not open the workflow when the loader unmounts while fetching the template', async () => {

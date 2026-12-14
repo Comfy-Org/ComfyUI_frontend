@@ -154,10 +154,8 @@ export class LinkVisibilityHelper {
   private async clickMenuAction(point: Point, action: string): Promise<void> {
     const [x, y] = await this.graphPointToClient(point)
     await this.comfyPage.page.mouse.click(x, y, { button: 'right' })
-    await this.comfyPage.contextMenu.litegraphContextMenu.waitFor({
-      state: 'visible'
-    })
-    await this.comfyPage.contextMenu.clickLitegraphMenuItem(action)
+    await this.comfyPage.contextMenu.waitForOpen()
+    await this.comfyPage.contextMenu.clickMenuEntry(action)
     await this.comfyPage.contextMenu.waitForHidden()
     await this.parkPointer()
   }

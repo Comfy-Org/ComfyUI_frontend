@@ -12,7 +12,7 @@
       {{ bodyText }}
     </p>
     <ProjectChangeNotice :change="projectChange" />
-    <label class="flex flex-col gap-2">
+    <label v-if="requiresTypedConfirmation" class="flex flex-col gap-2">
       {{ $t('subscription.downgrade.confirmationPrompt', { phrase }) }}
       <Input
         v-model="typedValue"
@@ -98,7 +98,12 @@ watch(
   }
 )
 
-const isConfirmed = computed(() => typedValue.value === phrase)
+const requiresTypedConfirmation = computed(
+  () => requiresRemoval || !hasProjectChange(projectChange)
+)
+const isConfirmed = computed(
+  () => !requiresTypedConfirmation.value || typedValue.value === phrase
+)
 
 const chargeDisplay = computed(
   () => `$${formatUsdFromCents({ cents: chargeCents })}`

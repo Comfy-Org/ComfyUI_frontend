@@ -35,6 +35,7 @@ vi.mock(
     > => ({
       showPaymentRecoveryDialog: vi.fn(),
       updatePayment: vi.fn(),
+      reportShownWhile: vi.fn(),
       isUpdatingPayment: computed(() => false),
       paymentRecoveryLock: computed(() => mockPaymentRecoveryLock.value),
       refreshCapabilities: vi.fn()
