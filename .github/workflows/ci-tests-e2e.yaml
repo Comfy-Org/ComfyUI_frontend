@@ -9,8 +9,11 @@ on:
   merge_group:
   workflow_dispatch:
 
+# main pushes get their own group so every merge is tested; other refs
+# still supersede. The ref stays in the key so a release-branch push of the
+# same commit cannot cancel main's run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && github.sha || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -91,7 +94,7 @@ jobs:
         run: pnpm exec playwright test --project=cloud --list --reporter=./tools/ci/src/cicd/plan-playwright-shards.ts
         env:
           PLAYWRIGHT_SHARD_TIMINGS_DIR: ${{ runner.temp }}/playwright-shard-timings
-          PLAYWRIGHT_SHARD_TOTAL: '4'
+          PLAYWRIGHT_SHARD_TOTAL: '6'
           PLAYWRIGHT_SHARD_PLAN_DIR: ${{ runner.temp }}/playwright-shard-plans/cloud
 
       - name: Plan chromium shards by historical duration
@@ -175,6 +178,7 @@ jobs:
       contents: read
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+      DATADOG_API_KEY: ${{ secrets.DATADOG_API_KEY }}
 
   test:
     needs: [preflight, unit]
@@ -297,8 +301,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shardIndex: [1, 2, 3, 4]
-        shardTotal: [4]
+        shardIndex: [1, 2, 3, 4, 5, 6]
+        shardTotal: [6]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -436,6 +440,8 @@ jobs:
       ]
     runs-on: ubuntu-latest
     if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.changes.outputs.should-run == 'true' }}
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -482,7 +488,30 @@ jobs:
           PLAYWRIGHT_VERSION: ${{ steps.playwright-version.outputs.version }}
         run: |
           PLAYWRIGHT_JSON_OUTPUT_NAME=playwright-report/report.json \
-          pnpm dlx "@playwright/test@$PLAYWRIGHT_VERSION" merge-reports --reporter=html,json ./all-blob-reports
+          PLAYWRIGHT_JUNIT_OUTPUT_FILE=playwright-junit/junit.xml \
+          pnpm dlx "@playwright/test@$PLAYWRIGHT_VERSION" merge-reports --reporter=html,json,junit ./all-blob-reports
+
+      # No secret on fork PRs and Dependabot: skip the upload. The upload is
+      # continue-on-error so it cannot fail CI.
+      - name: Check Datadog upload is configured
+        id: datadog
+        if: ${{ !cancelled() }}
+        env:
+          DATADOG_API_KEY: ${{ secrets.DATADOG_API_KEY }}
+        run: echo "enabled=$([ -n "$DATADOG_API_KEY" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload test results to Datadog
+        if: ${{ !cancelled() && steps.datadog.outputs.enabled == 'true' && hashFiles('playwright-junit/junit.xml') != '' }}
+        continue-on-error: true
+        uses: DataDog/junit-upload-github-action@d7f44d0bc4cf89ec72b30a424d7cf710fecacc1f # v4.2.0
+        with:
+          api_key: ${{ secrets.DATADOG_API_KEY }}
+          site: us5.datadoghq.com
+          files: playwright-junit/junit.xml
+          auto-discovery: 'false'
+          service: comfyui-frontend-playwright-${{ matrix.project }}
+          datadog-ci-version: v5.29.0
+          env: ci
 
       - name: Upload HTML report
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
@@ -507,6 +536,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check E2E results
+        id: matrix-verdict
         env:
           PREFLIGHT: ${{ needs.preflight.result }}
           CHANGES: ${{ needs.changes.result }}

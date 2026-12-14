@@ -1,5 +1,6 @@
 import { watch, watchEffect } from 'vue'
 
+import { setAllHiddenLinksRevealed } from '@/lib/litegraph/src/canvas/linkRevealState'
 import { clearLinkSelection } from '@/lib/litegraph/src/canvas/linkSelection'
 import {
   CanvasPointer,
@@ -71,6 +72,12 @@ export const useLitegraphSettings = () => {
     )
   })
 
+  watchEffect(() => {
+    LiteGraph.prefer_link_reroutes = settingStore.get(
+      'LiteGraph.Reroute.PreferLinkReroutes'
+    )
+  })
+
   watch(
     [() => settingStore.get('Comfy.LinkRenderMode'), () => canvasStore.canvas],
     ([linkRenderMode, canvas]) => {
@@ -80,6 +87,18 @@ export const useLitegraphSettings = () => {
           clearLinkSelection(canvas)
         canvas.setDirty(false, true)
       }
+    },
+    { immediate: true }
+  )
+
+  watch(
+    [
+      () => settingStore.get('Comfy.Canvas.RevealHiddenLinks'),
+      () => canvasStore.canvas
+    ],
+    ([revealed, canvas]) => {
+      setAllHiddenLinksRevealed(revealed)
+      canvas?.setDirty(false, true)
     },
     { immediate: true }
   )

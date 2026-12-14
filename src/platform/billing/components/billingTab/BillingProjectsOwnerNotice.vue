@@ -70,10 +70,14 @@ const visible = computed(() =>
   )
 )
 
+let hasTracked = false
+
 watch(
   visible,
-  (shown, wasShown) => {
-    if (shown && !wasShown) trackOwnerNoticeViewed()
+  (shown) => {
+    if (!shown || hasTracked) return
+    hasTracked = true
+    trackOwnerNoticeViewed()
   },
   { immediate: true }
 )

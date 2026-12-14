@@ -1,3 +1,4 @@
+import { isArrayLike } from 'es-toolkit/compat'
 import type {
   Size2D,
   PointTuple as Point,
@@ -26,6 +27,7 @@ import {
   createNodeShellState,
   setTrackedNodeState
 } from '@/core/graph/nodeShell/nodeShellState'
+import { adoptNodeComponents } from '@/core/graph/nodeShell/nodeShellLifecycle'
 import {
   calculateInputSlotPosFromSlot,
   getSlotPosition
@@ -56,6 +58,10 @@ import type { DOMWidget, DOMWidgetOptions } from '@/types/domWidget'
 import { useExecutionOrderStore } from '@/stores/executionOrderStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetComponents } from '@/stores/widgetComponents'
+import {
+  followOutputMoves,
+  readOutputNames
+} from '@/core/graph/namedOutputs/namedOutputs'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
@@ -67,6 +73,7 @@ import {
   disconnectInput,
   disconnectOutput
 } from './connectivitySystem'
+import type { ConnectSlotsOptions } from './connectivitySystem'
 import {
   UNASSIGNED_NODE_ID,
   toNodeId,
@@ -160,6 +167,7 @@ import {
   snapPoint
 } from './measure'
 import { NodeInputSlot } from './node/NodeInputSlot'
+import { isOwnedPayload } from './ownedPayload'
 import { NodeOutputSlot } from './node/NodeOutputSlot'
 import {
   inputAsSerialisable,
@@ -268,7 +276,8 @@ function serialiseWidgetValues(widgets: IBaseWidget[]) {
 function configureCanonicalField(
   target: Partial<Record<NodeCanonicalField, unknown>>,
   key: NodeCanonicalField,
-  incoming: unknown
+  incoming: unknown,
+  owned: boolean
 ): void {
   if (incoming == null) return
   if (typeof incoming !== 'object') {
@@ -276,6 +285,12 @@ function configureCanonicalField(
     return
   }
   const current = target[key]
+  if (key === 'pos' || key === 'size') {
+    target[key] = isArrayLike(current)
+      ? Object.assign(Array.from(current), incoming)
+      : incoming
+    return
+  }
   if (
     current &&
     typeof current === 'object' &&
@@ -283,12 +298,15 @@ function configureCanonicalField(
     typeof current.configure === 'function'
   ) {
     current.configure(incoming)
-  } else {
-    target[key] = LiteGraph.cloneObject(
-      incoming,
-      typeof current === 'object' && current !== null ? current : undefined
-    )
+    return
   }
+  const existing =
+    typeof current === 'object' && current !== null ? current : undefined
+  if (!owned) {
+    target[key] = LiteGraph.cloneObject(incoming, existing)
+    return
+  }
+  target[key] = existing ? Object.assign(existing, incoming) : incoming
 }
 
 export function createWidgetRestorationState(
@@ -1291,6 +1309,7 @@ export class LGraphNode
    * configure a node from an object containing the serialized info
    */
   configure(info: ISerialisedNode): void {
+    const owned = isOwnedPayload(info)
     hydrateExtensionPayload(this, info, NODE_CANONICAL_FIELDS)
     if (this.graph) {
       this.graph.incrementVersion()
@@ -1314,7 +1333,7 @@ export class LGraphNode
         continue
       }
 
-      configureCanonicalField(this, j, info[j])
+      configureCanonicalField(this, j, info[j], owned)
     }
 
     if (!info.title) {
@@ -1428,7 +1447,7 @@ export class LGraphNode
       useWidgetValueStore().clearNodeWidgetRestoration(graphId, this.id)
     }
     if (info.properties && this.graph?.getNodeById(this.id) === this)
-      useWidgetComponents().adoptNode(graphId, this.id, this.properties)
+      adoptNodeComponents(this.graph, this)
   }
 
   /**
@@ -2115,6 +2134,7 @@ export class LGraphNode
       this.disconnectOutput(slot)
     }
     const { outputs } = this
+    const previousNames = this.graph ? readOutputNames(this.graph, this) : []
     outputs.splice(slot, 1)
 
     // Only update link indices if node is part of a graph. Ascending order:
@@ -2134,6 +2154,12 @@ export class LGraphNode
         )
           floatingLink.origin_slot--
       }
+      followOutputMoves(
+        this.graph,
+        this,
+        previousNames,
+        outputs.map((_, index) => (index < slot ? index : index + 1))
+      )
     }
 
     this.onOutputRemoved?.(slot)
@@ -3207,7 +3233,7 @@ export class LGraphNode
 
   connect(
     slot: number | string,
-    target_node: LGraphNode | number | null,
+    target_node: LGraphNode | NodeId | number | null,
     target_slot: number | string,
     afterRerouteId?: RerouteId,
     options?: { requestedId: LinkId }
@@ -3227,7 +3253,7 @@ export class LGraphNode
     inputNode: LGraphNode,
     input: INodeInputSlot,
     afterRerouteId: RerouteId | undefined,
-    options?: { requestedId: LinkId }
+    options?: ConnectSlotsOptions
   ): LLink | null | undefined {
     const { graph } = this
     if (!graph) throw new NullGraphError()
