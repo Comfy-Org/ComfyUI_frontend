@@ -140,7 +140,7 @@ describe('useNodeResize', () => {
   let handle: HTMLElement
 
   afterEach(() => {
-    window.dispatchEvent(new PointerEvent('pointercancel'))
+    window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1 }))
   })
 
   beforeEach(() => {
@@ -163,6 +163,45 @@ describe('useNodeResize', () => {
       corner: CompassCorners
     ) => void
   }
+
+  it('leaves click drift unchanged, then resizes from the original press and stays latched', () => {
+    const { startResize, isResizing } = useNodeResize(callback)
+    startResizeAt(startResize, handle, 'NW')
+
+    simulateMove(6, 0)
+    expect(isResizing.value).toBe(false)
+    expect(callback).not.toHaveBeenCalled()
+
+    simulateMove(-7, 0)
+    expect(isResizing.value).toBe(true)
+    expect(callback.mock.lastCall?.[0]).toEqual({
+      size: { width: 307, height: 400 },
+      position: { x: 93, y: 200 }
+    })
+
+    simulateMove(0, 0)
+    expect(isResizing.value).toBe(true)
+    expect(callback.mock.lastCall?.[0]).toEqual({
+      size: { width: 300, height: 400 },
+      position: { x: 100, y: 200 }
+    })
+  })
+
+  it.for(['pointerup', 'pointercancel', 'lostpointercapture'])(
+    'abandons a pending resize on %s',
+    (type) => {
+      const { startResize, isResizing } = useNodeResize(callback)
+      startResizeAt(startResize, handle, 'NW')
+      handle.dispatchEvent(
+        new PointerEvent(type, { pointerId: 1, bubbles: true })
+      )
+      window.dispatchEvent(new PointerEvent(type, { pointerId: 1 }))
+
+      simulateMove(-30, -20)
+      expect(isResizing.value).toBe(false)
+      expect(callback).not.toHaveBeenCalled()
+    }
+  )
 
   describe('SE corner (default)', () => {
     it('increases size when dragging right and down', () => {

@@ -134,6 +134,9 @@
             "
             :title-buttons
             @collapse="handleCollapse"
+            @resize="
+              (event, onDrag) => handleResizePointerDown(event, 'NW', onDrag)
+            "
             @update:title="handleHeaderTitleUpdate"
             @title-button-click="handleTitleButtonClick"
           />
@@ -670,7 +673,8 @@ const { startResize } = useNodeResize((result) => {
 
 const handleResizePointerDown = (
   event: PointerEvent,
-  corner: CompassCorners
+  corner: CompassCorners,
+  onDrag?: () => void
 ) => {
   if (event.button !== 0 || !canResizeNode.value) return
   if (!allowsNodeInteraction(canvasStore.canvas, resolveLGraphNode())) {
@@ -683,7 +687,8 @@ const handleResizePointerDown = (
       element,
       position: position.value,
       minAt: minimumSizeAt(element),
-      snapItem: resolveLGraphNode() ?? undefined
+      snapItem: resolveLGraphNode() ?? undefined,
+      onDrag
     })
 }
 
