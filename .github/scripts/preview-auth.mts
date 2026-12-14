@@ -255,19 +255,23 @@ async function matches(response: APIResponse) {
   )
 }
 async function guest(page: Page) {
-  await expect(
-    page.getByRole('heading', { name: 'Log in to your account' })
-  ).toBeVisible({ timeout: 60000 })
+  await expect(page.getByTestId('cloud-login-title')).toBeVisible({
+    timeout: 60000
+  })
 }
 async function form(page: Page) {
-  await page.getByRole('button', { name: 'Use email instead' }).click()
+  await page.getByTestId('cloud-login-email').click()
 }
 async function submit(page: Page, identity: Identity) {
-  await page
-    .getByRole('textbox', { name: 'Email', exact: true })
-    .fill(identity.email)
-  await password(page.getByLabel('Password', { exact: true }), identity)
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  const login = page
+    .locator('form')
+    .filter({ has: page.locator('input[autocomplete="current-password"]') })
+  await login.locator('input[autocomplete="email"]').fill(identity.email)
+  await password(
+    login.locator('input[autocomplete="current-password"]'),
+    identity
+  )
+  await login.locator('button[type="submit"]').click()
   await expect(
     page.getByTestId('current-user-button').filter({ visible: true })
   ).toBeVisible({ timeout: 60000 })

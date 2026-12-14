@@ -9,12 +9,15 @@ process.env.HEAD_SHA = 'a'.repeat(40)
 const { run } = await import('./preview-auth.mts')
 const identity = { email: 'preview@example.invalid', password: 'fixture' }
 const guest = `
-  <h1>Log in to your account</h1>
-  <button onclick="document.querySelector('form').hidden=false">Use email instead</button>
-  <form hidden onsubmit="event.preventDefault(); fetch('/api/auth/session',{method:'POST'}).then(()=>location.reload())">
-    <label>Email<input required type="email"></label>
-    <label>Password<input required type="password"></label>
-    <button>Sign in</button>
+  <h1 data-testid="cloud-login-title">Welcome back</h1>
+  <button data-testid="cloud-login-email" onclick="document.querySelector('form').hidden=false">Continue with email</button>
+  <form hidden onsubmit="
+    event.preventDefault();
+    if (this.elements.email.value !== '${identity.email}' || this.elements.password.value !== '${identity.password}') return;
+    fetch('/api/auth/session',{method:'POST'}).then(()=>location.reload())">
+    <label>Email address<input name="email" autocomplete="email" required type="email"></label>
+    <label>Your password<input name="password" autocomplete="current-password" required type="password"></label>
+    <button type="submit">Log in</button>
   </form>`
 const member = `
   <script>window.app={extensionManager:{}}</script>
