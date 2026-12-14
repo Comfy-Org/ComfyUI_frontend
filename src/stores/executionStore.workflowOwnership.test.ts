@@ -21,7 +21,8 @@ function workflow(path: string): LoadedComfyWorkflow {
     path,
     instanceId: `instance-${path}`,
     activeState: { id: 'shared-graph-id' },
-    initialState: { id: 'shared-graph-id' }
+    initialState: { id: 'shared-graph-id' },
+    graphId: 'shared-graph-id'
   })
 }
 
@@ -31,13 +32,15 @@ const uniqueWorkflow = createMockLoadedWorkflow({
   path: 'workflows/unique.json',
   instanceId: 'instance-unique',
   activeState: { id: 'unique-graph-id' },
-  initialState: { id: 'unique-graph-id' }
+  initialState: { id: 'unique-graph-id' },
+  graphId: 'unique-graph-id'
 })
 const closedWorkflow = createMockLoadedWorkflow({
   path: 'workflows/closed.json',
   instanceId: 'instance-closed',
   activeState: { id: 'closed-graph-id' },
-  initialState: { id: 'closed-graph-id' }
+  initialState: { id: 'closed-graph-id' },
+  graphId: 'closed-graph-id'
 })
 
 function promptNode() {

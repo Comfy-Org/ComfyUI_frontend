@@ -257,16 +257,6 @@ export const useExecutionStore = defineStore('execution', () => {
   const MAX_STAMPED_WORKFLOW_ID_ENTRIES = 4000
   const unroutableJobIdsReported = new Set<JobId>()
   let jobIdsAtLoad: Set<JobId> | undefined
-  let ownersAdopted: Promise<void> | undefined
-  let loadWorkflowInBackground:
-    | ((workflow: ComfyWorkflow) => Promise<unknown>)
-    | undefined
-
-  function setBackgroundWorkflowLoader(
-    loader: (workflow: ComfyWorkflow) => Promise<unknown>
-  ) {
-    loadWorkflowInBackground = loader
-  }
 
   const initializingJobIds = ref<Set<JobId>>(new Set())
   let initializationCheck: AbortController | undefined
@@ -654,48 +644,39 @@ export const useExecutionStore = defineStore('execution', () => {
   }
 
   function recordJobIdsAtLoad(jobIds: Iterable<JobId>) {
-    if (jobIdsAtLoad) return
-    jobIdsAtLoad = new Set(jobIds)
-    ownersAdopted = adoptOwnersAtLoad()
+    jobIdsAtLoad ??= new Set(jobIds)
   }
 
-  async function adoptOwnersAtLoad() {
-    const unowned = [...(jobIdsAtLoad ?? [])].filter(
-      (jobId) => !jobIdToWorkflow.has(jobId)
-    )
-    if (!unowned.length) return
-    const tabs = await Promise.all(
-      workflowStore.openWorkflows.map(async (workflow) => ({
-        workflow,
-        graphId: routableWorkflowId(
-          workflow.changeTracker
-            ? (workflow.activeState?.id ?? workflow.initialState?.id)
-            : await workflow.readGraphId().catch(() => undefined)
-        )
-      }))
-    )
-    for (const jobId of unowned) {
-      if (jobIdToWorkflow.has(jobId)) continue
-      const graphId =
-        jobIdToStampedWorkflowId.get(jobId) ??
-        jobIdToWorkflowId.value.get(jobId)
-      if (!graphId) continue
-      const matches = tabs.filter((tab) => tab.graphId === graphId)
-      if (matches.length === 1) registerJobOwner(jobId, matches[0].workflow)
-    }
-  }
-
-  async function outputOwnerFor(
-    jobId: JobId
-  ): Promise<ComfyWorkflow | undefined> {
-    if (predatesLoad(jobId)) await ownersAdopted
+  function outputOwnerFor(jobId: JobId): ComfyWorkflow | undefined {
     const workflow =
-      queuedJobs.value[jobId]?.workflow ?? openWorkflowForJob(jobId)
+      queuedJobs.value[jobId]?.workflow ?? soleOpenWorkflowForJob(jobId)
     if (!workflow || !workflowStore.isOpen(workflow)) return
     if ((focusedJobFor(workflow) ?? jobId) !== jobId) return
-    if (!workflow.changeTracker)
-      await loadWorkflowInBackground?.(workflow).catch(() => undefined)
-    return workflow.changeTracker ? workflow : undefined
+    return workflow
+  }
+
+  function soleOpenWorkflowForJob(jobId: JobId): ComfyWorkflow | undefined {
+    const registered = registeredOpenWorkflowForJob(jobId)
+    if (registered || !predatesLoad(jobId)) return registered
+    const matches = openWorkflowsWithJobGraphId(jobId)
+    if (matches.length === 1) return matches[0]
+    if (matches.length === 0 && jobGraphId(jobId))
+      for (const workflow of workflowStore.openWorkflows)
+        void workflow.prefetchGraphId()
+  }
+
+  function jobGraphId(jobId: JobId): string | undefined {
+    return (
+      jobIdToStampedWorkflowId.get(jobId) ?? jobIdToWorkflowId.value.get(jobId)
+    )
+  }
+
+  function openWorkflowsWithJobGraphId(jobId: JobId): ComfyWorkflow[] {
+    const graphId = jobGraphId(jobId)
+    if (!graphId) return []
+    return workflowStore.openWorkflows.filter(
+      (workflow) => workflow.graphId === graphId
+    )
   }
 
   function predatesLoad(jobId: JobId): boolean {
@@ -1606,6 +1587,15 @@ export const useExecutionStore = defineStore('execution', () => {
   }
 
   function openWorkflowForJob(jobId: JobId): ComfyWorkflow | undefined {
+    return (
+      registeredOpenWorkflowForJob(jobId) ??
+      (predatesLoad(jobId) ? openWorkflowsWithJobGraphId(jobId)[0] : undefined)
+    )
+  }
+
+  function registeredOpenWorkflowForJob(
+    jobId: JobId
+  ): ComfyWorkflow | undefined {
     const workflow = jobIdToWorkflow.get(jobId)
     if (workflow && workflowStore.isOpen(workflow)) return workflow
     const instanceId = jobIdToWorkflowInstanceId.get(jobId)
@@ -1616,13 +1606,6 @@ export const useExecutionStore = defineStore('execution', () => {
     const path = jobIdToSessionWorkflowPath.value.get(jobId)
     const byPath = path && workflowStore.getWorkflowByPath(path)
     if (byPath && workflowStore.isOpen(byPath)) return byPath
-    if (!predatesLoad(jobId)) return
-    const graphId =
-      jobIdToStampedWorkflowId.get(jobId) ?? jobIdToWorkflowId.value.get(jobId)
-    if (!graphId) return
-    return workflowStore.openWorkflows.find(
-      (w) => (w.activeState?.id ?? w.initialState?.id) === graphId
-    )
   }
 
   function focusJob(jobId: JobId): boolean {
@@ -1662,7 +1645,6 @@ export const useExecutionStore = defineStore('execution', () => {
     rememberStampAndCheckOutputOwner,
     focusedJobFor,
     outputOwnerFor,
-    setBackgroundWorkflowLoader,
     showJobOutputs,
     focusJob,
     openWorkflowForJob,

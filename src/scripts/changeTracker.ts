@@ -42,7 +42,6 @@ import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
 import { toGroupId } from '@comfyorg/graph-model/groupId'
 import { isSelectOnly } from '@/utils/litegraphUtil'
 import { isModalOpen } from '@/utils/modalUtil'
-import { mergeNodeOutput } from '@/utils/nodeOutputUtil'
 
 import { api } from './api'
 import { emitGraphRestored } from './graphRestore'
@@ -915,28 +914,6 @@ export class ChangeTracker implements WorkflowChangeTracker {
       } else if (detail.subType === 'after-change') {
         getCurrentChangeTracker()?.afterChange()
       }
-    })
-
-    let pendingOutputs: Promise<void> = Promise.resolve()
-    api.addEventListener('executed', (e: CustomEvent<ExecutedWsMessage>) => {
-      const detail = e.detail
-      const owner = useExecutionStore().outputOwnerFor(detail.prompt_id)
-      pendingOutputs = pendingOutputs
-        .then(
-          () => owner,
-          () => owner
-        )
-        .then((workflow) => {
-          const changeTracker = workflow?.changeTracker
-          if (!changeTracker) return
-          changeTracker.nodeOutputs ??= {}
-          const nodeOutputs = changeTracker.nodeOutputs
-          const output = nodeOutputs[detail.node]
-          nodeOutputs[detail.node] =
-            detail.merge && output
-              ? mergeNodeOutput(output, detail.output)
-              : detail.output
-        })
     })
   }
 
