@@ -160,6 +160,18 @@ export async function expectImageAdjusterInputsHidden(
   comfyPage: ComfyPage,
   id: NodeId
 ) {
+  const present = await comfyPage.page.evaluate(
+    ({ nodeId, names }) => {
+      const widgets = window.app!.graph.getNodeById(nodeId)!.widgets!
+      return names.filter((name) =>
+        widgets.some((widget) => widget.name === name)
+      )
+    },
+    { nodeId: id, names: IMAGE_ADJUSTER_ORIGINAL_INPUTS }
+  )
+  expect(present, 'the original inputs still exist').toEqual(
+    IMAGE_ADJUSTER_ORIGINAL_INPUTS
+  )
   if (comfyPage.isVueNodes) {
     const node = comfyPage.vueNodes.getNodeLocator(id)
     await expect(node.locator('[data-widget-name="Hue"]')).toBeVisible()

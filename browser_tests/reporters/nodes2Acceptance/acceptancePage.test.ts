@@ -6,8 +6,10 @@ import {
 } from '@e2e/reporters/nodes2Acceptance/acceptancePage'
 import type { BaselineEntry } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
 import { triageNode } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
+import { BODY_POINT_SKIPPED } from '@e2e/reporters/nodes2Acceptance/layout'
 import {
   hookDrawingOf,
+  probe,
   surveyed
 } from '@e2e/reporters/nodes2Acceptance/layoutTestData'
 import type {
@@ -141,19 +143,33 @@ describe('acceptanceItems', () => {
     }
   )
 
-  it('leaves out a pack feature whose tests run only in another run, and blocks one with no result', () => {
+  it('skips a test that runs only in another mode, and blocks a required criterion with no test', () => {
     expect(
       outcomes([
         section(PACKS, [
           row('notTested', {
             text: 'other run only',
+            priority: 'MUST',
+            otherRun: 'Runs only with the upstream patches applied.'
+          }),
+          row('notTested', {
+            text: 'no test yet',
+            priority: 'MUST',
+            notTested: 'No test yet.'
+          }),
+          row('notTested', {
+            text: 'optional, no test yet',
             priority: 'NICE',
-            notTested: 'Runs only with the upstream patches applied.'
+            notTested: 'No test yet.'
           }),
           row('notTested', { text: 'no result', priority: 'NICE' })
         ])
       ])
-    ).toEqual([['no result', 'NO RESULT', true]])
+    ).toEqual([
+      ['other run only', 'SKIP', false],
+      ['no test yet', 'NO RESULT', true],
+      ['no result', 'NO RESULT', true]
+    ])
   })
 
   it.for([
@@ -265,6 +281,43 @@ describe('acceptanceItems', () => {
 
     expect(outcomes([], [grown], [entry])).toEqual([
       ['Broken Node', 'PASS', false],
+      ['Broken Node', 'NO RESULT', true]
+    ])
+  })
+
+  it('blocks on a node the survey could not compare, but not on one probe point it could not compare', () => {
+    const node = (type: string, classic = {}, probes = {}) =>
+      triageNode(PACK, { ...surveyed(classic, {}, probes), type }, [])
+    const clicked = probe({ changed: ['widget slider'], pixels: 300 })
+
+    expect(
+      outcomes(
+        [],
+        [
+          node('No Classic', {
+            rendered: false,
+            errors: ['Construction failed']
+          }),
+          node('Lost Click', {}, { classic: [clicked], nodes2: [] }),
+          node(
+            'Skipped Point',
+            {},
+            { classic: [probe({ unavailable: BODY_POINT_SKIPPED })] }
+          )
+        ]
+      )
+    ).toEqual([['No Classic', 'NO RESULT', true]])
+  })
+
+  it('reports a known broken node the survey could not compare once', () => {
+    const entry = broken({ kind: 'tooBig' })
+    const uncompared = triageNode(
+      PACK,
+      { ...surveyed({ rendered: false }), type: 'Broken Node' },
+      [entry]
+    )
+
+    expect(outcomes([], [uncompared], [entry])).toEqual([
       ['Broken Node', 'NO RESULT', true]
     ])
   })
@@ -381,7 +434,9 @@ describe('renderAcceptance', () => {
       'now'
     )
 
-    expect(html).toContain("Skipped: 1 WON'T FIX, 2 KIJAI WILL FIX.")
+    expect(html).toContain(
+      "Skipped: 1 WON'T FIX, 2 KIJAI WILL FIX, 0 NOT RUN IN THIS MODE."
+    )
     expect(html).toMatch(
       /<tr class="overall"><td>All tests<\/td><td>4<\/td><td class="pass">0<\/td><td class="fail">1<\/td><td>0<\/td><td>3<\/td>/
     )
@@ -402,6 +457,45 @@ describe('renderAcceptance', () => {
 
     expect(html).toContain(
       '<tr><td>Node inputs: value behavior</td><td>1</td><td class="pass">0</td><td class="fail">1</td>'
+    )
+  })
+
+  it('counts the node types with probe points the survey could not compare, without blocking', () => {
+    const lostClick = triageNode(
+      PACK,
+      {
+        ...surveyed(
+          {},
+          {},
+          { classic: [probe({ changed: ['widget slider'], pixels: 300 })] }
+        ),
+        type: 'Lost Click'
+      },
+      []
+    )
+    const skippedPoint = triageNode(
+      PACK,
+      {
+        ...surveyed(
+          {},
+          {},
+          { classic: [probe({ unavailable: BODY_POINT_SKIPPED })] }
+        ),
+        type: 'Skipped Point'
+      },
+      []
+    )
+    const html = renderAcceptance(
+      [],
+      [lostClick, skippedPoint],
+      [],
+      ['main abc'],
+      'now'
+    )
+
+    expect(html).toContain('Nothing blocks shipping.')
+    expect(html).toContain(
+      'Surveyed node types with probe points that could not be compared: 1.'
     )
   })
 

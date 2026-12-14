@@ -33,6 +33,7 @@ export interface Requirement {
   text: string
   tests?: TestRef[]
   notTested?: string
+  otherRun?: string
   decision?: string
   priority?: Priority
   ticket?: string
@@ -268,6 +269,14 @@ const INPUTS: Requirement[] = [
   },
   {
     group: 'Value behavior',
+    text: 'Previous combo arrow stops at the first option',
+    priority: 'MUST',
+    tests: [
+      t('the previous arrow on the first combo option keeps the first option')
+    ]
+  },
+  {
+    group: 'Value behavior',
     text: 'From an invalid value, previous combo arrow goes to the first option',
     decision: NOT_IMPORTANT,
     tests: [
@@ -288,6 +297,17 @@ const INPUTS: Requirement[] = [
     tests: [
       t(
         'arrow up from the first option of an open combo list wraps to the last'
+      )
+    ]
+  },
+  {
+    group: 'Value behavior',
+    text: 'Combo list keys: ↓ on the last option wraps to the first',
+    priority: 'SHOULD',
+    ticket: 'FRONT-4452',
+    tests: [
+      t(
+        'arrow down from the last option of an open combo list wraps to the first'
       )
     ]
   },
@@ -416,19 +436,8 @@ const INPUTS: Requirement[] = [
       },
       {
         group: 'Value behavior',
-        text: 'Previous combo arrow stops at the first option',
-        priority: 'MUST'
-      },
-      {
-        group: 'Value behavior',
         text: 'From an invalid value, next combo arrow selects the first option',
         decision: NOT_IMPORTANT
-      },
-      {
-        group: 'Value behavior',
-        text: 'Combo list keys: ↓ on the last option wraps to the first',
-        priority: 'SHOULD',
-        ticket: 'FRONT-4452'
       },
       {
         group: 'Value behavior',
@@ -446,6 +455,9 @@ const INPUTS: Requirement[] = [
     notTested: 'No scenario exercises this complementary behavior yet.'
   }))
 ]
+
+const UPSTREAM_PATCHES_ONLY =
+  'Runs only with the upstream patches applied (NODES2_ACCEPTANCE_UPSTREAM_PATCHES).'
 
 const NOT_INSTALLED =
   'Pack not in the suite yet; the expected loss is from a source read only.'
@@ -527,8 +539,12 @@ const PACKS: Requirement[] = [
     group: 'rgthree-comfy',
     text: 'Fast Muter toggle',
     priority: 'MUST',
-    notTested:
-      'Covered by the shared toggle code in the Fast Groups Bypasser test; no test of its own yet.'
+    nodeTypes: ['Fast Groups Muter (rgthree)'],
+    tests: [
+      t(
+        'Fast Groups Muter mutes the nodes of a group when its toggle is clicked'
+      )
+    ]
   },
   {
     group: 'comfyui-custom-scripts',
@@ -568,8 +584,7 @@ const PACKS: Requirement[] = [
     text: 'Preset Text missing-preset message through Use Everywhere',
     causes: ['NC-10'],
     priority: 'NICE',
-    notTested:
-      'Runs only with the upstream patches applied (NODES2_ACCEPTANCE_UPSTREAM_PATCHES).',
+    otherRun: UPSTREAM_PATCHES_ONLY,
     tests: [
       t(
         "Preset Text's missing-preset message reaches the Errors panel when Use Everywhere passes it on"
@@ -715,8 +730,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfy-mtb',
     text: 'Curve editor handles and points',
-    notTested:
-      'Runs only with the upstream patches applied (NODES2_ACCEPTANCE_UPSTREAM_PATCHES).',
+    otherRun: UPSTREAM_PATCHES_ONLY,
     tests: [
       t('Curve draws both end handles whole inside its widget'),
       t('Curve adds a point where the plot is clicked')
@@ -998,7 +1012,7 @@ const PACKS: Requirement[] = [
 ]
 
 const ZOOMED_OUT_1000 =
-  'Classic itself misses this absolute target at 1,000 nodes, so the paired control cannot pass; needs restating as a ratio to classic.'
+  'Criterion not measurable as written: classic misses this absolute target at 1,000 nodes too, so the paired control cannot pass. Needs a decision, such as restating it relative to classic.'
 
 const PERF: Requirement[] = [
   {
@@ -1050,7 +1064,7 @@ const PERF: Requirement[] = [
   {
     group: 'Load and memory',
     text: 'Stress at 2,000 and 4,000 nodes: load, heap, idle, typing',
-    notTested: 'Runs nightly with @slow; not part of this run.'
+    otherRun: 'Runs nightly with @slow.'
   },
   {
     group: 'Responsiveness',
@@ -1087,7 +1101,7 @@ const PERF: Requirement[] = [
     text: 'Idle main-thread busy within 1.5× classic at 200 nodes',
     priority: 'MUST',
     notTested:
-      'Both renderers idle at 1.5–2.3 % here, so the ratio of two tiny numbers sits on the 1.5× bar; needs an absolute floor.'
+      'Criterion not measurable as written: both renderers idle at 1.5–2.3 %, so the ratio of two tiny numbers sits on the 1.5× bar. Needs a decision, such as an absolute floor.'
   },
   {
     group: 'Frame times',
@@ -1180,7 +1194,7 @@ const PERF: Requirement[] = [
     text: 'Drag one node and drag 50 at 1,000 nodes: p95 ≤ 33 ms',
     priority: 'MUST',
     notTested:
-      'Nodes 2.0 p95 sits on the 33/50 ms refresh boundary, so the verdict flips between runs; needs a main-thread time ratio.'
+      'Criterion not measurable as written: Nodes 2.0 p95 sits on the 33/50 ms refresh boundary, so the verdict flips between runs. Needs a decision, such as a main-thread time ratio to classic.'
   },
   {
     group: 'Frame times',
@@ -1192,7 +1206,7 @@ const PERF: Requirement[] = [
     group: 'Frame times',
     text: 'Execution progress updates: p95 ≤ 33 ms',
     priority: 'MUST',
-    notTested: 'No test written yet.'
+    notTested: 'No test yet.'
   }
 ]
 

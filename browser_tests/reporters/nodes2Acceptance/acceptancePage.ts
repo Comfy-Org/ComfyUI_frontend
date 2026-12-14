@@ -2,6 +2,7 @@ import type { CompatibilityIssue } from '@e2e/reporters/nodes2Acceptance/compati
 import { COMPATIBILITY_ISSUES } from '@e2e/reporters/nodes2Acceptance/compatibilityIssues'
 import {
   findingText,
+  isWholeNodeGap,
   surveyedTypeLabel
 } from '@e2e/reporters/nodes2Acceptance/layout'
 import type {
@@ -20,6 +21,8 @@ import type {
 
 type Outcome = 'PASS' | 'FAIL' | 'NO RESULT' | 'SKIP'
 
+const NOT_RUN_HERE = 'NOT RUN IN THIS MODE' as const
+
 interface Item {
   category: string
   group: string
@@ -27,7 +30,7 @@ interface Item {
   note?: string
   priority?: Priority
   outcome: Outcome
-  skippedAs?: SkipLabel
+  skippedAs?: SkipLabel | typeof NOT_RUN_HERE
   blocks: boolean
   detail: string
   ticket?: string
@@ -66,15 +69,23 @@ const packKey = (name: string) =>
     .replaceAll('_', '-')
     .replace(/^comfyui-/, '')
 
+const notRunHere = (row: Row) =>
+  row.nodes2 === 'notTested' && Boolean(row.requirement.otherRun)
+
 function outcomeOf(row: Row): Outcome {
   if (row.requirement.punted && row.nodes2 === 'fail') return 'SKIP'
+  if (notRunHere(row)) return 'SKIP'
   if (row.nodes2 === 'pass') return 'PASS'
   return row.nodes2 === 'fail' ? 'FAIL' : 'NO RESULT'
 }
 
 const counted = (row: Row) =>
   !row.requirement.notGating &&
-  !(row.nodes2 === 'notTested' && row.requirement.notTested)
+  !(
+    row.nodes2 === 'notTested' &&
+    row.requirement.notTested &&
+    !isRequired(row.requirement.priority)
+  )
 
 function categoryOf(section: string, group: string) {
   if (section === PACKS_SECTION) return PACKS
@@ -83,6 +94,11 @@ function categoryOf(section: string, group: string) {
 }
 
 function skipOf(row: Row, outcome: Outcome) {
+  if (outcome === 'SKIP' && notRunHere(row))
+    return {
+      skippedAs: NOT_RUN_HERE,
+      detail: `Not run in this mode: ${row.result}`
+    }
   const reason = outcome === 'SKIP' ? row.requirement.punted : undefined
   if (!reason) return { skippedAs: undefined, detail: row.result }
   return {
@@ -185,9 +201,18 @@ function knownBrokenItem(
   }
 }
 
-function untriagedItem(triaged: TriagedNode): Item[] {
+function untriagedItem(triaged: TriagedNode, isKnown: boolean): Item[] {
+  const listed = (findings: TriagedNode['findings']) =>
+    findings.map((item) => findingText(item.finding)).join(' · ')
   const fresh = triaged.findings.filter((item) => item.status === 'new')
-  if (fresh.length === 0) return []
+  const gaps = isKnown
+    ? []
+    : triaged.findings.filter((item) => isWholeNodeGap(item.finding))
+  const problems = [
+    ...(fresh.length ? [`New difference, needs triage: ${listed(fresh)}`] : []),
+    ...(gaps.length ? [`Could not compare: ${listed(gaps)}`] : [])
+  ]
+  if (problems.length === 0) return []
   return [
     {
       category: PACKS,
@@ -196,7 +221,7 @@ function untriagedItem(triaged: TriagedNode): Item[] {
       note: usersNote(triaged.node.cloudUsers),
       outcome: 'NO RESULT',
       blocks: true,
-      detail: `New difference, needs triage: ${fresh.map((item) => findingText(item.finding)).join(' · ')}`,
+      detail: problems.join(' '),
       nodeTypes: [triaged.node.type],
       causes: []
     }
@@ -222,10 +247,12 @@ function surveyItems(
       users: surveyed.get(key)?.node.cloudUsers ?? 0
     })),
     ...triaged.flatMap((node) =>
-      untriagedItem(node).map((item) => ({
-        item,
-        users: node.node.cloudUsers ?? 0
-      }))
+      untriagedItem(node, known.has(nodeKey(node.pack, node.node.type))).map(
+        (item) => ({
+          item,
+          users: node.node.cloudUsers ?? 0
+        })
+      )
     )
   ]
 }
@@ -505,7 +532,7 @@ ${table}`
 }
 
 function skipsHtml(items: Item[]) {
-  const counts = SKIP_LABELS.map(
+  const counts = [...SKIP_LABELS, NOT_RUN_HERE].map(
     (label) =>
       `${items.filter((item) => item.skippedAs === label).length} ${label}`
   )
@@ -536,6 +563,11 @@ export function renderAcceptance(
     (item) => item.priority !== 'SHOULD' || item.category === PACKS
   )
   const allCategories = allTotals(sections, items)
+  const probeGaps = (triaged ?? []).filter((node) =>
+    node.findings.some(
+      (item) => item.status === 'unavailable' && !isWholeNodeGap(item.finding)
+    )
+  ).length
   const totals = allCategories.filter(
     (entry) => !unreliable.has(entry.category)
   )
@@ -599,7 +631,8 @@ ${allCategories.map((entry) => (unreliable.has(entry.category) ? notCountedRow(e
 <tr class="overall">${totalsRow(overall).slice(4)}
 </table>
 ${skipsHtml(items.filter((item) => !unreliable.has(item.category)))}
-<p>The categories are those of the <a href="https://app.notion.com/p/41d6d73d365081dd807ff7e3623109a8">acceptance criteria page</a>. Each pack lists its feature tests and then its node types the layout survey found broken, with Litegraph and Nodes 2.0 screenshots; a fixed node shows PASS and a node the team accepts shows SKIP. The input and performance categories list every required (MUST or SHOULD) criterion and any other test that fails. Criteria the team removed or exempted under the GTM gate are not counted.</p>
+${probeGaps ? `<p>Surveyed node types with probe points that could not be compared: ${probeGaps}. They do not block shipping; the <a href="layout.html">layout survey</a> lists them under "Could not compare".</p>` : ''}
+<p>The categories are those of the <a href="https://app.notion.com/p/41d6d73d365081dd807ff7e3623109a8">acceptance criteria page</a>. Each pack lists its feature tests and then its node types the layout survey found broken, with Litegraph and Nodes 2.0 screenshots; a fixed node shows PASS and a node the team accepts shows SKIP. The input and performance categories list every required (MUST or SHOULD) criterion and any other test that fails. A required criterion with no test has no result and blocks. A test that runs only in another mode (with the upstream patches, or nightly) shows SKIP: not run in this mode. Criteria the team removed or exempted under the GTM gate are not counted.</p>
 ${issuesHtml(items)}
 ${CATEGORY_ORDER.map((category) =>
   categoryHtml(

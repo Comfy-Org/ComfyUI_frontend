@@ -32,7 +32,10 @@ import type {
   ProbeTarget,
   WidgetMeasure
 } from '@e2e/reporters/nodes2Acceptance/layout'
-import { NODE_BODY } from '@e2e/reporters/nodes2Acceptance/layout'
+import {
+  BODY_POINT_SKIPPED,
+  NODE_BODY
+} from '@e2e/reporters/nodes2Acceptance/layout'
 import { REPORT_DIR } from '@e2e/reporters/nodes2Acceptance/reportDir'
 import { writeReportFile } from '@e2e/reporters/nodes2Acceptance/reportFiles'
 
@@ -1006,11 +1009,7 @@ export async function probeNode(
           await canvasDrawnWidgets(comfyPage, id)
         )
       : { x, y }
-  if (!point)
-    return unavailableProbe(
-      probe,
-      'Body point is occupied by a widget; click intentionally skipped'
-    )
+  if (!point) return unavailableProbe(probe, BODY_POINT_SKIPPED)
   await comfyPage.page.mouse.move(point.x, point.y)
   await comfyPage.nextFrame()
   const [stateBefore, popupsBefore, imageBefore] = [

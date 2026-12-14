@@ -1,4 +1,3 @@
-import { expectPointOnCanvasOrNode } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a2'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -16,7 +15,6 @@ import {
   legacyWidgetPoint,
   nodeBodyPoint,
   nodeScreenRect,
-  nodeValue,
   nodeGeometry,
   paddedNodeRect,
   redrawCanvas,
@@ -28,10 +26,14 @@ import {
   RELAY,
   LABEL,
   POWER_LORA,
+  BYPASS_MODE,
   FAST_GROUPS_BYPASSER,
+  FAST_GROUPS_MUTER,
+  MUTE_MODE,
   addImageComparerWithRunOutput,
   deliverComparerImages,
-  greyLabelPixels
+  greyLabelPixels,
+  expectGroupToggledFromFastGroupsNode
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.rgthree'
 
 for (const renderer of PACK_RENDERERS) {
@@ -281,60 +283,21 @@ for (const renderer of PACK_RENDERERS) {
       test('Fast Groups Bypasser bypasses the nodes of a group when its toggle is clicked', async ({
         comfyPage
       }) => {
-        const memberId = await addPackNode(
-          comfyPage,
-          'EmptyLatentImage',
-          [120, 400]
-        )
-        await comfyPage.page.evaluate(() => {
-          const LiteGraph = window.LiteGraph!
-          const group = new LiteGraph.LGraphGroup('Bypass me')
-          group.pos = [80, 330]
-          group.size = [400, 260]
-          window.app!.graph.add(group)
-          group.recomputeInsideNodes()
-        })
-        const id = await addPackNode(
+        await expectGroupToggledFromFastGroupsNode(
           comfyPage,
           FAST_GROUPS_BYPASSER,
-          [600, 100],
-          [320, 120]
+          BYPASS_MODE
         )
-        const toggleName = 'RGTHREE_TOGGLE_AND_NAV'
-        await expect
-          .poll(() =>
-            comfyPage.page.evaluate(
-              ({ nodeId, toggleName }) =>
-                window
-                  .app!.graph.getNodeById(nodeId)!
-                  .widgets?.filter((w) => w.name === toggleName).length ?? 0,
-              { nodeId: id, toggleName }
-            )
-          )
-          .toBe(1)
-        if (comfyPage.isVueNodes)
-          await expect(
-            comfyPage.vueNodes
-              .getNodeLocator(id)
-              .locator(`[data-widget-name="${toggleName}"] canvas`)
-          ).toBeVisible()
-        expect(await nodeValue(comfyPage, memberId, ['mode'])).toBe(0)
+      })
 
-        const toggle = await legacyWidgetPoint(
+      test('Fast Groups Muter mutes the nodes of a group when its toggle is clicked', async ({
+        comfyPage
+      }) => {
+        await expectGroupToggledFromFastGroupsNode(
           comfyPage,
-          id,
-          toggleName,
-          60,
-          10
+          FAST_GROUPS_MUTER,
+          MUTE_MODE
         )
-        await expect(async () => {
-          await expectPointOnCanvasOrNode(comfyPage, toggle, id)
-        }).toPass({ timeout: 5000 })
-        await comfyPage.page.mouse.click(toggle.x, toggle.y)
-
-        await expect
-          .poll(() => nodeValue(comfyPage, memberId, ['mode']))
-          .toBe(4)
       })
     }
   )

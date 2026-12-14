@@ -62,7 +62,7 @@ const surveyedPacks = packData.packs.filter(
 
 test.describe(
   'Survey instrumentation',
-  { tag: ['@acceptance-layout', '@vue-nodes'] },
+  { tag: ['@nodes2-acceptance', '@acceptance-layout', '@vue-nodes'] },
   () => {
     test('retains a widget redraw failure and continues collecting nodes', async ({
       comfyPage

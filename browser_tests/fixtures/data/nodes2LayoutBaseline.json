@@ -209,7 +209,7 @@
       "type": "VHS_LoadVideo",
       "kind": "noResponse",
       "status": "by-design",
-      "summary": "Not a problem: the node is taller on Nodes 2.0 (empty preview space), so the fixed body probes land on different content; every widget probe matches. Triage: triage-hidden-rows.md (14 Dec).",
+      "summary": "Not a problem: the node is taller on Nodes 2.0 (empty preview space), so the fixed body probes land on different content; every widget probe matches. The empty preview space itself is FRONT-5266.",
       "ticket": null
     },
     {

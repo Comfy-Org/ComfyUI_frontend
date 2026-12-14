@@ -141,6 +141,36 @@ for (const renderer of RENDERERS) {
         expect(await widgetValue(comfyPage, 'sampler_name')).toBe(last)
       })
 
+      test('the previous arrow on the first combo option keeps the first option', async ({
+        comfyPage
+      }) => {
+        await showKSamplerAtZoomOne(comfyPage)
+        const [first] = await samplerOptions(comfyPage)
+        await setKSamplerWidgetValue(comfyPage, 'sampler_name', first)
+
+        await stepCombo(comfyPage, 'sampler_name', 'previous')
+
+        expect(await widgetValue(comfyPage, 'sampler_name')).toBe(first)
+      })
+
+      test('arrow down from the last option of an open combo list wraps to the first', async ({
+        comfyPage
+      }) => {
+        await showKSamplerAtZoomOne(comfyPage)
+        const options = await samplerOptions(comfyPage)
+        await setKSamplerWidgetValue(comfyPage, 'sampler_name', options.at(-1)!)
+
+        await openKSamplerComboList(comfyPage, 'sampler_name', {
+          hasSearch: true
+        })
+        await comfyPage.page.keyboard.press('ArrowDown')
+        await comfyPage.page.keyboard.press('Enter')
+
+        await expect
+          .poll(() => widgetValue(comfyPage, 'sampler_name'))
+          .toBe(options[0])
+      })
+
       test('arrow up from the first option of an open combo list wraps to the last', async ({
         comfyPage
       }) => {

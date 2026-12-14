@@ -268,6 +268,7 @@ function rowFor(requirement: Requirement, tests: RecordedTest[]): Row {
       nodes2: 'notTested',
       result:
         requirement.notTested ??
+        requirement.otherRun ??
         (refs.length ? 'No result for this requirement in this run.' : '')
     }
   const litegraph = litegraphStatus(tested.flatMap((entry) => entry.classic))

@@ -54,6 +54,8 @@ export interface ElapsedMs {
 }
 
 export const NODE_BODY = '(node body)'
+export const BODY_POINT_SKIPPED =
+  'Body point is occupied by a widget; click intentionally skipped'
 const SETTLE_CAPPED = 'settle capped'
 
 export interface ProbeTarget {
@@ -207,6 +209,7 @@ function clickPosition(target: ProbeTarget) {
 
 function probeFindings(probes: SurveyedNode['probes']): LayoutFinding[] {
   return probes.classic.flatMap((classic): LayoutFinding[] => {
+    if (classic.unavailable === BODY_POINT_SKIPPED) return []
     if (classic.unavailable)
       return [
         {
@@ -328,6 +331,10 @@ function settleFindings({ classic, nodes2 }: SurveyedNode): LayoutFinding[] {
       : []
   )
 }
+
+export const isWholeNodeGap = (finding: LayoutFinding) =>
+  finding.kind === 'classicUnavailable' ||
+  (finding.kind === 'comparisonUnavailable' && finding.widget === SETTLE_CAPPED)
 
 export const layoutFindings = (node: SurveyedNode): LayoutFinding[] => [
   ...comparisonFindings(node),
