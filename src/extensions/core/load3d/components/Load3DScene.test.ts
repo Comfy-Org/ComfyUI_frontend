@@ -84,15 +84,6 @@ describe('Load3DScene', () => {
     expect(initializeLoad3d.mock.calls[0][0]).toBeInstanceOf(HTMLElement)
   })
 
-  it('calls cleanup when unmounted', () => {
-    const cleanup = vi.fn()
-    const { unmount } = renderComponent({ cleanup })
-
-    unmount()
-
-    expect(cleanup).toHaveBeenCalledOnce()
-  })
-
   it('cleans up while the container is still in the document', () => {
     const connectedAtCleanup: boolean[] = []
     const { unmount, initializeLoad3d } = renderComponent({

@@ -2,7 +2,7 @@ import { SparkRenderer } from '@sparkjsdev/spark'
 import { fromAny } from '@total-typescript/shoehorn'
 import * as THREE from 'three'
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { RendererView } from '#/three/RendererView'
 import { createRendererViewState } from '#/three/sharedWebGLRenderer'
@@ -16,6 +16,10 @@ const { mockTextureLoad } = vi.hoisted(() => ({
 }))
 
 vi.mock(import('three'), { spy: true })
+
+function isSparkRenderer(child: THREE.Object3D): child is SparkRenderer {
+  return child instanceof SparkRenderer
+}
 
 beforeEach(() => {
   function MockTextureLoader() {
@@ -184,9 +188,7 @@ describe('SceneManager', () => {
 
   describe('whenSplatsSorted', () => {
     function stubSpark({ sortsFinish }: { sortsFinish: boolean }) {
-      const spark = manager.scene.children.find(
-        (child): child is SparkRenderer => child instanceof SparkRenderer
-      )!
+      const spark = manager.scene.children.find(isSparkRenderer)!
       const update = vi.fn(async () => {
         spark.sorting = true
         if (sortsFinish) {
@@ -668,9 +670,8 @@ describe('SceneManager', () => {
     })
 
     it('releases the splat renderer and the grid helper it created', () => {
-      const spark = manager.scene.children.find(
-        (child): child is SparkRenderer => child instanceof SparkRenderer
-      )!
+      const spark = manager.scene.children.find(isSparkRenderer)
+      assert.exists(spark)
       const disposeSpark = vi.spyOn(spark, 'dispose')
       const disposeGridGeometry = vi.spyOn(
         manager.gridHelper.geometry,
