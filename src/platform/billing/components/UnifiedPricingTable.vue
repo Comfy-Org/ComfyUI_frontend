@@ -714,13 +714,20 @@ const noPersonalPlanToChoose = computed(
     planMode.value === 'personal' &&
     tiers.every((tier) => isButtonDisabled(tier))
 )
+const teamPlanLockedOnCurrent = computed(
+  () =>
+    plansSettled.value &&
+    planMode.value === 'team' &&
+    !offersTransition(isTeamSubscribed.value && isTeamCurrentPlanSelected.value)
+)
 const plansAskForInvoice = computed(
   () =>
     isCloud &&
     isOwnerNotice.value &&
     payInvoiceAmount.value !== null &&
     !showSignupPaymentNotice.value &&
-    !noPersonalPlanToChoose.value
+    !noPersonalPlanToChoose.value &&
+    !teamPlanLockedOnCurrent.value
 )
 const showPastDueNotice = computed(
   () =>

@@ -1293,6 +1293,45 @@ describe('UnifiedPricingTable past-due notice', () => {
     }
   )
 
+  it('keeps the Update payment notice while an annual Team owner with a served invoice sits on the current plan, and asks for the invoice once another stop is chosen', async () => {
+    const user = userEvent.setup()
+    serveRenewalInvoice()
+    useBillingCapabilities().paymentRecoveryAvailable =
+      paymentRecoveryAvailableFact(true)
+    mockSubscription.value = {
+      tier: 'TEAM',
+      duration: 'ANNUAL',
+      isCancelled: false
+    }
+    mockCurrentTeamCreditStop.value = {
+      id: 'team_2500',
+      credits_monthly: 527_500,
+      stop_usd: 2_500
+    }
+    mockIsTeamPlan.value = true
+
+    const { emitted } = renderComponent({ initialPlanMode: 'team' })
+
+    expect(screen.getByRole('button', { name: 'Current plan' })).toBeDisabled()
+    const notice = await screen.findByTestId('pricing-past-due-notice')
+    expect(notice.textContent).toContain(OWNER_COPY)
+    await user.click(screen.getByRole('button', { name: 'Update payment' }))
+    expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
+    expect(useDialogService().showLayoutDialog).not.toHaveBeenCalled()
+
+    await user.click(screen.getByTestId('team-slider'))
+
+    expect(screen.queryByTestId('pricing-past-due-notice')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Change plan' }))
+    expect(useDialogService().showLayoutDialog).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        key: 'subscription-paused',
+        props: expect.objectContaining({ status: 'outstanding_payment' })
+      })
+    )
+    expect(emitted().subscribeTeam).toBeFalsy()
+  })
+
   it.for([
     {
       audience: 'owner without a served invoice',
