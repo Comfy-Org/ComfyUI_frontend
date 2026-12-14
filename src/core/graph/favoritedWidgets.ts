@@ -14,7 +14,11 @@ import {
 } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
-import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
+import {
+  isWidgetNameUnreadable,
+  parseWidgetId,
+  widgetId
+} from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { useWidgetFavoriteStore } from '@/stores/widgetFavoriteStore'
 import { collectAllNodes, getNodeByLocatorId } from '@/utils/graphTraversalUtil'
@@ -32,14 +36,19 @@ interface LegacyFavoritedWidgets {
 
 const HOST_SCOPED_VERSION = 2
 
+const widgetNameSchema = z
+  .string()
+  .min(1)
+  .refine((name) => !isWidgetNameUnreadable({ name }))
+
 const favoriteSchema = z.object({
   nodeLocatorId: z.custom<NodeLocatorId>(isNodeLocatorId),
-  widgetName: z.string().min(1)
+  widgetName: widgetNameSchema
 })
 
 const legacyNodeIdFavoriteSchema = z.object({
   nodeId: z.union([z.string(), z.number()]),
-  widgetName: z.string().min(1)
+  widgetName: widgetNameSchema
 })
 
 const storedFavoritesSchema = z.object({

@@ -276,6 +276,8 @@ describe('useFavoritedWidgetsStore', () => {
           { nodeLocatorId: 'not a locator', widgetName: 'seed' },
           { nodeLocatorId: '3', widgetName: 'steps' },
           { nodeLocatorId: '2', widgetName: '' },
+          { nodeLocatorId: '3', widgetName: '\ud800' },
+          { nodeId: 3, widgetName: '\ud800' },
           'garbage',
           { nodeLocatorId: '9', widgetName: 'gone' },
           { nodeLocatorId: '2', widgetName: 'ckpt_name' },
