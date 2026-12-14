@@ -844,7 +844,7 @@ describe('named outputs', () => {
     ]).toEqual([undefined, source.id, ['beta', 'beta'], new Set()])
   })
 
-  it('rebinds a name to an output without a slot name, leaving links that would connect its node to itself', () => {
+  it('rebinds a name to an output without a slot name, disconnecting getters that would connect its node to itself', () => {
     const graph = new LGraph()
     const holder = createTestNode(graph, [], ['CLIP'], 'Holder')
     const reroute = createTestNode(graph, ['CLIP'], ['CLIP'], 'Reroute')
@@ -864,7 +864,7 @@ describe('named outputs', () => {
 
     expect(
       [reroute, encoder].map((node) => inputLink(graph, node.id, 0)?.origin_id)
-    ).toEqual([holder.id, reroute.id])
+    ).toEqual([undefined, reroute.id])
     expect([holder, reroute].map((node) => nameOf(graph, node))).toEqual([
       undefined,
       'clip'

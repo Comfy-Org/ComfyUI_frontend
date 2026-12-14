@@ -40,7 +40,8 @@ graph; its `label` is the text the user typed. Naming an output with a name
 another output of the same type holds rebinds the name, as renaming a KJNodes
 Set node to an existing name does: the holder's hidden links without a label of
 their own move to the newly named output when a normal link could connect them,
-the holder loses the name, and both happen in one undo step.
+the rest are disconnected as Remove Name disconnects them, the holder loses the
+name, and all of it happens in one undo step.
 
 Shift-dragging links from an output to another output moves them; dragging a
 nametag moves only the links under that tag. A moved link without a label of its

@@ -353,8 +353,14 @@ function moveGetters(graph: LGraph, from: NamedSlot, to: SlotRef): void {
   for (const link of getters(graph, from)) {
     const input = graph.getNodeById(link.target_id)
     const inputSlot = input?.inputs[link.target_slot]
-    if (!input || !inputSlot || !to.node.canConnectTo(input, inputSlot, toSlot))
+    if (
+      !input ||
+      !inputSlot ||
+      !to.node.canConnectTo(input, inputSlot, toSlot)
+    ) {
+      graph.removeLink(link.id)
       continue
+    }
     const presentation = useLinkPresentationStore().getPresentation(
       scope,
       link.id
