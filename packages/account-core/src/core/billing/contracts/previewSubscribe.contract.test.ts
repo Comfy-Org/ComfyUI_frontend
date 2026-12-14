@@ -1,5 +1,4 @@
-import type {
-  zBillingAddress} from '@comfyorg/ingest-types/zod';
+import type { zBillingAddress } from '@comfyorg/ingest-types/zod'
 import {
   zPreviewSubscribeRequest,
   zPreviewSubscribeResponse
