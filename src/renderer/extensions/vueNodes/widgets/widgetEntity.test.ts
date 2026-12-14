@@ -339,7 +339,13 @@ describe('widgetEntity', () => {
 
     setWidgetValue(widgetId(graph.id, node.id, 'image'), 'a.png')
 
-    expect(callback).toHaveBeenCalledOnce()
+    expect(callback).toHaveBeenCalledExactlyOnceWith(
+      'a.png',
+      app.canvas,
+      node,
+      undefined,
+      undefined
+    )
     expect(onWidgetChanged).not.toHaveBeenCalled()
     expect(graph._version).toBe(versionBefore)
   })

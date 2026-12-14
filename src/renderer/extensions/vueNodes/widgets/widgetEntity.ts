@@ -396,7 +396,7 @@ export function reportWidgetWrite(
   if (session) session.writtenTo = { node, widget }
   if (session || isEqual(value, oldValue)) {
     callNodeHook('callback', node, () =>
-      widget.callback?.(value, canvas, node, undefined, undefined)
+      widget.callback?.(widget.value, canvas, node, undefined, undefined)
     )
     return
   }
