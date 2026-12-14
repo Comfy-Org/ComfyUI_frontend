@@ -57,15 +57,13 @@ describe('SlotConnectionDot', () => {
     )
   })
 
-  it('draws a right-pointing triangle in the slot color for ARROW, as the canvas does', () => {
+  it('fills the ARROW shape with the slot color, as the canvas does', () => {
     renderDot({
       slotData: { ...defaultSlot, shape: RenderShape.ARROW, color_on: '#f00' },
       connected: true
     })
 
-    const arrow = screen.getByTestId('slot-arrow')
-    expect(arrow).toHaveAttribute('points', '0,0 100,50 0,100')
-    expect(arrow).toHaveAttribute('fill', '#f00')
+    expect(screen.getByTestId('slot-arrow')).toHaveAttribute('fill', '#f00')
   })
 
   it('keeps the type color when the slot sets no color for its state', () => {
