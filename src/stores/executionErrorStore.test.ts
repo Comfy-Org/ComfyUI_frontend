@@ -687,6 +687,37 @@ describe('surfaceMissingModels — silent option', () => {
 
     expect(store.isErrorOverlayOpen).toBe(false)
   })
+
+  it('keeps a silent scan in Issues after the overlay becomes warning-only', () => {
+    const store = useExecutionErrorStore()
+    store.recordNodeWarning('job', '2', 'Using fallback')
+    store.showNodeWarningsOfJob('job', store.captureRunErrorKey())
+    store.recordNodeErrors({
+      '1': nodeError([validationError('required_input_missing', 'input')])
+    })
+    store.showErrorOverlay()
+    expect(store.isErrorOverlayOpen).toBe(true)
+
+    store.clearSimpleNodeErrors(createNodeExecutionId([toNodeId(1)]))
+    expect(store.isErrorOverlayOpen).toBe(false)
+
+    store.surfaceMissingModels(
+      [
+        {
+          name: 'model.safetensors',
+          nodeId: toNodeId('1'),
+          nodeType: 'Loader',
+          widgetName: 'ckpt',
+          isMissing: true,
+          isAssetSupported: false
+        }
+      ],
+      { silent: true }
+    )
+
+    expect(store.hasNonWarningIssue).toBe(true)
+    expect(store.isErrorOverlayOpen).toBe(false)
+  })
 })
 
 describe('per-kind visibility', () => {

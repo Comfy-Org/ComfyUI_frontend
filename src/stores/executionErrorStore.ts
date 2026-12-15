@@ -888,6 +888,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     models: MissingModelCandidate[],
     options?: { silent?: boolean }
   ) {
+    if (options?.silent && !isErrorOverlayOpen.value) dismissErrorOverlay()
     missingModelStore.setMissingModels(models)
     if (
       !options?.silent &&

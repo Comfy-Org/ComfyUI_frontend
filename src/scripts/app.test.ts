@@ -6994,6 +6994,34 @@ describe('ComfyApp', () => {
       ).toEqual([512, 'preserved caption'])
     })
 
+    it('retires a missing-node prompt when the active workflow applies its empty scan', async () => {
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      const service = await useRealWorkflowService()
+      const workflow = markLoaded(
+        new ComfyWorkflow({
+          path: 'workflows/resolved.json',
+          modified: 0,
+          size: 0
+        })
+      )
+      useWorkflowStore().activeWorkflow = workflow
+      useMissingNodesErrorStore().setMissingNodeTypes(['MissingNode'])
+      const errors = useExecutionErrorStore()
+      errors.recordPromptError({
+        type: 'missing_node_type',
+        message: 'MissingNode is unavailable',
+        details: ''
+      })
+      errors.retireResolvedMissingNodePromptError()
+      expect(errors.lastPromptError?.type).toBe('missing_node_type')
+
+      service.showPendingWarnings(undefined, { silent: true })
+
+      expect(useMissingNodesErrorStore().missingNodesError).toBeNull()
+      expect(errors.lastPromptError).toBeNull()
+    })
+
     it('defers API JSON missing node warnings until they are flushed', async () => {
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
