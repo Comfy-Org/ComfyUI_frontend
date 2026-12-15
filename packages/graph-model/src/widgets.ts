@@ -130,7 +130,7 @@ interface IWidgetKnobOptions extends IWidgetOptions<number[]> {
   min: number
   max: number
   step2: number
-  slider_color?: CanvasColor // TODO: Replace with knob color
+  slider_color?: CanvasColor
   marker_color?: CanvasColor
   gradient_stops?: string
 }
