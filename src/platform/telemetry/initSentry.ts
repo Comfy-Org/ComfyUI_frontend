@@ -202,6 +202,9 @@ export function initSentry({
     dsn,
     enabled,
     release: __COMFYUI_FRONTEND_VERSION__,
+    // Cloud deploys main between version bumps, so one release label spans
+    // builds with and without a fix. The commit tells them apart.
+    initialScope: { tags: { frontend_commit: __COMFYUI_FRONTEND_COMMIT__ } },
     environment: isCloud
       ? resolveSentryEnvironment(window.location.hostname)
       : undefined,
