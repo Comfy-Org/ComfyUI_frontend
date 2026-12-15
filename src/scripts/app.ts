@@ -393,6 +393,10 @@ function toNodeDefs(response: unknown): Record<string, ComfyNodeDefV1> {
   return _.mapValues(defs, (def) => translateNodeDef(def))
 }
 
+function subgraphId({ id }: { id: string }) {
+  return id
+}
+
 export class ComfyApp implements IComfyApp {
   private readonly queueSubmission = new QueueSubmission(this)
 
@@ -1593,7 +1597,7 @@ export class ComfyApp implements IComfyApp {
             graphData.definitions?.subgraphs ?? []
           )
         )
-        const ownSubgraphIds = new Set(subgraphDefs.map(({ id }) => id))
+        const ownSubgraphIds = new Set(subgraphDefs.map(subgraphId))
         function isMissingType(type: string): boolean {
           if (!(type in LiteGraph.registered_node_types)) return true
           return (

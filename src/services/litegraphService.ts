@@ -1050,31 +1050,38 @@ export const useLitegraphService = () => {
         (generated === registered || registered.prototype instanceof generated)
       )
     })
-    return subgraphDefinitionCopyItems(
-      owner?.activeState,
-      type,
-      rootGraph.subgraphs
-    )
+    return subgraphDefinitionCopyItems({
+      workflow: owner?.activeState,
+      subgraphId: type,
+      destination: rootGraph.subgraphs
+    })
   }
 
-  function insertSubgraphItems(
-    items: ClipboardItems,
-    options: CreateNodeOptions,
-    {
-      addOptions,
-      insertFailure,
-      resolveFailure
-    }: {
-      addOptions?: GraphAddOptions
-      insertFailure: [message: string, errorType: string]
-      resolveFailure: [message: string, errorType: string]
-    }
-  ): LGraphNode | null {
+  type InsertSubgraphOptions = {
+    items: ClipboardItems
+    options: CreateNodeOptions
+    addOptions?: GraphAddOptions
+    finalizeNode?: (node: LGraphNode) => void
+    insertFailure: [message: string, errorType: string]
+    resolveFailure: [message: string, errorType: string]
+  }
+
+  function insertSubgraphItems({
+    items,
+    options,
+    addOptions,
+    finalizeNode,
+    insertFailure,
+    resolveFailure
+  }: InsertSubgraphOptions): LGraphNode | null {
     const canvas = canvasStore.getCanvas()
     let results: ReturnType<typeof insertItems>
     let cause: unknown
     try {
-      results = insertItems(canvas, items, { position: options.pos })
+      results = insertItems(canvas, items, {
+        position: options.pos,
+        finalizeNode
+      })
     } catch (error) {
       cause = error
     }
@@ -1116,7 +1123,9 @@ export const useLitegraphService = () => {
 
     if (isBlueprintType(nodeDef.name)) {
       const bp = useSubgraphStore().getBlueprint(nodeDef.name)
-      return insertSubgraphItems(workflowToClipboardItems(bp), options, {
+      return insertSubgraphItems({
+        items: workflowToClipboardItems(bp),
+        options,
         addOptions,
         insertFailure: [
           'Failed to add subgraph blueprint',
@@ -1131,7 +1140,10 @@ export const useLitegraphService = () => {
 
     const copyItems = foreignSubgraphCopyItems(nodeDef.name)
     if (copyItems) {
-      const node = insertSubgraphItems(copyItems, options, {
+      return insertSubgraphItems({
+        items: copyItems,
+        options,
+        finalizeNode: setInitialSize,
         addOptions,
         insertFailure: [
           'Failed to copy subgraph from another workflow',
@@ -1142,8 +1154,6 @@ export const useLitegraphService = () => {
           'failure_resolving_copied_foreign_subgraph'
         ]
       })
-      if (node) setInitialSize(node)
-      return node
     }
 
     const graph =
