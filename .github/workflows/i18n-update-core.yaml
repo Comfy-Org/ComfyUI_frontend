@@ -12,6 +12,9 @@ concurrency:
   group: i18n-update-core-${{ github.head_ref || github.ref }}
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   update-locales:
     # Branch detection: Only run for manual dispatch or version-bump-* branches from main repo
@@ -19,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ secrets.PR_GH_TOKEN }}
           # Keep generation and the eventual push on the same branch commit.
@@ -69,7 +72,7 @@ jobs:
         run: |
           git add src/locales/
           if git diff --cached --quiet; then exit 0; fi
-          bash "$(git ls-files -- tools/ci/src/cicd/check-json.sh scripts/cicd/check-json.sh)"
+          bash "$(git ls-files --error-unmatch -- tools/ci/src/cicd/check-json.sh 2>/dev/null || git ls-files -- scripts/cicd/check-json.sh)"
           git -c user.name=github-actions -c user.email=github-actions@github.com \
             commit -m 'Update locales'
           git push origin "HEAD:refs/heads/$TARGET_BRANCH"

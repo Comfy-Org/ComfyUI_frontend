@@ -17,8 +17,8 @@ import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatfo
 import { projectBillingCapabilities } from '@/platform/billing/sdk/billingCapabilitiesView'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
-import { useAuthStore } from '@/stores/authStore'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 import BillingLocalCreditBanner from './BillingLocalCreditBanner.vue'
 

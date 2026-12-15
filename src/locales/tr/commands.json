@@ -245,6 +245,9 @@
   "Comfy_NewBlankWorkflow": {
     "label": "Yeni Boş İş Akışı"
   },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "Başlangıç ekranı aramasına odaklan"
+  },
   "Comfy_Onboarding_Replay": {
     "label": "Başlangıç Tanıtımını Yeniden Oynat"
   },

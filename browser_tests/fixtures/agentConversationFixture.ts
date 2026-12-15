@@ -830,8 +830,8 @@ export class AgentConversationHarness {
           : this.cancelWaiters.get(target[2])
       if (release === undefined) return route.fulfill({ status: 404 })
       release()
-      const cancelled: AgentCancelAccepted = { status: 'cancelling' }
-      return route.fulfill(jsonRoute(cancelled))
+      const canceled: AgentCancelAccepted = { status: 'cancelling' }
+      return route.fulfill(jsonRoute(canceled))
     })
     await page.route('**/api/workflows**', (route) =>
       route.fulfill(
@@ -914,6 +914,21 @@ export class AgentConversationHarness {
       .toBeGreaterThanOrEqual(subscribes + 1)
   }
 
+  /**
+   * Announces several new empty workflows back-to-back, as the agent does
+   * when it moves on before the first tab has opened.
+   */
+  announceEmptyWorkflows(
+    workflows: readonly { workflowId: string; name: string }[]
+  ): void {
+    for (const { workflowId } of workflows) this.addEmptyWorkflow(workflowId)
+    for (const { workflowId, name } of workflows)
+      this.hostSocket.send({
+        type: 'agent_active_tab',
+        data: { workflow_id: workflowId, name }
+      })
+  }
+
   resumeWorkflowSubscribe(workflowId: string): void {
     this.hostSocket.resumeSubscribe(workflowId)
   }
@@ -992,6 +1007,18 @@ export class AgentConversationHarness {
    */
   releaseHeldHumanOps(): number {
     return this.hostSocket.releaseHeldClientOps().length
+  }
+
+  /** Sends held batches and a host write as one update; returns the ack sender. */
+  async releaseHeldHumanOpsBehindHostWrite(
+    operations: RecordedGraphOperation[]
+  ): Promise<() => void> {
+    const { update, results } =
+      this.hostSocket.judgeHeldClientOpsWith(operations)
+    await this.sendHostFrame(update, true)
+    return () => {
+      for (const result of results) this.hostSocket.send(result)
+    }
   }
 
   // A host-side edit outside the recording, pushed as one `doc_update`. The

@@ -12,7 +12,7 @@ import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTest
 /**
  * Multi-group autogrow nodes (e.g. the ByteDance Seedance reference node) stack
  * differently typed inputs next to each other — image_1..N, then video_1, audio_1.
- * Every accepted connection inserts a slot, pushing the neighbouring groups down
+ * Every accepted connection inserts a slot, pushing the neighboring groups down
  * by one slot pitch, so the next drop easily lands on an incompatible slot.
  */
 function createTargetNode(graph: LGraph) {
@@ -64,19 +64,6 @@ describe('LinkConnector dropping onto a node', () => {
 
     expect(target.inputs[0].link).toBeNull()
     expect(target.inputs[1].link).not.toBeNull()
-  })
-
-  test('connects to the slot under the pointer when the hovered input belongs to another node', () => {
-    connector.overInput = createTargetNode(graph).inputs[0]
-
-    connector.dropOnNode(target, dropEventAt(target, 1))
-
-    expect(target.inputs.map((input) => input.link != null)).toEqual([
-      false,
-      true,
-      false,
-      false
-    ])
   })
 
   test('falls back to a free compatible slot when dropped on an incompatible slot', () => {

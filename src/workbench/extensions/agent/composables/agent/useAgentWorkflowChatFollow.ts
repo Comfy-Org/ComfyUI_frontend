@@ -1,5 +1,6 @@
 import { computed, shallowRef } from 'vue'
 
+import type { AgentChatOpenFailureReason } from '@comfyorg/telemetry/types'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { CloudWorkflowRefreshOutcome } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowResolver'
 import type { ThreadListing } from '@/workbench/extensions/agent/services/agent/agentRestClient'
@@ -75,6 +76,7 @@ type FollowDeps = {
   isThreadMissing?: (threadId: string) => boolean
   showBlankChat: () => void
   trackThreadStarted: () => void
+  trackChatOpenFailed?: (reason: AgentChatOpenFailureReason) => void
   restoreThreadWorkflow: (
     workflowId: string | undefined,
     isCurrent: () => boolean
@@ -313,12 +315,31 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
     return { threadId, workflowId }
   }
 
-  function showList(operation: FollowOperation, list: ListPhase): void {
+  function showList(operation: FollowOperation, list: 'loading'): void {
     dispatch({
       type: 'list_changed',
       generation: operation.generation,
       list
     })
+  }
+
+  function showFailed(
+    operation: FollowOperation,
+    reason: AgentChatOpenFailureReason
+  ): void {
+    const before = state.value
+    dispatch({
+      type: 'list_changed',
+      generation: operation.generation,
+      list: 'failed'
+    })
+    const after = state.value
+    if (
+      after !== before &&
+      after.status === 'following' &&
+      describeLanding(after)?.status === 'failed'
+    )
+      deps.trackChatOpenFailed?.(reason)
   }
 
   function nextCandidateChat(
@@ -363,7 +384,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
         continue
       }
       if (!deps.isThreadMissing?.(candidate.id)) {
-        showList(operation, 'failed')
+        showFailed(operation, 'chat_load_failed')
         return
       }
       excluded.add(candidate.id)
@@ -378,7 +399,11 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
       )
     if (complete && !hasUnconfirmed)
       dispatch({ type: 'opening_done', generation: operation.generation })
-    else showList(operation, 'failed')
+    else
+      showFailed(
+        operation,
+        complete ? 'chat_unconfirmed' : 'history_incomplete'
+      )
   }
 
   function isRefreshComplete(
@@ -447,7 +472,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
     if (outcome === 'settled') return
     if (outcome === 'mismatched') mismatched.add(candidate.id)
     else if (!deps.isThreadMissing?.(candidate.id)) {
-      showList(operation, 'failed')
+      showFailed(operation, 'chat_load_failed')
       return
     }
     await recoverMissingCachedChat(
@@ -518,7 +543,8 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
         dispatch({ type: 'opening_done', generation: operation.generation })
         return
       }
-      if (lookup.status === 'unknown') return showList(operation, 'failed')
+      if (lookup.status === 'unknown')
+        return showFailed(operation, 'workflow_lookup_failed')
       workflowId = lookup.workflowId
     }
     if (deps.chatsFor(workflowId).length > 0)

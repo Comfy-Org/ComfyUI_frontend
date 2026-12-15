@@ -8,7 +8,7 @@ export async function checkPlaywright(): Promise<CheckResult> {
     // --dry-run only prints the intended path and always exits 0, so the
     // executable itself has to be resolved.
     const executablePath = execSync(
-      'pnpm exec node -e "process.stdout.write(require(\'playwright-core\').chromium.executablePath())"',
+      'pnpm exec node -e "process.stdout.write(require(\'@playwright/test\').chromium.executablePath())"',
       { encoding: 'utf-8', stdio: 'pipe' }
     ).trim()
     if (!executablePath || !existsSync(executablePath)) {

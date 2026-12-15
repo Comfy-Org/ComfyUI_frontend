@@ -16,6 +16,7 @@ import {
   zWorkflowResponse
 } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
+import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
 
 import type {
   AuthRejectionStatus,
@@ -25,6 +26,7 @@ import {
   authRejectionTags,
   isAuthRejectionStatus
 } from '@/platform/auth/authRejection'
+import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 import { markErrorReported, reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 import type { AuthCredential, AuthScheme } from '@comfyorg/api-client/authTypes'
@@ -78,6 +80,8 @@ import type {
 const LIST_PAGE_SIZE = 100
 /** Upper bound on pages one listing walk requests, whatever the server claims. */
 const MAX_LIST_PAGES = 100
+/** Offset pages requested at once, so a large library is listed sooner. */
+const OFFSET_PAGES_IN_FLIGHT = 4
 const POST_MESSAGE_TIMEOUT_MS = 60_000
 
 /**
@@ -227,6 +231,15 @@ export function isLoopbackOnlyRefusal(error: unknown): error is AgentApiError {
   )
 }
 
+/** Keeps a 429 `AgentApiError` out of Sentry; Datadog still counts it. */
+export function rateLimitReporting(
+  error: unknown
+): Pick<ReportErrorOptions, 'sentryMode'> {
+  return error instanceof AgentApiError && error.status === 429
+    ? { sentryMode: 'never' }
+    : {}
+}
+
 export function isCredentialNotOwnerRefusal(
   error: unknown
 ): error is AgentApiError {
@@ -296,10 +309,22 @@ export class AgentOwnerHandoffFailedError extends Error {
 }
 
 export class AgentResponseUnreadableError extends Error {
-  constructor(cause: unknown) {
+  /** True when the 2xx body was an HTML page, not Cloud's JSON. */
+  readonly htmlBody: boolean
+
+  constructor(
+    cause: unknown,
+    { htmlBody = false }: { htmlBody?: boolean } = {}
+  ) {
     super('Unreadable agent response body', { cause })
     this.name = 'AgentResponseUnreadableError'
+    this.htmlBody = htmlBody
   }
+}
+
+function isHtmlResponse(response: Response): boolean {
+  const mediaType = response.headers.get('Content-Type')?.split(';', 1)[0]
+  return mediaType?.trim().toLowerCase() === 'text/html'
 }
 
 type PaginationStopReason =
@@ -786,6 +811,9 @@ function createPageAdvancer<Item>(offsetIdOf?: (item: Item) => string) {
     get byOffset(): boolean {
       return offsetWalk !== undefined
     },
+    get pagesRead(): number {
+      return pageCount
+    },
     advance(pagination: PaginationInfo, pageItems: Item[]): PageStep<Item> {
       pageCount++
       if (pageCount === 1 && offsetIdOf && !pagination.next_cursor)
@@ -798,6 +826,97 @@ function createPageAdvancer<Item>(offsetIdOf?: (item: Item) => string) {
       if (pageCount >= MAX_LIST_PAGES) return { rows, stopReason: 'page_limit' }
       return { rows, ...nextQuery(pagination.next_cursor, rows) }
     }
+  }
+}
+
+/**
+ * Requests the pages an offset walk will ask for before their turn, assuming
+ * the list does not shift. The walk still reads and checks them one by one.
+ * Pages it will no longer read are aborted.
+ */
+function createOffsetReadAhead<Result>(
+  requestPage: (query: string, signal?: AbortSignal) => Promise<Result>,
+  walkSignal?: AbortSignal
+) {
+  const requested = new Map<
+    string,
+    { page: Promise<Result>; controller: AbortController }
+  >()
+  let upcoming: string[] = []
+
+  const offsetOf = (query: string) =>
+    Number(new URLSearchParams(query).get('offset'))
+
+  /** Aborts and forgets every requested page `keep` rejects. */
+  function abortUnless(keep: (query: string) => boolean): void {
+    for (const [query, { controller }] of requested) {
+      if (keep(query)) continue
+      controller.abort()
+      requested.delete(query)
+    }
+  }
+
+  function discard(): void {
+    abortUnless(() => false)
+    upcoming = []
+  }
+
+  return {
+    take(query: string): Promise<Result> {
+      const page = requested.get(query)?.page ?? requestPage(query, walkSignal)
+      requested.delete(query)
+      return page
+    },
+    /**
+     * Keeps the current plan while it holds `nextQuery`, aborting pages the
+     * walk skipped past. Otherwise (first page, or a page whose length moved
+     * the offsets) plans again from there, keeping requests the new plan still
+     * needs. Never plans past the walk's {@link MAX_LIST_PAGES} limit.
+     */
+    plan(
+      nextQuery: string,
+      pageLength: number,
+      total: number,
+      pagesRead: number
+    ): void {
+      const next = offsetOf(nextQuery)
+      if (requested.has(nextQuery)) {
+        abortUnless((query) => offsetOf(query) >= next)
+        upcoming = upcoming.filter((query) => offsetOf(query) >= next)
+        return
+      }
+      const stride = pageLength - 1
+      if (stride < 1) return discard()
+      const count = Math.min(
+        Math.ceil((total - 1 - next) / stride),
+        MAX_LIST_PAGES - pagesRead
+      )
+      const planned = Array.from(
+        { length: Math.max(0, count) },
+        (_, index) => `&offset=${next + index * stride}`
+      )
+      const keep = new Set(planned)
+      abortUnless((query) => keep.has(query))
+      upcoming = planned.filter((query) => !requested.has(query))
+    },
+    fill(): void {
+      for (const query of upcoming.splice(
+        0,
+        OFFSET_PAGES_IN_FLIGHT - requested.size
+      )) {
+        const controller = new AbortController()
+        const page = requestPage(
+          query,
+          walkSignal
+            ? combineAbortSignals([walkSignal, controller.signal])
+            : controller.signal
+        )
+        // A walk that stops first never reads this page.
+        page.catch(() => {})
+        requested.set(query, { page, controller })
+      }
+    },
+    discard
   }
 }
 
@@ -911,7 +1030,12 @@ export function createAgentRestClient() {
             ok: false,
             cause:
               cause instanceof SyntaxError || treatBodyFailureAsUnreadable
-                ? new AgentResponseUnreadableError(cause)
+                ? new AgentResponseUnreadableError(cause, {
+                    htmlBody:
+                      treatBodyFailureAsUnreadable &&
+                      cause instanceof SyntaxError &&
+                      isHtmlResponse(response)
+                  })
                 : cause
           }))
   }
@@ -1082,36 +1206,55 @@ export function createAgentRestClient() {
   > {
     const items: Item[] = []
     const advancer = createPageAdvancer(offsetIdOf)
+    const separator = path.includes('?') ? '&' : '?'
+    const routeFor = (query: string) =>
+      `${path}${separator}limit=${LIST_PAGE_SIZE}${query}`
+    const readAhead = createOffsetReadAhead(
+      (query, requestSignal) =>
+        requestResult(
+          operation,
+          routeFor(query),
+          { method: 'GET', signal: requestSignal },
+          schema
+        ),
+      signal
+    )
     let pageQuery = ''
-    for (;;) {
-      const separator = path.includes('?') ? '&' : '?'
-      const route = `${path}${separator}limit=${LIST_PAGE_SIZE}${pageQuery}`
-      const result = await requestResult(
-        operation,
-        route,
-        { method: 'GET', signal },
-        schema
-      )
-      if (signal?.aborted) return { ok: false, cause: signal.reason }
-      if (!result.ok)
-        return paginationFailure(
-          {
-            ok: false,
-            cause: rememberAgentRequestFailure(result.cause, route)
-          },
-          items,
-          items.length > 0 &&
-            retainItemsOnFailure(result.cause, advancer.byOffset)
+    try {
+      for (;;) {
+        const route = routeFor(pageQuery)
+        const result = await readAhead.take(pageQuery)
+        if (signal?.aborted) return { ok: false, cause: signal.reason }
+        if (!result.ok)
+          return paginationFailure(
+            {
+              ok: false,
+              cause: rememberAgentRequestFailure(result.cause, route)
+            },
+            items,
+            items.length > 0 &&
+              retainItemsOnFailure(result.cause, advancer.byOffset)
+          )
+        const step = advancer.advance(
+          result.value.pagination,
+          itemsOf(result.value)
         )
-      const step = advancer.advance(
-        result.value.pagination,
-        itemsOf(result.value)
-      )
-      items.push(...step.rows)
-      if (step.stopReason)
-        return { ok: true, value: { items, stopReason: step.stopReason } }
-      if (step.query === undefined) return { ok: true, value: { items } }
-      pageQuery = step.query
+        items.push(...step.rows)
+        if (step.stopReason)
+          return { ok: true, value: { items, stopReason: step.stopReason } }
+        if (step.query === undefined) return { ok: true, value: { items } }
+        if (advancer.byOffset)
+          readAhead.plan(
+            step.query,
+            itemsOf(result.value).length,
+            result.value.pagination.total,
+            advancer.pagesRead
+          )
+        readAhead.fill()
+        pageQuery = step.query
+      }
+    } finally {
+      readAhead.discard()
     }
   }
 

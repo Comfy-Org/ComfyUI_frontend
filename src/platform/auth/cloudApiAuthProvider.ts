@@ -9,7 +9,7 @@ import {
 import { useTelemetry } from '@comfyorg/telemetry'
 import { api } from '@/scripts/api'
 import { AUTH_INIT_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 async function trackWsTokenUnavailable(): Promise<void> {
   try {

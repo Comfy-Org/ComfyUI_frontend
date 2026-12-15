@@ -255,6 +255,24 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
       .toBe('app')
   })
 
+  test('save as node graph View App button enters app mode', async ({
+    comfyPage
+  }) => {
+    await setupBuilder(comfyPage)
+    await builderSaveAs(
+      comfyPage.appMode,
+      `${Date.now()} graph-view`,
+      'Node graph'
+    )
+
+    await comfyPage.appMode.saveAs.viewAppButton.click()
+    await expect(comfyPage.appMode.saveAs.successDialog).toBeHidden()
+
+    await expect
+      .poll(() => comfyPage.workflow.getActiveWorkflowActiveAppMode())
+      .toBe('app')
+  })
+
   test('save as node graph Exit builder exits builder mode', async ({
     comfyPage
   }) => {

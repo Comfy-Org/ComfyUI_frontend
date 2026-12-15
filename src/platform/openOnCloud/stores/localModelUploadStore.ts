@@ -13,7 +13,7 @@ import {
   bindLocalOpenOnCloudGrant,
   UPLOAD_ROLLOUT_REFRESH_MS
 } from '@/platform/openOnCloud/localOpenOnCloudRollout'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { desktopHostUser } from '@/platform/auth/desktopHost/desktopHostSession'
 import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'

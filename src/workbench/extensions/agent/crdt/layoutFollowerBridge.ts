@@ -58,7 +58,7 @@ function trySend(send: () => boolean): boolean {
  * semantic update into layoutStore: semantic and layout state remain separate
  * Y.Docs.
  *
- * Subscription is modelled as INTENT reconciled against transport REALITY, and
+ * Subscription is modeled as INTENT reconciled against transport REALITY, and
  * teardown is failure-tolerant; see the two id fields and {@link destroy}.
  */
 export class LayoutFollowerBridge extends EventTarget {

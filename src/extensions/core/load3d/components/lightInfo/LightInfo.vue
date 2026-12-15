@@ -100,7 +100,7 @@
 
 <script setup lang="ts">
 import { useElementSize } from '@vueuse/core'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -202,7 +202,7 @@ onMounted(() => {
   )
 })
 
-onUnmounted(() => {
+onBeforeUnmount(() => {
   cleanup()
 })
 </script>

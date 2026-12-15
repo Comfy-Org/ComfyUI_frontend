@@ -11,6 +11,8 @@ import {
 } from '@/platform/workspace/deploymentPickState'
 import { openWorkflowNeedsDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
+import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
+import { useCustomDeploymentOfferStore } from '@/platform/workspace/stores/customDeploymentOfferStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
 vi.mock(import('@/platform/workspace/composables/useCustomDeploymentOffered'))
@@ -78,15 +80,63 @@ describe('useCustomDeploymentSetup', () => {
     expect(useCustomDeploymentSetup().offered.value).toBe(false)
   })
 
-  it('opens the workflow deployment dialog from the errors panel', () => {
-    const open = vi.spyOn(usePlatformFrameStore(), 'open')
+  it('opens the Custom Build frame from the errors panel', () => {
+    loadDeployments([])
+    const open = vi.spyOn(usePlatformFrameStore(), 'open').mockReturnValue(true)
+
+    useCustomDeploymentSetup().setUp()
+
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      NEW_DEPLOYMENT_FOR_WORKFLOW,
+      'errors_panel'
+    )
+    expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
+  })
+
+  it('opens the Custom Build frame when no existing deployment runs the workflow', () => {
+    loadDeployments(['production'])
+    offer.value = { kind: 'none' }
+    const open = vi.spyOn(usePlatformFrameStore(), 'open').mockReturnValue(true)
+
+    useCustomDeploymentSetup().setUp()
+
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      NEW_DEPLOYMENT_FOR_WORKFLOW,
+      'errors_panel'
+    )
+    expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
+  })
+
+  it('uses up the page’s automatic offer when it opens the frame', () => {
+    loadDeployments([])
+    vi.spyOn(usePlatformFrameStore(), 'open').mockReturnValue(true)
+
+    useCustomDeploymentSetup().setUp()
+
+    expect(useCustomDeploymentOfferStore().offerOnce()).toBe(false)
+  })
+
+  it('opens the workflow deployment dialog once a deployment may run the workflow', () => {
+    loadDeployments(['production'])
+    const open = vi.spyOn(usePlatformFrameStore(), 'open').mockReturnValue(true)
+
+    useCustomDeploymentSetup().setUp()
+
+    expect(open).not.toHaveBeenCalled()
+    expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledExactlyOnceWith(
+      'errors_panel'
+    )
+  })
+
+  it('opens the workflow deployment dialog when the frame is not available', () => {
+    loadDeployments([])
+    vi.spyOn(usePlatformFrameStore(), 'open').mockReturnValue(false)
 
     useCustomDeploymentSetup().setUp()
 
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledExactlyOnceWith(
       'errors_panel'
     )
-    expect(open).not.toHaveBeenCalled()
   })
 
   it.for([

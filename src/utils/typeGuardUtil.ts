@@ -8,7 +8,7 @@ import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
 
 /**
  * Check if an error is an AbortError triggered by `AbortController#abort`
- * when cancelling a request.
+ * when canceling a request.
  */
 export const isAbortError = (
   err: unknown
