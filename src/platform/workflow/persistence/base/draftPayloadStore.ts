@@ -797,19 +797,15 @@ function claimSlot(
 
 function claimIndexedDbOnlyEntry(
   scope: string,
-  draftKey: string,
   entries: Partial<Record<string, DraftEntryMeta>>,
   entry: DraftEntryMeta,
   added: string[]
 ): boolean {
-  if (!mirror.has(`${scope}:${draftKey}`)) return false
-  const index = {
-    v: 2 as const,
-    updatedAt: 0,
-    order: [],
-    entries: definedEntries(entries)
-  }
-  if (resolveDraftKey(index, entry.path) !== draftKey) return false
+  const destination = resolveDraftKey(
+    { v: 2, updatedAt: 0, order: [], entries: definedEntries(entries) },
+    entry.path
+  )
+  if (!mirror.has(`${scope}:${destination}`)) return false
   const slot = claimSlot(entries, entry)
   if (slot.isNew) added.push(slot.key)
   return true
@@ -835,8 +831,7 @@ function planLegacyScope(
     if (!entry) continue
     const stored = readStoredPayload(key)
     if (!stored) {
-      if (claimIndexedDbOnlyEntry(scope, draftKey, entries, entry, added))
-        adopted = true
+      if (claimIndexedDbOnlyEntry(scope, entries, entry, added)) adopted = true
       continue
     }
     const slot = claimSlot(entries, entry)

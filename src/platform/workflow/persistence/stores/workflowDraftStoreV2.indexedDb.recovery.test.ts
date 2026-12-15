@@ -285,6 +285,45 @@ describe('IndexedDB draft store recovery', () => {
     ).toBe('{"lost":1}')
   })
 
+  it('recovers a moved draft whose slot key changed during the failed migration', async () => {
+    const path = 'workflows/4hbab.json'
+    const suffixedKey = `${hashPath(path)}:${path}`
+    localStorage.setItem(
+      V2_INDEX_KEY,
+      JSON.stringify({
+        v: 2,
+        updatedAt: 2,
+        order: [suffixedKey],
+        entries: {
+          [suffixedKey]: { path, name: 'b', isTemporary: true, updatedAt: 2 }
+        }
+      })
+    )
+    localStorage.setItem(
+      `${V2_PAYLOAD_PREFIX}${suffixedKey}`,
+      JSON.stringify({ data: '{"b":2}', updatedAt: 2 })
+    )
+    const realSetItem = localStorage.setItem.bind(localStorage)
+    const refuse = vi
+      .spyOn(localStorage, 'setItem')
+      .mockImplementation((key: string, value: string) => {
+        if (
+          key.startsWith(StorageKeys.prefixes.draftIndexV3) ||
+          key.startsWith(V2_PAYLOAD_PREFIX)
+        )
+          throw quota()
+        realSetItem(key, value)
+      })
+    const { backend } = createMemoryBackend()
+
+    await hydrateWith(backend)
+    refuse.mockRestore()
+    await hydrateWith(backend)
+
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
+    expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe('{"b":2}')
+  })
+
   it('reports a full localStorage during migration as a localStorage failure', async () => {
     seedLegacyDraft({
       path: 'workflows/label.json',
