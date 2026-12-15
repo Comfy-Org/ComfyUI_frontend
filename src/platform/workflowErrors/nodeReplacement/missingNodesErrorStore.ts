@@ -48,7 +48,7 @@ export const useMissingNodesErrorStore = defineStore(
         message: isCloud
           ? st(
               'rightSidePanel.missingNodePacks.unsupportedTitle',
-              'Unsupported Node Packs'
+              'Missing node packs'
             )
           : st('rightSidePanel.missingNodePacks.title', 'Missing Node Packs'),
         nodeTypes: uniqueTypes

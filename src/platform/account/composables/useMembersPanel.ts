@@ -256,24 +256,28 @@ export function useMembersPanel() {
     }
 
     return [
-      {
-        label: t('workspacePanel.members.actions.changeRole'),
-        radioGroup: {
-          value: member.role,
-          options: [
+      ...(member.canChangeRole
+        ? [
             {
-              value: 'owner',
-              label: t('workspaceSwitcher.roleOwner'),
-              command: () => handleChangeRole(member, 'owner')
-            },
-            {
-              value: 'member',
-              label: t('workspaceSwitcher.roleMember'),
-              command: () => handleChangeRole(member, 'member')
+              label: t('workspacePanel.members.actions.changeRole'),
+              radioGroup: {
+                value: member.role,
+                options: [
+                  {
+                    value: 'owner',
+                    label: t('workspaceSwitcher.roleOwner'),
+                    command: () => handleChangeRole(member, 'owner')
+                  },
+                  {
+                    value: 'member',
+                    label: t('workspaceSwitcher.roleMember'),
+                    command: () => handleChangeRole(member, 'member')
+                  }
+                ]
+              }
             }
           ]
-        }
-      },
+        : []),
       ...(canSetWorkspaceAdmin(member)
         ? [
             {
@@ -287,10 +291,14 @@ export function useMembersPanel() {
       ...(flags.memberCreditLimitsEnabled && member.role === 'member'
         ? [creditLimitItem]
         : []),
-      {
-        label: t('workspacePanel.members.actions.removeMember'),
-        command: () => handleRemoveMember(member)
-      }
+      ...(member.canRemove
+        ? [
+            {
+              label: t('workspacePanel.members.actions.removeMember'),
+              command: () => handleRemoveMember(member)
+            }
+          ]
+        : [])
     ]
   }
 

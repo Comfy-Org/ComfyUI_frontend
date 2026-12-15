@@ -49,7 +49,7 @@
 
 <script setup lang="ts">
 import { default as DOMPurify } from 'dompurify'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import NotificationPopup from '@comfyorg/design-system/common/NotificationPopup'
@@ -59,6 +59,10 @@ import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useExternalLink } from '@/composables/useExternalLink'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { isDesktop } from '@/platform/distribution/types'
+import {
+  defaultUpdateToastDeliveryDeps,
+  gateUpdateToastDelivery
+} from '@/platform/messaging/updateToastDelivery'
 import { formatVersionAnchor } from '@/utils/formatUtil'
 import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 
@@ -83,9 +87,33 @@ const latestRelease = computed<ReleaseNote | null>(() => {
   return releaseStore.recentRelease
 })
 
-// Show toast when new version available and not dismissed
+const wantedVersion = computed(() =>
+  releaseStore.shouldShowToast && !isDismissed.value
+    ? (latestRelease.value?.version ?? null)
+    : null
+)
+
+const delivery = gateUpdateToastDelivery(
+  wantedVersion,
+  defaultUpdateToastDeliveryDeps()
+)
+onScopeDispose(delivery.stop)
+
 const shouldShow = computed(
-  () => releaseStore.shouldShowToast && !isDismissed.value && isVisible
+  () =>
+    wantedVersion.value !== null &&
+    delivery.allowed.value === wantedVersion.value &&
+    isVisible
+)
+
+watch(
+  shouldShow,
+  async (visible) => {
+    if (!visible) return
+    await nextTick()
+    delivery.confirmShown()
+  },
+  { immediate: true }
 )
 
 // Generate changelog URL with version anchor (language-aware)
@@ -139,7 +167,7 @@ let hideTimer: ReturnType<typeof setTimeout> | null = null
 const startAutoHide = () => {
   if (hideTimer) clearTimeout(hideTimer)
   hideTimer = setTimeout(() => {
-    dismissToast()
+    hideToast()
   }, 8000) // 8 second auto-hide
 }
 
@@ -150,9 +178,14 @@ const clearAutoHide = () => {
   }
 }
 
-const dismissToast = () => {
+const hideToast = () => {
   isDismissed.value = true
   clearAutoHide()
+}
+
+const dismissToast = () => {
+  delivery.dismiss()
+  hideToast()
 }
 
 const handleSkip = () => {

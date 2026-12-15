@@ -3,6 +3,7 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { NodeLifecycleEvent } from '@comfyorg/graph-model/LGraphEventMap'
+import { AGENT_RESERVED_BIT } from '@/lib/litegraph/src/idAllocation'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
@@ -432,9 +433,9 @@ describe('LGraph', () => {
     })
   })
 
-  test('can be instantiated', ({ expect, minimalSerialisableGraph }) => {
+  test('can be instantiated', ({ expect, minimalSerializableGraph }) => {
     const extra = { consumerData: 'TestGraph' }
-    const graph = new LGraph({ ...minimalSerialisableGraph, extra })
+    const graph = new LGraph({ ...minimalSerializableGraph, extra })
     expect(graph).toBeInstanceOf(LGraph)
     expect(graph.extra).toEqual(extra)
   })
@@ -444,8 +445,8 @@ describe('LGraph', () => {
     expect(LiteGraph.LGraph).toBe(LGraph)
   })
 
-  test('populates optional values', ({ expect, minimalSerialisableGraph }) => {
-    const dGraph = new LGraph(minimalSerialisableGraph)
+  test('populates optional values', ({ expect, minimalSerializableGraph }) => {
+    const dGraph = new LGraph(minimalSerializableGraph)
     expect(dGraph.links).toBeInstanceOf(Map)
     expect(dGraph.nodes).toBeInstanceOf(Array)
     expect(dGraph.groups).toBeInstanceOf(Array)
@@ -520,6 +521,62 @@ describe('node id minting for a graph that shares its id space', () => {
     expect((mintedId >> 40n) & 1n).toBe(0n)
     expect((mintedId >> 41n) & 1n).toBe(1n)
     expect(graph.state.lastNodeId).toBe(0)
+  })
+
+  it.for([
+    {
+      name: 'a node id',
+      load: (graph: LGraph) => {
+        const node = new DummyNode()
+        node.id = toNodeId(9_000_000_000_000)
+        graph.add(node)
+      }
+    },
+    {
+      name: 'a counter at the edge of the range',
+      load: (graph: LGraph) => {
+        graph.last_node_id = Number(AGENT_RESERVED_BIT) - 1
+      }
+    },
+    {
+      name: 'a saved v1 counter',
+      load: (graph: LGraph) => {
+        const data = graph.asSerialisable()
+        data.state.lastNodeId = 9_000_000_000_000
+        graph.configure(data)
+      }
+    },
+    {
+      name: 'a saved v0.4 counter',
+      load: (graph: LGraph) => {
+        const data = graph.serialize()
+        data.last_node_id = 9_000_000_000_000
+        graph.configure(data)
+      }
+    }
+  ])(
+    'keeps sequential mints out of the reserved range after $name',
+    ({ load }) => {
+      const graph = new LGraph()
+      load(graph)
+
+      const node = new DummyNode()
+      graph.add(node)
+
+      expect(Number(node.id)).toBeLessThan(Number(AGENT_RESERVED_BIT))
+    }
+  )
+
+  it('continues above a saved ordinary legacy counter', () => {
+    const graph = new LGraph()
+    const data = graph.serialize()
+    data.last_node_id = 37
+    graph.configure(data)
+
+    const node = new DummyNode()
+    graph.add(node)
+
+    expect(node.id).toBe(toNodeId(38))
   })
 
   it('returns to sequential mints once the graph is no longer doc-bound', () => {
@@ -995,6 +1052,33 @@ describe('Store-driven serialization parity', () => {
 })
 
 describe('Graph Clearing and Callbacks', () => {
+  it('reports configured and keeps its nodes when a payload cannot be copied', () => {
+    const graph = new LGraph()
+    const existing = new LGraphNode('Existing')
+    graph.add(existing)
+    const configured = vi.fn()
+    graph.events.addEventListener('configured', configured)
+    const cyclic: Record<string, unknown> = {}
+    cyclic.self = cyclic
+    const saved: ISerialisedGraph = {
+      id: createUuidv4(),
+      revision: 0,
+      last_node_id: 0,
+      last_link_id: 0,
+      nodes: [],
+      links: [],
+      groups: [],
+      config: {},
+      extra: { cyclic },
+      version: 0.4
+    }
+
+    expect(() => graph.configure(saved)).toThrow(TypeError)
+    expect({ calls: configured.mock.calls.length, nodes: graph.nodes }).toEqual(
+      { calls: 1, nodes: [existing] }
+    )
+  })
+
   test('clear() calls both node.onRemoved() and graph.onNodeRemoved()', ({
     expect
   }) => {
@@ -2022,7 +2106,7 @@ describe('Subgraph Unpacking', () => {
 
     rootGraph.unpackSubgraph(subgraphNode)
 
-    // Unpacking centres the subgraph contents on the wrapper node, moving the
+    // Unpacking centers the subgraph contents on the wrapper node, moving the
     // group from [10, 20] to [100, 75].
     const unpacked = rootGraph.groups.find((g) => g.title === 'inner')!
     expect(
@@ -2441,9 +2525,8 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
     })
   })
 
-  it('remaps duplicate subgraph IDs when a reserved-range mint has raised the counters', () => {
+  it('remaps duplicate subgraph IDs when a reserved-range mint is in the workflow', () => {
     const graph = new LGraph()
-    const observedNodeId = 4_462_758_126_524_329
     const observedLinkId = toLinkId(7_729_209_487_955_825)
 
     expect(() => {
@@ -2451,13 +2534,9 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
     }).not.toThrow()
 
     expect(nodeIdSet(graph, SUBGRAPH_B)).toEqual(
-      new Set([
-        toNodeId(observedNodeId + 2),
-        toNodeId(observedNodeId + 3),
-        toNodeId(observedNodeId + 4)
-      ])
+      new Set([toNodeId(38), toNodeId(39), toNodeId(40)])
     )
-    expect(graph.state.lastNodeId).toBe(observedNodeId + 4)
+    expect(graph.state.lastNodeId).toBe(103)
 
     expect(nodeIdSet(graph, SUBGRAPH_A)).toEqual(
       new Set([toNodeId(3), toNodeId(8), toNodeId(37)])
@@ -2508,6 +2587,16 @@ describe('Zero UUID handling in configure', () => {
     expect(subgraph.id).toBe(id)
     expect(graph.subgraphs.get(id)).toBe(subgraph)
     expect(graph.subgraphs.has(zeroUuid)).toBe(false)
+  })
+
+  it('gives a root graph a new ID on clear()', () => {
+    const graph = new LGraph()
+    const { id } = graph
+
+    graph.clear()
+
+    expect(graph.id).not.toBe(id)
+    expect(graph.id).not.toBe(zeroUuid)
   })
 
   it('creates a subgraph exposing IO without warning', () => {

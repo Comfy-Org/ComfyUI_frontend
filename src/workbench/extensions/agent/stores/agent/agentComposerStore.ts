@@ -1,4 +1,4 @@
-import { StorageSerializers, createEventHook } from '@vueuse/core'
+import { createEventHook } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import {
   computed,
@@ -12,9 +12,13 @@ import { v4 as uuidv4 } from 'uuid'
 import { z } from 'zod'
 
 import { matchesBuiltinSkillName } from '@/platform/skills/skillCatalogLookup'
-import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import {
-  getWorkspaceId,
+  lenientJsonSerializer,
+  useSafeLocalStorage
+} from '@/platform/storage/useSafeStorage'
+import {
+  getAccountStorageScope,
+  getAccountStorageSubject,
   StorageKeys
 } from '@/platform/workflow/persistence/base/storageKeys'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
@@ -728,6 +732,8 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
         return (
           node.id === previous.id &&
           node.locatorId === previous.locatorId &&
+          selectedNodeKey(node) === selectedNodeKey(previous) &&
+          node.address === previous.address &&
           node.title === previous.title
         )
       })
@@ -1221,15 +1227,15 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   }
 
   const savedDraft = useSafeLocalStorage<unknown>(
-    StorageKeys.agentComposerDraft(getWorkspaceId()),
+    () => StorageKeys.agentComposerDraft(getAccountStorageScope()),
     null,
-    { serializer: StorageSerializers.object }
+    { serializer: lenientJsonSerializer<unknown>(null) }
   )
   const savedPendingBackups = useSafeLocalStorage<unknown>(
-    StorageKeys.agentPendingSendDraft(getWorkspaceId()),
+    () => StorageKeys.agentPendingSendDraft(getAccountStorageScope()),
     null,
     {
-      serializer: StorageSerializers.object,
+      serializer: lenientJsonSerializer<unknown>(null),
       flush: 'sync',
       listenToStorageChanges: false
     }
@@ -1526,6 +1532,42 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   }
 
   watch(draftState, () => persistDraft(currentDraftKey()))
+
+  // The chat shown when the account changed; it is tracked again for the new
+  // account once the storage refs follow the new account's keys.
+  let chatAtAccountChange:
+    | { threadId: string | null; tabPath: string | null | undefined }
+    | undefined
+
+  watch(
+    getAccountStorageSubject,
+    (next, previous) => {
+      if (typeof previous !== 'string' || next === previous) return
+      chatAtAccountChange =
+        draftThreadId.value === undefined
+          ? undefined
+          : { threadId: draftThreadId.value, tabPath: draftTabPath.value }
+      keptDrafts.clear()
+      draftOwners.clear()
+      restoredDraftChats.clear()
+      deferredReloadBackups.value = []
+      draftThreadId.value = undefined
+      draftTabPath.value = undefined
+      clearDraft()
+    },
+    { flush: 'sync' }
+  )
+
+  watch(
+    getAccountStorageSubject,
+    () => {
+      const chat = chatAtAccountChange
+      chatAtAccountChange = undefined
+      if (chat === undefined || draftThreadId.value !== undefined) return
+      trackDraftThread(chat.threadId, chat.tabPath)
+    },
+    { flush: 'post' }
+  )
 
   function discardSavedDraftForThread(threadId: string): void {
     const drafts = readSavedDrafts()

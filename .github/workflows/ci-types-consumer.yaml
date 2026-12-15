@@ -17,7 +17,7 @@ jobs:
     outputs:
       should-run: ${{ steps.changes.outputs.should-run-source }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: changes
         uses: ./.github/actions/changes-filter
 
@@ -26,7 +26,7 @@ jobs:
     if: ${{ needs.changes.outputs.should-run == 'true' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup frontend
         uses: ./.github/actions/setup-frontend

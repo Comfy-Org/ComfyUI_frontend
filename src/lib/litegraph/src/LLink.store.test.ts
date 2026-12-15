@@ -689,12 +689,12 @@ describe('LLink ↔ linkStore integration', () => {
     it('loads a workflow with array link and slot types into a cloneable graph', () => {
       const graph = loadWorkflowWithArrayTypes()
 
-      const serialised = structuredClone(graph.serialize())
-      expect(serialised.links[0][5]).toEqual(comboType)
-      expect(serialised.nodes.flatMap((node) => node.inputs ?? [])).toEqual(
+      const serialized = structuredClone(graph.serialize())
+      expect(serialized.links[0][5]).toEqual(comboType)
+      expect(serialized.nodes.flatMap((node) => node.inputs ?? [])).toEqual(
         expect.arrayContaining([expect.objectContaining({ type: comboType })])
       )
-      expect(serialised.nodes.flatMap((node) => node.outputs ?? [])).toEqual(
+      expect(serialized.nodes.flatMap((node) => node.outputs ?? [])).toEqual(
         expect.arrayContaining([expect.objectContaining({ type: comboType })])
       )
       expect(() => structuredClone(graph.asSerialisable())).not.toThrow()
@@ -704,10 +704,10 @@ describe('LLink ↔ linkStore integration', () => {
       const graph = loadWorkflowWithArrayTypes()
       const [link] = graph.links.values()
 
-      const serialisedType = link.serialize()[5]
-      if (!Array.isArray(serialisedType))
+      const serializedType = link.serialize()[5]
+      if (!Array.isArray(serializedType))
         expect.unreachable('expected an array link type')
-      serialisedType.push('mutated')
+      serializedType.push('mutated')
 
       expect(link.type).toEqual(comboType)
     })

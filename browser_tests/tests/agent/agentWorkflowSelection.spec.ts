@@ -125,7 +125,7 @@ test.describe('Agent workflow selection', { tag: ['@cloud', '@ui'] }, () => {
     ])
     await expect(panel.getByTestId('pending-send-error')).toBeVisible()
     await expect(panel.getByTestId('pending-send-error')).toContainText(
-      enMessages.agent.sendFailed
+      enMessages.agent.sendFailedUncertain
     )
     await composer.fill('@')
     await panel
@@ -220,7 +220,7 @@ test.describe('Agent workflow selection', { tag: ['@cloud', '@ui'] }, () => {
     await composer.press('Enter')
     await expect.poll(() => workflowSelection.postedMessages.length).toBe(1)
     await expect(panel.getByTestId('pending-send-error')).toContainText(
-      enMessages.agent.sendFailed
+      enMessages.agent.sendFailedUncertain
     )
     await composer.fill('@')
     await panel

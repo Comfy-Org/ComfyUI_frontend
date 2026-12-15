@@ -63,6 +63,7 @@ const showRetryItem = computed(() => status === 'failed')
       <MenuItem
         v-for="skill in skills"
         :key="skill.name"
+        class="cursor-pointer"
         :aria-label="skill.name"
         :aria-description="skill.description"
         @select="emit('pick', skill)"
@@ -84,7 +85,11 @@ const showRetryItem = computed(() => status === 'failed')
       >
         {{ resolvedStatusMessage }}
       </div>
-      <MenuItem v-if="showRetryItem" @select.prevent="emit('retry')">
+      <MenuItem
+        v-if="showRetryItem"
+        class="cursor-pointer"
+        @select.prevent="emit('retry')"
+      >
         <i aria-hidden="true" class="icon-[lucide--rotate-cw]" />
         <span>{{ t('g.retry') }}</span>
       </MenuItem>
@@ -102,7 +107,7 @@ const showRetryItem = computed(() => status === 'failed')
   </div>
   <div data-testid="skills-submenu-footer" class="shrink-0 px-1 pb-1">
     <MenuSeparator class="mt-0" />
-    <MenuItem @select="emit('manage')">
+    <MenuItem class="cursor-pointer" @select="emit('manage')">
       <i aria-hidden="true" class="icon-[lucide--settings-2]" />
       <span>{{ t('agent.manageSkills') }}</span>
     </MenuItem>

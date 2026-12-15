@@ -1355,7 +1355,7 @@ describe('Composer skill selection telemetry', () => {
     vi.mocked(listBuiltinSkills).mockResolvedValue({ status: 'ok', skills: [] })
   })
 
-  it('reports add_menu once with only the source field when picking from the add submenu', async () => {
+  it('reports add_menu once with only source and skill_kind when picking from the add submenu', async () => {
     mount()
     await userEvent.click(screen.getByRole('button', { name: 'Add to prompt' }))
     await userEvent.click(
@@ -1366,11 +1366,12 @@ describe('Composer skill selection telemetry', () => {
     )
 
     expect(telemetry.trackAgentSkillSelected).toHaveBeenCalledExactlyOnceWith({
-      source: 'add_menu'
+      source: 'add_menu',
+      skill_kind: 'user'
     })
     expect(
       Object.keys(telemetry.trackAgentSkillSelected.mock.calls[0][0])
-    ).toEqual(['source'])
+    ).toEqual(['source', 'skill_kind'])
   })
 
   it.for([
@@ -1389,7 +1390,7 @@ describe('Composer skill selection telemetry', () => {
       }
     }
   ])(
-    'reports slash_picker once with only the source field when picking by $via',
+    'reports slash_picker once with only source and skill_kind when picking by $via',
     async ({ select }) => {
       mount()
       await type('/por')
@@ -1397,12 +1398,13 @@ describe('Composer skill selection telemetry', () => {
 
       expect(telemetry.trackAgentSkillSelected).toHaveBeenCalledExactlyOnceWith(
         {
-          source: 'slash_picker'
+          source: 'slash_picker',
+          skill_kind: 'user'
         }
       )
       expect(
         Object.keys(telemetry.trackAgentSkillSelected.mock.calls[0][0])
-      ).toEqual(['source'])
+      ).toEqual(['source', 'skill_kind'])
     }
   )
 
@@ -1471,7 +1473,7 @@ describe('Composer skill selection telemetry', () => {
     expect(telemetry.trackAgentSkillSelected).not.toHaveBeenCalled()
   })
 
-  it('reports add_menu and slash_picker when picking a Comfy skill', async () => {
+  it('reports add_menu and slash_picker as built_in when picking a Comfy skill', async () => {
     vi.mocked(listBuiltinSkills).mockResolvedValue({
       status: 'ok',
       skills: [
@@ -1493,7 +1495,8 @@ describe('Composer skill selection telemetry', () => {
       await screen.findByRole('menuitem', { name: 'batch-generation' })
     )
     expect(telemetry.trackAgentSkillSelected).toHaveBeenCalledExactlyOnceWith({
-      source: 'add_menu'
+      source: 'add_menu',
+      skill_kind: 'built_in'
     })
 
     telemetry.trackAgentSkillSelected.mockClear()
@@ -1501,7 +1504,8 @@ describe('Composer skill selection telemetry', () => {
     await type('/batch')
     await userEvent.keyboard('{Enter}')
     expect(telemetry.trackAgentSkillSelected).toHaveBeenCalledExactlyOnceWith({
-      source: 'slash_picker'
+      source: 'slash_picker',
+      skill_kind: 'built_in'
     })
   })
 

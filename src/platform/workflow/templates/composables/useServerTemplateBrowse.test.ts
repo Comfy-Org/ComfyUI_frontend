@@ -18,10 +18,13 @@ vi.mock(
   () => ({
     useCatalogTemplateSource: () => ({
       source: () => mocks.source,
-      fallBackToStatic: (reason: string) => {
+      resumeCatalog: () => mocks.source === 'catalog',
+      fallBackToStatic: ({ reason }: { reason: string }) => {
         mocks.fallBackToStatic(reason)
         mocks.source = 'static'
       },
+      retryCatalog: () => {},
+      attempt: () => 0,
       endpointUrl: '/api/v1/catalog/templates',
       usageSource: 'comfy-cloud'
     })
@@ -242,6 +245,50 @@ describe('useServerTemplateBrowse', () => {
     })
     expect(store.getLogoUrl('OpenAI')).toContain('/api/v1/catalog/media/logo/1')
   })
+
+  it.for<{ filter: 'models' | 'tags'; param: string; kept: string }>([
+    { filter: 'models', param: 'model', kept: 'Flux' },
+    { filter: 'tags', param: 'tag', kept: 'Image' }
+  ])(
+    'leaves a selected $filter value out of the query in a category that does not list it',
+    async ({ filter, param, kept }) => {
+      const videoPage = {
+        ...firstPage,
+        total: 0,
+        items: [],
+        facets: {
+          ...firstPage.facets,
+          models: [{ value: 'Wan', count: 3 }],
+          tags: [{ value: 'Video', count: 3 }]
+        }
+      }
+      vi.mocked(fetch).mockImplementation(async (request) =>
+        Response.json(
+          new URL(String(request), 'https://x').searchParams.get('category') ===
+            'foundation-video'
+            ? videoPage
+            : firstPage
+        )
+      )
+      const { input } = start()
+      await vi.advanceTimersByTimeAsync(0)
+      input[filter].value = [kept]
+      await vi.advanceTimersByTimeAsync(0)
+      expect(requested().at(-1)?.getAll(param)).toEqual([kept])
+
+      input.navItem.value = 'foundation-video'
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(requested().at(-1)?.get('category')).toBe('foundation-video')
+      expect(requested().at(-1)?.getAll(param)).toEqual([])
+      expect(input[filter].value).toEqual([kept])
+
+      input.navItem.value = 'foundation-image'
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(requested().at(-1)?.getAll(param)).toEqual([kept])
+    }
+  )
 
   describe('telemetry', () => {
     function answerFor(

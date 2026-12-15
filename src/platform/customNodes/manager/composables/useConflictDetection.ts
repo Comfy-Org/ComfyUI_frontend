@@ -72,30 +72,22 @@ export function useConflictDetection() {
     () => conflictStore.securityPendingPackages
   )
 
-  /**
-   * Collects current system environment information.
-   * Continues with default values even if errors occur.
-   * @returns Promise that resolves to system environment information
-   */
+  function readRunningEnvironment(): SystemEnvironment {
+    const { systemStats } = useSystemStatsStore()
+    return {
+      comfyui_version: systemStats?.system.comfyui_version ?? '',
+      frontend_version: getFrontendVersion(),
+      os: systemStats?.system.os ?? '',
+      accelerator: systemStats?.devices[0]?.type ?? ''
+    }
+  }
+
   async function collectSystemEnvironment(): Promise<SystemEnvironment> {
     try {
-      // Get system stats from store (primary source of system information)
-      // Wait for systemStats to be initialized if not already
       const systemStatsStore = useSystemStatsStore()
-      const { systemStats } = systemStatsStore
-
-      // Wait for initialization using the store's isInitialized property (correct reactive way)
       await until(() => systemStatsStore.isInitialized).toBe(true)
 
-      const frontendVersion = getFrontendVersion()
-
-      const environment: SystemEnvironment = {
-        comfyui_version: systemStats?.system.comfyui_version ?? '',
-        frontend_version: frontendVersion,
-        os: systemStats?.system.os ?? '',
-        accelerator: systemStats?.devices[0]?.type ?? ''
-      }
-
+      const environment = readRunningEnvironment()
       systemEnvironment.value = environment
       return environment
     } catch {
@@ -563,14 +555,11 @@ export function useConflictDetection() {
     return hasActualConflicts && canShowModal
   }
 
-  /**
-   * Check compatibility for a node.
-   * Used by components like PackVersionSelectorPopover.
-   */
   function checkNodeCompatibility(
     node: Node | components['schemas']['NodeVersion']
   ) {
     const { isBanned, isPending } = deriveStatusFlags(node.status)
+    const environment = systemEnvironment.value ?? readRunningEnvironment()
     const conflicts = evaluateCompatibility(
       {
         supported_os: normalizeOSList(node.supported_os),
@@ -583,10 +572,10 @@ export function useConflictDetection() {
         isPending
       },
       {
-        comfyui_version: systemEnvironment.value?.comfyui_version,
+        comfyui_version: environment.comfyui_version,
         frontend_version: getFrontendVersion(),
-        os: systemEnvironment.value?.os,
-        accelerator: systemEnvironment.value?.accelerator
+        os: environment.os,
+        accelerator: environment.accelerator
       }
     )
 

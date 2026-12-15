@@ -12,7 +12,10 @@
       />
 
       <!-- User Details -->
-      <h3 class="my-0 mb-1 truncate text-base font-bold text-foreground">
+      <h3
+        class="my-0 mb-1 max-w-full truncate text-base font-bold text-foreground"
+        :title="userDisplayName ?? undefined"
+      >
         {{ userDisplayName || $t('g.user') }}
       </h3>
       <p v-if="userEmail" class="my-0 truncate text-sm text-muted-foreground">
@@ -82,7 +85,10 @@
 
     <div v-if="!accountActionsOnly" class="flex items-center gap-2 px-4 py-2">
       <i class="icon-[lucide--coins] text-sm text-credit" />
-      <Skeleton v-if="isLoadingBalance" class="h-5 w-16" />
+      <Skeleton
+        v-if="isLoadingBalance || !hasResolvedCapabilities"
+        class="h-5 w-16"
+      />
       <span
         v-else-if="balanceMissingReason"
         class="text-base font-semibold text-muted-foreground"
@@ -119,7 +125,7 @@
         variant="secondary"
         size="sm"
         :loading="isUpdatingPayment"
-        @click="updatePayment"
+        @click="updatePayment('workspace_popover')"
       >
         {{ $t('workspacePanel.billingStatus.updatePayment') }}
       </Button>
@@ -323,7 +329,13 @@ const {
   canViewWorkspaceUsage,
   paymentRecoveryAvailable
 } = useBillingCapabilities()
-const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
+const { updatePayment, reportShownWhile, isUpdatingPayment } =
+  usePaymentRecoveryDialog()
+reportShownWhile(
+  'workspace_popover',
+  paymentRecoveryAvailable,
+  () => !accountActionsOnly
+)
 const addCredits = computed(() =>
   addCreditsAvailability({
     resolved: hasResolvedCapabilities.value,

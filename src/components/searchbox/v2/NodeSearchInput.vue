@@ -63,17 +63,17 @@ import {
 } from 'reka-ui'
 
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import type { FuseFilterWithValue } from '@/utils/fuseUtil'
+import type { OptionFilterWithValue } from '@/utils/rankedSearch'
 import { getLinkTypeColor } from '@/utils/litegraphUtil'
 
 const { filters } = defineProps<{
-  filters: FuseFilterWithValue<ComfyNodeDefImpl, string>[]
+  filters: OptionFilterWithValue<ComfyNodeDefImpl, string>[]
 }>()
 
 const searchQuery = defineModel<string>('searchQuery', { required: true })
 
 const emit = defineEmits<{
-  removeFilter: [filter: FuseFilterWithValue<ComfyNodeDefImpl, string>]
+  removeFilter: [filter: OptionFilterWithValue<ComfyNodeDefImpl, string>]
   navigateDown: []
   navigateUp: []
   selectCurrent: []
@@ -84,7 +84,7 @@ const inputRef = ref<HTMLInputElement>()
 
 const tagValues = computed(() => filters.map(filterKey))
 
-function filterKey(filter: FuseFilterWithValue<ComfyNodeDefImpl, string>) {
+function filterKey(filter: OptionFilterWithValue<ComfyNodeDefImpl, string>) {
   return `${filter.filterDef.id}:${filter.value}`
 }
 

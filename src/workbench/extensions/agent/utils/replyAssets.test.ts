@@ -200,7 +200,9 @@ describe('resolveAgentAssetUrl', () => {
     expect(classifyAssetUrl(LOOPBACK_VIEW)).toEqual({
       url: `${window.location.origin}/api/view?filename=ComfyUI_00005_.png&subfolder=&type=output`,
       filename: 'ComfyUI_00005_.png',
-      kind: 'image'
+      kind: 'image',
+      subfolder: '',
+      type: 'output'
     })
   })
 
@@ -377,6 +379,45 @@ describe('classifyAssetUrl', () => {
       kind
     })
   })
+
+  it.for([
+    ['/api/view?filename=a.png&subfolder=edits&type=input', 'edits', 'input'],
+    ['/api/view?filename=a.png&type=temp', '', 'temp'],
+    ['/api/view?filename=a.png&type=bogus', '', undefined],
+    ['/api/view?filename=a.png', '', undefined]
+  ] as const)(
+    'keeps the subfolder and type of %s for compare binding',
+    ([url, subfolder, type]) => {
+      const asset = classifyAssetUrl(url)
+      expect(asset?.subfolder).toBe(subfolder)
+      expect(asset?.type).toBe(type)
+    }
+  )
+
+  it('keeps the compare location on a configured API origin', () => {
+    const route = (path: string) => `https://api.example.test/prefix/api${path}`
+    vi.spyOn(api, 'apiURL').mockImplementation(route)
+    vi.spyOn(api, 'fileURL').mockImplementation(route)
+
+    expect(
+      classifyAssetUrl(route('/view?filename=a.png&type=output'))
+    ).toMatchObject({ subfolder: '', type: 'output' })
+  })
+
+  it('leaves subfolder and type unset on a non-/view url', () => {
+    const asset = classifyAssetUrl('https://x.com/media/a.png?type=output')
+    expect(asset).not.toHaveProperty('subfolder')
+    expect(asset).not.toHaveProperty('type')
+  })
+
+  it.for(['/other/view', '/other/api/view'])(
+    'gives %s no compare location on the app origin',
+    (path) => {
+      const asset = classifyAssetUrl(`${path}?filename=a.png&type=output`)
+      expect(asset).not.toHaveProperty('subfolder')
+      expect(asset).not.toHaveProperty('type')
+    }
+  )
 
   it('rejects non-media and extensionless references', () => {
     expect(classifyAssetUrl(view('notes.txt'))).toBeNull()

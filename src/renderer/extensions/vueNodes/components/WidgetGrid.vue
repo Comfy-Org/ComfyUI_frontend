@@ -247,7 +247,8 @@ function rowKind(widget: WidgetGridItem) {
   const { slotMetadata, suppressedByConnection } = widget
   if (isConvertedWidgetType(widget.type)) {
     if (!slotMetadata) return undefined
-    return suppressedByConnection ? 'socket' : 'convertedSocket'
+    if (suppressedByConnection) return 'socket'
+    return widget.visible ? 'convertedSocket' : undefined
   }
   if (widget.visible) return 'control'
   return suppressedByConnection && slotMetadata ? 'socket' : undefined

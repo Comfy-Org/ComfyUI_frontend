@@ -57,9 +57,11 @@ describe('resolvePromptErrorMessage for a hard-cap refusal', () => {
     )
   })
 
-  it('does not use the budget sentence off Cloud', () => {
+  it('ignores the hard-cap fields off Cloud', () => {
+    const unnamedCapError = { ...budgetCapError, message: 'Payment Required' }
     expect(
-      resolvePromptErrorMessage(budgetCapError, { isCloud: false }).displayTitle
+      resolvePromptErrorMessage(unnamedCapError, { isCloud: false })
+        .displayTitle
     ).toBeUndefined()
   })
 })

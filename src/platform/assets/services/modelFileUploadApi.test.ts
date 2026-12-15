@@ -1223,10 +1223,10 @@ describe('model upload reports', () => {
     })
 
     const controller = new AbortController()
-    const cancelled = upload(controller.signal)
+    const canceled = upload(controller.signal)
     await storageRequest(2)
     controller.abort()
-    await expect(cancelled).resolves.toEqual({ ok: false, reason: 'cancelled' })
+    await expect(canceled).resolves.toEqual({ ok: false, reason: 'cancelled' })
 
     expect(calls.map((call) => call.route)).toEqual([
       '/assets/uploads',

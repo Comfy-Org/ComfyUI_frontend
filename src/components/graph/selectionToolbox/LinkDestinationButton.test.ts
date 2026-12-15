@@ -210,13 +210,13 @@ describe('LinkDestinationButton', () => {
     )
 
     const [x, y, width, height] = source.boundingRect
-    const [centreX, centreY] = ds.convertOffsetToCanvas([
+    const [centerX, centerY] = ds.convertOffsetToCanvas([
       x + width / 2,
       y + height / 2
     ])
     expect(ds.scale).toBe(1.7)
-    expect(centreX).toBeCloseTo(250)
-    expect(centreY).toBeCloseTo(300)
+    expect(centerX).toBeCloseTo(250)
+    expect(centerY).toBeCloseTo(300)
     expect(canvas.animateToBounds).not.toHaveBeenCalled()
     expect(canvas.setDirty).toHaveBeenCalledWith(true, true)
   })
@@ -246,12 +246,12 @@ describe('LinkDestinationButton', () => {
     )
 
     const [x, y, width, height] = source.boundingRect
-    const [centreX, centreY] = ds.convertOffsetToCanvas([
+    const [centerX, centerY] = ds.convertOffsetToCanvas([
       x + width / 2,
       y + height / 2
     ])
-    expect(centreX).toBeCloseTo(400)
-    expect(centreY).toBeCloseTo(300)
+    expect(centerX).toBeCloseTo(400)
+    expect(centerY).toBeCloseTo(300)
     expect(canvas.animateToBounds).not.toHaveBeenCalled()
   })
 

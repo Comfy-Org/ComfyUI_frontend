@@ -357,6 +357,25 @@ describe('createStorageBudgetStore', () => {
     expect(() => store.read()).toThrow('blocked')
   })
 
+  it('reports a failed write so the render is refused', async () => {
+    const store = createStorageBudgetStore({
+      getItem: () => null,
+      setItem: () => 'quota-exceeded'
+    })
+    expect(store.write({ day: DAY, pushedMessageId: 'whatsnew' })).toBe(false)
+
+    const result = await claimPushedSlot(createTabLocalLocks(), store, {
+      messageId: 'whatsnew',
+      day: DAY,
+      budget: 'daily'
+    })
+    expect(result.claimed).toBe(true)
+    if (result.claimed) {
+      expect(result.claim.confirmRender()).toBe('refused')
+      result.claim.release()
+    }
+  })
+
   it.for([
     ['not json', '{'],
     ['wrong shape', JSON.stringify({ day: 3 })],

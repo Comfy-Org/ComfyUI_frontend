@@ -32,7 +32,7 @@ class AccessorHeightWidget implements IBaseWidget {
   }
 }
 
-class NormalisingValueWidget implements IBaseWidget {
+class NormalizingValueWidget implements IBaseWidget {
   [symbol: symbol]: boolean
   private normalisedValue: { entries: number[] } = { entries: [] }
   name = 'custom'
@@ -279,7 +279,7 @@ describe('toConcreteWidget', () => {
 
   it('stores the value a foreign setter normalised', () => {
     const node = new LGraphNode('test')
-    const widget = toConcreteWidget(new NormalisingValueWidget(), node)
+    const widget = toConcreteWidget(new NormalizingValueWidget(), node)
 
     widget.value = [1, 2]
 

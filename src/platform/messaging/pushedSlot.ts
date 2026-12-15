@@ -14,8 +14,8 @@ export interface DailyBudget {
 export interface BudgetStore {
   /** Null when no valid record exists; throws when storage cannot be read. */
   read: () => DailyBudget | null
-  /** Throws when storage cannot be written. */
-  write: (budget: DailyBudget) => void
+  /** Returns false, or throws, when storage cannot be written. */
+  write: (budget: DailyBudget) => void | false
 }
 
 interface SlotLock {
@@ -176,7 +176,8 @@ function saveSpend(
   try {
     const budget = readBudget(store, day)
     if (budgetSpent(budget, request.budget)) return 'budget_used'
-    store.write(spend(budget, request.budget, request.messageId))
+    if (store.write(spend(budget, request.budget, request.messageId)) === false)
+      return 'refused'
     return 'confirmed'
   } catch {
     return 'refused'
@@ -201,7 +202,11 @@ export function createTabLocalLocks(): SlotLocks {
 
 /** Budget record shared by all tabs through one storage key. */
 export function createStorageBudgetStore(
-  storage: Pick<Storage, 'getItem' | 'setItem'>,
+  storage: {
+    getItem: (key: string) => string | null
+    /** May report a failed write by returning a result other than 'ok'. */
+    setItem: (key: string, value: string) => unknown
+  },
   key = 'Comfy.Messaging.DailyBudget'
 ): BudgetStore {
   return {
@@ -216,7 +221,8 @@ export function createStorageBudgetStore(
       }
     },
     write(budget) {
-      storage.setItem(key, JSON.stringify(budget))
+      const result = storage.setItem(key, JSON.stringify(budget))
+      if (typeof result === 'string' && result !== 'ok') return false
     }
   }
 }
