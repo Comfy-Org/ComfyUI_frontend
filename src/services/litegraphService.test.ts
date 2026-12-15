@@ -35,8 +35,8 @@ import { useSubgraphService } from '@/services/subgraphService'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
-import { zComfyWorkflow1 } from '@comfyorg/graph-model/workflowSchema';
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema';
+import { zComfyWorkflow1 } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { useWidgetStore } from '@/stores/widgetStore'
 import {

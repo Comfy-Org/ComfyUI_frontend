@@ -6,8 +6,8 @@ import type {
   ExportedSubgraph,
   ISerialisedNode
 } from '@comfyorg/graph-model/serialisation'
-import { zComfyWorkflow1 } from '@comfyorg/graph-model/workflowSchema';
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema';
+import { zComfyWorkflow1 } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { createUuidv4 } from '@/utils/uuid'
 
 import { subgraphDefinitionCopyItems } from './subgraphDefinitionCopy'
