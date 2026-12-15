@@ -1274,8 +1274,9 @@ export class LiveGraphApplier {
         if (mode === 'replace') this.removeAbsent(graph, doc, context)
         const created: NodeId[] = []
         const touchedNodes = new Set<string>()
-        this.registerDefinitions(graph, doc)
         this.applyInteriorDeletes(graph, doc, changes.interiorDeletes, context)
+        // Removing the last nested instance can release a definition needed at the root.
+        this.registerDefinitions(graph, doc)
 
         for (const [id, change] of changes.nodes) {
           if (change === 'delete') {

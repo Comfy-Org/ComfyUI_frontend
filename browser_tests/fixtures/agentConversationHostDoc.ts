@@ -215,6 +215,41 @@ export class HostDoc {
     )
   }
 
+  /**
+   * Test-only: one frame that deletes `nodeId` from the interior of
+   * `definitionId` and adds the same id at the root, wired to `link`. Mirrors a
+   * user moving a node out of a subgraph; `moved` is minted verbatim.
+   */
+  transferInteriorNodeToRoot(
+    definitionId: string,
+    nodeId: number,
+    moved: WorkflowJSON,
+    link: HostLinkTuple
+  ): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const minted = mint(moved, this.catalog)
+    const rootNode = nodesMap(minted).get(String(nodeId))
+    const interior = this.doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get(definitionId)
+    const interiorNodes = interior?.get('nodes')
+    if (!(rootNode instanceof Y.Map) || !(interiorNodes instanceof Y.Map))
+      throw new Error(`Host node ${String(nodeId)} cannot be transferred`)
+    this.doc.transact(() => {
+      interiorNodes.delete(String(nodeId))
+      nodesMap(this.doc).set(String(nodeId), rootNode.clone())
+      const tuple = new Y.Array<unknown>()
+      tuple.push(link)
+      linksMap(this.doc).set(String(link[0]), tuple)
+    })
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      []
+    )
+  }
+
   replaceLink(link: HostLinkTuple): HostFrame {
     const before = Y.encodeStateVector(this.doc)
     const replacement = new Y.Array<unknown>()
