@@ -491,6 +491,27 @@ describe('agentRestClient route + method', () => {
     expect(listing.complete).toBe(true)
   })
 
+  it('listCloudWorkflows narrows the listing to a name when given one', async () => {
+    respond(
+      jsonResponse(200, {
+        data: [{ id: 'wf-1', name: 'Portrait & Co' }],
+        pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+      })
+    )
+
+    const listing = await makeClient().listCloudWorkflows({
+      name: 'Portrait & Co'
+    })
+
+    expect(vi.mocked(api.fetchApi).mock.calls[0][0]).toBe(
+      '/workflows?name=Portrait%20%26%20Co&limit=100'
+    )
+    expect(listing).toEqual({
+      entries: [{ id: 'wf-1', name: 'Portrait & Co' }],
+      complete: true
+    })
+  })
+
   describe('listCloudWorkflows offset paging (Cloud sends no cursor)', () => {
     const offsetPage = (
       offset: number,

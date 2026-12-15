@@ -96,7 +96,8 @@
             !isRerouteNode && !compactHeader && 'min-w-(--min-node-width)',
             shapeClass,
             hasAnyError && 'ring-4',
-            errorSeverity === 'missing' && 'ring-warning',
+            (errorSeverity === 'missing' || errorSeverity === 'warning') &&
+              'ring-warning',
             errorSeverity === 'error' && 'ring-destructive',
             bypassed && bypassOverlayClass,
             muted && mutedOverlayClass,
@@ -343,6 +344,7 @@ import {
   VUE_NODE_BODY
 } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
 import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
+import { useLiveInputImage } from '@/renderer/extensions/vueNodes/preview/useLiveInputImage'
 import { useNodePreviewState } from '@/renderer/extensions/vueNodes/preview/useNodePreviewState'
 import {
   shouldHideLinkedCoreLoadAudioPlayer,
@@ -701,12 +703,16 @@ const handleResizePointerDown = (
     })
 }
 
+const displayedMedia = computed(() =>
+  nodeMedia.value?.items.length ? nodeMedia.value : liveInputImage.value
+)
+
 const mediaRegions = computed(() => [
-  ...(nodeMedia.value?.items.length
+  ...(displayedMedia.value
     ? [
         {
           name: CANVAS_IMAGE_PREVIEW_WIDGET,
-          media: nodeMedia.value,
+          media: displayedMedia.value,
           height: mediaUserHeight.value,
           fills: !imageSharesNodeWithWidgets.value,
           growsIntoLeftover: !widgetTakesSpareHeight.value
@@ -868,6 +874,7 @@ function resolveLGraphNode() {
 }
 
 const lgraphNode = computed(resolveLGraphNode)
+const liveInputImage = useLiveInputImage(lgraphNode, nodeData.id)
 
 const titleButtons = computed(
   () =>

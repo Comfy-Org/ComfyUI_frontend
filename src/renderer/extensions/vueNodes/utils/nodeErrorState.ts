@@ -37,11 +37,13 @@ export function nodeHasError(
   )
 }
 
+export type NodeErrorSeverity = 'none' | 'warning' | 'missing' | 'error'
+
 export function getNodeErrorSeverity(
   state: NodeState,
   rootGraphId: UUID | undefined,
   node: LGraphNode | null
-): 'none' | 'missing' | 'error' {
+): NodeErrorSeverity {
   const locator = locatorIdFromState(state, rootGraphId)
   if (
     locator &&
@@ -49,5 +51,8 @@ export function getNodeErrorSeverity(
   ) {
     return 'error'
   }
-  return nodeHasError(state, rootGraphId, node) ? 'missing' : 'none'
+  if (nodeHasError(state, rootGraphId, node)) return 'missing'
+  return node && useExecutionErrorStore().hasNodeWarning(node)
+    ? 'warning'
+    : 'none'
 }

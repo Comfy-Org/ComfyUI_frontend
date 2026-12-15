@@ -1,4 +1,7 @@
-import { zBillingStatusResponse } from '@comfyorg/ingest-types/zod'
+import {
+  zBillingStatusResponse,
+  zRenewalInvoice
+} from '@comfyorg/ingest-types/zod'
 import type { BrowserContext, Page, Route } from '@playwright/test'
 
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
@@ -107,5 +110,11 @@ export async function signInToLiveCloud(page: Page) {
     ),
     page.getByRole('button', { name: 'Sign in', exact: true }).click()
   ])
-  zBillingStatusResponse.parse(await response.json())
+  zBillingStatusResponse
+    .extend({
+      renewal_invoice: zRenewalInvoice
+        .partial({ hosted_invoice_url: true })
+        .optional()
+    })
+    .parse(await response.json())
 }

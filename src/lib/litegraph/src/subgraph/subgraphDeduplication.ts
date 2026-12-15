@@ -282,7 +282,7 @@ function remapSubgraphNodeIds(
     state
   )
   if (remappedIds.size === 0) return remappedIds
-  patchSerialisedLinks(
+  patchSerializedLinks(
     [...(subgraph.links ?? []), ...(subgraph.floatingLinks ?? [])],
     remappedIds
   )
@@ -339,7 +339,7 @@ function numericSerializedNodeId(id: SerializedNodeId): number | null {
 }
 
 /** Patches origin_id / target_id in serialized links. */
-function patchSerialisedLinks(
+function patchSerializedLinks(
   links: SerialisableLLink[],
   remappedIds: Map<NodeId, SerializedNodeId>
 ): void {

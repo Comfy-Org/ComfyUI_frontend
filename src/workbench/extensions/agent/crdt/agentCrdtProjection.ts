@@ -1,4 +1,4 @@
-import { nodesMap } from '@comfyorg/comfy-multi-player'
+import { hasAppliedOp, nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
 import type * as Y from 'yjs'
 
@@ -22,13 +22,14 @@ import type {
 } from './liveGraphApplier'
 import { LocalWidgetWrites } from './localWidgetWrites'
 import { changesForRejectedOps } from './rejectedOpChanges'
+import { hasReadableSchema } from './schemaGuard'
 
 interface BoundTarget {
   follower: FollowerDoc
   collector: DocChangeCollector
   reportedPendingNodes: Map<string, NodeChange>
   failedProjections: FailedProjection[]
-  deferred: 'none' | 'catch-up' | 'mixed'
+  deferred: 'none' | 'catch-up' | 'stored' | 'mixed'
 }
 
 interface FailedProjection {
@@ -104,6 +105,12 @@ function pendingNodeDelta(target: BoundTarget, changes: FrameChanges) {
   return docNodeDelta({ ...changes, nodes: frameNodes })
 }
 
+export type SettleLocalWritesOptions = {
+  operations: readonly Op[]
+  workflowId: string
+  readBack?: boolean
+}
+
 /**
  * Projects a follower document onto the live graph through the graph API.
  * One collector per bound workflow records what each delivered frame changed;
@@ -153,12 +160,27 @@ export class AgentCrdtProjection {
     this.localWrites.set(workflowId, writes)
   }
 
-  /** The host has answered for these ops, or they will never reach it. */
-  settleLocalWrites(
-    operations: readonly GraphOperation[],
-    workflowId: string
-  ): void {
-    this.localWrites.get(workflowId)?.settle(operations)
+  /** Releases the hold on these ops; `readBack` replays turned-away values. */
+  settleLocalWrites({
+    operations,
+    workflowId,
+    readBack = false
+  }: SettleLocalWritesOptions): Extract<
+    FrameOutcome,
+    { applied: true }
+  > | null {
+    const turnedAway = this.localWrites.get(workflowId)?.settle(operations)
+    const target = this.targets.get(workflowId)
+    if (!readBack || !turnedAway?.length || !target || !this.getGraph())
+      return null
+    const doc = target.follower.doc
+    if (!hasReadableSchema(doc)) return null
+    const missed = turnedAway.filter((op) => hasAppliedOp(doc, op.op_id))
+    if (missed.length === 0) return null
+    return this.apply(workflowId, target, changesForRejectedOps(doc, missed), {
+      actor: 'agent:settle',
+      opIds: []
+    })
   }
 
   /** Binding the same follower again keeps its collected, unapplied changes. */
@@ -186,15 +208,19 @@ export class AgentCrdtProjection {
    * the changes stay collected for `applyCollected` once one appears.
    */
   applyFrame(
-    update: DocUpdate & Partial<Pick<ClassifiedDocUpdate, 'catchUp'>>
+    update: DocUpdate &
+      Partial<Pick<ClassifiedDocUpdate, 'catchUp' | 'beforeSubscribeAck'>>
   ): FrameOutcome {
     const target = this.targets.get(update.workflowId)
     if (!target) return { applied: false, nodes: EMPTY_DELTA }
+    const storedBeforeAck =
+      update.beforeSubscribeAck === true && update.actor === undefined
+    const mixed =
+      target.deferred === 'mixed' || (!update.catchUp && !storedBeforeAck)
+    const catchUp =
+      !mixed && update.catchUp === true && target.deferred !== 'stored'
     if (!this.getGraph()) {
-      target.deferred =
-        update.catchUp === true && target.deferred !== 'mixed'
-          ? 'catch-up'
-          : 'mixed'
+      target.deferred = mixed ? 'mixed' : catchUp ? 'catch-up' : 'stored'
       const changes = target.collector.peek()
       return { applied: false, nodes: pendingNodeDelta(target, changes) }
     }
@@ -209,7 +235,8 @@ export class AgentCrdtProjection {
         actor: update.actor ?? 'agent-remote',
         opIds: update.opIds?.filter((id) => id.length > 0) ?? [],
         liveAgentTurn: isLiveAgentUpdate(update),
-        catchUp: update.catchUp === true
+        catchUp,
+        storedBeforeAck: !mixed && !catchUp
       },
       this.takeApplyMode(update.workflowId)
     )
@@ -226,12 +253,13 @@ export class AgentCrdtProjection {
       return { applied: false, nodes: EMPTY_DELTA }
     target.reportedPendingNodes.clear()
     const catchUp = target.deferred === 'catch-up'
+    const storedBeforeAck = target.deferred === 'stored'
     target.deferred = 'none'
     return this.apply(
       workflowId,
       target,
       target.collector.take(),
-      { actor: 'agent-collected', opIds: [], catchUp },
+      { actor: 'agent-collected', opIds: [], catchUp, storedBeforeAck },
       this.takeApplyMode(workflowId)
     )
   }
@@ -279,7 +307,7 @@ export class AgentCrdtProjection {
    * @returns the apply result for the rejected operations.
    */
   revertRejected(workflowId: string, ops: readonly Op[]): FrameOutcome {
-    this.settleLocalWrites(ops, workflowId)
+    this.settleLocalWrites({ operations: ops, workflowId })
     const target = this.targets.get(workflowId)
     if (!target || ops.length === 0 || !this.getGraph())
       return { applied: false, nodes: EMPTY_DELTA }

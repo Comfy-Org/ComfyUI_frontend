@@ -119,7 +119,7 @@ async function openJobMenu(
  * `jobMenuEntries` as PrimeVue `MenuItem`s, so they carry the `menuitem` role
  * — which is also how `QueuePanel.addOutputToCurrentWorkflow` locates its
  * sibling entry. Querying `button` here matched nothing and timed the test
- * out instead of failing on the behaviour.
+ * out instead of failing on the behavior.
  */
 function openAsWorkflowItem(page: Page): Locator {
   return page.getByRole('menuitem', { name: OPEN_AS_WORKFLOW, exact: true })

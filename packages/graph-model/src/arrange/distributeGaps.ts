@@ -38,7 +38,7 @@ export function setGap(
   )
 }
 
-/** The centre of each gap between ordered boxes `gap` apart, on the middle of their shared cross extent. */
+/** The center of each gap between ordered boxes `gap` apart, on the middle of their shared cross extent. */
 export function gapMidpoints(
   ordered: VisualBox[],
   axis: Axis,
