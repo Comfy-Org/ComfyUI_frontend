@@ -38,6 +38,7 @@ import {
   MISSING_TAG
 } from '@comfyorg/assets-core/metadata'
 import { cappedTotalParams } from '@/platform/assets/utils/cappedTotalParams'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { isCloud } from '@/platform/distribution/types'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { api } from '@/scripts/api'
@@ -555,6 +556,7 @@ function createAssetService() {
     return (
       isCloud &&
       !useDeploymentPickStore().bootDeployment &&
+      !isSignedOutPreview() &&
       useFeatureFlags().flags.assetsEnabled
     )
   }
@@ -610,7 +612,7 @@ function createAssetService() {
    * @param options.limit - Maximum number of assets to return (default: 500)
    * @param options.offset - Number of assets to skip (ignored when `after` is set)
    * @param options.after - Keyset cursor from a prior response's `next_cursor`
-   * @param options.signal - Optional abort signal for cancelling the request
+   * @param options.signal - Optional abort signal for canceling the request
    * @returns Promise<AssetResponse> - Page of assets plus pagination metadata
    */
   async function getAssetsPageForNodeType(
@@ -677,7 +679,7 @@ function createAssetService() {
    * @param options - Pagination options
    * @param options.limit - Maximum number of assets to return (default: 500)
    * @param options.offset - Number of assets to skip (default: 0)
-   * @param options.signal - Optional abort signal for cancelling the request
+   * @param options.signal - Optional abort signal for canceling the request
    * @returns Promise<AssetItem[]> - Full asset objects filtered by tag, excluding missing assets
    */
   async function getAssetsByTag(
@@ -746,7 +748,7 @@ function createAssetService() {
    * @param includePublic - Whether to include public assets (default: true)
    * @param options - Pagination options
    * @param options.limit - Page size for each request (default: 500)
-   * @param options.signal - Optional abort signal for cancelling requests
+   * @param options.signal - Optional abort signal for canceling requests
    * @returns Promise<AssetItem[]> - Full asset objects filtered by tag
    */
   async function getAllAssetsByTag(

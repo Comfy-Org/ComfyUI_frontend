@@ -1464,6 +1464,35 @@ describe('useWorkflowStore', () => {
       expect(store.isOpen(doomed)).toBe(false)
       expect(store.openWorkflows.map((w) => w.path)).toEqual([survivor.path])
     })
+
+    it('reports file removal before a later draft cleanup failure', async () => {
+      const workflow = store.createTemporary('cleanup-fails.json')
+      vi.spyOn(workflow, 'delete').mockResolvedValue()
+      vi.spyOn(useWorkflowDraftStoreV2(), 'removeDraft').mockImplementation(
+        () => {
+          throw new Error('draft index write failed')
+        }
+      )
+      const onFileRemoved = vi.fn()
+
+      await expect(
+        store.deleteWorkflow(workflow, { onFileRemoved })
+      ).rejects.toThrow('draft index write failed')
+
+      expect(onFileRemoved).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not report file removal when the delete request fails', async () => {
+      const workflow = store.createTemporary('delete-refused.json')
+      vi.spyOn(workflow, 'delete').mockRejectedValue(new Error('409'))
+      const onFileRemoved = vi.fn()
+
+      await expect(
+        store.deleteWorkflow(workflow, { onFileRemoved })
+      ).rejects.toThrow('409')
+
+      expect(onFileRemoved).not.toHaveBeenCalled()
+    })
   })
 
   describe('openWorkflows integrity', () => {
@@ -2583,6 +2612,24 @@ describe('useWorkflowBookmarkStore', () => {
       })
     }
   )
+
+  it('refuses a change but keeps a 401 read (the session ended) out of Sentry', async () => {
+    const server = serveBookmarkIndex([x, y])
+    const store = useWorkflowBookmarkStore()
+    server.failNextRead(401)
+
+    const saved = await store.toggleBookmarked(p)
+
+    expect(saved).toBe(false)
+    expect(store.isBookmarked(p)).toBe(false)
+    expect(server.favorites()).toEqual([x, y])
+    expect(api.storeUserData).not.toHaveBeenCalled()
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      errorType: 'failure_loading_workflow_bookmarks',
+      surface: 'platform',
+      sentryMode: 'never'
+    })
+  })
 
   it('keeps a bookmark another tab added when this tab removes one', async () => {
     const server = serveBookmarkIndex([x])

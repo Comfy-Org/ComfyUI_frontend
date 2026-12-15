@@ -467,6 +467,8 @@ export type RunImageOutputOutcome =
   | 'timed_out'
 
 export type RunImageOutputMetadata = {
+  workspace_target?: 'workspace_web'
+  product_version?: string
   surface: 'vue_graph'
   output_kind: 'persisted_image'
   execution_mode: 'cloud' | 'local'
@@ -793,7 +795,7 @@ export type RunOnCloudHandoffAction =
 
 export type LocalMcpClient = 'claude_code' | 'claude_desktop' | 'cursor'
 
-export type LocalMcpPathAction = 'copy_config' | 'open_docs'
+export type LocalMcpPathAction = 'copy_install' | 'copy_config' | 'open_docs'
 
 /**
  * Funnel for the Comfy MCP connect surface on local installs:
@@ -830,7 +832,10 @@ export type RunOnCloudTelemetryEvent =
       readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_DIALOG_SHOWN
       readonly properties: {
         readonly source: 'cloud_button' | 'errors_panel'
+        /** One id per cloud button dialog. The same id is on its `check_started`, its close and its first Deploy on Platform click; `check_failed` does not carry it. */
+        readonly correlation_id?: string
       } & (
+        | { readonly state: 'consent' }
         | {
             readonly state: 'ready'
             readonly asks_to_sign_in: boolean
@@ -883,6 +888,18 @@ export type RunOnCloudTelemetryEvent =
           | 'missing_models'
         /** `done` when a card opened Cloud, Platform or an agent and closed itself; `dismissed` when the user pressed a card's close control; `closed` for any other close (Escape, a click outside, or the app closing it). */
         readonly outcome: 'done' | 'dismissed' | 'closed'
+        readonly correlation_id: string
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_CHECK_STARTED
+      readonly properties: {
+        readonly source: 'cloud_button'
+        /** `button` when the user pressed Check compatibility; `remembered` when the check started on its own because they chose "Don't ask again" before. */
+        readonly trigger: 'button' | 'remembered'
+        /** Whether "Don't ask again" was ticked on this click. Always false for `remembered`. */
+        readonly dont_ask_again: boolean
+        readonly correlation_id: string
       }
     }
   | {
@@ -1026,6 +1043,12 @@ export type ProjectActionRefusedSurface =
   | 'workflow_copy'
   | 'deployments'
 
+export type ProjectRunTargetRepickSource = 'dialog' | 'menu' | 'auto'
+
+export type ProjectRunTargetRepickOutcome = 'picked' | 'not_now'
+
+export type ProjectRunTargetUnavailableReason = 'pick_gone' | 'nothing_allowed'
+
 export type ProjectsTelemetryEvent =
   | {
       readonly name: typeof TelemetryEvents.PROJECTS_SWITCHER_OPENED
@@ -1089,6 +1112,24 @@ export type ProjectsTelemetryEvent =
       readonly properties: {
         readonly code: ProjectActionRefusedCode
         readonly surface: ProjectActionRefusedSurface
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_RUN_TARGET_REPICKED
+      readonly properties: {
+        readonly source: ProjectRunTargetRepickSource
+        readonly option_count_bucket: ProjectCountBucket
+        readonly outcome: ProjectRunTargetRepickOutcome
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_RUN_TARGET_FALLBACK_APPLIED
+      readonly properties?: undefined
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_RUN_TARGET_UNAVAILABLE_SHOWN
+      readonly properties: {
+        readonly reason: ProjectRunTargetUnavailableReason
       }
     }
 
@@ -1552,7 +1593,7 @@ export interface AgentStarterPromptClickedMetadata extends Record<
   unknown
 > {
   prompt_id: AgentStarterPromptId
-  /** Slot position, so a reorder is visible rather than silently re-labelling. */
+  /** Slot position, so a reorder is visible rather than silently re-labeling. */
   prompt_index: number
   /** Size of the rendered set, so a set that grew or shrank is visible too. */
   prompt_count: number
@@ -1645,7 +1686,11 @@ export interface AgentMessageSentMetadata extends Record<string, unknown> {
   canvas_live_node_count: number | null
   /** A recorded edit left the targeted tab empty since the previous send (agent projections excluded). */
   canvas_cleared_since_last_send: boolean
+  /** Source of the edit that emptied the targeted tab since the previous send; omitted when it did not empty. */
+  canvas_emptied_by?: AgentCanvasEmptiedBy
 }
+/** Edit source that left an Agent-bound tab empty. */
+export type AgentCanvasEmptiedBy = 'local' | 'undo_redo' | 'load' | 'agent'
 /** Stale causes reported by the Agent follower. */
 export type AgentSendCanvasStaleCause =
   | 'doc_reset'
@@ -1665,8 +1710,11 @@ export type AgentSkillSelectionSource =
   | 'slash_picker'
   | 'add_menu'
   | 'skills_button'
+/** Whether a picked skill is a Comfy built-in or one of the user's own skills. Never carries the skill name. */
+export type AgentSkillKind = 'built_in' | 'user'
 export interface AgentSkillSelectedMetadata extends Record<string, unknown> {
   source: AgentSkillSelectionSource
+  skill_kind: AgentSkillKind
 }
 export type AgentSkillSaveMode = 'add' | 'edit'
 export type AgentSkillSaveOutcome =
@@ -1845,7 +1893,10 @@ export interface AgentRunModeChangedMetadata extends Record<string, unknown> {
 export type AgentThreadStartSource =
   | 'new_chat_button'
   | 'first_open'
+  /** The user picked the chat from the chat history list. */
   | 'history_select'
+  /** The panel followed a workflow tab switch and opened that workflow's chat. */
+  | 'workflow_tab_follow'
   | 'history_delete'
 export interface AgentThreadStartedMetadata extends Record<string, unknown> {
   source: AgentThreadStartSource
@@ -2202,6 +2253,32 @@ export interface ResubscribeClickMetadata {
   payment_intent_source?: PaymentIntentSource
 }
 
+/** Where a paused or past-due subscription offers the owner a way to pay. */
+export type PaymentRecoverySurface =
+  | 'paused_dialog'
+  | 'status_banner'
+  | 'billing_tab_banner'
+  | 'credit_banner'
+  | 'pricing_notice'
+  | 'plan_change_dialog'
+  | 'credits_flyout'
+  | 'workspace_popover'
+  | 'credits_tile'
+
+export interface PaymentRecoveryShownMetadata {
+  surface: PaymentRecoverySurface
+  workspace_id: string | null
+  /** The served `can_manage_billing` fact when the surface was shown. */
+  can_manage_billing: boolean
+  renewal_invoice_available: boolean | null
+}
+
+export interface PaymentRecoveryClickedMetadata {
+  surface: PaymentRecoverySurface
+  workspace_id: string | null
+  action: 'update_payment' | 'pay_invoice'
+}
+
 export interface BeginCheckoutMetadata
   extends Record<string, unknown>, CheckoutAttributionMetadata {
   user_id: string
@@ -2293,6 +2370,16 @@ export interface FetchStatusRetryMetadata {
 }
 
 /**
+ * A job whose execution frames this tab could not place in any workflow: no
+ * tab instance or session path mapping, and no `workflow_id` stamp. Sent once
+ * per job per page load, so a rising count means the backend stopped stamping.
+ */
+export interface UnroutableJobFrameMetadata {
+  /** Whether the job already existed when this page loaded. */
+  predates_load: boolean
+}
+
+/**
  * Telemetry provider interface for individual providers.
  * All methods are optional - providers only implement what they need.
  */
@@ -2332,6 +2419,8 @@ export interface TelemetryProvider {
     metadata?: SubscriptionCancellationMetadata
   ): void
   trackResubscribeClicked?(metadata: ResubscribeClickMetadata): void
+  trackPaymentRecoveryShown?(metadata: PaymentRecoveryShownMetadata): void
+  trackPaymentRecoveryClicked?(metadata: PaymentRecoveryClickedMetadata): void
   trackAddApiCreditButtonClicked?(metadata?: AddCreditsClickMetadata): void
   trackApiCreditTopupButtonPurchaseClicked?(amount: number): void
   trackApiCreditTopupSucceeded?(): void
@@ -2537,6 +2626,7 @@ export interface TelemetryProvider {
   // Network error events
   trackFetchTimeout?(metadata: FetchTimeoutMetadata): void
   trackFetchStatusRetry?(metadata: FetchStatusRetryMetadata): void
+  trackUnroutableJobFrame?(metadata: UnroutableJobFrameMetadata): void
 }
 
 /**
@@ -2608,6 +2698,9 @@ export const TelemetryEvents = {
 
   AGENT_PAYWALL_SHOWN: 'app:agent_paywall_shown',
   AGENT_PAYWALL_CTA_CLICKED: 'app:agent_paywall_cta_clicked',
+
+  PAYMENT_RECOVERY_SHOWN: 'billing:payment_recovery_shown',
+  PAYMENT_RECOVERY_CLICKED: 'billing:payment_recovery_clicked',
 
   // Canonical Billing Lifecycle
   ...BILLING_TELEMETRY_EVENTS,
@@ -2763,11 +2856,13 @@ export const TelemetryEvents = {
   // Network
   FETCH_TIMEOUT: 'app:fetch_timeout',
   FETCH_STATUS_RETRY: 'app:fetch_status_retry',
+  JOB_FRAME_UNROUTED: 'app:job_frame_unrouted',
 
   RUN_ON_CLOUD_DIALOG_SHOWN: 'app:run_on_cloud_dialog_shown',
   RUN_ON_CLOUD_CHECK_FAILED: 'app:run_on_cloud_check_failed',
   RUN_ON_CLOUD_SAVE_FIRST_BLOCKED: 'app:run_on_cloud_save_first_blocked',
   RUN_ON_CLOUD_DIALOG_CLOSED: 'app:run_on_cloud_dialog_closed',
+  RUN_ON_CLOUD_CHECK_STARTED: 'app:run_on_cloud_check_started',
   RUN_ON_CLOUD_PLATFORM_TAB_BLOCKED: 'app:run_on_cloud_platform_tab_blocked',
 
   LOCAL_MCP_EXPOSED: 'app:local_mcp_exposed',
@@ -2793,6 +2888,10 @@ export const TelemetryEvents = {
   PROJECTS_WORKFLOW_DELETED: 'projects:workflow_deleted',
   PROJECTS_OWNER_NOTICE_VIEWED: 'projects:owner_notice_viewed',
   PROJECTS_ACTION_REFUSED: 'projects:action_refused',
+  PROJECTS_RUN_TARGET_REPICKED: 'projects:run_target_repicked',
+  PROJECTS_RUN_TARGET_FALLBACK_APPLIED: 'projects:run_target_fallback_applied',
+  PROJECTS_RUN_TARGET_UNAVAILABLE_SHOWN:
+    'projects:run_target_unavailable_shown',
 
   WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch'
 } as const
@@ -2906,10 +3005,13 @@ export type TelemetryEventProperties =
   | SubscriptionSuccessMetadata
   | WorkspaceInviteFailedMetadata
   | BillingTelemetryEvent
+  | PaymentRecoveryShownMetadata
+  | PaymentRecoveryClickedMetadata
   | CheckoutJourneyTelemetryEventPayload
   | AgentPaywallShownMetadata
   | AgentPaywallCtaMetadata
   | AgentCreditTransitionNoticeMetadata
   | FetchTimeoutMetadata
   | FetchStatusRetryMetadata
+  | UnroutableJobFrameMetadata
   | WorkspaceScopeMismatchMetadata

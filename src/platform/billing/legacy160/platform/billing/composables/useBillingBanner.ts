@@ -77,7 +77,7 @@ function billingBannerAudience(
 }
 
 // A self-serve cancellation is user-initiated news, so its ending notice
-// shows at once. A scheduled change is suppressed while cancelled — the
+// shows at once. A scheduled change is suppressed while canceled — the
 // ending notice already owns that window — and is owner-only. It has no
 // personal design yet, so it stays team-only.
 function deriveLifecycleNotice(

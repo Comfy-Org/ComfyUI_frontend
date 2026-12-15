@@ -8,7 +8,10 @@ import {
 import * as Y from 'yjs'
 
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
-import { zSparseSubgraphDefinition } from '@comfyorg/graph-model/workflowSchema'
+import {
+  zComfyLink,
+  zSparseSubgraphDefinition
+} from '@comfyorg/graph-model/workflowSchema'
 
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 
@@ -152,6 +155,40 @@ function projectDefinitionLinks(
   )
 }
 
+function objectFormLink(link: unknown): unknown {
+  const tuple = zComfyLink.safeParse(link)
+  if (!tuple.success) return link
+  const [id, origin_id, origin_slot, target_id, target_slot, type] = tuple.data
+  return { id, origin_id, origin_slot, target_id, target_slot, type }
+}
+
+function withObjectFormLinks(definition: unknown): unknown {
+  if (
+    typeof definition !== 'object' ||
+    definition === null ||
+    Array.isArray(definition)
+  ) {
+    return definition
+  }
+  const result: Record<string, unknown> = { ...definition }
+  if (Array.isArray(result.links))
+    result.links = result.links.map(objectFormLink)
+  const nested = result.definitions
+  if (
+    typeof nested === 'object' &&
+    nested !== null &&
+    !Array.isArray(nested) &&
+    Array.isArray(Reflect.get(nested, 'subgraphs'))
+  ) {
+    const subgraphs: unknown[] = Reflect.get(nested, 'subgraphs')
+    result.definitions = {
+      ...nested,
+      subgraphs: subgraphs.map(withObjectFormLinks)
+    }
+  }
+  return result
+}
+
 function projectDefinitionEntry(
   source: Y.Map<unknown>,
   key: string,
@@ -178,12 +215,14 @@ function projectSubgraphDefinition(
   source: Y.Map<unknown>,
   excludedDefinitionIds: ReadonlySet<string>
 ): ExportedSubgraph {
-  const definition = Object.fromEntries(
-    [...source.entries()].flatMap(([key, value]) =>
-      projectDefinitionEntry(source, key, value, excludedDefinitionIds)
+  const definition = withObjectFormLinks(
+    Object.fromEntries(
+      [...source.entries()].flatMap(([key, value]) =>
+        projectDefinitionEntry(source, key, value, excludedDefinitionIds)
+      )
     )
   )
-  return definition as unknown as ExportedSubgraph
+  return definition as ExportedSubgraph
 }
 
 function isExcludedDefinition(
@@ -492,8 +531,9 @@ interface MalformedSubgraphDefinition {
 /**
  * The document's top-level subgraph definitions in the `ExportedSubgraph`
  * shape `LGraph.createSubgraphs()` consumes, interior nodes and links in mint
- * order. A definition failing `zSparseSubgraphDefinition` is returned as
- * malformed instead. Excluded IDs are skipped before their bodies are copied.
+ * order, tuple-form links as objects. A definition failing
+ * `zSparseSubgraphDefinition` is returned as malformed instead. Excluded IDs
+ * are skipped before their bodies are copied.
  */
 export function readSubgraphDefinitions(
   doc: Y.Doc,
@@ -616,7 +656,8 @@ function promotedInputNames(
   })
 }
 
-function declaredInputNames(doc: Y.Doc, definitionId: string): string[] {
+/** Input names the document's own copy of a subgraph definition declares. */
+export function declaredInputNames(doc: Y.Doc, definitionId: string): string[] {
   const definition = definitionsMap(doc)?.get(definitionId)
   if (!(definition instanceof Y.Map)) return []
   return namedInputs(definition.get('inputs'))?.map(([name]) => name) ?? []

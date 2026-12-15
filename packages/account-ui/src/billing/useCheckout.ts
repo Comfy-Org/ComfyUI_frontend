@@ -1,7 +1,7 @@
 /**
  * The headless subscription checkout over the shared billing commands. The
  * request shape is the generated one; eligibility, single-flight, and the
- * eight-state outcome are the core's. Cancelling a subscription is not a
+ * eight-state outcome are the core's. Canceling a subscription is not a
  * checkout and stays on `client.commands` for the host to call.
  */
 import { ref, shallowReadonly } from 'vue'

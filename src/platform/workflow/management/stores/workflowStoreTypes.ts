@@ -47,7 +47,11 @@ export interface WorkflowStore {
     workflow: ComfyWorkflow,
     newPath: string
   ) => Promise<WorkflowRenameResult>
-  deleteWorkflow: (workflow: ComfyWorkflow) => Promise<boolean>
+  /** `onFileRemoved` runs once the file is gone, before local cleanup. */
+  deleteWorkflow: (
+    workflow: ComfyWorkflow,
+    options?: { onFileRemoved?: () => void }
+  ) => Promise<boolean>
   saveAs: (existingWorkflow: ComfyWorkflow, path: string) => ComfyWorkflow
   saveWorkflow: (
     workflow: ComfyWorkflow,
@@ -61,7 +65,6 @@ export interface WorkflowStore {
   getWorkflowByPath: (path: string) => ComfyWorkflow | null
   syncWorkflows: (dir?: string) => Promise<void>
   isSyncLoading: boolean
-  isSyncFailed: boolean
   loadWorkflows: () => Promise<void>
   reorderWorkflows: (from: number, to: number) => void
 
@@ -88,3 +91,10 @@ export interface WorkflowStore {
     targetSubgraph?: Subgraph
   ) => NodeExecutionId | null
 }
+
+/** `reported`: the store already told the user, or the session ended. */
+export type SyncWorkflowsOutcome =
+  | 'synced'
+  | 'superseded'
+  | 'failed'
+  | 'reported'

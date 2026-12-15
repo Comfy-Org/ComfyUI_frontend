@@ -11,11 +11,11 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
 
 export class LinkVisibilityHelper {
-  public readonly promptInput: Locator
+  public readonly nameField: Locator
 
   constructor(private readonly comfyPage: ComfyPage) {
-    this.promptInput = comfyPage.page
-      .locator('.graphdialog')
+    this.nameField = comfyPage.page
+      .getByTestId('output-name-field')
       .getByRole('textbox')
   }
 
@@ -118,14 +118,14 @@ export class LinkVisibilityHelper {
     await this.comfyPage.nextFrame()
   }
 
-  async openRenamePromptAtOutputBadgeRow(
+  async openNameFieldAtOutputBadgeRow(
     nodeId: NodeId,
     slot: number,
     row: number
   ): Promise<void> {
     const [x, y] = await this.outputBadgeRowClientPoint(nodeId, slot, row)
     await this.comfyPage.page.mouse.dblclick(x, y, { delay: 5 })
-    await this.promptInput.waitFor({ state: 'visible' })
+    await this.nameField.waitFor({ state: 'visible' })
   }
 
   async parkPointer(): Promise<void> {
@@ -145,14 +145,20 @@ export class LinkVisibilityHelper {
     await this.clickMenuAction(await this.firstBadgeCenter(), 'Show Link')
   }
 
-  async openRenamePrompt(): Promise<void> {
+  async openLinkNameField(): Promise<void> {
     const [x, y] = await this.graphPointToClient(await this.firstBadgeCenter())
     await this.comfyPage.page.mouse.dblclick(x, y, { delay: 5 })
-    await this.promptInput.waitFor({ state: 'visible' })
+    await this.nameField.waitFor({ state: 'visible' })
   }
 
   private async clickMenuAction(point: Point, action: string): Promise<void> {
-    const [x, y] = await this.graphPointToClient(point)
+    await this.clickClientMenuAction(
+      await this.graphPointToClient(point),
+      action
+    )
+  }
+
+  async clickClientMenuAction([x, y]: Point, action: string): Promise<void> {
     await this.comfyPage.page.mouse.click(x, y, { button: 'right' })
     await this.comfyPage.contextMenu.waitForOpen()
     await this.comfyPage.contextMenu.clickMenuEntry(action)
@@ -160,14 +166,14 @@ export class LinkVisibilityHelper {
     await this.parkPointer()
   }
 
-  private async graphPointToClient(point: Point): Promise<Point> {
+  async graphPointToClient(point: Point): Promise<Point> {
     return this.comfyPage.page.evaluate(
       (point) => window.app!.canvasPosToClientPos(point),
       point
     )
   }
 
-  private async outputBadgeRowClientPoint(
+  async outputBadgeRowClientPoint(
     nodeId: NodeId,
     slot: number,
     row: number

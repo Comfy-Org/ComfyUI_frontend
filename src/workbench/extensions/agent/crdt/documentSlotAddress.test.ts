@@ -211,7 +211,11 @@ function describeOp(operation: GraphOperation): string {
 }
 
 function reportedErrorTypes(): string[] {
-  return vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
+  return vi
+    .mocked(reportError)
+    .mock.calls.map(([, meta]) =>
+      [meta.errorType, meta.tags?.slot_divergence].filter(Boolean).join(':')
+    )
 }
 
 function remoteGrow(
@@ -398,7 +402,7 @@ describe('a local link edit lands on the document slot that carries its input', 
       },
       sent: [],
       docSlots: [],
-      reported: ['agent_crdt_link_slot_not_in_doc']
+      reported: ['agent_crdt_link_slot_not_in_doc:unknown']
     },
     {
       name: 'an autogrow slot the document already carries is addressed by index',
@@ -679,7 +683,7 @@ describe('a local link edit lands on the document slot that carries its input', 
         [`${IMAGES}.image_2`, 1],
         [`${IMAGES}.image_3`, 0]
       ],
-      reported: ['agent_crdt_link_slot_not_in_doc']
+      reported: ['agent_crdt_link_slot_not_in_doc:grow_timeout']
     },
     {
       name: '#21250: a grow cancelled with its unsent source leaves the slot to the next grow',

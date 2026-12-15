@@ -248,7 +248,7 @@ describe('unverified shard merges', () => {
 
   // Absence must not read as "whole": otherwise narrowing the uploaded
   // artifact back to coverage.lcov alone would quietly restore the old
-  // behaviour of publishing non-comparable numbers.
+  // behavior of publishing non-comparable numbers.
   it('withholds E2E when the artifact carries no shard metadata', () => {
     using fixture = notifyFixture()
     fixture.writeCoverage(E2E_BASELINE, 64)

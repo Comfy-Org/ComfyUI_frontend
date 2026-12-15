@@ -4,6 +4,7 @@ import { effectScope, ref } from 'vue'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTemplateModelAvailability } from '@/platform/workflow/templates/composables/useTemplateModelAvailability'
 import type { ResolvedTemplateModelAvailability } from '@/platform/workflow/templates/utils/templateModelAvailability'
 import { resolveTemplateModelMetadata } from '@/platform/workflow/templates/utils/templateModelMetadata'
@@ -90,6 +91,20 @@ describe('useRemainingDownload', () => {
 
     expect(bytes.value).toBeUndefined()
     expect(fetchMock).toHaveBeenCalledOnce()
+  })
+
+  it('recomputes the total when the automatic replacement setting changes', async () => {
+    const mode = ref('Never')
+    vi.mocked(useSettingStore().get).mockImplementation(() => mode.value)
+    const bytes = useRemainingDownload(() => template('setting-change'))
+    await flushPromises()
+    expect(bytes.value).toBe(GIB)
+
+    remaining = 0
+    mode.value = 'Exact name'
+    await flushPromises()
+
+    expect(bytes.value).toBeUndefined()
   })
 
   it.for([

@@ -1,5 +1,6 @@
 from __future__ import annotations
 from .dev_nodes import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS
+from .nodes.errors import release_execution_warning
 
 import os
 import shutil
@@ -72,6 +73,13 @@ async def setup_folder_structure(request: Request):
         return web.Response(status=400, text="Invalid JSON data")
     except Exception as e:
         return web.Response(status=500, text=f"Error: {str(e)}")
+
+
+@server.PromptServer.instance.routes.post("/devtools/release_execution_warning")
+async def release_execution_warning_route(request: Request):
+    body: dict[str, str] = await request.json()
+    release_execution_warning(body["prompt_id"])
+    return web.Response(status=200)
 
 
 @server.PromptServer.instance.routes.post("/devtools/set_settings")

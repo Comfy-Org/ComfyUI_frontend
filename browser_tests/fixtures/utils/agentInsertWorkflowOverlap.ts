@@ -42,12 +42,16 @@ export async function bindPopulatedTab(
   getAgentSocket: () => Promise<WebSocketRoute>
 ) {
   await page.setViewportSize({ width: 1920, height: 1280 })
-  const socket = await bootSubscribedAgentTab(
+  const socket = await bootSubscribedAgentTab({
     page,
     getAgentSocket,
-    { message_id: MESSAGE_ID, thread_id: THREAD_ID, workflow_id: WORKFLOW_ID },
-    'Insert the Z-Image template into this tab'
-  )
+    turn: {
+      message_id: MESSAGE_ID,
+      thread_id: THREAD_ID,
+      workflow_id: WORKFLOW_ID
+    },
+    prompt: 'Insert the Z-Image template into this tab'
+  })
 
   const host = new HostDoc(
     WORKFLOW_ID,
