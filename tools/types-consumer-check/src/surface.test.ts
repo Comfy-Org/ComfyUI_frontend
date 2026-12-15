@@ -87,14 +87,15 @@ describe('featureNames', () => {
         'export const VERSION = Object.freeze([4, 1, 0])',
         'export const FEATURES = new Map([',
         "  ['batch', Object.freeze([4, 1, 0])],",
-        "  ['preview', Object.freeze([4, 1, 0])]",
+        "  ['preview', Object.freeze([4, 1, 0])],",
+        "  ['pair', 'second']",
         '])',
         "const OTHER = new Map([['hidden', 1]])"
       ].join('\n'),
       ts.ScriptTarget.ESNext
     )
 
-    expect([...featureNames(source)]).toEqual(['batch', 'preview'])
+    expect([...featureNames(source)]).toEqual(['batch', 'preview', 'pair'])
   })
 
   it('names nothing when FEATURES has no entries', () => {
