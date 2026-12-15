@@ -1260,7 +1260,7 @@ describe('ProjectFormDialogContent custom build', () => {
     vi.mocked(usePlatformFrameStore().open).mockReturnValue(true)
   })
 
-  it('is offered when creating, not when editing', () => {
+  it('is offered when creating a project', () => {
     renderForm()
     expect(screen.getByTestId('project-build-field')).toBeInTheDocument()
   })
@@ -1317,7 +1317,9 @@ describe('ProjectFormDialogContent custom build', () => {
       screen.getByText('projects.form.customBuildPending')
     ).toBeInTheDocument()
     await user.click(
-      screen.getByRole('button', { name: 'projects.form.customBuildRemove' })
+      screen.getByRole('button', {
+        name: 'projects.form.customBuildRemoveLabel'
+      })
     )
     await user.click(
       screen.getByRole('button', { name: 'projects.create.submit' })
@@ -1357,6 +1359,71 @@ describe('ProjectFormDialogContent custom build', () => {
       'set_up'
     )
     expect(order).toEqual(['switch', 'open'])
+  })
+
+  it('tells the user to add the build from Deploy when the switch does not land', async () => {
+    vi.mocked(useProjectSwitchStore().switchToOutcome).mockResolvedValue(
+      'stayed'
+    )
+    const { user } = renderForm()
+
+    await user.click(
+      screen.getByRole('button', { name: 'projects.form.customBuildAdd' })
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(useToast().toasts).toContainEqual(
+        expect.objectContaining({ title: 'projects.create.buildFromDeploy' })
+      )
+    )
+    expect(usePlatformFrameStore().open).not.toHaveBeenCalled()
+  })
+
+  it('tells the user to add the build from Deploy when the frame cannot open', async () => {
+    vi.mocked(usePlatformFrameStore().open).mockReturnValue(false)
+    const { user } = renderForm()
+
+    await user.click(
+      screen.getByRole('button', { name: 'projects.form.customBuildAdd' })
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(useToast().toasts).toContainEqual(
+        expect.objectContaining({ title: 'projects.create.buildFromDeploy' })
+      )
+    )
+  })
+
+  it('opens nothing when the form is closed while the project is being created', async () => {
+    let finish: (project: Project) => void = () => {}
+    vi.mocked(projectsApi.create).mockReturnValueOnce(
+      new Promise<Project>((resolve) => {
+        finish = resolve
+      })
+    )
+    const { user, unmount } = renderForm()
+    await user.click(
+      screen.getByRole('button', { name: 'projects.form.customBuildAdd' })
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+    unmount()
+
+    finish(projectAsOwner)
+
+    await waitFor(() =>
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({ title: 'projects.create.created' })
+      ])
+    )
+    expect(usePlatformFrameStore().open).not.toHaveBeenCalled()
   })
 
   it('opens nothing when the project could not be created', async () => {

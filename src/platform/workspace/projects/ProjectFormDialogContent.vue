@@ -444,11 +444,16 @@ async function submit() {
 }
 
 async function continueIntoCreated(projectId: string) {
-  await switchIntoCreated(projectId)
-  if (addBuild.value) frames.open({ step: 'new', projectId }, 'set_up')
+  const outcome = await switchIntoCreated(projectId)
+  if (!addBuild.value) return
+  const opened =
+    outcome === 'switched' && frames.open({ step: 'new', projectId }, 'set_up')
+  if (!opened) toast.info(t('projects.create.buildFromDeploy'))
 }
 
-async function switchIntoCreated(projectId: string) {
+async function switchIntoCreated(
+  projectId: string
+): Promise<ProjectSwitchOutcome> {
   const switchStore = useProjectSwitchStore()
   const reachable =
     projectsStore.available &&
@@ -458,6 +463,7 @@ async function switchIntoCreated(projectId: string) {
     ? await switchStore.switchToOutcome(projectId).catch(switchFailure)
     : 'failed'
   if (outcome === 'failed') toast.error(t('projects.create.switchFailed'))
+  return outcome
 }
 
 function switchFailure(cause: unknown): ProjectSwitchOutcome {
