@@ -63,6 +63,7 @@ import { useBilledWorkspace } from '@/composables/useBilledWorkspace'
 import { useCheckoutExit } from '@/composables/useCheckoutExit'
 import type { PayChoice } from '@/composables/useFullPageCheckout'
 import { awaitInPageTopup, awaitTopupHostedMethods } from '@/config/checkoutUi'
+import { isSb122BillingPreview } from '@/config/env'
 import { awaitBillingWebStripeKey } from '@/config/stripeKey'
 import { useBillingEntry } from '@/entry/billingEntry'
 import { useAutoTopUpSettings } from '@/session/autoTopUpSettings'
@@ -150,6 +151,7 @@ export function useFullPageTopup() {
   const amountCents = entry.value?.amountCents
   const autoTopUp = entry.value?.autoTopUp
   const purchaseId = entry.value?.purchaseId
+  const hostedTax = isSb122BillingPreview()
   const page = shallowRef<CheckoutPage>(arrivalPage())
 
   const autoTopUpCeilingCents = shallowRef<number>()
@@ -356,6 +358,8 @@ export function useFullPageTopup() {
       }
     if (quoted.status !== 'ok')
       return { type: 'unavailable', code: quoted.code }
+    if (hostedTax && (purchaseId === undefined || autoTopUp === undefined))
+      return { type: 'quoted', reactivation: false, method: 'on_file' }
     if (!paysOnce.value && purchaseId !== undefined)
       return { type: 'notAllowed', server: { code: PURCHASE_NOT_PAYABLE_HERE } }
     if (!paysOnce.value)
@@ -378,7 +382,7 @@ export function useFullPageTopup() {
       topup.quoteTopup({ amountCents }),
       inPageTopup
     ])
-    interactiveAllowed.value = inPage
+    interactiveAllowed.value = inPage && !hostedTax
     if (quoted.status === 'ok') quote.value = quoted.value
     const event = capabilityStop(allowed) ?? (await quoteEvent(quoted, saved))
     await latest
@@ -572,6 +576,11 @@ export function useFullPageTopup() {
 
   async function pay(choice: PayChoice) {
     if (!canPay.value || amountCents === undefined) return
+    if (hostedTax) {
+      if (purchaseId !== undefined && autoTopUp !== undefined)
+        return refusePay(PURCHASE_NOT_PAYABLE_HERE)
+      return startHostedCheckout(amountCents)
+    }
     const hosted = autoTopUpPayGoesHosted.value ? autoTopUp : undefined
     if (
       refusesUnboundPay(
@@ -644,7 +653,7 @@ export function useFullPageTopup() {
         return reconcile()
       }
     }
-    return requestHostedCheckout(mine, amount)
+    return requestHostedCheckout(mine, amount, autoTopUp)
   }
 
   const { returnLink, openedByScript, close } = useCheckoutExit(page)
@@ -662,6 +671,7 @@ export function useFullPageTopup() {
     paysOnce,
     autoTopUpConsent,
     autoTopUpPaysHosted,
+    hostedTax,
     onPaymentPhase,
     retryElement: () => dispatch({ type: 'elementRetried' }),
     retrySaved: () => void retrySaved(),

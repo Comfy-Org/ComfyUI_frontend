@@ -187,6 +187,8 @@
     "fullPage": {
       "logo": "Comfy",
       "payForCredits": "Pay",
+      "taxAtCheckout": "Shown at checkout",
+      "reviewTopupTax": "Review your billing address, tax and total in Stripe Checkout before you pay.",
       "hostedMethods": {
         "or": "or",
         "pay": "Pay with WeChat Pay or Alipay",

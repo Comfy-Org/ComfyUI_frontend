@@ -44,7 +44,10 @@ import {
 import { trackedBillingEvents } from '@/test/trackedBillingEvents'
 import FullPageTopupView from '@/views/FullPageTopupView.vue'
 
+const taxPreview = vi.hoisted(() => vi.fn(() => false))
+
 vi.mock<unknown>(import('@/config/env'), () => ({
+  isSb122BillingPreview: taxPreview,
   BILLING_WEB_ENV: 'test',
   CLOUD_BASE_URL: 'https://testcloud.comfy.org',
   PLATFORM_BASE_URL: 'https://testplatform.comfy.org'
@@ -226,11 +229,41 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  taxPreview.mockReturnValue(false)
   sessionStorage.clear()
   stripeKey.read = () => Promise.resolve('pk_test_example')
 })
 
 describe('FullPageTopupView', () => {
+  it('reviews tax at Stripe Checkout and keeps the top-up amount before tax', async () => {
+    taxPreview.mockReturnValue(true)
+    const fake = renderTopup()
+    const url = 'https://checkout.stripe.com/c/pay/cs_test_tax'
+    const hosted = vi
+      .spyOn(fake.client.topup, 'createHostedTopupCheckout')
+      .mockResolvedValue({ status: 'ok', url })
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {})
+    const next = await screen.findByRole('button', {
+      name: 'Continue to Stripe Checkout'
+    })
+    const summary = screen.getByRole('region', { name: 'Order summary' })
+    expect(summary).toHaveTextContent('5,275 credits')
+    expect(summary).toHaveTextContent('Credits$25.00')
+    expect(summary).toHaveTextContent('TaxShown at checkout')
+    expect(summary).toHaveTextContent('Total due todayShown at checkout')
+    expect(
+      screen.queryByRole('button', { name: 'Pay' })
+    ).not.toBeInTheDocument()
+    await userEvent.click(next)
+    expect(hosted).toHaveBeenCalledExactlyOnceWith({
+      amountCents: 2500,
+      returnUrl: expect.any(String)
+    })
+    expect(assign).toHaveBeenCalledWith(url)
+  })
+
   it('reports the back arrow and goes back to the product', async () => {
     const assign = vi
       .spyOn(window.location, 'assign')
@@ -1828,6 +1861,34 @@ function renderAutoTopUp(
 describe('FullPageTopupView with auto top-up from the link', () => {
   beforeEach(() => {
     form.mounts = 0
+  })
+
+  it('keeps the auto top-up limit when Stripe collects tax', async () => {
+    taxPreview.mockReturnValue(true)
+    vi.spyOn(window.location, 'assign').mockImplementation(() => {})
+    const { fake, createHostedTopupCheckout } = renderAutoTopUp(
+      `${AUTO_TOP_UP_PATH}&auto_top_up_monthly_budget_cents=5000`,
+      { status: 'ok', value: [{ ...VISA, is_default: true }] },
+      PAYS_ONCE
+    )
+    const next = await screen.findByRole('button', {
+      name: 'Continue to Stripe Checkout'
+    })
+    expect(
+      screen.getByTestId('checkout-auto-top-up-consent')
+    ).toHaveTextContent('$50')
+    await userEvent.click(next)
+    expect(createHostedTopupCheckout).toHaveBeenCalledExactlyOnceWith({
+      amountCents: 2500,
+      returnUrl: `${window.location.origin}/return/topup`,
+      autoTopUp: {
+        threshold_credits: 1055,
+        target_credits: 11605,
+        monthly_budget_cents: 5000
+      }
+    })
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+    expect(fake.createTopupCheckout).not.toHaveBeenCalled()
   })
 
   it('shows an above-limit hosted Pay refusal inline', async () => {

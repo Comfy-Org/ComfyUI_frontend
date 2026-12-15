@@ -340,14 +340,20 @@ The alias points checkout and handoff requests to
 that backend's `/api/features`. Use the dedicated Stripe sandbox configured in
 Cloud PR #22415 before opening the billing preview.
 
-For the January California test, use `standard-monthly` with the Cloud
-individual sandbox Product (`txcd_10105001`). Billing-web sends the plan and
-billing address and displays the tax and total returned by Cloud. Stripe
-gets the tax code from the Product behind the price. Changing the workspace
-or opening checkout from a desktop app does not select another tax code.
-Use separate Products for the other [Stripe AIaaS categories](https://docs.stripe.com/tax/tax-codes).
-Verify the Product code and compare the quoted amounts with the finalized
-first invoice.
+Billing-web sends the plan and billing address to Cloud and displays the
+subscription quote. Cloud validates the Stripe Product behind the price.
+Bundled GPU and Partner Node credits share the subscription code.
+
+| Subscription or top-up buyer                                                | Stripe tax code |
+| --------------------------------------------------------------------------- | --------------- |
+| Standard, Creator, Pro, Founders, or a personal account without a paid plan | `txcd_10105001` |
+| Team or Enterprise                                                          | `txcd_10105002` |
+
+In this preview, manual top-ups show the credit amount before tax and open
+Stripe Checkout to collect the address and show the final total. Automatic
+top-ups use the same server-side mapping. The purchase source and where
+credits are spent do not change the code. Compare the quote, finalized
+invoice and credited balance for each category.
 
 The Vercel project is `billing-web` under the `comfyui` team, so every
 deployment answers on `billing-web-<hash>-comfyui.vercel.app` and every branch
