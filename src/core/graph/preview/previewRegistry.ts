@@ -1,10 +1,28 @@
 import { PRIMITIVE_NODE_TYPE } from '@/constants/primitiveNodeConstants'
 
+type PreviewBlockReason =
+  | 'formatSyntax'
+  | 'formatValue'
+  | 'regexPattern'
+  | 'regexCaseFolding'
+  | 'regexExtractMode'
+  | 'regexReplacement'
+  | 'invalidJson'
+  | 'jsonValue'
+  | 'unicodeCaseConversion'
+  | 'pythonSerialization'
+  | 'textLimit'
+
+export type PreviewBlock = {
+  readonly kind: 'requiresRun'
+  readonly reason: PreviewBlockReason
+}
+
 /** A node output's preview as plain data: an image, a recipe over one, or a widget value. */
 export type PreviewValue =
   | { readonly kind: 'image'; readonly urls: readonly string[] }
   | { readonly kind: 'value'; readonly value: unknown }
-  | { readonly kind: 'requiresRun' }
+  | PreviewBlock
   | {
       readonly kind: 'filter'
       readonly filter: string
@@ -20,7 +38,7 @@ export type PreviewValue =
 /** What a preview function may read: its inputs' previews, the values its inputs receive, images its widgets show, and which inputs of a group are linked. */
 export interface PreviewContext {
   input(name: string): PreviewValue | undefined
-  widget(name: string): unknown
+  widget(name: string, unlinkedDefault?: unknown): unknown
   widgetPreview(name: string): PreviewValue | undefined
   linkedInputs(group: string): readonly string[]
 }
@@ -81,7 +99,12 @@ function asValue(value: unknown): PreviewValue | undefined {
   return value === undefined ? undefined : { kind: 'value', value }
 }
 
-const requiresRun = { kind: 'requiresRun' } as const
+function requiresRun(reason: PreviewBlockReason): PreviewBlock {
+  return { kind: 'requiresRun', reason }
+}
+
+const textPreviewLimit = 64 * 1024
+const textLimit = requiresRun('textLimit')
 
 function scalarText(value: unknown): string | undefined {
   if (typeof value === 'string') return value
@@ -95,15 +118,26 @@ function formatText({ widget }: PreviewContext): PreviewValue | undefined {
   for (const match of template.matchAll(
     /([^{}]+)|([{}])\2|\{([a-z])\}|[{}]/g
   )) {
-    const literal = match.at(1)
-    const brace = match.at(2)
-    const name = match.at(3)
-    const part =
-      literal ?? brace ?? (name && scalarText(widget(`values.${name}`)))
-    if (part === undefined) return requiresRun
+    const part = formatPart(match, widget)
+    if (typeof part !== 'string') return part
+    if (result.length + part.length > textPreviewLimit) return textLimit
     result += part
   }
   return asValue(result)
+}
+
+function formatPart(
+  match: RegExpMatchArray,
+  widget: PreviewContext['widget']
+): string | PreviewBlock | undefined {
+  const text = match.at(1) ?? match.at(2)
+  if (text !== undefined) return text
+  const name = match.at(3)
+  if (!name) return requiresRun('formatSyntax')
+  const value = widget(`values.${name}`, null)
+  return value === undefined
+    ? undefined
+    : (scalarText(value) ?? requiresRun('formatValue'))
 }
 
 function* matchStarts(haystack: string, needle: string) {
@@ -126,31 +160,74 @@ function extractMatches(
       return asValue(text.slice(start, start + length))
     return asValue('')
   }
-  if (mode !== 'All Matches') return requiresRun
-  return asValue(
-    Array.from(matches, (start) => text.slice(start, start + length)).join('\n')
-  )
+  if (mode === undefined) return undefined
+  if (mode !== 'All Matches') return requiresRun('regexExtractMode')
+  const parts: string[] = []
+  let size = 0
+  for (const start of matches) {
+    size += length + Number(parts.length > 0)
+    if (size > textPreviewLimit) return textLimit
+    parts.push(text.slice(start, start + length))
+  }
+  return asValue(parts.join('\n'))
 }
 
 function replaceMatches(
   text: string,
   length: number,
   matches: Iterable<number>,
-  widget: PreviewContext['widget']
+  replacement: string,
+  count = 0
 ): PreviewValue | undefined {
-  const replacement = widget('replace')
-  if (typeof replacement !== 'string' || replacement.includes('\\'))
-    return requiresRun
-  const count = widget('count')
   let result = ''
   let from = 0
   let replaced = 0
   for (const start of matches) {
+    if (result.length + start - from + replacement.length > textPreviewLimit)
+      return textLimit
     result += text.slice(from, start) + replacement
     from = start + length
     if (++replaced === count) break
   }
-  return asValue(result + text.slice(from))
+  return result.length + text.length - from > textPreviewLimit
+    ? textLimit
+    : asValue(result + text.slice(from))
+}
+
+function replaceText({ widget }: PreviewContext): PreviewValue | undefined {
+  const texts = textsOf(widget, ['string', 'find', 'replace'])
+  if (!texts) return undefined
+  const [text, find, replacement] = texts
+  if (find)
+    return replaceMatches(
+      text,
+      find.length,
+      matchStarts(text, find),
+      replacement
+    )
+  if (text.length > textPreviewLimit) return textLimit
+  const points = Array.from(text)
+  if (text.length + (points.length + 1) * replacement.length > textPreviewLimit)
+    return textLimit
+  return asValue(
+    points.length
+      ? replacement + points.join(replacement) + replacement
+      : replacement
+  )
+}
+
+function replaceRegex(
+  text: string,
+  length: number,
+  matches: Iterable<number>,
+  widget: PreviewContext['widget']
+) {
+  const replacement = widget('replace')
+  const count = widget('count', 0)
+  if (typeof count !== 'number' || replacement === undefined) return undefined
+  if (typeof replacement !== 'string' || replacement.includes('\\'))
+    return requiresRun('regexReplacement')
+  return replaceMatches(text, length, matches, replacement, count)
 }
 
 function literalPattern(
@@ -161,18 +238,30 @@ function literalPattern(
     const pattern = widget('regex_pattern')
     if (typeof text !== 'string' || typeof pattern !== 'string')
       return undefined
+    if (Math.max(text.length, pattern.length) > textPreviewLimit)
+      return textLimit
     if (!pattern || /[.*+?^${}()|[\]\\\uD800-\uDFFF]/u.test(pattern))
-      return requiresRun
-    const caseSensitive = widget('case_insensitive') === false
-    if (!caseSensitive && /\P{ASCII}/u.test(text + pattern)) return requiresRun
-    const haystack = caseSensitive ? text : text.toLowerCase()
-    const needle = caseSensitive ? pattern : pattern.toLowerCase()
+      return requiresRun('regexPattern')
+    const ignoreCase = widget('case_insensitive', true)
+    if (typeof ignoreCase !== 'boolean') return undefined
+    if (ignoreCase && /\P{ASCII}/u.test(text + pattern))
+      return requiresRun('regexCaseFolding')
+    const haystack = ignoreCase ? text.toLowerCase() : text
+    const needle = ignoreCase ? pattern.toLowerCase() : pattern
     if (operation === 'match') return asValue(haystack.includes(needle))
     const matches = matchStarts(haystack, needle)
     if (operation === 'extract') {
       return extractMatches(text, needle.length, matches, widget('mode'))
     }
-    return replaceMatches(text, needle.length, matches, widget)
+    return replaceRegex(text, needle.length, matches, widget)
+  }
+}
+
+function jsonObjectPrefix(text: string): string | undefined {
+  let depth = 0
+  for (const token of text.matchAll(/"(?:[^"\\]|\\[\s\S])*"|[{}]/g)) {
+    if (token[0] === '{') depth++
+    if (token[0] === '}' && --depth === 0) return text.slice(0, token.index + 1)
   }
 }
 
@@ -182,17 +271,17 @@ function jsonText({ widget }: PreviewContext): PreviewValue | undefined {
   if (typeof text !== 'string' || typeof key !== 'string') return undefined
   const start = text.indexOf('{')
   if (start === -1) return asValue('')
+  const object = jsonObjectPrefix(text.slice(start))
+  if (object === undefined) return requiresRun('invalidJson')
   try {
-    const parsed: unknown = JSON.parse(
-      text.slice(start, text.lastIndexOf('}') + 1)
-    )
-    if (!parsed || typeof parsed !== 'object') return requiresRun
-    const value: unknown = Object.hasOwn(parsed, key)
-      ? Reflect.get(parsed, key)
-      : null
-    return asValue(scalarText(value ?? '')) ?? requiresRun
+    const parsed: unknown = JSON.parse(object)
+    const value: unknown =
+      parsed && typeof parsed === 'object' && Object.hasOwn(parsed, key)
+        ? Reflect.get(parsed, key)
+        : null
+    return asValue(scalarText(value ?? '')) ?? requiresRun('jsonValue')
   } catch {
-    return requiresRun
+    return requiresRun('invalidJson')
   }
 }
 
@@ -374,32 +463,29 @@ const previewFunctions: ReadonlyMap<
         if (!texts) return undefined
         const [text, mode] = texts
         const convert = caseConversions.get(mode)
-        return (convert ? asValue(convert(text)) : asValue(text)) ?? requiresRun
+        return (
+          (convert ? asValue(convert(text)) : asValue(text)) ??
+          requiresRun('unicodeCaseConversion')
+        )
       }
     }
   ],
   ['StringTrim', { STRING: textFunction(['string', 'mode'], trimText) }],
-  [
-    'StringReplace',
-    {
-      STRING: textFunction(
-        ['string', 'find', 'replace'],
-        ([text, find, replacement]) =>
-          find
-            ? text.replaceAll(find, () => replacement)
-            : Array.from(text, (char) => replacement + char).join('') +
-              replacement
-      )
-    }
-  ],
+  ['StringReplace', { STRING: replaceText }],
   ['StringContains', { contains: containsText }],
   ['StringCompare', { BOOLEAN: compareTexts }],
   ['RegexMatch', { matches: literalPattern('match') }],
   ['RegexExtract', { STRING: literalPattern('extract') }],
   ['RegexReplace', { STRING: literalPattern('replace') }],
   ['JsonExtractString', { STRING: jsonText }],
-  ['ConvertDictionaryToString', { STRING: () => requiresRun }],
-  ['ConvertArrayToString', { STRING: () => requiresRun }],
+  [
+    'ConvertDictionaryToString',
+    { STRING: () => requiresRun('pythonSerialization') }
+  ],
+  [
+    'ConvertArrayToString',
+    { STRING: () => requiresRun('pythonSerialization') }
+  ],
   ['ComfyNotNode', { BOOLEAN: notValue }],
   ['ComfyAndNode', { BOOLEAN: shortCircuit(false) }],
   ['ComfyOrNode', { BOOLEAN: shortCircuit(true) }],

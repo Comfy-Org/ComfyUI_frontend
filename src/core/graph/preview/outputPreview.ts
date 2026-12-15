@@ -6,7 +6,10 @@ import {
 import type { InstanceSlot } from '@/core/graph/preview/slotSource'
 import { previewFunctionFor } from '@/core/graph/preview/previewRegistry'
 import { createPromotedHostWidgetIdLookup } from '@/core/graph/subgraph/promotionUtils'
-import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
+import type {
+  PreviewBlock,
+  PreviewValue
+} from '@/core/graph/preview/previewRegistry'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -63,11 +66,11 @@ function executedPreview(output: InstanceSlot): PreviewValue | undefined {
 
 function derive(output: InstanceSlot): PreviewValue | undefined {
   const { node, hosts } = output
-  const upstream = { requiresRun: false }
+  let upstream: PreviewBlock | undefined
   function sourcePreview(source: InstanceSlot): PreviewValue | undefined {
     const preview = outputPreview(source)
     if (preview?.kind !== 'requiresRun') return preview
-    upstream.requiresRun = true
+    upstream ??= preview
   }
   const derived = previewFunctionFor(
     node.type,
@@ -77,10 +80,16 @@ function derive(output: InstanceSlot): PreviewValue | undefined {
       const source = sourceOf({ node, hosts, name })
       return source && sourcePreview(source)
     },
-    widget(name) {
+    widget(name, unlinkedDefault) {
       const input = { node, hosts, name }
       const source = sourceOf(input)
-      if (!source) return unlinkedWidgetValue(input)
+      if (!source) {
+        const widgetInput = widgetInputOf(input)
+        return (
+          widgetInput &&
+          (widgetValue(widgetInput, widgetInput.name) ?? unlinkedDefault)
+        )
+      }
       const preview = sourcePreview(source)
       return preview?.kind === 'value' ? preview.value : undefined
     },
@@ -93,11 +102,7 @@ function derive(output: InstanceSlot): PreviewValue | undefined {
             name.startsWith(`${group}.`) && sourceOf({ node, hosts, name })
         )
   })
-  return (
-    derived ??
-    executedPreview(output) ??
-    (upstream.requiresRun ? { kind: 'requiresRun' } : undefined)
-  )
+  return derived ?? executedPreview(output) ?? upstream
 }
 
 /** An output slot's preview: what its preview function derives from its inputs, else its executed result. */

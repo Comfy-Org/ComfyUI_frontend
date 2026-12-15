@@ -16,7 +16,8 @@ function previewOf(
 ) {
   const context: PreviewContext = {
     input: (name) => inputs[name],
-    widget: (name) => values[name],
+    widget: (name, unlinkedDefault) =>
+      Object.hasOwn(values, name) ? values[name] : unlinkedDefault,
     widgetPreview: () => undefined,
     linkedInputs: (group) =>
       Object.keys(values).filter((name) => name.startsWith(`${group}.`))
@@ -25,6 +26,39 @@ function previewOf(
 }
 
 describe('text previews', () => {
+  it.for([
+    ['RegexMatch', 'matches', { case_insensitive: undefined }],
+    ['RegexReplace', 'STRING', { replace: 'dog', count: undefined }]
+  ] as const)('waits for linked options in %s', ([node, output, options]) => {
+    expect(
+      previewOf(node, output, {
+        string: 'CAT cat',
+        regex_pattern: 'cat',
+        ...options
+      })
+    ).toBeUndefined()
+  })
+
+  it.for([
+    [
+      'StringFormat',
+      { f_string: '{a}{a}{a}{a}', 'values.a': 'a'.repeat(20_000) }
+    ],
+    [
+      'StringReplace',
+      { string: 'a'.repeat(100), find: '', replace: 'b'.repeat(1000) }
+    ],
+    [
+      'RegexReplace',
+      { string: 'a'.repeat(100), regex_pattern: 'a', replace: 'b'.repeat(1000) }
+    ]
+  ] as const)('defers oversized output from %s', ([node, values]) => {
+    expect(previewOf(node, 'STRING', values)).toEqual({
+      kind: 'requiresRun',
+      reason: 'textLimit'
+    })
+  })
+
   it.for([
     {
       node: 'StringFormat',
@@ -64,7 +98,11 @@ describe('text previews', () => {
     {
       node: 'JsonExtractString',
       output: 'STRING',
-      values: { json_string: 'Result:\n```json\n{"a": true}\n```', key: 'a' },
+      values: {
+        json_string:
+          'Result:\n```json\n{"a": true, "b": {"s":"}"}}\n``` followed by }',
+        key: 'a'
+      },
       expected: 'True'
     },
     {
@@ -197,7 +235,7 @@ describe('text previews', () => {
     (mode) => {
       expect(
         previewOf('CaseConverter', 'STRING', { string: '𐐨TEST', mode })
-      ).toEqual({ kind: 'requiresRun' })
+      ).toEqual({ kind: 'requiresRun', reason: 'unicodeCaseConversion' })
     }
   )
 
@@ -205,25 +243,32 @@ describe('text previews', () => {
     {
       node: 'StringFormat',
       output: 'STRING',
-      values: { f_string: '{a:>5}', 'values.a': 'cat' }
+      values: { f_string: '{a:>5}', 'values.a': 'cat' },
+      reason: 'formatSyntax'
     },
     {
       node: 'StringFormat',
       output: 'STRING',
-      values: { f_string: '{a}', 'values.a': 5 }
+      values: { f_string: '{a}', 'values.a': 5 },
+      reason: 'formatValue'
     },
     {
       node: 'RegexMatch',
       output: 'matches',
-      values: { string: 'cat', regex_pattern: '\\w+' }
+      values: { string: 'cat', regex_pattern: '\\w+' },
+      reason: 'regexPattern'
     },
     {
       node: 'JsonExtractString',
       output: 'STRING',
-      values: { json_string: '{"a": 1.0}', key: 'a' }
+      values: { json_string: '{"a": 1.0}', key: 'a' },
+      reason: 'jsonValue'
     }
-  ])('$node requires a run for $values', ({ node, output, values }) => {
-    expect(previewOf(node, output, values)).toEqual({ kind: 'requiresRun' })
+  ])('$node requires a run for $reason', ({ node, output, values, reason }) => {
+    expect(previewOf(node, output, values)).toEqual({
+      kind: 'requiresRun',
+      reason
+    })
   })
 })
 

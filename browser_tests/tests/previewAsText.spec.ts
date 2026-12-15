@@ -36,7 +36,7 @@ test.describe('Preview as Text node', () => {
 
       await test.step('Use a Python format specifier', async () => {
         await template.fill('{a:>5}')
-        await expect(reason).toBeVisible()
+        await expect(reason).toContainText('without format specifiers')
         await expect(preview).toHaveValue('')
       })
 

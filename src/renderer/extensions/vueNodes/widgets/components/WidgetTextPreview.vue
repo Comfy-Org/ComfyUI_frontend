@@ -33,7 +33,11 @@
       role="status"
       class="text-xs text-muted-foreground"
     >
-      {{ $t('g.textPreviewRequiresRun') }}
+      {{
+        $t('g.textPreviewRequiresRun', {
+          reason: $t(previewBlockMessages[livePreview.reason])
+        })
+      }}
     </p>
     <MarkdownView
       v-if="showMarkdown"
@@ -69,6 +73,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { widgetInputPreview } from '@/composables/widgetInputSource'
+import type { PreviewBlock } from '@/core/graph/preview/previewRegistry'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
@@ -98,6 +103,20 @@ type SaveTextOutput = NodeOutputWith<{
 }>
 
 const MODE_WIDGET_NAME = 'preview_mode'
+
+const previewBlockMessages = {
+  formatSyntax: 'g.textPreviewBlock.formatSyntax',
+  formatValue: 'g.textPreviewBlock.formatValue',
+  regexPattern: 'g.textPreviewBlock.regexPattern',
+  regexCaseFolding: 'g.textPreviewBlock.regexCaseFolding',
+  regexExtractMode: 'g.textPreviewBlock.regexExtractMode',
+  regexReplacement: 'g.textPreviewBlock.regexReplacement',
+  invalidJson: 'g.textPreviewBlock.invalidJson',
+  jsonValue: 'g.textPreviewBlock.jsonValue',
+  unicodeCaseConversion: 'g.textPreviewBlock.unicodeCaseConversion',
+  pythonSerialization: 'g.textPreviewBlock.pythonSerialization',
+  textLimit: 'g.textPreviewBlock.textLimit'
+} satisfies Record<PreviewBlock['reason'], string>
 
 const { widgetId, nodeId } = defineProps<{
   widgetId: WidgetId
