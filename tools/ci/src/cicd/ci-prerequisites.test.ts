@@ -206,7 +206,7 @@ describe('merge-reports Playwright version', () => {
       )
       expect(result.status).toBe(0)
       expect(readFileSync(calls, 'utf8')).toBe(
-        `playwright-report/report.json ${command} merge-reports --reporter=html,json ${blobs}\n`
+        `playwright-report/report.json ${command} merge-reports --reporter=${job === 'merge-reports' ? 'html,json,junit' : 'html,json'} ${blobs}\n`
       )
     } finally {
       rmSync(dir, { recursive: true, force: true })

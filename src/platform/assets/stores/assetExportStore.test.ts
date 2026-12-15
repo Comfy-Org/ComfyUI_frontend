@@ -108,7 +108,7 @@ describe('useAssetExportStore polling', () => {
 
     await vi.advanceTimersByTimeAsync(10_000)
 
-    // A cancelled export has to reach a finished status, or it is polled for
+    // A canceled export has to reach a finished status, or it is polled for
     // the life of the page and `clearFinishedExports` can never remove it.
     expect(store.activeExports).toHaveLength(0)
     expect(store.finishedExports[0].status).toBe('cancelled')

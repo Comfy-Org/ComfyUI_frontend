@@ -240,7 +240,7 @@ function useBillingContextInternal(): BillingContext {
   }
 
   // Sync subscription info to workspace store for display in workspace switcher.
-  // Subscribed means active AND not cancelled, so the delete button enables
+  // Subscribed means active AND not canceled, so the delete button enables
   // after cancellation, even before the period ends. A null subscription means
   // "not loaded yet" (adapters are discarded on every workspace/type switch);
   // skip it so the transient reinit gap can't clobber the list-derived baseline

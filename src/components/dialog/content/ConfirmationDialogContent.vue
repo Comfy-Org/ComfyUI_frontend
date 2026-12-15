@@ -59,7 +59,7 @@
         {{ $t('g.cancel') }}
       </Button>
       <Button
-        v-if="type === 'default'"
+        v-if="type === 'default' || type === 'explicitCancel'"
         variant="primary"
         @click="handleConfirm"
       >
@@ -135,7 +135,10 @@ const props = defineProps<{
 
 const { t } = useI18n()
 
-const onCancel = () => useDialogStore().closeDialog()
+function onCancel() {
+  if (props.type === 'explicitCancel') props.onConfirm(false)
+  useDialogStore().closeDialog()
+}
 
 function openBlueprintOverwriteSetting() {
   useDialogStore().closeDialog()

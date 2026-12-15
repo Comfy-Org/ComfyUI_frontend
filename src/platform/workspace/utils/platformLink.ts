@@ -63,7 +63,8 @@ export function tagPlatformUrl(
   return url ? tagged(url, surface, correlationId).href : href
 }
 
-function inActiveWorkspace(url: URL): string {
+/** `url` with the cloud app's active workspace as its workspace link, when there is one. */
+export function inActiveWorkspace(url: URL): string {
   const workspaceId = useTeamWorkspaceStore().activeWorkspaceId
   if (!workspaceId || !isWorkspaceId(workspaceId)) return url.href
   return withWorkspaceLink(url, workspaceId).href

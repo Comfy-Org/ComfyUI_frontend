@@ -2,7 +2,7 @@ import type {
   LGraph,
   LGraphNode,
   LLink,
-  SerialisedLLinkArray
+  SerializedLLinkArray
 } from '@comfyorg/graph-model/entityRegistry'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useLinkStore } from '@/stores/linkStore'
@@ -26,7 +26,7 @@ import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 type ConfiguredGraph = (ISerialisedGraph | SerialisableGraph) &
   Partial<Pick<ExportedSubgraph, 'inputs' | 'outputs' | 'reroutes'>>
 
-type ConfiguredLink = SerialisedLLinkArray | SerialisableLLink
+type ConfiguredLink = SerializedLLinkArray | SerialisableLLink
 
 export function normalizeConfiguredLink(
   link: ConfiguredLink
@@ -171,7 +171,7 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
  * the destination graph's link map, which may hold unrelated links with the
  * same numeric ids.
  */
-export function detachSerialisedLinks(
+export function detachSerializedLinks(
   nodeData: ISerialisedNode
 ): Map<string, LinkId> {
   const linkByInputName = new Map<string, LinkId>()
