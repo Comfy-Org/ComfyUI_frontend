@@ -25,6 +25,7 @@ permissions: {}
 
 jobs:
   dispatch:
+    environment: pr-preview
     if: >
       github.repository == 'Comfy-Org/ComfyUI_frontend' &&
       github.event.pull_request.head.repo.fork == false &&
@@ -58,6 +59,7 @@ jobs:
           client-payload: ${{ steps.payload.outputs.json }}
 
   static-preview:
+    environment: pr-preview
     if: >
       github.repository == 'Comfy-Org/ComfyUI_frontend' &&
       github.event.action == 'closed' &&

@@ -607,6 +607,7 @@ jobs:
 
   # Deploy and upsert final playwright section
   deploy-and-comment:
+    environment: pr-preview
     needs: [changes, preflight, playwright-tests, merge-reports]
     runs-on: ubuntu-latest
     concurrency:

@@ -51,6 +51,7 @@ jobs:
             dist.zip
 
   publish_pypi:
+    environment: pypi
     needs: build
     runs-on: ubuntu-latest
     steps:

@@ -14,6 +14,7 @@ permissions: {}
 
 jobs:
   deploy-and-comment-forked-pr:
+    environment: default-branch-preview
     runs-on: ubuntu-latest
     if: |
       github.repository == 'Comfy-Org/ComfyUI_frontend' &&

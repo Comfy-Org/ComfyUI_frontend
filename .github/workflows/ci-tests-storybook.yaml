@@ -141,6 +141,7 @@ jobs:
 
   # Deploy and comment for non-forked PRs only
   deploy-and-comment:
+    environment: pr-preview
     needs: [changes, storybook-build]
     runs-on: ubuntu-latest
     if: |
@@ -201,6 +202,7 @@ jobs:
 
   # Deploy Storybook to production URL on main branch push
   deploy-production:
+    environment: production-deploy
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:

@@ -29,6 +29,7 @@ permissions: {}
 
 jobs:
   preflight:
+    environment: pr-preview
     runs-on: ubuntu-latest
     permissions: {}
     outputs:
@@ -49,6 +50,7 @@ jobs:
           fi
 
   deploy-preview:
+    environment: pr-preview
     needs: preflight
     if: >
       needs.preflight.outputs.configured == 'true' &&

@@ -36,6 +36,7 @@ permissions: {}
 
 jobs:
   preflight:
+    environment: billing-web-deploy
     runs-on: ubuntu-latest
     permissions: {}
     outputs:
@@ -66,6 +67,7 @@ jobs:
   # Test tracks main directly: every push that touches billing-web or its
   # workspace deps redeploys billing-web-test with no human in the loop.
   deploy-test:
+    environment: billing-web-deploy
     needs: preflight
     if: needs.preflight.outputs.test-configured == 'true' && github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -117,6 +119,7 @@ jobs:
   # Staging and production never follow a merge. Someone dispatches this
   # workflow against main when either hosted app should change.
   deploy-manual:
+    environment: billing-web-deploy
     needs: preflight
     if: >
       needs.preflight.outputs.main-configured == 'true' &&

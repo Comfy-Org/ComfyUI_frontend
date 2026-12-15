@@ -14,6 +14,7 @@ permissions:
 
 jobs:
   publish:
+    environment: default-branch-preview
     if: >-
       github.repository == 'Comfy-Org/ComfyUI_frontend' &&
       github.event.workflow_run.event == 'pull_request' &&

@@ -221,6 +221,7 @@ jobs:
           echo "- [View workflow runs](https://github.com/Comfy-Org/ComfyUI_frontend/actions/workflows/release-version-bump.yaml)" >> $GITHUB_STEP_SUMMARY
 
   publish-pypi:
+    environment: pypi
     needs: [resolve-version, trigger-release-if-needed]
     outputs:
       pypi_confirmed: ${{ steps.pypi-wait.outputs.confirmed }}
