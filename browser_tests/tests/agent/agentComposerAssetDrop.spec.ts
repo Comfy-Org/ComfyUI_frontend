@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 
 import { expect } from '@playwright/test'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { AssetsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import { AGENT_VIDEO_ASSET } from '@e2e/fixtures/data/assetFixtures'
@@ -45,6 +47,50 @@ test.describe('Agent composer asset drop', { tag: '@cloud' }, () => {
       }
     })
   })
+
+  for (const mode of ['unavailable', 'throws'] as const) {
+    test(
+      `library drop when randomUUID ${mode}`,
+      {
+        tag: '@agent',
+        annotation: {
+          type: 'issue',
+          description: 'https://linear.app/comfyorg/issue/FRONT-5174'
+        }
+      },
+      async ({ page, toast }) => {
+        const panel = new AgentPanel(page)
+        await panel.open()
+        const assets = new AssetsSidebarTab(page)
+        await assets.open()
+        const card = assets.assetCards.first()
+        await expect(card).toBeVisible()
+        await page.evaluate((mode) => {
+          Object.defineProperty(crypto, 'randomUUID', {
+            configurable: true,
+            value:
+              mode === 'unavailable'
+                ? undefined
+                : () => {
+                    throw new Error('Cannot generate an attachment ID')
+                  }
+          })
+        }, mode)
+        await card.dragTo(panel.root)
+        if (mode === 'unavailable') {
+          await expect(panel.attachmentChip(ASSET_NAME)).toBeVisible()
+          await expect(panel.attachmentChips).toHaveCount(1)
+        } else {
+          await expect(
+            toast.withText(
+              enMessages.agent.assetLoadFailed.replace('{name}', ASSET_NAME)
+            )
+          ).toBeVisible()
+          await expect(panel.attachmentChips).toHaveCount(0)
+        }
+      }
+    )
+  }
 
   for (const view of ['grid', 'list'] as const) {
     test(`re-attaches a library asset without a display name from ${view} view`, async ({

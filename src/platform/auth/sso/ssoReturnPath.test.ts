@@ -25,6 +25,21 @@ describe('toSsoReturnPath', () => {
       expected: '/workflows?id=7#top'
     },
     {
+      name: 'a double-slash path',
+      input: '//',
+      expected: '//'
+    },
+    {
+      name: 'a double-slash path with a query',
+      input: '//?workspace=ws-1',
+      expected: '//?workspace=ws-1'
+    },
+    {
+      name: 'the consent path with a hash',
+      input: '/oauth/consent?oauth_request_id=req-1#step',
+      expected: '/cloud/oauth/consent?oauth_request_id=req-1#step'
+    },
+    {
       name: 'a path that only starts like the consent path',
       input: '/oauth/consent-help',
       expected: '/oauth/consent-help'

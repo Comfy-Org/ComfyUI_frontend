@@ -30,7 +30,7 @@ import {
  * value and each mints once before observing the other's mint, they produce
  * the IDENTICAL id. This still holds for the DEFAULT `'sequential'` mode,
  * which plain local (non-agent) graphs keep unchanged — the fix below is
- * mode-scoped, not a change to `mintNodeId`'s default behaviour. A graph
+ * mode-scoped, not a change to `mintNodeId`'s default behavior. A graph
  * bound to the agent's collaborative doc now mints in `'crdt-disjoint'` mode
  * instead (see the property below), which is where this gap is actually
  * closed for the real production path.

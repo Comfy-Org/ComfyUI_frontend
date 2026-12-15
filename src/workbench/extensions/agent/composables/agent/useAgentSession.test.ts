@@ -10037,6 +10037,87 @@ describe('useAgentSession (v1 composition root)', () => {
     })
   })
 
+  it.for(['no_funds', 'budget_exceeded', 'manual_block'] as const)(
+    'keeps a %s payment refusal out of Sentry and reports it to Datadog',
+    async (reason) => {
+      const postMessage = vi
+        .fn<
+          (
+            threadId: string,
+            req: PostMessageInput
+          ) => Promise<AgentTurnAccepted>
+        >()
+        .mockRejectedValue(admissionError(reason, 'Refused'))
+      const session = useAgentSession({
+        rest: fakeRest({ postMessage }),
+        events: fakeEvents().source
+      })
+      session.start()
+
+      expect(await session.sendMessage('make a cat')).toBe(false)
+      expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
+        surface: 'agent',
+        errorType: 'agent_send_admission_refused',
+        level: 'warning',
+        sentryMode: 'never',
+        tags: {
+          status: 402,
+          operation: undefined,
+          reason,
+          reattached: undefined
+        }
+      })
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ errorType: 'agent_send_message_failed' })
+      )
+    }
+  )
+
+  it('keeps a funds_unavailable billing outage in Sentry', async () => {
+    const postMessage = vi
+      .fn<
+        (threadId: string, req: PostMessageInput) => Promise<AgentTurnAccepted>
+      >()
+      .mockRejectedValue(admissionError('funds_unavailable', 'Retry', 30))
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source
+    })
+    session.start()
+
+    expect(await session.sendMessage('make a cat')).toBe(false)
+    expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
+      surface: 'agent',
+      errorType: 'agent_send_message_failed',
+      tags: { status: 503, operation: undefined, retryAfterSeconds: 30 }
+    })
+  })
+
+  it('still sends a 402 without an admission body to Sentry', async () => {
+    const postMessage = vi
+      .fn<
+        (threadId: string, req: PostMessageInput) => Promise<AgentTurnAccepted>
+      >()
+      .mockRejectedValue(
+        new AgentApiError('payment required', 402, {
+          error: { message: 'payment required', type: 'PAYMENT_REQUIRED' }
+        })
+      )
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source
+    })
+    session.start()
+
+    expect(await session.sendMessage('make a cat')).toBe(false)
+    expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
+      surface: 'agent',
+      errorType: 'agent_send_message_failed',
+      tags: { status: 402, operation: undefined, retryAfterSeconds: undefined }
+    })
+  })
+
   it('tags a send failure with its status and operation so a thin alert stays diagnosable (PM-2103)', async () => {
     const postMessage = vi
       .fn<
@@ -11505,6 +11586,49 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     })
   })
 
+  it('treats an HTML page in place of the send ack as an uncertain send without Retry, reported as a warning', async () => {
+    const htmlPage = new AgentResponseUnreadableError(
+      new SyntaxError(
+        'Unexpected token \'<\', "<html><hea"... is not valid JSON'
+      ),
+      { htmlBody: true }
+    )
+    const rest = fakeRest({
+      postMessage: vi.fn(async () => {
+        throw htmlPage
+      })
+    })
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    session.start()
+
+    expect(await session.sendMessage('make me a cat')).toBe(false)
+
+    expect(session.entries.value.at(-1)).toMatchObject({
+      role: 'user',
+      pending: {
+        status: 'failed',
+        failure: {
+          kind: 'request',
+          message: enMessages.agent.sendFailedUncertain,
+          retryable: false,
+          uncertain: true
+        }
+      }
+    })
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(htmlPage, {
+      surface: 'agent',
+      errorType: 'agent_send_html_response',
+      level: 'warning',
+      fingerprint: ['agent_send_html_response']
+    })
+    expect(telemetry.trackAgentError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        failure_stage: 'post_acceptance',
+        retryable: false
+      })
+    )
+  })
+
   it('keeps the expected 404 history and 409 cancel races out of the sinks', async () => {
     const session = useAgentSession({
       rest: fakeRest({
@@ -12369,7 +12493,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         status: 'failed',
         failure: {
           kind: 'request',
-          message: 'Message failed to send: Unreadable agent response body',
+          message: enMessages.agent.sendFailedUncertain,
           retryable: false
         }
       }
@@ -13585,7 +13709,15 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       label: 'unreadable ack',
       makeError: () =>
         new AgentResponseUnreadableError(new SyntaxError('truncated json')),
-      expectedMessage: `${enMessages.agent.sendFailed}: Unreadable agent response body`
+      expectedMessage: enMessages.agent.sendFailedUncertain
+    },
+    {
+      label: 'accepted ack body times out',
+      makeError: () =>
+        new AgentResponseUnreadableError(
+          new DOMException('Agent post message timeout', 'TimeoutError')
+        ),
+      expectedMessage: enMessages.agent.sendFailedUncertain
     }
   ])(
     'drops events for an unknown turn when ack is lost ($label) and deduplicates the failed row once history loads',
@@ -18276,6 +18408,56 @@ describe('useAgentSession send across a local agent restart', () => {
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
       errorType: 'failure_sending_agent_turn_reconnect_timeout'
+    })
+    session.stop()
+  })
+
+  it('does not hold a send when the socket was never live', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+    const { source, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: source
+    })
+    session.start()
+    status(false)
+    status(false)
+
+    const sending = session.sendMessage('hello')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(await sending).toBe(true)
+    session.stop()
+  })
+
+  it('still holds an existing-chat send when the socket was never live', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+    const { source, emit, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: source
+    })
+    session.start()
+    status(false)
+    status(false)
+    expect(await session.sendMessage('first')).toBe(true)
+    emit(done('msg-0'))
+
+    const sending = sendHeld(session)
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(await sending).toBe(false)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(
+      useAgentConversationStore().getPendingSend('cm-restart')
+    ).toMatchObject({
+      status: 'failed',
+      failure: { kind: 'network', retryable: true }
     })
     session.stop()
   })

@@ -79,7 +79,7 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
   watch(
     () => toValue(cardSource),
     async (card, _, onCleanup) => {
-      const { cancel, isCancelled } = createCancelToken()
+      const { cancel, isCancelled: isCanceled } = createCancelToken()
       onCleanup(cancel)
 
       for (const key of Object.keys(enrichedDetails)) {
@@ -93,9 +93,9 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
       if (runtimeErrors.length === 0) return
 
       const { systemStats, workflow } = await collectReportInputs()
-      if (isCancelled()) return
+      if (isCanceled()) return
       const logs = await fetchServerLogs()
-      if (isCancelled()) return
+      if (isCanceled()) return
 
       for (const { error, idx } of runtimeErrors) {
         try {

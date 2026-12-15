@@ -2,6 +2,7 @@
   <div v-if="banner" class="@container">
     <div
       role="status"
+      data-testid="billing-status-banner"
       class="flex flex-col gap-3 rounded-xl border border-border bg-background p-4 @2xl:flex-row @2xl:items-center @2xl:gap-2"
     >
       <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -66,15 +67,11 @@
         >
           {{ $t('workspacePanel.billingStatus.ending.contactSales') }}
         </Button>
-        <Button
+        <PaymentRecoveryActions
           v-else-if="banner.action === 'updatePayment'"
-          variant="inverted"
-          size="lg"
-          :loading="isUpdatingPayment"
-          @click="updatePayment('status_banner')"
-        >
-          {{ $t('workspacePanel.billingStatus.updatePayment') }}
-        </Button>
+          surface="status_banner"
+          :offers-invoice="banner.payInvoiceAmount !== undefined"
+        />
       </div>
     </div>
   </div>
@@ -99,6 +96,7 @@ import {
   isTopUpDeniedPastDue,
   usePaymentRecoveryDialog
 } from '@/platform/billing/composables/usePaymentRecoveryDialog'
+import PaymentRecoveryActions from '@/platform/billing/components/PaymentRecoveryActions.vue'
 import { isMemberTopUpDenial } from '@/platform/billing/legacy160/platform/billing/addCreditsAvailability'
 import { pausedBannerCopy } from '@/platform/billing/composables/usePausedBanner'
 import { usePlanEnded } from '@/platform/billing/composables/usePlanEnded'
@@ -151,8 +149,7 @@ const {
   isDisplayable: canShowScheduledChange
 } = useScheduledPlanChange()
 const { showTopUpCreditsDialog } = useBillingDialogs()
-const { updatePayment, reportShownWhile, isUpdatingPayment } =
-  usePaymentRecoveryDialog()
+const { reportShownWhile, payInvoiceAmount } = usePaymentRecoveryDialog()
 const { button: plansButton, open: openPlans } = usePlatformPlansLink()
 const { isSalesManagedPlan, isEnterprisePlan: isEndedEnterprisePlan } =
   usePlanEnded()
@@ -176,6 +173,7 @@ interface BannerView {
   action: BannerAction | null
   dismissible: boolean
   paymentRecovery?: true
+  payInvoiceAmount?: string
 }
 
 const bs = 'workspacePanel.billingStatus'
@@ -286,13 +284,17 @@ const outOfCreditsBody = (key: string, noDateKey: string): string =>
 
 const pausedView = (): BannerView => {
   const paused = pausedBannerCopy(canManageBilling.value)
+  const amount = paused.action ? payInvoiceAmount.value : null
   return {
     muted: paused.muted,
     title: t(paused.titleKey),
-    body: t(paused.bodyKey),
+    body: amount
+      ? t('workspacePanel.billingStatus.paused.invoiceBody', { amount })
+      : t(paused.bodyKey),
     action: paused.action,
     dismissible: false,
-    paymentRecovery: true
+    paymentRecovery: true,
+    ...(amount && { payInvoiceAmount: amount })
   }
 }
 

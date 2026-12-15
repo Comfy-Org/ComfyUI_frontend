@@ -466,21 +466,70 @@ describe('project workflows panel integration', () => {
     }
   )
 
-  it('sets isSyncFailed when syncWorkflows fails and clears it on a later successful sync', async () => {
+  it('returns true from syncWorkflowsResult when current generation applies, false on error or superseding, and keeps syncWorkflows returning undefined', async () => {
     await enableProjectsAndSelect('proj-studio')
     const store = useWorkflowStore()
+    const refresh: () => Promise<void> = () => store.syncWorkflows()
+
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-0', 'initial')
+    ])
+    expect(await refresh()).toBeUndefined()
+
     vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
       new WorkspaceApiError('Internal Server Error', 500)
     )
+    expect(await store.syncWorkflowsResult()).toBe(false)
 
-    await store.syncWorkflows()
-    expect(store.isSyncFailed).toBe(true)
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
+      new DOMException('The selected project changed', 'AbortError')
+    )
+    expect(await store.syncWorkflowsResult()).toBe(false)
 
-    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-1', 'recovered')
-    ])
-    await store.syncWorkflows()
-    expect(store.isSyncFailed).toBe(false)
+    const first = deferred<WorkflowResponse[]>()
+    const second = deferred<WorkflowResponse[]>()
+    vi.mocked(projectWorkflowsApi.list)
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+
+    const sync1 = store.syncWorkflowsResult()
+    const sync2 = store.syncWorkflowsResult()
+    second.resolve([row('wf-2', 'latest')])
+    expect(await sync2).toBe(true)
+    first.resolve([row('wf-1', 'stale')])
+    expect(await sync1).toBe(false)
+  })
+
+  it('tells a failed, reported and superseded sync apart in syncWorkflowsOutcome', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    const store = useWorkflowStore()
+
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('Internal Server Error', 500)
+    )
+    expect(await store.syncWorkflowsOutcome()).toBe('failed')
+
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('Viewer cannot list', 403, 'permission_denied')
+    )
+    expect(await store.syncWorkflowsOutcome()).toBe('reported')
+
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
+      new DOMException('The selected project changed', 'AbortError')
+    )
+    expect(await store.syncWorkflowsOutcome()).toBe('superseded')
+
+    const first = deferred<WorkflowResponse[]>()
+    const second = deferred<WorkflowResponse[]>()
+    vi.mocked(projectWorkflowsApi.list)
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+    const sync1 = store.syncWorkflowsOutcome()
+    const sync2 = store.syncWorkflowsOutcome()
+    second.resolve([row('wf-2', 'latest')])
+    expect(await sync2).toBe('synced')
+    first.resolve([row('wf-1', 'stale')])
+    expect(await sync1).toBe('superseded')
   })
 
   it('applies both overlapping userdata syncs and reports an error from the first when Projects is off', async () => {

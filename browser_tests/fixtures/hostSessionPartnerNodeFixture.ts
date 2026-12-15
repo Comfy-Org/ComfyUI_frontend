@@ -1,5 +1,6 @@
 import type { Request } from '@playwright/test'
 
+import type { DesktopHostAuthState } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 import { makeWorkspaceTokenResponse } from '@e2e/fixtures/data/workspaceAuthFixtures'
@@ -25,12 +26,14 @@ interface HostPartnerNodeTraffic {
  * answered and recorded.
  */
 export const hostSessionPartnerNodeTest = workspaceSwitcherTest.extend<{
+  hostAccountName: string | undefined
   hostPartnerNode: HostPartnerNodeTraffic
 }>({
+  hostAccountName: [undefined, { option: true }],
   hostPartnerNode: async ({ browserName: _browserName }, use) => {
     await use({ mints: [], revokes: [], failMintsWith: () => {} })
   },
-  page: async ({ page, hostPartnerNode }, use) => {
+  page: async ({ page, hostPartnerNode, hostAccountName }, use) => {
     await page.route('**/api/features', (route) =>
       route.fulfill(
         jsonRoute({
@@ -73,17 +76,15 @@ export const hostSessionPartnerNodeTest = workspaceSwitcherTest.extend<{
     })
 
     await page.addInitScript(
-      ({ workspaceId, token }) => {
-        type AuthState =
-          | { status: 'signed_out' }
-          | { status: 'signed_in'; userId: string; workspaceId: string }
-        let state: AuthState = {
+      ({ workspaceId, token, name }) => {
+        let state: DesktopHostAuthState = {
           status: 'signed_in',
           userId: 'host-a',
+          name,
           workspaceId
         }
-        const listeners = new Set<(next: AuthState) => void>()
-        const push = (next: AuthState) => {
+        const listeners = new Set<(next: DesktopHostAuthState) => void>()
+        const push = (next: DesktopHostAuthState) => {
           state = next
           listeners.forEach((listener) => listener(next))
           return next
@@ -100,7 +101,7 @@ export const hostSessionPartnerNodeTest = workspaceSwitcherTest.extend<{
                   : null,
               requestSignIn: async () => state,
               signOut: async () => push({ status: 'signed_out' }),
-              onChanged: (listener: (next: AuthState) => void) => {
+              onChanged: (listener: (next: DesktopHostAuthState) => void) => {
                 listeners.add(listener)
                 return () => listeners.delete(listener)
               }
@@ -108,7 +109,11 @@ export const hostSessionPartnerNodeTest = workspaceSwitcherTest.extend<{
           }
         })
       },
-      { workspaceId: HOST_WORKSPACE_ID, token: HOST_OAUTH_TOKEN }
+      {
+        workspaceId: HOST_WORKSPACE_ID,
+        token: HOST_OAUTH_TOKEN,
+        name: hostAccountName
+      }
     )
 
     await use(page)

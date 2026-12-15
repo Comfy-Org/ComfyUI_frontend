@@ -1,8 +1,13 @@
+import {
+  webSessionRequests,
+  webSessionSend
+} from '@comfyorg/api-client/webSessionFetch'
 import type {
   WorkflowResponse,
   WorkflowVersionContentResponse,
   WorkflowVersionResponse
 } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { AxiosResponse } from 'axios'
 import axios from 'axios'
@@ -15,8 +20,10 @@ import {
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { isAbortError } from '@/utils/typeGuardUtil'
 
+vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@comfyorg/api-client/webSessionFetch'), () => ({
   webSessionRequests: vi.fn(() => undefined),
   webSessionSend: vi.fn(async () => vi.fn())
@@ -277,6 +284,24 @@ describe('projectWorkflowsApi', () => {
     )
   })
 
+  it('preserves cancellation when the project changes during a web-session body read', async () => {
+    setSelectedProjectId('proj-studio')
+    vi.mocked(webSessionRequests).mockReturnValueOnce(fromPartial({}))
+    vi.mocked(webSessionSend).mockResolvedValueOnce(async (_, { signal }) => {
+      const response = new Response('{}')
+      vi.spyOn(response, 'text').mockImplementation(async () => {
+        setSelectedProjectId('proj-other')
+        signal?.throwIfAborted()
+        return '{}'
+      })
+      return response
+    })
+
+    await expect(projectWorkflowsApi.list()).rejects.toSatisfy((err: unknown) =>
+      isAbortError(err)
+    )
+  })
+
   it('converts Axios cancellation into AbortError', async () => {
     setSelectedProjectId('proj-studio')
     vi.spyOn(ingestApiClient, 'get').mockRejectedValueOnce(
@@ -286,5 +311,47 @@ describe('projectWorkflowsApi', () => {
     await expect(projectWorkflowsApi.list()).rejects.toSatisfy((err: unknown) =>
       isAbortError(err)
     )
+  })
+
+  it('tracks projects:action_refused for mutations and not for read operations', async () => {
+    useProjectsStore().available = true
+    setSelectedProjectId('proj-studio')
+    vi.spyOn(ingestApiClient, 'get').mockRejectedValue(
+      axiosErrorResponse(403, 'project_frozen', 'Project is frozen')
+    )
+
+    await expect(projectWorkflowsApi.list()).rejects.toThrow()
+    await expect(projectWorkflowsApi.get('wf-1')).rejects.toThrow()
+    await expect(projectWorkflowsApi.getContent('wf-1')).rejects.toThrow()
+    expect(useTelemetry()!.trackProjectsEvent).not.toHaveBeenCalled()
+
+    vi.spyOn(ingestApiClient, 'patch').mockRejectedValueOnce(
+      axiosErrorResponse(403, 'project_frozen', 'Project is frozen')
+    )
+    vi.spyOn(ingestApiClient, 'post').mockRejectedValueOnce(
+      axiosErrorResponse(403, 'permission_denied', 'Viewer cannot copy')
+    )
+
+    await expect(
+      projectWorkflowsApi.rename('wf-1', { name: 'blocked' })
+    ).rejects.toThrow()
+    await expect(
+      projectWorkflowsApi.fork('wf-1', { source_version: 1 }, 'proj-studio')
+    ).rejects.toThrow()
+
+    expect(
+      vi
+        .mocked(useTelemetry()!.trackProjectsEvent)
+        .mock.calls.map(([event]) => event)
+    ).toEqual([
+      {
+        name: 'projects:action_refused',
+        properties: { code: 'project_frozen', surface: 'workflows' }
+      },
+      {
+        name: 'projects:action_refused',
+        properties: { code: 'permission_denied', surface: 'workflow_copy' }
+      }
+    ])
   })
 })

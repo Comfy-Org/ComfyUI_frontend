@@ -151,7 +151,7 @@ async function setupRecovery(
   // by opening it, off the lifecycle rather than a click. Recording the call
   // instead of letting it through keeps the popup out of network isolation and
   // makes the offer assertable; the truthy return keeps the popup-blocked
-  // toast path unentered, which is a different behaviour than the one here.
+  // toast path unentered, which is a different behavior than the one here.
   await page.addInitScript(() => {
     const opened: string[] = []
     Object.defineProperty(window, '__hostedOpens', { get: () => opened })

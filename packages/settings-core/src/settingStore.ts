@@ -159,6 +159,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
   const settingsById = ref<Record<string, SettingParams>>({})
   const latestWrite = new Map<keyof Settings, number>()
   const settingChanged = createEventHook<SettingChange>()
+  let backgroundWriteFailureReported = false
 
   const {
     isReady,
@@ -329,6 +330,49 @@ export function settingStoreSetup(persistence: SettingPersistence) {
   }
 
   /**
+   * Set a setting value without awaiting the save; the first failed save on
+   * the page is reported as a warning and none escapes as a rejection.
+   */
+  function setInBackground<K extends keyof Settings>(
+    key: K,
+    value: Settings[K]
+  ): void {
+    set(key, value).then(
+      (outcome) => {
+        if (outcome.status !== 'indeterminate' || outcome.statusCode === 401)
+          return
+        reportBackgroundWriteFailure(
+          key,
+          new Error(
+            `Setting save returned ${outcome.statusCode} ${outcome.statusText}`.trimEnd()
+          ),
+          { status_code: outcome.statusCode }
+        )
+      },
+      (error: unknown) => {
+        if (isSessionEnded(error)) return
+        reportBackgroundWriteFailure(key, error)
+      }
+    )
+  }
+
+  function reportBackgroundWriteFailure(
+    key: keyof Settings,
+    error: unknown,
+    tags: Record<string, number> = {}
+  ): void {
+    if (backgroundWriteFailureReported) return
+    backgroundWriteFailureReported = true
+    reportError(error, {
+      surface: 'platform',
+      errorType: 'failure_writing_setting',
+      level: 'warning',
+      sentryMode: 'once_per_page',
+      tags: { setting: key, ...tags }
+    })
+  }
+
+  /**
    * Set multiple setting values in a single API call.
    * @param settings - A partial settings object with key-value pairs to set.
    */
@@ -461,7 +505,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
   /**
    * A Navigation Mode preset stored before the Left Mouse Click Behavior and
    * Mouse Wheel Scroll settings shipped in 1.27.4 is the only record of that
-   * choice. Materialise the overrides it implies before anything can read
+   * choice. Materialize the overrides it implies before anything can read
    * their defaults, which describe a different preset and would otherwise
    * demote the stored mode to 'custom'.
    *
@@ -540,6 +584,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     addSetting,
     applySettingLocally,
     set,
+    setInBackground,
     setWithOutcome,
     setMany,
     get,

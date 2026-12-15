@@ -9,7 +9,7 @@ import { localSignedOutFixture as test } from '@e2e/fixtures/localSignedOutFixtu
  * result (`networkIsolationFixture`'s default); this overrides the same
  * `cdn-cgi/trace` route per-test to exercise the `blocked` branch.
  *
- * Google/GitHub popup mechanics (closed, blocked, a second popup cancelling
+ * Google/GitHub popup mechanics (closed, blocked, a second popup canceling
  * the first) stay at the unit level in `useAuthActions.test.ts`, which asserts
  * their classification and copy (`auth/popup-closed-by-user`,
  * `auth/popup-blocked`, `auth/cancelled-popup-request`) without the popup:

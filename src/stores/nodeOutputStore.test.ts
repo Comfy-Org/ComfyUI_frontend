@@ -203,6 +203,31 @@ describe('nodeOutputStore setNodeOutputsByExecutionId with merge', () => {
     expect(viewUrl.searchParams.get('preview_id')).toBe('preview-1')
   })
 
+  it('leaves object-valued output fields off the view URL', () => {
+    const store = useNodeOutputStore()
+    const node = createMockNode({ id: 1 })
+
+    store.setNodeOutputsByExecutionId(
+      createNodeExecutionId([node.id]),
+      createMockOutputs(
+        fromAny([
+          {
+            filename: 'render.png',
+            subfolder: '',
+            type: 'output',
+            metadata: { kind: 'image', width: 512, height: 512 }
+          }
+        ])
+      )
+    )
+
+    const [url] = store.getNodeImageUrls(node) ?? []
+    const viewUrl = new URL(url, window.location.origin)
+    expect(viewUrl.searchParams.get('filename')).toBe('render.png')
+    expect(viewUrl.searchParams.has('metadata')).toBe(false)
+    expect(url).not.toContain('object')
+  })
+
   it('owns preview arrays after setting them', () => {
     const store = useNodeOutputStore()
     const executionId = createNodeExecutionId([toNodeId(11)])
