@@ -217,6 +217,7 @@ import { truncateText } from './utils/textUtils'
 import { BaseWidget } from './widgets/BaseWidget'
 import { toConcreteWidget } from './widgets/widgetMap'
 import type { WidgetTypeMap } from './widgets/widgetMap'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 // #region Types
 
@@ -239,6 +240,36 @@ interface IMouseOverData {
   inputId?: number
   outputId?: number
   overWidget?: IBaseWidget
+}
+
+let invalidNodeModeReported = false
+
+/**
+ * Node modes are small integers ({@link LGraphEventMode}). Anything else was
+ * written by mistake (usually by an extension) and, when it is an object that
+ * reaches back to the graph, makes every workflow save and undo capture throw.
+ */
+function isNodeMode(value: unknown): value is LGraphEventMode {
+  return typeof value === 'number' && Number.isInteger(value)
+}
+
+function reportInvalidNodeMode(node: LGraphNode, value: unknown): void {
+  if (invalidNodeModeReported) return
+  invalidNodeModeReported = true
+  reportError(new Error('Ignored a non-numeric node mode write'), {
+    surface: 'graph',
+    errorType: 'invalid_node_mode',
+    sentryMode: 'once_per_page',
+    tags: { outcome: 'ignored' },
+    context: {
+      nodeType: node.type,
+      valueType: typeof value,
+      valueConstructor:
+        value !== null && typeof value === 'object'
+          ? value.constructor.name
+          : undefined
+    }
+  })
 }
 
 function legacyValue<T>(value: T): T | undefined {
@@ -629,6 +660,10 @@ export class LGraphNode
   }
 
   set mode(value: LGraphEventMode) {
+    if (!isNodeMode(value)) {
+      reportInvalidNodeMode(this, value)
+      return
+    }
     if (setTrackedNodeState(this, 'mode', value))
       emitNodeFieldWrite(this, { field: 'mode', value })
   }

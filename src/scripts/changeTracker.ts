@@ -18,6 +18,7 @@ import type {
   WorkflowChangeTracker
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { reportWorkflowStateAnomaly } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { cloneWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { isChangeCaptureSuppressed } from '@/services/changeCaptureSuppression'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
@@ -606,7 +607,11 @@ export class ChangeTracker implements WorkflowChangeTracker {
       return
     }
 
-    const currentState = clone(graph.serialize()) as ComfyWorkflowJSON
+    const currentState = cloneWorkflowState(
+      graph.serialize() as ComfyWorkflowJSON,
+      'change_tracker_capture'
+    )
+    if (!currentState) return
     if (!ChangeTracker.graphEqual(this.activeState, currentState)) {
       const previousState = this.activeState
       const nodeHistoryWidgets = collectNodeHistoryWidgets(graph)
@@ -643,7 +648,11 @@ export class ChangeTracker implements WorkflowChangeTracker {
     )
       return
 
-    const currentState = clone(graph.serialize()) as ComfyWorkflowJSON
+    const currentState = cloneWorkflowState(
+      graph.serialize() as ComfyWorkflowJSON,
+      'change_tracker_squash'
+    )
+    if (!currentState) return
     if (ChangeTracker.graphEqual(this.activeState, currentState)) return
 
     const previousState = this.activeState
