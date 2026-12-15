@@ -795,7 +795,7 @@ export type RunOnCloudHandoffAction =
 
 export type LocalMcpClient = 'claude_code' | 'claude_desktop' | 'cursor'
 
-export type LocalMcpPathAction = 'copy_config' | 'open_docs'
+export type LocalMcpPathAction = 'copy_install' | 'copy_config' | 'open_docs'
 
 /**
  * Funnel for the Comfy MCP connect surface on local installs:
@@ -1710,8 +1710,11 @@ export type AgentSkillSelectionSource =
   | 'slash_picker'
   | 'add_menu'
   | 'skills_button'
+/** Whether a picked skill is a Comfy built-in or one of the user's own skills. Never carries the skill name. */
+export type AgentSkillKind = 'built_in' | 'user'
 export interface AgentSkillSelectedMetadata extends Record<string, unknown> {
   source: AgentSkillSelectionSource
+  skill_kind: AgentSkillKind
 }
 export type AgentSkillSaveMode = 'add' | 'edit'
 export type AgentSkillSaveOutcome =
@@ -1890,7 +1893,10 @@ export interface AgentRunModeChangedMetadata extends Record<string, unknown> {
 export type AgentThreadStartSource =
   | 'new_chat_button'
   | 'first_open'
+  /** The user picked the chat from the chat history list. */
   | 'history_select'
+  /** The panel followed a workflow tab switch and opened that workflow's chat. */
+  | 'workflow_tab_follow'
   | 'history_delete'
 export interface AgentThreadStartedMetadata extends Record<string, unknown> {
   source: AgentThreadStartSource
