@@ -230,7 +230,7 @@ class LayoutStoreImpl {
   public isResizingVueNodes = ref(false)
 
   /**
-   * Number of tracked nodes, without materialising their layouts.
+   * Number of tracked nodes, without materializing their layouts.
    * Callers that only need a count or emptiness check should prefer this over
    * `getAllNodes()`, which rebuilds the full layout map on every access.
    */

@@ -231,7 +231,7 @@ function convertRerouteNode(graph: LGraph, node: LGraphNode): boolean {
   return true
 }
 
-/** Replaces each still-eligible Reroute node with a link reroute at its centre; returns how many were converted. */
+/** Replaces each still-eligible Reroute node with a link reroute at its center; returns how many were converted. */
 export function convertRerouteNodes(
   graph: LGraph,
   nodes: readonly LGraphNode[]

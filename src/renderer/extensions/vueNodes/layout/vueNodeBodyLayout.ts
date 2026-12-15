@@ -113,10 +113,10 @@ function isWidgetRow(item: BodyItem | undefined): item is WidgetRow {
 
 function overlap(
   item: BodyItem,
-  neighbour: BodyItem | undefined,
+  neighbor: BodyItem | undefined,
   tokens: ThemeTokens
 ) {
-  return item.kind === 'socket' && isWidgetRow(neighbour)
+  return item.kind === 'socket' && isWidgetRow(neighbor)
     ? themePx(tokens, 'node-socket-row-overlap')
     : 0
 }
@@ -139,13 +139,13 @@ function anchorsOf(
   const inputs: [number, Point2D][] = []
   const outputs: [number, Point2D][] = []
   if (item.kind === 'slots') {
-    const centre = (index: number) =>
+    const center = (index: number) =>
       row.y + (index + 0.5) * VUE_NODE_BODY.slotRowHeight
     item.inputs.forEach((slot, i) =>
-      inputs.push([slot, { x: slotInset, y: centre(i) }])
+      inputs.push([slot, { x: slotInset, y: center(i) }])
     )
     item.outputs.forEach((slot, i) =>
-      outputs.push([slot, { x: width - slotInset, y: centre(i) }])
+      outputs.push([slot, { x: width - slotInset, y: center(i) }])
     )
   } else if (item.kind !== 'media' && item.input !== undefined) {
     inputs.push([item.input, { x: slotInset, y: row.y + row.height / 2 }])

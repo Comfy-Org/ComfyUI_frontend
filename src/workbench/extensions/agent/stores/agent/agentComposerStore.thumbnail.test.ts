@@ -110,9 +110,9 @@ describe('composer shared video thumbnail lifetime', () => {
     }
     retainPendingVideo('cm-1', store)
     const gateId = store.startGateHold('cm-1', snapshot)
-    const cancelled = store.cancelGateHold()
+    const canceled = store.cancelGateHold()
     store.releaseGateHold(gateId)
-    store.restorePrompt(snapshot.prompt, cancelled?.snapshot.attachments ?? [])
+    store.restorePrompt(snapshot.prompt, canceled?.snapshot.attachments ?? [])
     store.releaseRetainedAssets('pending:cm-1')
     expect(
       vi.mocked(videoThumbnail.createVideoThumbnail).mock.calls[0][1].aborted

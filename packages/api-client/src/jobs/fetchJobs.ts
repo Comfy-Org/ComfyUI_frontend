@@ -170,7 +170,7 @@ function assignPriority(
 }
 
 /**
- * Fetches history (terminal state jobs: completed, failed, cancelled)
+ * Fetches history (terminal state jobs: completed, failed, canceled)
  * Assigns synthetic priority starting from total (lower than queue jobs).
  */
 export async function fetchHistory(

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 const FRONTEND_FLAGS = new Set(['--front-end-root', '--front-end-version'])
 
-/** Splits a Desktop `launchArgs` string, honouring double quotes. */
+/** Splits a Desktop `launchArgs` string, honoring double quotes. */
 export function splitLaunchArgs(args: string): string[] {
   return (args.match(/"[^"]*"|\S+/g) ?? []).map((token) =>
     token.replace(/^"(.*)"$/, '$1')

@@ -1,4 +1,5 @@
 import { preferArrayContaining } from './arrayContaining.ts'
+import { noBritishSpelling } from './britishSpelling.ts'
 import { noDuplicateIngestType } from './comfyIngestTypes.ts'
 import {
   noComfyPageSetupCall,
@@ -55,6 +56,7 @@ export default {
   meta: { name: 'comfy' },
   rules: {
     'no-app-singleton-import': noAppSingletonImport,
+    'no-british-spelling': noBritishSpelling,
     'no-comfy-page-setup-call': noComfyPageSetupCall,
     'no-deprecated-api-schema': noDeprecatedApiSchema,
     'no-direct-error-sink-call': noDirectErrorSinkCall,
