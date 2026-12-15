@@ -58,6 +58,22 @@ function updatedAmbiguousNames(
   return complete ? observed : new Set([...current, ...observed])
 }
 
+/**
+ * A partial walk cannot prove a name unique, so it only withdraws names the
+ * last complete walk confirmed: one it now lists under another id, or an id
+ * it now lists under another name.
+ */
+function retainedConfirmations(
+  confirmed: ReadonlyMap<string, string>,
+  observed: readonly WorkflowReferenceMetadata[]
+): ReadonlyMap<string, string> {
+  return new Map(
+    Array.from(confirmed).filter(([name, id]) =>
+      observed.every((entry) => (entry.name === name) === (entry.id === id))
+    )
+  )
+}
+
 export function useAgentWorkflowResolver({
   workflows,
   bindings,
@@ -71,6 +87,8 @@ export function useAgentWorkflowResolver({
   const listedCloudIds = ref<ReadonlySet<string>>(new Set())
   const ambiguousCloudNames = ref<ReadonlySet<string>>(new Set())
   const listingComplete = ref(false)
+  const listingPartial = ref(false)
+  const confirmedCloudIdsByName = ref<ReadonlyMap<string, string>>(new Map())
   let refreshGeneration = 0
   let refreshController: AbortController | null = null
   let latestRefreshPromise: Promise<CloudWorkflowRefreshOutcome> | null = null
@@ -83,18 +101,14 @@ export function useAgentWorkflowResolver({
   } | null = null
   let refusals = 0
   let disposed = false
-  const cloudIdsByName = computed(() => {
-    const counts = new Map<string, number>()
-    for (const { name } of cloudIndex.value)
-      counts.set(name, (counts.get(name) ?? 0) + 1)
-    return new Map(
-      cloudIndex.value.flatMap(({ id, name }) =>
-        counts.get(name) === 1 && !ambiguousCloudNames.value.has(name)
-          ? [[name, id] as const]
-          : []
+  const cloudIdsByName = computed(
+    () =>
+      new Map(
+        Array.from(confirmedCloudIdsByName.value).filter(
+          ([name]) => !ambiguousCloudNames.value.has(name)
+        )
       )
-    )
-  })
+  )
 
   /**
    * A run that lost to a newer refresh reports the newer run's outcome. Once
@@ -121,6 +135,7 @@ export function useAgentWorkflowResolver({
         if (generation !== refreshGeneration) return await supersededOutcome()
         listedCloudIds.value = new Set(entries.map(({ id }) => id))
         listingComplete.value = complete
+        listingPartial.value = !complete
         const nextIndex = entries.flatMap(({ id, name }) =>
           name === undefined ? [] : [{ id, name }]
         )
@@ -137,6 +152,13 @@ export function useAgentWorkflowResolver({
           nextAmbiguousNames,
           complete
         )
+        confirmedCloudIdsByName.value = complete
+          ? new Map(
+              nextIndex.flatMap(({ id, name }) =>
+                nameCounts.get(name) === 1 ? [[name, id] as const] : []
+              )
+            )
+          : retainedConfirmations(confirmedCloudIdsByName.value, nextIndex)
         cloudIndex.value = nextIndex
         return complete ? 'complete' : 'incomplete'
       } catch (error) {
@@ -224,6 +246,11 @@ export function useAgentWorkflowResolver({
     // A walk already running may still list the refused id.
     refusals++
     cloudIndex.value = cloudIndex.value.filter(({ id }) => id !== workflowId)
+    confirmedCloudIdsByName.value = new Map(
+      Array.from(confirmedCloudIdsByName.value).filter(
+        ([, id]) => id !== workflowId
+      )
+    )
   }
 
   function cloudWorkflowName(workflow: ComfyWorkflow): string {
@@ -287,8 +314,32 @@ export function useAgentWorkflowResolver({
     return boundCloudIdFor(workflow)
   }
 
+  /**
+   * When the full listing stops short, asks Cloud for the workflows sharing
+   * this tab's name; a single exact match is the tab's id.
+   */
+  async function lookUpSavedCloudId(
+    workflow: ComfyWorkflow
+  ): Promise<string | undefined> {
+    if (workflow.isTemporary || !listingPartial.value) return undefined
+    const name = cloudWorkflowName(workflow)
+    if (savedMatches(name, workflows.workflows).length !== 1) return undefined
+    try {
+      const { entries, complete } = await listCloudWorkflows({ name })
+      const matches = entries.filter((entry) => entry.name === name)
+      return complete && matches.length === 1 ? matches[0].id : undefined
+    } catch (error) {
+      reportError(error, {
+        surface: 'agent',
+        errorType: 'agent_cloud_workflow_name_lookup_failed'
+      })
+      return undefined
+    }
+  }
+
   function cloudIdAmbiguous(workflow: ComfyWorkflow): boolean {
     if (workflow.isTemporary || cloudIdFor(workflow) !== undefined) return false
+    if (listingPartial.value) return true
     const name = cloudWorkflowName(workflow)
     const cloudMatches = cloudIndex.value.filter(
       (entry) => entry.name === name
@@ -531,6 +582,7 @@ export function useAgentWorkflowResolver({
     authoritativeCloudIdFor,
     nonStaleBoundCloudIdFor,
     cloudIdAmbiguous,
+    lookUpSavedCloudId,
     persistedCloudIdFor,
     cloudWorkflowName,
     boundOrOpenWorkflowFor,
