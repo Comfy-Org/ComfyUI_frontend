@@ -17,7 +17,7 @@ import { SlotIndexError } from '@/lib/litegraph/src/infrastructure/SlotIndexErro
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
+import { bypassInputIndex } from '@/lib/litegraph/src/node/bypassInputIndex'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 export type ExecutionId = string
@@ -318,15 +318,17 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     }
     visited.add(uniqueId)
 
-    // Muted nodes produce no output
     if (this.mode === LGraphEventMode.NEVER) return
 
-    // Upstreamed: Bypass nodes are bypassed using the first input with matching type
     if (this.mode === LGraphEventMode.BYPASS) {
-      // Bypass nodes by finding first input with matching type
-      const matchingIndex = this._getBypassSlotIndex(slot, type)
+      const matchingIndex = bypassInputIndex(
+        this.inputs,
+        this.node.outputs[slot].type,
+        slot,
+        type,
+        this.node.comfyDynamic?.autogrow
+      )
 
-      // No input types match - bypass not possible
       if (matchingIndex === -1) {
         console.warn(
           `[ExecutableNodeDTO.resolveOutput] No input types match type [${type}] for id [${this.id}] slot [${slot}]`,
@@ -343,7 +345,6 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
       return this._resolveSubgraphOutput(slot, type, visited)
 
     if (node.isVirtualNode) {
-      // Cross-graph virtual nodes (e.g. Set/Get) resolve their source directly.
       const virtualSource = this.node.resolveVirtualOutput?.(slot)
       if (virtualSource) {
         const inputNodeDto = [...this.nodesByExecutionId.values()].find(
@@ -376,7 +377,6 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
         return inputNodeDto.resolveInput(virtualLink.target_slot, visited, type)
       }
 
-      // Virtual nodes without a matching input should be discarded.
       return
     }
 
@@ -385,51 +385,6 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
       origin_id: this.id,
       origin_slot: slot
     }
-  }
-
-  /**
-   * Finds the index of the input slot on this node that matches the given output {@link slot} index.
-   * Used when bypassing nodes.
-   * @param slot The output slot index on this node
-   * @param type The type of the final target input (so type list matches are accurate)
-   * @returns The index of the input slot on this node, otherwise `-1`.
-   */
-  private _getBypassSlotIndex(slot: number, type: ISlotType) {
-    const autogrowGroups = this.node.comfyDynamic?.autogrow
-    const candidates = this.inputs
-      .map((input, index) => ({ input, index }))
-      .filter(
-        ({ input }) =>
-          input.type !== 'COMFY_AUTOGROW_V3' &&
-          (!autogrowGroups || !Object.hasOwn(autogrowGroups, input.name))
-      )
-    if (candidates.length === 0) return -1
-
-    const opposite = candidates.at(slot)
-    const outputType = this.node.outputs[slot].type
-
-    if (type === '*' || type === '') {
-      return (opposite ?? candidates[0]).index
-    }
-
-    if (
-      opposite &&
-      litegraph().isValidConnection(opposite.input.type, outputType) &&
-      litegraph().isValidConnection(opposite.input.type, type)
-    ) {
-      return opposite.index
-    }
-
-    const exactMatch = candidates.find(({ input }) => input.type === type)
-    if (exactMatch) return exactMatch.index
-
-    return (
-      candidates.find(
-        ({ input }) =>
-          litegraph().isValidConnection(input.type, outputType) &&
-          litegraph().isValidConnection(input.type, type)
-      )?.index ?? -1
-    )
   }
 
   /**

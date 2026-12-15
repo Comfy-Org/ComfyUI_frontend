@@ -725,7 +725,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
   })
 
   watch(selectedAnimation, (newValue) => {
-    if (load3d) {
+    if (load3d && load3d.animationManager.selectedAnimationIndex !== newValue) {
       load3d.updateSelectedAnimation(newValue)
     }
     markDirty()
@@ -1110,6 +1110,9 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
     },
     animationListChange: (newValue: AnimationItem[]) => {
       animations.value = newValue
+    },
+    animationSelectionChange: (index: number) => {
+      selectedAnimation.value = index
     },
     animationProgressChange: (data: {
       progress: number

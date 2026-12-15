@@ -16,6 +16,7 @@
     "src/core/graph/clipboard/clipboardStorage.ts",
     "src/core/graph/clipboard/vintageClipboard.ts",
     "src/core/graph/clipboard/workflowToClipboardItems.ts",
+    "src/core/graph/clipboard/subgraphDefinitionCopy.ts",
     "src/renderer/core/clipboard/useGraphClipboard.ts",
     "src/renderer/core/clipboard/clipboardTarget.ts",
     "src/renderer/core/clipboard/mediaClipboard.ts"
