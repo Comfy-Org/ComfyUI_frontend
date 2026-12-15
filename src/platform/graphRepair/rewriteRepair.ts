@@ -3,7 +3,10 @@ import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { planExpressionFold } from '@/platform/graphRepair/expressionFold'
 import { applyGraphRewrite } from '@/platform/graphRepair/graphRewrite'
 import type { GraphRewrite } from '@/platform/graphRepair/graphRewrite'
-import { load3dSplit } from '@/platform/graphRepair/load3dSplit'
+import {
+  load3dMeshSplit,
+  load3dSplit,
+} from '@/platform/graphRepair/load3dSplit'
 import { mathExpressionFold } from '@/platform/graphRepair/mathExpressionFold'
 import { planNodeSplit } from '@/platform/graphRepair/nodeSplit'
 import { reportRepair } from '@/platform/graphRepair/repairReport'
@@ -17,7 +20,11 @@ interface RewritePlan {
 
 interface RewriteRepair {
   plan: (graph: LGraph, nodes: readonly LGraphNode[]) => RewritePlan
-  namespace: 'textFormatFold' | 'mathExpressionFold' | 'load3dSplit'
+  namespace:
+    | 'textFormatFold'
+    | 'mathExpressionFold'
+    | 'load3dSplit'
+    | 'load3dMeshSplit'
   id: string
 }
 
@@ -37,6 +44,11 @@ const repairs: readonly RewriteRepair[] = [
     plan: (graph, nodes) => planNodeSplit(graph, nodes, load3dSplit),
     namespace: 'load3dSplit',
     id: 'Load3D',
+  },
+  {
+    plan: (graph, nodes) => planNodeSplit(graph, nodes, load3dMeshSplit),
+    namespace: 'load3dMeshSplit',
+    id: 'Load3DRenderMesh',
   },
 ]
 

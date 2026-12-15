@@ -8,6 +8,7 @@ const reportToasts = {
   textFormatFold: createToastId(),
   mathExpressionFold: createToastId(),
   load3dSplit: createToastId(),
+  load3dMeshSplit: createToastId(),
 }
 
 interface RepairReport {
