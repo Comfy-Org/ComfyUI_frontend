@@ -2,6 +2,7 @@ import { useEventListener } from '@vueuse/core'
 
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { isRendered } from '@/utils/modalUtil'
 
 const OVERLAY_SELECTOR = [
   '[role="dialog"]',
@@ -15,7 +16,7 @@ const OVERLAY_SELECTOR = [
 
 const isInsideOverlay = (target: EventTarget | null) =>
   (target instanceof Element && !!target.closest(OVERLAY_SELECTOR)) ||
-  !!document.querySelector('[aria-modal="true"]')
+  Array.from(document.querySelectorAll('[aria-modal="true"]')).some(isRendered)
 
 /**
  * Forwards ctrl-wheel (trackpad pinch) made over the editor chrome to the

@@ -25,7 +25,8 @@ function closedDetailsHidesElement(
   return summary?.contains(element) !== true
 }
 
-function isRendered(element: Element): boolean {
+/** Whether an element is shown, accounting for hidden ancestors. */
+export function isRendered(element: Element): boolean {
   if (element.closest('[hidden], [aria-hidden="true"]') !== null) return false
 
   if (typeof element.checkVisibility !== 'function') {

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope } from 'vue'
-import type { EffectScope, Ref } from 'vue'
+import { computed, effectScope } from 'vue'
+import type { EffectScope } from 'vue'
 
-import type { useAppMode } from '@/composables/useAppMode'
+import { useAppMode } from '@/composables/useAppMode'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useChromeZoomForwarding } from '@/renderer/core/canvas/useChromeZoomForwarding'
@@ -21,23 +21,30 @@ function wheelOn(
   return event
 }
 
-const mocks = vi.hoisted(() => ({
-  isAppMode: null as unknown as Ref<boolean>
-}))
-vi.mock(import('@/composables/useAppMode'), async () => {
-  const { computed, ref } = await import('vue')
-  mocks.isAppMode = ref(false)
+vi.mock(import('@/composables/useAppMode'))
+
+function mockAppMode(isAppMode: boolean) {
   const appMode: Partial<ReturnType<typeof useAppMode>> = {
-    isAppMode: computed(() => mocks.isAppMode.value),
+    isAppMode: computed(() => isAppMode),
     setMode: vi.fn()
   }
-  return { useAppMode: () => appMode as ReturnType<typeof useAppMode> }
-})
+  vi.mocked(useAppMode).mockReturnValue(
+    appMode as ReturnType<typeof useAppMode>
+  )
+}
 
 describe('useChromeZoomForwarding', () => {
-  let scope: EffectScope
+  let scope: EffectScope | undefined
   let canvasEl: HTMLCanvasElement
   let forwarded: WheelEvent[]
+
+  function mountForwarding({ appMode = false } = {}) {
+    mockAppMode(appMode)
+    const canvas: Partial<LGraphCanvas> = { canvas: canvasEl }
+    useCanvasStore().canvas = canvas as LGraphCanvas
+    scope = effectScope()
+    scope.run(() => useChromeZoomForwarding())
+  }
 
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -45,14 +52,12 @@ describe('useChromeZoomForwarding', () => {
     document.body.append(canvasEl)
     forwarded = []
     canvasEl.addEventListener('wheel', (e) => forwarded.push(e))
-    const canvas: Partial<LGraphCanvas> = { canvas: canvasEl }
-    useCanvasStore().canvas = canvas as LGraphCanvas
-    mocks.isAppMode.value = false
-    scope = effectScope()
-    scope.run(() => useChromeZoomForwarding())
   })
 
-  afterEach(() => scope.stop())
+  afterEach(() => {
+    scope?.stop()
+    scope = undefined
+  })
 
   function chrome(html = '<aside><input /></aside>'): HTMLElement {
     const host = document.createElement('div')
@@ -62,6 +67,7 @@ describe('useChromeZoomForwarding', () => {
   }
 
   it('zooms the graph instead of the page for a pinch over a sidebar', () => {
+    mountForwarding()
     const event = wheelOn(chrome())
 
     expect(event.defaultPrevented).toBe(true)
@@ -70,6 +76,7 @@ describe('useChromeZoomForwarding', () => {
   })
 
   it('leaves plain scrolling over the chrome to the browser', () => {
+    mountForwarding()
     const event = wheelOn(chrome(), { deltaY: 40 })
 
     expect(event.defaultPrevented).toBe(false)
@@ -77,6 +84,7 @@ describe('useChromeZoomForwarding', () => {
   })
 
   it('does not re-forward a gesture made on the canvas itself', () => {
+    mountForwarding()
     wheelOn(canvasEl)
 
     expect(forwarded).toHaveLength(1)
@@ -87,6 +95,7 @@ describe('useChromeZoomForwarding', () => {
     '<div role="menu"><input /></div>',
     '<div class="p-popover"><input /></div>'
   ])('keeps browser handling inside an open overlay: %s', (html) => {
+    mountForwarding()
     const event = wheelOn(chrome(html))
 
     expect(event.defaultPrevented).toBe(false)
@@ -94,6 +103,7 @@ describe('useChromeZoomForwarding', () => {
   })
 
   it('keeps browser handling on a modal backdrop outside the dialog card', () => {
+    mountForwarding()
     const modal = document.createElement('div')
     modal.setAttribute('aria-modal', 'true')
     document.body.append(modal)
@@ -103,7 +113,23 @@ describe('useChromeZoomForwarding', () => {
     expect(forwarded).toHaveLength(0)
   })
 
+  it.for([
+    '<div hidden><div aria-modal="true"></div></div>',
+    '<div style="display: none"><div aria-modal="true"></div></div>',
+    '<div aria-modal="true" style="display: none"></div>'
+  ])('still zooms the graph when a modal is mounted but hidden: %s', (html) => {
+    mountForwarding()
+    const host = document.createElement('div')
+    host.innerHTML = html
+    document.body.append(host)
+    const event = wheelOn(chrome())
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(forwarded).toHaveLength(1)
+  })
+
   it('skips gestures a component already handled', () => {
+    mountForwarding()
     const host = chrome()
     host.addEventListener('wheel', (e) => e.preventDefault())
     wheelOn(host)
@@ -112,7 +138,7 @@ describe('useChromeZoomForwarding', () => {
   })
 
   it('does nothing in app mode, where the graph is hidden', () => {
-    mocks.isAppMode.value = true
+    mountForwarding({ appMode: true })
     const event = wheelOn(chrome())
 
     expect(event.defaultPrevented).toBe(false)
