@@ -85,7 +85,8 @@ describe('prompt composition saved library', () => {
       })
     )
     const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: 'Save to library' }))
+    await user.click(screen.getByRole('button', { name: 'red hat actions' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Save to library' }))
     await waitFor(() =>
       expect(api.storeUserData).toHaveBeenCalledWith(
         'prompt-composition/library.json',
@@ -94,7 +95,10 @@ describe('prompt composition saved library', () => {
       )
     )
     expect(JSON.parse(value.value).variables[0].library).toBe('red_hat')
-    expect(screen.queryByRole('button', { name: 'Use saved value' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'red hat actions' }))
+    expect(
+      screen.queryByRole('menuitem', { name: 'Use saved value' })
+    ).toBeNull()
   })
 
   it('adopts a newer saved value only when asked', async () => {
@@ -107,11 +111,13 @@ describe('prompt composition saved library', () => {
         variables: [{ id: 'hat', label: 'hat', value: 'cap', library: 'hat' }]
       })
     )
-    const button = await screen.findByRole('button', {
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'hat actions' }))
+    const item = await screen.findByRole('menuitem', {
       name: 'Use saved value'
     })
     expect(JSON.parse(value.value).variables[0].value).toBe('cap')
-    await userEvent.setup().click(button)
+    await user.click(item)
     expect(JSON.parse(value.value).variables[0].value).toBe('beret')
   })
 })

@@ -6,12 +6,14 @@ import { maxBatchPrompts } from './promptComposition'
 
 defineProps<{ preview: ReturnType<typeof previewPromptSamples> }>()
 const { t } = useI18n()
-const sampleClass =
-  'rounded-lg border border-border bg-secondary p-4 leading-7 wrap-break-word whitespace-pre-wrap'
+const sampleClass = 'wrap-break-word whitespace-pre-wrap'
 </script>
 
 <template>
-  <section :aria-label="t('promptComposition.preview')" class="space-y-3">
+  <section
+    :aria-label="t('promptComposition.preview')"
+    class="rounded-lg bg-secondary p-3 text-sm"
+  >
     <p
       v-if="preview.status === 'unresolved'"
       role="alert"
@@ -43,7 +45,7 @@ const sampleClass =
     <ol
       v-else
       :aria-label="t('promptComposition.batchCount', preview.texts.length)"
-      class="list-inside list-decimal space-y-2"
+      class="list-inside list-decimal space-y-1"
     >
       <li
         v-for="(text, index) in preview.texts"

@@ -35,12 +35,11 @@ describe('progressive prompt editor', () => {
     await user.click(editor)
     await user.keyboard('{Control>}a{/Control}')
     await user.click(dialog.getByRole('button', { name: 'Add variable' }))
-    expect(
-      dialog.getByText('[[variable_1]]', { selector: 'code' })
-    ).toBeVisible()
+    expect(editor).toHaveValue('[[variable_1]]')
     await user.clear(editor)
     await user.type(editor, 'vase')
-    await user.click(dialog.getByRole('button', { name: 'Remove variable' }))
+    await user.click(dialog.getByRole('button', { name: 'Variable 1 actions' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Remove variable' }))
     expect(editor).toHaveValue('vase')
     expect(dialog.queryByRole('region', { name: 'Local variables' })).toBeNull()
     await user.click(editor)
@@ -65,9 +64,11 @@ describe('progressive prompt editor', () => {
     const value = dialog.getByRole('textbox', { name: 'Brand value' })
     expect(value).toHaveFocus()
     await user.type(value, 'blue $&')
+    await user.click(dialog.getByRole('button', { name: 'Brand actions' }))
     expect(
-      dialog.getByRole('button', { name: 'Remove variable' })
-    ).toBeDisabled()
+      screen.getByRole('menuitem', { name: 'Remove variable' })
+    ).toHaveAttribute('aria-disabled', 'true')
+    await user.keyboard('{Escape}')
     await user.click(dialog.getByRole('button', { name: 'Resolved text' }))
     expect(
       dialog.getByRole('region', { name: 'Resolved text' })
@@ -96,7 +97,8 @@ describe('progressive prompt editor', () => {
       dialog.getByRole('button', { name: 'Create variable variable_1' })
     ).toBeEnabled()
     expect(dialog.getByText('Missing local variable')).toBeVisible()
-    await user.click(dialog.getByRole('button', { name: 'Insert again' }))
+    await user.click(dialog.getByRole('button', { name: 'Variable 2 actions' }))
+    await user.click(screen.getByRole('menuitem', { name: /^Insert again/ }))
     expect(editor).toHaveValue('[[variable_2]][[variable_2]] [[variable_1]]')
   })
 
@@ -143,17 +145,12 @@ describe('progressive prompt editor', () => {
     await user.click(screen.getByRole('button', { name: 'Expand' }))
     const dialog = within(screen.getByRole('dialog'))
     await user.click(
-      dialog.getByRole('button', { name: 'Model reference format' })
-    )
-    await user.click(
       dialog.getByRole('combobox', { name: 'Model reference format' })
     )
     await user.click(screen.getByRole('option', { name: 'MiniMax H3' }))
     expect(
-      dialog.getByRole('button', {
-        name: 'Model reference format: MiniMax H3'
-      })
-    ).toBeVisible()
+      dialog.getByRole('combobox', { name: 'Model reference format' })
+    ).toHaveTextContent('MiniMax H3')
     const editor = dialog.getByRole('textbox', { name: 'Prompt' })
     await user.click(editor)
     await user.keyboard('{End}<vid2')

@@ -80,7 +80,7 @@ function onRecoveryHistoryKey(event: KeyboardEvent) {
 
 <template>
   <div
-    class="flex min-h-0 flex-col gap-3 overflow-auto p-2"
+    class="flex min-h-0 flex-col overflow-auto p-2"
     data-capture-wheel="true"
     @pointerdown.stop
     @pointermove.stop
@@ -117,13 +117,6 @@ function onRecoveryHistoryKey(event: KeyboardEvent) {
         </div>
       </div>
     </DefineRecovery>
-    <Button
-      v-if="draft"
-      variant="secondary"
-      class="shrink-0 self-end"
-      @click="open = true"
-      >{{ $t('promptComposition.expand') }}</Button
-    >
     <PromptCompositionEditor
       v-if="draft"
       class="shrink-0"
@@ -134,7 +127,14 @@ function onRecoveryHistoryKey(event: KeyboardEvent) {
       @update:model-value="updateDocument"
       @undo="undo"
       @redo="redo"
-    />
+    >
+      <template #actions>
+        <Button variant="secondary" size="md" @click="open = true">
+          <i class="icon-[lucide--maximize-2] size-3.5" aria-hidden="true" />
+          {{ $t('promptComposition.expand') }}
+        </Button>
+      </template>
+    </PromptCompositionEditor>
     <ReuseRecovery v-else />
     <PromptCompositionDialog v-model:open="open">
       <PromptCompositionEditor

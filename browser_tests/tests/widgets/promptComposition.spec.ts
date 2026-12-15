@@ -97,22 +97,21 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
         dialog.getByRole('textbox', { name: 'Brand value' })
       ).toBeFocused()
       await dialog.getByRole('textbox', { name: 'Brand value' }).fill('cobalt')
+      await dialog.getByRole('button', { name: 'Brand actions' }).click()
       await expect(
-        dialog
-          .getByRole('region', { name: 'Local variables' })
-          .getByText('[[Brand]]', { exact: true })
-      ).toBeVisible()
-      await expect(
-        dialog.getByRole('button', { name: 'Remove variable' })
-      ).toBeDisabled()
+        comfyPage.page.getByRole('menuitem', { name: 'Remove variable' })
+      ).toHaveAttribute('aria-disabled', 'true')
+      await comfyPage.page.keyboard.press('Escape')
     })
 
     await test.step('Remove an unused variable while keeping the new prompt', async () => {
       await dialog
         .getByRole('textbox', { name: 'Prompt', exact: true })
         .fill('A plain vase')
-      await dialog.getByRole('button', { name: 'Insert again' }).hover()
-      await dialog.getByRole('button', { name: 'Remove variable' }).click()
+      await dialog.getByRole('button', { name: 'Brand actions' }).click()
+      await comfyPage.page
+        .getByRole('menuitem', { name: 'Remove variable' })
+        .click()
       await expect(
         dialog.getByRole('region', { name: 'Local variables' })
       ).toHaveCount(0)
@@ -387,7 +386,10 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
     const prompt = node.getByRole('textbox', { name: 'Prompt', exact: true })
 
     await test.step('Save the variable under its label', async () => {
-      await node.getByRole('button', { name: 'Save to library' }).click()
+      await node.getByRole('button', { name: 'Hero actions' }).click()
+      await comfyPage.page
+        .getByRole('menuitem', { name: 'Save to library' })
+        .click()
       await expect
         .poll(() =>
           comfyPage.page.evaluate(async (path) => {
@@ -550,10 +552,8 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await comfyPage.workflow.loadGraphData(zComfyWorkflow.parse(workflow))
       await expect(prompt).toHaveValue('Restyle <Picture 2> like <Video 4>')
       await expect(
-        node.getByRole('button', {
-          name: 'Model reference format: MiniMax H3'
-        })
-      ).toBeVisible()
+        node.getByRole('combobox', { name: 'Model reference format' })
+      ).toHaveText('MiniMax H3')
     })
 
     await test.step('Complete a paired dialogue tag inside a dialogue', async () => {

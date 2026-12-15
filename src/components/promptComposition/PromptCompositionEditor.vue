@@ -11,7 +11,7 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
+import Button from '@comfyorg/design-system/button/Button'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
@@ -81,8 +81,7 @@ const hoveredToken = ref<{
   box: { left: string; top: string; width: string; height: string }
 }>()
 const scrollTop = ref(0)
-const syntaxCollapsed = ref(true)
-const previewCollapsed = ref(true)
+const previewOpen = ref(false)
 const selection = ref({ start: 0, end: 0 })
 const preview = computed(() =>
   previewPromptSamples(draft.value.text, draft.value.variables, wiredInputs)
@@ -408,7 +407,7 @@ function onHistoryKey(event: KeyboardEvent) {
 
 <template>
   <div
-    class="@container min-w-0 space-y-4 text-foreground"
+    class="@container min-w-0 space-y-3 text-foreground"
     @keydown="onHistoryKey"
   >
     <p :id="`${id}-help`" class="sr-only">
@@ -439,7 +438,7 @@ function onHistoryKey(event: KeyboardEvent) {
         :class="
           cn(
             promptTextareaClass,
-            'relative min-h-40 bg-transparent',
+            'relative min-h-24 bg-transparent',
             !isComposing && 'text-transparent caret-foreground'
           )
         "
@@ -495,32 +494,42 @@ function onHistoryKey(event: KeyboardEvent) {
       @remove="removeVariable"
       @save="saveToLibrary"
     />
-    <PropertiesAccordionItem
-      v-model:collapse="syntaxCollapsed"
-      :label="
-        format
-          ? t('promptComposition.syntaxSelected', { format: format.label })
-          : t('promptComposition.syntax')
-      "
-      class="border-t border-border"
-    >
-      <div class="space-y-3 px-4">
-        <AppSingleSelect
-          :model-value="format?.id ?? 'none'"
-          :options="formatOptions"
-          :disabled="readOnly"
-          :accessible-label="t('promptComposition.referenceFormat')"
-          class="w-full max-w-72"
-          @update:model-value="setReferenceFormat"
-        />
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <AppSingleSelect
+        :model-value="format?.id ?? 'none'"
+        :options="formatOptions"
+        :disabled="readOnly"
+        size="md"
+        :accessible-label="t('promptComposition.referenceFormat')"
+        class="w-48"
+        @update:model-value="setReferenceFormat"
+      >
+        <template #icon>
+          <i class="icon-[lucide--at-sign] size-3.5" aria-hidden="true" />
+        </template>
+      </AppSingleSelect>
+      <div class="flex items-center gap-1">
+        <Button
+          variant="textonly"
+          size="md"
+          :aria-expanded="previewOpen"
+          :aria-controls="`${id}-preview`"
+          @click="previewOpen = !previewOpen"
+        >
+          {{ t('promptComposition.preview') }}
+          <i
+            :class="
+              cn(
+                'icon-[lucide--chevron-down] transition-transform',
+                previewOpen && 'rotate-180'
+              )
+            "
+            aria-hidden="true"
+          />
+        </Button>
+        <slot name="actions" />
       </div>
-    </PropertiesAccordionItem>
-    <PropertiesAccordionItem
-      v-model:collapse="previewCollapsed"
-      :label="t('promptComposition.preview')"
-      class="border-t border-border"
-    >
-      <PromptSampleOutput :preview class="px-4" />
-    </PropertiesAccordionItem>
+    </div>
+    <PromptSampleOutput v-if="previewOpen" :id="`${id}-preview`" :preview />
   </div>
 </template>

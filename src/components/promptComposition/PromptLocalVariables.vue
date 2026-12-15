@@ -6,6 +6,8 @@ import { useI18n } from 'vue-i18n'
 import Button from '@comfyorg/design-system/button/Button'
 import Card from '@comfyorg/design-system/card/Card'
 import Input from '@comfyorg/design-system/input/Input'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -74,6 +76,39 @@ function updateVariable(
   )
 }
 
+function variableActions(variable: PromptVariableSample): MenuItem[] {
+  const saved = savedValue(variable)
+  return [
+    {
+      label: t('promptComposition.insertAgain'),
+      description: `[[${variable.id}]]`,
+      icon: 'icon-[lucide--text-cursor-input]',
+      command: () => emit('insert', variable.id)
+    },
+    {
+      label: t('promptComposition.library.save'),
+      icon: 'icon-[lucide--bookmark-plus]',
+      command: () => emit('save', variable.id)
+    },
+    ...(saved === undefined
+      ? []
+      : [
+          {
+            label: t('promptComposition.library.useSaved'),
+            icon: 'icon-[lucide--history]',
+            command: () => updateVariable(variable.id, 'value', saved)
+          }
+        ]),
+    {
+      label: t('promptComposition.removeVariable'),
+      icon: 'icon-[lucide--trash-2]',
+      variant: 'destructive' as const,
+      disabled: referencedIds.includes(variable.id),
+      command: () => emit('remove', variable.id)
+    }
+  ]
+}
+
 function focusVariable(variableId: string) {
   document.getElementById(`${id}-${variableId}-value`)?.focus()
 }
@@ -85,89 +120,82 @@ defineExpose({ focusVariable })
   <section
     v-if="variables.length"
     :aria-label="t('promptComposition.variables')"
-    class="space-y-4 border-t border-border pt-4"
+    class="space-y-2"
   >
-    <h2 class="font-medium">{{ t('promptComposition.variables') }}</h2>
     <Card
       v-for="variable in variables"
       :key="variable.id"
       surface="secondary"
-      class="grid min-w-0 gap-3 p-3 @md:grid-cols-3"
+      class="min-w-0 space-y-2 p-2"
     >
-      <div class="min-w-0 space-y-2">
-        <label :for="`${id}-${variable.id}-label`" class="text-sm">{{
-          t('promptComposition.variableLabel')
-        }}</label>
+      <div class="flex min-w-0 items-center gap-2">
         <Input
-          :id="`${id}-${variable.id}-label`"
           :model-value="variable.label"
           :readonly="readOnly"
-          class="rounded-md border-(length:--node-widget-border-width) border-solid border-node-border bg-input focus-visible:ring"
+          :aria-label="t('promptComposition.variableLabel')"
+          class="h-8 flex-1 rounded-md border-(length:--node-widget-border-width) border-solid border-node-border bg-input px-3 focus-visible:ring"
           @update:model-value="updateVariable(variable.id, 'label', $event)"
         />
-        <code class="block text-xs break-all text-muted-foreground">{{
-          `[[${variable.id}]]`
-        }}</code>
-        <Button
-          variant="textonly"
+        <AppSingleSelect
+          :model-value="variable.batch ?? 'single'"
+          :options="batchOptions"
           :disabled="readOnly"
-          @click="emit('insert', variable.id)"
-          >{{ t('promptComposition.insertAgain') }}</Button
-        >
-        <Button
-          variant="textonly"
-          :disabled="readOnly || referencedIds.includes(variable.id)"
-          @click="emit('remove', variable.id)"
-          >{{ t('promptComposition.removeVariable') }}</Button
-        >
-        <Button
-          variant="textonly"
-          :disabled="readOnly"
-          @click="emit('save', variable.id)"
-          >{{ t('promptComposition.library.save') }}</Button
-        >
-        <Button
-          v-if="savedValue(variable) !== undefined"
-          variant="textonly"
-          :disabled="readOnly"
-          @click="updateVariable(variable.id, 'value', savedValue(variable))"
-          >{{ t('promptComposition.library.useSaved') }}</Button
-        >
-      </div>
-      <div class="min-w-0 space-y-2 @md:col-span-2">
-        <div class="flex items-center justify-between gap-2">
-          <label :for="`${id}-${variable.id}-value`" class="text-sm">{{
+          size="md"
+          :accessible-label="
             t(
-              variable.batch
-                ? 'promptComposition.batchValues'
-                : 'promptComposition.values',
+              'promptComposition.batchFor',
               { name: variable.label },
               { escapeParameter: false }
             )
-          }}</label>
-          <AppSingleSelect
-            :model-value="variable.batch ?? 'single'"
-            :options="batchOptions"
-            :disabled="readOnly"
-            :accessible-label="
-              t(
-                'promptComposition.batchFor',
-                { name: variable.label },
-                { escapeParameter: false }
-              )
-            "
-            class="w-44"
-            @update:model-value="setBatch(variable.id, $event)"
-          />
-        </div>
-        <Textarea
-          :id="`${id}-${variable.id}-value`"
-          :model-value="variable.value"
-          :readonly="readOnly"
-          :class="cn(promptTextareaClass, 'min-h-24')"
-          @update:model-value="updateVariable(variable.id, 'value', $event)"
+          "
+          class="w-40 shrink-0"
+          @update:model-value="setBatch(variable.id, $event)"
         />
+        <Menu
+          v-if="!readOnly"
+          :items="variableActions(variable)"
+          :label="
+            t(
+              'promptComposition.variableActions',
+              { name: variable.label },
+              { escapeParameter: false }
+            )
+          "
+        >
+          <template #trigger>
+            <Button
+              variant="textonly"
+              size="icon"
+              class="shrink-0"
+              :aria-label="
+                t(
+                  'promptComposition.variableActions',
+                  { name: variable.label },
+                  { escapeParameter: false }
+                )
+              "
+            >
+              <i class="icon-[lucide--ellipsis]" aria-hidden="true" />
+            </Button>
+          </template>
+        </Menu>
       </div>
+      <Textarea
+        :id="`${id}-${variable.id}-value`"
+        :model-value="variable.value"
+        :readonly="readOnly"
+        :aria-label="
+          t(
+            variable.batch
+              ? 'promptComposition.batchValues'
+              : 'promptComposition.values',
+            { name: variable.label },
+            { escapeParameter: false }
+          )
+        "
+        :class="cn(promptTextareaClass, 'min-h-16')"
+        @update:model-value="updateVariable(variable.id, 'value', $event)"
+      />
     </Card>
   </section>
 </template>
