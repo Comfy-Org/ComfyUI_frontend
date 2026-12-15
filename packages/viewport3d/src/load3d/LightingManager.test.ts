@@ -97,6 +97,32 @@ describe('LightingManager', () => {
     })
   })
 
+  describe('getLightInfo', () => {
+    it('describes the rig as an ambient environment plus shadowless directionals at the current intensity', () => {
+      manager.init()
+      manager.setLightIntensity(2)
+
+      const info = manager.getLightInfo()
+
+      expect(info.environment).toEqual({ color: '#ffffff', intensity: 1 })
+      expect(info.lights[0]).toEqual({
+        type: 'directional',
+        color: '#ffffff',
+        intensity: 1.6,
+        position: { x: 0, y: 10, z: 10 },
+        target: { x: 0, y: 0, z: 0 },
+        castShadow: false
+      })
+      expect(info.lights).toHaveLength(5)
+    })
+
+    it('leaves out light types light_info cannot describe', () => {
+      manager.lights = [new THREE.PointLight(0xffffff, 1)]
+
+      expect(manager.getLightInfo()).toEqual({ lights: [] })
+    })
+  })
+
   describe('setHDRIMode', () => {
     it('hides every light when HDRI is active', () => {
       manager.init()
