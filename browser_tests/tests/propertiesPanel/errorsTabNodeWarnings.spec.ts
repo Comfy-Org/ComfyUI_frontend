@@ -4,9 +4,13 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import { openErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
-import { backendQueue } from '@e2e/fixtures/utils/backendQueue'
+import {
+  backendPromptStatus,
+  queueBackendPrompt,
+  releaseExecutionWarning
+} from '@e2e/fixtures/utils/backendPrompt'
 
-const BACKEND_RUN_TIMEOUT = 30_000
+const BACKEND_RUN_TIMEOUT = 20_000
 
 test.describe('Node warnings from a backend run', { tag: '@ui' }, () => {
   test.use({
@@ -17,21 +21,30 @@ test.describe('Node warnings from a backend run', { tag: '@ui' }, () => {
     'page reloaded while the run is in progress',
     { tag: '@vue-nodes' },
     () => {
+      test.describe.configure({ timeout: 60_000 })
+
       test('shows a warning the node sends after the reload', async ({
         comfyPage
       }) => {
         await comfyPage.workflow.loadWorkflow('nodes/execution_warning', {
-          nodes: { 1: { widgets_values: ['Sent after reload', 8, 1, false] } }
+          nodes: {
+            1: { widgets_values: ['Sent after reload', 1, false, true] }
+          }
         })
-        await comfyPage.command.executeCommand('Comfy.QueuePrompt')
+        const promptId = await queueBackendPrompt(comfyPage)
         await expect
-          .poll(() => backendQueue(comfyPage))
-          .toEqual({ running: 1, pending: 0 })
+          .poll(() => backendPromptStatus(comfyPage, promptId), {
+            timeout: BACKEND_RUN_TIMEOUT
+          })
+          .toBe('running')
 
         await comfyPage.workflow.reloadAndWaitForApp()
+        await releaseExecutionWarning(comfyPage, 'Sent after reload')
         await expect
-          .poll(() => backendQueue(comfyPage), { timeout: BACKEND_RUN_TIMEOUT })
-          .toEqual({ running: 0, pending: 0 })
+          .poll(() => backendPromptStatus(comfyPage, promptId), {
+            timeout: BACKEND_RUN_TIMEOUT
+          })
+          .toBe('finished')
 
         await expect(comfyPage.vueNodes.getNodeInnerWrapper('1')).toHaveClass(
           /ring-warning/
@@ -46,17 +59,24 @@ test.describe('Node warnings from a backend run', { tag: '@ui' }, () => {
         comfyPage
       }) => {
         await comfyPage.workflow.loadWorkflow('nodes/execution_warning', {
-          nodes: { 1: { widgets_values: ['Raised after reload', 8, 0, true] } }
+          nodes: {
+            1: { widgets_values: ['Raised after reload', 0, true, true] }
+          }
         })
-        await comfyPage.command.executeCommand('Comfy.QueuePrompt')
+        const promptId = await queueBackendPrompt(comfyPage)
         await expect
-          .poll(() => backendQueue(comfyPage))
-          .toEqual({ running: 1, pending: 0 })
+          .poll(() => backendPromptStatus(comfyPage, promptId), {
+            timeout: BACKEND_RUN_TIMEOUT
+          })
+          .toBe('running')
 
         await comfyPage.workflow.reloadAndWaitForApp()
+        await releaseExecutionWarning(comfyPage, 'Raised after reload')
         await expect
-          .poll(() => backendQueue(comfyPage), { timeout: BACKEND_RUN_TIMEOUT })
-          .toEqual({ running: 0, pending: 0 })
+          .poll(() => backendPromptStatus(comfyPage, promptId), {
+            timeout: BACKEND_RUN_TIMEOUT
+          })
+          .toBe('finished')
 
         await openErrorsTab(comfyPage)
         await expect(
@@ -99,13 +119,15 @@ test.describe('Node warnings from a backend run', { tag: '@ui' }, () => {
       await comfyPage.workflow.loadWorkflow(
         'subgraphs/shared-subgraph-instance-warning'
       )
-      await comfyPage.command.executeCommand('Comfy.QueuePrompt')
+      const promptId = await queueBackendPrompt(comfyPage)
+      await expect
+        .poll(() => backendPromptStatus(comfyPage, promptId), {
+          timeout: BACKEND_RUN_TIMEOUT
+        })
+        .toBe('finished')
       await expect(comfyPage.vueNodes.getNodeInnerWrapper('5')).toHaveClass(
         /ring-warning/
       )
-      await expect
-        .poll(() => backendQueue(comfyPage))
-        .toEqual({ running: 0, pending: 0 })
       await expect(
         comfyPage.vueNodes.getNodeInnerWrapper('6'),
         'the quiet host sent no warning'

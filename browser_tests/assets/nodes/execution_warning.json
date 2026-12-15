@@ -22,14 +22,6 @@
           "link": null
         },
         {
-          "name": "delay_seconds",
-          "type": "FLOAT",
-          "widget": {
-            "name": "delay_seconds"
-          },
-          "link": null
-        },
-        {
           "name": "count",
           "type": "INT",
           "widget": {
@@ -42,6 +34,14 @@
           "type": "BOOLEAN",
           "widget": {
             "name": "raise_error"
+          },
+          "link": null
+        },
+        {
+          "name": "wait_for_release",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "wait_for_release"
           },
           "link": null
         },
@@ -61,7 +61,7 @@
       "properties": {
         "Node name for S&R": "DevToolsEmitExecutionWarning"
       },
-      "widgets_values": ["Falling back to CPU", 0, 1, false]
+      "widgets_values": ["Falling back to CPU", 1, false, false]
     }
   ],
   "links": [],

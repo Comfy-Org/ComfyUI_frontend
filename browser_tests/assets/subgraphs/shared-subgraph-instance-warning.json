@@ -176,14 +176,6 @@
                 "link": null
               },
               {
-                "name": "delay_seconds",
-                "type": "FLOAT",
-                "widget": {
-                  "name": "delay_seconds"
-                },
-                "link": null
-              },
-              {
                 "name": "count",
                 "type": "INT",
                 "widget": {
@@ -196,6 +188,14 @@
                 "type": "BOOLEAN",
                 "widget": {
                   "name": "raise_error"
+                },
+                "link": null
+              },
+              {
+                "name": "wait_for_release",
+                "type": "BOOLEAN",
+                "widget": {
+                  "name": "wait_for_release"
                 },
                 "link": null
               },
@@ -215,7 +215,7 @@
             "properties": {
               "Node name for S&R": "DevToolsEmitExecutionWarning"
             },
-            "widgets_values": ["Interior warning", 0, 1, false]
+            "widgets_values": ["Interior warning", 1, false, false]
           }
         ],
         "links": [
@@ -224,7 +224,7 @@
             "origin_id": -10,
             "origin_slot": 0,
             "target_id": 3,
-            "target_slot": 2,
+            "target_slot": 1,
             "type": "INT"
           }
         ],

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import time
+import threading
 
 from server import PromptServer
 
@@ -69,15 +69,22 @@ class DeprecatedNode:
         print("Deprecated node was called!")
 
 
+_execution_warning_releases: dict[str, threading.Event] = {}
+
+
+def release_execution_warning(text: str) -> None:
+    _execution_warning_releases.setdefault(text, threading.Event()).set()
+
+
 class EmitExecutionWarning:
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
                 "text": ("STRING", {"default": "Falling back to CPU"}),
-                "delay_seconds": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 60.0, "step": 0.1}),
                 "count": ("INT", {"default": 1, "min": 0, "max": 10}),
                 "raise_error": ("BOOLEAN", {"default": False}),
+                "wait_for_release": ("BOOLEAN", {"default": False}),
             },
             "optional": {"value": ("*",)},
             "hidden": {"unique_id": "UNIQUE_ID"},
@@ -87,7 +94,7 @@ class EmitExecutionWarning:
     OUTPUT_NODE = True
     FUNCTION = "emit"
     CATEGORY = "DevTools"
-    DESCRIPTION = "Wait, then send count execution_warning events for this node, optionally failing afterwards"
+    DESCRIPTION = "Send count execution_warning events for this node, optionally after POST /devtools/release_execution_warning names its text, and optionally fail afterwards"
 
     @classmethod
     def IS_CHANGED(cls, **kwargs):
@@ -97,8 +104,12 @@ class EmitExecutionWarning:
     def VALIDATE_INPUTS(cls, input_types=None, **kwargs):
         return True
 
-    def emit(self, text, delay_seconds, count, raise_error, unique_id, value=None):
-        time.sleep(delay_seconds)
+    def emit(self, text, count, raise_error, wait_for_release, unique_id, value=None):
+        if wait_for_release:
+            release = _execution_warning_releases.setdefault(text, threading.Event())
+            if not release.wait(timeout=30.0):
+                raise TimeoutError(f"No release for execution warning {text!r} within 30 s")
+            release.clear()
         server = PromptServer.instance
         for _ in range(count):
             server.send_sync(
