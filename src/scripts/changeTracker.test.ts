@@ -684,6 +684,32 @@ describe('ChangeTracker', () => {
     })
   })
 
+  describe('unserializable state', () => {
+    function cyclicState() {
+      const state = createState(2)
+      const node = state.nodes[0] as unknown as Record<string, unknown>
+      node.mode = { 0: { graph: state } }
+      return state
+    }
+
+    it('skips an undo capture instead of throwing', () => {
+      const initial = createState(1)
+      const tracker = createTracker(initial)
+      mockCanvasState(cyclicState())
+
+      expect(() => tracker.captureCanvasState()).not.toThrow()
+      expect(tracker.activeState).toEqual(initial)
+      expect(tracker.undoQueue).toEqual([])
+    })
+
+    it('fails the save instead of saving the last captured state', () => {
+      const tracker = createTracker(createState(1))
+      mockCanvasState(cyclicState())
+
+      expect(() => tracker.prepareForSave()).toThrow(/circular/)
+    })
+  })
+
   describe('captureCanvasState', () => {
     describe('guards', () => {
       it('is a no-op when the workflow owns no graph', () => {

@@ -244,19 +244,20 @@ interface IMouseOverData {
 
 let invalidNodeModeReported = false
 
-/**
- * Node modes are small integers ({@link LGraphEventMode}). Anything else was
- * written by mistake (usually by an extension) and, when it is an object that
- * reaches back to the graph, makes every workflow save and undo capture throw.
- */
 function isNodeMode(value: unknown): value is LGraphEventMode {
   return typeof value === 'number' && Number.isInteger(value)
 }
 
 function constructorNameOf(value: unknown): string | undefined {
   if (value === null || typeof value !== 'object') return undefined
-  const ctor: unknown = Reflect.get(value, 'constructor')
-  return typeof ctor === 'function' ? ctor.name : undefined
+  try {
+    const ctor: unknown = Reflect.get(value, 'constructor')
+    if (typeof ctor !== 'function') return undefined
+    const name: unknown = Reflect.get(ctor, 'name')
+    return typeof name === 'string' ? name : undefined
+  } catch {
+    return undefined
+  }
 }
 
 function reportInvalidNodeMode(node: LGraphNode, value: unknown): void {

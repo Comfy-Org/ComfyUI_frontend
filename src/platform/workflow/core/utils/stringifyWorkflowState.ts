@@ -21,12 +21,12 @@ export function stringifyWorkflowState(
       reportedSites.add(site)
       reportError(error, {
         surface: 'graph',
-        errorType: 'workflow_state_serialization_failed',
+        errorType: 'failure_serializing_workflow_state',
         sentryMode: 'once_per_page',
         tags: { site, outcome: 'skipped' },
         context: {
           site,
-          message: error instanceof Error ? error.message : String(error)
+          message: error instanceof Error ? error.message : undefined
         }
       })
     }

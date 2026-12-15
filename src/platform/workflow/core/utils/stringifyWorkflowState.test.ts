@@ -12,7 +12,6 @@ vi.mock(import('@comfyorg/telemetry/reportError'), () => ({ reportError }))
 function cyclicWorkflow() {
   const node: Record<string, unknown> = { id: 1, type: 'KSampler' }
   const graph = { nodes: [node] }
-  // An object written into a node field that points back at the graph.
   node.mode = { 0: { graph } }
   return graph
 }
@@ -45,10 +44,19 @@ describe('stringifyWorkflowState', () => {
       expect.any(TypeError),
       expect.objectContaining({
         surface: 'graph',
-        errorType: 'workflow_state_serialization_failed',
+        errorType: 'failure_serializing_workflow_state',
         tags: { site: 'persist', outcome: 'skipped' }
       })
     )
+  })
+
+  it('returns undefined when a toJSON throws a non-Error value', () => {
+    const state = {
+      toJSON() {
+        throw Object.create(null)
+      }
+    }
+    expect(stringifyWorkflowState(state, 'odd')).toBeUndefined()
   })
 
   it('clones through JSON and returns undefined on a cycle', () => {

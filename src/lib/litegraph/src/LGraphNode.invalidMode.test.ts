@@ -18,10 +18,8 @@ describe('LGraphNode mode guard', () => {
     const { graph, node } = attachedNode()
     node.mode = LGraphEventMode.BYPASS
 
-    // An object that reaches back to the graph: serializing it as the node's
-    // mode made every workflow save and undo capture throw.
-    const cyclic = { 0: { graph } } as unknown as LGraphEventMode
-    node.mode = cyclic
+    const modeReferencingGraph = { 0: { graph } } as unknown as LGraphEventMode
+    node.mode = modeReferencingGraph
 
     expect(node.mode).toBe(LGraphEventMode.BYPASS)
     expect(() => JSON.stringify(graph.serialize())).not.toThrow()
@@ -39,6 +37,17 @@ describe('LGraphNode mode guard', () => {
     const { node } = attachedNode()
     const bare = Object.create(null) as LGraphEventMode
     expect(() => (node.mode = bare)).not.toThrow()
+    expect(node.mode).toBe(LGraphEventMode.ALWAYS)
+  })
+
+  it('ignores an object whose constructor getter throws', () => {
+    const { node } = attachedNode()
+    const hostile = Object.defineProperty({}, 'constructor', {
+      get() {
+        throw new Error('no')
+      }
+    }) as LGraphEventMode
+    expect(() => (node.mode = hostile)).not.toThrow()
     expect(node.mode).toBe(LGraphEventMode.ALWAYS)
   })
 
