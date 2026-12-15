@@ -43,28 +43,22 @@ function isTransientFailure(error: unknown): boolean {
   return status === undefined || TRANSIENT_STATUSES.has(status)
 }
 
-async function requestCustomNodesI18n() {
-  try {
-    return await api.getCustomNodesI18n()
-  } catch (error) {
-    if (!isTransientFailure(error) || isAbortedRequest(error)) throw error
-    await new Promise((resolve) => setTimeout(resolve, I18N_RETRY_DELAY_MS))
-    return await api.getCustomNodesI18n()
-  }
-}
-
 /**
  * Backends that vendor no custom-node locale files do not implement
  * `/api/i18n`, so a 404 means "no custom-node translations", not a failure.
  * An aborted request (page unload/redirect) is likewise treated as none.
  * Transient failures are retried once before they surface.
  */
-async function fetchCustomNodesI18n() {
+async function fetchCustomNodesI18n(retriesLeft = 1) {
   try {
-    return await requestCustomNodesI18n()
+    return await api.getCustomNodesI18n()
   } catch (error) {
     if (axios.isAxiosError(error) && error.response?.status === 404) return
     if (isAbortedRequest(error)) return
+    if (retriesLeft > 0 && isTransientFailure(error)) {
+      await new Promise((resolve) => setTimeout(resolve, I18N_RETRY_DELAY_MS))
+      return fetchCustomNodesI18n(retriesLeft - 1)
+    }
     throw error
   }
 }
