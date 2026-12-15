@@ -12,7 +12,11 @@ import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { curveDataToFloatLUT } from '@/components/curve/curveUtils'
 import type { GLSLRendererConfig } from '@/renderer/glsl/useGLSLRenderer'
 import { useGLSLRenderer } from '@/renderer/glsl/useGLSLRenderer'
-import { widgetInputPreview } from '@/composables/widgetInputSource'
+import {
+  isWidgetInputConnected,
+  widgetInputPreview
+} from '@/composables/widgetInputSource'
+import { appendNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { renderPreviewCanvas } from '@/core/graph/preview/previewImageUrls'
 import type { GLSLShaderView } from '@/renderer/glsl/useGLSLUniforms'
 import {
@@ -142,6 +146,11 @@ function createInnerPreview(
   const innerLocatorId = initialInnerGLSLNode
     ? nodeToNodeLocatorId(initialInnerGLSLNode)
     : null
+  const host = nodeRef.value
+  const innerExecutionId =
+    host && initialInnerGLSLNode
+      ? appendNodeExecutionId(String(host.id), initialInnerGLSLNode.id)
+      : null
 
   function getInnerGLSLNode(): LGraphNode | null {
     const inner = initialInnerGLSLNode
@@ -239,17 +248,29 @@ function createInnerPreview(
   const inputImageSlots = computed(() => {
     const view = shaderView.value
     if (!view) return []
-    return view.node.inputs
-      .filter((input) => input.name.startsWith('images.image'))
-      .map((input) => ({
-        linked: input.link != null,
-        preview: widgetInputPreview(view.node, input.name, view.renderedNodeId)
-      }))
+    return view.node.inputs.flatMap((input, slot) =>
+      input.name.startsWith('images.image')
+        ? [
+            {
+              linked: isWidgetInputConnected(
+                view.node,
+                slot,
+                view.renderedNodeId
+              ),
+              preview: widgetInputPreview(
+                view.node,
+                input.name,
+                view.renderedNodeId
+              )
+            }
+          ]
+        : []
+    )
   })
 
   async function resolveInputImages(): Promise<{
     images: (InputImage | null)[]
-    expected: number
+    missingConnectedImage: boolean
   }> {
     const slots = inputImageSlots.value
     const images = await Promise.all(
@@ -257,7 +278,10 @@ function createInnerPreview(
         async ({ preview }) => (await renderPreviewCanvas(preview)) ?? null
       )
     )
-    return { images, expected: slots.filter((slot) => slot.linked).length }
+    return {
+      images,
+      missingConnectedImage: slots.some((slot, i) => slot.linked && !images[i])
+    }
   }
 
   const customResolution = computed((): [number, number] | null => {
@@ -308,8 +332,8 @@ function createInnerPreview(
   let lastRendererConfig: GLSLRendererConfig | null = null
 
   function revokePreview(): void {
-    if (innerLocatorId) {
-      nodeOutputStore.revokePreviewsByLocatorId(innerLocatorId)
+    if (innerExecutionId) {
+      nodeOutputStore.setInstanceLivePreview(innerExecutionId)
       return
     }
     const node = nodeRef.value
@@ -349,11 +373,11 @@ function createInnerPreview(
     const source = shaderSource.value
     if (!source || !shouldRender.value) return
 
-    const { images, expected } = await resolveInputImages()
+    const { images, missingConnectedImage } = await resolveInputImages()
     if (requestId !== renderRequestId || disposed) return
 
     const resolved = images.filter((img): img is InputImage => img != null)
-    if (expected > 0 && resolved.length === 0) {
+    if (missingConnectedImage) {
       revokePreview()
       if (isGLSLNode.value) hideExecutedOutput.value = false
       return
@@ -408,11 +432,9 @@ function createInnerPreview(
       if (requestId !== renderRequestId || isDisposed()) return
       const blobUrl = createSharedObjectUrl(blob)
       try {
-        if (innerLocatorId) {
+        if (innerExecutionId) {
           if (getInnerGLSLNode())
-            nodeOutputStore.setNodePreviewsByLocatorId(innerLocatorId, [
-              blobUrl
-            ])
+            nodeOutputStore.setInstanceLivePreview(innerExecutionId, blobUrl)
         } else {
           const nId = nodeId.value
           if (nId != null) {
