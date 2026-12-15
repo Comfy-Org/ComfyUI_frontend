@@ -14,6 +14,11 @@ import type {
   WidgetBinding
 } from '@/platform/extApi/types'
 import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
+import {
+  completionQuery,
+  followBinding,
+  isJsonObject
+} from '@/platform/extApi/simulacra/simulacrumWidgets'
 
 interface TagEntry {
   readonly tag: string
@@ -115,12 +120,6 @@ const PRESETS_STORAGE = defineStorage(
   { default: DEFAULT_PRESETS }
 )
 
-function isJsonObject(
-  value: JsonValue | undefined
-): value is Readonly<Record<string, JsonValue>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 function readGridSize(ctx: ComfyExtensionContext): number {
   const value = ctx.settings.get(GRID_SIZE_TOKEN)
   return Math.max(5, Math.round(value))
@@ -140,13 +139,9 @@ function findTagCompletions(
   cursor: number,
   trigger: string
 ): readonly CompletionItem[] {
-  const before = text.slice(0, cursor)
-  const triggerIndex = before.lastIndexOf(trigger)
-  if (triggerIndex < 0) return []
-  const needle = before
-    .slice(triggerIndex + trigger.length)
-    .trim()
-    .toLowerCase()
+  const query = completionQuery(text, cursor, trigger)
+  if (!query) return []
+  const { triggerIndex, needle } = query
   const isEmbedding = trigger === 'embedding:'
 
   return TAG_CATALOG.filter((entry) => {
@@ -297,20 +292,10 @@ function createPresetWidgetRenderer(
     redraw(binding.getValue())
     container.append(root)
 
-    const stopChange = binding.onChange((next) => redraw(next))
-    const stopTheme = binding.onThemeChange((nextTheme) => {
+    followBinding(binding, signal, root, redraw, (nextTheme) => {
       theme = nextTheme
       redraw(binding.getValue())
     })
-    signal.addEventListener(
-      'abort',
-      () => {
-        stopChange()
-        stopTheme()
-        root.remove()
-      },
-      { once: true }
-    )
   }
 }
 

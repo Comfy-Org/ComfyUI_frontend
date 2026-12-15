@@ -9,6 +9,10 @@ import type {
   WidgetBinding
 } from '@/platform/extApi/types'
 import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
+import {
+  completionQuery,
+  isJsonObject
+} from '@/platform/extApi/simulacra/simulacrumWidgets'
 
 interface WildcardCatalogEntry {
   readonly name: string
@@ -42,25 +46,15 @@ const DEFAULT_WILDCARDS: readonly WildcardCatalogEntry[] = [
 
 const PROMPT_WIDGET_CANDIDATES = ['wildcard_text', 'prompt', 'text'] as const
 
-function isJsonObject(
-  value: JsonValue | undefined
-): value is Readonly<Record<string, JsonValue>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 function findWildcardCompletions(
   catalog: readonly WildcardCatalogEntry[],
   text: string,
   cursor: number,
   trigger: string
 ): readonly CompletionItem[] {
-  const before = text.slice(0, cursor)
-  const triggerIndex = before.lastIndexOf(trigger)
-  if (triggerIndex < 0) return []
-  const needle = before
-    .slice(triggerIndex + trigger.length)
-    .trim()
-    .toLowerCase()
+  const query = completionQuery(text, cursor, trigger)
+  if (!query) return []
+  const { triggerIndex, needle } = query
   if (needle.includes('__')) return []
 
   return catalog

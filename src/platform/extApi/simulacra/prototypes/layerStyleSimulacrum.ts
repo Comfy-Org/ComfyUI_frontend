@@ -1,9 +1,16 @@
+import { clamp } from 'es-toolkit'
+
 import type {
   JsonValue,
   ThemeTokens,
   WidgetBinding
 } from '@/platform/extApi/types'
 import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
+import {
+  createLabelledRow,
+  followBinding,
+  isJsonObject
+} from '@/platform/extApi/simulacra/simulacrumWidgets'
 
 interface ColorGradeValue {
   readonly exposure: number
@@ -32,16 +39,6 @@ const DEFAULT_COLOR_GRADE: ColorGradeValue = {
 }
 
 const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i
-
-function isJsonObject(
-  value: JsonValue | undefined
-): value is Readonly<Record<string, JsonValue>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value))
-}
 
 function roundHundredth(value: number): number {
   return Math.round(value * 100) / 100
@@ -115,16 +112,7 @@ function createGradeSlider(
   readonly input: HTMLInputElement
   readonly readout: HTMLSpanElement
 } {
-  const row = document.createElement('label')
-  row.style.display = 'flex'
-  row.style.alignItems = 'center'
-  row.style.gap = '6px'
-  row.style.fontSize = '11px'
-
-  const label = document.createElement('span')
-  label.textContent = labelText
-  label.style.minWidth = '60px'
-  label.style.color = theme.textMuted
+  const { row, label } = createLabelledRow('label', labelText, '60px', theme)
 
   const input = document.createElement('input')
   input.type = 'range'
@@ -150,16 +138,7 @@ function createTintRow(theme: ThemeTokens): {
   readonly hexLabel: HTMLSpanElement
   readonly resetBtn: HTMLButtonElement
 } {
-  const row = document.createElement('div')
-  row.style.display = 'flex'
-  row.style.alignItems = 'center'
-  row.style.gap = '6px'
-  row.style.fontSize = '11px'
-
-  const label = document.createElement('span')
-  label.textContent = 'Tint'
-  label.style.minWidth = '60px'
-  label.style.color = theme.textMuted
+  const { row, label } = createLabelledRow('div', 'Tint', '60px', theme)
 
   const picker = document.createElement('input')
   picker.type = 'color'
@@ -297,21 +276,11 @@ function renderColorGradeWidget(
   redraw(binding.getValue())
   container.append(root)
 
-  const stopChange = binding.onChange((next) => redraw(next))
-  const stopTheme = binding.onThemeChange((nextTheme) => {
+  followBinding(binding, signal, root, redraw, (nextTheme) => {
     theme = nextTheme
     applyThemeToGradeWidget(root, swatch, tintRow.resetBtn, mutedLabels, theme)
     redraw(binding.getValue())
   })
-  signal.addEventListener(
-    'abort',
-    () => {
-      stopChange()
-      stopTheme()
-      root.remove()
-    },
-    { once: true }
-  )
 }
 
 function parseKeyValueLine(line: string): ReadonlyMap<string, string> {

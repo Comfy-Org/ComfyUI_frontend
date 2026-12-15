@@ -7,6 +7,7 @@ import type {
   WidgetBinding
 } from '@/platform/extApi/types'
 import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
+import { isJsonObject } from '@/platform/extApi/simulacra/simulacrumWidgets'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const POSITIVE_COLOR = '#22c55e'
@@ -42,12 +43,6 @@ const DEFAULT_STATE: SamPointsState = {
 function clampUnit(value: number): number {
   const clamped = Math.max(0, Math.min(1, value))
   return Math.round(clamped * 10_000) / 10_000
-}
-
-function isJsonObject(
-  value: JsonValue | undefined
-): value is Readonly<Record<string, JsonValue>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function parsePointList(raw: JsonValue | undefined): Point[] {

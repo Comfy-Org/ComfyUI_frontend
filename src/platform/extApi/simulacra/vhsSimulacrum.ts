@@ -2,6 +2,10 @@ import { t } from '@/platform/extApi/schema'
 import { defineComponent, defineNodeSpec } from '@/platform/extApi/tokens'
 import type { JsonValue, WidgetBinding } from '@/platform/extApi/types'
 import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
+import {
+  followBinding,
+  isJsonObject
+} from '@/platform/extApi/simulacra/simulacrumWidgets'
 
 interface VhsVideoInfo {
   readonly fps: number
@@ -13,12 +17,6 @@ const DEFAULT_VIDEO_INFO: VhsVideoInfo = {
   fps: 24,
   frames: 120,
   resolution: '1280x720'
-}
-
-function isJsonObject(
-  value: JsonValue | undefined
-): value is Record<string, JsonValue> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function readVideoInfo(value: JsonValue | undefined): VhsVideoInfo {
@@ -81,22 +79,12 @@ function renderVideoInfoWidget(
   redraw(binding.getValue())
   container.append(box)
 
-  const stopChange = binding.onChange((next) => redraw(next))
-  const stopTheme = binding.onThemeChange((nextTheme) => {
+  followBinding(binding, signal, box, redraw, (nextTheme) => {
     box.style.border = `1px solid ${nextTheme.border}`
     box.style.background = nextTheme.surface
     box.style.color = nextTheme.text
     redraw(binding.getValue())
   })
-  signal.addEventListener(
-    'abort',
-    () => {
-      stopChange()
-      stopTheme()
-      box.remove()
-    },
-    { once: true }
-  )
 }
 
 function parseKvState(raw: unknown): Record<string, string> | undefined {

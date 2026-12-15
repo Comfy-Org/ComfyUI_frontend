@@ -1,3 +1,5 @@
+import { clamp } from 'es-toolkit'
+
 import { t } from '@/platform/extApi/schema'
 import { defineCommand, defineSetting } from '@/platform/extApi/tokens'
 import type {
@@ -10,6 +12,7 @@ import type {
   WidgetBinding
 } from '@/platform/extApi/types'
 import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
+import { followBinding } from '@/platform/extApi/simulacra/simulacrumWidgets'
 
 interface GpuMetric {
   readonly utilization: number
@@ -47,10 +50,6 @@ const SLOW_NODE_WARNING_MS = 5000
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value))
 }
 
 function readNumber(
@@ -338,28 +337,23 @@ function renderImageCompareWidget(
   applyState(current)
   container.append(root)
 
-  const stopChange = binding.onChange((raw) => {
-    if (signal.aborted) return
-    applyState(parseCompareState(raw))
-  })
-  const stopTheme = binding.onThemeChange((nextTheme) => {
-    theme = nextTheme
-    root.style.border = `1px solid ${theme.border}`
-    root.style.background = theme.surface
-    root.style.color = theme.text
-    view.stage.style.border = `1px solid ${theme.border}`
-    view.divider.style.background = theme.accent
-    readout.style.color = theme.textMuted
-  })
-
-  signal.addEventListener(
-    'abort',
-    () => {
-      stopChange()
-      stopTheme()
-      root.remove()
+  followBinding(
+    binding,
+    signal,
+    root,
+    (raw) => {
+      if (signal.aborted) return
+      applyState(parseCompareState(raw))
     },
-    { once: true }
+    (nextTheme) => {
+      theme = nextTheme
+      root.style.border = `1px solid ${theme.border}`
+      root.style.background = theme.surface
+      root.style.color = theme.text
+      view.stage.style.border = `1px solid ${theme.border}`
+      view.divider.style.background = theme.accent
+      readout.style.color = theme.textMuted
+    }
   )
 }
 

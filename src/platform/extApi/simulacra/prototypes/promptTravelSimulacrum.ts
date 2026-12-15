@@ -8,6 +8,10 @@ import type {
   WidgetBinding
 } from '@/platform/extApi/types'
 import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
+import {
+  followBinding,
+  isJsonObject
+} from '@/platform/extApi/simulacra/simulacrumWidgets'
 
 interface KeyframeRow {
   readonly frame: number
@@ -21,12 +25,6 @@ const DEFAULT_SCHEDULE: readonly KeyframeRow[] = [
 ]
 const FRAME_STEP = 24
 const MAX_OVERLAY_PROMPT_LEN = 36
-
-function isJsonObject(
-  value: JsonValue | undefined
-): value is Readonly<Record<string, JsonValue>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function parseFrameKey(rawKey: string): number | undefined {
   if (!/^\d+$/.test(rawKey.trim())) return undefined
@@ -322,8 +320,8 @@ function renderScheduleWidget(
 
   redraw(binding.getValue())
 
-  const stopChange = binding.onChange((next) => redraw(next))
-  const stopTheme = binding.onThemeChange((nextTheme) => {
+  signal.addEventListener('abort', () => rowAbort.abort(), { once: true })
+  followBinding(binding, signal, root, redraw, (nextTheme) => {
     theme = nextTheme
     root.style.border = `1px solid ${theme.border}`
     root.style.background = theme.surface
@@ -333,17 +331,6 @@ function renderScheduleWidget(
     styleControl(addBtn, theme, '2px 6px')
     redraw(binding.getValue())
   })
-
-  signal.addEventListener(
-    'abort',
-    () => {
-      rowAbort.abort()
-      stopChange()
-      stopTheme()
-      root.remove()
-    },
-    { once: true }
-  )
 }
 
 function formatSchedulePromptString(rows: readonly KeyframeRow[]): string {

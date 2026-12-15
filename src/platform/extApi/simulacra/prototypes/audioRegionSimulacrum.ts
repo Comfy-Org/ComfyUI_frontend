@@ -1,3 +1,5 @@
+import { clamp } from 'es-toolkit'
+
 import { t } from '@/platform/extApi/schema'
 import { defineComponent } from '@/platform/extApi/tokens'
 import type {
@@ -8,6 +10,11 @@ import type {
   WidgetBinding
 } from '@/platform/extApi/types'
 import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
+import {
+  createLabelledRow,
+  followBinding,
+  isJsonObject
+} from '@/platform/extApi/simulacra/simulacrumWidgets'
 
 interface AudioRegionValue {
   readonly startSec: number
@@ -33,16 +40,6 @@ const WAVEFORM_PEAKS: readonly number[] = [
   0.63, 0.48, 0.39, 0.27, 0.45, 0.69, 0.82, 0.71, 0.53, 0.35, 0.24, 0.42, 0.58,
   0.31
 ]
-
-function isJsonObject(
-  value: JsonValue | undefined
-): value is Readonly<Record<string, JsonValue>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value))
-}
 
 function roundTenth(value: number): number {
   return Math.round(value * 10) / 10
@@ -175,16 +172,7 @@ function createSliderRow(
   readonly readout: HTMLSpanElement
   readonly label: HTMLSpanElement
 } {
-  const row = document.createElement('label')
-  row.style.display = 'flex'
-  row.style.alignItems = 'center'
-  row.style.gap = '6px'
-  row.style.fontSize = '11px'
-
-  const label = document.createElement('span')
-  label.textContent = labelText
-  label.style.minWidth = '34px'
-  label.style.color = theme.textMuted
+  const { row, label } = createLabelledRow('label', labelText, '34px', theme)
 
   const input = document.createElement('input')
   input.type = 'range'
@@ -331,21 +319,11 @@ function renderAudioRegionWidget(
   redraw(binding.getValue())
   container.append(root)
 
-  const stopChange = binding.onChange((next) => redraw(next))
-  const stopTheme = binding.onThemeChange((nextTheme) => {
+  followBinding(binding, signal, root, redraw, (nextTheme) => {
     theme = nextTheme
     applyRootTheme(root, svg, summary, [startRow.label, endRow.label], theme)
     redraw(binding.getValue())
   })
-  signal.addEventListener(
-    'abort',
-    () => {
-      stopChange()
-      stopTheme()
-      root.remove()
-    },
-    { once: true }
-  )
 }
 
 function isAudioFile(file: {

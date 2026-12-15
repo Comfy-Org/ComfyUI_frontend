@@ -2,6 +2,7 @@ import { t } from '@/platform/extApi/schema'
 import { defineCommand, defineComponent } from '@/platform/extApi/tokens'
 import type { JsonValue, Point, WidgetBinding } from '@/platform/extApi/types'
 import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
+import { followBinding } from '@/platform/extApi/simulacra/simulacrumWidgets'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const DEFAULT_POINTS: readonly Point[] = [
@@ -95,22 +96,12 @@ function renderSplineWidget(
   redraw(binding.getValue())
   container.append(svg)
 
-  const stopChange = binding.onChange((next) => redraw(next))
-  const stopTheme = binding.onThemeChange((nextTheme) => {
+  followBinding(binding, signal, svg, redraw, (nextTheme) => {
     theme = nextTheme
     svg.style.border = `1px solid ${theme.border}`
     svg.style.background = theme.surface
     redraw(binding.getValue())
   })
-  signal.addEventListener(
-    'abort',
-    () => {
-      stopChange()
-      stopTheme()
-      svg.remove()
-    },
-    { once: true }
-  )
 }
 
 const KJ_STYLE_TAG = defineComponent('kjnodes.style', {

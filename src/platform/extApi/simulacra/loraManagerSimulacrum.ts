@@ -7,6 +7,11 @@ import type {
   WidgetBinding
 } from '@/platform/extApi/types'
 import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
+import {
+  completionQuery,
+  followBinding,
+  isJsonObject
+} from '@/platform/extApi/simulacra/simulacrumWidgets'
 
 interface LoraEntry {
   readonly name: string
@@ -60,12 +65,6 @@ const DEFAULT_STACK: readonly LoraEntry[] = [
   { name: 'flux_cinematic_v2', strength: 0.8, enabled: true },
   { name: 'studio_lighting_v1', strength: 0.55, enabled: false }
 ]
-
-function isJsonObject(
-  value: JsonValue | undefined
-): value is Readonly<Record<string, JsonValue>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function parseEntry(raw: JsonValue): LoraEntry | undefined {
   if (!isJsonObject(raw)) return undefined
@@ -191,21 +190,11 @@ function renderLoraStackWidget(
   redraw(binding.getValue())
   container.append(root)
 
-  const stopChange = binding.onChange((next) => redraw(next))
-  const stopTheme = binding.onThemeChange((nextTheme) => {
+  followBinding(binding, signal, root, redraw, (nextTheme) => {
     theme = nextTheme
     applySurfaceStyle(root, theme)
     redraw(binding.getValue())
   })
-  signal.addEventListener(
-    'abort',
-    () => {
-      stopChange()
-      stopTheme()
-      root.remove()
-    },
-    { once: true }
-  )
 }
 
 function findCompletions(
@@ -213,13 +202,9 @@ function findCompletions(
   cursor: number,
   trigger: string
 ): readonly CompletionItem[] {
-  const before = text.slice(0, cursor)
-  const triggerIndex = before.lastIndexOf(trigger)
-  if (triggerIndex < 0) return []
-  const needle = before
-    .slice(triggerIndex + trigger.length)
-    .trim()
-    .toLowerCase()
+  const query = completionQuery(text, cursor, trigger)
+  if (!query) return []
+  const { triggerIndex, needle } = query
 
   return CATALOG_LORAS.filter(
     (item) => !needle || item.alias.toLowerCase().includes(needle)
