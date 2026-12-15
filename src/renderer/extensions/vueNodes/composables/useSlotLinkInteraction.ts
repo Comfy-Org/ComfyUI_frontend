@@ -151,6 +151,8 @@ export function isRerouteVisibleForLinkDrag(
   return false
 }
 
+const retainedSlotLinks = new WeakSet<RenderLink>()
+
 export function useSlotLinkInteraction({
   nodeId,
   index,
@@ -371,7 +373,14 @@ export function useSlotLinkInteraction({
     autoPan?.stop()
     autoPan = null
     if (press) clearCanvasPointerHistory(press.pointerId)
+    const releasedLink =
+      state.pointerId === press?.pointerId
+        ? activeAdapter?.renderLinks.at(0)
+        : undefined
     activeAdapter?.reset()
+    if (releasedLink && activeAdapter?.renderLinks[0] === releasedLink) {
+      retainedSlotLinks.add(releasedLink)
+    }
     pointerSession.clear()
     press = null
     hasDragged = false
@@ -718,8 +727,14 @@ export function useSlotLinkInteraction({
     const graph = canvas.graph
     if (!graph) return
 
-    activeAdapter = createLinkConnectorAdapter()
-    if (!activeAdapter) return
+    const adapter = createLinkConnectorAdapter()
+    if (!adapter) return
+    const pendingLink = adapter.renderLinks.at(0)
+    if (pendingLink && retainedSlotLinks.has(pendingLink)) {
+      adapter.reset()
+      if (adapter.linkConnector.isConnecting) return
+    }
+    activeAdapter = adapter
     raf.cancel()
     dragContext.reset()
 
