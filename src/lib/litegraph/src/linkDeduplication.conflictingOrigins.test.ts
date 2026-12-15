@@ -2,7 +2,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { SerialisedLLinkArray } from '@/lib/litegraph/src/LLink'
+import type { SerializedLLinkArray } from '@/lib/litegraph/src/LLink'
 import type {
   ISerialisedGraph,
   SerialisableGraph,
@@ -44,7 +44,7 @@ interface SerializedLinkFields {
 }
 
 function linkFieldsOf(
-  link: SerialisedLLinkArray | SerialisableLLink
+  link: SerializedLLinkArray | SerialisableLLink
 ): SerializedLinkFields {
   if (Array.isArray(link)) {
     const [, origin_id, , target_id, target_slot] = link
@@ -67,7 +67,7 @@ function linksIntoTargetSlot(
   targetSlot: number
 ): SerializedLinkFields[] {
   const fields = links.map((link) =>
-    linkFieldsOf(link as SerialisedLLinkArray | SerialisableLLink)
+    linkFieldsOf(link as SerializedLLinkArray | SerialisableLLink)
   )
   return fields.filter(
     ({ target_id, target_slot }) =>
@@ -209,7 +209,7 @@ describe('normalizeConfiguredTopology presentation sidecar', () => {
   it.for([false, true])(
     'keeps default survivor presentation across competing origins (reversed: %s)',
     (reversed) => {
-      const links: SerialisedLLinkArray[] = [
+      const links: SerializedLLinkArray[] = [
         [1, 10, 0, 2, 0, 'number'],
         [3, 10, 0, 2, 0, 'number'],
         [2, 11, 0, 2, 0, 'number']

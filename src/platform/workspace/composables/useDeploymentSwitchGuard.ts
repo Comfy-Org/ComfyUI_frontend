@@ -8,7 +8,7 @@ import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsa
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
 import type { DeploymentSwitchOutcome } from '@/platform/workspace/stores/deploymentPickStore'
 import {
-  DEPLOYMENT_SWITCH_CANCELLED,
+  DEPLOYMENT_SWITCH_CANCELED,
   useDeploymentPickStore
 } from '@/platform/workspace/stores/deploymentPickStore'
 
@@ -39,7 +39,7 @@ export async function switchToDeployment(
   const refusal = await withoutLeavePrompt(() =>
     useDeploymentPickStore().pick(deploymentId)
   )
-  if (refusal === DEPLOYMENT_SWITCH_CANCELLED) return
+  if (refusal === DEPLOYMENT_SWITCH_CANCELED) return
   if (refusal === null) {
     if (deploymentId === useDeploymentPickStore().pickedDeploymentId) {
       landWhenAlreadyPicked()

@@ -1122,11 +1122,11 @@ void refreshCloudWorkflowIds()
 onBeforeUnmount(() => {
   runPanelTeardown({
     invalidateConsentHeldSubmission: () => {
-      dropConsentHoldOnPanelClose((cancelled) =>
+      dropConsentHoldOnPanelClose((canceled) =>
         withdrawSubmission(
-          cancelled.clientMessageId,
-          cancelled.snapshot,
-          cancelled.revision
+          canceled.clientMessageId,
+          canceled.snapshot,
+          canceled.revision
         )
       )
     },
@@ -1548,12 +1548,12 @@ async function onSelectHistory(
   dropProvisionalTitleUnlessPending()
   if (currentChatReady.value && id === threadId.value)
     return onShowTarget(isCurrent, warnRestoreFailed)
-  const cancelled = composerStore.cancelGateHold()
-  if (cancelled !== null)
+  const canceled = composerStore.cancelGateHold()
+  if (canceled !== null)
     withdrawSubmission(
-      cancelled.clientMessageId,
-      cancelled.snapshot,
-      cancelled.revision
+      canceled.clientMessageId,
+      canceled.snapshot,
+      canceled.revision
     )
   errorAttachRun++
   invalidateNodeAsks()
@@ -1940,12 +1940,12 @@ function onDeleteHistory(id: string): void {
 
 function resetComposerForChatSwitch(): void {
   dropProvisionalTitleUnlessPending()
-  const cancelled = composerStore.cancelGateHold()
-  if (cancelled !== null)
+  const canceled = composerStore.cancelGateHold()
+  if (canceled !== null)
     withdrawSubmission(
-      cancelled.clientMessageId,
-      cancelled.snapshot,
-      cancelled.revision
+      canceled.clientMessageId,
+      canceled.snapshot,
+      canceled.revision
     )
   cancelWorkflowSelection()
   canvasStore.stopNodePicking()

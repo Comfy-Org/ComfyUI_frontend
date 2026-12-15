@@ -291,10 +291,10 @@ describe('useWorkflowService', () => {
       vi.mocked(downloadBlob).mockImplementation((_filename, blob) => {
         downloads.push(blob)
       })
-      const exporting = useWorkflowService().exportWorkflowImage(
-        'workflow',
-        async () => ({ ok: true, image })
-      )
+      const exporting = useWorkflowService().exportWorkflowImage({
+        filename: 'workflow',
+        renderImage: async () => ({ ok: true, image })
+      })
       node.properties.text = 'after: 日本語 🖼️'
       assert.isDefined(submitFilename)
       submitFilename('snapshot')
@@ -308,11 +308,10 @@ describe('useWorkflowService', () => {
       })
     })
 
-    it('downloads the image and warns when some images had to be left out', async () => {
+    it('downloads the bare image even when the graph cannot be serialized', async () => {
       vi.spyOn(useSettingStore(), 'get').mockReturnValue(false)
-      vi.mocked(app.graphToPrompt).mockResolvedValue({
-        workflow: zComfyWorkflow.parse(app.rootGraph.serialize()),
-        output: {}
+      vi.spyOn(app.rootGraph, 'serialize').mockImplementation(() => {
+        throw new Error('unserializable')
       })
       const image = await encodeRgbaAsPng({
         width: 1,
@@ -320,25 +319,45 @@ describe('useWorkflowService', () => {
         data: new Uint8ClampedArray([17, 39, 81, 255])
       })
 
-      await useWorkflowService().exportWorkflowImage('workflow', async () => ({
-        ok: true,
-        image,
-        omittedMedia: 1
-      }))
-
-      expect(downloadBlob).toHaveBeenCalledOnce()
-      expect(useToast().warning).toHaveBeenCalledWith(
-        t('toastMessages.workflowImageMissingMedia')
-      )
-      expect(reportErrorMock).toHaveBeenCalledWith(expect.any(Error), {
-        surface: 'graph',
-        errorType: 'workflow_image_omitted_media',
-        level: 'warning',
-        sentryMode: 'never',
-        tags: { omitted_media: 1 }
+      await useWorkflowService().exportWorkflowImage({
+        filename: 'workflow',
+        renderImage: async () => ({ ok: true, image }),
+        embedWorkflow: false
       })
-      expect(useToast().error).not.toHaveBeenCalled()
+
+      expect(downloadBlob).toHaveBeenCalledWith('workflow.png', image)
     })
+
+    it.for([true, false])(
+      'downloads the image and warns when media was omitted with embedWorkflow=%s',
+      async (embedWorkflow) => {
+        vi.spyOn(useSettingStore(), 'get').mockReturnValue(false)
+        const image = await encodeRgbaAsPng({
+          width: 1,
+          height: 1,
+          data: new Uint8ClampedArray([17, 39, 81, 255])
+        })
+
+        await useWorkflowService().exportWorkflowImage({
+          filename: 'workflow',
+          renderImage: async () => ({ ok: true, image, omittedMedia: 1 }),
+          embedWorkflow
+        })
+
+        expect(downloadBlob).toHaveBeenCalledOnce()
+        expect(useToast().warning).toHaveBeenCalledWith(
+          t('toastMessages.workflowImageMissingMedia')
+        )
+        expect(reportErrorMock).toHaveBeenCalledWith(expect.any(Error), {
+          surface: 'graph',
+          errorType: 'workflow_image_omitted_media',
+          level: 'warning',
+          sentryMode: 'never',
+          tags: { omitted_media: 1 }
+        })
+        expect(useToast().error).not.toHaveBeenCalled()
+      }
+    )
 
     it('reports a refused image without downloading a partial workflow', async () => {
       vi.spyOn(useSettingStore(), 'get').mockReturnValue(false)
@@ -348,10 +367,10 @@ describe('useWorkflowService', () => {
       })
       const cause = new DOMException('Image decoding failed', 'EncodingError')
 
-      await useWorkflowService().exportWorkflowImage('workflow', async () => ({
-        ok: false,
-        cause
-      }))
+      await useWorkflowService().exportWorkflowImage({
+        filename: 'workflow',
+        renderImage: async () => ({ ok: false, cause })
+      })
 
       expect(downloadBlob).not.toHaveBeenCalled()
       expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {

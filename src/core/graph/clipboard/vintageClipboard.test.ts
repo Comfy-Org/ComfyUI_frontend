@@ -9,7 +9,7 @@ import {
 import { app } from '@/scripts/app'
 import { useSubgraphService } from '@/services/subgraphService'
 
-import { deserialiseIntoGraph } from './vintageClipboard'
+import { deserializeIntoGraph } from './vintageClipboard'
 
 vi.mock(import('@/scripts/app'))
 
@@ -49,7 +49,7 @@ it('keeps clipboard indices stable when a target graph refuses a node', () => {
     mode: 0
   })
 
-  const createdNodes = deserialiseIntoGraph(
+  const createdNodes = deserializeIntoGraph(
     JSON.stringify({
       nodes: [
         node(0, sourceType, 0),
@@ -107,7 +107,7 @@ it('connects each link by slot name when its node definition reordered both ends
   })
   const graph = new LGraph()
 
-  const [, target] = deserialiseIntoGraph(
+  const [, target] = deserializeIntoGraph(
     JSON.stringify({
       nodes: [savedNode(0), savedNode(200)],
       links: [[0, 0, 1, 0, '*']]
@@ -140,7 +140,7 @@ it('configures actual extension nodes before adding them and preserves relative 
   const type = 'test/vintage-configure-before-add'
   LiteGraph.registerNodeType(type, ExtensionNode)
   const graph = new LGraph()
-  const createdNodes = deserialiseIntoGraph(
+  const createdNodes = deserializeIntoGraph(
     JSON.stringify({
       nodes: [
         { type, pos: [10, 20] },

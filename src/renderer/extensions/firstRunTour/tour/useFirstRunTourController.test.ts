@@ -435,15 +435,15 @@ describe('useFirstRunTourController', () => {
 
     it('cancels before starting when its caller becomes ineligible', async () => {
       useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
-      let cancelled = false
+      let canceled = false
       const controller = await freshController()
 
       const starting = controller.beginTour(
         'image_z_image_turbo',
-        () => cancelled
+        () => canceled
       )
       await vi.advanceTimersByTimeAsync(0)
-      cancelled = true
+      canceled = true
       await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
 
       await expect(starting).resolves.toBe(false)
@@ -501,14 +501,14 @@ describe('useFirstRunTourController', () => {
             finishRendererSetup = () => resolve({ status: 'saved' })
           })
       )
-      let cancelled = false
+      let canceled = false
 
       const starting = controller.beginTour(
         'image_z_image_turbo',
-        () => cancelled
+        () => canceled
       )
       await vi.advanceTimersByTimeAsync(0)
-      cancelled = true
+      canceled = true
       assert.exists(finishRendererSetup)
       finishRendererSetup()
 
@@ -533,10 +533,10 @@ describe('useFirstRunTourController', () => {
       )
       await vi.advanceTimersByTimeAsync(0)
       accountAIsStale = true
-      const cancelling = controller.cancelPendingStart()
+      const canceling = controller.cancelPendingStart()
       finishRendererSetup()
       await expect(accountAStart).resolves.toBe(false)
-      await cancelling
+      await canceling
 
       expect(useSettingStore().settingValues['Comfy.VueNodes.Enabled']).toBe(
         false
@@ -555,12 +555,12 @@ describe('useFirstRunTourController', () => {
       )
       await vi.advanceTimersByTimeAsync(0)
       accountAIsStale = true
-      const cancelling = controller.cancelPendingStart()
+      const canceling = controller.cancelPendingStart()
 
       expect(useOnboardingTourStore().activeTour).toBeNull()
       finishRendererSetup()
       await expect(accountAStart).resolves.toBe(false)
-      await cancelling
+      await canceling
     })
 
     it('transfers a pending renderer enable to the next handoff for cleanup', async () => {
@@ -606,11 +606,11 @@ describe('useFirstRunTourController', () => {
       )
       await vi.advanceTimersByTimeAsync(0)
       accountAIsStale = true
-      const cancelling = controller.cancelPendingStart()
+      const canceling = controller.cancelPendingStart()
       const accountBStart = controller.beginTour('image_z_image_turbo')
       finishRendererSetup()
       await expect(accountAStart).resolves.toBe(false)
-      await cancelling
+      await canceling
 
       await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
       await expect(accountBStart).resolves.toBe(true)
@@ -639,12 +639,12 @@ describe('useFirstRunTourController', () => {
         () => accountBIsStale
       )
       accountBIsStale = true
-      const cancelling = controller.cancelPendingStart()
+      const canceling = controller.cancelPendingStart()
       finishRendererSetup()
 
       await expect(accountAStart).resolves.toBe(false)
       await expect(accountBStart).resolves.toBe(false)
-      await cancelling
+      await canceling
       expect(useSettingStore().settingValues['Comfy.VueNodes.Enabled']).toBe(
         false
       )

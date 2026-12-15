@@ -47,11 +47,14 @@ import {
   isAgentEvent,
   parseAgentWsEvent,
   toTurnId,
-  zAgentAdmissionError,
   zAttachmentRejection,
   zDisownedWorkflowError,
   zTurnInProgressError
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import {
+  parseAdmissionError,
+  paymentRefusalReporting
+} from '@/workbench/extensions/agent/services/agent/agentAdmissionError'
 import {
   agentRequestFailureFingerprint,
   describeAgentRequestFailure
@@ -587,16 +590,6 @@ const turnStartedAt = new Map<TurnId, number>()
 
 const CREDENTIAL_REFRESH_INTERVAL_MS = 4 * 60 * 1000
 
-function parseAdmissionError(error: unknown) {
-  if (!(error instanceof AgentApiError)) return undefined
-  const parsed = zAgentAdmissionError.safeParse(error.body)
-  if (!parsed.success) return undefined
-  const expectedStatus =
-    parsed.data.error.type === 'PAYMENT_REQUIRED' ? 402 : 503
-  if (error.status !== expectedStatus) return undefined
-  return { ...parsed.data.error, retryAfterSeconds: error.retryAfterSeconds }
-}
-
 function isAttachmentTypeRejection(error: unknown): boolean {
   return (
     error instanceof AgentApiError &&
@@ -614,6 +607,11 @@ function reportSendFailure(error: unknown, reattached?: boolean): void {
       level: 'warning',
       fingerprint: ['agent_send_html_response']
     })
+    return
+  }
+  const paymentRefusal = paymentRefusalReporting(error, { reattached })
+  if (paymentRefusal) {
+    reportError(error, paymentRefusal)
     return
   }
   reportError(error, {
@@ -3195,15 +3193,15 @@ export function useAgentSession(deps: AgentSessionDeps) {
   ): Promise<PostedTurn | null> {
     const { sendId, origin, workspaceIdAtSend } = params
     const controller = new AbortController()
-    const userCancelled = () =>
+    const userCanceled = () =>
       conversationStore.getPendingSend(sendId)?.stopRequested !== undefined ||
       isDeletedThreadOrigin(origin) ||
       currentWorkspaceId() !== workspaceIdAtSend
-    const cancelled = () => stopped || userCancelled()
+    const canceled = () => stopped || userCanceled()
     const stopWatching = watch(
-      cancelled,
+      canceled,
       (ended) => {
-        if (ended) controller.abort(userCancelled() ? 'user' : 'teardown')
+        if (ended) controller.abort(userCanceled() ? 'user' : 'teardown')
       },
       { flush: 'sync', immediate: true }
     )
@@ -3211,8 +3209,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const deadlineAt = Date.now() + LOCAL_SEND_RECONNECT_DEADLINE_MS
     try {
       const reconnected = await waitForLocalAgentReturn(controller.signal)
-      if (controller.signal.aborted || cancelled()) {
-        if (controller.signal.reason === 'user' || userCancelled())
+      if (controller.signal.aborted || canceled()) {
+        if (controller.signal.reason === 'user' || userCanceled())
           conversationStore.takePendingSend(sendId)
         else recordFailedPendingSend(sendId, origin, retryableNetworkFailure())
         return null
@@ -5099,7 +5097,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     } catch (error) {
       // `onStatus` floats this job (`void reconcileTurn(turn)`), so a rethrow
       // would land as an `unhandledrejection` the session never sees. Abort is
-      // the expected end of a cancelled job; anything else is an unexpected
+      // the expected end of a canceled job; anything else is an unexpected
       // settlement or storage failure and goes through the module's reporter.
       if (!recovery.signal.aborted)
         reportError(error, {

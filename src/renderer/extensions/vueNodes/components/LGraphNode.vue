@@ -134,6 +134,15 @@
             "
             :title-buttons
             @collapse="handleCollapse"
+            @resize="
+              (event, onDrag) =>
+                handleResizePointerDown(
+                  event,
+                  'NW',
+                  onDrag,
+                  CanvasPointer.maxClickDrift
+                )
+            "
             @update:title="handleHeaderTitleUpdate"
             @title-button-click="handleTitleButtonClick"
           />
@@ -368,6 +377,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { isTransparent } from '@comfyorg/shared-frontend-utils/colorUtil'
 
 import { minRowHeight } from '@/lib/litegraph/src/utils/widgetLayout'
+import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
@@ -676,7 +686,9 @@ const { startResize } = useNodeResize((result) => {
 
 const handleResizePointerDown = (
   event: PointerEvent,
-  corner: CompassCorners
+  corner: CompassCorners,
+  onDrag?: () => void,
+  clickTolerance = 0
 ) => {
   if (event.button !== 0 || !canResizeNode.value) return
   if (!allowsNodeInteraction(canvasStore.canvas, resolveLGraphNode())) {
@@ -689,7 +701,9 @@ const handleResizePointerDown = (
       element,
       position: position.value,
       minAt: minimumSizeAt(element),
-      snapItem: resolveLGraphNode() ?? undefined
+      snapItem: resolveLGraphNode() ?? undefined,
+      onDrag,
+      clickTolerance
     })
 }
 
