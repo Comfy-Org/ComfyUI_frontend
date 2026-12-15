@@ -47,6 +47,8 @@ export type SidebarWorkflowResolution =
 /** Past this age a walk is presumed stalled, so a send replaces it. */
 const MAX_JOIN_AGE_MS = 15_000
 
+const MAX_NAME_LOOKUP_MS = 15_000
+
 /** How a refresh of the cloud workflow list ended: last page reached, stopped early, or no answer. */
 export type CloudWorkflowRefreshOutcome = 'complete' | 'incomplete' | 'failed'
 
@@ -58,19 +60,24 @@ function updatedAmbiguousNames(
   return complete ? observed : new Set([...current, ...observed])
 }
 
-/**
- * A partial walk cannot prove a name unique, so it only withdraws names the
- * last complete walk confirmed: one it now lists under another id, or an id
- * it now lists under another name.
- */
 function retainedConfirmations(
   confirmed: ReadonlyMap<string, string>,
-  observed: readonly WorkflowReferenceMetadata[]
+  observed: readonly { id: string; name?: string }[]
 ): ReadonlyMap<string, string> {
+  const nameById = new Map(observed.map(({ id, name }) => [id, name]))
+  const idsByName = new Map<string, Set<string>>()
+  for (const { id, name } of observed) {
+    if (name === undefined) continue
+    const ids = idsByName.get(name) ?? new Set<string>()
+    ids.add(id)
+    idsByName.set(name, ids)
+  }
   return new Map(
-    Array.from(confirmed).filter(([name, id]) =>
-      observed.every((entry) => (entry.name === name) === (entry.id === id))
-    )
+    Array.from(confirmed).filter(([name, id]) => {
+      if (nameById.has(id) && nameById.get(id) !== name) return false
+      const ids = idsByName.get(name)
+      return ids === undefined || (ids.size === 1 && ids.has(id))
+    })
   )
 }
 
@@ -88,6 +95,8 @@ export function useAgentWorkflowResolver({
   const ambiguousCloudNames = ref<ReadonlySet<string>>(new Set())
   const listingComplete = ref(false)
   const listingPartial = ref(false)
+  const refusedCloudIds = new Set<string>()
+  const nameLookups = new Set<AbortController>()
   const confirmedCloudIdsByName = ref<ReadonlyMap<string, string>>(new Map())
   let refreshGeneration = 0
   let refreshController: AbortController | null = null
@@ -158,7 +167,7 @@ export function useAgentWorkflowResolver({
                 nameCounts.get(name) === 1 ? [[name, id] as const] : []
               )
             )
-          : retainedConfirmations(confirmedCloudIdsByName.value, nextIndex)
+          : retainedConfirmations(confirmedCloudIdsByName.value, entries)
         cloudIndex.value = nextIndex
         return complete ? 'complete' : 'incomplete'
       } catch (error) {
@@ -230,6 +239,7 @@ export function useAgentWorkflowResolver({
       refreshController?.abort()
       refreshController = null
       latestRefreshPromise = null
+      for (const lookup of nameLookups) lookup.abort()
     })
 
   async function refreshCloudWorkflowIds(): Promise<boolean> {
@@ -245,6 +255,7 @@ export function useAgentWorkflowResolver({
   function forgetCloudWorkflowId(workflowId: string): void {
     // A walk already running may still list the refused id.
     refusals++
+    refusedCloudIds.add(workflowId)
     cloudIndex.value = cloudIndex.value.filter(({ id }) => id !== workflowId)
     confirmedCloudIdsByName.value = new Map(
       Array.from(confirmedCloudIdsByName.value).filter(
@@ -314,26 +325,74 @@ export function useAgentWorkflowResolver({
     return boundCloudIdFor(workflow)
   }
 
-  /**
-   * When the full listing stops short, asks Cloud for the workflows sharing
-   * this tab's name; a single exact match is the tab's id.
-   */
+  function panelClosed(): boolean {
+    return disposed
+  }
+
+  function isSoleSavedMatch(workflow: ComfyWorkflow, name: string): boolean {
+    const matches = savedMatches(name, workflows.workflows)
+    return matches.length === 1 && matches[0].path === workflow.path
+  }
+
+  function boundToAnotherTab(workflow: ComfyWorkflow, id: string): boolean {
+    const path = bindings.tabPathFor(id)
+    if (path === undefined || path === workflow.path) return false
+    const other = workflows.getWorkflowByPath(path)
+    return other !== null && bindings.matchesWorkflow(id, other)
+  }
+
+  function nameLookupStillHolds(
+    workflow: ComfyWorkflow,
+    name: string,
+    id: string
+  ): boolean {
+    if (disposed || refusedCloudIds.has(id)) return false
+    if (workflow.isTemporary || cloudWorkflowName(workflow) !== name)
+      return false
+    if (
+      !isSoleSavedMatch(workflow, name) ||
+      ambiguousCloudNames.value.has(name)
+    )
+      return false
+    const known = cloudIdFor(workflow)
+    return (
+      (known === undefined || known === id) && !boundToAnotherTab(workflow, id)
+    )
+  }
+
   async function lookUpSavedCloudId(
     workflow: ComfyWorkflow
   ): Promise<string | undefined> {
-    if (workflow.isTemporary || !listingPartial.value) return undefined
-    const name = cloudWorkflowName(workflow)
-    if (savedMatches(name, workflows.workflows).length !== 1) return undefined
-    try {
-      const { entries, complete } = await listCloudWorkflows({ name })
-      const matches = entries.filter((entry) => entry.name === name)
-      return complete && matches.length === 1 ? matches[0].id : undefined
-    } catch (error) {
-      reportError(error, {
-        surface: 'agent',
-        errorType: 'agent_cloud_workflow_name_lookup_failed'
-      })
+    if (disposed || workflow.isTemporary || !listingPartial.value)
       return undefined
+    const name = cloudWorkflowName(workflow)
+    if (!isSoleSavedMatch(workflow, name)) return undefined
+    const controller = new AbortController()
+    nameLookups.add(controller)
+    const timer = setTimeout(() => controller.abort(), MAX_NAME_LOOKUP_MS)
+    try {
+      const { entries, complete } = await listCloudWorkflows({
+        name,
+        signal: controller.signal
+      })
+      const matches = entries.filter((entry) => entry.name === name)
+      if (!complete || matches.length !== 1) return undefined
+      const [{ id }] = matches
+      if (!nameLookupStillHolds(workflow, name, id)) return undefined
+      confirmedCloudIdsByName.value = new Map(
+        confirmedCloudIdsByName.value
+      ).set(name, id)
+      return id
+    } catch (error) {
+      if (!panelClosed())
+        reportError(error, {
+          surface: 'agent',
+          errorType: 'agent_cloud_workflow_name_lookup_failed'
+        })
+      return undefined
+    } finally {
+      clearTimeout(timer)
+      nameLookups.delete(controller)
     }
   }
 

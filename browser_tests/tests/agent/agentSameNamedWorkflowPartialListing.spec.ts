@@ -6,8 +6,6 @@ import { sameNamedWorkflowTest as test } from '@e2e/fixtures/agentSameNamedWorkf
 
 const PROMPT = 'Describe this workflow'
 
-// PM-2797: https://linear.app/comfyorg/issue/PM-2797
-// Earlier attempt and its review: https://github.com/Comfy-Org/ComfyUI_frontend/pull/25548
 test.describe(
   'Same-named Cloud workflows when a later listing page fails',
   { tag: ['@cloud', '@agent'] },

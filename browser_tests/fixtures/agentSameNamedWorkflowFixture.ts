@@ -28,9 +28,7 @@ import {
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 const NAME = 'Portrait Study'
-/** The saved file the open tab shows, listed on the second page. */
 const TAB_WORKFLOW = '5b8e2f14-7c3a-4d9e-a061-2f4b8c7d9e35'
-/** Another Cloud workflow with the same name, listed on the first page. */
 const OTHER_WORKFLOW = 'c4a7e1d2-9b3f-4e6a-8d15-7f0c2b9a4e68'
 const OTHER_THREAD = '2e9f4b7a-6c1d-4a8e-b3f5-0d7c9e1a2b64'
 const OTHER_CHAT = 'Other portrait chat'
@@ -38,7 +36,6 @@ const OTHER_REQUEST = 'Brighten the other portrait'
 const NEW_THREAD = '7a3c9e1f-4b6d-4f2a-8e0c-5d1b7f9a3c82'
 const NEW_MESSAGE = '0f6b2d8e-3a9c-4e7f-b1d5-8c2a6e4f0b97'
 
-/** The other chat's request, which links to its own workflow. */
 function referencingTranscript(): AgentMessage[] {
   const [row] = agentUserTranscript(
     OTHER_THREAD,
@@ -58,11 +55,6 @@ function referencingTranscript(): AgentMessage[] {
 
 export type SameNamedLibrary = 'two same-named' | 'one named'
 
-/**
- * A Cloud library of 101 workflows whose second `offset` page holds the open
- * tab's own workflow. In the `two same-named` library the first page also
- * lists another workflow under the tab's name, with a chat of its own.
- */
 class SameNamedWorkflows {
   readonly panel: AgentPanel
   readonly topbar: Topbar
@@ -142,7 +134,6 @@ class SameNamedWorkflows {
     })
   }
 
-  /** Waits for a full walk of the listing to read its second page. */
   secondPageRead() {
     return this.page.waitForResponse((response) => {
       const url = new URL(response.url())
@@ -158,7 +149,6 @@ class SameNamedWorkflows {
     await sidebar.close()
   }
 
-  /** The chip in the other chat that opens the other workflow's tab. */
   otherWorkflowChip() {
     return this.panel.root.getByRole('button', {
       name: enMessages.agent.openWorkflowTab.replace('{name}', NAME),
