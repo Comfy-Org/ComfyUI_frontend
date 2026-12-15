@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { REPORTED_ERROR_PREFIX } from '@comfyorg/shared-frontend-utils/telemetry'
 
-import type { configureErrorReporter } from './reportError'
+import type {
+  configureErrorReporter,
+  reportError as reportErrorType
+} from './reportError'
 
 vi.unmock(import('@comfyorg/telemetry/reportError'))
 
@@ -55,6 +58,32 @@ function installDesktopBridge(capture: unknown = captureDesktopException) {
   Object.defineProperty(telemetry, 'captureException', { value: capture })
   desktopTelemetry = telemetry
 }
+
+function numbered(prefix: string, count: number) {
+  return Array.from({ length: count }, (_, i) => `${prefix} ${i}`)
+}
+
+function reportEach(
+  report: typeof reportErrorType,
+  messages: string[],
+  options: Parameters<typeof reportErrorType>[1]
+) {
+  for (const message of messages) report(new Error(message), options)
+}
+
+const eligible = {
+  surface: 'platform',
+  errorType: 'resource_load_error'
+} as const
+
+const excludedFromSentry = {
+  surface: 'platform',
+  errorType: 'error_loading_extension',
+  sentryMode: 'never'
+} as const
+
+const datadogMessages = () =>
+  addError.mock.calls.map(([error]) => error.message)
 
 describe('reportError', () => {
   beforeEach(() => {
@@ -616,17 +645,70 @@ describe('reportError', () => {
     datadogLive(false)
     const { reportError, flushErrorReports } = await loadReportError()
 
-    for (let i = 0; i < 200; i++) {
-      reportError(new Error(`e${i}`), {
-        surface: 'platform',
-        errorType: 'resource_load_error'
-      })
-    }
+    reportEach(reportError, numbered('storm', 200), eligible)
 
     datadogLive(true)
     flushErrorReports()
 
-    expect(addError.mock.calls.length).toBeLessThanOrEqual(25)
+    expect(datadogMessages()).toEqual(numbered('storm', 25))
+  })
+
+  it('retries a Sentry failure when excluded diagnostics fill the buffer', async () => {
+    datadogLive(false)
+    const { reportError, flushErrorReports } = await loadReportError()
+    reportEach(reportError, numbered('excluded', 25), excludedFromSentry)
+    captureException.mockImplementationOnce(() => {
+      throw new Error('Sentry unavailable')
+    })
+    const failure = new Error('first-party failure')
+
+    reportError(failure, {
+      surface: 'platform',
+      errorType: 'resource_load_error'
+    })
+    flushErrorReports()
+
+    expect(captureException).toHaveBeenCalledTimes(2)
+    expect(captureException).toHaveBeenLastCalledWith(
+      failure,
+      expect.anything()
+    )
+    datadogLive(true)
+    flushErrorReports()
+    expect(addError).toHaveBeenCalledTimes(24)
+  })
+
+  it('evicts an excluded diagnostic, not an older report that needs Sentry', async () => {
+    sentryLive(false)
+    datadogLive(false)
+    const { reportError, flushErrorReports } = await loadReportError()
+    const older = new Error('older failure')
+    const newer = new Error('newer failure')
+
+    reportError(older, eligible)
+    reportEach(reportError, numbered('excluded', 24), excludedFromSentry)
+    reportError(newer, eligible)
+    sentryLive(true)
+    flushErrorReports()
+
+    expect(captureException.mock.calls.map(([error]) => error)).toEqual([
+      older,
+      newer
+    ])
+  })
+
+  it('keeps excluded diagnostics when the incoming report already reached Sentry', async () => {
+    mockIsCloud.value = true
+    datadogLive(false)
+    const { reportError, flushErrorReports } = await loadReportError()
+
+    reportEach(reportError, numbered('excluded', 25), excludedFromSentry)
+    reportError(new Error('sent to Sentry'), eligible)
+    datadogLive(true)
+    flushErrorReports()
+
+    expect(captureException).toHaveBeenCalledOnce()
+    expect(datadogMessages()).toEqual(numbered('excluded', 25))
   })
 
   it('normalizes a non-Error cause', async () => {
