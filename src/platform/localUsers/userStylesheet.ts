@@ -73,6 +73,7 @@ export async function loadUserStylesheet({
     return
   }
 
+  installStylesheet(undefined)
   const css = await fetchUserStylesheet()
   if (load !== latestLoad) return
   installStylesheet(css === undefined ? undefined : inlineStylesheet(css))

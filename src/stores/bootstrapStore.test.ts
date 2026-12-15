@@ -101,8 +101,7 @@ describe('bootstrapStore', () => {
     }
 
     beforeEach(() => {
-      localStorage.removeItem('Comfy.userId')
-      document.getElementById(USER_STYLESHEET_ID)?.remove()
+      const previousUser = api.user
       api.user = ''
       vi.spyOn(api, 'getUserConfig').mockResolvedValue({
         storage: 'server',
@@ -110,6 +109,9 @@ describe('bootstrapStore', () => {
       })
       vi.mocked(useUserStore().initialize).mockReset()
       Object.assign(useUserStore(), { needsLogin: undefined })
+      return () => {
+        api.user = previousUser
+      }
     })
 
     it('waits for user selection, then loads the selected user stylesheet', async () => {

@@ -94,6 +94,27 @@ describe('loadUserStylesheet', () => {
       expect(reportError).not.toHaveBeenCalled()
     })
 
+    it('removes the previous user stylesheet while the next request is pending', async () => {
+      let resolveNext: (res: Response) => void = () => {}
+      vi.spyOn(api, 'getUserData')
+        .mockResolvedValueOnce(cssResponse('a {}'))
+        .mockReturnValueOnce(
+          new Promise<Response>((resolve) => {
+            resolveNext = resolve
+          })
+        )
+
+      await loadUserStylesheet(multiUser)
+      expect(styleEl()?.textContent).toBe('a {}')
+
+      const next = loadUserStylesheet(multiUser)
+      expect(styleEl()).toBeNull()
+
+      resolveNext(cssResponse('b {}'))
+      await next
+      expect(styleEl()?.textContent).toBe('b {}')
+    })
+
     it('ignores an earlier response that arrives after a newer load', async () => {
       let resolveFirst: (res: Response) => void = () => {}
       vi.spyOn(api, 'getUserData')
