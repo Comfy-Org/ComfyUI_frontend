@@ -271,8 +271,8 @@ describe('a node video element survives an agent lineage reset', () => {
     expect(
       await replaceLineage({
         ...saved,
-        nodes: saved.nodes.map((serialised) => ({
-          ...serialised,
+        nodes: saved.nodes.map((serialized) => ({
+          ...serialized,
           type: 'OtherMediaNode'
         }))
       })

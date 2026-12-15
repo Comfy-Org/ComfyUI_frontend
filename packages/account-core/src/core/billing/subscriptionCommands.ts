@@ -127,7 +127,7 @@ export type SubscriptionCommandResult =
 export type CancelRefusalCode = (typeof CANCEL_REFUSAL_SERVER_CODES)[number]
 
 /**
- * The server's answer to cancelling a pending operation. `canceled`: dropped,
+ * The server's answer to canceling a pending operation. `canceled`: dropped,
  * nothing charged, also for one already discarded. `cancel_requested`: the
  * cancel was delivered but has not settled; asking again is safe.
  */

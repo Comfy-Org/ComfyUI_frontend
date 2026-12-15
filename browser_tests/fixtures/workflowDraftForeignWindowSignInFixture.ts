@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import { z } from 'zod'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
@@ -7,14 +8,23 @@ import {
   cloudAppFixture,
   waitForCloudApp
 } from '@e2e/fixtures/cloudAppFixture'
+import type { PersistedDraftPayload } from '@e2e/fixtures/utils/draftStorage'
+import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import type { WorkspaceStore } from '@e2e/types/globals'
+
+const zDraftPayload = z.object({ data: z.string() })
+const zTouchedGraph = z.object({ extra: z.object({ e2eTouch: z.unknown() }) })
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 const BOOT_FEATURES = {} satisfies RemoteConfig
 const BOOT_SETTINGS = {
   'Comfy.TutorialCompleted': true,
   'Comfy.Workflow.Persist': true
+}
+
+function toDraftId({ id }: PersistedDraftPayload): string {
+  return id
 }
 
 class WorkflowDraftForeignWindowSignInHelper {
@@ -47,50 +57,19 @@ class WorkflowDraftForeignWindowSignInHelper {
     })
   }
 
-  getDraftKeys(): Promise<string[]> {
-    return this.page.evaluate(() => {
-      const keys: string[] = []
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i)
-        if (key?.startsWith('Comfy.Workflow.Draft.v2:')) keys.push(key)
-      }
-      return keys.sort()
-    })
+  async getDraftIds(): Promise<string[]> {
+    const drafts = await readPersistedDraftPayloads(this.page)
+    return drafts.map(toDraftId).sort()
   }
 
-  hasPersistedTouch(e2eTouch: string): Promise<boolean> {
-    return this.page.evaluate((expectedTouch) => {
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i)
-        if (!key?.startsWith('Comfy.Workflow.Draft.v2:')) continue
-
-        const rawPayload = localStorage.getItem(key)
-        if (!rawPayload) continue
-
-        const payload: unknown = JSON.parse(rawPayload)
-        if (
-          typeof payload !== 'object' ||
-          payload === null ||
-          !('data' in payload) ||
-          typeof payload.data !== 'string'
-        )
-          continue
-
-        const graph: unknown = JSON.parse(payload.data)
-        if (
-          typeof graph === 'object' &&
-          graph !== null &&
-          'extra' in graph &&
-          typeof graph.extra === 'object' &&
-          graph.extra !== null &&
-          'e2eTouch' in graph.extra &&
-          graph.extra.e2eTouch === expectedTouch
-        )
-          return true
-      }
-
-      return false
-    }, e2eTouch)
+  async hasPersistedTouch(e2eTouch: string): Promise<boolean> {
+    const drafts = await readPersistedDraftPayloads(this.page)
+    return drafts.some(({ payload }) => {
+      const draft = zDraftPayload.safeParse(payload)
+      if (!draft.success) return false
+      const graph = zTouchedGraph.safeParse(JSON.parse(draft.data.data))
+      return graph.success && graph.data.extra.e2eTouch === e2eTouch
+    })
   }
 
   hasWorkspaceContext(): Promise<boolean> {

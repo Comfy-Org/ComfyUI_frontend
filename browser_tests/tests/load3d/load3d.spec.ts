@@ -4,6 +4,7 @@ import { assetPath } from '@e2e/fixtures/utils/paths'
 import { load3dTest as test } from '@e2e/fixtures/helpers/Load3DFixtures'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { takeLiveResourceCensus } from '@e2e/fixtures/utils/liveResourceCensus'
 
 test.describe('Load3D', { tag: '@vue-nodes' }, () => {
   test(
@@ -306,6 +307,55 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
       await expectElementScreenshot(load3d.node, 'load3d-grid-visible.png', {
         maxDiffPixelRatio: 0.05
       })
+    }
+  )
+
+  test(
+    'Deleting the node releases its viewport workers and keyboard listeners',
+    { tag: '@node' },
+    async ({ comfyPage }) => {
+      await comfyPage.nodeOps.clearGraph()
+      const census = () => takeLiveResourceCensus(comfyPage.page)
+
+      const mountAndDeleteViewport = async () => {
+        const idle = await census()
+        const nodeRef = await comfyPage.nodeOps.addNode('Load3D')
+        await nodeRef.centerOnNode()
+        const node = comfyPage.vueNodes.getNodeLocator(String(nodeRef.id))
+        await expect(node.locator('canvas')).toBeVisible()
+        await expect(async () => {
+          const now = await census()
+          expect(now.workers).toBeGreaterThan(idle.workers)
+          expect(now.documentKeydownListeners).toBeGreaterThan(
+            idle.documentKeydownListeners
+          )
+        }).toPass({ timeout: 5000 })
+        const mounted = await census()
+
+        await comfyPage.vueNodes.deleteNode(String(nodeRef.id))
+        await expect(node).toHaveCount(0)
+        return mounted
+      }
+
+      const warmedUp =
+        await test.step('Warm up with one viewport', async () => {
+          const mounted = await mountAndDeleteViewport()
+          await expect(async () => {
+            const now = await census()
+            expect(now.workers).toBeLessThan(mounted.workers)
+            expect(now.documentKeydownListeners).toBeLessThan(
+              mounted.documentKeydownListeners
+            )
+          }).toPass({ timeout: 5000 })
+          return census()
+        })
+
+      for (const cycle of [1, 2, 3]) {
+        await test.step(`Viewport ${cycle} leaves nothing behind`, async () => {
+          await mountAndDeleteViewport()
+          await expect.poll(census).toEqual(warmedUp)
+        })
+      }
     }
   )
 

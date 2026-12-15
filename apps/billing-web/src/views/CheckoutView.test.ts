@@ -156,7 +156,7 @@ function cardQuote(overrides: Partial<SubscriptionPreview> = {}) {
   })
 }
 
-/** A cancelled Standard subscriber upgrading to Creator. */
+/** A canceled Standard subscriber upgrading to Creator. */
 function upgradeQuote(overrides: Partial<SubscriptionPreview> = {}) {
   return cardQuote({
     transition_type: 'upgrade',

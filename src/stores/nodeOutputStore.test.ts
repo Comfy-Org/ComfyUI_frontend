@@ -1,5 +1,6 @@
 import { fromAny } from '@total-typescript/shoehorn'
 import {
+  afterEach,
   assert,
   beforeEach,
   describe,
@@ -14,6 +15,7 @@ import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
@@ -201,6 +203,31 @@ describe('nodeOutputStore setNodeOutputsByExecutionId with merge', () => {
     const viewUrl = new URL(url, window.location.origin)
     expect(viewUrl.pathname).toBe('/api/view')
     expect(viewUrl.searchParams.get('preview_id')).toBe('preview-1')
+  })
+
+  it('leaves object-valued output fields off the view URL', () => {
+    const store = useNodeOutputStore()
+    const node = createMockNode({ id: 1 })
+
+    store.setNodeOutputsByExecutionId(
+      createNodeExecutionId([node.id]),
+      createMockOutputs(
+        fromAny([
+          {
+            filename: 'render.png',
+            subfolder: '',
+            type: 'output',
+            metadata: { kind: 'image', width: 512, height: 512 }
+          }
+        ])
+      )
+    )
+
+    const [url] = store.getNodeImageUrls(node) ?? []
+    const viewUrl = new URL(url, window.location.origin)
+    expect(viewUrl.searchParams.get('filename')).toBe('render.png')
+    expect(viewUrl.searchParams.has('metadata')).toBe(false)
+    expect(url).not.toContain('object')
   })
 
   it('owns preview arrays after setting them', () => {
@@ -455,6 +482,131 @@ describe('nodeOutputStore setNodeOutputsByExecutionId with an unresolved executi
     )
 
     expect(reportError).not.toHaveBeenCalled()
+  })
+})
+
+describe('nodeOutputStore outputs of two hosts of one definition', () => {
+  const first = createNodeExecutionId([toNodeId(1), toNodeId(5)])
+  const second = createNodeExecutionId([toNodeId(2), toNodeId(5)])
+  const locator = createNodeLocatorId(
+    '4b2f1a9e-7c3d-4e5f-8a6b-1c2d3e4f5a6b',
+    toNodeId(5)
+  )
+  const image = (filename: string) => createMockOutputs([{ filename }])
+  const filenamesOf = (output: ExecutedWsMessage['output'] | undefined) =>
+    output?.images?.map((item) => item.filename)
+
+  beforeEach(() => {
+    app.nodeOutputs = {}
+    useNodeOutputStore().resetAllOutputsAndPreviews()
+    vi.mocked(graphTraversalUtil.executionIdToNodeLocatorId).mockImplementation(
+      (_rootGraph, id) =>
+        id === first || id === second ? locator : fromAny(String(id))
+    )
+  })
+
+  afterEach(() => {
+    vi.mocked(graphTraversalUtil.executionIdToNodeLocatorId).mockImplementation(
+      (_rootGraph, id) => fromAny(String(id))
+    )
+  })
+
+  it('keeps each host’s output while the shared entry holds the latest', () => {
+    const store = useNodeOutputStore()
+    store.setNodeOutputsByExecutionId(first, image('first.png'))
+    store.setNodeOutputsByExecutionId(second, image('second.png'))
+
+    expect(filenamesOf(store.getNodeOutputByExecutionId(first))).toEqual([
+      'first.png'
+    ])
+    expect(filenamesOf(store.getNodeOutputByExecutionId(second))).toEqual([
+      'second.png'
+    ])
+    expect(filenamesOf(store.nodeOutputs[locator])).toEqual(['second.png'])
+  })
+
+  it('merges into the host’s own output rather than its sibling’s', () => {
+    const store = useNodeOutputStore()
+    store.setNodeOutputsByExecutionId(first, image('a.png'))
+    store.setNodeOutputsByExecutionId(second, image('b.png'))
+    store.setNodeOutputsByExecutionId(first, image('c.png'), { merge: true })
+
+    expect(filenamesOf(store.getNodeOutputByExecutionId(first))).toEqual([
+      'a.png',
+      'c.png'
+    ])
+  })
+
+  it('serves the definition’s output to every host after a write without a host', () => {
+    const store = useNodeOutputStore()
+    store.setNodeOutputsByExecutionId(first, image('first.png'))
+    store.setNodeOutputsByExecutionId(second, image('second.png'))
+    store.setOutputFromLegacy(locator, image('picked.png'))
+
+    expect(filenamesOf(store.getNodeOutputByExecutionId(first))).toEqual([
+      'picked.png'
+    ])
+    expect(filenamesOf(store.getNodeOutputByExecutionId(second))).toEqual([
+      'picked.png'
+    ])
+  })
+
+  it('builds image URLs from the host’s own output for a node inside a subgraph', () => {
+    const subgraph = createTestSubgraph()
+    const node = new LGraphNode('Inner')
+    subgraph.add(node)
+    const nodeLocator = createNodeLocatorId(subgraph.id, node.id)
+    const [firstHost, secondHost] = [1, 2].map((hostId) =>
+      createNodeExecutionId([toNodeId(hostId), node.id])
+    )
+    vi.mocked(graphTraversalUtil.executionIdToNodeLocatorId).mockImplementation(
+      (_rootGraph, id) =>
+        id === firstHost || id === secondHost ? nodeLocator : undefined
+    )
+    const store = useNodeOutputStore()
+    store.setNodeOutputsByExecutionId(firstHost, image('first.png'))
+    store.setNodeOutputsByExecutionId(secondHost, image('second.png'))
+
+    expect(store.getNodeImageUrls(node, firstHost)).toEqual([
+      expect.stringContaining('filename=first.png')
+    ])
+    expect(store.getNodeImageUrls(node)).toEqual([
+      expect.stringContaining('filename=second.png')
+    ])
+  })
+
+  it('keeps each host’s output when node definitions refresh', () => {
+    const subgraph = createTestSubgraph()
+    const node = new LGraphNode('Inner')
+    subgraph.add(node)
+    const nodeLocator = createNodeLocatorId(subgraph.id, node.id)
+    const [firstHost, secondHost] = [1, 2].map((hostId) =>
+      createNodeExecutionId([toNodeId(hostId), node.id])
+    )
+    vi.mocked(graphTraversalUtil.executionIdToNodeLocatorId).mockImplementation(
+      (_rootGraph, id) =>
+        id === firstHost || id === secondHost ? nodeLocator : undefined
+    )
+    const store = useNodeOutputStore()
+    store.setNodeOutputsByExecutionId(firstHost, image('first.png'))
+    store.setNodeOutputsByExecutionId(secondHost, image('second.png'))
+
+    store.refreshNodeOutputs(node)
+
+    expect(store.getNodeImageUrls(node, firstHost)).toEqual([
+      expect.stringContaining('filename=first.png')
+    ])
+  })
+
+  it('does not revive a host’s output from before a write without a host', () => {
+    const store = useNodeOutputStore()
+    store.setNodeOutputsByExecutionId(first, image('stale.png'))
+    store.setOutputFromLegacy(locator, image('picked.png'))
+    store.setNodeOutputsByExecutionId(second, image('second.png'))
+
+    expect(filenamesOf(store.getNodeOutputByExecutionId(first))).toEqual([
+      'second.png'
+    ])
   })
 })
 

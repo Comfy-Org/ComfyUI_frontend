@@ -22,7 +22,7 @@ const exportJobs = computed(() => assetExportStore.exportList)
 const failedJobs = computed(() =>
   assetExportStore.finishedExports.filter((e) => e.status === 'failed')
 )
-const cancelledJobs = computed(() =>
+const canceledJobs = computed(() =>
   assetExportStore.finishedExports.filter((e) => e.status === 'cancelled')
 )
 
@@ -44,7 +44,7 @@ const footerLabel = computed(() => {
   if (isInProgress.value) return currentJobName.value
   if (failedJobs.value.length > 0)
     return t('exportToast.exportFailed', { count: failedJobs.value.length })
-  if (cancelledJobs.value.length > 0) return t('electronFileDownload.cancelled')
+  if (canceledJobs.value.length > 0) return t('electronFileDownload.cancelled')
   return t('exportToast.allExportsCompleted')
 })
 
@@ -57,7 +57,7 @@ const footerIconClass = computed(() => {
     return 'icon-[lucide--loader-circle] animate-spin text-muted-foreground'
   if (failedJobs.value.length > 0)
     return 'icon-[lucide--circle-alert] text-destructive'
-  if (cancelledJobs.value.length > 0)
+  if (canceledJobs.value.length > 0)
     return 'icon-[lucide--circle-x] text-muted-foreground'
   return 'icon-[lucide--check-circle] text-success'
 })

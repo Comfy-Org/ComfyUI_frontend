@@ -175,7 +175,7 @@ export interface BillingActions {
   manageSubscription: () => Promise<BillingPortalOutcome>
   cancelSubscription: (isScopeCurrent?: () => boolean) => Promise<void>
   /**
-   * Reactivates a cancelled-but-still-active subscription. The adapter
+   * Reactivates a canceled-but-still-active subscription. The adapter
    * refreshes status and balance internally on success.
    *
    * `source` identifies the click-time UI surface; the adapter ignores it

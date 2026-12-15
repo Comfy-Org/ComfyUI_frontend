@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 
@@ -10,6 +10,7 @@ import {
   clearActivePath,
   clearAllWorkspaceStorage,
   clearAllWorkflowStorage,
+  clearUnscopedAgentStorage,
   clearUnscopedDraftStorage,
   clearV1DraftStorage,
   clearWorkflowRestoreState,
@@ -23,6 +24,7 @@ import {
   readIndex,
   readOpenPaths,
   readPayload,
+  resetStorageAvailable,
   writeActivePath,
   writeIndex,
   writeOpenPaths,
@@ -34,6 +36,7 @@ vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 describe('storageIO', () => {
   beforeEach(() => {
     vi.resetModules()
+    resetStorageAvailable()
   })
 
   describe('index operations', () => {
@@ -497,6 +500,33 @@ describe('storageIO', () => {
     })
   })
 
+  describe('clearUnscopedAgentStorage', () => {
+    it('removes agent keys without an account scope', () => {
+      localStorage.setItem('Comfy.Agent.ThreadId:personal', 'thread-a')
+      localStorage.setItem('Comfy.Agent.WorkflowTabBindings:ws-2', '{}')
+      localStorage.setItem('Comfy.Agent.ComposerDraft:personal', '{}')
+      localStorage.setItem('Comfy.Agent.ThreadId:user-a:personal', 'thread-b')
+      localStorage.setItem('Comfy.Agent.WorkflowTabBindings:user-b:ws-2', '{}')
+      localStorage.setItem('Comfy.Agent.SkillDrafts:personal', '{}')
+      localStorage.setItem('unrelated', 'keep')
+
+      clearUnscopedAgentStorage()
+
+      const remaining = [...Array(localStorage.length)].map((_, index) =>
+        localStorage.key(index)
+      )
+      expect(remaining).toHaveLength(4)
+      expect(remaining).toEqual(
+        expect.arrayContaining([
+          'Comfy.Agent.ThreadId:user-a:personal',
+          'Comfy.Agent.WorkflowTabBindings:user-b:ws-2',
+          'Comfy.Agent.SkillDrafts:personal',
+          'unrelated'
+        ])
+      )
+    })
+  })
+
   describe('clearV1DraftStorage', () => {
     it('removes only V1 draft keys and keeps unscoped V2 drafts', () => {
       localStorage.setItem('Comfy.Workflow.Drafts', '{}')
@@ -525,9 +555,17 @@ describe('storageIO', () => {
 
   describe('clearAllWorkflowStorage', () => {
     it('clears all restorable workflow keys from localStorage', () => {
+      expect(
+        writePayload('ws-1', 'private-draft', {
+          data: '{"private":"workflow-content"}',
+          updatedAt: 1
+        })
+      ).toBe(true)
       localStorage.setItem('Comfy.Workflow.DraftIndex.v2:ws-1', '{}')
       localStorage.setItem('Comfy.Workflow.Draft.v2:ws-1:abc', '{}')
       localStorage.setItem('Comfy.Workflow.Draft.v2:ws-2:def', '{}')
+      localStorage.setItem('Comfy.Workflow.DraftIndex.v3:ws-1', '{}')
+      localStorage.setItem('Comfy.Workflow.Draft.v3:tab.1|ws-1:abc', '{}')
       localStorage.setItem('Comfy.Workflow.LastActivePath:ws-1', '{}')
       localStorage.setItem('Comfy.Workflow.LastOpenPaths:ws-1', '{}')
       localStorage.setItem('Comfy.Workflow.Drafts:ws-1', '{}')
@@ -540,12 +578,14 @@ describe('storageIO', () => {
       localStorage.setItem('workflow', '{}')
       localStorage.setItem('unrelated', 'keep')
 
-      clearAllWorkflowStorage()
+      void clearAllWorkflowStorage()
 
+      expect(readPayload('ws-1', 'private-draft')).toBeNull()
+      expect(getPayloadKeys('ws-1')).toEqual([])
       expect(
-        [...Array(localStorage.length)].map((_, index) =>
-          localStorage.key(index)
-        )
+        [...Array(localStorage.length)]
+          .map((_, index) => localStorage.key(index))
+          .filter((key) => key !== 'Comfy.Workflow.DraftEpoch')
       ).toEqual(['unrelated'])
       expect(localStorage.getItem('unrelated')).toBe('keep')
     })
@@ -563,7 +603,7 @@ describe('storageIO', () => {
       sessionStorage.setItem('workflow:client-1', '{}')
       sessionStorage.setItem('unrelated', 'keep')
 
-      clearAllWorkflowStorage()
+      void clearAllWorkflowStorage()
 
       expect(
         sessionStorage.getItem('Comfy.Workflow.ActivePath:client-1')
@@ -588,7 +628,7 @@ describe('storageIO', () => {
       const isolatedStorageIO = await import('./storageIO')
 
       isolatedStorageIO.prepareWorkflowLogoutTransition()
-      isolatedStorageIO.clearAllWorkflowStorage()
+      void isolatedStorageIO.clearAllWorkflowStorage()
 
       expect(isolatedStorageIO.isStorageAvailable()).toBe(false)
       expect(
@@ -615,7 +655,13 @@ describe('storageIO', () => {
         activeIndex: 0
       })
 
-      expect(localStorage).toHaveLength(0)
+      expect(isolatedStorageIO.readIndex('ws-1')).toBeNull()
+      expect(isolatedStorageIO.readPayload('ws-1', 'draft-1')).toBeNull()
+      expect(
+        [...Array(localStorage.length)]
+          .map((_, index) => localStorage.key(index))
+          .filter((key) => key !== 'Comfy.Workflow.DraftEpoch')
+      ).toEqual([])
       expect(sessionStorage).toHaveLength(0)
     })
 
@@ -624,7 +670,7 @@ describe('storageIO', () => {
       sessionStorage.setItem('Comfy.Workflow.ActivePath:client-1', '{}')
       markStorageUnavailable()
 
-      clearAllWorkflowStorage()
+      void clearAllWorkflowStorage()
 
       expect(
         localStorage.getItem('Comfy.Workflow.LastActivePath:personal')
@@ -636,16 +682,58 @@ describe('storageIO', () => {
   })
 
   describe('clearAllWorkspaceStorage', () => {
-    it('forgets the build the account was following on logout', () => {
+    it('finishes logout cleanup only after durable drafts are deleted', async () => {
+      const storageIO = await import('./storageIO')
+      const payloads = await import('./draftPayloadStore')
+      const data = new Map<string, DraftPayloadV2>([
+        ['ws-1:draft', { data: '{"private":true}', updatedAt: Date.now() }]
+      ])
+      let releaseClear = () => {}
+      const deletion = new Promise<void>((resolve) => {
+        releaseClear = resolve
+      })
+      let startedClear = () => {}
+      const started = new Promise<void>((resolve) => {
+        startedClear = resolve
+      })
+      payloads.resetDraftPayloadStoreForTests({ next: 'pending' })
+      onTestFinished(() => payloads.resetDraftPayloadStoreForTests())
+      localStorage.setItem('Comfy.Workflow.DraftIndex.v3:ws-1', '{}')
+      await payloads.hydrateDraftPayloads({
+        open: async () => ({
+          close: () => {},
+          loadAll: async () => new Map(data),
+          update: async () => undefined,
+          clear: async () => {
+            startedClear()
+            await deletion
+            data.clear()
+          }
+        })
+      })
       sessionStorage.setItem('Comfy.Deployment.FollowedBuild', '{}')
       sessionStorage.setItem('unrelated', 'keep')
 
-      clearAllWorkspaceStorage()
+      let finished = false
+      const cleared = storageIO.clearAllWorkspaceStorage().then(() => {
+        finished = true
+      })
+      onTestFinished(async () => {
+        releaseClear()
+        await cleared
+      })
+      await started
 
+      expect(finished).toBe(false)
       expect(
         sessionStorage.getItem('Comfy.Deployment.FollowedBuild')
       ).toBeNull()
       expect(sessionStorage.getItem('unrelated')).toBe('keep')
+
+      releaseClear()
+      await cleared
+
+      expect(data.size).toBe(0)
     })
 
     it('clears scoped and legacy Agent persistence on account logout', () => {
@@ -661,26 +749,28 @@ describe('storageIO', () => {
       localStorage.setItem('Comfy.Agent.DeletedThreads', '[]')
       localStorage.setItem('unrelated', 'keep')
 
-      clearAllWorkspaceStorage()
+      void clearAllWorkspaceStorage()
 
       expect(
-        [...Array(localStorage.length)].map((_, index) =>
-          localStorage.key(index)
-        )
+        [...Array(localStorage.length)]
+          .map((_, index) => localStorage.key(index))
+          .filter((key) => key !== 'Comfy.Workflow.DraftEpoch')
       ).toEqual(['unrelated'])
+      expect(localStorage.getItem('unrelated')).toBe('keep')
     })
 
     it('clears saved skill drafts on account logout', () => {
       localStorage.setItem('Comfy.Agent.SkillDrafts:["scope"]', '{}')
       localStorage.setItem('unrelated', 'keep')
 
-      clearAllWorkspaceStorage()
+      void clearAllWorkspaceStorage()
 
       expect(
-        [...Array(localStorage.length)].map((_, index) =>
-          localStorage.key(index)
-        )
+        [...Array(localStorage.length)]
+          .map((_, index) => localStorage.key(index))
+          .filter((key) => key !== 'Comfy.Workflow.DraftEpoch')
       ).toEqual(['unrelated'])
+      expect(localStorage.getItem('unrelated')).toBe('keep')
     })
   })
 

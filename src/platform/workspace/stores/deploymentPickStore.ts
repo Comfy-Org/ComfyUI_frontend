@@ -16,7 +16,11 @@ import {
 } from '@/platform/workspace/api/deploymentListingTimeouts'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
-import { trackProjectActionRefusedFromError } from '@/platform/workspace/projects/projectsTelemetry'
+import {
+  trackProjectActionRefusedFromError,
+  trackRunTargetFallbackApplied,
+  trackRunTargetUnavailable
+} from '@/platform/workspace/projects/projectsTelemetry'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import {
   hasDeploymentLink,
@@ -62,13 +66,13 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 
 type NoPickReason = 'noTargets' | 'needsPick' | 'pickGone'
 
-/** Returned when a switch attempt was superseded, cancelled by scope change, or aborted before server mutation. */
-export const DEPLOYMENT_SWITCH_CANCELLED = Symbol('deploymentSwitchCancelled')
+/** Returned when a switch attempt was superseded, canceled by scope change, or aborted before server mutation. */
+export const DEPLOYMENT_SWITCH_CANCELED = Symbol('deploymentSwitchCancelled')
 
 export type DeploymentSwitchOutcome =
   | string
   | null
-  | typeof DEPLOYMENT_SWITCH_CANCELLED
+  | typeof DEPLOYMENT_SWITCH_CANCELED
 
 type LinkPickOptions = {
   isCurrent?: () => boolean
@@ -576,14 +580,14 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     if (!isSameSwitchScope(scope)) {
       forgetOwnSwitchProject(scope)
       endStaleSwitch(scope)
-      return DEPLOYMENT_SWITCH_CANCELLED
+      return DEPLOYMENT_SWITCH_CANCELED
     }
     if (
       !isOwnReloadProjectSaved(scope.reloadProject) &&
       !prepareDeploymentSwitchReload(scope.reloadProject)
     ) {
       dispatch({ type: 'switchFailed' })
-      return DEPLOYMENT_SWITCH_CANCELLED
+      return DEPLOYMENT_SWITCH_CANCELED
     }
     reloadOnto(scope.workspaceId, deploymentId, scope.hintProjectId)
     return null
@@ -704,6 +708,23 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   function markNeedsPickAfterSwitch() {
     needsPickAfterSwitch.value = true
   }
+
+  watch(noPickReason, (reason) => {
+    if (reason === 'pickGone') trackRunTargetUnavailable('pick_gone')
+    else if (reason === 'noTargets')
+      trackRunTargetUnavailable('nothing_allowed')
+  })
+
+  watch(
+    () =>
+      isDefaultProject.value &&
+      goneDeployment.value === 'pick' &&
+      sharedCloudAllowed.value &&
+      noPickReason.value === null,
+    (fellBack) => {
+      if (fellBack) trackRunTargetFallbackApplied()
+    }
+  )
 
   watch(
     () => projectsStore.revision,
@@ -955,7 +976,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       return { kind: superseded ? 'superseded' : 'timedOut' }
     }
     return finishSwitchReload(scope, deploymentId) ===
-      DEPLOYMENT_SWITCH_CANCELLED
+      DEPLOYMENT_SWITCH_CANCELED
       ? { kind: 'unchanged' }
       : { kind: 'picked' }
   }
@@ -1024,7 +1045,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     forgetOwnSwitchProject(scope)
     if (!isSameSwitchScope(scope)) {
       endStaleSwitch(scope)
-      return DEPLOYMENT_SWITCH_CANCELLED
+      return DEPLOYMENT_SWITCH_CANCELED
     }
     dispatch({ type: 'switchFailed' })
     if (projectsStore.available && isDeploymentNotPermitted(err)) {
@@ -1054,7 +1075,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   ): Promise<DeploymentSwitchOutcome> {
     const scope = captureSwitchScope(workspaceId)
     if (!prepareDeploymentSwitchReload(scope.reloadProject)) {
-      return DEPLOYMENT_SWITCH_CANCELLED
+      return DEPLOYMENT_SWITCH_CANCELED
     }
     if (alreadyFollowingTarget(deploymentId)) {
       dispatch({ type: 'switchStarted', target: deploymentId })
@@ -1090,7 +1111,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     }
     if (!isSameSwitchScope(scope)) {
       endStaleSwitch(scope)
-      return DEPLOYMENT_SWITCH_CANCELLED
+      return DEPLOYMENT_SWITCH_CANCELED
     }
     lastApplied = latestRequest
     dispatch({ type: 'followedInPlace' })
@@ -1111,7 +1132,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     }
     const scope = captureSwitchScope(id)
     if (!prepareDeploymentSwitchReload(scope.reloadProject)) {
-      return DEPLOYMENT_SWITCH_CANCELLED
+      return DEPLOYMENT_SWITCH_CANCELED
     }
     dispatch({ type: 'switchStarted', target: defaultDeploymentId.value })
     try {
@@ -1156,7 +1177,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   ): Promise<DeploymentSwitchOutcome> {
     if (!isSameSwitchScope(scope)) {
       endStaleSwitch(scope)
-      return DEPLOYMENT_SWITCH_CANCELLED
+      return DEPLOYMENT_SWITCH_CANCELED
     }
     lastApplied = latestRequest
     dispatch({ type: 'defaultChanged', defaultDeploymentId: deploymentId })
@@ -1178,7 +1199,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       movesThisBrowser &&
       !prepareDeploymentSwitchReload(scope.reloadProject)
     ) {
-      return DEPLOYMENT_SWITCH_CANCELLED
+      return DEPLOYMENT_SWITCH_CANCELED
     }
     dispatch({ type: 'switchStarted', target: pickedDeploymentId.value })
     try {
@@ -1212,6 +1233,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     isNonDefaultProject,
     sharedCloudAllowed,
     noPickReason,
+    needsPickAfterSwitch,
     awaitingProjectListing,
     bootDeployment,
     changeSinceBoot,

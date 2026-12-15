@@ -32,7 +32,8 @@ function hasV2DraftHistoryInAnyWorkspace(): boolean {
     .keys()
     .some(
       (key) =>
-        key.startsWith(StorageKeys.prefixes.draftIndex) &&
+        (key.startsWith(StorageKeys.prefixes.draftIndex) ||
+          key.startsWith(StorageKeys.prefixes.draftIndexV3)) &&
         hasV2DraftHistory(safeLocalStorage.getItem(key))
     )
 }

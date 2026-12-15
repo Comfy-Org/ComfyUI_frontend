@@ -176,7 +176,7 @@ import {
   isEssentialNode,
   NodeSourceType
 } from '@/types/nodeSource'
-import type { FuseFilter, FuseFilterWithValue } from '@/utils/fuseUtil'
+import type { OptionFilter, OptionFilterWithValue } from '@/utils/rankedSearch'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const RESULT_ROW_HEIGHT_REM = 3.5
@@ -192,13 +192,13 @@ const sourceCategoryFilters: Record<string, (n: ComfyNodeDefImpl) => boolean> =
   }
 
 const { filters } = defineProps<{
-  filters: FuseFilterWithValue<ComfyNodeDefImpl, string>[]
+  filters: OptionFilterWithValue<ComfyNodeDefImpl, string>[]
 }>()
 
 const emit = defineEmits<{
   addNode: [nodeDef: ComfyNodeDefImpl, dragEvent?: MouseEvent]
-  addFilter: [filter: FuseFilterWithValue<ComfyNodeDefImpl, string>]
-  removeFilter: [filter: FuseFilterWithValue<ComfyNodeDefImpl, string>]
+  addFilter: [filter: OptionFilterWithValue<ComfyNodeDefImpl, string>]
+  removeFilter: [filter: OptionFilterWithValue<ComfyNodeDefImpl, string>]
   hoverNode: [nodeDef: ComfyNodeDefImpl | null]
   askAgent: [query: string]
 }>()
@@ -284,7 +284,7 @@ const rootFilteredNodeDefs = computed(() => {
 })
 
 function onToggleFilter(
-  filterDef: FuseFilter<ComfyNodeDefImpl, string>,
+  filterDef: OptionFilter<ComfyNodeDefImpl, string>,
   value: string
 ) {
   const existing = filters.find(

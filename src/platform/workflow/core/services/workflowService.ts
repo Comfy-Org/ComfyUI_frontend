@@ -20,6 +20,7 @@ import {
   ensureWorkflowId,
   getLegacyWorkflowId
 } from '@/platform/workflow/core/utils/workflowId'
+import { normalizeWorkflowSaveName } from '@/platform/workflow/core/utils/workflowSaveName'
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import {
@@ -101,6 +102,12 @@ export type WorkflowImageRender =
   | { ok: true; image: Blob; omittedMedia?: number }
   | { ok: false; cause?: unknown }
 
+interface ExportWorkflowImageOptions {
+  filename: string
+  renderImage: () => Promise<WorkflowImageRender>
+  embedWorkflow?: boolean
+}
+
 export function readWorkflowDraftLineage(path: string) {
   return useWorkflowDraftStoreV2().getDraft(path)?.lineage ?? null
 }
@@ -138,6 +145,65 @@ const closingWorkflowCounts = new Map<ComfyWorkflow, number>()
 /** The registry key: raw instance, so reactive proxies and raw references agree. */
 function closingKey(workflow: ComfyWorkflow): ComfyWorkflow {
   return toRaw(workflow)
+}
+
+const runningSaves = new WeakMap<ComfyWorkflow, Promise<boolean>>()
+const queuedSaves = new WeakMap<ComfyWorkflow, Promise<boolean>>()
+type QueuedSaveTicket = { cancelled: boolean; deletions: Promise<void>[] }
+
+const queuedSaveTickets = new WeakMap<ComfyWorkflow, QueuedSaveTicket>()
+
+function serializeSave(
+  workflow: ComfyWorkflow,
+  save: () => Promise<boolean>
+): Promise<boolean> {
+  const key = toRaw(workflow)
+  const queued = queuedSaves.get(key)
+  if (queued) return queued
+
+  const running = runningSaves.get(key)
+  const ticket: QueuedSaveTicket = { cancelled: false, deletions: [] }
+  const next = running
+    ? running.then(
+        () => startQueuedSave(key, save, ticket),
+        () => startQueuedSave(key, save, ticket)
+      )
+    : save()
+  if (running) {
+    queuedSaves.set(key, next)
+    queuedSaveTickets.set(key, ticket)
+  }
+  runningSaves.set(key, next)
+
+  const release = () => {
+    if (runningSaves.get(key) === next) runningSaves.delete(key)
+  }
+  next.then(release, release)
+  return next
+}
+
+async function startQueuedSave(
+  key: ComfyWorkflow,
+  save: () => Promise<boolean>,
+  ticket: QueuedSaveTicket
+): Promise<boolean> {
+  for (const deletion of ticket.deletions) await deletion
+  queuedSaves.delete(key)
+  queuedSaveTickets.delete(key)
+  return ticket.cancelled ? false : save()
+}
+
+function holdQueuedSaveForDeletion<T>(
+  workflow: ComfyWorkflow,
+  deleteFile: (onFileRemoved: () => void) => Promise<T>
+): Promise<T> {
+  const ticket = queuedSaveTickets.get(toRaw(workflow))
+  const cancel = () => {
+    if (ticket) ticket.cancelled = true
+  }
+  const deletion = deleteFile(cancel)
+  ticket?.deletions.push(deletion.then(cancel, () => {}))
+  return deletion
 }
 
 /**
@@ -483,10 +549,11 @@ export const useWorkflowService = () => {
     return false
   }
 
-  async function exportWorkflowImage(
-    filename: string,
-    renderImage: () => Promise<WorkflowImageRender>
-  ): Promise<void> {
+  async function exportWorkflowImage({
+    filename,
+    renderImage,
+    embedWorkflow = true
+  }: ExportWorkflowImageOptions): Promise<void> {
     if (blockForSignUp()) return
     const workflow = workflowStore.activeWorkflow
     if (workflow?.path) {
@@ -501,9 +568,11 @@ export const useWorkflowService = () => {
       const app = useApp()
       const graph = app.rootGraph
       const activeGraph = app.canvas.graph
-      const snapshot = graph.serialize()
-      addViewRestore(snapshot)
-      json = JSON.stringify(snapshot)
+      if (embedWorkflow) {
+        const snapshot = graph.serialize()
+        addViewRestore(snapshot)
+        json = JSON.stringify(snapshot)
+      }
       const version = graph._version
       const rendering = renderImage()
       const unchanged =
@@ -526,7 +595,12 @@ export const useWorkflowService = () => {
       })
       return
     }
-    downloadBlob(file, await insertPngTextChunk(render.image, 'workflow', json))
+    downloadBlob(
+      file,
+      embedWorkflow
+        ? await insertPngTextChunk(render.image, 'workflow', json)
+        : render.image
+    )
     if (render.omittedMedia) {
       reportError(new Error('Workflow image left out cross-origin media'), {
         surface: 'graph',
@@ -547,8 +621,21 @@ export const useWorkflowService = () => {
     workflow: ComfyWorkflow,
     options: { filename?: string; isApp?: boolean } = {}
   ): Promise<boolean> => {
-    const newFilename = options.filename ?? (await workflow.promptSave())
-    if (!newFilename) return false
+    const enteredFilename = options.filename ?? (await workflow.promptSave())
+    if (!enteredFilename) return false
+    const newFilename = normalizeWorkflowSaveName(enteredFilename)
+    if (!newFilename) {
+      toast.error(t('g.error'), {
+        description: t('workflowService.invalidWorkflowName')
+      })
+      return false
+    }
+    if (newFilename !== enteredFilename.trim()) {
+      toast.info(
+        t('workflowService.workflowNameAdjusted', { name: newFilename }),
+        { duration: 5000 }
+      )
+    }
     if (!(await loadForSave(workflow))) return false
 
     const isApp = options.isApp ?? workflow.initialMode === 'app'
@@ -619,7 +706,10 @@ export const useWorkflowService = () => {
    * Save a workflow
    * @param workflow The workflow to save
    */
-  const saveWorkflow = async (workflow: ComfyWorkflow): Promise<boolean> => {
+  const saveWorkflow = (workflow: ComfyWorkflow): Promise<boolean> =>
+    serializeSave(workflow, () => saveWorkflowNow(workflow))
+
+  const saveWorkflowNow = async (workflow: ComfyWorkflow): Promise<boolean> => {
     if (workflow.isTemporary) {
       return await saveWorkflowAs(workflow)
     }
@@ -1038,7 +1128,7 @@ export const useWorkflowService = () => {
    * Close a workflow with confirmation if there are unsaved changes
    * @param workflow The workflow to close
    * @returns true if the workflow was closed; false if the user
-   * cancelled or the replacement/default load reported failure (the
+   * canceled or the replacement/default load reported failure (the
    * workflow then stays open with its draft intact)
    */
   const closeWorkflow = async (
@@ -1298,7 +1388,11 @@ export const useWorkflowService = () => {
       if (workflowStore.isOpen(workflow)) return false
     }
     if (!stillTarget()) return false
-    const unbookmarked = await workflowStore.deleteWorkflow(workflow)
+    const unbookmarked = await holdQueuedSaveForDeletion(
+      workflow,
+      (onFileRemoved) =>
+        workflowStore.deleteWorkflow(workflow, { onFileRemoved })
+    )
     if (projectDelete && !silent) trackWorkflowDeleted(restorable)
     if (!unbookmarked) {
       toast.warning(t('sideToolbar.workflowTab.deletedButBookmarksNotUpdated'))

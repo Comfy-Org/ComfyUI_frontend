@@ -12,7 +12,7 @@ import { StrokeProcessor } from '@comfyorg/mask-editor/StrokeProcessor'
 import { locateWidgetNode } from '@/composables/widgetHistoryScope'
 import {
   isWidgetInputConnected,
-  resolveWidgetInputSource
+  useWidgetInputImageUrl
 } from '@/composables/widgetInputSource'
 import {
   captureCanvasRegion,
@@ -28,8 +28,8 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
 import { api } from '@/scripts/api'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
+import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
@@ -79,7 +79,6 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     historyScope = () => null
   } = options
   const { t } = useI18n()
-  const nodeOutputStore = useNodeOutputStore()
   const toast = useToast()
 
   const isDirty = ref(false)
@@ -207,14 +206,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     return isWidgetInputConnected(node, imageInputSlot.value, nodeId)
   })
 
-  const inputImageUrl = computed<string | null>(() => {
-    const node = litegraphNode.value
-    if (!node || imageInputSlot.value < 0) return null
-    const source = resolveWidgetInputSource(node, imageInputSlot.value, nodeId)
-    return source
-      ? (nodeOutputStore.getNodeImageUrls(source)?.[0] ?? null)
-      : null
-  })
+  const inputImageUrl = useWidgetInputImageUrl(litegraphNode, 'image', nodeId)
 
   function activeHardness(): number {
     return tool.value === PAINTER_TOOLS.ERASER ? 1 : brushHardness.value
@@ -237,8 +229,38 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     canRestore: () => !isDrawing,
     onRestore: () => {
       isDirty.value = true
+      publishDrawing()
     }
   })
+
+  const widgetPreviewStore = useWidgetPreviewStore()
+  let publication = 0
+
+  function drawingId(): WidgetId | undefined {
+    const node = litegraphNode.value
+    const graphId = node?.graph?.rootGraph.id
+    return node && graphId ? widgetId(graphId, node.id, 'mask') : undefined
+  }
+
+  function publishDrawing() {
+    const el = canvasEl.value
+    const target = drawingId()
+    if (!el || !target) return
+    const current = ++publication
+    el.toBlob((blob) => {
+      if (current !== publication || !widgetValueStore.getWidget(target)) return
+      widgetPreviewStore.setImageUrl(
+        target,
+        blob ? URL.createObjectURL(blob) : undefined
+      )
+    }, 'image/png')
+  }
+
+  function unpublishDrawing() {
+    publication++
+    const target = drawingId()
+    if (target) widgetPreviewStore.setImageUrl(target, undefined)
+  }
 
   function getCtx() {
     if (!mainCtx && canvasEl.value) {
@@ -541,6 +563,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
 
     compositeStrokeToMain()
     recordStroke()
+    publishDrawing()
 
     isDrawing = false
     strokeProcessor = null
@@ -598,6 +621,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     pendingMaskImage = null
     canvasMask = ''
     modelValue.value = ''
+    unpublishDrawing()
   }
 
   function clearToEmptyMask() {
@@ -607,6 +631,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     ctx.clearRect(0, 0, el.width, el.height)
     pendingMaskImage = null
     canvasMask = ''
+    unpublishDrawing()
   }
 
   function updateCursorPos(e: PointerEvent) {
@@ -803,6 +828,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
       getCtx()?.drawImage(img, 0, 0)
       canvasMask = requestedMask
       isDirty.value = false
+      publishDrawing()
     }
     img.onerror = () => {
       if (!isStillWanted()) return
