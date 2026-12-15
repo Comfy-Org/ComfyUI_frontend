@@ -47,11 +47,14 @@ import {
   isAgentEvent,
   parseAgentWsEvent,
   toTurnId,
-  zAgentAdmissionError,
   zAttachmentRejection,
   zDisownedWorkflowError,
   zTurnInProgressError
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import {
+  parseAdmissionError,
+  paymentRefusalReporting
+} from '@/workbench/extensions/agent/services/agent/agentAdmissionError'
 import {
   agentRequestFailureFingerprint,
   describeAgentRequestFailure
@@ -587,16 +590,6 @@ const turnStartedAt = new Map<TurnId, number>()
 
 const CREDENTIAL_REFRESH_INTERVAL_MS = 4 * 60 * 1000
 
-function parseAdmissionError(error: unknown) {
-  if (!(error instanceof AgentApiError)) return undefined
-  const parsed = zAgentAdmissionError.safeParse(error.body)
-  if (!parsed.success) return undefined
-  const expectedStatus =
-    parsed.data.error.type === 'PAYMENT_REQUIRED' ? 402 : 503
-  if (error.status !== expectedStatus) return undefined
-  return { ...parsed.data.error, retryAfterSeconds: error.retryAfterSeconds }
-}
-
 function isAttachmentTypeRejection(error: unknown): boolean {
   return (
     error instanceof AgentApiError &&
@@ -614,6 +607,11 @@ function reportSendFailure(error: unknown, reattached?: boolean): void {
       level: 'warning',
       fingerprint: ['agent_send_html_response']
     })
+    return
+  }
+  const paymentRefusal = paymentRefusalReporting(error, { reattached })
+  if (paymentRefusal) {
+    reportError(error, paymentRefusal)
     return
   }
   reportError(error, {
