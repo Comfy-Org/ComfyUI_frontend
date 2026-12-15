@@ -44,7 +44,9 @@ function isTransientFailure(error: unknown): boolean {
  * `/api/i18n`, so a 404 means "no custom-node translations", not a failure.
  * An aborted request (page unload/redirect) is likewise treated as none.
  */
-async function fetchCustomNodesI18n(retriesLeft = 1) {
+async function fetchCustomNodesI18n(
+  retriesLeft = 1
+): Promise<Awaited<ReturnType<typeof api.getCustomNodesI18n>> | undefined> {
   try {
     return await api.getCustomNodesI18n()
   } catch (error) {
