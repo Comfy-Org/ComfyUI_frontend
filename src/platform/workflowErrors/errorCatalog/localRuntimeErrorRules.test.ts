@@ -208,9 +208,13 @@ const LOCAL_CORPUS: {
   },
   {
     expected: 'network_error',
-    exceptionType: 'comfy_api_nodes.util.common_exceptions.LocalNetworkError',
     exceptionMessage:
       'Unable to connect to the API server due to local network issues. Please check your internet connection or proxy settings.'
+  },
+  {
+    expected: 'network_error',
+    exceptionType: 'comfy_api_nodes.util.common_exceptions.LocalNetworkError',
+    exceptionMessage: 'Request to the API server did not complete'
   },
   {
     expected: 'node_code_error',
