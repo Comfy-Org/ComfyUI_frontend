@@ -415,7 +415,7 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
       return slot
     }
 
-    // Preserve legacy behaviour; use exact match first.
+    // Preserve legacy behavior; use exact match first.
     const exactMatch = inputs.findIndex((input) => input.type === type)
     if (exactMatch !== -1) return exactMatch
 

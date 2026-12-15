@@ -70,7 +70,7 @@ const {
   planSlug: string
   /** Members are being removed on this change. */
   requiresRemoval?: boolean
-  /** Subscription is cancelled and this change resumes it; the BE requires
+  /** Subscription is canceled and this change resumes it; the BE requires
    *  explicit confirmation of the charge or it rejects the change. */
   requiresReactivation?: boolean
   chargeCents?: number

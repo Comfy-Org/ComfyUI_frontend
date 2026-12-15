@@ -155,7 +155,9 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
       until(needsLogin).toBe(false)
     )
 
-    if (!isCloud) api.prefetchNodeDefs()
+    if (!isCloud) {
+      api.prefetchNodeDefs()
+    }
     const storeLoads = loadAuthenticatedStores()
     void Promise.allSettled(storeLoads).then(() => {
       bootstrapTracer.milestone('stores-ready')

@@ -1593,7 +1593,7 @@ export interface AgentStarterPromptClickedMetadata extends Record<
   unknown
 > {
   prompt_id: AgentStarterPromptId
-  /** Slot position, so a reorder is visible rather than silently re-labelling. */
+  /** Slot position, so a reorder is visible rather than silently re-labeling. */
   prompt_index: number
   /** Size of the rendered set, so a set that grew or shrank is visible too. */
   prompt_count: number
@@ -1890,7 +1890,10 @@ export interface AgentRunModeChangedMetadata extends Record<string, unknown> {
 export type AgentThreadStartSource =
   | 'new_chat_button'
   | 'first_open'
+  /** The user picked the chat from the chat history list. */
   | 'history_select'
+  /** The panel followed a workflow tab switch and opened that workflow's chat. */
+  | 'workflow_tab_follow'
   | 'history_delete'
 export interface AgentThreadStartedMetadata extends Record<string, unknown> {
   source: AgentThreadStartSource

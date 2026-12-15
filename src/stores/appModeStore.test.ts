@@ -911,7 +911,7 @@ describe('appModeStore', () => {
       workflowStore.activeWorkflow.activeMode = 'graph'
       await nextTick()
 
-      // The pending second frame from the first toggle is cancelled, so it can
+      // The pending second frame from the first toggle is canceled, so it can
       // no longer flip the displayed mode to 'app' before settling on 'graph'.
       advanceFrame()
       expect(store.displayViewMode).toBe('graph')

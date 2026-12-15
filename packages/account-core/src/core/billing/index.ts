@@ -18,6 +18,7 @@ export type {
   BillingTransport
 } from './billingContracts'
 export {
+  isPreviousOperationFailed,
   isPurchaseRefusal,
   matchesServerCode,
   PURCHASE_REFUSAL_SERVER_CODES,

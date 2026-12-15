@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 // The startup branch is worth asserting at the boundary it actually crosses,
 // so `spawn` is replaced rather than the argv helper behind it. `spawnedChild`
 // is the narrow surface ensureDevServer touches; `pid` is undefined so the
-// `stop()` it returns short-circuits instead of signalling a process group
+// `stop()` it returns short-circuits instead of signaling a process group
 // this test never owned. `node:child_process` is CJS-backed and its namespace
 // is not configurable, so neither `{ spy: true }` nor `vi.spyOn` reaches the
 // binding manager.ts holds - both the default and the named export have to
