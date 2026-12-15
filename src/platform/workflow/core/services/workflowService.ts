@@ -149,7 +149,9 @@ function closingKey(workflow: ComfyWorkflow): ComfyWorkflow {
 
 const runningSaves = new WeakMap<ComfyWorkflow, Promise<boolean>>()
 const queuedSaves = new WeakMap<ComfyWorkflow, Promise<boolean>>()
-const queuedSaveTickets = new WeakMap<ComfyWorkflow, { cancelled: boolean }>()
+type QueuedSaveTicket = { cancelled: boolean; deletion?: Promise<void> }
+
+const queuedSaveTickets = new WeakMap<ComfyWorkflow, QueuedSaveTicket>()
 
 function serializeSave(
   workflow: ComfyWorkflow,
@@ -160,7 +162,7 @@ function serializeSave(
   if (queued) return queued
 
   const running = runningSaves.get(key)
-  const ticket = { cancelled: false }
+  const ticket: QueuedSaveTicket = { cancelled: false }
   const next = running
     ? running.then(
         () => startQueuedSave(key, save, ticket),
@@ -180,19 +182,29 @@ function serializeSave(
   return next
 }
 
-function startQueuedSave(
+async function startQueuedSave(
   key: ComfyWorkflow,
   save: () => Promise<boolean>,
-  ticket: { cancelled: boolean }
+  ticket: QueuedSaveTicket
 ): Promise<boolean> {
+  if (ticket.deletion) await ticket.deletion
   queuedSaves.delete(key)
   queuedSaveTickets.delete(key)
-  return ticket.cancelled ? Promise.resolve(false) : save()
+  return ticket.cancelled ? false : save()
 }
 
-function cancelQueuedSave(workflow: ComfyWorkflow): void {
+function holdQueuedSaveForDeletion(
+  workflow: ComfyWorkflow,
+  deletion: Promise<unknown>
+): void {
   const ticket = queuedSaveTickets.get(toRaw(workflow))
-  if (ticket) ticket.cancelled = true
+  if (!ticket) return
+  ticket.deletion = deletion.then(
+    () => {
+      ticket.cancelled = true
+    },
+    () => {}
+  )
 }
 
 /**
@@ -1377,8 +1389,9 @@ export const useWorkflowService = () => {
       if (workflowStore.isOpen(workflow)) return false
     }
     if (!stillTarget()) return false
-    cancelQueuedSave(workflow)
-    const unbookmarked = await workflowStore.deleteWorkflow(workflow)
+    const deletion = workflowStore.deleteWorkflow(workflow)
+    holdQueuedSaveForDeletion(workflow, deletion)
+    const unbookmarked = await deletion
     if (projectDelete && !silent) trackWorkflowDeleted(restorable)
     if (!unbookmarked) {
       toast.warning(t('sideToolbar.workflowTab.deletedButBookmarksNotUpdated'))

@@ -4489,6 +4489,42 @@ describe('useWorkflowService', () => {
       expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
     })
 
+    it('keeps the follow-up save when deleting the workflow fails', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/delete-refused.json'
+      })
+      let refuseDelete!: (error: Error) => void
+      Object.defineProperty(workflow, 'delete', {
+        value: vi.fn(
+          () => new Promise<void>((_, reject) => (refuseDelete = reject))
+        )
+      })
+      let finishFirst!: () => void
+      vi.mocked(workflowStore.saveWorkflow)
+        .mockImplementationOnce(
+          () => new Promise<void>((resolve) => (finishFirst = resolve))
+        )
+        .mockResolvedValue()
+      const service = useWorkflowService()
+
+      const first = service.saveWorkflow(workflow)
+      const repeat = service.saveWorkflow(workflow)
+      await vi.waitFor(() =>
+        expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+      )
+      const deleted = service.deleteWorkflow(workflow, true)
+      await vi.waitFor(() => expect(workflow.delete).toHaveBeenCalled())
+      finishFirst()
+      expect(await first).toBe(true)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+
+      refuseDelete(new Error('Error deleting user data file: 409'))
+
+      await expect(deleted).rejects.toThrow('409')
+      expect(await repeat).toBe(true)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(2)
+    })
+
     it('does not hold up saves of a different workflow', async () => {
       const busy = createModeTestWorkflow({ path: 'workflows/busy.json' })
       const other = createModeTestWorkflow({ path: 'workflows/other.json' })
