@@ -2766,22 +2766,12 @@ export const zCccPublishJobPage = z.object({
 })
 
 /**
- * The catalog state the publisher reviewed. It is stored with the job, not compared.
+ * The catalog state the publisher reviewed. It is stored with the job, not compared. Each number is at most 2^53-1, so it stays exact in JavaScript.
  */
 export const zCccPublishReview = z.object({
-  expected_draft_generation: z.coerce
-    .bigint()
-    .gte(BigInt(0))
-    .lte(BigInt(9007199254740991))
-    .optional(),
-  expected_draft_rev: z.coerce
-    .bigint()
-    .gte(BigInt(1))
-    .lte(BigInt(9007199254740991)),
-  expected_live_rev: z.coerce
-    .bigint()
-    .gte(BigInt(1))
-    .lte(BigInt(9007199254740991))
+  expected_draft_generation: z.int().gte(0).lte(9007199254740991).optional(),
+  expected_draft_rev: z.int().gte(1).lte(9007199254740991),
+  expected_live_rev: z.int().gte(1).lte(9007199254740991)
 })
 
 /**

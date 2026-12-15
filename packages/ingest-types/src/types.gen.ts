@@ -5581,7 +5581,7 @@ export type CccPublishPin = {
 }
 
 /**
- * The catalog state the publisher reviewed. It is stored with the job, not compared.
+ * The catalog state the publisher reviewed. It is stored with the job, not compared. Each number is at most 2^53-1, so it stays exact in JavaScript.
  */
 export type CccPublishReview = {
   /**
