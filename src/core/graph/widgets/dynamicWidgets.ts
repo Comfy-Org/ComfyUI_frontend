@@ -124,6 +124,10 @@ function withLinkedWidgets(
   return (node.widgets ?? []).filter((widget) => owned.has(widget))
 }
 
+function getWidgetName(widget: IBaseWidget) {
+  return widget.name
+}
+
 const LINKED_WIDGET_KEY = '\u0000linked:'
 
 function linkedWidgetKey(owner: IBaseWidget, index: number): string {
@@ -191,7 +195,7 @@ function dynamicComboWidget(
     value: string | undefined,
     addedWidgets: IBaseWidget[]
   ) {
-    const widgetNames = addedWidgets.filter(isInGroup).map(({ name }) => name)
+    const widgetNames = addedWidgets.filter(isInGroup).map(getWidgetName)
     const widgets = node.widgets
     if (!widgets) return
     const graphId = resolveNodeRootGraphId(node)
@@ -219,7 +223,7 @@ function dynamicComboWidget(
       else if (removed?.type === addedWidget.type)
         addedWidget.value = removed.value
     }
-    for (const owner of addedWidgets)
+    for (const owner of widgets.filter(isInGroup))
       owner.linkedWidgets?.forEach((linked, index) => {
         const removed = removedValues?.get(linkedWidgetKey(owner, index))
         if (removed?.type === linked.type) linked.value = removed.value

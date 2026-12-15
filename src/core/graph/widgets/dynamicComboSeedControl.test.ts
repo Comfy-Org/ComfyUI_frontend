@@ -1,47 +1,83 @@
-import { describe, expect, test } from 'vitest'
+import { assert, describe, expect, test } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useLitegraphService } from '@/services/litegraphService'
 import type { InputSpec } from '@comfyorg/object-info-parser'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 
-function seedComboNode(withTopLevelSeed = false) {
+function optionalSeedCombo(): InputSpec {
+  return [
+    'COMFY_DYNAMICCOMBO_V3',
+    {
+      options: [
+        { key: 'empty', inputs: { required: { prompt: ['STRING', {}] } } },
+        {
+          key: 'seeded',
+          inputs: {
+            required: { seed: ['INT', { control_after_generate: true }] }
+          }
+        }
+      ]
+    }
+  ]
+}
+
+function widget(node: LGraphNode, name: string) {
+  const found = node.widgets?.find((w) => w.name === name)
+  if (!found) throw new Error('Missing widget ' + name)
+  return found
+}
+
+function linkedControl(node: LGraphNode, name: string) {
+  const linked = widget(node, name).linkedWidgets?.[0]
+  if (!linked) throw new Error('Missing control for ' + name)
+  return linked
+}
+
+function seedComboNode() {
   const graph = new LGraph()
-  const node = new LGraphNode('SeedInDynamicCombo')
-  node.widgets = []
+  const widgets: NonNullable<LGraphNode['widgets']> = []
+  const node = Object.assign(new LGraphNode('SeedInDynamicCombo'), { widgets })
   graph.add(node)
-  if (withTopLevelSeed)
-    useLitegraphService().addNodeInput(
-      node,
-      transformInputSpecV1ToV2(['INT', { control_after_generate: true }], {
-        name: 'seed',
-        isOptional: false
-      })
-    )
   const seed: InputSpec = ['INT', { control_after_generate: true }]
-  const spec = [
+  const spec: InputSpec = [
     'COMFY_DYNAMICCOMBO_V3',
     {
       options: [
         { key: 'a', inputs: { required: { prompt: ['STRING', {}], seed } } },
-        { key: 'b', inputs: { required: { seed } } }
+        { key: 'nested', inputs: { required: { inner: optionalSeedCombo() } } },
+        { key: 'b', inputs: { required: { seed } } },
+        { key: 'empty', inputs: { required: { prompt: ['STRING', {}] } } }
       ]
     }
-  ] as InputSpec
+  ]
   useLitegraphService().addNodeInput(
     node,
     transformInputSpecV1ToV2(spec, { name: 'model', isOptional: false })
   )
-  return node as LGraphNode & {
-    widgets: NonNullable<LGraphNode['widgets']>
-  }
+  return node
+}
+
+type Widget = NonNullable<LGraphNode['widgets']>[number]
+
+function widgetName(widget: Widget) {
+  return widget.name
+}
+
+function isControlName(name: string) {
+  return name.startsWith('control_after_generate')
+}
+
+function isBaseControlWidget(widget: Widget) {
+  return widget.name === 'control_after_generate'
 }
 
 function names(node: LGraphNode) {
-  return node.widgets?.map((w) => w.name) ?? []
+  return node.widgets?.map(widgetName) ?? []
 }
+
 function control(node: LGraphNode) {
-  return node.widgets?.find((w) => w.name === 'control_after_generate')
+  return node.widgets?.find(isBaseControlWidget)
 }
 
 describe('seed control inside a dynamic combo', () => {
@@ -66,15 +102,17 @@ describe('seed control inside a dynamic combo', () => {
     node.widgets[0].value = 'a'
     node.widgets[0].value = 'a'
 
-    expect(
-      names(node).filter((name) => name.startsWith('control_after_generate'))
-    ).toEqual(['control_after_generate'])
+    expect(names(node).filter(isControlName)).toEqual([
+      'control_after_generate'
+    ])
   })
 
   test('keeps the edited control mode across an option round-trip', () => {
     const node = seedComboNode()
     node.widgets[0].value = 'a'
-    control(node)!.value = 'fixed'
+    const editedControl = control(node)
+    assert.exists(editedControl)
+    editedControl.value = 'fixed'
 
     node.widgets[0].value = 'b'
     node.widgets[0].value = 'a'
@@ -82,20 +120,40 @@ describe('seed control inside a dynamic combo', () => {
     expect(control(node)?.value).toBe('fixed')
   })
 
-  test('restores the combo seed control onto its own control, not another seed control', () => {
-    const node = seedComboNode(true)
-    const combo = node.widgets.find((w) => w.name === 'model')
-    if (!combo) throw new Error('combo missing')
-    combo.value = 'a'
-    const controls = () =>
-      node.widgets.filter((w) => w.name.startsWith('control_after_generate'))
-    const [topLevel, comboControl] = controls()
-    topLevel.value = 'increment'
-    comboControl.value = 'fixed'
+  test('restores modes by owner when another combo takes the freed control name', () => {
+    const node = seedComboNode()
+    const first = node.widgets[0]
+    first.value = 'a'
+    const original = linkedControl(node, 'model.seed')
+    original.value = 'fixed'
+    first.value = 'empty'
 
-    combo.value = 'b'
-    combo.value = 'a'
+    useLitegraphService().addNodeInput(
+      node,
+      transformInputSpecV1ToV2(optionalSeedCombo(), {
+        name: 'other',
+        isOptional: false
+      })
+    )
+    widget(node, 'other').value = 'seeded'
+    expect(linkedControl(node, 'other.seed').name).toBe(original.name)
+    linkedControl(node, 'other.seed').value = 'increment'
+    first.value = 'a'
 
-    expect(controls().map((w) => w.value)).toEqual(['increment', 'fixed'])
+    expect(linkedControl(node, 'model.seed').value).toBe('fixed')
+    expect(linkedControl(node, 'other.seed').value).toBe('increment')
+  })
+
+  test('restores the control created when a nested combo returns to a non-default option', () => {
+    const node = seedComboNode()
+    const outer = node.widgets[0]
+    outer.value = 'nested'
+    widget(node, 'model.inner').value = 'seeded'
+    linkedControl(node, 'model.inner.seed').value = 'fixed'
+
+    outer.value = 'empty'
+    outer.value = 'nested'
+
+    expect(linkedControl(node, 'model.inner.seed').value).toBe('fixed')
   })
 })
