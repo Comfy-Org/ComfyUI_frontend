@@ -112,18 +112,38 @@ function capitalized(text: string): string {
   return text.slice(0, 1).toUpperCase() + text.slice(1).toLowerCase()
 }
 
-const caseConversions = new Map<string, (text: string) => string>([
+const caseConversions = new Map<string, (text: string) => string | undefined>([
   ['UPPERCASE', (text) => text.toUpperCase()],
   ['lowercase', (text) => text.toLowerCase()],
-  ['Capitalize', capitalized],
-  ['Title Case', (text) => text.replace(/\p{L}+/gu, capitalized)]
+  [
+    'Capitalize',
+    (text) => (/\P{ASCII}/u.test(text) ? undefined : capitalized(text))
+  ],
+  [
+    'Title Case',
+    (text) =>
+      /\P{ASCII}/u.test(text)
+        ? undefined
+        : text.replace(/[a-z]+/gi, capitalized)
+  ]
 ])
 
-const trims = new Map<string, (text: string) => string>([
-  ['Both', (text) => text.trim()],
-  ['Left', (text) => text.trimStart()],
-  ['Right', (text) => text.trimEnd()]
-])
+function isPythonWhitespace(char: string): boolean {
+  const code = char.charCodeAt(0)
+  return (code >= 0x1c && code <= 0x1f) || /\p{White_Space}/u.test(char)
+}
+
+function trimText([text, mode]: string[]): string {
+  let start = 0
+  let end = text.length
+  if (mode === 'Left' || mode === 'Both') {
+    while (start < end && isPythonWhitespace(text[start])) start++
+  }
+  if (mode === 'Right' || mode === 'Both') {
+    while (end > start && isPythonWhitespace(text[end - 1])) end--
+  }
+  return text.slice(start, end)
+}
 
 const comparisons = new Map<string, (a: string, b: string) => boolean>([
   ['Equal', (a, b) => a === b],
@@ -166,24 +186,17 @@ function notValue({ widget }: PreviewContext): PreviewValue | undefined {
   return truth === undefined ? undefined : asValue(!truth)
 }
 
-function linkedTruths({
-  widget,
-  linkedInputs
-}: PreviewContext): boolean[] | undefined {
-  const truths = linkedInputs('values').map((name) => pythonTruth(widget(name)))
-  return truths.length > 0 && truths.every((truth) => truth !== undefined)
-    ? truths
-    : undefined
-}
-
-function andValue(context: PreviewContext): PreviewValue | undefined {
-  const truths = linkedTruths(context)
-  return truths && asValue(truths.every(Boolean))
-}
-
-function orValue(context: PreviewContext): PreviewValue | undefined {
-  const truths = linkedTruths(context)
-  return truths && asValue(truths.some(Boolean))
+function shortCircuit(decisive: boolean): PreviewFunction {
+  return ({ widget, linkedInputs }) => {
+    const names = linkedInputs('values')
+    if (!names.length) return undefined
+    for (const name of names) {
+      const truth = pythonTruth(widget(name))
+      if (truth === undefined) return undefined
+      if (truth === decisive) return asValue(decisive)
+    }
+    return asValue(!decisive)
+  }
 }
 
 function switched({ input, widget }: PreviewContext): PreviewValue | undefined {
@@ -239,35 +252,31 @@ const previewFunctions: ReadonlyMap<
   [
     'CaseConverter',
     {
-      STRING: textFunction(
-        ['string', 'mode'],
-        ([text, mode]) => caseConversions.get(mode)?.(text) ?? text
-      )
+      STRING: textFunction(['string', 'mode'], ([text, mode]) => {
+        const convert = caseConversions.get(mode)
+        return convert ? convert(text) : text
+      })
     }
   ],
-  [
-    'StringTrim',
-    {
-      STRING: textFunction(
-        ['string', 'mode'],
-        ([text, mode]) => trims.get(mode)?.(text) ?? text
-      )
-    }
-  ],
+  ['StringTrim', { STRING: textFunction(['string', 'mode'], trimText) }],
   [
     'StringReplace',
     {
       STRING: textFunction(
         ['string', 'find', 'replace'],
-        ([text, find, replacement]) => text.replaceAll(find, () => replacement)
+        ([text, find, replacement]) =>
+          find
+            ? text.replaceAll(find, () => replacement)
+            : Array.from(text, (char) => replacement + char).join('') +
+              replacement
       )
     }
   ],
   ['StringContains', { contains: containsText }],
   ['StringCompare', { BOOLEAN: compareTexts }],
   ['ComfyNotNode', { BOOLEAN: notValue }],
-  ['ComfyAndNode', { BOOLEAN: andValue }],
-  ['ComfyOrNode', { BOOLEAN: orValue }],
+  ['ComfyAndNode', { BOOLEAN: shortCircuit(false) }],
+  ['ComfyOrNode', { BOOLEAN: shortCircuit(true) }],
   ['ComfySwitchNode', { output: switched }]
 ])
 

@@ -75,10 +75,28 @@ describe('text previews', () => {
       expected: 'pad  '
     },
     {
+      node: 'StringTrim',
+      output: 'STRING',
+      values: { string: '\u0085pad\u001f', mode: 'Both' },
+      expected: 'pad'
+    },
+    {
+      node: 'StringTrim',
+      output: 'STRING',
+      values: { string: ' \uFEFFpad\u0085', mode: 'Right' },
+      expected: ' \uFEFFpad'
+    },
+    {
       node: 'StringReplace',
       output: 'STRING',
       values: { string: 'a.b.c', find: '.', replace: '$&-' },
       expected: 'a$&-b$&-c'
+    },
+    {
+      node: 'StringReplace',
+      output: 'STRING',
+      values: { string: '😀', find: '', replace: '-' },
+      expected: '-😀-'
     },
     {
       node: 'StringContains',
@@ -132,6 +150,15 @@ describe('text previews', () => {
       })
     ).toBeUndefined()
   })
+
+  it.for(['Capitalize', 'Title Case'])(
+    'defers non-ASCII %s to execution',
+    (mode) => {
+      expect(
+        previewOf('CaseConverter', 'STRING', { string: '𐐨TEST', mode })
+      ).toBeUndefined()
+    }
+  )
 })
 
 describe('logic previews', () => {
@@ -157,6 +184,16 @@ describe('logic previews', () => {
       node: 'ComfyOrNode',
       values: { 'values.value0': false, 'values.value1': '' },
       expected: false
+    },
+    {
+      node: 'ComfyAndNode',
+      values: { 'values.value0': false, 'values.value1': undefined },
+      expected: false
+    },
+    {
+      node: 'ComfyOrNode',
+      values: { 'values.value0': true, 'values.value1': undefined },
+      expected: true
     }
   ])('$node with $values gives $expected', ({ node, values, expected }) => {
     expect(previewOf(node, 'BOOLEAN', values)).toEqual({
