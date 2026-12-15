@@ -37,6 +37,7 @@
           :aria-label="t('newTabStart.searchLabel')"
           autocomplete="off"
           data-testid="new-tab-start-search"
+          data-canvas-paste
           role="combobox"
           aria-autocomplete="list"
           :aria-expanded="expanded"

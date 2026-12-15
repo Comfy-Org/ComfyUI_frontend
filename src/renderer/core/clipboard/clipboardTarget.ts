@@ -23,3 +23,12 @@ export function shouldIgnoreCopyPaste(target: EventTarget | null): boolean {
     (selection !== null && !selection.isCollapsed)
   )
 }
+
+/** Marks a text field where pasted nodes, media and workflows go to the canvas and plain text stays in the field. */
+export const CANVAS_PASTE_ATTRIBUTE = 'data-canvas-paste'
+
+export function prefersCanvasPaste(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element && target.hasAttribute(CANVAS_PASTE_ATTRIBUTE)
+  )
+}

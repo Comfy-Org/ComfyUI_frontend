@@ -23,7 +23,7 @@ import {
 } from '@/utils/litegraphUtil'
 
 import { parseClipboardHtml } from './clipboardHtml'
-import { shouldIgnoreCopyPaste } from './clipboardTarget'
+import { prefersCanvasPaste, shouldIgnoreCopyPaste } from './clipboardTarget'
 import {
   pasteAudioNode,
   pasteImageNode,
@@ -127,25 +127,43 @@ function pasteMediaFile(
   }
 }
 
+function parseWorkflowText(data: string): unknown {
+  try {
+    data = data.slice(data.indexOf('{'))
+    return JSON.parse(data)
+  } catch {
+    try {
+      data = data.slice(data.indexOf('workflow\n'))
+      data = data.slice(data.indexOf('{'))
+      return JSON.parse(data)
+    } catch {
+      return null
+    }
+  }
+}
+
+function holdsCanvasContent(data: DataTransfer): boolean {
+  return (
+    [...data.items].some((item) => /^(image|video|audio)\//.test(item.type)) ||
+    parseClipboardHtml(data.getData('text/html')).status !== 'absent' ||
+    isWorkflow(parseWorkflowText(data.getData('text/plain')))
+  )
+}
+
+function leavesPasteToTarget(e: ClipboardEvent): boolean {
+  if (!prefersCanvasPaste(e.target)) return shouldIgnoreCopyPaste(e.target)
+  if (!e.clipboardData || !holdsCanvasContent(e.clipboardData)) return true
+  e.preventDefault()
+  return false
+}
+
 async function pasteText(
   canvas: LGraphCanvas,
   data: string,
   isMediaNodeSelected: boolean,
   target: EventTarget | null
 ): Promise<void> {
-  let workflow: unknown
-  try {
-    data = data.slice(data.indexOf('{'))
-    workflow = JSON.parse(data)
-  } catch {
-    try {
-      data = data.slice(data.indexOf('workflow\n'))
-      data = data.slice(data.indexOf('{'))
-      workflow = JSON.parse(data)
-    } catch {
-      workflow = null
-    }
-  }
+  const workflow = parseWorkflowText(data)
 
   if (isWorkflow(workflow)) {
     await useApp().loadGraphData(workflow, true, true, null, {
@@ -176,9 +194,7 @@ export const usePaste = () => {
   useEventListener(document, 'paste', async (e) => {
     if (e.defaultPrevented) return
     if (isProjectSwitching()) return
-    if (shouldIgnoreCopyPaste(e.target)) {
-      return
-    }
+    if (leavesPasteToTarget(e)) return
     if (workspaceStore.shiftDown) return
 
     const { canvas } = canvasStore
