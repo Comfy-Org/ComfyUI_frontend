@@ -25,6 +25,7 @@ import { DOC_PROTOCOL_VERSION } from '@/workbench/extensions/agent/crdt/docFrame
 import type { GraphOperation } from '@/workbench/extensions/agent/crdt/graphOperations'
 
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/agentConversation'
+import type { TupleLinkSubgraph } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
 import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 import { mintWireOps } from '@/workbench/extensions/agent/crdt/opEnvelope'
 
@@ -195,7 +196,7 @@ export class HostDoc {
     )
   }
 
-  seedDefinition(definition: ExportedSubgraph): HostFrame {
+  seedDefinition(definition: ExportedSubgraph | TupleLinkSubgraph): HostFrame {
     const before = Y.encodeStateVector(this.doc)
     const minted = mint(
       { nodes: [], links: [], definitions: { subgraphs: [definition] } },
