@@ -1710,8 +1710,11 @@ export type AgentSkillSelectionSource =
   | 'slash_picker'
   | 'add_menu'
   | 'skills_button'
+/** Whether a picked skill is a Comfy built-in or one of the user's own skills. Never carries the skill name. */
+export type AgentSkillKind = 'built_in' | 'user'
 export interface AgentSkillSelectedMetadata extends Record<string, unknown> {
   source: AgentSkillSelectionSource
+  skill_kind: AgentSkillKind
 }
 export type AgentSkillSaveMode = 'add' | 'edit'
 export type AgentSkillSaveOutcome =
