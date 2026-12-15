@@ -231,10 +231,7 @@ export function isLoopbackOnlyRefusal(error: unknown): error is AgentApiError {
   )
 }
 
-/**
- * Cloud throttled the request (429) after the fetch layer's own retries ran
- * out. Expected under load, so Datadog counts it and Sentry does not.
- */
+/** Keeps a 429 `AgentApiError` out of Sentry; Datadog still counts it. */
 export function rateLimitReporting(
   error: unknown
 ): Pick<ReportErrorOptions, 'sentryMode'> {

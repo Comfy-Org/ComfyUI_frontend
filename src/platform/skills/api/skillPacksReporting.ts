@@ -18,11 +18,7 @@ export function skillPacksReporting(
   return expected ? { sentryMode: 'never' } : {}
 }
 
-/**
- * Fetch reporting: also keeps a 429 out of Sentry, since a fetch reaches it
- * only after the fetch layer's retries ran out (cloud rate limiting). A user
- * action such as a delete is not retried, so it keeps {@link skillPacksReporting}.
- */
+/** {@link skillPacksReporting} for fetches, which also keeps a 429 out of Sentry. */
 export function skillFetchReporting(
   error: unknown
 ): Pick<ReportErrorOptions, 'sentryMode'> {
