@@ -53,8 +53,8 @@ beforeEach(() => {
   defineType(
     'Render3D',
     [],
-    ['model_3d', 'model_3d_info', 'camera_info', 'width', 'height'],
-    ['image', 'mask', 'normal'],
+    ['model_3d', 'model_3d_info', 'camera_info', 'light_info', 'bg_image'],
+    ['image', 'mask', 'normal', 'depth'],
   )
 })
 

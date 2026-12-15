@@ -11,7 +11,6 @@ const viewerProperties = [
 ]
 
 const loaderOutputs = ['model_3d', 'model_3d_info', 'camera_info'] as const
-const sizeOutputs = ['width', 'height'] as const
 
 /** Load 3D becomes Load 3D (Advanced) feeding Render 3D. */
 export const load3dSplit: NodeSplitRule = {
@@ -30,7 +29,7 @@ export const load3dSplit: NodeSplitRule = {
       properties: [],
     },
   },
-  connect: [...loaderOutputs, ...sizeOutputs].map((name) => ({
+  connect: loaderOutputs.map((name) => ({
     origin: { key: 'loader', output: name },
     target: { key: 'render', input: name },
   })),
