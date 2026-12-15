@@ -3,6 +3,7 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { customWidgetsExtension } from '@/extensions/core/customWidgets'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { ComfyApp, app as singletonApp } from './app'
+import { useCanvasResize } from '@/renderer/core/canvas/useCanvasResize'
 import { loadSerialisedNode } from '@/platform/extensions/services/loadSerialisedNode'
 import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -225,6 +226,7 @@ vi.mock(import('./pnginfo'), () => ({
   importA1111: mockImportA1111
 }))
 
+vi.mock(import('@/renderer/core/canvas/useCanvasResize'), { spy: true })
 vi.mock(import('@/platform/workflow/core/services/defaultWorkflowService'), {
   spy: true
 })
@@ -10037,5 +10039,35 @@ describe('ComfyApp.disposeCanvasResize', () => {
     await setup
 
     expect(createGraph).not.toHaveBeenCalled()
+  })
+
+  it('keeps resizing after an unrelated canvas is disposed, then stops for its own canvas', async () => {
+    const app = new ComfyApp()
+    const canvas = document.createElement('canvas')
+    const context = new Proxy({}, { get: () => vi.fn() })
+    vi.spyOn(canvas, 'getContext').mockReturnValue(fromAny(context))
+    const stop = vi.fn()
+    vi.mocked(useCanvasResize).mockReturnValueOnce(stop)
+    vi.mocked(initDefaultWorkflow).mockResolvedValueOnce(undefined)
+    vi.spyOn(bootstrapTracer, 'settle').mockResolvedValueOnce(undefined)
+    const store = useSettingStore()
+    let releaseStartup!: () => void
+    vi.spyOn(store, 'activateExtensionSettingCallbacks').mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        releaseStartup = resolve
+      })
+    )
+
+    const setup = app.setup(canvas)
+    await vi.waitFor(() => expect(useCanvasResize).toHaveBeenCalledOnce())
+
+    app.disposeCanvasResize(document.createElement('canvas'))
+    expect(stop).not.toHaveBeenCalled()
+
+    app.disposeCanvasResize(canvas)
+    expect(stop).toHaveBeenCalledOnce()
+
+    releaseStartup()
+    await setup.catch(() => {})
   })
 })
