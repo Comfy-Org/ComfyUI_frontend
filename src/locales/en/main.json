@@ -6063,6 +6063,7 @@
       "subgraphIO": "connects to a subgraph input or output",
       "virtualSource": "fed by a frontend-only node",
       "unmappedLink": "uses mesh_path or recording_video, which have no replacement",
+      "outOfRange": "has a width or height the new nodes do not accept",
       "failed": "could not be converted"
     }
   },
@@ -6079,6 +6080,7 @@
       "subgraphIO": "connects to a subgraph input or output",
       "virtualSource": "fed by a frontend-only node",
       "unmappedLink": "uses mesh_path, normal or recording_video, which Render Mesh does not replace",
+      "outOfRange": "has a width or height outside what Render Mesh accepts",
       "failed": "could not be converted"
     }
   },

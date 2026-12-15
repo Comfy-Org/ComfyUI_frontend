@@ -1,5 +1,7 @@
+import type { InputSpec } from '@comfyorg/object-info-parser'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 
@@ -13,11 +15,28 @@ function defineType(
   type: string,
   widgets: string[],
   inputs: string[],
-  outputs: string[]
+  outputs: string[],
+  sizeRange?: { min: number; max: number }
 ) {
+  const size: InputSpec = ['INT', { default: 1024, step: 8, ...sizeRange }]
   LiteGraph.registerNodeType(
     type,
     class extends LGraphNode {
+      static override nodeData = sizeRange
+        ? new ComfyNodeDefImpl({
+            name: type,
+            display_name: type,
+            description: '',
+            category: '3d',
+            python_module: 'comfy_extras.nodes_3d',
+            input: { required: { width: size, height: size } },
+            output: outputs.map((name) => name.toUpperCase()),
+            output_is_list: outputs.map(() => false),
+            output_name: outputs,
+            output_node: false
+          })
+        : undefined
+
       constructor() {
         super(type)
         for (const name of widgets) this.addWidget('text', name, '', () => {})
@@ -61,7 +80,8 @@ beforeEach(() => {
     'RenderMesh',
     ['mode', 'width', 'height'],
     ['mesh', 'model_3d_info', 'camera_info'],
-    ['image', 'mask']
+    ['image', 'mask'],
+    { min: 64, max: 4096 }
   )
 })
 
@@ -164,6 +184,20 @@ describe('retiring Load 3D', () => {
 
     expect(planNodeSplit(graph, [old], load3dMeshSplit).skipped).toEqual([
       { node: old, reason: 'unmappedLink' }
+    ])
+    expect(planNodeSplit(graph, [old], load3dSplit).rewrites).toHaveLength(1)
+  })
+
+  it('leaves a Load 3D smaller than Render Mesh accepts unchanged when converting to Render Mesh', () => {
+    const graph = new LGraph()
+    const old = LiteGraph.createNode('Load3D')
+    assert.exists(old)
+    graph.add(old)
+    old.widgets![2].value = 32
+    old.widgets![3].value = 768
+
+    expect(planNodeSplit(graph, [old], load3dMeshSplit).skipped).toEqual([
+      { node: old, reason: 'outOfRange' }
     ])
     expect(planNodeSplit(graph, [old], load3dSplit).rewrites).toHaveLength(1)
   })
