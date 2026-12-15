@@ -137,9 +137,11 @@ jobs:
             exit 0
           }
 
-          run_id=$(gh api -X GET "repos/${GITHUB_REPOSITORY}/actions/workflows/${E2E_WORKFLOW}/runs" \
-            -f head_sha="$HEAD_SHA" -f branch="$BRANCH" -f event=pull_request -F per_page=20 \
-            --jq '[.workflow_runs[] | select(.conclusion != "cancelled" and .conclusion != "skipped")][0].id // empty')
+          run_id=$(gh api --paginate --slurp -X GET "repos/${GITHUB_REPOSITORY}/actions/workflows/${E2E_WORKFLOW}/runs" \
+            -f head_sha="$HEAD_SHA" -f branch="$BRANCH" -f event=pull_request -F per_page=100 |
+            jq -r '[.[].workflow_runs[]
+              | select((.display_title // "") | startswith("E2E metadata for ") | not)
+              | select(.conclusion != "cancelled" and .conclusion != "skipped")][0].id // empty')
           if [ -z "$run_id" ]; then
             unavailable "No E2E run exists for ${HEAD_SHA} on ${BRANCH}."
           fi

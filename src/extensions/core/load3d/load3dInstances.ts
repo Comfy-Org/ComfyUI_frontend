@@ -157,6 +157,11 @@ export async function copyLoad3dState(source: Load3d, target: Load3d) {
           modelClone,
           sourceOriginalModel
         )
+        const appliedAnimation = source.getAppliedAnimation()
+        if (appliedAnimation) {
+          target.updateSelectedAnimation(appliedAnimation.clip)
+          target.setAnimationTime(appliedAnimation.time)
+        }
       }
     }
   }

@@ -68,7 +68,7 @@ function applyHostOp(host: Y.Doc, op: Op) {
 }
 
 type FrameClassification = Pick<ClassifiedDocUpdate, 'actor'> &
-  Partial<Pick<ClassifiedDocUpdate, 'catchUp'>>
+  Partial<Pick<ClassifiedDocUpdate, 'catchUp' | 'beforeSubscribeAck'>>
 
 function createRegisteredNode<T extends LGraphNode>(
   type: string,
@@ -201,7 +201,12 @@ beforeEach(() => {
 })
 
 describe('AgentCrdtProjection catch-up deferred until the graph loads', () => {
-  function convertedGraphAwaitingCatchUp() {
+  function convertedGraphAwaitingCatchUp(
+    initial: FrameClassification = {
+      actor: 'agent:comfy:host',
+      catchUp: true
+    }
+  ) {
     const graph = new LGraph()
     const subgraph = createTestSubgraph({ rootGraph: graph, inputs: [] })
     graph.subgraphs.set(subgraph.id, subgraph)
@@ -253,10 +258,7 @@ describe('AgentCrdtProjection catch-up deferred until the graph loads', () => {
         })
       ).toMatchObject({ applied: false })
     }
-    deliver(Y.encodeStateAsUpdate(host), {
-      actor: 'agent:comfy:host',
-      catchUp: true
-    })
+    deliver(Y.encodeStateAsUpdate(host), initial)
     const rootTypes = () => graph._nodes.map((node) => node.type)
     return {
       graph,
@@ -277,6 +279,26 @@ describe('AgentCrdtProjection catch-up deferred until the graph loads', () => {
 
     expect(rootTypes()).not.toContain('TestSource')
   })
+
+  it.for([
+    { beforeSubscribeAck: true, actor: undefined, added: false },
+    { beforeSubscribeAck: false, actor: undefined, added: true },
+    { beforeSubscribeAck: true, actor: 'agent-remote', added: true }
+  ])(
+    'projects a deferred frame with beforeSubscribeAck=$beforeSubscribeAck and actor=$actor',
+    ({ beforeSubscribeAck, actor, added }) => {
+      const { load, rootTypes } = convertedGraphAwaitingCatchUp({
+        beforeSubscribeAck,
+        actor,
+        catchUp: false
+      })
+      expect(load()).toMatchObject({
+        applied: true,
+        failureCount: added ? 1 : 0
+      })
+      expect(rootTypes().includes('TestSource')).toBe(added)
+    }
+  )
 
   it('adds the node when a live frame was held after the catch-up', () => {
     const { host, deliver, load, rootTypes } = convertedGraphAwaitingCatchUp()
