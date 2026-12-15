@@ -34,7 +34,9 @@ export const useSystemStatsStore = defineStore('systemStats', () => {
     {
       immediate: true,
       onError: (err) => {
-        if (!isNetworkTimeout(err)) globalThis.reportError(err)
+        if (!isNetworkTimeout(err) && 'reportError' in globalThis) {
+          globalThis.reportError(err)
+        }
       }
     }
   )
