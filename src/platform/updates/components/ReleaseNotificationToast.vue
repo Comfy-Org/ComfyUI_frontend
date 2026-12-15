@@ -209,10 +209,10 @@ const handleUpdate = async () => {
   if (latestRelease.value) {
     releaseStore.handleUpdateClicked(latestRelease.value.version)
   }
+  dismissToast()
   if (isDesktop) {
     try {
       await useCommandStore().execute('Comfy-Desktop.CheckForUpdates')
-      dismissToast()
     } catch (error) {
       toastErrorHandler(error)
     }
@@ -226,7 +226,6 @@ const handleUpdate = async () => {
     }),
     '_blank'
   )
-  dismissToast()
 }
 
 watch(
