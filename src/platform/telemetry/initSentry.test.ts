@@ -386,3 +386,12 @@ it('sets the Sentry environment from the hostname on cloud only', () => {
     vi.unstubAllGlobals()
   }
 })
+
+it('tags every Sentry event with the frontend commit', () => {
+  expect(initOptions(true).initialScope).toEqual({
+    tags: { frontend_commit: __COMFYUI_FRONTEND_COMMIT__ }
+  })
+  expect(initOptions(false).initialScope).toEqual({
+    tags: { frontend_commit: __COMFYUI_FRONTEND_COMMIT__ }
+  })
+})

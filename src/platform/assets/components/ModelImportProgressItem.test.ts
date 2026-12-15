@@ -15,13 +15,16 @@ const i18n = createI18n({
       progressToast: {
         finished: 'Finished',
         failed: 'Failed',
-        pending: 'Pending'
+        pending: 'Pending',
+        ready: 'Ready',
+        building: 'Building',
+        buildingStep: 'Building {step} of {of}',
+        deploying: 'Deploying'
       },
       electronFileDownload: {
         cancel: 'Cancel Download',
-        cancelled: 'Cancelled'
-      },
-      g: { cancel: 'Cancel' }
+        cancelled: 'Canceled'
+      }
     }
   }
 })
@@ -65,30 +68,77 @@ describe('ProgressToastItem — cancellation', () => {
       global: { plugins: [i18n] }
     })
 
-    await user.click(screen.getByRole('button', { name: 'Cancel Download' }))
+    const cancelButton = screen.getByRole('button', { name: 'Cancel Download' })
+    expect(cancelButton).toHaveTextContent('Cancel Download')
+    await user.click(cancelButton)
     expect(emitted().cancel).toEqual([['task-1']])
   })
 
   it('shows cancelled as terminal without another cancel button', () => {
-    const cancelled = { ...completedJob(), status: 'cancelled' as const }
+    const canceled = { ...completedJob(), status: 'cancelled' as const }
     render(ProgressToastItem, {
-      props: { job: cancelled },
+      props: { job: canceled },
       global: { plugins: [i18n] }
     })
 
-    expect(screen.getByText('Cancelled')).toBeVisible()
+    expect(screen.getByText('Canceled')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Cancel Download' })).toBeNull()
   })
 
   it('disables duplicate cancellation while the request is pending', () => {
     const running = { ...completedJob(), status: 'running' as const }
     render(ProgressToastItem, {
-      props: { job: running, isCancelling: true },
+      props: { job: running, isCanceling: true },
       global: { plugins: [i18n] }
     })
 
     expect(
       screen.getByRole('button', { name: 'Cancel Download' })
     ).toBeDisabled()
+  })
+})
+
+describe('ProgressToastItem — a model a build adds', () => {
+  function buildJob(overrides: Partial<AssetDownload>): AssetDownload {
+    return {
+      ...completedJob(),
+      assetId: undefined,
+      progress: 0,
+      status: 'running',
+      source: 'build',
+      releaseId: 'r-2',
+      buildStep: { kind: 'building' },
+      ...overrides
+    }
+  }
+
+  it.for([
+    { buildStep: { kind: 'building' as const }, shown: 'Building' },
+    {
+      buildStep: { kind: 'building' as const, step: 4, of: 6 },
+      shown: 'Building 4 of 6'
+    },
+    { buildStep: { kind: 'deploying' as const }, shown: 'Deploying' }
+  ])('shows $shown with no Cancel', ({ buildStep, shown }) => {
+    render(ProgressToastItem, {
+      props: { job: buildJob({ buildStep }) },
+      global: { plugins: [i18n] }
+    })
+
+    expect(screen.getByText(shown)).toBeVisible()
+    expect(screen.queryByText('%', { exact: false })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Cancel Download' })).toBeNull()
+  })
+
+  it('says Ready once the deployment runs it', () => {
+    render(ProgressToastItem, {
+      props: {
+        job: buildJob({ status: 'completed', buildStep: undefined })
+      },
+      global: { plugins: [i18n] }
+    })
+
+    expect(screen.getByText('Ready')).toBeVisible()
+    expect(screen.queryByText('Finished')).toBeNull()
   })
 })

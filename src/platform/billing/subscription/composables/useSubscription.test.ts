@@ -1,9 +1,9 @@
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, nextTick } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { webSessionResourceHeader } from '@comfyorg/api-client/webSessionFetch'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -106,7 +106,7 @@ Object.defineProperty(globalThis, 'localStorage', {
   writable: true
 })
 
-vi.mock<unknown>(import('@/composables/auth/useCurrentUser'), () => ({
+vi.mock<unknown>(import('@/platform/auth/composables/useCurrentUser'), () => ({
   useCurrentUser: vi.fn(() => mockCurrentUser)
 }))
 
@@ -118,7 +118,7 @@ vi.mock<unknown>(import('@comfyorg/telemetry/reportError'), () => ({
   reportError: mockReportTelemetryError
 }))
 
-vi.mock<unknown>(import('@/composables/auth/useAuthActions'), () => ({
+vi.mock<unknown>(import('@/platform/auth/composables/useAuthActions'), () => ({
   useAuthActions: vi.fn(() => ({
     reportError: mockReportError
   }))
@@ -172,7 +172,7 @@ const buildStatus = (
 
 /**
  * The two clients the status read can go through, so the rows below pin one
- * behaviour on both rather than one path's behaviour twice.
+ * behavior on both rather than one path's behavior twice.
  */
 const statusReadPaths = [
   {
@@ -404,11 +404,14 @@ describe('useSubscription', () => {
         cancel_at: '2025-12-01T12:00:00Z'
       })
 
-      const { isCancelled, formattedEndDate, fetchStatus } =
-        useSubscriptionWithScope()
+      const {
+        isCancelled: isCanceled,
+        formattedEndDate,
+        fetchStatus
+      } = useSubscriptionWithScope()
       await fetchStatus()
 
-      expect(isCancelled.value).toBe(true)
+      expect(isCanceled.value).toBe(true)
       expect(formattedEndDate.value).toBe('Dec 1, 2025')
     })
   })

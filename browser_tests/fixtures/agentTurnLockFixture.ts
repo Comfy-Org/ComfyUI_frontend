@@ -145,7 +145,7 @@ export const APPROVAL_RUN_OPTION_ID = RUN_APPROVAL_OPTION_IDS[0]
  * the turn does not proceed until an answer posts back, so a client that drops
  * this frame strands the user with no way to answer and no error.
  */
-export const RUN_APPROVAL_EVENT: AgentWsEvent = {
+export const RUN_APPROVAL_EVENT = {
   type: 'agent_ask',
   data: {
     message_id: TURN_ID,
@@ -171,7 +171,7 @@ export const RUN_APPROVAL_EVENT: AgentWsEvent = {
     max_selections: 1,
     allow_other: false
   }
-}
+} satisfies AgentWsEvent
 
 export const RUN_APPROVAL_RESOLVED_EVENT: AgentWsEvent = {
   type: 'agent_ask_resolved',
@@ -185,9 +185,9 @@ export const RUN_APPROVAL_RESOLVED_EVENT: AgentWsEvent = {
 }
 
 /**
- * The server's half of a turn, modelled on the real single-active-turn guard:
+ * The server's half of a turn, modeled on the real single-active-turn guard:
  * an assistant row goes `streaming` when a turn starts and only leaves that
- * state when the turn completes, fails, or is cancelled. Dropping the client's
+ * state when the turn completes, fails, or is canceled. Dropping the client's
  * socket does not touch it — that asymmetry is what these specs exercise.
  *
  * `transcript()` is the REST hydration input the minimize/restore specs read,
@@ -198,7 +198,7 @@ export const RUN_APPROVAL_RESOLVED_EVENT: AgentWsEvent = {
  *
  * One deliberate infidelity beyond that: the assistant row's `id` is `TURN_ID`,
  * so row id and turn id coincide where the real server mints them separately.
- * That keeps these specs on the turn-lock behaviour they exist for.
+ * That keeps these specs on the turn-lock behavior they exist for.
  */
 interface Deferred {
   promise: Promise<void>
@@ -222,6 +222,7 @@ class TurnLockServer {
   private transcriptReads = 0
   private readonly answered: string[][] = []
   private pendingAsk: z.infer<typeof zAgentPendingAsk> | undefined
+  private followedByStreamingRow = false
   private heldTranscript:
     | {
         threadId?: string
@@ -271,9 +272,10 @@ class TurnLockServer {
     this.pendingAsk = undefined
   }
 
-  recordAsk(event: AgentWsEvent): void {
-    if (event.type === 'agent_ask')
-      this.pendingAsk = zAgentPendingAsk.parse(event.data)
+  recordAsk(event: AgentWsEvent, followedByStreamingRow = false): void {
+    if (event.type !== 'agent_ask') return
+    this.pendingAsk = zAgentPendingAsk.parse(event.data)
+    this.followedByStreamingRow = followedByStreamingRow
   }
 
   completeTurn(): void {
@@ -429,6 +431,16 @@ class TurnLockServer {
           ? undefined
           : pendingAskForWire(this.pendingAsk)
     })
+    if (this.pendingAsk && this.followedByStreamingRow)
+      rows.push({
+        id: 'later-streaming-row',
+        thread_id: THREAD_ID,
+        turn_id: TURN_ID,
+        seq: 3,
+        role: 'assistant',
+        status: 'streaming',
+        workflow_id: WORKFLOW_ID
+      })
     return rows
   }
 
@@ -716,8 +728,10 @@ export class AgentTurnLockHarness {
    * returning 409) and starts carrying `pending_ask`. No frame is pushed --
    * that models the `agent_ask` a dropped socket never delivered.
    */
-  parkOnApproval(): void {
-    this.primePendingAsk(RUN_APPROVAL_EVENT)
+  parkOnApproval({
+    followedByStreamingRow = false
+  }: { followedByStreamingRow?: boolean } = {}): void {
+    this.server.recordAsk(RUN_APPROVAL_EVENT, followedByStreamingRow)
   }
 
   /** The frame the server pushes once it accepts an answer to the approval. */
@@ -814,7 +828,10 @@ export class AgentTurnLockHarness {
     await this.panel
       .getByRole('button', { name: enMessages.agent.showChatHistory })
       .click()
-    await this.panel.getByRole('button', { name: title, exact: true }).click()
+    await this.panel
+      .getByRole('region', { name: enMessages.agent.historyRecent })
+      .getByRole('button', { name: title, exact: true })
+      .click()
     await expect(this.panel.getByTestId('user-message-bubble')).toBeVisible()
   }
 

@@ -9,9 +9,9 @@ export const IDLE = { phase: 'idle' } as const
  */
 export type RunId = number & { readonly __brand: 'RunId' }
 
-/** `entering` is separate from `showing` because `onEnter` runs between them. */
 export type TourState =
   | typeof IDLE
+  | { phase: 'committed'; tour: EntryPath; run: RunId }
   | { phase: 'resolving'; tour: EntryPath; run: RunId }
   | {
       phase: 'waiting'
@@ -60,29 +60,76 @@ export function shownIdx(state: TourState): number | null {
 
 /** Events answering an `await` name their run, so a late reply can be refused. */
 export type TourEvent =
+  | { type: 'committed'; tour: EntryPath; run: RunId }
+  | { type: 'released'; run: RunId }
   | { type: 'requested'; tour: EntryPath; run: RunId }
   | { type: 'resolved'; run: RunId; steps: CoachStep[] }
   | { type: 'resolvedEmpty'; run: RunId }
   | { type: 'targetAwaited'; run: RunId; fromIdx: number | null }
   | { type: 'stepEntering'; run: RunId; toIdx: number }
   | { type: 'stepShown'; run: RunId; idx: number }
+  | {
+      type: 'stepsUpdated'
+      run: RunId
+      steps: CoachStep[]
+      idx?: number
+      fromIdx?: number | null
+    }
   | { type: 'ended'; run: RunId }
 
-/**
- * The only transition table. An event meaningless in the current phase, or from
- * a run that is over, returns `state` itself rather than a phase that shouldn't
- * follow.
- */
-export function reduceTour(state: TourState, event: TourEvent): TourState {
-  if (event.type === 'requested')
-    return state.phase === 'idle'
-      ? { phase: 'resolving', tour: event.tour, run: event.run }
-      : state
+type LiveState = Exclude<TourState, typeof IDLE>
+type LiveEvent = Exclude<
+  TourEvent,
+  { type: 'committed' } | { type: 'requested' }
+>
 
-  // The tour name alone would let a later run inherit an earlier run's reply.
-  if (state.phase === 'idle' || state.run !== event.run) return state
+function commitTour(
+  state: TourState,
+  event: Extract<TourEvent, { type: 'committed' }>
+): TourState {
+  return state.phase === 'idle'
+    ? { phase: 'committed', tour: event.tour, run: event.run }
+    : state
+}
 
+function requestTour(
+  state: TourState,
+  event: Extract<TourEvent, { type: 'requested' }>
+): TourState {
+  if (state.phase === 'idle')
+    return { phase: 'resolving', tour: event.tour, run: event.run }
+  return state.phase === 'committed' &&
+    state.tour === event.tour &&
+    state.run === event.run
+    ? { phase: 'resolving', tour: event.tour, run: event.run }
+    : state
+}
+
+function applyStepsUpdated(
+  state: LiveState,
+  event: Extract<TourEvent, { type: 'stepsUpdated' }>
+): TourState {
+  if (!isRunning(state)) return state
+  if (state.phase === 'showing') {
+    return { ...state, steps: event.steps, idx: event.idx ?? state.idx }
+  }
+  const nextFromIdx =
+    event.fromIdx !== undefined ? event.fromIdx : state.fromIdx
+  if (state.phase === 'entering') {
+    return {
+      ...state,
+      steps: event.steps,
+      toIdx: event.idx ?? state.toIdx,
+      fromIdx: nextFromIdx
+    }
+  }
+  return { ...state, steps: event.steps, fromIdx: nextFromIdx }
+}
+
+function transitionLiveTour(state: LiveState, event: LiveEvent): TourState {
   switch (event.type) {
+    case 'released':
+      return state.phase === 'committed' ? IDLE : state
     case 'resolved':
       return state.phase === 'resolving'
         ? {
@@ -127,7 +174,16 @@ export function reduceTour(state: TourState, event: TourEvent): TourState {
             idx: event.idx
           }
         : state
+    case 'stepsUpdated':
+      return applyStepsUpdated(state, event)
     case 'ended':
-      return IDLE
+      return state.phase === 'committed' ? state : IDLE
   }
+}
+
+export function reduceTour(state: TourState, event: TourEvent): TourState {
+  if (event.type === 'committed') return commitTour(state, event)
+  if (event.type === 'requested') return requestTour(state, event)
+  if (state.phase === 'idle' || state.run !== event.run) return state
+  return transitionLiveTour(state, event)
 }

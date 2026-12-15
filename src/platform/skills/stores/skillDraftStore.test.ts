@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { prepareWorkflowLogoutTransition } from '@/platform/workflow/persistence/base/storageIO'
@@ -6,8 +7,19 @@ import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 import { useSkillDraftStore } from './skillDraftStore'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
+
+const zPreviousBuildDraftFields = z.object({
+  name: z.string(),
+  description: z.string(),
+  body: z.string()
+})
+
+const zPreviousBuildDrafts = z.object({
+  newSkill: zPreviousBuildDraftFields.nullable(),
+  edits: z.record(z.string(), zPreviousBuildDraftFields)
+})
 
 const PORTRAIT = {
   name: 'portrait',
@@ -21,80 +33,53 @@ const LANDSCAPE = {
 }
 
 describe('skillDraftStore', () => {
-  it('reads a new-skill draft back from storage', () => {
-    const skills = useSkillPacksStore()
-    const drafts = useSkillDraftStore()
-    const scope = skills.scope
-    drafts.setDraft(scope, { kind: 'new' }, PORTRAIT)
-
-    skills.scope = 'another-account'
-    skills.scope = scope
-
-    expect(drafts.newSkillDraft).toEqual(PORTRAIT)
-  })
-
   it('keeps one edit draft per skill', () => {
     const skills = useSkillPacksStore()
     const drafts = useSkillDraftStore()
 
-    drafts.setDraft(
-      skills.scope,
-      { kind: 'edit', name: 'landscape' },
-      LANDSCAPE
-    )
+    drafts.setDraft(skills.scope, 'landscape', LANDSCAPE)
 
     expect(drafts.editDraftFor('landscape')).toEqual(LANDSCAPE)
     expect(drafts.editDraftFor('portrait')).toBeUndefined()
-    expect(drafts.newSkillDraft).toBeNull()
   })
 
   it('keeps a newer draft that another window wrote when clearing the submitted one', () => {
     const skills = useSkillPacksStore()
     const drafts = useSkillDraftStore()
     const scope = skills.scope
-    drafts.setDraft(scope, { kind: 'new' }, PORTRAIT)
+    drafts.setDraft(scope, 'portrait', PORTRAIT)
     localStorage.setItem(
       StorageKeys.agentSkillDrafts(scope),
       JSON.stringify({
-        newSkill: { ...PORTRAIT, body: 'Edited in another window' },
-        edits: {}
+        newSkill: null,
+        edits: {
+          'skill:portrait': { ...PORTRAIT, body: 'Edited in another window' }
+        }
       })
     )
 
-    drafts.clearDraftIfUnchanged(scope, { kind: 'new' }, PORTRAIT)
+    drafts.clearDraftIfUnchanged(scope, 'portrait', PORTRAIT)
 
-    expect(drafts.newSkillDraft?.body).toBe('Edited in another window')
+    expect(drafts.editDraftFor('portrait')?.body).toBe(
+      'Edited in another window'
+    )
     expect(localStorage.getItem(StorageKeys.agentSkillDrafts(scope))).toContain(
       'Edited in another window'
     )
   })
 
-  it.for([
-    {
-      target: { kind: 'new' },
-      read: () => useSkillDraftStore().newSkillDraft,
-      absent: null
-    },
-    {
-      target: { kind: 'edit', name: 'portrait' },
-      read: () => useSkillDraftStore().editDraftFor('portrait'),
-      absent: undefined
-    }
-  ] as const)(
-    'clears the matching submitted $target.kind draft from memory and storage',
-    ({ target, read, absent }) => {
-      const skills = useSkillPacksStore()
-      const drafts = useSkillDraftStore()
-      drafts.setDraft(skills.scope, target, PORTRAIT)
+  it('clears the matching submitted edit draft from memory and storage', () => {
+    const skills = useSkillPacksStore()
+    const drafts = useSkillDraftStore()
+    drafts.setDraft(skills.scope, 'portrait', PORTRAIT)
 
-      drafts.clearDraftIfUnchanged(skills.scope, target, PORTRAIT)
+    drafts.clearDraftIfUnchanged(skills.scope, 'portrait', PORTRAIT)
 
-      expect(read()).toBe(absent)
-      expect(
-        localStorage.getItem(StorageKeys.agentSkillDrafts(skills.scope))
-      ).toBeNull()
-    }
-  )
+    expect(drafts.editDraftFor('portrait')).toBeUndefined()
+    expect(
+      localStorage.getItem(StorageKeys.agentSkillDrafts(skills.scope))
+    ).toBeNull()
+  })
 
   it('keeps the draft for this session and warns when storage rejects the write', () => {
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
@@ -103,9 +88,9 @@ describe('skillDraftStore', () => {
     const skills = useSkillPacksStore()
     const drafts = useSkillDraftStore()
 
-    drafts.setDraft(skills.scope, { kind: 'new' }, PORTRAIT)
+    drafts.setDraft(skills.scope, 'portrait', PORTRAIT)
 
-    expect(drafts.newSkillDraft).toEqual(PORTRAIT)
+    expect(drafts.editDraftFor('portrait')).toEqual(PORTRAIT)
     expect(console.warn).toHaveBeenCalledExactlyOnceWith(
       'Failed to persist the skill draft'
     )
@@ -117,7 +102,7 @@ describe('skillDraftStore', () => {
       const skills = useSkillPacksStore()
       const drafts = useSkillDraftStore()
       const scope = skills.scope
-      drafts.setDraft(scope, { kind: 'edit', name }, { ...LANDSCAPE, name })
+      drafts.setDraft(scope, name, { ...LANDSCAPE, name })
 
       skills.scope = 'another-account'
       skills.scope = scope
@@ -138,20 +123,16 @@ describe('skillDraftStore', () => {
   it('removes the stored entry once the last draft is cleared', () => {
     const skills = useSkillPacksStore()
     const drafts = useSkillDraftStore()
-    drafts.setDraft(skills.scope, { kind: 'new' }, PORTRAIT)
-    drafts.setDraft(
-      skills.scope,
-      { kind: 'edit', name: 'landscape' },
-      LANDSCAPE
-    )
+    drafts.setDraft(skills.scope, 'portrait', PORTRAIT)
+    drafts.setDraft(skills.scope, 'landscape', LANDSCAPE)
 
-    drafts.setDraft(skills.scope, { kind: 'new' }, null)
+    drafts.setDraft(skills.scope, 'portrait', null)
     expect(
       localStorage.getItem(StorageKeys.agentSkillDrafts(skills.scope))
     ).not.toBeNull()
-    drafts.setDraft(skills.scope, { kind: 'edit', name: 'landscape' }, null)
+    drafts.setDraft(skills.scope, 'landscape', null)
 
-    expect(drafts.newSkillDraft).toBeNull()
+    expect(drafts.editDraftFor('portrait')).toBeUndefined()
     expect(drafts.editDraftFor('landscape')).toBeUndefined()
     expect(
       localStorage.getItem(StorageKeys.agentSkillDrafts(skills.scope))
@@ -163,7 +144,7 @@ describe('skillDraftStore', () => {
     const drafts = useSkillDraftStore()
     const logoutFence = prepareWorkflowLogoutTransition()
     try {
-      drafts.setDraft(skills.scope, { kind: 'new' }, PORTRAIT)
+      drafts.setDraft(skills.scope, 'portrait', PORTRAIT)
     } finally {
       logoutFence.release()
     }
@@ -171,22 +152,23 @@ describe('skillDraftStore', () => {
     expect(
       localStorage.getItem(StorageKeys.agentSkillDrafts(skills.scope))
     ).toBeNull()
-    expect(drafts.newSkillDraft).toBeNull()
+    expect(drafts.editDraftFor('portrait')).toBeUndefined()
   })
 
   it('keeps the drafts of different scopes apart', () => {
     const skills = useSkillPacksStore()
     const drafts = useSkillDraftStore()
     const firstScope = skills.scope
-    drafts.setDraft(firstScope, { kind: 'new' }, PORTRAIT)
+    drafts.setDraft(firstScope, 'portrait', PORTRAIT)
 
     skills.scope = 'another-account'
-    expect(drafts.newSkillDraft).toBeNull()
-    drafts.setDraft('another-account', { kind: 'new' }, LANDSCAPE)
-    expect(drafts.newSkillDraft).toEqual(LANDSCAPE)
+    expect(drafts.editDraftFor('portrait')).toBeUndefined()
+    drafts.setDraft('another-account', 'landscape', LANDSCAPE)
+    expect(drafts.editDraftFor('landscape')).toEqual(LANDSCAPE)
 
     skills.scope = firstScope
-    expect(drafts.newSkillDraft).toEqual(PORTRAIT)
+    expect(drafts.editDraftFor('portrait')).toEqual(PORTRAIT)
+    expect(drafts.editDraftFor('landscape')).toBeUndefined()
   })
 
   it('stores a draft for an earlier scope without showing it in the current one', () => {
@@ -195,11 +177,117 @@ describe('skillDraftStore', () => {
     const earlierScope = skills.scope
     skills.scope = 'another-account'
 
-    drafts.setDraft(earlierScope, { kind: 'new' }, PORTRAIT)
+    drafts.setDraft(earlierScope, 'portrait', PORTRAIT)
 
-    expect(drafts.newSkillDraft).toBeNull()
+    expect(drafts.editDraftFor('portrait')).toBeUndefined()
     skills.scope = earlierScope
-    expect(drafts.newSkillDraft).toEqual(PORTRAIT)
+    expect(drafts.editDraftFor('portrait')).toEqual(PORTRAIT)
+  })
+
+  it('prunes a persisted new-skill draft on load when there are no edit drafts', () => {
+    const skills = useSkillPacksStore()
+    const drafts = useSkillDraftStore()
+    const scope = skills.scope
+    const key = StorageKeys.agentSkillDrafts(scope)
+    localStorage.setItem(key, JSON.stringify({ newSkill: PORTRAIT, edits: {} }))
+
+    skills.scope = 'another-account'
+    skills.scope = scope
+
+    expect(drafts.editDraftFor('portrait')).toBeUndefined()
+    expect(localStorage.getItem(key)).toBeNull()
+  })
+
+  it('persists edit drafts in the previous build format with newSkill set to null', () => {
+    const skills = useSkillPacksStore()
+    const drafts = useSkillDraftStore()
+    const scope = skills.scope
+
+    drafts.setDraft(scope, 'portrait', PORTRAIT)
+
+    const stored = localStorage.getItem(StorageKeys.agentSkillDrafts(scope))
+    assert.exists(stored)
+    expect(zPreviousBuildDrafts.parse(JSON.parse(stored))).toEqual({
+      newSkill: null,
+      edits: { 'skill:portrait': PORTRAIT }
+    })
+  })
+
+  it('keeps existing edits from the previous build format when saving another edit draft', () => {
+    const skills = useSkillPacksStore()
+    const drafts = useSkillDraftStore()
+    const scope = skills.scope
+    const key = StorageKeys.agentSkillDrafts(scope)
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        newSkill: null,
+        edits: { 'skill:landscape': LANDSCAPE }
+      })
+    )
+
+    drafts.setDraft(scope, 'portrait', PORTRAIT)
+
+    expect(drafts.editDraftFor('landscape')).toEqual(LANDSCAPE)
+    expect(drafts.editDraftFor('portrait')).toEqual(PORTRAIT)
+    const stored = localStorage.getItem(key)
+    assert.exists(stored)
+    expect(zPreviousBuildDrafts.parse(JSON.parse(stored))).toEqual({
+      newSkill: null,
+      edits: {
+        'skill:landscape': LANDSCAPE,
+        'skill:portrait': PORTRAIT
+      }
+    })
+  })
+
+  it('does not rewrite storage on load when newSkill is already null', () => {
+    const skills = useSkillPacksStore()
+    const drafts = useSkillDraftStore()
+    const scope = skills.scope
+    const key = StorageKeys.agentSkillDrafts(scope)
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        newSkill: null,
+        edits: { 'skill:landscape': LANDSCAPE }
+      })
+    )
+    const setItem = vi.spyOn(localStorage, 'setItem')
+    const removeItem = vi.spyOn(localStorage, 'removeItem')
+
+    skills.scope = 'another-account'
+    skills.scope = scope
+
+    expect(drafts.editDraftFor('landscape')).toEqual(LANDSCAPE)
+    expect(setItem).not.toHaveBeenCalled()
+    expect(removeItem).not.toHaveBeenCalled()
+  })
+
+  it('prunes a persisted new-skill draft on load while keeping edit drafts intact', () => {
+    const skills = useSkillPacksStore()
+    const drafts = useSkillDraftStore()
+    const scope = skills.scope
+    const key = StorageKeys.agentSkillDrafts(scope)
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        newSkill: { name: 'x', description: 'y', body: 'z' },
+        edits: { 'skill:portrait': PORTRAIT }
+      })
+    )
+
+    skills.scope = 'another-account'
+    skills.scope = scope
+
+    expect(drafts.editDraftFor('portrait')).toEqual(PORTRAIT)
+    expect(drafts.editDraftFor('x')).toBeUndefined()
+    const stored = localStorage.getItem(key)
+    assert.exists(stored)
+    expect(zPreviousBuildDrafts.parse(JSON.parse(stored))).toEqual({
+      newSkill: null,
+      edits: { 'skill:portrait': PORTRAIT }
+    })
   })
 
   it.for([
@@ -214,7 +302,6 @@ describe('skillDraftStore', () => {
     skills.scope = 'another-account'
     skills.scope = scope
 
-    expect(drafts.newSkillDraft).toBeNull()
     expect(drafts.editDraftFor('landscape')).toBeUndefined()
   })
 })

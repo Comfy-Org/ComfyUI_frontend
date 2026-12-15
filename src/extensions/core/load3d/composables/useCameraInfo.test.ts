@@ -281,22 +281,6 @@ describe('useCameraInfo', () => {
     ])
   })
 
-  it('warns without a report when the model is too large to preview', async () => {
-    const camera = useCameraInfo(nodeRef(makeNode({ mode: 'orbit' })))
-    camera.initialize(document.createElement('div'))
-    instances[0].showSubjectModel.mockResolvedValue({ status: 'too-large' })
-
-    await camera.showSubjectModel('3d/frog.obj')
-
-    expect(reportError).not.toHaveBeenCalled()
-    expect(useToast().toasts).toEqual([
-      expect.objectContaining({
-        kind: 'warning',
-        title: expect.stringContaining('too large to preview')
-      })
-    ])
-  })
-
   it.for([
     'shown',
     'cleared',

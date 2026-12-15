@@ -12,7 +12,7 @@ import type {
   PromptOutputsSkippedFrame,
   PromptOutputsSkippedNodeError
 } from '@comfyorg/ingest-types'
-import type { RawJobListItem } from '@comfyorg/api-client/jobTypes'
+import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { createMockJob } from '@e2e/fixtures/helpers/AssetsHelper'
 
@@ -177,6 +177,21 @@ export class ExecutionHelper {
     new Uint8Array(buf, 8 + metadataBytes.length).set(png)
 
     this.requireWs().send(Buffer.from(buf))
+  }
+
+  /** Send a binary `progress_text` WS message (type 3) in the prompt-id layout. */
+  progressText(jobId: string, nodeId: string, text: string): void {
+    const prompt = Buffer.from(jobId, 'utf8')
+    const id = Buffer.from(nodeId, 'utf8')
+    const body = Buffer.from(text, 'utf8')
+    const frame = Buffer.alloc(12 + prompt.length + id.length + body.length)
+    let offset = frame.writeUInt32BE(3, 0)
+    offset = frame.writeUInt32BE(prompt.length, offset)
+    offset += prompt.copy(frame, offset)
+    offset = frame.writeUInt32BE(id.length, offset)
+    offset += id.copy(frame, offset)
+    body.copy(frame, offset)
+    this.requireWs().send(frame)
   }
 
   /** Send `execution_start` WS event. */

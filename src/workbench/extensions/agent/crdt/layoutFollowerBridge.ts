@@ -10,7 +10,11 @@ import type {
   DocUpdate
 } from './docFrameClient'
 import { wireLog } from './crdtLog'
-import { RESEED_CONFLICT, STALE_SCHEMA_RESEED_REQUIRED } from './docFrameCodes'
+import {
+  RESEED_CONFLICT,
+  STALE_SCHEMA_RESEED_REQUIRED,
+  invalidatesConfirmedSubscribe
+} from './docFrameCodes'
 import { FollowerDoc } from './followerDoc'
 import { FollowerSchemaError, assertReadableSchema } from './schemaGuard'
 
@@ -54,7 +58,7 @@ function trySend(send: () => boolean): boolean {
  * semantic update into layoutStore: semantic and layout state remain separate
  * Y.Docs.
  *
- * Subscription is modelled as INTENT reconciled against transport REALITY, and
+ * Subscription is modeled as INTENT reconciled against transport REALITY, and
  * teardown is failure-tolerant; see the two id fields and {@link destroy}.
  */
 export class LayoutFollowerBridge extends EventTarget {
@@ -138,6 +142,10 @@ export class LayoutFollowerBridge extends EventTarget {
   /** The workflow a subscribe frame actually went out for, if any. */
   get subscribedWorkflowId(): string | null {
     return this.sentWorkflowId
+  }
+
+  get currentLineageSeq(): number | null {
+    return this.lineageSeq
   }
 
   /** The higher of the last applied doc seq and the current subscribe's ack. */
@@ -478,6 +486,12 @@ export class LayoutFollowerBridge extends EventTarget {
     if (!(event instanceof CustomEvent)) return
     const subscribed = event.detail as DocSubscribed
     if (subscribed.workflowId !== this.sentWorkflowId) return
+    if (
+      !subscribed.ok &&
+      this.ackSeq !== null &&
+      !invalidatesConfirmedSubscribe(subscribed.code)
+    )
+      return
     this.reseedToken =
       subscribed.workflowId !== this.reseedBlockedUntilConfirmedWorkflowId &&
       !subscribed.ok &&

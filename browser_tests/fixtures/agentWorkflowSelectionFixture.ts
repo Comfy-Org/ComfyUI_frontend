@@ -13,6 +13,8 @@ import type { WorkspaceStore } from '@e2e/types/globals'
 
 type WorkflowSelection = {
   savedPaths: string[]
+  savedWorkflowId: (name: string) => string | undefined
+  addListedWorkflow: (workflow: CloudWorkflowEntry) => void
   postedMessages: string[]
   finishSave: (success: boolean) => void
   pauseMessagePosts: () => void
@@ -20,6 +22,13 @@ type WorkflowSelection = {
   pauseWorkflowLookups: () => void
   resumeWorkflowLookups: () => void
   workflowLookups: () => number
+  listingsServed: () => number
+  stopListingShort: () => void
+  completeListing: () => void
+  renameListedWorkflow: (from: string, to: string) => void
+  holdNameLookups: () => void
+  answerNameLookups: (entries: CloudWorkflowEntry[]) => void
+  nameLookups: () => string[]
   openTemporaryTab: (filename: string) => Promise<void>
   suppressActivationNudge: () => Promise<void>
 }
@@ -76,6 +85,13 @@ export const workflowSelectionTest = base.extend<{
     let pendingPost: Promise<void> | undefined
     let resumeMessagePosts = () => {}
     let lookupCount = 0
+    let listingsServedCount = 0
+    let listingStopsShort = false
+    let answerHeldNameLookups:
+      | ((entries: CloudWorkflowEntry[]) => void)
+      | undefined
+    let heldNameLookups: Promise<CloudWorkflowEntry[]> | undefined
+    const nameLookups: string[] = []
     function forgetSavedWorkflow(path: string): void {
       const name = path.slice('workflows/'.length, -'.json'.length)
       savedContent.delete(path)
@@ -88,8 +104,44 @@ export const workflowSelectionTest = base.extend<{
     }
     await page.route('**/api/workflows?*', async (route) => {
       lookupCount++
+      const url = new URL(route.request().url())
+      const name = url.searchParams.get('name')
+      if (name !== null) {
+        nameLookups.push(name)
+        const entries =
+          (await heldNameLookups) ??
+          workflows.filter((entry) => entry.name?.includes(name))
+        return route.fulfill(
+          jsonRoute({
+            data: entries,
+            pagination: {
+              offset: 0,
+              limit: 100,
+              total: entries.length,
+              has_more: false
+            }
+          })
+        )
+      }
       await pendingLookup
-      return route.fulfill(
+      if (listingStopsShort) {
+        if (url.searchParams.has('offset'))
+          return route.fulfill({ status: 503, json: { error: 'unavailable' } })
+        await route.fulfill(
+          jsonRoute({
+            data: workflows,
+            pagination: {
+              offset: 0,
+              limit: 100,
+              total: workflows.length + 1,
+              has_more: true
+            }
+          })
+        )
+        listingsServedCount++
+        return
+      }
+      await route.fulfill(
         jsonRoute({
           data: workflows,
           pagination: {
@@ -100,6 +152,7 @@ export const workflowSelectionTest = base.extend<{
           }
         })
       )
+      listingsServedCount++
     })
     await page.route('**/api/workflows/*/sidebar-file', (route) => {
       const workflowId = decodeURIComponent(
@@ -201,6 +254,11 @@ export const workflowSelectionTest = base.extend<{
     })
     await use({
       savedPaths,
+      savedWorkflowId: (name) =>
+        workflows.find((entry) => entry.name === name)?.id,
+      addListedWorkflow: (workflow) => {
+        workflows.push(workflow)
+      },
       postedMessages,
       finishSave: (success) => finishSave(success),
       pauseMessagePosts: () => {
@@ -216,6 +274,24 @@ export const workflowSelectionTest = base.extend<{
       },
       resumeWorkflowLookups: () => resumeWorkflowLookups(),
       workflowLookups: () => lookupCount,
+      listingsServed: () => listingsServedCount,
+      stopListingShort: () => {
+        listingStopsShort = true
+      },
+      renameListedWorkflow: (from, to) => {
+        const workflow = workflows.find((entry) => entry.name === from)
+        if (workflow) workflow.name = to
+      },
+      completeListing: () => {
+        listingStopsShort = false
+      },
+      holdNameLookups: () => {
+        heldNameLookups = new Promise((resolve) => {
+          answerHeldNameLookups = resolve
+        })
+      },
+      answerNameLookups: (entries) => answerHeldNameLookups?.(entries),
+      nameLookups: () => nameLookups,
       openTemporaryTab: async (filename: string) => {
         await page.evaluate(async (name) => {
           const store = (window.app!.extensionManager as WorkspaceStore)

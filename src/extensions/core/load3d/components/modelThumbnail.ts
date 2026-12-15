@@ -14,7 +14,7 @@ let queue: Promise<unknown> = Promise.resolve()
 const MODEL_LOAD_TIMEOUT_MS = 15_000
 const BACKGROUND_SETTLE_GRACE_MS = 15_000
 const MAX_QUEUED_RENDERS = 32
-const RENDER_CANCELLED = new Error('Model thumbnail render cancelled')
+const RENDER_CANCELED = new Error('Model thumbnail render cancelled')
 const RENDER_FAILED = new Error('Model thumbnail load did not complete')
 let queuedRenderCount = 0
 let abandonedOperationCount = 0
@@ -22,16 +22,13 @@ let rendererKeepAlive: SharedRendererHandle | null = null
 
 /**
  * Outcome of an offscreen thumbnail render. `cancelled` is separated from
- * `failed` so a caller that walked away is not reported as a fault, and
- * `tooLarge` marks a model the loader refuses by design (over the preview
- * size limit), which is neither reported nor worth retrying.
+ * `failed` so a caller that walked away is not reported as a fault.
  */
 export type ModelThumbnailResult =
   | { status: 'rendered'; dataUrl: string }
   | { status: 'cancelled' }
   | { status: 'busy' }
   | { status: 'timedOut' }
-  | { status: 'tooLarge' }
   | { status: 'failed' }
 
 /**
@@ -106,9 +103,8 @@ function renderThumbnailWithTimeout(
     result: task.result.then(
       (dataUrl): ModelThumbnailResult => ({ status: 'rendered', dataUrl }),
       (error: unknown): ModelThumbnailResult => {
-        if (error === RENDER_CANCELLED) return { status: 'cancelled' }
+        if (error === RENDER_CANCELED) return { status: 'cancelled' }
         if (error instanceof TimeoutError) return { status: 'timedOut' }
-        if (isModelTooLargeError(error)) return { status: 'tooLarge' }
         reportError(redactTelemetryError(error), {
           errorType: 'agent_model_thumbnail_generation_failure',
           surface: 'agent'
@@ -117,10 +113,6 @@ function renderThumbnailWithTimeout(
       }
     )
   }
-}
-
-function isModelTooLargeError(error: unknown): boolean {
-  return error instanceof Error && error.name === 'ModelTooLargeError'
 }
 
 function renderThumbnailJob(
@@ -157,7 +149,7 @@ function renderThumbnailJob(
       if (finish()) reject(error)
     }
     function onCallerAbort(): void {
-      settleRejected(RENDER_CANCELLED)
+      settleRejected(RENDER_CANCELED)
     }
     function onTimeout(): void {
       settleRejected(new TimeoutError())
@@ -230,7 +222,7 @@ async function renderThumbnailInner(
       silent: true,
       signal
     })
-    if (outcome === 'cancelled') throw RENDER_CANCELLED
+    if (outcome === 'cancelled') throw RENDER_CANCELED
     if (outcome !== 'loaded') throw RENDER_FAILED
     throwIfAborted(signal)
     const dataUrl = await load3d.captureThumbnail(256, 256)

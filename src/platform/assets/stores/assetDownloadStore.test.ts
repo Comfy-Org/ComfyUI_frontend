@@ -11,7 +11,7 @@ import {
 } from '@/platform/tasks/services/taskService'
 import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
 import {
-  isDownloadCancelled,
+  isDownloadCanceled,
   useAssetDownloadStore
 } from '@/platform/assets/stores/assetDownloadStore'
 import { api } from '@/scripts/api'
@@ -573,6 +573,76 @@ describe('useAssetDownloadStore', () => {
     })
   })
 
+  describe('models a build adds', () => {
+    it('lists each model once as building, with no task to poll or cancel', async () => {
+      const store = useAssetDownloadStore()
+
+      store.trackBuildModels('r-2', [
+        'a.safetensors',
+        'b.safetensors',
+        'a.safetensors'
+      ])
+      await vi.advanceTimersByTimeAsync(45_000)
+      const canceled = await store.cancelDownload('build:r-2:a.safetensors')
+
+      expect(
+        store.downloadList.map((row) => [
+          row.assetName,
+          row.status,
+          row.buildStep
+        ])
+      ).toEqual([
+        ['a.safetensors', 'running', { kind: 'building' }],
+        ['b.safetensors', 'running', { kind: 'building' }]
+      ])
+      expect(taskService.getTask).not.toHaveBeenCalled()
+      expect(taskService.cancelTask).not.toHaveBeenCalled()
+      expect(canceled).toEqual({ ok: true, value: false })
+    })
+
+    it('updates only the rows of its own release', () => {
+      const store = useAssetDownloadStore()
+      store.trackBuildModels('r-2', ['a.safetensors'])
+      store.trackBuildModels('r-3', ['c.safetensors'])
+
+      store.updateBuildModels('r-2', { status: 'failed', error: 'late' })
+
+      expect(
+        store.downloadList.map((row) => [row.assetName, row.status, row.error])
+      ).toEqual([
+        ['a.safetensors', 'failed', 'late'],
+        ['c.safetensors', 'running', undefined]
+      ])
+    })
+
+    it('forgets every build row, finished or not, and keeps imports', () => {
+      const store = useAssetDownloadStore()
+      store.trackBuildModels('r-2', ['a.safetensors', 'b.safetensors'])
+      store.updateBuildModels('r-2', { status: 'completed' })
+      store.trackBuildModels('r-3', ['c.safetensors'])
+      dispatch(createDownloadMessage({ status: 'running' }))
+
+      store.forgetBuildModels()
+
+      expect(store.downloadList.every((row) => row.source !== 'build')).toBe(
+        true
+      )
+      expect(store.downloadList).toHaveLength(1)
+    })
+
+    it('drops the unfinished rows of a release it stops following', () => {
+      const store = useAssetDownloadStore()
+      store.trackBuildModels('r-2', ['a.safetensors', 'b.safetensors'])
+      store.trackBuildModels('r-3', ['c.safetensors'])
+
+      store.dropBuildModels('r-2')
+
+      expect(store.downloadList.map((row) => row.assetName)).toEqual([
+        'c.safetensors'
+      ])
+    })
+  })
+
   describe('stale download polling', () => {
     it('polls and completes stale downloads', async () => {
       const store = useAssetDownloadStore()
@@ -1056,7 +1126,7 @@ describe('useAssetDownloadStore', () => {
         value: createTaskResponse({ status: 'cancelled', result: undefined })
       })
       // The backend attached an error to a still-running download, then the
-      // user cancelled it.
+      // user canceled it.
       dispatch(
         createDownloadMessage({
           status: 'running',
@@ -1192,7 +1262,7 @@ describe('useAssetDownloadStore', () => {
   })
 
   it('classifies an unconfirmed cancellation as cancelled for the UI', () => {
-    expect(isDownloadCancelled('cancellation_unconfirmed')).toBe(true)
+    expect(isDownloadCanceled('cancellation_unconfirmed')).toBe(true)
   })
 
   describe('session download tracking', () => {

@@ -59,6 +59,7 @@ function renderNode({
     ? [CANVAS_IMAGE_PREVIEW_WIDGET, 'prompt']
     : ['prompt', CANVAS_IMAGE_PREVIEW_WIDGET]
   const handle = document.createElement('div')
+  region.dataset.mediaRegion = regionName
   region.append(
     ...images.map((natural) => mediaImage(nodeElement, natural)),
     handle
@@ -107,9 +108,9 @@ function renderNode({
     resizeNode,
     onCommit,
     handle,
+    nodeElement,
     drag,
-    reset,
-    handleEvent
+    reset
   }
 }
 
@@ -176,12 +177,30 @@ describe('useGrowableRegions', () => {
   })
 
   it('shrinks the node to its content and records the change', () => {
-    const { growable, resizeNode, onCommit, handleEvent } = renderNode()
+    const { growable, resizeNode, onCommit, nodeElement } = renderNode()
 
-    growable.fitNode(handleEvent('dblclick', 0))
+    growable.fitNode(nodeElement)
 
     expect(resizeNode).toHaveBeenCalledWith(260)
     expect(onCommit).toHaveBeenCalled()
+  })
+
+  it.for([
+    { name: 'widens the node to the image', widen: true, nodeWidth: 500 },
+    {
+      name: 'leaves the node width alone when not widening',
+      widen: false,
+      nodeWidth: undefined
+    }
+  ])('fitting a node holding a wide image $name', ({ widen, nodeWidth }) => {
+    const { growable, resizeNode, nodeElement } = renderNode({
+      images: [[1600, 400]]
+    })
+
+    growable.fitNode(nodeElement, { widen })
+
+    expect(growable.heightOf(CANVAS_IMAGE_PREVIEW_WIDGET)).toBe(70)
+    expect(resizeNode).toHaveBeenCalledWith(230, nodeWidth)
   })
 
   it.for([

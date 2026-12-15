@@ -13,7 +13,7 @@ import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQuery
 import { useToast } from '@/components/ui/toast/toastStore'
 import { api } from '@/scripts/api'
 import { useDialogService } from '@/services/dialogService'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 const NAMESPACE = PRESERVED_QUERY_NAMESPACES.DESKTOP_LOGIN
 const DESKTOP_LOGIN_CODE_KEY = 'desktop_login_code'
@@ -110,22 +110,66 @@ function handleTransientFailure(
   })
 }
 
-// Explicit approval defeats device-code phishing: a lured click on a leaked
-// link must not bind the victim's session to an attacker's desktop app.
-// Approval is per code *and* account.
 async function confirmRedemption(
+  code: string,
   state: CodeRedemptionState,
   uid: string
 ): Promise<boolean> {
   if (state.approvedUserUid === uid) return true
+  desktopLoginRedemptionStatus.value = 'awaiting_approval'
+  forgetShownOutcome()
   const confirmed = await useDialogService().confirm({
     key: 'global-desktop-login-confirm',
+    type: 'explicitCancel',
     title: t('desktopLogin.confirmSummary'),
     message: t('desktopLogin.confirmMessage')
   })
-  if (confirmed !== true) return false
-  state.approvedUserUid = uid
-  return true
+  if (confirmed === true) {
+    state.approvedUserUid = uid
+    return true
+  }
+
+  settle(code, state)
+  reportSettledStatus('declined')
+  if (confirmed === false) void cancelLoginCode(code, uid)
+  return false
+}
+
+function postLoginCode(
+  action: 'redeem' | 'cancel',
+  code: string,
+  idToken: string
+) {
+  return fetch(api.apiURL(`/auth/desktop-login-codes/${action}`), {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ code }),
+    signal: createTimeoutSignal(REDEEM_TIMEOUT_MS),
+    ...(action === 'cancel' && { keepalive: true })
+  })
+}
+
+async function cancelLoginCode(code: string, uid: string): Promise<void> {
+  let forceTokenRefresh = false
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const user = useAuthStore().currentUser
+    if (user?.uid !== uid) return
+    try {
+      const token = await user.getIdToken(forceTokenRefresh)
+      const response = await postLoginCode('cancel', code, token)
+      if (response.ok) return
+      if (response.status === 401) forceTokenRefresh = true
+      else if (response.status < 500) break
+    } catch {
+      continue
+    }
+  }
+  console.warn(
+    '[DesktopLoginRedemption] Could not notify Desktop of cancellation'
+  )
 }
 
 function settledForSsoSession(
@@ -146,34 +190,19 @@ function settledForSsoSession(
 async function redeemCode(code: string): Promise<void> {
   const state = getCodeState(code)
   if (state.settled) {
-    // A later navigation can re-capture an already-settled code; drop it.
     clearStashIfHolds(code)
     return
   }
 
   if (settledForSsoSession(code, state)) return
 
-  // No session yet (e.g. code captured on the login page): keep the stash and
-  // let a post-login trigger redeem it.
   const user = useAuthStore().currentUser
   if (!user) return
 
-  // Mid-handoff the imminent hard reload would destroy an open dialog; keep
-  // the stash and let the reloaded app prompt on a stable route.
   if (onAuthHandoffRoute()) return
 
-  desktopLoginRedemptionStatus.value = 'awaiting_approval'
-  forgetShownOutcome()
-  if (!(await confirmRedemption(state, user.uid))) {
-    // Declined/dismissed: drop the code without an error.
-    settle(code, state)
-    reportSettledStatus('declined')
-    return
-  }
+  if (!(await confirmRedemption(code, state, user.uid))) return
 
-  // Approval binds the code to one account: if the session changed while the
-  // dialog was open, keep the code stashed and let the (replayed) auth-change
-  // trigger re-prompt under the now-current account.
   const approvedUser = useAuthStore().currentUser
   if (!approvedUser || approvedUser.uid !== state.approvedUserUid) {
     desktopLoginRedemptionStatus.value = 'idle'
@@ -183,8 +212,6 @@ async function redeemCode(code: string): Promise<void> {
   desktopLoginRedemptionStatus.value = 'redeeming'
   state.attempts++
 
-  // Token comes straight from the Firebase user: authStore.getIdToken()
-  // surfaces failures through a modal dialog this background flow must avoid.
   let idToken: string
   try {
     idToken = await approvedUser.getIdToken(state.forceTokenRefresh)
@@ -195,17 +222,7 @@ async function redeemCode(code: string): Promise<void> {
 
   let response: Response
   try {
-    response = await fetch(api.apiURL('/auth/desktop-login-codes/redeem'), {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-        'Content-Type': 'application/json'
-      },
-      // TODO(@comfyorg/ingest-types): type the payload with the generated
-      // request type once the desktop-login-codes openapi addition propagates.
-      body: JSON.stringify({ code }),
-      signal: createTimeoutSignal(REDEEM_TIMEOUT_MS)
-    })
+    response = await postLoginCode('redeem', code, idToken)
   } catch (error) {
     handleTransientFailure(
       code,
@@ -237,7 +254,6 @@ async function redeemCode(code: string): Promise<void> {
     return
   }
 
-  // A 401 usually means a stale cached id token; mint a fresh one on retry.
   if (response.status === 401) state.forceTokenRefresh = true
   handleTransientFailure(code, state, `status ${response.status}`)
 }
