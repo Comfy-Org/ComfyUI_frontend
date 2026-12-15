@@ -144,6 +144,11 @@ jobs:
 
   unified-auth:
     needs: [wait-for-preview, preflight]
+    # Preflight handles intentionally skipped ancestors such as lint-queue on PRs.
+    if: >-
+      !cancelled() &&
+      needs.wait-for-preview.result == 'success' &&
+      needs.preflight.result == 'success'
     permissions:
       contents: read
     concurrency:

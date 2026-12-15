@@ -572,6 +572,10 @@ describe('candidate prerequisites', () => {
       'wait-for-preview',
       'preflight'
     ])
+    // Default success() also considers skipped ancestors of preflight.
+    expect(preview.jobs['unified-auth'].if).toBe(
+      "!cancelled() && needs.wait-for-preview.result == 'success' && needs.preflight.result == 'success'"
+    )
     expect(preview.jobs['unified-auth'].steps?.at(-1)?.env).toMatchObject({
       SMOKE_UNIFIED_AUTH_TEST_EMAIL: '${{ vars.E2E_CLOUD_EMAIL }}',
       SMOKE_UNIFIED_AUTH_TEST_PASSWORD: '${{ secrets.E2E_CLOUD_PASSWORD }}'
