@@ -1,4 +1,4 @@
-# ADR-AUTHENTICATION-0080: Sign-in uses Firebase popups, never redirects
+# ADR-AUTHENTICATION-0180: Sign-in uses Firebase popups, never redirects
 
 Date: 2026-12-05
 

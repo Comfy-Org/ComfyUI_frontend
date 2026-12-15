@@ -1,4 +1,4 @@
-# ADR-AUTHENTICATION-0079: One tab per user and workspace refreshes the session, and the others adopt its credential
+# ADR-AUTHENTICATION-0179: One tab per user and workspace refreshes the session, and the others adopt its credential
 
 Date: 2026-12-05
 
