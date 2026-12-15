@@ -147,6 +147,65 @@ function closingKey(workflow: ComfyWorkflow): ComfyWorkflow {
   return toRaw(workflow)
 }
 
+const runningSaves = new WeakMap<ComfyWorkflow, Promise<boolean>>()
+const queuedSaves = new WeakMap<ComfyWorkflow, Promise<boolean>>()
+type QueuedSaveTicket = { cancelled: boolean; deletions: Promise<void>[] }
+
+const queuedSaveTickets = new WeakMap<ComfyWorkflow, QueuedSaveTicket>()
+
+function serializeSave(
+  workflow: ComfyWorkflow,
+  save: () => Promise<boolean>
+): Promise<boolean> {
+  const key = toRaw(workflow)
+  const queued = queuedSaves.get(key)
+  if (queued) return queued
+
+  const running = runningSaves.get(key)
+  const ticket: QueuedSaveTicket = { cancelled: false, deletions: [] }
+  const next = running
+    ? running.then(
+        () => startQueuedSave(key, save, ticket),
+        () => startQueuedSave(key, save, ticket)
+      )
+    : save()
+  if (running) {
+    queuedSaves.set(key, next)
+    queuedSaveTickets.set(key, ticket)
+  }
+  runningSaves.set(key, next)
+
+  const release = () => {
+    if (runningSaves.get(key) === next) runningSaves.delete(key)
+  }
+  next.then(release, release)
+  return next
+}
+
+async function startQueuedSave(
+  key: ComfyWorkflow,
+  save: () => Promise<boolean>,
+  ticket: QueuedSaveTicket
+): Promise<boolean> {
+  for (const deletion of ticket.deletions) await deletion
+  queuedSaves.delete(key)
+  queuedSaveTickets.delete(key)
+  return ticket.cancelled ? false : save()
+}
+
+function holdQueuedSaveForDeletion<T>(
+  workflow: ComfyWorkflow,
+  deleteFile: (onFileRemoved: () => void) => Promise<T>
+): Promise<T> {
+  const ticket = queuedSaveTickets.get(toRaw(workflow))
+  const cancel = () => {
+    if (ticket) ticket.cancelled = true
+  }
+  const deletion = deleteFile(cancel)
+  ticket?.deletions.push(deletion.then(cancel, () => {}))
+  return deletion
+}
+
 /**
  * The id to fall back to when incoming workflow data carries none.
  *
@@ -647,7 +706,10 @@ export const useWorkflowService = () => {
    * Save a workflow
    * @param workflow The workflow to save
    */
-  const saveWorkflow = async (workflow: ComfyWorkflow): Promise<boolean> => {
+  const saveWorkflow = (workflow: ComfyWorkflow): Promise<boolean> =>
+    serializeSave(workflow, () => saveWorkflowNow(workflow))
+
+  const saveWorkflowNow = async (workflow: ComfyWorkflow): Promise<boolean> => {
     if (workflow.isTemporary) {
       return await saveWorkflowAs(workflow)
     }
@@ -1326,7 +1388,11 @@ export const useWorkflowService = () => {
       if (workflowStore.isOpen(workflow)) return false
     }
     if (!stillTarget()) return false
-    const unbookmarked = await workflowStore.deleteWorkflow(workflow)
+    const unbookmarked = await holdQueuedSaveForDeletion(
+      workflow,
+      (onFileRemoved) =>
+        workflowStore.deleteWorkflow(workflow, { onFileRemoved })
+    )
     if (projectDelete && !silent) trackWorkflowDeleted(restorable)
     if (!unbookmarked) {
       toast.warning(t('sideToolbar.workflowTab.deletedButBookmarksNotUpdated'))
