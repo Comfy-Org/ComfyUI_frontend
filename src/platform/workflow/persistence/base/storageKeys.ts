@@ -96,6 +96,11 @@ export const StorageKeys = {
     return `Comfy.Workflow.Draft.v2:${workspaceId}:${draftKey}`
   },
 
+  /** Ids a workflow path has issued, scoped by workspace. */
+  issuedIds(path: string, workspaceId: string): string {
+    return `Comfy.Workflow.IssuedIds.v2:${workspaceId}:${path}`
+  },
+
   /**
    * Creates a draft key (hash) from a workflow path.
    */
@@ -166,6 +171,7 @@ export const StorageKeys = {
   prefixes: {
     draftIndex: 'Comfy.Workflow.DraftIndex.v2:',
     draftPayload: 'Comfy.Workflow.Draft.v2:',
+    issuedIds: 'Comfy.Workflow.IssuedIds.v2:',
     activePath: 'Comfy.Workflow.ActivePath:',
     openPaths: 'Comfy.Workflow.OpenPaths:',
     lastActivePath: 'Comfy.Workflow.LastActivePath:',

@@ -180,6 +180,10 @@ export function useWorkflowPersistenceV2() {
       : useApp().rootGraph.serialize()
     const workflowJson = JSON.stringify(graph)
 
+    if (activeWorkflow.isPersisted && activeWorkflow.graph) {
+      draftStore.rememberIssuedIds(workflowPath, activeWorkflow.graph.state)
+    }
+
     if (workflowJson === lastSavedJsonByPath.value[cacheKey]) return
 
     const saved = draftStore.saveDraft(

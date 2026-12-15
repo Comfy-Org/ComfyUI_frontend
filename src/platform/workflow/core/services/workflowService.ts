@@ -194,6 +194,9 @@ function resetAndRestoreTracker(
       ? captureSavedBaseline(workflow)
       : undefined
   tracker.reset(ensureWorkflowId(workflowData, activeStateFallbackId(workflow)))
+  if (workflow.isPersisted) {
+    tracker.keepIssuedIds(useWorkflowDraftStoreV2().getIssuedIds(workflow.path))
+  }
   try {
     tracker.restore()
   } finally {
@@ -338,6 +341,12 @@ export const useWorkflowService = () => {
   const missingNodesErrorStore = useMissingNodesErrorStore()
   const workflowDraftStore = useWorkflowDraftStoreV2()
 
+  const rememberIssuedIdsOf = (workflow: ComfyWorkflow) => {
+    if (workflow.isPersisted && workflow.graph) {
+      workflowDraftStore.rememberIssuedIds(workflow.path, workflow.graph.state)
+    }
+  }
+
   const persistActiveWorkflowDraft = (activeWorkflow: ComfyWorkflow) => {
     if (!settingStore.get('Comfy.Workflow.Persist') || !activeWorkflow.path) {
       return
@@ -346,6 +355,7 @@ export const useWorkflowService = () => {
     const activeState = activeWorkflow.activeState
     if (!activeState) return
 
+    rememberIssuedIdsOf(activeWorkflow)
     const draftKey = projectWorkflowDraftKey(activeWorkflow)
     if (isUnrecoveredDraftPath(workflowDraftStore.getScope(), draftKey)) {
       return
