@@ -794,10 +794,13 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
       ).toBeHidden()
 
       const infoPanel = await manager.showPackInfo(LAST_FIRST_PAGE_PACK)
-      const scrollTopBeforeRetry = await grid.evaluate(
-        (element) => element.scrollTop
-      )
-      expect(scrollTopBeforeRetry).toBeGreaterThan(0)
+      const lastLoadedPack = grid.getByText(LAST_FIRST_PAGE_PACK, {
+        exact: true
+      })
+      await expect(
+        lastLoadedPack,
+        'Opening the info panel narrows the grid without losing the pack'
+      ).toBeInViewport()
 
       await failureNotice.getByRole('button', { name: 'Retry' }).click()
 
@@ -805,9 +808,7 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
       await expect(
         infoPanel.getByText(LAST_FIRST_PAGE_PACK, { exact: true })
       ).toBeVisible()
-      expect(
-        await grid.evaluate((element) => element.scrollTop)
-      ).toBeGreaterThanOrEqual(scrollTopBeforeRetry)
+      await expect(lastLoadedPack).toBeInViewport()
       await expect.poll(() => secondPageRequests).toBe(2)
 
       await scrollToEnd(grid)

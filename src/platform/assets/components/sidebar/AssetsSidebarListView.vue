@@ -4,7 +4,6 @@
       class="flex-1"
       :items="pagedItems(assetItems)"
       :grid-style="listGridStyle"
-      :max-columns="1"
       :default-item-height="48"
       :on-load-more="loadMore"
       :can-load-more="isPaged(assetItems) && toValue(assetItems.hasMore)"

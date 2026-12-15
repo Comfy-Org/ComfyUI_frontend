@@ -68,27 +68,28 @@ const ownershipSelected = defineModel<OwnershipOption>('ownershipSelected')
 const baseModelSelected = defineModel<Set<string>>('baseModelSelected')
 
 type LayoutConfig = {
-  maxColumns: number
+  columns: string
   itemHeight: number
-  minItemWidth?: number
-  maxItemWidth?: number
   gap: string
+}
+
+function tracksOf(width: number, maxWidth: string): string {
+  return `repeat(auto-fill, minmax(min(${width}px, 100%), ${maxWidth}))`
 }
 
 const LAYOUT_CONFIGS: Record<LayoutMode, LayoutConfig> = {
   grid: {
-    maxColumns: 16,
+    columns: tracksOf(THUMBNAIL_SIZE.default, '1fr'),
     itemHeight: 120,
-    minItemWidth: THUMBNAIL_SIZE.default,
     gap: 'var(--spacing-4) var(--spacing-2)'
   },
   list: {
-    maxColumns: 1,
+    columns: 'minmax(0, 1fr)',
     itemHeight: 64,
     gap: 'var(--spacing-2)'
   },
   'list-small': {
-    maxColumns: 1,
+    columns: 'minmax(0, 1fr)',
     itemHeight: 40,
     gap: 'var(--spacing-1)'
   }
@@ -103,13 +104,13 @@ const layoutConfig = computed<LayoutConfig>(() => {
   const tileWidth = zoomThumbnail(thumbnailSize.value, 1)
   return {
     ...LAYOUT_CONFIGS.grid,
-    minItemWidth: tileWidth,
-    maxItemWidth: tileWidth
+    columns: tracksOf(tileWidth, `${tileWidth}px`)
   }
 })
 
 const gridStyle = computed<CSSProperties>(() => ({
   display: 'grid',
+  gridTemplateColumns: layoutConfig.value.columns,
   gap: layoutConfig.value.gap,
   justifyContent: 'center',
   padding: '1rem',
@@ -179,10 +180,7 @@ useThumbnailZoom(
       :key="layoutMode"
       :items="menuItems"
       :grid-style
-      :max-columns="layoutConfig.maxColumns"
       :default-item-height="layoutConfig.itemHeight"
-      :min-item-width="layoutConfig.minItemWidth"
-      :max-item-width="layoutConfig.maxItemWidth"
       :buffer-rows="2"
       :reveal-index
       class="mt-2 min-h-0 flex-1"
