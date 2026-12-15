@@ -40,8 +40,7 @@ export function linkEndTop(end: LinkEnd): number {
   return titled ? y - litegraph().NODE_TITLE_HEIGHT : y
 }
 
-/** The rendered position of a node's socket in either renderer. */
-export function renderedSocketPosition(
+function renderedSocketPosition(
   node: LGraphNode,
   slot: number,
   side: SlotDirection
