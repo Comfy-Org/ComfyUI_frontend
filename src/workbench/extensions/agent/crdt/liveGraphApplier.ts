@@ -128,12 +128,6 @@ export interface RemoteApplyContext {
   catchUp?: boolean
 }
 
-/**
- * True for a delivered frame that replays the document as stored rather than
- * a live agent edit: the subscribe's catch-up, or a frame with no writer
- * outside an agent turn (a catch-up that arrived before or apart from its
- * subscribe ack). Reverts and collected frames carry their own actor.
- */
 function isStoredStateFrame(context: RemoteApplyContext): boolean {
   if (context.catchUp === true) return true
   return context.liveAgentTurn !== true && context.actor === 'agent-remote'
