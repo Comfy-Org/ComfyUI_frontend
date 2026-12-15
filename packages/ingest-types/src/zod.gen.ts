@@ -2342,6 +2342,26 @@ export const zCccCreatorsPage = z.object({
 })
 
 /**
+ * One refused field of a catalog save, review or publish (ccc.FieldError). The keys other than path and message are present only when they are known.
+ */
+export const zCccFieldError = z.object({
+  conflict_path: z.string().optional(),
+  conflict_uid: z.string().optional(),
+  message: z.string(),
+  path: z.string(),
+  resource_uid: z.string().optional(),
+  slug: z.string().optional()
+})
+
+/**
+ * A refused draft save. Nothing was saved.
+ */
+export const zCccFieldErrorAnswer = z.object({
+  code: z.enum(['invalid_document', 'invalid_request']),
+  field_errors: z.array(zCccFieldError)
+})
+
+/**
  * Flat type-versioned CCC JSON. Domain schemas (/api/v1/catalog/schemas/{type}/{version}) constrain authored fields. The readOnly properties are server metadata returned by reads; a save may send them back unchanged and they are ignored, never applied. expected_draft_rev and expected_revision_uid are the save concurrency tokens. A create accepts any expected_draft_rev up to the current Draft, because a create cannot overwrite anything; its Draft-number check refuses only a newer one, with 409. Other refusals still apply, such as a reused Idempotency-Key with a different body. A write to an existing resource (save, archive, restore, media delete) is refused with 409 when expected_revision_uid is not its current head or expected_draft_rev is newer than the current Draft; an older expected_draft_rev, for example from before a publication of other resources, is accepted.
  */
 export const zCccjson = z.object({
@@ -2669,6 +2689,110 @@ export const zCccPublicationRule = z.object({
 })
 
 /**
+ * One decided page. changed and deleted mean the page's Draft head is no longer the pinned revision; they carry current_revision_uid, saved_by_uid, saved_at and is_deleted when known. refused carries code, message and the field errors that name the page.
+ */
+export const zCccPublishJobResult = z.object({
+  code: z.string().optional(),
+  current_revision_uid: z.uuid().optional(),
+  field_errors: z.array(zCccFieldError).optional(),
+  is_deleted: z.boolean().optional(),
+  message: z.string().optional(),
+  saved_at: z.iso.datetime().optional(),
+  saved_by_uid: z.string().optional(),
+  state: z.enum(['published', 'refused', 'changed', 'deleted']),
+  uid: z.uuid()
+})
+
+/**
+ * failed means the job stopped; every page it did not publish is listed as refused.
+ */
+export const zCccPublishJobState = z.enum([
+  'queued',
+  'running',
+  'done',
+  'failed'
+])
+
+/**
+ * A publish job's state, counts and the pages decided so far, in the order they were decided.
+ */
+export const zCccPublishJob = z.object({
+  finished_at: z.iso.datetime().nullable(),
+  job_id: z.uuid(),
+  publications: z.int().gte(0),
+  published: z.int().gte(0),
+  refused: z.int().gte(0),
+  results: z.array(zCccPublishJobResult).max(5000),
+  started_at: z.iso.datetime().nullable(),
+  state: zCccPublishJobState,
+  total: z.int().gte(1).lte(5000)
+})
+
+/**
+ * The stored job. A new job is queued; a resend with the same Idempotency-Key and body returns the job in its current state.
+ */
+export const zCccPublishJobStarted = z.object({
+  job_id: z.uuid(),
+  state: zCccPublishJobState,
+  total: z.int().gte(1).lte(5000)
+})
+
+/**
+ * A publish job that could not be stored now. PUBLISH_JOBS_PAUSED: publish jobs are paused for maintenance and no job was stored. CATALOG_BUSY and CATALOG_ERROR: the CatalogBusy answer (retryable is true only for CATALOG_BUSY).
+ */
+export const zCccPublishJobUnavailable = z.object({
+  code: z.enum(['PUBLISH_JOBS_PAUSED', 'CATALOG_BUSY', 'CATALOG_ERROR']),
+  message: z.string(),
+  retry_after_seconds: z.int().optional(),
+  retryable: z.boolean().optional()
+})
+
+/**
+ * One record at the revision the publisher reviewed.
+ */
+export const zCccPublishPin = z.object({
+  revision_uid: z.uuid(),
+  uid: z.uuid()
+})
+
+/**
+ * One reviewed page and its own media files, each pinned to a revision. A file is never also a page, and a file pinned on two pages has the same revision on both.
+ */
+export const zCccPublishJobPage = z.object({
+  files: z.array(zCccPublishPin).max(9999).optional(),
+  revision_uid: z.uuid(),
+  uid: z.uuid()
+})
+
+/**
+ * The catalog state the publisher reviewed. It is stored with the job, not compared.
+ */
+export const zCccPublishReview = z.object({
+  expected_draft_generation: z.coerce
+    .bigint()
+    .gte(BigInt(0))
+    .lte(BigInt(9007199254740991))
+    .optional(),
+  expected_draft_rev: z.coerce
+    .bigint()
+    .gte(BigInt(1))
+    .lte(BigInt(9007199254740991)),
+  expected_live_rev: z.coerce
+    .bigint()
+    .gte(BigInt(1))
+    .lte(BigInt(9007199254740991))
+})
+
+/**
+ * A server-side publish of exactly these pinned pages. Page UIDs are unique. Pages plus files are at most 10,000 pins.
+ */
+export const zCccPublishJobRequest = z.object({
+  confirm_large_removal: z.boolean().optional().default(false),
+  pages: z.array(zCccPublishJobPage).min(1).max(5000),
+  review: zCccPublishReview
+})
+
+/**
  * One tag and the number of eligible model and workflow pages that carry it
  */
 export const zCccSiteTagUsageItem = z.object({
@@ -2862,6 +2986,21 @@ export const zCccCheckedReviewReceipt = z.object({
   selection_digest: z.string().regex(/^[0-9a-f]{64}$/),
   state: zCccCatalogState,
   unchecked_count: z.int().gte(0).lte(5000)
+})
+
+/**
+ * A refused final review, review receipt, publish or publish job. Nothing was published or stored. invalid_document and invalid_request carry field_errors (at most 100); IDEMPOTENCY_KEY_REUSED carries message; large_removal_unconfirmed (publish only) carries message, removals and one field error at $.confirm_large_removal.
+ */
+export const zCccPublicationRefusal = z.object({
+  code: z.enum([
+    'invalid_document',
+    'invalid_request',
+    'large_removal_unconfirmed',
+    'IDEMPOTENCY_KEY_REUSED'
+  ]),
+  field_errors: z.array(zCccFieldError).max(100).optional(),
+  message: z.string().optional(),
+  removals: z.array(zCccSurfaceRemoval).optional()
 })
 
 export const zCccTypeSchema = z.object({
@@ -10453,7 +10592,7 @@ export const zPublishCccDraftHeaders = z.object({
  */
 export const zPublishCccDraftResponse = zCccjson
 
-export const zCreateCccPublishJobBody = zCccjson
+export const zCreateCccPublishJobBody = zCccPublishJobRequest
 
 export const zCreateCccPublishJobHeaders = z.object({
   'Idempotency-Key': z.string().min(1).max(200)
@@ -10462,7 +10601,7 @@ export const zCreateCccPublishJobHeaders = z.object({
 /**
  * The job is stored. A new job is queued; a retry with the same Idempotency-Key and body returns the job's current state. Poll GET /api/v1/catalog/draft/publish-jobs/{job_id}.
  */
-export const zCreateCccPublishJobResponse = zCccjson
+export const zCreateCccPublishJobResponse = zCccPublishJobStarted
 
 export const zGetCccPublishJobPath = z.object({
   job_id: z.uuid()
@@ -10471,7 +10610,7 @@ export const zGetCccPublishJobPath = z.object({
 /**
  * The job's state, counts and decided pages
  */
-export const zGetCccPublishJobResponse = zCccjson
+export const zGetCccPublishJobResponse = zCccPublishJob
 
 export const zGetCccStagingQuery = z.object({
   representation: z

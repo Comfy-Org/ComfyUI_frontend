@@ -4999,6 +4999,47 @@ export type CccEditorRecord = {
 }
 
 /**
+ * One refused field of a catalog save, review or publish (ccc.FieldError). The keys other than path and message are present only when they are known.
+ */
+export type CccFieldError = {
+  /**
+   * On a taken address inside a batch: the batch item (such as $.items[0]) whose new record holds the slug and has no UID yet.
+   */
+  conflict_path?: string
+  /**
+   * On a taken address: UID of the other record that holds the slug.
+   */
+  conflict_uid?: string
+  /**
+   * What is wrong, for a person to read.
+   */
+  message: string
+  /**
+   * JSON path of the refused field, such as $.slug or $.items[2].slug.
+   */
+  path: string
+  /**
+   * UID of the record the error belongs to.
+   */
+  resource_uid?: string
+  /**
+   * On a taken or moved address: the slug as saved, cut to its first 200 bytes with a trailing ellipsis when longer. A display value, not an address to send back.
+   */
+  slug?: string
+}
+
+/**
+ * A refused draft save. Nothing was saved.
+ */
+export type CccFieldErrorAnswer = {
+  /**
+   * invalid_document names the refused fields; invalid_request is a request the server could not read as a document.
+   */
+  code: 'invalid_document' | 'invalid_request'
+  field_errors: Array<CccFieldError>
+}
+
+/**
  * One immutable save: the flat CCCJSON read plus the status of the catalog revision that holds it and its save time.
  */
 export type CccHistoryItem = Cccjson & {
@@ -5377,6 +5418,23 @@ export type CccPublicationCondition = {
 }
 
 /**
+ * A refused final review, review receipt, publish or publish job. Nothing was published or stored. invalid_document and invalid_request carry field_errors (at most 100); IDEMPOTENCY_KEY_REUSED carries message; large_removal_unconfirmed (publish only) carries message, removals and one field error at $.confirm_large_removal.
+ */
+export type CccPublicationRefusal = {
+  code:
+    | 'invalid_document'
+    | 'invalid_request'
+    | 'large_removal_unconfirmed'
+    | 'IDEMPOTENCY_KEY_REUSED'
+  field_errors?: Array<CccFieldError>
+  /**
+   * What happened and what to do, for a person to read.
+   */
+  message?: string
+  removals?: Array<CccSurfaceRemoval>
+}
+
+/**
  * One publish-time field rule. Publish enforces required levels, media constraints and resolves_to references; recommended levels are advice only.
  */
 export type CccPublicationRule = {
@@ -5412,6 +5470,122 @@ export type CccPublicationRule = {
    */
   types?: Array<'model' | 'workflow' | 'app' | 'template_set'>
   when?: CccPublicationCondition
+}
+
+/**
+ * A publish job's state, counts and the pages decided so far, in the order they were decided.
+ */
+export type CccPublishJob = {
+  finished_at: string | null
+  job_id: string
+  /**
+   * Chunks that published, each one new Live revision.
+   */
+  publications: number
+  published: number
+  /**
+   * Every page that did not publish (refused, changed or deleted).
+   */
+  refused: number
+  results: Array<CccPublishJobResult>
+  started_at: string | null
+  state: CccPublishJobState
+  total: number
+}
+
+/**
+ * One reviewed page and its own media files, each pinned to a revision. A file is never also a page, and a file pinned on two pages has the same revision on both.
+ */
+export type CccPublishJobPage = {
+  /**
+   * Unique per page. Pages and files together are at most 10,000 pins per job.
+   */
+  files?: Array<CccPublishPin>
+  revision_uid: string
+  uid: string
+}
+
+/**
+ * A server-side publish of exactly these pinned pages. Page UIDs are unique. Pages plus files are at most 10,000 pins.
+ */
+export type CccPublishJobRequest = {
+  /**
+   * Allow a publish that takes more than half, and at least 5, of the Live records off a template surface.
+   */
+  confirm_large_removal?: boolean
+  pages: Array<CccPublishJobPage>
+  review: CccPublishReview
+}
+
+/**
+ * One decided page. changed and deleted mean the page's Draft head is no longer the pinned revision; they carry current_revision_uid, saved_by_uid, saved_at and is_deleted when known. refused carries code, message and the field errors that name the page.
+ */
+export type CccPublishJobResult = {
+  code?: string
+  current_revision_uid?: string
+  field_errors?: Array<CccFieldError>
+  is_deleted?: boolean
+  message?: string
+  saved_at?: string
+  saved_by_uid?: string
+  state: 'published' | 'refused' | 'changed' | 'deleted'
+  uid: string
+}
+
+/**
+ * The stored job. A new job is queued; a resend with the same Idempotency-Key and body returns the job in its current state.
+ */
+export type CccPublishJobStarted = {
+  job_id: string
+  state: CccPublishJobState
+  /**
+   * Pages in the job.
+   */
+  total: number
+}
+
+/**
+ * failed means the job stopped; every page it did not publish is listed as refused.
+ */
+export type CccPublishJobState = 'queued' | 'running' | 'done' | 'failed'
+
+/**
+ * A publish job that could not be stored now. PUBLISH_JOBS_PAUSED: publish jobs are paused for maintenance and no job was stored. CATALOG_BUSY and CATALOG_ERROR: the CatalogBusy answer (retryable is true only for CATALOG_BUSY).
+ */
+export type CccPublishJobUnavailable = {
+  code: 'PUBLISH_JOBS_PAUSED' | 'CATALOG_BUSY' | 'CATALOG_ERROR'
+  /**
+   * What happened and what to do, for a person to read.
+   */
+  message: string
+  /**
+   * The Retry-After header value of a CATALOG_BUSY answer.
+   */
+  retry_after_seconds?: number
+  /**
+   * Set on CATALOG_BUSY (true) and CATALOG_ERROR (false); absent on PUBLISH_JOBS_PAUSED.
+   */
+  retryable?: boolean
+}
+
+/**
+ * One record at the revision the publisher reviewed.
+ */
+export type CccPublishPin = {
+  revision_uid: string
+  uid: string
+}
+
+/**
+ * The catalog state the publisher reviewed. It is stored with the job, not compared.
+ */
+export type CccPublishReview = {
+  /**
+   * Absent means 0.
+   */
+  expected_draft_generation?: number
+  expected_draft_rev: number
+  expected_live_rev: number
 }
 
 /**
@@ -25570,7 +25744,7 @@ export type ReviewCccCheckedPublicationErrors = {
   /**
    * Invalid explicit selection or candidate dependencies; bounded field_errors include the affected resource_uid when known
    */
-  422: Cccjson
+  422: CccPublicationRefusal
   /**
    * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
@@ -25621,7 +25795,7 @@ export type ReviewCccCheckedReceiptErrors = {
   /**
    * Invalid explicit selection or candidate dependencies; bounded field_errors include affected resource_uid
    */
-  422: Cccjson
+  422: CccPublicationRefusal
   /**
    * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
@@ -25659,7 +25833,7 @@ export type CreateCccItemErrors = {
   /**
    * Structured document or token validation errors
    */
-  400: Cccjson
+  400: CccFieldErrorAnswer
   /**
    * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
    */
@@ -25825,7 +25999,7 @@ export type ReplaceCccItemErrors = {
   /**
    * Structured document or token validation errors
    */
-  400: Cccjson
+  400: CccFieldErrorAnswer
   /**
    * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
    */
@@ -26269,7 +26443,7 @@ export type PublishCccDraftErrors = {
   /**
    * Invalid review, unfinished decisions or reference/dependency validation failed; nothing published. Bounded field_errors include the affected resource_uid when known. code large_removal_unconfirmed means the publish would take more than half, and at least 5, of the Live records off a template surface (cloud_templates or local_templates) and confirm_large_removal was not true: removals lists each such surface with its Live count and the count removed (a delete, a disable, staff-only, a later schedule or leaving the surface). Sending the same selection again with confirm_large_removal true publishes it, and the publish audit row stores the confirmation and the counts; or `code` `IDEMPOTENCY_KEY_REUSED` when this Idempotency-Key was already used for a different request (nothing was changed; use a new key for a new request).
    */
-  422: Cccjson
+  422: CccPublicationRefusal
   /**
    * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
@@ -26294,7 +26468,7 @@ export type PublishCccDraftResponse =
   PublishCccDraftResponses[keyof PublishCccDraftResponses]
 
 export type CreateCccPublishJobData = {
-  body: Cccjson
+  body: CccPublishJobRequest
   headers: {
     'Idempotency-Key': string
   }
@@ -26319,11 +26493,11 @@ export type CreateCccPublishJobErrors = {
   /**
    * Invalid review numbers or pins, a file that is not one of its page's own media files, or code IDEMPOTENCY_KEY_REUSED; no job was stored.
    */
-  422: Cccjson
+  422: CccPublicationRefusal
   /**
    * Three answers. `code` `PUBLISH_JOBS_PAUSED`, with the message "Publishing is paused for maintenance. Try again later." and Retry-After: publish jobs are paused for maintenance (CATALOG_PUBLISH_JOBS_PAUSED) and no job was stored. A resend of a job already stored with the same Idempotency-Key and body still answers 202 with that job, and the job read still answers. `code` `CATALOG_BUSY` (`retryable` true), with Retry-After and X-Comfy-Catalog-Busy: the heavy lane stayed full, a lock wait ran out or the store ran out of time (see CatalogBusy). Wait the Retry-After seconds, then send the same request again with the same Idempotency-Key, which stores the job at most once. An empty body: the catalog is not available in this environment, or ingest lost its connection to catalog-api during the request. In the second case the job can already be stored, so send the same request again with the same Idempotency-Key, and do not report that the catalog is off.
    */
-  503: Cccjson
+  503: CccPublishJobUnavailable
 }
 
 export type CreateCccPublishJobError =
@@ -26333,7 +26507,7 @@ export type CreateCccPublishJobResponses = {
   /**
    * The job is stored. A new job is queued; a retry with the same Idempotency-Key and body returns the job's current state. Poll GET /api/v1/catalog/draft/publish-jobs/{job_id}.
    */
-  202: Cccjson
+  202: CccPublishJobStarted
 }
 
 export type CreateCccPublishJobResponse =
@@ -26378,7 +26552,7 @@ export type GetCccPublishJobResponses = {
   /**
    * The job's state, counts and decided pages
    */
-  200: Cccjson
+  200: CccPublishJob
 }
 
 export type GetCccPublishJobResponse =
@@ -27699,14 +27873,17 @@ export type GetCccWebsiteRootPresentationErrors = {
    */
   400: unknown
   /**
-   * Public authority changed or the supplied pin is invalid
+   * Public authority changed or the supplied pin is invalid. An empty body with no Content-Type means a stale selection (a revision_id unlike current Live, or a pin unlike the current authority token) or an invalid pin, refused before any build. A JSON body with code ROOT_LIVE_MOVED means the selection was current when the build started, but Live or the authority token moved before the build finished (for example a publish job chunk); a mixed root is never sent. Ingest answers a pinned request whose origin read gets ROOT_LIVE_MOVED like a 5xx, with the filtered last good root of the locale marked STALE, and answers 409 only when it has no last good root. Every other 409 passes through Ingest as 409.
    */
-  409: unknown
+  409: ErrorResponse
   /**
    * Current complete presentation unavailable or over budget
    */
   503: unknown
 }
+
+export type GetCccWebsiteRootPresentationError =
+  GetCccWebsiteRootPresentationErrors[keyof GetCccWebsiteRootPresentationErrors]
 
 export type GetCccWebsiteRootPresentationResponses = {
   /**
