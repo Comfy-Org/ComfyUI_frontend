@@ -2,6 +2,7 @@ import { watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { getDroppedAsset } from '@/platform/assets/integration/assetDrop'
@@ -11,6 +12,7 @@ import { findServerPreviewUrl } from '@/platform/assets/utils/assetPreviewUtil'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { fetchDroppedFile } from '@/utils/eventUtils'
+import { createUuidv4 } from '@/utils/uuid'
 
 import type { createAgentRestClient } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
@@ -140,7 +142,7 @@ export function useAgentAttachments({
       return false
     }
     const added = composerStore.addAttachment({
-      id: `asset:${crypto.randomUUID()}`,
+      id: `asset:${createUuidv4()}`,
       name: asset.name,
       ref,
       sourceKey,
@@ -160,7 +162,19 @@ export function useAgentAttachments({
       warnAttachment(t('agent.assetNotAttachable'))
       return false
     }
+    try {
+      return await stageDroppedAsset(asset)
+    } catch (error) {
+      reportError(error, {
+        surface: 'agent',
+        errorType: 'error_attaching_dropped_agent_asset'
+      })
+      warnAttachment(t('agent.assetFetchFailed', { name: asset.name }))
+      return false
+    }
+  }
 
+  async function stageDroppedAsset(asset: DroppedAsset): Promise<boolean> {
     const sourceKey = asset.ref ? `asset:${asset.ref}` : `uri:${asset.uri}`
     if (droppedAssetVerdict(asset) === 'rejected') {
       attachment.addUnsupportedAsset(asset.name, sourceKey)
