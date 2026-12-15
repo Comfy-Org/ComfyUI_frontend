@@ -22,6 +22,7 @@ type WorkflowSelection = {
   pauseWorkflowLookups: () => void
   resumeWorkflowLookups: () => void
   workflowLookups: () => number
+  listingsServed: () => number
   stopListingShort: () => void
   completeListing: () => void
   renameListedWorkflow: (from: string, to: string) => void
@@ -84,6 +85,7 @@ export const workflowSelectionTest = base.extend<{
     let pendingPost: Promise<void> | undefined
     let resumeMessagePosts = () => {}
     let lookupCount = 0
+    let listingsServedCount = 0
     let listingStopsShort = false
     let answerHeldNameLookups:
       | ((entries: CloudWorkflowEntry[]) => void)
@@ -125,7 +127,7 @@ export const workflowSelectionTest = base.extend<{
       if (listingStopsShort) {
         if (url.searchParams.has('offset'))
           return route.fulfill({ status: 503, json: { error: 'unavailable' } })
-        return route.fulfill(
+        await route.fulfill(
           jsonRoute({
             data: workflows,
             pagination: {
@@ -136,8 +138,10 @@ export const workflowSelectionTest = base.extend<{
             }
           })
         )
+        listingsServedCount++
+        return
       }
-      return route.fulfill(
+      await route.fulfill(
         jsonRoute({
           data: workflows,
           pagination: {
@@ -148,6 +152,7 @@ export const workflowSelectionTest = base.extend<{
           }
         })
       )
+      listingsServedCount++
     })
     await page.route('**/api/workflows/*/sidebar-file', (route) => {
       const workflowId = decodeURIComponent(
@@ -269,6 +274,7 @@ export const workflowSelectionTest = base.extend<{
       },
       resumeWorkflowLookups: () => resumeWorkflowLookups(),
       workflowLookups: () => lookupCount,
+      listingsServed: () => listingsServedCount,
       stopListingShort: () => {
         listingStopsShort = true
       },

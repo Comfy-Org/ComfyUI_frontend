@@ -98,17 +98,22 @@ test.describe(
         .poll(() => workflowSelection.nameLookups())
         .toEqual([TAB_NAME])
 
-      // The newer listing names the saved workflow differently from the tab.
       const savedId = workflowSelection.savedWorkflowId(TAB_NAME)!
       workflowSelection.renameListedWorkflow(TAB_NAME, LATER_LISTING_NAME)
       workflowSelection.completeListing()
-      const listingsBefore = workflowSelection.workflowLookups()
-      // Re-activating the saved tab makes the panel list Cloud workflows again.
+      const listingsBefore = workflowSelection.listingsServed()
       await page.getByTestId('workflow-tab').first().click()
       await new Topbar(page).getWorkflowTab(TAB_NAME).click()
       await expect
-        .poll(() => workflowSelection.workflowLookups())
+        .poll(() => workflowSelection.listingsServed())
         .toBeGreaterThan(listingsBefore)
+      await panel.composer.fill('@')
+      await expect(
+        panel.root.getByRole('menuitem', {
+          name: enMessages.agent.workflows,
+          exact: true
+        })
+      ).toBeVisible()
       workflowSelection.answerNameLookups([{ id: savedId, name: TAB_NAME }])
 
       await expect(

@@ -527,11 +527,21 @@ describe('Agent workflow resolution', () => {
       const portrait = workflow('workflows/portrait.json', 'Portrait')
       const { resolver, listCloudWorkflows, lookup, deliver } =
         await heldLookup(portrait)
-      listCloudWorkflows.mockReturnValueOnce(new Promise(() => {}))
-      void resolver.refreshCloudWorkflowListing()
-      deliver(listing([{ id: 'cloud-portrait', name: 'Portrait' }]))
+      let settleListing: (value: ReturnType<typeof listing>) => void = () => {}
+      listCloudWorkflows.mockReturnValueOnce(
+        new Promise((resolve) => {
+          settleListing = resolve
+        })
+      )
+      const refresh = resolver.refreshCloudWorkflowListing()
+      try {
+        deliver(listing([{ id: 'cloud-portrait', name: 'Portrait' }]))
 
-      expect(await lookup).toBe('cloud-portrait')
+        expect(await lookup).toBe('cloud-portrait')
+      } finally {
+        settleListing(listing([]))
+        await refresh
+      }
     })
 
     it('aborts the search and returns nothing when the panel is disposed', async () => {

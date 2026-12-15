@@ -99,7 +99,6 @@ export function useAgentWorkflowResolver({
   const nameLookups = new Set<AbortController>()
   const confirmedCloudIdsByName = ref<ReadonlyMap<string, string>>(new Map())
   let refreshGeneration = 0
-  /** Listings that have published their result; a name lookup compares it before and after its await. */
   let publishedListings = 0
   let refreshController: AbortController | null = null
   let latestRefreshPromise: Promise<CloudWorkflowRefreshOutcome> | null = null
@@ -379,7 +378,6 @@ export function useAgentWorkflowResolver({
         name,
         signal: controller.signal
       })
-      // A listing that finished meanwhile may name this id differently.
       if (publishedListings !== listingsAtStart) return undefined
       const matches = entries.filter((entry) => entry.name === name)
       if (!complete || matches.length !== 1) return undefined
