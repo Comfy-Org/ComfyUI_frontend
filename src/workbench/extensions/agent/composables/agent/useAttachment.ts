@@ -31,10 +31,9 @@ const UPLOAD_FLOOR_BYTES_PER_SECOND = 64 * 1024
 const DEFERRED_FETCH_TIMEOUT_MS = 60 * 1000
 const MAX_CONCURRENT_UPLOADS = 3
 const UPLOAD_RETRY_DELAY_MS = 1000
-// Gateway answers that mean the request never reached a healthy upload handler.
 const RETRYABLE_UPLOAD_STATUSES = new Set([502, 503, 504, 520, 522, 524])
-// The server read a request body that ended early, so the bytes were cut in transit.
-const TRUNCATED_MULTIPART_PATTERN = /\bmultipart\b.*\bEOF\b/i
+const TRUNCATED_MULTIPART_PATTERN =
+  /\bmultipart: NextPart: (?:unexpected )?EOF\b/
 const MAX_TELEMETRY_FILE_TYPE_LENGTH = 128
 const MIME_TYPE_PATTERN =
   /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
@@ -128,8 +127,6 @@ function backendErrorText(body: Record<string, unknown>): string | undefined {
   return typeof body.message === 'string' ? body.message : undefined
 }
 
-// One retry covers a connection that dropped mid-upload; a file the server
-// rejected on its merits (decode, size, type) fails on the first answer.
 function isTransientUploadFailure(cause: unknown): boolean {
   if (cause instanceof AgentApiError) {
     if (RETRYABLE_UPLOAD_STATUSES.has(cause.status)) return true

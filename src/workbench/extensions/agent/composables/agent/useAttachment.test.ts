@@ -1310,6 +1310,13 @@ describe('useAttachment', () => {
         message: 'image decode failed for shot.png: unexpected EOF'
       })
     },
+    {
+      label: 'a decode failure for a file named like the parser error',
+      cause: new AgentApiError('rejected', 400, {
+        code: '',
+        message: 'image decode failed for multipart.png: unexpected EOF'
+      })
+    },
     { label: 'a server error', cause: new AgentApiError('boom', 500, {}) },
     { label: 'an unexpected error', cause: new Error('nope') }
   ])('does not retry $label', async ({ cause }) => {
@@ -1338,6 +1345,7 @@ describe('useAttachment', () => {
 
       const pending = addFiles([fileOfSize('shot.png', 2048, 'image/png')])
       await vi.waitFor(() => expect(upload).toHaveBeenCalledOnce())
+      await vi.advanceTimersByTimeAsync(500)
       cancelUpload(registry.chips[0].id)
       await vi.runAllTimersAsync()
       await pending
