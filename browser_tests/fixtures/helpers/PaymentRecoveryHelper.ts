@@ -14,7 +14,8 @@ import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
 import { AUTO_TOP_UP_OFF } from '@e2e/fixtures/data/autoTopUpAtCheckout'
 import {
   DEFAULT_TEAM_MEMBERS,
-  EMPTY_BILLING_BALANCE
+  EMPTY_BILLING_BALANCE,
+  VIEWER
 } from '@e2e/fixtures/data/cloudWorkspace'
 import {
   PAYMENT_PORTAL_URL,
@@ -79,7 +80,11 @@ export class PaymentRecoveryHelper {
     const { page, scenario } = this
     await recordOpenedUrl(page)
     await this.settings.setup(
-      DEFAULT_TEAM_MEMBERS,
+      DEFAULT_TEAM_MEMBERS.map((member) =>
+        member.id === VIEWER.id
+          ? { ...member, role: scenario.workspace.role }
+          : member
+      ),
       scenario.workspace,
       this.status
     )
