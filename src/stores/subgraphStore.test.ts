@@ -38,6 +38,10 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { BLUEPRINT_TYPE_PREFIX } from '@/utils/blueprintUtils'
+import {
+  hideInput,
+  isInputHidden
+} from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
 
 const mockDistributionTypes = vi.hoisted(() => ({
   isCloud: false,
@@ -188,16 +192,26 @@ describe('useSubgraphStore', () => {
     ])
   })
 
-  it("publishes without the instance's Hide", async () => {
+  it("publishes without the instance's or a nested host's Hide", async () => {
     const { subgraph, subgraphNode } = selectSubgraphNodeToPublish()
-    const source = new LGraphNode('Source')
-    subgraph.add(source)
-    const input = source.addInput('seed', 'INT')
-    const widget = source.addWidget('number', 'seed', 1, () => {})
-    input.widget = { name: widget.name }
-    subgraph.addInput('seed', 'INT')
-    subgraph.inputNode.slots[0].connect(input, source)
-    subgraphNode.hideInput('seed')
+    function addSeedSource(graph: typeof subgraph) {
+      const source = new LGraphNode('Source')
+      graph.add(source)
+      const input = source.addInput('seed', 'INT')
+      const widget = source.addWidget('number', 'seed', 1, () => {})
+      input.widget = { name: widget.name }
+      graph.addInput('seed', 'INT')
+      graph.inputNode.slots[0].connect(input, source)
+    }
+    const inner = subgraph.rootGraph.createSubgraph(
+      createTestSubgraph().asSerialisable()
+    )
+    addSeedSource(inner)
+    const nestedHost = createTestSubgraphNode(inner, { parentGraph: subgraph })
+    subgraph.add(nestedHost)
+    hideInput(nestedHost, 'seed')
+    addSeedSource(subgraph)
+    hideInput(subgraphNode, 'seed')
     expect(subgraphNode.serialize().properties).toHaveProperty('hiddenInputs', [
       'seed'
     ])
@@ -212,6 +226,16 @@ describe('useSubgraphStore', () => {
       JSON.parse(String(vi.mocked(api.storeUserData).mock.calls[0][1]))
     )
     expect(saved.nodes[0].properties).not.toHaveProperty('hiddenInputs')
+    const publishedOuter = saved.definitions?.subgraphs.find(
+      (definition) => definition.id === subgraph.id
+    )
+    const publishedNested = publishedOuter?.nodes.find(
+      (node) => node.type === inner.id
+    )
+    assert(publishedNested)
+    expect(publishedNested.properties).not.toHaveProperty('hiddenInputs')
+    expect(isInputHidden(nestedHost, 'seed')).toBe(true)
+    expect(isInputHidden(subgraphNode, 'seed')).toBe(true)
   })
 
   it('does not publish when existing filenames cannot be checked', async () => {

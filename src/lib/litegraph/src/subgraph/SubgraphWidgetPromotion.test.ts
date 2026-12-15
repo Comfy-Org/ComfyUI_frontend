@@ -40,7 +40,13 @@ import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetState } from '@comfyorg/graph-model/widgetState'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 import { graphToPrompt } from '@/utils/executionUtil'
+import {
+  hideInput,
+  isInputHidden,
+  showInput
+} from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
 import { isWidgetVisibleOnSurface } from '@/types/widgetVisibility'
 
 import {
@@ -185,10 +191,10 @@ describe('Hide input', () => {
       'edited-91'
     ])
 
-    a.host.hideInput('value')
+    hideInput(a.host, 'value')
 
-    expect(a.host.isInputHidden('value')).toBe(true)
-    expect(b.host.isInputHidden('value')).toBe(false)
+    expect(isInputHidden(a.host, 'value')).toBe(true)
+    expect(isInputHidden(b.host, 'value')).toBe(false)
     expect(hostSurfaces(a.hostWidgetId)).toEqual({
       canvas: 'shown',
       vueNode: 'shown',
@@ -198,7 +204,7 @@ describe('Hide input', () => {
     expect(subgraph.inputs[0].linkIds).toHaveLength(2)
     expect(await promptInputs(subgraph.rootGraph)).toEqual(before)
 
-    a.host.showInput('value')
+    showInput(a.host, 'value')
 
     expect(await promptInputs(subgraph.rootGraph)).toEqual(before)
   })
@@ -218,13 +224,13 @@ describe('Hide input', () => {
       [{ value: [String(upstream.id), 0] }, { value: [String(upstream.id), 0] }]
     )
 
-    a.host.hideInput('value')
+    hideInput(a.host, 'value')
 
     expect(a.host.isInputConnected(0)).toBe(true)
     expect(b.host.isInputConnected(0)).toBe(true)
     expect(await promptInputs(subgraph.rootGraph)).toEqual(before)
 
-    a.host.showInput('value')
+    showInput(a.host, 'value')
     expect(await promptInputs(subgraph.rootGraph)).toEqual(before)
   })
 
@@ -235,7 +241,7 @@ describe('Hide input', () => {
     assert.exists(hostWidget)
     expect(a.host.isWidgetVisible(hostWidget)).toBe(true)
 
-    a.host.hideInput('value')
+    hideInput(a.host, 'value')
 
     expect(a.host.isWidgetVisible(hostWidget)).toBe(false)
     expect(a.host.isWidgetRowVisible(hostWidget)).toBe(false)
@@ -245,7 +251,7 @@ describe('Hide input', () => {
     expect(a.host.isWidgetVisible(hostWidget)).toBe(false)
     a.host.showAdvanced = false
 
-    a.host.showInput('value')
+    showInput(a.host, 'value')
     expect(a.host.isWidgetVisible(hostWidget)).toBe(true)
   })
 
@@ -266,7 +272,7 @@ describe('Hide input', () => {
     expect(a.host.isWidgetVisible(hostWidget)).toBe(true)
     expect(a.host.isWidgetVisible(extensionWidget)).toBe(true)
 
-    a.host.hideInput('value')
+    hideInput(a.host, 'value')
 
     expect(a.host.isWidgetVisible(hostWidget)).toBe(false)
     expect(a.host.isWidgetVisible(extensionWidget)).toBe(true)
@@ -277,7 +283,7 @@ describe('Hide input', () => {
     const { subgraph } = createTextSubgraph()
     const a = addHost(subgraph, 'edited-73')
     const b = addHost(subgraph, 'edited-91')
-    a.host.hideInput('value')
+    hideInput(a.host, 'value')
 
     const savedA = a.host.serialize()
     const savedB = b.host.serialize()
@@ -295,7 +301,7 @@ describe('Hide input', () => {
     )
     subgraph.rootGraph.add(reloaded)
 
-    expect(reloaded.isInputHidden('value')).toBe(true)
+    expect(isInputHidden(reloaded, 'value')).toBe(true)
     expect(reloaded.properties).not.toHaveProperty('hiddenInputs')
     const reloadedId = reloaded.inputs[0].widgetId
     assert.exists(reloadedId)
@@ -304,7 +310,7 @@ describe('Hide input', () => {
     expect(reloaded.isWidgetVisible(reloadedWidget)).toBe(false)
     expect(reloaded.serialize().properties?.hiddenInputs).toEqual(['value'])
 
-    reloaded.showInput('value')
+    showInput(reloaded, 'value')
 
     expect(reloaded.isWidgetVisible(reloadedWidget)).toBe(true)
     expect(reloadedWidget.value).toBe('edited-73')
@@ -327,12 +333,12 @@ describe('Hide input', () => {
   it('forgets a hidden input when its promotion is demoted', async () => {
     const { subgraph, targets } = createTextSubgraph()
     const { host } = addHost(subgraph, 'edited-73')
-    host.hideInput('value')
+    hideInput(host, 'value')
 
     subgraph.inputNode.slots[0].disconnect()
     await Promise.resolve()
 
-    expect(host.isInputHidden('value')).toBe(false)
+    expect(isInputHidden(host, 'value')).toBe(false)
     expect(host.serialize().properties).not.toHaveProperty('hiddenInputs')
 
     const input = targets[0].node.inputs[0]
@@ -354,7 +360,7 @@ describe('Hide input', () => {
 
     subgraph.addInput('later', 'STRING')
 
-    expect(host.isInputHidden('later')).toBe(false)
+    expect(isInputHidden(host, 'later')).toBe(false)
   })
 
   it('hides an author-advanced input with Show Advanced on, and Show returns it to advanced', () => {
@@ -368,11 +374,11 @@ describe('Hide input', () => {
     a.host.showAdvanced = true
     expect(a.host.isWidgetVisible(hostWidget)).toBe(true)
 
-    a.host.hideInput('value')
+    hideInput(a.host, 'value')
     expect(a.host.isWidgetVisible(hostWidget)).toBe(false)
     expect(a.host.hasAdvancedWidgets()).toBe(false)
 
-    a.host.showInput('value')
+    showInput(a.host, 'value')
     expect(a.host.isWidgetVisible(hostWidget)).toBe(true)
     a.host.showAdvanced = false
     expect(a.host.isWidgetVisible(hostWidget)).toBe(false)
@@ -384,18 +390,18 @@ describe('Hide input', () => {
     const a = addHost(subgraph, 'edited-73')
     const hostWidget = a.hostInput._widget
     assert.exists(hostWidget)
-    a.host.hideInput('value')
+    hideInput(a.host, 'value')
 
     useWidgetValueStore().updateOptions(a.hostWidgetId, { hidden: false })
 
-    expect(a.host.isInputHidden('value')).toBe(true)
+    expect(isInputHidden(a.host, 'value')).toBe(true)
     expect(a.host.isWidgetVisible(hostWidget)).toBe(false)
   })
 
   it('keeps a Hide on a pasted copy', () => {
     const { subgraph } = createTextSubgraph()
     const a = addHost(subgraph, 'edited-73')
-    a.host.hideInput('value')
+    hideInput(a.host, 'value')
 
     const copy = createTestSubgraphNode(subgraph, { id: UNASSIGNED_NODE_ID })
     copy.configure(
@@ -408,14 +414,14 @@ describe('Hide input', () => {
     expect(copy.inputs[0].widgetId).toBeUndefined()
     subgraph.rootGraph.add(copy)
 
-    expect(copy.isInputHidden('value')).toBe(true)
-    expect(a.host.isInputHidden('value')).toBe(true)
+    expect(isInputHidden(copy, 'value')).toBe(true)
+    expect(isInputHidden(a.host, 'value')).toBe(true)
   })
 
   it('clears a Hide in the same tick when the slot is rewired to another interior widget', () => {
     const { subgraph, targets } = createTextSubgraph()
     const a = addHost(subgraph, 'edited-73')
-    a.host.hideInput('value')
+    hideInput(a.host, 'value')
     const other = new LGraphNode('Other text source')
     subgraph.add(other)
     const otherInput = other.addInput('value', 'STRING')
@@ -426,14 +432,14 @@ describe('Hide input', () => {
     subgraph.inputNode.slots[0].connect(otherInput, other)
 
     expect(a.host.inputs[0].widgetId).toBeDefined()
-    expect(a.host.isInputHidden('value')).toBe(false)
+    expect(isInputHidden(a.host, 'value')).toBe(false)
   })
 
   it('keeps a Hide when a second interior input is linked to the hidden input', () => {
     const { subgraph } = createTextSubgraph()
     const a = addHost(subgraph, 'edited-73')
     const widgetIdBefore = a.host.inputs[0].widgetId
-    a.host.hideInput('value')
+    hideInput(a.host, 'value')
     const socketNode = new LGraphNode('Socket sink')
     subgraph.add(socketNode)
     const socketInput = socketNode.addInput('text', 'STRING')
@@ -442,32 +448,32 @@ describe('Hide input', () => {
 
     expect(subgraph.inputs[0].linkIds).toHaveLength(2)
     expect(a.host.inputs[0].widgetId).toBe(widgetIdBefore)
-    expect(a.host.isInputHidden('value')).toBe(true)
+    expect(isInputHidden(a.host, 'value')).toBe(true)
   })
 
   it('keeps a Hide when the host widget is re-registered with another type', () => {
     const { subgraph, targets } = createTextSubgraph(2)
     const a = addHost(subgraph, 'edited-73')
-    a.host.hideInput('value')
+    hideInput(a.host, 'value')
     expect(promotedWidgetStateByName(a.host, 'value').type).toBe('text')
     targets[1].widget.type = 'customtext'
 
     targets[0].node.disconnectInput(0, true)
 
     expect(promotedWidgetStateByName(a.host, 'value').type).toBe('customtext')
-    expect(a.host.isInputHidden('value')).toBe(true)
+    expect(isInputHidden(a.host, 'value')).toBe(true)
   })
 
   it('keeps a Hide when one of two fanout links is removed', () => {
     const { subgraph, targets } = createTextSubgraph(2)
     const a = addHost(subgraph, 'edited-73')
-    a.host.hideInput('value')
+    hideInput(a.host, 'value')
 
     targets[1].node.disconnectInput(0, true)
 
     expect(subgraph.inputs[0].linkIds).toHaveLength(1)
     expect(a.host.inputs[0].widgetId).toBeDefined()
-    expect(a.host.isInputHidden('value')).toBe(true)
+    expect(isInputHidden(a.host, 'value')).toBe(true)
   })
 
   it('stops hit-testing the slot of a hidden input on the legacy canvas', () => {
@@ -477,15 +483,47 @@ describe('Hide input', () => {
     const slotPos = a.host.getInputPos(0)
     expect(a.host.getInputOnPos(slotPos)).toBe(a.host.inputs[0])
 
-    a.host.hideInput('value')
+    hideInput(a.host, 'value')
     a.host.arrange()
 
     expect(a.host.getInputOnPos(slotPos)).toBeUndefined()
     expect(a.host.getSlotInPosition(slotPos[0], slotPos[1])).toBeNull()
 
-    a.host.showInput('value')
+    showInput(a.host, 'value')
     a.host.arrange()
     expect(a.host.getInputOnPos(a.host.getInputPos(0))).toBe(a.host.inputs[0])
+  })
+
+  it('keeps hit-testing a visible input after a hidden one', () => {
+    const subgraph = createTestSubgraph({
+      inputs: [
+        { name: 'first', type: 'STRING' },
+        { name: 'second', type: 'STRING' }
+      ]
+    })
+    for (const name of ['first', 'second']) {
+      const node = new LGraphNode(`Text ${name}`)
+      node.comfyClass = 'TextSource'
+      node.serialize_widgets = true
+      subgraph.add(node)
+      const input = node.addInput('value', 'STRING')
+      const widget = node.addWidget('text', 'value', name, () => {})
+      input.widget = { name: widget.name }
+      const slot = subgraph.inputNode.slots.find((s) => s.name === name)
+      assert.exists(slot)
+      slot.connect(input, node)
+    }
+    const host = createTestSubgraphNode(subgraph)
+    host.comfyClass = 'Subgraph'
+    subgraph.rootGraph.add(host)
+    const [hidden, visible] = host.inputs
+
+    expect(hideInput(host, hidden.name)).toBe(true)
+    host.arrange()
+
+    const pos = host.getInputPos(1)
+    expect(host.getInputOnPos(pos)).toBe(visible)
+    expect(host.getSlotInPosition(pos[0], pos[1])?.input).toBe(visible)
   })
 
   it('refuses to hide an input fed by an upstream cable', () => {
@@ -496,8 +534,8 @@ describe('Hide input', () => {
     subgraph.rootGraph.add(upstream)
     upstream.connect(0, a.host, 0)
 
-    expect(a.host.hideInput('value')).toBe(false)
-    expect(a.host.isInputHidden('value')).toBe(false)
+    expect(hideInput(a.host, 'value')).toBe(false)
+    expect(isInputHidden(a.host, 'value')).toBe(false)
     expect(a.host.serialize().properties).not.toHaveProperty('hiddenInputs')
   })
 
@@ -508,27 +546,27 @@ describe('Hide input', () => {
       new LLink(toLinkId(-1), 'STRING', UNASSIGNED_NODE_ID, -1, a.host.id, 0)
     )
 
-    expect(a.host.hideInput('value')).toBe(false)
-    expect(a.host.isInputHidden('value')).toBe(false)
+    expect(hideInput(a.host, 'value')).toBe(false)
+    expect(isInputHidden(a.host, 'value')).toBe(false)
   })
 
   it('reports whether Hide and Show changed anything', () => {
     const { subgraph } = createTextSubgraph()
     const a = addHost(subgraph, 'edited-73')
 
-    expect(a.host.showInput('value')).toBe(false)
-    expect(a.host.hideInput('value')).toBe(true)
-    expect(a.host.hideInput('value')).toBe(false)
-    expect(a.host.hideInput('missing')).toBe(false)
-    expect(a.host.showInput('value')).toBe(true)
+    expect(showInput(a.host, 'value')).toBe(false)
+    expect(hideInput(a.host, 'value')).toBe(true)
+    expect(hideInput(a.host, 'value')).toBe(false)
+    expect(hideInput(a.host, 'missing')).toBe(false)
+    expect(showInput(a.host, 'value')).toBe(true)
   })
 
-  it('keeps the canvas row of a hidden input that later gets an upstream cable', () => {
+  it('clears Hide when a hidden input later gets an upstream cable', () => {
     const { subgraph } = createTextSubgraph()
     const a = addHost(subgraph, 'edited-73')
     const hostWidget = a.hostInput._widget
     assert.exists(hostWidget)
-    a.host.hideInput('value')
+    hideInput(a.host, 'value')
     expect(a.host.isWidgetRowVisible(hostWidget)).toBe(false)
     const upstream = new LGraphNode('Upstream text')
     upstream.addOutput('text', 'STRING')
@@ -536,8 +574,44 @@ describe('Hide input', () => {
 
     upstream.connect(0, a.host, 0)
 
-    expect(a.host.isInputHidden('value')).toBe(true)
+    expect(isInputHidden(a.host, 'value')).toBe(false)
     expect(a.host.isWidgetRowVisible(hostWidget)).toBe(true)
+  })
+
+  function connectThroughReroute(subgraph: Subgraph, host: SubgraphNode) {
+    const upstream = new LGraphNode('Upstream text')
+    upstream.addOutput('text', 'STRING')
+    subgraph.rootGraph.add(upstream)
+    const link = upstream.connect(0, host, 0)
+    assert.exists(link)
+    subgraph.rootGraph.createReroute([50, 50], link)
+    return upstream
+  }
+
+  it('keeps the endpoint of a cable left floating on a once-hidden input', () => {
+    const { subgraph } = createTextSubgraph()
+    const a = addHost(subgraph, 'edited-73')
+    hideInput(a.host, 'value')
+    const upstream = connectThroughReroute(subgraph, a.host)
+
+    upstream.disconnectOutput(0)
+    a.host.arrange()
+
+    expect(
+      slotFloatingLinks(subgraph.rootGraph, 'input', a.host.id, 0)
+    ).toHaveLength(1)
+    expect(isInputHidden(a.host, 'value')).toBe(false)
+    expect(a.host.getInputOnPos(a.host.getInputPos(0))).toBe(a.hostInput)
+  })
+
+  it('does not apply a saved Hide to an input with a floating cable', () => {
+    const { subgraph } = createTextSubgraph()
+    const a = addHost(subgraph, 'edited-73')
+    connectThroughReroute(subgraph, a.host).disconnectOutput(0)
+
+    a.host.setProperty('hiddenInputs', ['value'])
+
+    expect(isInputHidden(a.host, 'value')).toBe(false)
   })
 
   it('loads and saves Hide with the same filter: only promoted widget inputs', () => {
@@ -570,8 +644,8 @@ describe('Hide input', () => {
       })
     )
 
-    expect(host.isInputHidden('value')).toBe(true)
-    expect(host.isInputHidden('image')).toBe(false)
+    expect(isInputHidden(host, 'value')).toBe(true)
+    expect(isInputHidden(host, 'image')).toBe(false)
     expect(host.serialize().properties?.hiddenInputs).toEqual(['value'])
   })
 
@@ -579,7 +653,7 @@ describe('Hide input', () => {
     const { subgraph } = createTextSubgraph()
     const a = addHost(subgraph, 'edited-73')
     const saved = a.host.serialize()
-    a.host.hideInput('value')
+    hideInput(a.host, 'value')
 
     a.host.configure(
       fromAny<ExportedSubgraphInstance, unknown>({
@@ -588,20 +662,20 @@ describe('Hide input', () => {
       })
     )
 
-    expect(a.host.isInputHidden('value')).toBe(false)
+    expect(isInputHidden(a.host, 'value')).toBe(false)
   })
 
   it('keeps a host policy written while hidden after Show', () => {
     const { subgraph } = createTextSubgraph()
     const a = addHost(subgraph, 'edited-73')
-    a.host.hideInput('value')
+    hideInput(a.host, 'value')
     expect(
       useWidgetValueStore().updateOptions(a.hostWidgetId, {
         hideInPanel: true
       })
     ).toBe(true)
 
-    a.host.showInput('value')
+    showInput(a.host, 'value')
 
     expect(hostSurfaces(a.hostWidgetId)?.panel).toBe('never')
     expect(hostSurfaces(a.hostWidgetId)?.vueNode).toBe('shown')
@@ -2534,7 +2608,7 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     const entry = useWidgetValueStore().getWidgetVisibility(id)
     assert.exists(entry)
     expect(domHost.visibility).toBe(entry)
-    expect(hostNode.isInputHidden('text')).toBe(!visible)
+    expect(isInputHidden(hostNode, 'text')).toBe(!visible)
     expect(hostNode.isWidgetVisible(domHost)).toBe(visible)
     expect(hostNode.isWidgetRowVisible(domHost)).toBe(visible)
     expect(
@@ -2545,7 +2619,7 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
   it.for([
     {
       path: 'hideInput',
-      hide: (hostNode: SubgraphNode) => hostNode.hideInput('text')
+      hide: (hostNode: SubgraphNode) => hideInput(hostNode, 'text')
     },
     {
       path: 'setProperty',
@@ -2555,7 +2629,7 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     {
       path: 'hideInput then configure(serialize())',
       hide: (hostNode: SubgraphNode) => {
-        hostNode.hideInput('text')
+        hideInput(hostNode, 'text')
         hostNode.configure(hostNode.serialize())
       }
     }
@@ -2572,19 +2646,10 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
       assert.exists(hiddenHost)
       expectSurfacesAgree(hostNode, hiddenHost, id, false)
 
-      hostNode.showInput('text')
+      showInput(hostNode, 'text')
       expectSurfacesAgree(hostNode, hiddenHost, id, true)
     }
   )
-
-  it('shares only visibility with the store entry, not the label', () => {
-    const { domHost, id } = createLinkedDomHost()
-
-    expect(domHost.visibility).toBe(
-      useWidgetValueStore().getWidgetVisibility(id)
-    )
-    expect(domHost.label).toBeUndefined()
-  })
 
   it('writes an extension hide on the multiline host into its store entry', () => {
     const { domHost, id } = createLinkedDomHost()
@@ -2598,7 +2663,7 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
 
   it('clears a Hide on the multiline host when its input gets a cable', () => {
     const { hostNode, domHost } = createLinkedDomHost()
-    hostNode.hideInput('text')
+    hideInput(hostNode, 'text')
     expect(hostNode.isWidgetRowVisible(domHost)).toBe(false)
 
     const upstream = new LGraphNode('Upstream')
@@ -2607,7 +2672,7 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     upstream.connect(0, hostNode, 0)
     hostNode.updateComputedDisabled()
 
-    expect(hostNode.isInputHidden('text')).toBe(false)
+    expect(isInputHidden(hostNode, 'text')).toBe(false)
     expect(hostNode.isWidgetRowVisible(domHost)).toBe(true)
   })
 

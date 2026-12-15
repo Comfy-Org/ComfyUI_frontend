@@ -138,19 +138,19 @@ export function bindMultilineTextareaWidget(
   })
 }
 
-class PromotedMultilineWidget extends DOMWidgetImpl<
-  HTMLTextAreaElement,
-  string
-> {
-  private _linked = false
-
-  override get connectionSuppressed(): boolean {
-    return this._linked
-  }
-  override set connectionSuppressed(value: boolean | undefined) {
-    this._linked = value === true
-    if (this._linked) this.visibility.suppression.byUser = false
-  }
+/**
+ * The host shares its store visibility, but Vue keeps a cabled textarea
+ * present and disabled, so its cable state stays on the canvas widget.
+ */
+function keepConnectionLocal(widget: IBaseWidget): void {
+  let connected = false
+  Object.defineProperty(widget, 'connectionSuppressed', {
+    get: () => connected,
+    set: (value: boolean | undefined) => {
+      connected = value === true
+    },
+    configurable: true
+  })
 }
 
 interface PromotedMultilineWidgetContext {
@@ -188,7 +188,7 @@ export function createPromotedMultilineWidget(
     input.label ?? input.name
   )
 
-  const widget = new PromotedMultilineWidget({
+  const widget = new DOMWidgetImpl<HTMLTextAreaElement, string>({
     node: subgraphNode,
     name: input.name,
     type: 'customtext',
@@ -206,7 +206,10 @@ export function createPromotedMultilineWidget(
   })
 
   const visibility = widgetStore.getWidgetVisibility(widgetId)
-  if (visibility) widget.bindVisibility(visibility)
+  if (visibility) {
+    widget.bindVisibility(visibility)
+    keepConnectionLocal(widget)
+  }
   bindMultilineTextareaWidget(widget, element)
   useDomWidgetStore().registerWidget(widget)
 

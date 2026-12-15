@@ -66,6 +66,11 @@ import type {
 } from './liveGraphApplier'
 import { changesForRejectedOps } from './rejectedOpChanges'
 import { mintWireOps } from './opEnvelope'
+import {
+  hideInput,
+  isInputHidden,
+  showInput
+} from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
 
 class TestSource extends LGraphNode {
   constructor() {
@@ -3554,9 +3559,9 @@ describe('LiveGraphApplier', () => {
     const host = createTestSubgraphNode(subgraph, { id: 1 })
     graph.add(host)
 
-    host.hideInput('steps')
+    hideInput(host, 'steps')
     const hiddenProperties = host.serialize().properties
-    host.showInput('steps')
+    showInput(host, 'steps')
     const shownProperties = host.serialize().properties
     expect(hiddenProperties?.hiddenInputs).toEqual(['steps'])
     expect(shownProperties?.hiddenInputs).toBeUndefined()
@@ -3575,11 +3580,11 @@ describe('LiveGraphApplier', () => {
 
     doc.transact(() => docNode.set('properties', hiddenProperties))
     applier.applyChanges(doc, collector.take(), CONTEXT)
-    expect(host.isInputHidden('steps')).toBe(true)
+    expect(isInputHidden(host, 'steps')).toBe(true)
 
     doc.transact(() => docNode.set('properties', shownProperties))
     applier.applyChanges(doc, collector.take(), CONTEXT)
-    expect(host.isInputHidden('steps')).toBe(false)
+    expect(isInputHidden(host, 'steps')).toBe(false)
   })
 
   describe('a stale document root node that a live subgraph interior now holds', () => {
