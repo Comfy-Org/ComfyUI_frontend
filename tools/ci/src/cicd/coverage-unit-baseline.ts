@@ -39,7 +39,7 @@ export type UnitBaseline =
     }
 
 /**
- * A cancelled run can still hold coverage, because its upload is an `always()`
+ * A canceled run can still hold coverage, because its upload is an `always()`
  * step, and may have been killed partway through merging the shard reports.
  * Only a run that reached a verdict is trusted.
  */

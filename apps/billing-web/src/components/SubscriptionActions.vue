@@ -20,12 +20,12 @@ import { awaitBillingWebStripeKey } from '@/config/stripeKey'
 import { useBillingEntry } from '@/entry/billingEntry'
 import { createDeferredStripeChallengePort } from '@/session/stripeChallengePort'
 import { createCancelFlowTelemetry } from '@/telemetry/cancelTelemetry'
-import type { CancelledPlan } from '@/telemetry/cancelTelemetry'
+import type { CanceledPlan } from '@/telemetry/cancelTelemetry'
 import { createResubscribeTelemetry } from '@/telemetry/resubscribeTelemetry'
 
 const { currentPlan } = defineProps<{
   /** The plan a cancel would end, for the cancel flow's telemetry. */
-  currentPlan?: CancelledPlan
+  currentPlan?: CanceledPlan
 }>()
 
 const emit = defineEmits<{

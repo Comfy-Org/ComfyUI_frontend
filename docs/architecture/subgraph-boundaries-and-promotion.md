@@ -455,7 +455,7 @@ that knows about legacy format quirks.
 ```
 ISerialisedGraph {
   nodes: ISerialisedNode[]          // widgets_values[], inputs[], outputs[]
-  links: SerialisedLLinkArray[]     // [id, origin_id, origin_slot, target_id, target_slot, type]
+  links: SerializedLLinkArray[]     // [id, origin_id, origin_slot, target_id, target_slot, type]
   reroutes: SerialisableReroute[]
   groups: ISerialisedGroup[]
   subgraphs: ExportedSubgraph[]     // recursive: each contains its own nodes, links, etc.

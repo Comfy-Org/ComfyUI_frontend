@@ -207,8 +207,8 @@ class TemplatePlacementHarness {
       return route.fulfill(jsonRoute(history))
     })
     await page.route('**/api/agent/threads/*/messages/*/cancel', (route) => {
-      const cancelled: AgentCancelAccepted = { status: 'cancelling' }
-      return route.fulfill(jsonRoute(cancelled))
+      const canceled: AgentCancelAccepted = { status: 'cancelling' }
+      return route.fulfill(jsonRoute(canceled))
     })
     await page.route('**/api/workflows**', (route) =>
       route.fulfill(

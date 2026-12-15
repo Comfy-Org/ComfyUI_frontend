@@ -36,9 +36,9 @@ test.describe(
       })
 
       await test.step('stopping it unlocks the composer and the retry is accepted', async () => {
-        const foreignTurnCancelled = turnLock.waitForForeignTurnCancellation()
+        const foreignTurnCanceled = turnLock.waitForForeignTurnCancellation()
         await turnLock.stopButton.click()
-        await foreignTurnCancelled
+        await foreignTurnCanceled
         turnLock.finishForeignTurn(live)
 
         await expect(turnLock.sendButton).toBeVisible({ timeout: 20_000 })

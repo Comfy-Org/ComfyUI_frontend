@@ -30,7 +30,7 @@ const DISQUALIFYING = ['negative', 'neg', 'system', 'undesired', 'avoid']
 
 /** `anti` names the negative box only next to the noun — `Anti-prompt`,
  * `AntiPrompt`, `ANTIPROMPT` — since `anti_aliasing` and `antique` are ordinary
- * words a real prompt carries. Read off the normalised label, not its words, so
+ * words a real prompt carries. Read off the normalized label, not its words, so
  * the pair survives the separator and camelCase spellings alike. */
 const ANTI_PROMPT = /\banti ?prompts?\b/
 
@@ -98,7 +98,7 @@ function exposedInputNames(nodes: LGraphNode[]): Map<LGraphNode, string[]> {
 
 /**
  * Ranks a text node on its title, its widget's name, any subgraph port wired to
- * it, and the input name it feeds one hop on, normalised for case and
+ * it, and the input name it feeds one hop on, normalized for case and
  * separators. Anything reading as a negative prompt disqualifies.
  */
 function promptScore(labels: string[], fedInputNames: string[]): number {
