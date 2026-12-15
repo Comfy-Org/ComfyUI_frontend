@@ -60,7 +60,7 @@ test.describe(
         socket.onMessage((message) => outboundFrames.push(String(message)))
         await agentPanel.sendMessage('Move it out of the subgraph')
         await expect
-          .poll(() => outboundFrames, { timeout: 15_000 })
+          .poll(() => outboundFrames)
           .toContainEqual(expect.stringContaining('doc_subscribe'))
 
         pushHostFrames(socket, initial)
@@ -103,7 +103,7 @@ test.describe(
             }
           )
 
-        await expect.poll(snapshot, { timeout: 15_000 }).toMatchObject({
+        await expect.poll(snapshot).toMatchObject({
           type: kind === 'subgraph' ? definitionId : 'CLIPTextEncode',
           placeholder: false,
           isSubgraphNode: kind === 'subgraph',
