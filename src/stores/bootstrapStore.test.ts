@@ -277,6 +277,28 @@ describe('bootstrapStore', () => {
       expect(store.isI18nReady).toBe(false)
     })
 
+    it('surfaces the original failure when the retry never responds', async () => {
+      vi.useFakeTimers()
+      try {
+        const unavailable = requestFailure(503)
+        vi.mocked(api.getCustomNodesI18n)
+          .mockRejectedValueOnce(unavailable)
+          .mockReturnValueOnce(new Promise(() => {}))
+        const store = useBootstrapStore()
+        void store.startStoreBootstrap()
+
+        await vi.advanceTimersByTimeAsync(1_000)
+        expect(api.getCustomNodesI18n).toHaveBeenCalledTimes(2)
+        expect(store.i18nError).toBeUndefined()
+
+        await vi.advanceTimersByTimeAsync(10_000)
+        expect(store.i18nError).toBe(unavailable)
+        expect(store.isI18nReady).toBe(false)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('surfaces failures other than a missing endpoint', async () => {
       vi.mocked(api.getCustomNodesI18n).mockRejectedValueOnce(
         requestFailure(500)

@@ -31,6 +31,7 @@ function isAbortedRequest(error: unknown): boolean {
 
 const TRANSIENT_STATUSES = new Set([429, 502, 503, 504])
 const I18N_RETRY_DELAY_MS = 1_000
+const I18N_RETRY_TIMEOUT_MS = 10_000
 
 function isTransientFailure(error: unknown): boolean {
   if (!axios.isAxiosError(error)) return false
@@ -51,7 +52,12 @@ async function fetchCustomNodesI18n(retriesLeft = 1) {
     if (isAbortedRequest(error)) return
     if (retriesLeft > 0 && isTransientFailure(error)) {
       await new Promise((resolve) => setTimeout(resolve, I18N_RETRY_DELAY_MS))
-      return fetchCustomNodesI18n(retriesLeft - 1)
+      return Promise.race([
+        fetchCustomNodesI18n(retriesLeft - 1),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(error), I18N_RETRY_TIMEOUT_MS)
+        )
+      ])
     }
     throw error
   }
