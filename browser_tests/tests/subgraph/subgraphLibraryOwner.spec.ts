@@ -5,7 +5,6 @@ import {
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
 
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25503#discussion_r4922237707
 for (const reorder of [false, true]) {
   test(
     `copies the displayed library version with ${reorder ? 'reordered' : 'original'} tabs`,

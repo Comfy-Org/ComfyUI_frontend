@@ -1043,12 +1043,18 @@ export const useLitegraphService = () => {
 
     const owner = useWorkflowStore().openWorkflows.find((workflow) => {
       const definition = workflow.graph?.subgraphs.get(type)
+      if (!definition) return false
+      const generated = subgraphNodeRegistrations.get(definition)?.generated
       return (
-        definition &&
-        subgraphNodeRegistrations.get(definition)?.generated === registered
+        generated &&
+        (generated === registered || registered.prototype instanceof generated)
       )
     })
-    return subgraphDefinitionCopyItems(owner?.activeState, type)
+    return subgraphDefinitionCopyItems(
+      owner?.activeState,
+      type,
+      rootGraph.subgraphs
+    )
   }
 
   function insertSubgraphItems(

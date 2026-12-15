@@ -706,71 +706,84 @@ describe('useLitegraphService().addNodeOnGraph', () => {
 })
 
 describe("useLitegraphService().addNodeOnGraph with another workflow's subgraph", () => {
-  it('adds an owned copy instead of silently refusing', () => {
-    const subgraphId = '00000000-0000-4000-8000-000000000160'
-    const definition = createTestSubgraphData({
-      id: subgraphId,
-      name: 'Background definition',
-      inputs: [
-        {
-          id: '00000000-0000-4000-8000-0000000001a0',
-          name: 'backgroundSlot',
-          type: 'INT'
-        }
-      ]
-    })
-    const background = createTestRootGraph()
-    const backgroundSubgraph = background.createSubgraph(definition)
-    const nodeDef = createNodeDefV1({
-      name: subgraphId,
-      display_name: 'Background subgraph',
-      category: 'subgraph'
-    })
-    useLitegraphService().registerSubgraphNodeDef(
-      nodeDef,
-      backgroundSubgraph,
-      subgraphInstanceData(subgraphId)
-    )
-
-    const activeGraph = createTestRootGraph()
-    Reflect.set(app, 'rootGraph', activeGraph)
-    app.canvas.graph = activeGraph
-    useCanvasStore().canvas = fromPartial<LGraphCanvas>(app.canvas)
-    activeGraph.events.addEventListener('subgraph-created', (e) =>
-      useSubgraphService().registerNewSubgraph(e.detail.subgraph, e.detail.data)
-    )
-    const workflowStore = useWorkflowStore()
-    const other = createTestRootGraph()
-    const duplicate = { ...definition, name: 'Other version' }
-    other.createSubgraph(duplicate)
-    Reflect.set(workflowStore, 'openWorkflows', [
-      fromPartial<LoadedComfyWorkflow>({
-        graph: other,
-        activeState: fromAny<ComfyWorkflowJSON, unknown>({
-          definitions: { subgraphs: [duplicate] }
-        })
-      }),
-      fromPartial<LoadedComfyWorkflow>({
-        graph: background,
-        activeState: fromAny<ComfyWorkflowJSON, unknown>({
-          definitions: { subgraphs: [definition] }
-        })
+  it.for([false, true])(
+    'adds an owned copy with derived registration = %s',
+    (derived) => {
+      const subgraphId = '00000000-0000-4000-8000-000000000160'
+      const definition = createTestSubgraphData({
+        id: subgraphId,
+        name: 'Background definition',
+        inputs: [
+          {
+            id: '00000000-0000-4000-8000-0000000001a0',
+            name: 'backgroundSlot',
+            type: 'INT'
+          }
+        ]
       })
-    ])
+      const background = createTestRootGraph()
+      const backgroundSubgraph = background.createSubgraph(definition)
+      const nodeDef = createNodeDefV1({
+        name: subgraphId,
+        display_name: 'Background subgraph',
+        category: 'subgraph'
+      })
+      useLitegraphService().registerSubgraphNodeDef(
+        nodeDef,
+        backgroundSubgraph,
+        subgraphInstanceData(subgraphId)
+      )
 
-    const node = useLitegraphService().addNodeOnGraph(nodeDef, {
-      pos: [10, 20]
-    })
+      if (derived) {
+        const Registered = LiteGraph.registered_node_types[subgraphId]
+        assert.exists(Registered)
+        class DerivedSubgraphNode extends Registered {}
+        LiteGraph.registerNodeType(subgraphId, DerivedSubgraphNode)
+      }
 
-    assert.instanceOf(node, SubgraphNode)
-    expect(activeGraph.nodes).toContain(node)
-    expect(node.subgraph).not.toBe(backgroundSubgraph)
-    expect(node.subgraph.id).not.toBe(subgraphId)
-    expect(activeGraph.subgraphs.get(node.subgraph.id)).toBe(node.subgraph)
-    expect(node.subgraph.name).toBe('Background definition')
-    expect(node.inputs.map(({ name }) => name)).toEqual(['backgroundSlot'])
-    expect(reportError).not.toHaveBeenCalled()
-  })
+      const activeGraph = createTestRootGraph()
+      Reflect.set(app, 'rootGraph', activeGraph)
+      app.canvas.graph = activeGraph
+      useCanvasStore().canvas = fromPartial<LGraphCanvas>(app.canvas)
+      activeGraph.events.addEventListener('subgraph-created', (e) =>
+        useSubgraphService().registerNewSubgraph(
+          e.detail.subgraph,
+          e.detail.data
+        )
+      )
+      const workflowStore = useWorkflowStore()
+      const other = createTestRootGraph()
+      const duplicate = { ...definition, name: 'Other version' }
+      other.createSubgraph(duplicate)
+      Reflect.set(workflowStore, 'openWorkflows', [
+        fromPartial<LoadedComfyWorkflow>({
+          graph: other,
+          activeState: fromAny<ComfyWorkflowJSON, unknown>({
+            definitions: { subgraphs: [duplicate] }
+          })
+        }),
+        fromPartial<LoadedComfyWorkflow>({
+          graph: background,
+          activeState: fromAny<ComfyWorkflowJSON, unknown>({
+            definitions: { subgraphs: [definition] }
+          })
+        })
+      ])
+
+      const node = useLitegraphService().addNodeOnGraph(nodeDef, {
+        pos: [10, 20]
+      })
+
+      assert.instanceOf(node, SubgraphNode)
+      expect(activeGraph.nodes).toContain(node)
+      expect(node.subgraph).not.toBe(backgroundSubgraph)
+      expect(node.subgraph.id).not.toBe(subgraphId)
+      expect(activeGraph.subgraphs.get(node.subgraph.id)).toBe(node.subgraph)
+      expect(node.subgraph.name).toBe('Background definition')
+      expect(node.inputs.map(({ name }) => name)).toEqual(['backgroundSlot'])
+      expect(reportError).not.toHaveBeenCalled()
+    }
+  )
 
   it('reports and returns null when inserting the copy throws', () => {
     const subgraphId = '00000000-0000-4000-8000-000000000162'

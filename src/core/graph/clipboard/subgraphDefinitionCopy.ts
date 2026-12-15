@@ -21,13 +21,18 @@ function definitionsById(
 
 function reachableDefinitions(
   byId: ReadonlyMap<string, ExportedSubgraph>,
-  subgraphId: string
-): ExportedSubgraph[] {
+  subgraphId: string,
+  destination: ReadonlyMap<string, unknown>
+): ExportedSubgraph[] | undefined {
   const reached = new Map<string, ExportedSubgraph>()
   const pending = [subgraphId]
   for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
     const definition = byId.get(id)
-    if (!definition || reached.has(id)) continue
+    if (reached.has(id)) continue
+    if (!definition) {
+      if (destination.has(id)) return undefined
+      continue
+    }
     const { definitions: _nested, ...flat } = definition
     reached.set(id, flat)
     for (const node of definition.nodes ?? []) pending.push(node.type)
@@ -38,7 +43,8 @@ function reachableDefinitions(
 /** Items that insert one instance of `subgraphId` with an owned copy of its definition. */
 export function subgraphDefinitionCopyItems(
   workflow: ComfyWorkflowJSON | null | undefined,
-  subgraphId: string
+  subgraphId: string,
+  destination: ReadonlyMap<string, unknown> = new Map()
 ): ClipboardItems | undefined {
   const definitions = workflow?.definitions?.subgraphs
   if (!definitions?.length) return undefined
@@ -62,8 +68,6 @@ export function subgraphDefinitionCopyItems(
   const byId = definitionsById(parsed.data.subgraphs ?? [])
   if (!byId.has(subgraphId)) return undefined
 
-  return {
-    ...parsed.data,
-    subgraphs: reachableDefinitions(byId, subgraphId)
-  }
+  const subgraphs = reachableDefinitions(byId, subgraphId, destination)
+  return subgraphs && { ...parsed.data, subgraphs }
 }

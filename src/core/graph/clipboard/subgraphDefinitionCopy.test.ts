@@ -51,6 +51,17 @@ describe('subgraphDefinitionCopyItems', () => {
     )
   })
 
+  it('refuses a missing nested child defined only in the destination', () => {
+    const child = subgraph('Destination child')
+    const parent = subgraph('Parent', [instanceOf(child.id)])
+    const root = subgraph('Root', [instanceOf(parent.id)], [parent])
+    const destination = new Map([[child.id, child]])
+
+    expect(
+      subgraphDefinitionCopyItems(workflow([root]), root.id, destination)
+    ).toBeUndefined()
+  })
+
   it('returns nothing when no open workflow defines the subgraph', () => {
     expect(
       subgraphDefinitionCopyItems(workflow([subgraph('Other')]), createUuidv4())
