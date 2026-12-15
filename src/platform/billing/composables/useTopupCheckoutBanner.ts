@@ -46,11 +46,11 @@ export function useTopupCheckoutBanner(enabled: MaybeRefOrGetter<boolean>) {
   async function readTopupCheckouts(): Promise<TopupCheckoutSnapshot> {
     const launchedScope = workspaceScope()
     const { checkouts } = await billingApi.listTopupCheckouts()
-    reportedFailures.delete('list:sentry')
-    reportedFailures.delete('list:never')
     const reads = await Promise.allSettled(
       checkouts.map(({ session_id }) => billingApi.getTopupCheckout(session_id))
     )
+    reportedFailures.delete('list:sentry')
+    reportedFailures.delete('list:never')
     if (workspaceScope() !== launchedScope) return read.state.value
     const lastKnown = new Map(
       read.state.value.checkouts.map((known) => [known.session_id, known])

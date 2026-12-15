@@ -22,6 +22,10 @@ async function readTwice(first: unknown, second: unknown) {
   vi.mocked(billingApi.listTopupCheckouts)
     .mockRejectedValueOnce(first)
     .mockRejectedValueOnce(second)
+  await triggerTwoReads()
+}
+
+async function triggerTwoReads() {
   const enabled = ref(true)
   const scope = effectScope()
   scope.run(() => useTopupCheckoutBanner(enabled))
@@ -80,14 +84,12 @@ describe('useTopupCheckoutBanner failure reporting', () => {
     }
   })
 
-  it('reports a malformed list answer once', async () => {
-    vi.mocked(billingApi.listTopupCheckouts).mockResolvedValueOnce(
-      fromAny({ checkouts: null })
-    )
-    const scope = effectScope()
-    scope.run(() => useTopupCheckoutBanner(ref(true)))
-    await vi.waitFor(() => expect(reportError).toHaveBeenCalled())
-    scope.stop()
+  it('reports repeated malformed list answers only once', async () => {
+    vi.mocked(billingApi.listTopupCheckouts)
+      .mockResolvedValueOnce(fromAny({ checkouts: null }))
+      .mockResolvedValueOnce(fromAny({ checkouts: null }))
+
+    await triggerTwoReads()
 
     expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(TypeError), {
       errorType: 'topup_checkout_read_failed',
