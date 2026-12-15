@@ -420,6 +420,7 @@
           "src/workbench/extensions/agent/crdt/schemaGuard.test.ts",
           "src/workbench/extensions/agent/crdt/semanticLayoutSeparation.guard.test.ts",
           "src/workbench/extensions/agent/crdt/useAgentCrdtFollower.ts",
+          "src/workbench/extensions/agent/crdt/useAgentCrdtFollower.heldWidgetReadBack.test.ts",
           "src/workbench/extensions/agent/crdt/useAgentCrdtFollower.humanAddTabSwitch.test.ts",
           "src/workbench/extensions/agent/crdt/useAgentCrdtFollower.integration.test.ts",
           "src/workbench/extensions/agent/crdt/useAgentCrdtFollower.rejectedHumanAdd.test.ts",
