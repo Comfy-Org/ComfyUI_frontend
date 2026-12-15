@@ -1548,9 +1548,7 @@ describe('useWorkflowService', () => {
 
     it('keeps the current workflow when a remote load is superseded', async () => {
       const workflows = useWorkflowStore()
-      const current = createModeTestWorkflow({
-        path: 'workflows/current.json'
-      })
+      const current = createModeTestWorkflow({ path: 'workflows/current.json' })
       const loading = createModeTestWorkflow({
         path: 'workflows/closed.json',
         loaded: false
@@ -1590,9 +1588,7 @@ describe('useWorkflowService', () => {
 
     it('keeps the current workflow when the open is superseded while its graph loads', async () => {
       const workflows = useWorkflowStore()
-      const current = createModeTestWorkflow({
-        path: 'workflows/current.json'
-      })
+      const current = createModeTestWorkflow({ path: 'workflows/current.json' })
       const loading = createModeTestWorkflow({
         path: 'workflows/linked.json',
         loaded: false
@@ -1629,9 +1625,7 @@ describe('useWorkflowService', () => {
     it('keeps the saved baseline of a modified workflow kept by a superseded open', async () => {
       const workflows = useWorkflowStore()
       const saved = makeWorkflowData({ saved: true })
-      const current = createModeTestWorkflow({
-        path: 'workflows/current.json'
-      })
+      const current = createModeTestWorkflow({ path: 'workflows/current.json' })
       current.changeTracker = new ChangeTracker(current, saved)
       current.changeTracker.activeState = makeWorkflowData({
         saved: true,
@@ -1668,9 +1662,7 @@ describe('useWorkflowService', () => {
 
     it('keeps an uncaptured edit modified when a superseded open skips restoring its workflow', async () => {
       const workflows = useWorkflowStore()
-      const current = createModeTestWorkflow({
-        path: 'workflows/current.json'
-      })
+      const current = createModeTestWorkflow({ path: 'workflows/current.json' })
       current.changeTracker = new ChangeTracker(current, makeWorkflowData())
       current.isModified = true
       workflows.activeWorkflow = current
@@ -1695,9 +1687,7 @@ describe('useWorkflowService', () => {
 
     it('keeps a workflow pasted while a superseded open was loading', async () => {
       const workflows = useWorkflowStore()
-      const current = createModeTestWorkflow({
-        path: 'workflows/current.json'
-      })
+      const current = createModeTestWorkflow({ path: 'workflows/current.json' })
       const pasted = createModeTestWorkflow({ path: 'workflows/pasted.json' })
       const loading = createModeTestWorkflow({ path: 'workflows/linked.json' })
       workflows.activeWorkflow = current
@@ -1730,9 +1720,7 @@ describe('useWorkflowService', () => {
     it('keeps the outputs and previews of a workflow kept by a superseded open', async () => {
       const workflows = useWorkflowStore()
       const nodeOutputs = useNodeOutputStore()
-      const current = createModeTestWorkflow({
-        path: 'workflows/current.json'
-      })
+      const current = createModeTestWorkflow({ path: 'workflows/current.json' })
       current.changeTracker = new ChangeTracker(current, makeWorkflowData())
       workflows.activeWorkflow = current
       bindCanvasTracker(current.changeTracker)
@@ -1774,9 +1762,7 @@ describe('useWorkflowService', () => {
     it('keeps a preview that arrived while a superseded open was loading', async () => {
       const workflows = useWorkflowStore()
       const nodeOutputs = useNodeOutputStore()
-      const current = createModeTestWorkflow({
-        path: 'workflows/current.json'
-      })
+      const current = createModeTestWorkflow({ path: 'workflows/current.json' })
       current.changeTracker = new ChangeTracker(current, makeWorkflowData())
       workflows.activeWorkflow = current
       bindCanvasTracker(current.changeTracker)
@@ -1821,9 +1807,7 @@ describe('useWorkflowService', () => {
 
     it('leaves a saved workflow clean after a superseded load applied its draft', async () => {
       const workflows = useWorkflowStore()
-      const current = createModeTestWorkflow({
-        path: 'workflows/current.json'
-      })
+      const current = createModeTestWorkflow({ path: 'workflows/current.json' })
       const saved = createModeTestWorkflow({
         path: 'workflows/saved.json',
         loaded: false
@@ -1858,9 +1842,7 @@ describe('useWorkflowService', () => {
 
     it('keeps a temporary workflow openable after a superseded load', async () => {
       const workflows = useWorkflowStore()
-      const current = createModeTestWorkflow({
-        path: 'workflows/current.json'
-      })
+      const current = createModeTestWorkflow({ path: 'workflows/current.json' })
       const draft = new ComfyWorkflowClass({
         path: 'workflows/draft.json',
         modified: Date.now(),
@@ -1894,9 +1876,7 @@ describe('useWorkflowService', () => {
 
     it('settles an already superseded opening without waiting for queued loads', async () => {
       const workflows = useWorkflowStore()
-      const blocker = createModeTestWorkflow({
-        path: 'workflows/blocker.json'
-      })
+      const blocker = createModeTestWorkflow({ path: 'workflows/blocker.json' })
       const stale = createModeTestWorkflow({
         path: 'workflows/stale.json',
         loaded: false
@@ -1926,9 +1906,7 @@ describe('useWorkflowService', () => {
 
     it('skips an opening superseded while it waits behind another load', async () => {
       const workflows = useWorkflowStore()
-      const blocker = createModeTestWorkflow({
-        path: 'workflows/blocker.json'
-      })
+      const blocker = createModeTestWorkflow({ path: 'workflows/blocker.json' })
       const stale = createModeTestWorkflow({
         path: 'workflows/stale.json',
         loaded: false
@@ -2201,9 +2179,7 @@ describe('useWorkflowService', () => {
         path: 'workflows/retained.json'
       })
       retained.adoptGraph(app.createRootGraph())
-      const failing = createModeTestWorkflow({
-        path: 'workflows/failing.json'
-      })
+      const failing = createModeTestWorkflow({ path: 'workflows/failing.json' })
       workflowStore.attachWorkflow(retained, 0)
       workflowStore.attachWorkflow(failing, 1)
       workflowStore.activeWorkflow = retained
@@ -2235,9 +2211,7 @@ describe('useWorkflowService', () => {
       const graph = app.createRootGraph()
       retained.adoptGraph(graph)
       graphsAwaitingNodeTypes.add(graph)
-      const failing = createModeTestWorkflow({
-        path: 'workflows/failing.json'
-      })
+      const failing = createModeTestWorkflow({ path: 'workflows/failing.json' })
       workflowStore.attachWorkflow(retained, 0)
       workflowStore.attachWorkflow(failing, 1)
       workflowStore.activeWorkflow = retained
@@ -2298,9 +2272,7 @@ describe('useWorkflowService', () => {
       const graph = app.createRootGraph()
       retained.adoptGraph(graph)
       graphsAwaitingNodeTypes.add(graph)
-      const failing = createModeTestWorkflow({
-        path: 'workflows/failing.json'
-      })
+      const failing = createModeTestWorkflow({ path: 'workflows/failing.json' })
       const retainedTracker = retained.changeTracker
       workflowStore.attachWorkflow(retained, 0)
       workflowStore.attachWorkflow(failing, 1)
