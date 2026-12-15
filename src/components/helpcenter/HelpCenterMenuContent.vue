@@ -658,21 +658,23 @@ const onReinstall = (): void => {
   }
 }
 
-function waitForTaskOrDisconnect(taskId: string): Promise<ManagerTask | null> {
-  return new Promise((resolve) => {
-    const stopListening = useEventListener(api, 'reconnecting', () => {
-      stopWatching()
+function watchUpdateTask(taskId: string) {
+  let stop = () => {}
+  const outcome = new Promise<ManagerTask | null>((resolve) => {
+    const stopListening = useEventListener(api, 'reconnecting', () =>
       resolve(null)
-    })
+    )
     const stopWatching = whenever(
       () => comfyManagerStore.taskHistory[taskId],
-      (task) => {
-        stopListening()
-        resolve(task)
-      },
+      resolve,
       { immediate: true, once: true }
     )
+    stop = () => {
+      stopListening()
+      stopWatching()
+    }
   })
+  return { outcome, stop }
 }
 
 const onUpdateComfyUI = async (): Promise<void> => {
@@ -684,8 +686,9 @@ const onUpdateComfyUI = async (): Promise<void> => {
     duration: 3000
   })
 
+  const taskId = uuidv4()
+  const updateTask = watchUpdateTask(taskId)
   try {
-    const taskId = uuidv4()
     const result = await updateComfyUI({ is_stable: true }, taskId)
     if (result !== null) await startQueue()
 
@@ -696,7 +699,7 @@ const onUpdateComfyUI = async (): Promise<void> => {
       return
     }
 
-    const task = await waitForTaskOrDisconnect(taskId)
+    const task = await updateTask.outcome
     if (!task) {
       toast.error(t('g.error'), {
         description: t('helpCenter.updateComfyUIConnectionLost')
@@ -728,6 +731,8 @@ const onUpdateComfyUI = async (): Promise<void> => {
     toast.error(t('g.error'), {
       description: getErrorMessage(err) ?? t('g.unknownError')
     })
+  } finally {
+    updateTask.stop()
   }
 }
 
