@@ -7,12 +7,25 @@ import { activityInside, previewDisplay } from '@/systems/nodePreviewSystem'
 const FRAME_INSET = 4
 const NOTHING_SHOWN_ELSEWHERE: ReadonlySet<string> = new Set()
 
-const liveFrames = new WeakMap<LGraphNode, Map<string, HTMLImageElement>>()
+interface LiveFrame {
+  url: string
+  shown?: HTMLImageElement
+}
 
-function loadFrame(node: LGraphNode, url: string): HTMLImageElement {
-  const frame = new Image()
-  frame.onload = () => node.setDirtyCanvas(true)
-  frame.src = url
+const liveFrames = new WeakMap<LGraphNode, Map<string, LiveFrame>>()
+
+function loadFrame(
+  node: LGraphNode,
+  url: string,
+  shown: HTMLImageElement | undefined
+): LiveFrame {
+  const frame: LiveFrame = { url, shown }
+  const next = new Image()
+  next.onload = () => {
+    frame.shown = next
+    node.setDirtyCanvas(true)
+  }
+  next.src = url
   return frame
 }
 
@@ -24,11 +37,14 @@ function currentLiveFrames(
   const frames = new Map(
     parts.map(({ source, url }) => {
       const current = previous?.get(source)
-      return [source, current?.src === url ? current : loadFrame(node, url)]
+      return [
+        source,
+        current?.url === url ? current : loadFrame(node, url, current?.shown)
+      ]
     })
   )
   liveFrames.set(node, frames)
-  return [...frames.values()]
+  return [...frames.values()].flatMap(({ shown }) => (shown ? [shown] : []))
 }
 
 function contentBottom(node: LGraphNode): number {
