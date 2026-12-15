@@ -93,7 +93,7 @@ test.describe('Zoom Controls', { tag: '@canvas' }, () => {
       .toBeLessThan(initialScale)
   })
 
-  test('Zoom out clamps at 10% minimum', async ({ comfyPage }) => {
+  test('Zoom out clamps at 1% minimum', async ({ comfyPage }) => {
     const zoomButton = comfyPage.page.getByTestId(
       TestIds.canvas.zoomControlsButton
     )
@@ -101,14 +101,14 @@ test.describe('Zoom Controls', { tag: '@canvas' }, () => {
     await comfyPage.nextFrame()
 
     const zoomOut = comfyPage.page.getByTestId(TestIds.canvas.zoomOutAction)
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 60; i++) {
       await zoomOut.click()
     }
     await comfyPage.nextFrame()
 
-    await expect.poll(() => comfyPage.canvasOps.getScale()).toBeCloseTo(0.1, 1)
+    await expect.poll(() => comfyPage.canvasOps.getScale()).toBeCloseTo(0.01, 2)
 
-    await expect(zoomButton).toContainText('10%')
+    await expect(zoomButton).toContainText('1%')
   })
 
   test('Manual percentage entry allows zoom in and zoom out', async ({

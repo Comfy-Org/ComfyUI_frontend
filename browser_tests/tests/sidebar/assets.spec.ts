@@ -13,7 +13,10 @@ import {
   withOutputAssets,
   withPagination
 } from '@e2e/fixtures/helpers/AssetHelper'
-import type { JobDetail, RawJobListItem } from '@comfyorg/api-client/jobTypes'
+import type {
+  JobDetail,
+  RawJobListItem
+} from '@comfyorg/api-client/jobs/jobTypes'
 
 const test = mergeTests(comfyPageFixture, assetApiFixture, assetsStartupFixture)
 
@@ -90,6 +93,7 @@ function makeCloudAsset(
     job_id: jobId,
     mime_type: 'image/png',
     tags: ['output'],
+    can_modify: true,
     preview_url: `/api/view?filename=${name}&type=output`,
     created_at: createdAt,
     updated_at: createdAt

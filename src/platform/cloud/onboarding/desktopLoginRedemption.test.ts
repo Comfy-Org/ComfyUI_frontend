@@ -2,7 +2,7 @@ import { respondToFetch } from '@comfyorg/test-utils/fetch'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { useToast } from '@/components/ui/toast/toastStore'
 import type { useDialogService as realUseDialogService } from '@/services/dialogService'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
@@ -28,6 +28,7 @@ vi.mock(import('@/scripts/api'))
 const VALID_CODE = `dlc_${'A'.repeat(43)}`
 const SECOND_CODE = `dlc_${'B'.repeat(43)}`
 const REDEEM_URL = '/api/auth/desktop-login-codes/redeem'
+const CANCEL_URL = '/api/auth/desktop-login-codes/cancel'
 const NAMESPACE = 'desktop_login'
 const STORAGE_KEY = 'Comfy.PreservedQuery.desktop_login'
 const RETRY_DELAY_MS = 5_000
@@ -103,6 +104,7 @@ describe('installDesktopLoginRedemption', () => {
       .useDialogService
     vi.mocked(useDialogService().confirm).mockResolvedValue(true)
     mockUserGetIdToken.mockResolvedValue('firebase-id-token')
+    respondToFetch(CANCEL_URL, () => new Response(null, { status: 204 }))
     mockAuthStore = useAuthStore()
     mockAuthStore.currentUser = fromPartial({
       uid: 'user-1',
@@ -130,6 +132,7 @@ describe('installDesktopLoginRedemption', () => {
     expect(useDialogService().confirm).toHaveBeenCalledTimes(1)
     expect(useDialogService().confirm).toHaveBeenCalledWith({
       key: 'global-desktop-login-confirm',
+      type: 'explicitCancel',
       title: 'desktopLogin.confirmSummary',
       message: 'desktopLogin.confirmMessage'
     })
@@ -253,31 +256,77 @@ describe('installDesktopLoginRedemption', () => {
     expect(stashedCode()).toBe(VALID_CODE)
   })
 
-  it.for([
-    ['declines', false],
-    ['dismisses', null]
-  ] as const)(
-    'clears the stash without a request or toast when the user %s the dialog',
-    async ([_label, confirmResult]) => {
-      const { trigger, seedStash, stashedCode } = await setup()
-      seedStash(VALID_CODE)
-      vi.mocked(useDialogService().confirm).mockResolvedValue(confirmResult)
+  it('cancels the pending code once when the user clicks Cancel', async () => {
+    const { trigger, seedStash, stashedCode } = await setup()
+    seedStash(VALID_CODE)
+    vi.mocked(useDialogService().confirm).mockResolvedValue(false)
 
-      await trigger()
+    await trigger()
 
-      expect(fetch).not.toHaveBeenCalled()
-      expect(stashedCode()).toBeUndefined()
-      expect(useToast().toasts).toEqual([])
+    expect(fetch).toHaveBeenCalledWith(CANCEL_URL, {
+      ...expectedFetchOptions(VALID_CODE),
+      keepalive: true
+    })
+    expect(stashedCode()).toBeUndefined()
+    expect(useToast().toasts).toEqual([])
 
-      // Declining is final for that code: re-capturing it never re-prompts.
-      seedStash(VALID_CODE)
-      await trigger()
+    seedStash(VALID_CODE)
+    await trigger()
 
-      expect(useDialogService().confirm).toHaveBeenCalledTimes(1)
-      expect(fetch).not.toHaveBeenCalled()
-      expect(stashedCode()).toBeUndefined()
-    }
-  )
+    expect(useDialogService().confirm).toHaveBeenCalledTimes(1)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(stashedCode()).toBeUndefined()
+  })
+
+  it('dismisses the dialog locally without sending a cancellation', async () => {
+    const { trigger, seedStash, stashedCode } = await setup()
+    seedStash(VALID_CODE)
+    vi.mocked(useDialogService().confirm).mockResolvedValue(null)
+
+    await trigger()
+    seedStash(VALID_CODE)
+    await trigger()
+
+    expect(useDialogService().confirm).toHaveBeenCalledTimes(1)
+    expect(mockUserGetIdToken).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+    expect(stashedCode()).toBeUndefined()
+    expect(useToast().toasts).toEqual([])
+  })
+
+  it('retries cancellation with a fresh token after a 401 without redeeming', async () => {
+    const { trigger, seedStash } = await setup()
+    seedStash(VALID_CODE)
+    vi.mocked(useDialogService().confirm).mockResolvedValue(false)
+    respondToFetch(CANCEL_URL, () => new Response(null, { status: 401 }), {
+      times: 1
+    })
+
+    await trigger()
+
+    expect(mockUserGetIdToken).toHaveBeenLastCalledWith(true)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch).toHaveBeenLastCalledWith(CANCEL_URL, expect.anything())
+    expect(useToast().toasts).toEqual([])
+  })
+
+  it('keeps the browser signed in and the code settled when cancellation cannot reach Cloud', async () => {
+    const { trigger, seedStash, stashedCode, status, claimStatus } =
+      await setup()
+    claimStatus()
+    seedStash(VALID_CODE)
+    vi.mocked(useDialogService().confirm).mockResolvedValue(false)
+    respondToFetch(CANCEL_URL, () => Promise.reject(new TypeError('Offline')))
+
+    await trigger()
+    await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS)
+
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(status.value).toBe('declined')
+    expect(stashedCode()).toBeUndefined()
+    expect(mockAuthStore.currentUser?.uid).toBe('user-1')
+    expect(useToast().toasts).toEqual([])
+  })
 
   it('asks for approval at most once per code across transient retries', async () => {
     const { trigger, seedStash } = await setup()
@@ -520,7 +569,9 @@ describe('installDesktopLoginRedemption', () => {
       expect(useDialogService().confirm).toHaveBeenCalledTimes(2)
       expect(fetch).toHaveBeenLastCalledWith(
         REDEEM_URL,
-        expect.objectContaining({ body: JSON.stringify({ code: SECOND_CODE }) })
+        expect.objectContaining({
+          body: JSON.stringify({ code: SECOND_CODE })
+        })
       )
       expect(stashedCode()).toBeUndefined()
     }
@@ -653,7 +704,9 @@ describe('installDesktopLoginRedemption', () => {
       expect(useDialogService().confirm).toHaveBeenCalledTimes(2)
       expect(fetch).toHaveBeenLastCalledWith(
         REDEEM_URL,
-        expect.objectContaining({ body: JSON.stringify({ code: SECOND_CODE }) })
+        expect.objectContaining({
+          body: JSON.stringify({ code: SECOND_CODE })
+        })
       )
       expect(stashedCode()).toBeUndefined()
     }
@@ -764,6 +817,60 @@ describe('installDesktopLoginRedemption', () => {
       await flushRedemption()
 
       expect(status.value).toBe('expired')
+    })
+  })
+
+  describe('reloading the approval page', () => {
+    async function settleOnApprovalPageThenReload({ leave = false } = {}) {
+      const { trigger, seedStash, claimStatus } = await setup()
+      claimStatus()
+      seedStash(VALID_CODE)
+      respondToFetch(REDEEM_URL, okResponse)
+      await trigger()
+      if (leave) {
+        const { releaseDesktopLoginRedemptionStatus } =
+          await import('./desktopLoginRedemption')
+        releaseDesktopLoginRedemptionStatus()
+      }
+      vi.resetModules()
+      return await import('./desktopLoginRedemption')
+    }
+
+    it('shows the outcome the page already showed', async () => {
+      const reloaded = await settleOnApprovalPageThenReload()
+
+      reloaded.claimDesktopLoginRedemptionStatus()
+
+      expect(reloaded.hasPendingDesktopLoginCode()).toBe(false)
+      expect(reloaded.restoreShownDesktopLoginRedemptionStatus()).toBe(true)
+      expect(reloaded.desktopLoginRedemptionStatus.value).toBe('redeemed')
+    })
+
+    it('has nothing to show once the tab left the page', async () => {
+      const reloaded = await settleOnApprovalPageThenReload({ leave: true })
+
+      expect(reloaded.restoreShownDesktopLoginRedemptionStatus()).toBe(false)
+      expect(reloaded.desktopLoginRedemptionStatus.value).toBe('idle')
+    })
+
+    it('has nothing to show after the outcome is 15 minutes old', async () => {
+      const reloaded = await settleOnApprovalPageThenReload()
+
+      vi.advanceTimersByTime(15 * 60_000 + 1)
+
+      expect(reloaded.restoreShownDesktopLoginRedemptionStatus()).toBe(false)
+      expect(reloaded.desktopLoginRedemptionStatus.value).toBe('idle')
+    })
+
+    it('does not keep an outcome no approval page showed', async () => {
+      const { trigger, seedStash } = await setup()
+      seedStash(VALID_CODE)
+      respondToFetch(REDEEM_URL, okResponse)
+      await trigger()
+      vi.resetModules()
+      const reloaded = await import('./desktopLoginRedemption')
+
+      expect(reloaded.restoreShownDesktopLoginRedemptionStatus()).toBe(false)
     })
   })
 

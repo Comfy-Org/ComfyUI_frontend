@@ -96,7 +96,7 @@ export function useWorkspaceMenuItems() {
   const {
     permissions,
     canAccessSubscriptionFeatures,
-    isSubscriptionCancelled
+    isSubscriptionCancelled: isSubscriptionCanceled
   } = useAccountUI()
   const workspaceActionItems = useWorkspaceActionMenuItems()
   const { showCancelSubscriptionFlow } = useBillingDialogs()
@@ -116,7 +116,7 @@ export function useWorkspaceMenuItems() {
         ((billingStatus.value === 'payment_failed' ||
           billingStatus.value === 'paused') &&
           Boolean(subscription.value?.planSlug))) &&
-      !isSubscriptionCancelled.value &&
+      !isSubscriptionCanceled.value &&
       !isFreeTier.value &&
       !isSalesManagedTier(subscription.value?.tier)
     )

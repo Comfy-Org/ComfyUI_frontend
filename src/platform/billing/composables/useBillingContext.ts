@@ -1,9 +1,10 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 
 import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { t } from '@/i18n'
-import { isAuthenticatedConfigLoaded } from '@/platform/remoteConfig/remoteConfig'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { computed, onScopeDispose, ref, shallowRef, toValue, watch } from 'vue'
 import { createSharedComposable, until, useDebounceFn } from '@vueuse/core'
 
@@ -168,13 +169,14 @@ function useBillingContextInternal(): BillingContext {
   const isFreeTier = computed(() => subscription.value?.tier === 'FREE')
 
   const freeTierQuota = useFreeTierQuota()
+  const remoteConfigStore = useRemoteConfigStore()
 
   const canRunWorkflows = computed(
     () =>
       canAccessSubscriptionFeatures.value &&
       (!isFreeTier.value ||
         !isCloud ||
-        !isAuthenticatedConfigLoaded.value ||
+        !remoteConfigStore.isAuthenticatedConfigLoaded ||
         freeTierQuota.freeTierExecutionPermitted.value)
   )
 
@@ -238,7 +240,7 @@ function useBillingContextInternal(): BillingContext {
   }
 
   // Sync subscription info to workspace store for display in workspace switcher.
-  // Subscribed means active AND not cancelled, so the delete button enables
+  // Subscribed means active AND not canceled, so the delete button enables
   // after cancellation, even before the period ends. A null subscription means
   // "not loaded yet" (adapters are discarded on every workspace/type switch);
   // skip it so the transient reinit gap can't clobber the list-derived baseline
@@ -278,7 +280,11 @@ function useBillingContextInternal(): BillingContext {
       try {
         await initialize()
       } catch (err) {
-        console.error('Failed to initialize billing context:', err)
+        reportError(err, {
+          surface: 'billing',
+          errorType: 'error_initializing_billing_context',
+          ...transientReadReporting(err)
+        })
       }
       await runOwedFreshStatusRead()
     },
@@ -293,7 +299,8 @@ function useBillingContextInternal(): BillingContext {
     } catch (err) {
       reportError(err, {
         surface: 'agent',
-        errorType: 'error_refreshing_agent_billing_status'
+        errorType: 'error_refreshing_agent_billing_status',
+        ...transientReadReporting(err)
       })
     }
   }
@@ -390,6 +397,13 @@ function useBillingContextInternal(): BillingContext {
     return activeContext.value.fetchStatus(options)
   }
 
+  async function fetchStatusFresh(
+    options?: BillingStatusReadOptions
+  ): Promise<boolean> {
+    if (type.value === 'unknown') return false
+    return (await activeContext.value.fetchStatusFresh?.(options)) ?? false
+  }
+
   async function fetchBalance(
     options?: BillingStatusReadOptions
   ): Promise<void> {
@@ -472,7 +486,11 @@ function useBillingContextInternal(): BillingContext {
     try {
       await read
     } catch (err) {
-      reportError(err, { surface: 'billing', errorType })
+      reportError(err, {
+        surface: 'billing',
+        errorType,
+        ...transientReadReporting(err)
+      })
     }
   }
 
@@ -561,6 +579,7 @@ function useBillingContextInternal(): BillingContext {
 
     initialize,
     fetchStatus,
+    fetchStatusFresh,
     fetchBalance,
     reconcileSubscriptionSuccess,
     subscribe,

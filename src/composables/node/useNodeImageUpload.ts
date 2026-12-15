@@ -7,11 +7,13 @@ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useToast } from '@/components/ui/toast/toastStore'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
-import { useAssetsStore } from '@/stores/assetsStore'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { api } from '@/scripts/api'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
+import { uploadTimeoutMs } from '@/utils/uploadTimeout'
+import { isCloud } from '@/platform/distribution/types'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 
-const UPLOAD_TIMEOUT_MS = 120_000
 const BYTES_PER_MB = 1024 * 1024
 
 function buildUploadErrorMessage(resp: Response) {
@@ -41,6 +43,7 @@ interface ImageUploadFormFields {
 
 const uploadFile = async (
   file: File,
+  timeoutMs: number,
   formFields: Partial<ImageUploadFormFields> = {}
 ) => {
   const body = new FormData()
@@ -50,7 +53,7 @@ const uploadFile = async (
   const resp = await api.fetchApi('/upload/image', {
     method: 'POST',
     body,
-    timeoutMs: UPLOAD_TIMEOUT_MS
+    timeoutMs
   })
 
   if (resp.status !== 200) {
@@ -96,9 +99,13 @@ export const useNodeImageUpload = (
 ) => {
   const { fileFilter, onUploadComplete, allow_batch, accept } = options
 
-  const handleUpload = async (file: File) => {
+  const handleUpload = async (
+    file: File,
+    timeoutMs = uploadTimeoutMs([file])
+  ) => {
+    if (blockForSignUp()) return
     try {
-      const path = await uploadFile(file, {
+      const path = await uploadFile(file, timeoutMs, {
         type: options.folder
       })
       if (!path) return
@@ -117,6 +124,7 @@ export const useNodeImageUpload = (
   }
 
   const handleUploadBatch = async (files: File[]) => {
+    if (blockForSignUp()) return []
     if (node.isUploading) {
       useToast().warning(t('g.uploadAlreadyInProgress'))
       return []
@@ -128,7 +136,10 @@ export const useNodeImageUpload = (
       node.graph?.setDirtyCanvas(true)
       options.onUploadStart?.(files)
 
-      const paths = await Promise.all(files.map(handleUpload))
+      const timeoutMs = uploadTimeoutMs(files)
+      const paths = await Promise.all(
+        files.map((file) => handleUpload(file, timeoutMs))
+      )
       const validPaths = paths.filter((p): p is string => !!p)
       if (validPaths.length) {
         onUploadComplete(validPaths)
@@ -147,7 +158,26 @@ export const useNodeImageUpload = (
     fileFilter,
     onReject: options.onReject,
     onDrop: handleUploadBatch,
-    onResultItemDrop: (item) => onUploadComplete([item])
+    async onResultItemDrop(item, uploadFromUri) {
+      if (isCloud && item.type === 'temp' && item.filename) {
+        const query = new URLSearchParams({
+          filename: item.filename,
+          subfolder: item.subfolder ?? '',
+          type: item.type
+        })
+        const response = await api
+          .fetchApi(`/view?${query}`)
+          .catch(() => undefined)
+        void response?.body?.cancel().catch(() => {})
+        if (response?.status === 404 || response?.status === 410) {
+          if (!(await uploadFromUri())) {
+            useToast().warning(t('toastMessages.assetDropFailed'))
+          }
+          return
+        }
+      }
+      onUploadComplete([item])
+    }
   })
 
   // Handle paste
@@ -167,5 +197,11 @@ export const useNodeImageUpload = (
     onSelect: handleUploadBatch
   })
 
-  return { openFileSelection, handleUpload }
+  return {
+    openFileSelection: () => {
+      if (blockForSignUp()) return
+      openFileSelection()
+    },
+    handleUpload
+  }
 }

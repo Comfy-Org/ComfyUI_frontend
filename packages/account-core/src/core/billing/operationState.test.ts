@@ -101,6 +101,25 @@ describe('reduceBillingOperation', () => {
     expect(polled(pending(), { status: 'succeeded' }).phase).toBe('succeeded')
   })
 
+  it('uses the server’s hosted recovery amount without consulting the failure message', () => {
+    const operation = pending({ kind: 'topup' })
+    const legacyFailure = {
+      status: 'failed',
+      error_message: 'topup_carried_invoice_balance',
+      topup_purchase_amount: { amount_cents: 2500, currency: 'usd' }
+    } as const satisfies Partial<BillingOpStatus>
+
+    expect(polled(operation, legacyFailure)).not.toHaveProperty(
+      'hostedCheckoutAmountCents'
+    )
+    expect(
+      polled(operation, {
+        status: 'failed',
+        topup_checkout_recovery: { amount_cents: 2500, currency: 'usd' }
+      })
+    ).toMatchObject({ hostedCheckoutAmountCents: 2500 })
+  })
+
   it('carries the plan the server reports for a pending operation, and drops it once the server stops reporting one', () => {
     const plan = {
       slug: 'team_monthly',

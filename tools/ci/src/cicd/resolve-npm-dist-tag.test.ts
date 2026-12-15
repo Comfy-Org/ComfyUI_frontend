@@ -40,24 +40,32 @@ async function runAgainstRegistry(
   body: unknown,
   {
     command = 'pnpm exec tsx tools/ci/src/cicd/resolve-npm-dist-tag.ts',
-    scriptDirectory = 'tools/ci/src/cicd'
+    scriptDirectories = ['tools/ci/src/cicd']
   } = {}
 ) {
   const root = mkdtempSync(join(tmpdir(), 'npm-dist-tag-'))
   onTestFinished(() => rmSync(root, { recursive: true, force: true }))
-  mkdirSync(join(root, scriptDirectory), { recursive: true })
-  copyFileSync(
-    resolve('tools/ci/src/cicd/resolve-npm-dist-tag.ts'),
-    join(root, scriptDirectory, 'resolve-npm-dist-tag.ts')
-  )
-  copyFileSync(
-    resolve('tools/ci/src/cicd/actions-output.ts'),
-    join(root, scriptDirectory, 'actions-output.ts')
-  )
+  for (const scriptDirectory of scriptDirectories) {
+    mkdirSync(join(root, scriptDirectory), { recursive: true })
+    copyFileSync(
+      resolve('tools/ci/src/cicd/resolve-npm-dist-tag.ts'),
+      join(root, scriptDirectory, 'resolve-npm-dist-tag.ts')
+    )
+    copyFileSync(
+      resolve('tools/ci/src/cicd/actions-output.ts'),
+      join(root, scriptDirectory, 'actions-output.ts')
+    )
+  }
+  if (scriptDirectories.length > 1) {
+    writeFileSync(
+      join(root, 'scripts/cicd/resolve-npm-dist-tag.ts'),
+      'process.exit(1)\n'
+    )
+  }
   writeFileSync(join(root, 'package.json'), JSON.stringify({ type: 'module' }))
   symlinkSync(resolve('node_modules'), join(root, 'node_modules'))
   execFileSync('git', ['init', '--quiet', root])
-  execFileSync('git', ['add', scriptDirectory], { cwd: root })
+  execFileSync('git', ['add', ...scriptDirectories], { cwd: root })
   const server = createServer((_request, response) => {
     response.writeHead(status, { 'content-type': 'application/json' })
     response.end(JSON.stringify(body))
@@ -152,15 +160,23 @@ it.for(publishers)(
 )
 
 it.for(
-  publishers.flatMap((publisher) =>
-    ['scripts/cicd', 'tools/ci/src/cicd'].map((scriptDirectory) => ({
+  publishers.flatMap((publisher) => {
+    const layouts =
+      publisher.file === 'release-npm-types.yaml'
+        ? [['release-scripts/tools/ci/src/cicd']]
+        : [
+            ['scripts/cicd'],
+            ['tools/ci/src/cicd'],
+            ['scripts/cicd', 'tools/ci/src/cicd']
+          ]
+    return layouts.map((scriptDirectories) => ({
       ...publisher,
-      scriptDirectory
+      scriptDirectories
     }))
-  )
+  })
 )(
-  '$file guards the tag when the selected ref stores scripts in $scriptDirectory',
-  async ({ source, scriptDirectory }) => {
+  '$file guards the tag with publishing helpers in $scriptDirectories',
+  async ({ source, scriptDirectories }) => {
     const workflow = z
       .object({
         jobs: z.record(z.string(), z.object({ steps: stepsSchema }))
@@ -180,7 +196,7 @@ it.for(
             '1.60.0': { name: 'publish-test-fixture', version: '1.60.0' }
           }
         },
-        { command: z.string().parse(resolver?.run), scriptDirectory }
+        { command: z.string().parse(resolver?.run), scriptDirectories }
       )
     ).toBe('tag=backport\n')
   }

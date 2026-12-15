@@ -10,6 +10,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
+import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 
 import { cn } from '@comfyorg/tailwind-utils'
@@ -30,12 +31,14 @@ import UserMessage from './message/UserMessage.vue'
 const {
   entries,
   conversationId,
+  retryBlocked = false,
   paywallPresentation = DEFAULT_AGENT_PAYWALL_PRESENTATION,
   editableTurnId = null,
   answeringAskIds = new Set<string>()
 } = defineProps<{
   entries: ConversationEntry[]
   conversationId?: string | null
+  retryBlocked?: boolean
   paywallPresentation?: AgentPaywallPresentation
   editableTurnId?: TurnId | null
   answeringAskIds?: ReadonlySet<string>
@@ -48,17 +51,36 @@ const emit = defineEmits<{
   approvalShown: [askId: string, turnId: string, workflowId: string | null]
   openReferenceWorkflow: [workflowId: string, workflowName: string]
   paywallAction: [action: AgentPaywallAction, surface: AgentPaywallSurface]
+  retryPending: [clientMessageId: string]
+  deletePending: [clientMessageId: string]
+  newChat: []
 }>()
 
 const { t } = useI18n()
 const skills = useSkillPacksStore()
+const builtinSkills = useBuiltinSkillsStore()
 const conversation = useAgentConversationStore()
+
+function isRetryDisabled(entry: ConversationEntry): boolean {
+  if (retryBlocked) return true
+  if (entry.role !== 'user' || entry.pending?.status !== 'failed') return false
+  const pending = conversation.getPendingSend(entry.pending.clientMessageId)
+  return pending ? conversation.isOriginBusy(pending.origin) : false
+}
+const hasSendingMessage = computed(() =>
+  entries.some(
+    (entry) => entry.role === 'user' && entry.pending?.status === 'sending'
+  )
+)
 const hasSkills = computed(() =>
   entries.some((entry) => entry.role === 'user' && entry.skillReference)
 )
 function refreshSkills(): void {
   void skills.startFlagGate({ fetch: false })
-  if (skills.enabled) void skills.refreshPacks()
+  if (skills.enabled) {
+    void skills.refreshPacks()
+    void builtinSkills.ensureSkills()
+  }
 }
 // Opening a conversation refreshes the catalog its skills are shown against.
 // A live turn's first skill doesn't: the session refreshes when it ends.
@@ -163,7 +185,9 @@ useResizeObserver(scrollContainer, followLatestAfterResize)
 
 const latestContentSignal = computed(() => {
   const last = entries.at(-1)
-  if (!last || !('parts' in last)) return `${entries.length}`
+  if (!last) return '0'
+  if (!('parts' in last))
+    return `${entries.length}:${last.pending?.status ?? ''}:${last.pending?.failure?.message ?? ''}`
   const tail = last.parts.at(-1)
   const tailText = tail && 'text' in tail ? tail.text.length : 0
   const settled = last.parts.filter(
@@ -237,11 +261,20 @@ watch(
               :tags="entry.tags"
               :workflow-references="entry.workflowReferences"
               :skill-reference="entry.skillReference"
+              :pending="entry.pending"
+              :retry-disabled="isRetryDisabled(entry)"
+              :paywall-presentation
               :editable="entry.id === editableTurnId"
               @edit="emit('editPrompt', $event)"
               @open-reference-workflow="
                 (workflowId: string, workflowName: string) =>
                   emit('openReferenceWorkflow', workflowId, workflowName)
+              "
+              @retry-pending="emit('retryPending', $event)"
+              @delete-pending="emit('deletePending', $event)"
+              @new-chat="emit('newChat')"
+              @paywall-action="
+                (action, surface) => emit('paywallAction', action, surface)
               "
             />
             <AgentMessage
@@ -266,6 +299,14 @@ watch(
           </template>
         </div>
       </div>
+    </div>
+
+    <div
+      role="status"
+      :aria-label="hasSendingMessage ? t('agent.sendingMessage') : undefined"
+      class="sr-only"
+    >
+      {{ hasSendingMessage ? t('agent.sendingMessage') : '' }}
     </div>
 
     <Button

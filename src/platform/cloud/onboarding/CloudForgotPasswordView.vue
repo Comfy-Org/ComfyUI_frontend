@@ -66,7 +66,7 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import Button from '@comfyorg/design-system/button/Button'
 import Field from '@comfyorg/design-system/field/Field'
@@ -74,7 +74,7 @@ import FieldError from '@comfyorg/design-system/field/FieldError'
 import FieldLabel from '@comfyorg/design-system/field/FieldLabel'
 import Input from '@comfyorg/design-system/input/Input'
 import Message from '@comfyorg/design-system/message/Message'
-import { useAuthActions } from '@/composables/auth/useAuthActions'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import {
   CLOUD_AUTH_FIELD_CLASS,
   CLOUD_AUTH_LABEL_CLASS,
@@ -82,6 +82,7 @@ import {
 } from '@/platform/cloud/onboarding/constants/authClasses'
 
 const { t } = useI18n()
+const route = useRoute()
 const router = useRouter()
 const authActions = useAuthActions()
 
@@ -93,7 +94,7 @@ const successMessage = ref('')
 let redirectTimer: ReturnType<typeof setTimeout> | undefined
 
 const navigateToLogin = () => {
-  void router.push({ name: 'cloud-login' })
+  void router.push({ name: 'cloud-login', query: route.query })
 }
 
 const handleSubmit = async () => {

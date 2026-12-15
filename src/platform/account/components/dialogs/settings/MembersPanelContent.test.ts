@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import MembersPanelContent from '@/platform/account/components/dialogs/settings/MembersPanelContent.vue'
 
 import type {
@@ -713,7 +713,7 @@ describe('MembersPanelContent', () => {
         footerButton(/workspacePanel\.members\.contactSales/)
       )
       expect(openSpy).toHaveBeenCalledWith(
-        'https://comfy.org/cloud/enterprise/',
+        'https://comfy.org/cloud/enterprise/?utm_source=comfyui_local&utm_medium=product&utm_campaign=contact_sales',
         '_blank',
         'noopener,noreferrer'
       )

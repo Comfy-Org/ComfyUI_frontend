@@ -428,6 +428,10 @@ const {
       workflow.path,
       publishableAssets
     )
+    if (!result.ok) {
+      toast.error(t('g.error'), { description: result.message })
+      return null
+    }
     dialogState.value = 'shared'
     acknowledged.value = false
     useTelemetry()?.trackShareFlow({

@@ -1,10 +1,11 @@
+import { productLink } from '@/platform/links/productLink'
 import { onMounted, ref } from 'vue'
 
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { paymentIntentSourceForAddCreditsClick } from '@/platform/telemetry/utils/paymentIntentSource'
+import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { openSupportForm } from '@/platform/support/openSupportForm'
 
@@ -73,7 +74,13 @@ export function useSubscriptionActions() {
   }
 
   const handleLearnMoreClick = () => {
-    window.open('https://docs.comfy.org/get_started/cloud', '_blank')
+    window.open(
+      productLink(
+        'https://docs.comfy.org/get_started/cloud',
+        'subscription_learn_more'
+      ),
+      '_blank'
+    )
   }
 
   return {

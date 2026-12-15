@@ -1,3 +1,4 @@
+import { createTermMatcher } from '@/base/common/termSearch'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -36,6 +37,7 @@ interface MentionPickerOptions {
   selectionTags: () => SelectedNode[]
   workflows: () => WorkflowReferenceOption[]
   skills: () => SkillReferenceMetadata[]
+  comfySkills?: () => SkillReferenceMetadata[]
   skillsEnabled: () => boolean
   assets: () => ComposerAttachment[]
   nodeReferenceDisabledReason: () => string | undefined
@@ -46,10 +48,30 @@ interface MentionPickerOptions {
     from: number,
     to: number
   ) => Promise<boolean>
+  selectSkill: (skill: SkillReferenceMetadata, from: number, to: number) => void
   pickNode: (node: SelectedNode) => void
   pickAsset: (asset: ComposerAttachment) => void
   requestWorkflows: () => void
 }
+
+export type MentionMatch =
+  | { kind: 'section'; id: 'nodes' | 'workflows'; label: string }
+  | { kind: 'back'; id: 'back'; label: string }
+  | { kind: 'node'; id: string; label: string; node: SelectedNode }
+  | { kind: 'asset'; id: string; label: string; asset: ComposerAttachment }
+  | {
+      kind: 'skill'
+      id: string
+      label: string
+      skill: SkillReferenceMetadata
+      group: 'user' | 'comfy'
+    }
+  | {
+      kind: 'workflow'
+      id: string
+      label: string
+      workflow: WorkflowReferenceOption
+    }
 
 export function useAgentMentionPicker(options: MentionPickerOptions) {
   const { t } = useI18n()
@@ -72,24 +94,6 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
     mention.value.status === 'open' ? mention.value.activeIndex : 0
   )
 
-  type MentionMatch =
-    | { kind: 'section'; id: 'nodes' | 'workflows'; label: string }
-    | { kind: 'back'; id: 'back'; label: string }
-    | { kind: 'node'; id: string; label: string; node: SelectedNode }
-    | { kind: 'asset'; id: string; label: string; asset: ComposerAttachment }
-    | {
-        kind: 'skill'
-        id: string
-        label: string
-        skill: SkillReferenceMetadata
-      }
-    | {
-        kind: 'workflow'
-        id: string
-        label: string
-        workflow: WorkflowReferenceOption
-      }
-
   const stagedKeys = computed(
     () => new Set(options.selectionTags().map((tag) => selectedNodeKey(tag)))
   )
@@ -98,17 +102,28 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
     section: MentionSection,
     query: string
   ): MentionMatch[] {
-    const search = query.toLowerCase()
+    const matches = createTermMatcher(query) ?? (() => true)
     if (section === 'skills') {
-      return options
+      const userMatches: MentionMatch[] = options
         .skills()
-        .filter(({ name }) => name.toLowerCase().includes(search))
+        .filter(({ name }) => matches([name]))
         .map((skill) => ({
           kind: 'skill',
           id: skill.name,
           label: skill.name,
-          skill
+          skill,
+          group: 'user'
         }))
+      const comfyMatches: MentionMatch[] = (options.comfySkills?.() ?? [])
+        .filter(({ name }) => matches([name]))
+        .map((skill) => ({
+          kind: 'skill',
+          id: skill.name,
+          label: skill.name,
+          skill,
+          group: 'comfy'
+        }))
+      return [...userMatches, ...comfyMatches]
     }
     if (section === 'root') {
       const sections: MentionMatch[] = [
@@ -118,14 +133,14 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
       return [
         ...options
           .assets()
-          .filter((asset) => asset.name.toLowerCase().includes(search))
+          .filter((asset) => matches([asset.name]))
           .map((asset): MentionMatch => ({
             kind: 'asset',
             id: asset.id,
             label: asset.name,
             asset
           })),
-        ...sections.filter(({ label }) => label.toLowerCase().includes(search))
+        ...sections.filter(({ label }) => matches([label]))
       ]
     }
 
@@ -137,8 +152,7 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
           .filter(
             (node) =>
               !stagedKeys.value.has(selectedNodeKey(node)) &&
-              (node.title.toLowerCase().includes(search) ||
-                node.id.includes(search))
+              matches([node.title, node.id])
           )
           .map((node): MentionMatch => ({
             kind: 'node',
@@ -153,7 +167,7 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
       back,
       ...options
         .workflows()
-        .filter(({ name }) => name.toLowerCase().includes(search))
+        .filter(({ name }) => matches([name]))
         .map((workflow): MentionMatch => ({
           kind: 'workflow',
           id: workflow.id ?? workflow.tabPath,
@@ -268,7 +282,7 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
   }
 
   watch(
-    () => options.skills(),
+    () => [options.skills(), options.comfySkills?.() ?? []] as const,
     (_next, previous) => {
       const state = mention.value
       if (
@@ -277,10 +291,9 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
         state.activeIndex < 0
       )
         return
-      const selected = previous
-        .filter(({ name }) =>
-          name.toLowerCase().includes(state.query.toLowerCase())
-        )
+      const matches = createTermMatcher(state.query) ?? (() => true)
+      const selected = [...previous[0], ...previous[1]]
+        .filter(({ name }) => matches([name]))
         .at(state.activeIndex)
       const index = getMentionMatches('skills', state.query).findIndex(
         (match) => match.id === selected?.name
@@ -354,13 +367,11 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
       return
     }
     if (match.kind === 'skill') {
-      options
-        .editor()
-        ?.selectSkill(
-          match.skill,
-          state.start,
-          state.start + 1 + state.query.length
-        )
+      options.selectSkill(
+        match.skill,
+        state.start,
+        state.start + 1 + state.query.length
+      )
       dispatchMention({ type: 'closed' })
       return
     }

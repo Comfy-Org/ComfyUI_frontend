@@ -76,6 +76,10 @@ const CapabilitiesBodySchema = z.object({
     zBillingCapabilitiesResponse.shape.billing_web_checkout_ui
       .optional()
       .catch(undefined),
+  billing_web_topup_hosted_methods:
+    zBillingCapabilitiesResponse.shape.billing_web_topup_hosted_methods
+      .optional()
+      .catch(undefined),
   cancel_takes_effect_immediately:
     zBillingCapabilitiesResponse.shape.cancel_takes_effect_immediately,
   capabilities: zBillingCapabilities,
@@ -115,6 +119,7 @@ export interface CapabilitiesSnapshot {
   readonly billingNoticeAudience?: CapabilitiesBody['billing_notice_audience']
   /** As received. Absent when the server omits it or sends an unknown variant. */
   readonly billingWebCheckoutUi?: CapabilitiesBody['billing_web_checkout_ui']
+  readonly billingWebTopupHostedMethods?: boolean
   /** As received. Absent when the server omits it: unknown, never false. */
   readonly cancelTakesEffectImmediately?: boolean
   readonly endingNoticeStartsAt?: string
@@ -230,6 +235,7 @@ export function createCapabilitiesReader(
         autoTopUpSetup: data.auto_top_up_setup,
         billingNoticeAudience: data.billing_notice_audience,
         billingWebCheckoutUi: data.billing_web_checkout_ui,
+        billingWebTopupHostedMethods: data.billing_web_topup_hosted_methods,
         cancelTakesEffectImmediately: data.cancel_takes_effect_immediately,
         capabilities: data.capabilities,
         denials,

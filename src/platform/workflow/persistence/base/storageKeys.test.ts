@@ -10,6 +10,55 @@ describe('storageKeys', () => {
     vi.resetModules()
   })
 
+  describe('getAccountStorageScope', () => {
+    it('keeps two Cloud accounts on the personal workspace apart', async () => {
+      const { getAccountStorageScope, setStorageAccountSubject } =
+        await import('./storageKeys')
+
+      setStorageAccountSubject('account-a')
+      const first = getAccountStorageScope()
+      setStorageAccountSubject('account-b')
+
+      expect(first).toBe('account-a:personal')
+      expect(getAccountStorageScope()).toBe('account-b:personal')
+    })
+
+    it('scopes a signed-out Cloud page apart from every account', async () => {
+      const { getAccountStorageScope, setStorageAccountSubject } =
+        await import('./storageKeys')
+
+      setStorageAccountSubject(null)
+
+      expect(getAccountStorageScope()).toBe('unauthenticated:personal')
+    })
+
+    it('scopes API-key sessions by the validated key account', async () => {
+      const {
+        getAccountStorageScope,
+        setStorageAccountSubject,
+        setStorageApiKeySubject
+      } = await import('./storageKeys')
+
+      setStorageAccountSubject(null)
+      setStorageApiKeySubject('key-account-a')
+      const first = getAccountStorageScope()
+      setStorageApiKeySubject('key-account-b')
+
+      expect(first).toBe('key-account-a:personal')
+      expect(getAccountStorageScope()).toBe('key-account-b:personal')
+    })
+
+    it('stays workspace-only off Cloud', async () => {
+      mockDistributionTypes.isCloud = false
+      const { getAccountStorageScope, setStorageAccountSubject } =
+        await import('./storageKeys')
+
+      setStorageAccountSubject('account-a')
+
+      expect(getAccountStorageScope()).toBe('personal')
+    })
+  })
+
   describe('getWorkspaceId', () => {
     it('returns personal when no workspace is set', async () => {
       const { getWorkspaceId } = await import('./storageKeys')
@@ -85,6 +134,27 @@ describe('storageKeys', () => {
     })
   })
 
+  describe('getWorkflowPersistenceScope', () => {
+    it.for([
+      { projectId: undefined, scope: 'ws-abc-123' },
+      { projectId: 'proj-studio', scope: 'ws-abc-123~proj-studio' }
+    ])(
+      'scopes drafts and tabs to project $projectId',
+      async ({ projectId, scope }) => {
+        sessionStorage.setItem(
+          'Comfy.Workspace.Current',
+          JSON.stringify({ type: 'team', id: 'ws-abc-123' })
+        )
+        const { setSelectedProjectId } =
+          await import('@/platform/remote/ingest/selectedProject')
+        setSelectedProjectId(projectId)
+        const { getWorkflowPersistenceScope } = await import('./storageKeys')
+
+        expect(getWorkflowPersistenceScope()).toBe(scope)
+      }
+    )
+  })
+
   describe('StorageKeys', () => {
     it('generates draftIndex key with workspace scope', async () => {
       const { StorageKeys } = await import('./storageKeys')
@@ -138,6 +208,9 @@ describe('storageKeys', () => {
       )
       expect(StorageKeys.agentDeletedThreads('ws-123')).toBe(
         'Comfy.Agent.DeletedThreads:ws-123'
+      )
+      expect(StorageKeys.agentPendingSendDraft('ws-123')).toBe(
+        'Comfy.Agent.PendingSendDraft:ws-123'
       )
     })
 

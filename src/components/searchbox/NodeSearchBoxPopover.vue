@@ -31,6 +31,7 @@
               @remove-filter="removeFilter"
               @add-node="addNode"
               @hover-node="hoveredNodeDef = $event"
+              @ask-agent="askAgentAboutSearch"
             />
             <NodePreviewCard
               v-if="hoveredNodeDef && enableNodePreview"
@@ -75,6 +76,11 @@ import type { LiteGraphCanvasEvent } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import {
+  nodeSearchAgentContext,
+  useCanInstallNodePacks
+} from './nodeSearchAgentContext'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -84,7 +90,7 @@ import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { LinkReleaseTriggerAction } from '@comfyorg/settings-core/searchBoxTypes'
-import type { FuseFilterWithValue } from '@/utils/fuseUtil'
+import type { OptionFilterWithValue } from '@/utils/rankedSearch'
 
 import NodePreviewCard from '@/components/node/NodePreviewCard.vue'
 
@@ -120,14 +126,14 @@ function getNewNodeLocation(): Point {
     ? [triggerEvent.canvasX, triggerEvent.canvasY]
     : litegraphService.getCanvasCenter()
 }
-const nodeFilters = ref<FuseFilterWithValue<ComfyNodeDefImpl, string>[]>([])
-function addFilter(filter: FuseFilterWithValue<ComfyNodeDefImpl, string>) {
+const nodeFilters = ref<OptionFilterWithValue<ComfyNodeDefImpl, string>[]>([])
+function addFilter(filter: OptionFilterWithValue<ComfyNodeDefImpl, string>) {
   const isDuplicate = nodeFilters.value.some(
     (f) => f.filterDef.id === filter.filterDef.id && f.value === filter.value
   )
   if (!isDuplicate) nodeFilters.value.push(filter)
 }
-function removeFilter(filter: FuseFilterWithValue<ComfyNodeDefImpl, string>) {
+function removeFilter(filter: OptionFilterWithValue<ComfyNodeDefImpl, string>) {
   nodeFilters.value = nodeFilters.value.filter(
     (f) => toRaw(f) !== toRaw(filter)
   )
@@ -140,6 +146,17 @@ function clearFilters() {
 
 function closeDialog() {
   visible.value = false
+}
+
+const askAgentPort = useAskAgentPort()
+const canInstallPacks = useCanInstallNodePacks()
+function askAgentAboutSearch(query: string) {
+  closeDialog()
+  void askAgentPort.askAgentAboutIssues(
+    nodeSearchAgentContext(query, 'node search', {
+      canInstallPacks: canInstallPacks.value
+    })
+  )
 }
 const canvasStore = useCanvasStore()
 

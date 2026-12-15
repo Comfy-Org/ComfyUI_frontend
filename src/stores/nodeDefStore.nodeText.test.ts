@@ -111,7 +111,7 @@ describe('ComfyNodeDefImpl node text', () => {
     expect(build().search_aliases).toEqual(['alias'])
   })
 
-  // `nodeBookmarkStore.buildBookmarkTree` re-categorises defs via es-toolkit's
+  // `nodeBookmarkStore.buildBookmarkTree` re-categorizes defs via es-toolkit's
   // `clone`. That keeps the prototype, so the accessors survive; a copy that
   // drops it (spread, structuredClone) would blank every bookmark label.
   it('still resolves text after a prototype-preserving clone', () => {

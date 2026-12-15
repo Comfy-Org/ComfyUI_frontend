@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   ComfyModelDef,
   ModelFolder,
@@ -144,5 +145,24 @@ describe('useTemplateModelAvailability', () => {
     await expect(
       useTemplateModelAvailability().resolveAvailability([unresolved])
     ).resolves.toEqual([{ model: unresolved, status: 'unknown' }])
+  })
+
+  it('names the replacement with the separators the load will write', async () => {
+    const portrait = model('portrait.safetensors')
+    modelStore.modelFolders = [folder('checkpoints', ResourceState.Loaded)]
+    modelStore.models = [
+      new ComfyModelDef('studio\\portrait.safetensors', 'checkpoints', 0)
+    ]
+    vi.mocked(useSettingStore().get).mockReturnValue('Exact name')
+
+    await expect(
+      useTemplateModelAvailability().resolveAvailability([portrait])
+    ).resolves.toEqual([
+      {
+        model: portrait,
+        status: 'replaced',
+        replacement: 'studio\\portrait.safetensors'
+      }
+    ])
   })
 })

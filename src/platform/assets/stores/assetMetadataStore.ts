@@ -2,12 +2,10 @@ import { useDebounceFn } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { onScopeDispose, ref, shallowReactive, watch } from 'vue'
 
-import type {
-  AssetItem,
-  AssetUserMetadata
-} from '@/platform/assets/schemas/assetSchema'
+import type { AssetItem, AssetUserMetadata } from '@comfyorg/assets-core/schema'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useAssetsStore } from '@/stores/assetsStore'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 
 function unconfirmedUpdates(
   pending: AssetUserMetadata,
@@ -24,6 +22,7 @@ function unconfirmedUpdates(
 export const useAssetMetadataStore = defineStore('assetMetadata', () => {
   const assetsStore = useAssetsStore()
   const workspaceStore = useTeamWorkspaceStore()
+  const { canEditAssetMetadata } = useProjectPermissions()
   const drafts = shallowReactive(
     new Map<string, ReturnType<typeof createDraft>>()
   )
@@ -40,13 +39,13 @@ export const useAssetMetadataStore = defineStore('assetMetadata', () => {
     let targetAsset = initialAsset
     let targetCacheKey = initialCacheKey
     let saving = false
-    const draft = { updates, queue }
+    const draft = { updates, queue, sync }
 
     const flush = useDebounceFn(async () => {
       if (
         drafts.get(initialAsset.id) !== draft ||
         saving ||
-        targetAsset.is_immutable !== false
+        !canEditAssetMetadata(targetAsset)
       )
         return
       const submitted = updates.value
@@ -89,7 +88,19 @@ export const useAssetMetadataStore = defineStore('assetMetadata', () => {
       void flush()
     }
 
+    function sync(currentAsset: AssetItem) {
+      targetAsset = currentAsset
+      if (!canEditAssetMetadata(currentAsset)) {
+        updates.value = {}
+        if (!saving) drafts.delete(initialAsset.id)
+      }
+    }
+
     return draft
+  }
+
+  function syncAsset(asset: AssetItem) {
+    drafts.get(asset.id)?.sync(asset)
   }
 
   function queueUpdate(
@@ -97,7 +108,7 @@ export const useAssetMetadataStore = defineStore('assetMetadata', () => {
     updates: AssetUserMetadata,
     cacheKey?: string
   ) {
-    if (asset.is_immutable !== false) return
+    if (!canEditAssetMetadata(asset)) return
     let draft = drafts.get(asset.id)
     if (!draft) {
       draft = createDraft(asset, cacheKey)
@@ -110,5 +121,5 @@ export const useAssetMetadataStore = defineStore('assetMetadata', () => {
     return drafts.get(assetId)?.updates.value ?? {}
   }
 
-  return { queueUpdate, getPendingUpdates }
+  return { queueUpdate, getPendingUpdates, syncAsset }
 })

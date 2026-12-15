@@ -12,10 +12,16 @@ import type {
   LoadedComfyWorkflow
 } from './comfyWorkflow'
 
+export type WorkflowRenameResult = boolean | 'bookmarks-not-updated'
+
 export interface WorkflowStore {
   provideChangeTracker: (tracker: ChangeTrackerConstructor) => void
   activeWorkflow: LoadedComfyWorkflow | null
   attachWorkflow: (workflow: ComfyWorkflow, openIndex?: number) => void
+  forkProjectWorkflow: (
+    workflow: ComfyWorkflow,
+    name: string
+  ) => Promise<ComfyWorkflow | null>
   isActive: (workflow: ComfyWorkflow) => boolean
   openWorkflows: ComfyWorkflow[]
   openedWorkflowIndexShift: (shift: number) => ComfyWorkflow | null
@@ -36,10 +42,17 @@ export interface WorkflowStore {
     path?: string,
     workflowData?: ComfyWorkflowJSON
   ) => ComfyWorkflow
-  renameWorkflow: (workflow: ComfyWorkflow, newPath: string) => Promise<boolean>
-  deleteWorkflow: (workflow: ComfyWorkflow) => Promise<void>
+  isPathClaimable: (workflow: ComfyWorkflow, path: string) => boolean
+  renameWorkflow: (
+    workflow: ComfyWorkflow,
+    newPath: string
+  ) => Promise<WorkflowRenameResult>
+  deleteWorkflow: (workflow: ComfyWorkflow) => Promise<boolean>
   saveAs: (existingWorkflow: ComfyWorkflow, path: string) => ComfyWorkflow
-  saveWorkflow: (workflow: ComfyWorkflow) => Promise<void>
+  saveWorkflow: (
+    workflow: ComfyWorkflow,
+    options?: { overwrite?: boolean }
+  ) => Promise<void>
 
   workflows: ComfyWorkflow[]
   bookmarkedWorkflows: ComfyWorkflow[]
@@ -74,3 +87,10 @@ export interface WorkflowStore {
     targetSubgraph?: Subgraph
   ) => NodeExecutionId | null
 }
+
+/** `reported`: the store already told the user, or the session ended. */
+export type SyncWorkflowsOutcome =
+  | 'synced'
+  | 'superseded'
+  | 'failed'
+  | 'reported'

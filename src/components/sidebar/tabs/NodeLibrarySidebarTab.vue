@@ -262,7 +262,6 @@
 </template>
 
 <script setup lang="ts">
-import { useLocalStorage } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import { PopoverRoot, PopoverTrigger } from 'reka-ui'
@@ -291,6 +290,7 @@ import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
 import { useTreeExpansion } from '@/composables/useTreeExpansion'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
 import { useLitegraphService } from '@/services/litegraphService'
@@ -310,7 +310,7 @@ import type {
   SortingStrategyId
 } from '@/types/nodeOrganizationTypes'
 import type { TreeExplorerNode, TreeNode } from '@/types/treeExplorerTypes'
-import type { FuseFilterWithValue } from '@/utils/fuseUtil'
+import type { OptionFilterWithValue } from '@/utils/rankedSearch'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import NodeBookmarkTreeExplorer from './nodeLibrary/NodeBookmarkTreeExplorer.vue'
@@ -334,11 +334,11 @@ onMounted(() => {
   searchBoxRef.value?.focus()
 })
 
-const selectedGroupingId = useLocalStorage<GroupingStrategyId>(
+const selectedGroupingId = useSafeLocalStorage<GroupingStrategyId>(
   'Comfy.NodeLibrary.GroupBy',
   DEFAULT_GROUPING_ID
 )
-const selectedSortingId = useLocalStorage<SortingStrategyId>(
+const selectedSortingId = useSafeLocalStorage<SortingStrategyId>(
   'Comfy.NodeLibrary.SortBy',
   DEFAULT_SORTING_ID
 )
@@ -455,7 +455,7 @@ const renderedRoot = computed<TreeExplorerNode<ComfyNodeDefImpl>>(() => {
 const filteredNodeDefs = ref<ComfyNodeDefImpl[]>([])
 useSearchQueryTracking('node_sidebar', searchQuery, filteredNodeDefs)
 const filters: Ref<
-  (SearchFilter & { filter: FuseFilterWithValue<ComfyNodeDefImpl, string> })[]
+  (SearchFilter & { filter: OptionFilterWithValue<ComfyNodeDefImpl, string> })[]
 > = ref([])
 const handleSearch = async (query: string) => {
   // Don't apply a min length filter because it does not make sense in
@@ -486,7 +486,7 @@ const handleSearch = async (query: string) => {
 }
 
 const onAddFilter = async (
-  filterAndValue: FuseFilterWithValue<ComfyNodeDefImpl, string>
+  filterAndValue: OptionFilterWithValue<ComfyNodeDefImpl, string>
 ) => {
   filters.value.push({
     filter: filterAndValue,
@@ -501,7 +501,7 @@ const onAddFilter = async (
 
 const onRemoveFilter = async (
   filterAndValue: SearchFilter & {
-    filter: FuseFilterWithValue<ComfyNodeDefImpl, string>
+    filter: OptionFilterWithValue<ComfyNodeDefImpl, string>
   }
 ) => {
   const index = filters.value.findIndex((f) => f === filterAndValue)

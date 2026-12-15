@@ -7,7 +7,16 @@ import type { useAgentConsent } from '@/workbench/extensions/agent/composables/a
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 
+import { fromPartial } from '@total-typescript/shoehorn'
+
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
+
 import { useAskAgentAboutIssues } from './useAskAgentAboutIssues'
+
+vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const consent = vi.hoisted(() => ({
   withConsent: vi.fn<ReturnType<typeof useAgentConsent>['withConsent']>()
@@ -50,6 +59,56 @@ describe('useAskAgentAboutIssues', () => {
     expect(panel.isOpen).toBe(true)
     expect(panel.view).toEqual({ screen: 'chat' })
     expect(panel.pendingErrorContext).toMatchObject(CONTEXT)
+  })
+
+  it('routes an issues ask through the workflow issues entry point so it pre-fills', async () => {
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    const { askAgentAboutIssues } = useAskAgentAboutIssues()
+
+    await askAgentAboutIssues(CONTEXT)
+
+    expect(panel.pendingErrorContext).toMatchObject({
+      ...CONTEXT,
+      entryPoint: 'workflow_issues'
+    })
+  })
+
+  it('leaves the skills screen so the attached context is visible', async () => {
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    panel.open('topbar_button')
+    panel.view = { screen: 'skills' }
+    const { askAgentAboutIssues } = useAskAgentAboutIssues()
+
+    await askAgentAboutIssues(CONTEXT)
+
+    expect(panel.view).toEqual({ screen: 'chat' })
+    expect(panel.pendingErrorContext).toMatchObject(CONTEXT)
+  })
+
+  it.for([
+    { name: 'an issues ask', context: CONTEXT, source: 'error_context' },
+    {
+      name: 'an entry point ask',
+      context: buildEntryPointContext('job_failure', {
+        label: 'Failed job',
+        problems: [{ message: 'boom' }]
+      }),
+      source: 'job_failure'
+    }
+  ])('logs $name as opened from its source', async ({ context, source }) => {
+    const trackAgentPanelOpened = vi.fn()
+    vi.mocked(useTelemetry).mockReturnValue(
+      fromPartial({ trackAgentPanelOpened })
+    )
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    const { askAgentAboutIssues } = useAskAgentAboutIssues()
+
+    await askAgentAboutIssues(context)
+
+    expect(trackAgentPanelOpened).toHaveBeenCalledWith({ source })
   })
 
   it('does nothing when the agent is unavailable', async () => {
@@ -152,6 +211,94 @@ describe('useAskAgentAboutIssues', () => {
     expect(panel.pendingErrorContext).toMatchObject({
       workflowPath: 'workflows/broken.json'
     })
+  })
+
+  it("runs the caller's preparation only after consent, then attaches in the tab it moved to", async () => {
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    const workflowStore = useWorkflowStore()
+    Object.defineProperty(workflowStore, 'activeWorkflow', {
+      configurable: true,
+      value: createMockLoadedWorkflow({ path: 'workflows/current.json' })
+    })
+    let accept = () => {}
+    consent.withConsent.mockImplementation(async (_trigger, onAccept) => {
+      accept = onAccept
+    })
+    const beforeAttach = vi.fn(async () => {
+      Object.defineProperty(workflowStore, 'activeWorkflow', {
+        configurable: true,
+        value: createMockLoadedWorkflow({ path: 'workflows/job.json' })
+      })
+      return true
+    })
+    const { askAgentAboutIssues } = useAskAgentAboutIssues()
+
+    await askAgentAboutIssues(CONTEXT, { beforeAttach })
+    expect(beforeAttach).not.toHaveBeenCalled()
+
+    accept()
+    await vi.waitFor(() =>
+      expect(panel.pendingErrorContext?.workflowPath).toBe('workflows/job.json')
+    )
+    expect(beforeAttach).toHaveBeenCalledOnce()
+  })
+
+  it("never runs the caller's preparation when consent is declined", async () => {
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    consent.withConsent.mockImplementation(async () => {})
+    const beforeAttach = vi.fn(async () => true)
+    const { askAgentAboutIssues } = useAskAgentAboutIssues()
+
+    await askAgentAboutIssues(CONTEXT, { beforeAttach })
+
+    expect(beforeAttach).not.toHaveBeenCalled()
+    expect(panel.pendingErrorContext).toBeNull()
+  })
+
+  it("keeps a request that must move tabs first out of the sign-in reload, which can't move tabs", async () => {
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    consent.withConsent.mockImplementation(async () => {})
+    const { askAgentAboutIssues } = useAskAgentAboutIssues()
+
+    await askAgentAboutIssues(CONTEXT, { beforeAttach: async () => true })
+
+    expect(consent.withConsent).toHaveBeenCalledWith(
+      'button_click',
+      expect.any(Function),
+      { errorContext: undefined }
+    )
+  })
+
+  it('reports a failure to attach after consent instead of dropping it', async () => {
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    const failure = new Error('panel failed to open')
+    vi.spyOn(panel, 'open').mockImplementation(() => {
+      throw failure
+    })
+    const { askAgentAboutIssues } = useAskAgentAboutIssues()
+
+    await askAgentAboutIssues(CONTEXT, { beforeAttach: async () => true })
+
+    await vi.waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(failure, {
+        surface: 'agent',
+        errorType: 'agent_ask_attach_failure'
+      })
+    )
+  })
+
+  it("attaches nothing when the caller's preparation fails", async () => {
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    const { askAgentAboutIssues } = useAskAgentAboutIssues()
+
+    await askAgentAboutIssues(CONTEXT, { beforeAttach: async () => false })
+
+    expect(panel.pendingErrorContext).toBeNull()
   })
 
   it('carries the clicked workflow path with the request', async () => {

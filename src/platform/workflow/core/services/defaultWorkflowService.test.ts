@@ -2,8 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
-import { blankGraph, defaultGraph } from '@/scripts/defaultGraph'
+import {
+  blankGraph,
+  defaultGraph,
+  stableDiffusion15Graph,
+  zImageTurboGraph
+} from '@/scripts/defaultGraph'
 
 import {
   getDefaultWorkflow,
@@ -245,6 +251,24 @@ describe('defaultWorkflowService', () => {
 
   it('never exposes a document id, so each caller mints its own', () => {
     expect(getDefaultWorkflow()).not.toHaveProperty('id')
+  })
+})
+
+describe('defaultWorkflowService with a named graph selected', () => {
+  beforeEach(() => {
+    resetDefaultWorkflowForTesting()
+    fetchApi.mockResolvedValue(jsonResponse(servedWorkflow))
+  })
+
+  it.for([
+    ['Stable Diffusion 1.5', stableDiffusion15Graph],
+    ['Z-Image Turbo', zImageTurboGraph]
+  ] as const)('uses %s over the served workflow', async ([option, graph]) => {
+    vi.spyOn(useSettingStore(), 'get').mockReturnValue(option)
+
+    await initDefaultWorkflow()
+
+    expect(getDefaultWorkflow()).toEqual(graph)
   })
 })
 

@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 import {
   DEFAULT_DARK_THEME_PRESET,
   DEFAULT_LIGHT_THEME_PRESET
@@ -50,7 +52,24 @@ const DERIVED_THEME_DEFAULTS: ThemeTokens = {
   node: 'var(--card)',
   'node-foreground': 'var(--muted-foreground)',
   'node-header': 'var(--secondary)',
-  'node-border': 'var(--border)'
+  'node-border': 'var(--border)',
+  'node-header-height': '28px',
+  'node-slot-inset': '0px',
+  'node-slot-block-margin-bottom': '0px',
+  'node-socket-row-overlap': '2px'
+}
+
+const legacyTriangleIconsSchema = z.object({
+  colors: z.object({
+    theme: z.object({ 'node-icon-style': z.literal('triangle') })
+  })
+})
+
+function resolveStylesheet(preset: ThemePreset) {
+  if (preset.stylesheet) return preset.stylesheet
+  return legacyTriangleIconsSchema.safeParse(preset).success
+    ? 'classic'
+    : undefined
 }
 
 export function resolveTheme(preset: ThemePreset) {
@@ -83,17 +102,19 @@ export function resolveTheme(preset: ThemePreset) {
     ? {}
     : deriveLegacyTheme(completedPreset.colors)
   const canvas = completedPreset.colors.litegraph_base
+  const cssTokens = {
+    ...DERIVED_THEME_DEFAULTS,
+    ...defaults.colors.theme,
+    ...legacy,
+    ...preset.colors.theme
+  }
   return {
     id: preset.id,
     name: preset.name,
     colorScheme: preset.light_theme ? ('light' as const) : ('dark' as const),
+    stylesheet: resolveStylesheet(preset),
     preset: completedPreset,
-    cssTokens: {
-      ...DERIVED_THEME_DEFAULTS,
-      ...defaults.colors.theme,
-      ...legacy,
-      ...preset.colors.theme
-    },
+    cssTokens,
     legacyCss: completedPreset.colors.comfy_base,
     controls: {
       inputTextColor: completedPreset.colors.comfy_base['input-text']
@@ -101,11 +122,13 @@ export function resolveTheme(preset: ThemePreset) {
     dataTypeColors: completedPreset.colors.node_slot,
     canvas: {
       backgroundImage: canvas.BACKGROUND_IMAGE,
+      backgroundMode: preset.canvas_background_mode ?? 'tile',
       clearBackgroundColor: canvas.CLEAR_BACKGROUND_COLOR,
       nodeTitleColor: canvas.NODE_TITLE_COLOR,
       nodeSelectedTitleColor: canvas.NODE_SELECTED_TITLE_COLOR,
       nodeTextColor: canvas.NODE_TEXT_COLOR,
       nodeDefaultColor: canvas.NODE_DEFAULT_COLOR,
+      nodeLightness: canvas.NODE_LIGHTNESS,
       widgetBackgroundColor: canvas.WIDGET_BGCOLOR,
       widgetTextColor: canvas.WIDGET_TEXT_COLOR,
       widgetSecondaryTextColor: canvas.WIDGET_SECONDARY_TEXT_COLOR,

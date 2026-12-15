@@ -77,6 +77,7 @@ export const TestIds = {
     missingModelImport: 'missing-model-import',
     missingModelImportableRows: 'missing-model-importable-rows',
     missingModelLocate: 'missing-model-locate',
+    missingModelUseReplacement: 'missing-model-use-replacement',
     missingModelReferenceCount: 'missing-model-reference-count',
     missingModelUnsupportedSection:
       'missing-model-import-not-supported-section',
@@ -98,6 +99,7 @@ export const TestIds = {
     cloudNotification: 'cloud-notification-dialog',
     openSharedWorkflow: 'open-shared-workflow-dialog',
     openSharedWorkflowTitle: 'open-shared-workflow-title',
+    openSharedWorkflowAssets: 'open-shared-workflow-assets',
     openSharedWorkflowErrorClose: 'open-shared-workflow-error-close',
     openSharedWorkflowCancel: 'open-shared-workflow-cancel',
     openSharedWorkflowOpenWithoutImporting:
@@ -123,6 +125,7 @@ export const TestIds = {
     workflowTabs: 'topbar-workflow-tabs',
     workflowTabStrip: 'workflow-tab-strip',
     workflowTab: 'workflow-tab',
+    workflowTabStatus: 'workflow-tab-status',
     closeWorkflowButton: 'close-workflow-button',
     workflowDirtyIndicator: 'workflow-dirty-indicator',
     integratedTabBarActions: 'integrated-tab-bar-actions',
@@ -131,6 +134,7 @@ export const TestIds = {
     topMenuActions: 'top-menu-actionbars',
     cloudButton: 'cloud-button',
     freeTierQuota: 'free-tier-quota',
+    freeTierMaxDuration: 'free-tier-max-duration',
     queueInlineProgress: 'queue-inline-progress',
     queueInlineProgressNodeFill: 'queue-inline-progress-node-fill'
   },
@@ -186,7 +190,12 @@ export const TestIds = {
     innerWrapper: 'node-inner-wrapper',
     mainImage: 'main-image',
     slotConnectionDot: 'slot-connection-dot',
-    imageGrid: 'image-grid'
+    imageGrid: 'image-grid',
+    progressFill: 'node-progress-fill'
+  },
+  selectionResize: {
+    handle: 'selection-resize-handle',
+    mark: 'selection-resize-handle-mark'
   },
   selectionToolbox: {
     root: 'selection-toolbox',
@@ -207,6 +216,8 @@ export const TestIds = {
     legacyCanvas: 'legacy-widget-canvas',
     numberRow: 'widget-number-row',
     layoutFieldLabel: 'widget-layout-field-label',
+    rowHitArea: 'widget-row-hit-area',
+    switchTrack: 'switch-track',
     formDropdownMenu: 'form-dropdown-menu',
     decrement: 'decrement',
     increment: 'increment',
@@ -290,6 +301,14 @@ export const TestIds = {
   },
   workflowActions: {
     viewModeToggle: 'view-mode-toggle'
+  },
+  newTabStart: {
+    root: 'new-tab-start',
+    chips: 'new-tab-start-chips',
+    search: 'new-tab-start-search',
+    results: 'new-tab-start-results',
+    emptyWorkflow: 'new-tab-start-empty-workflow',
+    recentList: 'new-tab-start-recent-list'
   },
   templates: {
     content: 'template-workflows-content',

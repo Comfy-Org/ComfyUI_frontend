@@ -106,24 +106,24 @@ export enum Alignment {
   Left = 1 << 3,
   /** Right */
   Right = 1 << 4,
-  /** Horizontal centre */
-  Centre = 1 << 5,
+  /** Horizontal center */
+  Center = 1 << 5,
   /** Top left */
   TopLeft = Top | Left,
-  /** Top side, horizontally centred */
-  TopCentre = Top | Centre,
+  /** Top side, horizontally centered */
+  TopCenter = Top | Center,
   /** Top right */
   TopRight = Top | Right,
-  /** Left side, vertically centred */
+  /** Left side, vertically centered */
   MidLeft = Left | Middle,
-  /** Middle centre */
-  MidCentre = Middle | Centre,
-  /** Right side, vertically centred */
+  /** Middle center */
+  MidCenter = Middle | Center,
+  /** Right side, vertically centered */
   MidRight = Right | Middle,
   /** Bottom left */
   BottomLeft = Bottom | Left,
-  /** Bottom side, horizontally centred */
-  BottomCentre = Bottom | Centre,
+  /** Bottom side, horizontally centered */
+  BottomCenter = Bottom | Center,
   /** Bottom right */
   BottomRight = Bottom | Right
 }

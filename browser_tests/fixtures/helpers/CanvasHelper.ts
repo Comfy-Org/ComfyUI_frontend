@@ -3,7 +3,8 @@ import type { Locator, Page } from '@playwright/test'
 
 import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
 import { TestIds } from '@e2e/fixtures/selectors'
-import type { Position } from '@e2e/fixtures/types'
+import type { Position, Size } from '@e2e/fixtures/types'
+import { heightOf } from '@e2e/fixtures/utils/locatorBox'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -205,7 +206,9 @@ export class CanvasHelper {
   }
 
   async moveMouseToEmptyArea(): Promise<void> {
-    await this.page.mouse.move(10, 10)
+    const box = await this.canvas.boundingBox()
+    if (!box) throw new Error('Canvas has no bounding box')
+    await this.page.mouse.move(box.x + box.width - 2, box.y + box.height - 2)
   }
 
   async isReadOnly(): Promise<boolean> {
@@ -218,6 +221,11 @@ export class CanvasHelper {
     return this.page.evaluate(() => {
       return window.app!.canvas.ds.scale
     })
+  }
+
+  /** The locator's rendered height in graph units, or a negative value while it has no box. */
+  async graphHeightOf(locator: Locator): Promise<number> {
+    return (await heightOf(locator)) / (await this.getScale())
   }
 
   async setScale(scale: number): Promise<void> {
@@ -458,12 +466,40 @@ export class CanvasHelper {
     await this.page.keyboard.up('Control')
   }
 
+  /** Hold `Shift` and drag from `from` to `to` using page-absolute coordinates. */
+  async shiftDrag(from: Position, to: Position): Promise<void> {
+    await this.page.keyboard.down('Shift')
+    await this.dragAndDrop(from, to)
+    await this.page.keyboard.up('Shift')
+  }
+
   async convertOffsetToCanvas(
     pos: [number, number]
   ): Promise<[number, number]> {
     return this.page.evaluate((pos) => {
       return window.app!.canvas.ds.convertOffsetToCanvas(pos)
     }, pos)
+  }
+
+  async canvasPosToClientPos(pos: [number, number]): Promise<Position> {
+    const [x, y] = await this.page.evaluate(
+      (pos) => window.app!.canvasPosToClientPos(pos),
+      pos
+    )
+    return { x, y }
+  }
+
+  async getGroupBounds(title: string): Promise<Position & Size> {
+    const bounds = await this.page.evaluate((title) => {
+      const group = window.app!.canvas.graph!.groups.find(
+        (g) => g.title === title
+      )
+      if (!group) return null
+      const [x, y, width, height] = group.boundingRect
+      return { x, y, width, height }
+    }, title)
+    if (!bounds) throw new Error(`Group "${title}" not found`)
+    return bounds
   }
 
   async getNodeCenterByTitle(title: string): Promise<Position | null> {

@@ -18,18 +18,17 @@ test.describe(
       agentBilling,
       agentPanel,
       creditsLifecycle,
-      hostTelemetry
+      hostTelemetryWithoutBuildStamp
     }) => {
       const paywall = agentPanel.creditsExhaustedPaywall
       const sendButton = agentPanel.sendButton
       const notice = agentPanel.creditTransitionNotice
       const noticeEvents = () =>
-        hostTelemetry.filter(
+        hostTelemetryWithoutBuildStamp.filter(
           ({ event }) => event === 'app:agent_credit_transition_notice'
         )
 
       await agentPanel.open()
-      await agentPanel.selectWorkflow()
 
       await test.step('show exhaustion after a successful turn', async () => {
         await creditsLifecycle.completeTurn('Build a red fox workflow', {

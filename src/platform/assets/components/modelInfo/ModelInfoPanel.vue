@@ -13,17 +13,17 @@
             :model-value="displayName"
             :is-editing="isEditingDisplayName"
             :class="cn('flex-auto break-all text-muted-foreground')"
-            @dblclick="isEditingDisplayName = !isImmutable"
+            @dblclick="isEditingDisplayName = isEditable"
             @edit="handleDisplayNameEdit"
             @cancel="isEditingDisplayName = false"
           />
           <Button
-            v-if="!isImmutable && !isEditingDisplayName"
+            v-if="isEditable && !isEditingDisplayName"
             size="icon-sm"
             variant="muted-textonly"
             class="opacity-0 transition-opacity group-hover:opacity-100"
             :aria-label="t('assetBrowser.modelInfo.editDisplayName')"
-            @click="isEditingDisplayName = !isImmutable"
+            @click="isEditingDisplayName = isEditable"
           >
             <i class="icon-[lucide--square-pen] self-center" />
           </Button>
@@ -102,9 +102,9 @@
       <ModelInfoField :label="t('assetBrowser.modelInfo.compatibleBaseModels')">
         <TagEditor
           v-model="baseModels"
-          :disabled="isImmutable"
+          :disabled="!isEditable"
           :placeholder="
-            isImmutable
+            !isEditable
               ? t('assetBrowser.modelInfo.baseModelUnknown')
               : t('assetBrowser.modelInfo.addBaseModel')
           "
@@ -113,9 +113,9 @@
       <ModelInfoField :label="t('assetBrowser.modelInfo.additionalTags')">
         <TagEditor
           v-model="additionalTags"
-          :disabled="isImmutable"
+          :disabled="!isEditable"
           :placeholder="
-            isImmutable
+            !isEditable
               ? t('assetBrowser.modelInfo.noAdditionalTags')
               : t('assetBrowser.modelInfo.addTag')
           "
@@ -167,9 +167,9 @@
         <textarea
           ref="descriptionTextarea"
           v-model="userDescription"
-          :disabled="isImmutable"
+          :disabled="!isEditable"
           :placeholder="
-            isImmutable
+            !isEditable
               ? t('assetBrowser.modelInfo.descriptionNotSet')
               : t('assetBrowser.modelInfo.descriptionPlaceholder')
           "
@@ -177,7 +177,7 @@
           :class="
             cn(
               'w-full resize-y scrollbar-gutter-stable rounded-lg border border-transparent bg-transparent px-3 py-2 transition-colors outline-none focus:bg-input',
-              isImmutable && 'cursor-not-allowed'
+              !isEditable && 'cursor-not-allowed'
             )
           "
           @keydown.escape.stop="descriptionTextarea?.blur()"
@@ -219,8 +219,9 @@ import {
   getEditableModelType,
   getSourceName,
   resolveModelTypeTagUpdate
-} from '@/platform/assets/utils/assetMetadataUtils'
-import { useAssetsStore } from '@/stores/assetsStore'
+} from '@comfyorg/assets-core/metadata'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import ModelInfoField from '@comfyorg/design-system/field/ModelInfoField'
@@ -246,15 +247,14 @@ const pendingUpdates = computed(() => metadataStore.getPendingUpdates(asset.id))
 const pendingModelType = ref<string | undefined>(undefined)
 const isEditingDisplayName = ref(false)
 
-const isImmutable = computed(() => asset.is_immutable ?? true)
-// Retagging a model rewrites its asset tags; core is filesystem-backed and does
-// not yet move the file to match, so the model type is read-only off-cloud.
-const isModelTypeEditable = computed(() => !isImmutable.value && isCloud)
-// The read-only field is reached for an immutable asset (even on cloud) or on
-// core. Immutability is the more specific, actionable reason, so it wins when
-// both hold rather than blaming "core" on a cloud deployment.
+const { canEditAssetMetadata } = useProjectPermissions()
+const isEditable = computed(() => canEditAssetMetadata(asset))
+const isModelTypeEditable = computed(() => {
+  if (!isCloud) return false
+  return isEditable.value
+})
 const modelTypeReadonlyReason = computed(() =>
-  isImmutable.value
+  !isEditable.value
     ? t('assetBrowser.modelInfo.modelTypeImmutableReadonly')
     : t('assetBrowser.modelInfo.modelTypeCoreReadonly')
 )
@@ -276,8 +276,24 @@ watch(
   }
 )
 
+watch(
+  () => asset,
+  (currentAsset) => {
+    metadataStore.syncAsset(currentAsset)
+  },
+  { flush: 'sync', immediate: true }
+)
+
+watch(isEditable, (editable) => {
+  if (!editable) {
+    isEditingDisplayName.value = false
+    metadataStore.syncAsset(asset)
+  }
+})
+
 function handleDisplayNameEdit(newName: string) {
   isEditingDisplayName.value = false
+  if (!isEditable.value) return
   if (newName && newName !== displayName.value) {
     metadataStore.queueUpdate(asset, { name: newName }, cacheKey)
   }

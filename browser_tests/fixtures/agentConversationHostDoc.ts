@@ -24,7 +24,8 @@ import type { ServerDocFrame } from '@/workbench/extensions/agent/crdt/docFrameC
 import { DOC_PROTOCOL_VERSION } from '@/workbench/extensions/agent/crdt/docFrameClient'
 import type { GraphOperation } from '@/workbench/extensions/agent/crdt/graphOperations'
 
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/agentConversation'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
+import type { TupleLinkSubgraph } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
 import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 import { mintWireOps } from '@/workbench/extensions/agent/crdt/opEnvelope'
 
@@ -195,7 +196,7 @@ export class HostDoc {
     )
   }
 
-  seedDefinition(definition: ExportedSubgraph): HostFrame {
+  seedDefinition(definition: ExportedSubgraph | TupleLinkSubgraph): HostFrame {
     const before = Y.encodeStateVector(this.doc)
     const minted = mint(
       { nodes: [], links: [], definitions: { subgraphs: [definition] } },
@@ -289,6 +290,20 @@ export class HostDoc {
       HOST_ACTOR,
       []
     )
+  }
+
+  /** Runs `steps` as one host step: a single `doc_update` at the next seq. */
+  coalesce<T>(steps: () => T): { value: T; update: HostFrame } {
+    const before = Y.encodeStateVector(this.doc)
+    const seq = this.seq
+    const value = steps()
+    this.seq = seq + 1
+    const update = this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      []
+    )
+    return { value, update }
   }
 
   applyWire(ops: WireOpEnvelope[]): WireApplyResult {

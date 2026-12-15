@@ -5,6 +5,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { LiteGraphGlobal } from '@/lib/litegraph/src/LiteGraphGlobal'
 import type { ComfyApp } from '@/scripts/app'
 import type { useWorkspaceStore } from '@/stores/workspaceStore'
+import type { ExtensionManager } from '@/types/extensionTypes'
 import type { App } from 'vue'
 
 /**
@@ -24,6 +25,12 @@ interface AppReadiness {
 export interface TabSwitchLens {
   afterLoad: string[][]
   removed: string[]
+}
+
+export interface HeldGraphLoad {
+  reached: boolean
+  release: () => void
+  abortedLoads: string[]
 }
 
 export interface LegacyGraphInstancePatches {
@@ -129,6 +136,11 @@ declare global {
      */
     __tabSwitchLens?: TabSwitchLens
     /**
+     * Gate installed by `holdNextGraphLoad`.
+     * @see browser_tests/fixtures/agentTabChatTransitionsFixture.ts
+     */
+    __heldGraphLoad?: HeldGraphLoad
+    /**
      * Every `data-node-id` the DOM has mounted since the recorder was
      * installed, so a test can tell "the node was rendered and then removed"
      * apart from "the node was never rendered".
@@ -156,4 +168,5 @@ declare global {
  * })
  * ```
  */
-export type WorkspaceStore = ReturnType<typeof useWorkspaceStore>
+export type WorkspaceStore = ReturnType<typeof useWorkspaceStore> &
+  ExtensionManager

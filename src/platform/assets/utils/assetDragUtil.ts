@@ -2,7 +2,7 @@
  * The drag half of the application-wide asset drag/drop contract.
  *
  * Every surface that lets a user drag an asset out of the assets panel writes
- * the same two flavours, so the drop side stays view-agnostic: the agent
+ * the same two flavors, so the drop side stays view-agnostic: the agent
  * composer accepts a drop by looking for {@link MIME_ASSET_INFO} in
  * `dataTransfer.types` alone, and the canvas loads the file from `text/uri-list`.
  * Keeping this in one place is what stops a view mode from silently shipping a
@@ -14,14 +14,12 @@ import { api } from '@/scripts/api'
 import {
   getAssetType,
   isGeneratedTempOutput
-} from '@/platform/assets/composables/media/assetMappers'
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
-import { MIME_ASSET_INFO } from '@/platform/assets/schemas/mediaAssetSchema'
-import { getStoredOutputIdentity } from '@/platform/assets/utils/outputAssetUtil'
-import {
-  getAssetStoredFilename,
-  getOutputSubfolder
-} from './assetMetadataUtils'
+} from '@/platform/assets/adapters/outputAssetMappers'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
+import { getOutputSubfolder } from '@comfyorg/assets-core/metadata'
+import { getStoredOutputIdentity } from '@/platform/assets/adapters/outputAssetResolver'
+import { getAssetStoredFilename } from './assetStoragePolicy'
 import { resolvePreviewUrl } from './assetPreviewUtil'
 import { getAssetFileUrl } from './assetUrlUtil'
 import { parseUrl } from '@/utils/urlSafety'

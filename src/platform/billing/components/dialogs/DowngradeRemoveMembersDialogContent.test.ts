@@ -20,9 +20,9 @@ const i18n = createI18n({
           title: 'Change to {plan} plan?',
           body: 'All other members of this workspace will be immediately removed.',
           bodyReactivation:
-            "Your subscription is cancelled. Changing your plan will resume it, and you'll be charged {amount} today.",
+            "Your subscription is canceled. Changing your plan will resume it, and you'll be charged {amount} today.",
           bodyRemovalAndReactivation:
-            "All other members of this workspace will be immediately removed. Your subscription is cancelled, so changing your plan will also resume it, and you'll be charged {amount} today.",
+            "All other members of this workspace will be immediately removed. Your subscription is canceled, so changing your plan will also resume it, and you'll be charged {amount} today.",
           confirmationPhrase: 'I understand',
           confirmationPrompt: 'Type "{phrase}" to confirm.',
           confirm: 'Change plan',
@@ -107,7 +107,7 @@ describe('DowngradeRemoveMembersDialogContent', () => {
 
     expect(
       screen.getByText(
-        "Your subscription is cancelled. Changing your plan will resume it, and you'll be charged $15.00 today."
+        "Your subscription is canceled. Changing your plan will resume it, and you'll be charged $15.00 today."
       )
     ).toBeInTheDocument()
 
@@ -126,7 +126,7 @@ describe('DowngradeRemoveMembersDialogContent', () => {
 
     expect(
       screen.getByText(
-        "All other members of this workspace will be immediately removed. Your subscription is cancelled, so changing your plan will also resume it, and you'll be charged $54.54 today."
+        "All other members of this workspace will be immediately removed. Your subscription is canceled, so changing your plan will also resume it, and you'll be charged $54.54 today."
       )
     ).toBeInTheDocument()
   })
@@ -178,5 +178,42 @@ describe('DowngradeRemoveMembersDialogContent', () => {
 
     expect(getPhraseInput()).toHaveValue('')
     expect(getChangePlanButton()).toBeDisabled()
+  })
+
+  it('lists the frozen projects without asking for typed confirmation when no members are removed', async () => {
+    const { user, onConfirm } = mountComponent({
+      projectChange: {
+        freezes_projects: [{ id: 'p1', name: 'Marketing' }],
+        over_project_limit: false
+      }
+    })
+    expect(screen.getByText('Marketing')).toBeTruthy()
+    expect(
+      screen.queryByText(
+        'All other members of this workspace will be immediately removed.'
+      )
+    ).toBeNull()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(getChangePlanButton()).toBeEnabled()
+
+    await user.click(getChangePlanButton())
+    expect(onConfirm).toHaveBeenCalledWith('founder-monthly', false)
+  })
+
+  it('still requires typed confirmation when projects change and members are removed', async () => {
+    const { user, onConfirm } = mountComponent({
+      requiresRemoval: true,
+      projectChange: {
+        freezes_projects: [{ id: 'p1', name: 'Marketing' }],
+        over_project_limit: false
+      }
+    })
+    expect(screen.getByText('Marketing')).toBeTruthy()
+    expect(getPhraseInput()).toBeInTheDocument()
+    expect(getChangePlanButton()).toBeDisabled()
+
+    await user.type(getPhraseInput(), 'I understand')
+    await user.click(getChangePlanButton())
+    expect(onConfirm).toHaveBeenCalledWith('founder-monthly', false)
   })
 })

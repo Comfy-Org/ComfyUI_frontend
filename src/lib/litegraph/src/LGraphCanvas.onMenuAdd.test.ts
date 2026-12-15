@@ -54,15 +54,13 @@ type MenuEntry = IContextMenuValue<string>
 
 describe('LGraphCanvas.onMenuAdd category sorting', () => {
   let graph: LGraph
-  let canvas: LGraphCanvas
   const registeredTypes: string[] = []
   let originalContextMenu: typeof LiteGraph.ContextMenu
   const capturedEntries: MenuEntry[][] = []
 
   beforeEach(() => {
     graph = new LGraph()
-    canvas = createCanvas(graph)
-    LGraphCanvas.active_canvas = canvas
+    createCanvas(graph)
 
     capturedEntries.length = 0
     originalContextMenu = LiteGraph.ContextMenu
@@ -83,28 +81,30 @@ describe('LGraphCanvas.onMenuAdd category sorting', () => {
     registeredTypes.length = 0
   })
 
-  function register(type: string, title: string) {
-    LiteGraph.registerNodeType(type, makeNodeClass(title))
+  function register(type: string, title: string, isCoreNode?: boolean) {
+    const nodeType = makeNodeClass(title)
+    nodeType.nodeData = { isCoreNode }
+    LiteGraph.registerNodeType(type, nodeType)
     registeredTypes.push(type)
   }
 
   function openTopLevelMenu() {
     const event = new MouseEvent('contextmenu', { clientX: 10, clientY: 10 })
     LGraphCanvas.onMenuAdd(undefined, undefined, event)
-    return event
   }
 
-  function drillInto(label: string, sourceEvent: MouseEvent) {
-    const top = capturedEntries[capturedEntries.length - 1]
-    const entry = top.find((e) => e.content === label)
-    expect(entry, `submenu entry "${label}" should exist`).toBeDefined()
-    expect(entry!.callback).toBeDefined()
-    expect(typeof entry!.value).toBe('string')
-    const callback = entry!.callback!
-    const menuThis = document.createElement('div') as ThisParameterType<
-      typeof callback
-    >
-    void callback.call(menuThis, entry, undefined, sourceEvent, undefined)
+  function drillInto(label: string, entries = capturedEntries.at(-1)) {
+    const entry = entries?.find((e) => e.content === label)
+    expect(entry?.has_submenu, `submenu entry "${label}" should exist`).toBe(
+      true
+    )
+    const options = entry?.submenu?.options ?? []
+    capturedEntries.push(
+      options.filter(
+        (option): option is MenuEntry =>
+          typeof option === 'object' && option !== null
+      )
+    )
   }
 
   it('sorts top-level category submenus alphabetically (case-insensitive)', () => {
@@ -144,8 +144,8 @@ describe('LGraphCanvas.onMenuAdd category sorting', () => {
     register('leafsort/Alpha', 'Alpha')
     register('leafsort/Mike', 'Mike')
 
-    const event = openTopLevelMenu()
-    drillInto('leafsort', event)
+    openTopLevelMenu()
+    drillInto('leafsort')
 
     const leafLabels = capturedEntries[1]
       .filter((e) => !e.has_submenu)
@@ -158,8 +158,8 @@ describe('LGraphCanvas.onMenuAdd category sorting', () => {
     register('mixed/leafZ', 'Z Leaf')
     register('mixed/inner/deep', 'Deep')
 
-    const event = openTopLevelMenu()
-    drillInto('mixed', event)
+    openTopLevelMenu()
+    drillInto('mixed')
 
     const inside = capturedEntries[1]
     const ours = inside.filter((e) =>
@@ -169,5 +169,23 @@ describe('LGraphCanvas.onMenuAdd category sorting', () => {
     expect(ours[0].has_submenu).toBe(true)
     expect(ours[1].content).toBe('A Leaf')
     expect(ours[2].content).toBe('Z Leaf')
+  })
+
+  it('lists core entries, a separator, then custom entries, duplicating shared categories', () => {
+    register('split/Core', 'Core', true)
+    register('split/Custom', 'Custom')
+
+    openTopLevelMenu()
+    const root = capturedEntries[0]
+    expect(root).toMatchObject([
+      { content: 'split' },
+      null,
+      { content: 'split' }
+    ])
+
+    drillInto('split', root.slice(0, 1))
+    drillInto('split', root.slice(2))
+    expect(capturedEntries[1].map((e) => e.content)).toEqual(['Core'])
+    expect(capturedEntries[2].map((e) => e.content)).toEqual(['Custom'])
   })
 })

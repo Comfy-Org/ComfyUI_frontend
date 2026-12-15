@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { FEEDBACK_TYPEFORM_ID } from '@/platform/support/config'
 import { openTypeformDialog } from '@/platform/surveys/openTypeformDialog'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -26,7 +26,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 
 vi.mock(import('@comfyorg/telemetry'))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 function idleState(consent: 'unchecked' | 'signed_out') {
   return [
@@ -209,9 +209,7 @@ describe('openFeedbackDialog (agent)', () => {
 
     it('reports a send that is still pending in the composer', () => {
       useAgentPanelStore().enabled = true
-      Object.assign(useAgentComposerStore(), {
-        submission: { phase: 'pending' }
-      })
+      useAgentComposerStore().startGateHold('cm-1')
 
       openFeedbackDialog('agent-panel')
 

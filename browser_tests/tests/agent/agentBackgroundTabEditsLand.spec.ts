@@ -48,7 +48,7 @@ test.describe(
 
       await test.step('user opens workflow B and its chat', async () => {
         await panel.historyButton.click()
-        await panel.root
+        await panel.historyRecentRegion
           .getByRole('button', { name: `${BACKGROUND.name} chat`, exact: true })
           .click()
         await expect(panel.userMessageBubbles).toHaveText([BACKGROUND.request])
@@ -103,6 +103,14 @@ test.describe(
     }) => {
       const panel = new AgentPanel(page)
       const topbar = agentConversation.topbar
+      const aRequest = agentConversation.conversation.turns[0].request.content
+
+      await test.step('reopening the panel so B’s chat has to be read from the server again', async () => {
+        await panel.close()
+        await panel.open()
+        await expect(panel.userMessageBubbles).toHaveText([aRequest])
+      })
+
       const subscribesBefore = agentConversation.subscribeCount(BACKGROUND.id)
       const transcript = await agentConversation.holdTranscript(
         BACKGROUND.threadId

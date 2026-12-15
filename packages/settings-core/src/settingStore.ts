@@ -35,6 +35,7 @@ type RevertibleSettingId =
   | 'Comfy.Extension.Disabled'
   | 'Comfy.Extension.DisabledPacks'
   | 'Comfy.AgentPanel.OnboardedScopes'
+  | 'Comfy.Templates.HasOpenedLibrary'
 
 export type SettingWriteOutcome =
   | { status: 'saved' | 'unchanged' }
@@ -158,6 +159,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
   const settingsById = ref<Record<string, SettingParams>>({})
   const latestWrite = new Map<keyof Settings, number>()
   const settingChanged = createEventHook<SettingChange>()
+  let backgroundWriteFailureReported = false
 
   const {
     isReady,
@@ -282,19 +284,45 @@ export function settingStoreSetup(persistence: SettingPersistence) {
       return { status: 'unconfirmed', cause }
     }
 
-    if (!response.ok) {
-      const status = PRE_STORAGE_REFUSAL_STATUSES.has(response.status)
-        ? 'refused'
-        : 'indeterminate'
-      if (status === 'refused') {
-        await revertSettingLocally(key, hadValue, applied)
-      }
-      return {
-        status,
-        statusCode: response.status,
-        statusText: response.statusText
-      }
+    if (!response.ok) return settleFailedWrite(key, hadValue, applied, response)
+
+    const event = settingChangedEvent(settingsById.value[key], key, applied)
+    if (event) useTelemetry()?.trackSettingChanged(event)
+    return { status: 'saved' }
+  }
+
+  async function settleFailedWrite<K extends keyof Settings>(
+    key: K,
+    hadValue: boolean,
+    applied: AppliedSetting<Settings[K]>,
+    response: Response
+  ): Promise<SettingWriteOutcome> {
+    const status = PRE_STORAGE_REFUSAL_STATUSES.has(response.status)
+      ? 'refused'
+      : 'indeterminate'
+    if (status === 'refused') await revertSettingLocally(key, hadValue, applied)
+    return {
+      status,
+      statusCode: response.status,
+      statusText: response.statusText
     }
+  }
+
+  /**
+   * Set a setting value, reverting it when the server refuses the save.
+   * @param key - The key of the setting to set.
+   * @param value - The value to set.
+   * @returns Whether the server saved the value.
+   */
+  async function set<K extends keyof Settings>(
+    key: K,
+    value: Settings[K]
+  ): Promise<SettingWriteOutcome> {
+    const hadValue = exists(key)
+    const applied = await applySettingLocally(key, value)
+    if (applied === undefined) return { status: 'unchanged' }
+    const response = await persistence.storeSetting(key, applied.newValue)
+    if (!response.ok) return settleFailedWrite(key, hadValue, applied, response)
 
     const event = settingChangedEvent(settingsById.value[key], key, applied)
     if (event) useTelemetry()?.trackSettingChanged(event)
@@ -302,17 +330,46 @@ export function settingStoreSetup(persistence: SettingPersistence) {
   }
 
   /**
-   * Set a setting value.
-   * @param key - The key of the setting to set.
-   * @param value - The value to set.
+   * Set a setting value without awaiting the save; the first failed save on
+   * the page is reported as a warning and none escapes as a rejection.
    */
-  async function set<K extends keyof Settings>(key: K, value: Settings[K]) {
-    const applied = await applySettingLocally(key, value)
-    if (applied === undefined) return
-    await persistence.storeSetting(key, applied.newValue)
+  function setInBackground<K extends keyof Settings>(
+    key: K,
+    value: Settings[K]
+  ): void {
+    set(key, value).then(
+      (outcome) => {
+        if (outcome.status !== 'indeterminate' || outcome.statusCode === 401)
+          return
+        reportBackgroundWriteFailure(
+          key,
+          new Error(
+            `Setting save returned ${outcome.statusCode} ${outcome.statusText}`.trimEnd()
+          ),
+          { status_code: outcome.statusCode }
+        )
+      },
+      (error: unknown) => {
+        if (isSessionEnded(error)) return
+        reportBackgroundWriteFailure(key, error)
+      }
+    )
+  }
 
-    const event = settingChangedEvent(settingsById.value[key], key, applied)
-    if (event) useTelemetry()?.trackSettingChanged(event)
+  function reportBackgroundWriteFailure(
+    key: keyof Settings,
+    error: unknown,
+    tags: Record<string, number> = {}
+  ): void {
+    if (backgroundWriteFailureReported) return
+    backgroundWriteFailureReported = true
+    reportError(error, {
+      surface: 'platform',
+      errorType: 'failure_writing_setting',
+      level: 'warning',
+      sentryMode: 'once_per_page',
+      tags: { setting: key, ...tags }
+    })
   }
 
   /**
@@ -448,7 +505,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
   /**
    * A Navigation Mode preset stored before the Left Mouse Click Behavior and
    * Mouse Wheel Scroll settings shipped in 1.27.4 is the only record of that
-   * choice. Materialise the overrides it implies before anything can read
+   * choice. Materialize the overrides it implies before anything can read
    * their defaults, which describe a different preset and would otherwise
    * demote the stored mode to 'custom'.
    *
@@ -527,6 +584,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     addSetting,
     applySettingLocally,
     set,
+    setInBackground,
     setWithOutcome,
     setMany,
     get,

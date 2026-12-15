@@ -53,6 +53,18 @@ const reconciling: PayVerdict = {
 }
 
 describe('payVerdictOf', () => {
+  it('uses the support action when the server says a failed signup needs help', () => {
+    const operation = {
+      ...failedOperation('card_declined'),
+      recoveryAction: 'contact_support'
+    } as const
+
+    expect(payVerdictOf(settledAs(operation))).toEqual({
+      kind: 'needsSupport',
+      operation
+    })
+  })
+
   it.for<{
     name: string
     result: SubscriptionCommandResult
@@ -118,6 +130,14 @@ describe('payVerdictOf', () => {
       name: 'a server conflict',
       result: { status: 'error', code: 'CONFLICT', httpStatus: 409 },
       expected: reconciling
+    },
+    {
+      name: 'an operation the server already ended unpaid under this key',
+      result: refusedWith('CONFLICT', 'PREVIOUS_OPERATION_FAILED'),
+      expected: {
+        kind: 'outcome',
+        outcome: { kind: 'processing_error', code: 'PREVIOUS_OPERATION_FAILED' }
+      }
     },
     {
       name: 'an expired proration quote',
@@ -257,6 +277,7 @@ describe('operationOutcomeOf', () => {
       outcome: {
         kind: 'declined',
         reason: 'card_declined',
+        replacePaymentMethod: true,
         operationId: 'op_x'
       }
     },
@@ -410,6 +431,22 @@ describe('topupVerdictOf', () => {
       verdict: {
         kind: 'outcome',
         outcome: { kind: 'processing_error', code: 'NO_PAYMENT_METHOD' }
+      }
+    },
+    {
+      name: 'an attempt the server already ended unpaid under this key',
+      result: {
+        status: 'error',
+        code: 'CONFLICT',
+        httpStatus: 409,
+        serverCode: readBillingErrorCode({
+          code: 'PREVIOUS_OPERATION_FAILED',
+          message: 'refused'
+        })
+      },
+      verdict: {
+        kind: 'outcome',
+        outcome: { kind: 'processing_error', code: 'PREVIOUS_OPERATION_FAILED' }
       }
     },
     {

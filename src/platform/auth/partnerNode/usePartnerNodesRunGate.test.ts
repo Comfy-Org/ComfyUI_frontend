@@ -4,11 +4,11 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { computed, effectScope, nextTick, ref } from 'vue'
 import type { EffectScope, Ref } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 vi.mock(import('firebase/auth'))
 
@@ -36,7 +36,7 @@ vi.mock(import('@/composables/node/usePartnerNodesInGraph'), async () => {
   }
 })
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@/composables/useFeatureFlags'))
 
@@ -130,6 +130,7 @@ describe('usePartnerNodesRunGate', () => {
         surface: 'billing',
         errorType: 'partner_run_gate_blocked',
         level: 'warning',
+        sentryMode: 'never',
         tags: expect.objectContaining({
           trigger: 'run-button',
           partnerNodeCount: 1
@@ -141,10 +142,25 @@ describe('usePartnerNodesRunGate', () => {
 
   describe('tags the raw sessions so a wrongly blocked user is visible', () => {
     it.for([
-      { held: 'no session', firebase: false, apiKey: false },
-      { held: 'a Firebase user', firebase: true, apiKey: false },
-      { held: 'a validated API key', firebase: false, apiKey: true }
-    ])('while holding $held', async ({ firebase, apiKey }) => {
+      {
+        held: 'no session',
+        firebase: false,
+        apiKey: false,
+        sentryMode: 'never'
+      },
+      {
+        held: 'a Firebase user',
+        firebase: true,
+        apiKey: false,
+        sentryMode: 'once_per_page'
+      },
+      {
+        held: 'a validated API key',
+        firebase: false,
+        apiKey: true,
+        sentryMode: 'once_per_page'
+      }
+    ])('while holding $held', async ({ firebase, apiKey, sentryMode }) => {
       useCurrentUser().isLoggedIn = computed(() => false)
       if (firebase) {
         vi.spyOn(firebaseIdentity, 'currentUser').mockReturnValue(
@@ -164,6 +180,7 @@ describe('usePartnerNodesRunGate', () => {
       expect(mockReportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
+          sentryMode,
           tags: expect.objectContaining({
             hasFirebaseSession: firebase,
             hasStoredApiKey: apiKey
@@ -250,6 +267,7 @@ describe('partnerRunGateBlocksAutoQueue', () => {
       expect.objectContaining({
         surface: 'billing',
         errorType: 'partner_run_gate_blocked',
+        sentryMode: 'never',
         tags: expect.objectContaining({ trigger: 'auto-queue' })
       })
     )

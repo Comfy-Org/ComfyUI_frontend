@@ -7,7 +7,7 @@ import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionA
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useDialogService } from '@/services/dialogService'
 import type { ComfyExtension } from '@/types/comfy'
-import { deserialiseAndCreate } from '@/core/graph/clipboard/vintageClipboard'
+import { deserializeAndCreate } from '@/core/graph/clipboard/vintageClipboard'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 import { api } from '@/scripts/api'
@@ -51,8 +51,11 @@ type TemplatesLoad =
 async function fetchTemplates(): Promise<TemplatesLoad> {
   try {
     const res = await api.getUserData(file)
-    if (res.status === 200)
-      return { ok: true, templates: (await res.json()) ?? [] }
+    if (res.status === 200) {
+      const body = await res.text()
+      if (!body.trim()) return { ok: true, templates: [] }
+      return { ok: true, templates: JSON.parse(body) ?? [] }
+    }
     if (res.status === 404) return { ok: true, templates: [] }
     return { ok: false, cause: `${res.status} ${res.statusText}` }
   } catch (cause) {
@@ -454,7 +457,7 @@ export function createNodeTemplatesExtension(): ComfyExtension {
                 }
                 insertItems(canvas, parsed.data)
               } else {
-                deserialiseAndCreate(template.data, canvas)
+                deserializeAndCreate(template.data, canvas)
               }
             }
           }

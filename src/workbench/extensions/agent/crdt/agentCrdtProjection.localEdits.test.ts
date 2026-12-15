@@ -1,9 +1,5 @@
-import { applyOps, mint } from '@comfyorg/comfy-multi-player'
-import type {
-  Op,
-  WidgetCatalog,
-  WorkflowJSON
-} from '@comfyorg/comfy-multi-player'
+import { SCHEMA_VERSION, applyOps, mint } from '@comfyorg/comfy-multi-player'
+import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { beforeEach, describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 
@@ -15,6 +11,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'
+import { toWorkflowJson } from './__fixtures__/workflowJson'
 
 class TestSource extends LGraphNode {
   static override title = 'Test Source'
@@ -41,13 +38,6 @@ const WORKFLOW_ID = 'wf-a'
 const HUMAN_ACTOR = 'human:user:tab'
 const CATALOG: WidgetCatalog = {
   types: { TestSource: { widget_order: ['steps'] } }
-}
-
-function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
-  return {
-    ...rest,
-    nodes: nodes.map(({ flags, ...node }) => ({ ...node, flags: { ...flags } }))
-  }
 }
 
 function createRegisteredNode(type: string): LGraphNode {
@@ -107,7 +97,9 @@ function bindFollower(graph: LGraph, saved: ISerialisedGraph) {
   const hostApplies = (ops: Op[], applied = true): void => {
     const before = Y.encodeStateVector(host)
     const { outcomes } = applyOps(host, ops, CATALOG)
-    expect(outcomes.map((outcome) => outcome.outcome)).toEqual(['applied'])
+    expect(outcomes.map((outcome) => outcome.outcome)).toEqual(
+      Array.from({ length: ops.length }).fill('applied')
+    )
     deliver(Y.encodeStateAsUpdate(host, before), applied)
   }
   /** The host refuses the ops; the projection reverts what they claimed. */
@@ -122,6 +114,11 @@ function bindFollower(graph: LGraph, saved: ISerialisedGraph) {
     expect(outcomes.map((outcome) => outcome.outcome)).toEqual(['applied'])
     follower.applyRemoteUpdate(Y.encodeStateAsUpdate(host, before))
     projection.discardPending(WORKFLOW_ID)
+  }
+  const hostSetsSchema = (version: number): void => {
+    const before = Y.encodeStateVector(host)
+    host.getMap('meta').set('schema_version', version)
+    follower.applyRemoteUpdate(Y.encodeStateAsUpdate(host, before))
   }
   const tabReturn = (): void => {
     projection.bind(WORKFLOW_ID, follower)
@@ -143,6 +140,7 @@ function bindFollower(graph: LGraph, saved: ISerialisedGraph) {
     hostApplies,
     hostEchoes,
     hostRejects,
+    hostSetsSchema,
     tabReturn,
     withoutGraph,
     destroy
@@ -389,7 +387,7 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     const steps = source.widgets![0]
 
     steps.value = 25
-    projection.noteLocalWrites([setStepsOp(source, 25)])
+    projection.noteLocalWrites([setStepsOp(source, 25)], WORKFLOW_ID)
     hostApplies([setStepsOp(source, 40, AGENT_ACTOR)])
     expect(steps.value).toBe(25)
 
@@ -408,9 +406,9 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     const steps = source.widgets![0]
 
     steps.value = 25
-    projection.noteLocalWrites([setStepsOp(source, 25)])
+    projection.noteLocalWrites([setStepsOp(source, 25)], WORKFLOW_ID)
     steps.value = 30
-    projection.noteLocalWrites([setStepsOp(source, 30)])
+    projection.noteLocalWrites([setStepsOp(source, 30)], WORKFLOW_ID)
     hostEchoes([setStepsOp(source, 25)])
     hostApplies([setStepsOp(source, 40, AGENT_ACTOR)])
     expect(steps.value).toBe(30)
@@ -430,7 +428,7 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     const steps = source.widgets![0]
 
     steps.value = 25
-    projection.noteLocalWrites([setStepsOp(source, 25)])
+    projection.noteLocalWrites([setStepsOp(source, 25)], WORKFLOW_ID)
     hostRejects([setStepsOp(source, 25)])
     expect(steps.value).toBe(20)
 
@@ -453,7 +451,7 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
 
     const localWrite = setStepsOp(source, 25)
     steps.value = 25
-    projection.noteLocalWrites([localWrite])
+    projection.noteLocalWrites([localWrite], WORKFLOW_ID)
     expect(canvasSteps()).toEqual({ live: 25, serialized: [25] })
 
     hostApplies([setStepsOp(source, 40, AGENT_ACTOR)])
@@ -474,9 +472,9 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     const olderWrite = setStepsOp(source, 25)
 
     steps.value = 25
-    projection.noteLocalWrites([olderWrite])
+    projection.noteLocalWrites([olderWrite], WORKFLOW_ID)
     steps.value = 30
-    projection.noteLocalWrites([setStepsOp(source, 30)])
+    projection.noteLocalWrites([setStepsOp(source, 30)], WORKFLOW_ID)
     hostApplies([setStepsOp(source, 40, AGENT_ACTOR)])
     hostRejects([olderWrite])
 
@@ -497,10 +495,118 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     )
 
     source.widgets![0].value = 25
-    projection.noteLocalWrites([setStepsOp(source, 25)])
+    projection.noteLocalWrites([setStepsOp(source, 25)], WORKFLOW_ID)
     hostApplies([setStepsOp(other, 40, AGENT_ACTOR)])
     expect(other.widgets![0].value).toBe(40)
     expect(source.widgets![0].value).toBe(25)
+    destroy()
+  })
+  it('puts the remote value on the canvas when one frame carries the local write and a later remote one, then the ack lands', () => {
+    const { graph, source } = buildLiveGraph()
+    const { projection, hostApplies, tabReturn, destroy } = bindFollower(
+      graph,
+      structuredClone(graph.serialize())
+    )
+    const steps = source.widgets![0]
+    const localWrite = setStepsOp(source, 25)
+
+    steps.value = 25
+    projection.noteLocalWrites([localWrite], WORKFLOW_ID)
+    hostApplies([localWrite, setStepsOp(source, 40, AGENT_ACTOR)])
+    expect(steps.value).toBe(25)
+
+    projection.settleLocalWrites({
+      operations: [localWrite],
+      workflowId: WORKFLOW_ID,
+      readBack: true
+    })
+    expect({
+      live: steps.value,
+      serialized: graph.serialize().nodes[0].widgets_values
+    }).toEqual({ live: 40, serialized: [40] })
+
+    tabReturn()
+    expect(steps.value).toBe(40)
+    destroy()
+  })
+
+  it('keeps the local write when an older remote frame was held and the ack lands before the echo', () => {
+    const { graph, source } = buildLiveGraph()
+    const { projection, hostApplies, hostEchoes, destroy } = bindFollower(
+      graph,
+      structuredClone(graph.serialize())
+    )
+    const steps = source.widgets![0]
+    const remoteWrite = setStepsOp(source, 40, AGENT_ACTOR)
+    const localWrite = setStepsOp(source, 25)
+
+    steps.value = 25
+    projection.noteLocalWrites([localWrite], WORKFLOW_ID)
+    hostApplies([remoteWrite])
+    expect(steps.value).toBe(25)
+
+    projection.settleLocalWrites({
+      operations: [localWrite],
+      workflowId: WORKFLOW_ID,
+      readBack: true
+    })
+    hostEchoes([localWrite])
+    expect({
+      live: steps.value,
+      serialized: graph.serialize().nodes[0].widgets_values
+    }).toEqual({ live: 25, serialized: [25] })
+    destroy()
+  })
+  it('lifts the hold without read-back when the document moved to a schema this build cannot read', () => {
+    const { graph, source } = buildLiveGraph()
+    const { projection, hostApplies, hostSetsSchema, destroy } = bindFollower(
+      graph,
+      structuredClone(graph.serialize())
+    )
+    const steps = source.widgets![0]
+    const localWrite = setStepsOp(source, 25)
+
+    steps.value = 25
+    projection.noteLocalWrites([localWrite], WORKFLOW_ID)
+    hostApplies([localWrite, setStepsOp(source, 40, AGENT_ACTOR)])
+    hostSetsSchema(SCHEMA_VERSION + 1)
+
+    expect(
+      projection.settleLocalWrites({
+        operations: [localWrite],
+        workflowId: WORKFLOW_ID,
+        readBack: true
+      })
+    ).toBeNull()
+    expect(steps.value).toBe(25)
+
+    hostSetsSchema(SCHEMA_VERSION)
+    hostApplies([setStepsOp(source, 50, AGENT_ACTOR)])
+    expect(steps.value).toBe(50)
+    destroy()
+  })
+  it('only lifts the hold, with no read-back, when the batch was not acknowledged', () => {
+    const { graph, source } = buildLiveGraph()
+    const { projection, hostApplies, destroy } = bindFollower(
+      graph,
+      structuredClone(graph.serialize())
+    )
+    const steps = source.widgets![0]
+    const localWrite = setStepsOp(source, 25)
+
+    steps.value = 25
+    projection.noteLocalWrites([localWrite], WORKFLOW_ID)
+    hostApplies([localWrite, setStepsOp(source, 40, AGENT_ACTOR)])
+    expect(
+      projection.settleLocalWrites({
+        operations: [localWrite],
+        workflowId: WORKFLOW_ID
+      })
+    ).toBeNull()
+    expect(steps.value).toBe(25)
+
+    hostApplies([setStepsOp(source, 45, AGENT_ACTOR)])
+    expect(steps.value).toBe(45)
     destroy()
   })
 })

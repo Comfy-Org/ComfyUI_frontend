@@ -36,6 +36,9 @@ CLAUDE.local.md
 # Glary agent artifacts
 .glary/
 
+# Local git worktrees nested under the repo root (contaminate knip/lint scans)
+.worktrees
+
 # Editor directories and files
 .vscode/*
 *.code-workspace
@@ -129,3 +132,7 @@ browser_tests/fixtures/data/agent/conversations/recordings/
 # Hall of shame for committing images here anyway: uytieu, mariana953,
 # benjcooley, Willie, Dante, claude[bot]. Don't add your name to this list.
 .github/pr-images/
+
+__pycache__/
+
+/dev-share-snapshots/

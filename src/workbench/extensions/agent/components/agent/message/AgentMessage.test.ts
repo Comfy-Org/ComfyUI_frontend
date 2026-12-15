@@ -4,10 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { microUsdToCredits } from '@comfyorg/shared-frontend-utils/creditsUtil'
 import { i18n, loadLocale } from '@/i18n'
-import {
-  authenticatedRemoteConfigState,
-  remoteConfig
-} from '@/platform/remoteConfig/remoteConfig'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { createAgentEventTransport } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
@@ -48,8 +45,10 @@ function paywallMessage(message?: string): AssistantMessage {
 
 describe('AgentMessage credit usage', () => {
   beforeEach(() => {
-    authenticatedRemoteConfigState.value = 'authenticated'
-    remoteConfig.value = { 'agent-credit-usage-summary': 'treatment' }
+    useRemoteConfigStore().acceptConfig(
+      { 'agent-credit-usage-summary': 'treatment' },
+      true
+    )
   })
 
   it('shows the completed turn charge without presenting it as a session total', () => {
@@ -196,7 +195,10 @@ describe('AgentMessage credit usage', () => {
   })
 
   it('hides usage in the control arm', () => {
-    remoteConfig.value = { 'agent-credit-usage-summary': 'control' }
+    useRemoteConfigStore().acceptConfig(
+      { 'agent-credit-usage-summary': 'control' },
+      true
+    )
     render(AgentMessage, {
       props: {
         message: {
@@ -237,13 +239,14 @@ describe('AgentMessage paywall reply', () => {
     ).toBeInTheDocument()
   })
 
-  it('renders the server denial reason from the part through to the card', () => {
-    const serverMessage =
-      'Your workspace spent its September credits on 2026-09-18; billing owner must top up.'
+  const serverMessage =
+    'Your workspace spent its September credits on 2026-09-18; billing owner must top up.'
+
+  it('renders the server denial reason from the part through to the card when capabilities are unknown', () => {
     render(AgentMessage, {
       props: {
         message: paywallMessage(serverMessage),
-        paywallPresentation: { kind: 'subscribed', showUpgrade: true }
+        paywallPresentation: { kind: 'unavailable' }
       },
       global: { plugins: [i18n] }
     })
@@ -256,6 +259,32 @@ describe('AgentMessage paywall reply', () => {
       )
     ).not.toBeInTheDocument()
   })
+
+  it.for([
+    {
+      paywallPresentation: { kind: 'subscribed' as const, showUpgrade: true },
+      body: 'This workspace has spent its monthly credits and its top-up balance. Add credits to keep the agent running.'
+    },
+    {
+      paywallPresentation: { kind: 'unresolved' as const },
+      body: "You've run out of available credits."
+    }
+  ])(
+    'prefers the localized $paywallPresentation.kind body over the server denial reason',
+    ({ paywallPresentation, body }) => {
+      render(AgentMessage, {
+        props: {
+          message: paywallMessage(serverMessage),
+          paywallPresentation
+        },
+        global: { plugins: [i18n] }
+      })
+
+      const card = screen.getByRole('alert')
+      expect(within(card).getByText(body)).toBeInTheDocument()
+      expect(card).not.toHaveTextContent(serverMessage)
+    }
+  )
 
   it('exposes distinct actions for adding credits and upgrading', async () => {
     const user = userEvent.setup()
@@ -487,7 +516,9 @@ describe('AgentMessage thinking narration', () => {
     })
     await rerender({ message })
 
-    const summary = screen.getByRole('button', { name: /^worked$/i })
+    const summary = screen.getByRole('button', {
+      name: 'Worked for 3 seconds'
+    })
     expect(summary).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByText('Set widget')).not.toBeInTheDocument()
 
@@ -1228,5 +1259,102 @@ describe('AgentMessage ask the panel cannot render', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText('Erase everything?')).not.toBeInTheDocument()
     expect(screen.queryByText('Working...')).not.toBeInTheDocument()
+  })
+})
+
+describe('AgentMessage turn wait status', () => {
+  it.for([
+    { reason: 'turn_user_full', expected: 'Waiting to start…' },
+    { reason: 'user_inflight', expected: 'Waiting to start…' },
+    { reason: 'turn_queue_position', expected: 'Waiting to start…' },
+    { reason: 'queue_position', expected: 'Waiting to start…' },
+    { reason: 'queue_full', expected: 'Waiting to start…' },
+    { reason: 'workspace_inflight', expected: 'Agent is busy. Starting soon…' },
+    { reason: 'fleet_capacity', expected: 'Agent is busy. Starting soon…' },
+    { reason: 'upstream_throttled', expected: 'Agent is busy. Starting soon…' },
+    {
+      reason: 'turn_capacity_unavailable',
+      expected: 'Agent is busy. Starting soon…'
+    },
+    { reason: 'unexpected_reason', expected: 'Agent is busy. Starting soon…' }
+  ])(
+    'replaces Thinking with "$expected" for wait reason $reason',
+    ({ reason, expected }) => {
+      render(AgentMessage, {
+        props: {
+          message: {
+            ...createAssistantMessage(toTurnId('msg-wait')),
+            waitHint: { reason, position: 0, episode: 1 }
+          }
+        },
+        global: { plugins: [i18n] }
+      })
+
+      expect(screen.getByText(expected)).toBeInTheDocument()
+      expect(screen.queryByText('Thinking...')).not.toBeInTheDocument()
+      expect(screen.queryByText('Working...')).not.toBeInTheDocument()
+    }
+  )
+
+  it('replaces Working with the wait row after an earlier tool call finished', () => {
+    render(AgentMessage, {
+      props: {
+        message: {
+          ...createAssistantMessage(toTurnId('msg-midturn-wait')),
+          parts: [
+            {
+              type: 'tool',
+              callId: 'c-1',
+              name: 'read_graph',
+              state: 'done',
+              ok: true
+            }
+          ],
+          waitHint: { reason: 'fleet_capacity', position: 0, episode: 1 }
+        }
+      },
+      global: { plugins: [i18n] }
+    })
+
+    expect(
+      screen.getByText('Agent is busy. Starting soon…')
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Working...')).not.toBeInTheDocument()
+  })
+
+  it('hides the wait row while an open ask card is visible', () => {
+    const askPart: RunApprovalPart = {
+      type: 'runApproval',
+      askId: 'ask-1',
+      workflowName: 'Portrait'
+    }
+    render(AgentMessage, {
+      props: {
+        message: {
+          ...createAssistantMessage(toTurnId('msg-wait-ask')),
+          parts: [askPart],
+          waitHint: { reason: 'turn_user_full', position: 0, episode: 1 }
+        }
+      },
+      global: { plugins: [i18n] }
+    })
+
+    expect(screen.queryByText('Waiting to start…')).not.toBeInTheDocument()
+  })
+
+  it('hides the wait row once the message finishes streaming', () => {
+    render(AgentMessage, {
+      props: {
+        message: {
+          ...createAssistantMessage(toTurnId('msg-wait-done')),
+          streaming: false,
+          parts: [{ type: 'text', text: 'Done.', state: 'done' }],
+          waitHint: { reason: 'turn_user_full', position: 0, episode: 1 }
+        }
+      },
+      global: { plugins: [i18n] }
+    })
+
+    expect(screen.queryByText('Waiting to start…')).not.toBeInTheDocument()
   })
 })

@@ -10,6 +10,10 @@
       v-if="viewMode === 'grid'"
       ref="gridEl"
       data-testid="image-grid"
+      data-image-preview-grid
+      :data-count="items.length"
+      :data-columns="gridCols"
+      :data-thumbnail-aspect-ratio="imageAspectRatio"
       class="relative grid w-full flex-1 gap-1 rounded-sm p-1 contain-size"
       :style="{ gridTemplateColumns: `repeat(${gridCols}, 1fr)` }"
     >
@@ -23,42 +27,29 @@
         "
         @click="openImageInGallery(index)"
       >
-        <div
+        <img
           v-if="url && !failedHdrPreviews[index]"
-          class="pointer-events-none relative size-full"
-        >
-          <img
-            :src="url"
-            :alt="`${$t('g.galleryThumbnail')} ${index + 1}`"
-            draggable="false"
-            decoding="async"
-            class="size-full object-contain"
-            @load="updateAspectRatio($event, index)"
-            @error="failedHdrPreviews[index] = isHdrResult(items[index])"
-          />
-        </div>
-        <div
-          v-else
-          class="flex size-full flex-col items-center justify-center gap-1 text-foreground"
-        >
-          <i class="icon-[lucide--sun] size-6" />
-        </div>
+          :src="url"
+          :alt="`${$t('g.galleryThumbnail')} ${index + 1}`"
+          draggable="false"
+          decoding="async"
+          class="pointer-events-none size-full object-contain"
+          @load="updateAspectRatio($event, index)"
+          @error="handleThumbnailError($event, index)"
+        />
+        <i v-else class="icon-[lucide--sun] size-6 text-foreground" />
       </Button>
-      <div
+      <Button
         v-if="canExportOutputs"
-        class="invisible absolute top-2 right-2 group-focus-within:visible group-hover:visible"
+        variant="inverted"
+        size="icon"
+        class="invisible absolute top-2 right-2 shadow-md group-focus-within:visible group-hover:visible"
+        :title="$t('g.downloadImages')"
+        :aria-label="$t('g.downloadImages')"
+        @click="handleExportOutputs"
       >
-        <Button
-          variant="inverted"
-          size="icon"
-          class="shadow-md"
-          :title="$t('g.downloadImages')"
-          :aria-label="$t('g.downloadImages')"
-          @click="handleExportOutputs"
-        >
-          <i class="icon-[lucide--folder-down]" />
-        </Button>
-      </div>
+        <i class="icon-[lucide--folder-down]" />
+      </Button>
     </div>
 
     <!-- Gallery View (Image Wrapper) -->
@@ -83,7 +74,7 @@
           {{ $t('g.imageFailedToLoad') }}
         </p>
         <p class="mt-1 text-xs">
-          {{ items[currentIndex].filename }}
+          {{ currentItem?.filename }}
         </p>
       </div>
       <!-- Loading State -->
@@ -103,6 +94,7 @@
       <img
         v-if="
           !imageError &&
+          mainImageSrc &&
           displayUrls[currentIndex] &&
           !failedHdrPreviews[currentIndex]
         "
@@ -224,10 +216,13 @@
       >
         {{ $t('g.errorLoadingImage') }}
       </span>
-      <span v-else-if="showLoader"> {{ $t('g.loading') }}... </span>
-      <span v-else>
-        {{ actualDimensions || $t('g.calculatingDimensions') }}
-      </span>
+      <template v-else>
+        {{
+          showLoader
+            ? `${$t('g.loading')}...`
+            : actualDimensions || $t('g.calculatingDimensions')
+        }}
+      </template>
     </div>
 
     <!-- Multiple Images Navigation (gallery mode only) -->
@@ -268,7 +263,8 @@ import {
   computedAsync,
   useElementSize,
   useObjectUrl,
-  useTimeoutFn
+  useTimeoutFn,
+  whenever
 } from '@vueuse/core'
 import {
   computed,
@@ -276,7 +272,8 @@ import {
   onBeforeUnmount,
   ref,
   useTemplateRef,
-  watch
+  watch,
+  watchEffect
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -285,7 +282,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import Button from '@comfyorg/design-system/button/Button'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import { useMaskEditor } from '@/renderer/extensions/maskEditor/composables/useMaskEditor'
-import { useNodeOutputsExport } from '@/platform/assets/composables/useNodeOutputsExport'
+import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagnostics'
@@ -294,34 +291,48 @@ import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { getGridThumbnailUrl } from '@/utils/imageUtil'
 import { resolveNode } from '@/utils/litegraphUtil'
-import { isHdrResult } from '@/utils/resultItem'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import { isHdrResult } from '@comfyorg/api-client/results/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
-import { useImagePreviewStore } from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
-import { IMAGE_PREVIEW_CONTENT_MIN_HEIGHT } from './imagePreviewLayout'
+import {
+  DISPLAY_MAX_EDGE,
+  useImagePreviewStore
+} from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
+import {
+  IMAGE_PREVIEW_CONTENT_MIN_HEIGHT,
+  imageGridColumns
+} from './imagePreviewLayout'
 
-const DISPLAY_MAX_EDGE = 1024
+import { useVisibleRunImage } from './useVisibleRunImage'
+
 const PRELOAD_MIN_SCALE = 1
 
 interface ImagePreviewProps {
   readonly items: readonly AugmentedResultItem[]
   readonly nodeId?: NodeId
   readonly fullResolution?: boolean
+  readonly soleImage?: boolean
 }
 
-const {
-  items,
-  nodeId,
-  fullResolution = false
-} = defineProps<ImagePreviewProps>()
+const { items, nodeId, fullResolution, soleImage } =
+  defineProps<ImagePreviewProps>()
 
 const { t } = useI18n()
 const maskEditor = useMaskEditor()
 const nodeOutputStore = useNodeOutputStore()
-const { getDisplayImage } = useImagePreviewStore()
+const imagePreviewStore = useImagePreviewStore()
+const observeRunImage = useVisibleRunImage()
+const {
+  getDisplayImage,
+  peekDisplayImage,
+  reportNodeImage,
+  releaseNodeImage,
+  rememberImageSize,
+  previewFor
+} = imagePreviewStore
 const settingStore = useSettingStore()
 const { hasMultipleOutputs, showOutputsExportDialog } = useNodeOutputsExport()
 const toast = useToast()
@@ -365,30 +376,53 @@ const imageKeys = computed(() =>
 const gridUrls = computed(() =>
   items.map((item) => getGridThumbnailUrl(resultItemPreviewUrl(item)))
 )
+const currentItem = computed<AugmentedResultItem | undefined>(
+  () => items[currentIndex.value]
+)
 const isHdr = computed(
-  () => items.length > 0 && isHdrResult(items[currentIndex.value])
+  () => currentItem.value !== undefined && isHdrResult(currentItem.value)
 )
 const hasMultipleImages = computed(() => items.length > 1)
 const downscaleEnabled = computed(() =>
   settingStore.get('Comfy.Node.DownscaleImagePreviews')
 )
-const showFullResolution = computed(
-  () => !downscaleEnabled.value || (fullResolution && !hasMultipleImages.value)
-)
-
 const currentImageUrl = computed(
   () => displayUrls.value[currentIndex.value] ?? ''
 )
+const budgetPreview = computed(() =>
+  nodeId === undefined || !soleImage || hasMultipleImages.value
+    ? 'copy'
+    : previewFor(nodeId, currentImageUrl.value)
+)
+const showFullResolution = computed(() => {
+  if (!downscaleEnabled.value) return true
+  if (hasMultipleImages.value) return false
+  return fullResolution || budgetPreview.value === 'full'
+})
+const currentImageKey = computed(() => imageKeys.value[currentIndex.value])
+const loadedOriginal = ref<string>()
+const awaitingOriginal = computed(
+  () =>
+    showFullResolution.value && loadedOriginal.value !== currentImageKey.value
+)
+const awaitingBudget = computed(
+  () => !isHdr.value && budgetPreview.value === 'pending'
+)
+let lastDisplayImage: Awaited<ReturnType<typeof getDisplayImage>> | undefined
 const displayImage = computedAsync(async () => {
   const source = currentImageUrl.value
-  if (
-    viewMode.value !== 'gallery' ||
-    !source ||
-    isHdr.value ||
-    showFullResolution.value
+  if (viewMode.value !== 'gallery' || !source || isHdr.value) return undefined
+  if (!showFullResolution.value) {
+    if (awaitingBudget.value && !peekDisplayImage(source, DISPLAY_MAX_EDGE))
+      return undefined
+    lastDisplayImage = await getDisplayImage(source, DISPLAY_MAX_EDGE)
+    return lastDisplayImage
+  }
+  if (!awaitingOriginal.value) return undefined
+  return (
+    (await peekDisplayImage(source, DISPLAY_MAX_EDGE)) ??
+    (lastDisplayImage?.source === source ? lastDisplayImage : undefined)
   )
-    return undefined
-  return getDisplayImage(source, DISPLAY_MAX_EDGE)
 })
 const currentDisplayImage = computed(() =>
   displayImage.value?.source === currentImageUrl.value
@@ -396,24 +430,79 @@ const currentDisplayImage = computed(() =>
     : undefined
 )
 const displayImageUrl = useObjectUrl(() => currentDisplayImage.value?.blob)
-const mainImageSrc = computed(() =>
-  isHdr.value || showFullResolution.value
-    ? currentImageUrl.value
-    : currentDisplayImage.value?.blob
-      ? displayImageUrl.value
-      : currentDisplayImage.value?.source
+const displayCopySrc = computed(() =>
+  currentDisplayImage.value?.blob
+    ? displayImageUrl.value
+    : currentDisplayImage.value?.source
 )
+const mainImageSrc = computed(() => {
+  if (isHdr.value) return currentImageUrl.value
+  if (showFullResolution.value)
+    return displayCopySrc.value ?? currentImageUrl.value
+  return (
+    displayCopySrc.value ??
+    (loadedOriginal.value === currentImageKey.value
+      ? currentImageUrl.value
+      : undefined)
+  )
+})
 const isDownscaled = computed(
-  () => !showFullResolution.value && !!currentDisplayImage.value?.blob
+  () => !!displayImageUrl.value && mainImageSrc.value === displayImageUrl.value
 )
+whenever(isDownscaled, () => {
+  loadedOriginal.value = undefined
+})
+watch(
+  [
+    () =>
+      showFullResolution.value && isDownscaled.value
+        ? currentImageKey.value
+        : undefined,
+    downscaleEnabled
+  ],
+  async ([key]) => {
+    if (!key) return
+    const decoded = await decodeImage(currentImageUrl.value)
+    if (decoded && showFullResolution.value && currentImageKey.value === key)
+      loadedOriginal.value = key
+  }
+)
+
+watchEffect((onCleanup) => {
+  const id = nodeId
+  const source = currentImageUrl.value
+  if (
+    id === undefined ||
+    !source ||
+    !soleImage ||
+    hasMultipleImages.value ||
+    isHdr.value
+  )
+    return
+  reportNodeImage(id, source)
+  onCleanup(() => releaseNodeImage(id, source))
+})
+
+async function decodeImage(url: string): Promise<boolean> {
+  const image = new Image()
+  image.src = url
+  return image.decode().then(
+    () => true,
+    () => false
+  )
+}
 const canExportOutputs = computed(() => {
   const node = nodeId ? resolveNode(nodeId) : undefined
   return !!node && hasMultipleOutputs(node)
 })
-const gridCols = computed(() => {
-  const bias = gridWidth.value / gridHeight.value / imageAspectRatio.value
-  return Math.max(Math.round(Math.sqrt(items.length * bias)), 1)
-})
+const gridCols = computed(() =>
+  imageGridColumns({
+    count: items.length,
+    width: gridWidth.value,
+    height: gridHeight.value,
+    aspectRatio: imageAspectRatio.value
+  })
+)
 
 const { camera } = useTransformState()
 const isZoomedIn = computed(() => camera.z >= PRELOAD_MIN_SCALE)
@@ -476,6 +565,17 @@ onBeforeUnmount(() => {
 function handleImageLoad(event: Event) {
   if (!event.target || !(event.target instanceof HTMLImageElement)) return
   const img = event.target
+  const index = currentIndex.value
+  const image = items[index]
+  if (img.getAttribute('src') === mainImageSrc.value) {
+    void observeRunImage(img, image, () =>
+      viewMode.value === 'gallery' && currentIndex.value === index
+        ? items[index]
+        : undefined
+    )
+  }
+  if (img.getAttribute('src') === currentImageUrl.value)
+    loadedOriginal.value = currentImageKey.value
   stopDelayedLoader()
   showLoader.value = false
   imageError.value = false
@@ -483,7 +583,10 @@ function handleImageLoad(event: Event) {
     width: img.naturalWidth,
     height: img.naturalHeight
   }
-  if (width && height) actualDimensions.value = `${width} x ${height}`
+  if (width && height) {
+    actualDimensions.value = `${width} x ${height}`
+    rememberImageSize(currentImageUrl.value, { width, height })
+  }
 
   if (nodeId && !isUnmounted) {
     nodeOutputStore.syncLegacyNodeImgs(nodeId, img, currentIndex.value)
@@ -491,11 +594,25 @@ function handleImageLoad(event: Event) {
 }
 
 function updateAspectRatio(event: Event, index: number) {
-  if (!(event.target instanceof HTMLImageElement) || index !== 0) return
-  const { naturalWidth, naturalHeight } = event.target
+  const img = event.target
+  if (!(img instanceof HTMLImageElement)) return
+  const image = items[index]
+  if (img.getAttribute('src') === gridUrls.value[index]) {
+    void observeRunImage(img, image, () =>
+      viewMode.value === 'grid' ? items[index] : undefined
+    )
+  }
+  if (index !== 0) return
+  const { naturalWidth, naturalHeight } = img
   if (naturalWidth && naturalHeight) {
     imageAspectRatio.value = naturalWidth / naturalHeight
   }
+}
+
+function handleThumbnailError(event: Event, index: number) {
+  if (!(event.target instanceof HTMLImageElement) || !event.target.isConnected)
+    return
+  failedHdrPreviews.value[index] = isHdrResult(items[index])
 }
 
 async function handleImageError(failedUrl: string) {
@@ -530,7 +647,11 @@ async function handleOpenLayerEditor() {
 
 function handleDownload() {
   try {
-    downloadFile(resultItemUrl(items[currentIndex.value]))
+    downloadFile(
+      resultItemUrl(items[currentIndex.value]),
+      undefined,
+      'node_preview'
+    )
   } catch {
     toast.error(t('g.error'), {
       description: t('g.failedToDownloadImage')

@@ -4,7 +4,7 @@
  * (`unified_web_session`). Routing never waits for it: until it lands every
  * phase reads `pending`, which is what main shows while Firebase has not
  * answered. Nothing reads either side before then, so the web session path
- * never initialises Firebase it does not need. A probe that is absent or
+ * never initializes Firebase it does not need. A probe that is absent or
  * false settles it at once; otherwise the credentialed read decides, bounded
  * by its own timeout. It is never cut short: falling back to this origin's
  * Firebase would sign in whoever last signed in here, not the Cloud session.
@@ -18,6 +18,7 @@ import type { SignInPort } from '@/auth/useSignInController'
 import { sessionClientPort } from '@/auth/useSignInController'
 import {
   provideHandoffCheckoutUiRead,
+  provideHandoffTopupHostedMethodsRead,
   provideWebSessionCloudRead
 } from '@/config/checkoutUi'
 import { CLOUD_BASE_URL } from '@/config/env'
@@ -31,12 +32,13 @@ import {
   liveHandoffSession,
   sessionTabStorage
 } from '@/handoff/handoffTab'
-import type { BillingWebSessionPhase } from '@/router'
+import type { BillingWebSessionPhase } from '@/session/sessionPhase'
 import type { BillingWebClient } from '@/session/billingWebClient'
 import {
   createBillingWebClient,
   createHandoffBillingClient,
-  createWebSessionBillingClient
+  createWebSessionBillingClient,
+  disposeBillingWebClient
 } from '@/session/billingWebClient'
 import {
   billingWebSessionClient,
@@ -208,8 +210,25 @@ provideWebSessionCloudRead(() => {
 })
 
 provideHandoffCheckoutUiRead(async () => {
-  const read = await createModeBillingClient().capabilities.read()
-  return read.status === 'ok' ? read.value.billingWebCheckoutUi : undefined
+  const client = createModeBillingClient()
+  try {
+    const read = await client.capabilities.read()
+    return read.status === 'ok' ? read.value.billingWebCheckoutUi : undefined
+  } finally {
+    disposeBillingWebClient(client)
+  }
+})
+
+provideHandoffTopupHostedMethodsRead(async () => {
+  const client = createModeBillingClient()
+  try {
+    const read = await client.capabilities.read()
+    return read.status === 'ok'
+      ? read.value.billingWebTopupHostedMethods
+      : undefined
+  } finally {
+    disposeBillingWebClient(client)
+  }
 })
 
 export function createModeBillingClient(): BillingWebClient {

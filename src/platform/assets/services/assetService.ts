@@ -1,5 +1,9 @@
-import type { ListAssetsData } from '@comfyorg/ingest-types'
-import { uniq } from 'es-toolkit'
+import type {
+  ImportPublishedAssetsRequest,
+  ListAssetsData
+} from '@comfyorg/ingest-types'
+import { partition, uniq } from 'es-toolkit'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromZodError } from 'zod-validation-error'
 import { z } from 'zod'
 
@@ -14,7 +18,7 @@ import {
   assetUpdatedSchema,
   asyncUploadResponseSchema,
   tagsOperationResultSchema
-} from '@/platform/assets/schemas/assetSchema'
+} from '@comfyorg/assets-core/schema'
 import type {
   AssetId,
   AssetItem,
@@ -25,12 +29,16 @@ import type {
   AsyncUploadResponse,
   ModelFile,
   TagsOperationResult
-} from '@/platform/assets/schemas/assetSchema'
+} from '@comfyorg/assets-core/schema'
 import {
   getAssetCategories,
   getAssetFilename,
-  isModelTypeCovered
-} from '@/platform/assets/utils/assetMetadataUtils'
+  isModelTypeCovered,
+  MODELS_TAG,
+  MISSING_TAG
+} from '@comfyorg/assets-core/metadata'
+import { cappedTotalParams } from '@/platform/assets/utils/cappedTotalParams'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { isCloud } from '@/platform/distribution/types'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { api } from '@/scripts/api'
@@ -49,6 +57,11 @@ export interface AssetPaginationOptions extends PaginationOptions {
    */
   after?: string
   signal?: AbortSignal
+}
+
+export interface WorkspaceLibraryModels {
+  names: string[]
+  blocked: string[]
 }
 
 interface AssetRequestOptions extends PaginationOptions {
@@ -203,11 +216,6 @@ const DEFAULT_LIMIT = 500
 // trips on pathological pagination.
 const MAX_PAGINATION_BATCHES = 1000
 
-export const MODELS_TAG = 'models'
-export const INPUT_TAG = 'input'
-export const OUTPUT_TAG = 'output'
-/** Asset tag used by the backend for placeholder records that are not installed. */
-export const MISSING_TAG = 'missing'
 const DEFAULT_EXCLUDED_ASSET_TAGS = [MISSING_TAG]
 const EMPTY_PAGE: AssetResponse = { assets: [], total: 0, has_more: false }
 
@@ -327,13 +335,12 @@ function createAssetService() {
 
     const queryParams = new URLSearchParams({
       include_tags: normalizedIncludeTags.join(','),
-      limit: limit.toString()
+      limit: limit.toString(),
+      ...cappedTotalParams()
     })
     if (normalizedExcludeTags.length > 0) {
       queryParams.set('exclude_tags', normalizedExcludeTags.join(','))
     }
-    // `after` (keyset cursor) takes precedence over `offset`; the server ignores
-    // `offset` when a cursor is supplied, so we avoid sending a redundant param.
     if (after !== undefined) {
       queryParams.set('after', after)
     } else if (offset !== undefined && offset > 0) {
@@ -545,14 +552,13 @@ function createAssetService() {
     return useModelToNodeStore().isModelWidget(nodeType, widgetName)
   }
 
-  /**
-   * Whether widget-embedded asset pickers (canvas + Vue node model widgets) are
-   * enabled on Comfy Cloud without a deployment: MODEL_NODE_MAPPINGS is maintained for
-   * cloud asset tagging. NOT the asset-API gate — that is
-   * useFeatureFlags().flags.assetsEnabled.
-   */
   function isWidgetAssetPickerEnabled(): boolean {
-    return isCloud && !useDeploymentPickStore().bootDeployment
+    return (
+      isCloud &&
+      !useDeploymentPickStore().bootDeployment &&
+      !isSignedOutPreview() &&
+      useFeatureFlags().flags.assetsEnabled
+    )
   }
 
   /**
@@ -606,7 +612,7 @@ function createAssetService() {
    * @param options.limit - Maximum number of assets to return (default: 500)
    * @param options.offset - Number of assets to skip (ignored when `after` is set)
    * @param options.after - Keyset cursor from a prior response's `next_cursor`
-   * @param options.signal - Optional abort signal for cancelling the request
+   * @param options.signal - Optional abort signal for canceling the request
    * @returns Promise<AssetResponse> - Page of assets plus pagination metadata
    */
   async function getAssetsPageForNodeType(
@@ -673,7 +679,7 @@ function createAssetService() {
    * @param options - Pagination options
    * @param options.limit - Maximum number of assets to return (default: 500)
    * @param options.offset - Number of assets to skip (default: 0)
-   * @param options.signal - Optional abort signal for cancelling the request
+   * @param options.signal - Optional abort signal for canceling the request
    * @returns Promise<AssetItem[]> - Full asset objects filtered by tag, excluding missing assets
    */
   async function getAssetsByTag(
@@ -742,7 +748,7 @@ function createAssetService() {
    * @param includePublic - Whether to include public assets (default: true)
    * @param options - Pagination options
    * @param options.limit - Page size for each request (default: 500)
-   * @param options.signal - Optional abort signal for cancelling requests
+   * @param options.signal - Optional abort signal for canceling requests
    * @returns Promise<AssetItem[]> - Full asset objects filtered by tag
    */
   async function getAllAssetsByTag(
@@ -798,9 +804,11 @@ function createAssetService() {
   }
 
   /**
-   * Lists the unique loader names in one folder of the workspace library.
+   * Lists the unique loader names in one folder of the workspace library, the ones this deployment's Build runs apart from the ones its model rules block.
    */
-  async function getWorkspaceLibraryModels(folder: string): Promise<string[]> {
+  async function getWorkspaceLibraryModels(
+    folder: string
+  ): Promise<WorkspaceLibraryModels> {
     const assets = await walkAssetPages(
       `workspace library folder '${folder}'`,
       undefined,
@@ -816,6 +824,14 @@ function createAssetService() {
           `workspace library models in ${folder}`
         )
     )
+    const [blocked, runnable] = partition(
+      assets,
+      (asset) => asset.blocked_by_model_policy === true
+    )
+    return { names: loaderNames(runnable), blocked: loaderNames(blocked) }
+  }
+
+  function loaderNames(assets: AssetItem[]): string[] {
     return uniq(
       assets
         .map((asset) => asset.loader_path ?? getAssetFilename(asset))
@@ -1146,6 +1162,26 @@ function createAssetService() {
     return result.data
   }
 
+  async function importPublishedAssets(
+    body: ImportPublishedAssetsRequest
+  ): Promise<{ ok: true } | { ok: false; status: number | null }> {
+    let response: Response
+    try {
+      response = await api.fetchApi('/assets/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      })
+    } catch (error) {
+      reportError(error, {
+        errorType: 'failure_importing_published_assets',
+        surface: 'assets'
+      })
+      return { ok: false, status: null }
+    }
+    return response.ok ? { ok: true } : { ok: false, status: response.status }
+  }
+
   async function createAssetExport(
     params: AssetExportOptions
   ): Promise<{ task_id: string; status: string; message?: string }> {
@@ -1199,6 +1235,7 @@ function createAssetService() {
     uploadAssetFromUrl,
     uploadAssetFromBase64,
     uploadAssetAsync,
+    importPublishedAssets,
     createAssetExport,
     getExportDownloadUrl
   }
