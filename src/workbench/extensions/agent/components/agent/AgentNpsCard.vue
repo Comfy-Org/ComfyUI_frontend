@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import { computed, useId, watch } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
@@ -10,38 +11,37 @@ import {
   isAgentNpsSurveyDue,
   markAgentNpsSurveyShown
 } from '@/workbench/extensions/agent/services/agent/agentNpsSurvey'
+import { useAgentNpsSurveyStore } from '@/workbench/extensions/agent/stores/agent/agentNpsSurveyStore'
 
-const { paused = false } = defineProps<{
-  /** Hides the card while a turn runs; an offered card comes back after. */
-  paused?: boolean
-}>()
+const { paused = false } = defineProps<{ paused?: boolean }>()
 
 const SCORES = Array.from({ length: 11 }, (_, score) => score)
 
 const telemetry = useTelemetry()
 const reasonId = useId()
-const offered = ref(false)
-const finished = ref(false)
-const score = ref<number>()
-const reason = ref('')
+const survey = useAgentNpsSurveyStore()
+const { score, reason } = storeToRefs(survey)
 
 const due = computed(() => {
   void agentNpsCompletedTurnTick.value
   return isAgentNpsSurveyDue()
 })
 const visible = computed(
-  () => !paused && !finished.value && (offered.value || due.value)
+  () =>
+    !paused &&
+    survey.offer !== 'closed' &&
+    (survey.offer === 'open' || due.value)
 )
 
 watch(
   visible,
   (isVisible) => {
-    if (!isVisible || offered.value) return
+    if (!isVisible || survey.offer === 'open') return
     if (!markAgentNpsSurveyShown()) {
-      finished.value = true
+      survey.close()
       return
     }
-    offered.value = true
+    survey.open()
     telemetry?.trackInAppSurvey('shown', { surveyId: AGENT_NPS_SURVEY_ID })
   },
   { immediate: true }
@@ -57,12 +57,12 @@ function send() {
       ...(why && { reason: why })
     }
   })
-  finished.value = true
+  survey.close()
 }
 
 function dismiss() {
   telemetry?.trackInAppSurvey('dismissed', { surveyId: AGENT_NPS_SURVEY_ID })
-  finished.value = true
+  survey.close()
 }
 </script>
 

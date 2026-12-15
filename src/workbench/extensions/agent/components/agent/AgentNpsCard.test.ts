@@ -101,6 +101,22 @@ describe('AgentNpsCard', () => {
     expect(screen.queryByText(QUESTION)).toBeNull()
   })
 
+  it('keeps an unanswered offer and its draft when the panel changes view', async () => {
+    seedSampledUser(3)
+    const first = renderCard()
+    await first.user.click(screen.getByRole('button', { name: '7 out of 10' }))
+    first.unmount()
+
+    renderCard()
+
+    expect(screen.getByText(QUESTION)).toBeVisible()
+    expect(screen.getByRole('button', { name: '7 out of 10' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    expect(surveyEvents()).toEqual([['shown', { surveyId: 'agent-panel-nps' }]])
+  })
+
   it('waits out a running turn and keeps the offer', async () => {
     seedSampledUser(3)
     const view = renderCard({ paused: true })

@@ -24,7 +24,6 @@ function readNumber(key: string): number | undefined {
   return Number.isFinite(value) ? value : undefined
 }
 
-/** One roll per browser profile, so a person is either sampled or not. */
 function sampleRoll(): number | undefined {
   const stored = readNumber(SAMPLE_ROLL_KEY)
   if (stored !== undefined && stored >= 0 && stored < 1) return stored
@@ -65,8 +64,6 @@ export function isAgentNpsSurveyDue(now = Date.now()): boolean {
 
 /** Starts the 90-day wait and a fresh turn count. */
 export function markAgentNpsSurveyShown(now = Date.now()): boolean {
-  if (safeLocalStorage.setItem(LAST_SHOWN_AT_KEY, String(now)) !== 'ok')
-    return false
-  safeLocalStorage.setItem(COMPLETED_TURNS_KEY, '0')
-  return true
+  if (safeLocalStorage.setItem(COMPLETED_TURNS_KEY, '0') !== 'ok') return false
+  return safeLocalStorage.setItem(LAST_SHOWN_AT_KEY, String(now)) === 'ok'
 }
