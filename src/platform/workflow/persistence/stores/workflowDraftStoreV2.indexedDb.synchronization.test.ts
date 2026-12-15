@@ -41,6 +41,174 @@ vi.mock(import('@/scripts/app'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 
 describe('IndexedDB draft synchronization and recovery', () => {
+  it.for([
+    {
+      name: 'different content at the same timestamp',
+      replacement: { data: '{"unsaved":true}' }
+    },
+    {
+      name: 'new recovery protection',
+      replacement: { protectedFromEviction: true }
+    },
+    {
+      name: 'different lineage',
+      replacement: { lineage: { workflowId: 'peer', lineageSeq: 2 } }
+    }
+  ] as const)(
+    'preserves $name that the eviction mirror has not received',
+    async ({ replacement }) => {
+      const path = 'workflows/closed.json'
+      const { backend, data } = createMemoryBackend()
+      await hydrateWith(backend)
+      const store = useWorkflowDraftStoreV2()
+      store.saveDraft(path, '{"saved":true}', {
+        name: 'closed',
+        isTemporary: false
+      })
+      await flushPromises()
+      const current = data.get(payloadId(path))
+      assert.isDefined(current)
+      const peerCopy = { ...current, ...replacement }
+      data.set(payloadId(path), peerCopy)
+
+      expect(
+        await store.reclaimDraftSpace({
+          path: 'workflows/incoming.json',
+          policy: { matchesSaved: () => true, isOpen: () => false }
+        })
+      ).toBe(false)
+
+      expect(data.get(payloadId(path))).toEqual(peerCopy)
+      expect(store.getDraft(path)?.data).toBe('{"saved":true}')
+    }
+  )
+
+  it('preserves a candidate opened before reclamation commits', async () => {
+    const path = 'workflows/closed.json'
+    const { backend, data, holdNextWrite } = createMemoryBackend()
+    await hydrateWith(backend)
+    const store = useWorkflowDraftStoreV2()
+    store.saveDraft(path, '{"saved":true}', {
+      name: 'closed',
+      isTemporary: false
+    })
+    await flushPromises()
+    let open = false
+    const gate = holdNextWrite()
+    const reclaimed = store.reclaimDraftSpace({
+      path: 'workflows/incoming.json',
+      policy: { matchesSaved: () => true, isOpen: () => open }
+    })
+    await vi.waitFor(() => expect(gate.started()).toBe(true))
+    open = true
+    gate.release()
+
+    expect(await reclaimed).toBe(false)
+    expect(store.getDraft(path)?.data).toBe('{"saved":true}')
+    expect(data.get(payloadId(path))?.data).toBe('{"saved":true}')
+  })
+
+  it('preserves recovery when a reclamation transaction is refused', async () => {
+    const path = 'workflows/closed.json'
+    const { backend, data, failNextWrite } = createMemoryBackend()
+    await hydrateWith(backend)
+    const store = useWorkflowDraftStoreV2()
+    store.saveDraft(path, '{"saved":true}', {
+      name: 'closed',
+      isTemporary: false
+    })
+    await flushPromises()
+    failNextWrite()
+
+    expect(
+      await store.reclaimDraftSpace({
+        path: 'workflows/incoming.json',
+        policy: { matchesSaved: () => true, isOpen: () => false }
+      })
+    ).toBe(false)
+    expect(store.getDraft(path)?.data).toBe('{"saved":true}')
+    expect(data.get(payloadId(path))?.data).toBe('{"saved":true}')
+  })
+
+  it.for([0, -1])(
+    'keeps a new edit with timestamp offset %s after a delayed eviction message',
+    async (offset) => {
+      const path = 'workflows/closed.json'
+      const { backend, data } = createMemoryBackend()
+      await hydrateWith(backend)
+      const store = useWorkflowDraftStoreV2()
+      store.saveDraft(path, '{"saved":true}', {
+        name: 'closed',
+        isTemporary: false
+      })
+      await flushPromises()
+      const old = readMirroredPayload(payloadId(path))
+      assert.isNotNull(old)
+      expect(
+        await store.reclaimDraftSpace({
+          path: 'workflows/incoming.json',
+          policy: { matchesSaved: () => true, isOpen: () => false }
+        })
+      ).toBe(true)
+      vi.spyOn(Date, 'now').mockReturnValue(old.updatedAt + offset)
+      store.saveDraft(path, '{"unsaved":true}', {
+        name: 'closed',
+        isTemporary: false
+      })
+      await flushPromises()
+      const received = nextBroadcast(2)
+      const peer = new BroadcastChannel('comfy-workflow-drafts')
+      onTestFinished(() => peer.close())
+      peer.postMessage({ type: 'evict', id: payloadId(path), payload: old })
+      peer.postMessage({ type: 'evict', id: payloadId(path), payload: old })
+      await received
+
+      expect(store.getDraft(path)?.data).toBe('{"unsaved":true}')
+      expect(data.get(payloadId(path))?.data).toBe('{"unsaved":true}')
+      store.reset()
+      await hydrateWith(backend)
+      expect(store.getDraft(path)?.data).toBe('{"unsaved":true}')
+    }
+  )
+
+  it('releases obsolete hydration connections before reopening draft storage', async () => {
+    const path = 'workflows/current-session.json'
+    writeV3Index({ [hashPath(path)]: path })
+    const { backend } = createMemoryBackend({
+      seed: [
+        [
+          payloadId(path),
+          {
+            data: '{"current":true}',
+            updatedAt: 1,
+            persistenceEpoch: 'signed-out'
+          }
+        ]
+      ]
+    })
+    let activeConnections = 0
+    let peakConnections = 0
+    backend.close.mockImplementation(() => {
+      activeConnections--
+    })
+    backend.loadAll.mockImplementationOnce(async () => {
+      localStorage.setItem('Comfy.Workflow.DraftEpoch', 'signed-out')
+      return new Map()
+    })
+    resetDraftPayloadStoreForTests({ next: 'pending' })
+
+    await hydrateDraftPayloads({
+      open: async () => {
+        activeConnections++
+        peakConnections = Math.max(peakConnections, activeConnections)
+        return backend
+      }
+    })
+
+    expect(readMirroredPayload(payloadId(path))?.data).toBe('{"current":true}')
+    expect(peakConnections).toBe(1)
+  })
+
   it.for(['pending', 'localStorage'] as const)(
     'does not turn a copied pre-sign-out draft into a new save in %s mode',
     async (next) => {

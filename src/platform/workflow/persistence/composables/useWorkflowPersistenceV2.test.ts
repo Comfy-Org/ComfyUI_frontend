@@ -32,6 +32,9 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import * as storageIO from '@/platform/workflow/persistence/base/storageIO'
+import { DRAFT_PAYLOAD_BUDGET_BYTES } from '@/platform/workflow/persistence/base/draftPayloadStore'
+import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
+import { createIndexedDbDraftHarness } from '@/platform/workflow/persistence/stores/__tests__/workflowDraftIndexedDb'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { useWorkflowPersistenceV2 } from './useWorkflowPersistenceV2'
 import type { useWorkflowLinkUrlLoader } from '@/platform/workflow/management/composables/useWorkflowLinkUrlLoader'
@@ -292,6 +295,169 @@ describe('useWorkflowPersistenceV2', () => {
     })
     return { promise, resolve }
   }
+
+  describe('IndexedDB retention retry', () => {
+    const { createMemoryBackend, hydrateWith } =
+      createIndexedDbDraftHarness(localStorage)
+
+    async function prepareFullDraftStorage() {
+      const workflowStore = useWorkflowStore()
+      const draftStore = useWorkflowDraftStoreV2()
+      draftStore.setAuthSubject(distributionMocks.isCloud ? null : undefined)
+      const scope = draftStore.getScope()
+      const payloadId = (path: string) => `${scope}:${hashPath(path)}`
+      const closed = new ComfyWorkflow({
+        path: 'workflows/SavedClosed.json',
+        modified: 1,
+        size: 1
+      })
+      vi.mocked(api.getUserData).mockResolvedValueOnce(
+        Response.json({
+          ...blankGraph,
+          extra: { padding: 'x'.repeat(DRAFT_PAYLOAD_BUDGET_BYTES / 2 - 1024) }
+        })
+      )
+      await closed.load()
+      workflowStore.attachWorkflow(closed)
+      const savedJson = JSON.stringify(closed.initialState)
+      const { backend, data, holdNextWrite } = createMemoryBackend({
+        seed: [[payloadId(closed.path), { data: savedJson, updatedAt: 1 }]]
+      })
+      await hydrateWith(backend)
+      expect(
+        draftStore.saveDraft(closed.path, savedJson, {
+          name: closed.key,
+          isTemporary: false
+        })
+      ).toBe(true)
+      await vi.runAllTimersAsync()
+      const workflow = await workflowStore
+        .createTemporary('Current.json')
+        .load()
+      await workflowStore.openWorkflow(workflow)
+      mountWorkflowPersistence()
+      await nextTick()
+      const edit = {
+        ...blankGraph,
+        extra: { marker: 'first-edit', padding: 'y'.repeat(2048) }
+      }
+      mocks.state.currentGraph = edit
+      return {
+        workflow,
+        closed,
+        draftStore,
+        data,
+        holdNextWrite,
+        edit,
+        payloadId
+      }
+    }
+
+    it('persists a refused edit automatically after reclaiming a loaded saved-identical closed draft', async () => {
+      const { workflow, closed, draftStore, data, edit, payloadId } =
+        await prepareFullDraftStorage()
+
+      apiEvents.dispatchEvent(new Event('graphChanged'))
+      await vi.runAllTimersAsync()
+
+      expect(data.has(payloadId(closed.path))).toBe(false)
+      expect(data.get(payloadId(workflow.path))?.data).toBe(
+        JSON.stringify(edit)
+      )
+      expect(draftStore.getDraft(workflow.path)?.data).toBe(
+        JSON.stringify(edit)
+      )
+    })
+
+    it('retries fresh graph content after held reclamation without another graphChanged event', async () => {
+      const { workflow, closed, data, holdNextWrite, payloadId } =
+        await prepareFullDraftStorage()
+      const held = holdNextWrite()
+      apiEvents.dispatchEvent(new Event('graphChanged'))
+      await vi.runAllTimersAsync()
+      expect(held.started()).toBe(true)
+      expect(data.has(payloadId(workflow.path))).toBe(false)
+
+      const latest = { ...blankGraph, extra: { marker: 'latest-edit' } }
+      mocks.state.currentGraph = latest
+      held.release()
+      await vi.runAllTimersAsync()
+
+      expect(data.has(payloadId(closed.path))).toBe(false)
+      expect(data.get(payloadId(workflow.path))?.data).toBe(
+        JSON.stringify(latest)
+      )
+    })
+
+    it('does not resurrect a refused edit after signout during reclamation', async () => {
+      distributionMocks.isCloud = true
+      const { workflow, draftStore, data, holdNextWrite, payloadId } =
+        await prepareFullDraftStorage()
+      const held = holdNextWrite()
+      apiEvents.dispatchEvent(new Event('graphChanged'))
+      await vi.runAllTimersAsync()
+      expect(held.started()).toBe(true)
+
+      vi.mocked(useCurrentUser().onUserLogout).mock.calls[0][0]()
+      held.release()
+      await vi.runAllTimersAsync()
+
+      expect(data.has(payloadId(workflow.path))).toBe(false)
+      expect(draftStore.getDraft(workflow.path)).toBeNull()
+    })
+
+    it.for([
+      {
+        name: 'active workflow change',
+        invalidate: async () => {
+          useWorkflowStore().activeWorkflow = null
+          await nextTick()
+        }
+      },
+      {
+        name: 'project scope change',
+        invalidate: async () => {
+          onTestFinished(() => setSelectedProjectId(undefined))
+          setSelectedProjectId('another-project')
+          await nextTick()
+        }
+      },
+      {
+        name: 'draft discard',
+        invalidate: async (workflow: ComfyWorkflow) => {
+          await useWorkflowStore().closeWorkflow(workflow)
+          await nextTick()
+        }
+      },
+      {
+        name: 'composable disposal',
+        invalidate: async () => {
+          const [mounted] = mountedApps.splice(-1)
+          mounted.app.unmount()
+          mounted.container.remove()
+          await nextTick()
+        }
+      }
+    ])(
+      'does not resurrect a refused edit after $name during reclamation',
+      async ({ invalidate }) => {
+        const { workflow, draftStore, data, holdNextWrite, payloadId } =
+          await prepareFullDraftStorage()
+        const held = holdNextWrite()
+        apiEvents.dispatchEvent(new Event('graphChanged'))
+        await vi.runAllTimersAsync()
+        expect(held.started()).toBe(true)
+        expect(draftStore.getDraft(workflow.path)).toBeNull()
+
+        await invalidate(workflow)
+        held.release()
+        await vi.runAllTimersAsync()
+
+        expect(data.has(payloadId(workflow.path))).toBe(false)
+        expect(draftStore.getDraft(workflow.path)).toBeNull()
+      }
+    )
+  })
 
   describe('persistence toggle', () => {
     it('resets the V2 draft store only after workflow persistence is disabled', async () => {

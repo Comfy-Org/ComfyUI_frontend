@@ -128,6 +128,8 @@ export function useWorkflowPersistenceV2() {
   const lastSavedJsonByPath = ref<Record<string, string>>({})
   const persistenceRetryAfterByPath = new Map<string, number>()
   const reportedPersistenceFailurePaths = new Set<string>()
+  let reclaiming = false
+  let disposed = false
 
   watch(workflowPersistenceEnabled, (enabled) => {
     if (!enabled) {
@@ -187,18 +189,44 @@ export function useWorkflowPersistenceV2() {
 
     if (workflowJson === lastSavedJsonByPath.value[cacheKey]) return
 
+    const evictionPolicy = createDraftEvictionPolicy(workflowStore)
     const saved = draftStore.saveDraft(
       draftKey,
       workflowJson,
       { name: activeWorkflow.key, isTemporary: activeWorkflow.isTemporary },
       {
         minUpdatedAt: activeWorkflow.lastModified,
-        evictionPolicy: createDraftEvictionPolicy(workflowStore)
+        evictionPolicy
       }
     )
 
     if (!saved) {
       recordPersistenceFailure(cacheKey)
+      if (reclaiming) return
+      const transitionVersion = authTransitionVersion
+      const isCurrent = () =>
+        !disposed &&
+        authTransitionVersion === transitionVersion &&
+        workflowStore.activeWorkflow === activeWorkflow &&
+        workflowStore.getWorkflowByPath(workflowPath) === activeWorkflow &&
+        activeWorkflow.path === workflowPath &&
+        persistenceCacheKey(projectWorkflowDraftKey(activeWorkflow)) ===
+          cacheKey
+      reclaiming = true
+      void draftStore
+        .reclaimDraftSpace({
+          path: draftKey,
+          policy: evictionPolicy,
+          isCurrent
+        })
+        .then((reclaimed) => {
+          if (!reclaimed || !isCurrent()) return
+          persistenceRetryAfterByPath.delete(cacheKey)
+          persistCurrentWorkflow()
+        })
+        .finally(() => {
+          reclaiming = false
+        })
       return
     }
 
@@ -480,6 +508,7 @@ export function useWorkflowPersistenceV2() {
 
   // Clean up event listener when component unmounts
   tryOnScopeDispose(() => {
+    disposed = true
     api.removeEventListener('graphChanged', debouncedPersist)
     window.removeEventListener('pagehide', flushPendingPersistence)
     unregisterPersistence()

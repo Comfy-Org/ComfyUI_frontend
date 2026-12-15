@@ -1170,6 +1170,7 @@ describe('project workflows panel integration', () => {
       fromPartial({ serialize: () => structuredClone(defaultGraph) })
     )
     const neverCommits: DraftPayloadBackend = {
+      close: () => {},
       loadAll: async () => new Map(),
       update: () => new Promise(() => {}),
       clear: async () => {}

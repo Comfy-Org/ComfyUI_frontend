@@ -164,29 +164,48 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
     expect(data.get(payloadId(path))?.data).toBe('{"v":1}')
   })
 
-  it('does not evict drafts while payloads live in IndexedDB', async () => {
-    await hydrateWith(createMemoryBackend().backend)
+  it('makes room for new edits by reclaiming a committed saved-identical closed draft', async () => {
+    const { backend, data } = createMemoryBackend()
+    await hydrateWith(backend)
     const store = useWorkflowDraftStoreV2()
     store.saveDraft('workflows/closed.json', '{"saved":true}', {
       name: 'closed',
       isTemporary: false
     })
+    await flushPromises()
     const big = 'x'.repeat(DRAFT_PAYLOAD_BUDGET_BYTES / 2 - 200)
+    const policy = {
+      matchesSaved: () => true,
+      isOpen: () => false
+    }
 
     const saved = store.saveDraft(
       'workflows/big.json',
       big,
       { name: 'big', isTemporary: true },
       {
-        evictionPolicy: {
-          matchesSaved: () => true,
-          isOpen: () => false
-        }
+        evictionPolicy: policy
       }
     )
 
     expect(saved).toBe(false)
     expect(store.getDraft('workflows/closed.json')?.data).toBe('{"saved":true}')
+
+    expect(
+      await store.reclaimDraftSpace({ path: 'workflows/big.json', policy })
+    ).toBe(true)
+    expect(
+      store.saveDraft('workflows/big.json', big, {
+        name: 'big',
+        isTemporary: true
+      })
+    ).toBe(true)
+    await flushPromises()
+
+    expect(data.has(payloadId('workflows/closed.json'))).toBe(false)
+    store.reset()
+    await hydrateWith(backend)
+    expect(store.getDraft('workflows/big.json')?.data).toBe(big)
   })
 
   it('never sends or stores a save whose index write failed', async () => {

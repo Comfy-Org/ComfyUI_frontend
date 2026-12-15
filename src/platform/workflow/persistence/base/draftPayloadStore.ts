@@ -1,3 +1,5 @@
+import { isEqual } from 'es-toolkit/compat'
+
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
@@ -26,6 +28,7 @@ export interface DraftPayloadBackend {
     epoch?: string | null
   ): Promise<DraftPayloadV2 | undefined>
   clear(): Promise<void>
+  close(): void
 }
 
 type DraftPayloadMessage = { epoch?: string | null } & (
@@ -38,6 +41,7 @@ type DraftPayloadMessage = { epoch?: string | null } & (
     }
   | { type: 'settled'; id: string; updatedAt: number; writer: string }
   | { type: 'delete'; id: string; updatedAt: number }
+  | { type: 'evict'; id: string; payload: DraftPayloadV2 }
   | { type: 'clear' }
 )
 
@@ -138,8 +142,7 @@ function synchronizeEpoch(): boolean {
 }
 
 function payloadEpoch(payload: DraftPayloadV2): string | null {
-  return 'persistenceEpoch' in payload &&
-    typeof payload.persistenceEpoch === 'string'
+  return typeof payload.persistenceEpoch === 'string'
     ? payload.persistenceEpoch
     : null
 }
@@ -159,9 +162,9 @@ export function localDraftPayloadPrefix(
 
 export function encodeDraftPayload(payload: DraftPayloadV2): string | null {
   if (!synchronizeEpoch()) return null
-  if ('persistenceEpoch' in payload && payloadEpoch(payload) !== epoch)
+  if (payload.persistenceEpoch !== undefined && payloadEpoch(payload) !== epoch)
     return null
-  Object.assign(payload, { persistenceEpoch: epoch })
+  payload.persistenceEpoch = epoch
   return JSON.stringify({ ...payload, persistenceEpoch: epoch ?? undefined })
 }
 
@@ -177,12 +180,72 @@ function parsePayload(raw: string): DraftPayloadV2 | null {
 export function decodeDraftPayload(raw: string): DraftPayloadV2 | null {
   const payload = parsePayload(raw)
   if (!payload || !isCurrentPayload(payload)) return null
-  Object.assign(payload, { persistenceEpoch: epoch })
+  payload.persistenceEpoch = epoch
   return payload
 }
 
 function isSameVersion(a: DraftPayloadV2, b: DraftPayloadV2): boolean {
   return a.updatedAt === b.updatedAt && a.data === b.data
+}
+
+function isSamePayload(a: DraftPayloadV2, b: DraftPayloadV2): boolean {
+  return isEqual(
+    { ...a, persistenceEpoch: payloadEpoch(a) },
+    { ...b, persistenceEpoch: payloadEpoch(b) }
+  )
+}
+
+function applyEviction(id: string, payload: DraftPayloadV2): boolean {
+  const current = mirror.get(id)
+  if (
+    !current ||
+    !isSamePayload(current, payload) ||
+    unconfirmed.has(id) ||
+    remoteUnconfirmed.has(id) ||
+    retainedLegacyCopies.has(id) ||
+    ownRescues.has(id)
+  )
+    return false
+  dropMirror(id)
+  return true
+}
+
+export async function reclaimMirroredPayload(
+  id: string,
+  payload: DraftPayloadV2,
+  canReclaim: () => boolean
+): Promise<boolean> {
+  if (state.storage !== 'indexedDB' || !isCurrentPayload(payload)) return false
+  const operationEpoch = epoch
+  const decision = { deleted: false }
+  try {
+    await state.backend.update(
+      id,
+      (stored) => {
+        if (
+          !stored ||
+          stored.protectedFromEviction ||
+          !isSamePayload(stored, payload) ||
+          unconfirmed.has(id) ||
+          remoteUnconfirmed.has(id) ||
+          retainedLegacyCopies.has(id) ||
+          ownRescues.has(id) ||
+          !canReclaim()
+        )
+          return undefined
+        decision.deleted = true
+        return null
+      },
+      operationEpoch
+    )
+  } catch (error) {
+    reportPersistFailure(error)
+    return false
+  }
+  if (!decision.deleted || !isCurrentPayload(payload)) return false
+  const reclaimed = applyEviction(id, payload)
+  post({ type: 'evict', id, payload, epoch: operationEpoch })
+  return reclaimed
 }
 
 function dropRemoteCoveredBy(id: string, stored: DraftPayloadV2): void {
@@ -203,7 +266,7 @@ function isNewerOrSame(
 
 function acceptPayload(id: string, payload: DraftPayloadV2): boolean {
   if (!isCurrentPayload(payload)) return false
-  Object.assign(payload, { persistenceEpoch: epoch })
+  payload.persistenceEpoch = epoch
   if (payload.updatedAt <= (deletedUpTo.get(id) ?? -Infinity)) return false
   if (!isNewerOrSame(payload, mirror.get(id))) return false
   setMirror(id, payload)
@@ -357,7 +420,7 @@ function persist(id: string, payload: DraftPayloadV2): void {
     (stored) => {
       if (!isCurrentPayload(payload)) return
       if (stored) {
-        Object.assign(stored, { persistenceEpoch: payloadEpoch(payload) })
+        stored.persistenceEpoch = payloadEpoch(payload)
         acceptPayload(id, stored)
         dropRemoteCoveredBy(id, stored)
       }
@@ -426,14 +489,14 @@ export function writeMirroredPayload(
   payload: DraftPayloadV2
 ): boolean {
   if (!synchronizeEpoch()) return false
-  if ('persistenceEpoch' in payload && payloadEpoch(payload) !== epoch)
+  if (payload.persistenceEpoch !== undefined && payloadEpoch(payload) !== epoch)
     return false
   if (
     totalBytes - estimateBytes(mirror.get(id)) + estimateBytes(payload) >
     DRAFT_PAYLOAD_BUDGET_BYTES
   )
     return false
-  Object.assign(payload, { persistenceEpoch: epoch })
+  payload.persistenceEpoch = epoch
   deletedUpTo.delete(id)
   setMirror(id, payload)
   queueWrite(id, payload)
@@ -566,18 +629,24 @@ export async function clearMirroredPayloads({
     return localCleared
   if (state.storage === 'pending' && hydration)
     await hydration.catch(reportPersistFailure)
+  const ownsConnection = state.storage !== 'indexedDB'
   const target =
     state.storage === 'indexedDB'
       ? state.backend
       : await open().catch(reportPersistFailure)
   if (!target) return false
-  return target.clear().then(
-    () => localCleared,
-    (error: unknown) => {
-      reportPersistFailure(error)
-      return false
-    }
-  )
+  return target
+    .clear()
+    .then(
+      () => localCleared,
+      (error: unknown) => {
+        reportPersistFailure(error)
+        return false
+      }
+    )
+    .finally(() => {
+      if (ownsConnection) target.close()
+    })
 }
 
 function applyMessage(message: DraftPayloadMessage): void {
@@ -592,11 +661,12 @@ function applyMessage(message: DraftPayloadMessage): void {
       if (typeof message.updatedAt === 'number')
         acceptDelete(message.id, message.updatedAt)
       return
+    case 'evict':
+      if (isPayload(message.payload)) applyEviction(message.id, message.payload)
+      return
     case 'put': {
       if (!isPayload(message.payload)) return
-      Object.assign(message.payload, {
-        persistenceEpoch: message.epoch ?? null
-      })
+      message.payload.persistenceEpoch = message.epoch ?? null
       if (acceptPayload(message.id, message.payload) && !message.durable) {
         remoteUnconfirmed.set(message.id, {
           payload: message.payload,
@@ -669,7 +739,7 @@ async function storeNewest(
     payloadEpoch(payload)
   )
   if (!stored || !isCurrentPayload(payload)) return null
-  Object.assign(stored, { persistenceEpoch: payloadEpoch(payload) })
+  stored.persistenceEpoch = payloadEpoch(payload)
   if (acceptPayload(id, stored))
     post({ type: 'put', id, payload: stored, durable: true })
   return stored
@@ -1007,6 +1077,7 @@ async function openIndexedDbDraftBackend(): Promise<DraftPayloadBackend> {
   }
 
   return {
+    close: () => db.close(),
     async loadAll() {
       const store = db.transaction(DB_STORE, 'readonly').objectStore(DB_STORE)
       const [keys, values] = await Promise.all([
@@ -1095,13 +1166,14 @@ async function hydrate(
     return
   }
   const startedEpoch = epoch
-  let opened: DraftPayloadBackend
+  let opened: DraftPayloadBackend | undefined
   let stored: Map<string, DraftPayloadV2>
   openChannel()
   try {
     opened = await open()
     stored = await opened.loadAll()
   } catch (error) {
+    opened?.close()
     reportError(error, {
       surface: 'graph',
       errorType: 'workflow_draft_indexeddb_unavailable',
@@ -1113,6 +1185,7 @@ async function hydrate(
   }
 
   if (!synchronizeEpoch() || startedEpoch !== epoch) {
+    opened.close()
     closeChannel()
     return hydrate(open)
   }
@@ -1132,10 +1205,12 @@ async function hydrate(
     return { migrated: ok, hadIndexedDbIndex: hadIndex }
   })
   if (!synchronizeEpoch() || startedEpoch !== epoch) {
+    opened.close()
     closeChannel()
     return hydrate(open)
   }
   if (!migrated && !hadIndexedDbIndex) {
+    opened.close()
     fallBackToLocalStorage()
     return
   }
@@ -1173,6 +1248,7 @@ interface ResetDraftPayloadStoreOptions {
 export function resetDraftPayloadStoreForTests({
   next = initialStorage()
 }: ResetDraftPayloadStoreOptions = {}): void {
+  if (state.storage === 'indexedDB') state.backend.close()
   closeChannel()
   hydration = null
   reportedPersistFailure = false

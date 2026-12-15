@@ -31,9 +31,7 @@ export function createIndexedDbDraftHarness(localStorage: Storage) {
   }
 
   function storedEpoch(payload: DraftPayloadV2 | undefined): string | null {
-    return payload &&
-      'persistenceEpoch' in payload &&
-      typeof payload.persistenceEpoch === 'string'
+    return typeof payload?.persistenceEpoch === 'string'
       ? payload.persistenceEpoch
       : null
   }
@@ -47,6 +45,7 @@ export function createIndexedDbDraftHarness(localStorage: Storage) {
       await hooks.shift()?.(id)
     }
     const backend = {
+      close: vi.fn<() => void>(),
       loadAll: vi.fn(async () => new Map(data)),
       update: vi.fn<DraftPayloadBackend['update']>(
         async (

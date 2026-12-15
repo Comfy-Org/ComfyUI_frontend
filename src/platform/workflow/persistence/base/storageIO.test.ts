@@ -701,6 +701,7 @@ describe('storageIO', () => {
       localStorage.setItem('Comfy.Workflow.DraftIndex.v3:ws-1', '{}')
       await payloads.hydrateDraftPayloads({
         open: async () => ({
+          close: () => {},
           loadAll: async () => new Map(data),
           update: async () => undefined,
           clear: async () => {

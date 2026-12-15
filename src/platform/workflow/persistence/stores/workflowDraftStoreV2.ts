@@ -48,7 +48,8 @@ import {
 import {
   draftPayloadStorage,
   isDraftPayloadStoreReady,
-  mirroredPayloadBytes
+  mirroredPayloadBytes,
+  reclaimMirroredPayload
 } from '@/platform/workflow/persistence/base/draftPayloadStore'
 
 interface DraftMeta {
@@ -382,6 +383,50 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
           ]
         : []
     })
+  }
+
+  async function reclaimDraftSpace({
+    path,
+    policy,
+    isCurrent = () => true
+  }: {
+    path: string
+    policy: DraftEvictionPolicy
+    isCurrent?: () => boolean
+  }): Promise<boolean> {
+    if (draftPayloadStorage() !== 'indexedDB') return false
+    const workspaceId = currentWorkspaceId()
+    const index = loadIndex()
+    const cached = getCachedIndex(workspaceId)
+    const stillCurrent = () =>
+      currentWorkspaceId() === workspaceId &&
+      getCachedIndex(workspaceId) === cached &&
+      isCurrent()
+    const candidates = readStoredDrafts(
+      workspaceId,
+      index,
+      resolveDraftKey(index, path)
+    )
+    let reclaimed = false
+    for (const candidate of selectRedundantDrafts(candidates, policy)) {
+      if (!stillCurrent()) break
+      const removed = await reclaimMirroredPayload(
+        lineageKey(workspaceId, candidate.key),
+        candidate.payload,
+        () => {
+          const entry = readIndex(workspaceId)?.entries[candidate.key]
+          return (
+            stillCurrent() &&
+            entry?.path === candidate.path &&
+            !entry.isTemporary &&
+            !policy.isOpen(candidate.path) &&
+            policy.matchesSaved(candidate.path, candidate.data)
+          )
+        }
+      )
+      reclaimed ||= removed
+    }
+    return stillCurrent() && reclaimed
   }
 
   function evictUntilWritten(
@@ -743,6 +788,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     setAuthSubject,
     getScope: currentWorkspaceId,
     saveDraft,
+    reclaimDraftSpace,
     removeDraft,
     moveDraft,
     tryMoveDraft,

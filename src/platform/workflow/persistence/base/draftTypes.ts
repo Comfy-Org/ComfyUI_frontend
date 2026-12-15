@@ -57,6 +57,7 @@ export interface DraftPayloadV2 {
   updatedAt: number
   lineage?: DraftLineage
   protectedFromEviction?: true
+  persistenceEpoch?: string | null
 }
 
 export interface DraftLineage {

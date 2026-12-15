@@ -72,6 +72,11 @@ synchronously whether recovery is certain.
   tabs never migrate and undo at once. A browser without Web Locks keeps the
   localStorage layout instead of starting a first migration (an unlocked
   failed migration could undo a draft another tab had just adopted).
+  Web Locks require a secure context. Self-hosted HTTP over a LAN therefore
+  keeps the existing localStorage capacity limit until served over HTTPS.
+  This capability fallback does not emit the IndexedDB-open failure warning:
+  that warning measures refused or failed database access, not migration
+  eligibility. An existing v3 index remains usable without Web Locks.
 - A payload write reaches IndexedDB and other tabs only at the end of the
   current task. A save whose index write fails (same task) rolls back before
   that, so the refused content is never stored, broadcast or rescued.
@@ -101,9 +106,18 @@ synchronously whether recovery is certain.
   copy does not fit, the unload checkpoint reports recovery as uncertain.
 - The mirror is capped at 64 MiB of payload. Past it a write fails like a
   full localStorage did and is reported as `storage_quota_exhausted` (tagged
-  with `draftStorage`). Eviction of saved, closed drafts is off in IndexedDB
-  mode: its check reads the mirror, which can be behind another tab's unsaved
-  edit, and a wrong delete cannot be undone.
+  with `draftStorage`). Ordinary persistence then attempts one asynchronous
+  reclamation pass and retries the live workflow once. A candidate must be
+  closed according to the available open-path state, unprotected, and identical
+  to its loaded saved file. Its exact payload is checked and deleted in one
+  IndexedDB transaction. Local and remote recovery obligations prevent
+  reclamation. A committed deletion drops only the matching mirror payload
+  and broadcasts an exact conditional deletion, so different peer content
+  survives even when timestamps tie or clocks move backward. The shared index
+  entry stays intact. A scope, auth, workflow, or index change cancels retry.
+  The available open-path state is not a union of every browser tab's session
+  pointers. This preserves the earlier policy's known-open protection; it does
+  not establish a new global tab-membership protocol.
 - When IndexedDB is missing or fails to open, payloads use localStorage. After
   a sign-out, their keys include the persistence generation so deleting an old
   copy cannot delete a concurrent new save at the same draft path. Hydration
@@ -135,15 +149,25 @@ synchronously whether recovery is certain.
 - Each tab holds the mirrored payloads in memory. The cap bounds this tab's own
   writes; payloads from IndexedDB or other tabs are never dropped (that would
   orphan index entries), so concurrent tabs can overshoot it.
-- Past the cap in IndexedDB mode new edits stop being saved until drafts are
-  closed or discarded. Eviction can return once its check and delete run in one
-  IndexedDB transaction.
+- Past the cap in IndexedDB mode new edits stop being saved if no redundant
+  drafts can be reclaimed. Unsaved, protected, known-open, and unknown-baseline
+  drafts are retained regardless of age. Explicit save, close, or discard can
+  free storage. Reclamation alone does not establish recovery for an incoming
+  edit: its retry must succeed before the unload checkpoint can report certainty.
 - A rename in another tab in the milliseconds between a migration choosing a
   slot and writing it can still lose to a newer legacy copy; the window is
   one hydration and needs an older-build tab editing the same draft.
 - An IndexedDB-only session that later falls back to localStorage (IndexedDB
   blocked) does not see the IndexedDB drafts until IndexedDB works again; it
   never deletes them.
+- Migration is not downgrade-compatible. A pinned older frontend reads only
+  v2 drafts and cannot recover drafts moved to IndexedDB. The drafts remain
+  intact and become available again after returning to this frontend. Before
+  pinning an older version, users must save or export unsaved workflows.
+  Release notes must carry this warning. There is no reverse-migration switch:
+  retaining or copying every payload in localStorage would restore the quota
+  failure this migration fixes. A rollback that requires draft recovery needs
+  a frontend with an IndexedDB reader.
 - Untagged legacy payloads are accepted only before the first generation
   change. Older builds do not participate in the generation protocol and must
   reload to preserve recovery after a sign-out in another tab.
