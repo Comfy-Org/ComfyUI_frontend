@@ -16,7 +16,7 @@ const test = mergeTests(comfyPageFixture, webSocketFixture)
 const HOST_A = '5'
 const HOST_B = '6'
 
-function dominantColourOfBodyImages(comfyPage: ComfyPage, nodeIds: string[]) {
+function dominantColorOfBodyImages(comfyPage: ComfyPage, nodeIds: string[]) {
   return comfyPage.page.evaluate(
     (ids) =>
       Object.fromEntries(
@@ -79,7 +79,7 @@ test.describe(
       execution.latentPreview(jobId, `${HOST_B}:10`, BLUE_PIXEL_PNG)
 
       await expect
-        .poll(() => dominantColourOfBodyImages(comfyPage, [HOST_A, HOST_B]))
+        .poll(() => dominantColorOfBodyImages(comfyPage, [HOST_A, HOST_B]))
         .toEqual({ [HOST_A]: ['red'], [HOST_B]: ['blue'] })
     })
 
