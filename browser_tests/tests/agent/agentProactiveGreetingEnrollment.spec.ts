@@ -60,8 +60,29 @@ type EnrollmentWindow = Window & {
   __proactiveGreetingEnrollments?: Record<string, unknown>[]
 }
 
-const hiddenGreetingTest = base.extend({
-  page: async ({ page }, use) => {
+interface UsageStatusGate {
+  reads: number
+  release: () => void
+  released: Promise<void>
+}
+
+const hiddenGreetingTest = base.extend<{ usageStatus: UsageStatusGate }>({
+  usageStatus: async ({}, use) => {
+    let release = () => {}
+    const released = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await use({ reads: 0, release, released })
+  },
+  page: async ({ page, usageStatus }, use) => {
+    await page.route('**/api/agent/usage-status', async (route) => {
+      usageStatus.reads += 1
+      await usageStatus.released
+      // A read the panel abandoned while History was open is already gone.
+      await route
+        .fulfill(jsonRoute({ has_used_agent: false }))
+        .catch(() => undefined)
+    })
     await page.addInitScript(() => {
       const enrollments: Record<string, unknown>[] = []
       Object.assign(window, {
@@ -195,7 +216,7 @@ hiddenGreetingTest.describe(
 
     hiddenGreetingTest(
       'records exposure only once the greeting is shown, with the canvas it shows',
-      async ({ comfyPage, agentPanel, page }) => {
+      async ({ comfyPage, agentPanel, page, usageStatus }) => {
         const enrollments = () =>
           page.evaluate(
             () =>
@@ -209,19 +230,6 @@ hiddenGreetingTest.describe(
         await comfyPage.workflow.loadWorkflow('default')
         await comfyPage.expectNodeCountMinimum(1)
 
-        let releaseUsageStatus = () => {}
-        const usageStatusHeld = new Promise<void>((resolve) => {
-          releaseUsageStatus = resolve
-        })
-        let usageStatusReads = 0
-        await page.route('**/api/agent/usage-status', async (route) => {
-          usageStatusReads += 1
-          await usageStatusHeld
-          // A read the panel abandoned while History was open is already gone.
-          await route
-            .fulfill(jsonRoute({ has_used_agent: false }))
-            .catch(() => undefined)
-        })
         await page.route(/\/api\/agent\/threads(?:\?.*)?$/, (route) =>
           route.fulfill(
             jsonRoute(
@@ -242,14 +250,14 @@ hiddenGreetingTest.describe(
         )
 
         await agentPanel.open()
-        await expect.poll(() => usageStatusReads).toBeGreaterThan(0)
+        await expect.poll(() => usageStatus.reads).toBeGreaterThan(0)
         await agentPanel.openChatFromHistory('Duck workflow chat')
         await agentPanel.expectUserMessages(['Build a duck'])
 
         const usageStatusAnswered = page.waitForResponse(
           '**/api/agent/usage-status'
         )
-        releaseUsageStatus()
+        usageStatus.release()
         await usageStatusAnswered
         await comfyPage.nextFrame()
         await comfyPage.nextFrame()
