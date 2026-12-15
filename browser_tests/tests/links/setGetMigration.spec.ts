@@ -3,10 +3,10 @@ import { mergeTests } from '@playwright/test'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
-import { test as simulacraTest } from '@e2e/fixtures/ecosystemSimulacraFixture'
 import { test as linkVisibilityTest } from '@e2e/fixtures/linkVisibilityFixture'
+import { test as migrationTest } from '@e2e/fixtures/setGetMigrationFixture'
 
-const test = mergeTests(simulacraTest, linkVisibilityTest)
+const test = mergeTests(migrationTest, linkVisibilityTest)
 
 const loader = toNodeId(1)
 const setter = toNodeId(2)
@@ -32,13 +32,21 @@ for (const { renderer, tag } of [
       await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(0)
 
       const softExpect = expect.configure({ soft: true })
+      const exportedClipFeed = () =>
+        comfyPage.page.evaluate(async () => {
+          const { output } = await window.app!.graphToPrompt()
+          return output['16']?.inputs.clip
+        })
       const setGetNodes = () =>
         comfyPage.page.evaluate((types) => {
           const rootGraph = window.app!.rootGraph
           const [subgraph] = rootGraph.subgraphs.values()
           const titles = (graph: typeof rootGraph) =>
             graph.nodes
-              .filter(({ type }) => types.includes(type))
+              .filter(
+                ({ type, title }) =>
+                  types.includes(type) && !title.endsWith('_exportedClip')
+              )
               .map(({ title }) => title)
               .sort((a, b) => a.localeCompare(b))
           return { root: titles(rootGraph), subgraph: titles(subgraph) }
@@ -73,6 +81,9 @@ for (const { renderer, tag } of [
           root: ['Get_CLIP', 'Get_missing', 'Get_VAE', 'Set_CLIP', 'Set_VAE'],
           subgraph: ['Get_CLIP']
         })
+        expect(await exportedClipFeed(), 'original exported CLIP feed').toEqual(
+          ['13', 1]
+        )
       })
 
       await test.step('Converting replaces each pair with named links from the source output', async () => {
@@ -125,6 +136,10 @@ for (const { renderer, tag } of [
         await softExpect
           .poll(() => comfyPage.workflow.getUndoQueueSize())
           .toBe(1)
+        softExpect(
+          await exportedClipFeed(),
+          'exported CLIP after Repair'
+        ).toEqual(['13', 1])
       })
 
       await test.step('The canvas menu drops the entry once nothing is left to convert', async () => {
@@ -164,6 +179,10 @@ for (const { renderer, tag } of [
             originSlot: 0,
             presentation: undefined
           })
+        softExpect(
+          await exportedClipFeed(),
+          'exported CLIP after Undo'
+        ).toEqual(['13', 1])
       })
 
       await test.step('Redo converts them again', async () => {
@@ -178,6 +197,57 @@ for (const { renderer, tag } of [
             originSlot: clipSlot,
             presentation: named
           })
+        softExpect(
+          await exportedClipFeed(),
+          'exported CLIP after Redo'
+        ).toEqual(['13', 1])
+      })
+    }
+  )
+}
+
+for (const { scenario, workflow, inputs } of [
+  {
+    scenario: 'nested input slot shift',
+    workflow: 'set_get_nested_shift',
+    inputs: {
+      '10:24:32': { inputs: { text: ['1', 0], clip: ['10:21', 1] } }
+    }
+  },
+  {
+    scenario: 'shared subgraph identity',
+    workflow: 'set_get_nested_shared',
+    inputs: {
+      '10:24:32': { inputs: { clip: ['10:21', 1] } },
+      '11:44:32': { inputs: { clip: ['10:21', 1] } }
+    }
+  }
+]) {
+  test(
+    `preserves prompt sources through Repair with ${scenario}`,
+    { tag: ['@canvas', '@subgraph', '@vue-nodes'] },
+    async ({ comfyPage, runAndCapturePrompt }) => {
+      const { canvasOps, contextMenu } = comfyPage
+      await comfyPage.workflow.loadWorkflow(`links/${workflow}`)
+
+      await test.step('Run and check the original prompt sources', async () => {
+        expect(await runAndCapturePrompt()).toMatchObject(inputs)
+      })
+
+      await test.step('Choose Convert Set/Get Nodes to Named Links in canvas Repair', async () => {
+        const { x, y } = await canvasOps.canvasPosToClientPos([550, 420])
+        await canvasOps.rightClick(x, y)
+        await contextMenu.waitForOpen()
+        await expect(contextMenu.menuItem('Repair')).toBeVisible()
+        await contextMenu
+          .menuItem('Convert Set/Get Nodes to Named Links')
+          .click()
+        await contextMenu.waitForHidden()
+        await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
+      })
+
+      await test.step('Run again with the same prompt sources', async () => {
+        expect(await runAndCapturePrompt()).toMatchObject(inputs)
       })
     }
   )

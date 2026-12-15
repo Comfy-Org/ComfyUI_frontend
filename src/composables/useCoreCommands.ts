@@ -586,8 +586,8 @@ export function useCoreCommands(): ComfyCommand[] {
       mutatesGraph: true,
       function: () => {
         const { canvas } = useApp()
-        if (canvas.graph)
-          convertSetGetNodesToNamedLinks(canvas, canvas.graph.rootGraph)
+        if (!canvas.graph || canvas.state.readOnly) return
+        convertSetGetNodesToNamedLinks(canvas, canvas.graph.rootGraph)
       }
     },
     {

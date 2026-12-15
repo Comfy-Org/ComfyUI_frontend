@@ -1,5 +1,12 @@
-import type { LGraph, LGraphNode } from '@comfyorg/graph-model/entityRegistry'
-import { groupBy } from 'es-toolkit'
+import type {
+  LGraph,
+  LGraphNode,
+  LLink
+} from '@comfyorg/graph-model/entityRegistry'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { Subgraph, SubgraphNode } from '@/lib/litegraph/src/litegraph'
@@ -7,8 +14,9 @@ import { mutateLink } from '@/lib/litegraph/src/canvas/linkVisibility'
 import type { LinkMutationHost } from '@/lib/litegraph/src/canvas/linkVisibility'
 import { inputLink, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import type { SubgraphInput } from '@/lib/litegraph/src/subgraph/SubgraphInput'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 
-import { addName, canHoldOutputName, connectGetter } from './namedOutputs'
+import { addName, canHoldOutputName } from './namedOutputs'
 import type { SlotRef } from './namedOutputs'
 
 const SET_GET_FAMILIES = [
@@ -27,7 +35,8 @@ interface Promotion {
   subgraph: Subgraph
   name: string
   type: string
-  inner: { getter: LGraphNode; target: SlotRef }[]
+  getters: LGraphNode[]
+  targets: Target[]
   instances: { graph: LGraph; node: SubgraphNode; pair: SetGetPair }[]
 }
 
@@ -35,8 +44,20 @@ interface SetGetPair {
   name: string
   source: SlotRef
   removed: LGraphNode[]
-  getters: SlotRef[]
-  passthrough: SlotRef[]
+  getters: Target[]
+  passthrough: Target[]
+}
+
+interface Target {
+  node: LGraphNode
+  input: INodeInputSlot
+}
+
+interface OriginalLink {
+  graph: LGraph
+  target: Target
+  link: LLink
+  presentation: Readonly<LinkPresentation> | undefined
 }
 
 function setGetName(node: LGraphNode): string {
@@ -45,11 +66,24 @@ function setGetName(node: LGraphNode): string {
   return typeof value === 'string' ? value : ''
 }
 
-function consumers(graph: LGraph, node: LGraphNode): SlotRef[] {
+function consumers(graph: LGraph, node: LGraphNode): Target[] {
   return outputLinks(graph, node.id, 0).flatMap((link) => {
     const target = graph.getNodeById(link.target_id)
-    return target ? [{ node: target, slot: link.target_slot }] : []
+    const input = target?.inputs[link.target_slot]
+    return target && input ? [{ node: target, input }] : []
   })
+}
+
+function canReplace(graph: LGraph, node: LGraphNode): boolean {
+  return (
+    !node.ignore_remove &&
+    node.mode === LGraphEventMode.ALWAYS &&
+    outputLinks(graph, node.id, 0).every(
+      (link) =>
+        link.parentId === undefined &&
+        !!graph.getNodeById(link.target_id)?.inputs[link.target_slot]
+    )
+  )
 }
 
 function uniqueSetter(
@@ -58,6 +92,16 @@ function uniqueSetter(
 ): LGraphNode | undefined {
   const matching = setters.filter((setter) => setGetName(setter) === name)
   return matching.length === 1 ? matching[0] : undefined
+}
+
+function upstreamSetter(
+  origin: LGraphNode,
+  family: SetGetFamily,
+  setters: LGraphNode[]
+) {
+  if (origin.type === family.set) return origin
+  if (origin.type === family.get)
+    return uniqueSetter(setters, setGetName(origin))
 }
 
 function sourceOf(
@@ -71,12 +115,7 @@ function sourceOf(
   const origin = link && graph.getNodeById(link.origin_id)
   if (!link || !origin || visited.has(setter)) return undefined
   visited.add(setter)
-  const upstream =
-    origin.type === family.get
-      ? uniqueSetter(setters, setGetName(origin))
-      : origin.type === family.set
-        ? origin
-        : undefined
+  const upstream = upstreamSetter(origin, family, setters)
   if (upstream) return sourceOf(graph, family, setters, upstream, visited)
   return canHoldOutputName(origin) && !isSetGetNode(origin)
     ? { node: origin, slot: link.origin_slot }
@@ -109,6 +148,7 @@ function pairsIn(graph: LGraph, family: SetGetFamily): SetGetPair[] {
       uniqueSetter(setters, name) && sourceOf(graph, family, setters, setter)
     if (!source) return []
     const own = getters.filter((getter) => setGetName(getter) === name)
+    if (![setter, ...own].every((node) => canReplace(graph, node))) return []
     const pair = {
       name,
       source,
@@ -124,53 +164,47 @@ function pairsIn(graph: LGraph, family: SetGetFamily): SetGetPair[] {
   })
 }
 
-function canFeed(source: SlotRef, target: SlotRef): boolean {
+function canFeed(source: SlotRef, target: Target): boolean {
   return source.node.canConnectTo(
     target.node,
-    target.node.inputs[target.slot],
+    target.input,
     source.node.outputs[source.slot]
   )
 }
 
-function typesConnect(source: SlotRef, target: SlotRef): boolean {
+function typesConnect(source: SlotRef, target: Target): boolean {
   return LiteGraph.isValidConnection(
     source.node.outputs[source.slot]?.type,
-    target.node.inputs[target.slot]?.type
+    target.input.type
   )
 }
 
-function connectPlain(source: SlotRef, target: SlotRef): void {
-  source.node.connectSlots(
+function connect(source: SlotRef, target: Target): LLink | null | undefined {
+  if (!target.node.inputs.includes(target.input)) return
+  return source.node.connectSlots(
     source.node.outputs[source.slot],
     target.node,
-    target.node.inputs[target.slot],
+    target.input,
     undefined
   )
 }
 
-function isFedBy(graph: LGraph, source: SlotRef, target: SlotRef): boolean {
-  const link = inputLink(graph, target.node.id, target.slot)
-  return link?.origin_id === source.node.id && link.origin_slot === source.slot
+function linkAt(graph: LGraph, { node, input }: Target): LLink | undefined {
+  return inputLink(graph, node.id, node.inputs.indexOf(input))
 }
 
-const claimedNames = new WeakMap<SetGetPair, string>()
-
-function claimPairName(graph: LGraph, pair: SetGetPair): string {
-  const name = claimedNames.get(pair) ?? addName(graph, pair.source, pair.name)
-  claimedNames.set(pair, name)
-  return name
-}
-
-function relinkPair(graph: LGraph, pair: SetGetPair): boolean {
-  const name = claimPairName(graph, pair)
-  for (const target of pair.getters) {
-    if (canHoldOutputName(target.node))
-      connectGetter(graph, pair.source, target, name)
-    else connectPlain(pair.source, target)
-  }
-  for (const target of pair.passthrough) connectPlain(pair.source, target)
-  return [...pair.getters, ...pair.passthrough].every((target) =>
-    isFedBy(graph, pair.source, target)
+function promotionInstances(
+  graphs: LGraph[],
+  subgraph: Subgraph,
+  pairs: Map<LGraph, SetGetPair[]>,
+  name: string
+) {
+  return graphs.flatMap((graph) =>
+    graph.nodes.flatMap((node) => {
+      if (!node.isSubgraphNode() || node.subgraph !== subgraph) return []
+      const pair = pairs.get(graph)?.find((p) => p.name === name)
+      return [{ graph, node, pair }]
+    })
   )
 }
 
@@ -183,82 +217,36 @@ function planPromotions(
   const promotions: Promotion[] = []
   const blocked = new Set<string>()
   for (const subgraph of subgraphs) {
-    const byName = groupBy(orphanGetters(subgraph, family), setGetName)
-    for (const [name, getters] of Object.entries(byName)) {
-      const instances = graphs.flatMap((graph) =>
-        graph.nodes.flatMap((node) => {
-          if (!node.isSubgraphNode() || node.subgraph !== subgraph) return []
-          const pair = pairs.get(graph)?.find((p) => p.name === name)
-          return [{ graph, node, pair }]
-        })
-      )
+    const orphans = orphanGetters(subgraph, family)
+    for (const name of new Set(orphans.map(setGetName))) {
+      const getters = orphans.filter((getter) => setGetName(getter) === name)
+      const instances = promotionInstances(graphs, subgraph, pairs, name)
       const fed = instances.flatMap(({ graph, node, pair }) =>
         pair ? [{ graph, node, pair }] : []
       )
-      const inner = getters.flatMap((getter) =>
-        consumers(subgraph, getter).map((target) => ({ getter, target }))
-      )
-      const type =
-        fed[0]?.pair.source.node.outputs[fed[0].pair.source.slot]?.type
+      const targets = getters.flatMap((getter) => consumers(subgraph, getter))
       const promotable =
+        family.get === 'GetNode' &&
         fed.length > 0 &&
         fed.length === instances.length &&
-        fed.every(
-          ({ pair }) =>
-            pair.source.node.outputs[pair.source.slot]?.type === type
-        ) &&
-        inner.every(({ target }) => typesConnect(fed[0].pair.source, target))
+        fed.every(({ pair }) => pair === fed[0].pair) &&
+        getters.every((getter) => canReplace(subgraph, getter)) &&
+        targets.every((target) => typesConnect(fed[0].pair.source, target))
       if (promotable)
         promotions.push({
           subgraph,
           name,
-          type: String(type),
-          inner,
+          type: String(
+            fed[0].pair.source.node.outputs[fed[0].pair.source.slot]?.type
+          ),
+          getters,
+          targets,
           instances: fed
         })
       else blocked.add(name)
     }
   }
   return { promotions, blocked }
-}
-
-function instanceSlot(node: SubgraphNode, input: SubgraphInput): SlotRef {
-  return {
-    node,
-    slot: node.inputs.findIndex((slot) => slot._subgraphSlot === input)
-  }
-}
-
-function promote(promotion: Promotion): boolean {
-  const { subgraph, name, type, inner, instances } = promotion
-  const input = subgraph.addInput(name, type)
-  for (const { target } of inner)
-    input.connect(target.node.inputs[target.slot], target.node)
-  for (const { graph, node, pair } of instances)
-    connectGetter(
-      graph,
-      pair.source,
-      instanceSlot(node, input),
-      claimPairName(graph, pair)
-    )
-  const connected =
-    inner.every(
-      ({ target }) =>
-        inputLink(subgraph, target.node.id, target.slot)?.origin_id ===
-        subgraph.inputNode.id
-    ) &&
-    instances.every(({ graph, node, pair }) =>
-      isFedBy(graph, pair.source, instanceSlot(node, input))
-    )
-  if (!connected) {
-    for (const { getter, target } of inner)
-      connectPlain({ node: getter, slot: 0 }, target)
-    subgraph.removeInput(input)
-    return false
-  }
-  for (const getter of new Set(inner.map(({ getter }) => getter)))
-    subgraph.remove(getter)
-  return true
 }
 
 function planFamily(
@@ -296,43 +284,149 @@ function hasWork(plans: Conversion[]): boolean {
   return plans.some(({ work }) => work.some(({ pairs }) => pairs.length))
 }
 
-function applyConversion({ promotions, work }: Conversion): number {
-  const refused = new Set(
-    promotions
-      .filter((promotion) => !promote(promotion))
-      .map(({ name }) => name)
+function rememberLink(graph: LGraph, target: Target): OriginalLink[] {
+  const link = linkAt(graph, target)
+  if (!link) return []
+  const presentation = useLinkPresentationStore().getPresentation(
+    graphScopeOf(graph),
+    link.id
   )
-  let converted = 0
-  for (const { graph, pairs } of work) {
-    const relinked = pairs.filter(
-      (pair) => !refused.has(pair.name) && relinkPair(graph, pair)
-    )
-    for (const pair of relinked)
-      for (const node of pair.removed) graph.remove(node)
-    converted += relinked.length
-  }
-  return converted
+  return [{ graph, target, link, presentation }]
 }
 
-/** Whether {@link convertSetGetNodesToNamedLinks} would convert any set/get node pair in the root graph or its subgraphs. */
+function restoreLink({ graph, target, link, presentation }: OriginalLink) {
+  const current = linkAt(graph, target)
+  if (current === link) return
+  if (current) graph._removeLink(current.id)
+  const slot = target.node.inputs.indexOf(target.input)
+  if (slot === -1) return
+  link.target_slot = slot
+  graph._addLink(link)
+  if (presentation)
+    useLinkPresentationStore().patch(graphScopeOf(graph), link.id, presentation)
+}
+
+function connectPromotion(
+  { subgraph, name, type, targets, instances }: Promotion,
+  ports: { subgraph: Subgraph; input: SubgraphInput }[],
+  replacements: Replacement[],
+  named: NamedReplacement[]
+): boolean {
+  const input = subgraph.addInput(name, type)
+  ports.push({ subgraph, input })
+  for (const target of targets) {
+    if (!target.node.inputs.includes(target.input)) return false
+    const link = input.connect(target.input, target.node)
+    if (!link) return false
+    replacements.push({ graph: subgraph, target, link })
+  }
+  for (const { graph, node, pair } of instances) {
+    const slot = node.inputs.find((slot) => slot._subgraphSlot === input)
+    if (!slot) return false
+    const target = { node, input: slot }
+    const link = connect(pair.source, target)
+    if (!link) return false
+    replacements.push({ graph, target, link })
+    named.push({ graph, pair, link })
+  }
+  return true
+}
+
+type Replacement = Pick<OriginalLink, 'graph' | 'target' | 'link'>
+type NamedReplacement = Pick<Replacement, 'graph' | 'link'> & {
+  pair: SetGetPair
+}
+
+function connectPair(
+  { graph, pair }: NamedPair,
+  replacements: Replacement[],
+  named: NamedReplacement[]
+) {
+  for (const target of [...pair.getters, ...pair.passthrough]) {
+    const link = connect(pair.source, target)
+    if (!link) return false
+    replacements.push({ graph, target, link })
+    if (pair.getters.includes(target) && canHoldOutputName(target.node))
+      named.push({ graph, pair, link })
+  }
+  return true
+}
+
+type NamedPair = { graph: LGraph; pair: SetGetPair }
+
+function finishConversion(
+  pairs: NamedPair[],
+  named: NamedReplacement[],
+  promotions: Promotion[]
+) {
+  const presentations = useLinkPresentationStore()
+  const labels = new Map<SetGetPair, string>()
+  for (const { graph, pair } of pairs)
+    labels.set(pair, addName(graph, pair.source, pair.name.trim()))
+  for (const { graph, pair, link } of named)
+    presentations.patch(graphScopeOf(graph), link.id, {
+      hidden: true,
+      label: labels.get(pair)
+    })
+  for (const { graph, pair } of pairs)
+    for (const node of pair.removed) graph.remove(node)
+  for (const { subgraph, getters } of promotions)
+    for (const getter of getters) subgraph.remove(getter)
+}
+
+function applyConversion(plans: Conversion[]): boolean {
+  const promotions = plans.flatMap((plan) => plan.promotions)
+  const pairs = plans.flatMap(({ work }) =>
+    work.flatMap(({ graph, pairs }) => pairs.map((pair) => ({ graph, pair })))
+  )
+  const originals = [
+    ...pairs.flatMap(({ graph, pair }) =>
+      [...pair.getters, ...pair.passthrough].flatMap((target) =>
+        rememberLink(graph, target)
+      )
+    ),
+    ...promotions.flatMap(({ subgraph, targets }) =>
+      targets.flatMap((target) => rememberLink(subgraph, target))
+    )
+  ]
+  const ports: { subgraph: Subgraph; input: SubgraphInput }[] = []
+  const replacements: Replacement[] = []
+  const named: NamedReplacement[] = []
+  let connected = false
+  try {
+    for (const promotion of promotions)
+      if (!connectPromotion(promotion, ports, replacements, named)) return false
+    for (const pair of pairs)
+      if (!connectPair(pair, replacements, named)) return false
+    connected = replacements.every(
+      ({ graph, target, link }) => linkAt(graph, target) === link
+    )
+    if (!connected) return false
+  } finally {
+    if (!connected) {
+      for (const { subgraph, input } of ports.reverse())
+        subgraph.removeInput(input)
+      for (const original of originals) restoreLink(original)
+    }
+  }
+
+  finishConversion(pairs, named, promotions)
+  return true
+}
+
 export function hasConvertibleSetGetNodes(root: LGraph): boolean {
   return hasWork(planConversion(root))
 }
 
-/**
- * Replaces each KJNodes or Easy-Use Set/Get node pair with its source output named after it and hidden links from that output, in every graph, as one undo step.
- * A Get node inside a subgraph whose Set node is in the graph of every instance of that subgraph reads it through a new subgraph input fed by a hidden named link.
- * Set nodes without an input, names set twice in one graph, other Get nodes with no Set node in their own graph and every Set node of their name, and pairs with a refused replacement link stay.
- */
 export function convertSetGetNodesToNamedLinks(
   host: LinkMutationHost,
   root: LGraph
 ): boolean {
   const plans = planConversion(root)
   if (!hasWork(plans)) return false
-  let converted = 0
+  let converted = false
   mutateLink(host, () => {
-    for (const plan of plans) converted += applyConversion(plan)
+    converted = applyConversion(plans)
   })
-  return converted > 0
+  return converted
 }

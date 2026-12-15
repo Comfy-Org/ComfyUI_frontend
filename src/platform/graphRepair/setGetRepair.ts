@@ -12,6 +12,12 @@ export function canvasSetGetRepair(canvas: LGraphCanvas, graph: LGraph) {
     id: 'convertAllSetGetNodes',
     label: t('setGetConversion.convertAll'),
     action: () => {
+      if (
+        canvas.graph?.rootGraph !== root ||
+        canvas.state.readOnly ||
+        canvas.selectOnly
+      )
+        return
       convertSetGetNodesToNamedLinks(canvas, root)
     }
   }

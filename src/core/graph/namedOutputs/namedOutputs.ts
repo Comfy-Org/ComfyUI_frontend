@@ -312,8 +312,7 @@ export function carryOutputName(
   if (!getters(graph, named).length) moveOutputName(graph, named, to)
 }
 
-/** Connects a hidden link labelled `label` from an output to an input and names the output with it; one call is not an undo step. */
-export function connectGetter(
+function connectGetter(
   graph: LGraph,
   output: SlotRef,
   input: SlotRef,
