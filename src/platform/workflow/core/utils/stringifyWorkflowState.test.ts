@@ -51,6 +51,9 @@ describe('stringifyWorkflowState', () => {
         tags: { site: 'persist', outcome: 'skipped' }
       })
     )
+    for (const [, options] of reportError.mock.calls) {
+      expect(options).not.toHaveProperty('sentryMode')
+    }
   })
 
   it('returns undefined when a toJSON throws a non-Error value', () => {

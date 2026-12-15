@@ -23,7 +23,6 @@ export function stringifyWorkflowState(
       reportError(error, {
         surface: 'graph',
         errorType: 'failure_serializing_workflow_state',
-        sentryMode: 'once_per_page',
         tags: { site, outcome: 'skipped' },
         context: { site }
       })
