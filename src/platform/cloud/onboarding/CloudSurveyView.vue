@@ -113,14 +113,32 @@ const onSubmitSurvey = async (payload: Record<string, unknown>) => {
 async function advanceFromSurvey(replaying: boolean, replayOwner: string) {
   try {
     const failure = await router.push(userCheckRoute())
-    if (isNavigationFailure(failure, NavigationFailureType.cancelled)) return
+    // A newer navigation took over, or something else already moved the user
+    // to user check while the survey was saving: both mean onboarding moved on.
+    if (
+      isNavigationFailure(
+        failure,
+        NavigationFailureType.cancelled | NavigationFailureType.duplicated
+      )
+    )
+      return
     if (isNavigationFailure(failure)) throw failure
   } catch (error) {
     if (replaying && useAuthStore().userId === replayOwner)
       restoreSurveyReplayRequest(replayOwner)
     reportError(error, {
       surface: 'platform',
-      errorType: 'error_navigating_from_onboarding_survey'
+      errorType: 'error_navigating_from_onboarding_survey',
+      ...(isNavigationFailure(error) && {
+        tags: {
+          navigation_failure: isNavigationFailure(
+            error,
+            NavigationFailureType.aborted
+          )
+            ? 'aborted'
+            : error.type
+        }
+      })
     })
     useToast().error(t('cloudOnboarding.survey.navigationFailed'), {
       description: t('cloudOnboarding.survey.navigationFailedDetail'),
