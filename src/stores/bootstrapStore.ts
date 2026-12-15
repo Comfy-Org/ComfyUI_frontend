@@ -29,14 +29,39 @@ function isAbortedRequest(error: unknown): boolean {
   )
 }
 
+const TRANSIENT_STATUSES = new Set([429, 502, 503, 504])
+const I18N_RETRY_DELAY_MS = 1_000
+
+/**
+ * A dropped connection (no response, e.g. a network blip or a navigation the
+ * browser reports as a network error) or a rate-limit/gateway response is
+ * usually gone a moment later, so it is worth one retry before surfacing.
+ */
+function isTransientFailure(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) return false
+  const status = error.response?.status
+  return status === undefined || TRANSIENT_STATUSES.has(status)
+}
+
+async function requestCustomNodesI18n() {
+  try {
+    return await api.getCustomNodesI18n()
+  } catch (error) {
+    if (!isTransientFailure(error) || isAbortedRequest(error)) throw error
+    await new Promise((resolve) => setTimeout(resolve, I18N_RETRY_DELAY_MS))
+    return await api.getCustomNodesI18n()
+  }
+}
+
 /**
  * Backends that vendor no custom-node locale files do not implement
  * `/api/i18n`, so a 404 means "no custom-node translations", not a failure.
  * An aborted request (page unload/redirect) is likewise treated as none.
+ * Transient failures are retried once before they surface.
  */
 async function fetchCustomNodesI18n() {
   try {
-    return await api.getCustomNodesI18n()
+    return await requestCustomNodesI18n()
   } catch (error) {
     if (axios.isAxiosError(error) && error.response?.status === 404) return
     if (isAbortedRequest(error)) return

@@ -238,6 +238,45 @@ describe('bootstrapStore', () => {
       }
     )
 
+    it.for([
+      {
+        label: 'a network error',
+        makeError: () => new AxiosError('Network Error', AxiosError.ERR_NETWORK)
+      },
+      { label: 'a 429', makeError: () => requestFailure(429) },
+      { label: 'a 503', makeError: () => requestFailure(503) }
+    ])(
+      'retries once after $label and loads the translations',
+      async ({ makeError }) => {
+        vi.mocked(api.getCustomNodesI18n)
+          .mockRejectedValueOnce(makeError())
+          .mockResolvedValueOnce({ en: {} })
+        const store = useBootstrapStore()
+        void store.startStoreBootstrap()
+
+        await vi.waitFor(() => expect(store.isI18nReady).toBe(true), {
+          timeout: 3_000
+        })
+        expect(store.i18nError).toBeUndefined()
+        expect(api.getCustomNodesI18n).toHaveBeenCalledTimes(2)
+        expect(mergeCustomNodesI18n).toHaveBeenCalledWith({ en: {} })
+      }
+    )
+
+    it('surfaces a transient failure that persists after the retry', async () => {
+      vi.mocked(api.getCustomNodesI18n)
+        .mockRejectedValueOnce(new AxiosError('Network Error', 'ERR_NETWORK'))
+        .mockRejectedValueOnce(new AxiosError('Network Error', 'ERR_NETWORK'))
+      const store = useBootstrapStore()
+      void store.startStoreBootstrap()
+
+      await vi.waitFor(() => expect(store.i18nError).toBeDefined(), {
+        timeout: 3_000
+      })
+      expect(api.getCustomNodesI18n).toHaveBeenCalledTimes(2)
+      expect(store.isI18nReady).toBe(false)
+    })
+
     it('surfaces failures other than a missing endpoint', async () => {
       vi.mocked(api.getCustomNodesI18n).mockRejectedValueOnce(
         requestFailure(500)
@@ -249,6 +288,7 @@ describe('bootstrapStore', () => {
         expect(store.i18nError).toBeDefined()
       })
       expect(store.isI18nReady).toBe(false)
+      expect(api.getCustomNodesI18n).toHaveBeenCalledOnce()
     })
   })
 
