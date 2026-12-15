@@ -7863,6 +7863,7 @@
     "step3": "3. Ask your agent to run a workflow",
     "step3Hint": "Restart your client, then ask it to confirm your local ComfyUI is running and run a workflow. This panel shows Connected after the first run.",
     "copyConfig": "Copy",
+    "copyInstall": "Copy command",
     "openDocs": "Full setup guide",
     "clients": {
       "claudeCode": "Claude Code",
