@@ -722,6 +722,35 @@ describe('WorkspaceAuthGate', () => {
       expect(mockReportError).not.toHaveBeenCalled()
     })
 
+    it.for(['//', '//?utm_source=share'])(
+      'renders the app when the page path is %s',
+      async (path) => {
+        const router = createRouter({
+          history: createMemoryHistory(),
+          routes: [{ path: '/:pathMatch(.*)*', component: WorkspaceAuthGate }]
+        })
+        await router.push(path)
+        expect(router.currentRoute.value.fullPath).toBe(path)
+        mountComponent(router)
+
+        expect(await screen.findByTestId('slot-content')).toBeInTheDocument()
+        expect(mockReportError).not.toHaveBeenCalled()
+      }
+    )
+
+    it('opens the requested workspace from a double-slash page path', async () => {
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [{ path: '/:pathMatch(.*)*', component: WorkspaceAuthGate }]
+      })
+      await router.push('//?workspace_open=1&workspace=workspace-123')
+      mountComponent(router)
+
+      expect(await screen.findByTestId('slot-content')).toBeInTheDocument()
+      expect(mockReportError).not.toHaveBeenCalled()
+      expect(router.currentRoute.value.query).toEqual({})
+    })
+
     it('skips workspace init when store is already initialized', async () => {
       Object.assign(useTeamWorkspaceStore(), { initState: 'ready' })
 

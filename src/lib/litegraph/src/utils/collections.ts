@@ -44,7 +44,7 @@ export function getAllNestedItems(
 }
 
 /**
- * Resolves which items a drag gesture should move, honouring the
+ * Resolves which items a drag gesture should move, honoring the
  * "move group without its contents" modifier.
  *
  * Holding Ctrl (Windows/Linux) or Meta/Cmd (macOS) moves the selected items

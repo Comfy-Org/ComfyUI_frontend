@@ -295,7 +295,7 @@ describe('customNode manifest', () => {
 
   it('a pack keeps its shard when another pack is excluded', () => {
     // All packs in a shard share one Python environment, so a pack's
-    // neighbours decide which of its optional imports resolve and how many
+    // neighbors decide which of its optional imports resolve and how many
     // node classes it registers. Bin-packing the FILTERED list moved 26 of 81
     // packs when four left the quarantine, and every recorded node count moved
     // with them - calibration could never converge.

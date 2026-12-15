@@ -14,7 +14,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useLitegraphService } from '@/services/litegraphService'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
-import type { FuseFilter, FuseFilterWithValue } from '@/utils/fuseUtil'
+import type { OptionFilter, OptionFilterWithValue } from '@/utils/rankedSearch'
 
 import NodeSearchBoxPopover from './NodeSearchBoxPopover.vue'
 
@@ -22,15 +22,15 @@ const coreSettingsById = Object.fromEntries(CORE_SETTINGS.map((s) => [s.id, s]))
 
 vi.mock(import('@/services/litegraphService'))
 
-type EmitAddFilter = (filter: FuseFilterWithValue<ComfyNodeDefImpl>) => void
+type EmitAddFilter = (filter: OptionFilterWithValue<ComfyNodeDefImpl>) => void
 type EmitAddNode = (nodeDef: ComfyNodeDefImpl, dragEvent?: MouseEvent) => void
 
 function createFilter(
   id: string,
   value: string
-): FuseFilterWithValue<ComfyNodeDefImpl> {
+): OptionFilterWithValue<ComfyNodeDefImpl> {
   return {
-    filterDef: { id } as FuseFilter<ComfyNodeDefImpl>,
+    filterDef: { id } as OptionFilter<ComfyNodeDefImpl>,
     value
   }
 }

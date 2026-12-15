@@ -792,6 +792,13 @@ export const CORE_SETTINGS: SettingParams[] = [
     ]
   },
   {
+    id: 'Comfy.Canvas.RevealHiddenLinks',
+    name: 'Show hidden links on canvas',
+    type: 'hidden',
+    defaultValue: false,
+    versionAdded: '1.62.0'
+  },
+  {
     id: 'Comfy.Node.AutoSnapLinkToSlot',
     category: ['LiteGraph', 'Node', 'AutoSnapLinkToSlot'],
     name: 'Auto snap link to node slot',
@@ -1150,7 +1157,7 @@ export const CORE_SETTINGS: SettingParams[] = [
   {
     id: 'LiteGraph.Reroute.SplineOffset',
     name: 'Reroute spline offset',
-    tooltip: 'The bezier control point offset from the reroute centre point',
+    tooltip: 'The bezier control point offset from the reroute center point',
     type: 'slider',
     defaultValue: 20,
     attrs: {

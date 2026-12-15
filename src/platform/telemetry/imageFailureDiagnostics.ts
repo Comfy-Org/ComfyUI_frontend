@@ -111,7 +111,7 @@ async function probeStatus(
     if (response.type === 'opaqueredirect') {
       return { probe_outcome: 'probe_redirected' }
     }
-    // The body is never read: `Range` already bounded it, and cancelling here
+    // The body is never read: `Range` already bounded it, and canceling here
     // releases the connection instead of buffering an image we will not show.
     // A cancel on an already-errored body rejects, and an unhandled rejection
     // becomes a spurious Sentry report — so it is swallowed explicitly.

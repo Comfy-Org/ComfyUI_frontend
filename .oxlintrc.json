@@ -33,6 +33,7 @@
   ],
   "jsPlugins": ["./tools/oxlint-plugins/comfy.ts", "eslint-plugin-regexp"],
   "rules": {
+    "comfy/no-british-spelling": "error",
     "comfy/no-duplicate-ingest-type": "error",
     "regexp/no-dupe-characters-character-class": "error",
     "regexp/no-dupe-disjunctions": "error",
@@ -89,7 +90,11 @@
     "vitest/no-standalone-expect": "off",
     "vitest/valid-title": "off",
     "vitest/require-to-throw-message": "off",
-    "typescript/ban-ts-comment": ["error", { "ts-expect-error": true }],
+    "comfy/ts-expect-error-asserts-compiler-error": "error",
+    "typescript/ban-ts-comment": [
+      "error",
+      { "ts-expect-error": false, "ts-ignore": true, "ts-nocheck": true }
+    ],
     "typescript/consistent-type-imports": "error",
     "typescript/no-namespace": "error",
     "typescript/no-require-imports": "error",
@@ -163,6 +168,12 @@
   },
   "overrides": [
     {
+      "files": ["packages/comfyui-api-types/src/generated/**"],
+      "rules": {
+        "comfy/no-british-spelling": "off"
+      }
+    },
+    {
       "files": [
         "**/*.{test,spec}.{ts,tsx}",
         "**/{__test__,__tests__,__fixtures__}/**/*.{ts,tsx}"
@@ -170,11 +181,7 @@
       "rules": {
         "comfy/no-import-actual": "error",
         "comfy/no-statically-disabled-test": "error",
-        "comfy/use-global-pinia": "error",
-        "typescript/ban-ts-comment": [
-          "error",
-          { "ts-expect-error": "allow-with-description" }
-        ]
+        "comfy/use-global-pinia": "error"
       }
     },
     {
@@ -293,6 +300,13 @@
       "excludeFiles": ["src/**/*.{test,stories}.ts", "src/**/__mocks__/**"],
       "rules": {
         "comfy/no-app-singleton-import": "error"
+      }
+    },
+    {
+      "files": ["{src,apps,packages}/**/*.{ts,vue}"],
+      "excludeFiles": ["**/*.{test,spec,stories}.ts", "**/__mocks__/**"],
+      "rules": {
+        "comfy/no-floating-setting-write": "error"
       }
     },
     {
@@ -673,6 +687,36 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "files": ["**/*.tsx"],
+      "excludeFiles": ["**/*.test.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@sentry/vue",
+                "importNames": ["captureException"],
+                "allowTypeImports": true,
+                "message": "Use reportError() from '@comfyorg/telemetry/reportError'. A raw captureException reaches Sentry only, so the failure stays invisible to every Datadog dashboard and alert."
+              },
+              {
+                "name": "@datadog/browser-rum",
+                "importNames": ["datadogRum"],
+                "message": "Use reportError() from '@comfyorg/telemetry/reportError'. A raw datadogRum.addError reaches Datadog only, and skips the pre-init buffer that keeps early-boot failures from being dropped."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/*.test.{ts,tsx}"],
+      "rules": {
+        "comfy/no-direct-error-sink-call": "error"
       }
     },
     {
