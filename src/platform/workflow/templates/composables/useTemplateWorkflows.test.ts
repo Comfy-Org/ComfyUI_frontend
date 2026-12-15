@@ -152,6 +152,10 @@ beforeEach(() => {
   vi.mocked(useDialogStore().closeDialog).mockImplementation(() => {})
 })
 
+async function settleMicrotasks() {
+  for (let turn = 0; turn < 50; turn++) await Promise.resolve()
+}
+
 describe('useTemplateWorkflows', () => {
   let mockWorkflowTemplatesStore: MockWorkflowTemplatesStore
 
@@ -493,6 +497,25 @@ describe('useTemplateWorkflows', () => {
     })
   })
 
+  it('adds where the catalog list came from to template telemetry', async () => {
+    const { loadWorkflowTemplate } = mountTemplateWorkflows().loader
+    vi.mocked(mockWorkflowTemplatesStore.catalogTelemetry).mockReturnValue({
+      template_catalog_source: 'cache',
+      template_catalog_version: 'snap-1'
+    })
+
+    mockWorkflowTemplatesStore.isLoaded = true
+    await loadWorkflowTemplate('template1', 'default')
+    await flushPromises()
+
+    expect(mockTrackTemplate).toHaveBeenCalledWith({
+      workflow_name: 'template1',
+      template_source: 'default',
+      template_catalog_source: 'cache',
+      template_catalog_version: 'snap-1'
+    })
+  })
+
   it('does not fire template telemetry in OSS builds', async () => {
     mockIsCloud.value = false
     const { loadWorkflowTemplate } = mountTemplateWorkflows().loader
@@ -663,6 +686,301 @@ describe('useTemplateWorkflows', () => {
     })
   })
 
+  describe('templates from the catalog', () => {
+    const catalogGraph = '/api/v1/catalog/media/graph-uid/3'
+
+    function catalogTemplate(workflowUrl: string) {
+      return {
+        name: 'template1',
+        mediaType: 'image',
+        mediaSubtype: 'webp',
+        description: 'From the catalog',
+        sourceModule: 'default',
+        workflowUrl,
+        thumbnailUrls: [
+          '/api/v1/catalog/media/thumb-uid/1',
+          '/api/v1/catalog/media/thumb-uid/2'
+        ]
+      }
+    }
+
+    function fetchedUrls() {
+      return vi.mocked(fetch).mock.calls.map(([input]) => String(input))
+    }
+
+    it.for([
+      {
+        name: 'the catalog answers',
+        catalog: () => Response.json(loadableWorkflow),
+        result: 'loaded',
+        urls: [`mock-file-url${catalogGraph}`]
+      },
+      {
+        name: 'the catalog answers 503',
+        catalog: () => new Response('', { status: 503 }),
+        result: 'loaded',
+        urls: [
+          `mock-file-url${catalogGraph}`,
+          'mock-file-url/templates/template1.json'
+        ]
+      },
+      {
+        name: 'the catalog cannot be reached',
+        catalog: () => Promise.reject(new TypeError('Failed to fetch')),
+        result: 'loaded',
+        urls: [
+          `mock-file-url${catalogGraph}`,
+          'mock-file-url/templates/template1.json'
+        ]
+      },
+      {
+        name: 'the catalog answers 404',
+        catalog: () => new Response('', { status: 404 }),
+        result: 'loaded',
+        urls: [
+          `mock-file-url${catalogGraph}`,
+          'mock-file-url/templates/template1.json'
+        ]
+      },
+      {
+        name: 'the catalog answers 403',
+        catalog: () => new Response('', { status: 403 }),
+        result: 'loaded',
+        urls: [
+          `mock-file-url${catalogGraph}`,
+          'mock-file-url/templates/template1.json'
+        ]
+      },
+      {
+        name: 'the catalog answers 429',
+        catalog: () => new Response('', { status: 429 }),
+        result: 'loaded',
+        urls: [
+          `mock-file-url${catalogGraph}`,
+          'mock-file-url/templates/template1.json'
+        ]
+      },
+      {
+        name: 'the catalog answers 410',
+        catalog: () => new Response('', { status: 410 }),
+        result: 'loaded',
+        urls: [
+          `mock-file-url${catalogGraph}`,
+          'mock-file-url/templates/template1.json'
+        ]
+      }
+    ])('opens $result when $name', async ({ catalog, result, urls }) => {
+      const { loader } = mountTemplateWorkflows()
+      mockWorkflowTemplatesStore.isLoaded = true
+      Object.assign(mockWorkflowTemplatesStore, {
+        enhancedTemplates: [catalogTemplate(catalogGraph)]
+      })
+      vi.mocked(fetch)
+        .mockImplementationOnce(async () => catalog())
+        .mockImplementation(async () => Response.json(loadableWorkflow))
+
+      expect(await loader.loadWorkflowTemplate('template1', 'default')).toBe(
+        result
+      )
+      expect(fetchedUrls()).toEqual(urls)
+    })
+
+    it('tries the static graph once when the catalog body is too slow', async () => {
+      const { loader } = mountTemplateWorkflows()
+      mockWorkflowTemplatesStore.isLoaded = true
+      Object.assign(mockWorkflowTemplatesStore, {
+        enhancedTemplates: [catalogTemplate(catalogGraph)]
+      })
+      const slowBody = Response.json(loadableWorkflow)
+      vi.spyOn(slowBody, 'json').mockRejectedValue(
+        new DOMException('The operation timed out.', 'TimeoutError')
+      )
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(slowBody)
+        .mockImplementation(async () => Response.json(loadableWorkflow))
+
+      expect(await loader.loadWorkflowTemplate('template1', 'default')).toBe(
+        'loaded'
+      )
+      expect(fetchedUrls()).toEqual([
+        `mock-file-url${catalogGraph}`,
+        'mock-file-url/templates/template1.json'
+      ])
+    })
+
+    it('does not try the static graph when the user starts another load', async () => {
+      const { loader } = mountTemplateWorkflows()
+      mockWorkflowTemplatesStore.isLoaded = true
+      Object.assign(mockWorkflowTemplatesStore, {
+        enhancedTemplates: [catalogTemplate(catalogGraph)]
+      })
+      vi.mocked(fetch)
+        .mockImplementationOnce(
+          (_input, init) =>
+            new Promise((_resolve, reject) => {
+              init?.signal?.addEventListener('abort', () =>
+                reject(init.signal?.reason)
+              )
+            })
+        )
+        .mockImplementation(async () => Response.json(loadableWorkflow))
+
+      const first = loader.loadWorkflowTemplate('template1', 'default')
+      await flushPromises()
+      const second = loader.loadWorkflowTemplate('template1', 'default')
+
+      expect(await first).toBe('not-started')
+      expect(await second).toBe('loaded')
+      expect(fetchedUrls()).toEqual([
+        `mock-file-url${catalogGraph}`,
+        `mock-file-url${catalogGraph}`
+      ])
+    })
+
+    it('opens a template only after its English record is in, so a run reports English metadata', async () => {
+      const { loader } = mountTemplateWorkflows()
+      mockWorkflowTemplatesStore.isLoaded = true
+      Object.assign(mockWorkflowTemplatesStore, {
+        enhancedTemplates: [catalogTemplate(catalogGraph)]
+      })
+      let englishIn: () => void = () => {}
+      vi.mocked(
+        mockWorkflowTemplatesStore.resolveEnglishTemplates
+      ).mockReturnValue(
+        new Promise<void>((resolve) => {
+          englishIn = resolve
+        })
+      )
+      vi.mocked(fetch).mockImplementation(async () =>
+        Response.json(loadableWorkflow)
+      )
+      const load = loader.loadWorkflowTemplate('template1', 'default')
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalled())
+      await settleMicrotasks()
+
+      expect(app.loadGraphData).not.toHaveBeenCalled()
+      englishIn()
+      expect(await load).toBe('loaded')
+      expect(app.loadGraphData).toHaveBeenCalledOnce()
+      expect(
+        mockWorkflowTemplatesStore.resolveEnglishTemplates
+      ).toHaveBeenCalledWith(['template1'])
+    })
+
+    it('releases the load when the static graph stalls after a catalog error', async () => {
+      const { loader } = mountTemplateWorkflows()
+      mockWorkflowTemplatesStore.isLoaded = true
+      Object.assign(mockWorkflowTemplatesStore, {
+        enhancedTemplates: [catalogTemplate(catalogGraph)]
+      })
+      const timeouts: { milliseconds: number; controller: AbortController }[] =
+        []
+      vi.spyOn(AbortSignal, 'timeout').mockImplementation((milliseconds) => {
+        const controller = new AbortController()
+        timeouts.push({ milliseconds, controller })
+        return controller.signal
+      })
+      vi.mocked(fetch)
+        .mockImplementationOnce(async () => new Response('', { status: 403 }))
+        .mockImplementation(
+          (_input, init) =>
+            new Promise<Response>((_resolve, reject) => {
+              init?.signal?.addEventListener('abort', () =>
+                reject(init.signal?.reason)
+              )
+            })
+        )
+
+      let result: string | undefined
+      void loader
+        .loadWorkflowTemplate('template1', 'default')
+        .then((value) => (result = value))
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+      expect(timeouts.map(({ milliseconds }) => milliseconds)).toEqual([
+        10_000, 10_000
+      ])
+      timeouts[1].controller.abort(
+        new DOMException('The operation timed out.', 'TimeoutError')
+      )
+      await settleMicrotasks()
+
+      expect(result).toBe('not-started')
+      expect(useToast().toasts).toContainEqual(
+        expect.objectContaining({
+          kind: 'error',
+          description: i18n.global.t('templateWorkflows.error.loading')
+        })
+      )
+    })
+
+    it('tries the static graph once when the catalog takes too long', async () => {
+      const { loader } = mountTemplateWorkflows()
+      mockWorkflowTemplatesStore.isLoaded = true
+      Object.assign(mockWorkflowTemplatesStore, {
+        enhancedTemplates: [catalogTemplate(catalogGraph)]
+      })
+      const timeout = new AbortController()
+      vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal)
+      vi.mocked(fetch)
+        .mockImplementationOnce(
+          (_input, init) =>
+            new Promise<Response>((_resolve, reject) => {
+              init?.signal?.addEventListener('abort', () =>
+                reject(init.signal?.reason)
+              )
+            })
+        )
+        .mockImplementation(async () => Response.json(loadableWorkflow))
+
+      const load = loader.loadWorkflowTemplate('template1', 'default')
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+      timeout.abort()
+
+      expect(await load).toBe('loaded')
+      expect(fetchedUrls()).toEqual([
+        `mock-file-url${catalogGraph}`,
+        'mock-file-url/templates/template1.json'
+      ])
+    })
+
+    it.for([
+      'https://example.com/graph.json',
+      '/api/v1/catalog/media/../../prompt',
+      '/templates/template1.json'
+    ])('uses the static graph for the link %s', async (workflowUrl) => {
+      const { loader } = mountTemplateWorkflows()
+      mockWorkflowTemplatesStore.isLoaded = true
+      Object.assign(mockWorkflowTemplatesStore, {
+        enhancedTemplates: [catalogTemplate(workflowUrl)]
+      })
+
+      expect(await loader.loadWorkflowTemplate('template1', 'default')).toBe(
+        'loaded'
+      )
+      expect(fetchedUrls()).toEqual(['mock-file-url/templates/template1.json'])
+    })
+
+    it.for([
+      { index: '1', url: 'mock-file-url/api/v1/catalog/media/thumb-uid/1' },
+      { index: '2', url: 'mock-file-url/api/v1/catalog/media/thumb-uid/2' }
+    ])('shows catalog thumbnail $index', ({ index, url }) => {
+      const { getTemplateThumbnailUrl } = mountTemplateWorkflows().loader
+
+      expect(
+        getTemplateThumbnailUrl(catalogTemplate(catalogGraph), 'default', index)
+      ).toBe(url)
+    })
+
+    it('shows the static thumbnail when the catalog lists none', () => {
+      const { getTemplateThumbnailUrl } = mountTemplateWorkflows().loader
+      const template = { ...catalogTemplate(catalogGraph), thumbnailUrls: [] }
+
+      expect(getTemplateThumbnailUrl(template, 'default', '1')).toBe(
+        'mock-file-url/templates/template1-1.webp'
+      )
+    })
+  })
+
   describe('prepared template lifecycle', () => {
     it('keeps the load owned after preparing and releases it on discard', async () => {
       const { loader } = mountTemplateWorkflows()
@@ -698,6 +1016,21 @@ describe('useTemplateWorkflows', () => {
       expect(app.loadGraphData).toHaveBeenCalledOnce()
       expect(loader.loadingTemplateId.value).toBeNull()
       expect(prepared.controller.signal.aborted).toBe(false)
+    })
+
+    it('does not activate a prepared template after its graph is replaced', async () => {
+      const { loader } = mountTemplateWorkflows()
+      mockWorkflowTemplatesStore.isLoaded = true
+      const prepared = await loader.prepareWorkflowTemplate(
+        'template1',
+        'default'
+      )
+      assert.exists(prepared)
+
+      await expect(
+        loader.openPreparedWorkflowTemplate(prepared, { isReady: () => false })
+      ).resolves.toBe('not-started')
+      expect(app.loadGraphData).not.toHaveBeenCalled()
     })
 
     it('does not open when the store refuses graph admission', async () => {
@@ -1452,6 +1785,25 @@ describe('useTemplateWorkflows', () => {
     expect(app.loadGraphData).toHaveBeenCalledOnce()
     expect(nextLoader.loadingTemplateId.value).toBeNull()
     expect(useToast().toasts).toEqual([])
+  })
+
+  it('keeps the selected template loading when an outdated startup link resolves', async () => {
+    mockWorkflowTemplatesStore.isLoaded = true
+    const selectedJson = deferred<Response>()
+    vi.mocked(fetch).mockReturnValueOnce(selectedJson.promise)
+    const { loader: startup } = mountTemplateWorkflows()
+    const { loader: picker } = mountTemplateWorkflows()
+    const selected = picker.loadWorkflowTemplate('template2', 'default')
+
+    await expect(
+      startup.loadWorkflowTemplate('template1', 'default', {
+        isReady: () => false
+      })
+    ).resolves.toBe('not-started')
+
+    selectedJson.resolve(Response.json(loadableWorkflow))
+    await expect(selected).resolves.toBe('loaded')
+    expect(app.loadGraphData).toHaveBeenCalledOnce()
   })
 
   it('does not open the workflow when the loader unmounts while fetching the template', async () => {

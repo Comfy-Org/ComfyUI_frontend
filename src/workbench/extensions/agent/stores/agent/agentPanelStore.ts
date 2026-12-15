@@ -7,6 +7,8 @@ import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, toRaw, watch } from 'vue'
 
 import { readComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeature'
+import { isCloud } from '@/platform/distribution/types'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   SIDEBAR_MIN_WIDTH,
   SIDE_TOOLBAR_WIDTH
@@ -29,6 +31,7 @@ import type {
 } from './creditTransitionNoticeState'
 import { reduceCreditTransitionNotice } from './creditTransitionNoticeState'
 import type { HeldGate } from '@/workbench/extensions/agent/composables/agent/useAgentSendGates'
+import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 
 const PANEL_MIN_WIDTH = 420
 const PANEL_MAX_WIDTH = 960
@@ -94,10 +97,14 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   const flagsSettled = computed(() => api.serverFeatureFlagsSettled.value)
   /** The server's `agent` feature; undefined unless its state is known. */
   const comfyAgent = computed(readComfyAgentFeature)
+  const deploymentPick = isCloud ? useDeploymentPickStore() : null
+  const onCustomDeployment = computed(() => !!deploymentPick?.bootDeployment)
   const maximized = ref(false)
   const draggedWidth = ref(PANEL_MIN_WIDTH)
   const reservedWorkspaceWidth = ref(SIDE_TOOLBAR_WIDTH + SIDEBAR_MIN_WIDTH)
   const reportedExhaustionIdentity = ref<string | null>(null)
+  const dismissedLowAllowanceIdentities = ref(new Set<string>())
+  const reportedLowAllowanceIdentities = ref(new Set<string>())
   const billingRefreshedAcceptances = ref(0)
   const reportedFreeUseImpression = ref(false)
   const reportedCreditUsageExposure = ref(false)
@@ -129,10 +136,22 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     if (open && !wasOpen) panelOpenEpoch.value += 1
   })
   const pendingCloudHandoff = ref<string | null>(null)
+  const pendingSendPrompt = shallowRef<
+    (AgentPromptDraft & { tab: object | null }) | null
+  >(null)
   const pendingErrorContext = shallowRef<AgentErrorContext | null>(null)
   const pendingErrorReport = shallowRef<AgentErrorReportProducer | null>(null)
   const pendingNodeAsk = shallowRef<AgentNodeAsk | null>(null)
   const dismissedSelectionSignature = ref<string | null>(null)
+  const dismissedTurnWaitKeys = ref(new Set<string>())
+
+  function dismissTurnWait(key: string): void {
+    dismissedTurnWaitKeys.value.add(key)
+  }
+
+  function isTurnWaitDismissed(key: string): boolean {
+    return dismissedTurnWaitKeys.value.has(key)
+  }
   const workflowStore = useWorkflowStore()
   const targetTracking = ref<TargetTracking>({ mode: 'uninitialized' })
   const followsVisibleWorkflow = computed(
@@ -597,7 +616,10 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     interruptHistorySelection,
     flagsSettled,
     comfyAgent,
+    onCustomDeployment,
     reportedExhaustionIdentity,
+    dismissedLowAllowanceIdentities,
+    reportedLowAllowanceIdentities,
     billingRefreshedAcceptances,
     reportedFreeUseImpression,
     reportedCreditUsageExposure,
@@ -629,6 +651,8 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     isOverlay,
     isMaximized,
     dismissedSelectionSignature,
+    dismissTurnWait,
+    isTurnWaitDismissed,
     open,
     targetTracking,
     followsVisibleWorkflow,
@@ -636,6 +660,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     pendingErrorReport,
     pendingNodeAsk,
     pendingCloudHandoff,
+    pendingSendPrompt,
     initializeTargetTracking,
     retainWorkflowTarget,
     startFollowingVisibleWorkflow,

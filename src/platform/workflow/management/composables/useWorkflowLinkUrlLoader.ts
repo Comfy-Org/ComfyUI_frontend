@@ -153,7 +153,8 @@ async function lookupSidebarFile(workflowId: string): Promise<LookupResult> {
 function navigationPending(query: Record<string, unknown>): boolean {
   return [
     PRESERVED_QUERY_NAMESPACES.WORKSPACE,
-    PRESERVED_QUERY_NAMESPACES.DEPLOYMENT
+    PRESERVED_QUERY_NAMESPACES.DEPLOYMENT,
+    PRESERVED_QUERY_NAMESPACES.PROJECT
   ].some(
     (namespace) =>
       namespace in query ||

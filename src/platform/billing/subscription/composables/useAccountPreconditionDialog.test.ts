@@ -1,4 +1,4 @@
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -6,7 +6,7 @@ import { getPreservedQueryParam } from '@/platform/navigation/preservedQueryMana
 import { useWorkspaceCreditsSource } from '@/platform/workspace/ports/workspaceCreditsSource'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
 
@@ -14,7 +14,7 @@ import { useAccountPreconditionDialog } from './useAccountPreconditionDialog'
 
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/services/dialogService'))
-vi.mock(import('@/composables/auth/useAuthDialogs'))
+vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))

@@ -1,5 +1,5 @@
 <template>
-  <template v-if="notice || changeSinceBootMessage">
+  <template v-if="hasHeaderBanner">
     <div
       v-if="notice"
       role="status"
@@ -7,10 +7,12 @@
       data-testid="deployment-switcher-notice"
     >
       <i
+        v-if="notice.showIcon"
         class="mt-px icon-[lucide--triangle-alert] size-3.5 text-warning"
         aria-hidden="true"
+        data-testid="deployment-switcher-notice-icon"
       />
-      <span class="text-pretty">{{ notice }}</span>
+      <span class="text-pretty">{{ notice.text }}</span>
     </div>
     <template v-if="changeSinceBootMessage">
       <p
@@ -80,17 +82,18 @@
     class="m-0 w-0 min-w-full px-2 py-1.5 text-xs text-pretty text-muted-foreground"
     data-testid="deployment-switcher-empty"
   >
-    {{ $t('deploymentSwitcher.noDeployments') }}
+    {{ emptyText }}
   </p>
   <MenuSeparator v-else />
   <DeploymentSwitcherDefaultMenu
-    v-if="workspaceDefaultOffered && (deployments.length > 0 || defaultGone)"
+    v-if="showDefaultMenu"
     :disabled="isSwitching"
     :clear-only="!onTeamPlan"
     @set-default="emit('setDefault', $event)"
   />
   <DeploymentSwitcherBuildAction
     :has-deployments="deployments.length > 0"
+    :can-create="can('project.deployments', 'write')"
     @create-custom-deployment="emit('createCustomDeployment')"
   />
   <template v-if="deployments.length > 0">
@@ -128,6 +131,7 @@ import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { buildRowProgress } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 import {
   platformSurfaceLink,
@@ -140,9 +144,10 @@ const STOPPED_PICK_ACTIONS = new Set<DeploymentRowAction>([
   'open'
 ])
 
-const { switchingTo, onTeamPlan } = defineProps<{
+const { switchingTo, onTeamPlan, canSetBudgets } = defineProps<{
   switchingTo: string | null
   onTeamPlan: boolean
+  canSetBudgets: boolean
 }>()
 
 const emit = defineEmits<{
@@ -155,6 +160,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { can } = useProjectPermissions()
 const {
   deployments,
   pickedDeploymentId,
@@ -163,11 +169,14 @@ const {
   goneDeployment,
   canSetDefault,
   isSwitching,
-  followsWorkspace
+  followsWorkspace,
+  isDefaultProject,
+  isNonDefaultProject,
+  noPickReason
 } = storeToRefs(useDeploymentPickStore())
 const { currentLabel, changeSinceBootMessage } = useDeploymentLabels()
 const { sections, pickedValue, pickedRow, buildingValue, listsDeployments } =
-  useDeploymentRows()
+  useDeploymentRows(() => canSetBudgets)
 const startStore = useDeploymentStartStore()
 const sectionLabelId = useId()
 const frames = usePlatformFrameStore()
@@ -215,7 +224,12 @@ function buildParts(row: DeploymentRow) {
 }
 
 function updateLabel(row: DeploymentRow): string | null {
-  if (!updatesInEditor.value || !row.updatable) return null
+  if (
+    !updatesInEditor.value ||
+    !row.updatable ||
+    !can('project.deployments', 'write')
+  )
+    return null
   return t(
     'platformFrame.updateDeployment',
     { deployment: row.title },
@@ -232,30 +246,75 @@ function openLabel(row: DeploymentRow): string {
 
 const defaultGone = computed(() => goneDefaultDeploymentId.value !== null)
 const workspaceDefaultOffered = computed(() =>
-  pendingServerFact(
-    'BE-28181',
-    canSetDefault.value &&
-      (onTeamPlan || defaultDeploymentId.value !== null || defaultGone.value)
-  )
+  isNonDefaultProject.value
+    ? false
+    : pendingServerFact(
+        'BE-28181',
+        canSetDefault.value &&
+          (onTeamPlan ||
+            defaultDeploymentId.value !== null ||
+            defaultGone.value)
+      )
 )
 
-const notice = computed(() => {
-  if (goneDeployment.value === 'pick') return t('deploymentSwitcher.pickGone')
+const showDefaultMenu = computed(
+  () =>
+    workspaceDefaultOffered.value &&
+    (deployments.value.length > 0 || defaultGone.value)
+)
+const emptyText = computed(() =>
+  noPickReason.value === 'noTargets'
+    ? t('deploymentSwitcher.projectNoDeployments')
+    : t('deploymentSwitcher.noDeployments')
+)
+
+type SwitcherNotice = { text: string; showIcon: boolean }
+
+function noPickNotice(reason: string): SwitcherNotice | null {
+  if (reason === 'needsPick') {
+    return { text: t('deploymentSwitcher.pickNeeded'), showIcon: true }
+  }
+  if (reason === 'pickGone') {
+    return { text: t('deploymentSwitcher.pickGone'), showIcon: true }
+  }
+  return null
+}
+
+function gonePickNotice(): SwitcherNotice {
+  return isDefaultProject.value
+    ? { text: t('deploymentSwitcher.defaultProjectPickGone'), showIcon: false }
+    : { text: t('deploymentSwitcher.pickGone'), showIcon: true }
+}
+
+const notice = computed<SwitcherNotice | null>(() => {
+  if (noPickReason.value !== null) return noPickNotice(noPickReason.value)
+  if (goneDeployment.value === 'pick') return gonePickNotice()
   const picked = pickedRow.value
   if (picked && STOPPED_PICK_ACTIONS.has(picked.action)) {
-    return t(
+    const key =
       picked.tone === 'failed'
         ? 'deploymentSwitcher.pickFailed'
-        : 'deploymentSwitcher.pickStopped',
-      { deployment: currentLabel.value },
-      { escapeParameter: false }
-    )
+        : 'deploymentSwitcher.pickStopped'
+    return {
+      text: t(
+        key,
+        { deployment: currentLabel.value },
+        { escapeParameter: false }
+      ),
+      showIcon: true
+    }
   }
   if (goneDeployment.value !== 'default') return null
-  return workspaceDefaultOffered.value && onTeamPlan
-    ? t('deploymentSwitcher.defaultGoneOwner')
-    : t('deploymentSwitcher.defaultGone')
+  const defaultKey =
+    workspaceDefaultOffered.value && onTeamPlan
+      ? 'deploymentSwitcher.defaultGoneOwner'
+      : 'deploymentSwitcher.defaultGone'
+  return { text: t(defaultKey), showIcon: true }
 })
+
+const hasHeaderBanner = computed(() =>
+  Boolean(notice.value || changeSinceBootMessage.value)
+)
 
 const switchingNote = computed(switchReloadNote)
 
@@ -306,13 +365,19 @@ function choose(event: Event, deploymentId: string | null) {
   if (
     deploymentId !== null &&
     deploymentId === defaultDeploymentId.value &&
-    !followsWorkspace.value
+    !followsWorkspace.value &&
+    (noPickReason.value === null || deploymentId !== pickedDeploymentId.value)
   ) {
     event.preventDefault()
     emit('follow', deploymentId)
     return
   }
-  if (deploymentId === pickedDeploymentId.value) return
+  if (
+    noPickReason.value === null &&
+    deploymentId === pickedDeploymentId.value
+  ) {
+    return
+  }
   event.preventDefault()
   emit('choose', deploymentId)
 }

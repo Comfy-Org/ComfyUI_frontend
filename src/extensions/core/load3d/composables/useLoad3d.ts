@@ -38,10 +38,10 @@ import type {
 } from '@comfyorg/viewport3d/load3d/interfaces'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { keepingLoadedModel } from '@/extensions/core/load3d/load3dInstances'
@@ -157,6 +157,43 @@ const invokeReadyCallback = (
   }
 }
 
+export const waitForLoad3d = (
+  node: LGraphNode,
+  callback: Load3dReadyCallback
+): void => {
+  const rawNode = toRaw(node)
+  const existingInstance = nodeToLoad3dMap.get(rawNode)
+
+  if (existingInstance) {
+    invokeReadyCallback(callback, existingInstance)
+    return
+  }
+
+  if (!pendingCallbacks.has(rawNode)) {
+    pendingCallbacks.set(rawNode, [])
+  }
+
+  pendingCallbacks.get(rawNode)!.push(callback)
+  ensureNodeCleanupChained(rawNode)
+}
+
+export const onLoad3dReady = (
+  node: LGraphNode,
+  callback: Load3dReadyCallback
+): void => {
+  const rawNode = toRaw(node)
+
+  if (!persistentReadyCallbacks.has(rawNode)) {
+    persistentReadyCallbacks.set(rawNode, [])
+  }
+  persistentReadyCallbacks.get(rawNode)!.push(callback)
+  ensureNodeCleanupChained(rawNode)
+
+  const existingInstance = nodeToLoad3dMap.get(rawNode)
+  if (existingInstance)
+    invokePersistentReadyCallback(rawNode, callback, existingInstance)
+}
+
 export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
   const nodeRef = toRef(nodeOrRef)
   let load3d: Load3d | null = null
@@ -270,12 +307,8 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       },
       onContextMenu: (event) => {
         const target = shownNode()
-        const menuOptions = useApp().canvas.getNodeMenuOptions(target)
-        new LiteGraph.ContextMenu(menuOptions, {
-          event,
-          title: target.type,
-          extra: target
-        })
+        useApp().canvas.selectNode(target)
+        showNodeOptions(event, { nodeId: target.id })
       }
     })
     return instance
@@ -539,39 +572,6 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
   const persistLightConfigToNode = () => {
     writeNodeConfig('Light Config', lightConfig.value, defaultLightConfig())
     markDirty()
-  }
-
-  const waitForLoad3d = (callback: Load3dReadyCallback) => {
-    const node = toRaw(nodeRef.value)
-    if (!node) return
-    const existingInstance = nodeToLoad3dMap.get(node)
-
-    if (existingInstance) {
-      invokeReadyCallback(callback, existingInstance)
-      return
-    }
-
-    if (!pendingCallbacks.has(node)) {
-      pendingCallbacks.set(node, [])
-    }
-
-    pendingCallbacks.get(node)!.push(callback)
-    ensureNodeCleanupChained(node)
-  }
-
-  const onLoad3dReady = (callback: Load3dReadyCallback) => {
-    const node = toRaw(nodeRef.value)
-    if (!node) return
-
-    if (!persistentReadyCallbacks.has(node)) {
-      persistentReadyCallbacks.set(node, [])
-    }
-    persistentReadyCallbacks.get(node)!.push(callback)
-    ensureNodeCleanupChained(node)
-
-    const existingInstance = nodeToLoad3dMap.get(node)
-    if (existingInstance)
-      invokePersistentReadyCallback(node, callback, existingInstance)
   }
 
   watch(
@@ -1281,8 +1281,6 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
     loadingMessage,
 
     initializeLoad3d,
-    waitForLoad3d,
-    onLoad3dReady,
     handleMouseEnter,
     handleMouseLeave,
     handleStartRecording,

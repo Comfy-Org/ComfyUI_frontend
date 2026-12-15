@@ -16,7 +16,7 @@ import {
   createTestCanvas
 } from '@/utils/__tests__/canvasTestUtils'
 
-import { deserialiseAndCreate } from './vintageClipboard'
+import { deserializeAndCreate } from './vintageClipboard'
 
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
@@ -64,7 +64,7 @@ function setup() {
 it('exposes saved template properties to ordinary nodes when added', () => {
   const { canvas, member, propertiesOnAdded } = setup()
 
-  deserialiseAndCreate(
+  deserializeAndCreate(
     JSON.stringify({
       nodes: [{ ...member, properties: { savedSetting: 'restored' } }],
       links: []
@@ -78,7 +78,7 @@ it('exposes saved template properties to ordinary nodes when added', () => {
 it('preserves relative link indices after an unknown template node', () => {
   const { graph, canvas, member } = setup()
 
-  deserialiseAndCreate(
+  deserializeAndCreate(
     JSON.stringify({
       nodes: [
         { ...member, title: 'Target' },
@@ -109,7 +109,7 @@ it('keeps template links when the receiving graph refuses a foreign subgraph', (
   useSubgraphService().registerNewSubgraph(foreignSubgraph, definition)
   Reflect.set(app, 'rootGraph', activeRoot)
 
-  deserialiseAndCreate(
+  deserializeAndCreate(
     JSON.stringify({
       nodes: [
         { ...member, title: 'Source' },
@@ -164,7 +164,7 @@ it('connects each link by slot name when its node definition reordered both ends
   })
   const { graph, canvas, member } = setup()
 
-  deserialiseAndCreate(
+  deserializeAndCreate(
     JSON.stringify({
       nodes: [
         { ...member, ...savedNode(0) },
@@ -203,7 +203,7 @@ it('configures detached template nodes before attachment and preserves relative 
   canvas.graph_mouse[0] = 60
   canvas.graph_mouse[1] = 90
 
-  deserialiseAndCreate(
+  deserializeAndCreate(
     JSON.stringify({
       nodes: [
         { ...member, type, pos: [10, 20] },
@@ -225,7 +225,7 @@ it('configures detached template nodes before attachment and preserves relative 
 
 it('migrates a relative-index template before normal paste without temporary attachments', () => {
   const { graph, canvas, member, attached } = setup()
-  deserialiseAndCreate(
+  deserializeAndCreate(
     JSON.stringify({
       nodes: [
         { ...member, id: 41, title: 'Source', pos: [10, 20] },
@@ -272,7 +272,7 @@ it('migrates a relative-index template before normal paste without temporary att
 it('preserves tuple target slots when original link IDs are reversed', () => {
   const { graph, canvas, member } = setup()
 
-  deserialiseAndCreate(
+  deserializeAndCreate(
     JSON.stringify({
       nodes: [
         {
@@ -320,7 +320,7 @@ it('preserves the destination when a vintage group lacks its definition', () => 
   canvas.selectItems([retained])
   const before = graph.serialize()
 
-  deserialiseAndCreate(
+  deserializeAndCreate(
     JSON.stringify({
       nodes: [{ ...member, type: 'workflow>Unavailable', widgets_values: [] }],
       links: []
@@ -345,7 +345,7 @@ it.for(['{', '{"nodes":[],"links":[["invalid",0,0,0]]}'])(
     canvas.selectItems([retained])
     const before = graph.serialize()
 
-    deserialiseAndCreate(data, canvas)
+    deserializeAndCreate(data, canvas)
 
     expect(graph.serialize()).toEqual(before)
     expect([...canvas.selectedItems]).toEqual([retained])

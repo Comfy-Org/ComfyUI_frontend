@@ -169,10 +169,10 @@ describe('pr-backport filter-targets', () => {
 
   it('attempts only the new target when an old target was already merged', () => {
     expect(
-      runFilter({ targets: ['core/1.57', 'cloud/1.58'], prs: [mergedCore157] })
+      runFilter({ targets: ['core/1.57', 'core/1.58'], prs: [mergedCore157] })
     ).toMatchObject({
       skip: 'false',
-      'pending-targets': 'cloud/1.58',
+      'pending-targets': 'core/1.58',
       'already-exists': 'core/1.57 (merged PR #21880)',
       'all-resolved': 'false'
     })
@@ -181,14 +181,14 @@ describe('pr-backport filter-targets', () => {
   it('keeps completion false when a merged target and an open target are skipped', () => {
     expect(
       runFilter({
-        targets: ['core/1.57', 'cloud/1.58'],
-        branches: ['backport-21829-to-cloud-1.58'],
+        targets: ['core/1.57', 'core/1.58'],
+        branches: ['backport-21829-to-core-1.58'],
         prs: [
           mergedCore157,
           {
             state: 'open',
-            head: 'backport-21829-to-cloud-1.58',
-            base: 'cloud/1.58',
+            head: 'backport-21829-to-core-1.58',
+            base: 'core/1.58',
             number: 21881
           }
         ]
@@ -322,7 +322,7 @@ describe('pr-backport filter-targets', () => {
       },
       {
         name: 'a backport title for another branch',
-        pr: { ...handMade, title: '[backport cloud/1.57] fix(agent): answer' }
+        pr: { ...handMade, title: '[backport core/1.58] fix(agent): answer' }
       },
       {
         name: "the bot's backport of another PR",

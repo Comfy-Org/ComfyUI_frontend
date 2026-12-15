@@ -9,6 +9,19 @@ import { CORE_MENU_COMMANDS } from '@/constants/coreMenuCommands'
 import type { ComfyExtension } from '@/types/comfy'
 
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+
+const SELECTED_PROJECT_WORKFLOW_WRITE_COMMANDS = new Set([
+  'Comfy.NewBlankWorkflow',
+  'Comfy.SaveWorkflowAs'
+])
+
+const EXISTING_WORKFLOW_WRITE_COMMANDS = new Set([
+  'Comfy.SaveWorkflow',
+  'Comfy.RenameWorkflow'
+])
 
 export interface CommandMenuItem extends MenuItemAction {
   commandId: string
@@ -16,8 +29,41 @@ export interface CommandMenuItem extends MenuItemAction {
 
 export type AppMenuItem = MenuItem | CommandMenuItem
 
+function isMenuItemVisible(item: AppMenuItem): boolean {
+  if (item.visible === undefined) return true
+  return typeof item.visible === 'function' ? item.visible() : item.visible
+}
+
+export function isSeparatorVisible(
+  level: AppMenuItem[],
+  separator: AppMenuItem
+): boolean {
+  const index = level.indexOf(separator)
+  if (index <= 0 || index >= level.length - 1) return false
+
+  let hasVisibleBefore = false
+  for (let i = index - 1; i >= 0; i--) {
+    const entry = level[i]
+    if (entry.separator) break
+    if (isMenuItemVisible(entry)) {
+      hasVisibleBefore = true
+      break
+    }
+  }
+  if (!hasVisibleBefore) return false
+
+  for (let i = index + 1; i < level.length; i++) {
+    const entry = level[i]
+    if (!entry.separator && isMenuItemVisible(entry)) return true
+  }
+  return false
+}
+
 export const useMenuItemStore = defineStore('menuItem', () => {
   const commandStore = useCommandStore()
+  const workflowStore = useWorkflowStore()
+  const { can, canWriteWorkflow, canDuplicateWorkflow } =
+    useProjectPermissions()
   const menuItems = ref<AppMenuItem[]>([])
 
   const registerMenuGroup = (path: string[], items: AppMenuItem[]) => {
@@ -52,9 +98,13 @@ export const useMenuItemStore = defineStore('menuItem', () => {
     }
 
     if (currentLevel.length > 0) {
-      currentLevel.push({
-        separator: true
-      })
+      const separator: AppMenuItem = {
+        separator: true,
+        visible: () =>
+          !useProjectsStore().available ||
+          isSeparatorVisible(currentLevel, separator)
+      }
+      currentLevel.push(separator)
     }
     // Add the new items to the last level
     currentLevel.push(...items)
@@ -68,6 +118,14 @@ export const useMenuItemStore = defineStore('menuItem', () => {
       tooltip: command.tooltip,
       commandId: command.id,
       checked: command.active,
+      visible:
+        command.id === 'Comfy.DuplicateWorkflow'
+          ? () => canDuplicateWorkflow(workflowStore.activeWorkflow)
+          : SELECTED_PROJECT_WORKFLOW_WRITE_COMMANDS.has(command.id)
+            ? () => can('project.workflow', 'write_own')
+            : EXISTING_WORKFLOW_WRITE_COMMANDS.has(command.id)
+              ? () => canWriteWorkflow(workflowStore.activeWorkflow)
+              : undefined,
       shortcut: () => command.keybinding?.combo.toString(),
       pressAndHoldInterval:
         command.id === 'Comfy.Canvas.ZoomIn' ||

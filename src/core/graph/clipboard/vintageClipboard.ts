@@ -95,7 +95,7 @@ function createOrdinaryTemplate(
   return created.filter((node) => node !== undefined)
 }
 
-export function deserialiseAndCreate(data: string, canvas: LGraphCanvas): void {
+export function deserializeAndCreate(data: string, canvas: LGraphCanvas): void {
   if (!data || !canvas.graph) return
 
   let decoded: unknown

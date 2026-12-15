@@ -1,10 +1,6 @@
 import { applyOps, mint, nodesMap } from '@comfyorg/comfy-multi-player'
 import { fromPartial } from '@total-typescript/shoehorn'
-import type {
-  Op,
-  WidgetCatalog,
-  WorkflowJSON
-} from '@comfyorg/comfy-multi-player'
+import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import * as Y from 'yjs'
 
@@ -18,9 +14,15 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
+import {
+  createTestSubgraph,
+  createTestSubgraphNode
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'
 import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
+import { toWorkflowJson } from './__fixtures__/workflowJson'
 
 class TestSource extends LGraphNode {
   static override title = 'Test Source'
@@ -67,16 +69,6 @@ function applyHostOp(host: Y.Doc, op: Op) {
 
 type FrameClassification = Pick<ClassifiedDocUpdate, 'actor'> &
   Partial<Pick<ClassifiedDocUpdate, 'catchUp'>>
-
-function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
-  return {
-    ...rest,
-    nodes: nodes.map(({ flags, ...node }) => ({
-      ...node,
-      flags: { ...flags }
-    }))
-  }
-}
 
 function createRegisteredNode<T extends LGraphNode>(
   type: string,
@@ -208,13 +200,106 @@ beforeEach(() => {
   LiteGraph.registerNodeType('TestNote', TestNote)
 })
 
+describe('AgentCrdtProjection catch-up deferred until the graph loads', () => {
+  function convertedGraphAwaitingCatchUp() {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraph({ rootGraph: graph, inputs: [] })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    const interior = createRegisteredNode('TestSource', TestSource)
+    interior.id = toNodeId(1)
+    subgraph.add(interior)
+    graph.add(createTestSubgraphNode(subgraph, { id: 501 }))
+    const host = mint(
+      {
+        nodes: [
+          {
+            id: 1,
+            type: 'TestSource',
+            pos: [0, 0],
+            size: [210, 100],
+            flags: {},
+            order: 0,
+            mode: 0,
+            outputs: [{ name: 'image', type: 'IMAGE', links: [] }],
+            properties: {},
+            widgets_values: [20, 7]
+          }
+        ],
+        links: []
+      },
+      CATALOG
+    )
+    const follower = new FollowerDoc()
+    let loaded: LGraph | null = null
+    const projection = new AgentCrdtProjection(() => loaded)
+    projection.bind(WORKFLOW_ID, follower)
+    onTestFinished(() => {
+      projection.destroy()
+      follower.destroy()
+    })
+    let seq = 0
+    const deliver = (
+      update: Uint8Array,
+      classification: FrameClassification
+    ) => {
+      follower.applyRemoteUpdate(update)
+      expect(
+        projection.applyFrame({
+          workflowId: WORKFLOW_ID,
+          seq: ++seq,
+          update,
+          opIds: [],
+          ...classification
+        })
+      ).toMatchObject({ applied: false })
+    }
+    deliver(Y.encodeStateAsUpdate(host), {
+      actor: 'agent:comfy:host',
+      catchUp: true
+    })
+    const rootTypes = () => graph._nodes.map((node) => node.type)
+    return {
+      graph,
+      host,
+      deliver,
+      rootTypes,
+      load: () => {
+        loaded = graph
+        return projection.applyCollected(WORKFLOW_ID)
+      }
+    }
+  }
+
+  it('keeps a converted node in its subgraph when only the catch-up was held', () => {
+    const { load, rootTypes } = convertedGraphAwaitingCatchUp()
+
+    expect(load()).toMatchObject({ applied: true, failureCount: 0 })
+
+    expect(rootTypes()).not.toContain('TestSource')
+  })
+
+  it('adds the node when a live frame was held after the catch-up', () => {
+    const { host, deliver, load, rootTypes } = convertedGraphAwaitingCatchUp()
+    const before = Y.encodeStateVector(host)
+    host.getMap('meta').set('touched', true)
+    deliver(Y.encodeStateAsUpdate(host, before), {
+      actor: 'agent:test:turn-1',
+      catchUp: false
+    })
+
+    load()
+
+    expect(rootTypes()).toContain('TestSource')
+  })
+})
+
 describe('AgentCrdtProjection catch-up over a live graph', () => {
   it.for([
     {
       name: 'live agent frame',
       actor: 'agent:test:turn-1',
       catchUp: false,
-      expected: [680, 20]
+      expected: [20, 230]
     },
     {
       name: 'agent catch-up frame',
@@ -523,7 +608,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     ]).toEqual([-20, -20])
     expect([...group.size]).toEqual([300, 200])
   })
-  it('places a connected insertion with a new frame beside the existing hull', () => {
+  it('moves a connected insertion with a new frame as one block', () => {
     const { graph, source, note } = buildLiveGraph()
     source.setSize([200, 100])
     note.setSize([200, 100])
@@ -584,7 +669,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     )
     const group = graph.groups.find(({ title }) => title === 'Inserted group')
     assert(inserted && group, 'the insertion reached the canvas')
-    expect([...group.pos]).toEqual([8280, 0])
+    expect([...group.pos]).toEqual([0, 210])
     expect(note.getInputLink(0)?.origin_id).toBe(inserted.id)
     expect([
       group.pos[0] - inserted.pos[0],
@@ -861,7 +946,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
       (node) => node !== source && node !== note
     )
     assert(inserted, 'the insertion reached the canvas')
-    expect([...inserted.pos]).toEqual([680, 20])
+    expect([...inserted.pos]).toEqual([10, 230])
   })
   it('moves a new node clear of an existing node that moved since the last frame', () => {
     const { graph, source, note } = buildLiveGraph()
@@ -1144,7 +1229,11 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
           workflow: {
             nodes: [],
             groups: [
-              { id: 1, title: 'Inserted group', bounding: [150, 0, 100, 300] }
+              {
+                id: 1,
+                title: 'Inserted group',
+                bounding: [150, -200, 100, 300]
+              }
             ]
           }
         }),
@@ -1153,9 +1242,11 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
 
     const group = graph.groups.find(({ title }) => title === 'Inserted group')
     assert(group, 'the inserted group reached the canvas')
+    const gutter = 80
+    const groupHeight = 300
     expect([...group.pos]).toEqual([
-      680,
-      source.pos[1] - LiteGraph.NODE_TITLE_HEIGHT
+      150,
+      source.pos[1] - LiteGraph.NODE_TITLE_HEIGHT - gutter - groupHeight
     ])
   })
   it('places a group-only insertion clear of the groups already on the canvas', () => {
@@ -1188,6 +1279,6 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
 
     const group = graph.groups.find(({ title }) => title === 'Inserted group')
     assert(group, 'the inserted group reached the canvas')
-    expect([...group.pos]).toEqual([380, 10])
+    expect([...group.pos]).toEqual([0, 290])
   })
 })

@@ -37,9 +37,9 @@ describe('workflow clipboard insertion', () => {
       onTestFinished(() => canvas.unbindEvents())
       canvas.selectItems([retained])
       const before = graph.serialize()
-      const legacy = serialisedNode(2, 'workflow>Unavailable', [210, 20])
+      const legacy = serializedNode(2, 'workflow>Unavailable', [210, 20])
       const items: ClipboardItems = {
-        nodes: [serialisedNode(1, nodeType, [10, 20])]
+        nodes: [serializedNode(1, nodeType, [10, 20])]
       }
       if (location === 'root') items.nodes?.push(legacy)
       else
@@ -178,7 +178,7 @@ function reorderedInputsWorkflow(nodeType: string): ClipboardItems {
     },
     nodes: [
       {
-        ...serialisedNode(1, nodeType, [10, 10]),
+        ...serializedNode(1, nodeType, [10, 10]),
         title: 'Source',
         inputs: [
           { name: 'clip', type: '*', link: null },
@@ -186,7 +186,7 @@ function reorderedInputsWorkflow(nodeType: string): ClipboardItems {
         ]
       },
       {
-        ...serialisedNode(2, nodeType, [210, 10]),
+        ...serializedNode(2, nodeType, [210, 10]),
         title: 'Target',
         inputs: [
           { name: 'clip', type: '*', link: 1 },
@@ -221,8 +221,8 @@ function workflow(nodeType: string): SerialisableGraph {
       lastRerouteId: 1
     },
     nodes: [
-      serialisedNode(1, nodeType, [10, 10]),
-      serialisedNode(2, nodeType, [210, 10])
+      serializedNode(1, nodeType, [10, 10]),
+      serializedNode(2, nodeType, [210, 10])
     ],
     links: [
       {
@@ -239,7 +239,7 @@ function workflow(nodeType: string): SerialisableGraph {
   }
 }
 
-function serialisedNode(
+function serializedNode(
   id: number,
   type: string,
   pos: [number, number]

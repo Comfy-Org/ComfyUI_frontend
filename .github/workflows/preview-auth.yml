@@ -1,0 +1,94 @@
+name: Preview unified auth
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  auth-scope:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (contains(github.event.pull_request.labels.*.name, 'preview') ||
+       contains(github.event.pull_request.labels.*.name, 'preview-cpu') ||
+       contains(github.event.pull_request.labels.*.name, 'preview-gpu')) &&
+      (github.event.action != 'labeled' ||
+       contains(fromJSON('["preview","preview-cpu","preview-gpu","force-auth-e2e"]'), github.event.label.name))
+    runs-on: ubuntu-24.04
+    outputs:
+      required: ${{ steps.auth.outputs.required }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+          sparse-checkout: .github/scripts/preview-auth-scope.sh
+          sparse-checkout-cone-mode: false
+      - name: Detect preview auth changes
+        id: auth
+        env:
+          FORCE_AUTH_E2E: ${{ contains(github.event.pull_request.labels.*.name, 'force-auth-e2e') }}
+        shell: bash
+        run: |
+          required=$(git diff --no-renames --name-only -z HEAD^1 HEAD | bash .github/scripts/preview-auth-scope.sh)
+          echo "required=$required" >> "$GITHUB_OUTPUT"
+
+  wait-for-preview:
+    needs: auth-scope
+    if: needs.auth-scope.outputs.required == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Wait for the PR asset and Cloud API before reserving an account
+        env:
+          NUMBER: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          origin="https://fe-pr-$NUMBER.testenvs.comfy.org"
+          digest=$(printf 'frontend-preview\n%s\n%s\n\n' "$SHA" "$NUMBER" | sha256sum)
+          for _ in {1..90}; do
+            version=$(curl -fsSI --max-time 10 "$origin/" | tr -d '\r' | awk 'tolower($1)=="x-frontend-version:" {print $2}') || version=""
+            if [[ "$version" == "$SHA" || "$version" == "${digest:0:40}" ]] && curl -fsS --max-time 10 "$origin/api/features" | jq -e '.web_session_probe == true' >/dev/null; then
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::Preview revision or shared auth is unavailable"
+          exit 1
+
+  unified-auth:
+    needs: wait-for-preview
+    permissions:
+      contents: read
+    concurrency:
+      group: preview-auth-cloud
+      queue: max
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts/preview-auth.mts
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install isolated browser runner
+        run: |
+          mkdir "$RUNNER_TEMP/preview-auth"
+          cp .github/scripts/preview-auth.mts "$RUNNER_TEMP/preview-auth/"
+          cd "$RUNNER_TEMP/preview-auth"
+          npm install --ignore-scripts --no-audit --no-fund @playwright/test@1.63.0
+          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify live authentication on this revision
+        working-directory: ${{ runner.temp }}/preview-auth
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SMOKE_UNIFIED_AUTH_TEST_EMAIL: ${{ vars.E2E_CLOUD_EMAIL }}
+          SMOKE_UNIFIED_AUTH_TEST_PASSWORD: ${{ secrets.E2E_CLOUD_PASSWORD }}
+        run: node --experimental-strip-types preview-auth.mts

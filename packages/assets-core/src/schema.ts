@@ -7,6 +7,7 @@ import { z } from 'zod'
 
 const zAsset = z.object({
   ...zIngestAsset.shape,
+  can_modify: zIngestAsset.shape.can_modify.optional(),
   created_at: z.iso.datetime({ local: true }),
   hash: z.string().optional(),
   id: z.string(),

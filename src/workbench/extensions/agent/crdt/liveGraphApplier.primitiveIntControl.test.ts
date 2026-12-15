@@ -23,7 +23,7 @@ import { LiveGraphApplier } from './liveGraphApplier'
  * `PrimitiveInt`'s only widget input, as `object_info` serves it:
  * `comfy_extras/nodes_primitive.py` passes
  * `control_after_generate=io.ControlAfterGenerate.fixed`, and that `str` Enum
- * serialises as its own value.
+ * serializes as its own value.
  */
 const PRIMITIVE_INT_VALUE: InputSpec = [
   'INT',

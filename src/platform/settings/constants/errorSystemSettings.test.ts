@@ -23,6 +23,7 @@ describe('Error System settings', () => {
       'Comfy.RightSidePanel.ShowErrorsTab',
       'Comfy.ErrorSystem.ShowMissingNodes',
       'Comfy.ErrorSystem.ShowMissingModels',
+      'Comfy.ErrorSystem.AutoReplaceMissingModels',
       'Comfy.Workflow.ShowMissingMediaWarning'
     ])
   })

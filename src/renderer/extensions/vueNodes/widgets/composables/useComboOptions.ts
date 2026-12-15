@@ -1,7 +1,9 @@
-import { countBy, sortBy } from 'es-toolkit'
+import { countBy } from 'es-toolkit'
 import { computed, ref, toRef } from 'vue'
 import type { Ref } from 'vue'
 
+import { createTermSearch } from '@/base/common/termSearch'
+import { sortFilenamesCaseInsensitive } from '@/core/graph/widgets/comboValueOrder'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useComboStepping } from '@/renderer/extensions/vueNodes/widgets/composables/useComboStepping'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
@@ -44,9 +46,8 @@ export function useComboOptions(
   const normalized = computed(() => {
     void revision.value
     const resolved = resolveOptions(options.value)
-    return summarizeFilename.value &&
-      settings.get('Comfy.VueNodes.CaseInsensitiveModelSort')
-      ? sortBy(resolved, [(option) => option.label.toLocaleLowerCase()])
+    return settings.get('Comfy.VueNodes.CaseInsensitiveModelSort')
+      ? sortFilenamesCaseInsensitive(resolved, (option) => option.value)
       : resolved
   })
   const dynamicOptions = computed(
@@ -89,12 +90,7 @@ export function useComboOptions(
       summary: summarizeFilename.value ? summarizeModelLabel(label) : label
     }
   })
-  const longestLabel = computed(() =>
-    normalized.value.reduce(
-      (longest, { label }) => (label.length > longest.length ? label : longest),
-      ''
-    )
-  )
+  const labels = computed(() => normalized.value.map(({ label }) => label))
   const scoped = computed(() => {
     const lock = config.lockedDirectory.value
     return lock
@@ -118,25 +114,14 @@ export function useComboOptions(
         ? (fileParts(selected)?.slice(0, -1) ?? [])
         : []
   })
-  const searchIndex = computed(() =>
-    scoped.value.map((option) => ({
-      option,
-      text: `${option.value}\n${option.label}`.toLocaleLowerCase()
-    }))
+  const search = computed(() =>
+    createTermSearch(scoped.value, (option) => [option.value, option.label])
   )
-  const browseOptions = computed(() => {
-    const terms = searchQuery.value
-      .toLocaleLowerCase()
-      .split(/\s+/)
-      .filter(Boolean)
-    if (!hasFolders.value || terms.length)
-      return terms.length
-        ? searchIndex.value
-            .filter(({ text }) => terms.every((term) => text.includes(term)))
-            .map(({ option }) => option)
-        : scoped.value
-    return getComboFolderRows(scoped.value, directory.value)
-  })
+  const browseOptions = computed(() =>
+    !hasFolders.value || searchQuery.value.trim()
+      ? search.value(searchQuery.value)
+      : getComboFolderRows(scoped.value, directory.value)
+  )
   const parentDirectory = computed(() =>
     hasFolders.value &&
     !searchQuery.value.trim() &&
@@ -162,7 +147,7 @@ export function useComboOptions(
     hasFolders,
     isFilterable,
     selection,
-    longestLabel,
+    labels,
     isStepDisabled,
     stepOption,
     openingDirectory,
@@ -228,7 +213,7 @@ function fileParts(value: string) {
 
 function pathWithinLock(value: string, lock: string[] | undefined) {
   return lock && isInDirectory(value, lock)
-    ? fileParts(value)?.slice(lock.length).join('/')
+    ? fileParts(value)?.slice(lock.length).join(value.match(/[/\\]/)?.[0])
     : value
 }
 

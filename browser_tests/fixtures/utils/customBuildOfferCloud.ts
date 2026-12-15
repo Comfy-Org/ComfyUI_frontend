@@ -1,9 +1,12 @@
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 import type {
+  BillingCapabilitiesResponse,
   DeploymentCompatibility,
   WorkspaceDeploymentList
 } from '@comfyorg/ingest-types'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -34,19 +37,28 @@ export async function bootCloudWithoutBuilds(page: Page) {
   await bootCloudWithBuilds(page, NO_BUILDS, CLOUD_LACKS_THE_PACK)
 }
 
-/** Boots the Cloud editor with these Custom Builds and this compatibility answer for {@link MISSING_PACK_WORKFLOW}. */
+/** Boots the Cloud editor with these Custom Builds and this compatibility answer for {@link MISSING_PACK_WORKFLOW}, plus any extra features and billing capabilities. */
 export async function bootCloudWithBuilds(
   page: Page,
   listing: WorkspaceDeploymentList,
-  compatibility: DeploymentCompatibility
+  compatibility: DeploymentCompatibility,
+  {
+    features,
+    billingCapabilities
+  }: {
+    features?: RemoteConfig
+    billingCapabilities?: BillingCapabilitiesResponse
+  } = {}
 ) {
   await setupCloudApp(page, {
     workspace: workspace('personal', 'owner'),
     features: {
       comfy_platform_base_url: PLATFORM_ORIGIN,
       custom_deployments_editor_enabled: true,
-      deployment_compatibility_marks_enabled: true
-    }
+      deployment_compatibility_marks_enabled: true,
+      ...features
+    },
+    billingCapabilities
   })
   await page.route('**/api/settings', (route) =>
     route.fulfill(

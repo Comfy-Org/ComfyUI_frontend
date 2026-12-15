@@ -13,6 +13,7 @@ import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import Button from '@comfyorg/design-system/button/Button'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -66,6 +67,23 @@ vi.mock(import('@/utils/markdownRendererUtil'), () => ({
 
 vi.mock(import('@/scripts/app'))
 
+const delivery = vi.hoisted(() => ({
+  confirmShown: vi.fn(),
+  dismiss: vi.fn(),
+  stop: vi.fn()
+}))
+
+vi.mock(import('@/platform/messaging/whatsNewDelivery'), async () => {
+  const { computed, toValue } = await import('vue')
+  return {
+    defaultWhatsNewDeliveryDeps: vi.fn(),
+    gateWhatsNewDelivery: vi.fn((wanted) => ({
+      ...delivery,
+      allowed: computed(() => toValue(wanted))
+    }))
+  }
+})
+
 // Mock release store
 
 describe('WhatsNewPopup', () => {
@@ -89,6 +107,7 @@ describe('WhatsNewPopup', () => {
     useReleaseStore().releases = []
     useReleaseStore().handleWhatsNewSeen = vi.fn()
     useReleaseStore().fetchReleases = vi.fn()
+    delivery.dismiss.mockClear()
   })
 
   it('does not render when shouldShow is false', () => {
@@ -137,6 +156,24 @@ describe('WhatsNewPopup', () => {
     await user.click(screen.getByRole('button', { name: /close/i }))
 
     expect(useReleaseStore().handleWhatsNewSeen).toHaveBeenCalledWith('1.2.3')
+    expect(delivery.dismiss).toHaveBeenCalledOnce()
+  })
+
+  it('confirms the pushed slot once the popup is on screen', async () => {
+    Object.assign(useReleaseStore(), { shouldShowPopup: true })
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        version: '1.2.3',
+        content: '# Test Release'
+      } as ReleaseNote
+    })
+    delivery.confirmShown.mockClear()
+
+    renderComponent()
+    await nextTick()
+
+    expect(screen.getByText(/Test Release/)).toBeInTheDocument()
+    expect(delivery.confirmShown).toHaveBeenCalledOnce()
   })
 
   it('generates correct changelog URL', () => {

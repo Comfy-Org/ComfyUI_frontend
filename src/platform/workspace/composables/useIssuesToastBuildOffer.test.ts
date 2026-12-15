@@ -11,6 +11,9 @@ import {
 } from '@/platform/workspace/deploymentPickState'
 import { openWorkflowNeedsDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 import { openWorkflowForCheck } from '@/platform/workspace/openWorkflowForCheck'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
+import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
+import { useCustomDeploymentOfferStore } from '@/platform/workspace/stores/customDeploymentOfferStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
 vi.mock(import('@/platform/workspace/composables/useCustomDeploymentOffered'))
@@ -181,9 +184,62 @@ describe('useIssuesToastBuildOffer', () => {
     expect(useIssuesToastBuildOffer().offer.value).toBeNull()
   })
 
-  it('opens the workflow deployment dialog from the issues toast', () => {
+  it('opens the Custom Build frame from the issues toast when it offers Create', () => {
+    loadDeployments([])
+    const open = vi.spyOn(usePlatformFrameStore(), 'open').mockReturnValue(true)
+
     useIssuesToastBuildOffer().open()
 
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      NEW_DEPLOYMENT_FOR_WORKFLOW,
+      'issues_toast'
+    )
+    expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
+  })
+
+  it('uses up the page’s automatic offer when it opens the frame', () => {
+    loadDeployments([])
+    vi.spyOn(usePlatformFrameStore(), 'open').mockReturnValue(true)
+
+    useIssuesToastBuildOffer().open()
+
+    expect(useCustomDeploymentOfferStore().offerOnce()).toBe(false)
+  })
+
+  it('opens the workflow deployment dialog while a retry may still find a build that runs the workflow', () => {
+    loadDeployments(['Sketch Lab'])
+    checking.value = true
+    checkFailed.value = true
+    marks.value = {}
+    const open = vi.spyOn(usePlatformFrameStore(), 'open').mockReturnValue(true)
+
+    useIssuesToastBuildOffer().open()
+
+    expect(open).not.toHaveBeenCalled()
+    expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledExactlyOnceWith(
+      'issues_toast'
+    )
+  })
+
+  it('opens the workflow deployment dialog when the frame is not available', () => {
+    loadDeployments([])
+    vi.spyOn(usePlatformFrameStore(), 'open').mockReturnValue(false)
+
+    useIssuesToastBuildOffer().open()
+
+    expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledExactlyOnceWith(
+      'issues_toast'
+    )
+  })
+
+  it('opens the workflow deployment dialog when it offers to switch', () => {
+    loadDeployments(['Portrait Studio'])
+    marks.value = { ...marks.value, 'Portrait Studio': RUNS }
+    const open = vi.spyOn(usePlatformFrameStore(), 'open').mockReturnValue(true)
+
+    useIssuesToastBuildOffer().open()
+
+    expect(open).not.toHaveBeenCalled()
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledExactlyOnceWith(
       'issues_toast'
     )

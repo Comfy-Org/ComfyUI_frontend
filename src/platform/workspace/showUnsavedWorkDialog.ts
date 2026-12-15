@@ -5,6 +5,7 @@ import { useDialogStore } from '@/stores/dialogStore'
 export interface UnsavedWorkDialogOptions {
   title: string
   message: string
+  secondaryMessage?: string
   itemList: string[]
   hint?: string
   denyLabel: string

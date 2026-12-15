@@ -1,11 +1,14 @@
-import { computed, effectScope, ref, watch } from 'vue'
+import { computed, effectScope, readonly, ref, watch } from 'vue'
 
 import type {
   BillingPlansResponse,
   Plan,
   TeamCreditStops
 } from '@comfyorg/billing-core'
-import type { SubscriptionPaymentRecovery } from '@comfyorg/ingest-types'
+import type {
+  PlanProjectChange,
+  SubscriptionPaymentRecovery
+} from '@comfyorg/ingest-types'
 import { zSubscriptionPaymentRecovery } from '@comfyorg/ingest-types/zod'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { billingApi } from '@/platform/billing/api/billingApi'
@@ -13,12 +16,14 @@ import { readOnRail } from '@/platform/billing/composables/readOnRail'
 import { sessionEndedReporting } from '@/platform/billing/composables/sessionEndedReporting'
 import { useBillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { t } from '@/i18n'
 
 const plans = ref<Plan[]>([])
 const currentPlanSlug = ref<string | null>(null)
 const teamCreditStops = ref<TeamCreditStops | null>(null)
+const cancelProjectChange = ref<PlanProjectChange | undefined>()
+const catalogRevision = ref(0)
 const subscriptionPaymentRecovery = ref<SubscriptionPaymentRecovery | null>(
   null
 )
@@ -41,6 +46,7 @@ function clearCatalog(): void {
   plans.value = []
   currentPlanSlug.value = null
   teamCreditStops.value = null
+  cancelProjectChange.value = undefined
   subscriptionPaymentRecovery.value = null
   adoptedScopeKey = null
   error.value = null
@@ -108,11 +114,13 @@ export function useBillingPlans() {
     plans.value = response.plans
     currentPlanSlug.value = response.current_plan_slug ?? null
     teamCreditStops.value = response.team_credit_stops ?? null
+    cancelProjectChange.value = response.cancel_project_change
     const recovery = zSubscriptionPaymentRecovery.safeParse(
       response.subscription_payment_recovery
     )
     subscriptionPaymentRecovery.value = recovery.success ? recovery.data : null
     adoptedScopeKey = scopeKey
+    catalogRevision.value++
   }
 
   function fetchPlans(reissueCount = 0): Promise<void> {
@@ -209,6 +217,8 @@ export function useBillingPlans() {
     plans,
     currentPlanSlug,
     teamCreditStops,
+    cancelProjectChange,
+    catalogRevision: readonly(catalogRevision),
     subscriptionPaymentRecovery,
     isLoading,
     error,
