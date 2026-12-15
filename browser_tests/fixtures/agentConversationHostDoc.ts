@@ -216,11 +216,7 @@ export class HostDoc {
     )
   }
 
-  /**
-   * Test-only: one frame that deletes `nodeId` from the interior of
-   * `definitionId` and adds the same id at the root, wired to `link`. Mirrors a
-   * user moving a node out of a subgraph; `moved` is minted verbatim.
-   */
+  /** Moves the same node ID from a subgraph to the root and connects its link in one frame. */
   transferInteriorNodeToRoot(
     definitionId: string,
     nodeId: number,

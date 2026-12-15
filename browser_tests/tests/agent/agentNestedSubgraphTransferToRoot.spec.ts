@@ -23,9 +23,6 @@ import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-prom
 
 const test = mergeTests(agentTest, webSocketFixture)
 
-// Source: review thread on frontend #25562 (r4924394398) — the last instance
-// of a nested definition moved to the root in one frame must stay a working
-// subgraph node, not an error placeholder.
 test.describe(
   'Agent follower: last nested instance moved to the root in one frame',
   { tag: ['@cloud', '@agent', '@canvas', '@subgraph'] },

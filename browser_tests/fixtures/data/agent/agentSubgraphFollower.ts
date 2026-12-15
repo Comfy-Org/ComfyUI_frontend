@@ -398,12 +398,7 @@ export const AGENT_TRANSFER_LINK_ID = 21
 const AGENT_TRANSFER_PLAIN_NODE_ID = 31
 export const AGENT_TRANSFER_EDITED_TEXT = 'a harbour at dusk'
 
-/**
- * A root subgraph host whose definition holds one nested instance of another
- * definition (or one plain node), and the single frame that moves that last
- * instance to the root: interior delete plus root add of the same id, linked
- * to a root source. Source: review thread on frontend #25562, r4924394398.
- */
+/** Moves a plain node or the last nested instance to the root with its ID and link. */
 export function agentNestedTransferFrames(kind: 'subgraph' | 'plain'): {
   initial: HostFrame[]
   transfer: HostFrame
