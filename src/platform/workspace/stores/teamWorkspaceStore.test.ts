@@ -1339,11 +1339,11 @@ describe('useTeamWorkspaceStore', () => {
           })
       )
 
-      const cancelledSwitch = store.switchWorkspace(mockTeamWorkspace.id)
+      const canceledSwitch = store.switchWorkspace(mockTeamWorkspace.id)
       store.resetForIdentityChange()
       finishSwitch()
 
-      expect(await cancelledSwitch).toBe(false)
+      expect(await canceledSwitch).toBe(false)
     })
 
     it('propagates a failed local workspace switch to waiters', async () => {

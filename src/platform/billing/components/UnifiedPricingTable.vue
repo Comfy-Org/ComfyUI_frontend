@@ -192,7 +192,7 @@
                 )
               "
               :data-dd-action-name="planCtaActionName(tier.key)"
-              @click="() => handleSubscribe(tier.key)"
+              @click="() => choosePlan(() => handleSubscribe(tier.key))"
             >
               {{ getButtonLabel(tier) }}
             </Button>
@@ -264,7 +264,7 @@
                 :disabled="isTeamButtonDisabled"
                 class="mt-auto h-10 w-full text-sm/normal font-bold"
                 :data-dd-action-name="BILLING_ACTION_NAME.subscribeTeamPlan"
-                @click="handleSubscribeTeam"
+                @click="choosePlan(handleSubscribeTeam)"
               >
                 {{ teamButtonLabel }}
               </Button>
@@ -695,18 +695,51 @@ const {
   reportShownWhile,
   isUpdatingPayment,
   paymentRecoveryLock,
-  refreshCapabilities
+  refreshCapabilities,
+  payInvoiceAmount,
+  showPlanChangeRecoveryDialog
 } = usePaymentRecoveryDialog()
+
 const updatePaymentButtonEl = ref<HTMLElement | null>(null)
-const showPastDueNotice = computed(
-  () => isCloud && paymentRecoveryLock.value !== null
-)
 const isOwnerNotice = computed(() => paymentRecoveryLock.value === 'owner')
 const signupPayment = useSubscriptionPaymentRecovery()
 const { subscriptionPaymentRecovery, recoveryPlanTier } = signupPayment
 const showSignupPaymentNotice = computed(
   () => isCloud && subscriptionPaymentRecovery.value !== null
 )
+const plansSettled = ref(false)
+const noPersonalPlanToChoose = computed(
+  () =>
+    plansSettled.value &&
+    planMode.value === 'personal' &&
+    tiers.every((tier) => isButtonDisabled(tier))
+)
+const teamPlanLockedOnCurrent = computed(
+  () =>
+    plansSettled.value &&
+    planMode.value === 'team' &&
+    !offersTransition(isTeamSubscribed.value && isTeamCurrentPlanSelected.value)
+)
+const plansAskForInvoice = computed(
+  () =>
+    isCloud &&
+    isOwnerNotice.value &&
+    payInvoiceAmount.value !== null &&
+    !showSignupPaymentNotice.value &&
+    !noPersonalPlanToChoose.value &&
+    !teamPlanLockedOnCurrent.value
+)
+const showPastDueNotice = computed(
+  () =>
+    isCloud &&
+    paymentRecoveryLock.value !== null &&
+    (!plansAskForInvoice.value || outstandingPaymentRefusals > 0)
+)
+
+function choosePlan(subscribe: () => void) {
+  if (plansAskForInvoice.value) showPlanChangeRecoveryDialog()
+  else subscribe()
+}
 reportShownWhile(
   'pricing_notice',
   () => visible && showPastDueNotice.value && !showSignupPaymentNotice.value
@@ -728,10 +761,10 @@ watch(
   }
 )
 
-const isCancelled = computed(() => subscription.value?.isCancelled ?? false)
+const isCanceled = computed(() => subscription.value?.isCancelled ?? false)
 const scheduledPlanChange = useScheduledPlanChange()
 const showScheduledPlanChange = computed(
-  () => scheduledPlanChange.isDisplayable.value && !isCancelled.value
+  () => scheduledPlanChange.isDisplayable.value && !isCanceled.value
 )
 
 // An ended subscription still reports its plan slug and tier, so the plan it
@@ -742,7 +775,7 @@ const isEnded = computed(() => subscriptionStatus.value === 'ended')
 // rather than the actor's permission — so it stays a client-side check while
 // permission comes from lifecycleActionPermitted.
 const offersTransition = (isCurrent: boolean): boolean =>
-  !isCurrent || isCancelled.value
+  !isCurrent || isCanceled.value
 
 const currentBillingCycle = ref<BillingCycle>('yearly')
 
@@ -818,7 +851,7 @@ watch(
 )
 
 // The CTA — not the slider stop — reflects the current plan: on the active stop
-// it reads "Current plan" (disabled); a cancelled plan re-subscribes on its
+// it reads "Current plan" (disabled); a canceled plan re-subscribes on its
 // stop. Any other stop is locked because the credit stop can't be changed. The
 // subscribed stop must be one of the available stops for the slider to land on
 // it, so match against `teamStops` rather than the hardcoded fallback.
@@ -848,10 +881,10 @@ const teamButtonLabel = computed(() => {
       ? t('subscription.teamPlan.cta')
       : t('subscription.teamPlan.ctaMonthly')
   }
-  // The exact current plan re-subscribes (cancelled) or reads "Current plan"
+  // The exact current plan re-subscribes (canceled) or reads "Current plan"
   // (active); any other stop or cycle is a change.
   if (isTeamCurrentPlanSelected.value) {
-    return isCancelled.value
+    return isCanceled.value
       ? t('subscription.resubscribe')
       : t('subscription.teamPlan.currentPlan')
   }
@@ -875,7 +908,9 @@ const isTeamPlanChange = computed(
 )
 
 onMounted(() => {
-  void fetchPlans()
+  void fetchPlans().finally(() => {
+    plansSettled.value = true
+  })
 })
 
 function getApiPlanForTier(
@@ -1021,7 +1056,7 @@ function handleSubscribeTeam() {
   // the stop alone is no proof there is a subscription left to resume.
   if (
     isTeamSubscribed.value &&
-    isCancelled.value &&
+    isCanceled.value &&
     isTeamCurrentPlanSelected.value
   ) {
     emit('resubscribe')

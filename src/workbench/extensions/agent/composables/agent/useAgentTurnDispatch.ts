@@ -448,12 +448,12 @@ export function useAgentTurnDispatch({
   /** Cancels a held submission on the current chat, otherwise stops the turn. */
   function stop(method: AgentStopMethod): void {
     if (heldOnCurrentChat()) {
-      const cancelled = composerStore.cancelGateHold()
-      if (cancelled !== null)
+      const canceled = composerStore.cancelGateHold()
+      if (canceled !== null)
         withdrawSubmission(
-          cancelled.clientMessageId,
-          cancelled.snapshot,
-          cancelled.revision
+          canceled.clientMessageId,
+          canceled.snapshot,
+          canceled.revision
         )
       return
     }

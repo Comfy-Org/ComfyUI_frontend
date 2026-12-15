@@ -60,7 +60,7 @@ function draftGraph(request: Request): DraftGraph {
   return graph
 }
 
-/** Link ids from a workflow's own link table, in either serialised shape. */
+/** Link ids from a workflow's own link table, in either serialized shape. */
 function linkIds(graph: DraftGraph): number[] {
   return graph.links
     .flatMap((link) => {

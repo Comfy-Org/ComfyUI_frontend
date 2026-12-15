@@ -138,7 +138,7 @@ describe('reducePromptQueue', () => {
   })
 
   it('restores the unchanged item to its original position on cancel', () => {
-    const cancelled = apply([
+    const canceled = apply([
       { type: 'enqueued', item: item('a') },
       { type: 'enqueued', item: item('b') },
       { type: 'enqueued', item: item('c') },
@@ -146,10 +146,10 @@ describe('reducePromptQueue', () => {
       { type: 'editCancelled' }
     ])
 
-    expect(cancelled.editingId).toBeNull()
-    expect(cancelled.draft).toBeNull()
-    expect(cancelled.items.map((entry) => entry.id)).toEqual(['a', 'b', 'c'])
-    expect(nextPromptQueueItem(cancelled)?.id).toBe('a')
+    expect(canceled.editingId).toBeNull()
+    expect(canceled.draft).toBeNull()
+    expect(canceled.items.map((entry) => entry.id)).toEqual(['a', 'b', 'c'])
+    expect(nextPromptQueueItem(canceled)?.id).toBe('a')
   })
 
   it('does not start edit on the active item', () => {
