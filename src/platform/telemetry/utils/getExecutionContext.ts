@@ -132,7 +132,7 @@ function resolveTemplateIdentity(
   workflow: WorkflowAttributionInput | null | undefined,
   searchProps: Pick<QueuedExecutionSnapshot, 'search_id' | 'search_session_id'>,
   templatesStore: ReturnType<typeof useWorkflowTemplatesStore>
-): { workflowName: string; isKnownTemplate: boolean } | undefined {
+): { workflowName: string | undefined; isKnownTemplate: boolean } | undefined {
   const stampedTemplateName = workflow?.templateName?.trim() || undefined
   if (stampedTemplateName) {
     return {
@@ -144,10 +144,7 @@ function resolveTemplateIdentity(
     return { workflowName: filenameStem, isKnownTemplate: true }
   }
   if (searchProps.search_id) {
-    const fallbackName = filenameStem ?? workflow?.filename
-    if (fallbackName) {
-      return { workflowName: fallbackName, isKnownTemplate: false }
-    }
+    return { workflowName: undefined, isKnownTemplate: false }
   }
   return undefined
 }
@@ -175,8 +172,11 @@ function resolveWorkflowIdentity(
   )
 
   if (templateIdentity) {
-    const template = templateIdentity.isKnownTemplate
-      ? templatesStore.getTemplateByName(templateIdentity.workflowName)
+    const knownTemplateName = templateIdentity.isKnownTemplate
+      ? templateIdentity.workflowName
+      : undefined
+    const template = knownTemplateName
+      ? templatesStore.getTemplateByName(knownTemplateName)
       : undefined
     const isApp =
       template?.isApp !== undefined
@@ -185,9 +185,7 @@ function resolveWorkflowIdentity(
     return {
       is_template: true,
       workflow_name: templateIdentity.workflowName,
-      resolvedTemplateName: templateIdentity.isKnownTemplate
-        ? templateIdentity.workflowName
-        : undefined,
+      resolvedTemplateName: knownTemplateName,
       is_app: isApp,
       is_app_mode: isAppMode,
       ...searchProps

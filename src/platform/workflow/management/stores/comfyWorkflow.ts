@@ -654,7 +654,6 @@ export class ComfyWorkflow extends UserFile {
   }
 
   override async rename(newPath: string): Promise<UserFile> {
-    this.templateName = undefined
     if (this.isTemporary) {
       return super.rename(newPath)
     }

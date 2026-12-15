@@ -403,23 +403,24 @@ describe('getExecutionContext', () => {
       expect(context.template_source).toBeUndefined()
     })
 
-    it('preserves is_template for CCC-only templates with searchId provenance even without templateName', () => {
+    it('preserves is_template for CCC-only templates with searchId provenance without reporting user-authored filenames as canonical workflow_name', () => {
       useWorkflowTemplatesStore().knownTemplateNames = new Set()
       vi.mocked(useWorkflowTemplatesStore().getTemplateByName).mockReturnValue(
         undefined
       )
       useWorkflowStore().activeWorkflow = fromPartial({
-        filename: 'ccc_new_workflow',
-        fullFilename: 'ccc_new_workflow.json',
-        isPersisted: false,
+        filename: 'My Private Client Project',
+        fullFilename: 'My Private Client Project.json',
+        isPersisted: true,
         searchId: 'search-ccc-only-2'
       })
 
-      expect(getExecutionContext()).toMatchObject({
+      const context = getExecutionContext()
+      expect(context).toMatchObject({
         is_template: true,
-        workflow_name: 'ccc_new_workflow',
         search_id: 'search-ccc-only-2'
       })
+      expect(context.workflow_name).toBeUndefined()
     })
   })
 })
