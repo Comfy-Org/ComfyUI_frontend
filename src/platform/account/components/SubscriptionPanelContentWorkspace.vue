@@ -268,7 +268,7 @@
                      hideLifecycleCapabilities closes this for sales-managed
                      tiers (cloud common/billing/policy/capabilities.go). -->
                 <Button
-                  v-if="isSubscriptionCancelled && canReactivatePlan"
+                  v-if="isSubscriptionCanceled && canReactivatePlan"
                   size="lg"
                   variant="primary"
                   class="font-normal"
@@ -279,7 +279,7 @@
                 </Button>
                 <Button
                   v-else-if="
-                    !isSubscriptionCancelled &&
+                    !isSubscriptionCanceled &&
                     canAccessSubscriptionFeatures &&
                     canChangePlan
                   "
@@ -407,13 +407,11 @@ import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import {
   hasEndingNoticeStarted,
-  isWithinEnterpriseEndingNotice,
   isSalesManagedTier
 } from '@/platform/billing/subscription/constants/tierPricing'
 import type { IngestSubscriptionTier } from '@/platform/billing/subscription/constants/tierPricing'
@@ -449,7 +447,7 @@ const { isWorkspaceSubscribed } = storeToRefs(useWorkspaceBillingStateStore())
 const { workspaceRole } = useWorkspaceUI()
 const {
   permissions,
-  isSubscriptionCancelled,
+  isSubscriptionCancelled: isSubscriptionCanceled,
   canReactivatePlan,
   canOpenPricingSurface
 } = useBillingUI()
@@ -497,12 +495,12 @@ const isSubscriptionEnded = computed(() => {
   if (subscriptionStatus.value === 'ended') return true
   if (canAccessSubscriptionFeatures.value) return false
   return (
-    isSubscriptionCancelled.value ||
+    isSubscriptionCanceled.value ||
     (isInPersonalWorkspace.value && billingStatus.value === 'inactive')
   )
 })
 
-// Show subscribe prompt to owners without active subscription. A cancelled plan
+// Show subscribe prompt to owners without active subscription. A canceled plan
 // stays active until its end date, so it keeps the subscribed treatment.
 const showSubscribePrompt = computed(() => {
   if (
@@ -512,7 +510,7 @@ const showSubscribePrompt = computed(() => {
   )
     return false
   if (isSubscriptionEnded.value) return true
-  if (isSubscriptionCancelled.value) return false
+  if (isSubscriptionCanceled.value) return false
   if (
     subscription.value &&
     !isFreeTierPlan.value &&
@@ -611,37 +609,20 @@ const isNonCatalogPlan = computed(() =>
   isSalesManagedTier(subscription.value?.tier)
 )
 
-const isEnterprisePlan = computed(() =>
-  pendingServerFact('BE-25244', subscription.value?.tier === 'ENTERPRISE')
-)
-
 const isEndedEnterprise = computed(
-  () =>
-    (flags.billingNewUxEnabled
-      ? planKind.value === 'sales_managed'
-      : isEnterprisePlan.value) && isSubscriptionEnded.value
+  () => planKind.value === 'sales_managed' && isSubscriptionEnded.value
 )
 
-const hasScheduledEnterpriseEnd = computed(() => {
-  if (flags.billingNewUxEnabled) return endingNoticeStartsAt.value !== null
-  const endDate = subscription.value?.endDate
-  return pendingServerFact(
-    'BE-25244',
-    isEnterprisePlan.value && !!endDate && !Number.isNaN(Date.parse(endDate))
-  )
-})
+const hasScheduledEnterpriseEnd = computed(
+  () => endingNoticeStartsAt.value !== null
+)
 
 const now = useTimestamp({ interval: 60_000 })
 
 const isQuietEnterpriseEnding = computed(
   () =>
     hasScheduledEnterpriseEnd.value &&
-    !(flags.billingNewUxEnabled
-      ? hasEndingNoticeStarted(endingNoticeStartsAt.value, now.value)
-      : pendingServerFact(
-          'BE-25244',
-          isWithinEnterpriseEndingNotice(subscription.value?.endDate, now.value)
-        ))
+    !hasEndingNoticeStarted(endingNoticeStartsAt.value, now.value)
 )
 
 const currentBillingBanner = useBillingBanner()
@@ -660,7 +641,7 @@ const creditsTile = computed(() =>
 // still rolling out, so the card stays wherever the ending banner is not shown.
 const showSubscriptionStateCard = computed(
   () =>
-    isSubscriptionCancelled.value &&
+    isSubscriptionCanceled.value &&
     !isSubscriptionEnded.value &&
     !hasScheduledEnterpriseEnd.value &&
     billingBannerKind.value !== 'ending'
@@ -684,7 +665,7 @@ const planStatusBadge = computed(() => {
       label: t('subscription.inactive.badge'),
       severity: 'secondary' as const
     }
-  if (isSubscriptionCancelled.value && !hasScheduledEnterpriseEnd.value)
+  if (isSubscriptionCanceled.value && !hasScheduledEnterpriseEnd.value)
     return { label: t('subscription.canceled'), severity: 'warning' as const }
   return null
 })
@@ -692,7 +673,7 @@ const planStatusBadge = computed(() => {
 const planDateDisplay = computed(() => {
   if (!canAccessSubscriptionFeatures.value || isSubscriptionEnded.value)
     return ''
-  if (isSubscriptionCancelled.value) {
+  if (isSubscriptionCanceled.value) {
     if (isQuietEnterpriseEnding.value) return ''
     return formattedEndDate.value
       ? t('subscription.endsOnDate', { date: formattedEndDate.value })

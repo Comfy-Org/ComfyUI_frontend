@@ -6,6 +6,8 @@ import type {
   PromptResponse
 } from '@comfyorg/api-client/types'
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
 
 describe('ComfyApi response boundaries', () => {
@@ -152,5 +154,21 @@ describe('ComfyApi response boundaries', () => {
     await expect(api.getShareableAssets({})).rejects.toMatchObject({
       name: 'ZodError'
     })
+  })
+
+  it('keeps the Retry-After a refused prompt was served with', async () => {
+    vi.spyOn(api, 'fetchApi').mockResolvedValue(
+      new Response(JSON.stringify({ error_type: 'budget_check_unavailable' }), {
+        status: 503,
+        headers: { 'Retry-After': '1' }
+      })
+    )
+
+    await expect(
+      api.queuePrompt(0, {
+        output: {},
+        workflow: zComfyWorkflow.parse(new LGraph().serialize())
+      })
+    ).rejects.toMatchObject({ status: 503, retryAfter: '1' })
   })
 })

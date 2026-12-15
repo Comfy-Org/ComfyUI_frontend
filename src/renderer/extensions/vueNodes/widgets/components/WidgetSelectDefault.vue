@@ -48,6 +48,7 @@
     >
       <ComboboxAnchor as-child>
         <div
+          ref="anchor"
           data-capture-wheel="true"
           :class="
             cn(
@@ -129,9 +130,10 @@
           :class="
             cn(
               'z-overlay overflow-hidden rounded-lg border border-solid border-border bg-background p-0 shadow-md',
-              'max-w-(--reka-combobox-content-available-width) min-w-[min(var(--reka-combobox-trigger-width),var(--reka-combobox-content-available-width))]'
+              'max-w-(--reka-combobox-content-available-width) min-w-[min(var(--widget-select-open-width),var(--reka-combobox-content-available-width))]'
             )
           "
+          :style="{ '--widget-select-open-width': `${openWidth}px` }"
           @keydown.capture="replayComboboxNavigation"
           @keydown.escape.stop="handleOpenChange(false)"
           @focus-outside="handleFocusOutside"
@@ -174,11 +176,14 @@
             >
               <i class="icon-[lucide--arrow-left]" aria-hidden="true" />
             </Button>
-            <span
-              class="min-w-0 flex-1 truncate px-1 text-muted-foreground"
+            <WidgetSelectFolderBreadcrumb
+              :directory
               :title="folderPath"
-              >{{ folderPath }}</span
-            >
+              :locked-directory
+              :search-query
+              @navigate="browseDirectory"
+              @close="handleOpenChange(false)"
+            />
             <Button
               type="button"
               variant="muted-textonly"
@@ -212,7 +217,9 @@
               aria-hidden="true"
               class="invisible flex h-0 gap-3 overflow-hidden px-2"
             >
-              <span class="whitespace-nowrap">{{ longestLabel }}</span>
+              <span ref="sizer" class="whitespace-nowrap">{{
+                widestLabel
+              }}</span>
               <span class="size-3.5 shrink-0" />
             </div>
             <ComboboxVirtualizer
@@ -283,6 +290,7 @@ import {
   ComboboxTrigger,
   ComboboxVirtualizer
 } from 'reka-ui'
+import { maxBy } from 'es-toolkit'
 import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -311,6 +319,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 import { WidgetInputBaseClass } from './layout'
 import WidgetLayoutField from './layout/WidgetLayoutField.vue'
+import WidgetSelectFolderBreadcrumb from './WidgetSelectFolderBreadcrumb.vue'
 
 interface Props {
   widgetId: WidgetId
@@ -341,8 +350,10 @@ const modelValue = defineModel<WidgetValue>({
 const folderLocks = useWidgetFolderLockStore()
 const lockedDirectory = computed(() => folderLocks.get(widgetId)?.directory)
 const combobox = useTemplateRef('combobox')
+const anchor = useTemplateRef('anchor')
 const popup = useTemplateRef('popup')
 const isOpen = ref(false)
+const openWidth = ref(0)
 const retainSearchInput = ref(false)
 const searchInputContainerRef = ref<HTMLElement>()
 const { handleFocusOutside, handleViewportPointerDown } =
@@ -356,7 +367,7 @@ const {
   hasFolders,
   isFilterable,
   selection,
-  longestLabel,
+  labels,
   isStepDisabled,
   stepOption,
   openingDirectory,
@@ -367,6 +378,13 @@ const {
   filenameSummary: () => filenameSummary,
   lockedDirectory,
   onSelect: selectOption
+})
+const sizer = useTemplateRef('sizer')
+const widestLabel = computed(() => {
+  const context = document.createElement('canvas').getContext('2d')
+  if (!sizer.value || !context) return ''
+  context.font = getComputedStyle(sizer.value).font
+  return maxBy(labels.value, (label) => context.measureText(label).width) ?? ''
 })
 const disabled = computed(() => Boolean(options.value.disabled))
 const placeholder = computed(() => options.value.placeholder ?? '')
@@ -481,6 +499,7 @@ async function handleOpenChange(open: boolean) {
   isOpen.value = open
 
   if (open) {
+    openWidth.value = anchor.value?.getBoundingClientRect().width ?? 0
     refreshOptions()
     directory.value = openingDirectory.value
   } else {

@@ -72,7 +72,7 @@ secondNode.graph = canvas.graph
 
 vi.mock(import('@/scripts/app'), () => ({
   app: fromPartial<ComfyApp>({
-    rootGraph: fromPartial<LGraph>({ id: 'graph-1' })
+    rootGraphOrUndefined: fromPartial<LGraph>({ id: 'graph-1' })
   })
 }))
 vi.mock(import('@/utils/graphTraversalUtil'))

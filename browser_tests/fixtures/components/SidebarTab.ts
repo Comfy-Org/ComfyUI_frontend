@@ -126,10 +126,12 @@ export class NodeLibrarySidebarTabV2 extends SidebarTab {
   public readonly nodePreview: Locator
   public readonly nodePreviewInputs: Locator
   public readonly nodePreviewBody: Locator
+  public readonly bookmarksSection: Locator
 
   constructor(public override readonly page: Page) {
     super(page, 'node-library')
     this.sidebarContent = page.locator('.sidebar-content-container')
+    this.bookmarksSection = this.getSection('Bookmarked')
     this.searchInput = this.sidebarContent.getByPlaceholder('Search Nodes...')
     this.allTab = this.getTab('All nodes')
     this.essentialsTab = this.getTab('Essentials')
@@ -147,6 +149,12 @@ export class NodeLibrarySidebarTabV2 extends SidebarTab {
     return this.sidebarContent.getByRole('tab', { name, exact: true })
   }
 
+  getSection(heading: string) {
+    return this.sidebarContent
+      .getByRole('heading', { name: heading, exact: true })
+      .locator('xpath=following-sibling::*[1]')
+  }
+
   getFolder(folderName: string) {
     return this.sidebarContent
       .getByRole('treeitem', { name: folderName })
@@ -159,6 +167,20 @@ export class NodeLibrarySidebarTabV2 extends SidebarTab {
 
   getNodes(nodeName: string) {
     return this.sidebarContent.getByRole('treeitem', { name: nodeName })
+  }
+
+  getBookmarkedNode(nodeName: string) {
+    return this.bookmarksSection.getByRole('treeitem', { name: nodeName })
+  }
+
+  getBookmarkableNodes(scope: Locator = this.sidebarContent) {
+    return scope
+      .getByRole('treeitem')
+      .filter({ has: this.page.getByRole('button', { name: 'Bookmark' }) })
+  }
+
+  getBookmarkButton(entry: Locator) {
+    return entry.getByRole('button', { name: 'Bookmark' })
   }
 
   async expandFolder(folderName: string) {
@@ -250,6 +272,13 @@ export class WorkflowsSidebarTab extends SidebarTab {
     await this.page
       .getByRole('menuitem', { name: 'Insert', exact: true })
       .click()
+  }
+
+  async openSavedWorkflow(name: string) {
+    await this.open()
+    const item = this.getPersistedItem(name)
+    await item.waitFor({ state: 'visible' })
+    await item.click()
   }
 }
 
@@ -567,6 +596,49 @@ export class AssetsSidebarTab extends SidebarTab {
       await this.page.keyboard.press('Escape')
     }
     await expect(this.filterButton).toHaveAttribute('aria-expanded', 'false')
+  }
+
+  /** `data-asset-id` of every card the virtual grid currently renders. */
+  async renderedAssetIds(): Promise<string[]> {
+    return this.assetCards.evaluateAll((cards) =>
+      cards.map((card) => {
+        const id = card.getAttribute('data-asset-id')
+        if (id === null) throw new Error('Asset card has no data-asset-id')
+        return id
+      })
+    )
+  }
+
+  private async assetGridScroller(
+    action: 'read' | 'pageDown' | 'top'
+  ): Promise<number> {
+    return this.page.evaluate((mode) => {
+      const card = document.querySelector(
+        '.sidebar-content-container [data-asset-id]'
+      )
+      let node = card?.parentElement ?? null
+      while (node && node.scrollHeight <= node.clientHeight) {
+        node = node.parentElement
+      }
+      if (!node) throw new Error('assets grid scroller not found')
+      if (mode === 'pageDown') node.scrollTop += node.clientHeight
+      if (mode === 'top') node.scrollTop = 0
+      return node.scrollTop
+    }, action)
+  }
+
+  async assetGridScrollTop(): Promise<number> {
+    return this.assetGridScroller('read')
+  }
+
+  /** Scrolls the asset grid down by one viewport. */
+  async scrollAssetGridDown(): Promise<number> {
+    return this.assetGridScroller('pageDown')
+  }
+
+  /** Scrolls the asset grid back to its first row. */
+  async scrollAssetGridToTop(): Promise<number> {
+    return this.assetGridScroller('top')
   }
 
   async openMediaTypeFilterMenu() {

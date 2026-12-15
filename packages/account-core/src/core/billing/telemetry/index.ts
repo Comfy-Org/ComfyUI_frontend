@@ -6,7 +6,6 @@ export type {
 } from './stages'
 export type {
   BillingClient,
-  BillingSurface,
   BillingTelemetryEvent,
   BillingTelemetryEventName
 } from './billingTelemetryEvent'
@@ -23,6 +22,7 @@ export type {
   CheckoutRedirectNavigation
 } from './checkoutRedirectEvent'
 export type { AutoTopUpCardStatus } from './autoTopUpCardEvent'
+export type { BudgetCapDeniedReason } from './budgetRefusalEvent'
 export type {
   AutoTopUpCardAction,
   PlatformHandoffDestination
@@ -70,6 +70,7 @@ export type { TopupAmountPreset } from './topupEvent'
 export { getTopupAmountPreset, TOPUP_AMOUNT_PRESETS_USD } from './topupEvent'
 export type {
   BillingCycle,
+  BillingSurface,
   BillingTierKey,
   HostedBillingIntent,
   PaymentIntentSource,

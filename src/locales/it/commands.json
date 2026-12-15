@@ -245,6 +245,9 @@
   "Comfy_NewBlankWorkflow": {
     "label": "Nuovo workflow vuoto"
   },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "Metti a fuoco la ricerca nella schermata iniziale"
+  },
   "Comfy_Onboarding_Replay": {
     "label": "Ripeti l'onboarding"
   },

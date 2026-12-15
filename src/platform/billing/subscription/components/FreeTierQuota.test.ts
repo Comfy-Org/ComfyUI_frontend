@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import enMessages from '@/locales/en/main.json'
+
 import FreeTierQuota from './FreeTierQuota.vue'
 
 const mockIsFreeTier = ref(true)
@@ -31,8 +33,11 @@ const i18n = createI18n({
   messages: {
     en: {
       actionbar: {
-        freeTierRuns: '{available} / {MAX_AVAILABLE} runs left'
-      }
+        freeTierRuns: '{available} / {MAX_AVAILABLE} runs left',
+        freeTierMaxDuration: enMessages.actionbar.freeTierMaxDuration,
+        freeTierMaxDurationHint: enMessages.actionbar.freeTierMaxDurationHint
+      },
+      subscription: { maxDuration: { free: '7 min' } }
     }
   }
 })
@@ -63,5 +68,17 @@ describe('FreeTierQuota', () => {
     render(FreeTierQuota, { global: { plugins: [i18n] } })
 
     expect(await screen.findByText('0 / 5 runs left')).toBeInTheDocument()
+  })
+
+  it("states the free plan's run time limit from the pricing table", () => {
+    render(FreeTierQuota, { global: { plugins: [i18n] } })
+
+    expect(screen.getByTestId('free-tier-max-duration')).toHaveTextContent(
+      'max 7 min each'
+    )
+    expect(screen.getByTestId('free-tier-max-duration')).toHaveAttribute(
+      'title',
+      'Each run stops after 7 min and still counts as a run'
+    )
   })
 })

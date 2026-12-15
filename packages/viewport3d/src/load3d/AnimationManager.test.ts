@@ -99,6 +99,20 @@ describe('AnimationManager', () => {
   })
 
   describe('updateSelectedAnimation', () => {
+    it('announces the selected clip', () => {
+      manager.setupModelAnimations(
+        makeAnimatedModel([makeClip('walk', 2), makeClip('run', 3)]),
+        null
+      )
+
+      manager.updateSelectedAnimation(1)
+
+      expect(events.emitEvent).toHaveBeenCalledWith(
+        'animationSelectionChange',
+        1
+      )
+    })
+
     it('warns and does nothing when called before any setup', () => {
       manager.updateSelectedAnimation(0)
 
@@ -195,6 +209,27 @@ describe('AnimationManager', () => {
   })
 
   describe('setAnimationTime', () => {
+    it.for([1, 2])(
+      'seeks the clip time and pose at playback speed %s',
+      (speed) => {
+        const track = new THREE.NumberKeyframeTrack(
+          '.position[x]',
+          [0, 4],
+          [0, 4]
+        )
+        const model = makeAnimatedModel([
+          new THREE.AnimationClip('slide', 4, [track])
+        ])
+        manager.setupModelAnimations(model, null)
+        manager.setAnimationSpeed(speed)
+
+        manager.setAnimationTime(0.75)
+
+        expect(manager.getAnimationTime()).toBe(0.75)
+        expect(model.position.x).toBeCloseTo(0.75)
+      }
+    )
+
     it('clamps the requested time to [0, duration]', () => {
       manager.setupModelAnimations(makeAnimatedModel([makeClip('a', 4)]), null)
       events.emitEvent.mockClear()
@@ -283,6 +318,59 @@ describe('AnimationManager', () => {
       expect(manager.getAnimationDuration()).toBe(7)
       manager.animationActions[0].time = 3
       expect(manager.getAnimationTime()).toBe(3)
+    })
+  })
+
+  describe('getAppliedAnimation', () => {
+    function setupTwoClips() {
+      manager.setupModelAnimations(
+        makeAnimatedModel([makeClip('a', 4), makeClip('b', 4)]),
+        null
+      )
+    }
+
+    it('is null while the model still shows its bind pose', () => {
+      setupTwoClips()
+
+      expect(manager.getAppliedAnimation()).toBeNull()
+    })
+
+    it('reports the clip and time after a seek', () => {
+      setupTwoClips()
+      manager.updateSelectedAnimation(1)
+
+      manager.setAnimationTime(1.5)
+
+      expect(manager.getAppliedAnimation()).toEqual({ clip: 1, time: 1.5 })
+    })
+
+    it('reports the frame reached by playback', () => {
+      setupTwoClips()
+      manager.toggleAnimation(true)
+
+      manager.update(0.5)
+
+      expect(manager.getAppliedAnimation()).toEqual({ clip: 0, time: 0.5 })
+    })
+
+    it.for([
+      {
+        reset: 'selecting another clip',
+        act: (m: AnimationManager) => m.updateSelectedAnimation(1)
+      },
+      {
+        reset: 'loading another model',
+        act: (m: AnimationManager) =>
+          m.setupModelAnimations(makeAnimatedModel([makeClip('c', 2)]), null)
+      },
+      { reset: 'disposing', act: (m: AnimationManager) => m.dispose() }
+    ])('returns to the bind pose after $reset', ({ act }) => {
+      setupTwoClips()
+      manager.setAnimationTime(2)
+
+      act(manager)
+
+      expect(manager.getAppliedAnimation()).toBeNull()
     })
   })
 

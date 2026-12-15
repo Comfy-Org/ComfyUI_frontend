@@ -7,8 +7,12 @@ on:
     paths:
       - 'packages/design-system/package.json'
 
+permissions: {}
+
 jobs:
   resolve:
+    permissions:
+      contents: read
     name: Resolve Version and Dist Tag
     runs-on: ubuntu-latest
     if: >
@@ -19,7 +23,7 @@ jobs:
       dist_tag: ${{ steps.dist.outputs.dist_tag }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
           persist-credentials: false
@@ -56,8 +60,6 @@ jobs:
       version: ${{ needs.resolve.outputs.version }}
       dist_tag: ${{ needs.resolve.outputs.dist_tag }}
       ref: ${{ github.event.pull_request.merge_commit_sha }}
-    secrets:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   comment_design_system_publish:
     name: Comment Design System Publish Summary
@@ -72,7 +74,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout merge commit
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
           fetch-depth: 2

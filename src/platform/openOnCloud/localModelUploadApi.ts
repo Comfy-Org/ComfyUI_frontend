@@ -19,7 +19,7 @@ import {
 } from '@/platform/assets/services/modelFileUploadApi'
 import type { UploadRouteRequest } from '@/platform/assets/services/modelFileUploadApi'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 const TASK_POLL_MS = 2_000
 const READ_TIMEOUT_MS = 10_000

@@ -23,9 +23,8 @@ const i18n = createI18n({
       },
       electronFileDownload: {
         cancel: 'Cancel Download',
-        cancelled: 'Cancelled'
-      },
-      g: { cancel: 'Cancel' }
+        cancelled: 'Canceled'
+      }
     }
   }
 })
@@ -69,25 +68,27 @@ describe('ProgressToastItem — cancellation', () => {
       global: { plugins: [i18n] }
     })
 
-    await user.click(screen.getByRole('button', { name: 'Cancel Download' }))
+    const cancelButton = screen.getByRole('button', { name: 'Cancel Download' })
+    expect(cancelButton).toHaveTextContent('Cancel Download')
+    await user.click(cancelButton)
     expect(emitted().cancel).toEqual([['task-1']])
   })
 
   it('shows cancelled as terminal without another cancel button', () => {
-    const cancelled = { ...completedJob(), status: 'cancelled' as const }
+    const canceled = { ...completedJob(), status: 'cancelled' as const }
     render(ProgressToastItem, {
-      props: { job: cancelled },
+      props: { job: canceled },
       global: { plugins: [i18n] }
     })
 
-    expect(screen.getByText('Cancelled')).toBeVisible()
+    expect(screen.getByText('Canceled')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Cancel Download' })).toBeNull()
   })
 
   it('disables duplicate cancellation while the request is pending', () => {
     const running = { ...completedJob(), status: 'running' as const }
     render(ProgressToastItem, {
-      props: { job: running, isCancelling: true },
+      props: { job: running, isCanceling: true },
       global: { plugins: [i18n] }
     })
 

@@ -1,7 +1,7 @@
 /**
  * Coverage for `insert_workflow` against workflow shapes representative of
- * the templates catalogue referenced in this repo's `AGENTS.md` (checkpoint
- * loaders, img2img, ControlNet, LoRA, video). The actual catalogue is
+ * the templates catalog referenced in this repo's `AGENTS.md` (checkpoint
+ * loaders, img2img, ControlNet, LoRA, video). The actual catalog is
  * GCS-hosted (`gs://cloud-workflow-templates/...`) and this repo vendors no
  * local fixture set for it, so these are literal graphs built to the same
  * node/widget shapes as the well-known public templates, exercised through

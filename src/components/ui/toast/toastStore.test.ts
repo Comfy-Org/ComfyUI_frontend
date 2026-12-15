@@ -94,4 +94,18 @@ describe('useToast', () => {
     expectTypeOf(useToast().info('Saved')).toEqualTypeOf<ToastId>()
     expectTypeOf(useToast().dismiss).parameter(0).toEqualTypeOf<ToastId>()
   })
+
+  it('stays held until every hold is released, whatever order they end in', () => {
+    const toast = useToast()
+    const releaseAsk = toast.hold()
+    const releaseOther = toast.hold()
+    expect(toast.isHeld).toBe(true)
+
+    releaseAsk()
+    expect(toast.isHeld).toBe(true)
+
+    releaseOther()
+    releaseOther()
+    expect(toast.isHeld).toBe(false)
+  })
 })

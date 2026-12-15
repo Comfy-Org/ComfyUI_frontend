@@ -116,7 +116,7 @@ describe('WidgetMarkdown Dual Mode Display', () => {
       const displayContent = screen.getByRole('region', {
         name: 'test_markdown'
       })
-      expect(displayContent).toHaveClass('visible')
+      expect(displayContent).not.toHaveClass('invisible')
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
 
       await dblClickToEdit(container)
@@ -151,7 +151,7 @@ describe('WidgetMarkdown Dual Mode Display', () => {
       expect(displayContent).toHaveClass('invisible')
 
       await blurTextarea()
-      expect(displayContent).toHaveClass('visible')
+      expect(displayContent).not.toHaveClass('invisible')
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     })
   })
@@ -394,9 +394,9 @@ Another line with more content.`
       expect(screen.getByRole('textbox')).toBeInTheDocument()
 
       await blurTextarea()
-      expect(screen.getByRole('region', { name: 'test_markdown' })).toHaveClass(
-        'visible'
-      )
+      expect(
+        screen.getByRole('region', { name: 'test_markdown' })
+      ).not.toHaveClass('invisible')
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
 
       await dblClickToEdit(container)

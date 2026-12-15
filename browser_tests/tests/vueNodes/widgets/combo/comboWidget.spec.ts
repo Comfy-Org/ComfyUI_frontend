@@ -206,6 +206,34 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
     ).toBeInViewport({ ratio: 1 })
   })
 
+  test('fits a short label made of wide glyphs next to the check mark', async ({
+    comfyPage
+  }) => {
+    await comfyPage.workflow.loadWorkflow('vueNodes/linked-int-widget')
+    await comfyPage.page.evaluate(() => {
+      const sampler = window
+        .app!.graph.nodes.find((node) => node.type === 'KSampler')
+        ?.widgets?.find((widget) => widget.name === 'sampler_name')
+      if (!sampler) throw new Error('KSampler sampler widget not found')
+      sampler.options.values = ['MMM', 'iiiiii']
+      sampler.value = 'MMM'
+    })
+    await comfyPage.vueNodes
+      .getNodeByTitle('KSampler')
+      .getByRole('combobox', { name: 'sampler_name', exact: true })
+      .click()
+
+    const label = comfyPage.page
+      .getByRole('option', { name: 'MMM', exact: true, selected: true })
+      .getByText('MMM', { exact: true })
+    await expect(label).toBeVisible()
+    await expect
+      .poll(() =>
+        label.evaluate((element) => element.scrollWidth - element.clientWidth)
+      )
+      .toBe(0)
+  })
+
   test('closes the dropdown when clicking outside', async ({ comfyPage }) => {
     const viewport = await openSamplerDropdown(comfyPage)
 

@@ -310,7 +310,7 @@ must choose before Phase 3 of the migration.
 
 The legacy system had three layers:
 
-1. **PromotionStore** (removed; formerly `src/stores/promotionStore.ts`): A
+1. **PromotionStore** (removed; formerly src/stores/promotionStore.ts): A
    ref-counted Pinia store mapping
    `graphId → subgraphNodeId → PromotedWidgetSource[]`. Tracked which interior
    widgets were promoted and provided O(1) `isPromotedByAny()` queries.
@@ -455,7 +455,7 @@ that knows about legacy format quirks.
 ```
 ISerialisedGraph {
   nodes: ISerialisedNode[]          // widgets_values[], inputs[], outputs[]
-  links: SerialisedLLinkArray[]     // [id, origin_id, origin_slot, target_id, target_slot, type]
+  links: SerializedLLinkArray[]     // [id, origin_id, origin_slot, target_id, target_slot, type]
   reroutes: SerialisableReroute[]
   groups: ISerialisedGroup[]
   subgraphs: ExportedSubgraph[]     // recursive: each contains its own nodes, links, etc.
