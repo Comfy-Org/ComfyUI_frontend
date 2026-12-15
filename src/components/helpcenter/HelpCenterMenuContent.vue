@@ -158,6 +158,7 @@
 
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
+import { useEventListener, whenever } from '@vueuse/core'
 import ContentDivider from '@comfyorg/design-system/common/ContentDivider'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { injectConfigProviderContext } from 'reka-ui'
@@ -172,6 +173,7 @@ import {
 } from 'vue'
 import type { CSSProperties, Component } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { v4 as uuidv4 } from 'uuid'
 
 import PuzzleIcon from '@comfyorg/design-system/icon/PuzzleIcon'
 import { useExternalLink } from '@/composables/useExternalLink'
@@ -189,12 +191,17 @@ import { useConflictAcknowledgment } from '@/platform/customNodes/manager/compos
 import { useManagerDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerDialog'
 import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
 import { useComfyManagerService } from '@/platform/customNodes/manager/services/comfyManagerService'
+import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
+import { api } from '@/scripts/api'
+import type { components } from '@comfyorg/api-client/generatedManagerTypes'
 import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 // Types
+type ManagerTask = components['schemas']['TaskHistoryItem']
+
 interface MenuItem {
   key: string
   icon?: string | Component
@@ -266,6 +273,7 @@ const isDevMode = computed(() => settingStore.get('Comfy.DevMode'))
 const { shouldShowRedDot: shouldShowManagerRedDot } =
   useConflictAcknowledgment()
 const { isNewManagerUI } = useManagerState()
+const comfyManagerStore = useComfyManagerStore()
 
 const moreItems = computed<MenuItem[]>(() => {
   const allMoreItems: MenuItem[] = [
@@ -650,6 +658,23 @@ const onReinstall = (): void => {
   }
 }
 
+function waitForTaskOrDisconnect(taskId: string): Promise<ManagerTask | null> {
+  return new Promise((resolve) => {
+    const stopListening = useEventListener(api, 'reconnecting', () => {
+      stopWatching()
+      resolve(null)
+    })
+    const stopWatching = whenever(
+      () => comfyManagerStore.taskHistory[taskId],
+      (task) => {
+        stopListening()
+        resolve(task)
+      },
+      { immediate: true, once: true }
+    )
+  })
+}
+
 const onUpdateComfyUI = async (): Promise<void> => {
   const { updateComfyUI, startQueue, rebootComfyUI, error } =
     useComfyManagerService()
@@ -660,12 +685,35 @@ const onUpdateComfyUI = async (): Promise<void> => {
   })
 
   try {
-    const result = await updateComfyUI({ is_stable: true })
+    const taskId = uuidv4()
+    const result = await updateComfyUI({ is_stable: true }, taskId)
     if (result !== null) await startQueue()
 
     if (result === null || error.value) {
       toast.error(t('g.error'), {
         description: error.value || t('helpCenter.updateComfyUIFailed')
+      })
+      return
+    }
+
+    const task = await waitForTaskOrDisconnect(taskId)
+    if (!task) {
+      toast.error(t('g.error'), {
+        description: t('helpCenter.updateComfyUIConnectionLost')
+      })
+      return
+    }
+    if (task.status?.status_str === 'skip') {
+      toast.info(t('helpCenter.updateComfyUIUpToDate'), {
+        description: t('helpCenter.updateComfyUIUpToDateDetail')
+      })
+      return
+    }
+    if (!task.result.startsWith('success')) {
+      toast.error(t('g.error'), {
+        description: t('helpCenter.updateComfyUINotUpdated', {
+          reason: task.result
+        })
       })
       return
     }
