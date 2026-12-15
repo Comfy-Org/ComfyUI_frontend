@@ -63,7 +63,7 @@ function updatedAmbiguousNames(
 function retainedConfirmations(
   confirmed: ReadonlyMap<string, string>,
   observed: readonly { id: string; name?: string }[]
-): ReadonlyMap<string, string> {
+): Map<string, string> {
   const nameById = new Map(observed.map(({ id, name }) => [id, name]))
   const idsByName = new Map<string, Set<string>>()
   for (const { id, name } of observed) {
@@ -98,6 +98,8 @@ export function useAgentWorkflowResolver({
   const refusedCloudIds = new Set<string>()
   const nameLookups = new Set<AbortController>()
   const confirmedCloudIdsByName = ref<ReadonlyMap<string, string>>(new Map())
+  // Allow one partial refresh per confirmation before requiring fresh evidence.
+  const carriedNames = new Set<string>()
   let refreshGeneration = 0
   let publishedListings = 0
   let refreshController: AbortController | null = null
@@ -163,13 +165,21 @@ export function useAgentWorkflowResolver({
           nextAmbiguousNames,
           complete
         )
-        confirmedCloudIdsByName.value = complete
+        const confirmations = complete
           ? new Map(
               nextIndex.flatMap(({ id, name }) =>
                 nameCounts.get(name) === 1 ? [[name, id] as const] : []
               )
             )
           : retainedConfirmations(confirmedCloudIdsByName.value, entries)
+        if (!complete) {
+          for (const name of carriedNames) confirmations.delete(name)
+        }
+        carriedNames.clear()
+        if (!complete) {
+          for (const name of confirmations.keys()) carriedNames.add(name)
+        }
+        confirmedCloudIdsByName.value = confirmations
         cloudIndex.value = nextIndex
         return complete ? 'complete' : 'incomplete'
       } catch (error) {
@@ -400,8 +410,10 @@ export function useAgentWorkflowResolver({
       if (!complete || matches.length !== 1) return undefined
       const [{ id }] = matches
       if (!nameLookupStillHolds(workflow, name, id)) return undefined
-      confirmedCloudIdsByName.value = new Map(
-        confirmedCloudIdsByName.value
+      carriedNames.delete(name)
+      confirmedCloudIdsByName.value = retainedConfirmations(
+        confirmedCloudIdsByName.value,
+        [{ id, name }]
       ).set(name, id)
       return id
     } catch (error) {

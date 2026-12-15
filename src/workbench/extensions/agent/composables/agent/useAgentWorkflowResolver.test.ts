@@ -952,7 +952,37 @@ describe('Agent workflow resolution', () => {
       expect(resolver.cloudIdAmbiguous(portrait)).toBe(true)
     })
 
-    it('keeps the found id across later partial walks that do not contradict it', async () => {
+    it('removes the old name when a lookup confirms the same id under a new name', async () => {
+      const landscape = workflow('workflows/landscape.json', 'Landscape')
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const other = workflow('workflows/other.json', 'Other')
+      const { resolver, listCloudWorkflows } = setup(
+        [landscape, portrait, other],
+        [
+          { id: 'x', name: 'Landscape' },
+          { id: 'z', name: 'Portrait' },
+          { id: 'y', name: 'Other' }
+        ]
+      )
+      await resolver.refreshCloudWorkflowListing()
+      listCloudWorkflows
+        .mockResolvedValueOnce(listing([{ id: 'z', name: 'Moved' }], false))
+        .mockResolvedValueOnce(listing([{ id: 'x', name: 'Portrait' }]))
+        .mockResolvedValueOnce(listing([], false))
+        .mockResolvedValueOnce(listing([]))
+
+      await resolver.cloudWorkflowListingForSend(portrait)
+      expect(resolver.cloudIdFor(portrait)).toBe('x')
+      expect(resolver.cloudIdFor(landscape)).toBeUndefined()
+      expect(resolver.cloudIdFor(other)).toBe('y')
+
+      await resolver.cloudWorkflowListingForSend(landscape)
+      expect(nameCalls(listCloudWorkflows)).toEqual(['Portrait', 'Landscape'])
+      expect(resolver.cloudIdFor(landscape)).toBeUndefined()
+      expect(resolver.cloudIdAmbiguous(landscape)).toBe(true)
+    })
+
+    it('rechecks the found id after a second consecutive partial walk', async () => {
       const portrait = workflow('workflows/portrait.json', 'Portrait')
       const { resolver, listCloudWorkflows } = setup([portrait])
       listCloudWorkflows
@@ -962,13 +992,16 @@ describe('Agent workflow resolution', () => {
         )
         .mockResolvedValueOnce(listing([{ id: 'cloud-a', name: 'A' }], false))
         .mockResolvedValueOnce(listing([{ id: 'cloud-b', name: 'B' }], false))
+        .mockResolvedValueOnce(listing([]))
       await resolver.cloudWorkflowListingForSend(portrait)
 
       await resolver.cloudWorkflowListingForSend(portrait)
-      await resolver.cloudWorkflowListingForSend(portrait)
-
       expect(nameCalls(listCloudWorkflows)).toEqual(['Portrait'])
       expect(resolver.cloudIdFor(portrait)).toBe('cloud-portrait')
+
+      await resolver.cloudWorkflowListingForSend(portrait)
+      expect(nameCalls(listCloudWorkflows)).toEqual(['Portrait', 'Portrait'])
+      expect(resolver.cloudIdFor(portrait)).toBeUndefined()
     })
 
     it('looks up again, and refuses, after a partial walk shows the found id renamed', async () => {

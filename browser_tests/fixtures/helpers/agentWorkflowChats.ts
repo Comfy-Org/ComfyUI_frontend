@@ -58,9 +58,6 @@ export class AgentWorkflowChatsMock {
         latest_version: 1
       })
     )
-    // Cloud's ingest pages this list by `limit`/`offset` and never sends a
-    // `next_cursor`: Comfy-Org/cloud services/ingest/openapi.yaml.
-    // `name` narrows the list to workflows whose name contains it.
     const cloudWorkflowPage = (url: URL): WorkflowListResponse => {
       const offset = Number(url.searchParams.get('offset') ?? 0)
       const limit = Number(
