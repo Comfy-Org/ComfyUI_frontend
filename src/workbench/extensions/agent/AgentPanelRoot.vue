@@ -660,7 +660,7 @@ const {
   ambiguousTarget: targetWorkflowAmbiguous,
   draft: targetWorkflowDraft,
   canvasFor: canvasForWorkflow,
-  canvasMissedDocumentFrames,
+  canvasStaleCauseFor,
   boundRootGraphId,
   visibleWorkflowIdFor,
   openWorkflowsHoldingNode,
@@ -764,9 +764,7 @@ const turnDispatch = useAgentTurnDispatch({
   originWorkflow,
   openWorkflow: enqueueActiveTab,
   canvasStaleCause: (workflowId) =>
-    canvasMissedDocumentFrames(workflowId ?? undefined)
-      ? crdtStatus.value.canvasStaleCause
-      : null,
+    canvasStaleCauseFor(workflowId ?? undefined),
   commitCanvasPlacement: commitCanvasPlacementForSend,
   refreshHistory: (reportFailure) => refreshHistory(reportFailure),
   heldOnCurrentChat: () => gateHoldOnCurrentChat.value,
@@ -859,7 +857,9 @@ const {
     adopted: adoptTurnWorkflow,
     liveTabPath: (sent) => originWorkflow(sent)?.path,
     restored: restoreChatWorkflow,
-    prepare: async () => (await cloudWorkflowListingForSend()) === 'complete',
+    prepare: async (_clientMessageId, origin) =>
+      (await cloudWorkflowListingForSend(originWorkflow(origin))) ===
+      'complete',
     disowned: forgetCloudWorkflowId,
     ownsWorkflowId: (workflowId) => storedWorkflowFor(workflowId) !== null,
     tabs: openTabsSnapshot,
@@ -1478,7 +1478,7 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
   showBlankChat: showBlankChatForVisibleWorkflow,
   trackThreadStarted: () => {
     dropProvisionalTitleUnlessPending()
-    useTelemetry()?.trackAgentThreadStarted({ source: 'history_select' })
+    useTelemetry()?.trackAgentThreadStarted({ source: 'workflow_tab_follow' })
   },
   trackChatOpenFailed: (reason) =>
     trackAgentError(

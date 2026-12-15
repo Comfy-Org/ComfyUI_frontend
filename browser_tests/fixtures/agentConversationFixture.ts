@@ -57,6 +57,8 @@ import {
   agentHumanAddBlueprint,
   agentNestedSubgraphDefinition
 } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import type { TupleLinkSubgraph } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
 import type { ExpectedTurn } from '@e2e/fixtures/data/agent/agentConversationExpectations'
 import { RECORDED_EXPECTATIONS } from '@e2e/fixtures/data/agent/agentConversationExpectations'
@@ -1181,10 +1183,12 @@ export class AgentConversationHarness {
     )
   }
 
-  pushNestedDefinition(): void {
-    this.hostSocket.send(
-      this.host.seedDefinition(agentNestedSubgraphDefinition())
-    )
+  pushNestedDefinition(
+    definition:
+      | ExportedSubgraph
+      | TupleLinkSubgraph = agentNestedSubgraphDefinition()
+  ): void {
+    this.hostSocket.send(this.host.seedDefinition(definition))
   }
 
   // A frontend-only node added the way a person actually adds one: the node
