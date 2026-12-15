@@ -81,17 +81,17 @@ const LAYOUT_CONFIGS: Record<LayoutMode, LayoutConfig> = {
   grid: {
     columns: tracksOf(THUMBNAIL_SIZE.default, '1fr'),
     itemHeight: 120,
-    gap: 'var(--spacing-4) var(--spacing-2)'
+    gap: 'calc(var(--spacing) * 4) calc(var(--spacing) * 2)'
   },
   list: {
     columns: 'minmax(0, 1fr)',
     itemHeight: 64,
-    gap: 'var(--spacing-2)'
+    gap: 'calc(var(--spacing) * 2)'
   },
   'list-small': {
     columns: 'minmax(0, 1fr)',
     itemHeight: 40,
-    gap: 'var(--spacing-1)'
+    gap: 'var(--spacing)'
   }
 }
 

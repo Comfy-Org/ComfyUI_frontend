@@ -268,11 +268,26 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
               (await textBottomBelowTileTop(longName))
           )
           .toBeCloseTo(0, 0)
+        const tiles = dropdown.menu.locator('[data-virtual-grid-item]')
+        await expect
+          .poll(async () => {
+            const first = (await tiles.nth(0).boundingBox())!
+            const second = (await tiles.nth(1).boundingBox())!
+            return second.x - (first.x + first.width)
+          }, 'Neighboring tiles leave a gap between their text')
+          .toBeGreaterThan(4)
       })
 
-      await test.step('a hovered image draws over its neighbor', async () => {
+      await test.step('a large hovered image draws over its neighbor', async () => {
+        await dropdown.dragResizeCorner(dropdown.rightResizeCorner, {
+          x: 400,
+          y: 0
+        })
         await imageOf(shortName).hover()
         await page.keyboard.down('Control')
+        await page.mouse.wheel(0, -100)
+        await page.mouse.wheel(0, -100)
+        await page.mouse.wheel(0, -100)
         await page.mouse.wheel(0, -100)
         await page.mouse.wheel(0, -100)
         await page.mouse.wheel(0, -100)
