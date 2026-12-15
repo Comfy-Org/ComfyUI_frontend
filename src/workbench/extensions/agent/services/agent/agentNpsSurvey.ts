@@ -1,50 +1,55 @@
 import { readonly, shallowRef } from 'vue'
+import { z } from 'zod'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 
 export const AGENT_NPS_SURVEY_ID = 'agent-panel-nps'
 
-const COMPLETED_TURNS_KEY = 'Comfy.AgentPanel.npsCompletedTurns'
-const SAMPLE_ROLL_KEY = 'Comfy.AgentPanel.npsSampleRoll'
-const LAST_SHOWN_AT_KEY = 'Comfy.AgentPanel.npsLastShownAt'
+const STATE_KEY = 'Comfy.AgentPanel.npsSurvey'
 
 const TURNS_BEFORE_ASKING = 3
 const SAMPLE_RATE = 0.2
 const REASK_AFTER_MS = 90 * 24 * 60 * 60 * 1000
+
+const surveyStateSchema = z.object({
+  turns: z.number().int().nonnegative().catch(0),
+  roll: z.number().min(0).lt(1).optional().catch(undefined),
+  shownAt: z.number().optional().catch(undefined)
+})
+type SurveyState = z.infer<typeof surveyStateSchema>
 
 const completedTurnTick = shallowRef(0)
 
 /** Changes each time a finished turn is counted, so a card can re-check. */
 export const agentNpsCompletedTurnTick = readonly(completedTurnTick)
 
-function readNumber(key: string): number | undefined {
-  const stored = safeLocalStorage.read(key)
-  if (!stored.ok || stored.value === null) return undefined
-  const value = Number(stored.value)
-  return Number.isFinite(value) ? value : undefined
+function readState(): SurveyState | undefined {
+  const stored = safeLocalStorage.read(STATE_KEY)
+  if (!stored.ok) return undefined
+  if (stored.value === null) return { turns: 0 }
+  try {
+    return surveyStateSchema.parse(JSON.parse(stored.value))
+  } catch {
+    return { turns: 0 }
+  }
 }
 
-function sampleRoll(): number | undefined {
-  const stored = readNumber(SAMPLE_ROLL_KEY)
-  if (stored !== undefined && stored >= 0 && stored < 1) return stored
-  const roll = Math.random()
-  return safeLocalStorage.setItem(SAMPLE_ROLL_KEY, String(roll)) === 'ok'
-    ? roll
-    : undefined
+function writeState(state: SurveyState): boolean {
+  return safeLocalStorage.setItem(STATE_KEY, JSON.stringify(state)) === 'ok'
 }
 
-/** Counts a finished Agent turn toward the score question. */
+/**
+ * Counts a finished Agent turn toward the score question. The sample roll is
+ * drawn once, when the third turn is counted.
+ */
 export function recordAgentNpsCompletedTurn(): void {
   if (safeLocalStorage.backend !== 'localStorage') return
-  const turns = readNumber(COMPLETED_TURNS_KEY) ?? 0
-  if (turns >= TURNS_BEFORE_ASKING) return
-  if (
-    safeLocalStorage.setItem(
-      COMPLETED_TURNS_KEY,
-      String(Math.max(0, turns) + 1)
-    ) === 'ok'
-  )
-    completedTurnTick.value++
+  const state = readState()
+  if (!state || state.turns >= TURNS_BEFORE_ASKING) return
+  const turns = state.turns + 1
+  const roll =
+    turns >= TURNS_BEFORE_ASKING ? (state.roll ?? Math.random()) : state.roll
+  if (writeState({ ...state, turns, roll })) completedTurnTick.value++
 }
 
 /**
@@ -54,16 +59,18 @@ export function recordAgentNpsCompletedTurn(): void {
  */
 export function isAgentNpsSurveyDue(now = Date.now()): boolean {
   if (safeLocalStorage.backend !== 'localStorage') return false
-  if ((readNumber(COMPLETED_TURNS_KEY) ?? 0) < TURNS_BEFORE_ASKING) return false
-  const lastShownAt = readNumber(LAST_SHOWN_AT_KEY)
-  if (lastShownAt !== undefined && now - lastShownAt < REASK_AFTER_MS)
-    return false
-  const roll = sampleRoll()
-  return roll !== undefined && roll < SAMPLE_RATE
+  const state = readState()
+  if (!state || state.turns < TURNS_BEFORE_ASKING) return false
+  if (state.roll === undefined || state.roll >= SAMPLE_RATE) return false
+  return state.shownAt === undefined || now - state.shownAt >= REASK_AFTER_MS
 }
 
-/** Starts the 90-day wait and a fresh turn count. */
+/**
+ * Starts the 90-day wait and a fresh turn count in one write; on failure the
+ * saved state is unchanged and the card stays hidden.
+ */
 export function markAgentNpsSurveyShown(now = Date.now()): boolean {
-  if (safeLocalStorage.setItem(COMPLETED_TURNS_KEY, '0') !== 'ok') return false
-  return safeLocalStorage.setItem(LAST_SHOWN_AT_KEY, String(now)) === 'ok'
+  const state = readState()
+  if (!state) return false
+  return writeState({ ...state, turns: 0, shownAt: now })
 }

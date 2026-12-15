@@ -35,8 +35,10 @@ function surveyEvents() {
 }
 
 function seedSampledUser(turns: number) {
-  localStorage.setItem('Comfy.AgentPanel.npsSampleRoll', '0.1')
-  localStorage.setItem('Comfy.AgentPanel.npsCompletedTurns', String(turns))
+  localStorage.setItem(
+    'Comfy.AgentPanel.npsSurvey',
+    JSON.stringify({ turns, roll: 0.1 })
+  )
 }
 
 describe('AgentNpsCard', () => {

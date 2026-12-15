@@ -4,14 +4,15 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
-const SAMPLED_AFTER_THREE_TURNS = {
-  'Comfy.AgentPanel.npsSampleRoll': '0.1',
-  'Comfy.AgentPanel.npsCompletedTurns': '3'
+const NPS_STATE_KEY = 'Comfy.AgentPanel.npsSurvey'
+
+function sampledAfter(turns: number) {
+  return { [NPS_STATE_KEY]: JSON.stringify({ turns, roll: 0.1 }) }
 }
 
 test.describe('Agent score question', { tag: ['@cloud', '@ui'] }, () => {
   test.describe('for a sampled person after three finished turns', () => {
-    test.use({ initialLocalStorage: SAMPLED_AFTER_THREE_TURNS })
+    test.use({ initialLocalStorage: sampledAfter(3) })
 
     test('asks inside the open panel, sends the score, and does not ask again', async ({
       agentPanel,
@@ -28,11 +29,12 @@ test.describe('Agent score question', { tag: ['@cloud', '@ui'] }, () => {
 
       await expect
         .poll(() =>
-          page.evaluate(() =>
-            localStorage.getItem('Comfy.AgentPanel.npsLastShownAt')
+          page.evaluate(
+            (key) => JSON.parse(localStorage.getItem(key) ?? '{}').shownAt,
+            NPS_STATE_KEY
           )
         )
-        .not.toBeNull()
+        .toEqual(expect.any(Number))
 
       await agentPanel.close()
       await agentPanel.open()
@@ -43,12 +45,7 @@ test.describe('Agent score question', { tag: ['@cloud', '@ui'] }, () => {
   })
 
   test.describe('before three finished turns', () => {
-    test.use({
-      initialLocalStorage: {
-        ...SAMPLED_AFTER_THREE_TURNS,
-        'Comfy.AgentPanel.npsCompletedTurns': '2'
-      }
-    })
+    test.use({ initialLocalStorage: sampledAfter(2) })
 
     test('stays out of the panel', async ({ agentPanel }) => {
       await agentPanel.open()
