@@ -610,9 +610,23 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
         })
       ).toBeVisible()
       await prompt.press('Enter')
-      await prompt.pressSequentially('French')
       await expect(prompt).toHaveValue(
-        /\nsummary: A vase\n<d>\[French\] <\/d>$/
+        /\nsummary: A vase\n<d>\[English\] <\/d>$/
+      )
+    })
+
+    await test.step('Pick the dialogue language and speak the line', async () => {
+      await prompt.pressSequentially('fr')
+      await expect(
+        comfyPage.page.getByRole('option', {
+          name: '[French] Dialogue tag',
+          exact: true
+        })
+      ).toBeVisible()
+      await prompt.press('Enter')
+      await prompt.pressSequentially('Bonjour')
+      await expect(prompt).toHaveValue(
+        /\nsummary: A vase\n<d>\[French\] Bonjour<\/d>$/
       )
     })
   })

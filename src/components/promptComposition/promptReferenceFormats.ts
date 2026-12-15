@@ -394,6 +394,51 @@ export function referenceSuggestions(
   return [...references, ...controls]
 }
 
+const dialogueLanguages = [
+  'English',
+  'Chinese',
+  'Spanish',
+  'French',
+  'German',
+  'Japanese',
+  'Korean',
+  'Portuguese',
+  'Italian',
+  'Russian',
+  'Arabic',
+  'Hindi'
+]
+
+/** Languages for the `[…]` typed right after a MiniMax dialogue's `<d>`; accepting one moves the caret onto the spoken line. */
+export function dialogueLanguageSuggestions(
+  formatId: string,
+  query: string,
+  { value, caret }: { value: string; caret: number }
+) {
+  if (
+    !referenceFormat(formatId)?.dialogue ||
+    !/^[a-z]*$/i.test(query) ||
+    !value.slice(0, caret).endsWith(`<d>[${query}`)
+  )
+    return []
+  const closing = /^[^\]\n[]*\]( ?)/.exec(value.slice(caret))
+  return dialogueLanguages
+    .filter((language) =>
+      language.toLowerCase().startsWith(query.toLowerCase())
+    )
+    .map((language) => {
+      const label = `[${language}]`
+      return closing
+        ? {
+            kind: 'control' as const,
+            label,
+            insert: label,
+            caret: label.length + closing[1].length
+          }
+        : { kind: 'control' as const, label, insert: `${label} ` }
+    })
+}
+
 /** Section headings such as `summary: ` for a bare word typed at the start of a line outside a dialogue. */
 export function sectionSuggestions(
   formatId: string,

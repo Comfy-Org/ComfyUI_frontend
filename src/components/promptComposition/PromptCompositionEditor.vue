@@ -49,6 +49,7 @@ import {
 import {
   promptReferenceFormats,
   promptTokens,
+  dialogueLanguageSuggestions,
   openDialogueTags,
   referenceFormat,
   referenceSuggestions,
@@ -131,6 +132,14 @@ const completions = computed(() => {
             referenceSuggestions(formatId, query, {
               openTags: openDialogueTags(context.value, context.caret)
             }).map(withKindDetail)
+        },
+        {
+          key: 'dialogue-languages',
+          trigger: { open: '[', close: ']' },
+          suggest: (query: string, context: TextCompletionContext) =>
+            dialogueLanguageSuggestions(formatId, query, context).map(
+              withKindDetail
+            )
         },
         {
           key: 'section-headings',

@@ -261,11 +261,9 @@ export function useTextareaAutocomplete({
       match.insert
     )
     if (result.ok && match.caret !== undefined) {
-      const offset = (position: number) =>
-        match.from + Math.min(position, match.insert.length)
       element()?.setSelectionRange(
-        offset(match.caret),
-        offset(Math.max(match.caret, match.selectionEnd ?? match.caret))
+        match.from + match.caret,
+        match.from + Math.max(match.caret, match.selectionEnd ?? match.caret)
       )
     }
     if (result.ok) match.onAccept?.()

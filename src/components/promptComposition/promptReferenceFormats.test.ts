@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  dialogueLanguageSuggestions,
   openDialogueTags,
   promptTokens,
   referenceSuggestions,
@@ -264,5 +265,42 @@ describe('model reference formats', () => {
 
   it('completes no headings in a format without sections', () => {
     expect(sectionSuggestions('qwen-image-2.1', 'sum', 3)).toEqual([])
+  })
+
+  it.for([
+    {
+      text: '<d>[sp] hi</d>',
+      caret: 6,
+      expected: [{ insert: '[Spanish]', caret: 10 }]
+    },
+    {
+      text: '<d>[Ja]</d>',
+      caret: 6,
+      expected: [{ insert: '[Japanese]', caret: 10 }]
+    },
+    { text: 'x <d>[ko', caret: 8, expected: [{ insert: '[Korean] ' }] },
+    { text: 'see [sp', caret: 7, expected: [] },
+    { text: '<d>[[sp', caret: 7, expected: [] },
+    { text: '<d>[sp1', caret: 7, expected: [] }
+  ])(
+    'completes dialogue languages for "$text" at caret $caret',
+    ({ text, caret, expected }) => {
+      const query = text.slice(text.lastIndexOf('[', caret - 1) + 1, caret)
+      expect(
+        dialogueLanguageSuggestions('minimax-h3', query, {
+          value: text,
+          caret
+        }).map(({ insert, caret }) => ({ insert, caret }))
+      ).toEqual(expected.map((item) => ({ caret: undefined, ...item })))
+    }
+  )
+
+  it('completes no dialogue languages outside MiniMax H3', () => {
+    expect(
+      dialogueLanguageSuggestions('qwen-image-2.1', '', {
+        value: '<d>[',
+        caret: 4
+      })
+    ).toEqual([])
   })
 })
