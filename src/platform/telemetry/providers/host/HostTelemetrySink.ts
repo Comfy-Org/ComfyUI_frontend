@@ -65,6 +65,8 @@ import type {
   HelpCenterOpenedMetadata,
   HelpResourceClickedMetadata,
   ImageLoadFailureMetadata,
+  InAppSurveyEvent,
+  InAppSurveyStage,
   LinkDedupDropMetadata,
   NamedValuesShadowDiffMismatchMetadata,
   NamedValuesShadowDiffSummaryMetadata,
@@ -117,6 +119,10 @@ import {
   reportHostProactiveGreetingFailure
 } from '@/platform/telemetry/hostProactiveGreeting'
 import { forwardDesktopRunImageOutput } from '@/platform/telemetry/desktopRunImageOutput'
+import {
+  IN_APP_SURVEY_EVENTS,
+  inAppSurveyProperties
+} from '@/platform/telemetry/utils/inAppSurvey'
 import { normalizeSurveyResponses } from '@/platform/telemetry/utils/surveyNormalization'
 
 type HostTelemetryProperties = Parameters<
@@ -311,6 +317,10 @@ export class HostTelemetrySink implements TelemetryProvider {
         : TelemetryEvents.USER_SURVEY_SUBMITTED,
       responses ? normalizeSurveyResponses(responses) : undefined
     )
+  }
+
+  trackInAppSurvey(stage: InAppSurveyStage, event: InAppSurveyEvent): void {
+    this.capture(IN_APP_SURVEY_EVENTS[stage], inAppSurveyProperties(event))
   }
 
   trackEmailVerification(stage: 'opened' | 'requested' | 'completed'): void {

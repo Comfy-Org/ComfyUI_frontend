@@ -39,6 +39,7 @@ import type { AgentPanelView } from '@/workbench/extensions/agent/stores/agent/a
 import type { HistoryGroups } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 
 import AgentFeedbackCaption from './AgentFeedbackCaption.vue'
+import AgentNpsCard from './AgentNpsCard.vue'
 import AgentPanelChatControls from './AgentPanelChatControls.vue'
 import AgentSkillsScreen from './AgentSkillsScreen.vue'
 import AgentSyncRetryAlert from './AgentSyncRetryAlert.vue'
@@ -590,6 +591,7 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
             :limit="visibleOwnLimit"
             @dismiss="dismissOwnLimitWait"
           />
+          <AgentNpsCard :paused="streaming || submitting" />
           <Composer
             ref="composerRef"
             :streaming
