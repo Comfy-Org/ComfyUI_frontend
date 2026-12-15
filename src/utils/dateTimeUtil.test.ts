@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   dateKey,
   formatClockTime,
+  formatDateTime,
+  formatPreciseDuration,
   formatShortMonthDay,
   isToday,
   isYesterday,
@@ -216,5 +218,39 @@ describe('formatClockTime', () => {
     const ts = new Date(2024, 5, 15, 14, 5, 6).getTime()
 
     expect(formatClockTime(ts, appLocale)).toBe('١٤:٠٥:٠٦')
+  })
+})
+
+describe('formatDateTime', () => {
+  const now = new Date(2024, 11, 20, 9, 0, 0).getTime()
+
+  it('includes the date without the year for timestamps in the current year', () => {
+    const ts = new Date(2024, 11, 14, 22, 36, 53).getTime()
+
+    expect(formatDateTime(ts, 'en-US', 'en-u-hc-h12', now)).toBe(
+      'Dec 14, 10:36:53 PM'
+    )
+  })
+
+  it('includes the year for timestamps from a different year', () => {
+    const ts = new Date(2023, 11, 14, 22, 36, 53).getTime()
+
+    expect(formatDateTime(ts, 'en-US', 'en-u-hc-h23', now)).toBe(
+      'Dec 14, 2023, 22:36:53'
+    )
+  })
+})
+
+describe('formatPreciseDuration', () => {
+  it.for([
+    [0, '0.000s'],
+    [840, '0.840s'],
+    [3_510, '3.510s'],
+    [64_000, '1m 4.000s'],
+    [167_950, '2m 47.950s'],
+    [3_605_007, '1h 0m 5.007s'],
+    [-5_000, '0.000s']
+  ] as const)('formats %i ms as %s', ([ms, expected]) => {
+    expect(formatPreciseDuration(ms)).toBe(expected)
   })
 })

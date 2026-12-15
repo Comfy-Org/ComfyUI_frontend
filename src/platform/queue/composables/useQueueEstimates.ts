@@ -5,6 +5,7 @@ import type { useExecutionStore } from '@/stores/executionStore'
 import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { useQueueStore } from '@/platform/queue/stores/queueStore'
 import type { JobState } from '@/platform/queue/presentation/queueDisplay'
+import { formatPreciseDuration } from '@/utils/dateTimeUtil'
 
 type QueueStore = ReturnType<typeof useQueueStore>
 type ExecutionStore = ReturnType<typeof useExecutionStore>
@@ -20,13 +21,6 @@ export type UseQueueEstimatesOptions = {
 }
 
 type EstimateRange = [number, number]
-
-export const formatElapsedTime = (ms: number): string => {
-  const totalSec = Math.max(0, Math.floor(ms / 1000))
-  const minutes = Math.floor(totalSec / 60)
-  const seconds = totalSec % 60
-  return `${minutes}m ${seconds}s`
-}
 
 const pickRecentDurations = (queueStore: QueueStore) =>
   queueStore.historyTasks
@@ -129,7 +123,7 @@ export const useQueueEstimates = ({
         : undefined
     const baseTs = execStart ?? firstSeenTs.value
     if (!baseTs) return ''
-    return formatElapsedTime(nowTs.value - baseTs)
+    return formatPreciseDuration(nowTs.value - baseTs)
   })
 
   return {

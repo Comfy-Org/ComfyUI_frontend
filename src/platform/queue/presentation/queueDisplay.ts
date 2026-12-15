@@ -5,6 +5,7 @@ import type { JobModelDownload } from '@/platform/queue/stores/jobModelDownloadS
 import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { resultItemUrl } from '@/utils/resultItemUrl'
 import { isImageResult } from '@comfyorg/api-client/results/resultItem'
+import { formatPreciseDuration } from '@/utils/dateTimeUtil'
 import { formatDuration, formatSize } from '@/utils/formatUtil'
 import { clampPercentInt, formatPercent0 } from '@/utils/numberUtil'
 export type BuildJobDisplayCtx = {
@@ -205,7 +206,6 @@ export const buildJobDisplay = (
     }
   }
   if (state === 'completed') {
-    const time = task.executionTimeInSeconds
     const preview = task.previewOutput
     const iconImageUrl =
       preview && isImageResult(preview) ? resultItemUrl(preview) : undefined
@@ -220,7 +220,10 @@ export const buildJobDisplay = (
       iconName: iconForJobState(state),
       iconImageUrl,
       primary,
-      secondary: time !== undefined ? `${time.toFixed(2)}s` : '',
+      secondary:
+        task.executionTime !== undefined
+          ? formatPreciseDuration(task.executionTime)
+          : '',
       showClear: false
     }
   }

@@ -208,6 +208,7 @@ describe('buildJobDisplay', () => {
           job: {
             status: 'completed'
           },
+          executionTime: 3_510,
           executionTimeInSeconds: 3.51,
           previewOutput: {
             filename: 'preview.png',
@@ -225,7 +226,7 @@ describe('buildJobDisplay', () => {
       iconName: 'icon-[lucide--check-check]',
       iconImageUrl: '/api/view?filename=preview.png&type=output&subfolder=',
       primary: 'preview.png',
-      secondary: '3.51s',
+      secondary: '3.510s',
       showClear: false
     })
   })
@@ -246,7 +247,7 @@ describe('buildJobDisplay', () => {
     ).toMatchObject({
       iconName: 'icon-[lucide--check-check]',
       primary: 'queue.completedIn(duration=1m 4s)',
-      secondary: '64.00s',
+      secondary: '1m 4.000s',
       showClear: false
     })
   })

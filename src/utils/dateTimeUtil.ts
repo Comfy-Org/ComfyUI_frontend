@@ -108,3 +108,54 @@ export const formatClockTime = (
     hourCycle
   }).format(d)
 }
+
+/**
+ * Localized date + clock time, e.g. "Dec 14, 10:36:53 PM". The year is only
+ * included when it differs from the current year.
+ *
+ * @param ts Unix timestamp in milliseconds
+ * @param locale BCP-47 locale string
+ * @param clockPreferenceLocale Optional locale source for hour-cycle preference
+ * @param now Reference timestamp used to decide whether to show the year
+ * @returns Localized date and time string
+ */
+export const formatDateTime = (
+  ts: number,
+  locale: string,
+  clockPreferenceLocale?: string,
+  now: number = Date.now()
+): string => {
+  const d = new Date(ts)
+  const { hourCycle } = new Intl.DateTimeFormat(clockPreferenceLocale, {
+    hour: 'numeric'
+  }).resolvedOptions()
+  const sameYear = d.getFullYear() === new Date(now).getFullYear()
+  return new Intl.DateTimeFormat(locale, {
+    year: sameYear ? undefined : 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle
+  }).format(d)
+}
+
+/**
+ * Duration with millisecond precision, e.g. "0.840s", "2m 47.950s",
+ * "1h 0m 5.000s". Negative values are clamped to zero.
+ *
+ * @param ms Duration in milliseconds
+ * @returns Formatted duration string
+ */
+export const formatPreciseDuration = (ms: number): string => {
+  const totalMs = Math.max(0, Math.round(ms))
+  const hours = Math.floor(totalMs / 3_600_000)
+  const minutes = Math.floor((totalMs % 3_600_000) / 60_000)
+  const seconds = Math.floor((totalMs % 60_000) / 1000)
+  const millis = String(totalMs % 1000).padStart(3, '0')
+  const secondsPart = `${seconds}.${millis}s`
+  if (hours > 0) return `${hours}h ${minutes}m ${secondsPart}`
+  if (minutes > 0) return `${minutes}m ${secondsPart}`
+  return secondsPart
+}
