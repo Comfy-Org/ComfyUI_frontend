@@ -618,11 +618,13 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
       expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(true)
 
       const apply = LiveGraphApplier.prototype.applyChanges
-      const retry = vi.spyOn(LiveGraphApplier.prototype, 'applyChanges')
-      if (throwAt === 2) retry.mockImplementationOnce(apply)
-      retry.mockImplementationOnce(() => {
-        throw new Error('retry threw')
-      })
+      let attempt = 0
+      vi.spyOn(LiveGraphApplier.prototype, 'applyChanges').mockImplementation(
+        function (this: LiveGraphApplier, ...args) {
+          if (++attempt === throwAt) throw new Error('retry threw')
+          return apply.apply(this, args)
+        }
+      )
       expect(() => projection.retryFailed(WORKFLOW_ID)).toThrow('retry threw')
       expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(true)
 
