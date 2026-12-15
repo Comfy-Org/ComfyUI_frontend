@@ -29,7 +29,7 @@ interface BoundTarget {
   collector: DocChangeCollector
   reportedPendingNodes: Map<string, NodeChange>
   failedProjections: FailedProjection[]
-  deferred: 'none' | 'catch-up' | 'mixed'
+  deferred: 'none' | 'catch-up' | 'stored' | 'mixed'
 }
 
 interface FailedProjection {
@@ -208,15 +208,19 @@ export class AgentCrdtProjection {
    * the changes stay collected for `applyCollected` once one appears.
    */
   applyFrame(
-    update: DocUpdate & Partial<Pick<ClassifiedDocUpdate, 'catchUp'>>
+    update: DocUpdate &
+      Partial<Pick<ClassifiedDocUpdate, 'catchUp' | 'beforeSubscribeAck'>>
   ): FrameOutcome {
     const target = this.targets.get(update.workflowId)
     if (!target) return { applied: false, nodes: EMPTY_DELTA }
+    const storedBeforeAck =
+      update.beforeSubscribeAck === true && update.actor === undefined
+    const mixed =
+      target.deferred === 'mixed' || (!update.catchUp && !storedBeforeAck)
+    const catchUp =
+      !mixed && update.catchUp === true && target.deferred !== 'stored'
     if (!this.getGraph()) {
-      target.deferred =
-        update.catchUp === true && target.deferred !== 'mixed'
-          ? 'catch-up'
-          : 'mixed'
+      target.deferred = mixed ? 'mixed' : catchUp ? 'catch-up' : 'stored'
       const changes = target.collector.peek()
       return { applied: false, nodes: pendingNodeDelta(target, changes) }
     }
@@ -231,7 +235,8 @@ export class AgentCrdtProjection {
         actor: update.actor ?? 'agent-remote',
         opIds: update.opIds?.filter((id) => id.length > 0) ?? [],
         liveAgentTurn: isLiveAgentUpdate(update),
-        catchUp: update.catchUp === true
+        catchUp,
+        storedBeforeAck: !mixed && !catchUp
       },
       this.takeApplyMode(update.workflowId)
     )
@@ -248,12 +253,13 @@ export class AgentCrdtProjection {
       return { applied: false, nodes: EMPTY_DELTA }
     target.reportedPendingNodes.clear()
     const catchUp = target.deferred === 'catch-up'
+    const storedBeforeAck = target.deferred === 'stored'
     target.deferred = 'none'
     return this.apply(
       workflowId,
       target,
       target.collector.take(),
-      { actor: 'agent-collected', opIds: [], catchUp },
+      { actor: 'agent-collected', opIds: [], catchUp, storedBeforeAck },
       this.takeApplyMode(workflowId)
     )
   }

@@ -708,7 +708,11 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
       'doc_update',
       docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 6)
     )
-    expect(projected).toHaveLength(3)
+    expect(projected).toMatchObject([
+      { beforeSubscribeAck: true, catchUp: false },
+      { beforeSubscribeAck: false, catchUp: true },
+      { beforeSubscribeAck: false, catchUp: false }
+    ])
     expect(bridge.lastSequence).toBe(6)
     expect(transport.framesOfType('doc_subscribe')).toHaveLength(1)
   })
