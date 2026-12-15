@@ -322,33 +322,36 @@ describe('HelpCenterMenuContent ComfyUI update', () => {
     })
   }
 
-  it('restarts ComfyUI only after the update task reports that it updated', async () => {
-    const { request, taskId } = await startUpdate()
+  it.for(['error', 'success'] as const)(
+    'restarts ComfyUI only after the update task, sent with status %s, reports that it updated',
+    async (status) => {
+      const { request, taskId } = await startUpdate()
 
-    expect(request).not.toHaveBeenCalledWith(
-      expect.objectContaining({ url: 'manager/reboot' })
-    )
-    expect(useToast().toasts).not.toContainEqual(
-      expect.objectContaining({ kind: 'success' })
-    )
-
-    finishUpdateTask(taskId, 'success-stable-v0.3.60', 'error')
-
-    await waitFor(() => {
-      expect(request).toHaveBeenCalledWith(
-        expect.objectContaining({ method: 'post', url: 'manager/reboot' })
+      expect(request).not.toHaveBeenCalledWith(
+        expect.objectContaining({ url: 'manager/reboot' })
       )
-    })
-    expect(useToast().toasts).toContainEqual(
-      expect.objectContaining({
-        kind: 'success',
-        description: 'ComfyUI has been updated. Rebooting...'
+      expect(useToast().toasts).not.toContainEqual(
+        expect.objectContaining({ kind: 'success' })
+      )
+
+      finishUpdateTask(taskId, 'success-stable-v0.3.60', status)
+
+      await waitFor(() => {
+        expect(request).toHaveBeenCalledWith(
+          expect.objectContaining({ method: 'post', url: 'manager/reboot' })
+        )
       })
-    )
-    expect(useToast().toasts).not.toContainEqual(
-      expect.objectContaining({ kind: 'error' })
-    )
-  })
+      expect(useToast().toasts).toContainEqual(
+        expect.objectContaining({
+          kind: 'success',
+          description: 'ComfyUI has been updated. Rebooting...'
+        })
+      )
+      expect(useToast().toasts).not.toContainEqual(
+        expect.objectContaining({ kind: 'error' })
+      )
+    }
+  )
 
   it.for([
     {
