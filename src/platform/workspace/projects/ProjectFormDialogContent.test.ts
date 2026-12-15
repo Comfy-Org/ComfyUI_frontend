@@ -19,6 +19,7 @@ import {
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import ProjectFormDialogContent from '@/platform/workspace/projects/ProjectFormDialogContent.vue'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
@@ -1250,5 +1251,127 @@ describe('ProjectFormDialogContent edit', () => {
     expect(
       screen.getByRole('combobox', { name: 'projects.form.runOn' })
     ).toBeEnabled()
+  })
+})
+
+describe('ProjectFormDialogContent custom build', () => {
+  beforeEach(() => {
+    vi.mocked(usePlatformFrameStore().isAvailable).mockReturnValue(true)
+    vi.mocked(usePlatformFrameStore().open).mockReturnValue(true)
+  })
+
+  it('is offered when creating, not when editing', () => {
+    renderForm()
+    expect(screen.getByTestId('project-build-field')).toBeInTheDocument()
+  })
+
+  it('is not offered when editing a project', () => {
+    renderForm({ project: projectAsOwner })
+    expect(screen.queryByTestId('project-build-field')).not.toBeInTheDocument()
+  })
+
+  it('is not offered when the platform frame is unavailable', () => {
+    vi.mocked(usePlatformFrameStore().isAvailable).mockReturnValue(false)
+    renderForm()
+    expect(screen.queryByTestId('project-build-field')).not.toBeInTheDocument()
+  })
+
+  it('shows the hint for the chosen Run on', async () => {
+    const { user } = renderForm()
+    expect(
+      screen.getByText('projects.form.customBuildCloudHint')
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('combobox', { name: 'projects.form.runOn' })
+    )
+    await user.click(
+      await screen.findByRole('option', { name: 'projects.form.runOnOwn' })
+    )
+
+    expect(
+      screen.getByText('projects.form.customBuildOwnHint')
+    ).toBeInTheDocument()
+  })
+
+  it('creates without a build and opens nothing', async () => {
+    const { user } = renderForm()
+
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(useProjectSwitchStore().switchToOutcome).toHaveBeenCalled()
+    )
+    expect(usePlatformFrameStore().open).not.toHaveBeenCalled()
+  })
+
+  it('can take the intent back', async () => {
+    const { user } = renderForm()
+
+    await user.click(
+      screen.getByRole('button', { name: 'projects.form.customBuildAdd' })
+    )
+    expect(
+      screen.getByText('projects.form.customBuildPending')
+    ).toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', { name: 'projects.form.customBuildRemove' })
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(useProjectSwitchStore().switchToOutcome).toHaveBeenCalled()
+    )
+    expect(usePlatformFrameStore().open).not.toHaveBeenCalled()
+  })
+
+  it('opens the new-deployment flow in the new project after creating and switching', async () => {
+    const order: string[] = []
+    vi.mocked(useProjectSwitchStore().switchToOutcome).mockImplementation(
+      async () => {
+        order.push('switch')
+        return 'switched'
+      }
+    )
+    vi.mocked(usePlatformFrameStore().open).mockImplementation(() => {
+      order.push('open')
+      return true
+    })
+    const { user } = renderForm()
+
+    await user.click(
+      screen.getByRole('button', { name: 'projects.form.customBuildAdd' })
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() => expect(usePlatformFrameStore().open).toHaveBeenCalled())
+    const created = await vi.mocked(projectsApi.create).mock.results[0].value
+    expect(usePlatformFrameStore().open).toHaveBeenCalledWith(
+      { step: 'new', projectId: created.id },
+      'set_up'
+    )
+    expect(order).toEqual(['switch', 'open'])
+  })
+
+  it('opens nothing when the project could not be created', async () => {
+    vi.mocked(projectsApi.create).mockRejectedValue(refuse(500, 'internal'))
+    const { user } = renderForm()
+
+    await user.click(
+      screen.getByRole('button', { name: 'projects.form.customBuildAdd' })
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() => expect(projectsApi.create).toHaveBeenCalled())
+    await nextTick()
+    expect(usePlatformFrameStore().open).not.toHaveBeenCalled()
   })
 })

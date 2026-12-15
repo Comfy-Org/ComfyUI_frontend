@@ -4591,7 +4591,13 @@
       "members": "Members",
       "runOn": "Run on",
       "runOnShared": "Comfy Cloud",
-      "runOnOwn": "Only builds added to this project"
+      "runOnOwn": "Only builds added to this project",
+      "customBuild": "Custom build",
+      "customBuildCloudHint": "Optional. Runs can use Comfy Cloud or this project's build.",
+      "customBuildOwnHint": "Runs in this project use only its own builds. Add one now, or later from Deploy.",
+      "customBuildAdd": "Add a custom build",
+      "customBuildPending": "A custom build will be added after the project is created.",
+      "customBuildRemove": "Remove"
     },
     "members": {
       "searchPlaceholder": "Invite by email",

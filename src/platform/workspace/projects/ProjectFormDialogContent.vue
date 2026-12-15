@@ -113,6 +113,45 @@
           </template>
         </SingleSelect>
       </div>
+
+      <div
+        v-if="!project && frames.isAvailable()"
+        class="flex flex-col gap-2"
+        data-testid="project-build-field"
+      >
+        <span class="font-semibold">{{ $t('projects.form.customBuild') }}</span>
+        <p class="m-0 text-muted-foreground">
+          {{
+            runOn === OWN
+              ? $t('projects.form.customBuildOwnHint')
+              : $t('projects.form.customBuildCloudHint')
+          }}
+        </p>
+        <div v-if="addBuild" class="flex items-center gap-2">
+          <span class="min-w-0 flex-1">{{
+            $t('projects.form.customBuildPending')
+          }}</span>
+          <Button
+            variant="muted-textonly"
+            size="sm"
+            :disabled="saving"
+            @click="addBuild = false"
+          >
+            {{ $t('projects.form.customBuildRemove') }}
+          </Button>
+        </div>
+        <Button
+          v-else
+          class="self-start"
+          variant="secondary"
+          size="sm"
+          :disabled="saving"
+          @click="addBuild = true"
+        >
+          <i class="icon-[lucide--plus]" aria-hidden="true" />
+          {{ $t('projects.form.customBuildAdd') }}
+        </Button>
+      </div>
     </fieldset>
 
     <template #footer>
@@ -178,6 +217,7 @@ import {
   MAX_UNTITLED_ATTEMPTS,
   nextUntitledNumber
 } from '@/platform/workspace/projects/untitledProjectName'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { isAbortError } from '@/utils/typeGuardUtil'
@@ -213,6 +253,7 @@ const toast = useToast()
 const dialogStore = useDialogStore()
 const projectsStore = useProjectsStore()
 const workspaceStore = useTeamWorkspaceStore()
+const frames = usePlatformFrameStore()
 const { userDisplayName, userEmail, resolvedUserInfo } = useCurrentUser()
 
 const nameInput = useTemplateRef<InstanceType<typeof Input>>('nameInput')
@@ -224,6 +265,7 @@ const runOn = ref<typeof SHARED | typeof OWN>(
   project?.shared_cloud_allowed === false ? OWN : SHARED
 )
 const members = ref<ProjectMemberInput[]>([])
+const addBuild = ref(false)
 const saving = ref(false)
 const ownersNoteShown = ref(true)
 const failure = ref<ProjectFailure | null>(null)
@@ -429,7 +471,12 @@ async function submit() {
   )
   const abandoned = disposed
   if (!abandoned) close()
-  if (!project && !abandoned) await switchIntoCreated(outcome.project.id)
+  if (!project && !abandoned) {
+    await switchIntoCreated(outcome.project.id)
+    if (addBuild.value) {
+      frames.open({ step: 'new', projectId: outcome.project.id }, 'set_up')
+    }
+  }
 }
 
 async function switchIntoCreated(projectId: string) {
