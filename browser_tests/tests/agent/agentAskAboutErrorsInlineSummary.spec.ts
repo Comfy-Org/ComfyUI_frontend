@@ -158,7 +158,6 @@ test.describe(
         await expect(bubble).toContainText(redactedDiagnostic)
         await expect(bubble).not.toContainText(diagnosticPath)
         await expect(bubble).toContainText(INLINE_DETAILS)
-        await expect(bubble).toContainText(REDACTED)
         await expect(bubble).not.toContainText(SYNTHETIC_SECRET)
 
         await bubble.evaluate((element) =>

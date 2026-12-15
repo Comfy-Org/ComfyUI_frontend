@@ -68,7 +68,7 @@ const DIAGNOSTIC_SECRET_OR_PRIVATE_SPAN = new RegExp(
   'gi'
 )
 const DIAGNOSTIC_PATH_START =
-  /(^|[\s(="'[])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])(?=\S)/gim
+  /(^|[\s(="'[])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])/gim
 
 function isDiagnosticPathDelimiter(value: string, i: number): boolean {
   const char = value[i]
@@ -114,6 +114,12 @@ function redactDiagnosticPaths(value: string): string {
   let offset = 0
   for (let match = pattern.exec(value); match; match = pattern.exec(value)) {
     const prefix = match[1]
+    if (
+      prefix !== '"' &&
+      prefix !== "'" &&
+      !/\S/.test(value[pattern.lastIndex] ?? '')
+    )
+      continue
     parts.push(value.slice(offset, match.index), prefix, REDACTED)
     offset = diagnosticPathEnd(value, pattern.lastIndex, prefix)
     pattern.lastIndex = offset

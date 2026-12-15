@@ -234,6 +234,10 @@ describe('report source safety', () => {
       'open ' + REDACTED + ': failed'
     ],
     ['open /home/a/private models/file.bin before retry', 'open ' + REDACTED],
+    ['open "/ private/data.bin" failed', `open "${REDACTED}" failed`],
+    [String.raw`open 'C:\ private\a.bin' failed`, `open '${REDACTED}' failed`],
+    ['open "~/ private/data.bin" failed', `open "${REDACTED}" failed`],
+    ['open "../ private/data.bin" failed', `open "${REDACTED}" failed`],
     ['Expected CPU / GPU: unavailable', 'Expected CPU / GPU: unavailable'],
     ['Provider rejected sk-live-1234567890', 'Provider rejected ' + REDACTED],
     ['Failed [/home/user/m.bin]', `Failed [${REDACTED}]`],
