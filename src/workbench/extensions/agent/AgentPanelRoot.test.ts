@@ -3853,8 +3853,47 @@ describe('AgentPanelRoot attach flow', () => {
         })
       )
       expect(useAgentComposerStore().attachments).toEqual([])
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          kind: 'warning',
+          title: "Couldn't load library.png"
+        })
+      ])
     } finally {
       randomUUID.mockRestore()
+    }
+  })
+
+  it('stages a library asset drop where crypto.randomUUID is unavailable', async () => {
+    renderWithSelectedTarget()
+    await nextTick()
+    const original = crypto.randomUUID
+    Object.defineProperty(crypto, 'randomUUID', {
+      value: undefined,
+      configurable: true,
+      writable: true
+    })
+    try {
+      expect(
+        dispatchDrag(
+          screen.getByRole('textbox'),
+          'drop',
+          assetPanelDrag('library.png')
+        )
+      ).toBe(true)
+      await vi.waitFor(() =>
+        expect(useAgentComposerStore().attachments).toHaveLength(1)
+      )
+      expect(useAgentComposerStore().attachments[0].id).toMatch(
+        /^asset:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+      )
+      expect(reportError).not.toHaveBeenCalled()
+    } finally {
+      Object.defineProperty(crypto, 'randomUUID', {
+        value: original,
+        configurable: true,
+        writable: true
+      })
     }
   })
 
