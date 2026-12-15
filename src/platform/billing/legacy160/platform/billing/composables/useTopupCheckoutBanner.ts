@@ -48,15 +48,8 @@ export function useTopupCheckoutBanner(enabled: MaybeRefOrGetter<boolean>) {
 
   async function readTopupCheckouts(): Promise<TopupCheckoutSnapshot> {
     const launchedScope = workspaceScope()
-    let listed: Awaited<ReturnType<typeof billingApi.listTopupCheckouts>>
-    try {
-      listed = await billingApi.listTopupCheckouts()
-      listFailureOpen = false
-    } catch (error) {
-      reportCheckoutReadFailure(error, 'list')
-      throw error
-    }
-    const { checkouts } = listed
+    const { checkouts } = await billingApi.listTopupCheckouts()
+    listFailureOpen = false
     const reads = await Promise.allSettled(
       checkouts.map(({ session_id }) => billingApi.getTopupCheckout(session_id))
     )
@@ -80,9 +73,7 @@ export function useTopupCheckoutBanner(enabled: MaybeRefOrGetter<boolean>) {
   const read = useAsyncState(readTopupCheckouts, NO_CHECKOUTS, {
     immediate: false,
     resetOnExecute: false,
-    // readTopupCheckouts already reported the failure; VueUse's default
-    // onError (globalThis.reportError) would resend it to Sentry as unhandled.
-    onError: () => {}
+    onError: (error) => reportCheckoutReadFailure(error, 'list')
   })
   const dismissed = shallowRef<ReadonlySet<string>>(new Set())
 

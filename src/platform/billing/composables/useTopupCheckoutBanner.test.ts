@@ -1,5 +1,5 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { fromPartial } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 
@@ -78,5 +78,20 @@ describe('useTopupCheckoutBanner failure reporting', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it('reports a malformed list answer once', async () => {
+    vi.mocked(billingApi.listTopupCheckouts).mockResolvedValueOnce(
+      fromAny({ checkouts: null })
+    )
+    const scope = effectScope()
+    scope.run(() => useTopupCheckoutBanner(ref(true)))
+    await vi.waitFor(() => expect(reportError).toHaveBeenCalled())
+    scope.stop()
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(TypeError), {
+      errorType: 'topup_checkout_read_failed',
+      surface: 'billing'
+    })
   })
 })
