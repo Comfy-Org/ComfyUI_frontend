@@ -3608,6 +3608,45 @@
       }
     }
   },
+  "Chat": {
+    "description": "Sohbet dökümü, satır içi medya ve model durumu kaydetme. Bir iş akışı çalıştırması bir turdur.",
+    "display_name": "Sohbet",
+    "inputs": {
+      "filename": {
+        "name": "dosya adı"
+      },
+      "media": {
+        "name": "medya"
+      },
+      "media_tags": {
+        "name": "media_tags",
+        "tooltip": "Medya soketlerini etiket adlarıyla eşler; örneğin {\"media0\":\"image2\",\"media1\":\"image1\"}. Atanmamış soketler <image> kullanır."
+      },
+      "model_state": {
+        "name": "model_state"
+      },
+      "text": {
+        "name": "metin"
+      },
+      "user_message": {
+        "name": "user_message"
+      }
+    }
+  },
+  "ChatInput": {
+    "description": "Sohbet'ten bir ileti alır ve kaydedilmiş model durumunu yükler.",
+    "display_name": "Sohbet Girdisi",
+    "outputs": {
+      "0": {
+        "name": "metin",
+        "tooltip": null
+      },
+      "1": {
+        "name": "model_state",
+        "tooltip": null
+      }
+    }
+  },
   "CheckpointLoader": {
     "display_name": "Yapılandırmayla Kontrol Noktası Yükle (ESKİ)",
     "inputs": {
@@ -12324,6 +12363,95 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "description": "Bir Kling 4.5 480p taslağını, aynı planlar, hareket ve sesle 1080p'de aynı video olarak oluşturun. Her çalıştırma, taslağın süresi için 1080p tarifesi üzerinden yeniden ücretlendirilir.",
+    "display_name": "Kling 4.5 Taslaktan Nihai Sürüme",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "model_draft_id": {
+        "name": "draft_id"
+      },
+      "model_resolution": {
+        "name": "çözünürlük"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "description": "İlk kareyle başlayan, son kareyle biten veya her ikisini de kullanan, sesli, 3 ila 45 saniye uzunluğunda bir video oluşturun. Video, ilk karenin en-boy oranını veya tek kare son kareyse son karenin en-boy oranını alır.",
+    "display_name": "Kling 4.5 Görüntüden Videoya",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_duration": {
+        "name": "süre"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_resolution": {
+        "name": "çözünürlük"
+      },
+      "model_seed": {
+        "name": "tohum"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "480p sonucunun Kling kimliği. 1080p nihai sürümü oluşturmak için bunu Kling 4.5 Taslaktan Nihai Sürüme'ye bağlayın."
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "description": "Metin isteminden, sesli, 3 ila 45 saniye uzunluğunda bir video oluşturun.",
+    "display_name": "Kling 4.5 Metinden Videoya",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "süre"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_resolution": {
+        "name": "çözünürlük"
+      },
+      "model_seed": {
+        "name": "tohum"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "480p sonucunun Kling kimliği. 1080p nihai sürümü oluşturmak için bunu Kling 4.5 Taslaktan Nihai Sürüme'ye bağlayın."
       }
     }
   },
@@ -23168,6 +23296,114 @@
       }
     }
   },
+  "PixverseV7ImageToVideoNode": {
+    "description": "PixVerse V7 ile bir görüntüyü, isteğe bağlı olarak yerel ses içeren, 60 saniyeye kadar uzunlukta bir videoya dönüştürür. Çıktı, giriş görüntüsünün en-boy oranını korur.",
+    "display_name": "PixVerse V7 Görüntüden Videoya",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası denetim"
+      },
+      "image": {
+        "name": "görüntü"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Model ve oluşturma ayarları."
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_quality": {
+        "name": "kalite"
+      },
+      "model_seed": {
+        "name": "tohum"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7ReferenceToVideoNode": {
+    "description": "PixVerse V7 ile referans görüntülerden, videolardan ve seslerden 60 saniyeye kadar uzunlukta bir video oluşturur. Referansları istemde adlandırın; örneğin, '{'@'}Image1, {'@'}Audio1 ritminde {'@'}Video1 gibi dans eder'.",
+    "display_name": "PixVerse V7 Referanstan Videoya",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası denetim"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Model ve oluşturma ayarları."
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_quality": {
+        "name": "kalite"
+      },
+      "model_seed": {
+        "name": "tohum"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7TextToVideoNode": {
+    "description": "PixVerse V7 ile bir metin isteminden, isteğe bağlı olarak yerel ses içeren, 60 saniyeye kadar uzunlukta bir video oluşturur.",
+    "display_name": "PixVerse V7 Metinden Videoya",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası denetim"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Model ve oluşturma ayarları."
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_quality": {
+        "name": "kalite"
+      },
+      "model_seed": {
+        "name": "tohum"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PolyexponentialScheduler": {
     "display_name": "ÇokÜstelZamanlayıcı",
     "inputs": {
@@ -24811,6 +25047,10 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "eşleşmeler",
         "tooltip": null
       }
     }

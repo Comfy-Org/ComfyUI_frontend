@@ -3608,6 +3608,45 @@
       }
     }
   },
+  "Chat": {
+    "description": "채팅 기록, 인라인 미디어 및 모델 상태 저장. 워크플로 실행 1회가 한 턴입니다.",
+    "display_name": "채팅",
+    "inputs": {
+      "filename": {
+        "name": "파일명"
+      },
+      "media": {
+        "name": "미디어"
+      },
+      "media_tags": {
+        "name": "media_tags",
+        "tooltip": "미디어 소켓을 태그 이름에 매핑합니다. 예: {\"media0\":\"image2\",\"media1\":\"image1\"}. 할당되지 않은 소켓은 <image>를 사용합니다."
+      },
+      "model_state": {
+        "name": "model_state"
+      },
+      "text": {
+        "name": "텍스트"
+      },
+      "user_message": {
+        "name": "user_message"
+      }
+    }
+  },
+  "ChatInput": {
+    "description": "Chat에서 메시지 하나를 받고 저장된 모델 상태를 불러옵니다.",
+    "display_name": "채팅 입력",
+    "outputs": {
+      "0": {
+        "name": "텍스트",
+        "tooltip": null
+      },
+      "1": {
+        "name": "model_state",
+        "tooltip": null
+      }
+    }
+  },
   "CheckpointLoader": {
     "display_name": "구성으로 체크포인트 로드 (지원 중단)",
     "inputs": {
@@ -12324,6 +12363,95 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "description": "Kling 4.5 480p 초안을 동일한 샷, 움직임 및 오디오를 유지한 1080p 비디오로 렌더링합니다. 실행할 때마다 초안 길이에 대해 1080p 요율로 다시 청구됩니다.",
+    "display_name": "Kling 4.5 초안에서 최종본으로",
+    "inputs": {
+      "model": {
+        "name": "모델"
+      },
+      "model_draft_id": {
+        "name": "draft_id"
+      },
+      "model_resolution": {
+        "name": "해상도"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "description": "첫 프레임에서 시작하거나 마지막 프레임에서 끝나거나 둘 다 적용되는, 길이 3~45초의 오디오 포함 비디오를 생성합니다. 비디오는 첫 프레임의 종횡비를 따르며, 마지막 프레임만 있는 경우에는 해당 프레임의 종횡비를 따릅니다.",
+    "display_name": "Kling 4.5 이미지를 비디오로",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "model": {
+        "name": "모델"
+      },
+      "model_duration": {
+        "name": "길이"
+      },
+      "model_prompt": {
+        "name": "프롬프트"
+      },
+      "model_resolution": {
+        "name": "해상도"
+      },
+      "model_seed": {
+        "name": "시드"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "480p 결과의 Kling ID입니다. 1080p 최종본을 렌더링하려면 Kling 4.5 초안에서 최종본으로에 연결하세요."
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "description": "텍스트 프롬프트로부터 길이 3~45초의 오디오 포함 비디오를 생성합니다.",
+    "display_name": "Kling 4.5 텍스트를 비디오로",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "model": {
+        "name": "모델"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "길이"
+      },
+      "model_prompt": {
+        "name": "프롬프트"
+      },
+      "model_resolution": {
+        "name": "해상도"
+      },
+      "model_seed": {
+        "name": "시드"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "480p 결과의 Kling ID입니다. 1080p 최종본을 렌더링하려면 Kling 4.5 초안에서 최종본으로에 연결하세요."
       }
     }
   },
@@ -23168,6 +23296,114 @@
       }
     }
   },
+  "PixverseV7ImageToVideoNode": {
+    "description": "PixVerse V7을 사용하여 이미지를 최대 60초 길이의 비디오로 애니메이션화하며, 선택적으로 네이티브 오디오를 포함할 수 있습니다. 출력은 입력 이미지의 가로세로 비율을 유지합니다.",
+    "display_name": "PixVerse V7 이미지를 비디오로",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "image": {
+        "name": "이미지"
+      },
+      "model": {
+        "name": "모델",
+        "tooltip": "모델 및 생성 설정."
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "프롬프트"
+      },
+      "model_quality": {
+        "name": "품질"
+      },
+      "model_seed": {
+        "name": "시드"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7ReferenceToVideoNode": {
+    "description": "PixVerse V7을 사용하여 참조 이미지, 비디오 및 오디오로부터 최대 60초 길이의 비디오를 생성합니다. 프롬프트에서 참조 자료의 이름을 지정하세요. 예: '{'@'}Image1은 {'@'}Audio1의 비트에 맞춰 {'@'}Video1처럼 춤춥니다'.",
+    "display_name": "PixVerse V7 참조 자료를 비디오로",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "model": {
+        "name": "모델",
+        "tooltip": "모델 및 생성 설정."
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "프롬프트"
+      },
+      "model_quality": {
+        "name": "품질"
+      },
+      "model_seed": {
+        "name": "시드"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7TextToVideoNode": {
+    "description": "PixVerse V7을 사용하여 텍스트 프롬프트로부터 최대 60초 길이의 비디오를 생성하며, 선택적으로 네이티브 오디오를 포함할 수 있습니다.",
+    "display_name": "PixVerse V7 텍스트를 비디오로",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "model": {
+        "name": "모델",
+        "tooltip": "모델 및 생성 설정."
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "프롬프트"
+      },
+      "model_quality": {
+        "name": "품질"
+      },
+      "model_seed": {
+        "name": "시드"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PolyexponentialScheduler": {
     "display_name": "다항 지수 스케줄러",
     "inputs": {
@@ -24811,6 +25047,10 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "일치 항목",
         "tooltip": null
       }
     }

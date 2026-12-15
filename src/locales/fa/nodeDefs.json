@@ -3608,6 +3608,45 @@
       }
     }
   },
+  "Chat": {
+    "description": "رونوشت گفت‌وگو، رسانهٔ درون‌خطی و ذخیره‌سازی وضعیت مدل. هر اجرای workflow یک نوبت است.",
+    "display_name": "گفت‌وگو",
+    "inputs": {
+      "filename": {
+        "name": "نام فایل"
+      },
+      "media": {
+        "name": "رسانه"
+      },
+      "media_tags": {
+        "name": "media_tags",
+        "tooltip": "سوکت‌های رسانه را به نام‌های برچسب نگاشت می‌کند، برای مثال {\"media0\":\"image2\",\"media1\":\"image1\"}. سوکت‌های تخصیص‌نیافته از <image> استفاده می‌کنند."
+      },
+      "model_state": {
+        "name": "model_state"
+      },
+      "text": {
+        "name": "متن"
+      },
+      "user_message": {
+        "name": "user_message"
+      }
+    }
+  },
+  "ChatInput": {
+    "description": "یک پیام را از گفت‌وگو دریافت می‌کند و وضعیت مدل ذخیره‌شدهٔ آن را بارگیری می‌کند.",
+    "display_name": "ورودی گفت‌وگو",
+    "outputs": {
+      "0": {
+        "name": "متن",
+        "tooltip": null
+      },
+      "1": {
+        "name": "model_state",
+        "tooltip": null
+      }
+    }
+  },
   "CheckpointLoader": {
     "display_name": "بارگذاری چک‌پوینت با تنظیمات (منسوخ‌شده)",
     "inputs": {
@@ -12324,6 +12363,95 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "description": "یک پیش‌نویس ۴۸۰p از Kling 4.5 را به‌صورت همان ویدیو با ۱۰۸۰p، با همان نماها، حرکت و صدا رندر می‌کند. برای هر اجرا، متناسب با طول پیش‌نویس، هزینه با نرخ ۱۰۸۰p دوباره محاسبه می‌شود.",
+    "display_name": "Kling 4.5: پیش‌نویس به نهایی",
+    "inputs": {
+      "model": {
+        "name": "مدل"
+      },
+      "model_draft_id": {
+        "name": "draft_id"
+      },
+      "model_resolution": {
+        "name": "وضوح"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "description": "ویدیویی دارای صدا با طول ۳ تا ۴۵ ثانیه تولید می‌کند که از فریم اول آغاز می‌شود، با فریم آخر پایان می‌یابد، یا هر دو را دارد. ویدیو نسبت ابعاد فریم اول را می‌گیرد؛ یا اگر تنها فریم موجود باشد، نسبت ابعاد فریم آخر را می‌گیرد.",
+    "display_name": "Kling 4.5: تصویر به ویدیو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "model": {
+        "name": "مدل"
+      },
+      "model_duration": {
+        "name": "مدت‌زمان"
+      },
+      "model_prompt": {
+        "name": "پرامپت"
+      },
+      "model_resolution": {
+        "name": "وضوح"
+      },
+      "model_seed": {
+        "name": "بذر"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "شناسهٔ Kling یک نتیجهٔ ۴۸۰p است. آن را به Kling 4.5: پیش‌نویس به نهایی وصل کنید تا نسخهٔ نهایی ۱۰۸۰p رندر شود."
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "description": "ویدیویی دارای صدا از یک پرامپت متنی، با طول ۳ تا ۴۵ ثانیه تولید می‌کند.",
+    "display_name": "Kling 4.5: متن به ویدیو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "model": {
+        "name": "مدل"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "مدت‌زمان"
+      },
+      "model_prompt": {
+        "name": "پرامپت"
+      },
+      "model_resolution": {
+        "name": "وضوح"
+      },
+      "model_seed": {
+        "name": "بذر"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "شناسهٔ Kling یک نتیجهٔ ۴۸۰p است. آن را به Kling 4.5: پیش‌نویس به نهایی وصل کنید تا نسخهٔ نهایی ۱۰۸۰p رندر شود."
       }
     }
   },
@@ -23168,6 +23296,114 @@
       }
     }
   },
+  "PixverseV7ImageToVideoNode": {
+    "description": "یک تصویر را با PixVerse V7 به ویدیویی تا سقف ۶۰ ثانیه تبدیل می‌کند و می‌تواند شامل صدای بومی باشد. خروجی نسبت ابعاد تصویر ورودی را حفظ می‌کند.",
+    "display_name": "PixVerse V7: تصویر به ویدیو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "image": {
+        "name": "تصویر"
+      },
+      "model": {
+        "name": "مدل",
+        "tooltip": "تنظیمات مدل و تولید."
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "پرامپت"
+      },
+      "model_quality": {
+        "name": "کیفیت"
+      },
+      "model_seed": {
+        "name": "بذر"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7ReferenceToVideoNode": {
+    "description": "با PixVerse V7 از تصاویر، ویدیوها و صداهای مرجع، ویدیویی تا سقف ۶۰ ثانیه تولید می‌کند. مراجع را در پرامپت نام‌گذاری کنید؛ برای نمونه، '{'@'}Image1 مانند {'@'}Video1 با ضرب {'@'}Audio1 می‌رقصد'.",
+    "display_name": "تبدیل مرجع PixVerse V7 به ویدیو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "model": {
+        "name": "مدل",
+        "tooltip": "تنظیمات مدل و تولید."
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "پرامپت"
+      },
+      "model_quality": {
+        "name": "کیفیت"
+      },
+      "model_seed": {
+        "name": "بذر"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7TextToVideoNode": {
+    "description": "با PixVerse V7 از یک پرامپت متنی، ویدیویی تا سقف ۶۰ ثانیه تولید می‌کند و می‌تواند شامل صدای بومی باشد.",
+    "display_name": "تبدیل متن PixVerse V7 به ویدیو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "model": {
+        "name": "مدل",
+        "tooltip": "تنظیمات مدل و تولید."
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "پرامپت"
+      },
+      "model_quality": {
+        "name": "کیفیت"
+      },
+      "model_seed": {
+        "name": "بذر"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PolyexponentialScheduler": {
     "display_name": "PolyexponentialScheduler",
     "inputs": {
@@ -24811,6 +25047,10 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "تطابق‌ها",
         "tooltip": null
       }
     }

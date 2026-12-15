@@ -3608,6 +3608,45 @@
       }
     }
   },
+  "Chat": {
+    "description": "תמליל צ'אט, מדיה מוטבעת ושמירת מצב מודל. כל הרצה של תהליך עבודה היא תור אחד.",
+    "display_name": "צ'אט",
+    "inputs": {
+      "filename": {
+        "name": "filename"
+      },
+      "media": {
+        "name": "media"
+      },
+      "media_tags": {
+        "name": "media_tags",
+        "tooltip": "ממפה שקעי מדיה לשמות תגיות, לדוגמה {\"media0\":\"image2\",\"media1\":\"image1\"}. שקעים שלא הוקצו משתמשים ב-<image>."
+      },
+      "model_state": {
+        "name": "model_state"
+      },
+      "text": {
+        "name": "text"
+      },
+      "user_message": {
+        "name": "user_message"
+      }
+    }
+  },
+  "ChatInput": {
+    "description": "מקבל הודעה אחת מצ'אט וטוען את מצב המודל שנשמר בו.",
+    "display_name": "קלט צ'אט",
+    "outputs": {
+      "0": {
+        "name": "text",
+        "tooltip": null
+      },
+      "1": {
+        "name": "model_state",
+        "tooltip": null
+      }
+    }
+  },
   "CheckpointLoader": {
     "display_name": "טעינת Checkpoint עם קונפיג (לא בשימוש)",
     "inputs": {
@@ -12324,6 +12363,95 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "description": "עבדו טיוטת Kling 4.5 ב-480p כסרטון זהה ב-1080p, עם אותם שוטים, תנועה ושמע. כל הרצה מחויבת שוב לפי תעריף 1080p עבור אורך הטיוטה.",
+    "display_name": "Kling 4.5 מטיוטה לסופי",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "model_draft_id": {
+        "name": "draft_id"
+      },
+      "model_resolution": {
+        "name": "רזולוציה"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "description": "צרו וידאו עם שמע שמתחיל בפריים ראשון, מסתיים בפריים אחרון, או שניהם, באורך של 3 עד 45 שניות. הווידאו מקבל את יחס הממדים של הפריים הראשון, או של הפריים האחרון כשהוא היחיד.",
+    "display_name": "Kling 4.5 מתמונה לווידאו",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_duration": {
+        "name": "משך"
+      },
+      "model_prompt": {
+        "name": "הנחיה"
+      },
+      "model_resolution": {
+        "name": "רזולוציה"
+      },
+      "model_seed": {
+        "name": "זרע"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "מזהה Kling של תוצאת 480p. חברו אותו אל Kling 4.5 Draft to Final כדי לעבד את הגרסה הסופית ב-1080p."
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "description": "צרו וידאו עם שמע מהנחיית טקסט, באורך של 3 עד 45 שניות.",
+    "display_name": "Kling 4.5 מטקסט לווידאו",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "משך"
+      },
+      "model_prompt": {
+        "name": "הנחיה"
+      },
+      "model_resolution": {
+        "name": "רזולוציה"
+      },
+      "model_seed": {
+        "name": "זרע"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "מזהה Kling של תוצאת 480p. חברו אותו אל Kling 4.5 Draft to Final כדי לעבד את הגרסה הסופית ב-1080p."
       }
     }
   },
@@ -23168,6 +23296,114 @@
       }
     }
   },
+  "PixverseV7ImageToVideoNode": {
+    "description": "מנפיש תמונה לסרטון באורך של עד 60 שניות באמצעות PixVerse V7, עם שמע מקורי כאפשרות. הפלט שומר על יחס הממדים של תמונת הקלט.",
+    "display_name": "PixVerse V7 מתמונה לווידאו",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "image": {
+        "name": "תמונה"
+      },
+      "model": {
+        "name": "מודל",
+        "tooltip": "הגדרות המודל והיצירה."
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "פרומפט"
+      },
+      "model_quality": {
+        "name": "איכות"
+      },
+      "model_seed": {
+        "name": "זרע"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7ReferenceToVideoNode": {
+    "description": "יוצר סרטון באורך של עד 60 שניות מתמונות, סרטונים ושמע להפניה באמצעות PixVerse V7. ציינו את שמות ההפניות בפרומפט, לדוגמה: '{'@'}Image1 רוקדת כמו {'@'}Video1 לקצב של {'@'}Audio1'.",
+    "display_name": "הפניה לווידאו של PixVerse V7",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "model": {
+        "name": "מודל",
+        "tooltip": "הגדרות המודל והיצירה."
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "פרומפט"
+      },
+      "model_quality": {
+        "name": "איכות"
+      },
+      "model_seed": {
+        "name": "זרע"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7TextToVideoNode": {
+    "description": "יוצר סרטון באורך של עד 60 שניות מפרומפט טקסט באמצעות PixVerse V7, עם שמע מקורי כאפשרות.",
+    "display_name": "טקסט לווידאו של PixVerse V7",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "model": {
+        "name": "מודל",
+        "tooltip": "הגדרות המודל והיצירה."
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "פרומפט"
+      },
+      "model_quality": {
+        "name": "איכות"
+      },
+      "model_seed": {
+        "name": "זרע"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PolyexponentialScheduler": {
     "display_name": "PolyexponentialScheduler",
     "inputs": {
@@ -24811,6 +25047,10 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "התאמות",
         "tooltip": null
       }
     }

@@ -3608,6 +3608,45 @@
       }
     }
   },
+  "Chat": {
+    "description": "Расшифровка чата, встроенные медиафайлы и сохранение состояния модели. Один запуск workflow — один ход.",
+    "display_name": "Чат",
+    "inputs": {
+      "filename": {
+        "name": "имя файла"
+      },
+      "media": {
+        "name": "медиа"
+      },
+      "media_tags": {
+        "name": "media_tags",
+        "tooltip": "Сопоставляет сокеты медиа с именами тегов, например {\"media0\":\"image2\",\"media1\":\"image1\"}. Для неназначенных сокетов используется <image>."
+      },
+      "model_state": {
+        "name": "model_state"
+      },
+      "text": {
+        "name": "текст"
+      },
+      "user_message": {
+        "name": "user_message"
+      }
+    }
+  },
+  "ChatInput": {
+    "description": "Получает одно сообщение из чата и загружает сохранённое состояние его модели.",
+    "display_name": "Ввод чата",
+    "outputs": {
+      "0": {
+        "name": "текст",
+        "tooltip": null
+      },
+      "1": {
+        "name": "model_state",
+        "tooltip": null
+      }
+    }
+  },
   "CheckpointLoader": {
     "display_name": "Загрузить сheckpoint с конфигурацией (УСТАРЕЛО)",
     "inputs": {
@@ -12324,6 +12363,95 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "description": "Рендерит черновик Kling 4.5 в 480p как то же видео в 1080p с теми же кадрами, движением и аудио. Каждый запуск повторно тарифицируется по ставке 1080p за длительность черновика.",
+    "display_name": "Kling 4.5: из черновика в финал",
+    "inputs": {
+      "model": {
+        "name": "модель"
+      },
+      "model_draft_id": {
+        "name": "draft_id"
+      },
+      "model_resolution": {
+        "name": "разрешение"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "description": "Создаёт видео с аудио длительностью от 3 до 45 секунд, начинающееся с первого кадра, заканчивающееся последним кадром или использующее оба. Видео получает соотношение сторон первого кадра или последнего, если он единственный.",
+    "display_name": "Kling 4.5: из изображения в видео",
+    "inputs": {
+      "control_after_generate": {
+        "name": "управление после генерации"
+      },
+      "model": {
+        "name": "модель"
+      },
+      "model_duration": {
+        "name": "длительность"
+      },
+      "model_prompt": {
+        "name": "запрос"
+      },
+      "model_resolution": {
+        "name": "разрешение"
+      },
+      "model_seed": {
+        "name": "сид"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "ID Kling результата в 480p. Подключите его к Kling 4.5: из черновика в финал, чтобы отрендерить финальную версию в 1080p."
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "description": "Создаёт видео с аудио длительностью от 3 до 45 секунд по текстовому запросу.",
+    "display_name": "Kling 4.5: из текста в видео",
+    "inputs": {
+      "control_after_generate": {
+        "name": "управление после генерации"
+      },
+      "model": {
+        "name": "модель"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "длительность"
+      },
+      "model_prompt": {
+        "name": "запрос"
+      },
+      "model_resolution": {
+        "name": "разрешение"
+      },
+      "model_seed": {
+        "name": "сид"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "ID Kling результата в 480p. Подключите его к Kling 4.5: из черновика в финал, чтобы отрендерить финальную версию в 1080p."
       }
     }
   },
@@ -23168,6 +23296,114 @@
       }
     }
   },
+  "PixverseV7ImageToVideoNode": {
+    "description": "Анимирует изображение в видео длительностью до 60 секунд с помощью PixVerse V7, при необходимости со встроенным звуком. Выходное видео сохраняет соотношение сторон входного изображения.",
+    "display_name": "PixVerse V7: из изображения в видео",
+    "inputs": {
+      "control_after_generate": {
+        "name": "управление после генерации"
+      },
+      "image": {
+        "name": "изображение"
+      },
+      "model": {
+        "name": "модель",
+        "tooltip": "Настройки модели и генерации."
+      },
+      "model_duration_seconds": {
+        "name": "длительность_в_секундах"
+      },
+      "model_generate_audio": {
+        "name": "генерировать_аудио"
+      },
+      "model_prompt": {
+        "name": "промпт"
+      },
+      "model_quality": {
+        "name": "качество"
+      },
+      "model_seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7ReferenceToVideoNode": {
+    "description": "Создаёт видео длительностью до 60 секунд на основе референсных изображений, видео и аудио с помощью PixVerse V7. Укажите референсы в промпте, например: «{'@'}Image1 танцует как {'@'}Video1 под ритм {'@'}Audio1».",
+    "display_name": "PixVerse V7: референсы в видео",
+    "inputs": {
+      "control_after_generate": {
+        "name": "управление после генерации"
+      },
+      "model": {
+        "name": "модель",
+        "tooltip": "Настройки модели и генерации."
+      },
+      "model_aspect_ratio": {
+        "name": "соотношение_сторон"
+      },
+      "model_duration_seconds": {
+        "name": "длительность_в_секундах"
+      },
+      "model_generate_audio": {
+        "name": "генерировать_аудио"
+      },
+      "model_prompt": {
+        "name": "промпт"
+      },
+      "model_quality": {
+        "name": "качество"
+      },
+      "model_seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7TextToVideoNode": {
+    "description": "Создаёт видео длительностью до 60 секунд из текстового промпта с помощью PixVerse V7, при необходимости со встроенным звуком.",
+    "display_name": "PixVerse V7: текст в видео",
+    "inputs": {
+      "control_after_generate": {
+        "name": "управление после генерации"
+      },
+      "model": {
+        "name": "модель",
+        "tooltip": "Настройки модели и генерации."
+      },
+      "model_aspect_ratio": {
+        "name": "соотношение_сторон"
+      },
+      "model_duration_seconds": {
+        "name": "длительность_в_секундах"
+      },
+      "model_generate_audio": {
+        "name": "генерировать_аудио"
+      },
+      "model_prompt": {
+        "name": "промпт"
+      },
+      "model_quality": {
+        "name": "качество"
+      },
+      "model_seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PolyexponentialScheduler": {
     "display_name": "Полиэкспоненциальный scheduler",
     "inputs": {
@@ -24811,6 +25047,10 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "совпадения",
         "tooltip": null
       }
     }
