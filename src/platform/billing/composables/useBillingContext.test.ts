@@ -442,6 +442,27 @@ describe('useBillingContext', () => {
       })
     })
 
+    it('keeps unanswered reads after a push in Datadog only', async () => {
+      await settledContext()
+      const dropped = new WorkspaceApiError('Failed to fetch')
+      vi.mocked(billingApi.getBillingStatus).mockRejectedValue(dropped)
+      vi.mocked(billingApi.getBillingBalance).mockRejectedValue(dropped)
+
+      api.dispatchCustomEvent('billing_status', push)
+      await vi.advanceTimersByTimeAsync(1_000)
+
+      expect(reportError).toHaveBeenCalledWith(dropped, {
+        surface: 'billing',
+        errorType: 'error_refreshing_billing_status_after_push',
+        sentryMode: 'never'
+      })
+      expect(reportError).toHaveBeenCalledWith(dropped, {
+        surface: 'billing',
+        errorType: 'error_refreshing_billing_balance_after_push',
+        sentryMode: 'never'
+      })
+    })
+
     it('reads again once initialization settles when a push arrived during it', async () => {
       useFakeClock()
       let settleInitialStatus!: (status: BillingStatusResponse) => void

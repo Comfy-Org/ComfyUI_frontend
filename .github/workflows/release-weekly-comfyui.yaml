@@ -47,6 +47,9 @@ concurrency:
   group: release-weekly-comfyui
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   check-release-week:
     if: github.repository == 'Comfy-Org/ComfyUI_frontend'
@@ -92,13 +95,13 @@ jobs:
 
     steps:
       - name: Checkout ComfyUI_frontend
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           path: frontend
 
       - name: Checkout ComfyUI (sparse)
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Comfy-Org/ComfyUI
           sparse-checkout: |
@@ -111,7 +114,7 @@ jobs:
           package_json_file: frontend/package.json
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: 'frontend/.nvmrc'
 
@@ -229,7 +232,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out release scripts
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: tools/ci/src/cicd
           sparse-checkout-cone-mode: false
@@ -248,7 +251,7 @@ jobs:
         run: '$RUNNER_TEMP/cicd/wait-for-release-tag.sh'
 
       - name: Checkout code at target version
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: v${{ needs.resolve-version.outputs.target_version }}
           path: release
@@ -258,7 +261,7 @@ jobs:
         with:
           package_json_file: release/package.json
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: 'release/.nvmrc'
           cache: 'pnpm'
@@ -277,7 +280,7 @@ jobs:
           pnpm build
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.x'
 
@@ -331,7 +334,7 @@ jobs:
 
     steps:
       - name: Checkout ComfyUI fork
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ inputs.comfyui_fork || 'Comfy-Org/ComfyUI' }}
           ref: master
@@ -339,7 +342,7 @@ jobs:
           path: comfyui
 
       - name: Checkout bump guard
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: |
             tools/ci/src/cicd/comfyui-bump-guard.sh
@@ -608,7 +611,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout ComfyUI_frontend
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 

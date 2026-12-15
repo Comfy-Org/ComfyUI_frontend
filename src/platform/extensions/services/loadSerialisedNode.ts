@@ -19,7 +19,7 @@ export function createMissingNode(
   return node
 }
 
-export function loadSerialisedNode(
+export function loadSerializedNode(
   graph: LGraph,
   info: ISerialisedNode | { configuredNode: LGraphNode },
   {

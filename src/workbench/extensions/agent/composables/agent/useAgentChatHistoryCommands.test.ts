@@ -1,5 +1,7 @@
 import { render } from '@testing-library/vue'
 import { assert, describe, expect, it, vi } from 'vitest'
+
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineComponent, ref } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -141,6 +143,33 @@ describe('useAgentChatHistoryCommands', () => {
       expect(surfaceError).toHaveBeenCalledExactlyOnceWith('boom')
       expect(commands.hostFenced.value).toBe(false)
     })
+
+    it.for([
+      { status: 429, sentryMode: 'never' },
+      { status: 500, sentryMode: undefined }
+    ])(
+      'reports a $status thread-list failure with Sentry mode $sentryMode',
+      async ({ status, sentryMode }) => {
+        const { commands, listThreads } = setup()
+        const cause = new AgentApiError(
+          '',
+          status,
+          {},
+          undefined,
+          'list_threads'
+        )
+        listThreads.mockResolvedValueOnce({ status: 'failed', cause })
+        vi.mocked(reportError).mockClear()
+
+        await commands.refreshHistory('none')
+
+        expect(reportError).toHaveBeenCalledOnce()
+        const [reported, options] = vi.mocked(reportError).mock.calls[0]
+        expect(reported).toBe(cause)
+        expect(options.errorType).toBe('agent_thread_list_load_failed')
+        expect(options.sentryMode).toBe(sentryMode)
+      }
+    )
 
     it('warns once per incomplete-history reason', async () => {
       const { commands, listThreads } = setup()

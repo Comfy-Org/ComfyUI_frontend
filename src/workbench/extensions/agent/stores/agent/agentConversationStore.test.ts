@@ -1375,7 +1375,7 @@ describe('useAgentConversationStore', () => {
     ).toMatchObject({ state: 'done' })
   })
 
-  // PM-1575 regression (finding #5, medium): nothing cancelled a held tool
+  // PM-1575 regression (finding #5, medium): nothing canceled a held tool
   // call's 30s timer when hydrate() discarded its transport. The orphaned
   // timer could fire after hydrate() replaced the transcript with
   // authoritative server content under the SAME turn id, overwriting it

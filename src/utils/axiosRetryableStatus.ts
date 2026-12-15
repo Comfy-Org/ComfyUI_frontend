@@ -86,12 +86,12 @@ function isTimeout(error: unknown): boolean {
 
 function noResponseEnd(error: unknown): StatusRetryEnd {
   if (isTimeout(error)) return 'timeout'
-  const cancelled =
+  const canceled =
     axios.isCancel(error) ||
     (axios.isAxiosError(error) &&
       (error.code === AxiosError.ERR_CANCELED ||
         error.code === AxiosError.ECONNABORTED))
-  return cancelled ? 'cancelled' : 'network'
+  return canceled ? 'cancelled' : 'network'
 }
 
 interface StatusRetryTracker {

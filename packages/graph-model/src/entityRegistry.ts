@@ -1,5 +1,5 @@
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
-import type { SerialisedLLinkArray as LinkTuple } from './serialisedLinkTuple'
+import type { SerializedLLinkArray as LinkTuple } from './serialisedLinkTuple'
 
 export interface LitegraphEntityRegistry {}
 
@@ -37,8 +37,8 @@ export interface LGraphExtra {}
 export type SubgraphId = RegisteredEntity<'SubgraphId', string>
 export interface BaseLGraph {}
 export interface IGraphGroupFlags {}
-export type SerialisedLLinkArray = RegisteredEntity<
-  'SerialisedLLinkArray',
+export type SerializedLLinkArray = RegisteredEntity<
+  'SerializedLLinkArray',
   LinkTuple
 >
 export type ResolvedConnection = RegisteredEntity<'ResolvedConnection'>

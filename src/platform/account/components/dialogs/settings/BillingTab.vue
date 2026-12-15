@@ -4,11 +4,17 @@
     <BillingProjectsOwnerNotice />
     <BillingBanner
       v-if="isPaused"
-      :view="pausedView(capabilities.canManageBilling.value)"
+      :view="pausedView(capabilities.canManageBilling.value, payInvoiceAmount)"
       :copy="bannerCopy"
-      :loading="isUpdatingPayment"
-      @action="updatePayment('billing_tab_banner')"
-    />
+    >
+      <template #action>
+        <PaymentRecoveryActions
+          surface="billing_tab_banner"
+          :offers-invoice="payInvoiceAmount !== null"
+          size="md"
+        />
+      </template>
+    </BillingBanner>
     <BillingBanner
       v-if="otherPlanCheckout"
       :view="planCheckoutBannerView(otherPlanCheckout, bannerCopy)"
@@ -217,6 +223,7 @@ import BillingStatusBanner from '@/platform/billing/components/settings/BillingS
 import { usePlanCheckoutBanner } from '@/platform/billing/composables/usePlanCheckoutBanner'
 import BillingPlanLifecycle from '@/platform/billing/components/billingTab/BillingPlanLifecycle.vue'
 import BillingProjectsOwnerNotice from '@/platform/billing/components/billingTab/BillingProjectsOwnerNotice.vue'
+import PaymentRecoveryActions from '@/platform/billing/components/PaymentRecoveryActions.vue'
 import {
   addCreditsAvailability,
   addCreditsEmphasis,
@@ -347,8 +354,7 @@ const planNotStartedBannerView = computed(() => {
 const signupBanner = computed(
   () => signupVerificationView.value ?? planNotStartedBannerView.value
 )
-const { updatePayment, reportShownWhile, isUpdatingPayment } =
-  usePaymentRecoveryDialog()
+const { reportShownWhile, payInvoiceAmount } = usePaymentRecoveryDialog()
 reportShownWhile('billing_tab_banner', isPaused)
 const {
   view: creditBanner,

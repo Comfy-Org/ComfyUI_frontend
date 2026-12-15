@@ -251,7 +251,12 @@ function pickSkill(
   to?: number
 ): void {
   if (!editorRef.value?.selectSkill(skill, from, to)) return
-  useTelemetry()?.trackAgentSkillSelected({ source })
+  const skillKind = builtinSkills.visibleSkills.some(
+    (builtin) => builtin.name === skill.name
+  )
+    ? 'built_in'
+    : 'user'
+  useTelemetry()?.trackAgentSkillSelected({ source, skill_kind: skillKind })
 }
 
 const {
