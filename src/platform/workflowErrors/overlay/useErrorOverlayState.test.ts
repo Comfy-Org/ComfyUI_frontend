@@ -643,6 +643,10 @@ describe('useErrorOverlayState', () => {
     mountOverlayState()
 
     const executionErrorStore = useExecutionErrorStore()
+    executionErrorStore.recordNodeErrors({
+      '1': makeNodeError(['First error']),
+      '2': makeNodeError(['Second error'])
+    })
     executionErrorStore.showErrorOverlay()
     await nextTick()
 

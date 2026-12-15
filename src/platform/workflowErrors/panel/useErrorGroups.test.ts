@@ -1423,6 +1423,7 @@ describe('useErrorGroups', () => {
       ])
 
       missingNodesStore.removeMissingNodesByType(['MissingNode'])
+      store.retireResolvedMissingNodePromptError()
       await nextTick()
       expect(store.lastPromptError).toBeNull()
       expect(hasBlockingError.value).toBe(false)
@@ -1599,6 +1600,7 @@ describe('useErrorGroups', () => {
       })
 
       missingNodesStore.removeMissingNodesByType(['MissingNode'])
+      store.retireResolvedMissingNodePromptError()
       await nextTick()
 
       expect(store.lastPromptError).toBeNull()
