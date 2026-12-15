@@ -14,7 +14,10 @@ import type { GLSLRendererConfig } from '@/renderer/glsl/useGLSLRenderer'
 import { useGLSLPreview } from '@/renderer/glsl/useGLSLPreview'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import {
+  createNodeExecutionId,
+  createNodeLocatorId
+} from '@comfyorg/graph-model/nodeIdentification'
 import { app } from '@/scripts/app'
 import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
 import type { UUID } from '@/utils/uuid'
@@ -344,10 +347,10 @@ describe('useGLSLPreview', () => {
       expect(mockRendererFactory.init).toHaveBeenCalledTimes(2)
     })
 
-    it('binds a resolved image to its original slot when an earlier slot is unresolved', async () => {
+    it('binds a resolved image to its original slot when an earlier slot is unused', async () => {
       const node = createMockNode()
       const executed = executedImages()
-      linkImage(executed, node, 'images.image0')
+      node.addInput('images.image0', 'IMAGE')
       linkImage(executed, node, 'images.image1', ['/view?filename=cat.png'])
       await setupAndRender(node)
       await vi.advanceTimersByTimeAsync(0)
@@ -355,14 +358,14 @@ describe('useGLSLPreview', () => {
       expect(boundSlots()).toEqual([[1, 64]])
     })
 
-    it('clears a previously bound texture when its slot becomes unavailable while another still resolves', async () => {
+    it('shows the executed output when a connected image becomes unavailable while another still resolves', async () => {
       const node = createMockNode()
       const executed = executedImages()
       const first = linkImage(executed, node, 'images.image0', [
         '/view?filename=a.png'
       ])
       linkImage(executed, node, 'images.image1', ['/view?filename=b.png'])
-      await setupAndRender(node)
+      const { hideExecutedOutput } = await setupAndRender(node)
       await vi.advanceTimersByTimeAsync(0)
       expect(boundSlots()).toEqual([
         [0, 64],
@@ -373,8 +376,8 @@ describe('useGLSLPreview', () => {
       executed.delete(first)
       await vi.advanceTimersByTimeAsync(100)
 
-      expect(mockRendererFactory.clearInputImage).toHaveBeenCalledWith(0)
-      expect(boundSlots()).toEqual([[1, 64]])
+      expect(hideExecutedOutput.value).toBe(false)
+      expect(boundSlots()).toEqual([])
     })
 
     it('hides the executed output after publishing a live preview', async () => {
@@ -422,9 +425,10 @@ describe('useGLSLPreview', () => {
       await vi.advanceTimersByTimeAsync(100)
 
       expect(boundSlots()).toEqual([[0, 96]])
-      expect(
-        useNodeOutputStore().setNodePreviewsByLocatorId
-      ).toHaveBeenCalledWith(String(shader.id), ['blob:test'])
+      expect(useNodeOutputStore().setInstanceLivePreview).toHaveBeenCalledWith(
+        createNodeExecutionId([owner.id, shader.id]),
+        'blob:test'
+      )
     })
 
     it('does not read links from a shader node removed from the subgraph', async () => {

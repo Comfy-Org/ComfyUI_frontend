@@ -135,6 +135,24 @@ describe('nodeOutputStore setNodeOutputsByExecutionId with merge', () => {
     ).toEqual(['blob:second'])
   })
 
+  it('clears one subgraph live preview without clearing its sibling', () => {
+    const store = useNodeOutputStore()
+    const first = createNodeExecutionId([toNodeId(11), toNodeId(10)])
+    const second = createNodeExecutionId([toNodeId(12), toNodeId(10)])
+
+    store.setInstanceLivePreview(first, 'blob:first')
+    store.setInstanceLivePreview(second, 'blob:second')
+    expect(store.getNodePreviewImagesByExecutionId(first)).toEqual([
+      'blob:first'
+    ])
+
+    store.setInstanceLivePreview(first)
+    expect(store.getNodePreviewImagesByExecutionId(first)).toBeUndefined()
+    expect(store.getNodePreviewImagesByExecutionId(second)).toEqual([
+      'blob:second'
+    ])
+  })
+
   it('projects execution output into canonical state and view URLs', () => {
     const store = useNodeOutputStore()
     const node = createMockNode({ id: 1 })
