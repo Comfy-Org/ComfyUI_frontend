@@ -98,7 +98,7 @@ function bindFollower(graph: LGraph, saved: ISerialisedGraph) {
     const before = Y.encodeStateVector(host)
     const { outcomes } = applyOps(host, ops, CATALOG)
     expect(outcomes.map((outcome) => outcome.outcome)).toEqual(
-      ops.map(() => 'applied')
+      Array.from({ length: ops.length }).fill('applied')
     )
     deliver(Y.encodeStateAsUpdate(host, before), applied)
   }
@@ -115,10 +115,9 @@ function bindFollower(graph: LGraph, saved: ISerialisedGraph) {
     follower.applyRemoteUpdate(Y.encodeStateAsUpdate(host, before))
     projection.discardPending(WORKFLOW_ID)
   }
-  /** The host moves to a schema this build cannot read; the follower merges it. */
-  const hostMovesToUnreadableSchema = (): void => {
+  const hostSetsSchema = (version: number): void => {
     const before = Y.encodeStateVector(host)
-    host.getMap('meta').set('schema_version', SCHEMA_VERSION + 1)
+    host.getMap('meta').set('schema_version', version)
     follower.applyRemoteUpdate(Y.encodeStateAsUpdate(host, before))
   }
   const tabReturn = (): void => {
@@ -141,7 +140,7 @@ function bindFollower(graph: LGraph, saved: ISerialisedGraph) {
     hostApplies,
     hostEchoes,
     hostRejects,
-    hostMovesToUnreadableSchema,
+    hostSetsSchema,
     tabReturn,
     withoutGraph,
     destroy
@@ -560,15 +559,17 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
   })
   it('lifts the hold without read-back when the document moved to a schema this build cannot read', () => {
     const { graph, source } = buildLiveGraph()
-    const { projection, hostApplies, hostMovesToUnreadableSchema, destroy } =
-      bindFollower(graph, structuredClone(graph.serialize()))
+    const { projection, hostApplies, hostSetsSchema, destroy } = bindFollower(
+      graph,
+      structuredClone(graph.serialize())
+    )
     const steps = source.widgets![0]
     const localWrite = setStepsOp(source, 25)
 
     steps.value = 25
     projection.noteLocalWrites([localWrite], WORKFLOW_ID)
     hostApplies([localWrite, setStepsOp(source, 40, AGENT_ACTOR)])
-    hostMovesToUnreadableSchema()
+    hostSetsSchema(SCHEMA_VERSION + 1)
 
     expect(
       projection.settleLocalWrites({
@@ -578,6 +579,10 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
       })
     ).toBeNull()
     expect(steps.value).toBe(25)
+
+    hostSetsSchema(SCHEMA_VERSION)
+    hostApplies([setStepsOp(source, 50, AGENT_ACTOR)])
+    expect(steps.value).toBe(50)
     destroy()
   })
   it('only lifts the hold, with no read-back, when the batch was not acknowledged', () => {

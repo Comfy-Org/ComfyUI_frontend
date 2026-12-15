@@ -61,13 +61,17 @@ function sentOps(raw: string): WireOpEnvelope[] {
   }
 }
 
+function sentOpsFromCall([frame]: [frame: string]): WireOpEnvelope[] {
+  return sentOps(frame)
+}
+
 function mountHeldEdit() {
   const { graph, widget, nodeId } = buildGraph(20)
   const liveGraph = shallowRef<LGraph | null>(graph)
   const isTargetActive = ref(true)
   const agentSocket = createFakeAgentSocket()
   const sentFrameOps = () =>
-    agentSocket.send.mock.calls.flatMap(([frame]) => sentOps(frame))
+    agentSocket.send.mock.calls.flatMap(sentOpsFromCall)
   const host = mint(toWorkflowJson(graph.serialize()), CATALOG)
   onTestFinished(() => host.destroy())
 

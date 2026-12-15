@@ -61,7 +61,6 @@ test.describe(
     test('a later remote value held back behind an edit shows once the edit is acknowledged', async ({
       agentConversation
     }) => {
-      test.setTimeout(60_000)
       await agentConversation.runTurns()
 
       const LOCAL = 'a photo of a pier at dawn'
