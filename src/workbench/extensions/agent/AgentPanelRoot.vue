@@ -660,7 +660,7 @@ const {
   ambiguousTarget: targetWorkflowAmbiguous,
   draft: targetWorkflowDraft,
   canvasFor: canvasForWorkflow,
-  canvasMissedDocumentFrames,
+  canvasStaleCauseFor,
   boundRootGraphId,
   visibleWorkflowIdFor,
   openWorkflowsHoldingNode,
@@ -764,9 +764,7 @@ const turnDispatch = useAgentTurnDispatch({
   originWorkflow,
   openWorkflow: enqueueActiveTab,
   canvasStaleCause: (workflowId) =>
-    canvasMissedDocumentFrames(workflowId ?? undefined)
-      ? crdtStatus.value.canvasStaleCause
-      : null,
+    canvasStaleCauseFor(workflowId ?? undefined),
   commitCanvasPlacement: commitCanvasPlacementForSend,
   refreshHistory: (reportFailure) => refreshHistory(reportFailure),
   heldOnCurrentChat: () => gateHoldOnCurrentChat.value,
