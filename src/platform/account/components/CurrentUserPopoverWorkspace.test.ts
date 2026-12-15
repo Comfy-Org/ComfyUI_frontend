@@ -765,7 +765,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     '$name',
     ({
       canAccessSubscriptionFeatures,
-      isCancelled,
+      isCancelled: isCanceled,
       canManageSubscription,
       canManageSubscriptionLifecycle,
       canReactivate,
@@ -775,7 +775,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       visible
     }) => {
       state.canAccessSubscriptionFeatures = canAccessSubscriptionFeatures
-      state.isCancelled = isCancelled
+      state.isCancelled = isCanceled
       state.canManageSubscription = canManageSubscription
       state.canManageSubscriptionLifecycle = canManageSubscriptionLifecycle
       state.canReactivatePlan = canReactivate

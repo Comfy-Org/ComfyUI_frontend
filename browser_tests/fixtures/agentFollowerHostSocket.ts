@@ -21,6 +21,7 @@ import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApi
 import { parseAgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 import type { HostDoc, HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { isValidDocOpsBatch, parseWireOps } from '@e2e/fixtures/agentWireFrame'
 import type {
@@ -395,6 +396,23 @@ export class AgentFollowerHostSocket {
       batch.tab
     )
     return batch.ops
+  }
+
+  /** Judges held batches then `later` as one step; returns the update and unsent acks. */
+  judgeHeldClientOpsWith(later: RecordedGraphOperation[]): {
+    update: HostFrame
+    results: HostFrame[]
+  } {
+    const batches = this.heldBatches.splice(0)
+    if (batches.length === 0) throw new Error('No held client batch to judge')
+    const host = this.hosts.get(batches[0].workflowId)!
+    const { value: results, update } = host.coalesce(() => {
+      const judged = batches.map(({ ops }) => host.applyWire(ops))
+      host.apply(later)
+      return judged
+    })
+    for (const { outcomes } of results) this.humanOutcomes.push(...outcomes)
+    return { update, results: results.map(({ result }) => result) }
   }
 
   refuseSubscribes(

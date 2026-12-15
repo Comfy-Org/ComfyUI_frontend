@@ -1,6 +1,5 @@
 import { groupBy } from 'es-toolkit/compat'
 import { defineStore } from 'pinia'
-import type { Ref } from 'vue'
 import { computed, ref, shallowRef } from 'vue'
 
 import type { KeyComboImpl } from './keyCombo'
@@ -75,6 +74,7 @@ export function findSavedChoiceConflicts(
 
 export const useKeybindingStore = defineStore('keybinding', () => {
   const defaultKeybindings = shallowRef<KeybindingMap>({})
+  const conflictingDefaults = new Set<string>()
   const userKeybindings = shallowRef<KeybindingMap>({})
   const userUnsetKeybindings = shallowRef<KeybindingMap>({})
   const pendingUnsetKeybindings = shallowRef<KeybindingImpl[]>([])
@@ -179,7 +179,7 @@ export const useKeybindingStore = defineStore('keybinding', () => {
   ): UserChoices {
     const serializedCombo = keybinding.combo.serialize()
     const registeredDefault = defaultKeybindings.value[serializedCombo]
-    if (registeredDefault) {
+    if (registeredDefault?.commandId === keybinding.commandId) {
       return registeredDefault.equals(keybinding)
         ? {
             ...choices,
@@ -198,26 +198,28 @@ export const useKeybindingStore = defineStore('keybinding', () => {
   ): UserChoices {
     const serializedCombo = keybinding.combo.serialize()
     const defaultKeybinding = defaultKeybindings.value[serializedCombo]
-    const userUnsetKeybinding = choices.unset[serializedCombo]
-
-    if (
-      keybinding.equals(defaultKeybinding) &&
-      keybinding.equals(userUnsetKeybinding)
-    ) {
+    const user = { ...choices.user, [serializedCombo]: keybinding }
+    if (keybinding.equals(defaultKeybinding)) {
+      const restoresDefault =
+        keybinding.equals(choices.unset[serializedCombo]) &&
+        !conflictingDefaults.has(serializeBinding(keybinding))
       return {
         ...choices,
-        user: withoutCombo(choices.user, serializedCombo),
+        user: restoresDefault
+          ? withoutCombo(choices.user, serializedCombo)
+          : user,
         unset: withoutCombo(choices.unset, serializedCombo)
       }
     }
 
     return {
-      ...choices,
-      unset:
-        defaultKeybinding && !defaultKeybinding.equals(userUnsetKeybinding)
-          ? { ...choices.unset, [serializedCombo]: defaultKeybinding }
-          : choices.unset,
-      user: { ...choices.user, [serializedCombo]: keybinding }
+      user,
+      unset: defaultKeybinding
+        ? { ...choices.unset, [serializedCombo]: defaultKeybinding }
+        : choices.unset,
+      pendingUnset: choices.pendingUnset.filter(
+        (unset) => !unset.equals(keybinding)
+      )
     }
   }
 
@@ -226,26 +228,24 @@ export const useKeybindingStore = defineStore('keybinding', () => {
     keybinding: KeybindingImpl
   ): UserChoices {
     const serializedCombo = keybinding.combo.serialize()
-    if (!(serializedCombo in effectiveKeymap(choices))) {
+    if (!effectiveKeymap(choices)[serializedCombo]?.equals(keybinding)) {
       console.warn(
         `Trying to unset non-exist keybinding: ${JSON.stringify(keybinding)}`
       )
       return choices
     }
 
-    if (choices.user[serializedCombo]?.equals(keybinding)) {
-      return { ...choices, user: withoutCombo(choices.user, serializedCombo) }
+    const remaining = {
+      ...choices,
+      user: withoutCombo(choices.user, serializedCombo)
     }
-
-    if (defaultKeybindings.value[serializedCombo]?.equals(keybinding)) {
-      return {
-        ...choices,
-        unset: { ...choices.unset, [serializedCombo]: keybinding }
-      }
+    if (
+      defaultKeybindings.value[serializedCombo]?.equals(keybinding) ||
+      conflictingDefaults.has(serializeBinding(keybinding))
+    ) {
+      return withUnsetChoice(remaining, keybinding)
     }
-
-    console.warn(`Unset unknown keybinding: ${JSON.stringify(keybinding)}`)
-    return choices
+    return remaining
   }
 
   function withoutBindings(
@@ -298,35 +298,33 @@ export const useKeybindingStore = defineStore('keybinding', () => {
     return getKeybindingsByCommandId(commandId).at(0)
   }
 
-  function addKeybinding(
-    target: Ref<KeybindingMap>,
-    keybinding: KeybindingImpl,
-    { existOk }: { existOk: boolean }
-  ) {
-    const existing = target.value[keybinding.combo.serialize()]
-    if (!existOk && existing) {
-      throw new Error(
-        `Keybinding on ${keybinding.combo} already exists on ${existing.commandId}`
-      )
+  function addDefaultKeybinding(keybinding: KeybindingImpl): KeymapChange {
+    const serializedCombo = keybinding.combo.serialize()
+    const existing = defaultKeybindings.value[serializedCombo]
+    if (existing?.equals(keybinding)) return { ok: true, changed: false }
+    if (existing) {
+      conflictingDefaults.add(serializeBinding(existing))
+      conflictingDefaults.add(serializeBinding(keybinding))
+      return refuseConflict(existing, keybinding)
     }
-    target.value = {
-      ...target.value,
-      [keybinding.combo.serialize()]: keybinding
-    }
-  }
 
-  function addDefaultKeybinding(keybinding: KeybindingImpl) {
-    const existing = defaultKeybindings.value[keybinding.combo.serialize()]
-    if (existing?.equals(keybinding)) return
-    addKeybinding(defaultKeybindings, keybinding, { existOk: false })
+    defaultKeybindings.value = {
+      ...defaultKeybindings.value,
+      [serializedCombo]: keybinding
+    }
     const pending = pendingUnsetKeybindings.value.find((unset) =>
       unset.equals(keybinding)
     )
-    if (!pending) return
-    pendingUnsetKeybindings.value = pendingUnsetKeybindings.value.filter(
-      (unset) => unset !== pending
-    )
-    addKeybinding(userUnsetKeybindings, keybinding, { existOk: true })
+    if (pending) {
+      pendingUnsetKeybindings.value = pendingUnsetKeybindings.value.filter(
+        (unset) => unset !== pending
+      )
+      userUnsetKeybindings.value = {
+        ...userUnsetKeybindings.value,
+        [serializedCombo]: keybinding
+      }
+    }
+    return { ok: true, changed: true }
   }
 
   function addUserKeybinding(

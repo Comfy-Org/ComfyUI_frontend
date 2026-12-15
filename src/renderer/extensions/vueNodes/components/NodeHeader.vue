@@ -24,11 +24,12 @@
         <Button
           size="icon-sm"
           variant="inherit"
-          class="mx-0.5 shrink-0"
+          class="z-40 mx-0.5 shrink-0"
           data-testid="node-collapse-button"
           data-part="node-collapse-button"
           :aria-label="$t(collapsed ? 'g.expand' : 'g.collapse')"
           :aria-expanded="!collapsed"
+          @pointerdown.stop="handleCollapsePointerDown"
           @click.stop="handleCollapse"
           @dblclick.stop
         >
@@ -129,6 +130,7 @@ const {
 
 const emit = defineEmits<{
   collapse: []
+  resize: [event: PointerEvent, onDrag: () => void]
   'update:title': [newTitle: string]
   titleButtonClick: [button: LGraphButton]
 }>()
@@ -198,9 +200,17 @@ const headerShapeClass = computed(() => {
   }
 })
 
-// Event handlers
-const handleCollapse = () => {
-  emit('collapse')
+let collapseDragged = false
+
+const handleCollapsePointerDown = (event: PointerEvent) => {
+  collapseDragged = false
+  emit('resize', event, () => {
+    collapseDragged = true
+  })
+}
+
+const handleCollapse = (event: MouseEvent) => {
+  if (event.detail === 0 || !collapseDragged) emit('collapse')
 }
 
 const handleDoubleClick = () => {

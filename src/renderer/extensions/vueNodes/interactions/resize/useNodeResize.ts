@@ -1,4 +1,4 @@
-import { useEventListener } from '@vueuse/core'
+import { tryOnScopeDispose, useEventListener } from '@vueuse/core'
 import { attempt } from 'es-toolkit'
 import { ref } from 'vue'
 
@@ -13,6 +13,10 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { resizeBox } from '@comfyorg/graph-model/arrange/cornerResize'
 import type { ResizeBoxOptions } from '@comfyorg/graph-model/arrange/cornerResize'
 import { startResizeSnap } from '@/lib/litegraph/src/canvas/gestureSnap'
+import {
+  idleGesture,
+  reduceGesture
+} from '@/lib/litegraph/src/canvas/reduceGesture'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
 import { useNodeSnap } from '@/renderer/extensions/vueNodes/composables/useNodeSnap'
@@ -25,6 +29,8 @@ interface ResizeOrigin {
   position: Point
   minAt?: ResizeBoxOptions['minAt']
   snapItem?: Positionable
+  onDrag?: () => void
+  clickTolerance?: number
 }
 
 export interface ResizeCallbackPayload {
@@ -50,6 +56,7 @@ export function useNodeResize(
   const canvasStore = useCanvasStore()
 
   let endActiveResize: (() => void) | undefined
+  tryOnScopeDispose(() => endActiveResize?.())
 
   const startResize = (
     event: PointerEvent,
@@ -62,7 +69,9 @@ export function useNodeResize(
           scale: transformState.camera.z,
           rowSlack: 0
         }),
-      snapItem
+      snapItem,
+      onDrag,
+      clickTolerance = 0
     }: ResizeOrigin
   ) => {
     event.stopPropagation()
@@ -89,16 +98,33 @@ export function useNodeResize(
 
     target.setPointerCapture(event.pointerId)
 
-    layoutStore.isResizingVueNodes.value = true
-    isResizing.value = true
     resizeStartPointer.value = { x: event.clientX, y: event.clientY }
     resizeStartSize.value = startSize
     resizeStartPosition.value = startPosition
     resizeCorner.value = corner
 
+    let gesture = reduceGesture(idleGesture, {
+      type: 'down',
+      position: { x: event.clientX, y: event.clientY },
+      timeStamp: event.timeStamp,
+      button: event.button,
+      policy: { maxClickDrift: clickTolerance, doubleClickTime: 0 }
+    }).state
+
     const handlePointerMove = (moveEvent: PointerEvent) => {
+      if (moveEvent.pointerId !== event.pointerId) return
+      const result = reduceGesture(gesture, {
+        type: 'move',
+        position: { x: moveEvent.clientX, y: moveEvent.clientY }
+      })
+      gesture = result.state
+      if (gesture.phase !== 'dragging') return
+      if (result.effects.includes('startDrag')) {
+        layoutStore.isResizingVueNodes.value = true
+        isResizing.value = true
+        onDrag?.()
+      }
       if (
-        !isResizing.value ||
         !resizeStartPointer.value ||
         !resizeStartSize.value ||
         !resizeStartPosition.value
@@ -168,11 +194,20 @@ export function useNodeResize(
       stopMoveListen()
       stopUpListen()
       stopCancelListen()
+      stopLostCaptureListen()
     }
 
     const stopMoveListen = useEventListener('pointermove', handlePointerMove)
-    const stopUpListen = useEventListener('pointerup', cleanup)
-    const stopCancelListen = useEventListener('pointercancel', cleanup)
+    const finish = (finishEvent: PointerEvent) => {
+      if (finishEvent.pointerId === event.pointerId) cleanup()
+    }
+    const stopUpListen = useEventListener('pointerup', finish)
+    const stopCancelListen = useEventListener('pointercancel', finish)
+    const stopLostCaptureListen = useEventListener(
+      target,
+      'lostpointercapture',
+      finish
+    )
     endActiveResize = cleanup
   }
 

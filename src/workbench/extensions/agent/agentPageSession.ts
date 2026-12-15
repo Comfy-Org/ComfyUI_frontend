@@ -42,7 +42,7 @@ export type SocketIdentity = readonly [
 /** Reads the signed-in identity the socket authenticates as. */
 export type SocketIdentitySource = () => SocketIdentity
 
-/** Normalise the identity the socket authenticates as, collapsing absent to null. */
+/** Normalize the identity the socket authenticates as, collapsing absent to null. */
 export function toSocketIdentity(
   accountId: string | null | undefined,
   apiKeyUserId: string | null | undefined,

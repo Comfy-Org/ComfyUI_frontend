@@ -29,7 +29,7 @@ interface CanvasContextMenuTarget {
   group?: LGraphGroup
 }
 
-function queryVisibleLinkCentreAtPoint(
+function queryVisibleLinkCenterAtPoint(
   canvas: LGraphCanvas,
   x: number,
   y: number
@@ -81,7 +81,7 @@ export function getCanvasContextMenuTarget(
   const badgeLink = queryHiddenLinkBadgeAtPoint(canvas, graph, x, y)
   if (badgeLink) return { link: badgeLink, group }
 
-  const hit = queryVisibleLinkCentreAtPoint(canvas, x, y)
+  const hit = queryVisibleLinkCenterAtPoint(canvas, x, y)
   if (hit) return { linkSegment: hit.segment, link: hit.link, group }
 
   return { group }

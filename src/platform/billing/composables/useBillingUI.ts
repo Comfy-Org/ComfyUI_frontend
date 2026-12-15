@@ -44,7 +44,7 @@ function useBillingUIInternal() {
         : canManageSubscription.value
     )
   )
-  const isSubscriptionCancelled = computed(
+  const isSubscriptionCanceled = computed(
     () => subscription.value?.isCancelled ?? false
   )
 
@@ -58,9 +58,9 @@ function useBillingUIInternal() {
     isInPersonalWorkspace: computed(() => workspace.isInPersonalWorkspace),
     isWorkspaceSubscribed: computed(() => billingState.isWorkspaceSubscribed),
     canAccessSubscriptionFeatures,
-    isSubscriptionCancelled,
+    isSubscriptionCancelled: isSubscriptionCanceled,
     isTeamPlanCancelled: computed(
-      () => isTeamPlan.value && isSubscriptionCancelled.value
+      () => isTeamPlan.value && isSubscriptionCanceled.value
     )
   }
 }

@@ -8,8 +8,9 @@ import {
   isLoad3dSceneDirty,
   markLoad3dSceneDirty,
   nodeToLoad3dMap,
+  onLoad3dReady,
   setLoad3dOutputCache,
-  useLoad3d
+  waitForLoad3d
 } from '@/extensions/core/load3d/composables/useLoad3d'
 import type { Load3dCachedOutput } from '@/extensions/core/load3d/composables/useLoad3d'
 import { createNodeExportMenuItems } from '@/extensions/core/load3d/exportMenuHelper'
@@ -103,7 +104,7 @@ export const load3dExtension: ComfyExtension = {
 
     await nextTick()
 
-    useLoad3d(node).onLoad3dReady((load3d) => {
+    onLoad3dReady(node, (load3d) => {
       const modelWidget = node.widgets?.find((w) => w.name === 'model_file')
       const width = findNumericWidget(node.widgets, 'width')
       const height = findNumericWidget(node.widgets, 'height')
@@ -125,7 +126,7 @@ export const load3dExtension: ComfyExtension = {
       })
     })
 
-    useLoad3d(node).waitForLoad3d(() => {
+    waitForLoad3d(node, () => {
       const modelWidget = node.widgets?.find((w) => w.name === 'model_file')
       const width = node.widgets?.find((w) => w.name === 'width')
       const height = node.widgets?.find((w) => w.name === 'height')
@@ -147,8 +148,6 @@ export const load3dExtension: ComfyExtension = {
 
             const sceneRevision = getLoad3dSceneRevision(node)
 
-            // A model swap (user or agent) may still be loading. Capture the
-            // scene the queue will actually run, not the one being replaced.
             await currentLoad3d.whenLoadIdle()
 
             const { camera_info, model_3d_info } = snapshotLoad3dState(
@@ -230,14 +229,10 @@ function applyPreview3DOutput(
 
   const normalizedPath = filePath.replaceAll('\\', '/')
 
-  // Always re-apply, even when the file path matches: the same model file
-  // can arrive with a new camera state, background image, or matrices, and
-  // a path-only guard would silently drop those updates and diverge from
-  // the active `node.onExecuted` path which always reapplies.
   modelWidget.value = normalizedPath
   node.properties['Last Time Model File'] = normalizedPath
 
-  useLoad3d(node).waitForLoad3d((load3d) => {
+  waitForLoad3d(node, (load3d) => {
     const config = new Load3DConfiguration(load3d, node.properties)
     config.configure({
       loadFolder: 'output',
@@ -303,7 +298,7 @@ export const preview3DExtension: ComfyExtension = {
 
     const onExecuted = node.onExecuted
 
-    useLoad3d(node).onLoad3dReady((load3d) => {
+    onLoad3dReady(node, (load3d) => {
       const modelWidget = node.widgets?.find((w) => w.name === 'model_file')
       if (!modelWidget) return
 
@@ -326,7 +321,7 @@ export const preview3DExtension: ComfyExtension = {
       })
     })
 
-    useLoad3d(node).waitForLoad3d((load3d) => {
+    waitForLoad3d(node, (load3d) => {
       const config = new Load3DConfiguration(load3d, node.properties)
 
       const modelWidget = node.widgets?.find((w) => w.name === 'model_file')
@@ -367,11 +362,6 @@ export const preview3DExtension: ComfyExtension = {
           if (bgImagePath) void load3d.setBackgroundImage(bgImagePath)
 
           if (filePath && extrinsics && intrinsics) {
-            // configure(settings) above triggered loadModel for this
-            // execution; capture its generation so that if a newer
-            // execution queues another load before whenLoadIdle resolves,
-            // we don't apply this execution's matrices on top of that
-            // newer model.
             const targetGeneration = load3d.currentLoadGeneration
             void load3d
               .whenLoadIdle()
@@ -448,7 +438,7 @@ function createPreview3DAdvancedExtension(
         const node = getNodeByLocatorId(rootGraph, locatorId)
         if (!node || node.constructor.comfyClass !== comfyClass) continue
 
-        useLoad3d(node).waitForLoad3d((load3d) => {
+        waitForLoad3d(node, (load3d) => {
           applyPreview3DAdvancedResult(
             node,
             load3d,
@@ -476,11 +466,7 @@ function createPreview3DAdvancedExtension(
       await nextTick()
 
       const onExecuted = node.onExecuted
-      const { onLoad3dReady, waitForLoad3d } = useLoad3d(node)
 
-      // Installed synchronously (not inside waitForLoad3d below): a live "executed"
-      // event calls node.onExecuted directly before the viewer may have mounted,
-      // and a result arriving while this is unset is dropped for good.
       node.onExecuted = function (output: NodeExecutionOutput) {
         onExecuted?.call(this, output)
 
@@ -492,7 +478,7 @@ function createPreview3DAdvancedExtension(
           return
         }
 
-        waitForLoad3d((load3d) => {
+        waitForLoad3d(node, (load3d) => {
           applyPreview3DAdvancedResult(
             node,
             nodeToLoad3dMap.get(node) ?? load3d,
@@ -503,7 +489,7 @@ function createPreview3DAdvancedExtension(
         })
       }
 
-      onLoad3dReady((load3d) => {
+      onLoad3dReady(node, (load3d) => {
         const lastTimeModelFile = node.properties['Last Time Model File']
         if (!lastTimeModelFile) return
 
@@ -540,7 +526,7 @@ function createPreview3DAdvancedExtension(
           })
       })
 
-      waitForLoad3d((load3d) => {
+      waitForLoad3d(node, (load3d) => {
         const sceneWidget = node.widgets?.find(
           (w) => w.name === 'viewport_state'
         )

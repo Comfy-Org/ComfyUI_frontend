@@ -491,6 +491,27 @@ describe('agentRestClient route + method', () => {
     expect(listing.complete).toBe(true)
   })
 
+  it('listCloudWorkflows narrows the listing to a name when given one', async () => {
+    respond(
+      jsonResponse(200, {
+        data: [{ id: 'wf-1', name: 'Portrait & Co' }],
+        pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+      })
+    )
+
+    const listing = await makeClient().listCloudWorkflows({
+      name: 'Portrait & Co'
+    })
+
+    expect(vi.mocked(api.fetchApi).mock.calls[0][0]).toBe(
+      '/workflows?name=Portrait%20%26%20Co&limit=100'
+    )
+    expect(listing).toEqual({
+      entries: [{ id: 'wf-1', name: 'Portrait & Co' }],
+      complete: true
+    })
+  })
+
   describe('listCloudWorkflows offset paging (Cloud sends no cursor)', () => {
     const offsetPage = (
       offset: number,
@@ -2331,6 +2352,42 @@ describe('error mapping', () => {
     expect(error).toBeInstanceOf(AgentResponseUnreadableError)
     expect(error).not.toBeInstanceOf(AgentApiError)
     expect((error as Error).message).toBe('Unreadable agent response body')
+  })
+
+  it.for([
+    { contentType: 'Text/HTML; charset=utf-8', htmlBody: true },
+    { contentType: 'application/json; sample=text/html', htmlBody: false },
+    { contentType: 'application/json', htmlBody: false }
+  ])(
+    'marks an unreadable 2xx send ack as an HTML page only when it is served as $contentType',
+    async ({ contentType, htmlBody }) => {
+      respond(
+        new Response('<html><head><title>Blocked</title></head></html>', {
+          status: 200,
+          headers: { 'Content-Type': contentType }
+        })
+      )
+
+      const error = await makeClient()
+        .postMessage('new', { content: 'hi' })
+        .catch((e: unknown) => e)
+
+      expect(error).toBeInstanceOf(AgentResponseUnreadableError)
+      expect((error as AgentResponseUnreadableError).htmlBody).toBe(htmlBody)
+    }
+  )
+
+  it('keeps unreadable transcript HTML in the ordinary read failure path', async () => {
+    respond(
+      new Response('<html><title>Blocked</title></html>', {
+        headers: { 'Content-Type': 'text/html' }
+      })
+    )
+
+    await expect(makeClient().getMessages('t1')).rejects.toMatchObject({
+      name: 'AgentResponseUnreadableError',
+      htmlBody: false
+    })
   })
 
   it.for([
