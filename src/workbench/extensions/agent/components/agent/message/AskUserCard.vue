@@ -151,7 +151,7 @@ function submit(): void {
     <div class="flex min-w-0 flex-col gap-0.5 text-sm/5">
       <p
         :id="promptId"
-        class="m-0 font-medium wrap-break-word whitespace-pre-line text-foreground"
+        class="m-0 font-medium wrap-break-word whitespace-pre-line"
       >
         {{ part.prompt }}
       </p>
@@ -172,7 +172,7 @@ function submit(): void {
         :model-value="singleValue"
         :options="part.options"
         :id-prefix="baseId"
-        :labelled-by="promptId"
+        :labeled-by="promptId"
         :disabled="answering"
         @update:model-value="chooseSingle"
       />
@@ -182,7 +182,7 @@ function submit(): void {
         :model-value="selected"
         :options="part.options"
         :id-prefix="baseId"
-        :labelled-by="promptId"
+        :labeled-by="promptId"
         :described-by="hint ? hintId : undefined"
         :disabled="answering"
         :full="!replacesSelection && atMax"
@@ -190,7 +190,7 @@ function submit(): void {
       />
 
       <div v-if="part.allowOther" class="flex flex-col gap-1 px-2 text-sm/5">
-        <label :for="otherId" class="text-foreground">
+        <label :for="otherId">
           {{ t('agent.askUser.other') }}
         </label>
         <Input

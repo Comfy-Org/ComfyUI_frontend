@@ -3,21 +3,18 @@ import { useDialogService } from '@/services/dialogService'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useAppMode } from '@/composables/useAppMode'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { t } from '@/i18n'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
-import { useAppModeStore } from '@/stores/appModeStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 
 import { useBuilderSave } from './useBuilderSave'
 
 beforeEach(() => {
-  vi.mocked(useAppModeStore().exitBuilder).mockImplementation(() => {})
   vi.mocked(useDialogStore().closeDialog).mockImplementation(() => {})
   vi.mocked(t).mockImplementation((key: unknown, params?: unknown) =>
     params ? `${String(key)}:${JSON.stringify(params)}` : String(key)
@@ -91,6 +88,13 @@ describe('useBuilderSave', () => {
     })
 
     it.for([
+      {
+        name: 'an uninitialized default view',
+        initialMode: undefined,
+        linearMode: undefined,
+        expectedMode: 'app',
+        expectedLinearMode: true
+      },
       {
         name: 'an unspecified default view',
         initialMode: null,
@@ -350,35 +354,19 @@ describe('useBuilderSave', () => {
       const onSave = openSaveDialog()
       await onSave('new-name', false)
       const [options] = vi.mocked(showConfirmDialog).mock.calls[0]
-      const { onConfirm, onCancel } = options.footerProps
-      assert(typeof onConfirm === 'function')
+      const { onCancel } = options.footerProps
       assert(typeof onCancel === 'function')
-      return { onConfirm, onCancel }
+      return { onCancel }
     }
 
-    it('onConfirm closes dialog and exits builder', async () => {
-      const { onConfirm } = await getGraphSuccessDialogProps()
-
-      onConfirm()
-
-      expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-        key: SUCCESS_DIALOG_KEY
-      })
-      expect(useAppModeStore().exitBuilder).toHaveBeenCalledOnce()
-    })
-
-    it('onCancel closes dialog and switches to app mode', async () => {
+    it('records entering app mode when View app is chosen', async () => {
       const { onCancel } = await getGraphSuccessDialogProps()
 
       onCancel()
 
-      expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-        key: SUCCESS_DIALOG_KEY
-      })
       expect(useTelemetry()?.trackEnterLinear).toHaveBeenCalledWith({
         source: 'app_builder'
       })
-      expect(useAppMode().setMode).toHaveBeenCalledWith('app')
     })
   })
 })

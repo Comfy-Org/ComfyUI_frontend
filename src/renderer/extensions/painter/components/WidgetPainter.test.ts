@@ -1,18 +1,23 @@
 import { fireEvent, render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import * as VueUse from '@vueuse/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-const sizeHolder = vi.hoisted(() => ({ width: 0, height: 0 }))
+import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
 
-vi.mock<unknown>(import('@vueuse/core'), () => ({
-  reactiveOmit: (value: object) => value,
-  useElementSize: () => ({
+const sizeHolder = { width: 0, height: 0 }
+
+vi.mock(import('@vueuse/core'), { spy: true })
+
+beforeEach(() => {
+  vi.mocked(VueUse.useElementSize).mockImplementation(() => ({
     width: ref(sizeHolder.width),
-    height: ref(sizeHolder.height)
-  })
-}))
+    height: ref(sizeHolder.height),
+    stop: vi.fn()
+  }))
+})
 
 const painterHolder = vi.hoisted(() => ({
   state: null as Record<string, unknown> | null
@@ -38,7 +43,11 @@ function createDefaultPainterState() {
     handlePointerEnter: vi.fn(),
     handlePointerLeave: vi.fn(),
     handleInputImageLoad: vi.fn(),
-    handleClear: vi.fn()
+    handleClear: vi.fn(),
+    canUndo: ref(true),
+    canRedo: ref(false),
+    undo: vi.fn(),
+    redo: vi.fn()
   }
 }
 
@@ -72,7 +81,8 @@ const i18n = createI18n({
         height: 'Height',
         background: 'Background',
         clear: 'Clear'
-      }
+      },
+      widgetHistory: { undo: 'Undo', redo: 'Redo' }
     }
   }
 })
@@ -83,10 +93,15 @@ function primePainterState(overrides: Record<string, unknown> = {}) {
 
 function renderWidget(initialModel = '') {
   const value = ref(initialModel)
+  const widgetId = registerTestWidget({
+    name: 'mask',
+    type: 'painter',
+    value: initialModel
+  })
   const Harness = defineComponent({
     components: { WidgetPainter },
-    setup: () => ({ value }),
-    template: '<WidgetPainter v-model="value" node-id="42" />'
+    setup: () => ({ value, widgetId }),
+    template: '<WidgetPainter v-model="value" node-id="42" :widget-id />'
   })
   return render(Harness, {
     global: {
@@ -230,6 +245,23 @@ describe('WidgetPainter', () => {
       await fireEvent.load(img)
       expect(painterHolder.state!.handleInputImageLoad).toHaveBeenCalled()
     })
+  })
+
+  describe('Node history', () => {
+    it.for([
+      { label: 'Undo', action: 'undo' },
+      { label: 'Redo', action: 'redo' }
+    ] as const)(
+      'calls $action from the $label button',
+      async ({ label, action }) => {
+        primePainterState({ canRedo: ref(true) })
+        renderWidget()
+
+        await userEvent.click(screen.getByRole('button', { name: label }))
+
+        expect(painterHolder.state?.[action]).toHaveBeenCalledOnce()
+      }
+    )
   })
 
   describe('Control bindings', () => {

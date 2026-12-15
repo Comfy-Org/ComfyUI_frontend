@@ -11,7 +11,7 @@ const railState = vi.hoisted(() => ({
   rail: null as { readPlans: ReturnType<typeof vi.fn> } | null
 }))
 const identityState = vi.hoisted(() => ({ userId: 'user-1' }))
-vi.mock<unknown>(import('@/composables/auth/useCurrentUser'), () => ({
+vi.mock<unknown>(import('@/platform/auth/composables/useCurrentUser'), () => ({
   useCurrentUser: () => ({
     resolvedUserInfo: computed(() => ({ id: identityState.userId }))
   })
@@ -128,6 +128,71 @@ describe('useBillingPlans', () => {
 
       expect(teamCreditStops.value).toEqual(stops)
     })
+
+    it('exposes the project change a cancellation would cause', async () => {
+      const { useBillingPlans, billingApi } = await importUseBillingPlans()
+      const cancelProjectChange = {
+        freezes_projects: [{ id: 'p1', name: 'Marketing' }],
+        over_project_limit: false
+      }
+      vi.mocked(billingApi.getBillingPlans).mockResolvedValue({
+        plans: [buildPlan()],
+        cancel_project_change: cancelProjectChange
+      })
+
+      const {
+        fetchPlans,
+        cancelProjectChange: exposed,
+        catalogRevision
+      } = useBillingPlans()
+      const revisionBefore = catalogRevision.value
+
+      await fetchPlans()
+
+      expect(exposed.value).toEqual(cancelProjectChange)
+      expect(catalogRevision.value).toBe(revisionBefore + 1)
+    })
+
+    it.for([
+      {
+        name: 'a recognized recovery',
+        recovery: { billing_op_id: 'op-signup', reason: 'payment_required' },
+        adopted: { billing_op_id: 'op-signup', reason: 'payment_required' }
+      },
+      {
+        name: 'an unrecognized recovery reason',
+        recovery: Object.assign(
+          { billing_op_id: 'op-signup', reason: 'payment_required' as const },
+          { reason: 'future_reason' }
+        ),
+        adopted: null
+      },
+      {
+        name: 'a recovery without an operation',
+        recovery: Object.assign(
+          { billing_op_id: 'op-signup', reason: 'payment_required' as const },
+          { billing_op_id: undefined }
+        ),
+        adopted: null
+      }
+    ] as const)(
+      'adopts only a valid signup payment recovery: $name',
+      async ({ recovery, adopted }) => {
+        const { useBillingPlans, billingApi } = await importUseBillingPlans()
+        vi.mocked(billingApi.getBillingPlans).mockResolvedValue({
+          plans: [buildPlan()],
+          subscription_payment_recovery: recovery
+        })
+
+        const { fetchPlans, plans, subscriptionPaymentRecovery } =
+          useBillingPlans()
+
+        await fetchPlans()
+
+        expect(subscriptionPaymentRecovery.value).toEqual(adopted)
+        expect(plans.value).toHaveLength(1)
+      }
+    )
 
     it('leaves teamCreditStops null when the response omits it', async () => {
       const { useBillingPlans, billingApi } = await importUseBillingPlans()
@@ -656,6 +721,32 @@ describe('useBillingPlans', () => {
         expect.objectContaining({
           errorType: 'cloud_billing_plan_catalog_fallback',
           tags: expect.objectContaining({ outcome: 'failed' })
+        })
+      )
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ sentryMode: 'never' })
+      )
+    })
+
+    it('keeps a read cut off by an ended session in Datadog only', async () => {
+      railState.rail = {
+        readPlans: vi.fn(async () => ({
+          status: 'error' as const,
+          code: 'NOT_AUTHENTICATED' as const
+        }))
+      }
+
+      const { useBillingPlans, reportError } = await importUseBillingPlans()
+      const { fetchPlans, plans } = useBillingPlans()
+      await fetchPlans()
+
+      expect(plans.value).toEqual([])
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'cloud_billing_plan_catalog_fallback',
+          sentryMode: 'never'
         })
       )
     })

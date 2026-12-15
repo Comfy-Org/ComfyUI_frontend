@@ -5,6 +5,7 @@
         <button
           v-if="hasRuntimeError && (card.nodeTitle || card.title)"
           type="button"
+          :title="card.nodeTitle || card.title"
           class="m-0 max-w-full min-w-0 cursor-pointer appearance-none truncate rounded-sm border-0 bg-transparent p-0 text-left outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
           @click="handleLocateNode"
         >
@@ -13,6 +14,7 @@
         <span
           v-else-if="card.nodeTitle || card.title"
           class="max-w-full min-w-0 truncate"
+          :title="card.nodeTitle || card.title"
         >
           {{ card.nodeTitle || card.title }}
         </span>
@@ -159,7 +161,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -172,8 +174,9 @@ import type { ErrorCardData, ErrorItem } from './types'
 import { useErrorActions } from './useErrorActions'
 import { useErrorReport } from './useErrorReport'
 
-const { card } = defineProps<{
+const { card, expandDetailsToken = 0 } = defineProps<{
   card: ErrorCardData
+  expandDetailsToken?: number
 }>()
 
 const emit = defineEmits<{
@@ -185,6 +188,14 @@ const { t } = useI18n()
 const { displayedDetailsMap } = useErrorReport(() => card)
 const { findOnGitHub, contactSupport: handleGetHelp } = useErrorActions()
 const runtimeDetailsExpanded = ref(true)
+
+watch(
+  () => expandDetailsToken,
+  (token) => {
+    if (token > 0) runtimeDetailsExpanded.value = true
+  },
+  { immediate: true }
+)
 const hasRuntimeError = computed(() =>
   card.errors.some((error) => error.isRuntimeError)
 )

@@ -1,3 +1,4 @@
+import type { DeleteSessionResponse } from '@comfyorg/ingest-types'
 import { zPromptRequest } from '@comfyorg/ingest-types/zod'
 import { expect } from '@playwright/test'
 import type { Page, Request } from '@playwright/test'
@@ -229,12 +230,13 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
     await expect(page).toHaveURL(/\/cloud\/login/)
   })
 
-  test('[E2E-03] switching workspace mints nothing until the next Run, which uses the new workspace', async ({
+  test('[E2E-03] switching workspace goes over the session, and every later mint and the next Run use the new workspace', async ({
     comfyPage,
     tokenMints
   }) => {
     const page = comfyPage.page
     await mockPromptAccepted(page)
+    let mintsBeforeTeamRead = 0
 
     await test.step('switch to the team workspace', async () => {
       await comfyPage.toast.closeToasts()
@@ -249,11 +251,13 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
       )
       await switcherPanel.getByText(TEAM_WORKSPACE_NAME).click()
       await teamRead
+      mintsBeforeTeamRead = tokenMints.length
       await comfyPage.waitForAppReady()
 
-      expect(tokenMints, 'workspace switch minted a token before Run').toEqual(
-        []
-      )
+      expect(
+        tokenMints.filter(({ authorization }) => authorization !== undefined),
+        'the switch exchanged a Firebase token instead of using the session'
+      ).toEqual([])
     })
 
     await test.step('Run in the team workspace', async () => {
@@ -264,14 +268,48 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
       const headers = await (await promptRequest).allHeaders()
 
       expect(headers[WORKSPACE_HEADER]).toBe(TEAM_WORKSPACE_ID)
-      expect(tokenMints.map(({ workspace }) => workspace)).toEqual([
-        TEAM_WORKSPACE_ID
-      ])
+      expect(
+        new Set(
+          tokenMints
+            .slice(mintsBeforeTeamRead)
+            .map(({ workspace }) => workspace)
+        ),
+        'a token was minted for another workspace after the switch'
+      ).toEqual(new Set([TEAM_WORKSPACE_ID]))
     })
   })
 
   test.describe('arrived from the website with no Firebase login', () => {
     test.use({ firebaseLogin: false })
+
+    test('signing out of Cloud ends the shared session without a Firebase login', async ({
+      comfyPage
+    }) => {
+      const page = comfyPage.page
+      await comfyPage.waitForAppReady()
+      await page.route('**/cloud/login', (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<html></html>' })
+      )
+      await page.route('**/api/auth/session', (route) =>
+        route.request().method() === 'DELETE'
+          ? route.fulfill(
+              jsonRoute({ success: true } satisfies DeleteSessionResponse)
+            )
+          : route.fallback()
+      )
+      await comfyPage.toast.closeToasts()
+      await comfyPage.currentUserPopover.open()
+      const deletion = page.waitForRequest(
+        (request) =>
+          request.method() === 'DELETE' &&
+          new URL(request.url()).pathname === '/api/auth/session'
+      )
+      await page.getByTestId('logout-menu-item').click()
+      expect(await (await deletion).headerValue('cookie')).toContain(
+        `${WEB_SESSION_COOKIE.name}=${WEB_SESSION_COOKIE.value}`
+      )
+      await expect(page).toHaveURL(/\/cloud\/login/)
+    })
 
     test('boots on the session: no login page, the session user, a Run on the cookie, no Firebase traffic', async ({
       comfyPage,

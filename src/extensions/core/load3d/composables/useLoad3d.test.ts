@@ -1,8 +1,10 @@
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { nextTick, ref, shallowRef, effectScope } from 'vue'
+import { nextTick, shallowRef, effectScope } from 'vue'
 import type { EffectScope, ShallowRef } from 'vue'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 import {
   getLoad3dOutputCache,
@@ -10,11 +12,14 @@ import {
   isLoad3dSceneDirty,
   markLoad3dSceneDirty,
   nodeToLoad3dMap,
+  onLoad3dReady,
   setLoad3dOutputCache,
-  useLoad3d as useLoad3dImpl
+  useLoad3d as useLoad3dImpl,
+  waitForLoad3d
 } from '@/extensions/core/load3d/composables/useLoad3d'
 import Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
+import type { ModelStats } from '@comfyorg/viewport3d/load3d/modelStats'
 import { createLoad3d } from '@comfyorg/viewport3d/load3d/createLoad3d'
 import { load3dHost } from '@/extensions/core/load3d/load3dHost'
 import { isKeepingLoadedModel } from '@/extensions/core/load3d/load3dInstances'
@@ -176,6 +181,7 @@ describe('useLoad3d', () => {
         fitTargetSize: 5
       }),
       hasSkeleton: vi.fn().mockReturnValue(false),
+      getModelStats: vi.fn().mockResolvedValue(null),
       setShowSkeleton: vi.fn(),
       loadHDRI: vi.fn().mockResolvedValue(undefined),
       setHDRIEnabled: vi.fn(),
@@ -381,7 +387,7 @@ describe('useLoad3d', () => {
     })
 
     it('should accept ref as parameter', () => {
-      const nodeRef = shallowRef<LGraphNode | null>(mockNode)
+      const nodeRef = shallowRef<LGraphNode | undefined>(mockNode)
       const composable = useLoad3d(nodeRef)
 
       expect(composable.sceneConfig.value.backgroundColor).toBe('#282828')
@@ -399,7 +405,7 @@ describe('useLoad3d', () => {
       const composable = useLoad3d(mockNode)
       let listenersAttachedWhenCallbackRan = false
 
-      composable.waitForLoad3d(() => {
+      waitForLoad3d(mockNode, () => {
         listenersAttachedWhenCallbackRan =
           vi.mocked(mockLoad3d.addEventListener!).mock.calls.length > 0
       })
@@ -531,7 +537,7 @@ describe('useLoad3d', () => {
       await useLoad3d(nodeRef).initializeLoad3d(document.createElement('div'))
       const replacement = replacementNode()
       const queued = vi.fn()
-      useLoad3d(replacement).waitForLoad3d(queued)
+      waitForLoad3d(replacement, queued)
 
       await replaceNode(nodeRef, replacement)
 
@@ -576,6 +582,52 @@ describe('useLoad3d', () => {
       )
     })
 
+    it('recounts the kept model after a stats count was cut short by the reload', async () => {
+      const nodeRef = shallowRef(mockNode)
+      const composable = useLoad3d(nodeRef)
+      await composable.initializeLoad3d(document.createElement('div'))
+      const stats = { vertices: 4, edges: 5, triangles: 2 }
+      vi.mocked(mockLoad3d.getModelStats!).mockResolvedValue(stats)
+
+      await replaceNode(nodeRef, replacementNode())
+
+      await vi.waitFor(() => expect(composable.modelStats.value).toEqual(stats))
+    })
+
+    it('forgets the stats when a node of another workflow takes its place', async () => {
+      let modelLoadingEndHandler: (() => void) | undefined
+      vi.mocked(mockLoad3d.addEventListener!).mockImplementation(
+        (event: string, handler: unknown) => {
+          if (event === 'modelLoadingEnd') {
+            modelLoadingEndHandler = handler as () => void
+          }
+        }
+      )
+      const nodeRef = shallowRef(mockNode)
+      const composable = useLoad3d(nodeRef)
+      await composable.initializeLoad3d(document.createElement('div'))
+      const stats = { vertices: 4, edges: 5, triangles: 2 }
+      vi.mocked(mockLoad3d.getModelStats!).mockResolvedValue(stats)
+      modelLoadingEndHandler?.()
+      await vi.waitFor(() => expect(composable.modelStats.value).toEqual(stats))
+      vi.mocked(mockLoad3d.getModelStats!).mockResolvedValue(null)
+
+      reloadGraphInto(
+        nodeRef,
+        createMockLGraphNode({
+          properties: mockNode.properties,
+          widgets: mockNode.widgets,
+          graph: fromPartial<LGraph>({
+            rootGraph: fromPartial<LGraph>({ id: 'other-graph' })
+          }),
+          flags: {}
+        })
+      )
+      await nextTick()
+
+      expect(composable.modelStats.value).toBeNull()
+    })
+
     it('leaves disposing the Load3d of a removed node to its widget', async () => {
       const composable = useLoad3d(mockNode)
       await composable.initializeLoad3d(document.createElement('div'))
@@ -588,11 +640,11 @@ describe('useLoad3d', () => {
     })
 
     it('disposes the kept Load3d when the reload drops its node', async () => {
-      const nodeRef = shallowRef<LGraphNode | null>(mockNode)
+      const nodeRef = shallowRef<LGraphNode | undefined>(mockNode)
       await useLoad3d(nodeRef).initializeLoad3d(document.createElement('div'))
       mockNode.onRemoved?.()
 
-      nodeRef.value = null
+      nodeRef.value = undefined
       await nextTick()
 
       expect(mockLoad3d.remove).toHaveBeenCalledOnce()
@@ -634,7 +686,7 @@ describe('useLoad3d', () => {
       await useLoad3d(nodeRef).initializeLoad3d(document.createElement('div'))
       const replacement = replacementNode()
       const keptModelWhenReady = vi.fn()
-      useLoad3d(replacement).onLoad3dReady((instance) =>
+      onLoad3dReady(replacement, (instance) =>
         keptModelWhenReady(isKeepingLoadedModel(instance))
       )
 
@@ -668,12 +720,12 @@ describe('useLoad3d', () => {
     })
 
     it('releases the Load3d when its node leaves the graph', async () => {
-      const nodeRef = shallowRef<LGraphNode | null>(mockNode)
+      const nodeRef = shallowRef<LGraphNode | undefined>(mockNode)
       const composable = useLoad3d(nodeRef)
       await composable.initializeLoad3d(document.createElement('div'))
       mockNode.graph = null
 
-      nodeRef.value = null
+      nodeRef.value = undefined
       await nextTick()
 
       expect(mockLoad3d.remove).toHaveBeenCalledOnce()
@@ -845,16 +897,15 @@ describe('useLoad3d', () => {
       await composable.initializeLoad3d(containerRef)
 
       const callback = vi.fn()
-      composable.waitForLoad3d(callback)
+      waitForLoad3d(mockNode, callback)
 
       expect(callback).toHaveBeenCalledWith(mockLoad3d)
     })
 
     it('should queue callback if Load3d does not exist', () => {
-      const composable = useLoad3d(mockNode)
       const callback = vi.fn()
 
-      composable.waitForLoad3d(callback)
+      waitForLoad3d(mockNode, callback)
 
       expect(callback).not.toHaveBeenCalled()
     })
@@ -864,8 +915,8 @@ describe('useLoad3d', () => {
       const callback1 = vi.fn()
       const callback2 = vi.fn()
 
-      composable.waitForLoad3d(callback1)
-      composable.waitForLoad3d(callback2)
+      waitForLoad3d(mockNode, callback1)
+      waitForLoad3d(mockNode, callback2)
 
       const containerRef = document.createElement('div')
       await composable.initializeLoad3d(containerRef)
@@ -1313,13 +1364,117 @@ describe('useLoad3d', () => {
 
       await composable.initializeLoad3d(containerRef)
 
+      const stats = { vertices: 4, edges: 5, triangles: 2 }
+      vi.mocked(mockLoad3d.getModelStats!).mockResolvedValue(stats)
+
       modelLoadingStartHandler?.()
       expect(composable.loading.value).toBe(true)
       expect(composable.loadingMessage.value).toBe('load3d.loadingModel')
+      expect(composable.modelStats.value).toBeNull()
 
       modelLoadingEndHandler?.()
       expect(composable.loading.value).toBe(false)
       expect(composable.loadingMessage.value).toBe('')
+      await vi.waitFor(() => expect(composable.modelStats.value).toEqual(stats))
+    })
+
+    it('discards model stats that settle after the next load has started', async () => {
+      let modelLoadingStartHandler: (() => void) | undefined
+      let modelLoadingEndHandler: (() => void) | undefined
+
+      vi.mocked(mockLoad3d.addEventListener!).mockImplementation(
+        (event: string, handler: unknown) => {
+          if (event === 'modelLoadingStart') {
+            modelLoadingStartHandler = handler as () => void
+          } else if (event === 'modelLoadingEnd') {
+            modelLoadingEndHandler = handler as () => void
+          }
+        }
+      )
+
+      const composable = useLoad3d(mockNode)
+      await composable.initializeLoad3d(document.createElement('div'))
+
+      const signals: AbortSignal[] = []
+      let resolveFirstStats: (stats: ModelStats | null) => void = () => {}
+      const firstStats = new Promise<ModelStats | null>((resolve) => {
+        resolveFirstStats = resolve
+      })
+      vi.mocked(mockLoad3d.getModelStats!).mockImplementation(
+        (signal?: AbortSignal) => {
+          if (signal) signals.push(signal)
+          return firstStats
+        }
+      )
+
+      modelLoadingStartHandler?.()
+      modelLoadingEndHandler?.()
+      expect(signals).toHaveLength(1)
+      expect(signals[0].aborted).toBe(false)
+
+      modelLoadingStartHandler?.()
+      expect(signals[0].aborted).toBe(true)
+
+      resolveFirstStats({ vertices: 4, edges: 5, triangles: 2 })
+      await firstStats
+      await nextTick()
+
+      expect(composable.modelStats.value).toBeNull()
+    })
+
+    it('forgets the stats and cancels a pending count when the model is cleared', async () => {
+      const handlers = new Map<string, () => void>()
+      vi.mocked(mockLoad3d.addEventListener!).mockImplementation(
+        (event: string, handler: unknown) => {
+          handlers.set(event, handler as () => void)
+        }
+      )
+      const composable = useLoad3d(mockNode)
+      await composable.initializeLoad3d(document.createElement('div'))
+
+      const stats = { vertices: 4, edges: 5, triangles: 2 }
+      vi.mocked(mockLoad3d.getModelStats!).mockResolvedValue(stats)
+      handlers.get('modelLoadingEnd')?.()
+      await vi.waitFor(() => expect(composable.modelStats.value).toEqual(stats))
+
+      const signals: AbortSignal[] = []
+      vi.mocked(mockLoad3d.getModelStats!).mockImplementation(
+        (signal?: AbortSignal) => {
+          if (signal) signals.push(signal)
+          return Promise.resolve(stats)
+        }
+      )
+      handlers.get('modelLoadingEnd')?.()
+      handlers.get('modelCleared')?.()
+      await nextTick()
+
+      expect(signals[0].aborted).toBe(true)
+      expect(composable.modelStats.value).toBeNull()
+    })
+
+    it('reports a stats count that fails without being cancelled', async () => {
+      let modelLoadingEndHandler: (() => void) | undefined
+      vi.mocked(mockLoad3d.addEventListener!).mockImplementation(
+        (event: string, handler: unknown) => {
+          if (event === 'modelLoadingEnd') {
+            modelLoadingEndHandler = handler as () => void
+          }
+        }
+      )
+      const composable = useLoad3d(mockNode)
+      await composable.initializeLoad3d(document.createElement('div'))
+      const failure = new Error('count failed')
+      vi.mocked(mockLoad3d.getModelStats!).mockRejectedValue(failure)
+
+      modelLoadingEndHandler?.()
+
+      await vi.waitFor(() =>
+        expect(reportError).toHaveBeenCalledWith(failure, {
+          errorType: 'error_computing_load3d_model_stats',
+          surface: 'graph'
+        })
+      )
+      expect(composable.modelStats.value).toBeNull()
     })
 
     it('should handle recordingStatusChange event', async () => {
@@ -1372,11 +1527,11 @@ describe('useLoad3d', () => {
     })
 
     it('disposes the Load3d when its widget unmounts after a reload dropped its node', async () => {
-      const nodeRef = shallowRef<LGraphNode | null>(mockNode)
+      const nodeRef = shallowRef<LGraphNode | undefined>(mockNode)
       const composable = useLoad3d(nodeRef)
       await composable.initializeLoad3d(document.createElement('div'))
 
-      nodeRef.value = null
+      nodeRef.value = undefined
       scope.stop()
       composable.cleanup()
       await nextTick()
@@ -1447,6 +1602,46 @@ describe('useLoad3d', () => {
 
       expect(modelWidget.value).toBe('previous.glb')
     })
+
+    it.for([
+      { outcome: 'loaded', expected: ['uploaded/model.glb'] },
+      { outcome: 'cancelled', expected: [] }
+    ] as const)(
+      'records $expected in the undo history when the dropped model is $outcome',
+      async ({ outcome, expected }) => {
+        const modelWidget = fromPartial<IWidget>({
+          name: 'model_file',
+          value: 'previous.glb',
+          type: 'text'
+        })
+        mockNode.widgets ??= []
+        mockNode.widgets.push(modelWidget)
+        const snapshots: unknown[] = []
+        useWorkflowStore().activeWorkflow = fromPartial({
+          changeTracker: {
+            captureCanvasState: () => snapshots.push(modelWidget.value)
+          }
+        })
+        vi.mocked(Load3dUtils.uploadFile).mockResolvedValue(
+          'uploaded/model.glb'
+        )
+        vi.mocked(Load3dUtils.splitFilePath).mockReturnValue([
+          'uploaded',
+          'model.glb'
+        ])
+        vi.mocked(Load3dUtils.getResourceURL).mockReturnValue(
+          '/api/view/uploaded/model.glb'
+        )
+        assert.exists(mockLoad3d.loadModel)
+        vi.mocked(mockLoad3d.loadModel).mockResolvedValueOnce(outcome)
+
+        const composable = useLoad3d(mockNode)
+        await composable.initializeLoad3d(document.createElement('div'))
+        await composable.handleModelDrop(new File([''], 'model.glb'))
+
+        expect(snapshots).toEqual(expected)
+      }
+    )
 
     it('should use resource folder for upload subfolder', async () => {
       mockNode.properties['Resource Folder'] = 'subfolder'
@@ -1579,16 +1774,6 @@ describe('useLoad3d', () => {
   })
 
   describe('edge cases', () => {
-    it('should handle null node ref', () => {
-      const nodeRef = ref(null)
-      const composable = useLoad3d(nodeRef)
-
-      const callback = vi.fn()
-      composable.waitForLoad3d(callback)
-
-      expect(callback).not.toHaveBeenCalled()
-    })
-
     it('should handle missing configurations', async () => {
       delete mockNode.properties['Scene Config']
       delete mockNode.properties['Model Config']
@@ -2131,7 +2316,7 @@ describe('useLoad3d', () => {
     it('fires waitForLoad3d callback when load3d initializes, then drops it', async () => {
       const composable = useLoad3d(mockNode)
       const cb = vi.fn()
-      composable.waitForLoad3d(cb)
+      waitForLoad3d(mockNode, cb)
       expect(cb).not.toHaveBeenCalled()
 
       await composable.initializeLoad3d(document.createElement('div'))
@@ -2145,7 +2330,7 @@ describe('useLoad3d', () => {
     it('fires onLoad3dReady callback on every (re-)initialization', async () => {
       const composable = useLoad3d(mockNode)
       const cb = vi.fn()
-      composable.onLoad3dReady(cb)
+      onLoad3dReady(mockNode, cb)
       expect(cb).not.toHaveBeenCalled()
 
       await composable.initializeLoad3d(document.createElement('div'))
@@ -2165,14 +2350,14 @@ describe('useLoad3d', () => {
       await composable.initializeLoad3d(document.createElement('div'))
 
       const cb = vi.fn()
-      composable.onLoad3dReady(cb)
+      onLoad3dReady(mockNode, cb)
       expect(cb).toHaveBeenCalledTimes(1)
     })
 
     it('clears persistent callbacks when the node is removed', async () => {
       const composable = useLoad3d(mockNode)
       const cb = vi.fn()
-      composable.onLoad3dReady(cb)
+      onLoad3dReady(mockNode, cb)
       await composable.initializeLoad3d(document.createElement('div'))
       expect(cb).toHaveBeenCalledTimes(1)
 
@@ -2189,8 +2374,8 @@ describe('useLoad3d', () => {
         throw new Error('boom')
       })
       const after = vi.fn()
-      composable.waitForLoad3d(throwing)
-      composable.onLoad3dReady(after)
+      waitForLoad3d(mockNode, throwing)
+      onLoad3dReady(mockNode, after)
 
       await composable.initializeLoad3d(document.createElement('div'))
 
@@ -2212,8 +2397,8 @@ describe('useLoad3d', () => {
         throw new Error('boom')
       })
 
-      expect(() => composable.waitForLoad3d(throwing)).not.toThrow()
-      expect(() => composable.onLoad3dReady(throwing)).not.toThrow()
+      expect(() => waitForLoad3d(mockNode, throwing)).not.toThrow()
+      expect(() => onLoad3dReady(mockNode, throwing)).not.toThrow()
       expect(throwing).toHaveBeenCalledTimes(2)
     })
 
@@ -2222,8 +2407,8 @@ describe('useLoad3d', () => {
       const leakedReady = vi.fn()
 
       const composable = useLoad3d(mockNode)
-      composable.waitForLoad3d(leakedWait)
-      composable.onLoad3dReady(leakedReady)
+      waitForLoad3d(mockNode, leakedWait)
+      onLoad3dReady(mockNode, leakedReady)
 
       if (mockNode.onRemoved) mockNode.onRemoved()
 
@@ -2237,10 +2422,9 @@ describe('useLoad3d', () => {
       const originalOnRemoved = vi.fn()
       mockNode.onRemoved = originalOnRemoved
 
-      const composable = useLoad3d(mockNode)
-      composable.waitForLoad3d(vi.fn())
-      composable.onLoad3dReady(vi.fn())
-      composable.onLoad3dReady(vi.fn())
+      waitForLoad3d(mockNode, vi.fn())
+      onLoad3dReady(mockNode, vi.fn())
+      onLoad3dReady(mockNode, vi.fn())
 
       mockNode.onRemoved()
 

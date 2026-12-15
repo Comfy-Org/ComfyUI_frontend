@@ -1,11 +1,13 @@
 import { computed, ref, watch } from 'vue'
 
+import { createTermMatcher } from '@/base/common/termSearch'
 import { st } from '@/i18n'
-import {
-  getSettingInfo,
-  useSettingStore
-} from '@/platform/settings/settingStore'
-import type { ISettingGroup, SettingParams } from '@/platform/settings/types'
+import { getSettingInfo } from '@comfyorg/settings-core/settingStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import type {
+  ISettingGroup,
+  SettingParams
+} from '@comfyorg/settings-core/types'
 import type { TreeNode } from '@/types/treeExplorerTypes'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
@@ -57,12 +59,12 @@ export function useSettingSearch() {
   const handleSearch = (query: string, navItems?: SearchableNavItem[]) => {
     matchedNavItemKeys.value = new Set()
 
-    if (!query) {
+    const matches = createTermMatcher(query)
+    if (!matches) {
       filteredSettingIds.value = []
       return
     }
 
-    const queryLower = query.toLocaleLowerCase()
     const allSettings = Object.values(settingStore.settingsById)
     const filteredSettings = allSettings.filter((setting) => {
       // Filter out hidden and deprecated settings, just like in normal settings tree
@@ -74,39 +76,26 @@ export function useSettingSearch() {
         return false
       }
 
-      const idLower = setting.id.toLowerCase()
-      const nameLower = setting.name.toLowerCase()
-      const translatedName = st(
-        `settings.${normalizeI18nKey(setting.id)}.name`,
-        setting.name
-      ).toLocaleLowerCase()
       const info = getSettingInfo(setting)
-      const translatedCategory = st(
-        `settingsCategories.${normalizeI18nKey(info.category)}`,
-        info.category
-      ).toLocaleLowerCase()
-      const translatedSubCategory = st(
-        `settingsCategories.${normalizeI18nKey(info.subCategory)}`,
-        info.subCategory
-      ).toLocaleLowerCase()
-
-      return (
-        idLower.includes(queryLower) ||
-        nameLower.includes(queryLower) ||
-        translatedName.includes(queryLower) ||
-        translatedCategory.includes(queryLower) ||
-        translatedSubCategory.includes(queryLower)
-      )
+      return matches([
+        setting.id,
+        setting.name,
+        st(`settings.${normalizeI18nKey(setting.id)}.name`, setting.name),
+        st(
+          `settingsCategories.${normalizeI18nKey(info.category)}`,
+          info.category
+        ),
+        st(
+          `settingsCategories.${normalizeI18nKey(info.subCategory)}`,
+          info.subCategory
+        )
+      ])
     })
 
     if (navItems) {
       for (const item of navItems) {
-        if (
-          item.key.toLocaleLowerCase().includes(queryLower) ||
-          item.label.toLocaleLowerCase().includes(queryLower)
-        ) {
+        if (matches([item.key, item.label]))
           matchedNavItemKeys.value.add(item.key)
-        }
       }
     }
 

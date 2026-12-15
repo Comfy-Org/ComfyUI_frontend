@@ -1,7 +1,10 @@
 import { every, filter, head, isEmpty, isEqual, map } from 'es-toolkit/compat'
 
 import type { ColorOption, LGraph } from '@/lib/litegraph/src/litegraph'
-import type { ExecutedWsMessage } from '@/platform/remote/comfyui/execution/types'
+import type {
+  ExecutedWsMessage,
+  ResultItem
+} from '@comfyorg/api-client/executionTypes'
 import {
   LGraphCanvas,
   LGraphGroup,
@@ -19,8 +22,8 @@ import type {
   IComboWidget,
   WidgetCallbackOptions
 } from '@comfyorg/graph-model/widgets'
-import type { InputSpec } from '@/schemas/nodeDef/nodeDefSchemaV2'
-import { inputSpecTree } from '@/schemas/nodeDef/inputSpecTree'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import { useApp } from '@/scripts/appInstance'
 import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
@@ -67,11 +70,11 @@ export function isVideoOutput(
 ): boolean {
   if (!isAnimatedOutput(output)) return false
 
-  const isAnimatedWebp = output?.images?.some((img) =>
-    img.filename?.endsWith('.webp')
+  const isAnimatedWebp = output?.images?.some((img: ResultItem | null) =>
+    img?.filename?.endsWith('.webp')
   )
-  const isAnimatedPng = output?.images?.some((img) =>
-    img.filename?.endsWith('.png')
+  const isAnimatedPng = output?.images?.some((img: ResultItem | null) =>
+    img?.filename?.endsWith('.png')
   )
   return !isAnimatedWebp && !isAnimatedPng
 }
@@ -299,8 +302,9 @@ export function resolveNode(
 export function resolveNodeWidget(
   nodeId: SerializedNodeId,
   widgetName?: string,
-  graph: LGraph = useApp().rootGraph
+  graph: LGraph | undefined = useApp().rootGraphOrUndefined
 ): [LGraphNode, IBaseWidget] | [LGraphNode] | [] {
+  if (!graph) return []
   if (widgetName && typeof nodeId === 'string') {
     const locator = parseNodeLocatorId(nodeId)
     if (locator?.subgraphUuid) {

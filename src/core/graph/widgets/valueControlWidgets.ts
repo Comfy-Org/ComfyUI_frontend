@@ -7,11 +7,14 @@ import type {
   IStringWidget
 } from '@comfyorg/graph-model/widgets'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { InputSpec } from '@/schemas/nodeDefSchema'
-import { CONTROL_OPTIONS } from '@/types/simplifiedWidget'
+import type { InputSpec } from '@comfyorg/object-info-parser'
+import {
+  CONTROL_OPTIONS,
+  isValueControlMode
+} from '@/core/graph/widgets/controlWidget'
 
 import { IS_CONTROL_WIDGET } from './controlWidgetMarker'
-import { isValueControlMode, nextValueForLinkedTarget } from './valueControl'
+import { nextValueForLinkedTarget } from './valueControl'
 
 function controlValueRunBefore() {
   return useSettingStore().get('Comfy.WidgetControlMode') === 'before'
@@ -29,7 +32,7 @@ const HAS_EXECUTED = Symbol()
 
 /**
  * `control_after_generate` is either a group-node widget name override or a
- * control mode that core's `io.ControlAfterGenerate` enum serialises into
+ * control mode that core's `io.ControlAfterGenerate` enum serializes into
  * `object_info`. Only a non-blank string that is not a mode is a name.
  */
 function controlAfterGenerateNameOverride(value: unknown): string | undefined {

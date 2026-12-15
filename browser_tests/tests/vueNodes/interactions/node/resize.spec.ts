@@ -2,18 +2,57 @@ import {
   comfyExpect as expect,
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
-import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
 import {
-  RESIZE_HANDLES,
   hasNorthEdge,
   hasWestEdge
-} from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
+} from '@comfyorg/graph-model/arrange/cornerResize'
+import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
 
 test.describe(
   'Vue Node Resizing',
   { tag: ['@vue-nodes', '@canvas', '@node'] },
   () => {
     test.use({ initialSettings: { 'Comfy.Minimap.Visible': false } })
+
+    test('collapse button clicks collapse, while drags resize without collapsing', async ({
+      comfyPage
+    }) => {
+      const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
+
+      await test.step('Click to collapse and expand', async () => {
+        await node.toggleCollapse()
+        await expect(node.body).toBeHidden()
+        await node.toggleCollapse()
+        await expect(node.body).toBeVisible()
+      })
+
+      await test.step('Drag the same button to resize northwest', async () => {
+        const before = await node.boundingBox()
+        expect(before).not.toBeNull()
+        if (!before) throw new Error('Node must be visible')
+        await node.dragHandle(node.collapseButton, -43, -29)
+        await comfyPage.nextFrame()
+
+        await expect(node.body).toBeVisible()
+        await expect
+          .poll(async () => (await node.boundingBox())?.width ?? 0)
+          .toBeGreaterThan(before.width + 30)
+        await expect
+          .poll(async () => (await node.boundingBox())?.y ?? 0)
+          .toBeLessThan(before.y - 20)
+      })
+
+      await test.step('Keyboard activation and subsequent clicks still work', async () => {
+        await comfyPage.keyboard.press('Enter', node.collapseButton)
+        await expect(node.body).toBeHidden()
+        await comfyPage.keyboard.press('Space', node.collapseButton)
+        await expect(node.body).toBeVisible()
+        await node.toggleCollapse()
+        await expect(node.body).toBeHidden()
+        await node.toggleCollapse()
+        await expect(node.body).toBeVisible()
+      })
+    })
 
     test('Resizing', async ({ comfyPage }) => {
       const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
@@ -133,8 +172,15 @@ test.describe(
 
         await node.resizeFromCorner('SW', box.width + 100, 0)
 
+        const minScreenWidth = await comfyPage.page.evaluate(() => {
+          const node = window.app!.graph.nodes.find(
+            (n) => n.title === 'KSampler'
+          )!
+          return Math.ceil(node.computeSize()[0]) * window.app!.canvas.ds.scale
+        })
+
         await expect.poll(getRight).toBeCloseTo(initialRight, 0)
-        await expect.poll(getWidth).toBeGreaterThanOrEqual(MIN_NODE_WIDTH)
+        await expect.poll(getWidth).toBeCloseTo(minScreenWidth, 0)
       })
 
       test('NE resize clamps height at its lower bound', async ({

@@ -10,6 +10,7 @@
           )
         "
         role="button"
+        :aria-current="active ? 'true' : undefined"
         @mouseenter="checkOverflow"
         @click="onClick"
       >

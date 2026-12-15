@@ -12,7 +12,7 @@ import {
 const NODE_TYPE = 'DevToolsNodeWithComparerWidget'
 const WORKFLOW_NAME = 'legacy-comparer'
 
-const SERIALISED_IMAGES = [
+const SERIALIZED_IMAGES = [
   { name: 'A', selected: true, url: '/devtools/comparer/a.png' },
   { name: 'B', selected: true, url: '/devtools/comparer/b.png' }
 ]
@@ -57,7 +57,7 @@ test.describe('Legacy comparer widget', { tag: ['@widget', '@ui'] }, () => {
 
     await expect
       .poll(() => exportedComparerWidgetValue(comfyPage))
-      .toEqual(SERIALISED_IMAGES)
+      .toEqual(SERIALIZED_IMAGES)
 
     await comfyPage.workflow.loadWorkflow('default')
 

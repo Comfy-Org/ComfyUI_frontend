@@ -1,9 +1,5 @@
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
-import type {
-  Op,
-  WidgetCatalog,
-  WorkflowJSON
-} from '@comfyorg/comfy-multi-player'
+import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import type { DocSubscribedData, DocUpdateData } from '@comfyorg/ingest-types'
 import { render } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
@@ -12,7 +8,6 @@ import { defineComponent, nextTick, ref } from 'vue'
 import * as Y from 'yjs'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -22,6 +17,7 @@ import { attachDocOpMinter } from './docOpMinter'
 import { mintWireOps } from './opEnvelope'
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 import { useAgentCrdtFollower } from './useAgentCrdtFollower'
+import { toWorkflowJson } from './__fixtures__/workflowJson'
 
 const WORKFLOW_ID = 'wf-human-add'
 const CATALOG: WidgetCatalog = {
@@ -45,13 +41,6 @@ class TestVirtual extends LGraphNode {
     super('Test Virtual')
     this.addWidget('text', 'name', 'x', () => {})
     this.serialize_widgets = true
-  }
-}
-
-function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
-  return {
-    ...rest,
-    nodes: nodes.map(({ flags, ...node }) => ({ ...node, flags: { ...flags } }))
   }
 }
 
@@ -121,6 +110,7 @@ describe('a human-added node across a tab switch', () => {
     const minter = attachDocOpMinter({
       isEnabled: () => true,
       isDocBound: () => isTargetActive.value,
+      isBoundWorkflow: () => true,
       enqueue: followerApi.enqueueHumanOperations,
       getGraph: () => graph,
       boundRootGraphId: () => null,
@@ -188,7 +178,7 @@ describe('a human-added node across a tab switch', () => {
     {
       name: 'a frontend-only (virtual) node',
       type: 'TestVirtual',
-      widgetsValues: ['x']
+      widgetsValues: { name: 'x' }
     }
   ])(
     'keeps $name and delivers a batch queued behind its in-flight add across a tab switch with an advancing host',

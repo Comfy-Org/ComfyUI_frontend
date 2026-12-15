@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ComfyNodeDef } from '@/schemas/nodeDefSchema'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { app } from '@/scripts/app'
 
 import { customWidgetsExtension } from './customWidgets'
@@ -54,12 +54,12 @@ describe('CustomCombo copy/paste', () => {
       findWidget(original, 'option3')!.value = 'gamma'
       findWidget(original, 'value')!.value = 'beta'
 
-      const clonedSerialised = original.clone()?.serialize()
+      const clonedSerialized = original.clone()?.serialize()
 
-      expect(clonedSerialised).toBeDefined()
+      expect(clonedSerialized).toBeDefined()
 
       const pasted = LiteGraph.createNode(TEST_CUSTOM_COMBO_TYPE)!
-      pasted.configure(clonedSerialised!)
+      pasted.configure(clonedSerialized!)
       graph.add(pasted)
 
       expect(findWidget(pasted, 'value')!.value).toBe('beta')

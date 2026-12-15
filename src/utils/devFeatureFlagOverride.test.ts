@@ -5,6 +5,7 @@ import { getDevOverride } from '@/utils/devFeatureFlagOverride'
 describe('getDevOverride', () => {
   it('returns undefined when localStorage is unavailable', () => {
     vi.stubGlobal('localStorage', undefined)
+
     expect(getDevOverride('some_flag')).toBeUndefined()
   })
 
@@ -12,9 +13,20 @@ describe('getDevOverride', () => {
     expect(getDevOverride('some_flag')).toBeUndefined()
   })
 
+  it('ignores a stored override outside a development build', () => {
+    vi.stubEnv('DEV', false)
+    localStorage.setItem('ff:some_flag', 'true')
+    expect(getDevOverride<boolean>('some_flag')).toBeUndefined()
+  })
+
   it('returns parsed boolean true', () => {
     localStorage.setItem('ff:some_flag', 'true')
     expect(getDevOverride<boolean>('some_flag')).toBe(true)
+  })
+
+  it('turns on the flag that an overridden flag requires', () => {
+    localStorage.setItem('ff:asset_search', 'true')
+    expect(getDevOverride<boolean>('asset_management')).toBe(true)
   })
 
   it('returns parsed boolean false', () => {

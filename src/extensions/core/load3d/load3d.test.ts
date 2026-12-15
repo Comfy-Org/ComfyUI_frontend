@@ -3,7 +3,6 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 
-import type { useLoad3d } from '@/extensions/core/load3d/composables/useLoad3d'
 import type { CameraState } from '@comfyorg/viewport3d/load3d/interfaces'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { ComfyApp } from '@/scripts/app'
@@ -50,11 +49,8 @@ vi.mock(import('@/extensions/core/load3d/composables/useLoad3d'), () => {
   const sceneRevisions = new WeakMap<LGraphNode, number>()
   const outputCache = new WeakMap<LGraphNode, unknown>()
   return {
-    useLoad3d: () =>
-      fromPartial<ReturnType<typeof useLoad3d>>({
-        waitForLoad3d: waitForLoad3dMock,
-        onLoad3dReady: onLoad3dReadyMock
-      }),
+    waitForLoad3d: (_node, callback) => waitForLoad3dMock(callback),
+    onLoad3dReady: (_node, callback) => onLoad3dReadyMock(callback),
     nodeToLoad3dMap: fromAny(nodeToLoad3dMap),
     markLoad3dSceneDirty: (node: LGraphNode | null) => {
       if (!node) return
@@ -86,10 +82,6 @@ vi.mock(import('@/extensions/core/load3d/Load3DConfiguration'), () => ({
   )
 }))
 
-vi.mock(import('@/extensions/core/load3d/exportMenuHelper'), () => ({
-  createExportMenuItems: vi.fn(() => [{ content: 'Export' }])
-}))
-
 vi.mock(import('@/extensions/core/load3d/Load3dUtils'), () => ({
   default: fromAny({
     splitFilePath: vi.fn((p: string) => ['', p]),
@@ -110,7 +102,11 @@ vi.mock(
 vi.mock(import('@/scripts/api'))
 
 vi.mock(import('@/scripts/app'), () => ({
-  app: fromPartial<ComfyApp>({ canvas: { selected_nodes: {} }, rootGraph: {} }),
+  app: fromPartial<ComfyApp>({
+    canvas: { selected_nodes: {} },
+    rootGraph: {},
+    rootGraphOrUndefined: {}
+  }),
   ComfyApp: fromAny({ copyToClipspace: vi.fn(), clipspace_return_node: null })
 }))
 
@@ -492,7 +488,8 @@ describe('getNodeMenuItems', () => {
     } as unknown as LGraphNode
 
     expect(preview3DExtension.getNodeMenuItems!(node)).toEqual([
-      { content: 'Export' }
+      null,
+      expect.objectContaining({ content: 'Save' })
     ])
   })
 })
@@ -964,7 +961,8 @@ describe('Comfy.Preview3DAdvanced.getNodeMenuItems', () => {
     } as unknown as LGraphNode
 
     expect(preview3DAdvancedExtension.getNodeMenuItems!(node)).toEqual([
-      { content: 'Export' }
+      null,
+      expect.objectContaining({ content: 'Save' })
     ])
   })
 })
@@ -1005,6 +1003,30 @@ describe('Comfy.Save3DAdvanced.nodeCreated', () => {
     expect(configureForSaveMeshMock).toHaveBeenCalledWith(
       'output',
       '3d/ComfyUI_00002_.glb',
+      { silentOnNotFound: true }
+    )
+  })
+
+  it('wires onExecuted before the Load3d viewer mounts, so an execution result that arrives early is not dropped', async () => {
+    const pendingCallbacks: Array<(load3d: FakeLoad3d) => void> = []
+    waitForLoad3dMock.mockImplementation((cb: (load3d: FakeLoad3d) => void) => {
+      pendingCallbacks.push(cb)
+    })
+    const node = makePreview3DAdvancedNode({ comfyClass: 'Save3DAdvanced' })
+
+    await save3DAdvancedExtension.nodeCreated!(node, app)
+
+    expect(node.onExecuted).toBeTypeOf('function')
+
+    node.onExecuted!({ result: ['3d/ComfyUI_00003_.glb'] })
+
+    expect(configureForSaveMeshMock).not.toHaveBeenCalled()
+
+    pendingCallbacks.at(-1)!(makeLoad3dMock())
+
+    expect(configureForSaveMeshMock).toHaveBeenCalledWith(
+      'output',
+      '3d/ComfyUI_00003_.glb',
       { silentOnNotFound: true }
     )
   })

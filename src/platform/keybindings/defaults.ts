@@ -4,6 +4,13 @@ export const CORE_KEYBINDINGS: Keybinding[] = [
   {
     combo: {
       ctrl: true,
+      key: '/'
+    },
+    commandId: 'Comfy.NewTabStart.FocusSearch'
+  },
+  {
+    combo: {
+      ctrl: true,
       key: 'Enter'
     },
     commandId: 'Comfy.QueuePrompt'
@@ -165,6 +172,13 @@ export const CORE_KEYBINDINGS: Keybinding[] = [
       ctrl: true
     },
     commandId: 'Comfy.Canvas.ToggleSelectedNodes.Mute',
+    targetElementId: 'graph-canvas-container'
+  },
+  {
+    combo: {
+      key: 'l'
+    },
+    commandId: 'Comfy.Canvas.ToggleSelectedNodes.Links',
     targetElementId: 'graph-canvas-container'
   },
   {

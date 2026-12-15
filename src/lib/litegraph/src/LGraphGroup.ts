@@ -15,6 +15,8 @@ import {
 } from '@comfyorg/shared-frontend-utils/colorUtil'
 
 import { canvasClass } from './canvas/canvasClassAccess'
+import { colorMenuEntries } from './canvas/colorMenuEntries'
+import { GROUP_RESIZE_REACH } from '@comfyorg/graph-model/arrange/cornerResize'
 import { LGraphNode } from './LGraphNode'
 import { strokeShape } from './draw'
 import { createMutationView } from './infrastructure/createMutationView'
@@ -37,7 +39,7 @@ import type { IContextMenuValue } from './types/contextMenu'
 import { LiteGraph } from './litegraphInstance'
 import { Rectangle } from './infrastructure/Rectangle'
 import {
-  containsCentre,
+  containsCenter,
   containsRect,
   createBounds,
   expandRectToGrid,
@@ -55,12 +57,12 @@ export interface IGraphGroupFlags extends Record<string, unknown> {
 export class LGraphGroup implements Positionable, IPinnable, IColorable {
   static minWidth = 140
   static minHeight = 80
-  static resizeLength = 10
+  static resizeLength = GROUP_RESIZE_REACH
   static padding = 4
   static defaultColour = '#335'
   /**
    * Background luminance (0-255) below which the title text is lightened for
-   * readability. Most colours keep title text in the same family as the
+   * readability. Most colors keep title text in the same family as the
    * background even at low contrast; only very dark/black-ish backgrounds
    * are adjusted.
    */
@@ -105,9 +107,9 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     return this.graph ? graphScopeOf(this.graph) : undefined
   }
 
-  /** Background colour last used to compute {@link _titleTextColor} */
+  /** Background color last used to compute {@link _titleTextColor} */
   _lastTitleBgColor?: string
-  /** Title text colour, cached until the background colour changes */
+  /** Title text color, cached until the background color changes */
   _titleTextColor: string = LGraphGroup.defaultColour
 
   readonly _pos: Point = createMutationView(this.bounds.pos, {
@@ -244,7 +246,8 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     this.setBounds(x, y, width, height)
   }
 
-  private setBounds(x: number, y: number, width: number, height: number): void {
+  /** Sets position and size in one layout operation. */
+  setBounds(x: number, y: number, width: number, height: number): void {
     this.bounds.set([x, y, width, height])
     if (!this.graph || this.id === -1) return
 
@@ -319,13 +322,17 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
    * @param ctx
    */
   draw(graphCanvas: LGraphCanvas, ctx: CanvasRenderingContext2D): void {
-    const { padding, resizeLength, defaultColour, darkBgLuminanceThreshold } =
-      LGraphGroup
+    const {
+      padding,
+      resizeLength,
+      defaultColour: defaultColor,
+      darkBgLuminanceThreshold
+    } = LGraphGroup
     const font_size = LiteGraph.GROUP_TEXT_SIZE
 
     const [x, y] = this._pos
     const [width, height] = this._size
-    const color = this.color || defaultColour
+    const color = this.color || defaultColor
 
     if (this._lastTitleBgColor !== color) {
       this._lastTitleBgColor = color
@@ -430,15 +437,15 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     this._nodes.length = 0
     children.clear()
 
-    // Move nodes we overlap the centre point of
+    // Move nodes we overlap the center point of
     for (const node of nodes) {
-      if (containsCentre(this._bounding, node.boundingRect)) {
+      if (containsCenter(this._bounding, node.boundingRect)) {
         this._nodes.push(node)
         children.add(node)
       }
     }
 
-    // Move reroutes we overlap the centre point of
+    // Move reroutes we overlap the center point of
     for (const reroute of reroutes.values()) {
       if (isPointInRect(reroute.pos, this._bounding)) children.add(reroute)
     }
@@ -524,7 +531,16 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       {
         content: 'Color',
         has_submenu: true,
-        callback: canvasClass.onMenuNodeColors
+        submenu: {
+          options: colorMenuEntries(canvasClass.node_colors),
+          callback: (choice?: string | IContextMenuValue<string | null>) => {
+            if (typeof choice !== 'object') return
+            this.setColorOption(
+              choice.value ? canvasClass.node_colors[choice.value] : null
+            )
+            this.setDirtyCanvas(true, true)
+          }
+        }
       },
       {
         content: 'Font size',
@@ -541,6 +557,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     return isInRectangle(x, y, b[0], b[1], b[2], this.titleHeight)
   }
 
+  /** @deprecated Use `resizeCornerAt` from `canvas/cornerResize`, which covers all four corners. */
   isInResize(x: number, y: number): boolean {
     const b = this.boundingRect
     const right = b[0] + b[2]

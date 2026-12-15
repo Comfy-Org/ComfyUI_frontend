@@ -16,11 +16,12 @@ import type {
   ProgressStateWsMessage,
   ProgressWsMessage,
   StatusWsMessage
-} from '@/platform/remote/comfyui/execution/types'
+} from '@comfyorg/api-client/executionTypes'
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { parseAgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 import type { HostDoc, HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { isValidDocOpsBatch, parseWireOps } from '@e2e/fixtures/agentWireFrame'
 import type {
@@ -144,6 +145,7 @@ export class AgentFollowerHostSocket {
   private refuseReason: string | null = null
   private refusalsLeft = 0
   private refusedSubscribes = 0
+  private onLastRefusal?: () => void
 
   private socket: WebSocketRoute | null = null
   private agentProcessDown = false
@@ -153,10 +155,10 @@ export class AgentFollowerHostSocket {
   private connections = 0
   private unansweredHumanBatches = 0
   private readonly subscribes = new Map<string, number>()
-  private subscribeAnswer = (stateVector: string): HostFrame[] => [
-    this.host.subscribed(),
-    this.host.catchUp(stateVector)
-  ]
+  private subscribeAnswer = (
+    stateVector: string,
+    host: HostDoc
+  ): HostFrame[] => [host.subscribed(), host.catchUp(stateVector)]
   private readonly createdAt = Date.now()
   private readonly clientFrames: ClientDocFrame[] = []
   private readonly heldBatches: Array<{
@@ -175,7 +177,7 @@ export class AgentFollowerHostSocket {
   constructor(
     private readonly page: Page,
     private readonly workflowId: string,
-    private readonly host: HostDoc,
+    host: HostDoc,
     private readonly humanOpsHost: HumanOpsHost = 'hold',
     private readonly hostUpdateSink?: HostUpdateSink
   ) {
@@ -396,15 +398,36 @@ export class AgentFollowerHostSocket {
     return batch.ops
   }
 
+  /** Judges held batches then `later` as one step; returns the update and unsent acks. */
+  judgeHeldClientOpsWith(later: RecordedGraphOperation[]): {
+    update: HostFrame
+    results: HostFrame[]
+  } {
+    const batches = this.heldBatches.splice(0)
+    if (batches.length === 0) throw new Error('No held client batch to judge')
+    const host = this.hosts.get(batches[0].workflowId)!
+    const { value: results, update } = host.coalesce(() => {
+      const judged = batches.map(({ ops }) => host.applyWire(ops))
+      host.apply(later)
+      return judged
+    })
+    for (const { outcomes } of results) this.humanOutcomes.push(...outcomes)
+    return { update, results: results.map(({ result }) => result) }
+  }
+
   refuseSubscribes(
     reason = 'overloaded',
-    times = Number.POSITIVE_INFINITY
+    times = Number.POSITIVE_INFINITY,
+    onLastRefusal?: () => void
   ): void {
+    this.onLastRefusal = onLastRefusal
     this.refuseReason = reason
     this.refusalsLeft = times
   }
 
-  answerSubscribesWith(answer: (stateVector: string) => HostFrame[]): void {
+  answerSubscribesWith(
+    answer: (stateVector: string, host: HostDoc) => HostFrame[]
+  ): void {
     this.subscribeAnswer = answer
   }
 
@@ -422,12 +445,13 @@ export class AgentFollowerHostSocket {
         ...refusal,
         data: { ...refusal.data, code: this.refuseReason }
       })
+      if (this.refusalsLeft === 0) this.onLastRefusal?.()
       this.resolveSubscribed?.()
       return
     }
     const answer =
       workflowId === this.workflowId
-        ? this.subscribeAnswer(stateVector)
+        ? this.subscribeAnswer(stateVector, host)
         : [host.subscribed(), host.catchUp(stateVector)]
     for (const frame of answer) this.send(frame)
     this.subscribes.set(workflowId, this.subscribeCount(workflowId) + 1)

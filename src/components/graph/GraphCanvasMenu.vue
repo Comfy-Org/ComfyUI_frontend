@@ -1,6 +1,11 @@
 <template>
   <div class="isolate">
-    <div v-if="hasActivePopup" class="fixed inset-0" @click="hideModal"></div>
+    <div
+      v-if="hasActivePopup"
+      class="fixed inset-0"
+      data-preview-passthrough
+      @click="hideModal"
+    ></div>
 
     <div class="pointer-events-none absolute inset-x-0 bottom-0 flex">
       <div
@@ -9,18 +14,16 @@
         class="pointer-events-auto ml-auto flex max-w-full min-w-0 gap-1 overflow-x-auto floating-panel"
         @wheel="canvasInteractions.handleWheel"
       >
-        <CanvasModeSelector
-          :button-styles="stringifiedMinimapStyles.buttonStyles"
-        />
+        <CanvasModeSelector />
 
         <div class="h-[27px] w-px self-center bg-border" />
 
         <Button
           :tooltip="fitViewLabel"
-          variant="secondary"
+          variant="textonly"
           :aria-label="fitViewLabel"
-          :style="stringifiedMinimapStyles.buttonStyles"
-          class="size-8 bg-transparent p-0"
+          class="size-8 p-0"
+          data-testid="fit-view-button"
           @click="() => commandStore.execute('Comfy.Canvas.FitView')"
         >
           <i class="icon-[lucide--focus]" aria-hidden="true" />
@@ -28,20 +31,16 @@
 
         <Button
           :tooltip="t('zoomControls.label')"
-          variant="secondary"
-          :class="
-            cn(
-              'h-8 w-15 bg-transparent p-0 hover:bg-accent',
-              isModalVisible && 'not-active:bg-muted'
-            )
-          "
+          variant="textonly"
+          :class="cn('w-15 p-0', isModalVisible && 'not-active:bg-muted')"
           :aria-label="t('zoomControls.label')"
           data-testid="zoom-controls-button"
-          :style="stringifiedMinimapStyles.buttonStyles"
           @click="toggleModal"
         >
           <span class="inline-flex items-center gap-1 px-2 text-xs">
-            <span>{{ canvasStore.appScalePercentage }}%</span>
+            <span class="tabular-nums"
+              >{{ canvasStore.appScalePercentage }}<span>%</span></span
+            >
             <i class="icon-[lucide--chevron-down]" aria-hidden="true" />
           </span>
         </Button>
@@ -50,13 +49,12 @@
 
         <Button
           :tooltip="minimapLabel"
-          variant="secondary"
+          variant="textonly"
           :aria-label="minimapLabel"
           data-testid="toggle-minimap-button"
-          :style="stringifiedMinimapStyles.buttonStyles"
           :class="
             cn(
-              'size-8 bg-transparent p-0 hover:bg-accent',
+              'size-8 p-0',
               settingStore.get('Comfy.Minimap.Visible') && 'not-active:bg-muted'
             )
           "
@@ -67,19 +65,21 @@
 
         <Button
           :tooltip="linkVisibilityLabel"
-          variant="secondary"
+          variant="textonly"
           :class="
             cn(
-              'size-8 bg-transparent p-0 hover:bg-accent',
-              linkHidden && 'not-active:bg-muted'
+              'size-8 p-0',
+              linkVisibilityMode !== 'hideHidden' && 'not-active:bg-muted'
             )
           "
           :aria-label="linkVisibilityLabel"
           data-testid="toggle-link-visibility-button"
-          :style="stringifiedMinimapStyles.buttonStyles"
           @click="onLinkVisibilityToggleClick"
         >
-          <i class="icon-[lucide--route-off]" aria-hidden="true" />
+          <i
+            :class="linkVisibilityIcon[linkVisibilityMode]"
+            aria-hidden="true"
+          />
         </Button>
       </div>
     </div>
@@ -92,13 +92,13 @@ import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
+import type { LinkVisibilityMode } from '@/composables/graph/linkVisibilityMode'
+import { getLinkVisibilityMode } from '@/composables/graph/linkVisibilityMode'
 import { useZoomControls } from '@/composables/useZoomControls'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
-import { useMinimap } from '@/renderer/extensions/minimap/composables/useMinimap'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -111,34 +111,15 @@ const { formatKeySequence } = useCommandStore()
 const canvasStore = useCanvasStore()
 const settingStore = useSettingStore()
 const canvasInteractions = useCanvasInteractions()
-const minimap = useMinimap()
-
 const { isModalVisible, toggleModal, hideModal, hasActivePopup } =
   useZoomControls()
 
-const stringifiedMinimapStyles = computed(() => {
-  const buttonKeys = ['borderRadius']
-  const additionalButtonStyles = {
-    border: 'none'
-  }
-
-  const containerStyles = minimap.containerStyles.value
-
-  const buttonStyles = {
-    ...Object.fromEntries(
-      Object.entries(containerStyles).filter(([key]) =>
-        buttonKeys.includes(key)
-      )
-    ),
-    ...additionalButtonStyles
-  }
-  return { buttonStyles }
-})
-
-// Computed properties for reactive states
-const linkHidden = computed(
-  () => settingStore.get('Comfy.LinkRenderMode') === LiteGraph.HIDDEN_LINK
-)
+const linkVisibilityMode = computed(getLinkVisibilityMode)
+const linkVisibilityIcon: Record<LinkVisibilityMode, string> = {
+  hideHidden: 'icon-[lucide--route]',
+  showAll: 'icon-[lucide--scan-eye]',
+  hideAll: 'icon-[lucide--route-off]'
+}
 
 // Computed properties for command text
 const fitViewCommandText = computed(() =>
@@ -166,9 +147,7 @@ const minimapLabel = computed(() => {
   return shortcut ? `${label} (${shortcut})` : label
 })
 const linkVisibilityLabel = computed(() =>
-  linkHidden.value
-    ? t('graphCanvasMenu.showLinks')
-    : t('graphCanvasMenu.hideLinks')
+  t(`graphCanvasMenu.linkVisibility.${linkVisibilityMode.value}`)
 )
 onMounted(() => {
   canvasStore.initScaleSync()
@@ -193,7 +172,7 @@ const onLinkVisibilityToggleClick = () => {
     button_id: 'graph_menu_hide_links_toggle_clicked',
     element_group: 'graph_menu'
   })
-  void commandStore.execute('Comfy.Canvas.ToggleLinkVisibility')
+  void commandStore.execute('Comfy.Canvas.CycleLinkVisibility')
 }
 
 onBeforeUnmount(() => {

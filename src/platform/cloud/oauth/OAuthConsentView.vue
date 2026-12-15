@@ -1,30 +1,19 @@
 <template>
   <main class="mx-auto flex min-h-screen max-w-lg flex-col justify-center p-6">
-    <section v-if="challenge" class="flex flex-col gap-8">
+    <OAuthConsentAccountSignIn
+      v-if="challenge?.account_sign_in"
+      :client-name="challenge.client_display_name"
+      :account="signedInAccount"
+      :can-switch="canSwitchAccount"
+      :submitting="submitting === 'allow'"
+      :switching="switchingAccount"
+      :error-message="errorMessage"
+      @continue="submit('allow')"
+      @switch="switchAccount"
+    />
+    <section v-else-if="challenge" class="flex flex-col gap-8">
       <header class="flex flex-col items-center gap-4 text-center">
-        <div class="flex items-center gap-4">
-          <div
-            class="flex size-14 items-center justify-center rounded-2xl bg-white"
-          >
-            <i
-              class="icon-[lucide--app-window] size-8 text-black"
-              aria-hidden="true"
-              data-testid="client-icon"
-            />
-          </div>
-          <i
-            class="icon-[lucide--arrow-left-right] size-6 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <div
-            class="flex size-14 items-center justify-center rounded-2xl bg-plum-600"
-          >
-            <i
-              class="icon-[comfy--comfy-c] size-8 text-white"
-              aria-hidden="true"
-            />
-          </div>
-        </div>
+        <OAuthConsentAppIcons />
         <div class="flex flex-col items-center gap-2">
           <h1 class="m-0 text-2xl/tight font-semibold text-foreground">
             {{
@@ -33,7 +22,24 @@
               })
             }}
           </h1>
-          <template v-if="!isFirstPartyClient(challenge)">
+          <p
+            v-if="verified"
+            class="m-0 flex items-center gap-1 text-xs wrap-anywhere text-muted-foreground"
+            data-testid="client-verified"
+          >
+            <i
+              :class="verifiedIconClass"
+              aria-hidden="true"
+              data-testid="client-verified-icon"
+            />
+            {{
+              t('oauth.consent.verifiedNotice', {
+                platform: verified.display_name,
+                host: destinationHost
+              })
+            }}
+          </p>
+          <template v-else-if="!isFirstPartyClient(challenge)">
             <Badge
               variant="compact"
               severity="warning"
@@ -59,6 +65,14 @@
           </p>
         </div>
       </header>
+
+      <OAuthConsentAccountRow
+        :account="signedInAccount"
+        :can-switch="canSwitchAccount"
+        :switching="switchingAccount"
+        :disabled="isSubmitting || switchingAccount"
+        @switch="switchAccount"
+      />
 
       <section class="flex flex-col gap-2">
         <p class="m-0 text-sm font-medium">
@@ -166,7 +180,9 @@
           size="lg"
           class="w-full bg-ink-500 hover:bg-ink-400"
           :loading="submitting === 'allow'"
-          :disabled="isSubmitting || !selectedWorkspaceIsValid"
+          :disabled="
+            isSubmitting || switchingAccount || !selectedWorkspaceIsValid
+          "
           @click="submit('allow')"
         >
           {{ t('oauth.consent.allow') }}
@@ -176,7 +192,7 @@
           size="lg"
           class="w-full bg-ink-600 hover:bg-ink-400"
           :loading="submitting === 'deny'"
-          :disabled="isSubmitting"
+          :disabled="isSubmitting || switchingAccount"
           @click="submit('deny')"
         >
           {{ t('oauth.consent.deny') }}
@@ -184,13 +200,23 @@
       </footer>
     </section>
 
-    <p
-      v-else-if="errorMessage"
-      role="alert"
-      class="m-0 rounded-md border border-destructive bg-destructive/10 p-3 text-center text-sm text-destructive"
-    >
-      {{ errorMessage }}
-    </p>
+    <div v-else-if="errorMessage" class="flex flex-col gap-4">
+      <p
+        role="alert"
+        class="m-0 rounded-md border border-destructive bg-destructive/10 p-3 text-center text-sm text-destructive"
+      >
+        {{ errorMessage }}
+      </p>
+      <Button
+        v-if="signInAgainPath"
+        variant="secondary"
+        size="lg"
+        class="w-full bg-ink-500 hover:bg-ink-400"
+        @click="signInAgain"
+      >
+        {{ t('oauth.consent.signInAgain') }}
+      </Button>
+    </div>
     <p v-else class="m-0 text-center text-sm text-muted-foreground">
       {{ t('oauth.consent.loading') }}
     </p>
@@ -206,12 +232,17 @@ import { useRoute } from 'vue-router'
 
 import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   OAuthApiError,
   fetchOAuthConsentChallenge,
   isFirstPartyClient,
   redirectHost,
-  submitOAuthConsentDecision
+  submitOAuthConsentDecision,
+  verifiedClient,
+  verifiedClientIcon
 } from '@/platform/cloud/oauth/oauthApi'
 import type {
   OAuthConsentChallenge,
@@ -219,8 +250,12 @@ import type {
 } from '@/platform/cloud/oauth/oauthApi'
 import {
   clearOAuthRequestId,
-  getOAuthRequestId
+  getOAuthRequestId,
+  isOAuthRequestId
 } from '@/platform/cloud/oauth/oauthState'
+import OAuthConsentAccountRow from '@/platform/cloud/oauth/OAuthConsentAccountRow.vue'
+import OAuthConsentAccountSignIn from '@/platform/cloud/oauth/OAuthConsentAccountSignIn.vue'
+import OAuthConsentAppIcons from '@/platform/cloud/oauth/OAuthConsentAppIcons.vue'
 import WorkspaceProfilePic from '@/platform/workspace/components/WorkspaceProfilePic.vue'
 
 const { initialChallenge } = defineProps<{
@@ -229,6 +264,8 @@ const { initialChallenge } = defineProps<{
 
 const { t, te } = useI18n()
 const route = useRoute()
+const { flags } = useFeatureFlags()
+const { userEmail, userPhotoUrl } = useCurrentUser()
 
 function getDefaultWorkspaceId(
   source: OAuthConsentChallenge | undefined
@@ -243,6 +280,29 @@ const selectedWorkspaceId = ref<string | undefined>(
 const errorMessage = ref('')
 const submitting = ref<'allow' | 'deny' | null>(null)
 const isSubmitting = computed(() => submitting.value !== null)
+const switchingAccount = ref(false)
+const signInAgainPath = ref<string>()
+
+// Cloud's fact that this sign-in covers the whole account (Comfy Desktop): the
+// page asks for no workspace and posts the one Cloud names. The click stays;
+// it is the only sign that the user started the sign-in.
+const accountSignIn = computed(() => challenge.value?.account_sign_in)
+
+const canSwitchAccount = computed(() => flags.oauthConsentSwitchAccountEnabled)
+
+const signedInAccount = computed(() => {
+  if (!accountSignIn.value && !canSwitchAccount.value) return null
+  const sessionEmail = challenge.value?.user_email
+  if (!sessionEmail) return null
+  return {
+    email: sessionEmail,
+    displayName: challenge.value?.user_display_name,
+    photoUrl:
+      sessionEmail.toLowerCase() === userEmail.value?.toLowerCase()
+        ? userPhotoUrl.value
+        : null
+  }
+})
 
 const resourceName = computed(
   () =>
@@ -254,6 +314,17 @@ const destinationHost = computed(() =>
   redirectHost(challenge.value?.redirect_uri)
 )
 
+const verified = computed(() =>
+  challenge.value && destinationHost.value
+    ? verifiedClient(challenge.value)
+    : undefined
+)
+
+const verifiedIconClass = computed(() => {
+  const icon = verified.value && verifiedClientIcon(verified.value.platform)
+  return cn(icon || 'hidden', 'shrink-0')
+})
+
 const selectedWorkspaceIsValid = computed(() =>
   Boolean(
     selectedWorkspaceId.value &&
@@ -261,6 +332,10 @@ const selectedWorkspaceIsValid = computed(() =>
       (workspace) => workspace.id === selectedWorkspaceId.value
     )
   )
+)
+
+const canAllow = computed(
+  () => Boolean(accountSignIn.value) || selectedWorkspaceIsValid.value
 )
 
 function scopeLabel(scope: string): string {
@@ -294,8 +369,17 @@ async function loadChallenge() {
     challenge.value = next
     selectedWorkspaceId.value = getDefaultWorkspaceId(next)
   } catch (error) {
+    if (error instanceof OAuthApiError && error.code === 'login_required') {
+      errorMessage.value = t('oauth.consent.loginRequired')
+      signInAgainPath.value = switchAccountSignInPath(oauthRequestId)
+      return
+    }
     errorMessage.value = messageForError(error)
   }
+}
+
+function signInAgain() {
+  if (signInAgainPath.value) window.location.assign(signInAgainPath.value)
 }
 
 function messageForError(error: unknown): string {
@@ -316,9 +400,11 @@ function forbiddenMessage(code: string | undefined): string {
 
 async function submit(decision: 'allow' | 'deny') {
   if (!challenge.value) return
-  if (decision === 'allow' && !selectedWorkspaceIsValid.value) return
+  if (decision === 'allow' && !canAllow.value) return
   const workspaceId =
-    selectedWorkspaceId.value ?? challenge.value.workspaces[0]?.id
+    accountSignIn.value?.workspace_id ??
+    selectedWorkspaceId.value ??
+    challenge.value.workspaces[0]?.id
   if (!workspaceId) {
     errorMessage.value = t('oauth.consent.genericError')
     return
@@ -340,6 +426,24 @@ async function submit(decision: 'allow' | 'deny') {
   } finally {
     submitting.value = null
   }
+}
+
+function switchAccountSignInPath(oauthRequestId: string): string {
+  const query = new URLSearchParams({ switchAccount: 'true' })
+  if (isOAuthRequestId(oauthRequestId)) {
+    query.set('oauth_request_id', oauthRequestId)
+  }
+  return `/cloud/login?${query}`
+}
+
+async function switchAccount() {
+  if (!challenge.value) return
+  switchingAccount.value = true
+  const signedOut = await useAuthActions().logout({
+    signInPath: switchAccountSignInPath(challenge.value.oauth_request_id)
+  })
+  if (signedOut === false) switchingAccount.value = false
+  else if (signedOut === undefined) window.location.reload()
 }
 
 onMounted(() => {

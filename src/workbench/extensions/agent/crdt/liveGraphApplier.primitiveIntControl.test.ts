@@ -6,7 +6,7 @@ import * as Y from 'yjs'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import type { InputSpec } from '@/schemas/nodeDefSchema'
+import type { InputSpec } from '@comfyorg/object-info-parser'
 import { ComfyWidgets } from '@/scripts/widgets'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -23,7 +23,7 @@ import { LiveGraphApplier } from './liveGraphApplier'
  * `PrimitiveInt`'s only widget input, as `object_info` serves it:
  * `comfy_extras/nodes_primitive.py` passes
  * `control_after_generate=io.ControlAfterGenerate.fixed`, and that `str` Enum
- * serialises as its own value.
+ * serializes as its own value.
  */
 const PRIMITIVE_INT_VALUE: InputSpec = [
   'INT',

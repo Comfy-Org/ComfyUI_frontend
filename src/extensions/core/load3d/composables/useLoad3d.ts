@@ -5,12 +5,16 @@ import { isEqual } from 'es-toolkit'
 import { getActivePinia } from 'pinia'
 import { ref, toRaw, watch } from 'vue'
 
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
+import type { ModelStats } from '@comfyorg/viewport3d/load3d/modelStats'
 import { createLoad3d } from '@comfyorg/viewport3d/load3d/createLoad3d'
 import { load3dHost } from '@/extensions/core/load3d/load3dHost'
 import { isLoad3dResultViewerNode } from '@/extensions/core/load3d/nodeTypes'
+import { recordModelChange } from '@/extensions/core/load3d/recordModelChange'
 import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
 import {
   isAssetPreviewSupported,
@@ -34,12 +38,12 @@ import type {
 } from '@comfyorg/viewport3d/load3d/interfaces'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import { api } from '@/scripts/api'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { keepingLoadedModel } from '@/extensions/core/load3d/load3dInstances'
 
 type Load3dReadyCallback = (load3d: Load3d) => void
@@ -153,7 +157,44 @@ const invokeReadyCallback = (
   }
 }
 
-export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | null>) => {
+export const waitForLoad3d = (
+  node: LGraphNode,
+  callback: Load3dReadyCallback
+): void => {
+  const rawNode = toRaw(node)
+  const existingInstance = nodeToLoad3dMap.get(rawNode)
+
+  if (existingInstance) {
+    invokeReadyCallback(callback, existingInstance)
+    return
+  }
+
+  if (!pendingCallbacks.has(rawNode)) {
+    pendingCallbacks.set(rawNode, [])
+  }
+
+  pendingCallbacks.get(rawNode)!.push(callback)
+  ensureNodeCleanupChained(rawNode)
+}
+
+export const onLoad3dReady = (
+  node: LGraphNode,
+  callback: Load3dReadyCallback
+): void => {
+  const rawNode = toRaw(node)
+
+  if (!persistentReadyCallbacks.has(rawNode)) {
+    persistentReadyCallbacks.set(rawNode, [])
+  }
+  persistentReadyCallbacks.get(rawNode)!.push(callback)
+  ensureNodeCleanupChained(rawNode)
+
+  const existingInstance = nodeToLoad3dMap.get(rawNode)
+  if (existingInstance)
+    invokePersistentReadyCallback(rawNode, callback, existingInstance)
+}
+
+export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
   const nodeRef = toRef(nodeOrRef)
   let load3d: Load3d | null = null
   let viewerContainer: HTMLElement | null = null
@@ -216,6 +257,8 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | null>) => {
   const sceneConfig = ref<SceneConfig>(defaultSceneConfig())
   const modelConfig = ref<ModelConfig>(defaultModelConfig())
   const hasSkeleton = ref(false)
+  const modelStats = ref<ModelStats | null>(null)
+  let modelStatsAbort: AbortController | null = null
   const cameraConfig = ref<CameraConfig>(defaultCameraConfig())
   const lightConfig = ref<LightConfig>(defaultLightConfig())
   const lastNonHdriLightIntensity = ref(lightConfig.value.intensity)
@@ -260,16 +303,12 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | null>) => {
       height: dimensions?.height,
       getDimensions: dimensions ? () => dimensionsOf(shownNode()) : undefined,
       getZoomScale: () => {
-        return app.canvas.ds.scale
+        return useApp().canvas.ds.scale
       },
       onContextMenu: (event) => {
         const target = shownNode()
-        const menuOptions = app.canvas.getNodeMenuOptions(target)
-        new LiteGraph.ContextMenu(menuOptions, {
-          event,
-          title: target.type,
-          extra: target
-        })
+        useApp().canvas.selectNode(target)
+        showNodeOptions(event, { nodeId: target.id })
       }
     })
     return instance
@@ -302,7 +341,10 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | null>) => {
       const instance = load3d
       await restoreConfigurationsFromNode(instance, node)
       if (!isCurrentInitialization(instance, node)) return
-      if (kept) applyEntireGizmoConfig(kept)
+      if (kept) {
+        applyEntireGizmoConfig(kept)
+        refreshModelStats()
+      }
 
       node.onMouseEnter = useChainCallback(node.onMouseEnter, () => {
         load3d?.refreshViewport()
@@ -530,39 +572,6 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | null>) => {
   const persistLightConfigToNode = () => {
     writeNodeConfig('Light Config', lightConfig.value, defaultLightConfig())
     markDirty()
-  }
-
-  const waitForLoad3d = (callback: Load3dReadyCallback) => {
-    const node = toRaw(nodeRef.value)
-    if (!node) return
-    const existingInstance = nodeToLoad3dMap.get(node)
-
-    if (existingInstance) {
-      invokeReadyCallback(callback, existingInstance)
-      return
-    }
-
-    if (!pendingCallbacks.has(node)) {
-      pendingCallbacks.set(node, [])
-    }
-
-    pendingCallbacks.get(node)!.push(callback)
-    ensureNodeCleanupChained(node)
-  }
-
-  const onLoad3dReady = (callback: Load3dReadyCallback) => {
-    const node = toRaw(nodeRef.value)
-    if (!node) return
-
-    if (!persistentReadyCallbacks.has(node)) {
-      persistentReadyCallbacks.set(node, [])
-    }
-    persistentReadyCallbacks.get(node)!.push(callback)
-    ensureNodeCleanupChained(node)
-
-    const existingInstance = nodeToLoad3dMap.get(node)
-    if (existingInstance)
-      invokePersistentReadyCallback(node, callback, existingInstance)
   }
 
   watch(
@@ -947,6 +956,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | null>) => {
           options.values.push(uploadedPath)
         }
         modelWidget.value = uploadedPath
+        recordModelChange()
       }
     } catch (error) {
       console.error('Model drop failed:', error)
@@ -1016,6 +1026,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | null>) => {
     modelLoadingStart: () => {
       loadingMessage.value = t('load3d.loadingModel')
       loading.value = true
+      clearModelStats()
       if (!isFirstModelLoad) {
         modelConfig.value = {
           upDirection: 'original',
@@ -1031,6 +1042,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | null>) => {
         }
       }
     },
+    modelCleared: () => clearModelStats(),
     modelLoadingEnd: () => {
       loadingMessage.value = ''
       loading.value = false
@@ -1049,6 +1061,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | null>) => {
         'wireframe'
       ]
       hasSkeleton.value = load3d?.hasSkeleton() ?? false
+      refreshModelStats()
       applyGizmoConfigToLoad3d()
       syncSceneModels()
       isFirstModelLoad = false
@@ -1180,7 +1193,38 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | null>) => {
     })
   }
 
+  const abortModelStats = () => {
+    modelStatsAbort?.abort()
+    modelStatsAbort = null
+  }
+
+  const clearModelStats = () => {
+    abortModelStats()
+    modelStats.value = null
+  }
+
+  const refreshModelStats = () => {
+    abortModelStats()
+    const controller = new AbortController()
+    modelStatsAbort = controller
+    void load3d
+      ?.getModelStats(controller.signal)
+      .then((stats) => {
+        if (modelStatsAbort !== controller) return
+        modelStats.value = stats
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return
+        reportError(error, {
+          errorType: 'error_computing_load3d_model_stats',
+          surface: 'graph'
+        })
+      })
+  }
+
   const releaseLoad3d = (keep = false): Load3d | null => {
+    if (keep) abortModelStats()
+    else clearModelStats()
     handleEvents('remove')
     const released = load3d
     load3d = null
@@ -1224,6 +1268,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | null>) => {
     canExport,
     materialModes,
     hasSkeleton,
+    modelStats,
     hasRecording,
     recordingDuration,
     animations,
@@ -1236,8 +1281,6 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | null>) => {
     loadingMessage,
 
     initializeLoad3d,
-    waitForLoad3d,
-    onLoad3dReady,
     handleMouseEnter,
     handleMouseLeave,
     handleStartRecording,

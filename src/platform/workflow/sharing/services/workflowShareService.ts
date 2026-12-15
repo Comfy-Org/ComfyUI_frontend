@@ -1,25 +1,24 @@
-import type {
-  HubWorkflowDetail,
-  ImportPublishedAssetsRequest,
-  AssetInfo
-} from '@comfyorg/ingest-types'
+import type { HubWorkflowDetail, AssetInfo } from '@comfyorg/ingest-types'
 import { zGetHubWorkflowResponse } from '@comfyorg/ingest-types/zod'
 
+import { assetService } from '@/platform/assets/services/assetService'
 import type {
   PublishPrefill,
   SharedWorkflowPayload,
   WorkflowPublishResult,
   WorkflowPublishStatus
 } from '@/platform/workflow/sharing/types/shareTypes'
-import { useAssetsStore } from '@/stores/assetsStore'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import type { ThumbnailType } from '@/platform/workflow/sharing/types/comfyHubTypes'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import {
   zPublishRecordResponse,
   zSharedWorkflowResponse
 } from '@/platform/workflow/sharing/schemas/shareSchemas'
+import { t } from '@/i18n'
+import { errorResponseFromBody } from '@/platform/remote/comfyui/errors'
 import { api } from '@/scripts/api'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 
 class SharedWorkflowLoadError extends Error {
   readonly status: number | null
@@ -155,6 +154,10 @@ const UNPUBLISHED = {
   prefill: null
 } as const satisfies WorkflowPublishStatus
 
+export type WorkflowPublishOutcome =
+  | ({ ok: true } & WorkflowPublishResult)
+  | { ok: false; reason: 'project_content_not_publishable'; message: string }
+
 export function useWorkflowShareService() {
   async function fetchHubWorkflowPrefill(
     shareId: string
@@ -175,7 +178,7 @@ export function useWorkflowShareService() {
   async function publishWorkflow(
     workflowPath: string,
     shareableAssets: AssetInfo[]
-  ): Promise<WorkflowPublishResult> {
+  ): Promise<WorkflowPublishOutcome> {
     const assetIds = shareableAssets.map((a) => a.id)
     const response = await api.fetchApi(
       `/userdata/${encodeURIComponent(workflowPath)}/publish`,
@@ -187,6 +190,18 @@ export function useWorkflowShareService() {
     )
 
     if (!response.ok) {
+      const body = await response.json().catch(() => null)
+      const error = errorResponseFromBody(
+        body,
+        `Failed to publish workflow: ${response.status}`
+      )
+      if (error.code === 'project_content_not_publishable') {
+        return {
+          ok: false,
+          reason: 'project_content_not_publishable',
+          message: t('projects.errors.contentNotPublishable')
+        }
+      }
       throw new Error(`Failed to publish workflow: ${response.status}`)
     }
 
@@ -196,6 +211,7 @@ export function useWorkflowShareService() {
     }
 
     return {
+      ok: true,
       shareId: record.shareId,
       shareUrl: normalizeShareUrl(record.shareId),
       publishedAt: record.publishedAt
@@ -240,10 +256,10 @@ export function useWorkflowShareService() {
   async function getShareableAssets(
     includingPublic = false
   ): Promise<AssetInfo[]> {
-    if (!app.isGraphReady) return []
+    if (!useApp().isGraphReady) return []
 
-    const graph = app.rootGraph
-    const { output } = await app.graphToPrompt(graph)
+    const graph = useApp().rootGraph
+    const { output } = await useApp().graphToPrompt(graph)
     const { assets } = await api.getShareableAssets(output)
 
     return includingPublic ? assets : assets.filter((asset) => !asset.public)
@@ -280,19 +296,15 @@ export function useWorkflowShareService() {
     assetIds: string[],
     shareId?: string
   ): Promise<void> {
-    const body: ImportPublishedAssetsRequest = {
+    const result = await assetService.importPublishedAssets({
       published_asset_ids: assetIds,
       ...(shareId ? { share_id: shareId } : {})
-    }
-
-    const response = await api.fetchApi('/assets/import', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
     })
 
-    if (!response.ok) {
-      throw new Error(`Failed to import assets: ${response.status}`)
+    if (!result.ok) {
+      throw new Error(
+        `Failed to import assets: ${result.status ?? 'network error'}`
+      )
     }
 
     await useAssetsStore().inputAssets.invalidate()

@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type {
   WebSessionRequests,
   WebSessionRequestScope
-} from '@/platform/auth/session/webSessionFetch'
-import { provideWebSessionRequests } from '@/platform/auth/session/webSessionFetch'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
-import { DEFAULT_RETRY_POLICY } from '@/utils/retryPolicy'
+} from '@comfyorg/api-client/webSessionFetch'
+import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { DEFAULT_RETRY_POLICY } from '@comfyorg/api-client/retryPolicy'
 
 import { workspaceApi } from './workspaceApi'
 import { installWorkspaceApiAuth } from './workspaceApiAuth'
@@ -88,7 +88,10 @@ describe('workspaceApi on the web session', () => {
     const send = provideSessionSending(unavailable())
 
     await expect(
-      workspaceApi.listDeployments('ws-1', [])
+      workspaceApi.listDeployments('ws-1', {
+        startedDeploymentIds: [],
+        refusedDeploymentIds: []
+      })
     ).rejects.toMatchObject({
       status: 503
     })
@@ -108,7 +111,10 @@ describe('workspaceApi on the web session', () => {
         new Response('{"items":[],"builds_visible":true}', { status: 200 })
       )
 
-      await workspaceApi.listDeployments('ws-1', started)
+      await workspaceApi.listDeployments('ws-1', {
+        startedDeploymentIds: started,
+        refusedDeploymentIds: []
+      })
 
       expect(send.mock.calls.map(([sentUrl]) => sentUrl)).toEqual([url])
     }

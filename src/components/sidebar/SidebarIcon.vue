@@ -19,8 +19,8 @@
         <div class="sidebar-icon-wrapper relative">
           <i
             v-if="typeof icon === 'string'"
-            class="size-5"
-            :class="icon + ' side-bar-button-icon'"
+            class="side-bar-button-icon size-5"
+            :class="icon"
           />
           <component
             :is="icon"
@@ -114,7 +114,7 @@ const accessibleName = computed(() =>
 
 <style>
 .side-bar-button-icon {
-  font-size: var(--sidebar-icon-size) !important;
+  font-size: var(--sidebar-icon-size);
 }
 
 .side-bar-button-selected {

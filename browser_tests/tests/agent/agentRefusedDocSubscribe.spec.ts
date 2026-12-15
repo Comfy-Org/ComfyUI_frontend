@@ -30,15 +30,23 @@ test.describe(
       page
     }) => {
       const agent = new AgentRemoteApplyHarness(page)
-      agent.refuseDocSubscribes('overloaded', 2)
+      const [nodeId] = AGENT_NODE_IDS
+      agent.hostSocket.refuseSubscribes('overloaded', 2, () => {
+        agent.applyOnHost([addLoadImageNode(nodeId, 0)])
+      })
+      agent.hostSocket.answerSubscribesWith((stateVector, host) => {
+        const lateRefusal = host.subscribeRefused('overloaded')
+        return [
+          host.subscribed(),
+          { ...lateRefusal, data: { ...lateRefusal.data, code: 'overloaded' } },
+          host.catchUp(stateVector)
+        ]
+      })
       await agent.setUp()
       await agent.openAndTarget()
       await agent.sendPrompt('add a load image node')
       await agent.hostSocket.waitForSubscribe()
 
-      const [nodeId] = AGENT_NODE_IDS
-      agent.applyOnHost([addLoadImageNode(nodeId, 0)])
-      expect(agent.hostNodeIds()).toContain(String(nodeId))
       agent.reportToolCall('add_node', 'call-add-one')
       agent.finishTurn('Added a Load Image node.')
 
@@ -47,6 +55,30 @@ test.describe(
         agent.hostSocket.refusedSubscribeCount(),
         'the host never actually refused, so this asserts nothing'
       ).toBe(2)
+    })
+
+    test('recovers the canvas after a socket credential refusal', async ({
+      page
+    }) => {
+      const agent = new AgentRemoteApplyHarness(page)
+      const [nodeId] = AGENT_NODE_IDS
+      agent.hostSocket.refuseSubscribes('unauthorized', 1, () => {
+        agent.applyOnHost([addLoadImageNode(nodeId, 0)])
+      })
+      await agent.setUp()
+      await agent.openAndTarget()
+      await agent.sendPrompt('add a load image node')
+      await agent.hostSocket.waitForSubscribe()
+
+      agent.reportToolCall('add_node', 'call-add-one')
+      agent.finishTurn('Added a Load Image node.')
+
+      await expect(agent.node(nodeId)).toBeVisible({ timeout: 30_000 })
+      await expect
+        .poll(() => agent.hostSocket.connectionCount())
+        .toBeGreaterThan(1)
+      expect(agent.hostSocket.refusedSubscribeCount()).toBe(1)
+      await expect(agent.panel.getByRole('alert')).toHaveCount(0)
     })
 
     test('reports a canvas edit as unconfirmed when the document never arrived', async ({
@@ -88,7 +120,7 @@ test.describe(
 )
 
 exhaustedRetryTest.describe(
-  'Agent doc subscribe refused by the host',
+  'Agent doc subscribe retries exhausted',
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
   () => {
     exhaustedRetryTest.describe.configure({ timeout: 90_000 })

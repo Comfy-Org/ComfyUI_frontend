@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
+import { cn } from '@comfyorg/tailwind-utils'
 import type { AgentPaywallSurface } from '@comfyorg/telemetry/types'
-import { computed } from 'vue'
+import { computed, provide, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { AGENT_TURN_COMPARE_PAIRS } from '@/workbench/extensions/agent/composables/agent/useBoundComparePairs'
+import { useCreditUsageSummary } from '@/workbench/extensions/agent/experiments/creditUsageSummary'
 import type {
   ActivityPart,
   AssistantMessage,
@@ -13,8 +16,8 @@ import {
   askIdOf,
   isOpenAskPart
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
+import { classifyTurnWaitReason } from '@/workbench/extensions/agent/services/agent/turnWaitHint'
 import { htmlReplyAssets } from '@/workbench/extensions/agent/utils/replyAssets'
-import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 
 import AgentMessageGroup from './AgentMessageGroup.vue'
 import MessageFeedback from './MessageFeedback.vue'
@@ -25,6 +28,7 @@ import type {
   AgentPaywallAction,
   AgentPaywallPresentation
 } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
+import { renderAgentMarkdownToHtml } from '@/workbench/extensions/agent/utils/renderAgentMarkdownToHtml'
 
 const {
   message,
@@ -35,7 +39,7 @@ const {
   answeringAskIds?: ReadonlySet<string>
   paywallPresentation?: AgentPaywallPresentation
 }>()
-const { t } = useI18n()
+const { locale, t } = useI18n()
 
 const emit = defineEmits<{
   feedback: [vote: 'up' | 'down' | null]
@@ -51,6 +55,15 @@ const activityParts = computed<readonly ActivityPart[]>(() =>
   message.parts.filter(
     (part): part is ActivityPart =>
       part.type === 'tool' || part.type === 'thinking'
+  )
+)
+
+provide(
+  AGENT_TURN_COMPARE_PAIRS,
+  computed(() =>
+    activityParts.value.flatMap((part) =>
+      part.type === 'tool' ? (part.comparePairs ?? []) : []
+    )
   )
 )
 
@@ -72,36 +85,80 @@ const showActions = computed(
   () => !message.streaming && markdown.value.length > 0
 )
 
-const replyAssets = computed(() =>
-  showActions.value ? htmlReplyAssets(renderMarkdownToHtml(markdown.value)) : []
+const creditUsageSummary = useCreditUsageSummary()
+const hasCreditUsage = computed(
+  () =>
+    !message.streaming &&
+    Boolean(message.creditsUsed && message.creditsUsed > 0)
 )
+watchEffect(() => {
+  if (hasCreditUsage.value) creditUsageSummary.expose()
+})
+
+const creditUsage = computed(() => {
+  const creditsUsed = message.creditsUsed
+  if (
+    !hasCreditUsage.value ||
+    !creditUsageSummary.showSummary.value ||
+    creditsUsed === undefined
+  )
+    return null
+  const format = new Intl.NumberFormat(locale.value, {
+    maximumFractionDigits: 2
+  }).format
+  const credits = creditsUsed < 0.01 ? `<${format(0.01)}` : format(creditsUsed)
+  const plural = creditsUsed < 0.01 ? 0.01 : Number(creditsUsed.toFixed(2))
+  return t('agent.creditsUsed', { credits }, { plural, escapeParameter: false })
+})
+
+const replyAssets = computed(() =>
+  showActions.value
+    ? htmlReplyAssets(renderAgentMarkdownToHtml(markdown.value))
+    : []
+)
+
+const hasOpenAsk = computed(() => message.parts.some(isOpenAskPart))
 
 const composing = computed(
   () =>
     message.streaming &&
     message.parts.length > 0 &&
-    message.parts.every(
-      (part) =>
-        !isOpenAskPart(part) && (!('state' in part) || part.state === 'done')
-    )
+    !hasOpenAsk.value &&
+    message.parts.every((part) => !('state' in part) || part.state === 'done')
 )
 
-// The one live row this message may show, when the trace itself is not carrying
-// the signal. Narrating and composing never overlap: narrating needs a streaming
-// thinking part, composing needs every part settled.
-const status = computed(() => {
-  const narrating =
+const narrating = computed(
+  () =>
     activityParts.value.length === 0 &&
     (message.thinking || (message.streaming && !message.parts.length))
-  if (narrating)
+)
+
+const waitingStatus = computed(() => {
+  if (!message.streaming || message.waitHint === undefined || hasOpenAsk.value)
+    return null
+  return {
+    icon: 'icon-[lucide--hourglass]',
+    text:
+      classifyTurnWaitReason(message.waitHint.reason) === 'ownLimit'
+        ? t('agent.turnWaitStarting')
+        : t('agent.turnWaitBusy'),
+    shimmer: false
+  }
+})
+
+const status = computed(() => {
+  if (waitingStatus.value) return waitingStatus.value
+  if (narrating.value)
     return {
       icon: 'icon-[lucide--brain]',
-      text: message.thinkingText || t('agent.thinking')
+      text: message.thinkingText || t('agent.thinking'),
+      shimmer: true
     }
   if (composing.value)
     return {
       icon: 'text-muted-foreground icon-[lucide--loader-circle] animate-spin',
-      text: t('agent.working')
+      text: t('agent.working'),
+      shimmer: true
     }
   return null
 })
@@ -136,7 +193,19 @@ const status = computed(() => {
       class="flex h-8 items-center gap-2 rounded-lg px-2 text-sm/5 font-normal text-muted-foreground"
     >
       <i aria-hidden="true" :class="status.icon" />
-      <span class="agent-shimmer-text min-w-0 truncate">{{ status.text }}</span>
+      <span
+        :class="cn('min-w-0 truncate', status.shimmer && 'agent-shimmer-text')"
+        >{{ status.text }}</span
+      >
+    </div>
+
+    <div
+      v-if="creditUsage"
+      data-testid="agent-credit-usage"
+      class="flex items-center gap-1.5 px-2 text-xs/5 text-muted-foreground"
+    >
+      <i aria-hidden="true" class="icon-[lucide--coins] size-3.5" />
+      <span>{{ creditUsage }}</span>
     </div>
 
     <MessageFeedback

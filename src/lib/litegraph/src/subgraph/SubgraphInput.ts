@@ -35,7 +35,7 @@ import { isNodeSlot, isSubgraphOutput } from './subgraphTypeGuards'
  * IMPORTANT: A subgraph "input" is both an input AND an output.  It creates an extra link connection point between
  * a parent graph and a subgraph, so is conceptually similar to a reroute.
  *
- * This can be a little confusing, but is easier to visualise when imagining editing a subgraph.
+ * This can be a little confusing, but is easier to visualize when imagining editing a subgraph.
  * You have "Subgraph Inputs", because they are coming into the subgraph, which then connect to "node inputs".
  *
  * Functionally, however, when editing a subgraph, that "subgraph input" is the "origin" or "output side" of a link.
@@ -71,29 +71,14 @@ export class SubgraphInput extends SubgraphSlot {
     )
       return
 
-    // if (slot instanceof SubgraphOutput) {
-    //   // Subgraph IO nodes have no special handling at present.
-    //   return new LLink(
-    //     ++subgraph.state.lastLinkId,
-    //     this.type,
-    //     this.parent.id,
-    //     this.parent.slots.indexOf(this),
-    //     node.id,
-    //     inputIndex,
-    //     afterRerouteId,
-    //   )
-    // }
-
     const inputWidget = node.getWidgetFromSlot(slot)
     if (inputWidget && !this.matchesWidget(inputWidget)) {
       console.warn('Target input has invalid widget.', slot, node)
       return
     }
 
-    const existingLink = inputLink(subgraph, node.id, node.inputs.indexOf(slot))
-    if (existingLink) {
-      subgraph.beforeChange()
-    }
+    const existingLink = inputLink(subgraph, node.id, inputIndex)
+    if (existingLink) subgraph.beforeChange()
 
     const linkId = mintLinkId(
       subgraph.state,
@@ -126,16 +111,12 @@ export class SubgraphInput extends SubgraphSlot {
       anchorRerouteChain(subgraph, link)
       subgraph.incrementVersion()
 
-      if (inputWidget) {
-        this._widget = inputWidget
-        this.events.dispatch('input-connected', {
-          input: slot,
-          widget: inputWidget,
-          node
-        })
-      } else {
-        this.events.dispatch('input-connected', { input: slot })
-      }
+      if (inputWidget) this._widget = inputWidget
+      this.events.dispatch('input-connected', {
+        input: slot,
+        widget: inputWidget,
+        node
+      })
       if (subgraph.getLink(link.id) !== link) return
 
       node.onConnectionsChange?.(

@@ -18,7 +18,7 @@ import {
   toOwningGraphId
 } from '@comfyorg/graph-model/graphScopeId'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
-import { zeroUuid } from '@/utils/uuid'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import {
   UNASSIGNED_NODE_ID,
@@ -49,14 +49,14 @@ import type {
   ReadonlyLinkNetwork
 } from '@comfyorg/graph-model/linkNetwork'
 import type {
-  Serialisable,
-  SerialisableLLink,
-  SerialisedLLinkArray
+  Serializable,
+  SerialisableLLink
 } from '@comfyorg/graph-model/serialisation'
+import type { SerializedLLinkArray } from '@comfyorg/graph-model/serialisedLinkTuple'
 import { toRaw } from 'vue'
 
 export type { LinkId } from '@comfyorg/graph-model/linkId'
-export type { SerialisedLLinkArray } from '@comfyorg/graph-model/serialisation'
+export type { SerializedLLinkArray } from '@comfyorg/graph-model/serialisedLinkTuple'
 
 const linkByTopology = new WeakMap<LinkTopology, LLink>()
 
@@ -64,6 +64,11 @@ let topologyFacadeDescriptors: PropertyDescriptorMap | undefined
 
 export function resolveLinkTopology(topology: LinkTopology): LLink | undefined {
   return linkByTopology.get(toRaw(topology))
+}
+
+/** Returns a plain, serialization-safe copy of a link type. */
+export function serializableLinkType(type: ISlotType): ISlotType {
+  return Array.isArray(type) ? structuredClone(toRaw(type)) : type
 }
 
 function defineEnumerableTopologyFacade(link: LLink): void {
@@ -138,7 +143,7 @@ type BasicReadonlyNetwork = Pick<
 >
 
 // this is the class in charge of storing link information
-export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
+export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
   static _drawDebug = false
 
   /**
@@ -234,7 +239,7 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
 
   data?: number | string | boolean | { toToolTip?(): string }
   _data?: unknown
-  /** Centre point of the link, calculated during render only - can be inaccurate */
+  /** Center point of the link, calculated during render only - can be inaccurate */
   _pos: Point
   /** @todo Clean up - never implemented in comfy. */
   _last_time?: number
@@ -247,7 +252,7 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
   _dragging?: boolean
 
   private _color?: CanvasColour | null
-  /** Custom colour for this link only */
+  /** Custom color for this link only */
   public get color(): CanvasColour | null | undefined {
     return this._color
   }
@@ -303,7 +308,7 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
   }
 
   /** @deprecated Use {@link LLink.create} */
-  static createFromArray(data: SerialisedLLinkArray): LLink {
+  static createFromArray(data: SerializedLLinkArray): LLink {
     return new LLink(
       toLinkId(data[0]),
       data[5],
@@ -316,7 +321,7 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
 
   /**
    * LLink static factory: creates a new LLink from the provided data.
-   * @param data Serialised LLink data to create the link from
+   * @param data Serialized LLink data to create the link from
    * @returns A new LLink
    */
   static create(data: SerialisableLLink): LLink {
@@ -484,7 +489,7 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
     }
   }
 
-  configure(o: LLink | SerialisedLLinkArray) {
+  configure(o: LLink | SerializedLLinkArray) {
     if (Array.isArray(o)) {
       this.id = toLinkId(o[0])
       this.updateEndpoints({
@@ -604,17 +609,17 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
   }
 
   /**
-   * @deprecated Prefer {@link LLink.asSerialisable} (returns an object, not an array)
+   * @deprecated Prefer {@link LLink.asSerializable} (returns an object, not an array)
    * @returns An array representing this LLink
    */
-  serialize(): SerialisedLLinkArray {
+  serialize(): SerializedLLinkArray {
     return [
       this.id,
       serializeNodeId(this.origin_id),
       this.origin_slot,
       serializeNodeId(this.target_id),
       this.target_slot,
-      this.type
+      serializableLinkType(this.type)
     ]
   }
 
@@ -625,7 +630,7 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
       origin_slot: this.origin_slot,
       target_id: serializeNodeId(this.target_id),
       target_slot: this.target_slot,
-      type: this.type
+      type: serializableLinkType(this.type)
     }
     if (this.parentId !== undefined) copy.parentId = this.parentId
     return copy
@@ -749,12 +754,12 @@ export function unregisterAllLinkTopologies(
 }
 
 type RegisteredLLink = LLink
-type RegisteredSerialisedLLinkArray = SerialisedLLinkArray
+type RegisteredSerializedLLinkArray = SerializedLLinkArray
 type RegisteredResolvedConnection = ResolvedConnection
 
 declare module '@comfyorg/graph-model/entityRegistry' {
   interface LitegraphEntityRegistry {
-    SerialisedLLinkArray: RegisteredSerialisedLLinkArray
+    SerializedLLinkArray: RegisteredSerializedLLinkArray
     ResolvedConnection: RegisteredResolvedConnection
   }
   interface LLink extends RegisteredLLink {}

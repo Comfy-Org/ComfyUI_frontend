@@ -36,6 +36,11 @@ export class FollowerSchemaError extends Error {
   }
 }
 
+/** True when the doc declares the schema version this build reads. */
+export function hasReadableSchema(doc: Y.Doc): boolean {
+  return readSchemaVersion(doc) === SCHEMA_VERSION
+}
+
 /**
  * Fail closed unless the merged doc declares exactly the schema version this
  * build was written against.

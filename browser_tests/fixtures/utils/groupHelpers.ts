@@ -47,8 +47,8 @@ export async function setGroupColor(
   await comfyPage.page.mouse.click(titlePos.x, titlePos.y, {
     button: 'right'
   })
-  await comfyPage.contextMenu.clickLitegraphMenuItem('Edit Group')
-  await comfyPage.contextMenu.clickLitegraphMenuItem('Color')
-  await comfyPage.contextMenu.clickLitegraphMenuItem(colorName)
+  await comfyPage.contextMenu.clickMenuEntry('Edit Group')
+  await comfyPage.contextMenu.clickMenuEntry('Color')
+  await comfyPage.contextMenu.clickMenuEntry(colorName)
   await comfyPage.contextMenu.waitForHidden()
 }

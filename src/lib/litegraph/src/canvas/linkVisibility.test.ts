@@ -1,23 +1,14 @@
-import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
-import { i18n, loadLocale } from '@/i18n'
 import { LGraph } from '@/lib/litegraph/src/LGraph'
 import { LLink } from '@/lib/litegraph/src/LLink'
-import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { createMockLLink } from '@/utils/__tests__/litegraphTestUtils'
 
 import { linkHideSnap } from './linkHideTransition'
-import {
-  hideLink,
-  hideLinks,
-  promptRenameLinkBadge,
-  renameLink,
-  showLink
-} from './linkVisibility'
+import { hideLink, hideLinks, showLink } from './linkVisibility'
 
 function createHost(events: string[] = []) {
   return {
@@ -25,8 +16,7 @@ function createHost(events: string[] = []) {
     emitAfterChange: vi.fn(() => events.push('after')),
     setDirty: vi.fn((foreground: boolean, background?: boolean) =>
       events.push(`dirty:${foreground}:${background}`)
-    ),
-    prompt: vi.fn()
+    )
   }
 }
 
@@ -53,66 +43,6 @@ describe('link visibility mutations', () => {
       useLinkPresentationStore().getPresentation(scope, link.id)?.hidden
     ).toBeFalsy()
     expect(showEvents).toEqual(['before', 'dirty:false:true', 'after'])
-  })
-
-  it('trims a renamed label and clears it when blank', () => {
-    const link = createMockLLink({ type: 'MODEL' })
-    const scope = graphScopeOf(new LGraph())
-    const host = createHost()
-
-    renameLink(host, scope, link.id, '  Backbone  ')
-    expect(
-      useLinkPresentationStore().getPresentation(scope, link.id)?.label
-    ).toBe('Backbone')
-
-    renameLink(host, scope, link.id, '   ')
-    expect(
-      useLinkPresentationStore().getPresentation(scope, link.id)?.label
-    ).toBeUndefined()
-  })
-
-  it('localizes and seeds the rename prompt', async () => {
-    const link = createMockLLink({ type: 'MODEL' })
-    const scope = graphScopeOf(new LGraph())
-    const host = createHost()
-    const event = fromPartial<CanvasPointerEvent>({})
-    const originalLocale = i18n.global.locale.value
-
-    await loadLocale('fr')
-    i18n.global.locale.value = 'fr'
-    try {
-      useLinkPresentationStore().patch(scope, link.id, {
-        label: 'Existing name'
-      })
-      promptRenameLinkBadge(host, scope, link.id, event)
-
-      expect(host.prompt).toHaveBeenCalledWith(
-        'Renommer',
-        'Existing name',
-        expect.any(Function),
-        event
-      )
-
-      const callback = host.prompt.mock.calls[0][2]
-      callback('  Checkpoint  ')
-
-      expect(
-        useLinkPresentationStore().getPresentation(scope, link.id)?.label
-      ).toBe('Checkpoint')
-
-      useLinkPresentationStore().patch(scope, link.id, { label: undefined })
-      host.prompt.mockClear()
-      promptRenameLinkBadge(host, scope, link.id, event)
-
-      expect(host.prompt).toHaveBeenCalledWith(
-        'Renommer',
-        '',
-        expect.any(Function),
-        event
-      )
-    } finally {
-      i18n.global.locale.value = originalLocale
-    }
   })
 
   it('produces a reversible graph serialization change', () => {

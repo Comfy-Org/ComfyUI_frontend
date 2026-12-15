@@ -10,10 +10,11 @@
  *
  * This is the semantic `SessionClient.ensureFresh` already documents for its
  * shared mint: concurrent callers share one request, and a later caller's
- * signal releases that caller with a transient failure without cancelling the
+ * signal releases that caller with a transient failure without canceling the
  * work the others are still waiting on.
  */
 import type {
+  BillingHttpResponse,
   BillingRequest,
   BillingResult,
   BillingTransport
@@ -22,6 +23,7 @@ import type { BillingScopeContext } from './billingScope'
 import { sameBillingScope } from './billingScope'
 import {
   readBillingErrorCode,
+  readBillingErrorDetails,
   readBillingErrorMessage
 } from './billingErrorBody'
 import { codeForHttpStatus } from './httpStatus'
@@ -56,6 +58,13 @@ export function matchesScopedRead<
   )
 }
 
+function readRetryAfterSeconds(
+  response: Pick<BillingHttpResponse, 'header'>
+): number | undefined {
+  const value = response.header('Retry-After')?.trim()
+  return value && /^\d+$/.test(value) ? Number(value) : undefined
+}
+
 export async function readValidatedBillingResponse<T>(
   transport: BillingTransport,
   request: BillingRequest,
@@ -68,12 +77,16 @@ export async function readValidatedBillingResponse<T>(
   if (httpStatus < 200 || httpStatus >= 300) {
     const serverCode = readBillingErrorCode(body)
     const serverMessage = readBillingErrorMessage(body)
+    const details = readBillingErrorDetails(body)
+    const retryAfterSeconds = readRetryAfterSeconds(response.value)
     return {
       status: 'error',
       code: codeForHttpStatus(response.value),
       httpStatus,
       ...(serverCode === undefined ? {} : { serverCode }),
-      ...(serverMessage === undefined ? {} : { serverMessage })
+      ...(serverMessage === undefined ? {} : { serverMessage }),
+      ...(details === undefined ? {} : { details }),
+      ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds })
     }
   }
 
@@ -91,7 +104,7 @@ export function releaseOnAbort<T>(
 ): Promise<BillingResult<T>> {
   if (signal === undefined) return shared.catch(() => ABANDONED)
   // An 'abort' listener never fires for a signal that is already aborted, so
-  // a caller who cancelled before joining would otherwise wait for the full
+  // a caller who canceled before joining would otherwise wait for the full
   // shared read.
   if (signal.aborted) {
     void shared.catch(() => {})

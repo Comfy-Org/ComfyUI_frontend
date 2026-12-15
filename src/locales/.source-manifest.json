@@ -1,9 +1,9 @@
 {
   "files": {
-    "commands.json": "585e0b269963e1fb72f5811c5d35a9c17b4ab330",
-    "main.json": "11dd71eb1188fb5dc7737058e41c7ff010d9ca95",
-    "nodeDefs.json": "7749e8162d35538d31c8b3f58f3b371401f11352",
-    "settings.json": "fa408f5854298650d119a8c6d3183b64025f98c5"
+    "commands.json": "7bef95e906d872619d148cfbf61da73cad2bc0c8",
+    "main.json": "48c13e191623edf130a0abe8d2465f277cb508df",
+    "nodeDefs.json": "e7401d419aae4895768a4b239e3f1c215461b2d1",
+    "settings.json": "a36938c0015acd18cf7fd28d9525a94945f5aab4"
   },
   "version": 1
 }

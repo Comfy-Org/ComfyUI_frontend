@@ -1,6 +1,9 @@
-import { attachUnifiedRemintInterceptor } from '@/platform/auth/unified/remintRetry'
+import {
+  attachUnifiedRemintInterceptor,
+  cloudRetryPolicy
+} from '@/platform/auth/unified/remintRetry'
 import { setIngestApiAuth } from '@/platform/remote/ingest/ingestApi'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { attachRetryableStatusRetry } from '@/utils/axiosRetryableStatus'
 
 export function installWorkspaceApiAuth(): void {
@@ -9,7 +12,7 @@ export function installWorkspaceApiAuth(): void {
       useAuthStore().getWorkspaceAuthHeaderOrThrow(),
     getFirebaseAuthHeader: () => useAuthStore().getFirebaseAuthHeaderOrThrow(),
     attachRetryInterceptor: (client) => {
-      attachRetryableStatusRetry(client)
+      attachRetryableStatusRetry(client, { policy: cloudRetryPolicy() })
       attachUnifiedRemintInterceptor(client)
     }
   })

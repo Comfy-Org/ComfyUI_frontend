@@ -188,6 +188,65 @@ describe('agentApiSchema contract subtleties', () => {
     expect(controlCharacterParsed.data.job_workflow_id).toBe('wf-1')
   })
 
+  it('keeps the download file name on a bash tool-call frame', () => {
+    const parsed = zAgentWsEvent.parse({
+      type: 'agent_tool_call',
+      data: {
+        tool_call_id: 'call-1',
+        tool_name: 'bash',
+        status: 'running',
+        download: 'flux1-dev.safetensors',
+        message_id: 'm1',
+        thread_id: 't1'
+      }
+    })
+
+    assert(parsed.type === 'agent_tool_call')
+    expect(parsed.data.download).toBe('flux1-dev.safetensors')
+  })
+
+  it.for([
+    { label: 'non-string', download: 42 },
+    { label: 'empty', download: '' },
+    { label: 'newline', download: 'a\nb.safetensors' },
+    { label: 'escape character', download: 'a\u001bb.safetensors' }
+  ])(
+    'drops a $label download instead of the whole tool-call frame',
+    ({ download }) => {
+      const parsed = zAgentWsEvent.parse({
+        type: 'agent_tool_call',
+        data: {
+          tool_call_id: 'call-1',
+          tool_name: 'bash',
+          status: 'running',
+          download,
+          message_id: 'm1',
+          thread_id: 't1'
+        }
+      })
+
+      assert(parsed.type === 'agent_tool_call')
+      expect(parsed.data.download).toBeUndefined()
+    }
+  )
+
+  it('drops a download longer than the contract allows', () => {
+    const parsed = zAgentWsEvent.parse({
+      type: 'agent_tool_call',
+      data: {
+        tool_call_id: 'call-1',
+        tool_name: 'bash',
+        status: 'running',
+        download: `${'a'.repeat(254)}😀tail`,
+        message_id: 'm1',
+        thread_id: 't1'
+      }
+    })
+
+    assert(parsed.type === 'agent_tool_call')
+    expect(parsed.data.download).toBeUndefined()
+  })
+
   it('clamps an over-long skill instead of dropping the tool-call frame', () => {
     const parsed = zAgentWsEvent.parse({
       type: 'agent_tool_call',
@@ -310,40 +369,48 @@ describe('agentApiSchema contract subtleties', () => {
     ).toBe(true)
   })
 
-  it('accepts agent_message_done usage whether fully populated or partial', () => {
-    const usages = [
-      {
+  it.for([
+    {
+      name: 'fully populated',
+      usage: {
         input_tokens: 4493,
         output_tokens: 425,
         total_tokens: 4918,
         cache_read_input_tokens: 35596,
-        cache_creation_input_tokens: 0
-      },
-      { input_tokens: 1, output_tokens: 2 },
-      {}
-    ]
+        cache_creation_input_tokens: 0,
+        charge_micro_usd: 6038
+      }
+    },
+    {
+      name: 'partially populated',
+      usage: { input_tokens: 1, output_tokens: 2 }
+    },
+    { name: 'empty', usage: {} }
+  ])('accepts $name agent_message_done usage', ({ usage }) => {
+    const parsed = zAgentWsEvent.parse({
+      ...doneBase,
+      data: { ...doneBase.data, usage }
+    })
 
-    for (const usage of usages) {
-      const parsed = zAgentWsEvent.parse({
-        ...doneBase,
-        data: { ...doneBase.data, usage }
-      })
-
-      if (parsed.type !== 'agent_message_done') throw new Error('wrong variant')
-      expect(parsed.data.usage).toEqual(usage)
-    }
+    assert(parsed.type === 'agent_message_done')
+    expect(parsed.data.usage).toEqual(usage)
   })
 
-  it('degrades a malformed usage instead of failing the done frame', () => {
-    for (const usage of ['nope', 42, { input_tokens: '4493' }]) {
-      const parsed = zAgentWsEvent.parse({
-        ...doneBase,
-        data: { ...doneBase.data, usage }
-      })
+  it.for([
+    { name: 'string', usage: 'nope' },
+    { name: 'number', usage: 42 },
+    { name: 'string token count', usage: { input_tokens: '4493' } },
+    { name: 'negative charge', usage: { charge_micro_usd: -1 } },
+    { name: 'zero charge', usage: { charge_micro_usd: 0 } },
+    { name: 'fractional charge', usage: { charge_micro_usd: 1.5 } }
+  ])('degrades $name usage instead of failing the done frame', ({ usage }) => {
+    const parsed = zAgentWsEvent.parse({
+      ...doneBase,
+      data: { ...doneBase.data, usage }
+    })
 
-      if (parsed.type !== 'agent_message_done') throw new Error('wrong variant')
-      expect(parsed.data.usage).toBeUndefined()
-    }
+    assert(parsed.type === 'agent_message_done')
+    expect(parsed.data.usage).toBeUndefined()
   })
 
   it('keeps draft frames foreign to this union', () => {
@@ -428,7 +495,9 @@ describe('agentApiSchema contract subtleties', () => {
     'agent_message_done',
     'agent_message_draft',
     'agent_thinking',
-    'agent_tool_call'
+    'agent_thinking_draft',
+    'agent_tool_call',
+    'agent_turn_status'
   ])('recognizes %s as an Agent event', (type) => {
     expect(isAgentEvent(type)).toBe(true)
   })
@@ -561,6 +630,120 @@ describe('agentApiSchema contract subtleties', () => {
         data: { workflow_id: 'wf-1', node_locator_id: 'invalid:42' }
       }).success
     ).toBe(false)
+  })
+
+  it.for([
+    { name: 'an unknown action', data: { action: 'paused' } },
+    { name: 'an empty pack name', data: { pack: '' } },
+    {
+      name: 'a bidi override in the pack name',
+      data: { pack: 'evil\u202Epack' }
+    },
+    { name: 'a newline in the pack name', data: { pack: 'two\nlines' } },
+    { name: 'no restart flag', data: { restart_required: undefined } }
+  ])('rejects an agent_extension_changed frame with $name', ({ data }) => {
+    const parsed = zAgentWsEvent.safeParse({
+      type: 'agent_extension_changed',
+      data: {
+        message_id: 'm',
+        thread_id: 't',
+        action: 'removed',
+        pack: 'comfy-cushions',
+        agent_created: false,
+        restart_required: true,
+        ...data
+      }
+    })
+
+    expect(parsed.success).toBe(false)
+  })
+
+  it.for([
+    {
+      name: 'wait without limit',
+      data: {
+        phase: 'wait',
+        reason: 'turn_user_full',
+        position: 0,
+        wait_seconds: 0
+      },
+      expectedLimit: undefined
+    },
+    {
+      name: 'wait with server limit',
+      data: {
+        phase: 'wait',
+        reason: 'turn_user_full',
+        position: 1,
+        wait_seconds: 12,
+        limit: 4
+      },
+      expectedLimit: 4
+    },
+    {
+      name: 'pause phase',
+      data: {
+        phase: 'pause',
+        reason: 'no_funds',
+        position: 0,
+        wait_seconds: 60
+      },
+      expectedLimit: undefined
+    },
+    {
+      name: 'fail phase',
+      data: {
+        phase: 'fail',
+        reason: 'paused_expired',
+        position: 0,
+        wait_seconds: 0
+      },
+      expectedLimit: undefined
+    }
+  ])(
+    'parses an agent_turn_status frame for $name',
+    ({ data, expectedLimit }) => {
+      const parsed = parseAgentWsEvent({
+        type: 'agent_turn_status',
+        data: {
+          thread_id: 'th-1',
+          message_id: 'm-1',
+          ...data
+        }
+      })
+
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'agent_turn_status') {
+        expect(parsed.data.data.phase).toBe(data.phase)
+        expect(parsed.data.data.reason).toBe(data.reason)
+        expect(parsed.data.data.limit).toBe(expectedLimit)
+      }
+    }
+  )
+
+  it.for([
+    { name: 'an unknown phase', data: { phase: 'queued' } },
+    { name: 'a negative position', data: { position: -1 } },
+    { name: 'a negative wait_seconds', data: { wait_seconds: -5 } },
+    { name: 'a zero limit', data: { limit: 0 } },
+    { name: 'a non-integer limit', data: { limit: 2.5 } },
+    { name: 'a missing thread_id', data: { thread_id: undefined } },
+    { name: 'a missing message_id', data: { message_id: undefined } }
+  ])('rejects an agent_turn_status frame with $name', ({ data }) => {
+    const parsed = parseAgentWsEvent({
+      type: 'agent_turn_status',
+      data: {
+        phase: 'wait',
+        reason: 'turn_user_full',
+        position: 0,
+        wait_seconds: 0,
+        thread_id: 'th-1',
+        message_id: 'm-1',
+        ...data
+      }
+    })
+
+    expect(parsed.success).toBe(false)
   })
 
   it('accepts an AgentMessage with status interrupted', () => {

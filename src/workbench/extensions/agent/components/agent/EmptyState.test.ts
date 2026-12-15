@@ -48,9 +48,155 @@ describe('EmptyState', () => {
     distribution.isCloud = false
   })
 
+  it('hides the selected-node suggestion without a selection', () => {
+    render(EmptyState, {
+      global: { plugins: [i18n] }
+    })
+
+    expect(
+      screen.queryByRole('button', { name: LOCAL_PROMPTS[2].text })
+    ).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(4)
+  })
+
+  it('shows the selected-node suggestion with a selection', () => {
+    render(EmptyState, {
+      props: { hasSelection: true },
+      global: { plugins: [i18n] }
+    })
+
+    expect(
+      screen.getByRole('button', { name: LOCAL_PROMPTS[2].text })
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(5)
+  })
+
+  it('preserves prompt slot attribution when the selected-node suggestion is hidden', async () => {
+    const user = userEvent.setup()
+    const { emitted } = render(EmptyState, {
+      global: { plugins: [i18n] }
+    })
+
+    await user.click(
+      screen.getByRole('button', { name: LOCAL_PROMPTS[3].text })
+    )
+
+    expect(emitted().insert).toEqual([
+      [
+        LOCAL_PROMPTS[3].text,
+        expect.objectContaining({
+          promptId: 'slot_4',
+          promptIndex: 3,
+          promptCount: 4,
+          visiblePromptCount: 4
+        })
+      ]
+    ])
+  })
+
+  it('keeps the winning Cloud prompt in the same slot without a selection', () => {
+    distribution.isCloud = true
+    render(EmptyState, {
+      global: { plugins: [i18n] }
+    })
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Explain how a ComfyUI workflow works'
+      })
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(5)
+  })
+
+  describe('when the workflow has issues', () => {
+    it('puts the fix prompt first and asks the agent instead of inserting text', async () => {
+      const user = userEvent.setup()
+      const { emitted } = render(EmptyState, {
+        props: { hasSelection: true, issueCount: 2 },
+        global: { plugins: [i18n] }
+      })
+
+      const buttons = screen.getAllByRole('button')
+      expect(buttons[0]).toHaveTextContent('Fix the 2 issues in this workflow')
+      expect(buttons[1]).toHaveTextContent(LOCAL_PROMPTS[0].text)
+      expect(
+        screen.queryByRole('button', { name: LOCAL_PROMPTS[4].text })
+      ).toBeNull()
+
+      await user.click(buttons[0])
+
+      expect(emitted().fixIssues).toEqual([
+        [
+          expect.objectContaining({
+            promptId: 'fix_issues',
+            promptIndex: 0,
+            promptCount: 5,
+            locale: 'en'
+          })
+        ]
+      ])
+      expect(emitted().insert).toBeUndefined()
+    })
+
+    it('keeps each starter prompt attributed to its own slot', async () => {
+      const user = userEvent.setup()
+      const { emitted } = render(EmptyState, {
+        props: { hasSelection: true, issueCount: 1 },
+        global: { plugins: [i18n] }
+      })
+
+      expect(screen.getAllByRole('button')[0]).toHaveTextContent(
+        'Fix the 1 issue in this workflow'
+      )
+      await user.click(
+        screen.getByRole('button', { name: LOCAL_PROMPTS[0].text })
+      )
+
+      expect(emitted().insert).toEqual([
+        [
+          LOCAL_PROMPTS[0].text,
+          expect.objectContaining({
+            promptId: 'slot_1',
+            promptIndex: 0,
+            promptCount: 5
+          })
+        ]
+      ])
+    })
+
+    it('puts the fix prompt first in the greeting control arm too', () => {
+      render(EmptyState, {
+        props: {
+          issueCount: 2,
+          greeting: { variant: 'A', canvas: 'workflow' }
+        },
+        global: { plugins: [i18n] }
+      })
+
+      const buttons = screen.getAllByRole('button')
+      expect(buttons[0]).toHaveTextContent('Fix the 2 issues in this workflow')
+      expect(buttons[1]).toHaveTextContent('Generate an image')
+    })
+
+    it('leaves the prompts as they are without issues', () => {
+      render(EmptyState, {
+        props: { hasSelection: true, issueCount: 0 },
+        global: { plugins: [i18n] }
+      })
+
+      expect(screen.getAllByRole('button')[0]).toHaveTextContent(
+        LOCAL_PROMPTS[0].text
+      )
+      expect(
+        screen.getByRole('button', { name: LOCAL_PROMPTS[4].text })
+      ).toBeInTheDocument()
+    })
+  })
+
   it('renders every local suggestion without truncating the inserted prompt', async () => {
     const user = userEvent.setup()
     const { emitted } = render(EmptyState, {
+      props: { hasSelection: true },
       global: { plugins: [i18n] }
     })
     const prompt = 'Fix the errors in this workflow'
@@ -81,8 +227,6 @@ describe('EmptyState', () => {
       global: { plugins: [i18n] }
     })
     const buttons = screen.getAllByRole('button')
-    // happy-dom does not evaluate container queries; hide the overflow as the
-    // compact breakpoint does.
     buttons.slice(3).forEach((button) => (button.style.display = 'none'))
 
     await user.click(buttons[0])
@@ -92,8 +236,7 @@ describe('EmptyState', () => {
         LOCAL_PROMPTS[0].text,
         expect.objectContaining({
           promptId: 'slot_1',
-          // The set did not shrink, so the set-size field must not move.
-          promptCount: 5,
+          promptCount: 4,
           visiblePromptCount: 3
         })
       ]
@@ -149,6 +292,7 @@ describe('EmptyState', () => {
       distribution.isCloud = promptDistribution === 'cloud'
       const user = userEvent.setup()
       const { emitted } = render(EmptyState, {
+        props: { hasSelection: true },
         global: { plugins: [i18n] }
       })
 

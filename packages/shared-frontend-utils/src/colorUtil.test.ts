@@ -6,7 +6,7 @@ import {
   hexToHsva,
   hexToInt,
   hexToRgb,
-  hsbToRgb,
+  hsvToRgb,
   hsvaToHex,
   intToHex,
   isTransparent,
@@ -168,24 +168,24 @@ describe('colorUtil conversions', () => {
     })
   })
 
-  describe('hsbToRgb', () => {
-    it('converts HSB to primary RGB colors', () => {
-      expect(hsbToRgb({ h: 0, s: 100, b: 100 })).toEqual({ r: 255, g: 0, b: 0 })
-      expect(hsbToRgb({ h: 120, s: 100, b: 100 })).toEqual({
+  describe('hsvToRgb', () => {
+    it('converts HSV to primary RGB colors', () => {
+      expect(hsvToRgb({ h: 0, s: 100, v: 100 })).toEqual({ r: 255, g: 0, b: 0 })
+      expect(hsvToRgb({ h: 120, s: 100, v: 100 })).toEqual({
         r: 0,
         g: 255,
         b: 0
       })
-      expect(hsbToRgb({ h: 240, s: 100, b: 100 })).toEqual({
+      expect(hsvToRgb({ h: 240, s: 100, v: 100 })).toEqual({
         r: 0,
         g: 0,
         b: 255
       })
     })
 
-    it('handles non-100 brightness and clamps/normalizes input', () => {
-      const rgb = hsbToRgb({ h: 360, s: 150, b: 50 })
-      expect(rgbToHex(rgb)).toBe('#7f0000')
+    it('handles non-100 value and clamps/normalizes input', () => {
+      const rgb = hsvToRgb({ h: 360, s: 150, v: 50 })
+      expect(rgbToHex(rgb)).toBe('#800000')
     })
   })
 
@@ -194,6 +194,10 @@ describe('colorUtil conversions', () => {
       expect(hsvaToHex(hexToHsva('#ff0000'))).toBe('#ff0000')
       expect(hsvaToHex(hexToHsva('#00ff00'))).toBe('#00ff00')
       expect(hsvaToHex(hexToHsva('#0000ff'))).toBe('#0000ff')
+    })
+
+    it('round-trips hex -> hsva -> hex for mixed colors', () => {
+      expect(hsvaToHex(hexToHsva('#abcdef'))).toBe('#abcdef')
     })
 
     it('handles black (v=0)', () => {
@@ -246,12 +250,6 @@ describe('colorUtil conversions', () => {
       expect(hsva.a).toBe(53)
       expect(hsvaToHex(hsva)).toMatch(/^#ff0000/)
     })
-
-    // Note: a round-trip test for non-primary palette colors (e.g. #80c0ff)
-    // is intentionally NOT included here. The current conversion path drifts
-    // by 1 channel (hsbToRgb floors, rgbToHex rounds), so encoding that drift
-    // as a passing assertion would block fixing the underlying user-visible
-    // ColorPicker bug. Track the source-side fix separately.
   })
 
   describe('parseToRgb edge cases', () => {
@@ -272,10 +270,9 @@ describe('colorUtil conversions', () => {
     })
   })
 
-  describe('hsbToRgb normalization', () => {
+  describe('hsvToRgb normalization', () => {
     it('normalizes negative hue', () => {
-      // h = -120 should map to h = 240 (blue) when s and b are both 100.
-      expect(hsbToRgb({ h: -120, s: 100, b: 100 })).toEqual({
+      expect(hsvToRgb({ h: -120, s: 100, v: 100 })).toEqual({
         r: 0,
         g: 0,
         b: 255
@@ -303,19 +300,26 @@ describe('colorUtil conversions', () => {
   })
 
   describe('toHexFromFormat', () => {
-    it('treats an HSV object (with v field) the same as an HSB object', () => {
-      const hsbObject = { h: 120, s: 100, b: 100 }
-      const hsvObject = { h: 120, s: 100, v: 100 }
-
-      expect(toHexFromFormat(hsvObject, 'hsb')).toBe(
-        toHexFromFormat(hsbObject, 'hsb')
-      )
-      expect(toHexFromFormat(hsvObject, 'hsb')).toBe('#00ff00')
+    it.for([
+      [{ h: 210, s: 50, v: 80 }, 'hsv', '#6699cc'],
+      [{ h: 210, s: 50, v: 80 }, 'hsb', '#6699cc'],
+      [{ h: 210, s: 50, b: 80 }, 'hsb', '#6699cc'],
+      ['hsv(210, 50%, 80%)', 'hsv', '#6699cc'],
+      ['hsb(210, 50%, 80%)', 'hsb', '#6699cc'],
+      ['hsv(-120, 100%, 100%)', 'hsv', '#0000ff'],
+      ['hsb(-120, 100%, 100%)', 'hsb', '#0000ff'],
+      ['hsv(0, -50%, 100%)', 'hsv', '#ffffff'],
+      ['hsv(0, 100%, -50%)', 'hsv', '#000000']
+    ] as const)('converts %j with format %s', ([color, format, expected]) => {
+      expect(toHexFromFormat(color, format)).toBe(expected)
     })
 
-    it('returns #000000 for unparseable hsb input', () => {
-      expect(toHexFromFormat({ h: 0 }, 'hsb')).toBe('#000000')
-    })
+    it.for(['hsv', 'hsb'] as const)(
+      'returns #000000 for unparseable %s input',
+      (format) => {
+        expect(toHexFromFormat({ h: 0 }, format)).toBe('#000000')
+      }
+    )
 
     it('prefixes a bare 6-digit hex with #', () => {
       expect(toHexFromFormat('abcdef', 'hex')).toBe('#abcdef')
@@ -407,6 +411,29 @@ describe('colorUtil - adjustColor', () => {
     expect(adjustColor(null, { opacity: targetOpacity })).toBe(null)
     // @ts-expect-error extensions may pass a nullish color; the contract type is string
     expect(adjustColor(undefined, { opacity: targetOpacity })).toBe(undefined)
+  })
+
+  it.for([
+    { color: 0xff0000 },
+    { color: { r: 255 } },
+    { color: Object.create(null) },
+    { color: Symbol('color') }
+  ])(
+    'returns a non-string color $color unchanged instead of throwing',
+    ({ color }) => {
+      const result = adjustColor(color, {
+        opacity: targetOpacity
+      })
+      expect(result).toBe(color)
+    }
+  )
+
+  it('falls back to black when parsing a non-string color', () => {
+    expect(parseToRgb(0xff0000 as unknown as string)).toEqual({
+      r: 0,
+      g: 0,
+      b: 0
+    })
   })
 
   describe('handles input variations', () => {

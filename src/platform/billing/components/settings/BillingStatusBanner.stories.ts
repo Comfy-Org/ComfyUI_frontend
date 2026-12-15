@@ -5,8 +5,10 @@ import { i18n } from '@/i18n'
 import type { BillingContextMockState } from '@/storybook/mocks/useBillingContext'
 import { setBillingContextMock } from '@/storybook/mocks/useBillingContext'
 import {
+  setBillingCapabilitiesMock,
   setCanSubscribeSelfServeMock,
-  setCanTopUpMock
+  setCanTopUpMock,
+  setBillingNoticePlanMock
 } from '@/storybook/mocks/useBillingCapabilities'
 import type { WorkspaceUIMockState } from '@/storybook/mocks/useBillingUI'
 import { setWorkspaceUIMock } from '@/storybook/mocks/useBillingUI'
@@ -16,7 +18,7 @@ import BillingStatusBanner from './BillingStatusBanner.vue'
 /**
  * The single billing banner slot for team and personal plans (FE-1246), rendered in
  * priority order: paused > payment declined > out of credits > ending. At most
- * one state shows at a time. Each story drives the real `deriveBillingBanner`
+ * one state shows at a time. Each story drives the real `deriveBillingStatusBanner`
  * through the stubbed billing context, so these are the states the backend can
  * actually emit — not hand-set banner kinds.
  *
@@ -30,7 +32,13 @@ import BillingStatusBanner from './BillingStatusBanner.vue'
 const meta: Meta<typeof BillingStatusBanner> = {
   title: 'Platform/Workspace/BillingStatusBanner',
   component: BillingStatusBanner,
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen' },
+  argTypes: {
+    section: {
+      control: 'select',
+      options: ['planCredits', 'members', 'allowlist', 'billing']
+    }
+  }
 }
 
 export default meta
@@ -54,7 +62,7 @@ const teamSubscription: SubscriptionInfo = {
 
 const funded = teamSubscription
 const exhausted: SubscriptionInfo = { ...teamSubscription, hasFunds: false }
-const cancelled: SubscriptionInfo = {
+const canceled: SubscriptionInfo = {
   ...teamSubscription,
   isCancelled: true,
   endDate: PLAN_END_DATE
@@ -69,17 +77,34 @@ const member: Partial<WorkspaceUIMockState> = {
 function story(
   billing: Partial<BillingContextMockState>,
   workspace: Partial<WorkspaceUIMockState>,
-  capabilities: { canTopUp?: boolean; canSubscribeSelfServe?: boolean } = {}
+  capabilities: {
+    canTopUp?: boolean
+    canSubscribeSelfServe?: boolean
+    canOpenPlans?: boolean
+  } = {}
 ): Story {
+  const canManageSubscription = workspace.canManageSubscription ?? true
+  const served = {
+    canTopUp: true,
+    canSubscribeSelfServe: false,
+    canOpenPlans: canManageSubscription,
+    ...capabilities
+  }
   return {
     beforeEach() {
-      // Dates in the copy go through vue-i18n's `d()`, so pin the locale rather
-      // than inherit the developer's.
       i18n.global.locale.value = 'en'
       setBillingContextMock({ isTeamPlan: true, ...billing })
+      setBillingNoticePlanMock({
+        isTeamPlan: billing.isTeamPlan ?? true,
+        ...billing.subscription
+      })
       setWorkspaceUIMock(workspace)
-      setCanTopUpMock(capabilities.canTopUp ?? true)
-      setCanSubscribeSelfServeMock(capabilities.canSubscribeSelfServe ?? false)
+      setBillingCapabilitiesMock({
+        canManageSubscription,
+        canOpenPlans: served.canOpenPlans
+      })
+      setCanTopUpMock(served.canTopUp)
+      setCanSubscribeSelfServeMock(served.canSubscribeSelfServe)
     }
   }
 }
@@ -162,10 +187,10 @@ export const OutOfCreditsMember: Story = story(
   { canTopUp: false }
 )
 
-/** Cancelled but still active until the period end. Informational. */
+/** Canceled but still active until the period end. Informational. */
 export const EndingOwner: Story = story(
   {
-    subscription: cancelled,
+    subscription: canceled,
     canAccessSubscriptionFeatures: true,
     billingStatus: 'paid',
     subscriptionStatus: 'canceled'
@@ -176,7 +201,7 @@ export const EndingOwner: Story = story(
 /** Members see the end date without an action. */
 export const EndingMember: Story = story(
   {
-    subscription: cancelled,
+    subscription: canceled,
     canAccessSubscriptionFeatures: true,
     billingStatus: 'paid',
     subscriptionStatus: 'canceled'
@@ -187,7 +212,7 @@ export const EndingMember: Story = story(
 
 export const EndingPromotedOwner: Story = story(
   {
-    subscription: cancelled,
+    subscription: canceled,
     canAccessSubscriptionFeatures: true,
     billingStatus: 'paid',
     subscriptionStatus: 'canceled'
@@ -218,7 +243,7 @@ const TEN_DAYS_MS = 10 * 24 * 60 * 60 * 1000
 /** An Enterprise end date stays quiet until it is two weeks out. */
 const enterpriseEnding: Partial<BillingContextMockState> = {
   subscription: {
-    ...cancelled,
+    ...canceled,
     tier: 'ENTERPRISE',
     endDate: new Date(Date.now() + TEN_DAYS_MS).toISOString()
   },
@@ -234,7 +259,7 @@ export const EndingEnterpriseMember: Story = story(enterpriseEnding, member)
 
 const endedTeam: Partial<BillingContextMockState> = {
   subscription: {
-    ...cancelled,
+    ...canceled,
     tier: 'PRO',
     hasFunds: false,
     endDate: '2026-09-12T12:00:00Z'
@@ -288,7 +313,7 @@ export const OutOfCreditsPersonal: Story = story(
 )
 
 export const EndingPersonal: Story = story(
-  personalPlan(cancelled, {
+  personalPlan(canceled, {
     canAccessSubscriptionFeatures: true,
     billingStatus: 'paid',
     subscriptionStatus: 'canceled'

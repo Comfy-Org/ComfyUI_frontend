@@ -8,6 +8,7 @@ import { useDialogStore } from '@/stores/dialogStore'
 import { useMaskEditorStore } from '@comfyorg/mask-editor/maskEditorStore'
 
 vi.mock(import('firebase/auth'))
+vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
 const GRAPH_MUTATION_COMMANDS = [
   'Comfy.Canvas.DeleteSelectedItems',
@@ -20,10 +21,12 @@ const GRAPH_MUTATION_COMMANDS = [
   'Comfy.Canvas.PasteFromClipboard',
   'Comfy.Canvas.PasteFromClipboardWithConnect',
   'Comfy.Canvas.Resize',
+  'Comfy.Canvas.SelectedNodes.ConvertOutputsToNamedLinks',
   'Comfy.Canvas.ShowSelectedLinks',
   'Comfy.Canvas.ToggleSelected.Pin',
   'Comfy.Canvas.ToggleSelectedNodes.Bypass',
   'Comfy.Canvas.ToggleSelectedNodes.Collapse',
+  'Comfy.Canvas.ToggleSelectedNodes.Links',
   'Comfy.Canvas.ToggleSelectedNodes.Mute',
   'Comfy.Canvas.ToggleSelectedNodes.Pin',
   'Comfy.ClearWorkflow',

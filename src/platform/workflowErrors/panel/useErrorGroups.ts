@@ -1,17 +1,21 @@
+import { createTermMatcher } from '@/base/common/termSearch'
 import { computed, reactive, ref, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
-import Fuse from 'fuse.js'
-import type { IFuseOptions } from 'fuse.js'
+import { isString } from 'es-toolkit'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { isCloud } from '@/platform/distribution/types'
-import { useBootDeploymentLabel } from '@/platform/workspace/composables/useDeploymentLabels'
+import {
+  useBootBuildName,
+  useBootDeploymentLabel
+} from '@/platform/workspace/composables/useDeploymentLabels'
 import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
@@ -93,22 +97,11 @@ interface GroupEntry {
   cards: Map<string, ErrorCardData>
 }
 
-interface ErrorSearchItem {
-  groupIndex: number
-  cardIndex: number
-  searchableNodeId: string
-  searchableNodeTitle: string
-  searchableRawMessage: string
-  searchableRawDetails: string
-  searchableMessage: string
-  searchableDetails: string
-}
-
 type CataloguedErrorItem = ErrorItem & ResolvedCatalogErrorMessage
 
 /** Resolve display info for a node by its execution ID. */
 function resolveNodeInfo(nodeId: NodeExecutionId) {
-  const rootGraph = app.rootGraphOrUndefined
+  const rootGraph = useApp().rootGraphOrUndefined
   const graphNode = rootGraph ? getNodeByExecutionId(rootGraph, nodeId) : null
 
   return {
@@ -118,6 +111,38 @@ function resolveNodeInfo(nodeId: NodeExecutionId) {
     }),
     graphNodeId: graphNode ? String(graphNode.id) : undefined
   }
+}
+
+function nodeIdsOf(nodeTypes: readonly MissingNodeType[]): string[] {
+  return nodeTypes.flatMap((nodeType) =>
+    typeof nodeType === 'string' || nodeType.nodeId == null
+      ? []
+      : [String(nodeType.nodeId)]
+  )
+}
+
+function groupSwapNodes(
+  nodeTypes: readonly MissingNodeType[]
+): SwapNodeGroup[] {
+  const map = new Map<string, SwapNodeGroup>()
+
+  for (const nodeType of nodeTypes) {
+    if (typeof nodeType === 'string' || !nodeType.isReplaceable) continue
+
+    const typeName = nodeType.type
+    const existing = map.get(typeName)
+    if (existing) {
+      existing.nodeTypes.push(nodeType)
+    } else {
+      map.set(typeName, {
+        type: typeName,
+        newNodeId: nodeType.replacement?.new_node_id,
+        nodeTypes: [nodeType]
+      })
+    }
+  }
+
+  return Array.from(map.values()).sort((a, b) => a.type.localeCompare(b.type))
 }
 
 function getOrCreateGroup(
@@ -179,6 +204,7 @@ function toSortedGroups(groupsMap: Map<string, GroupEntry>): ErrorGroup[] {
         type: 'execution' as const,
         severity: 'error' as const,
         groupKey: `execution:${rawGroupKey}`,
+        catalogId: rawGroupKey,
         displayTitle: groupData.displayTitle,
         displayMessage: groupData.displayMessage,
         count: countExecutionCards(cards),
@@ -193,63 +219,31 @@ function toSortedGroups(groupsMap: Map<string, GroupEntry>): ErrorGroup[] {
     })
 }
 
+function cardSearchFields(card: ErrorCardData): string[] {
+  return [
+    card.nodeId ?? '',
+    card.nodeTitle ?? '',
+    ...card.errors.flatMap((error) =>
+      [
+        error.message,
+        error.details,
+        error.displayTitle,
+        error.displayMessage,
+        error.displayDetails
+      ].filter(isString)
+    )
+  ]
+}
+
 function searchErrorGroups(groups: ErrorGroup[], query: string) {
-  if (!query) return groups
-
-  const searchableList: ErrorSearchItem[] = []
-  for (let gi = 0; gi < groups.length; gi++) {
-    const group = groups[gi]
-    if (group.type !== 'execution') continue
-    for (let ci = 0; ci < group.cards.length; ci++) {
-      const card = group.cards[ci]
-      searchableList.push({
-        groupIndex: gi,
-        cardIndex: ci,
-        searchableNodeId: card.nodeId ?? '',
-        searchableNodeTitle: card.nodeTitle ?? '',
-        searchableRawMessage: card.errors.map((e) => e.message).join(' '),
-        searchableRawDetails: card.errors
-          .map((e) => e.details)
-          .filter(Boolean)
-          .join(' '),
-        searchableMessage: card.errors
-          .map((e) =>
-            [e.displayTitle, e.displayMessage, e.message]
-              .filter(Boolean)
-              .join(' ')
-          )
-          .join(' '),
-        searchableDetails: card.errors
-          .map((e) => [e.displayDetails, e.details].filter(Boolean).join(' '))
-          .join(' ')
-      })
-    }
-  }
-
-  const fuseOptions: IFuseOptions<ErrorSearchItem> = {
-    keys: [
-      { name: 'searchableRawMessage', weight: 0.3 },
-      { name: 'searchableNodeId', weight: 0.2 },
-      { name: 'searchableNodeTitle', weight: 0.2 },
-      { name: 'searchableMessage', weight: 0.2 },
-      { name: 'searchableRawDetails', weight: 0.1 },
-      { name: 'searchableDetails', weight: 0.1 }
-    ],
-    threshold: 0.3
-  }
-
-  const fuse = new Fuse(searchableList, fuseOptions)
-  const results = fuse.search(query)
-
-  const matchedCardKeys = new Set(
-    results.map((r) => `${r.item.groupIndex}:${r.item.cardIndex}`)
-  )
+  const matches = createTermMatcher(query)
+  if (!matches) return groups
 
   return groups
-    .map((group, gi) => {
+    .map((group) => {
       if (group.type !== 'execution') return group
-      const cards = group.cards.filter((_: ErrorCardData, ci: number) =>
-        matchedCardKeys.has(`${gi}:${ci}`)
+      const cards = group.cards.filter((card) =>
+        matches(cardSearchFields(card))
       )
       return {
         ...group,
@@ -266,6 +260,7 @@ export function useErrorGroups(
 ) {
   const executionErrorStore = useExecutionErrorStore()
   const missingNodesStore = useMissingNodesErrorStore()
+  const deprecatedNodesStore = useDeprecatedNodesStore()
   const missingModelStore = useMissingModelStore()
   const missingMediaStore = useMissingMediaStore()
   const { inferPackFromNodeName } = useComfyRegistryStore()
@@ -273,9 +268,10 @@ export function useErrorGroups(
 
   const errorClassification = useErrorClassification()
   const deploymentLabel = isCloud ? useBootDeploymentLabel() : undefined
+  const buildLabel = isCloud ? useBootBuildName() : undefined
 
   const selectedNodeInfo = computed(() => {
-    const rootGraph = app.rootGraphOrUndefined
+    const rootGraph = useApp().rootGraphOrUndefined
     const items = toValue(selectedItems)
     const nodeIds = new Set<string>()
     const containerExecutionIds = new Set<NodeExecutionId>()
@@ -315,7 +311,7 @@ export function useErrorGroups(
 
   const errorNodeCache = computed(() => {
     const map = new Map<string, LGraphNode>()
-    const rootGraph = app.rootGraphOrUndefined
+    const rootGraph = useApp().rootGraphOrUndefined
     if (!rootGraph) return map
     for (const execId of executionErrorStore.allErrorExecutionIds) {
       const node = getNodeByExecutionId(rootGraph, execId)
@@ -326,7 +322,7 @@ export function useErrorGroups(
 
   const missingNodeCache = computed(() => {
     const map = new Map<string, LGraphNode>()
-    const rootGraph = app.rootGraphOrUndefined
+    const rootGraph = useApp().rootGraphOrUndefined
     if (!rootGraph) return map
     const nodeTypes =
       missingNodesStore.visibleMissingNodesError?.nodeTypes ?? []
@@ -512,9 +508,10 @@ export function useErrorGroups(
     if (filterBySelection && !nodeId) return
     const cataloguedError = {
       message: `${error.exception_type}: ${error.exception_message}`,
-      details: error.traceback.join('\n'),
+      details: error.traceback?.join('\n'),
       isRuntimeError: true,
       exceptionType: error.exception_type,
+      jobId: error.prompt_id,
       ...resolveRunErrorMessage({
         kind: 'execution',
         error,
@@ -562,7 +559,7 @@ export function useErrorGroups(
       if (!toResolve.length) return
 
       const resolvingTypes = toResolve.map((n) => n.type)
-      const { cancel, isCancelled } = createCancelToken()
+      const { cancel, isCancelled: isCanceled } = createCancelToken()
       onCleanup(() => {
         cancel()
         const next = new Map(asyncResolvedIds.value)
@@ -582,7 +579,7 @@ export function useErrorGroups(
           packId: (await inferPackFromNodeName.call(n.type))?.id ?? null
         }))
       )
-      if (isCancelled()) return
+      if (isCanceled()) return
 
       const final = new Map(asyncResolvedIds.value)
       for (const r of results) {
@@ -674,28 +671,15 @@ export function useErrorGroups(
       }))
   })
 
-  const swapNodeGroups = computed<SwapNodeGroup[]>(() => {
-    const nodeTypes =
-      missingNodesStore.visibleMissingNodesError?.nodeTypes ?? []
-    const map = new Map<string, SwapNodeGroup>()
+  const swapNodeGroups = computed(() =>
+    groupSwapNodes(missingNodesStore.visibleMissingNodesError?.nodeTypes ?? [])
+  )
 
-    for (const nodeType of nodeTypes) {
-      if (typeof nodeType === 'string' || !nodeType.isReplaceable) continue
-
-      const typeName = nodeType.type
-      const existing = map.get(typeName)
-      if (existing) {
-        existing.nodeTypes.push(nodeType)
-      } else {
-        map.set(typeName, {
-          type: typeName,
-          newNodeId: nodeType.replacement?.new_node_id,
-          nodeTypes: [nodeType]
-        })
-      }
-    }
-
-    return Array.from(map.values()).sort((a, b) => a.type.localeCompare(b.type))
+  const deprecatedNodeGroups = computed(() => {
+    const matches = createTermMatcher(toValue(searchQuery)) ?? (() => true)
+    return groupSwapNodes(deprecatedNodesStore.nodeTypes).filter((group) =>
+      matches([group.type, group.newNodeId ?? ''])
+    )
   })
 
   /**
@@ -748,7 +732,8 @@ export function useErrorGroups(
           nodeTypes: error.nodeTypes,
           count: packCount,
           isCloud,
-          deploymentLabel: deploymentLabel?.value
+          deploymentLabel: deploymentLabel?.value,
+          buildLabel: buildLabel?.value
         })
       })
     }
@@ -779,7 +764,8 @@ export function useErrorGroups(
           groups: missingModelGroups.value,
           count,
           isCloud,
-          deploymentLabel: deploymentLabel?.value
+          deploymentLabel: deploymentLabel?.value,
+          buildLabel: buildLabel?.value
         })
       }
     ]
@@ -821,7 +807,7 @@ export function useErrorGroups(
     if (cachedNode && nodeIds.has(String(cachedNode.id))) return true
 
     // Resolve from graph for model/media candidates
-    const rootGraph = app.rootGraphOrUndefined
+    const rootGraph = useApp().rootGraphOrUndefined
     const graphNode = rootGraph
       ? getNodeByExecutionId(rootGraph, executionNodeId)
       : null
@@ -893,7 +879,8 @@ export function useErrorGroups(
           groups: missingModelGroupsForSelection.value,
           count,
           isCloud,
-          deploymentLabel: deploymentLabel?.value
+          deploymentLabel: deploymentLabel?.value,
+          buildLabel: buildLabel?.value
         })
       }
     ]
@@ -975,14 +962,10 @@ export function useErrorGroups(
       ...(missingModelStore.visibleMissingModelCandidates ?? []),
       ...(missingMediaStore.visibleMissingMediaCandidates ?? [])
     ].map((candidate) => candidate.nodeId)
-    const missingNodeTypeIds = (
-      missingNodesStore.visibleMissingNodesError?.nodeTypes ?? []
-    ).map((nodeType) =>
-      typeof nodeType === 'string' ? undefined : nodeType.nodeId
-    )
-    return [...candidateIds, ...missingNodeTypeIds]
-      .filter((nodeId) => nodeId != null)
-      .map(String)
+    return [
+      ...candidateIds.filter((nodeId) => nodeId != null).map(String),
+      ...nodeIdsOf(missingNodesStore.visibleMissingNodesError?.nodeTypes ?? [])
+    ]
   })
 
   /**
@@ -992,7 +975,10 @@ export function useErrorGroups(
   const selectionMatchedAssetNodeIds = computed<Set<string>>(() => {
     if (!hasSelection.value) return new Set()
     const matched = new Set(
-      assetNodeIdsWithError.value.filter(isAssetCandidateInSelection)
+      [
+        ...assetNodeIdsWithError.value,
+        ...nodeIdsOf(deprecatedNodesStore.nodeTypes)
+      ].filter(isAssetCandidateInSelection)
     )
     for (const candidate of missingModelCandidatesForSelection.value) {
       if (candidate.nodeId != null) matched.add(String(candidate.nodeId))
@@ -1046,6 +1032,7 @@ export function useErrorGroups(
     missingModelGroups,
     missingMediaGroups,
     swapNodeGroups,
+    deprecatedNodeGroups,
     hasSelection,
     selectedNodeCount,
     selectedNodeTitle,

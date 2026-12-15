@@ -16,8 +16,6 @@ test.describe('Reroute Node', { tag: ['@screenshot', '@node'] }, () => {
     await comfyPage.workflow.setupWorkflowsDirectory({
       [`${workflowName}.json`]: `links/${workflowName}.json`
     })
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup()
     await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
 
     const workflowsTab = comfyPage.menu.workflowsTab
@@ -108,9 +106,7 @@ test.describe(
       )
 
       await comfyPage.page.mouse.click(middlePoint.x, middlePoint.y)
-      await comfyPage.page
-        .locator('.litecontextmenu .litemenu-entry', { hasText: 'Add Reroute' })
-        .click()
+      await comfyPage.contextMenu.clickMenuItemExact('Add Reroute')
 
       await expectRegionScreenshot(
         comfyPage.page,
@@ -154,9 +150,7 @@ test.describe(
       await comfyPage.page.mouse.click(pos.x, pos.y)
 
       // Click the "Delete" context menu option.
-      await comfyPage.page
-        .locator('.litecontextmenu .litemenu-entry', { hasText: 'Delete' })
-        .click()
+      await comfyPage.contextMenu.clickMenuItemExact('Delete')
 
       await expect
         .poll(async () => ({

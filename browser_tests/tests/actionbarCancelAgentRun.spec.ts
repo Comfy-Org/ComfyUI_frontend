@@ -1,10 +1,9 @@
 import { mergeTests } from '@playwright/test'
-import type { z } from 'zod'
 
 import type {
   RawJobListItem,
-  zJobsListResponse
-} from '@/platform/remote/comfyui/jobs/jobTypes'
+  JobsListResponse
+} from '@comfyorg/api-client/jobs/jobTypes'
 
 import {
   comfyExpect as expect,
@@ -14,8 +13,6 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { webSocketFixture } from '@e2e/fixtures/ws'
-
-type JobsListResponse = z.infer<typeof zJobsListResponse>
 
 const test = mergeTests(comfyPageFixture, webSocketFixture)
 
@@ -178,7 +175,6 @@ test.describe(
       await expect(cancel).toBeDisabled()
 
       const jobId = await exec.run()
-      exec.executionStart(jobId)
 
       await expect(cancel).toBeEnabled()
 

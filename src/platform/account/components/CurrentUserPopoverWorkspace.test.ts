@@ -13,8 +13,9 @@ import { computed, defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { setImmediate } from 'node:timers/promises'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
 import type {
@@ -22,6 +23,8 @@ import type {
   SubscriptionInfo
 } from '@/platform/billing/composables/types'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import type { DesktopHostAuthBridge } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import {
   startDesktopHostSession,
@@ -31,7 +34,7 @@ import enMessages from '@/locales/en/main.json'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { useAccountUI } from '@/platform/account/composables/useAccountUI'
-import type { BillingStatus } from '@comfyorg/billing-core'
+import type { BillingStatus, BillingTopUpDenial } from '@comfyorg/billing-core'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
 import CurrentUserPopoverWorkspace from '@/platform/account/components/CurrentUserPopoverWorkspace.vue'
@@ -64,7 +67,7 @@ const state = vi.hoisted(() => {
   }
 })
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
@@ -92,6 +95,7 @@ vi.mock(import('@/platform/account/composables/useWorkspaceDialogs'))
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@/platform/workspace/api/projectsApi'))
 
 vi.mock<unknown>(import('@/platform/billing/billingWeb'), () => ({
   getBillingWebUrl: () => state.billingWebUrl
@@ -161,6 +165,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     state.isCancelled = false
     state.planSlug = 'pro-monthly'
     useBillingCapabilities().canTopUp = computed(() => false)
+    useBillingCapabilities().topUpDenial = computed(() => 'not_workspace_owner')
 
     state.canManageSubscription = false
     state.canManageSubscriptionLifecycle = false
@@ -193,6 +198,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       () => ({ amountMicros: 100, currency: 'USD' }) satisfies BalanceInfo
     )
     billingContext.isLoading = ref(false)
+    billingContext.balanceReadFailed = computed(() => false)
     vi.mocked(useBillingContext).mockReturnValue(billingContext)
     const workspaceUI = vi.mocked(useAccountUI())
     workspaceUI.permissions = computed(() => ({
@@ -269,6 +275,62 @@ describe('CurrentUserPopoverWorkspace', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
+  it('shows a failed balance read as unavailable, not as 0 credits', () => {
+    const billing = vi.mocked(useBillingContext)()
+    billing.balance = computed(() => null)
+    billing.balanceReadFailed = computed(() => true)
+
+    renderComponent()
+
+    expect(screen.getByTestId('credits-balance-unavailable')).toHaveTextContent(
+      '—'
+    )
+    expect(screen.getByText("Couldn't load your balance.")).toBeInTheDocument()
+  })
+
+  it('tells a member who may not see the balance why it is missing', () => {
+    Object.assign(useBillingCapabilities(), {
+      canViewWorkspaceUsage: computed(() =>
+        receiveServerFact('can_view_workspace_usage', false)
+      )
+    })
+
+    renderComponent()
+
+    expect(screen.getByTestId('credits-balance-unavailable')).toHaveTextContent(
+      '—'
+    )
+    expect(
+      screen.getByText(
+        'Only workspace owners and workspace admins can see the balance.'
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('does not report an unread balance as failed before any read failed', () => {
+    const billing = vi.mocked(useBillingContext)()
+    billing.balance = computed(() => null)
+
+    renderComponent()
+
+    expect(
+      screen.queryByTestId('credits-balance-unavailable')
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps the skeleton, not the unavailable state, while billing loads', () => {
+    const billing = vi.mocked(useBillingContext)()
+    billing.balance = computed(() => null)
+    billing.balanceReadFailed = computed(() => true)
+    billing.isLoading = ref(true)
+
+    renderComponent()
+
+    expect(
+      screen.queryByTestId('credits-balance-unavailable')
+    ).not.toBeInTheDocument()
+  })
+
   it('reports a failed balance read once instead of leaving it unhandled', async () => {
     const failure = new Error('Balance temporarily unavailable')
     vi.mocked(useBillingContext().fetchBalance).mockRejectedValueOnce(failure)
@@ -298,6 +360,38 @@ describe('CurrentUserPopoverWorkspace', () => {
       screen.queryByTestId('workspace-settings-menu-item')
     ).not.toBeInTheDocument()
     expect(useBillingContext().fetchBalance).not.toHaveBeenCalled()
+  })
+
+  describe('create project entry', () => {
+    it('is offered next to the workspace selector when projects are on', async () => {
+      renderComponent()
+
+      expect(
+        await screen.findByRole('button', { name: 'New project' })
+      ).toBeInTheDocument()
+    })
+
+    it('is absent when the server says projects are off', async () => {
+      vi.mocked(projectsApi.list).mockRejectedValueOnce(
+        new WorkspaceApiError('refused', 403, 'projects_not_available')
+      )
+      renderComponent()
+
+      await screen.findByTestId('workspace-switcher-trigger')
+      await waitFor(() => expect(projectsApi.list).toHaveBeenCalled())
+      expect(
+        screen.queryByRole('button', { name: 'New project' })
+      ).not.toBeInTheDocument()
+    })
+
+    it('is absent when only account actions are shown', () => {
+      renderComponent('personal', true)
+
+      expect(
+        screen.queryByRole('button', { name: 'New project' })
+      ).not.toBeInTheDocument()
+      expect(projectsApi.list).not.toHaveBeenCalled()
+    })
   })
 
   describe('with a Desktop host session', () => {
@@ -514,19 +608,83 @@ describe('CurrentUserPopoverWorkspace', () => {
     expect(screen.queryByTestId('add-credits-button')).not.toBeInTheDocument()
   })
 
-  it('keeps Add credits for a past-due owner so it can open Update payment', async () => {
+  it.for<{ denial: BillingTopUpDenial | undefined; reason: string }>([
+    {
+      denial: 'topup_purchases_paused',
+      reason: "Buying credits isn't available right now. Try again later."
+    },
+    {
+      denial: 'payment_past_due',
+      reason: 'Update your payment method to add credits.'
+    },
+    {
+      denial: 'tier_not_self_serve',
+      reason: "Adding credits isn't available for this workspace right now."
+    },
+    {
+      denial: undefined,
+      reason: "Adding credits isn't available for this workspace right now."
+    }
+  ])(
+    'shows Add credits disabled with the reason for a $denial refusal',
+    ({ denial, reason }) => {
+      useBillingCapabilities().topUpDenial = computed(() => denial)
+
+      renderComponent('team')
+
+      const addCredits = screen.getByTestId('add-credits-button')
+      expect(addCredits).toBeDisabled()
+      expect(addCredits).toHaveAccessibleDescription(reason)
+    }
+  )
+
+  it.for(['not_workspace_owner', 'not_a_member'] as const)(
+    'hides Add credits for a %s refusal',
+    (denial) => {
+      useBillingCapabilities().topUpDenial = computed(() => denial)
+
+      renderComponent('team')
+
+      expect(screen.queryByTestId('add-credits-button')).not.toBeInTheDocument()
+    }
+  )
+
+  it('keeps a past-due owner a way to update payment', async () => {
     const user = userEvent.setup()
-    useBillingCapabilities().canTopUp = computed(() => false)
+    useBillingCapabilities().topUpDenial = computed(() => 'payment_past_due')
     useBillingCapabilities().paymentRecoveryAvailable =
       paymentRecoveryAvailableFact(true)
 
     renderComponent('team')
 
-    await user.click(screen.getByTestId('add-credits-button'))
+    await user.click(screen.getByRole('button', { name: 'Update payment' }))
+
+    expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
+    expect(
+      useTelemetry()?.trackPaymentRecoveryClicked
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ surface: 'workspace_popover' })
+    )
+    expect(useBillingDialogs().showTopUpCreditsDialog).not.toHaveBeenCalled()
+  })
+
+  it('reports payment recovery only while the credits section is on screen', async () => {
+    useBillingCapabilities().paymentRecoveryAvailable =
+      paymentRecoveryAvailableFact(true)
+    const { rerender } = renderComponent('team', true)
+
+    expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
+
+    await rerender({ accountActionsOnly: false })
 
     expect(
-      useBillingDialogs().showTopUpCreditsDialog
-    ).toHaveBeenCalledExactlyOnceWith({ source: 'avatar_menu_plans' })
+      screen.getByRole('button', { name: 'Update payment' })
+    ).toBeInTheDocument()
+    expect(
+      useTelemetry()?.trackPaymentRecoveryShown
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ surface: 'workspace_popover' })
+    )
   })
 
   it('keeps Resubscribe hidden on Local for a cancelled plan', () => {
@@ -607,7 +765,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     '$name',
     ({
       canAccessSubscriptionFeatures,
-      isCancelled,
+      isCancelled: isCanceled,
       canManageSubscription,
       canManageSubscriptionLifecycle,
       canReactivate,
@@ -617,7 +775,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       visible
     }) => {
       state.canAccessSubscriptionFeatures = canAccessSubscriptionFeatures
-      state.isCancelled = isCancelled
+      state.isCancelled = isCanceled
       state.canManageSubscription = canManageSubscription
       state.canManageSubscriptionLifecycle = canManageSubscriptionLifecycle
       state.canReactivatePlan = canReactivate

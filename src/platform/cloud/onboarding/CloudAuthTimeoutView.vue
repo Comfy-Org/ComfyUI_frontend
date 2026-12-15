@@ -27,8 +27,9 @@
 
       <!-- Technical Details (Collapsible) -->
       <div v-if="errorMessage" class="mb-4 text-left text-muted-foreground">
-        <button
-          class="flex w-full items-center justify-between rounded-sm border-0 bg-secondary px-4 py-2 text-sm transition-colors hover:bg-accent"
+        <Button
+          size="lg"
+          class="w-full justify-between"
           @click="showTechnicalDetails = !showTechnicalDetails"
         >
           <span>{{ $t('cloudOnboarding.authTimeout.technicalDetails') }}</span>
@@ -39,7 +40,7 @@
                 : 'icon-[lucide--chevron-down]'
             "
           ></i>
-        </button>
+        </Button>
         <div
           v-if="showTechnicalDetails"
           class="mt-2 rounded-sm border border-muted p-4 font-mono text-xs break-all"
@@ -72,10 +73,11 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import Button from '@comfyorg/design-system/button/Button'
-import { useAuthActions } from '@/composables/auth/useAuthActions'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 
 interface Props {
   errorMessage?: string
@@ -83,12 +85,22 @@ interface Props {
 
 defineProps<Props>()
 
+const route = useRoute()
 const router = useRouter()
 const { logout } = useAuthActions()
 const showTechnicalDetails = ref(false)
 
 const handleRestart = async () => {
-  await logout()
-  await router.replace({ name: 'cloud-login' })
+  const destination = getSafePreviousFullPath(route.query)
+  const query = destination
+    ? { previousFullPath: encodeURIComponent(destination) }
+    : {}
+  await logout({
+    signInPath: router.resolve({
+      name: 'cloud-login',
+      query: { ...query, switchAccount: 'true' }
+    }).href,
+    continueToSignInOnError: true
+  })
 }
 </script>
