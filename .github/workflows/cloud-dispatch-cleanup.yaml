@@ -3,8 +3,6 @@
 # independent fire-and-forget dispatches; the cloud repo does the deleting and
 # shows its status in its own Actions tab.
 #
-# - frontend-preview-cleanup: the full ephemeral environment of the `preview`,
-#   `preview-cpu` and `preview-gpu` labels, on close or when the label goes.
 # - frontend-static-preview-cleanup: the static preview prefix
 #   versions/preview-<PR>-*/ in the test bucket, on close or merge of any
 #   same-repo PR not opened or closed by Dependabot (Dependabot PRs get no
@@ -24,16 +22,43 @@ on:
 permissions: {}
 
 jobs:
+  auth-scope:
+    if: >-
+      github.event.action == 'unlabeled' &&
+      contains(fromJSON('["preview","preview-cpu","preview-gpu"]'), github.event.label.name) &&
+      github.base_ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    outputs:
+      required: ${{ steps.auth.outputs.required }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Detect preview auth changes
+        id: auth
+        shell: bash
+        run: |
+          required=$(git diff --no-renames --name-only -z HEAD^1 HEAD | bash .github/scripts/preview-auth-scope.sh HEAD^1 HEAD)
+          echo "required=$required" >> "$GITHUB_OUTPUT"
+
   dispatch:
-    if: >
+    needs: auth-scope
+    if: >-
+      !cancelled() &&
       github.repository == 'Comfy-Org/ComfyUI_frontend' &&
       github.event.pull_request.head.repo.fork == false &&
-      ((github.event.action == 'closed' &&
-        (contains(github.event.pull_request.labels.*.name, 'preview') ||
-         contains(github.event.pull_request.labels.*.name, 'preview-cpu') ||
-         contains(github.event.pull_request.labels.*.name, 'preview-gpu'))) ||
+      (github.event.action == 'closed' ||
        (github.event.action == 'unlabeled' &&
-        contains(fromJSON('["preview","preview-cpu","preview-gpu"]'), github.event.label.name)))
+        contains(fromJSON('["preview","preview-cpu","preview-gpu"]'), github.event.label.name) &&
+        !contains(github.event.pull_request.labels.*.name, 'preview') &&
+        !contains(github.event.pull_request.labels.*.name, 'preview-cpu') &&
+        !contains(github.event.pull_request.labels.*.name, 'preview-gpu') &&
+        (needs.auth-scope.result == 'skipped' || needs.auth-scope.outputs.required == 'false')))
     runs-on: ubuntu-latest
     permissions: {}
     steps:

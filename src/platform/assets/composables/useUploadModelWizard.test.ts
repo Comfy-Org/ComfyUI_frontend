@@ -511,7 +511,7 @@ describe('useUploadModelWizard', () => {
     await nextTick()
 
     expect(wizard.uploadStatus.value).toBe('error')
-    expect(wizard.uploadError.value).toBe('Cancelled')
+    expect(wizard.uploadError.value).toBe('Canceled')
 
     handler(
       new CustomEvent('asset_download', {

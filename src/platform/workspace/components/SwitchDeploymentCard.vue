@@ -143,7 +143,7 @@ import {
 } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHandoff'
 import {
-  DEPLOYMENT_SWITCH_CANCELLED,
+  DEPLOYMENT_SWITCH_CANCELED,
   useDeploymentPickStore
 } from '@/platform/workspace/stores/deploymentPickStore'
 import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
@@ -233,7 +233,7 @@ async function switchDeployment() {
     const refusal = await withoutLeavePrompt(() =>
       pickStore.pick(deployment.deployment_id)
     )
-    if (refusal === DEPLOYMENT_SWITCH_CANCELLED) return
+    if (refusal === DEPLOYMENT_SWITCH_CANCELED) return
     if (refusal === null) {
       landWhenAlreadyPicked()
       return

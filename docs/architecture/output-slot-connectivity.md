@@ -128,7 +128,7 @@ the pure helpers in `node/slotLinks.ts` (`outputHasLinks`,
 `outputLinkIds`, `outputLinks`), and `NodeOutputSlot.isConnected`,
 `serialize`, and `configure` derive from the store. Details:
 
-- **Wire format unchanged.** `outputAsSerialisable` / `toJSON` emit the
+- **Wire format unchanged.** `outputAsSerializable` / `toJSON` emit the
   serialized `outputs[].links` array from the store, sorted ascending by
   id (a determinism choice — equal to push order for organically built
   graphs) and `null` when empty. `configure` fires its output

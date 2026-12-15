@@ -99,22 +99,6 @@ export function createMockLGraphGroup(
 }
 
 /**
- * Creates a mock SubgraphNode with sub-nodes
- */
-export function createMockSubgraphNode(
-  subNodes: LGraphNode[],
-  overrides: Partial<LGraphNode> | Record<string, unknown> = {}
-): LGraphNode {
-  const baseNode = createMockLGraphNode(overrides)
-  return Object.assign(baseNode, {
-    isSubgraphNode: () => true,
-    subgraph: {
-      nodes: subNodes
-    }
-  })
-}
-
-/**
  * Creates a mock LGraph with trigger function
  */
 export function createMockLGraph(overrides: Partial<LGraph> = {}): LGraph {

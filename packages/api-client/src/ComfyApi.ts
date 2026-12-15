@@ -1383,7 +1383,7 @@ export class ComfyApi extends EventTarget {
   }
 
   /**
-   * Initialises sockets and realtime updates
+   * Initializes sockets and realtime updates
    */
   async init() {
     await this.createSocket()
@@ -2187,10 +2187,11 @@ export class ComfyApi extends EventTarget {
     const url = this.ports.isCloud
       ? this.apiURL('/logs/subscribe')
       : this.internalURL('/logs/subscribe')
-    return await axios.patch(url, {
-      enabled,
-      clientId: this.clientId
-    })
+    return await axios.patch(
+      url,
+      { enabled, clientId: this.clientId },
+      { timeout: FETCH_RESPONSE_HEADERS_TIMEOUT_MS }
+    )
   }
 
   async getFolderPaths({ signal }: { signal?: AbortSignal } = {}): Promise<

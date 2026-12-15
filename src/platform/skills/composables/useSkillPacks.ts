@@ -8,7 +8,10 @@ import {
   deleteSkillPack as deleteSkillPackApi,
   SkillPacksApiError
 } from '@/platform/skills/api/skillsApi'
-import { skillPacksReporting } from '@/platform/skills/api/skillPacksReporting'
+import {
+  skillFetchReporting,
+  skillPacksReporting
+} from '@/platform/skills/api/skillPacksReporting'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { SkillPack } from '@/platform/skills/types'
 
@@ -19,11 +22,15 @@ export function useSkillPacks() {
 
   const operatingPackName = ref<string | null>(null)
 
-  function reportUnexpected(error: unknown, errorType: string) {
+  function reportUnexpected(
+    error: unknown,
+    errorType: string,
+    reporting: typeof skillPacksReporting = skillPacksReporting
+  ) {
     reportError(error, {
       errorType,
       surface: 'agent',
-      ...skillPacksReporting(error)
+      ...reporting(error)
     })
     toast.error(t('g.error'), {
       description:
@@ -37,7 +44,11 @@ export function useSkillPacks() {
     try {
       return await store.fetchPacks()
     } catch (error) {
-      reportUnexpected(error, 'error_fetching_agent_skill_packs')
+      reportUnexpected(
+        error,
+        'error_fetching_agent_skill_packs',
+        skillFetchReporting
+      )
       return false
     }
   }

@@ -31,14 +31,14 @@ import {
 } from '@/lib/litegraph/src/nodeConstruction'
 import type { NodeConstructionResult } from '@/lib/litegraph/src/nodeConstruction'
 import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
-import { detachSerialisedLinks } from '@/lib/litegraph/src/linkDeduplication'
+import { detachSerializedLinks } from '@/lib/litegraph/src/linkDeduplication'
 import {
   LGraphGroup,
   LGraphNode,
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { containsCentre } from '@/lib/litegraph/src/measure'
+import { containsCenter } from '@/lib/litegraph/src/measure'
 import { topologicalSortSubgraphs } from '@/lib/litegraph/src/subgraph/subgraphDeduplication'
 import type {
   ExportedSubgraph,
@@ -126,6 +126,11 @@ export interface RemoteApplyContext {
   liveAgentTurn?: boolean
   /** The subscribe's one-time catch-up frame: the document as stored. */
   catchUp?: boolean
+  storedBeforeAck?: boolean
+}
+
+function isStoredStateFrame(context: RemoteApplyContext): boolean {
+  return context.catchUp === true || context.storedBeforeAck === true
 }
 
 export interface LiveGraphApplierDeps {
@@ -250,7 +255,7 @@ const zNodeProperty = z.union([
  * Agent-minted nodes are sparse, so geometry and mode fall back to defaults;
  * slot and property shapes are enforced because `LGraphNode.configure` maps
  * over them without checking. Slot link references are not validated because
- * `detachSerialisedLinks` discards them; links come from the links map.
+ * `detachSerializedLinks` discards them; links come from the links map.
  * Widget values live in the node's `widgets` map, never in `widgets_values`.
  */
 const zDocNodeFields = zComfyNode
@@ -596,7 +601,7 @@ function readDocNode(
     [OPAQUE_WIDGETS_KEY]: widgetRecord,
     ...rest
   } = parsed.data
-  const serialised: ISerialisedNode = {
+  const serialized: ISerialisedNode = {
     ...rest,
     pos,
     size,
@@ -606,8 +611,8 @@ function readDocNode(
   }
   const node = {
     id,
-    type: serialised.type,
-    serialised,
+    type: serialized.type,
+    serialised: serialized,
     ...(modeUnreadable ? { modeUnreadable: true as const } : {})
   }
   return widgetRecord === undefined
@@ -1159,9 +1164,9 @@ function positionalWidgetValues(
   })
 }
 
-function addGroup(graph: LGraph, serialised: ISerialisedGroup): LGraphGroup {
+function addGroup(graph: LGraph, serialized: ISerialisedGroup): LGraphGroup {
   const group = new LGraphGroup()
-  group.configure(serialised)
+  group.configure(serialized)
   graph.add(group)
   return group
 }
@@ -1269,6 +1274,7 @@ export class LiveGraphApplier {
         if (mode === 'replace') this.removeAbsent(graph, doc, context)
         const created: NodeId[] = []
         const touchedNodes = new Set<string>()
+        this.applyInteriorDeletes(graph, doc, changes.interiorDeletes, context)
         this.registerDefinitions(graph, doc)
 
         for (const [id, change] of changes.nodes) {
@@ -1298,7 +1304,6 @@ export class LiveGraphApplier {
           this.try(context, () => this.syncWidgets(graph, doc, id, names, mode))
         }
 
-        this.applyInteriorDeletes(graph, doc, changes.interiorDeletes, context)
         this.applyInteriors(graph, doc, changes, context, mode)
 
         this.applyLinks(graph, doc, [...changes.links], context)
@@ -1618,7 +1623,7 @@ export class LiveGraphApplier {
     docNode: DocNode,
     context: RemoteApplyContext
   ): boolean {
-    if (context.catchUp !== true) return false
+    if (!isStoredStateFrame(context)) return false
     const nodeId = toNodeId(docNode.id)
     const holder = [...graph.rootGraph.subgraphs.values()].find(
       (subgraph) => subgraph.getNodeById(nodeId)?.type === docNode.type
@@ -1643,7 +1648,7 @@ export class LiveGraphApplier {
             existingOwnerKind: 'subgraph',
             existingOwnerGraphId: holder.id,
             ...diagnosticApplyContext(context),
-            catchUp: true
+            catchUp: context.catchUp === true
           })
         }
       )
@@ -1728,7 +1733,7 @@ export class LiveGraphApplier {
     }
     if (docNode.widgetRecord)
       info.widgets_values = docNode.widgetRecord as unknown as WidgetValue[]
-    detachSerialisedLinks(info)
+    detachSerializedLinks(info)
     const resolvedPos: [number, number] = layout
       ? [layout.pos[0], layout.pos[1]]
       : [info.pos[0], info.pos[1]]
@@ -2829,7 +2834,7 @@ function framesAny(
   group: LGraphGroup,
   bounds: readonly ReadOnlyRect[]
 ): boolean {
-  return bounds.some((rect) => containsCentre(group._bounding, rect))
+  return bounds.some((rect) => containsCenter(group._bounding, rect))
 }
 
 function isLinkPresent(

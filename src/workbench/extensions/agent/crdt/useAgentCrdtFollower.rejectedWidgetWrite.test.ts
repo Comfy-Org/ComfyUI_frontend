@@ -392,7 +392,7 @@ describe('a human edit the doc host rejects', () => {
   // A deliberately non-conforming frame. The relay derives `index` and
   // `op_id` from one position and omits `op_id` rather than mis-state it, so
   // real traffic never disagrees; preferring the minted id over a
-  // host-supplied position is defence in depth at the trust boundary. Every
+  // host-supplied position is defense in depth at the trust boundary. Every
   // other fixture agrees on both or sends no `op_id`, so without this one an
   // index-only lookup satisfies them all.
   it('prefers the minted op_id over a disagreeing index', async () => {

@@ -3,7 +3,6 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 
-import type { useLoad3d } from '@/extensions/core/load3d/composables/useLoad3d'
 import type { CameraState } from '@comfyorg/viewport3d/load3d/interfaces'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { ComfyApp } from '@/scripts/app'
@@ -50,11 +49,8 @@ vi.mock(import('@/extensions/core/load3d/composables/useLoad3d'), () => {
   const sceneRevisions = new WeakMap<LGraphNode, number>()
   const outputCache = new WeakMap<LGraphNode, unknown>()
   return {
-    useLoad3d: () =>
-      fromPartial<ReturnType<typeof useLoad3d>>({
-        waitForLoad3d: waitForLoad3dMock,
-        onLoad3dReady: onLoad3dReadyMock
-      }),
+    waitForLoad3d: (_node, callback) => waitForLoad3dMock(callback),
+    onLoad3dReady: (_node, callback) => onLoad3dReadyMock(callback),
     nodeToLoad3dMap: fromAny(nodeToLoad3dMap),
     markLoad3dSceneDirty: (node: LGraphNode | null) => {
       if (!node) return
@@ -191,6 +187,8 @@ interface FakeLoad3d {
   getCameraState: ReturnType<typeof vi.fn>
   getCurrentCameraType: ReturnType<typeof vi.fn>
   getModelInfo: ReturnType<typeof vi.fn>
+  getAppliedAnimation: ReturnType<typeof vi.fn>
+  getLightInfo: ReturnType<typeof vi.fn>
   applyModelTransform: ReturnType<typeof vi.fn>
   isSplatModel: ReturnType<typeof vi.fn>
   forceRender: ReturnType<typeof vi.fn>
@@ -207,6 +205,8 @@ function makeLoad3dMock(): FakeLoad3d {
     getCameraState: vi.fn(() => ({ position: [0, 0, 5], target: [0, 0, 0] })),
     getCurrentCameraType: vi.fn(() => 'perspective'),
     getModelInfo: vi.fn(() => null),
+    getAppliedAnimation: vi.fn(() => null),
+    getLightInfo: vi.fn(() => ({ lights: [] })),
     applyModelTransform: vi.fn(),
     isSplatModel: vi.fn(() => false),
     forceRender: vi.fn(),
@@ -1053,6 +1053,8 @@ describe('Comfy.Load3D scene widget serializeValue caching', () => {
       })),
       handleResize: vi.fn(),
       getModelInfo: vi.fn(() => null),
+      getAppliedAnimation: vi.fn(() => null),
+      getLightInfo: vi.fn(() => ({ lights: [] })),
       getRecordingData: vi.fn(() => null)
     }
   }

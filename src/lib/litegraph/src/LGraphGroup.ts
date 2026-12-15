@@ -39,7 +39,7 @@ import type { IContextMenuValue } from './types/contextMenu'
 import { LiteGraph } from './litegraphInstance'
 import { Rectangle } from './infrastructure/Rectangle'
 import {
-  containsCentre,
+  containsCenter,
   containsRect,
   createBounds,
   expandRectToGrid,
@@ -62,7 +62,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
   static defaultColour = '#335'
   /**
    * Background luminance (0-255) below which the title text is lightened for
-   * readability. Most colours keep title text in the same family as the
+   * readability. Most colors keep title text in the same family as the
    * background even at low contrast; only very dark/black-ish backgrounds
    * are adjusted.
    */
@@ -107,9 +107,9 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     return this.graph ? graphScopeOf(this.graph) : undefined
   }
 
-  /** Background colour last used to compute {@link _titleTextColor} */
+  /** Background color last used to compute {@link _titleTextColor} */
   _lastTitleBgColor?: string
-  /** Title text colour, cached until the background colour changes */
+  /** Title text color, cached until the background color changes */
   _titleTextColor: string = LGraphGroup.defaultColour
 
   readonly _pos: Point = createMutationView(this.bounds.pos, {
@@ -322,13 +322,17 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
    * @param ctx
    */
   draw(graphCanvas: LGraphCanvas, ctx: CanvasRenderingContext2D): void {
-    const { padding, resizeLength, defaultColour, darkBgLuminanceThreshold } =
-      LGraphGroup
+    const {
+      padding,
+      resizeLength,
+      defaultColour: defaultColor,
+      darkBgLuminanceThreshold
+    } = LGraphGroup
     const font_size = LiteGraph.GROUP_TEXT_SIZE
 
     const [x, y] = this._pos
     const [width, height] = this._size
-    const color = this.color || defaultColour
+    const color = this.color || defaultColor
 
     if (this._lastTitleBgColor !== color) {
       this._lastTitleBgColor = color
@@ -433,15 +437,15 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     this._nodes.length = 0
     children.clear()
 
-    // Move nodes we overlap the centre point of
+    // Move nodes we overlap the center point of
     for (const node of nodes) {
-      if (containsCentre(this._bounding, node.boundingRect)) {
+      if (containsCenter(this._bounding, node.boundingRect)) {
         this._nodes.push(node)
         children.add(node)
       }
     }
 
-    // Move reroutes we overlap the centre point of
+    // Move reroutes we overlap the center point of
     for (const reroute of reroutes.values()) {
       if (isPointInRect(reroute.pos, this._bounding)) children.add(reroute)
     }

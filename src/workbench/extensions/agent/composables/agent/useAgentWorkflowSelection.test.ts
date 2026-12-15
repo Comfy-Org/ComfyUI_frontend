@@ -37,11 +37,15 @@ function setup({ tabsRestored = true }: { tabsRestored?: boolean } = {}) {
   const panel = useAgentPanelStore()
   panel.beginWorkflowRestoration()
   const warnRestoreFailed = vi.fn()
-  const listCloudWorkflows = vi.fn(async (): Promise<CloudWorkflowListing> =>
-    listing([
-      { id: 'wf-saved', name: 'saved' },
-      { id: 'wf-current', name: 'current' }
-    ])
+  const listCloudWorkflows = vi.fn(
+    async (_options?: {
+      signal?: AbortSignal
+      name?: string
+    }): Promise<CloudWorkflowListing> =>
+      listing([
+        { id: 'wf-saved', name: 'saved' },
+        { id: 'wf-current', name: 'current' }
+      ])
   )
   const cloudRows = new Map([
     ['wf-saved', 1],
@@ -1729,6 +1733,39 @@ describe('picking a workflow reference', () => {
 
     expect(workflows.activeWorkflow?.path).toBe(current.path)
     expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
+  })
+
+  it('picks a newly saved tab by its own name when the library listing stops at its page cap', async () => {
+    const { selection, workflows, bindings, listCloudWorkflows } = setup()
+    const scratch = workflows.createTemporary('Scratch.json', {
+      ...blankGraph,
+      id: '9f4d6a8b-3c5e-4d7f-8a0b-2c3d4e5f6a71'
+    })
+    workflows.openWorkflowsInBackground({ right: [scratch.path] })
+    let saved = false
+    vi.spyOn(scratch, 'isTemporary', 'get').mockImplementation(() => !saved)
+    vi.mocked(useWorkflowService().saveWorkflowAs).mockImplementationOnce(
+      async () => {
+        saved = true
+        return true
+      }
+    )
+    listCloudWorkflows.mockImplementation(async (options) =>
+      options?.name === 'Scratch'
+        ? listing([
+            { id: 'wf-scratch', name: 'Scratch' },
+            { id: 'wf-scratch-copy', name: 'Scratch copy' }
+          ])
+        : listing([{ id: 'wf-current', name: 'current' }], false)
+    )
+
+    expect(
+      await selection.selectReference(
+        { name: 'Scratch', tabPath: scratch.path },
+        'thread:a'
+      )
+    ).toEqual({ id: 'wf-scratch', name: 'Scratch' })
+    expect(bindings.tabPathFor('wf-scratch')).toBe(scratch.path)
   })
 
   it('tracks saving state per draft, allows already-saved picks, and rekeys when a blank chat becomes a thread', async () => {
