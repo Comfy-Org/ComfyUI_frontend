@@ -293,6 +293,33 @@ describe('useAssetBrowser', () => {
       expect(filteredAssets.value[0].tags).toContain('checkpoints')
     })
 
+    it('matches each query term against a different field', async () => {
+      const assets = [
+        createApiAsset({
+          id: 'both',
+          name: 'portrait_v1.safetensors',
+          user_metadata: { additional_tags: ['realistic'] }
+        }),
+        createApiAsset({
+          id: 'name-only',
+          name: 'portrait_v2.safetensors',
+          user_metadata: { additional_tags: ['anime'] }
+        }),
+        createApiAsset({
+          id: 'tag-only',
+          name: 'landscape_v1.safetensors',
+          user_metadata: { additional_tags: ['realistic'] }
+        })
+      ]
+
+      const { searchQuery, filteredAssets } = useAssetBrowser(ref(assets))
+
+      searchQuery.value = 'portrait realistic'
+      await nextTick()
+
+      expect(filteredAssets.value.map((asset) => asset.id)).toEqual(['both'])
+    })
+
     it('supports fuzzy matching with typos', async () => {
       const assets = [
         createApiAsset({ name: 'checkpoint_model.safetensors' }),

@@ -33,7 +33,7 @@
 /**
  * The plan-change confirm's disclosure that the change reactivates a
  * subscription set to end. A charge above the current monthly price is
- * emphasised and has to be acknowledged (`checkboxLabel` set).
+ * emphasized and has to be acknowledged (`checkboxLabel` set).
  */
 import { computed } from 'vue'
 

@@ -797,7 +797,7 @@ describe('appModeStore', () => {
       store.enterBuilder()
       await nextTick()
 
-      expect(useSettingStore().set).toHaveBeenCalledWith(
+      expect(useSettingStore().setInBackground).toHaveBeenCalledWith(
         'Comfy.VueNodes.Enabled',
         true
       )
@@ -810,7 +810,7 @@ describe('appModeStore', () => {
       store.enterBuilder()
       await nextTick()
 
-      expect(useSettingStore().set).not.toHaveBeenCalledWith(
+      expect(useSettingStore().setInBackground).not.toHaveBeenCalledWith(
         'Comfy.VueNodes.Enabled',
         expect.anything()
       )
@@ -850,7 +850,7 @@ describe('appModeStore', () => {
       await nextTick()
 
       expect(workflowStore.activeWorkflow.activeMode).toBe('builder:arrange')
-      expect(useSettingStore().set).not.toHaveBeenCalledWith(
+      expect(useSettingStore().setInBackground).not.toHaveBeenCalledWith(
         'Comfy.VueNodes.Enabled',
         expect.anything()
       )
@@ -911,7 +911,7 @@ describe('appModeStore', () => {
       workflowStore.activeWorkflow.activeMode = 'graph'
       await nextTick()
 
-      // The pending second frame from the first toggle is cancelled, so it can
+      // The pending second frame from the first toggle is canceled, so it can
       // no longer flip the displayed mode to 'app' before settling on 'graph'.
       advanceFrame()
       expect(store.displayViewMode).toBe('graph')

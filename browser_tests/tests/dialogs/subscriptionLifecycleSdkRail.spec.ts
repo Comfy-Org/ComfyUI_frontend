@@ -62,7 +62,7 @@ const PLAN_CATALOG = {
   )
 } satisfies BillingPlansResponse
 
-const CANCELLED_STATUS: BillingStatusResponse = {
+const CANCELED_STATUS: BillingStatusResponse = {
   is_active: true,
   has_funds: true,
   subscription_status: 'canceled',
@@ -123,7 +123,7 @@ async function mockCloudBoot(page: Page): Promise<LifecycleRoutes> {
   await mockWorkspaceList(page, [workspace('personal', 'owner')])
 
   await page.route('**/api/billing/status', (r) =>
-    r.fulfill(jsonRoute(CANCELLED_STATUS))
+    r.fulfill(jsonRoute(CANCELED_STATUS))
   )
   await page.route('**/api/billing/balance', (r) =>
     r.fulfill(

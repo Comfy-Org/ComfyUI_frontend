@@ -46,7 +46,7 @@ import { snapPoint } from '@/lib/litegraph/src/measure'
 import { CanvasItem } from '@comfyorg/graph-model/globalEnums'
 import type {
   ExportedSubgraphIONode,
-  Serialisable
+  Serializable
 } from '@comfyorg/graph-model/serialisation'
 
 import type { EmptySubgraphInput } from './EmptySubgraphInput'
@@ -55,7 +55,7 @@ import type { EmptySubgraphOutput } from './EmptySubgraphOutput'
 export abstract class SubgraphIONodeBase<
   TSlot extends SubgraphInput | SubgraphOutput
 >
-  implements Positionable, Hoverable, Serialisable<ExportedSubgraphIONode>
+  implements Positionable, Hoverable, Serializable<ExportedSubgraphIONode>
 {
   static margin = 10
   static minWidth = 100

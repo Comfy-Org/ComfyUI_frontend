@@ -297,7 +297,7 @@ export const useDialogService = (): CoreDialogService => {
   /**
    * @returns `true` if the user confirms the dialog,
    * `false` if denied (e.g. no in yes/no/cancel), or
-   * `null` if the dialog is cancelled or closed
+   * `null` if the dialog is canceled or closed
    */
   async function confirm({
     title,

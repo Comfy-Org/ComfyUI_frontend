@@ -1,8 +1,8 @@
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import type { FuseFilter } from '@/utils/fuseUtil'
+import type { OptionFilter } from '@/utils/rankedSearch'
 
 export interface FilterChip {
   key: string
   label: string
-  filter: FuseFilter<ComfyNodeDefImpl>
+  filter: OptionFilter<ComfyNodeDefImpl>
 }
