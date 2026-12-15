@@ -152,6 +152,54 @@ function projectDefinitionLinks(
   )
 }
 
+/**
+ * A definition link in the `[id, origin_id, origin_slot, target_id,
+ * target_slot, type]` tuple form root workflow links use, as the object form
+ * `ExportedSubgraph.links` declares. Producers outside LiteGraph (a model
+ * writing a workflow by hand) emit the tuple inside definitions too; refusing
+ * it drops the whole subgraph. Anything else is left for the schema to judge.
+ */
+function objectFormLink(link: unknown): unknown {
+  if (!Array.isArray(link) || link.length < 5 || link.length > 6) return link
+  const [id, origin_id, origin_slot, target_id, target_slot, type] = link
+  return {
+    id,
+    origin_id,
+    origin_slot,
+    target_id,
+    target_slot,
+    ...(link.length === 6 ? { type } : {})
+  }
+}
+
+/** Tuple links as objects at every definition depth, without mutating `definition`. */
+function withObjectFormLinks(definition: unknown): unknown {
+  if (
+    typeof definition !== 'object' ||
+    definition === null ||
+    Array.isArray(definition)
+  ) {
+    return definition
+  }
+  const result: Record<string, unknown> = { ...definition }
+  if (Array.isArray(result.links))
+    result.links = result.links.map(objectFormLink)
+  const nested = result.definitions
+  if (
+    typeof nested === 'object' &&
+    nested !== null &&
+    !Array.isArray(nested) &&
+    Array.isArray(Reflect.get(nested, 'subgraphs'))
+  ) {
+    const subgraphs: unknown[] = Reflect.get(nested, 'subgraphs')
+    result.definitions = {
+      ...nested,
+      subgraphs: subgraphs.map(withObjectFormLinks)
+    }
+  }
+  return result
+}
+
 function projectDefinitionEntry(
   source: Y.Map<unknown>,
   key: string,
@@ -178,12 +226,14 @@ function projectSubgraphDefinition(
   source: Y.Map<unknown>,
   excludedDefinitionIds: ReadonlySet<string>
 ): ExportedSubgraph {
-  const definition = Object.fromEntries(
-    [...source.entries()].flatMap(([key, value]) =>
-      projectDefinitionEntry(source, key, value, excludedDefinitionIds)
+  const definition = withObjectFormLinks(
+    Object.fromEntries(
+      [...source.entries()].flatMap(([key, value]) =>
+        projectDefinitionEntry(source, key, value, excludedDefinitionIds)
+      )
     )
   )
-  return definition as unknown as ExportedSubgraph
+  return definition as ExportedSubgraph
 }
 
 function isExcludedDefinition(
@@ -492,8 +542,9 @@ interface MalformedSubgraphDefinition {
 /**
  * The document's top-level subgraph definitions in the `ExportedSubgraph`
  * shape `LGraph.createSubgraphs()` consumes, interior nodes and links in mint
- * order. A definition failing `zSparseSubgraphDefinition` is returned as
- * malformed instead. Excluded IDs are skipped before their bodies are copied.
+ * order, tuple-form links as objects. A definition failing
+ * `zSparseSubgraphDefinition` is returned as malformed instead. Excluded IDs
+ * are skipped before their bodies are copied.
  */
 export function readSubgraphDefinitions(
   doc: Y.Doc,

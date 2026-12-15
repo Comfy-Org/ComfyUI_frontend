@@ -4,7 +4,11 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraphNode,
+  LiteGraph,
+  SubgraphNode
+} from '@/lib/litegraph/src/litegraph'
 import '@/scripts/changeTracker'
 
 vi.mock(import('@/utils/graphTraversalUtil'), () => ({
@@ -118,6 +122,26 @@ describe('scanMissingNodes (via rescanAndSurfaceMissingNodes)', () => {
 
     const store = useMissingNodesErrorStore()
     expect(store.missingNodesError).toBeNull()
+  })
+
+  it('reports a placeholder for a subgraph type only another workflow defines', () => {
+    const subgraphType = '00000000-0000-4000-8000-0000000004c1'
+    Reflect.set(
+      LiteGraph.registered_node_types,
+      subgraphType,
+      class extends SubgraphNode {}
+    )
+    vi.mocked(getExecutionIdByNode).mockReturnValue(null)
+    vi.mocked(collectAllNodes).mockReturnValue([
+      mockNode(1, subgraphType, { isSubgraphNode: () => false }),
+      mockNode(2, subgraphType, { isSubgraphNode: () => true })
+    ])
+
+    rescanAndSurfaceMissingNodes(mockGraph())
+
+    expect(
+      getMissingNodesError(useMissingNodesErrorStore()).nodeTypes
+    ).toMatchObject([{ type: subgraphType, nodeId: '1' }])
   })
 
   it('clears an absorbed missing-node prompt when a rescan finds none', () => {

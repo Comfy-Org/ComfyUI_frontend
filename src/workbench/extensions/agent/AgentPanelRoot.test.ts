@@ -6726,6 +6726,16 @@ describe('AgentPanelRoot history', () => {
       expect(useAgentConversationStore().threadId).toBe('th-first')
     )
     expect(loadedThreads).toEqual(['th-second', 'th-first'])
+    await vi.waitFor(() =>
+      expect(
+        telemetry.trackAgentThreadStarted.mock.calls.filter(
+          ([metadata]) => metadata.source === 'workflow_tab_follow'
+        )
+      ).toHaveLength(2)
+    )
+    expect(telemetry.trackAgentThreadStarted).not.toHaveBeenCalledWith({
+      source: 'history_select'
+    })
   })
 
   describe('following the active workflow tab', () => {

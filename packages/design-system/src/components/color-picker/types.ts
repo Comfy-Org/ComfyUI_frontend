@@ -23,6 +23,6 @@ export interface ColorPickerProps extends ColorPickerOptions {
   redLabel: string
   greenLabel: string
   blueLabel: string
-  saturationBrightnessLabel: string
+  saturationValueLabel: string
   formatLabel: string
 }

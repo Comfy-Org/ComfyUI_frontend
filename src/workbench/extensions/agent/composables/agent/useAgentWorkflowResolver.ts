@@ -4,7 +4,10 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
-import { AgentApiError } from '@/workbench/extensions/agent/services/agent/agentRestClient'
+import {
+  AgentApiError,
+  rateLimitReporting
+} from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type {
   AgentRestClient,
   CloudWorkflowRecord,
@@ -186,7 +189,8 @@ export function useAgentWorkflowResolver({
         if (generation !== refreshGeneration) return await supersededOutcome()
         reportError(error, {
           surface: 'agent',
-          errorType: 'agent_cloud_workflow_ids_refresh_failed'
+          errorType: 'agent_cloud_workflow_ids_refresh_failed',
+          ...rateLimitReporting(error)
         })
         return 'failed'
       }

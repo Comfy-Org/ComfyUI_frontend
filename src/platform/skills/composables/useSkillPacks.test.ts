@@ -83,6 +83,34 @@ describe('useSkillPacks', () => {
     })
   })
 
+  it('keeps a rate-limited delete on the default reporting', async () => {
+    const limited = new SkillPacksApiError('HTTP 429', 429)
+    vi.mocked(deleteSkillPack).mockRejectedValueOnce(limited)
+
+    await mountSkillPacks().deleteSkillPack(pack)
+
+    expect(reportError).toHaveBeenCalledWith(limited, {
+      errorType: 'error_deleting_agent_skill_pack',
+      surface: 'agent'
+    })
+  })
+
+  it('reports a rate-limited relisting to Datadog only', async () => {
+    const limited = new SkillPacksApiError('HTTP 429', 429)
+    vi.mocked(deleteSkillPack).mockRejectedValueOnce(
+      new SkillPacksApiError('not found', 404)
+    )
+    vi.mocked(listSkillPacks).mockRejectedValueOnce(limited)
+
+    await mountSkillPacks().deleteSkillPack(pack)
+
+    expect(reportError).toHaveBeenCalledWith(limited, {
+      errorType: 'error_fetching_agent_skill_packs',
+      surface: 'agent',
+      sentryMode: 'never'
+    })
+  })
+
   it('keeps other delete failures on the default reporting', async () => {
     const failure = new SkillPacksApiError('boom', 500)
     vi.mocked(deleteSkillPack).mockRejectedValueOnce(failure)

@@ -13,6 +13,10 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { resizeBox } from '@comfyorg/graph-model/arrange/cornerResize'
 import type { ResizeBoxOptions } from '@comfyorg/graph-model/arrange/cornerResize'
 import { startResizeSnap } from '@/lib/litegraph/src/canvas/gestureSnap'
+import {
+  idleGesture,
+  reduceGesture
+} from '@/lib/litegraph/src/canvas/reduceGesture'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
 import { useNodeSnap } from '@/renderer/extensions/vueNodes/composables/useNodeSnap'
@@ -99,16 +103,23 @@ export function useNodeResize(
     resizeStartPosition.value = startPosition
     resizeCorner.value = corner
 
+    let gesture = reduceGesture(idleGesture, {
+      type: 'down',
+      position: { x: event.clientX, y: event.clientY },
+      timeStamp: event.timeStamp,
+      button: event.button,
+      policy: { maxClickDrift: clickTolerance, doubleClickTime: 0 }
+    }).state
+
     const handlePointerMove = (moveEvent: PointerEvent) => {
       if (moveEvent.pointerId !== event.pointerId) return
-      if (!isResizing.value) {
-        if (
-          Math.hypot(
-            moveEvent.clientX - event.clientX,
-            moveEvent.clientY - event.clientY
-          ) <= clickTolerance
-        )
-          return
+      const result = reduceGesture(gesture, {
+        type: 'move',
+        position: { x: moveEvent.clientX, y: moveEvent.clientY }
+      })
+      gesture = result.state
+      if (gesture.phase !== 'dragging') return
+      if (result.effects.includes('startDrag')) {
         layoutStore.isResizingVueNodes.value = true
         isResizing.value = true
         onDrag?.()
