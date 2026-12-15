@@ -104,7 +104,6 @@ export const useManagerQueue = (
     updateProcessingState()
   }
 
-  // WebSocket event listener for task done
   const cleanupTaskDoneListener = useEventListener(
     useApp().api,
     MANAGER_WS_TASK_DONE_NAME,
