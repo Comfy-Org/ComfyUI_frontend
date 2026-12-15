@@ -587,10 +587,12 @@ export function useFullPageTopup() {
     dispatch({ type: 'payRejectedAsPending' })
     const recovered = await reconcile()
     if (mine !== payGeneration) return
+    const current = page.value
     if (
       recovered?.status === 'ok' &&
-      recovered.value === undefined &&
-      page.value.kind === 'capture'
+      current.kind === 'capture' &&
+      current.outcome === undefined &&
+      carriedBalanceOffer.value === undefined
     )
       await follow(verdict)
   }
