@@ -3,7 +3,7 @@
     v-for="choice in choices"
     :key="choice.action"
     :variant="choice.variant"
-    size="lg"
+    :size
     :disabled="isUpdatingPayment"
     :loading="isOpening(choice.action)"
     @click="choose(choice.action)"
@@ -16,14 +16,20 @@
 import { computed, shallowRef } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
+import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
 import type { PaymentRecoverySurface } from '@comfyorg/telemetry/types'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { paymentRecoveryChoices } from '@/platform/billing/utils/paymentRecoveryChoices'
 import type { PaymentRecoveryAction } from '@/platform/billing/utils/paymentRecoveryChoices'
 
-const { surface, offersInvoice } = defineProps<{
+const {
+  surface,
+  offersInvoice,
+  size = 'lg'
+} = defineProps<{
   surface: PaymentRecoverySurface
   offersInvoice: boolean
+  size?: ButtonVariants['size']
 }>()
 
 const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()

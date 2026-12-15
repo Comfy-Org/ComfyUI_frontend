@@ -17,7 +17,7 @@ jobs:
     steps:
       - name: Find conflicting pull requests
         id: scan
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const baseRef = context.ref.replace('refs/heads/', '');
@@ -76,12 +76,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout trusted workflow revision
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Checkout pull request
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ matrix.pull.headRepo }}
           ref: ${{ matrix.pull.headSha }}
@@ -102,7 +102,7 @@ jobs:
 
       - name: Setup Node.js
         if: steps.conflict.outputs.mode == 'merge'
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: pull-request/.nvmrc
 
@@ -123,7 +123,7 @@ jobs:
           fi
 
       - name: Upload repaired lockfile
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: lockfile-conflict-repair-${{ matrix.pull.number }}
           path: ${{ runner.temp }}/lockfile-repair
@@ -141,13 +141,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout trusted workflow revision
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Revalidate pull request
         id: pr
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           EXPECTED_BASE_REF: ${{ matrix.pull.baseRef }}
           EXPECTED_HEAD_REF: ${{ matrix.pull.headRef }}
@@ -172,7 +172,7 @@ jobs:
             core.setOutput('valid', String(valid));
 
       - name: Download repaired lockfile
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: lockfile-conflict-repair-${{ matrix.pull.number }}
           path: ${{ runner.temp }}/lockfile-repair
@@ -199,7 +199,7 @@ jobs:
         if: >
           steps.pr.outputs.valid == 'true' &&
           steps.artifact.outputs.eligible == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ matrix.pull.headRepo }}
           ref: ${{ matrix.pull.headSha }}
@@ -235,7 +235,7 @@ jobs:
         if: >
           steps.pr.outputs.valid == 'true' &&
           steps.artifact.outputs.eligible == 'true'
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           EXPECTED_BASE_REF: ${{ matrix.pull.baseRef }}
           EXPECTED_HEAD_REF: ${{ matrix.pull.headRef }}
