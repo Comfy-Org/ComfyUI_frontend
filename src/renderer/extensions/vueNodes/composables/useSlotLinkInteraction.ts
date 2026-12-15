@@ -909,6 +909,10 @@ export function useSlotLinkInteraction({
       }),
       useEventListener('pointercancel', handlePointerCancel, {
         capture: true
+      }),
+      useEventListener('blur', () => {
+        cleanupInteraction()
+        canvas.setDirty(true, true)
       })
     )
     autoPan = new AutoPanController({

@@ -157,6 +157,19 @@ describe('hidden link visibility during slot drags', () => {
     }
   )
 
+  it('cancels the slot drag and hides revealed links on window blur', async () => {
+    const f = createFixture()
+    f.slot(f.source).drag()
+    await nextTick()
+    expect(f.canvas.linkConnector.isConnecting).toBe(true)
+    expect(isLinkRevealed(f.graphScope.rootGraphId, f.link.id)).toBe(true)
+
+    window.dispatchEvent(new Event('blur'))
+
+    expect(f.canvas.linkConnector.isConnecting).toBe(false)
+    expect(isLinkRevealed(f.graphScope.rootGraphId, f.link.id)).toBe(false)
+  })
+
   it.for(['pointerup', 'pointercancel', 'dispose'] as const)(
     'releases the drag reveal on %s',
     async (ending) => {
