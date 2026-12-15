@@ -85,7 +85,10 @@ import {
 import { acceptsPromoCode } from '@/checkout/summaryLedger'
 import { useBilledWorkspace } from '@/composables/useBilledWorkspace'
 import { useCheckoutExit } from '@/composables/useCheckoutExit'
-import { useCheckoutTaxQuote } from '@/composables/useCheckoutTaxQuote'
+import {
+  needsTaxAddress,
+  useCheckoutTaxQuote
+} from '@/composables/useCheckoutTaxQuote'
 import { useCheckoutJourney } from '@/composables/useCheckoutJourney'
 import { useCheckoutPromo } from '@/composables/useCheckoutPromo'
 import {
@@ -208,9 +211,9 @@ function railOf(
   planChangeCardChoice: boolean
 ) {
   if (
-    !quoted.automatic_tax &&
     quoted.transition_type !== 'new_subscription' &&
-    !planChangeCardChoice
+    !needsTaxAddress(quoted) &&
+    (!planChangeCardChoice || quoted.automatic_tax === true)
   )
     return { method: 'on_file' } as const
   return {
@@ -430,22 +433,53 @@ export function useFullPageCheckout() {
     return quote(previewInput(arrival, promotionCode))
   }
 
-  function taxQuoteInput() {
-    const arrival = entry.value
-    return arrival?.plan === undefined
-      ? undefined
-      : previewInput(
-          { ...arrival, plan: arrival.plan },
-          promo.appliedCode.value
-        )
-  }
+  let addressRefresh: typeof taxQuote.address.value
 
-  const requoteTaxAddress = () => taxQuote.retry(taxQuoteInput)
+  async function requoteTaxAddress() {
+    const arrival = entry.value
+    const address = taxQuote.address.value
+    if (
+      disposed ||
+      isLocked(page.value) ||
+      promo.busy.value ||
+      !taxQuote.needsRefresh.value ||
+      address === addressRefresh ||
+      arrival?.plan === undefined
+    )
+      return
+
+    addressRefresh = address
+    const workspace = billedWorkspace()
+    const isCurrent = () =>
+      !disposed &&
+      billedWorkspace() === workspace &&
+      entry.value === arrival &&
+      taxQuote.address.value === address &&
+      !promo.busy.value
+
+    try {
+      const { requoted, expiredPromo } = await requoteWithPromo(
+        { ...arrival, plan: arrival.plan },
+        isCurrent
+      )
+      if (!isCurrent() || requoted.status !== 'ok') return
+      if (expiredPromo !== undefined) promo.expire()
+      dispatch({
+        type: 'requoted',
+        reactivation: consentAsked(asksReactivation(requoted.value)),
+        priceUpdated: false,
+        ...(expiredPromo === undefined ? {} : { expiredPromo })
+      })
+    } finally {
+      if (addressRefresh === address) addressRefresh = undefined
+    }
+  }
 
   function changeBillingAddress(
     value: StripeAddressElementChangeEvent['value']['address'] | undefined
   ) {
-    if (!isLocked(page.value)) taxQuote.change(value, taxQuoteInput)
+    if (!isLocked(page.value))
+      taxQuote.change(value, () => void requoteTaxAddress())
   }
 
   /** When the plan is set to end, for the notice's title; read only once a quote asks for consent. */
@@ -502,6 +536,9 @@ export function useFullPageCheckout() {
   watch(promo.entry, (after, before) =>
     journey.promoEntryChanged(before, after)
   )
+  watch(promo.busy, (busy) => {
+    if (!busy && !taxQuoteFailed.value) void requoteTaxAddress()
+  })
 
   const asksReactivation = (quoted: SubscriptionPreview) =>
     quoted.requires_reactivation_confirmation === true
@@ -1211,6 +1248,7 @@ export function useFullPageCheckout() {
     requoteTaxAddress,
     taxQuoteFailed,
     taxQuoteReady,
+    requiresBillingAddress: taxQuote.requiresAddress,
     submitting,
     returnLink,
     viewPlansLink,

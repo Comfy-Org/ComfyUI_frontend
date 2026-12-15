@@ -10,12 +10,14 @@ import SavedMethodPanel from '@/components/fullPage/SavedMethodPanel.vue'
 const {
   rail,
   methods,
-  locked = false
+  locked = false,
+  requiresBillingAddress = false
 } = defineProps<{
   rail: Extract<RailView, { kind: 'tabs' }>
   methods: readonly SavedPaymentMethod[]
   /** Money is on its way: the tabs and the saved methods are inert. */
   locked?: boolean
+  requiresBillingAddress?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -45,7 +47,10 @@ const emit = defineEmits<{
     </template>
   </SavedMethodPanel>
   <PaymentFormError
-    v-else-if="rail.element === 'failed'"
+    v-if="
+      rail.element === 'failed' &&
+      (rail.tab !== 'saved' || requiresBillingAddress)
+    "
     rail="element"
     @retry="emit('retryElement')"
   />

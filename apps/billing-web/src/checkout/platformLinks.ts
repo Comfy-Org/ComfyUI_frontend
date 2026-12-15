@@ -25,7 +25,8 @@ export function platformPlansUrl(
 ): string {
   return platformLink('/settings/billing/plans', {
     pricing: asksTeam ? 'team' : undefined,
-    stop: asksTeam ? arrival?.teamCreditStopId : undefined,
+    stop:
+      asksTeam && !PREVIEW_CLOUD_ORIGIN ? arrival?.teamCreditStopId : undefined,
     correlation_id: arrival?.correlationId,
     workspace: workspaceId
   })

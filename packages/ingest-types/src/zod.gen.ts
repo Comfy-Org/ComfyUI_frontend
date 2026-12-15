@@ -6209,12 +6209,6 @@ export const zPreviewPlanInfo = z.object({
  * Itemized cost preview for a pending subscription change.
  */
 export const zPreviewSubscribeResponse = z.object({
-  automatic_tax: z.boolean().optional(),
-  tax_cents: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'))
-    .max(BigInt('9223372036854775807'))
-    .optional(),
   allowed: z.boolean(),
   amount_due_cents: z.coerce
     .bigint()
@@ -6225,6 +6219,7 @@ export const zPreviewSubscribeResponse = z.object({
       error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
     })
     .optional(),
+  automatic_tax: z.boolean().optional(),
   balance_applied_cents: z.coerce
     .bigint()
     .min(BigInt('-9223372036854775808'), {
@@ -6329,6 +6324,15 @@ export const zPreviewSubscribeResponse = z.object({
   requires_reactivation_charge_confirmation: z.boolean().optional(),
   requires_reactivation_confirmation: z.boolean().optional(),
   subtotal_cents: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .optional(),
+  tax_cents: z.coerce
     .bigint()
     .min(BigInt('-9223372036854775808'), {
       error: 'Invalid value: Expected int64 to be >= -9223372036854775808'

@@ -36,8 +36,7 @@ const SB122_CLOUD_ORIGIN = 'https://pr-22415.testenvs.comfy.org'
 const HOST_ENVS: Record<string, BillingWebEnv> = {
   'billing.comfy.org': 'production',
   'stagingbilling.comfy.org': 'staging',
-  'testbilling.comfy.org': 'test',
-  [SB122_BILLING_HOST]: 'test'
+  'testbilling.comfy.org': 'test'
 }
 
 /** Exact hostnames only: a suffix or substring match would let a lookalike domain claim production. */

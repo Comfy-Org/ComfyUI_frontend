@@ -11,10 +11,10 @@
       </div>
     </div>
     <div
-      v-if="configurationError"
+      v-if="configurationError || (!addressOnly && submitError)"
       class="rounded-lg border border-destructive bg-destructive/10 px-3 py-2 text-sm text-destructive"
     >
-      {{ configurationError }}
+      {{ configurationError || submitError }}
     </div>
     <!-- Only the form region scrolls; the header above and the pay action
          below hold their positions regardless of which method is expanded. -->
@@ -159,6 +159,7 @@ const paymentElementTarget = ref<HTMLDivElement>()
 const addressElementTarget = ref<HTMLDivElement>()
 const stripeElements = ref<StripeElements>()
 const configurationError = ref('')
+const submitError = ref('')
 const isSubmitting = ref(false)
 const selectedMethodType = ref('')
 let stripe: Stripe | null = null
@@ -183,7 +184,7 @@ function failElementInit(): void {
 }
 
 function failSubmit(submitPhase: StripeSubmitPhase, error?: StripeError): void {
-  configurationError.value = error?.message ?? copy.genericError
+  submitError.value = error?.message ?? copy.genericError
   reportPhase({
     phase: 'payment_submit_failed',
     submit_phase: submitPhase,
@@ -400,16 +401,13 @@ async function submit() {
   if (submitBlocked.value || !stripeElements.value || !stripe) return
   isSubmitting.value = true
   emit('submittingChange', true)
-  configurationError.value = ''
+  submitError.value = ''
   reportPhase({ phase: 'payment_submit_attempted' })
   try {
     const confirmationToken = await mintConfirmationToken(
       stripeElements.value,
       stripe
     )
-    // Same hazard as reportPhase, with money on it: the customer may have
-    // closed this checkout while the token was minting, and a confirm the
-    // host acts on would charge them for a flow they left.
     if (confirmationToken && !isUnmounted)
       emit('confirm', confirmationToken.id, confirmationToken.paymentMethodType)
   } catch {

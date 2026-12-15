@@ -552,13 +552,21 @@ export function buildSummaryLedger(
   const ledger = familyLedger(reading)
   const summary = { ...ledger, ...discountSlots(reading, ledger.items.length) }
   if (!quote.automatic_tax) return summary
-  return taxQuoteReady && quote.tax_cents !== undefined
-    ? { ...summary, tax: reading.money(quote.tax_cents) }
-    : {
-        ...summary,
-        tax: context.t(`${S}.taxPending`, {}),
-        total: context.t(`${S}.taxPending`, {})
-      }
+  if (taxQuoteReady)
+    return quote.tax_cents === undefined
+      ? summary
+      : { ...summary, tax: reading.money(quote.tax_cents) }
+
+  const pending = context.t(`${S}.taxPending`, {})
+  return {
+    ...summary,
+    headline:
+      ledger.family === 'charge_now' || ledger.family === 'prorated_change'
+        ? { amount: pending, currency: '' }
+        : ledger.headline,
+    tax: pending,
+    total: pending
+  }
 }
 
 function familyLedger(r: QuoteReading): FamilyLedger {

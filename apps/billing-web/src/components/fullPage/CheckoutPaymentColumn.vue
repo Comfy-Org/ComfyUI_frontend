@@ -247,6 +247,7 @@ const copy = computed<StripePaymentCopy>(() => ({
           :rail="tabbed"
           :methods="savedMethods"
           :locked="tabsLocked"
+          :requires-billing-address
           @select-tab="emit('selectTab', $event)"
           @pay-saved="
             emit('pay', {

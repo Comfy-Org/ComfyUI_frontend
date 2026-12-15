@@ -40,6 +40,7 @@ const {
   requoteTaxAddress,
   taxQuoteFailed,
   taxQuoteReady,
+  requiresBillingAddress,
   returnLink,
   viewPlansLink,
   openedByScript,
@@ -228,7 +229,7 @@ function viewPlans() {
         :charge
         :publishable-key="stripeKey ?? ''"
         :can-pay="canPay"
-        :requires-billing-address="quote?.automatic_tax"
+        :requires-billing-address
         :reopening
         :purchase
         :keep-subscription="keepSubscription"

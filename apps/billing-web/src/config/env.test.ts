@@ -63,6 +63,9 @@ describe('deployed environment resolution', () => {
     try {
       const config = await import('@/config/env')
       expect(config.BILLING_WEB_ENV).toBe('test')
+      expect(
+        config.resolveHostEnv('sb122-tax-billing.comfy.org')
+      ).toBeUndefined()
       expect(config.CLOUD_BASE_URL).toBe('https://pr-22415.testenvs.comfy.org')
       expect(config.STRIPE_PUBLISHABLE_KEY).toBeUndefined()
     } finally {
