@@ -125,7 +125,6 @@ export function textOnColor(hex: string): string {
 }
 
 export function hsbToRgb({ h, s, b }: HSB): RGB {
-  // Normalize
   const hh = ((h % 360) + 360) % 360
   const ss = Math.max(0, Math.min(100, s)) / 100
   const vv = Math.max(0, Math.min(100, b)) / 100
@@ -163,9 +162,9 @@ export function hsbToRgb({ h, s, b }: HSB): RGB {
   }
 
   return {
-    r: Math.floor((rp + m) * 255),
-    g: Math.floor((gp + m) * 255),
-    b: Math.floor((bp + m) * 255)
+    r: Math.round((rp + m) * 255),
+    g: Math.round((gp + m) * 255),
+    b: Math.round((bp + m) * 255)
   }
 }
 

@@ -185,7 +185,7 @@ describe('colorUtil conversions', () => {
 
     it('handles non-100 brightness and clamps/normalizes input', () => {
       const rgb = hsbToRgb({ h: 360, s: 150, b: 50 })
-      expect(rgbToHex(rgb)).toBe('#7f0000')
+      expect(rgbToHex(rgb)).toBe('#800000')
     })
   })
 
@@ -194,6 +194,10 @@ describe('colorUtil conversions', () => {
       expect(hsvaToHex(hexToHsva('#ff0000'))).toBe('#ff0000')
       expect(hsvaToHex(hexToHsva('#00ff00'))).toBe('#00ff00')
       expect(hsvaToHex(hexToHsva('#0000ff'))).toBe('#0000ff')
+    })
+
+    it('round-trips hex -> hsva -> hex for mixed colors', () => {
+      expect(hsvaToHex(hexToHsva('#abcdef'))).toBe('#abcdef')
     })
 
     it('handles black (v=0)', () => {
@@ -246,12 +250,6 @@ describe('colorUtil conversions', () => {
       expect(hsva.a).toBe(53)
       expect(hsvaToHex(hsva)).toMatch(/^#ff0000/)
     })
-
-    // Note: a round-trip test for non-primary palette colors (e.g. #80c0ff)
-    // is intentionally NOT included here. The current conversion path drifts
-    // by 1 channel (hsbToRgb floors, rgbToHex rounds), so encoding that drift
-    // as a passing assertion would block fixing the underlying user-visible
-    // ColorPicker bug. Track the source-side fix separately.
   })
 
   describe('parseToRgb edge cases', () => {
