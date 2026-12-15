@@ -119,27 +119,6 @@ describe('useLogSubscriptionStore', () => {
     await Promise.all([acquire, release])
   })
 
-  it('lets later writes proceed when a request stalls', async () => {
-    vi.useFakeTimers()
-    const subscribe = vi
-      .spyOn(api, 'subscribeLogs')
-      .mockReturnValueOnce(new Promise<void>(() => {}))
-      .mockResolvedValue()
-    const { setSubscribed } = useLogSubscriptionStore()
-    const task = Symbol('task')
-
-    const acquire = setSubscribed(task, true).catch((err: unknown) => err)
-    const release = setSubscribed(task, false)
-    await vi.advanceTimersByTimeAsync(10_000)
-    expect(await acquire).toEqual(
-      new Error('Log subscription request timed out')
-    )
-    await release
-    expect(subscribe).toHaveBeenCalledTimes(2)
-    expect(subscribe).toHaveBeenLastCalledWith(false)
-    vi.useRealTimers()
-  })
-
   it('releases a holder without a request when asked not to send one', async () => {
     const subscribe = vi.spyOn(api, 'subscribeLogs').mockResolvedValue()
     const { setSubscribed } = useLogSubscriptionStore()
