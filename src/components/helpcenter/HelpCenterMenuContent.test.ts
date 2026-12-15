@@ -14,6 +14,7 @@ import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
+import { api } from '@/scripts/api'
 
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
@@ -260,33 +261,146 @@ describe('HelpCenterMenuContent ComfyUI update', () => {
     managerState.isNewManagerUI.value = true
   })
 
-  it('starts accepted update work before requesting a reboot', async () => {
+  async function startUpdate() {
+    api.clientId = 'test-client'
     const request = vi
       .spyOn(axios.Axios.prototype, 'request')
       .mockResolvedValue({ data: '' })
     const { user } = renderComponent()
 
     await user.click(screen.getByRole('menuitem', { name: 'Update ComfyUI' }))
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledWith(
+        expect.objectContaining({ method: 'post', url: 'manager/queue/start' })
+      )
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    const params: unknown = request.mock.calls.find(
+      ([config]) => config.url === 'manager/queue/update_comfyui'
+    )?.[0].params
+    expect(params).toEqual(
+      expect.objectContaining({ is_stable: true, ui_id: expect.any(String) })
+    )
+    const taskId =
+      params instanceof Object && 'ui_id' in params ? String(params.ui_id) : ''
+    return { request, taskId }
+  }
+
+  function finishUpdateTask(
+    taskId: string,
+    result: string,
+    status_str: 'success' | 'error' | 'skip'
+  ) {
+    const status = {
+      status_str,
+      completed: true,
+      messages: status_str === 'error' ? [result] : []
+    }
+    const timestamp = new Date().toISOString()
+    api.dispatchCustomEvent('cm-task-completed', {
+      ui_id: taskId,
+      kind: 'update-comfyui',
+      result,
+      status,
+      timestamp,
+      state: {
+        history: {
+          [taskId]: {
+            ui_id: taskId,
+            client_id: 'test-client',
+            kind: 'update-comfyui',
+            timestamp,
+            result,
+            status
+          }
+        },
+        running_queue: [],
+        pending_queue: [],
+        installed_packs: {}
+      }
+    })
+  }
+
+  it('restarts ComfyUI only after the update task reports that it updated', async () => {
+    const { request, taskId } = await startUpdate()
+
+    expect(request).not.toHaveBeenCalledWith(
+      expect.objectContaining({ url: 'manager/reboot' })
+    )
+    expect(useToast().toasts).not.toContainEqual(
+      expect.objectContaining({ kind: 'success' })
+    )
+
+    finishUpdateTask(taskId, 'success-stable-v0.3.60', 'error')
 
     await waitFor(() => {
       expect(request).toHaveBeenCalledWith(
         expect.objectContaining({ method: 'post', url: 'manager/reboot' })
       )
     })
-    expect(request).toHaveBeenCalledWith(
+    expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
-        method: 'post',
-        url: 'manager/queue/update_comfyui',
-        params: expect.objectContaining({ is_stable: true })
+        kind: 'success',
+        description: 'ComfyUI has been updated. Rebooting...'
       })
     )
-    expect(request).toHaveBeenCalledWith(
-      expect.objectContaining({ method: 'post', url: 'manager/queue/start' })
-    )
-    expect(useToast().toasts).toContainEqual(
-      expect.objectContaining({ kind: 'success' })
+    expect(useToast().toasts).not.toContainEqual(
+      expect.objectContaining({ kind: 'error' })
     )
   })
+
+  it.for([
+    {
+      outcome: 'already up to date',
+      finish: (taskId: string) => finishUpdateTask(taskId, 'skip', 'skip'),
+      toast: {
+        kind: 'info',
+        description: 'ComfyUI is already up to date.'
+      }
+    },
+    {
+      outcome: 'failed',
+      finish: (taskId: string) =>
+        finishUpdateTask(
+          taskId,
+          "An error occurred while updating 'comfyui'.",
+          'error'
+        ),
+      toast: {
+        kind: 'error',
+        description: expect.stringContaining(
+          "An error occurred while updating 'comfyui'."
+        )
+      }
+    },
+    {
+      outcome: 'unknown after the connection dropped',
+      finish: () => api.dispatchCustomEvent('reconnecting'),
+      toast: {
+        kind: 'error',
+        description: expect.stringContaining('connection')
+      }
+    }
+  ])(
+    'tells the user the update is $outcome without restarting',
+    async ({ finish, toast }) => {
+      const { request, taskId } = await startUpdate()
+
+      finish(taskId)
+
+      await waitFor(() => {
+        expect(useToast().toasts).toContainEqual(expect.objectContaining(toast))
+      })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(request).not.toHaveBeenCalledWith(
+        expect.objectContaining({ url: 'manager/reboot' })
+      )
+      expect(useToast().toasts).not.toContainEqual(
+        expect.objectContaining({ kind: 'success' })
+      )
+    }
+  )
 
   it.for([
     { name: 'submission', url: 'manager/queue/update_comfyui' },
