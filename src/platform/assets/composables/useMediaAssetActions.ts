@@ -346,7 +346,8 @@ export function useMediaAssetActions() {
   }
 
   async function deleteAssetsWithOutcome(
-    input: AssetItem[] | AssetItem
+    input: AssetItem[] | AssetItem,
+    onPartialDelete?: (deletedIds: ReadonlySet<string>) => void
   ): Promise<AssetDeleteOutcome> {
     const assets = Array.isArray(input) ? input : [input]
     async function getDeletionPlan(): Promise<DeleteOperation[] | null> {
@@ -391,9 +392,11 @@ export function useMediaAssetActions() {
 
     const deletedVariants = new Set<string>()
     const invalidatedModelTags = new Set<string>()
+    const deletedIds = new Set<string>()
     let deletedAssetCount = 0
     async function deleteAsset(operation: AssetDeletion) {
       await withSlot(deleteSlots, () => assetService.deleteAsset(operation.id))
+      deletedIds.add(operation.id)
       deletedAssetCount++
       for (const variant of operation.variants) deletedVariants.add(variant)
       for (const tag of operation.tags ?? []) {
@@ -407,7 +410,10 @@ export function useMediaAssetActions() {
       const deleted = await withSlot(deleteSlots, () =>
         api.deleteItem('history', operation.id)
       )
-      if (deleted) deletedJobCount++
+      if (deleted) {
+        deletedIds.add(operation.id)
+        deletedJobCount++
+      }
       return deleted
     }
     async function performDelete(
@@ -488,6 +494,7 @@ export function useMediaAssetActions() {
         : deletedJobCount || deletedAssetCount
           ? 'warning'
           : 'error'
+    if (outcome === 'warning') onPartialDelete?.(deletedIds)
     const resultMessages: string[] = []
     if (plannedAssetCount) {
       resultMessages.push(

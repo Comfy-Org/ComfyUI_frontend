@@ -613,7 +613,18 @@ function removeFromOpenFolder(deleted: AssetItem[]) {
 }
 
 async function deleteShownAssets(assets: AssetItem[]) {
-  const outcome = await deleteAssetsWithOutcome(assets)
+  const outcome = await deleteAssetsWithOutcome(assets, (deletedIds) => {
+    if (!isInFolderView.value) return
+    if (!flags.assetsEnabled) {
+      if (folderJobId.value && deletedIds.has(folderJobId.value))
+        exitFolderView()
+      return
+    }
+    folderAssets.value = folderAssets.value.filter((item) => {
+      const metadata = getOutputAssetMetadata(item.user_metadata)
+      return !deletedIds.has(metadata?.assetId ?? item.id)
+    })
+  })
   if (outcome === 'success') removeFromOpenFolder(assets)
   return outcome !== 'cancelled'
 }

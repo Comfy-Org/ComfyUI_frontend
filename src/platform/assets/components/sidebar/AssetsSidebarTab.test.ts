@@ -337,13 +337,51 @@ describe('AssetsSidebarTab folder navigation', () => {
 
     expect(
       useMediaAssetActions().deleteAssetsWithOutcome
-    ).toHaveBeenCalledExactlyOnceWith([folderAsset])
+    ).toHaveBeenCalledExactlyOnceWith([folderAsset], expect.any(Function))
     await waitFor(() =>
       expect(shownAssetNames()).toEqual(['multi-output-b.png'])
     )
   })
 
-  it.for(['cancelled', 'warning', 'error'] as const)(
+  it('keeps only the failed output after a partial bulk deletion', async () => {
+    localStorage.setItem('ff:assets', 'true')
+    onTestFinished(() => localStorage.removeItem('ff:assets'))
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+      folderAsset,
+      siblingOutput
+    ])
+    vi.mocked(useAssetSelection).mockReturnValueOnce({
+      ...useAssetSelection(),
+      isSelected: vi.fn(() => true),
+      getSelectedAssets: vi.fn((assets: AssetItem[]) => assets)
+    })
+    const remove = vi.mocked(useMediaAssetActions().deleteAssetsWithOutcome)
+    remove.mockImplementationOnce(async (_, onPartialDelete) => {
+      onPartialDelete?.(new Set([folderAsset.id]))
+      return 'warning'
+    })
+    renderTab()
+    const folder = screen.getByRole('button', { name: 'Enter output folder' })
+    await userEvent.click(folder)
+    await waitFor(() => expect(shownAssetNames()).toHaveLength(2))
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: 'mediaAsset.selection.deleteSelectedAll'
+      })
+    )
+    expect(remove).toHaveBeenCalledWith(
+      [folderAsset, siblingOutput],
+      expect.any(Function)
+    )
+    await waitFor(() =>
+      expect(shownAssetNames()).toEqual(['multi-output-b.png'])
+    )
+  })
+
+  it.for(['cancelled', 'error'] as const)(
     'keeps the open folder unchanged when the delete outcome is %s',
     async (outcome) => {
       await deleteFirstOutputInsideFolder({ outcome })

@@ -2459,12 +2459,19 @@ describe('useMediaAssetActions', () => {
       ])
       const actions = useMediaAssetActions()
 
+      const onPartialDelete = vi.fn()
       await expect(
-        actions.deleteAssetsWithOutcome([
-          createMockAsset({ id: 'asset-success', name: 'shared.png' }),
-          createMockAsset({ id: 'asset-failed', name: 'failed.png' })
-        ])
+        actions.deleteAssetsWithOutcome(
+          [
+            createMockAsset({ id: 'asset-success', name: 'shared.png' }),
+            createMockAsset({ id: 'asset-failed', name: 'failed.png' })
+          ],
+          onPartialDelete
+        )
       ).resolves.toBe('warning')
+      expect(onPartialDelete).toHaveBeenCalledExactlyOnceWith(
+        new Set(['asset-success'])
+      )
 
       expect(mockMarkMissingMedia).toHaveBeenCalledWith(
         mockAppGraph.value,
