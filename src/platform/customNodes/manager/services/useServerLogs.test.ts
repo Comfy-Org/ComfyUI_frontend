@@ -21,9 +21,9 @@ describe('useServerLogs', () => {
     expect(api.subscribeLogs).not.toHaveBeenCalled()
   })
 
-  it('should subscribe to logs when immediate is true', () => {
+  it('should subscribe to logs when immediate is true', async () => {
     useServerLogs({ immediate: true })
-    expect(api.subscribeLogs).toHaveBeenCalledWith(true)
+    await vi.waitFor(() => expect(api.subscribeLogs).toHaveBeenCalledWith(true))
   })
 
   it('should start listening when startListening is called', async () => {
