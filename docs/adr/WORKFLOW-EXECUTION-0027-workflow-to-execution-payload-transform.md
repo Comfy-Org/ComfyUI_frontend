@@ -209,6 +209,23 @@ At that point:
   those existing callers is itself deferred to the registration-contract work
   above — this ADR does not enable the check until that boundary is drawn.
 
+## Alternatives considered
+
+### Workflow file is itself the execution payload (no derivation step)
+
+Raised in review (2026-12-15). Any derivation step must be implemented
+identically in every consumer — at least the frontend (TypeScript), the
+server (Python) and cloud services (Go), across public and private repos — and
+a single Go process may need to serve several Python versions. Custom nodes run
+arbitrary JavaScript that can read and change any frontend state, so a
+derivation that includes their transforms cannot be reproduced outside the
+frontend at all. Under this alternative the goal is to remove the frontend
+transform, not to standardize it: the saved workflow is directly executable,
+or derived only through something trivial such as reading one field.
+
+This conflicts with decision 2 (replayable derived payload) and the mental
+model above. It is not rejected; choosing between the two is open question 7.
+
 ## Consequences
 
 ### Positive
@@ -259,3 +276,7 @@ At that point:
    the transform-pipeline version alone carry provenance until the digest
    contract is written? The answer decides whether the follow-on ADR blocks
    this one or trails it.
+7. Should the target be a standardized, replayable derivation (this ADR), or
+   eliminating the derivation so the workflow file is directly executable
+   (see Alternatives considered)? If the latter, this ADR should be
+   superseded rather than accepted.
