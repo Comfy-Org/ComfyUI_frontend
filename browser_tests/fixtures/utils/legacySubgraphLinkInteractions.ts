@@ -6,7 +6,7 @@ import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { DEFINITION } from '@e2e/fixtures/data/legacySubgraphLinks'
 import type { savedWorkflow } from '@e2e/fixtures/data/legacySubgraphLinks'
 
-interface ImportWorkflowOptions {
+type ImportWorkflowOptions = {
   page: Page
   name: string
   saved: ReturnType<typeof savedWorkflow>
