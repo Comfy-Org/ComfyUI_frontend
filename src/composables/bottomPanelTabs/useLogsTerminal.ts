@@ -121,8 +121,7 @@ export function useLogsTerminal(
   onScopeDispose(() => {
     mountController?.abort()
     resyncController?.abort()
-    if (!api.clientId) return
-    setSubscribed(subscription, false).catch((err) => {
+    setSubscribed(subscription, false, Boolean(api.clientId)).catch((err) => {
       console.error('Error unsubscribing from logs', err)
     })
   })
