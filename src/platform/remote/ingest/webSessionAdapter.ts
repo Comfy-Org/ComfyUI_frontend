@@ -44,11 +44,6 @@ function statusError(
   )
 }
 
-/**
- * Maps a failure before a status is known (sending, or reading the body) to
- * an AxiosError without a response, so callers see a timeout or network
- * error instead of a raw DOMException or TypeError.
- */
 function requestError(
   error: unknown,
   signal: AbortSignal,
