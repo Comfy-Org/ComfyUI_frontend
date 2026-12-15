@@ -71,7 +71,7 @@ import { computed, onBeforeUnmount, onMounted, onUpdated, ref } from 'vue'
 
 import SubgraphBreadcrumbItem from '@/components/breadcrumb/SubgraphBreadcrumbItem.vue'
 import type { BreadcrumbItem } from '@/components/breadcrumb/SubgraphBreadcrumbItem.vue'
-import WorkflowActionsDropdown from '@/components/common/WorkflowActionsDropdown.vue'
+import WorkflowActionsDropdown from '@/platform/workflow/management/components/WorkflowActionsDropdown.vue'
 import Button from '@comfyorg/design-system/button/Button'
 import { useOverflowObserver } from '@/composables/element/useOverflowObserver'
 import { useTelemetry } from '@comfyorg/telemetry'

@@ -5,7 +5,7 @@ import { createI18n } from 'vue-i18n'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useBrowserTabTitleStore } from '@/stores/browserTabTitleStore'
-import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
+import { useWorkflowTabActivityStore } from '@/platform/workflow/management/stores/workflowTabActivityStore'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { setAgentTabTitlePrefix } from '@/workbench/extensions/agent/services/agent/agentTabTitlePrefix'

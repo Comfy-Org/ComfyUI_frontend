@@ -1,5 +1,5 @@
-import type { ResolvedTabPrimaryStatus } from '@/components/topbar/workflowTabStatus'
-import { resolvePrimaryTabStatus } from '@/components/topbar/workflowTabStatus'
+import type { ResolvedTabPrimaryStatus } from '@/platform/workflow/management/components/tabs/workflowTabStatus'
+import { resolvePrimaryTabStatus } from '@/platform/workflow/management/components/tabs/workflowTabStatus'
 import type { WorkflowExecutionStatus } from '@/stores/executionStore'
 import type { ChatSession } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 

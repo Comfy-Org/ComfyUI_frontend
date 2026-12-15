@@ -7,8 +7,8 @@ import { defineComponent, nextTick } from 'vue'
 
 import { i18n } from '@/i18n'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
+import type { OpenWorkflowFailure } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { blankGraph } from '@/scripts/defaultGraph'
@@ -22,7 +22,7 @@ import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/st
 import { useAgentWorkflowResolver } from './useAgentWorkflowResolver'
 import { useAgentWorkflowSelection } from './useAgentWorkflowSelection'
 
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('@comfyorg/telemetry'))
 const trackAgentTargetUnavailable = vi.mocked(

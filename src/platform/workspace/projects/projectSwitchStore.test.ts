@@ -10,7 +10,7 @@ import {
   setSelectedProjectId
 } from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
@@ -35,7 +35,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 }))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@/platform/workspace/showUnsavedWorkDialog'))
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 
 function isBlank(path: string) {
   return path.startsWith('workflows/Unsaved Workflow')

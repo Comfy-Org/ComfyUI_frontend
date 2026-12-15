@@ -5,21 +5,18 @@ import { assert } from '@/base/assert'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import { withGraphIntentSourceForRootGraph } from '@/lib/litegraph/src/graphIntents'
 import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
-import { UserFile } from '@/stores/userFileStore'
-import type { UserFileSaveOptions } from '@/stores/userFileStore'
+import { UserFile } from '@/platform/workflow/management/stores/userFile'
+import type { UserFileSaveOptions } from '@/platform/workflow/management/stores/userFile'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import type { AppMode } from '@comfyorg/graph-model/appMode'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   bindCanvasTracker,
   isCanvasOwner
 } from '@/platform/workflow/core/canvasTrackerOwnership'
-import { getLegacyWorkflowId } from '@/platform/workflow/core/utils/workflowId'
+import { getLegacyWorkflowId } from '@comfyorg/graph-model/workflowId'
 import { generateUUID, isValidUuid } from '@/utils/formatUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
@@ -36,20 +33,6 @@ function clearReleasedGraph(graph: LGraph | null): void {
       errorType: 'failure_disposing_workflow_graph'
     })
   }
-}
-
-export interface InputWidgetConfig {
-  height?: number
-  description?: string
-}
-
-type LinearInputId = WidgetId | NodeLocatorId | SerializedNodeId
-type LinearOutputNodeId = SerializedNodeId
-export type LinearInput = [LinearInputId, string, InputWidgetConfig?]
-
-export interface LinearData {
-  inputs: LinearInput[]
-  outputs: LinearOutputNodeId[]
 }
 
 export interface PendingWarnings {

@@ -2,7 +2,7 @@ import { storeToRefs } from 'pinia'
 import { computed, ref, toRaw } from 'vue'
 
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'

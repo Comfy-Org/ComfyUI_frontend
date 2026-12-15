@@ -13,7 +13,7 @@ import {
   removePendingMissingNodeTypesByNodeId,
   removePendingMissingNodeTypesByType,
   updatePendingWarnings
-} from '@/platform/workflow/core/utils/pendingWarnings'
+} from '@/platform/workflow/management/utils/pendingWarnings'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useApp } from '@/scripts/appInstance'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'

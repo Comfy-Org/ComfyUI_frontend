@@ -77,7 +77,7 @@ vi.mock(import('@/composables/useCopyToClipboard'), () => ({
 const mockExportWorkflowAction = vi.hoisted(() => vi.fn())
 const mockOpenWorkflowAction = vi.hoisted(() => vi.fn())
 vi.mock(
-  import('@/platform/workflow/core/services/workflowActionsService'),
+  import('@/platform/workflow/management/services/workflowActionsService'),
   () => ({
     useWorkflowActionsService: () => ({
       openWorkflowAction: mockOpenWorkflowAction,
@@ -88,7 +88,7 @@ vi.mock(
 
 const mockExtractWorkflowFromAsset = vi.hoisted(() => vi.fn())
 const mockExtractApiPromptFromAsset = vi.hoisted(() => vi.fn())
-vi.mock(import('@/platform/workflow/utils/workflowExtractionUtil'), () => ({
+vi.mock(import('@/platform/assets/utils/workflowExtractionUtil'), () => ({
   extractWorkflowFromAsset: mockExtractWorkflowFromAsset,
   extractApiPromptFromAsset: mockExtractApiPromptFromAsset
 }))

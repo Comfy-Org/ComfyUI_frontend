@@ -53,7 +53,8 @@
     "src/platform/assets/utils/assetPreviewUtil.ts",
     "src/platform/assets/utils/assetUrlUtil.ts",
     "src/platform/assets/utils/categoryLabel.ts",
-    "src/platform/assets/utils/mediaIconUtil.ts"
+    "src/platform/assets/utils/mediaIconUtil.ts",
+    "src/platform/assets/utils/workflowExtractionUtil.ts"
   ],
   "characterizationScenarios": [
     {
@@ -149,6 +150,10 @@
         "src/platform/assets/integration/useModelLibrarySidebarTab.test.ts",
         "src/platform/assets/composables/useMediaAssetActions.test.ts"
       ]
+    },
+    {
+      "name": "Workflows are extracted from job outputs and asset metadata",
+      "checks": ["src/platform/assets/utils/workflowExtractionUtil.test.ts"]
     }
   ],
   "adrs": [

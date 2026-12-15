@@ -2,7 +2,7 @@ import { createSharedComposable, until, useEventListener } from '@vueuse/core'
 import { ref } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { api } from '@/scripts/api'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useConflictDetection } from '@/platform/customNodes/manager/composables/useConflictDetection'

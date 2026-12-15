@@ -9,7 +9,7 @@ import Input from '@comfyorg/design-system/input/Input'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import Menu from '@comfyorg/design-system/menu/Menu'
 
-import WorkflowTabStatus from '@/components/topbar/WorkflowTabStatus.vue'
+import WorkflowTabStatus from '@/platform/workflow/management/components/tabs/WorkflowTabStatus.vue'
 import type { ChatHistoryItem } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 
 import ChatHistorySelectButton from './ChatHistorySelectButton.vue'

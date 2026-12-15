@@ -9,7 +9,7 @@ import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import type { ComfyHubPublishFormData } from '@/platform/workflow/sharing/types/comfyHubTypes'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 
 import ComfyHubPublishDialog from '@/platform/workflow/sharing/components/publish/ComfyHubPublishDialog.vue'
 
@@ -94,7 +94,7 @@ vi.mock<unknown>(
   })
 )
 
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 
 function setActiveWorkflow(workflow: Partial<LoadedComfyWorkflow>) {
   useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>(workflow)

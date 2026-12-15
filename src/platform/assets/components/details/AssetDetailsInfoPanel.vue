@@ -142,7 +142,7 @@ import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAsse
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import { resolveAssetViewer } from '@/platform/assets/utils/assetViewer'
 import { isCloud } from '@/platform/distribution/types'
-import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtractionUtil'
+import { supportsWorkflowMetadata } from '@/platform/assets/utils/workflowExtractionUtil'
 
 const KIND_LABEL_KEYS: Record<AssetViewerKind, string> = {
   image: 'assetDetails.kind.image',

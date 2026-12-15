@@ -29,7 +29,7 @@ import {
   isUnrecoveredDraftPath
 } from '@/platform/workspace/projects/projectSwitchState'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import {
   ComfyWorkflow,
   useWorkflowStore

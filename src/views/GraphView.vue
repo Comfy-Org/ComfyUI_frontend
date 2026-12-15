@@ -47,6 +47,7 @@ import {
   nextTick,
   onBeforeUnmount,
   onMounted,
+  provide,
   ref,
   watch,
   watchEffect
@@ -54,7 +55,7 @@ import {
 
 import { runWhenGlobalIdle } from '@/base/common/async'
 import MenuHamburger from '@/components/MenuHamburger.vue'
-import UnloadWindowConfirmDialog from '@/components/dialog/UnloadWindowConfirmDialog.vue'
+import UnloadWindowConfirmDialog from '@/platform/workflow/management/components/UnloadWindowConfirmDialog.vue'
 import GraphCanvas from '@/components/graph/GraphCanvas.vue'
 import PartnerNodesEducationCard from '@/components/actionbar/PartnerNodesEducationCard.vue'
 import ToastDock from '@comfyorg/design-system/toast/ToastDock'
@@ -133,6 +134,8 @@ import BuilderFooterToolbar from '@/components/builder/BuilderFooterToolbar.vue'
 import BuilderMenu from '@/components/builder/BuilderMenu.vue'
 import BuilderToolbar from '@/components/builder/BuilderToolbar.vue'
 import LinearView from '@/views/LinearView.vue'
+import { WorkflowThumbnailLookupKey } from '@/platform/workflow/management/components/tabs/workflowThumbnailLookup'
+import { useWorkflowThumbnail } from '@/renderer/core/thumbnail/useWorkflowThumbnail'
 import ManagerProgressToast from '@/platform/customNodes/manager/components/ManagerProgressToast.vue'
 
 onBeforeUnmount(setupAutoQueueHandler())
@@ -155,6 +158,8 @@ if (isCloud) {
     )
   )
 }
+
+provide(WorkflowThumbnailLookupKey, useWorkflowThumbnail().getThumbnail)
 
 const settingStore = useSettingStore()
 const executionStore = useExecutionStore()

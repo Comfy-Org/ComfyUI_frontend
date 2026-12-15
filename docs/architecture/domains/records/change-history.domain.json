@@ -1,0 +1,47 @@
+{
+  "id": "change-history",
+  "capability": "Workflow change history",
+  "description": "Per-workflow undo and redo: the ChangeTracker that snapshots graph state, diffs it, drives undo and redo and layout previews, captures input that ends a change, restores node history widget values and focused-node history, announces graph restores, suppresses capture during programmatic changes, and arbitrates which tracker owns the canvas. The workflow model, save dirtiness consumers, and graph entity implementation remain with their records.",
+  "modules": [
+    {
+      "path": "src/scripts/changeTracker.ts"
+    },
+    {
+      "path": "src/scripts/focusedNodeHistory.ts"
+    },
+    {
+      "path": "src/scripts/nodeHistoryWidgetValues.ts"
+    },
+    {
+      "path": "src/scripts/graphRestore.ts"
+    },
+    {
+      "path": "src/services/changeCaptureSuppression.ts"
+    },
+    {
+      "path": "src/platform/workflow/core/canvasTrackerOwnership.ts"
+    }
+  ],
+  "publicEntryPoints": [],
+  "characterizationScenarios": [
+    {
+      "name": "Change tracker records workflow state and drives undo and redo",
+      "checks": ["src/scripts/changeTracker.test.ts"]
+    },
+    {
+      "name": "Undo restores node history widget values and focused-node history and announces the restore",
+      "checks": [
+        "src/scripts/nodeHistoryWidgetValues.test.ts",
+        "src/scripts/focusedNodeHistory.test.ts",
+        "src/scripts/graphRestore.test.ts"
+      ]
+    }
+  ],
+  "adrs": ["docs/adr/HISTORY-PREVIEW-0045-workflow-owned-layout-previews.md"],
+  "compatibilityPromises": [
+    "src/scripts/changeTracker.ts stays in src/scripts so window.comfyAPI.changeTracker and the legacy scripts/changeTracker.js shim keep their exports.",
+    "activeWorkflow.changeTracker keeps captureCanvasState, undoQueue, beforeChange, and afterChange because extensions call them.",
+    "Unclassified callers may import these internals during inventory; imports from classified domains remain subject to cross-domain rules."
+  ],
+  "deepImports": "inventory"
+}

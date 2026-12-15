@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialog'
@@ -11,7 +11,7 @@ import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialo
 import { confirmUnsavedWorkBeforeSwitch } from './confirmUnsavedWorkBeforeSwitch'
 
 vi.mock(import('@/platform/workspace/showUnsavedWorkDialog'))
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 
 function unsaved(filename: string, isLoaded = true) {
   return fromPartial<ComfyWorkflow>({

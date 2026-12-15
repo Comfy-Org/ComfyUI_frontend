@@ -3,7 +3,7 @@ import type { WorkflowResponse } from '@comfyorg/ingest-types'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import {

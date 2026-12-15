@@ -10,6 +10,9 @@
       "path": "src/platform/account/components/CurrentUserButton.vue"
     },
     {
+      "path": "src/platform/account/components/CurrentUserAvatar.vue"
+    },
+    {
       "path": "src/platform/account/components/CurrentUserPopoverLegacy.vue"
     },
     {

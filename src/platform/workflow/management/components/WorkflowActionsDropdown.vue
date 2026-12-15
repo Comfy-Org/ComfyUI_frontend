@@ -1,0 +1,236 @@
+<script lang="ts">
+// A segment switch unmounts the focused toggle instance and mounts a fresh
+// one in the other mode's host, so the focus handoff is tracked at module
+// scope where both instances can reach it.
+let restoreFocusOnMount = false
+</script>
+
+<script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
+import { snakeCase } from 'es-toolkit'
+import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import Button from '@comfyorg/design-system/button/Button'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import { useWorkflowActionsMenu } from '@/platform/workflow/management/composables/useWorkflowActionsMenu'
+import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { useAppModeStore } from '@/stores/appModeStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import type { ViewMode } from '@comfyorg/graph-model/appMode'
+
+interface ViewModeSegment {
+  mode: ViewMode
+  icon: string
+  label: string
+  switchLabel: string
+  switchTooltip: string
+  /** Drives behavior and aria; flips as soon as the mode changes. */
+  active: boolean
+  /** Frame-lagged mirror of {@link active} that drives the morph order. */
+  displayActive: boolean
+}
+
+const { source, align = 'start' } = defineProps<{
+  source: string
+  align?: 'start' | 'center' | 'end'
+}>()
+
+const { t } = useI18n()
+const keybindingStore = useKeybindingStore()
+const dropdownOpen = ref(false)
+const appModeStore = useAppModeStore()
+
+const { menuItems } = useWorkflowActionsMenu(
+  () => useCommandStore().execute('Comfy.RenameWorkflow'),
+  { isRoot: true }
+)
+
+function onMenuItemActivate(item: object) {
+  if (!('id' in item) || typeof item.id !== 'string') return
+  useTelemetry()?.trackUiButtonClicked({
+    button_id: `workflow_actions_${snakeCase(item.id)}_clicked`,
+    element_group: 'workflow_actions'
+  })
+}
+
+const toggleShortcut = computed(() => {
+  const shortcut = keybindingStore
+    .getKeybindingByCommandId('Comfy.ToggleLinear')
+    ?.combo.toString()
+  return shortcut ? t('g.shortcutSuffix', { shortcut }) : ''
+})
+
+const segments = computed<ViewModeSegment[]>(() =>
+  (
+    [
+      {
+        mode: 'graph',
+        icon: 'icon-[comfy--workflow]',
+        label: t('breadcrumbsMenu.graph'),
+        switchLabel: t('breadcrumbsMenu.enterNodeGraph'),
+        switchTooltip:
+          t('breadcrumbsMenu.enterNodeGraph') + toggleShortcut.value
+      },
+      {
+        mode: 'app',
+        icon: 'icon-[lucide--panels-top-left]',
+        label: t('breadcrumbsMenu.app'),
+        switchLabel: t('breadcrumbsMenu.enterAppMode'),
+        switchTooltip: t('breadcrumbsMenu.enterAppMode') + toggleShortcut.value
+      }
+    ] as const
+  ).map((seg) => ({
+    ...seg,
+    active: appModeStore.viewMode === seg.mode,
+    displayActive: appModeStore.displayViewMode === seg.mode
+  }))
+)
+
+// Display-inactive segment first (left), display-active last (right). The
+// reorder on mode switch is what TransitionGroup FLIP-animates.
+const orderedSegments = computed(() => {
+  const [graph, app] = segments.value
+  return graph.displayActive ? [app, graph] : [graph, app]
+})
+
+function onOpenChange(open: boolean) {
+  dropdownOpen.value = open
+  if (!open) return
+  useTelemetry()?.trackUiButtonClicked({
+    button_id: source,
+    element_group: 'workflow_actions'
+  })
+}
+
+function switchMode() {
+  dropdownOpen.value = false
+  restoreFocusOnMount = true
+  void useCommandStore().execute('Comfy.ToggleLinear', {
+    metadata: { source }
+  })
+}
+
+function segmentLabel(seg: ViewModeSegment) {
+  return seg.active
+    ? t('breadcrumbsMenu.activeModeWorkflowActions', { mode: seg.label })
+    : seg.switchLabel
+}
+
+function segmentTooltip(seg: ViewModeSegment) {
+  return seg.active ? t('breadcrumbsMenu.workflowActions') : seg.switchTooltip
+}
+
+function onSegmentClick(seg: ViewModeSegment, event: MouseEvent) {
+  if (seg.active) return
+  event.stopPropagation()
+  switchMode()
+}
+
+/** Keys the reka trigger opens the menu on; other keys bubble on so app-level
+ *  keybindings keep working while a segment has focus. */
+const MENU_TRIGGER_KEYS = new Set(['Enter', ' ', 'ArrowDown'])
+
+function onSegmentKeydown(seg: ViewModeSegment, event: KeyboardEvent) {
+  if (!seg.active && MENU_TRIGGER_KEYS.has(event.key)) event.stopPropagation()
+}
+
+const toggleRef = useTemplateRef<HTMLDivElement>('toggleRef')
+
+// The trigger div carries role="group" (permitting the aria-label, prohibited
+// on a plain div, that names the menu via reka's aria-labelledby) and
+// tabindex="-1" so reka's close-focus (e.g. Escape closing the menu) lands
+// there; its @focus forwards focus here, to the active segment. Also called
+// when this instance mounts to replace the one unmounted by a
+// segment-initiated mode switch.
+function focusActiveSegment() {
+  toggleRef.value
+    ?.querySelector<HTMLButtonElement>('button[aria-haspopup]')
+    ?.focus()
+}
+
+onMounted(async () => {
+  if (!restoreFocusOnMount) return
+  restoreFocusOnMount = false
+  await nextTick()
+  focusActiveSegment()
+})
+</script>
+
+<template>
+  <Menu
+    v-model:open="dropdownOpen"
+    :items="menuItems"
+    :modal="false"
+    :align
+    :side-offset="8"
+    :collision-padding="10"
+    class="min-w-56"
+    @update:open="onOpenChange"
+    @activate="onMenuItemActivate"
+  >
+    <template #trigger>
+      <div
+        ref="toggleRef"
+        data-testid="view-mode-toggle"
+        role="group"
+        tabindex="-1"
+        :aria-label="t('breadcrumbsMenu.workflowActions')"
+        class="group pointer-events-auto relative inline-block shrink-0 floating-panel"
+        @focus="focusActiveSegment"
+      >
+        <TransitionGroup
+          tag="div"
+          move-class="transition-[background-color,color,transform] duration-200"
+          class="flex items-center gap-1"
+        >
+          <div v-for="seg in orderedSegments" :key="seg.mode" class="flex">
+            <Button
+              :tooltip="segmentTooltip(seg)"
+              tooltip-side="bottom"
+              type="button"
+              variant="textonly"
+              size="unset"
+              :aria-label="segmentLabel(seg)"
+              :aria-haspopup="seg.active ? 'menu' : undefined"
+              :aria-expanded="seg.active ? dropdownOpen : undefined"
+              :class="
+                cn(
+                  'flex h-8 gap-0 rounded-lg font-normal transition-[background-color,color,transform] duration-200',
+                  seg.displayActive
+                    ? 'bg-secondary pr-2 pl-2.5 group-data-[state=open]:bg-secondary/80 group-data-[state=open]:shadow-md hover:bg-secondary'
+                    : 'w-8 text-muted-foreground hover:bg-secondary hover:text-foreground'
+                )
+              "
+              @click="onSegmentClick(seg, $event)"
+              @keydown="onSegmentKeydown(seg, $event)"
+            >
+              <i :class="seg.icon" aria-hidden="true" />
+              <span
+                :class="
+                  cn(
+                    'grid transition-[grid-template-columns,opacity] duration-200',
+                    seg.displayActive
+                      ? 'ml-1.5 grid-cols-[1fr] opacity-100'
+                      : 'grid-cols-[0fr] opacity-0'
+                  )
+                "
+              >
+                <span
+                  class="flex min-w-0 items-center overflow-hidden text-sm leading-none whitespace-nowrap"
+                >
+                  {{ seg.label }}
+                  <i
+                    class="ml-1 icon-[lucide--chevron-down] text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                </span>
+              </span>
+            </Button>
+          </div>
+        </TransitionGroup>
+      </div>
+    </template>
+  </Menu>
+</template>

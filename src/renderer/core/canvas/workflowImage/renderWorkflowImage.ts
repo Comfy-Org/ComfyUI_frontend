@@ -8,7 +8,7 @@ import type {
 import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { createBounds } from '@/lib/litegraph/src/measure'
-import type { WorkflowImageRender } from '@/platform/workflow/core/services/workflowService'
+import type { WorkflowImageRender } from '@/platform/workflow/management/services/workflowService'
 import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { drawGraphBackground } from '@/lib/litegraph/src/canvas/drawGraphBackground'
 import { createElementRasterizer } from '@/renderer/core/canvas/workflowImage/rasterizeElement'

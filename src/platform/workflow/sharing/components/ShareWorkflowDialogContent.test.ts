@@ -29,7 +29,7 @@ vi.mock<unknown>(
   })
 )
 
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 
 const mockShareServiceData = vi.hoisted(() => ({
   items: [

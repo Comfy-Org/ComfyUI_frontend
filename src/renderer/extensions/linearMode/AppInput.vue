@@ -2,7 +2,7 @@
 import { remove } from 'es-toolkit'
 import { computed } from 'vue'
 
-import type { LinearInput } from '@/platform/workflow/management/stores/comfyWorkflow'
+import type { LinearInput } from '@comfyorg/graph-model/appMode'
 import { useAppModeStore } from '@/stores/appModeStore'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cn } from '@comfyorg/tailwind-utils'

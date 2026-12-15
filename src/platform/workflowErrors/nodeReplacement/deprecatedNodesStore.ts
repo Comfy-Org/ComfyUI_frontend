@@ -9,7 +9,7 @@ import {
   removePendingMissingNodeTypesByExecutionIdPrefix,
   removePendingMissingNodeTypesByNodeId,
   removePendingMissingNodeTypesByType
-} from '@/platform/workflow/core/utils/pendingWarnings'
+} from '@/platform/workflow/management/utils/pendingWarnings'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import {

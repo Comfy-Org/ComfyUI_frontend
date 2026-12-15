@@ -5,17 +5,20 @@ import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 import SubgraphBreadcrumbItem from './SubgraphBreadcrumbItem.vue'
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
-vi.mock<unknown>(import('@/composables/useWorkflowActionsMenu'), () => ({
-  useWorkflowActionsMenu: () => ({ menuItems: [] })
-}))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
+vi.mock<unknown>(
+  import('@/platform/workflow/management/composables/useWorkflowActionsMenu'),
+  () => ({
+    useWorkflowActionsMenu: () => ({ menuItems: [] })
+  })
+)
 vi.mock<unknown>(import('@/scripts/appInstance'), () => ({
   useApp: () => ({ rootGraph: { nodes: [] } })
 }))

@@ -16,7 +16,7 @@ import { provideCurrentUser } from '@/platform/auth/currentUserAccess'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import * as workflowService from '@/platform/workflow/core/services/workflowService'
+import * as workflowService from '@/platform/workflow/management/services/workflowService'
 import {
   ComfyWorkflow,
   useWorkflowStore

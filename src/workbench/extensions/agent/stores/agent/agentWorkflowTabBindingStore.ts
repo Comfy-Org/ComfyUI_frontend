@@ -8,7 +8,7 @@ import {
   lenientJsonSerializer,
   useSafeLocalStorage
 } from '@/platform/storage/useSafeStorage'
-import { areWorkflowIdsEquivalent } from '@/platform/workflow/core/utils/workflowId'
+import { areWorkflowIdsEquivalent } from '@comfyorg/graph-model/workflowId'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { clearLegacyAgentStorage } from '@/platform/workflow/persistence/base/storageIO'

@@ -13,13 +13,13 @@ import { clearDeletedAssetWidgetValues } from '@/platform/assets/integration/cle
 import { clearNodePreviewCacheForValues } from '@/platform/assets/integration/clearNodePreviewCacheForValues'
 import { markDeletedAssetsAsMissingMedia } from '@/platform/assets/integration/markDeletedAssetsAsMissingMedia'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
-import { useWorkflowActionsService } from '@/platform/workflow/core/services/workflowActionsService'
-import type { WorkflowOpenResult } from '@/platform/workflow/core/services/workflowActionsService'
+import { useWorkflowActionsService } from '@/platform/workflow/management/services/workflowActionsService'
+import type { WorkflowOpenResult } from '@/platform/workflow/management/services/workflowActionsService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   extractApiPromptFromAsset,
   extractWorkflowFromAsset
-} from '@/platform/workflow/utils/workflowExtractionUtil'
+} from '@/platform/assets/utils/workflowExtractionUtil'
 import { useApp } from '@/scripts/appInstance'
 import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
 import { useLitegraphService } from '@/services/litegraphService'

@@ -6,7 +6,7 @@ import { computed, ref, shallowReactive, shallowRef, watch } from 'vue'
 
 import type { MediaKind } from '@comfyorg/assets-core/media'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import type { AgentTurnTab } from '@/stores/workflowTabActivityStore'
+import type { AgentTurnTab } from '@/platform/workflow/management/stores/workflowTabActivityStore'
 
 import type {
   AgentMessages,
