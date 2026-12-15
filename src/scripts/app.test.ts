@@ -4,7 +4,7 @@ import { customWidgetsExtension } from '@/extensions/core/customWidgets'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { ComfyApp, app as singletonApp } from './app'
 import { useCanvasResize } from '@/renderer/core/canvas/useCanvasResize'
-import { loadSerialisedNode } from '@/platform/extensions/services/loadSerialisedNode'
+import { loadSerializedNode } from '@/platform/extensions/services/loadSerialisedNode'
 import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -619,7 +619,7 @@ describe('ComfyApp', () => {
         const graph = new LGraph()
         const individuallyLoaded = withGraphConfiguring(() =>
           fixture.nodes.map((info) =>
-            loadSerialisedNode(graph, structuredClone(info), {
+            loadSerializedNode(graph, structuredClone(info), {
               resetInvalidValues
             })
           )
@@ -4177,9 +4177,9 @@ describe('ComfyApp', () => {
 
     it('pins a queued batch to the workflow active when it was queued, not the one active once authentication resolves', async () => {
       prepareEmptyPromptQueue()
-      let serialised = 0
+      let serialized = 0
       vi.spyOn(app, 'graphToPrompt').mockImplementation(async () => {
-        serialised++
+        serialized++
         return { output: {}, workflow: createWorkflowGraphData() }
       })
 
@@ -4210,7 +4210,7 @@ describe('ComfyApp', () => {
       await expect(submission).resolves.toBe(true)
 
       expect(submitted).toEqual([])
-      expect(serialised).toBe(0)
+      expect(serialized).toBe(0)
       expect(useToast().warning).toHaveBeenCalledWith(
         t('toastMessages.batchStoppedOnWorkflowChange', {
           queued: 0,
@@ -7396,7 +7396,7 @@ describe('ComfyApp', () => {
       return { ...createWorkflowGraphData(), id }
     }
 
-    function serialisedGraph(id: string): SerialisableGraph {
+    function serializedGraph(id: string): SerialisableGraph {
       return {
         id,
         revision: 0,
@@ -7420,7 +7420,7 @@ describe('ComfyApp', () => {
     ) {
       workflowService.beforeLoadNewGraph()
       app.clean()
-      graph.configure(serialisedGraph(workflowId))
+      graph.configure(serializedGraph(workflowId))
       await workflowService.afterLoadNewGraph(
         workflow,
         workflowGraphData(workflowId),

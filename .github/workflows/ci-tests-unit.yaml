@@ -8,6 +8,8 @@ on:
     secrets:
       CODECOV_TOKEN:
         required: false
+      DATADOG_API_KEY:
+        required: false
   workflow_dispatch:
 
 # main pushes get their own group so every merge is measured; other refs
@@ -113,16 +115,23 @@ jobs:
           if-no-files-found: error
 
   test-report:
-    needs: [test-shards, test-packages]
+    needs: [changes, test-shards, test-packages]
+    if: ${{ !cancelled() && needs.changes.outputs.should-run == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
 
       - name: Setup frontend
         uses: ./.github/actions/setup-frontend
 
+      # A shard that died before uploading must not stop the merge: the
+      # results of the shards that did report still go to Datadog. The
+      # coverage uploads below still require every shard to succeed.
       - name: Download shard reports
+        continue-on-error: true
         uses: actions/download-artifact@v8
         with:
           pattern: unit-shard-*
@@ -139,9 +148,32 @@ jobs:
         run: >-
           pnpm test:coverage --merge-reports=.vitest/blob
           --reporter=default --reporter=./tools/ci/src/cicd/unique-vitest-names.ts
+          --reporter=junit --outputFile.junit=.vitest/junit/junit.xml
+
+      # No secret on fork PRs and Dependabot: skip the upload. The upload is
+      # continue-on-error so it cannot fail CI.
+      - name: Check Datadog upload is configured
+        id: datadog
+        if: ${{ !cancelled() }}
+        env:
+          DATADOG_API_KEY: ${{ secrets.DATADOG_API_KEY }}
+        run: echo "enabled=$([ -n "$DATADOG_API_KEY" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload test results to Datadog
+        if: ${{ !cancelled() && steps.datadog.outputs.enabled == 'true' && hashFiles('.vitest/junit/junit.xml') != '' }}
+        continue-on-error: true
+        uses: DataDog/junit-upload-github-action@d7f44d0bc4cf89ec72b30a424d7cf710fecacc1f # v4.2.0
+        with:
+          api_key: ${{ secrets.DATADOG_API_KEY }}
+          site: us5.datadoghq.com
+          files: .vitest/junit/junit.xml
+          auto-discovery: 'false'
+          service: comfyui-frontend-vitest
+          datadog-ci-version: v5.29.0
+          env: ci
 
       - name: Upload unit coverage artifact
-        if: always() && github.event_name == 'push'
+        if: always() && github.event_name == 'push' && needs.test-shards.result == 'success' && needs.test-packages.result == 'success'
         uses: actions/upload-artifact@v6
         with:
           name: unit-coverage
@@ -150,7 +182,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload coverage to Codecov
-        if: always()
+        if: always() && needs.test-shards.result == 'success' && needs.test-packages.result == 'success'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: coverage/lcov.info,packages/account-core/coverage/lcov.info,packages/account-ui/coverage/lcov.info,packages/assets-core/coverage/lcov.info,packages/billing-contract/coverage/lcov.info,packages/layer-editor/coverage/lcov.info,packages/layer-editor-ui/coverage/lcov.info,packages/mask-editor/coverage/lcov.info,packages/object-info-parser/coverage/lcov.info,packages/shared-frontend-utils/coverage/lcov.info,packages/design-system/coverage/lcov.info,packages/viewport3d/coverage/lcov.info

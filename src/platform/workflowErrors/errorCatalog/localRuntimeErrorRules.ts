@@ -13,7 +13,7 @@ import {
   NETWORK_ERROR_CATALOG_ID,
   NODE_CODE_ERROR_CATALOG_ID,
   OUT_OF_MEMORY_CATALOG_ID,
-  RUN_CANCELLED_CATALOG_ID,
+  RUN_CANCELED_CATALOG_ID,
   RUN_STOPPED_BY_NODE_CATALOG_ID,
   TENSOR_SHAPE_MISMATCH_CATALOG_ID
 } from './catalogIds'
@@ -32,7 +32,7 @@ interface LocalRuntimeRule {
 const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
   {
     // Not failures: the user stopped the run, or a custom node ended it.
-    catalogId: RUN_CANCELLED_CATALOG_ID,
+    catalogId: RUN_CANCELED_CATALOG_ID,
     patterns: [
       /^task cancelled\b/i,
       /^upload cancelled\b/i,

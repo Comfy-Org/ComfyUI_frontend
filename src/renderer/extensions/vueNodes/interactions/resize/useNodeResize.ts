@@ -1,4 +1,4 @@
-import { useEventListener } from '@vueuse/core'
+import { tryOnScopeDispose, useEventListener } from '@vueuse/core'
 import { attempt } from 'es-toolkit'
 import { ref } from 'vue'
 
@@ -25,6 +25,8 @@ interface ResizeOrigin {
   position: Point
   minAt?: ResizeBoxOptions['minAt']
   snapItem?: Positionable
+  onDrag?: () => void
+  clickTolerance?: number
 }
 
 export interface ResizeCallbackPayload {
@@ -50,6 +52,7 @@ export function useNodeResize(
   const canvasStore = useCanvasStore()
 
   let endActiveResize: (() => void) | undefined
+  tryOnScopeDispose(() => endActiveResize?.())
 
   const startResize = (
     event: PointerEvent,
@@ -62,7 +65,9 @@ export function useNodeResize(
           scale: transformState.camera.z,
           rowSlack: 0
         }),
-      snapItem
+      snapItem,
+      onDrag,
+      clickTolerance = 0
     }: ResizeOrigin
   ) => {
     event.stopPropagation()
@@ -89,16 +94,26 @@ export function useNodeResize(
 
     target.setPointerCapture(event.pointerId)
 
-    layoutStore.isResizingVueNodes.value = true
-    isResizing.value = true
     resizeStartPointer.value = { x: event.clientX, y: event.clientY }
     resizeStartSize.value = startSize
     resizeStartPosition.value = startPosition
     resizeCorner.value = corner
 
     const handlePointerMove = (moveEvent: PointerEvent) => {
+      if (moveEvent.pointerId !== event.pointerId) return
+      if (!isResizing.value) {
+        if (
+          Math.hypot(
+            moveEvent.clientX - event.clientX,
+            moveEvent.clientY - event.clientY
+          ) <= clickTolerance
+        )
+          return
+        layoutStore.isResizingVueNodes.value = true
+        isResizing.value = true
+        onDrag?.()
+      }
       if (
-        !isResizing.value ||
         !resizeStartPointer.value ||
         !resizeStartSize.value ||
         !resizeStartPosition.value
@@ -168,11 +183,20 @@ export function useNodeResize(
       stopMoveListen()
       stopUpListen()
       stopCancelListen()
+      stopLostCaptureListen()
     }
 
     const stopMoveListen = useEventListener('pointermove', handlePointerMove)
-    const stopUpListen = useEventListener('pointerup', cleanup)
-    const stopCancelListen = useEventListener('pointercancel', cleanup)
+    const finish = (finishEvent: PointerEvent) => {
+      if (finishEvent.pointerId === event.pointerId) cleanup()
+    }
+    const stopUpListen = useEventListener('pointerup', finish)
+    const stopCancelListen = useEventListener('pointercancel', finish)
+    const stopLostCaptureListen = useEventListener(
+      target,
+      'lostpointercapture',
+      finish
+    )
     endActiveResize = cleanup
   }
 
