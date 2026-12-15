@@ -28,7 +28,7 @@ type SetGetFamily = (typeof SET_GET_FAMILIES)[number]
 
 interface Conversion {
   promotions: Promotion[]
-  work: { graph: LGraph; pairs: SetGetPair[] }[]
+  pairs: NamedPair[]
 }
 
 interface Promotion {
@@ -78,11 +78,14 @@ function canReplace(graph: LGraph, node: LGraphNode): boolean {
   return (
     !node.ignore_remove &&
     node.mode === LGraphEventMode.ALWAYS &&
-    outputLinks(graph, node.id, 0).every(
-      (link) =>
+    outputLinks(graph, node.id, 0).every((link) => {
+      const target = graph.getNodeById(link.target_id)
+      return (
         link.parentId === undefined &&
-        !!graph.getNodeById(link.target_id)?.inputs[link.target_slot]
-    )
+        target?.type !== 'Reroute' &&
+        !!target?.inputs[link.target_slot]
+      )
+    })
   )
 }
 
@@ -116,7 +119,10 @@ function sourceOf(
   if (!link || !origin || visited.has(setter)) return undefined
   visited.add(setter)
   const upstream = upstreamSetter(origin, family, setters)
-  if (upstream) return sourceOf(graph, family, setters, upstream, visited)
+  if (upstream)
+    return origin.mode === LGraphEventMode.ALWAYS
+      ? sourceOf(graph, family, setters, upstream, visited)
+      : undefined
   return canHoldOutputName(origin) && !isSetGetNode(origin)
     ? { node: origin, slot: link.origin_slot }
     : undefined
@@ -144,6 +150,7 @@ function pairsIn(graph: LGraph, family: SetGetFamily): SetGetPair[] {
   const getters = namesOf(graph, family.get)
   return setters.flatMap((setter): SetGetPair[] => {
     const name = setGetName(setter)
+    if (!name.trim()) return []
     const source =
       uniqueSetter(setters, name) && sourceOf(graph, family, setters, setter)
     if (!source) return []
@@ -195,7 +202,7 @@ function linkAt(graph: LGraph, { node, input }: Target): LLink | undefined {
 
 function promotionInstances(
   graphs: LGraph[],
-  subgraph: Subgraph,
+  subgraph: LGraph,
   pairs: Map<LGraph, SetGetPair[]>,
   name: string
 ) {
@@ -208,14 +215,41 @@ function promotionInstances(
   )
 }
 
+function blockAncestorPairs(
+  subgraph: LGraph,
+  name: string,
+  graphs: LGraph[],
+  pairs: Map<LGraph, SetGetPair[]>,
+  family: SetGetFamily,
+  blocked: Set<SetGetPair>,
+  visited = new Set<LGraph>()
+) {
+  if (visited.has(subgraph)) return
+  visited.add(subgraph)
+  const instances = promotionInstances(graphs, subgraph, pairs, name)
+  const parents = instances.length
+    ? new Set(instances.map(({ graph }) => graph))
+    : [subgraph.rootGraph]
+  for (const parent of parents) {
+    const pair = pairs.get(parent)?.find((pair) => pair.name === name)
+    if (pair) blocked.add(pair)
+    else if (
+      !parent.isRootGraph &&
+      !namesOf(parent, family.set).some((setter) => setGetName(setter) === name)
+    )
+      blockAncestorPairs(parent, name, graphs, pairs, family, blocked, visited)
+  }
+}
+
 function planPromotions(
   graphs: LGraph[],
   subgraphs: Subgraph[],
   pairs: Map<LGraph, SetGetPair[]>,
   family: SetGetFamily
-): { promotions: Promotion[]; blocked: Set<string> } {
+): { promotions: Promotion[]; blocked: Set<SetGetPair> } {
   const promotions: Promotion[] = []
-  const blocked = new Set<string>()
+  const blocked = new Set<SetGetPair>()
+  if (family.get !== 'GetNode') return { promotions, blocked }
   for (const subgraph of subgraphs) {
     const orphans = orphanGetters(subgraph, family)
     for (const name of new Set(orphans.map(setGetName))) {
@@ -226,7 +260,6 @@ function planPromotions(
       )
       const targets = getters.flatMap((getter) => consumers(subgraph, getter))
       const promotable =
-        family.get === 'GetNode' &&
         fed.length > 0 &&
         fed.length === instances.length &&
         fed.every(({ pair }) => pair === fed[0].pair) &&
@@ -243,7 +276,7 @@ function planPromotions(
           targets,
           instances: fed
         })
-      else blocked.add(name)
+      else blockAncestorPairs(subgraph, name, graphs, pairs, family, blocked)
     }
   }
   return { promotions, blocked }
@@ -264,13 +297,14 @@ function planFamily(
     family
   )
   return {
-    promotions: promotions.filter(({ name }) => !blocked.has(name)),
-    work: graphs.map((graph) => ({
-      graph,
-      pairs: (planned.get(graph) ?? []).filter(
-        (pair) => !blocked.has(pair.name)
+    promotions: promotions.filter(({ instances }) =>
+      instances.every(({ pair }) => !blocked.has(pair))
+    ),
+    pairs: graphs.flatMap((graph) =>
+      (planned.get(graph) ?? []).flatMap((pair) =>
+        blocked.has(pair) ? [] : [{ graph, pair }]
       )
-    }))
+    )
   }
 }
 
@@ -281,7 +315,7 @@ function planConversion(root: LGraph): Conversion[] {
 }
 
 function hasWork(plans: Conversion[]): boolean {
-  return plans.some(({ work }) => work.some(({ pairs }) => pairs.length))
+  return plans.some(({ pairs }) => pairs.length)
 }
 
 function rememberLink(graph: LGraph, target: Target): OriginalLink[] {
@@ -374,11 +408,39 @@ function finishConversion(
     for (const getter of getters) subgraph.remove(getter)
 }
 
-function applyConversion(plans: Conversion[]): boolean {
-  const promotions = plans.flatMap((plan) => plan.promotions)
-  const pairs = plans.flatMap(({ work }) =>
-    work.flatMap(({ graph, pairs }) => pairs.map((pair) => ({ graph, pair })))
+function conversionGroups(plans: Conversion[]): Set<Conversion> {
+  const pairs = plans.flatMap((plan) => plan.pairs)
+  const owners = new Map(
+    pairs.flatMap(({ pair }) =>
+      pair.removed.map((node) => [node, pair] as const)
+    )
   )
+  const groups = new Map<SetGetPair, Conversion>(
+    pairs.map((entry) => [entry.pair, { pairs: [entry], promotions: [] }])
+  )
+  const merge = (pair: SetGetPair, targets: Target[]) => {
+    const group = groups.get(pair)
+    if (!group) return
+    for (const { node } of targets) {
+      const owner = owners.get(node)
+      const other = owner && groups.get(owner)
+      if (!other || other === group) continue
+      group.pairs.push(...other.pairs)
+      group.promotions.push(...other.promotions)
+      for (const { pair } of other.pairs) groups.set(pair, group)
+    }
+  }
+  for (const { pair } of pairs)
+    merge(pair, [...pair.getters, ...pair.passthrough])
+  for (const promotion of plans.flatMap((plan) => plan.promotions)) {
+    const { pair } = promotion.instances[0]
+    merge(pair, promotion.targets)
+    groups.get(pair)?.promotions.push(promotion)
+  }
+  return new Set(groups.values())
+}
+
+function applyConversion({ pairs, promotions }: Conversion): boolean {
   const originals = [
     ...pairs.flatMap(({ graph, pair }) =>
       [...pair.getters, ...pair.passthrough].flatMap((target) =>
@@ -424,9 +486,10 @@ export function convertSetGetNodesToNamedLinks(
 ): boolean {
   const plans = planConversion(root)
   if (!hasWork(plans)) return false
+  const groups = conversionGroups(plans)
   let converted = false
   mutateLink(host, () => {
-    converted = applyConversion(plans)
+    for (const group of groups) if (applyConversion(group)) converted = true
   })
   return converted
 }

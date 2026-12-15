@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from 'vitest'
 
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import { LGraph } from '@/lib/litegraph/src/litegraph'
@@ -210,6 +211,53 @@ describe('convertSetGetNodesToNamedLinks', () => {
     }
   )
 
+  it('preserves the consumer of a chain fed by a muted Get', () => {
+    const graph = new LGraph()
+    const source = createTestNode(graph, [], ['CLIP'], 'Source')
+    const setA = addSetGet(graph, 'SetNode', 'a')
+    const getA = addSetGet(graph, 'GetNode', 'a')
+    const setB = addSetGet(graph, 'SetNode', 'b')
+    const getB = addSetGet(graph, 'GetNode', 'b')
+    const encoder = createTestNode(graph, ['CLIP'], [], 'Encoder')
+    getA.mode = LGraphEventMode.NEVER
+    source.connect(0, setA, 0)
+    getA.connect(0, setB, 0)
+    getB.connect(0, encoder, 0)
+
+    expect(convertSetGetNodesToNamedLinks(createHost(), graph)).toBe(false)
+    expect(linkInto(graph, encoder).origin).toBe(getB.id)
+  })
+
+  it('keeps a saved wildcard Get feeding a legacy Reroute with an incompatible consumer', () => {
+    const graph = new LGraph()
+    const source = createTestNode(graph, [], ['INT'], 'Source')
+    const setter = addSetGet(graph, 'SetNode', 'value')
+    const getter = addSetGet(graph, 'GetNode', 'value')
+    const reroute = createTestNode(graph, ['*'], ['*'], 'Reroute')
+    const consumer = createTestNode(graph, ['FLOAT'], [], 'Consumer')
+    reroute.type = 'Reroute'
+    source.connect(0, setter, 0)
+    getter.connect(0, reroute, 0)
+    reroute.connect(0, consumer, 0)
+
+    expect(convertSetGetNodesToNamedLinks(createHost(), graph)).toBe(false)
+    expect(linkInto(graph, reroute).origin).toBe(getter.id)
+    expect(linkInto(graph, consumer).origin).toBe(reroute.id)
+  })
+
+  it('keeps a whitespace-only name rather than making a hidden link without a label', () => {
+    const graph = new LGraph()
+    const source = createTestNode(graph, [], ['CLIP'], 'Source')
+    const setter = addSetGet(graph, 'SetNode', ' ')
+    const getter = addSetGet(graph, 'GetNode', ' ')
+    const encoder = createTestNode(graph, ['CLIP'], [], 'Encoder')
+    source.connect(0, setter, 0)
+    getter.connect(0, encoder, 0)
+
+    expect(convertSetGetNodesToNamedLinks(createHost(), graph)).toBe(false)
+    expect(linkInto(graph, encoder).origin).toBe(getter.id)
+  })
+
   it.for([
     {
       refusal: 'a source type the consumer refuses',
@@ -276,7 +324,7 @@ describe('convertSetGetNodesToNamedLinks', () => {
     expect(events).toEqual(['before', 'after'])
   })
 
-  it('keeps all original fanout links when one consumer refuses conversion', () => {
+  it('keeps all original fanout links when one consumer refuses, while converting an independent pair', () => {
     const graph = new LGraph()
     const source = createTestNode(graph, [], ['CLIP'], 'Source')
     const setter = addSetGet(graph, 'SetNode', 'clip')
@@ -287,12 +335,41 @@ describe('convertSetGetNodesToNamedLinks', () => {
     const firstLink = getter.connect(0, first, 0)
     const secondLink = getter.connect(0, second, 0)
     second.onConnectInput = () => false
+    const otherSetter = addSetGet(graph, 'SetNode', 'other')
+    const otherGetter = addSetGet(graph, 'GetNode', 'other')
+    const other = createTestNode(graph, ['CLIP'], [], 'Other encoder')
+    source.connect(0, otherSetter, 0)
+    otherGetter.connect(0, other, 0)
 
-    expect(convertSetGetNodesToNamedLinks(createHost(), graph)).toBe(false)
+    expect(convertSetGetNodesToNamedLinks(createHost(), graph)).toBe(true)
 
     expect(inputLink(graph, first.id, 0)).toBe(firstLink)
     expect(inputLink(graph, second.id, 0)).toBe(secondLink)
-    expect(getOutputLabels(graph, { node: source, slot: 0 })).toEqual([])
+    expect(linkInto(graph, other)).toEqual({
+      origin: source.id,
+      presentation: { hidden: true, label: 'other' }
+    })
+    expect(getOutputLabels(graph, { node: source, slot: 0 })).toEqual(['other'])
+  })
+
+  it('converts a root Easy-Use pair despite an orphan with the same name in a subgraph', () => {
+    const subgraph = createTestSubgraph()
+    const graph = subgraph.rootGraph
+    graph.subgraphs.set(subgraph.id, subgraph)
+    graph.add(createTestSubgraphNode(subgraph))
+    const source = createTestNode(graph, [], ['CLIP'], 'Source')
+    const setter = addSetGet(graph, 'easy setNode', 'clip')
+    const getter = addSetGet(graph, 'easy getNode', 'clip')
+    const outer = createTestNode(graph, ['CLIP'], [], 'Outer encoder')
+    const orphan = addSetGet(subgraph, 'easy getNode', 'clip')
+    const inner = createTestNode(subgraph, ['CLIP'], [], 'Inner encoder')
+    source.connect(0, setter, 0)
+    getter.connect(0, outer, 0)
+    orphan.connect(0, inner, 0)
+
+    expect(convertSetGetNodesToNamedLinks(createHost(), graph)).toBe(true)
+    expect(linkInto(graph, outer).origin).toBe(source.id)
+    expect(linkInto(subgraph, inner).origin).toBe(orphan.id)
   })
 
   it('keeps a Set node two subgraph levels above its Get node, while other pairs convert', () => {
