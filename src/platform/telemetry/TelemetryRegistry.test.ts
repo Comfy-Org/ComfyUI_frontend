@@ -483,7 +483,8 @@ describe('TelemetryRegistry', () => {
       node_count: 1
     } satisfies AgentNodeTaggedMetadata
     const skillSelectedMetadata = {
-      source: 'slash_picker'
+      source: 'slash_picker',
+      skill_kind: 'built_in'
     } satisfies AgentSkillSelectedMetadata
     const skillSavedMetadata = {
       mode: 'add',
