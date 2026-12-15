@@ -70,30 +70,40 @@ const DIAGNOSTIC_SECRET_OR_PRIVATE_SPAN = new RegExp(
 const DIAGNOSTIC_PATH_START =
   /(^|[\s(="'[])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])(?=\S)/gim
 
+function isDiagnosticPathDelimiter(value: string, i: number): boolean {
+  const char = value[i]
+  if (/["'<>),]/.test(char)) return true
+  if (char === ':') return /[ \t]/.test(value[i + 1] ?? '')
+  return char === ' ' && value[i + 1] === '/' && /\S/.test(value[i + 2] ?? '')
+}
+
 function diagnosticPathEnd(
   value: string,
   start: number,
   prefix: string
 ): number {
-  let brackets = prefix === '[' ? 1 : 0
-  const quoted = prefix === '"' || prefix === "'"
+  if (prefix === '"' || prefix === "'") {
+    for (let i = start; i < value.length; i++) {
+      if (value[i] === prefix || /[\r\n]/.test(value[i])) return i
+    }
+    return value.trimEnd().length
+  }
+  return unquotedPathEnd(value, start, prefix === '[' ? 1 : 0)
+}
+
+function unquotedPathEnd(
+  value: string,
+  start: number,
+  initialDepth: number
+): number {
+  let brackets = initialDepth
   for (let i = start; i < value.length; i++) {
     const char = value[i]
-    if (char === '\r' || char === '\n') return i
-    if (quoted) {
-      if (char === prefix) return i
-      continue
-    }
+    if (/[\r\n]/.test(char)) return i
     if (char === '[') brackets++
-    if (char === ']' && brackets > 0) {
-      brackets--
-      if (brackets === 0 && prefix === '[') return i
-    }
-    if (brackets > 0) continue
-    if (/["'<>),]/.test(char)) return i
-    if (char === ':' && /[ \t]/.test(value[i + 1] ?? '')) return i
-    if (char === ' ' && value[i + 1] === '/' && /\S/.test(value[i + 2] ?? ''))
-      return i
+    if (char === ']') brackets = Math.max(0, brackets - 1)
+    if (brackets < initialDepth) return i
+    if (brackets === 0 && isDiagnosticPathDelimiter(value, i)) return i
   }
   return brackets > 0 ? value.length : value.trimEnd().length
 }
