@@ -18,10 +18,7 @@ import type {
   EditableInputValueSource,
   InputValueSource
 } from '@/core/graph/subgraph/resolveInputValueSource'
-import {
-  getSlotLinksToHide,
-  hideLinks
-} from '@/lib/litegraph/src/canvas/linkVisibility'
+import type { SlotMenuTarget } from '@/lib/litegraph/src/canvas/slotMenuSource'
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import { isBreakLinkClick } from '@/lib/litegraph/src/canvas/breakLinkClick'
 import { SubgraphIONodeBase } from '@/lib/litegraph/src/subgraph/SubgraphIONodeBase'
@@ -44,7 +41,6 @@ import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resi
 import { useDialogService } from '@/services/dialogService'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { getNodeByState } from '@/utils/graphTraversalUtil'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -238,21 +234,6 @@ function editPort(edit: (node: SubgraphIONodeBase<Port>) => void) {
   captureEdits()
 }
 
-function linksToHide(port: Port) {
-  return getSlotLinksToHide(
-    graphScopeOf(ioNode.subgraph),
-    ioNode.slotDirection,
-    port.linkIds
-  )
-}
-
-function hidePortLinks(port: Port) {
-  const toHide = linksToHide(port)
-  const { canvas } = canvasStore
-  if (toHide && canvas)
-    hideLinks(canvas, graphScopeOf(ioNode.subgraph), toHide.linkIds)
-}
-
 async function renamePort(port: Port) {
   const name = await useDialogService().prompt({
     title: t('g.rename'),
@@ -268,12 +249,19 @@ function isEditable(port: Port) {
 
 const { goToSocketLinkDestination } = useLinkDestinationNavigation()
 
-function inputPortLinkItems(port: Port): MenuItem[] {
+function portTarget(port: Port): SlotMenuTarget | undefined {
+  const { inputNode, outputNode } = ioNode.subgraph
+  const input = inputNode.slots.findIndex((slot) => slot === port)
+  if (input !== -1) return { node: inputNode, slot: input, direction: 'output' }
+  const output = outputNode.slots.findIndex((slot) => slot === port)
+  if (output !== -1)
+    return { node: outputNode, slot: output, direction: 'input' }
+}
+
+function portLinkItems(port: Port): MenuItem[] {
   const { canvas } = canvasStore
-  const node = ioNode.subgraph.inputNode
-  const slot = node.slots.findIndex((input) => input === port)
-  if (!canvas || slot === -1) return []
-  const target = { node, slot, direction: 'output' as const }
+  const target = portTarget(port)
+  if (!canvas || !target) return []
   return optionsToMenuItems(
     getSlotLinkOptions(canvas, ioNode.subgraph, target, {
       goTo: goToSocketLinkDestination
@@ -281,27 +269,10 @@ function inputPortLinkItems(port: Port): MenuItem[] {
   )
 }
 
-function outputPortLinkItems(port: Port): MenuItem[] {
-  return [
-    {
-      label: t('contextMenu.Disconnect Links'),
-      visible: () => port.linkIds.length > 0,
-      command: () => editPort(() => port.disconnect())
-    },
-    {
-      label: () => linksToHide(port)?.label ?? '',
-      visible: () => !!linksToHide(port),
-      command: () => hidePortLinks(port)
-    }
-  ]
-}
-
 function portMenu(port: Port): MenuItem[] {
   if (!isEditable(port)) return []
   return [
-    ...(isInputNode.value
-      ? inputPortLinkItems(port)
-      : outputPortLinkItems(port)),
+    ...portLinkItems(port),
     { separator: true },
     { label: t('contextMenu.Rename Slot'), command: () => renamePort(port) },
     { separator: true },

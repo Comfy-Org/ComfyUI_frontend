@@ -25,13 +25,16 @@ import { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
 import type { LinkSegment } from '@comfyorg/graph-model/interfaces'
 import { nodeLinkIds, slotLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
-import { sourceNodeById } from '@/lib/litegraph/src/subgraph/sourceNode'
+import {
+  sourceNodeById,
+  targetNodeById
+} from '@/lib/litegraph/src/subgraph/linkEndNodes'
 import type { SlotMenuTarget } from './slotMenuSource'
 import {
   getLinkEnd,
   linkEndTop,
-  renderedSocketPosition,
-  sourceSocketPosition
+  sourceSocketPosition,
+  targetSocketPosition
 } from './linkGeometry'
 import type { LinkEnd } from './linkGeometry'
 import { hideLinks, mutateLink, showLinks } from './linkVisibility'
@@ -213,8 +216,8 @@ function resolveSocket(
     const node = sourceNodeById(graph, socket.nodeId)
     return node && { ...socket, direction: socket.direction, node }
   }
-  const node = graph.getNodeById(socket.nodeId)
-  return node ? { ...socket, direction: socket.direction, node } : undefined
+  const node = targetNodeById(graph, socket.nodeId)
+  return node && { ...socket, direction: socket.direction, node }
 }
 
 /** The slot the selection was made from, while its node is still in the graph. */
@@ -281,7 +284,7 @@ export function selectSocketLinks(graph: LGraph, socket: SocketRef): void {
   const [x, y] =
     resolved.direction === 'output'
       ? sourceSocketPosition(resolved.node, resolved.slot)
-      : renderedSocketPosition(resolved.node, resolved.slot, 'input')
+      : targetSocketPosition(resolved.node, resolved.slot)
   selectSocket(graph, socket, { x, y })
 }
 

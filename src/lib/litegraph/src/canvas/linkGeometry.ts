@@ -12,8 +12,14 @@ import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { inputLinkId } from '@/lib/litegraph/src/node/slotLinks'
-import { isSubgraphInputNode } from '@/lib/litegraph/src/subgraph/sourceNode'
-import type { SourceNode } from '@/lib/litegraph/src/subgraph/sourceNode'
+import {
+  isSubgraphInputNode,
+  isSubgraphOutputNode
+} from '@/lib/litegraph/src/subgraph/linkEndNodes'
+import type {
+  SourceNode,
+  TargetNode
+} from '@/lib/litegraph/src/subgraph/linkEndNodes'
 import { getSlotPosition } from '@/renderer/core/canvas/litegraph/slotCalculations'
 
 type LinkEndNode =
@@ -50,6 +56,13 @@ export function sourceSocketPosition(node: SourceNode, slot: number): Point {
   return isSubgraphInputNode(node)
     ? node.slots[slot].pos
     : renderedSocketPosition(node, slot, 'output')
+}
+
+/** The rendered position of the socket links arrive at a target's slot through. */
+export function targetSocketPosition(node: TargetNode, slot: number): Point {
+  return isSubgraphOutputNode(node)
+    ? node.slots[slot].pos
+    : renderedSocketPosition(node, slot, 'input')
 }
 
 function inputEnd(

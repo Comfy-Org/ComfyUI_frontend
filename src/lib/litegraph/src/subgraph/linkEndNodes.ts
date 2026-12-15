@@ -1,11 +1,15 @@
 import type {
   LGraph,
   LGraphNode,
-  SubgraphInputNode
+  SubgraphInputNode,
+  SubgraphOutputNode
 } from '@comfyorg/graph-model/entityRegistry'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
-import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
+import {
+  SUBGRAPH_INPUT_ID,
+  SUBGRAPH_OUTPUT_ID
+} from '@/lib/litegraph/src/constants'
 
 import { isSubgraph } from './subgraphTypeGuards'
 
@@ -32,4 +36,29 @@ export function sourceNodeById(
 /** The slots links leave a source from, by index. */
 export function sourceSlots(node: SourceNode) {
   return isSubgraphInputNode(node) ? node.slots : node.outputs
+}
+
+/** What links arrive at: a node's inputs, or a subgraph's outputs as its subgraph feeds them. */
+export type TargetNode = LGraphNode | SubgraphOutputNode
+
+/** Whether a link target is a subgraph's output node rather than a node. */
+export function isSubgraphOutputNode(
+  node: Pick<TargetNode, 'id'>
+): node is SubgraphOutputNode {
+  return node.id === SUBGRAPH_OUTPUT_ID
+}
+
+/** The node or subgraph output node that links with target `id` arrive at. */
+export function targetNodeById(
+  graph: LGraph,
+  id: NodeId
+): TargetNode | undefined {
+  return id === SUBGRAPH_OUTPUT_ID && isSubgraph(graph)
+    ? graph.outputNode
+    : (graph.getNodeById(id) ?? undefined)
+}
+
+/** The slots links arrive at a target through, by index. */
+export function targetSlots(node: TargetNode) {
+  return isSubgraphOutputNode(node) ? node.slots : node.inputs
 }

@@ -589,6 +589,31 @@ describe('named outputs', () => {
     ]).toEqual([[], 'clip', inner.id])
   })
 
+  it('connects a getter to a subgraph output like a node input, and moves it with its name to the output that takes the name over', () => {
+    const subgraph = createTestSubgraph({
+      outputs: [{ name: 'out', type: 'CLIP' }]
+    })
+    const host = createHost()
+    const first = createTestNode(subgraph, [], ['CLIP'], 'First')
+    const second = createTestNode(subgraph, [], ['CLIP'], 'Second')
+    setOutputName(host, subgraph, { node: first, slot: 0 }, 'clip')
+    const output = { node: subgraph.outputNode, slot: 0 }
+
+    expect(pickerLabels(subgraph, second, 'output')).toEqual([
+      { 'Subgraph outputs': ['out'] }
+    ])
+    connectWithHiddenLink(host, subgraph, { node: first, slot: 0 }, output)
+    setOutputName(host, subgraph, { node: second, slot: 0 }, 'clip')
+
+    const link = subgraph.getLink(subgraph.outputs[0].linkIds[0])
+    assert.exists(link)
+    expect([
+      link.origin_id,
+      getterLabel(subgraph, link),
+      nameOf(subgraph, first)
+    ]).toEqual([second.id, 'clip', undefined])
+  })
+
   it('names the outputs of labelled hidden links saved before output names, only on the first load', () => {
     const saved = createTestRootGraph()
     const source = createTestNode(saved, [], ['MODEL'])

@@ -13,7 +13,7 @@ import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
 import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
 import type { NameFieldTarget } from '@/core/graph/namedOutputs/nameFieldStore'
-import { sourceNodeById } from '@/lib/litegraph/src/subgraph/sourceNode'
+import { sourceNodeById } from '@/lib/litegraph/src/subgraph/linkEndNodes'
 
 import {
   defaultOutputLabel,

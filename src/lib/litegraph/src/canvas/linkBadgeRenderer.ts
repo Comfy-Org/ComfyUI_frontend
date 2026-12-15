@@ -11,7 +11,7 @@ import {
 import {
   isSubgraphInputNode,
   sourceSlots
-} from '@/lib/litegraph/src/subgraph/sourceNode'
+} from '@/lib/litegraph/src/subgraph/linkEndNodes'
 import {
   layoutHiddenLinkBadges,
   queryLinkBadgeAtPoint,

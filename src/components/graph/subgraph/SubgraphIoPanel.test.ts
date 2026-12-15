@@ -15,7 +15,8 @@ import {
 import { reorderSubgraphInputs } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import {
   connectGetter,
-  getOutputLabels
+  getOutputLabels,
+  setOutputName
 } from '@/core/graph/namedOutputs/namedOutputs'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
@@ -267,6 +268,39 @@ describe('subgraph input node ports', () => {
       [],
       []
     ])
+  })
+
+  it('connects an output port to a named output from its menu, as a node input connects one', async () => {
+    const { graph } = await renderInputNode('outputNode')
+    const render = new LGraphNode('Render')
+    render.addOutput('IMAGE', 'IMAGE')
+    graph.add(render)
+    const { canvas } = useCanvasStore()
+    assert.exists(canvas)
+    setOutputName(canvas, graph, { node: render, slot: 0 }, 'picture')
+    const user = userEvent.setup({
+      advanceTimers: vi.advanceTimersByTime,
+      pointerEventsCheck: 0
+    })
+
+    await user.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByText('image')
+    })
+    await user.hover(
+      screen.getByRole('menuitem', { name: 'Connect to Named Output' })
+    )
+    await user.click(
+      await screen.findByRole('menuitem', {
+        name: `picture (Render #${render.id})`
+      })
+    )
+
+    const [linkId] = graph.outputs[0].linkIds
+    expect([
+      graph.getLink(linkId)?.origin_id,
+      useLinkPresentationStore().getPresentation(graphScopeOf(graph), linkId)
+    ]).toEqual([render.id, { hidden: true, label: 'picture' }])
   })
 
   it('hides the links of the port whose widget is right-clicked', async () => {
