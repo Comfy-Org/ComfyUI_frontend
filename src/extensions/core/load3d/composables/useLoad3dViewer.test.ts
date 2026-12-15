@@ -233,6 +233,37 @@ describe('useLoad3dViewer', () => {
       expect(viewer.hasBackgroundImage.value).toBe(true)
     })
 
+    it.for([
+      { duration: 3, time: 1.5, progress: 50 },
+      { duration: 0, time: 0, progress: 0 }
+    ])(
+      'opens on the copied clip and frame: $time of $duration s',
+      async ({ duration, time, progress }) => {
+        mockLoad3d.hasAnimations = vi.fn().mockReturnValue(true)
+        mockLoad3d.getAnimationDuration = vi.fn().mockReturnValue(duration)
+        mockLoad3d.getAnimationTime = vi.fn().mockReturnValue(time)
+        mockLoad3d.updateSelectedAnimation = vi.fn()
+        mockLoad3d.animationManager = fromPartial({
+          selectedAnimationIndex: 1,
+          animationClips: [
+            fromPartial({ name: 'idle' }),
+            fromPartial({ name: 'run' })
+          ]
+        })
+        const viewer = useLoad3dViewer(mockNode)
+
+        await viewer.initializeViewer(
+          document.createElement('div'),
+          mockSourceLoad3d as Load3d
+        )
+        await nextTick()
+
+        expect(viewer.selectedAnimation.value).toBe(1)
+        expect(viewer.animationProgress.value).toBe(progress)
+        expect(mockLoad3d.updateSelectedAnimation).not.toHaveBeenCalled()
+      }
+    )
+
     it('should handle initialization errors', async () => {
       vi.mocked(createLoad3d).mockImplementationOnce(() => {
         throw new Error('Load3d creation failed')

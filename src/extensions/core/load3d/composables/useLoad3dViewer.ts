@@ -315,9 +315,6 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
     }
   }
 
-  /**
-   * Sets up event listeners for animation-related events from the Load3d instance.
-   */
   const setupAnimationEvents = () => {
     if (!load3d) return
 
@@ -340,14 +337,16 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       selectedAnimation.value = index
     })
 
-    // Initialize animation list if animations already exist
     if (load3d.hasAnimations()) {
       const clips = load3d.animationManager.animationClips
       animations.value = clips.map((clip, index) => ({
         name: clip.name || `Animation ${index + 1}`,
         index
       }))
-      animationDuration.value = load3d.getAnimationDuration()
+      const duration = load3d.getAnimationDuration()
+      animationDuration.value = duration
+      animationProgress.value =
+        duration > 0 ? (load3d.getAnimationTime() / duration) * 100 : 0
       selectedAnimation.value = load3d.animationManager.selectedAnimationIndex
     }
   }
