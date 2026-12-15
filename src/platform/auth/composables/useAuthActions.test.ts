@@ -203,6 +203,7 @@ describe('useAuthActions.logout', () => {
     expect(useToast().success).not.toHaveBeenCalled()
     const warning = vi.mocked(useToast().warning).mock.calls.at(-1)?.[1]
     expect(warning?.description).toBe('auth.signOut.cleanupFailed')
+    expect(warning?.closable).toBe(false)
     expect(navigation).not.toHaveBeenCalled()
     expect(warning?.action?.label).toBe('auth.signOut.continueToSignIn')
     warning?.action?.onClick()

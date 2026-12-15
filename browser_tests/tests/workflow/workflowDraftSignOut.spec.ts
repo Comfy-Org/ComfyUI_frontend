@@ -138,6 +138,16 @@ test.describe(
           await expect(comfyPage.toast.toastWarnings).toContainText(
             "Clear this site's data before sharing this browser."
           )
+          await expect(
+            comfyPage.toast.toastWarnings.getByTestId('toast-close')
+          ).toHaveCount(0)
+          await page.keyboard.press('Escape')
+          await expect(
+            comfyPage.toast.toastWarnings.filter({
+              hasText:
+                "You are signed out, but this browser could not delete your local workflow drafts. Clear this site's data before sharing this browser."
+            })
+          ).toBeVisible()
           await page
             .getByRole('button', { name: 'Continue to sign in' })
             .click()
