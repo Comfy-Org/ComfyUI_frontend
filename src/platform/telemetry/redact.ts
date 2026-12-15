@@ -115,6 +115,7 @@ function redactDiagnosticPaths(value: string): string {
   for (let match = pattern.exec(value); match; match = pattern.exec(value)) {
     const prefix = match[1]
     if (
+      match[0] === prefix + '/' &&
       prefix !== '"' &&
       prefix !== "'" &&
       !/\S/.test(value[pattern.lastIndex] ?? '')
