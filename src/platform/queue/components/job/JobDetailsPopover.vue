@@ -158,9 +158,11 @@ const firstSeenTs = computed<number | undefined>(() => {
   return task?.createTime
 })
 
+const nowTs = ref<number>(Date.now())
+
 const queuedAtValue = computed(() =>
   firstSeenTs.value !== undefined
-    ? formatDateTime(firstSeenTs.value, locale.value)
+    ? formatDateTime(firstSeenTs.value, locale.value, undefined, nowTs.value)
     : ''
 )
 
@@ -184,7 +186,6 @@ const queuePositionValue = computed(() => {
   return t('queue.jobDetails.queuePositionValue', { count: n }, n)
 })
 
-const nowTs = ref<number>(Date.now())
 let timer: number | null = null
 onMounted(() => {
   timer = window.setInterval(() => {
@@ -295,7 +296,9 @@ const extraRows = computed<DetailRow[]>(() => {
     const task = taskForJob.value
     const endTs: number | undefined = task?.executionEndTimestamp
     const execMs: number | undefined = task?.executionTime
-    const generatedOnValue = endTs ? formatDateTime(endTs, locale.value) : ''
+    const generatedOnValue = endTs
+      ? formatDateTime(endTs, locale.value, undefined, nowTs.value)
+      : ''
     const totalGenTimeValue =
       execMs !== undefined ? formatPreciseDuration(execMs) : ''
     const computeHoursValue =
