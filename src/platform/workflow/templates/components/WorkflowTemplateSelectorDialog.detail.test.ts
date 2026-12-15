@@ -209,7 +209,7 @@ vi.mock(
         allTemplateGroups: computed<WorkflowTemplates[]>(() => []),
         loadTemplates: mocks.loadTemplates,
         selectFirstTemplateCategory: vi.fn(),
-        // Narrowing predicate the dialog never calls; satisfied, not modelled.
+        // Narrowing predicate the dialog never calls; satisfied, not modeled.
         selectTemplateCategory: (
           category: WorkflowTemplates | null
         ): category is WorkflowTemplates => category !== null,

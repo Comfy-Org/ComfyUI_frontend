@@ -214,7 +214,7 @@ export async function deleteWebSession(
 
 /**
  * Signs the user out of every device with the session cookie alone. Only a
- * body the contract recognises is ok: the caller tells the user every device
+ * body the contract recognizes is ok: the caller tells the user every device
  * is signed out on that answer.
  */
 export async function revokeAllWebSessions(

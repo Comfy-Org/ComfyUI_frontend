@@ -458,6 +458,7 @@ describe('LGraphCanvas selectOnly', () => {
         }),
         undefined
       )
+      canvas.pointer.onDragStart?.(canvas.pointer)
 
       expect(dragFromReroute).toHaveBeenCalledTimes(linkDrags)
     }

@@ -65,7 +65,7 @@ class InsertWorkflowProbeNode extends LGraphNode {
   }
 }
 
-function serialisedNode(id: number, widgetValue: number): ISerialisedNode {
+function serializedNode(id: number, widgetValue: number): ISerialisedNode {
   return {
     id,
     type: PROBE_NODE_TYPE,
@@ -88,7 +88,7 @@ function graphJson(id: UUID, widgetValue: number): SerialisableGraph {
     version: 1,
     state: { lastGroupId: 0, lastNodeId: 2, lastLinkId: 0, lastRerouteId: 0 },
     config: {},
-    nodes: [serialisedNode(1, widgetValue), serialisedNode(2, widgetValue)],
+    nodes: [serializedNode(1, widgetValue), serializedNode(2, widgetValue)],
     links: [],
     groups: [],
     extra: {}

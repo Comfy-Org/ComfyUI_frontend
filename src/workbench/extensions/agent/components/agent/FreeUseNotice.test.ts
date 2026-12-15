@@ -18,11 +18,11 @@ function signIn(id: string) {
 }
 
 /**
- * `Learn more` is a real `target="_blank"` anchor, and happy-dom honours the
+ * `Learn more` is a real `target="_blank"` anchor, and happy-dom honors the
  * click by navigating a detached frame to the live docs page with its own
  * fetcher — so `vitest.network.setup.ts`, which guards `globalThis.fetch`, and
  * a `window.open` spy, which happy-dom's anchor handler does not call, both
- * miss it. Cancelling the default action is what stops the request; the click
+ * miss it. Canceling the default action is what stops the request; the click
  * still propagates, so the component's own handler runs.
  */
 function withoutNavigation() {

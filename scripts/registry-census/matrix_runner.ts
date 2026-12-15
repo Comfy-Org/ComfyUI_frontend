@@ -179,12 +179,12 @@ function captureSerialization(node: LGraphNode): Capture | null {
   let before: unknown[] | null = null
   let named: Record<string, unknown> = {}
   let orderBefore: string[] = []
-  function capture(this: LGraphNode, serialised: ISerialisedNode) {
-    produced = serialised.widgets_values
+  function capture(this: LGraphNode, serialized: ISerialisedNode) {
+    produced = serialized.widgets_values
     before = Array.isArray(produced) ? [...produced] : null
-    named = { ...serialised.widgets_values_named }
+    named = { ...serialized.widgets_values_named }
     orderBefore = serializingNames(node.widgets ?? [])
-    inherited?.call(this, serialised)
+    inherited?.call(this, serialized)
   }
   try {
     const captureDescriptor =
@@ -195,12 +195,12 @@ function captureSerialization(node: LGraphNode): Capture | null {
         ? { ...descriptor, value: capture }
         : { value: capture, writable: true, configurable: true }
     Object.defineProperty(node, 'onSerialize', captureDescriptor)
-    const serialised = node.serialize()
+    const serialized = node.serialize()
     const reordered =
       produced !== NOT_CAPTURED &&
       !emittedValuesMatch(named, before, node.widgets ?? [], orderBefore)
     return {
-      serialised,
+      serialised: serialized,
       produced:
         reordered || rewrittenInPlace(produced, before)
           ? before
@@ -269,7 +269,7 @@ function rewrittenInPlace(
 
 function verdictOf(
   widgets: readonly IBaseWidget[] | undefined,
-  serialised: { widgets_values?: unknown },
+  serialized: { widgets_values?: unknown },
   producedValues: unknown,
   options: {
     serializeWidgets?: boolean
@@ -277,7 +277,7 @@ function verdictOf(
     lastWriter: boolean
   }
 ): { verdict: FormVerdict; order: string[] | null } {
-  const proof = proveWidgetForm(widgets, serialised, producedValues, {
+  const proof = proveWidgetForm(widgets, serialized, producedValues, {
     serializeWidgets: options.serializeWidgets,
     replayed: options.replayed,
     coreIsLastWriter: options.lastWriter
@@ -856,12 +856,12 @@ function readsMatch(first: SnapshotRead, second: SnapshotRead) {
 }
 
 function compareLoads(first: LoadSnapshot, second: LoadSnapshot) {
-  const serialisationMatches = readsMatch(first.serialised, second.serialised)
+  const serializationMatches = readsMatch(first.serialised, second.serialised)
   const promptMatches = readsMatch(first.prompt, second.prompt)
   return {
-    serialisationMatches,
+    serialisationMatches: serializationMatches,
     promptMatches,
-    ...(serialisationMatches
+    ...(serializationMatches
       ? {}
       : {
           firstSerialised: first.serialised.text,
@@ -927,10 +927,10 @@ function sameOrder(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((name, i) => name === b[i])
 }
 
-function agreementVerdict(a: number | string, serialisable: number): string {
+function agreementVerdict(a: number | string, serializable: number): string {
   if (a === 'dict') return 'emitAgree:dictValues'
   if (a === 'absent') return 'emitAgree:noPositional'
-  return a === serialisable ? 'emitAgree' : 'emitAgree:positionalSkew'
+  return a === serializable ? 'emitAgree' : 'emitAgree:positionalSkew'
 }
 
 function declineVerdict(reason: string): string {
@@ -941,13 +941,13 @@ function emittedFormVerdict(
   order: readonly string[],
   keyOrder: string[],
   a: number | string,
-  serialisable: number
+  serializable: number
 ): string {
   const canonicalOrder = Object.keys(
     Object.fromEntries(order.map((n) => [n, true]))
   )
   if (!sameOrder(keyOrder, canonicalOrder)) return 'emitDisagree:keyOrder'
-  return agreementVerdict(a, serialisable)
+  return agreementVerdict(a, serializable)
 }
 
 function classifyFormNode(
@@ -982,9 +982,9 @@ function classifyFormNode(
     return at(declineVerdict(verdict.reason), 0, keyOrder.length)
 
   const { order } = verdict.form
-  const serialisable = live.filter((w) => w.serialize !== false).length
+  const serializable = live.filter((w) => w.serialize !== false).length
   return at(
-    emittedFormVerdict(order, keyOrder, a, serialisable),
+    emittedFormVerdict(order, keyOrder, a, serializable),
     order.length,
     keyOrder.length
   )
@@ -1004,14 +1004,14 @@ function measureFormAgreement(
 function recordFormAgreement(
   row: Record<string, unknown>,
   nodes: LGraphNode[],
-  serialised: { nodes: ISerialisedNode[] },
+  serialized: { nodes: ISerialisedNode[] },
   producer: FormProducer,
   driven: FormRow[],
   measurementErrors: string[]
 ): void {
   try {
     const byId = new Map<string, ISerialisedNode>()
-    for (const sn of serialised.nodes) byId.set(String(sn.id), sn)
+    for (const sn of serialized.nodes) byId.set(String(sn.id), sn)
     const formNodes = [
       ...measureFormAgreement(nodes, byId, producer, 'battery'),
       ...driven
@@ -1526,14 +1526,14 @@ export async function runPack(
   }
   row.driveTypes = driven
 
-  let serialised: ISerialisedGraph | undefined
+  let serialized: ISerialisedGraph | undefined
   await op('serialize', () => {
-    serialised = graph.serialize()
-    row.serialized = S(serialised)
+    serialized = graph.serialize()
+    row.serialized = S(serialized)
     recordFormAgreement(
       row,
       graph._nodes,
-      serialised,
+      serialized,
       formProducer,
       formDriven,
       formMeasurementErrors
@@ -1543,9 +1543,9 @@ export async function runPack(
     harnessError: 'serialize threw before the form could be measured'
   }
   await op('reload', () => {
-    if (!serialised) throw new Error('serialize threw before reload')
+    if (!serialized) throw new Error('serialize threw before reload')
     row.reloadedSerialized = reloadGraph(
-      serialised,
+      serialized,
       (nodeId, widgetName) =>
         isMangled(graph.getNodeById(toNodeId(nodeId)), widgetName),
       pinia,

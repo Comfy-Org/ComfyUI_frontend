@@ -170,7 +170,7 @@ export interface SessionClient<TUser extends AccountUser = AccountUser> {
    * Concurrent callers for one user share one in-flight mint, which runs
    * with the first caller's `timeoutMs`; a later caller's own `signal`
    * still releases that caller (with a transient failure) without
-   * cancelling the shared mint.
+   * canceling the shared mint.
    *
    * An explicit-user call made before the identity port has ever fired
    * (the popup path) resolves with the result, and the credential is

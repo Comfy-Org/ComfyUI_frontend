@@ -42,7 +42,7 @@ describe('CancellationSurveyStep', () => {
     renderSurvey({ experimentVariant: 'control' })
 
     expect(
-      screen.getByRole('heading', { name: 'Why are you cancelling?' })
+      screen.getByRole('heading', { name: 'Why are you canceling?' })
     ).toBeInTheDocument()
     expect(screen.getAllByRole('radio')).toHaveLength(5)
     expect(surveyEvents()).toEqual([
@@ -63,9 +63,7 @@ describe('CancellationSurveyStep', () => {
       screen.getByLabelText('Anything else you want to share? (optional)'),
       '  Budget cuts  '
     )
-    await user.click(
-      screen.getByRole('button', { name: 'Continue cancelling' })
-    )
+    await user.click(screen.getByRole('button', { name: 'Continue canceling' }))
 
     expect(
       screen.getByRole('radio', { name: 'Too expensive' })
@@ -90,7 +88,7 @@ describe('CancellationSurveyStep', () => {
   it.for([
     { action: 'Keep my plan', exit: 'keep_plan' },
     { action: 'Close', exit: 'closed' },
-    { action: 'Continue cancelling', exit: 'continue_cancelling' }
+    { action: 'Continue canceling', exit: 'continue_cancelling' }
   ] as const)(
     'records an unanswered survey as dismissed on $action',
     async ({ action, exit }) => {

@@ -380,7 +380,7 @@ describe('useDowngradeToPersonal', () => {
 
     it('refuses to remove members when a status refresh discovers a cancellation the cached read missed', async () => {
       // Mirrors the previewDowngrade race: the subscription looked active at
-      // the time of the earlier preview, but was cancelled before this
+      // the time of the earlier preview, but was canceled before this
       // confirm call. The pre-billing status refresh must catch it so
       // members are never removed for a doomed request.
       mockSubscription.value = { isCancelled: false }
@@ -433,8 +433,8 @@ describe('useDowngradeToPersonal', () => {
     })
 
     it('requires reactivation confirmation when subscription state has not loaded yet', async () => {
-      // isInitialized false means "cancelled or not" is unknown; must not
-      // default to "not cancelled" and skip disclosure.
+      // isInitialized false means "canceled or not" is unknown; must not
+      // default to "not canceled" and skip disclosure.
       mockIsInitialized.value = false
       mockSubscription.value = null
       mockMembers.value = teamWithOwnerAnd('m1')
@@ -1171,7 +1171,7 @@ describe('useDowngradeToPersonal', () => {
     })
 
     it('reports the cancellation discovered by refreshing status, not the stale cached read', async () => {
-      // The cached subscription (loaded earlier) still says "not cancelled";
+      // The cached subscription (loaded earlier) still says "not canceled";
       // the status refresh this call triggers is what discovers the
       // cancellation, so the decision must reflect the refreshed value.
       mockSubscription.value = { isCancelled: false }

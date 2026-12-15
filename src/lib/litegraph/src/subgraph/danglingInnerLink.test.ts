@@ -137,7 +137,7 @@ beforeEach(() => {
   }
 })
 
-function serialisedNode(
+function serializedNode(
   id: number,
   type: string,
   inputs: ISerialisedNode['inputs'],
@@ -186,13 +186,13 @@ function shrunkHostDefinition({
   const fromBoundary = boundaryOriginSlot !== undefined
   return createTestSubgraphData({
     nodes: [
-      serialisedNode(
+      serializedNode(
         1,
         'test/DanglingSource',
         [],
         [{ name: 'out', type: 'number', links: fromBoundary ? [1] : [1, 2] }]
       ),
-      serialisedNode(2, hostType, hostInputs, [])
+      serializedNode(2, hostType, hostInputs, [])
     ],
     links: [
       link(1, 1, 0, 2, 0),
@@ -306,13 +306,13 @@ describe('links the prune deliberately leaves alone', () => {
     const { subgraph } = loadDefinition(
       createTestSubgraphData({
         nodes: [
-          serialisedNode(
+          serializedNode(
             1,
             'test/DanglingSource',
             [],
             [{ name: 'out', type: 'number', links: [3, 4] }]
           ),
-          serialisedNode(
+          serializedNode(
             2,
             'test/BothSidesShrunk',
             [
@@ -324,13 +324,13 @@ describe('links the prune deliberately leaves alone', () => {
               { name: DROPPED, type: 'number', links: [2] }
             ]
           ),
-          serialisedNode(
+          serializedNode(
             3,
             'test/Sink',
             [{ name: 'in', type: 'number', link: 1 }],
             []
           ),
-          serialisedNode(
+          serializedNode(
             4,
             'test/Sink',
             [{ name: 'in', type: 'number', link: 2 }],
@@ -363,13 +363,13 @@ describe('links the prune deliberately leaves alone', () => {
     const { subgraph } = loadDefinition(
       createTestSubgraphData({
         nodes: [
-          serialisedNode(
+          serializedNode(
             1,
             'test/DanglingSource',
             [],
             [{ name: 'out', type: 'number', links: [] }]
           ),
-          serialisedNode(
+          serializedNode(
             2,
             'test/RenamingSink',
             [{ name: 'renamed', type: 'number', link: 5 }],
@@ -387,13 +387,13 @@ describe('links the prune deliberately leaves alone', () => {
     const { subgraph } = loadDefinition(
       createTestSubgraphData({
         nodes: [
-          serialisedNode(
+          serializedNode(
             1,
             'test/DanglingSource',
             [],
             [{ name: 'out', type: 'number', links: [1, 2, 3, 4] }]
           ),
-          serialisedNode(
+          serializedNode(
             2,
             'test/ShrunkHost',
             [
@@ -402,7 +402,7 @@ describe('links the prune deliberately leaves alone', () => {
             ],
             []
           ),
-          serialisedNode(3, UNREGISTERED_TYPE, [], [])
+          serializedNode(3, UNREGISTERED_TYPE, [], [])
         ],
         links: [
           link(1, 1, 0, 2, 0),
@@ -427,13 +427,13 @@ describe('a link whose endpoint node does not exist', () => {
   ): ExportedSubgraph {
     return createTestSubgraphData({
       nodes: [
-        serialisedNode(
+        serializedNode(
           1,
           'test/DanglingSource',
           [],
           [{ name: 'out', type: 'number', links: [1] }]
         ),
-        serialisedNode(
+        serializedNode(
           2,
           'test/Sink',
           [{ name: 'in', type: 'number', link: 1 }],
@@ -536,13 +536,13 @@ describe('load-time notifications for pruned links', () => {
     loadDefinition(
       createTestSubgraphData({
         nodes: [
-          serialisedNode(
+          serializedNode(
             1,
             'test/DanglingSource',
             [],
             [{ name: 'out', type: 'number', links: [5] }]
           ),
-          serialisedNode(2, 'test/EmptyHost', [], [])
+          serializedNode(2, 'test/EmptyHost', [], [])
         ],
         links: [link(5, 1, 0, 404, 0)],
         outputs: [
@@ -612,13 +612,13 @@ describe('a nested subgraph node that lost a boundary input', () => {
     const outer = createTestSubgraphData({
       name: 'Outer',
       nodes: [
-        serialisedNode(
+        serializedNode(
           1,
           'test/DanglingSource',
           [],
           [{ name: 'out', type: 'number', links: [1, 2] }]
         ),
-        serialisedNode(
+        serializedNode(
           2,
           inner.id,
           [
@@ -657,7 +657,7 @@ describe('a boundary link saved with no target input slot', () => {
   function unsetSlotDefinition(hostType: string): ExportedSubgraph {
     return createTestSubgraphData({
       nodes: [
-        serialisedNode(
+        serializedNode(
           2,
           hostType,
           [{ name: KEPT, type: 'number', link: 1 }],

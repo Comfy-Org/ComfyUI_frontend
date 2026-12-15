@@ -33,23 +33,26 @@ function interpolate(value: string, bindings: Record<string, string>) {
   })
 }
 
-const inputBindings = Object.fromEntries(
-  Object.entries(sizeInputs).map(([name, value]) => [
-    `inputs.${name}`,
-    interpolate(value, {
-      'steps.pr-meta.outputs.head-sha': 'same-head',
-      'steps.pr-meta.outputs.number': '17',
-      'secrets.GITHUB_TOKEN': 'test-token'
-    })
-  ])
-)
-const env = action.getIn(['runs', 'steps', 0, 'env'])
-assert(isMap(env))
-const sizeEnv = Object.fromEntries(
-  Object.entries(z.record(z.string(), z.string()).parse(env.toJSON())).map(
-    ([name, value]) => [name, interpolate(value, inputBindings)]
+function workflowEnv(inputs: Record<string, string>) {
+  const inputBindings = Object.fromEntries(
+    Object.entries(inputs).map(([name, value]) => [
+      `inputs.${name}`,
+      interpolate(value, {
+        'steps.pr-meta.outputs.head-sha': 'same-head',
+        'steps.pr-meta.outputs.number': '17',
+        'secrets.GITHUB_TOKEN': 'test-token'
+      })
+    ])
   )
-)
+  const env = action.getIn(['runs', 'steps', 0, 'env'])
+  assert(isMap(env))
+  return Object.fromEntries(
+    Object.entries(z.record(z.string(), z.string()).parse(env.toJSON())).map(
+      ([name, value]) => [name, interpolate(value, inputBindings)]
+    )
+  )
+}
+const sizeEnv = workflowEnv(sizeInputs)
 
 const AsyncFunction: new (
   ...args: string[]
@@ -214,4 +217,24 @@ describe('size workflow run selection', () => {
       expected
     )
   })
+})
+
+it('keeps the E2E coverage report after a description edit', async () => {
+  const inputs = z
+    .record(z.string(), z.string())
+    .parse(reporterSteps.find((step) => step.id === 'find-coverage')?.with)
+  const outputs = await findRun(
+    [
+      run({
+        id: 99,
+        display_title: 'E2E metadata for 17',
+        conclusion: 'skipped'
+      }),
+      run({ id: 81, display_title: 'E2E tests for 29' }),
+      run({ display_title: 'E2E tests for 17' })
+    ],
+    workflowEnv(inputs),
+    [{ name: 'e2e-coverage', expired: false }]
+  )
+  expect(outputs).toEqual({ status: 'ready', 'run-id': '42' })
 })

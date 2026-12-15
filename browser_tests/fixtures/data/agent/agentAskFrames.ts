@@ -67,7 +67,7 @@ export function askResolved(
   }
 }
 
-export function askCancelled(askId: string): AgentAskResolvedFrame {
+export function askCanceled(askId: string): AgentAskResolvedFrame {
   return {
     type: 'agent_ask_resolved',
     data: { ...askTurnIds, ask_id: askId, status: 'cancelled', selected: null }
