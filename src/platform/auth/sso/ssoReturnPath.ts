@@ -8,7 +8,6 @@ const SERVED_CONSENT_PATH = '/cloud/oauth/consent'
  * that redirect route once BE-4146 serves `/oauth/consent`.
  */
 export function toSsoReturnPath(fullPath: string): string {
-  // Split by hand: `new URL` throws for a path such as `//`.
   const suffixStart = fullPath.search(/[?#]/)
   const pathname =
     suffixStart === -1 ? fullPath : fullPath.slice(0, suffixStart)

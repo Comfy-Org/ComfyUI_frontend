@@ -18,16 +18,11 @@ export class OpenCloudSsoChoiceRequired extends NoWorkspaceAccessError {
   }
 }
 
-/**
- * Reads only the query of a router path or full URL. Parsing the whole string
- * with `new URL` throws for a path such as `//`, which the URL parser takes
- * for a host-less protocol-relative URL.
- */
 function querySearchParams(pathOrUrl: string): URLSearchParams {
   const [beforeHash] = pathOrUrl.split('#', 1)
   const queryStart = beforeHash.indexOf('?')
   return new URLSearchParams(
-    queryStart === -1 ? '' : beforeHash.slice(queryStart + 1)
+    queryStart === -1 ? '' : beforeHash.slice(queryStart)
   )
 }
 

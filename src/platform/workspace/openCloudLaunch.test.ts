@@ -6,6 +6,10 @@ describe('readOpenCloudLaunch', () => {
   it.for([
     { name: 'a bare double-slash path', path: '//' },
     { name: 'a triple-slash path', path: '///' },
+    {
+      name: 'a question mark in the first key',
+      path: '/??workspace_open=1&workspace=ws-1'
+    },
     { name: 'a plain app path', path: '/workflows?id=7#top' }
   ])('returns null for $name', ({ path }) => {
     expect(readOpenCloudLaunch(path)).toBeNull()
