@@ -395,6 +395,11 @@ describe('candidate prerequisites', () => {
     ['finishing', 0],
     ['retargeted', 1],
     ['newer failure', 1],
+    ['changed during wait', 1],
+    ['new run during wait', 1],
+    ['retry during wait', 1],
+    ['fork main', 0],
+    ['fork old', 1],
     ['missing', 1]
   ] as const)(
     'checks the current PR result on metadata edits (%s)',
@@ -405,6 +410,7 @@ describe('candidate prerequisites', () => {
       if (!script) throw new Error('Missing metadata check')
       const current = {
         id: 4,
+        run_attempt: 1,
         display_title: 'E2E tests for 17',
         head_sha: 'abc',
         pull_requests: [{ number: 17, base: { ref: 'main' } }]
@@ -444,27 +450,37 @@ describe('candidate prerequisites', () => {
           ]
         }
       ]
-      const conclusion = [
-        'legacy',
-        'finishing',
-        'retargeted',
-        'newer failure'
-      ].includes(result)
-        ? 'success'
-        : result
+      const fork = result.startsWith('fork ')
+      if (fork) pages[1].workflow_runs[0].pull_requests = []
+      const conclusion = ['failure', 'cancelled', 'skipped'].includes(result)
+        ? result
+        : 'success'
+      const latest = structuredClone(pages)
+      if (result === 'new run during wait')
+        latest[0].workflow_runs[0].head_sha = 'abc'
+      if (result === 'retry during wait')
+        latest[1].workflow_runs[0].run_attempt = 2
+      const base = result === 'changed during wait' ? 'release' : 'main'
+      const changes =
+        result === 'fork old' ? 'changes for old' : 'changes for main'
       const command = `
       dir=$(mktemp -d)
       trap 'rm -rf "$dir"' EXIT
       gh() {
         case "$*" in
-          */pulls/17*) echo '{"base":{"ref":"main"},"head":{"sha":"abc"}}' ;;
-          *workflows/*) echo '${JSON.stringify(pages)}' ;;
+          */pulls/17*)
+            if [[ -f "$dir/read" ]]; then echo '{"base":{"ref":"${base}"},"head":{"sha":"abc"}}'
+            else echo '{"base":{"ref":"main"},"head":{"sha":"abc"}}'; fi ;;
+          *workflows/*)
+            if [[ -f "$dir/read" ]]; then echo '${JSON.stringify(latest)}'
+            else echo '${JSON.stringify(pages)}'; fi ;;
           */runs/9*--jq*) echo completed ;;
           */runs/9/jobs*) echo '[{"jobs":[{"name":"e2e-status","conclusion":"failure"}]}]' ;;
           */runs/4*--jq*) touch "$dir/completed"; echo completed ;;
           */runs/4/jobs*)
             if [[ "${result}" == finishing && ! -f "$dir/completed" ]]; then echo '[{"jobs":[]}]'; return; fi
-            echo '[{"jobs":[{"name":"test","conclusion":"success"}]},{"jobs":[{"name":"e2e-status","conclusion":"${conclusion}"}]}]' ;;
+            touch "$dir/read"
+            echo '[{"jobs":[{"name":"${changes}","conclusion":"success"},{"name":"test","conclusion":"success"}]},{"jobs":[{"name":"e2e-status","conclusion":"${conclusion}"}]}]' ;;
           *) exit 2 ;;
         esac
       }
@@ -473,7 +489,7 @@ describe('candidate prerequisites', () => {
       const run = spawnSync('bash', ['-eo', 'pipefail', '-c', command], {
         env: {
           PATH: process.env.PATH,
-          GITHUB_RUN_ID: '8',
+          GITHUB_BASE_REF: 'main',
           PR: '17',
           SHA: 'abc',
           CHECK: result === 'missing' ? 'lint-and-format' : 'e2e-status'
@@ -572,7 +588,10 @@ describe('candidate prerequisites', () => {
       'wait-for-preview',
       'preflight'
     ])
-    // Default success() also considers skipped ancestors of preflight.
+  })
+
+  it('runs auth after successful preflight even with skipped ancestors', () => {
+    const preview = pipeline
     expect(preview.jobs['unified-auth'].if).toBe(
       "!cancelled() && needs.wait-for-preview.result == 'success' && needs.preflight.result == 'success'"
     )

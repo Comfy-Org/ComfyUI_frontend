@@ -144,7 +144,6 @@ jobs:
 
   unified-auth:
     needs: [wait-for-preview, preflight]
-    # Preflight handles intentionally skipped ancestors such as lint-queue on PRs.
     if: >-
       !cancelled() &&
       needs.wait-for-preview.result == 'success' &&
@@ -228,28 +227,37 @@ jobs:
         shell: bash
         run: |
           api="repos/$GITHUB_REPOSITORY/actions"
-          base=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" |
-            jq -er 'select(.head.sha == env.SHA) | .base.ref')
-          run=$(gh api --paginate --slurp "$api/workflows/ci-tests-e2e.yaml/runs?event=pull_request&head_sha=$SHA&per_page=100" |
-            jq -r --arg base "$base" '[.[].workflow_runs[] | select(
-              .head_sha == env.SHA and
-              (.display_title == ("E2E tests for " + env.PR) or
-                ((.display_title | test("^E2E (metadata|tests) for [0-9]+$") | not) and
-                  any(.pull_requests[]?; .number == (env.PR | tonumber)))))] |
-              max_by(.id) | select(. != null) | select(
-                any(.pull_requests[]?; .number == (env.PR | tonumber) and .base.ref == $base) or
-                ((.pull_requests | length) == 0 and env.GITHUB_BASE_REF == $base)) | .id')
+          latest_run() {
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" |
+              jq -e '.head.sha == env.SHA and .base.ref == env.GITHUB_BASE_REF' >/dev/null || return 1
+            gh api --paginate --slurp "$api/workflows/ci-tests-e2e.yaml/runs?event=pull_request&head_sha=$SHA&per_page=100" |
+              jq -r '[.[].workflow_runs[] | select(
+                .head_sha == env.SHA and
+                (.display_title == ("E2E tests for " + env.PR) or
+                  ((.display_title | test("^E2E (metadata|tests) for [0-9]+$") | not) and
+                    any(.pull_requests[]?; .number == (env.PR | tonumber)))))] |
+                max_by(.id) | select(. != null) |
+                select((.pull_requests | length) == 0 or
+                  any(.pull_requests[]?; .number == (env.PR | tonumber) and .base.ref == env.GITHUB_BASE_REF)) |
+                [.id, .run_attempt, (.pull_requests | length)] | @tsv'
+          }
+          selected=$(latest_run)
+          read -r run _ associations <<< "$selected"
           if [[ -z "$run" ]]; then
-            echo "::error::No current E2E test run for PR #$PR at $SHA against $base"
+            echo "::error::No current E2E test run for PR #$PR at $SHA against $GITHUB_BASE_REF"
             exit 1
           fi
           echo "Verifying $CHECK from $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
           for _ in {1..240}; do
             state=$(gh api "$api/runs/$run" --jq .status)
             result=$(gh api --paginate --slurp "$api/runs/$run/jobs?per_page=100" |
-              jq -r '[.[].jobs[] | select(.name == env.CHECK)] | .[0].conclusion // "pending"')
+              jq -r --arg associations "$associations" '[.[].jobs[]] |
+                if $associations == "0" and (any(.[]; .name == ("changes for " + env.GITHUB_BASE_REF)) | not)
+                then "pending" else map(select(.name == env.CHECK))[0].conclusion // "pending" end')
             case "$result" in
-              success) exit 0 ;;
+              success)
+                [[ "$(latest_run)" == "$selected" ]] || { echo "::error::The PR or test run changed"; exit 1; }
+                exit 0 ;;
               pending)
                 [[ "$state" != completed ]] || exit 1 ;;
               *) echo "::error::$CHECK finished with $result"; exit 1 ;;
@@ -259,6 +267,7 @@ jobs:
           exit 1
 
   changes:
+    name: ${{ github.base_ref && format('changes for {0}', github.base_ref) || 'changes' }}
     if: ${{ (github.event.action != 'edited' || github.event.changes.base) }}
     runs-on: ubuntu-latest
     permissions:
