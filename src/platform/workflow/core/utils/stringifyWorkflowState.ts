@@ -24,10 +24,7 @@ export function stringifyWorkflowState(
         errorType: 'failure_serializing_workflow_state',
         sentryMode: 'once_per_page',
         tags: { site, outcome: 'skipped' },
-        context: {
-          site,
-          message: error instanceof Error ? error.message : undefined
-        }
+        context: { site }
       })
     }
     return undefined

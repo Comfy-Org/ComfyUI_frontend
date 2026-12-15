@@ -59,6 +59,25 @@ describe('stringifyWorkflowState', () => {
     expect(stringifyWorkflowState(state, 'odd')).toBeUndefined()
   })
 
+  it('returns undefined when the thrown Error has a throwing message', () => {
+    const hostile = new Error('x')
+    Object.defineProperty(hostile, 'message', {
+      get() {
+        throw new Error('no')
+      }
+    })
+    const state = {
+      toJSON() {
+        throw hostile
+      }
+    }
+    expect(stringifyWorkflowState(state, 'hostile')).toBeUndefined()
+    expect(reportError).toHaveBeenCalledWith(
+      hostile,
+      expect.objectContaining({ tags: { site: 'hostile', outcome: 'skipped' } })
+    )
+  })
+
   it('clones through JSON and returns undefined on a cycle', () => {
     const state = { nodes: [{ id: 1 }] }
     const copy = cloneWorkflowState(state, 'clone')

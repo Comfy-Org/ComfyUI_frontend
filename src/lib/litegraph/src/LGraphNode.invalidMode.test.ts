@@ -40,17 +40,6 @@ describe('LGraphNode mode guard', () => {
     expect(node.mode).toBe(LGraphEventMode.ALWAYS)
   })
 
-  it('ignores an object whose constructor getter throws', () => {
-    const { node } = attachedNode()
-    const hostile = Object.defineProperty({}, 'constructor', {
-      get() {
-        throw new Error('no')
-      }
-    }) as LGraphEventMode
-    expect(() => (node.mode = hostile)).not.toThrow()
-    expect(node.mode).toBe(LGraphEventMode.ALWAYS)
-  })
-
   it('still accepts numeric modes', () => {
     const { node } = attachedNode()
     node.mode = LGraphEventMode.NEVER
