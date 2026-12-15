@@ -67,22 +67,21 @@ export function useCheckoutTaxQuote(scope: () => string) {
       ...input,
       ...(billingAddress === undefined ? {} : { billingAddress })
     })
-    if (mine === generation && billingAddress === address.value) {
-      const promoRefused =
-        result.status === 'error' && promoRejectionOf(result) === 'invalid'
-      if (!promoRefused) {
-        const incomplete =
-          result.status === 'ok' &&
-          needsTaxAddress(result.value) &&
-          result.value.tax_cents === undefined
-        quotedAddress.value =
-          result.status === 'ok' && !incomplete ? billingAddress : undefined
+    if (mine !== generation || billingAddress !== address.value) return result
+
+    if (result.status === 'error') {
+      if (promoRejectionOf(result) !== 'invalid') {
+        quotedAddress.value = undefined
         failed.value =
-          billingAddress !== undefined &&
-          (incomplete ||
-            (result.status === 'error' && result.code !== 'SUPERSEDED'))
+          billingAddress !== undefined && result.code !== 'SUPERSEDED'
       }
+      return result
     }
+
+    const hasRequiredTax =
+      !needsTaxAddress(result.value) || result.value.tax_cents !== undefined
+    quotedAddress.value = hasRequiredTax ? billingAddress : undefined
+    failed.value = billingAddress !== undefined && !hasRequiredTax
     return result
   }
 

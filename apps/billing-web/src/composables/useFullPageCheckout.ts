@@ -435,13 +435,15 @@ export function useFullPageCheckout() {
 
   let addressRefresh: typeof taxQuote.address.value
 
+  function mayRefreshTaxAddress() {
+    return !disposed && !isLocked(page.value) && !promo.busy.value
+  }
+
   async function requoteTaxAddress() {
     const arrival = entry.value
     const address = taxQuote.address.value
     if (
-      disposed ||
-      isLocked(page.value) ||
-      promo.busy.value ||
+      !mayRefreshTaxAddress() ||
       !taxQuote.needsRefresh.value ||
       address === addressRefresh ||
       arrival?.plan === undefined
@@ -451,11 +453,10 @@ export function useFullPageCheckout() {
     addressRefresh = address
     const workspace = billedWorkspace()
     const isCurrent = () =>
-      !disposed &&
+      mayRefreshTaxAddress() &&
       billedWorkspace() === workspace &&
       entry.value === arrival &&
-      taxQuote.address.value === address &&
-      !promo.busy.value
+      taxQuote.address.value === address
 
     try {
       const { requoted, expiredPromo } = await requoteWithPromo(
