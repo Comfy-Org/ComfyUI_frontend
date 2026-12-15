@@ -1,3 +1,7 @@
+import {
+  webSessionRequests,
+  webSessionSend
+} from '@comfyorg/api-client/webSessionFetch'
 import type {
   WorkflowResponse,
   WorkflowVersionContentResponse,
@@ -277,6 +281,24 @@ describe('projectWorkflowsApi', () => {
         err.status === 403 &&
         err.code === code &&
         err.message === `${message} (${code})`
+    )
+  })
+
+  it('preserves cancellation when the project changes during a web-session body read', async () => {
+    setSelectedProjectId('proj-studio')
+    vi.mocked(webSessionRequests).mockReturnValueOnce(fromPartial({}))
+    vi.mocked(webSessionSend).mockResolvedValueOnce(async (_, { signal }) => {
+      const response = new Response('{}')
+      vi.spyOn(response, 'text').mockImplementation(async () => {
+        setSelectedProjectId('proj-other')
+        signal?.throwIfAborted()
+        return '{}'
+      })
+      return response
+    })
+
+    await expect(projectWorkflowsApi.list()).rejects.toSatisfy((err: unknown) =>
+      isAbortError(err)
     )
   })
 

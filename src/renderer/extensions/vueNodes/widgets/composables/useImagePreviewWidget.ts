@@ -84,10 +84,10 @@ const renderPreview = (
     return
   }
 
-  const canvas = useCanvasStore().getCanvas()
-  const mouse = canvas.graph_mouse
+  const canvas = useCanvasStore().canvas
+  const mouse = canvas?.graph_mouse
 
-  if (!canvas.pointer_is_down && node.pointerDown) {
+  if (canvas && mouse && !canvas.pointer_is_down && node.pointerDown) {
     if (
       mouse[0] === node.pointerDown.pos[0] &&
       mouse[1] === node.pointerDown.pos[1]
@@ -158,7 +158,7 @@ const renderPreview = (
       const col = i % cols
       const x = col * cellWidth + shiftX
       const y = row * cellHeight + shiftY
-      if (!anyHovered) {
+      if (!anyHovered && canvas && mouse) {
         anyHovered = LiteGraph.isInsideRectangle(
           mouse[0],
           mouse[1],
@@ -283,18 +283,20 @@ const renderPreview = (
     sz: number,
     text: string
   ): boolean => {
-    const hovered = LiteGraph.isInsideRectangle(
-      mouse[0],
-      mouse[1],
-      x + node.pos[0],
-      y + node.pos[1],
-      sz,
-      sz
-    )
+    const hovered =
+      mouse !== undefined &&
+      LiteGraph.isInsideRectangle(
+        mouse[0],
+        mouse[1],
+        x + node.pos[0],
+        y + node.pos[1],
+        sz,
+        sz
+      )
     let fill = '#333'
     let textFill = '#fff'
     let isClicking = false
-    if (hovered) {
+    if (hovered && canvas) {
       canvas.canvas.style.cursor = 'pointer'
       if (canvas.pointer_is_down) {
         fill = '#1e90ff'
@@ -325,14 +327,17 @@ const renderPreview = (
   if (!(numImages > 1)) return
 
   const imageNum = (node.imageIndex ?? 0) + 1
-  if (drawButton(dw - 40, dh + shiftY - 40, 30, `${imageNum}/${numImages}`)) {
+  if (
+    drawButton(dw - 40, dh + shiftY - 40, 30, `${imageNum}/${numImages}`) &&
+    mouse
+  ) {
     const i = imageNum >= numImages ? 0 : imageNum
     if (!node.pointerDown || node.pointerDown.index !== i) {
       node.pointerDown = { index: i, pos: [...mouse] }
     }
   }
 
-  if (drawButton(dw - 40, shiftY + 10, 30, `x`)) {
+  if (drawButton(dw - 40, shiftY + 10, 30, `x`) && mouse) {
     if (!node.pointerDown || node.pointerDown.index !== null) {
       node.pointerDown = { index: null, pos: [...mouse] }
     }

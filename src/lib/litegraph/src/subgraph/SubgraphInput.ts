@@ -35,7 +35,7 @@ import { isNodeSlot, isSubgraphOutput } from './subgraphTypeGuards'
  * IMPORTANT: A subgraph "input" is both an input AND an output.  It creates an extra link connection point between
  * a parent graph and a subgraph, so is conceptually similar to a reroute.
  *
- * This can be a little confusing, but is easier to visualise when imagining editing a subgraph.
+ * This can be a little confusing, but is easier to visualize when imagining editing a subgraph.
  * You have "Subgraph Inputs", because they are coming into the subgraph, which then connect to "node inputs".
  *
  * Functionally, however, when editing a subgraph, that "subgraph input" is the "origin" or "output side" of a link.

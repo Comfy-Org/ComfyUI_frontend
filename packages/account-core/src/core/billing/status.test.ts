@@ -87,6 +87,50 @@ describe('createBillingStatusReader', () => {
     }
   )
 
+  it.for([
+    {
+      name: 'omits',
+      renewalInvoice: { amount_due: 2000, currency: 'usd' },
+      hasLink: false
+    },
+    {
+      name: 'empties',
+      renewalInvoice: {
+        amount_due: 2000,
+        currency: 'usd',
+        hosted_invoice_url: ''
+      },
+      hasLink: true
+    }
+  ])(
+    'reads a renewal invoice whose server $name the payment link',
+    async ({ renewalInvoice, hasLink }) => {
+      const { scopeSource } = fakeSession()
+      const { transport } = fakeTransport([
+        httpOk({
+          ...STATUS,
+          billing_status: 'payment_failed',
+          renewal_invoice: renewalInvoice
+        })
+      ])
+      const reader = createBillingStatusReader({ transport, scopeSource })
+
+      const result = await reader.read()
+
+      assert.isOk(result.status === 'ok')
+      expect(result.value.status.renewal_invoice).toMatchObject({
+        amount_due: 2000n,
+        currency: 'usd'
+      })
+      expect(
+        Object.hasOwn(
+          result.value.status.renewal_invoice ?? {},
+          'hosted_invoice_url'
+        )
+      ).toBe(hasLink)
+    }
+  )
+
   it('keeps a known subscription tier', async () => {
     const { scopeSource } = fakeSession()
     const { transport } = fakeTransport([

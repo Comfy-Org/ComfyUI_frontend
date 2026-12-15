@@ -370,7 +370,7 @@ export interface ComfyExtension {
    */
   actionBarButtons?: ActionBarButton[]
   /**
-   * Allows any initialisation, e.g. loading resources. Called after the canvas is created but before nodes are added
+   * Allows any initialization, e.g. loading resources. Called after the canvas is created but before nodes are added
    */
   init?(app: ComfyApp): Promise<void> | void
   /**

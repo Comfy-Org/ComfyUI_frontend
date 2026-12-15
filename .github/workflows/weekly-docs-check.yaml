@@ -1,11 +1,6 @@
 # Description: Automated weekly documentation accuracy check and update via Claude
 name: 'Weekly Documentation Check'
 
-permissions:
-  contents: write
-  pull-requests: write
-  id-token: write
-
 on:
   schedule:
     # Run every Monday at 9 AM UTC
@@ -16,14 +11,20 @@ concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: true
 
+permissions: {}
+
 jobs:
   docs-check:
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
     if: github.repository == 'Comfy-Org/ComfyUI_frontend'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 50
           ref: main

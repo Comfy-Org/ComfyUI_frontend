@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import type { BillingFailure } from './billingContracts'
-import { matchesServerCode, unwrapServerCode } from './billingContracts'
+import {
+  isPreviousOperationFailed,
+  matchesServerCode,
+  unwrapServerCode
+} from './billingContracts'
 import { readBillingErrorCode } from './billingErrorBody'
 
 function failureFrom(body: unknown): BillingFailure {
@@ -40,6 +44,29 @@ describe('matchesServerCode', () => {
     }
   ])('$name', ({ failure, code, expected }) => {
     expect(matchesServerCode(failure, code)).toBe(expected)
+  })
+})
+
+describe('isPreviousOperationFailed', () => {
+  it.for([
+    {
+      name: 'an operation the server ended unpaid under the sent key',
+      failure: failureFrom({
+        code: 'PREVIOUS_OPERATION_FAILED',
+        message: 'previous top-up failed; use a new idempotency key to retry'
+      }),
+      expected: true
+    },
+    {
+      name: 'an operation still pending under the sent key',
+      failure: failureFrom({
+        code: 'OPERATION_ALREADY_PENDING',
+        message: 'pending'
+      }),
+      expected: false
+    }
+  ])('$name: $expected', ({ failure, expected }) => {
+    expect(isPreviousOperationFailed(failure)).toBe(expected)
   })
 })
 

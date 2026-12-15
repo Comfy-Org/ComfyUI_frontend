@@ -105,6 +105,19 @@ describe('projectBillingStatus', () => {
     ).toStrictEqual({ ...invoice, amount_due: 5000 })
   })
 
+  it('reads a renewal invoice the server sends without a payment link', () => {
+    expect(
+      projectBillingStatus({
+        ...DECODED,
+        renewal_invoice: { amount_due: 5000n, currency: 'usd' }
+      })?.renewal_invoice
+    ).toStrictEqual({
+      amount_due: 5000,
+      currency: 'usd',
+      hosted_invoice_url: ''
+    })
+  })
+
   it('drops only a renewal invoice whose amount a number cannot hold exactly', () => {
     const invoice = {
       hosted_invoice_url: 'https://invoice.stripe.com/i/test',

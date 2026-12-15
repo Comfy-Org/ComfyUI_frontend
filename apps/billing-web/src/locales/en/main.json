@@ -579,7 +579,8 @@
       "PURCHASE_SUPERSEDED": "A newer purchase replaced this one, so nothing was charged here. Use the page you opened last, or start Add credits again in Comfy.",
       "PURCHASE_EXPIRED": "This purchase expired, so nothing was charged here. Start Add credits again in Comfy.",
       "PURCHASE_NOT_FOUND": "This purchase belongs to another account, so nothing was charged here. Start Add credits again in Comfy.",
-      "PURCHASE_NOT_PAYABLE_HERE": "This page can’t take this purchase’s payment, so nothing was charged here. Start Add credits again in Comfy."
+      "PURCHASE_NOT_PAYABLE_HERE": "This page can’t take this purchase’s payment, so nothing was charged here. Start Add credits again in Comfy.",
+      "PREVIOUS_OPERATION_FAILED": "Your payment didn’t go through, so nothing was charged. Please try again."
     },
     "tier": {
       "unknown": "Plan",

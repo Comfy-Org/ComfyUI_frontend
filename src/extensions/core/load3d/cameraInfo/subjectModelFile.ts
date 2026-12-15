@@ -19,24 +19,17 @@ function modelFileOf(node: LGraphNode): string | undefined {
     : undefined
 }
 
-function inputSource(
-  node: LGraphNode,
-  inputName: string,
-  renderedNodeId: NodeId
-): LGraphNode | undefined {
-  const slot = node.findInputSlot(inputName)
-  return slot < 0
-    ? undefined
-    : resolveWidgetInputSource(node, slot, renderedNodeId)
-}
-
 export function resolveSubjectModelFile(
   node: LGraphNode,
   renderedNodeId: NodeId
 ): string | undefined {
-  const components = inputSource(node, MESH_INPUT, renderedNodeId)
+  const components = resolveWidgetInputSource(node, MESH_INPUT, renderedNodeId)
   if (components?.type !== COMPONENTS_NODE_TYPE) return undefined
-  const loader = inputSource(components, MODEL_3D_INPUT, renderedNodeId)
+  const loader = resolveWidgetInputSource(
+    components,
+    MODEL_3D_INPUT,
+    renderedNodeId
+  )
   return loader && modelFileOf(loader)
 }
 

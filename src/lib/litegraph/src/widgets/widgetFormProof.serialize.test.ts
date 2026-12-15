@@ -20,13 +20,13 @@ function coreIsLastWriter(node: LGraphNode): boolean {
 }
 
 function proveRealSerialization(node: LGraphNode) {
-  const serialised = node.serialize()
+  const serialized = node.serialize()
   return {
-    serialised,
+    serialised: serialized,
     proof: proveWidgetForm(
       node.widgets,
-      serialised,
-      serialised.widgets_values,
+      serialized,
+      serialized.widgets_values,
       {
         serializeWidgets: node.serialize_widgets,
         replayed: node.last_serialization !== undefined,
@@ -48,9 +48,9 @@ describe('proveWidgetForm, driven through LGraphNode.serialize', () => {
       { serialize: false, values: ['randomize', 'fixed'] }
     )
 
-    const { serialised, proof } = proveRealSerialization(node)
+    const { serialised: serialized, proof } = proveRealSerialization(node)
 
-    expect(serialised.widgets_values).toEqual([1, 'randomize'])
+    expect(serialized.widgets_values).toEqual([1, 'randomize'])
     expect(proof.provable).toBe(true)
     expect(proof.order).toEqual(['seed', 'control_after_generate'])
     expect(proof.refusal).toBeNull()
@@ -68,9 +68,9 @@ describe('proveWidgetForm, driven through LGraphNode.serialize', () => {
     )
     widgetFlagged.serialize = false
 
-    const { serialised, proof } = proveRealSerialization(node)
+    const { serialised: serialized, proof } = proveRealSerialization(node)
 
-    expect(serialised.widgets_values).toEqual(['clip.mp3'])
+    expect(serialized.widgets_values).toEqual(['clip.mp3'])
     expect(proof.provable).toBe(true)
     expect(proof.order).toEqual(['audio'])
   })
