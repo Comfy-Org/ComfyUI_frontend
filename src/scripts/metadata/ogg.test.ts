@@ -390,6 +390,7 @@ describe('OGG/Opus metadata', () => {
       expect(result.prompt).toBeUndefined()
       expect(result.workflow).toBeUndefined()
       // The window grew up to, but never beyond, the cap
+      expect(sliceSpy.mock.calls.length).toBeLessThanOrEqual(10)
       expect(sliceSpy.mock.calls.at(-1)?.[1]).toBe(MAX_READ_BYTES)
       // A descriptive warning must be emitted so the truncation is not silent
       expect(console.warn).toHaveBeenCalledWith(

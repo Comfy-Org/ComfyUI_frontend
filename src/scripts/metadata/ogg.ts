@@ -91,7 +91,7 @@ async function readOpusTagsPacket(file: File): Promise<Uint8Array | undefined> {
     }
 
     readLimit = Math.min(
-      Math.max(readLimit + OGG_MAX_PAGE_SIZE, scan.neededBytes),
+      Math.max(readLimit * 2, scan.neededBytes),
       MAX_READ_BYTES
     )
   }
@@ -138,7 +138,6 @@ function concatSegments(segments: Uint8Array[]): Uint8Array {
 
 /** Outcome of scanning the segments of one Ogg page. */
 interface PageSegmentsResult {
-  nextOffset: number
   inOpusTags: boolean
   inOpusHead: boolean
   state: 'continue' | 'complete' | 'noOpusTags'
@@ -214,7 +213,6 @@ function processPageSegments(
     const terminal = stepSegment(segment, segmentLength, state, segments)
     if (terminal) {
       return {
-        nextOffset: dataOffset,
         inOpusTags: false,
         inOpusHead: false,
         state: terminal
@@ -223,7 +221,6 @@ function processPageSegments(
   }
 
   return {
-    nextOffset: dataOffset,
     inOpusTags: state.inTags,
     inOpusHead: state.inHead,
     state: 'continue'
