@@ -16,6 +16,8 @@ import { useWorkflowDraftStoreV2 } from './workflowDraftStoreV2'
 
 const {
   V2_INDEX_KEY,
+  V3_INDEX_KEY,
+  writeV3Index,
   V2_PAYLOAD_PREFIX,
   payloadId,
   createMemoryBackend,
@@ -39,7 +41,6 @@ function legacyPayloadKeys(): string[] {
   )
 }
 
-/** localStorage is full: the new index fits only once legacy payloads leave. */
 function refuseIndexWhileLegacyPayloadsRemain(): void {
   const realSetItem = localStorage.setItem.bind(localStorage)
   vi.spyOn(localStorage, 'setItem').mockImplementation(
@@ -69,10 +70,6 @@ interface FakeRequest {
   onerror: Listener
 }
 
-/**
- * Minimal IndexedDB with a connection the test can close, and transactions
- * that can fail with a null error (as Safari reports some failures).
- */
 function createFakeIndexedDb() {
   const data = new Map<string, unknown>()
   const connections: { closed: boolean; close(): void }[] = []
@@ -227,6 +224,65 @@ describe('IndexedDB draft store recovery', () => {
     expect(
       useWorkflowDraftStoreV2().getDraft('workflows/stuck.json')?.data
     ).toBe('{"stuck":1}')
+  })
+
+  it('keeps restored legacy payloads when a later migration cannot publish the index', async () => {
+    writeV3Index({}, 1)
+    seedLegacyDraft({
+      path: 'workflows/later.json',
+      data: '{"later":1}',
+      updatedAt: 1000
+    })
+    const realSetItem = localStorage.setItem.bind(localStorage)
+    const refuseIndex = vi
+      .spyOn(localStorage, 'setItem')
+      .mockImplementation((key: string, value: string) => {
+        if (key === V3_INDEX_KEY) throw quota()
+        realSetItem(key, value)
+      })
+    const { backend } = createMemoryBackend()
+
+    await hydrateWith(backend)
+
+    expect(
+      localStorage.getItem(
+        `${V2_PAYLOAD_PREFIX}${hashPath('workflows/later.json')}`
+      )
+    ).not.toBeNull()
+    refuseIndex.mockRestore()
+    await hydrateWith(backend)
+    expect(
+      useWorkflowDraftStoreV2().getDraft('workflows/later.json')?.data
+    ).toBe('{"later":1}')
+  })
+
+  it('recovers a moved draft whose legacy payload could not be put back', async () => {
+    seedLegacyDraft({
+      path: 'workflows/lost.json',
+      data: '{"lost":1}',
+      updatedAt: 1000
+    })
+    const realSetItem = localStorage.setItem.bind(localStorage)
+    const refuse = vi
+      .spyOn(localStorage, 'setItem')
+      .mockImplementation((key: string, value: string) => {
+        if (
+          key.startsWith(StorageKeys.prefixes.draftIndexV3) ||
+          key.startsWith(V2_PAYLOAD_PREFIX)
+        )
+          throw quota()
+        realSetItem(key, value)
+      })
+    const { backend } = createMemoryBackend()
+
+    await hydrateWith(backend)
+    refuse.mockRestore()
+    await hydrateWith(backend)
+
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
+    expect(
+      useWorkflowDraftStoreV2().getDraft('workflows/lost.json')?.data
+    ).toBe('{"lost":1}')
   })
 
   it('reports a full localStorage during migration as a localStorage failure', async () => {

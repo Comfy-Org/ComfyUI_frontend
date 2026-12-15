@@ -795,10 +795,30 @@ function claimSlot(
   return { key, isNew: !existing }
 }
 
+function claimIndexedDbOnlyEntry(
+  scope: string,
+  draftKey: string,
+  entries: Partial<Record<string, DraftEntryMeta>>,
+  entry: DraftEntryMeta,
+  added: string[]
+): boolean {
+  if (!mirror.has(`${scope}:${draftKey}`)) return false
+  const index = {
+    v: 2 as const,
+    updatedAt: 0,
+    order: [],
+    entries: definedEntries(entries)
+  }
+  if (resolveDraftKey(index, entry.path) !== draftKey) return false
+  const slot = claimSlot(entries, entry)
+  if (slot.isNew) added.push(slot.key)
+  return true
+}
+
 function planLegacyScope(
   scope: string,
   legacy: DraftIndexV2
-): { index: DraftIndexV2; moves: LegacyMove[] } {
+): { index: DraftIndexV2; moves: LegacyMove[]; adopted: boolean } {
   const current = parseStored(StorageKeys.draftIndexV3(scope), isDraftIndexV2)
   const entries: Partial<Record<string, DraftEntryMeta>> = {
     ...current?.entries
@@ -806,13 +826,19 @@ function planLegacyScope(
   const legacyEntries: Partial<Record<string, DraftEntryMeta>> = legacy.entries
   const added: string[] = []
   const moves: LegacyMove[] = []
+  let adopted = false
   for (const draftKey of legacy.order) {
     const entry = legacyEntries[draftKey]
     const prefix = localDraftPayloadPrefix(scope)
     if (prefix === null) continue
     const key = `${prefix}${draftKey}`
-    const stored = entry ? readStoredPayload(key) : null
-    if (!entry || !stored) continue
+    if (!entry) continue
+    const stored = readStoredPayload(key)
+    if (!stored) {
+      if (claimIndexedDbOnlyEntry(scope, draftKey, entries, entry, added))
+        adopted = true
+      continue
+    }
     const slot = claimSlot(entries, entry)
     if (slot.isNew) added.push(slot.key)
     moves.push({ id: `${scope}:${slot.key}`, key, ...stored })
@@ -825,7 +851,8 @@ function planLegacyScope(
       order: [...added, ...order.filter((key) => key in entries)],
       entries: definedEntries(entries)
     },
-    moves
+    moves,
+    adopted
   }
 }
 
@@ -839,7 +866,6 @@ interface MigrationStaging {
     sourceKey: string
   }[]
   payloads: { id: string; payload: DraftPayloadV2; sourceKey: string }[]
-  /** Legacy payload keys removed early to make room for a new index. */
   freed: { key: string; raw: string }[]
 }
 
@@ -897,10 +923,6 @@ async function moveLegacyPayloads(
   return result
 }
 
-/**
- * Removes legacy payload keys already stored in IndexedDB, so a full
- * localStorage has room for the index that replaces them.
- */
 function freeMovedPayloads(
   moves: LegacyMove[],
   movedKeys: MovedKeys
@@ -937,8 +959,8 @@ async function migrateLegacyScope(
   const legacy = parseStored(indexKey, isDraftIndexV2)
   if (!legacyRaw || !legacy) return true
   const scope = indexKey.slice(StorageKeys.prefixes.draftIndex.length)
-  const { index, moves } = planLegacyScope(scope, legacy)
-  if (moves.length === 0) {
+  const { index, moves, adopted } = planLegacyScope(scope, legacy)
+  if (moves.length === 0 && !adopted) {
     movedKeys.set(indexKey, legacyRaw)
     return true
   }
@@ -964,15 +986,20 @@ async function migrateLegacyScope(
     reportLocalStorageFailure(written.error)
     return false
   }
-  // localStorage is full: move the payloads to IndexedDB first, then their
-  // legacy keys make room for the index.
   const outcome = await moveLegacyPayloads(target, moves, movedKeys, staging)
-  if (outcome !== 'moved') return false
+  const keepLegacyPayloads = () => {
+    for (const { key } of moves) movedKeys.delete(key)
+  }
+  if (outcome !== 'moved') {
+    keepLegacyPayloads()
+    return false
+  }
   const freed = freeMovedPayloads(moves, movedKeys)
   const retried = safeLocalStorage.write(v3Key, raw)
   if (retried.result !== 'ok') {
     reportLocalStorageFailure(retried.error)
     restoreFreedPayloads(freed)
+    keepLegacyPayloads()
     return false
   }
   staging.freed.push(...freed)
@@ -1180,8 +1207,6 @@ async function openIndexedDbDraftBackend(): Promise<DraftPayloadBackend> {
     const forget = () => {
       if (db === opened) db = null
     }
-    // The browser can close a connection (another tab deleting the
-    // database, storage pressure, a backgrounded page); reopen on next use.
     opened.onversionchange = () => {
       opened.close()
       forget()
@@ -1209,10 +1234,6 @@ async function openIndexedDbDraftBackend(): Promise<DraftPayloadBackend> {
     return reopening
   }
 
-  /**
-   * Starts a transaction and its first requests in one synchronous step,
-   * reopening once if the connection was closed.
-   */
   async function begin<T>(
     mode: IDBTransactionMode,
     start: (store: IDBObjectStore, transaction: IDBTransaction) => T
