@@ -77,7 +77,7 @@ describe('useSystemStatsStore', () => {
       expect(store.error).toEqual(error) // useAsyncState stores the actual error object
     })
 
-    it('should not report a failed fetch as an unhandled error', async () => {
+    it('should not report a fetch timeout as an unhandled error', async () => {
       vi.mocked(api.getSystemStats).mockRejectedValue(
         new DOMException('Fetch timeout', 'TimeoutError')
       )
@@ -86,6 +86,15 @@ describe('useSystemStatsStore', () => {
 
       expect(store.error).toBeInstanceOf(DOMException)
       expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('should still report a non-timeout failure', async () => {
+      const error = new SyntaxError('Unexpected token < in JSON')
+      vi.mocked(api.getSystemStats).mockRejectedValue(error)
+
+      await store.refetchSystemStats()
+
+      expect(reportError).toHaveBeenCalledWith(error)
     })
 
     it('should handle non-Error objects', async () => {

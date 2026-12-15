@@ -5,6 +5,13 @@ import { isCloud, isDesktop } from '@/platform/distribution/types'
 import type { SystemStats } from '@comfyorg/api-client/types'
 import { api } from '@/scripts/api'
 
+function isNetworkTimeout(err: unknown): boolean {
+  return (
+    err instanceof DOMException &&
+    (err.name === 'TimeoutError' || err.name === 'AbortError')
+  )
+}
+
 export const useSystemStatsStore = defineStore('systemStats', () => {
   const fetchSystemStatsData = async () => {
     try {
@@ -26,10 +33,9 @@ export const useSystemStatsStore = defineStore('systemStats', () => {
     null, // initial value
     {
       immediate: true,
-      // Failures are logged above and exposed via `error`. Without this,
-      // vueuse forwards them to globalThis.reportError, which error monitoring
-      // records as an unhandled error (e.g. a network Fetch timeout).
-      onError: () => {}
+      onError: (err) => {
+        if (!isNetworkTimeout(err)) globalThis.reportError(err)
+      }
     }
   )
 
