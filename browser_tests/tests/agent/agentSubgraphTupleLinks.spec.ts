@@ -6,6 +6,7 @@ import {
   agentTupleLinkNestedSubgraphDefinition
 } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { nextFrame } from '@e2e/fixtures/utils/timing'
 
 const CASE = 'agent-rec-text-only-answer'
 
@@ -36,8 +37,6 @@ test.describe(
               page.evaluate(
                 ([outerId, innerId]) => {
                   const subgraphs = window.app!.graph.subgraphs
-                  // Interior ids can be reallocated on registration, so
-                  // check each link's endpoints by role, not by number.
                   const links = (id: string) => {
                     const subgraph = subgraphs.get(id)
                     if (!subgraph) return null
@@ -73,6 +72,7 @@ test.describe(
           NESTED_OUTER_ID,
           [300, 300]
         )
+        await nextFrame(page)
         const renderedNode = agentConversation.vueNodes.getNodeLocator(nodeId)
         await expect(renderedNode).toBeVisible()
         await expect(renderedNode.getByTestId('node-title')).toHaveText(

@@ -57,6 +57,7 @@ import {
   agentHumanAddBlueprint,
   agentNestedSubgraphDefinition
 } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import type { TupleLinkSubgraph } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
 import type { ExpectedTurn } from '@e2e/fixtures/data/agent/agentConversationExpectations'
@@ -1183,7 +1184,9 @@ export class AgentConversationHarness {
   }
 
   pushNestedDefinition(
-    definition: ExportedSubgraph = agentNestedSubgraphDefinition()
+    definition:
+      | ExportedSubgraph
+      | TupleLinkSubgraph = agentNestedSubgraphDefinition()
   ): void {
     this.hostSocket.send(this.host.seedDefinition(definition))
   }
