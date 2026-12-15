@@ -180,11 +180,12 @@ export function resolveSentryEnvironment(hostname: string): string | undefined {
   )
 }
 
-/** Sentry tags identifying a local build's distribution, Desktop host and OS platform. */
-export function localHostTags(): Record<string, string> {
+function localHostTags(): Record<string, string> {
   return {
     distribution: DISTRIBUTION,
-    desktop_host: String('electronAPI' in window),
+    desktop_host: String(
+      'electronAPI' in window || window.__comfyDesktop2 !== undefined
+    ),
     os_platform: navigator.platform || 'unknown'
   }
 }
