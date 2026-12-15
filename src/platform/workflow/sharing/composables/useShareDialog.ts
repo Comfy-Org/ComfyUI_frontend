@@ -7,6 +7,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useAppModeStore } from '@/stores/appModeStore'
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
 import { t } from '@/i18n'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 
 const DIALOG_KEY = 'global-share-workflow'
 
@@ -70,6 +71,7 @@ export function useShareDialog() {
   }
 
   function show() {
+    if (blockForSignUp()) return
     showNoOutputsDialogIfRequired(showShareDialog)
   }
 

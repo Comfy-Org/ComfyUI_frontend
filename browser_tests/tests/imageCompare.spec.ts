@@ -250,7 +250,7 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
         .toBeCloseTo(50, 0)
 
       await waitForImagesLoaded(node)
-      await comfyPage.page.mouse.move(0, 0)
+      await comfyPage.page.mouse.move(-1, -1)
       await expectElementScreenshot(node, 'image-compare-default-50.png')
     }
   )
@@ -322,7 +322,7 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
       await handle.evaluate((el) => (el as HTMLElement).style.left)
     )
 
-    await comfyPage.page.mouse.move(0, 0)
+    await comfyPage.page.mouse.move(-1, -1)
 
     // Position must not reset to default 50%
     await expect

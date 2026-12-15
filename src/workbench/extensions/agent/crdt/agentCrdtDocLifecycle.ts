@@ -123,7 +123,7 @@ export class AgentCrdtDocLifecycle {
   private subscribeRetryTimer: ReturnType<typeof setTimeout> | null = null
   private subscribeRetryAttempt = 0
   // The recency heartbeat: armed only while a subscribe is CONFIRMED (bound +
-  // healthy by definition), slid forward by every doc-scoped frame, cancelled
+  // healthy by definition), slid forward by every doc-scoped frame, canceled
   // by the same lifecycle exits as the subscribe retry. The probe is
   // `resubscribe()` (not `reconcile()`, which no-ops while intent equals
   // reality - and a stale channel's intent DOES equal reality). Within one

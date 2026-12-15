@@ -7,12 +7,30 @@ import {
   hasDeploymentLink,
   readDeploymentHint
 } from '@/platform/workspace/deploymentHint'
+import {
+  peekDeploymentSwitchProject,
+  takeDeploymentSwitchProject
+} from '@/platform/workspace/deploymentSwitchProject'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 function bootHint(): DeploymentHint {
   if (hasDeploymentLink()) return 'deployment'
-  return readDeploymentHint(useTeamWorkspaceStore().workspaceId)
+  const workspaceId = useTeamWorkspaceStore().workspaceId
+  const pending = peekDeploymentSwitchProject()
+  if (pending) {
+    if (pending.workspaceId !== workspaceId) return 'unknown'
+    return readDeploymentHint(workspaceId, pending.projectId) === 'deployment'
+      ? 'deployment'
+      : 'unknown'
+  }
+  const projectsStore = useProjectsStore()
+  const project = projectsStore.available
+    ? projectsStore.selectedProject
+    : undefined
+  const projectId = project && !project.is_default ? project.id : undefined
+  return readDeploymentHint(workspaceId, projectId)
 }
 
 /** Whether this page may boot on a deployment: the boot listing's answer, else false only for a confirmed Comfy Cloud hint. */
@@ -29,7 +47,9 @@ function listingWaitMs(hint: DeploymentHint): number {
 }
 
 /** Waits at most `ms` for the page's first deployments listing to settle. */
-export function waitForDeploymentListing(ms: number): Promise<void> {
+export function waitForDeploymentListing(
+  ms = DEPLOYMENT_LISTING_BACKSTOP_MS
+): Promise<void> {
   let timeout: ReturnType<typeof setTimeout> | undefined
   return Promise.race([
     useDeploymentPickStore().loadOnce(),
@@ -59,6 +79,7 @@ export async function waitForDeploymentPick(
       })
     ])
     if (confirmed) return true
+    takeDeploymentSwitchProject()
     store.bootOnComfyCloud()
     if (hint === 'deployment') return false
     void listing.then(() => {

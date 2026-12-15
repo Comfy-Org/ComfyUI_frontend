@@ -157,6 +157,43 @@ const invokeReadyCallback = (
   }
 }
 
+export const waitForLoad3d = (
+  node: LGraphNode,
+  callback: Load3dReadyCallback
+): void => {
+  const rawNode = toRaw(node)
+  const existingInstance = nodeToLoad3dMap.get(rawNode)
+
+  if (existingInstance) {
+    invokeReadyCallback(callback, existingInstance)
+    return
+  }
+
+  if (!pendingCallbacks.has(rawNode)) {
+    pendingCallbacks.set(rawNode, [])
+  }
+
+  pendingCallbacks.get(rawNode)!.push(callback)
+  ensureNodeCleanupChained(rawNode)
+}
+
+export const onLoad3dReady = (
+  node: LGraphNode,
+  callback: Load3dReadyCallback
+): void => {
+  const rawNode = toRaw(node)
+
+  if (!persistentReadyCallbacks.has(rawNode)) {
+    persistentReadyCallbacks.set(rawNode, [])
+  }
+  persistentReadyCallbacks.get(rawNode)!.push(callback)
+  ensureNodeCleanupChained(rawNode)
+
+  const existingInstance = nodeToLoad3dMap.get(rawNode)
+  if (existingInstance)
+    invokePersistentReadyCallback(rawNode, callback, existingInstance)
+}
+
 export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
   const nodeRef = toRef(nodeOrRef)
   let load3d: Load3d | null = null
@@ -535,39 +572,6 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
   const persistLightConfigToNode = () => {
     writeNodeConfig('Light Config', lightConfig.value, defaultLightConfig())
     markDirty()
-  }
-
-  const waitForLoad3d = (callback: Load3dReadyCallback) => {
-    const node = toRaw(nodeRef.value)
-    if (!node) return
-    const existingInstance = nodeToLoad3dMap.get(node)
-
-    if (existingInstance) {
-      invokeReadyCallback(callback, existingInstance)
-      return
-    }
-
-    if (!pendingCallbacks.has(node)) {
-      pendingCallbacks.set(node, [])
-    }
-
-    pendingCallbacks.get(node)!.push(callback)
-    ensureNodeCleanupChained(node)
-  }
-
-  const onLoad3dReady = (callback: Load3dReadyCallback) => {
-    const node = toRaw(nodeRef.value)
-    if (!node) return
-
-    if (!persistentReadyCallbacks.has(node)) {
-      persistentReadyCallbacks.set(node, [])
-    }
-    persistentReadyCallbacks.get(node)!.push(callback)
-    ensureNodeCleanupChained(node)
-
-    const existingInstance = nodeToLoad3dMap.get(node)
-    if (existingInstance)
-      invokePersistentReadyCallback(node, callback, existingInstance)
   }
 
   watch(
@@ -1277,8 +1281,6 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
     loadingMessage,
 
     initializeLoad3d,
-    waitForLoad3d,
-    onLoad3dReady,
     handleMouseEnter,
     handleMouseLeave,
     handleStartRecording,

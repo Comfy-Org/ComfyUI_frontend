@@ -90,6 +90,8 @@ import type {
   SearchQueryMetadata,
   PageViewMetadata,
   PageVisibilityMetadata,
+  PaymentRecoveryClickedMetadata,
+  PaymentRecoveryShownMetadata,
   ResubscribeClickMetadata,
   RunButtonProperties,
   LocalMcpTelemetryEvent,
@@ -115,6 +117,7 @@ import type {
   UiButtonClickMetadata,
   UnifiedAuthRefreshMetadata,
   UnifiedAuthRetryMetadata,
+  UnroutableJobFrameMetadata,
   WidgetFavoriteToggledMetadata,
   PromptEditorClosedMetadata,
   PromptEditorExposureMetadata,
@@ -256,6 +259,16 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackResubscribeClicked(metadata: ResubscribeClickMetadata): void {
     this.dispatch((provider) => provider.trackResubscribeClicked?.(metadata))
+  }
+
+  trackPaymentRecoveryShown(metadata: PaymentRecoveryShownMetadata): void {
+    this.dispatch((provider) => provider.trackPaymentRecoveryShown?.(metadata))
+  }
+
+  trackPaymentRecoveryClicked(metadata: PaymentRecoveryClickedMetadata): void {
+    this.dispatch((provider) =>
+      provider.trackPaymentRecoveryClicked?.(metadata)
+    )
   }
 
   trackAddApiCreditButtonClicked(metadata?: AddCreditsClickMetadata): void {
@@ -815,5 +828,9 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackFetchStatusRetry(metadata: FetchStatusRetryMetadata): void {
     this.dispatch((provider) => provider.trackFetchStatusRetry?.(metadata))
+  }
+
+  trackUnroutableJobFrame(metadata: UnroutableJobFrameMetadata): void {
+    this.dispatch((provider) => provider.trackUnroutableJobFrame?.(metadata))
   }
 }

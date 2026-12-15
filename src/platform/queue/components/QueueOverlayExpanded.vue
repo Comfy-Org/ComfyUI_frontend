@@ -174,9 +174,9 @@ function onHeldJobsCardDismiss() {
 }
 
 async function cancelSelected() {
-  const cancelled = new Set(await cancelJobs(selectedHeldIds.value))
+  const canceled = new Set(await cancelJobs(selectedHeldIds.value))
   selectedHeldJobIds.value = selectedHeldJobIds.value.filter(
-    (id) => !cancelled.has(id)
+    (id) => !canceled.has(id)
   )
 }
 

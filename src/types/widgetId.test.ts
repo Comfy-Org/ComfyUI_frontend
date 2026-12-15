@@ -199,7 +199,7 @@ describe('dropUnrenamableDuplicateWidgets', () => {
   it('reports the name the walk read, not one the rename attempts left behind', () => {
     const first = widgetNamed('seed')
     let stored = 'seed'
-    const normalising = {
+    const normalizing = {
       get name(): string {
         return stored
       },
@@ -208,7 +208,7 @@ describe('dropUnrenamableDuplicateWidgets', () => {
       }
     }
 
-    const refused = dropUnrenamableDuplicateWidgets([first, normalising])
+    const refused = dropUnrenamableDuplicateWidgets([first, normalizing])
 
     expect(refused).toHaveLength(1)
     expect(refused[0].name).toBe('seed')

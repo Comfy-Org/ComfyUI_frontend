@@ -3,7 +3,7 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { customWidgetsExtension } from '@/extensions/core/customWidgets'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { ComfyApp, app as singletonApp } from './app'
-import { loadSerialisedNode } from '@/platform/extensions/services/loadSerialisedNode'
+import { loadSerializedNode } from '@/platform/extensions/services/loadSerialisedNode'
 import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -613,7 +613,7 @@ describe('ComfyApp', () => {
         const graph = new LGraph()
         const individuallyLoaded = withGraphConfiguring(() =>
           fixture.nodes.map((info) =>
-            loadSerialisedNode(graph, structuredClone(info), {
+            loadSerializedNode(graph, structuredClone(info), {
               resetInvalidValues
             })
           )
@@ -722,6 +722,24 @@ describe('ComfyApp', () => {
         expect(store.lastNodeErrors?.['1'].errors).toEqual([unrelated])
         finishMedia?.([])
         expect(store.lastNodeErrors?.['1'].errors).toEqual([unrelated])
+      }
+    )
+
+    it.for([
+      { restoreHistory: true, replacementMode: 'Never' },
+      { restoreHistory: false, replacementMode: undefined }
+    ] as const)(
+      'scans models with replacement mode $replacementMode when restoreHistory is $restoreHistory',
+      async ({ restoreHistory, replacementMode }) => {
+        prepareResourceReload()
+
+        await app.loadGraphData(createWorkflowGraphData(), false, true, null, {
+          restoreHistory
+        })
+
+        expect(
+          vi.mocked(runMissingModelPipeline).mock.lastCall?.[0].replacementMode
+        ).toBe(replacementMode)
       }
     )
 
@@ -3387,17 +3405,6 @@ describe('ComfyApp', () => {
   })
 
   describe('queuePrompt', () => {
-    beforeEach(() => {
-      const store = useRemoteConfigStore()
-      const previousConfig = store.config
-      const wasAuthenticated = store.isAuthenticatedConfigLoaded
-      store.acceptConfig(
-        { ...previousConfig, workflow_run_image_output_enabled: true },
-        wasAuthenticated
-      )
-      onTestFinished(() => store.acceptConfig(previousConfig, wasAuthenticated))
-    })
-
     function prepareEmptyPromptQueue(target = app, graph = new LGraph()) {
       const workflow = new ComfyWorkflow({
         path: 'workflows/review.json',
@@ -3416,6 +3423,23 @@ describe('ComfyApp', () => {
       return workflow
     }
 
+    function prepareVisibleImageRunRefusal() {
+      const graph = new LGraph()
+      const node = new LGraphNode('SaveImage')
+      node.comfyClass = 'SaveImage'
+      graph.add(node)
+      prepareEmptyPromptQueue(app, graph)
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      vi.mocked(heldForCustomBuild).mockReturnValueOnce(true)
+      const post = vi.spyOn(api, 'queuePrompt')
+      const trackRunImageOutput = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackRunImageOutput })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+      return { post, trackRunImageOutput }
+    }
+
     it.for([
       {
         platform: 'browser',
@@ -3429,32 +3453,12 @@ describe('ComfyApp', () => {
         platform: 'Desktop without the dedicated relay',
         host: { Telemetry: { capture: vi.fn() } },
         events: []
-      },
-      {
-        platform: 'Desktop with the dedicated relay',
-        host: { Telemetry: { captureRunImageOutput: vi.fn() } },
-        events: [
-          { phase: 'started' },
-          { phase: 'resolved', outcome: 'submission_failed' }
-        ]
       }
     ])(
       'checks visible-image cohort eligibility before a Run refusal on $platform',
       async ({ host, events }) => {
         vi.stubGlobal('__comfyDesktop2', host)
-        const graph = new LGraph()
-        const node = new LGraphNode('SaveImage')
-        node.comfyClass = 'SaveImage'
-        graph.add(node)
-        prepareEmptyPromptQueue(app, graph)
-        useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
-        vi.mocked(heldForCustomBuild).mockReturnValueOnce(true)
-        const post = vi.spyOn(api, 'queuePrompt')
-        const trackRunImageOutput = vi.fn()
-        const registry = new TelemetryRegistry()
-        registry.registerProvider({ trackRunImageOutput })
-        setTelemetryRegistry(registry)
-        onTestFinished(() => setTelemetryRegistry(null))
+        const { post, trackRunImageOutput } = prepareVisibleImageRunRefusal()
 
         await expect(
           app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
@@ -3466,26 +3470,87 @@ describe('ComfyApp', () => {
       }
     )
 
-    it.for([
-      {
-        enabled: true,
-        events: [
-          { phase: 'started' },
-          { phase: 'resolved', outcome: 'cache_only' }
-        ]
-      },
-      { enabled: false, events: [] },
-      { enabled: undefined, events: [] }
-    ])(
-      'honors the Run image timing flag when a top-level SaveImage is cached ($enabled)',
-      async ({ enabled, events }) => {
+    it.for(['local', 'cloud'] as const)(
+      'sends Desktop %s Run vitals through the native relay with the former flags off',
+      async (mode) => {
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(
+          mode === 'cloud'
+        )
+        const captureRunImageOutput = vi.fn()
+        const isLocalRunImageOutputEnabled = vi.fn().mockResolvedValue(false)
+        vi.stubGlobal('__comfyDesktop2', {
+          Telemetry: { captureRunImageOutput, isLocalRunImageOutputEnabled }
+        })
+        const { post } = prepareVisibleImageRunRefusal()
+        if (mode === 'cloud') {
+          const registry = new TelemetryRegistry()
+          registry.registerProvider(new HostTelemetrySink())
+          setTelemetryRegistry(registry)
+        } else {
+          setTelemetryRegistry(null)
+        }
+
+        await expect(
+          app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+        ).resolves.toBe(false)
+
+        expect(post).not.toHaveBeenCalled()
+        expect(isLocalRunImageOutputEnabled).not.toHaveBeenCalled()
+        expect(captureRunImageOutput.mock.calls).toEqual([
+          [
+            'app:workflow_run_image_output_started',
+            expect.objectContaining({ duration_ms: 1 })
+          ],
+          [
+            'app:workflow_run_image_output_resolved',
+            expect.objectContaining({ outcome: 'submission_failed' })
+          ]
+        ])
+      }
+    )
+
+    it('keeps an accepted Desktop Run queued when the native telemetry bridge throws', async () => {
+      const captureRunImageOutput = vi.fn(() => {
+        throw new Error('Native telemetry bridge unavailable')
+      })
+      vi.stubGlobal('__comfyDesktop2', { Telemetry: { captureRunImageOutput } })
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(false)
+
+      const graph = new LGraph()
+      const node = new LGraphNode('SaveImage')
+      node.comfyClass = 'SaveImage'
+      graph.add(node)
+      prepareEmptyPromptQueue(app, graph)
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output: { [node.id]: { class_type: 'SaveImage', inputs: {} } }
+      })
+      const promptId = 'desktop-run-telemetry-bridge-failure'
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: promptId })
+      onTestFinished(() => runImageOutput.observeFailure(promptId, 'cancelled'))
+
+      await expect(
+        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      ).resolves.toBe(true)
+      expect(useExecutionStore().queuedJobs[promptId]).toBeDefined()
+      runImageOutput.recordCachedNodes(promptId, [node.id])
+      runImageOutput.observeExecutionCompleted(promptId)
+      expect(captureRunImageOutput).toHaveBeenCalledTimes(2)
+    })
+
+    it.for([false, undefined])(
+      'sends browser Run vitals when the former server flag is %s',
+      async (enabled) => {
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
         const configStore = useRemoteConfigStore()
         const previousConfig = configStore.config
         const wasAuthenticated = configStore.isAuthenticatedConfigLoaded
-        configStore.acceptConfig(
-          { ...previousConfig, workflow_run_image_output_enabled: enabled },
-          wasAuthenticated
-        )
+        const config = {
+          ...previousConfig,
+          workflow_run_image_output_enabled: enabled
+        }
+        configStore.acceptConfig(config, wasAuthenticated)
         onTestFinished(() =>
           configStore.acceptConfig(previousConfig, wasAuthenticated)
         )
@@ -3517,9 +3582,10 @@ describe('ComfyApp', () => {
         runImageOutput.recordCachedNodes(promptId, [topLevel.id])
         runImageOutput.observeExecutionCompleted(promptId)
 
-        expect(trackRunImageOutput.mock.calls.map(([event]) => event)).toEqual(
-          events.map((event) => expect.objectContaining(event))
-        )
+        expect(trackRunImageOutput.mock.calls.map(([event]) => event)).toEqual([
+          expect.objectContaining({ phase: 'started' }),
+          expect.objectContaining({ phase: 'resolved', outcome: 'cache_only' })
+        ])
       }
     )
 
@@ -4105,9 +4171,9 @@ describe('ComfyApp', () => {
 
     it('pins a queued batch to the workflow active when it was queued, not the one active once authentication resolves', async () => {
       prepareEmptyPromptQueue()
-      let serialised = 0
+      let serialized = 0
       vi.spyOn(app, 'graphToPrompt').mockImplementation(async () => {
-        serialised++
+        serialized++
         return { output: {}, workflow: createWorkflowGraphData() }
       })
 
@@ -4138,7 +4204,7 @@ describe('ComfyApp', () => {
       await expect(submission).resolves.toBe(true)
 
       expect(submitted).toEqual([])
-      expect(serialised).toBe(0)
+      expect(serialized).toBe(0)
       expect(useToast().warning).toHaveBeenCalledWith(
         t('toastMessages.batchStoppedOnWorkflowChange', {
           queued: 0,
@@ -7324,7 +7390,7 @@ describe('ComfyApp', () => {
       return { ...createWorkflowGraphData(), id }
     }
 
-    function serialisedGraph(id: string): SerialisableGraph {
+    function serializedGraph(id: string): SerialisableGraph {
       return {
         id,
         revision: 0,
@@ -7348,7 +7414,7 @@ describe('ComfyApp', () => {
     ) {
       workflowService.beforeLoadNewGraph()
       app.clean()
-      graph.configure(serialisedGraph(workflowId))
+      graph.configure(serializedGraph(workflowId))
       await workflowService.afterLoadNewGraph(
         workflow,
         workflowGraphData(workflowId),

@@ -113,7 +113,7 @@ import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSear
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
-import type { FuseFilterWithValue } from '@/utils/fuseUtil'
+import type { OptionFilterWithValue } from '@/utils/rankedSearch'
 
 import SearchFilterChip from '@/components/common/SearchFilterChip.vue'
 
@@ -126,7 +126,7 @@ const enableNodePreview = computed(() =>
 )
 
 const { filters, searchLimit = 64 } = defineProps<{
-  filters: FuseFilterWithValue<ComfyNodeDefImpl, string>[]
+  filters: OptionFilterWithValue<ComfyNodeDefImpl, string>[]
   searchLimit?: number
 }>()
 
@@ -174,8 +174,8 @@ onUnmounted(() => {
 })
 
 const emit = defineEmits<{
-  addFilter: [filter: FuseFilterWithValue<ComfyNodeDefImpl, string>]
-  removeFilter: [filter: FuseFilterWithValue<ComfyNodeDefImpl, string>]
+  addFilter: [filter: OptionFilterWithValue<ComfyNodeDefImpl, string>]
+  removeFilter: [filter: OptionFilterWithValue<ComfyNodeDefImpl, string>]
   addNode: [nodeDef: ComfyNodeDefImpl, dragEvent?: MouseEvent]
 }>()
 
@@ -210,14 +210,14 @@ onMounted(() => {
   })
 })
 const onAddFilter = (
-  filterAndValue: FuseFilterWithValue<ComfyNodeDefImpl, string>
+  filterAndValue: OptionFilterWithValue<ComfyNodeDefImpl, string>
 ) => {
   filterVisible.value = false
   emit('addFilter', filterAndValue)
 }
 const onRemoveFilter = async (
   event: Event,
-  filterAndValue: FuseFilterWithValue<ComfyNodeDefImpl, string>
+  filterAndValue: OptionFilterWithValue<ComfyNodeDefImpl, string>
 ) => {
   event.stopPropagation()
   event.preventDefault()

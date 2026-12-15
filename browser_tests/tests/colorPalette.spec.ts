@@ -507,7 +507,7 @@ test.describe(
       )
       await comfyPage.settings.setSetting('Comfy.Node.Opacity', 0.5)
 
-      await comfyPage.page.mouse.move(0, 0)
+      await comfyPage.canvasOps.moveMouseToEmptyArea()
       await comfyPage.nextFrame()
       await region.expectScreenshot('node-opacity-0.5.png')
 
@@ -523,7 +523,7 @@ test.describe(
     }) => {
       await comfyPage.settings.setSetting('Comfy.Node.Opacity', 0.2)
       await comfyPage.settings.setSetting('Comfy.ColorPalette', 'arc')
-      await comfyPage.page.mouse.move(0, 0)
+      await comfyPage.page.mouse.move(-1, -1)
       await comfyPage.nextFrame()
       await expectRegionScreenshot(
         comfyPage.page,
@@ -601,7 +601,7 @@ test.describe(
       }) => {
         await comfyPage.page
           .getByRole('menuitem', { name: 'Red', exact: true })
-          .click()
+          .press('Enter')
         await comfyPage.contextMenu.waitForHidden()
         const node = await comfyPage.nodeOps.getFirstNodeRef()
         if (!node) throw new Error('Workflow should have a first node')
@@ -617,7 +617,7 @@ test.describe(
       }) => {
         await comfyPage.page
           .getByRole('menuitem', { name: 'No Color', exact: true })
-          .click()
+          .press('Enter')
         await comfyPage.contextMenu.waitForHidden()
         const node = await comfyPage.nodeOps.getFirstNodeRef()
         if (!node) throw new Error('Workflow should have a first node')

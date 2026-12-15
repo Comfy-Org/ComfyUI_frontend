@@ -67,7 +67,7 @@ export function useWorkflowActionsService() {
           message: t('workflowService.enterFilenamePrompt'),
           defaultValue: filename
         })
-        // User cancelled the prompt
+        // User canceled the prompt
         if (!input) return { success: false, cancelled: true }
         filename = appendJsonExt(input)
       }

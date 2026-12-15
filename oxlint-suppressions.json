@@ -71,7 +71,17 @@
   },
   "packages/api-client/src/jobs/fetchJobs.ts": {
     "comfy/no-new-error-throw": {
-      "count": 2
+      "count": 1
+    }
+  },
+  "packages/graph-model/src/interfaces.ts": {
+    "comfy/no-british-spelling": {
+      "count": 1
+    }
+  },
+  "packages/graph-model/src/serialisation.ts": {
+    "comfy/no-british-spelling": {
+      "count": 8
     }
   },
   "packages/settings-core/src/settingStore.ts": {
@@ -313,7 +323,7 @@
   },
   "src/lib/litegraph/src/LGraphCanvas.ts": {
     "comfy/no-new-error-throw": {
-      "count": 66
+      "count": 64
     },
     "comfy/no-positional-boolean-params": {
       "count": 13
@@ -398,7 +408,7 @@
   },
   "src/lib/litegraph/src/connectivitySystem.ts": {
     "comfy/no-new-error-throw": {
-      "count": 6
+      "count": 4
     }
   },
   "src/lib/litegraph/src/extensionPersistence.ts": {
@@ -436,7 +446,7 @@
   },
   "src/lib/litegraph/src/subgraph/ExecutableNodeDTO.ts": {
     "comfy/no-new-error-throw": {
-      "count": 13
+      "count": 12
     }
   },
   "src/lib/litegraph/src/subgraph/Subgraph.ts": {
@@ -477,6 +487,11 @@
   "src/platform/account/auth/WorkspaceAuthGate.vue": {
     "comfy/no-new-error-throw": {
       "count": 4
+    }
+  },
+  "src/platform/account/components/CurrentUserPopoverWorkspace.vue": {
+    "comfy/no-british-spelling": {
+      "count": 1
     }
   },
   "src/platform/assets/components/AssetBrowserModal.test.ts": {
@@ -521,11 +536,6 @@
   },
   "src/platform/auth/composables/useAuthActions.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
-      "count": 1
-    }
-  },
-  "src/platform/auth/composables/useAuthActions.ts": {
-    "comfy/no-new-error-throw": {
       "count": 1
     }
   },
@@ -1035,7 +1045,7 @@
   },
   "src/platform/workspace/stores/teamWorkspaceStore.ts": {
     "comfy/no-new-error-throw": {
-      "count": 16
+      "count": 15
     }
   },
   "src/renderer/core/canvas/canvasStore.ts": {
