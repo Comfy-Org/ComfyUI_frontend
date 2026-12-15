@@ -980,6 +980,11 @@ describe('useAgentCrdtFollower', () => {
       // the tab still shows wf-1's canvas, which can fall behind the document.
       const { unmount, workflowId } = mountFollower('wf-1')
       dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 2,
+        actor: 'agent:turn-1'
+      })
       expect(documentMayHaveMissedFrames('wf-1')).toBe(false)
 
       workflowId.value = 'wf-2'
@@ -988,12 +993,12 @@ describe('useAgentCrdtFollower', () => {
 
       workflowId.value = 'wf-1'
       await nextTick()
-      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 2 })
+      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 3 })
       expect(documentMayHaveMissedFrames('wf-1')).toBe(true)
 
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
-        seq: 2,
+        seq: 3,
         catchUp: true
       })
       expect(documentMayHaveMissedFrames('wf-1')).toBe(false)
@@ -1003,6 +1008,11 @@ describe('useAgentCrdtFollower', () => {
     it('remembers a document left behind by a tab switch until its catch-up applies', async () => {
       const { unmount, isTargetActive } = mountFollower('wf-1')
       dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 2,
+        actor: 'agent:turn-1'
+      })
 
       isTargetActive.value = false
       await nextTick()
@@ -1016,6 +1026,24 @@ describe('useAgentCrdtFollower', () => {
         seq: 2,
         catchUp: true
       })
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(false)
+      unmount()
+    })
+
+    it('does not remember a document a person wrote last', async () => {
+      // A cleared canvas whose deletes reached the document holds nothing
+      // the document lacks; its next draft must still be sent.
+      const { unmount, workflowId } = mountFollower('wf-1')
+      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 2,
+        actor: 'human:someone:other-tab'
+      })
+
+      workflowId.value = null
+      await nextTick()
+
       expect(documentMayHaveMissedFrames('wf-1')).toBe(false)
       unmount()
     })

@@ -703,6 +703,10 @@ function startAgentCrdtFollower(
   // `connected` reset a retarget does first, so a rebind still knows the
   // canvas it leaves behind was live on that document.
   let confirmedWorkflowId: string | null = null
+  // Whether the followed document's latest frame came from the agent. Only
+  // then can the document keep moving after the tab stops following it; a
+  // document a person wrote last holds nothing the tab lacks.
+  let agentWroteLast = false
   const projectionFailureFor = ref<string | null>(null)
   const syncStaleCause = ref<SyncStaleCause | null>(null)
   const canvasMayBeStale = computed(
@@ -1379,6 +1383,7 @@ function startAgentCrdtFollower(
       return
     }
     lifecycle.onDocumentUpdate()
+    agentWroteLast = isAgentFrame(update.actor)
     updatesApplied.value = bridge.follower.updatesApplied
     lastFrameType.value = event.type
     retryFailedProjection(update.workflowId)
@@ -1593,8 +1598,10 @@ function startAgentCrdtFollower(
     if (current === next) return
     const leavesLiveCanvas =
       current !== null &&
+      agentWroteLast &&
       (current === confirmedWorkflowId || canvasMayBeStale.value)
     confirmedWorkflowId = null
+    agentWroteLast = false
     clearCanvasStaleness()
     if (leavesLiveCanvas) markDocumentUnfollowed(current)
     if (current !== null) {
@@ -1636,7 +1643,7 @@ function startAgentCrdtFollower(
     ) {
       if (connected.value || canvasMayBeStale.value) {
         markCanvasStale('tab_inactive')
-        markDocumentUnfollowed(current)
+        if (agentWroteLast) markDocumentUnfollowed(current)
       }
     } else {
       rebindProjection(null)
