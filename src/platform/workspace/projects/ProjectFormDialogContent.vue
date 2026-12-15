@@ -114,44 +114,12 @@
         </SingleSelect>
       </div>
 
-      <div
-        v-if="!project && frames.isAvailable()"
-        class="flex flex-col gap-2"
-        data-testid="project-build-field"
-      >
-        <span class="font-semibold">{{ $t('projects.form.customBuild') }}</span>
-        <p class="m-0 text-muted-foreground">
-          {{
-            runOn === OWN
-              ? $t('projects.form.customBuildOwnHint')
-              : $t('projects.form.customBuildCloudHint')
-          }}
-        </p>
-        <div v-if="addBuild" class="flex items-center gap-2">
-          <span class="min-w-0 flex-1">{{
-            $t('projects.form.customBuildPending')
-          }}</span>
-          <Button
-            variant="muted-textonly"
-            size="sm"
-            :disabled="saving"
-            @click="addBuild = false"
-          >
-            {{ $t('projects.form.customBuildRemove') }}
-          </Button>
-        </div>
-        <Button
-          v-else
-          class="self-start"
-          variant="secondary"
-          size="sm"
-          :disabled="saving"
-          @click="addBuild = true"
-        >
-          <i class="icon-[lucide--plus]" aria-hidden="true" />
-          {{ $t('projects.form.customBuildAdd') }}
-        </Button>
-      </div>
+      <ProjectCustomBuildField
+        v-if="!project"
+        v-model="addBuild"
+        :own-builds-only="runOn === OWN"
+        :disabled="saving"
+      />
     </fieldset>
 
     <template #footer>
@@ -201,6 +169,7 @@ import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import ProjectCustomBuildField from '@/platform/workspace/projects/ProjectCustomBuildField.vue'
 import ProjectFrozenNotice from '@/platform/workspace/projects/ProjectFrozenNotice.vue'
 import ProjectLimitNotice from '@/platform/workspace/projects/ProjectLimitNotice.vue'
 import ProjectMembersField from '@/platform/workspace/projects/ProjectMembersField.vue'
@@ -471,12 +440,12 @@ async function submit() {
   )
   const abandoned = disposed
   if (!abandoned) close()
-  if (!project && !abandoned) {
-    await switchIntoCreated(outcome.project.id)
-    if (addBuild.value) {
-      frames.open({ step: 'new', projectId: outcome.project.id }, 'set_up')
-    }
-  }
+  if (!project && !abandoned) await continueIntoCreated(outcome.project.id)
+}
+
+async function continueIntoCreated(projectId: string) {
+  await switchIntoCreated(projectId)
+  if (addBuild.value) frames.open({ step: 'new', projectId }, 'set_up')
 }
 
 async function switchIntoCreated(projectId: string) {
