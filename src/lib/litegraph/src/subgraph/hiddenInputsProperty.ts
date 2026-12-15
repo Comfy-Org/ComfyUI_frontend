@@ -5,7 +5,7 @@ import { slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetVisibilityComponent } from '@/types/widgetVisibility'
 
-import type { SubgraphNode } from './SubgraphNode'
+import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 
 /**
  * Node property that saves which promoted inputs the user hid on a subgraph
@@ -20,14 +20,11 @@ function hostWidgetVisibility(
   return useWidgetValueStore().getWidgetVisibility(input.widgetId)
 }
 
-function findInput(
-  node: SubgraphNode,
-  name: string
-): INodeInputSlot | undefined {
+function findInput(node: LGraphNode, name: string): INodeInputSlot | undefined {
   return node.inputs.find((candidate) => candidate.name === name)
 }
 
-function hasCable(node: SubgraphNode, slot: number): boolean {
+function hasCable(node: LGraphNode, slot: number): boolean {
   if (node.inputs[slot]?.link != null) return true
   return (
     !!node.graph &&
@@ -36,7 +33,7 @@ function hasCable(node: SubgraphNode, slot: number): boolean {
 }
 
 function setInputHidden(
-  node: SubgraphNode,
+  node: LGraphNode,
   input: INodeInputSlot | undefined,
   hidden: boolean
 ): boolean {
@@ -51,32 +48,32 @@ function inputName(input: INodeInputSlot): string {
   return input.name
 }
 
-export function isInputHidden(node: SubgraphNode, name: string): boolean {
+export function isInputHidden(node: LGraphNode, name: string): boolean {
   return (
     hostWidgetVisibility(findInput(node, name))?.suppression.byUser ?? false
   )
 }
 
 /** @returns `true` when the input is now hidden by this call. */
-export function hideInput(node: SubgraphNode, name: string): boolean {
+export function hideInput(node: LGraphNode, name: string): boolean {
   const index = node.inputs.findIndex((candidate) => candidate.name === name)
   if (index < 0 || hasCable(node, index)) return false
   return setInputHidden(node, node.inputs[index], true)
 }
 
 /** @returns `true` when the input was hidden and is now shown. */
-export function showInput(node: SubgraphNode, name: string): boolean {
+export function showInput(node: LGraphNode, name: string): boolean {
   return setInputHidden(node, findInput(node, name), false)
 }
 
 /** Clears Hide on an input that has just gained a cable, floating or not. */
-export function showInputIfCabled(node: SubgraphNode, slot: number): void {
+export function showInputIfCabled(node: LGraphNode, slot: number): void {
   if (hasCable(node, slot)) setInputHidden(node, node.inputs[slot], false)
 }
 
 /** Clears Hide on a demoted or rewired input. */
 export function clearInputHidden(
-  node: SubgraphNode,
+  node: LGraphNode,
   input: INodeInputSlot
 ): void {
   setInputHidden(node, input, false)
@@ -88,14 +85,14 @@ export function parseHiddenInputNames(value: unknown): ReadonlySet<string> {
 }
 
 export function applyHiddenInputNames(
-  node: SubgraphNode,
+  node: LGraphNode,
   names: ReadonlySet<string>
 ): void {
   for (const [index, input] of node.inputs.entries())
     setInputHidden(node, input, names.has(input.name) && !hasCable(node, index))
 }
 
-export function hiddenInputNames(node: SubgraphNode): string[] {
+export function hiddenInputNames(node: LGraphNode): string[] {
   return node.inputs
     .filter((input) => hostWidgetVisibility(input)?.suppression.byUser)
     .map(inputName)
