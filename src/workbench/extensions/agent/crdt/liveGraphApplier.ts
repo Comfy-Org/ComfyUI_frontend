@@ -128,6 +128,17 @@ export interface RemoteApplyContext {
   catchUp?: boolean
 }
 
+/**
+ * True for a delivered frame that replays the document as stored rather than
+ * a live agent edit: the subscribe's catch-up, or a frame with no writer
+ * outside an agent turn (a catch-up that arrived before or apart from its
+ * subscribe ack). Reverts and collected frames carry their own actor.
+ */
+function isStoredStateFrame(context: RemoteApplyContext): boolean {
+  if (context.catchUp === true) return true
+  return context.liveAgentTurn !== true && context.actor === 'agent-remote'
+}
+
 export interface LiveGraphApplierDeps {
   getGraph(): LGraph | null
   getCanvas?(): LGraphCanvas | null | undefined
@@ -1618,7 +1629,7 @@ export class LiveGraphApplier {
     docNode: DocNode,
     context: RemoteApplyContext
   ): boolean {
-    if (context.catchUp !== true) return false
+    if (!isStoredStateFrame(context)) return false
     const nodeId = toNodeId(docNode.id)
     const holder = [...graph.rootGraph.subgraphs.values()].find(
       (subgraph) => subgraph.getNodeById(nodeId)?.type === docNode.type
@@ -1643,7 +1654,7 @@ export class LiveGraphApplier {
             existingOwnerKind: 'subgraph',
             existingOwnerGraphId: holder.id,
             ...diagnosticApplyContext(context),
-            catchUp: true
+            catchUp: context.catchUp === true
           })
         }
       )

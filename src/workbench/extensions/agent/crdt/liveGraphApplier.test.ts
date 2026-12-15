@@ -3606,10 +3606,49 @@ describe('LiveGraphApplier', () => {
       )
     })
 
+    it('leaves the interior nodes alone for a merge frame with no writer outside an agent turn', () => {
+      const { graph, subgraph, interiorSource, doc, collector } =
+        convertedGraph()
+
+      const result = new LiveGraphApplier({
+        getGraph: () => graph
+      }).applyChanges(doc, collector.take(), {
+        actor: 'agent-remote',
+        opIds: [],
+        liveAgentTurn: false,
+        catchUp: false
+      })
+
+      expect(graph._nodes).toHaveLength(1)
+      expect(subgraph.getNodeById(toNodeId(1))).toBe(interiorSource)
+      expect(result).toEqual({ createdNodeIds: [], failureCount: 0 })
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ errorType: 'agent_graph_node_id_reminted' })
+      )
+      expect(reportError).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          errorType: 'agent_graph_node_held_by_subgraph',
+          context: expect.objectContaining({ nodeId: '1', catchUp: false })
+        })
+      )
+    })
+
     it.for([
       {
         name: 'a live agent turn',
         context: { actor: 'agent-remote', opIds: [], liveAgentTurn: true },
+        mode: 'merge'
+      },
+      {
+        name: 'a frame another tab wrote',
+        context: {
+          actor: 'human:user-1:tab-2',
+          opIds: [],
+          liveAgentTurn: false,
+          catchUp: false
+        },
         mode: 'merge'
       },
       {
