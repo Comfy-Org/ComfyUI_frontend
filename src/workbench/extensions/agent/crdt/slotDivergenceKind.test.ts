@@ -48,6 +48,30 @@ describe('slotDivergenceKind', () => {
     ).toBe('undeclared')
   })
 
+  it('names a declared input declared even when the doc has an any-type slot', () => {
+    expect(
+      slotDivergenceKind(
+        plain(),
+        { name: 'LATENT' },
+        { declared: true, docInputs: ['*'] }
+      )
+    ).toBe('declared')
+  })
+
+  it('does not call it a rename while the live node keeps its any-type slot', () => {
+    expect(
+      slotDivergenceKind(
+        plain(),
+        { name: 'image_2' },
+        {
+          declared: false,
+          docInputs: ['image_1', '*'],
+          liveInputs: ['image_1', 'image_2', '*']
+        }
+      )
+    ).toBe('undeclared')
+  })
+
   it.for([
     { declared: true, kind: 'declared' },
     { declared: false, kind: 'undeclared' },
