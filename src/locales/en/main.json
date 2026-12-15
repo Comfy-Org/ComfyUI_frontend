@@ -3159,6 +3159,8 @@
       "signOut": "Log Out",
       "success": "Signed out successfully",
       "successDetail": "You have been signed out of your account.",
+      "cleanupFailed": "You are signed out, but this browser could not delete your local workflow drafts. Clear this site's data before sharing this browser.",
+      "continueToSignIn": "Continue to sign in",
       "unsavedChangesTitle": "Unsaved Changes",
       "unsavedChangesMessage": "You have unsaved changes that will be lost when you sign out. Do you want to continue?",
       "signOutAnyway": "Sign out anyway",
