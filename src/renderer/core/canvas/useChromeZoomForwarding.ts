@@ -12,8 +12,9 @@ const OVERLAY_SELECTOR = [
   '.p-dialog',
   '.p-popover',
   '[data-reka-popper-content-wrapper]',
-  // Legacy ComfyDialog (e.g. clipspace) and litegraph context menus
+  '[data-slot="dialog-overlay"]',
   '.comfy-modal',
+  '.graphdialog',
   '.litecontextmenu'
 ].join(',')
 
@@ -42,6 +43,4 @@ export function useChromeZoomForwarding() {
   }
 
   useEventListener(window, 'wheel', onWheel, { passive: false })
-
-  return { onWheel }
 }

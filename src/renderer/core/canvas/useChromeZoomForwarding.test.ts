@@ -95,7 +95,10 @@ describe('useChromeZoomForwarding', () => {
     '<div role="menu"><input /></div>',
     '<div class="p-popover"><input /></div>',
     '<div class="comfy-modal"><input /></div>',
-    '<div class="litegraph litecontextmenu"><input /></div>'
+    '<div class="litegraph litecontextmenu"><input /></div>',
+    '<div class="litegraph litesearchbox graphdialog rounded"><input /></div>',
+    '<div class="graphdialog"><input /></div>',
+    '<div data-slot="dialog-overlay"><input /></div>'
   ])('keeps browser handling inside an open overlay: %s', (html) => {
     mountForwarding()
     const event = wheelOn(chrome(html))
