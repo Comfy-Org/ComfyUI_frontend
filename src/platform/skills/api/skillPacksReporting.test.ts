@@ -10,6 +10,12 @@ describe('skillPacksReporting', () => {
     ).toEqual({ sentryMode: 'never' })
   })
 
+  it('keeps a 429 (cloud rate limit after the fetch retries) out of Sentry', () => {
+    expect(
+      skillPacksReporting(new SkillPacksApiError('HTTP 429', 429))
+    ).toEqual({ sentryMode: 'never' })
+  })
+
   it('keeps a local loopback-only refusal out of Sentry', () => {
     expect(
       skillPacksReporting(

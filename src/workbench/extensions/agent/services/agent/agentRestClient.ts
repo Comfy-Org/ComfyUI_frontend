@@ -26,6 +26,7 @@ import {
   authRejectionTags,
   isAuthRejectionStatus
 } from '@/platform/auth/authRejection'
+import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 import { markErrorReported, reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 import type { AuthCredential, AuthScheme } from '@comfyorg/api-client/authTypes'
@@ -228,6 +229,18 @@ export function isLoopbackOnlyRefusal(error: unknown): error is AgentApiError {
     error.status === 403 &&
     zLoopbackOnlyRefusal.safeParse(error.body).success
   )
+}
+
+/**
+ * Cloud throttled the request (429) after the fetch layer's own retries ran
+ * out. Expected under load, so Datadog counts it and Sentry does not.
+ */
+export function rateLimitReporting(
+  error: unknown
+): Pick<ReportErrorOptions, 'sentryMode'> {
+  return error instanceof AgentApiError && error.status === 429
+    ? { sentryMode: 'never' }
+    : {}
 }
 
 export function isCredentialNotOwnerRefusal(
