@@ -5029,14 +5029,18 @@ export type CccFieldError = {
 }
 
 /**
- * A refused draft save. Nothing was saved.
+ * A refused draft save. Nothing was saved. invalid_document and invalid_request come from the catalog and carry field_errors. workspace_id_invalid comes from ingest's session check (see SessionWorkspaceIDInvalid) and carries message instead.
  */
 export type CccFieldErrorAnswer = {
   /**
    * invalid_document names the refused fields; invalid_request is a request the server could not read as a document.
    */
-  code: 'invalid_document' | 'invalid_request'
-  field_errors: Array<CccFieldError>
+  code: 'invalid_document' | 'invalid_request' | 'workspace_id_invalid'
+  field_errors?: Array<CccFieldError>
+  /**
+   * Set on workspace_id_invalid: what happened, for a person to read.
+   */
+  message?: string
 }
 
 /**
@@ -25831,7 +25835,7 @@ export type CreateCccItemData = {
 
 export type CreateCccItemErrors = {
   /**
-   * Structured document or token validation errors
+   * Structured document or token validation errors; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
    */
   400: CccFieldErrorAnswer
   /**
@@ -25997,7 +26001,7 @@ export type ReplaceCccItemData = {
 
 export type ReplaceCccItemErrors = {
   /**
-   * Structured document or token validation errors
+   * Structured document or token validation errors; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
    */
   400: CccFieldErrorAnswer
   /**

@@ -2354,11 +2354,12 @@ export const zCccFieldError = z.object({
 })
 
 /**
- * A refused draft save. Nothing was saved.
+ * A refused draft save. Nothing was saved. invalid_document and invalid_request come from the catalog and carry field_errors. workspace_id_invalid comes from ingest's session check (see SessionWorkspaceIDInvalid) and carries message instead.
  */
 export const zCccFieldErrorAnswer = z.object({
-  code: z.enum(['invalid_document', 'invalid_request']),
-  field_errors: z.array(zCccFieldError)
+  code: z.enum(['invalid_document', 'invalid_request', 'workspace_id_invalid']),
+  field_errors: z.array(zCccFieldError).optional(),
+  message: z.string().optional()
 })
 
 /**
