@@ -2400,25 +2400,19 @@ export class LiveGraphApplier {
     }
   }
 
-  /**
-   * The document's value array follows the document's promoted-name order.
-   * A local input reorder mints no op, so the live host can promote the same
-   * names in a different order; pair the array by the document's names then.
-   * Null keeps live order: no array, no readable names for this root host, or
-   * names that are not exactly the live promoted names.
-   */
   private docOrderedPromotedInputs(
     node: LGraphNode,
     widgets: DocNode['widgets']
   ): INodeInputSlot[] | null {
     if (!Array.isArray(widgets)) return null
+    const live = promotedInputs(node)
+    if (live.length !== widgets.length) return null
     const doc = this.frameDocs.at(-1)
     if (!doc || !node.graph?.isRootGraph) return null
     if (nodesMap(doc).get(String(node.id))?.get('type') !== node.type)
       return null
     const names = readDocPromotedWidgets(doc, String(node.id))?.promotedNames
-    if (!names || names.length !== widgets.length) return null
-    const live = promotedInputs(node)
+    if (!names || names.length !== live.length) return null
     const byName = new Map(live.map((input) => [input.name, input]))
     if (byName.size !== live.length || new Set(names).size !== names.length)
       return null
