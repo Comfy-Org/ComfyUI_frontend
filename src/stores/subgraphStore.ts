@@ -32,14 +32,21 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type { UserFile, UserFileSaveOptions } from '@/stores/userFileStore'
 import { BLUEPRINT_TYPE_PREFIX } from '@/utils/blueprintUtils'
 import { HIDDEN_INPUTS_PROPERTY } from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
+import type {
+  ExportedSubgraph,
+  ISerialisedNode
+} from '@comfyorg/graph-model/serialisation'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 
-function withoutHiddenInputs<T extends { properties?: object }>(node: T): T {
+function withoutHiddenInputs(node: ISerialisedNode): ISerialisedNode {
   if (!node.properties || !(HIDDEN_INPUTS_PROPERTY in node.properties))
     return node
-  const { [HIDDEN_INPUTS_PROPERTY]: _hidden, ...properties } =
-    node.properties as Record<string, unknown>
+  const { [HIDDEN_INPUTS_PROPERTY]: _hidden, ...properties } = node.properties
   return { ...node, properties }
+}
+
+function toPublishedDefinition(definition: ExportedSubgraph): ExportedSubgraph {
+  return { ...definition, nodes: definition.nodes?.map(withoutHiddenInputs) }
 }
 
 async function confirmOverwrite(name: string): Promise<boolean | null> {
@@ -361,12 +368,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       nodes: nodes.map(withoutHiddenInputs),
       links: [] as never[],
       version: 0.4,
-      definitions: {
-        subgraphs: subgraphs.map((definition) => ({
-          ...definition,
-          nodes: definition.nodes?.map(withoutHiddenInputs)
-        }))
-      }
+      definitions: { subgraphs: subgraphs.map(toPublishedDefinition) }
     }
     const name =
       providedName ??

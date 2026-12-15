@@ -145,8 +145,7 @@ export function isWidgetVisibleOnSurface(
 /**
  * Whether the widget keeps its legacy-canvas layout row. A
  * connection-suppressed widget renders no control but still occupies its row,
- * anchoring the connected input slot dot and the widget name. A user-hidden
- * widget leaves no row.
+ * anchoring the connected input slot dot and the widget name.
  */
 export function occupiesCanvasRow(
   visibility: WidgetVisibilityComponent,
@@ -159,10 +158,6 @@ export function occupiesCanvasRow(
   return isTierVisible(visibility.surfaces.canvas, view)
 }
 
-/**
- * Whether the widget takes part in legacy-canvas layout at all, whatever the
- * advanced toggle says.
- */
 export function participatesInCanvasLayout(
   visibility: WidgetVisibilityComponent
 ): boolean {
@@ -179,11 +174,7 @@ function isNeverShown(surfaces: WidgetSurfaces): boolean {
   )
 }
 
-/**
- * Legacy `widget.hidden` read: suppressed, or statically hidden everywhere.
- * A user's Hide (`byUser`) is not part of it, so extension reads and writes of
- * `widget.hidden` never see or undo it.
- */
+/** Legacy `widget.hidden` read: suppressed, or statically hidden everywhere. */
 export function isWidgetHidden(visibility: WidgetVisibilityComponent): boolean {
   return (
     visibility.suppression.byExtension ||

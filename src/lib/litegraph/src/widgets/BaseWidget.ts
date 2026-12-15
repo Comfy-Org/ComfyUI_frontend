@@ -377,8 +377,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     return this._visibility
   }
 
-  /** Shares `visibility` with another owner, such as a host's widget store entry. */
-  // fallow-ignore-next-line unused-class-member -- called on the promoted textarea host (multilineTextarea.ts)
+  // fallow-ignore-next-line unused-class-member
   bindVisibility(visibility: WidgetVisibilityComponent): void {
     this._visibility = visibility
   }

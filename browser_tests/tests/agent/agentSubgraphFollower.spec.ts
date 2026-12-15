@@ -29,6 +29,7 @@ import {
   agentOutOfOrderSubgraphFrames,
   agentSubgraphNodeDefs,
   agentSubgraphFrames,
+  agentSubgraphHideFrames,
   agentSubgraphInteriorFrames,
   agentSubgraphReuseFrames,
   agentSubgraphWidgetDriftFrames
@@ -283,6 +284,48 @@ test.describe(
             await mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID)
           }
         })
+      })
+
+      test('hides and shows a promoted input when the document carries Hide', async ({
+        page,
+        getAgentSocket
+      }) => {
+        const outboundFrames: string[] = []
+        await loadSeedIntoActiveTab(page, subgraphWorkflow)
+        const agentPanel = new AgentPanel(page)
+        await agentPanel.open()
+        const socket = await getAgentSocket()
+        socket.onMessage((message) => outboundFrames.push(String(message)))
+        await agentPanel.composer.fill('Hide the seed on this module')
+        await agentPanel.root.getByRole('button', { name: 'Send' }).click()
+        await expect
+          .poll(() => outboundFrames, { timeout: 15_000 })
+          .toContainEqual(
+            expect.stringMatching(
+              new RegExp(
+                `doc_subscribe.*${AGENT_SUBGRAPH_WORKFLOW_ID}|${AGENT_SUBGRAPH_WORKFLOW_ID}.*doc_subscribe`
+              )
+            )
+          )
+
+        const frames = agentSubgraphHideFrames()
+        pushHostFrames(socket, frames.initial)
+        const host = new VueNodeHelpers(page).getNodeLocator(
+          String(AGENT_SUBGRAPH_HOST_ID)
+        )
+        await expect(host).toBeAttached()
+        await page
+          .getByRole('button', { name: 'Fit View (.)', exact: true })
+          .click()
+        const seed = host.getByRole('spinbutton', { name: 'seed', exact: true })
+        await expect(seed).toBeVisible()
+
+        pushHostFrames(socket, [frames.hide])
+        await expect(seed).toBeHidden()
+        await expect(host.getByRole('textbox')).toBeVisible()
+
+        pushHostFrames(socket, [frames.show])
+        await expect(seed).toBeVisible()
       })
 
       test('creates an independent second instance', async ({

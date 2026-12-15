@@ -354,6 +354,18 @@ interface DrawSlotsOptions {
   lowQuality: boolean
 }
 
+function participatesInWidgetLayout(widget: IBaseWidget): boolean {
+  return participatesInCanvasLayout(
+    widget.visibility ?? deriveWidgetVisibility(widget)
+  )
+}
+
+function isRevealedByAdvancedToggle(widget: IBaseWidget): boolean {
+  const { surfaces, suppression } =
+    widget.visibility ?? deriveWidgetVisibility(widget)
+  return surfaces.canvas === 'advanced' && !suppression.byUser
+}
+
 interface DrawWidgetsOptions {
   lowQuality?: boolean
   editorAlpha?: number
@@ -3923,28 +3935,15 @@ export class LGraphNode
    * the connected input slot.
    */
   getLayoutWidgets(): IBaseWidget[] {
-    return (
-      this.widgets?.filter((widget) =>
-        participatesInCanvasLayout(
-          widget.visibility ?? deriveWidgetVisibility(widget)
-        )
-      ) ?? []
-    )
+    return this.widgets?.filter(participatesInWidgetLayout) ?? []
   }
 
   /**
    * Returns `true` if the node has any widgets gated behind the legacy
-   * canvas advanced toggle. A widget the user hid does not count: the toggle
-   * never reveals it.
+   * canvas advanced toggle.
    */
   hasAdvancedWidgets(): boolean {
-    return (
-      this.widgets?.some((w) => {
-        const { surfaces, suppression } =
-          w.visibility ?? deriveWidgetVisibility(w)
-        return surfaces.canvas === 'advanced' && !suppression.byUser
-      }) ?? false
-    )
+    return this.widgets?.some(isRevealedByAdvancedToggle) ?? false
   }
 
   /**
