@@ -3606,7 +3606,24 @@ describe('LiveGraphApplier', () => {
       )
     })
 
-    it('leaves the interior nodes alone for a merge frame with no writer outside an agent turn', () => {
+    it('keeps the root create when the same frame removes its interior copy', () => {
+      const { graph, subgraph, doc, collector } = convertedGraph()
+      const result = new LiveGraphApplier({
+        getGraph: () => graph
+      }).applyChanges(
+        doc,
+        {
+          ...collector.take(),
+          interiorDeletes: new Map([[subgraph.id, new Set(['1'])]])
+        },
+        { actor: 'agent-remote', opIds: [], storedBeforeAck: true }
+      )
+      expect(result.failureCount).toBe(0)
+      expect(graph.getNodeById(toNodeId(1))?.type).toBe('TestSource')
+      expect(subgraph.getNodeById(toNodeId(1))).toBeFalsy()
+    })
+
+    it('leaves the interior nodes alone for a writerless frame before the subscribe ack', () => {
       const { graph, subgraph, interiorSource, doc, collector } =
         convertedGraph()
 
@@ -3615,7 +3632,7 @@ describe('LiveGraphApplier', () => {
       }).applyChanges(doc, collector.take(), {
         actor: 'agent-remote',
         opIds: [],
-        liveAgentTurn: false,
+        storedBeforeAck: true,
         catchUp: false
       })
 
@@ -3638,7 +3655,12 @@ describe('LiveGraphApplier', () => {
     it.for([
       {
         name: 'a live agent turn',
-        context: { actor: 'agent-remote', opIds: [], liveAgentTurn: true },
+        context: { actor: 'agent:test:turn-1', opIds: [], liveAgentTurn: true },
+        mode: 'merge'
+      },
+      {
+        name: 'a writerless live update after the subscribe ack',
+        context: { actor: 'agent-remote', opIds: [], catchUp: false },
         mode: 'merge'
       },
       {

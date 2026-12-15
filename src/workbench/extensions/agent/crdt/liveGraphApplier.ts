@@ -126,11 +126,11 @@ export interface RemoteApplyContext {
   liveAgentTurn?: boolean
   /** The subscribe's one-time catch-up frame: the document as stored. */
   catchUp?: boolean
+  storedBeforeAck?: boolean
 }
 
 function isStoredStateFrame(context: RemoteApplyContext): boolean {
-  if (context.catchUp === true) return true
-  return context.liveAgentTurn !== true && context.actor === 'agent-remote'
+  return context.catchUp === true || context.storedBeforeAck === true
 }
 
 export interface LiveGraphApplierDeps {
@@ -1275,6 +1275,7 @@ export class LiveGraphApplier {
         const created: NodeId[] = []
         const touchedNodes = new Set<string>()
         this.registerDefinitions(graph, doc)
+        this.applyInteriorDeletes(graph, doc, changes.interiorDeletes, context)
 
         for (const [id, change] of changes.nodes) {
           if (change === 'delete') {
@@ -1303,7 +1304,6 @@ export class LiveGraphApplier {
           this.try(context, () => this.syncWidgets(graph, doc, id, names, mode))
         }
 
-        this.applyInteriorDeletes(graph, doc, changes.interiorDeletes, context)
         this.applyInteriors(graph, doc, changes, context, mode)
 
         this.applyLinks(graph, doc, [...changes.links], context)

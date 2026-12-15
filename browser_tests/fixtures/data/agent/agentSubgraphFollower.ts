@@ -387,10 +387,7 @@ export function agentStaleRootFrames(): HostFrame[] {
   return host.initialSync()
 }
 
-/**
- * The same stored document delivered before its subscribe ack and without a
- * writer, so the follower does not classify it as the catch-up.
- */
+/** Returns writerless stored frames before the subscribe acknowledgement. */
 export function agentStaleRootFramesBeforeAck(): HostFrame[] {
   const [subscribed, stored] = agentStaleRootFrames()
   const { actor: _actor, ...data } = stored.data
