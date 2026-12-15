@@ -23,6 +23,7 @@ interface Presentation {
   icon?: string
   trailingIcon?: string
   shortcut?: string
+  detail?: string
   swatch?: string
   shape?: string
 }
@@ -60,6 +61,8 @@ export function toLegacyNodeMenu(
       icon: option.icon,
       shortcut: option.shortcut
     }
+    if ('detail' in option && typeof option.detail === 'string')
+      metadata.detail = option.detail
     if ('color' in option && typeof option.color === 'string')
       metadata.swatch = option.color
     if (option.submenu) {

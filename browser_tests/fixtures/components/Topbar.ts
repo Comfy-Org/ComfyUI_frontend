@@ -221,7 +221,7 @@ export class Topbar {
   }
 
   async dismissWorkflowPopover() {
-    await this.page.mouse.move(0, 0)
+    await this.page.mouse.move(-1, -1)
     await expect(this.workflowPopover).toHaveCount(0)
   }
 

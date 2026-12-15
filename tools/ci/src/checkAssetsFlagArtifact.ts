@@ -37,7 +37,7 @@ const EXECUTABLE_ASSET_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.html'])
 const GATE_BODIES = {
   nonCloud: /^return\s*(?:false|!1)\s*;?$/,
   cloud:
-    /^return\s*!useDeploymentPickStore\(\)\.bootDeployment\s*&&\s*useFeatureFlags\(\)\.flags\.assetsEnabled\s*;?$/
+    /^return\s*!useDeploymentPickStore\(\)\.bootDeployment\s*&&\s*!isSignedOutPreview\(\)\s*&&\s*useFeatureFlags\(\)\.flags\.assetsEnabled\s*;?$/
 } as const
 
 function artifactFiles(directory: string): string[] {

@@ -13,7 +13,7 @@ const labels = {
   redLabel: 'Red',
   greenLabel: 'Green',
   blueLabel: 'Blue',
-  saturationBrightnessLabel: 'Saturation and brightness',
+  saturationValueLabel: 'Saturation and brightness',
   formatLabel: 'Format'
 }
 
@@ -39,6 +39,19 @@ describe('ColorPicker', () => {
     expect(screen.getByRole('spinbutton', { name: 'Green' })).toHaveValue(235)
     expect(screen.getByRole('spinbutton', { name: 'Blue' })).toHaveValue(221)
   })
+
+  it.for(['ff0000', '#FF0000', '#f3ebdd7f'])(
+    'does not rewrite the externally supplied non-canonical color %s',
+    async (modelValue) => {
+      const { emitted, rerender } = render(ColorPicker, {
+        props: { modelValue: '#000000', ...labels }
+      })
+
+      await rerender({ modelValue })
+
+      expect(emitted('update:modelValue')).toBeUndefined()
+    }
+  )
 
   it('preserves a hashless externally supplied color', async () => {
     const user = userEvent.setup()
@@ -94,7 +107,7 @@ describe('ColorPicker', () => {
       coords: { clientX: 25, clientY: 60 }
     })
 
-    expect(emitted('update:modelValue')).toEqual([['#664c4c']])
+    expect(emitted('update:modelValue')).toEqual([['#664d4d']])
   })
 
   it('labels the trigger and panel controls with caller text', async () => {
@@ -110,7 +123,7 @@ describe('ColorPicker', () => {
         redLabel: 'Crimson channel',
         greenLabel: 'Emerald channel',
         blueLabel: 'Azure channel',
-        saturationBrightnessLabel: 'Color intensity and luminance',
+        saturationValueLabel: 'Color intensity and luminance',
         formatLabel: 'Value representation'
       }
     })
@@ -150,7 +163,7 @@ describe('ColorPicker', () => {
     await rerender({
       hueLabel: 'Updated hue',
       alphaLabel: 'Updated opacity',
-      saturationBrightnessLabel: 'Updated intensity'
+      saturationValueLabel: 'Updated intensity'
     })
     expect(screen.getByRole('slider', { name: 'Updated hue' })).toBeVisible()
     expect(

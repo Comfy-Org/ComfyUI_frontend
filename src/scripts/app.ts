@@ -17,7 +17,7 @@ import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionA
 
 import {
   createMissingNode,
-  loadSerialisedNode
+  loadSerializedNode
 } from '@/platform/extensions/services/loadSerialisedNode'
 import {
   isGraphConfiguring,
@@ -40,10 +40,11 @@ import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
 import { createMutationView } from '@/lib/litegraph/src/infrastructure/createMutationView'
 import {
-  inputAsSerialisable,
+  inputAsSerializable,
   LGraph,
   LGraphCanvas,
-  LiteGraph
+  LiteGraph,
+  SubgraphNode
 } from '@/lib/litegraph/src/litegraph'
 import type {
   ISerialisedGraph,
@@ -53,6 +54,7 @@ import type {
 import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { isCloud } from '@/platform/distribution/types'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import {
   graphsAwaitingNodeTypes,
@@ -212,7 +214,8 @@ import {
   migrateLegacyRerouteNodes,
   noNativeReroutes
 } from '@/utils/migration/migrateReroute'
-import { deserialiseAndCreate } from '@/core/graph/clipboard/vintageClipboard'
+import { convertRerouteNodesOnLoad } from '@/platform/graphRepair/rerouteNodeRepair'
+import { deserializeAndCreate } from '@/core/graph/clipboard/vintageClipboard'
 
 import type { ComfyApi } from '@comfyorg/api-client/ComfyApi'
 import { api } from './api'
@@ -388,6 +391,10 @@ function toNodeDefs(response: unknown): Record<string, ComfyNodeDefV1> {
   )
   setBackendNodeText(Object.values(defs))
   return _.mapValues(defs, (def) => translateNodeDef(def))
+}
+
+function subgraphId({ id }: { id: string }) {
+  return id
 }
 
 export class ComfyApp implements IComfyApp {
@@ -1340,7 +1347,7 @@ export class ComfyApp implements IComfyApp {
 
       const data = parseJsonWithNonFinite<{ reroutes?: unknown }>(template.data)
       if (!data.reroutes) {
-        deserialiseAndCreate(template.data, this.canvas)
+        deserializeAndCreate(template.data, this.canvas)
       } else {
         const parsed = zClipboardItems.safeParse(data)
         if (!parsed.success) {
@@ -1546,6 +1553,7 @@ export class ComfyApp implements IComfyApp {
         }
         if (
           checkForRerouteMigration &&
+          !useSettingStore().get('LiteGraph.Reroute.PreferLinkReroutes') &&
           graphData.version === 0.4 &&
           findLegacyRerouteNodes(graphData).length &&
           noNativeReroutes(graphData)
@@ -1584,6 +1592,20 @@ export class ComfyApp implements IComfyApp {
         const nodeReplacementStore = useNodeReplacementStore()
         await nodeReplacementStore.load()
 
+        const subgraphDefs = collectSubgraphDefinitions(
+          parseFlattenableSubgraphDefinitions(
+            graphData.definitions?.subgraphs ?? []
+          )
+        )
+        const ownSubgraphIds = new Set(subgraphDefs.map(subgraphId))
+        function isMissingType(type: string): boolean {
+          if (!(type in LiteGraph.registered_node_types)) return true
+          return (
+            LiteGraph.registered_node_types[type].prototype instanceof
+              SubgraphNode && !ownSubgraphIds.has(type)
+          )
+        }
+
         const collectMissingNodes = (
           nodes: readonly FlattenableWorkflowNode[],
           pathPrefix: string = '',
@@ -1597,7 +1619,7 @@ export class ComfyApp implements IComfyApp {
             return
           }
           for (const n of nodes) {
-            if (!(n.type in LiteGraph.registered_node_types)) {
+            if (isMissingType(n.type)) {
               const isMuted =
                 n.mode === LGraphEventMode.NEVER ||
                 n.mode === LGraphEventMode.BYPASS
@@ -1624,11 +1646,6 @@ export class ComfyApp implements IComfyApp {
         }
 
         collectMissingNodes(graphData.nodes)
-        const subgraphDefs = collectSubgraphDefinitions(
-          parseFlattenableSubgraphDefinitions(
-            graphData.definitions?.subgraphs ?? []
-          )
-        )
         const subgraphContainerIdMap = buildSubgraphExecutionPaths(
           graphData.nodes,
           subgraphDefs
@@ -1753,7 +1770,7 @@ export class ComfyApp implements IComfyApp {
           : 0
         withGraphIntentSource('load', () =>
           forEachNode(graph, (node) => {
-            loadSerialisedNode(
+            loadSerializedNode(
               graph,
               { configuredNode: node },
               {
@@ -1771,6 +1788,11 @@ export class ComfyApp implements IComfyApp {
             configureContext
           )
         )
+        if (
+          !options.restoreHistory &&
+          useSettingStore().get('LiteGraph.Reroute.PreferLinkReroutes')
+        )
+          withGraphIntentSource('load', () => convertRerouteNodesOnLoad(graph))
         if (isCurrent?.() === false) {
           await cancelReplacedLoad()
           return { loaded: false }
@@ -1806,6 +1828,7 @@ export class ComfyApp implements IComfyApp {
         useTelemetry()?.trackWorkflowOpened(telemetryPayload)
         useTelemetry()?.trackWorkflowImported(telemetryPayload)
         try {
+          options.beforeActivate?.()
           await useWorkflowService().afterLoadNewGraph(
             workflow,
             configuredGraphData,
@@ -1824,6 +1847,8 @@ export class ComfyApp implements IComfyApp {
         await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
         endGraphLoad(graph)
         activatedWorkflow = useWorkflowStore().activeWorkflow ?? undefined
+        if (activatedWorkflow?.graph === graph)
+          options.onActivated?.(activatedWorkflow)
 
         const activeMissingNodeTypes = missingNodeTypes.filter(
           (n) =>
@@ -1851,6 +1876,7 @@ export class ComfyApp implements IComfyApp {
             missingModelStore: useMissingModelStore(),
             missingNodeTypes: activeMissingNodeTypes,
             silent: silentAssetErrors,
+            replacementMode: options.restoreHistory ? 'Never' : undefined,
             onVerified: (candidates) => {
               models = candidates
               reconcile()
@@ -1942,6 +1968,7 @@ export class ComfyApp implements IComfyApp {
     batchCount: number = 1,
     optionsOrQueueNodeIds: QueuePromptOptions | NodeExecutionId[] = {}
   ): Promise<boolean> {
+    if (blockForSignUp()) return false
     return this.queueSubmission.queuePrompt(
       number,
       batchCount,
@@ -2447,7 +2474,7 @@ export class ComfyApp implements IComfyApp {
               mode: node.mode,
               title: data._meta?.title ?? data.class_type,
               inputs: node.inputs.map((input, i) =>
-                inputAsSerialisable(input, missingNode, i)
+                inputAsSerializable(input, missingNode, i)
               ),
               properties: { ...node.properties },
               widgets_values: widgetValues,
@@ -2560,7 +2587,7 @@ export class ComfyApp implements IComfyApp {
         for (const node of graph.nodes) {
           if (!node.last_serialization) continue
           node.last_serialization.inputs = node.inputs.map((input, i) =>
-            inputAsSerialisable(input, node, i)
+            inputAsSerializable(input, node, i)
           )
         }
         graph.arrange()

@@ -22,7 +22,7 @@ import type {
 } from '@comfyorg/graph-model/slots'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
-import { getCentre } from '@/lib/litegraph/src/measure'
+import { getCenter } from '@/lib/litegraph/src/measure'
 
 import { LinkDirection, RenderShape } from '@comfyorg/graph-model/globalEnums'
 
@@ -55,7 +55,7 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
   declare widgetId?: INodeInputSlot['widgetId']
   declare slot_index?: number
 
-  /** The offset from the parent node to the centre point of this slot. */
+  /** The offset from the parent node to the center point of this slot. */
   private get _centreOffset(): Readonly<Point> {
     const nodePos = this.node.pos
     const { boundingRect } = this
@@ -63,7 +63,7 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
     // Use height; widget input slots may be thinner.
     const diameter = boundingRect[3]
 
-    return getCentre([
+    return getCenter([
       boundingRect[0] - nodePos[0],
       boundingRect[1] - nodePos[1],
       diameter,

@@ -281,10 +281,10 @@ describe('useWorkflowService', () => {
       vi.mocked(downloadBlob).mockImplementation((_filename, blob) => {
         downloads.push(blob)
       })
-      const exporting = useWorkflowService().exportWorkflowImage(
-        'workflow',
-        async () => ({ ok: true, image })
-      )
+      const exporting = useWorkflowService().exportWorkflowImage({
+        filename: 'workflow',
+        renderImage: async () => ({ ok: true, image })
+      })
       node.properties.text = 'after: 日本語 🖼️'
       assert.isDefined(submitFilename)
       submitFilename('snapshot')
@@ -298,6 +298,57 @@ describe('useWorkflowService', () => {
       })
     })
 
+    it('downloads the bare image even when the graph cannot be serialized', async () => {
+      vi.spyOn(useSettingStore(), 'get').mockReturnValue(false)
+      vi.spyOn(app.rootGraph, 'serialize').mockImplementation(() => {
+        throw new Error('unserializable')
+      })
+      const image = await encodeRgbaAsPng({
+        width: 1,
+        height: 1,
+        data: new Uint8ClampedArray([17, 39, 81, 255])
+      })
+
+      await useWorkflowService().exportWorkflowImage({
+        filename: 'workflow',
+        renderImage: async () => ({ ok: true, image }),
+        embedWorkflow: false
+      })
+
+      expect(downloadBlob).toHaveBeenCalledWith('workflow.png', image)
+    })
+
+    it.for([true, false])(
+      'downloads the image and warns when media was omitted with embedWorkflow=%s',
+      async (embedWorkflow) => {
+        vi.spyOn(useSettingStore(), 'get').mockReturnValue(false)
+        const image = await encodeRgbaAsPng({
+          width: 1,
+          height: 1,
+          data: new Uint8ClampedArray([17, 39, 81, 255])
+        })
+
+        await useWorkflowService().exportWorkflowImage({
+          filename: 'workflow',
+          renderImage: async () => ({ ok: true, image, omittedMedia: 1 }),
+          embedWorkflow
+        })
+
+        expect(downloadBlob).toHaveBeenCalledOnce()
+        expect(useToast().warning).toHaveBeenCalledWith(
+          t('toastMessages.workflowImageMissingMedia')
+        )
+        expect(reportErrorMock).toHaveBeenCalledWith(expect.any(Error), {
+          surface: 'graph',
+          errorType: 'workflow_image_omitted_media',
+          level: 'warning',
+          sentryMode: 'never',
+          tags: { omitted_media: 1 }
+        })
+        expect(useToast().error).not.toHaveBeenCalled()
+      }
+    )
+
     it('reports a refused image without downloading a partial workflow', async () => {
       vi.spyOn(useSettingStore(), 'get').mockReturnValue(false)
       vi.mocked(app.graphToPrompt).mockResolvedValue({
@@ -306,10 +357,10 @@ describe('useWorkflowService', () => {
       })
       const cause = new DOMException('Image decoding failed', 'EncodingError')
 
-      await useWorkflowService().exportWorkflowImage('workflow', async () => ({
-        ok: false,
-        cause
-      }))
+      await useWorkflowService().exportWorkflowImage({
+        filename: 'workflow',
+        renderImage: async () => ({ ok: false, cause })
+      })
 
       expect(downloadBlob).not.toHaveBeenCalled()
       expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
@@ -5670,6 +5721,57 @@ describe('useWorkflowService', () => {
 
       expect(result).toBe(false)
       expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
+    })
+
+    it('saves a name ending in dots under a path the server accepts', async () => {
+      const workflow = createTemporaryWorkflow()
+      vi.mocked(workflowStore.getWorkflowByPath).mockReturnValue(null)
+      vi.mocked(useDialogService().prompt).mockResolvedValue(
+        ' Ideogram 4.6.     Dojo-Garden 3D jedöns ....'
+      )
+
+      const result = await service.saveWorkflowAs(workflow)
+
+      expect(result).toBe(true)
+      expect(workflowStore.renameWorkflow).toHaveBeenCalledWith(
+        workflow,
+        'workflows/Ideogram 4.6.     Dojo-Garden 3D jedöns.json'
+      )
+      expect(useToast().info).toHaveBeenCalledWith(
+        t('workflowService.workflowNameAdjusted', {
+          name: 'Ideogram 4.6.     Dojo-Garden 3D jedöns'
+        }),
+        expect.anything()
+      )
+    })
+
+    it('refuses a name made only of dots without calling the server', async () => {
+      const workflow = createTemporaryWorkflow()
+      vi.mocked(workflowStore.getWorkflowByPath).mockReturnValue(null)
+
+      const result = await service.saveWorkflowAs(workflow, {
+        filename: '....'
+      })
+
+      expect(result).toBe(false)
+      expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
+        description: t('workflowService.invalidWorkflowName')
+      })
+      expect(workflowStore.renameWorkflow).not.toHaveBeenCalled()
+      expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
+    })
+
+    it('does not announce a rename for an ordinary name', async () => {
+      const workflow = createTemporaryWorkflow()
+      vi.mocked(workflowStore.getWorkflowByPath).mockReturnValue(null)
+
+      await service.saveWorkflowAs(workflow, { filename: 'v1.2 final' })
+
+      expect(workflowStore.renameWorkflow).toHaveBeenCalledWith(
+        workflow,
+        'workflows/v1.2 final.json'
+      )
+      expect(useToast().info).not.toHaveBeenCalled()
     })
 
     it('should return false when no filename is provided', async () => {

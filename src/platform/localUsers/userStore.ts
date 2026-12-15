@@ -1,8 +1,10 @@
 import { defineStore } from 'pinia'
-import { computed, ref, watchEffect } from 'vue'
+import { computed, ref } from 'vue'
 
 import type { UserConfigResponse } from '@comfyorg/api-client/types'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { isCloud } from '@/platform/distribution/types'
+import { loadUserStylesheet } from '@/platform/localUsers/userStylesheet'
 import { api } from '@/scripts/api'
 
 export interface User {
@@ -39,14 +41,24 @@ export const useUserStore = defineStore('user', () => {
 
   let initializePromise: Promise<void> | null = null
 
-  /**
-   * Initialize the user store.
-   */
+  function applyIdentity(userId: string | null) {
+    currentUserId.value = userId
+    if (isMultiUserServer.value) {
+      if (!userId) return
+      api.user = userId
+    }
+    if (!isCloud) {
+      void loadUserStylesheet({
+        multiUser: Boolean(isMultiUserServer.value)
+      })
+    }
+  }
+
   async function initialize() {
     initializePromise ??= (async () => {
       try {
         userConfig.value = await api.getUserConfig()
-        currentUserId.value = safeLocalStorage.getItem('Comfy.userId')
+        applyIdentity(safeLocalStorage.getItem('Comfy.userId'))
       } catch (err) {
         initializePromise = null
         throw err
@@ -76,11 +88,6 @@ export const useUserStore = defineStore('user', () => {
     }
   }
 
-  /**
-   * Login the current user.
-   *
-   * @param user - The user.
-   */
   async function login({
     userId,
     username
@@ -88,16 +95,10 @@ export const useUserStore = defineStore('user', () => {
     userId: string
     username: string
   }) {
-    currentUserId.value = userId
+    applyIdentity(userId)
     safeLocalStorage.setItem('Comfy.userId', userId)
     safeLocalStorage.setItem('Comfy.userName', username)
   }
-
-  watchEffect(() => {
-    if (isMultiUserServer.value && currentUserId.value) {
-      api.user = currentUserId.value
-    }
-  })
 
   /**
    * Logout the current user.

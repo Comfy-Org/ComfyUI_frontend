@@ -116,9 +116,11 @@ function uploadErrorCode(cause: unknown): string | undefined {
 function backendErrorText(body: Record<string, unknown>): string | undefined {
   const { error } = body
   if (typeof error === 'string') return error
-  if (typeof error !== 'object' || error === null) return undefined
-  const { message } = error as { message?: unknown }
-  return typeof message === 'string' ? message : undefined
+  if (typeof error === 'object' && error !== null) {
+    const { message } = error as { message?: unknown }
+    if (typeof message === 'string') return message
+  }
+  return typeof body.message === 'string' ? body.message : undefined
 }
 
 function isIdentifyingWord(word: string): boolean {
@@ -132,7 +134,15 @@ function uploadErrorDetail(
   const body = backendErrorBody(cause)
   const text = body ? backendErrorText(body) : undefined
   if (!text?.trim()) return undefined
-  const words = (fileName ? text.replaceAll(fileName, '<file>') : text)
+  const named = (
+    fileName ? text.replaceAll(fileName, '<file>') : text
+  ).trimStart()
+  const limit = MAX_UPLOAD_ERROR_DETAIL_LENGTH * 4
+  const cut =
+    named.length > limit ? named.slice(0, limit + 1).search(/\s\S*$/) : -1
+  const bounded =
+    named.length > limit ? named.slice(0, Math.max(cut, 0)) : named
+  const words = bounded
     .split(/\s+/)
     .filter(Boolean)
     .map((word) =>
@@ -203,7 +213,7 @@ export function useAttachment(options: UseAttachmentOptions) {
   const pending = new Set<string>()
   const deriving = ref(new Set<string>())
   const inFlight = new Map<string, AbortController>()
-  const cancelled = new Set<string>()
+  const canceled = new Set<string>()
   const uploadQueues = new Map<string, UploadQueue>()
   const uploaded = new Map<string, Map<string, UploadResult>>()
   const contentHashes = new WeakMap<File, Promise<string>>()
@@ -270,7 +280,7 @@ export function useAttachment(options: UseAttachmentOptions) {
   function settle(id: string): void {
     pending.delete(id)
     inFlight.delete(id)
-    cancelled.delete(id)
+    canceled.delete(id)
   }
 
   function exceedsAttachmentLimit(file: File): boolean {
@@ -365,7 +375,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     if (uploaded.has(key)) {
       const hash = await contentHash
       const cachedResult = uploaded.get(key)?.get(hash)
-      if (cancelled.has(id)) throw new DOMException('Aborted', 'AbortError')
+      if (canceled.has(id)) throw new DOMException('Aborted', 'AbortError')
       if (cachedResult) return cachedResult
     }
 
@@ -384,7 +394,7 @@ export function useAttachment(options: UseAttachmentOptions) {
       })
       .finally(() => deadline.abort())
     const hash = await contentHash
-    if (cancelled.has(id)) throw new DOMException('Aborted', 'AbortError')
+    if (canceled.has(id)) throw new DOMException('Aborted', 'AbortError')
     if (generation === uploadGeneration) {
       const cachedResults = uploaded.get(key) ?? new Map<string, UploadResult>()
       cachedResults.set(hash, result)
@@ -423,7 +433,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     validate: NonNullable<UseAttachmentOptions['validate']>
   ): Promise<'ok' | 'cancelled' | 'failed'> {
     const valid = await validate(file)
-    if (cancelled.has(id)) return 'cancelled'
+    if (canceled.has(id)) return 'cancelled'
     if (valid) return 'ok'
     options.update(id, {
       name: file.name,
@@ -443,7 +453,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     if (queue.active === MAX_CONCURRENT_UPLOADS) await waitForUploadSlot(queue)
     else queue.active += 1
     try {
-      if (cancelled.has(id)) return 'cancelled'
+      if (canceled.has(id)) return 'cancelled'
       if (options.validate) {
         const status = await validateStagedFile(id, file, options.validate)
         if (status !== 'ok') return status
@@ -463,7 +473,7 @@ export function useAttachment(options: UseAttachmentOptions) {
       void showStoredPreview(id, file, result.ref)
       return 'uploaded'
     } catch (cause) {
-      if (cancelled.has(id)) return 'cancelled'
+      if (canceled.has(id)) return 'cancelled'
       failAttachment(
         id,
         file,
@@ -498,7 +508,7 @@ export function useAttachment(options: UseAttachmentOptions) {
       .map((item) => item.id)
     for (const derivedId of derived) {
       if (pending.has(derivedId)) {
-        cancelled.add(derivedId)
+        canceled.add(derivedId)
         inFlight.get(derivedId)?.abort()
       }
       options.remove(derivedId)
@@ -513,7 +523,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     deriving.value.delete(id)
     discardDerivedOf(id)
     if (!pending.has(id)) return
-    cancelled.add(id)
+    canceled.add(id)
     options.remove(id)
     inFlight.get(id)?.abort()
   }
@@ -523,7 +533,7 @@ export function useAttachment(options: UseAttachmentOptions) {
       discardDerivedOf(id)
       options.remove(id)
       if (pending.has(id)) {
-        cancelled.add(id)
+        canceled.add(id)
         inFlight.get(id)?.abort()
       }
     }
@@ -562,7 +572,7 @@ export function useAttachment(options: UseAttachmentOptions) {
           throw error
         })
         .finally(() => deadline.abort())
-      if (cancelled.has(id)) return 'cancelled'
+      if (canceled.has(id)) return 'cancelled'
       if (!file) {
         options.remove(id)
         return 'fetch_failed'
@@ -586,7 +596,7 @@ export function useAttachment(options: UseAttachmentOptions) {
       }
       return result
     } catch (cause) {
-      if (cancelled.has(id)) return 'cancelled'
+      if (canceled.has(id)) return 'cancelled'
       failAttachment(
         id,
         { name },

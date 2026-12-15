@@ -33,11 +33,11 @@ describe('LGraph Serialisation', () => {
     expect(minimalGraph.groups.length).toBe(1)
     expect(minimalGraph.groups[0].title).toEqual(groupTitle)
 
-    const serialised = JSON.stringify(minimalGraph.serialize())
-    const deserialised = JSON.parse(serialised) as ISerialisedGraph
+    const serialized = JSON.stringify(minimalGraph.serialize())
+    const deserialized = JSON.parse(serialized) as ISerialisedGraph
     minimalGraph.clear()
 
-    const copied = new LGraph(deserialised)
+    const copied = new LGraph(deserialized)
     expect(copied.nodes.length).toBe(1)
     expect(copied.groups.length).toBe(1)
   })
@@ -66,10 +66,10 @@ describe('LGraph Serialisation', () => {
       targetNodeId: target.id,
       targetSlot: 0
     }
-    const serialised = JSON.stringify(graph.serialize())
+    const serialized = JSON.stringify(graph.serialize())
     graph.clear()
 
-    const copied = new LGraph(JSON.parse(serialised) as ISerialisedGraph)
+    const copied = new LGraph(JSON.parse(serialized) as ISerialisedGraph)
     const copiedLink = useLinkStore().getInputSlotLink(
       graphScopeOf(copied),
       expectedLink.targetNodeId,
