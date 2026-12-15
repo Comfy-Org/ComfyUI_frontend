@@ -1,0 +1,14 @@
+{
+  "role": "artifact-carrier-only",
+  "warning": "Do not integrate this carrier commit into PR 23170; import the bundle into a repository containing both prerequisite parents.",
+  "original_pr": "https://github.com/Comfy-Org/ComfyUI_frontend/pull/23170",
+  "candidate": "49fce6a70a71ac27517005cba9552b40f6257f01",
+  "tree": "37254ba9fad024dd3f59b1e9f26d0548ae0625e0",
+  "ordered_parents": [
+    "8fbe46c11dda892961ebf3f9fd9a340c41cf1389",
+    "e773d3d945ecfe728d248a11c3ac4776009af979"
+  ],
+  "bundle_ref": "refs/beetle/pr23170-candidate",
+  "bundle_sha256": "1d4aee9c02224439ce6f93c3a9847c7f9a140cd6a03218290ddd9f9efd0d620d",
+  "bundle_bytes": 6217
+}
