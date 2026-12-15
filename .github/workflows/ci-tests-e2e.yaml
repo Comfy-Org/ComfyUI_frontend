@@ -143,7 +143,7 @@ jobs:
           exit 1
 
   unified-auth:
-    needs: wait-for-preview
+    needs: [wait-for-preview, preflight]
     permissions:
       contents: read
     concurrency:
@@ -204,6 +204,7 @@ jobs:
     if: ${{ always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
     permissions:
       actions: read
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
       - name: Check candidate lint result
@@ -211,8 +212,6 @@ jobs:
         env:
           RESULT: ${{ github.event_name == 'pull_request' && needs.lint-pr.result || needs.lint-queue.result }}
         run: test "$RESULT" = success
-      # Edited titles and descriptions create a newer check suite on the same
-      # commit. Keep the required names and wait for the actual test jobs.
       - &metadata-verdict
         name: Verify the original result on a metadata edit
         if: github.event.action == 'edited' && !github.event.changes.base
@@ -224,12 +223,21 @@ jobs:
         shell: bash
         run: |
           api="repos/$GITHUB_REPOSITORY/actions"
+          base=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" |
+            jq -er 'select(.head.sha == env.SHA) | .base.ref')
           run=$(gh api --paginate --slurp "$api/workflows/ci-tests-e2e.yaml/runs?event=pull_request&head_sha=$SHA&per_page=100" |
-            jq -er '[.[].workflow_runs[] | select(
-              .head_sha == env.SHA and .id < (env.GITHUB_RUN_ID | tonumber) and
+            jq -r --arg base "$base" '[.[].workflow_runs[] | select(
+              .head_sha == env.SHA and
               (.display_title == ("E2E tests for " + env.PR) or
                 ((.display_title | test("^E2E (metadata|tests) for [0-9]+$") | not) and
-                  any(.pull_requests[]?; .number == (env.PR | tonumber)))))] | max_by(.id).id // empty')
+                  any(.pull_requests[]?; .number == (env.PR | tonumber)))))] |
+              max_by(.id) | select(. != null) | select(
+                any(.pull_requests[]?; .number == (env.PR | tonumber) and .base.ref == $base) or
+                ((.pull_requests | length) == 0 and env.GITHUB_BASE_REF == $base)) | .id')
+          if [[ -z "$run" ]]; then
+            echo "::error::No current E2E test run for PR #$PR at $SHA against $base"
+            exit 1
+          fi
           echo "Verifying $CHECK from $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
           for _ in {1..240}; do
             state=$(gh api "$api/runs/$run" --jq .status)
@@ -400,6 +408,7 @@ jobs:
     if: ${{ always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
     permissions:
       actions: read
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
       - name: Check unit result
@@ -755,6 +764,7 @@ jobs:
       ]
     permissions:
       actions: read
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
       - name: Require the selected live auth journey

@@ -393,6 +393,8 @@ describe('candidate prerequisites', () => {
     ['skipped', 1],
     ['legacy', 0],
     ['finishing', 0],
+    ['retargeted', 1],
+    ['newer failure', 1],
     ['missing', 1]
   ] as const)(
     'checks the current PR result on metadata edits (%s)',
@@ -401,16 +403,68 @@ describe('candidate prerequisites', () => {
         (step) => step.env?.CHECK
       )?.run
       if (!script) throw new Error('Missing metadata check')
+      const current = {
+        id: 4,
+        display_title: 'E2E tests for 17',
+        head_sha: 'abc',
+        pull_requests: [{ number: 17, base: { ref: 'main' } }]
+      }
+      const pages = [
+        {
+          workflow_runs: [
+            {
+              ...current,
+              id: 9,
+              head_sha: result === 'newer failure' ? 'abc' : 'later'
+            },
+            { ...current, id: 6, display_title: 'E2E metadata for 17' },
+            {
+              ...current,
+              id: 5,
+              display_title: 'E2E tests for 29',
+              pull_requests: []
+            }
+          ]
+        },
+        {
+          workflow_runs: [
+            {
+              ...current,
+              display_title:
+                result === 'legacy'
+                  ? 'Original PR title'
+                  : current.display_title,
+              pull_requests: [
+                {
+                  number: 17,
+                  base: { ref: result === 'retargeted' ? 'old' : 'main' }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+      const conclusion = [
+        'legacy',
+        'finishing',
+        'retargeted',
+        'newer failure'
+      ].includes(result)
+        ? 'success'
+        : result
       const command = `
       dir=$(mktemp -d)
       trap 'rm -rf "$dir"' EXIT
       gh() {
         case "$*" in
-          *workflows/*) echo '[{"workflow_runs":[{"id":7,"display_title":"E2E tests for 17","head_sha":"later"},{"id":6,"display_title":"E2E metadata for 17","head_sha":"abc","pull_requests":[{"number":17}]},{"id":5,"display_title":"E2E tests for 29","head_sha":"abc"}]},{"workflow_runs":[{"id":4,"display_title":"${result === 'legacy' ? 'Original PR title' : 'E2E tests for 17'}","head_sha":"abc","pull_requests":[{"number":17}]}]}]' ;;
+          */pulls/17*) echo '{"base":{"ref":"main"},"head":{"sha":"abc"}}' ;;
+          *workflows/*) echo '${JSON.stringify(pages)}' ;;
+          */runs/9*--jq*) echo completed ;;
+          */runs/9/jobs*) echo '[{"jobs":[{"name":"e2e-status","conclusion":"failure"}]}]' ;;
           */runs/4*--jq*) touch "$dir/completed"; echo completed ;;
           */runs/4/jobs*)
             if [[ "${result}" == finishing && ! -f "$dir/completed" ]]; then echo '[{"jobs":[]}]'; return; fi
-            echo '[{"jobs":[{"name":"test","conclusion":"success"}]},{"jobs":[{"name":"e2e-status","conclusion":"${result === 'legacy' || result === 'finishing' ? 'success' : result}"}]}]' ;;
+            echo '[{"jobs":[{"name":"test","conclusion":"success"}]},{"jobs":[{"name":"e2e-status","conclusion":"${conclusion}"}]}]' ;;
           *) exit 2 ;;
         esac
       }
@@ -514,7 +568,10 @@ describe('candidate prerequisites', () => {
     expect(preview.jobs['unified-auth'].steps?.[0].with?.ref).toBe(
       '${{ github.event.pull_request.base.sha }}'
     )
-    expect(preview.jobs['unified-auth'].needs).toBe('wait-for-preview')
+    expect(preview.jobs['unified-auth'].needs).toEqual([
+      'wait-for-preview',
+      'preflight'
+    ])
     expect(preview.jobs['unified-auth'].steps?.at(-1)?.env).toMatchObject({
       SMOKE_UNIFIED_AUTH_TEST_EMAIL: '${{ vars.E2E_CLOUD_EMAIL }}',
       SMOKE_UNIFIED_AUTH_TEST_PASSWORD: '${{ secrets.E2E_CLOUD_PASSWORD }}'
@@ -745,6 +802,8 @@ it.for([
     'src/platform/remote/ingest/webSessionAdapter.ts',
     'src/components/common/AppPasswordInput.vue',
     'packages/design-system/src/components/input/PasswordInput.vue',
+    'packages/design-system/src/components/input/Input.vue',
+    'packages/design-system/src/components/input-group/InputGroupInput.vue',
     'src/components/TopbarActions.vue',
     'src/components/TopMenuSection.vue',
     'src/components/sidebar/SideToolbar.vue',
