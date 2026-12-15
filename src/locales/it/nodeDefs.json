@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "Applica l'attenzione sparsa a blocchi ai livelli di attenzione del modello idonei, riducendo il calcolo per le sequenze lunghe. Il guadagno di velocità aumenta con la lunghezza della sequenza, poiché le sequenze brevi sono generalmente più rapide con l'attenzione densa. Al di fuori di start/end_percent, nei dense_blocks e sotto min_tokens, il modello utilizza il backend di attenzione densa. Usa il nodo Backend di attenzione del modello per selezionare tale alternativa.",
+    "description": "Applica l'attenzione block-sparse ai livelli di attenzione idonei del modello, riducendo il calcolo per le sequenze lunghe. Il guadagno di velocità aumenta con la lunghezza della sequenza, poiché le sequenze brevi sono solitamente più rapide con l'attenzione densa. Al di fuori di start/end_percent e dense_blocks, al di sotto di min_tokens e con Seamless Tiling, il modello usa il backend di attenzione densa del modello. Usa il nodo Model Attention Backend per selezionare tale fallback.",
     "display_name": "Attenzione sparsa del modello",
     "inputs": {
       "dense_blocks": {
@@ -3608,6 +3608,46 @@
       }
     }
   },
+  "Chat": {
+    "description": "Trascrizione della chat, media in linea e salvataggio dello stato del modello. Un'esecuzione del workflow corrisponde a un turno.",
+    "display_name": "Chat",
+    "inputs": {
+      "conversation": {},
+      "filename": {
+        "name": "filename"
+      },
+      "media": {
+        "name": "media"
+      },
+      "media_tags": {
+        "name": "media_tags",
+        "tooltip": "Mappa i socket dei media ai nomi dei tag, ad esempio {\"media0\":\"image2\",\"media1\":\"image1\"}. I socket non assegnati usano <image>."
+      },
+      "model_state": {
+        "name": "model_state"
+      },
+      "text": {
+        "name": "text"
+      },
+      "user_message": {
+        "name": "user_message"
+      }
+    }
+  },
+  "ChatInput": {
+    "description": "Riceve un messaggio da Chat e carica il relativo stato del modello salvato.",
+    "display_name": "Input chat",
+    "outputs": {
+      "0": {
+        "name": "text",
+        "tooltip": null
+      },
+      "1": {
+        "name": "model_state",
+        "tooltip": null
+      }
+    }
+  },
   "CheckpointLoader": {
     "display_name": "Carica Checkpoint con Config (DEPRECATO)",
     "inputs": {
@@ -4959,12 +4999,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "Diverse fotocamere attorno al bersaglio della prima fotocamera: per impostazione predefinita una rotazione a 360°, inclinata se desiderato, più viste direttamente dall'alto e dal basso. Render Mesh esegue il rendering di un'immagine per fotocamera; Bake Texture From Views le riproietta indietro.",
+    "description": "Diverse telecamere attorno al target della prima telecamera: per impostazione predefinita una rotazione su piatto, inclinata se desiderato, più viste direttamente dall'alto e dal basso. Render Mesh esegue il rendering di un'immagine per telecamera; Bake Texture From Views le proietta nuovamente. Collega una mesh invece di una telecamera per orbitare attorno a una telecamera frontale che la inquadra.",
     "display_name": "Crea orbita della fotocamera",
     "inputs": {
       "camera_info": {
         "name": "camera_info",
-        "tooltip": "Prima fotocamera dell'orbita. Un elenco di fotocamere crea un'orbita attorno a ogni fotocamera contenuta."
+        "tooltip": "Prima telecamera dell'orbita. Un elenco di telecamere fa orbitare ogni telecamera contenuta in esso. Una mesh parte da una telecamera frontale che la inquadra."
       },
       "count": {
         "name": "conteggio",
@@ -4976,7 +5016,15 @@
       },
       "poles": {
         "name": "poli",
-        "tooltip": "Viste direttamente dall'alto e/o dal basso del bersaglio, aggiunte dopo l'orbita. La parte superiore della loro immagine punta lontano dalla prima fotocamera."
+        "tooltip": "Viste direttamente dall'alto e/o dal basso del target, aggiunte dopo l'orbita. La parte superiore della loro immagine punta nella direzione opposta rispetto alla telecamera di input."
+      },
+      "start_pitch": {
+        "name": "start_pitch",
+        "tooltip": "Inclinazione dalla telecamera di input alla prima telecamera dell'orbita, positiva verso l'alto come il pitch di Create Camera Info."
+      },
+      "start_yaw": {
+        "name": "start_yaw",
+        "tooltip": "Rotazione dalla telecamera di input alla prima telecamera dell'orbita, nella direzione di yaw di Create Camera Info."
       },
       "yaw": {
         "name": "imbardata",
@@ -5557,11 +5605,19 @@
     "inputs": {
       "back_image": {
         "name": "back_image",
-        "tooltip": "Il lato posteriore del personaggio, visto frontalmente, inquadrato (stessa scala e altezza) e illuminato come l'immagine frontale. Ogni passaggio predice inoltre la mesh da ciascuna vista aggiuntiva, fondendola dove la superficie è rivolta verso tale vista."
+        "tooltip": "Il lato posteriore del personaggio, visto frontalmente, illuminato come l'immagine frontale. A ogni passaggio predice anche la mesh da ogni vista aggiuntiva, fondendola dove la superficie è rivolta verso quella vista."
       },
       "back_mask": {
         "name": "back_mask",
         "tooltip": "Maschera del primo piano dell'immagine posteriore."
+      },
+      "bottom_image": {
+        "name": "bottom_image",
+        "tooltip": "La parte inferiore del personaggio, vista direttamente dal basso con la schiena in alto nell'immagine, illuminata come l'immagine frontale. A ogni passaggio predice anche la mesh da ogni vista aggiuntiva, fondendola dove la superficie è rivolta verso quella vista."
+      },
+      "bottom_mask": {
+        "name": "bottom_mask",
+        "tooltip": "Maschera del primo piano dell'immagine inferiore."
       },
       "clip_vision": {
         "name": "clip_vision",
@@ -5577,7 +5633,7 @@
       },
       "left_image": {
         "name": "left_image",
-        "tooltip": "Il lato sinistro del personaggio, visto frontalmente, inquadrato (stessa scala e altezza) e illuminato come l'immagine frontale. Ogni passaggio predice inoltre la mesh da ciascuna vista aggiuntiva, fondendola dove la superficie è rivolta verso tale vista."
+        "tooltip": "Il lato sinistro del personaggio, visto frontalmente, illuminato come l'immagine frontale. A ogni passaggio predice anche la mesh da ogni vista aggiuntiva, fondendola dove la superficie è rivolta verso quella vista."
       },
       "left_mask": {
         "name": "left_mask",
@@ -5593,11 +5649,19 @@
       },
       "right_image": {
         "name": "right_image",
-        "tooltip": "Il lato destro del personaggio, visto frontalmente, inquadrato (stessa scala e altezza) e illuminato come l'immagine frontale. Ogni passaggio predice inoltre la mesh da ciascuna vista aggiuntiva, fondendola dove la superficie è rivolta verso tale vista."
+        "tooltip": "Il lato destro del personaggio, visto frontalmente, illuminato come l'immagine frontale. A ogni passaggio predice anche la mesh da ogni vista aggiuntiva, fondendola dove la superficie è rivolta verso quella vista."
       },
       "right_mask": {
         "name": "right_mask",
         "tooltip": "Maschera del primo piano dell'immagine destra."
+      },
+      "top_image": {
+        "name": "top_image",
+        "tooltip": "La parte superiore del personaggio, vista direttamente dall'alto con la schiena in alto nell'immagine, illuminata come l'immagine frontale. A ogni passaggio predice anche la mesh da ogni vista aggiuntiva, fondendola dove la superficie è rivolta verso quella vista."
+      },
+      "top_mask": {
+        "name": "top_mask",
+        "tooltip": "Maschera del primo piano dell'immagine superiore."
       }
     },
     "outputs": {
@@ -11653,6 +11717,38 @@
       }
     }
   },
+  "ImageOffset": {
+    "description": "Sposta l'immagine con ritorno a capo e, facoltativamente, la ripete in una griglia, per verificare se si affianca senza giunzioni.",
+    "display_name": "Sposta immagine",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "Numero di copie affiancate."
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "Numero di copie unite dall'alto verso il basso."
+      },
+      "unit": {
+        "name": "unit",
+        "tooltip": "Offset come percentuale della dimensione dell'immagine o in pixel."
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "ImageOnlyCheckpointLoader": {
     "display_name": "Carica solo immagine checkpoint (modello img2vid)",
     "inputs": {
@@ -12268,6 +12364,95 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "description": "Renderizza una bozza Kling 4.5 a 480p come lo stesso video a 1080p, con le stesse inquadrature, movimento e audio. Ogni esecuzione viene fatturata nuovamente alla tariffa 1080p per la durata della bozza.",
+    "display_name": "Kling 4.5 da bozza a finale",
+    "inputs": {
+      "model": {
+        "name": "modello"
+      },
+      "model_draft_id": {
+        "name": "draft_id"
+      },
+      "model_resolution": {
+        "name": "risoluzione"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "description": "Genera un video con audio che inizia con un primo fotogramma, termina con un ultimo fotogramma o entrambe le cose, della durata da 3 a 45 secondi. Il video assume le proporzioni del primo fotogramma oppure dell'ultimo, quando è l'unico presente.",
+    "display_name": "Kling 4.5 da immagine a video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "model": {
+        "name": "modello"
+      },
+      "model_duration": {
+        "name": "durata"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "risoluzione"
+      },
+      "model_seed": {
+        "name": "seme"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "ID Kling di un risultato a 480p. Collegalo a Kling 4.5 da bozza a finale per renderizzare il risultato finale a 1080p."
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "description": "Genera un video con audio da un prompt di testo, della durata da 3 a 45 secondi.",
+    "display_name": "Kling 4.5 da testo a video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "model": {
+        "name": "modello"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "durata"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "risoluzione"
+      },
+      "model_seed": {
+        "name": "seme"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "ID Kling di un risultato a 480p. Collegalo a Kling 4.5 da bozza a finale per renderizzare il risultato finale a 1080p."
       }
     }
   },
@@ -16737,7 +16922,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "Genera una mesh triangolare pronta per i giochi direttamente con un conteggio delle facce target.",
+    "description": "Genera una mesh pronta per i giochi direttamente con un numero di facce target: triangoli con meshy-t2.5, quadrilateri o triangoli con meshy-t3-preview. I quadrilateri vengono mantenuti nell'output FBX; il GLB viene triangolato.",
     "display_name": "Meshy: da immagine a modello (topologia intelligente)",
     "inputs": {
       "control_after_generate": {
@@ -16770,7 +16955,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "Numero approssimativo di triangoli nella mesh generata."
+        "tooltip": "Numero approssimativo di facce nella mesh generata. Quadrilateri meshy-t3-preview: da 100 a 15.000."
       }
     },
     "outputs": {
@@ -17129,7 +17314,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "Genera una mesh triangolare pronta per i giochi direttamente con un conteggio delle facce target.",
+    "description": "Genera una mesh pronta per i giochi direttamente con un numero di facce target: triangoli con meshy-t2.5, quadrilateri o triangoli con meshy-t3-preview. I quadrilateri vengono mantenuti nell'output FBX; il GLB viene triangolato.",
     "display_name": "Meshy: da testo a modello (topologia intelligente)",
     "inputs": {
       "control_after_generate": {
@@ -17150,7 +17335,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "Numero approssimativo di triangoli nella mesh generata."
+        "tooltip": "Numero approssimativo di facce nella mesh generata. Quadrilateri meshy-t3-preview: da 100 a 15.000."
       }
     },
     "outputs": {
@@ -24756,6 +24941,10 @@
     "outputs": {
       "0": {
         "tooltip": null
+      },
+      "1": {
+        "name": "corrispondenze",
+        "tooltip": null
       }
     }
   },
@@ -27564,6 +27753,46 @@
       },
       "shift_y": {
         "name": "shift_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "description": "Fa sì che il modello generi immagini ripetibili senza giunzioni avvolgendo l'attenzione attorno ai bordi dell'immagine. Supporta Flux.1, Flux.3, Krea 2, Qwen Image e Qwen Image Edit, Qwen Image 2.1, Z-Image, Ideogram 4 e 4.6, MOSS-Image, MiniMax H3 (ogni fotogramma video viene avvolto) e MiniMax H3 Image. Abbinalo a Ripetizione senza giunzioni (VAE).",
+    "display_name": "Ripetizione senza giunzioni",
+    "inputs": {
+      "model": {
+        "name": "modello"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "Fa sì che il VAE codifichi e decodifichi con i bordi dell'immagine avvolti, così che le immagini affiancabili non presentino giunture.",
+    "display_name": "Ripetizione senza giunzioni (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
       }
     },
     "outputs": {

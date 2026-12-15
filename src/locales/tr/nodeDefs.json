@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "Uygun model dikkat katmanlarına blok-seyrek dikkat uygular ve uzun diziler için hesaplama yükünü azaltır. Hız artışı dizi uzunluğuyla birlikte büyür; çünkü kısa dizilerde yoğun dikkat genellikle daha hızlıdır. start_percent/end_percent dışında, dense_blocks kapsamında ve min_tokens altında model, yoğun model dikkat arka ucunu kullanır. Bu geri dönüş seçeneğini belirlemek için Model Dikkat Arka Ucu düğümünü kullanın.",
+    "description": "Uygun model dikkat katmanlarına blok-seyrek dikkat uygular; uzun diziler için işlem yükünü azaltır. Kısa dizilerde yoğun işlem genellikle daha hızlı olduğundan, hız kazancı dizi uzunluğuyla artar. start/end_percent dışında, dense_blocks ile, min_tokens altında ve Kesintisiz Döşeme ile model yoğun model dikkat arka ucunu kullanır. Bu geri dönüşü seçmek için Model Attention Backend düğümünü kullanın.",
     "display_name": "Model Seyrek Dikkat",
     "inputs": {
       "dense_blocks": {
@@ -3608,6 +3608,46 @@
       }
     }
   },
+  "Chat": {
+    "description": "Sohbet dökümü, satır içi medya ve model durumu kaydetme. Bir iş akışı çalıştırması bir turdur.",
+    "display_name": "Sohbet",
+    "inputs": {
+      "conversation": {},
+      "filename": {
+        "name": "dosya adı"
+      },
+      "media": {
+        "name": "medya"
+      },
+      "media_tags": {
+        "name": "medya_etiketleri",
+        "tooltip": "Medya soketlerini etiket adlarıyla eşler; örneğin {\"media0\":\"image2\",\"media1\":\"image1\"}. Atanmamış soketler <image> kullanır."
+      },
+      "model_state": {
+        "name": "model_durumu"
+      },
+      "text": {
+        "name": "metin"
+      },
+      "user_message": {
+        "name": "kullanıcı_mesajı"
+      }
+    }
+  },
+  "ChatInput": {
+    "description": "Sohbetten bir mesaj alır ve kaydedilmiş model durumunu yükler.",
+    "display_name": "Sohbet Girdisi",
+    "outputs": {
+      "0": {
+        "name": "metin",
+        "tooltip": null
+      },
+      "1": {
+        "name": "model_durumu",
+        "tooltip": null
+      }
+    }
+  },
   "CheckpointLoader": {
     "display_name": "Yapılandırmayla Kontrol Noktası Yükle (ESKİ)",
     "inputs": {
@@ -4959,12 +4999,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "İlk kameranın hedefinin çevresinde birkaç kamera: varsayılan olarak bir döner tabla, istenirse eğik, ayrıca doğrudan aşağı ve yukarı bakan görünümler. Render Mesh her kamera için bir görüntü işler; Bake Texture From Views ise bunları geri yansıtır.",
+    "description": "İlk kameranın hedefinin çevresinde birkaç kamera: varsayılan olarak bir döner tabla, istenirse eğik; ayrıca doğrudan aşağı ve yukarı bakan görünümler. Render Mesh kamera başına bir görüntü oluşturur; Bake Texture From Views bunları geri yansıtır. Önünde konumlanan bir kameranın etrafında dönmek için kamera yerine bir mesh bağlayın.",
     "display_name": "Kamera Yörüngesi Oluştur",
     "inputs": {
       "camera_info": {
         "name": "camera_info",
-        "tooltip": "Yörüngedeki ilk kamera. Bir kamera listesi, içindeki her kameranın yörüngesini oluşturur."
+        "tooltip": "Yörüngedeki ilk kamera. Bir kamera listesi, içindeki her kameranın etrafında yörünge oluşturur. Bir mesh, onu kadrajlayan önden bir kamerayla başlar."
       },
       "count": {
         "name": "sayı",
@@ -4976,7 +5016,15 @@
       },
       "poles": {
         "name": "kutuplar",
-        "tooltip": "Yörüngeden sonra eklenen, hedefe doğrudan aşağı ve/veya yukarı bakan görünümler. Görüntülerinin üst kısmı ilk kameranın aksi yönünü gösterir."
+        "tooltip": "Yörüngeden sonra eklenen, hedefe doğrudan aşağı ve/veya yukarı bakan görünümler. Görüntülerinin üstü, giriş kamerasının ters yönünü gösterir."
+      },
+      "start_pitch": {
+        "name": "başlangıç_eğim",
+        "tooltip": "Giriş kamerasından yörüngenin ilk kamerasına eğim; Create Camera Info'nun pitch'i gibi, pozitif değer yükselir."
+      },
+      "start_yaw": {
+        "name": "başlangıç_yalpalama",
+        "tooltip": "Giriş kamerasından yörüngenin ilk kamerasına, Create Camera Info'nun yaw yönünde dönüş."
       },
       "yaw": {
         "name": "sapma",
@@ -5557,11 +5605,19 @@
     "inputs": {
       "back_image": {
         "name": "back_image",
-        "tooltip": "Karakterin arka tarafı; tam karşıdan görülmüş, kadrajı ayarlanmış (aynı ölçek ve yükseklikte) ve ön görüntü gibi aydınlatılmış olmalıdır. Her adım, her ek görünümden mesh'i de tahmin eder ve yüzey o görünüme baktığı yerlerde bunları harmanlar."
+        "tooltip": "Karakterin arka tarafı; tam karşıdan görülür ve ön görüntü gibi aydınlatılır. Her adımda mesh, her ek görünümden de tahmin edilir ve yüzey o görünüme baktığı yerde harmanlanır."
       },
       "back_mask": {
         "name": "back_mask",
         "tooltip": "Arka görüntünün ön plan maskesi."
+      },
+      "bottom_image": {
+        "name": "alt_görüntü",
+        "tooltip": "Karakterin alt tarafı; doğrudan aşağıdan, sırtı görüntünün üstünde olacak şekilde görülür ve ön görüntü gibi aydınlatılır. Her adımda mesh, her ek görünümden de tahmin edilir ve yüzey o görünüme baktığı yerde harmanlanır."
+      },
+      "bottom_mask": {
+        "name": "alt_mask",
+        "tooltip": "Alt görüntünün ön plan maskesi."
       },
       "clip_vision": {
         "name": "clip_vision",
@@ -5577,7 +5633,7 @@
       },
       "left_image": {
         "name": "left_image",
-        "tooltip": "Karakterin sol tarafı; tam karşıdan görülmüş, kadrajı ayarlanmış (aynı ölçek ve yükseklikte) ve ön görüntü gibi aydınlatılmış olmalıdır. Her adım, her ek görünümden mesh'i de tahmin eder ve yüzey o görünüme baktığı yerlerde bunları harmanlar."
+        "tooltip": "Karakterin sol tarafı; tam karşıdan görülür ve ön görüntü gibi aydınlatılır. Her adımda mesh, her ek görünümden de tahmin edilir ve yüzey o görünüme baktığı yerde harmanlanır."
       },
       "left_mask": {
         "name": "left_mask",
@@ -5593,11 +5649,19 @@
       },
       "right_image": {
         "name": "right_image",
-        "tooltip": "Karakterin sağ tarafı; tam karşıdan görülmüş, kadrajı ayarlanmış (aynı ölçek ve yükseklikte) ve ön görüntü gibi aydınlatılmış olmalıdır. Her adım, her ek görünümden mesh'i de tahmin eder ve yüzey o görünüme baktığı yerlerde bunları harmanlar."
+        "tooltip": "Karakterin sağ tarafı; tam karşıdan görülür ve ön görüntü gibi aydınlatılır. Her adımda mesh, her ek görünümden de tahmin edilir ve yüzey o görünüme baktığı yerde harmanlanır."
       },
       "right_mask": {
         "name": "right_mask",
         "tooltip": "Sağ görüntünün ön plan maskesi."
+      },
+      "top_image": {
+        "name": "üst_görüntü",
+        "tooltip": "Karakterin üst kısmı; doğrudan yukarıdan, sırtı görüntünün üstünde olacak şekilde görülür ve ön görüntü gibi aydınlatılır. Her adımda mesh, her ek görünümden de tahmin edilir ve yüzey o görünüme baktığı yerde harmanlanır."
+      },
+      "top_mask": {
+        "name": "üst_mask",
+        "tooltip": "Üst görüntünün ön plan maskesi."
       }
     },
     "outputs": {
@@ -11653,6 +11717,38 @@
       }
     }
   },
+  "ImageOffset": {
+    "description": "Görüntüyü sararak kaydırır ve kesintisiz döşenip döşenmediğini kontrol etmek için isteğe bağlı olarak bir ızgarada tekrarlar.",
+    "display_name": "Görüntüyü Kaydır",
+    "inputs": {
+      "image": {
+        "name": "görüntü"
+      },
+      "repeat_x": {
+        "name": "x_tekrarı",
+        "tooltip": "Yan yana birleştirilen kopya sayısı."
+      },
+      "repeat_y": {
+        "name": "y_tekrarı",
+        "tooltip": "Yukarıdan aşağıya birleştirilecek kopya sayısı."
+      },
+      "unit": {
+        "name": "birim",
+        "tooltip": "Görüntü boyutunun yüzdesi olarak veya piksel cinsinden kaydırma."
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "ImageOnlyCheckpointLoader": {
     "display_name": "Sadece Görüntü Kontrol Noktası Yükleyici (img2vid modeli)",
     "inputs": {
@@ -12268,6 +12364,95 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "description": "Bir Kling 4.5 480p taslağını, aynı çekimler, hareket ve sesle aynı videonun 1080p sürümü olarak işleyin. Her çalıştırma, taslağın süresi için 1080p tarifesi üzerinden yeniden ücretlendirilir.",
+    "display_name": "Kling 4.5 Taslaktan Finale",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "model_draft_id": {
+        "name": "draft_id"
+      },
+      "model_resolution": {
+        "name": "çözünürlük"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "description": "İlk kareyle başlayan, son kareyle biten veya her ikisini de kullanan, 3 ila 45 saniye uzunluğunda sesli bir video oluşturun. Video, ilk karenin en-boy oranını veya yalnızca son kare varsa son karenin en-boy oranını alır.",
+    "display_name": "Kling 4.5 Görüntüden Videoya",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası denetim"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_duration": {
+        "name": "süre"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_resolution": {
+        "name": "çözünürlük"
+      },
+      "model_seed": {
+        "name": "tohum"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "480p sonucunun Kling kimliği. 1080p finali işlemek için bunu Kling 4.5 Taslaktan Finale bağlayın."
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "description": "Metin isteminden, 3 ila 45 saniye uzunluğunda sesli bir video oluşturun.",
+    "display_name": "Kling 4.5 Metinden Videoya",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası denetim"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "süre"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_resolution": {
+        "name": "çözünürlük"
+      },
+      "model_seed": {
+        "name": "tohum"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "480p sonucunun Kling kimliği. 1080p finali işlemek için bunu Kling 4.5 Taslaktan Finale bağlayın."
       }
     }
   },
@@ -16737,7 +16922,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "Doğrudan hedef yüz sayısında, oyuna hazır bir üçgen ağ oluşturun.",
+    "description": "Hedef yüz sayısında doğrudan oyuna hazır bir mesh oluşturun: meshy-t2.5 ile üçgenler, meshy-t3-preview ile dörtgenler veya üçgenler. Dörtgenler FBX çıktısında korunur; GLB üçgenleştirilir.",
     "display_name": "Meshy: Görüntüden Modele (Akıllı Topoloji)",
     "inputs": {
       "control_after_generate": {
@@ -16770,7 +16955,7 @@
       },
       "target_polycount": {
         "name": "hedef_poligon_sayısı",
-        "tooltip": "Oluşturulan ağdaki yaklaşık üçgen sayısı."
+        "tooltip": "Oluşturulan mesh içindeki yaklaşık yüz sayısı. meshy-t3-preview dörtgenleri: 100 ila 15.000."
       }
     },
     "outputs": {
@@ -17129,7 +17314,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "Doğrudan hedef yüz sayısında, oyuna hazır bir üçgen ağ oluşturun.",
+    "description": "Hedef yüz sayısında doğrudan oyuna hazır bir mesh oluşturun: meshy-t2.5 ile üçgenler, meshy-t3-preview ile dörtgenler veya üçgenler. Dörtgenler FBX çıktısında korunur; GLB üçgenleştirilir.",
     "display_name": "Meshy: Metinden Modele (Akıllı Topoloji)",
     "inputs": {
       "control_after_generate": {
@@ -17150,7 +17335,7 @@
       },
       "target_polycount": {
         "name": "hedef_poligon_sayısı",
-        "tooltip": "Oluşturulan ağdaki yaklaşık üçgen sayısı."
+        "tooltip": "Oluşturulan mesh içindeki yaklaşık yüz sayısı. meshy-t3-preview dörtgenleri: 100 ila 15.000."
       }
     },
     "outputs": {
@@ -24756,6 +24941,10 @@
     "outputs": {
       "0": {
         "tooltip": null
+      },
+      "1": {
+        "name": "eşleşmeler",
+        "tooltip": null
       }
     }
   },
@@ -27564,6 +27753,46 @@
       },
       "shift_y": {
         "name": "y_kaydırma"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "description": "Dikkat mekanizmasını görüntü kenarları boyunca sararak modelin kusursuz döşenen görüntüler oluşturmasını sağlar. Flux.1, Flux.3, Krea 2, Qwen Image ve Qwen Image Edit, Qwen Image 2.1, Z-Image, Ideogram 4 ve 4.6, MOSS-Image, MiniMax H3 (her video karesi sarılır) ve MiniMax H3 Image desteklenir. Bunu Kesintisiz Döşeme (VAE) ile birlikte kullanın.",
+    "display_name": "Kesintisiz Döşeme",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "VAE'nin görüntü kenarları sarılmış şekilde kodlamasını ve kod çözmesini sağlar; böylece döşenebilir görüntülerde dikiş izi olmaz.",
+    "display_name": "Kesintisiz Döşeme (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
       }
     },
     "outputs": {

@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "對符合條件的模型注意力層套用區塊稀疏注意力，以減少長序列的運算量。序列越長，速度提升越明顯，因為短序列通常使用密集注意力更快。在 start/end_percent 範圍外、使用 dense_blocks 時，以及 token 數低於 min_tokens 時，模型會使用密集模型注意力後端。請使用「模型注意力後端」節點選擇該備援後端。",
+    "description": "將區塊稀疏注意力套用至符合條件的模型注意力層，以減少長序列的運算量。隨著序列長度增加，速度增益也會提高，因為短序列通常使用密集注意力更快。在 start/end_percent 範圍外、dense_blocks、低於 min_tokens，以及啟用無縫平鋪時，模型會使用密集模型注意力後端。使用「模型注意力後端」節點選擇該後備後端。",
     "display_name": "模型區塊稀疏注意力",
     "inputs": {
       "dense_blocks": {
@@ -3608,6 +3608,46 @@
       }
     }
   },
+  "Chat": {
+    "description": "聊天記錄、內嵌媒體及模型狀態儲存。每次工作流程執行代表一個回合。",
+    "display_name": "聊天",
+    "inputs": {
+      "conversation": {},
+      "filename": {
+        "name": "filename"
+      },
+      "media": {
+        "name": "media"
+      },
+      "media_tags": {
+        "name": "media_tags",
+        "tooltip": "將媒體插槽對應至標籤名稱，例如 {\"media0\":\"image2\",\"media1\":\"image1\"}。未指派的插槽會使用 <image>。"
+      },
+      "model_state": {
+        "name": "model_state"
+      },
+      "text": {
+        "name": "text"
+      },
+      "user_message": {
+        "name": "user_message"
+      }
+    }
+  },
+  "ChatInput": {
+    "description": "接收來自聊天的一則訊息，並載入其儲存的模型狀態。",
+    "display_name": "聊天輸入",
+    "outputs": {
+      "0": {
+        "name": "text",
+        "tooltip": null
+      },
+      "1": {
+        "name": "model_state",
+        "tooltip": null
+      }
+    }
+  },
   "CheckpointLoader": {
     "display_name": "載入檢查點與設定檔（已淘汰）",
     "inputs": {
@@ -4959,12 +4999,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "在第一台相機的目標周圍建立多台相機：預設為轉盤環繞，可視需要傾斜，另加上從正上方及正下方觀看的視角。Render Mesh 會為每台相機算繪一張影像；Bake Texture From Views 會將影像投影回去。",
+    "description": "在第一台相機的目標周圍建立多台相機：預設為轉盤式環繞，也可依需求傾斜，並額外包含從正上方與正下方觀看的視角。「渲染網格」會為每台相機渲染一張影像；「從視圖烘焙紋理」會將它們投影回去。連接網格而非相機，即可環繞一台將該網格納入畫面的正面相機。",
     "display_name": "建立環繞相機",
     "inputs": {
       "camera_info": {
         "name": "相機資訊",
-        "tooltip": "環繞中的第一台相機。相機清單會讓其中每台相機各自環繞。"
+        "tooltip": "環繞的第一台相機。相機清單會環繞其中的每台相機。網格會從一台將其納入畫面的正面相機開始。"
       },
       "count": {
         "name": "數量",
@@ -4976,7 +5016,15 @@
       },
       "poles": {
         "name": "極點",
-        "tooltip": "直接從正下方及／或正上方觀看目標的視角，會在環繞相機後加入。其影像頂端指向遠離第一台相機的方向。"
+        "tooltip": "從正上方及／或正下方觀看目標的視角，會加在環繞視角之後。其影像頂端指向遠離輸入相機的方向。"
+      },
+      "start_pitch": {
+        "name": "start_pitch",
+        "tooltip": "從輸入相機傾斜至環繞中的第一台相機；正值會如同「建立相機資訊」的俯仰角般向上升。"
+      },
+      "start_yaw": {
+        "name": "start_yaw",
+        "tooltip": "從輸入相機轉向環繞中的第一台相機，方向依照「建立相機資訊」的偏航方向。"
       },
       "yaw": {
         "name": "偏航",
@@ -5557,11 +5605,19 @@
     "inputs": {
       "back_image": {
         "name": "back_image",
-        "tooltip": "角色的背面，從正後方觀看，構圖（縮放比例與高度）及打光方式應與正面影像相同。每個步驟也會從每個額外視角預測網格，並在表面朝向該視角的區域混合結果。"
+        "tooltip": "角色的背面，從正後方觀看，光照與正面影像相同。每個步驟也會從各個額外視角預測網格，並在表面朝向該視角的位置混合結果。"
       },
       "back_mask": {
         "name": "back_mask",
         "tooltip": "背面影像的前景 mask。"
+      },
+      "bottom_image": {
+        "name": "bottom_image",
+        "tooltip": "角色的底面，從正下方觀看，且背部位於影像頂端，光照與正面影像相同。每個步驟也會從各個額外視角預測網格，並在表面朝向該視角的位置混合結果。"
+      },
+      "bottom_mask": {
+        "name": "bottom_mask",
+        "tooltip": "底部影像的前景遮罩。"
       },
       "clip_vision": {
         "name": "clip_vision",
@@ -5577,7 +5633,7 @@
       },
       "left_image": {
         "name": "left_image",
-        "tooltip": "角色的左側面，從正側面觀看，構圖（縮放比例與高度）及打光方式應與正面影像相同。每個步驟也會從每個額外視角預測網格，並在表面朝向該視角的區域混合結果。"
+        "tooltip": "角色的左側，從正側面觀看，光照與正面影像相同。每個步驟也會從各個額外視角預測網格，並在表面朝向該視角的位置混合結果。"
       },
       "left_mask": {
         "name": "left_mask",
@@ -5593,11 +5649,19 @@
       },
       "right_image": {
         "name": "right_image",
-        "tooltip": "角色的右側面，從正側面觀看，構圖（縮放比例與高度）及打光方式應與正面影像相同。每個步驟也會從每個額外視角預測網格，並在表面朝向該視角的區域混合結果。"
+        "tooltip": "角色的右側，從正側面觀看，光照與正面影像相同。每個步驟也會從各個額外視角預測網格，並在表面朝向該視角的位置混合結果。"
       },
       "right_mask": {
         "name": "right_mask",
         "tooltip": "右側影像的前景 mask。"
+      },
+      "top_image": {
+        "name": "top_image",
+        "tooltip": "角色的頂部，從正上方觀看，且背部位於影像頂端，光照與正面影像相同。每個步驟也會從各個額外視角預測網格，並在表面朝向該視角的位置混合結果。"
+      },
+      "top_mask": {
+        "name": "top_mask",
+        "tooltip": "頂部影像的前景遮罩。"
       }
     },
     "outputs": {
@@ -11653,6 +11717,38 @@
       }
     }
   },
+  "ImageOffset": {
+    "description": "以環繞方式平移影像，並可選擇在格狀排列中重複顯示，以檢查是否能無縫平鋪。",
+    "display_name": "偏移影像",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "水平並排拼接的副本數量。"
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "由上而下拼接的副本數量。"
+      },
+      "unit": {
+        "name": "unit",
+        "tooltip": "以影像尺寸的百分比或像素表示偏移量。"
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "ImageOnlyCheckpointLoader": {
     "display_name": "僅影像權重載入器（img2vid 模型）",
     "inputs": {
@@ -12268,6 +12364,95 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "description": "將 Kling 4.5 的 480p 草稿以相同的鏡頭、動作和音訊算繪為 1080p 的相同影片。每次執行都會依草稿長度，按 1080p 費率再次計費。",
+    "display_name": "Kling 4.5 草稿轉最終版",
+    "inputs": {
+      "model": {
+        "name": "模型"
+      },
+      "model_draft_id": {
+        "name": "draft_id"
+      },
+      "model_resolution": {
+        "name": "解析度"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "description": "產生含音訊的影片，可指定首幀、尾幀或兩者，長度為 3 至 45 秒。影片採用首幀的長寬比；若只有尾幀，則採用尾幀的長寬比。",
+    "display_name": "Kling 4.5 圖像轉影片",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "model": {
+        "name": "模型"
+      },
+      "model_duration": {
+        "name": "時長"
+      },
+      "model_prompt": {
+        "name": "提示詞"
+      },
+      "model_resolution": {
+        "name": "解析度"
+      },
+      "model_seed": {
+        "name": "種子"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "480p 結果的 Kling ID。將其連接至 Kling 4.5 草稿轉最終版，以算繪 1080p 最終版。"
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "description": "根據文字提示詞產生含音訊的影片，長度為 3 至 45 秒。",
+    "display_name": "Kling 4.5 文字轉影片",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "model": {
+        "name": "模型"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "時長"
+      },
+      "model_prompt": {
+        "name": "提示詞"
+      },
+      "model_resolution": {
+        "name": "解析度"
+      },
+      "model_seed": {
+        "name": "種子"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "480p 結果的 Kling ID。將其連接至 Kling 4.5 草稿轉最終版，以算繪 1080p 最終版。"
       }
     }
   },
@@ -16737,7 +16922,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "直接依目標面數產生可用於遊戲的三角形網格。",
+    "description": "直接依目標面數產生可用於遊戲的網格：使用 meshy-t2.5 產生三角形網格，使用 meshy-t3-preview 產生四邊形或三角形網格。FBX 輸出會保留四邊形；GLB 會三角化。",
     "display_name": "Meshy：圖片轉模型（智慧拓撲）",
     "inputs": {
       "control_after_generate": {
@@ -16770,7 +16955,7 @@
       },
       "target_polycount": {
         "name": "目標多邊形數",
-        "tooltip": "生成網格中三角形的大約數量。"
+        "tooltip": "產生的網格約略面數。meshy-t3-preview 四邊形：100 至 15,000。"
       }
     },
     "outputs": {
@@ -17129,7 +17314,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "直接依目標面數產生可用於遊戲的三角形網格。",
+    "description": "直接依目標面數產生可用於遊戲的網格：使用 meshy-t2.5 產生三角形網格，使用 meshy-t3-preview 產生四邊形或三角形網格。FBX 輸出會保留四邊形；GLB 會三角化。",
     "display_name": "Meshy：文字轉模型（智慧拓撲）",
     "inputs": {
       "control_after_generate": {
@@ -17150,7 +17335,7 @@
       },
       "target_polycount": {
         "name": "目標多邊形數",
-        "tooltip": "生成網格中三角形的大約數量。"
+        "tooltip": "產生的網格約略面數。meshy-t3-preview 四邊形：100 至 15,000。"
       }
     },
     "outputs": {
@@ -24756,6 +24941,10 @@
     "outputs": {
       "0": {
         "tooltip": null
+      },
+      "1": {
+        "name": "相符項",
+        "tooltip": null
       }
     }
   },
@@ -27564,6 +27753,46 @@
       },
       "shift_y": {
         "name": "y軸平移"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "description": "透過讓注意力機制跨越影像邊緣環繞，使模型產生可無縫平鋪的影像。支援 Flux.1、Flux.3、Krea 2、Qwen Image 和 Qwen Image Edit、Qwen Image 2.1、Z-Image、Ideogram 4 和 4.6、MOSS-Image、MiniMax H3（每個影片畫面皆會環繞）以及 MiniMax H3 Image。請搭配無縫平鋪 (VAE) 使用。",
+    "display_name": "無縫平鋪",
+    "inputs": {
+      "model": {
+        "name": "模型"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "讓 VAE 在編碼與解碼時將影像邊緣環繞相接，讓平鋪影像不會有接縫。",
+    "display_name": "無縫平鋪 (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
       }
     },
     "outputs": {

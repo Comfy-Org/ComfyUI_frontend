@@ -47,6 +47,9 @@
   "Comfy_Canvas_CopySelected": {
     "label": "نسخ"
   },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "التبديل الدوري لظهور الروابط على اللوحة"
+  },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "حذف العناصر المحددة"
   },
@@ -88,6 +91,9 @@
   },
   "Comfy_Canvas_SelectAll": {
     "label": "تحديد الكل"
+  },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "تحويل مخرجات العُقد المحددة إلى روابط مسماة"
   },
   "Comfy_Canvas_ShowSelectedLinks": {
     "label": "إظهار الروابط المحددة"

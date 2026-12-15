@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "Applique une attention clairsemée par blocs aux couches d’attention éligibles du modèle, réduisant les calculs pour les longues séquences. Le gain de vitesse augmente avec la longueur de séquence, car les séquences courtes sont généralement plus rapides en dense. En dehors de start_percent/end_percent, pour dense_blocks et sous min_tokens, le modèle utilise le backend d’attention dense du modèle. Utilisez le nœud Backend d’attention du modèle pour sélectionner ce repli.",
+    "description": "Applique une attention parcimonieuse par blocs aux couches d’attention de modèle éligibles, réduisant les calculs pour les longues séquences. Le gain de vitesse augmente avec la longueur de la séquence, car les séquences courtes sont généralement plus rapides avec une attention dense. En dehors de start/end_percent, avec dense_blocks, sous min_tokens et avec Seamless Tiling, le modèle utilise le backend d’attention dense du modèle. Utilisez le nœud Model Attention Backend pour sélectionner ce repli.",
     "display_name": "Attention clairsemée par blocs du modèle",
     "inputs": {
       "dense_blocks": {
@@ -3608,6 +3608,46 @@
       }
     }
   },
+  "Chat": {
+    "description": "Transcription de chat, médias intégrés et sauvegarde de l’état du modèle. Une exécution de workflow correspond à un tour.",
+    "display_name": "Chat",
+    "inputs": {
+      "conversation": {},
+      "filename": {
+        "name": "filename"
+      },
+      "media": {
+        "name": "media"
+      },
+      "media_tags": {
+        "name": "media_tags",
+        "tooltip": "Associe les sockets de médias à des noms de balises, par exemple {\"media0\":\"image2\",\"media1\":\"image1\"}. Les sockets non attribués utilisent <image>."
+      },
+      "model_state": {
+        "name": "model_state"
+      },
+      "text": {
+        "name": "text"
+      },
+      "user_message": {
+        "name": "user_message"
+      }
+    }
+  },
+  "ChatInput": {
+    "description": "Reçoit un message de Chat et charge l’état de modèle sauvegardé.",
+    "display_name": "Entrée de chat",
+    "outputs": {
+      "0": {
+        "name": "text",
+        "tooltip": null
+      },
+      "1": {
+        "name": "model_state",
+        "tooltip": null
+      }
+    }
+  },
   "CheckpointLoader": {
     "display_name": "Charger Point de Contrôle Avec Config (OBSOLÈTE)",
     "inputs": {
@@ -4959,12 +4999,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "Plusieurs caméras autour de la cible de la première caméra : un plateau tournant par défaut, incliné si souhaité, ainsi que des vues directement vers le bas et vers le haut. Render Mesh effectue le rendu d’une image par caméra ; Bake Texture From Views les reprojette.",
+    "description": "Plusieurs caméras autour de la cible de la première caméra : un plateau tournant par défaut, incliné si souhaité, ainsi que des vues directement vers le bas et vers le haut. Render Mesh génère une image par caméra ; Bake Texture From Views les reprojette. Connectez un maillage au lieu d’une caméra pour orbiter autour d’une caméra frontale qui l’encadre.",
     "display_name": "Créer une orbite de caméras",
     "inputs": {
       "camera_info": {
         "name": "camera_info",
-        "tooltip": "Première caméra de l’orbite. Une liste de caméras fait orbiter chaque caméra qu’elle contient."
+        "tooltip": "Première caméra de l’orbite. Une liste de caméras fait orbiter chaque caméra qu’elle contient. Un maillage part d’une caméra frontale qui l’encadre."
       },
       "count": {
         "name": "nombre",
@@ -4976,7 +5016,15 @@
       },
       "poles": {
         "name": "pôles",
-        "tooltip": "Vues directement vers le bas et/ou vers le haut de la cible, ajoutées après l’orbite. Le haut de leur image est orienté à l’opposé de la première caméra."
+        "tooltip": "Vues directement vers le bas et/ou vers le haut de la cible, ajoutées après l’orbite. Le haut de leur image est orienté à l’opposé de la caméra d’entrée."
+      },
+      "start_pitch": {
+        "name": "start_pitch",
+        "tooltip": "Inclinaison depuis la caméra d’entrée jusqu’à la première caméra de l’orbite, positive vers le haut comme le tangage de Create Camera Info."
+      },
+      "start_yaw": {
+        "name": "start_yaw",
+        "tooltip": "Rotation depuis la caméra d’entrée jusqu’à la première caméra de l’orbite, dans le sens de lacet de Create Camera Info."
       },
       "yaw": {
         "name": "lacet",
@@ -5557,11 +5605,19 @@
     "inputs": {
       "back_image": {
         "name": "image_arrière",
-        "tooltip": "Le côté arrière du personnage, vu de face, cadré (même échelle et hauteur) et éclairé comme l’image de face. Chaque étape prédit également le maillage depuis chaque vue supplémentaire, fusionnée là où la surface fait face à cette vue."
+        "tooltip": "Le dos du personnage, vu perpendiculairement et éclairé comme l’image de face. À chaque étape, le maillage est également prédit depuis chaque vue supplémentaire, puis fusionné là où la surface fait face à cette vue."
       },
       "back_mask": {
         "name": "mask_arrière",
         "tooltip": "mask du premier plan de l’image arrière."
+      },
+      "bottom_image": {
+        "name": "bottom_image",
+        "tooltip": "Le dessous du personnage, vu directement d’en dessous avec son dos en haut de l’image, éclairé comme l’image de face. À chaque étape, le maillage est également prédit depuis chaque vue supplémentaire, puis fusionné là où la surface fait face à cette vue."
+      },
+      "bottom_mask": {
+        "name": "bottom_mask",
+        "tooltip": "Masque de premier plan de l’image du dessous."
       },
       "clip_vision": {
         "name": "clip_vision",
@@ -5577,7 +5633,7 @@
       },
       "left_image": {
         "name": "image_gauche",
-        "tooltip": "Le côté gauche du personnage, vu de face, cadré (même échelle et hauteur) et éclairé comme l’image de face. Chaque étape prédit également le maillage depuis chaque vue supplémentaire, fusionnée là où la surface fait face à cette vue."
+        "tooltip": "Le côté gauche du personnage, vu perpendiculairement et éclairé comme l’image de face. À chaque étape, le maillage est également prédit depuis chaque vue supplémentaire, puis fusionné là où la surface fait face à cette vue."
       },
       "left_mask": {
         "name": "mask_gauche",
@@ -5593,11 +5649,19 @@
       },
       "right_image": {
         "name": "image_droite",
-        "tooltip": "Le côté droit du personnage, vu de face, cadré (même échelle et hauteur) et éclairé comme l’image de face. Chaque étape prédit également le maillage depuis chaque vue supplémentaire, fusionnée là où la surface fait face à cette vue."
+        "tooltip": "Le côté droit du personnage, vu perpendiculairement et éclairé comme l’image de face. À chaque étape, le maillage est également prédit depuis chaque vue supplémentaire, puis fusionné là où la surface fait face à cette vue."
       },
       "right_mask": {
         "name": "mask_droite",
         "tooltip": "mask du premier plan de l’image droite."
+      },
+      "top_image": {
+        "name": "top_image",
+        "tooltip": "Le dessus du personnage, vu directement d’au-dessus avec son dos en haut de l’image, éclairé comme l’image de face. À chaque étape, le maillage est également prédit depuis chaque vue supplémentaire, puis fusionné là où la surface fait face à cette vue."
+      },
+      "top_mask": {
+        "name": "top_mask",
+        "tooltip": "Masque de premier plan de l’image du dessus."
       }
     },
     "outputs": {
@@ -11653,6 +11717,38 @@
       }
     }
   },
+  "ImageOffset": {
+    "description": "Décale l’image avec un bouclage et la répète éventuellement dans une grille, afin de vérifier si elle se raccorde sans jointure.",
+    "display_name": "Décaler l’image",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "Nombre de copies assemblées côte à côte."
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "Nombre de copies assemblées de haut en bas."
+      },
+      "unit": {
+        "name": "unit",
+        "tooltip": "Décalage en pourcentage de la taille de l’image ou en pixels."
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "ImageOnlyCheckpointLoader": {
     "display_name": "Chargeur de points de contrôle uniquement pour image (modèle img2vid)",
     "inputs": {
@@ -12268,6 +12364,95 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "description": "Effectue le rendu d’une ébauche Kling 4.5 en 480p sous forme de la même vidéo en 1080p, avec les mêmes plans, mouvements et audio. Chaque exécution est à nouveau facturée au tarif 1080p pour la durée de l’ébauche.",
+    "display_name": "Kling 4.5 : de l’ébauche à la version finale",
+    "inputs": {
+      "model": {
+        "name": "modèle"
+      },
+      "model_draft_id": {
+        "name": "draft_id"
+      },
+      "model_resolution": {
+        "name": "résolution"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "description": "Génère une vidéo avec audio qui commence par une première image, se termine par une dernière image, ou les deux, d’une durée de 3 à 45 secondes. La vidéo adopte le ratio d’aspect de la première image ou de la dernière si elle est la seule.",
+    "display_name": "Kling 4.5 : image en vidéo",
+    "inputs": {
+      "control_after_generate": {
+        "name": "contrôle après la génération"
+      },
+      "model": {
+        "name": "modèle"
+      },
+      "model_duration": {
+        "name": "durée"
+      },
+      "model_prompt": {
+        "name": "invite"
+      },
+      "model_resolution": {
+        "name": "résolution"
+      },
+      "model_seed": {
+        "name": "graine"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "ID Kling d’un résultat en 480p. Connectez-le à Kling 4.5 : de l’ébauche à la version finale pour effectuer le rendu de la version finale en 1080p."
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "description": "Génère une vidéo avec audio à partir d’une invite textuelle, d’une durée de 3 à 45 secondes.",
+    "display_name": "Kling 4.5 : texte en vidéo",
+    "inputs": {
+      "control_after_generate": {
+        "name": "contrôle après la génération"
+      },
+      "model": {
+        "name": "modèle"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "durée"
+      },
+      "model_prompt": {
+        "name": "invite"
+      },
+      "model_resolution": {
+        "name": "résolution"
+      },
+      "model_seed": {
+        "name": "graine"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "ID Kling d’un résultat en 480p. Connectez-le à Kling 4.5 : de l’ébauche à la version finale pour effectuer le rendu de la version finale en 1080p."
       }
     }
   },
@@ -16737,7 +16922,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "Générez un maillage triangulaire prêt pour les jeux directement avec un nombre cible de faces.",
+    "description": "Génère un maillage prêt pour les jeux directement avec un nombre cible de faces : des triangles avec meshy-t2.5, des quads ou des triangles avec meshy-t3-preview. Les quads sont conservés dans la sortie FBX ; le GLB est triangulé.",
     "display_name": "Meshy : image vers modèle (topologie intelligente)",
     "inputs": {
       "control_after_generate": {
@@ -16770,7 +16955,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "Nombre approximatif de triangles dans le maillage généré."
+        "tooltip": "Nombre approximatif de faces dans le maillage généré. Quads meshy-t3-preview : 100 à 15 000."
       }
     },
     "outputs": {
@@ -17129,7 +17314,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "Générez un maillage triangulaire prêt pour les jeux directement avec un nombre cible de faces.",
+    "description": "Génère un maillage prêt pour les jeux directement avec un nombre cible de faces : des triangles avec meshy-t2.5, des quads ou des triangles avec meshy-t3-preview. Les quads sont conservés dans la sortie FBX ; le GLB est triangulé.",
     "display_name": "Meshy : texte vers modèle (topologie intelligente)",
     "inputs": {
       "control_after_generate": {
@@ -17150,7 +17335,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "Nombre approximatif de triangles dans le maillage généré."
+        "tooltip": "Nombre approximatif de faces dans le maillage généré. Quads meshy-t3-preview : 100 à 15 000."
       }
     },
     "outputs": {
@@ -24756,6 +24941,10 @@
     "outputs": {
       "0": {
         "tooltip": null
+      },
+      "1": {
+        "name": "correspondances",
+        "tooltip": null
       }
     }
   },
@@ -27564,6 +27753,46 @@
       },
       "shift_y": {
         "name": "décalage_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "description": "Permet au modèle de générer des images qui se répètent sans raccord en bouclant l’attention autour des bords de l’image. Prend en charge Flux.1, Flux.3, Krea 2, Qwen Image et Qwen Image Edit, Qwen Image 2.1, Z-Image, Ideogram 4 et 4.6, MOSS-Image, MiniMax H3 (chaque image de la vidéo est bouclée) et MiniMax H3 Image. Associez-le à Pavage sans raccord (VAE).",
+    "display_name": "Pavage sans raccord",
+    "inputs": {
+      "model": {
+        "name": "modèle"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "Permet au VAE d’encoder et de décoder avec les bords de l’image bouclés, afin que les images en mosaïque n’aient pas de jointure.",
+    "display_name": "Pavage sans raccord (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
       }
     },
     "outputs": {

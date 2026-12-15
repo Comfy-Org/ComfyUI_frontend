@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "적격 모델 어텐션 레이어에 블록 희소 어텐션을 적용하여 긴 시퀀스의 연산량을 줄입니다. 짧은 시퀀스는 일반적으로 밀집 어텐션이 더 빠르므로, 속도 향상은 시퀀스 길이에 따라 커집니다. start_percent/end_percent 범위 밖, dense_blocks 및 min_tokens 미만에서는 모델이 밀집 모델 어텐션 백엔드를 사용합니다. 해당 대체 방식을 선택하려면 모델 어텐션 백엔드 노드를 사용하세요.",
+    "description": "적격 모델 어텐션 레이어에 블록 희소 어텐션을 적용하여 긴 시퀀스의 연산량을 줄입니다. 짧은 시퀀스에서는 일반적으로 밀집 어텐션이 더 빠르므로, 속도 향상은 시퀀스 길이가 길수록 커집니다. start/end_percent 범위 밖, dense_blocks, min_tokens 미만 및 심리스 타일링 사용 시 모델은 밀집 모델 어텐션 백엔드를 사용합니다. 이 대체 백엔드를 선택하려면 모델 어텐션 백엔드 노드를 사용하세요.",
     "display_name": "모델 희소 어텐션",
     "inputs": {
       "dense_blocks": {
@@ -3608,6 +3608,46 @@
       }
     }
   },
+  "Chat": {
+    "description": "채팅 기록, 인라인 미디어 및 모델 상태 저장입니다. 워크플로 실행 1회가 한 턴입니다.",
+    "display_name": "채팅",
+    "inputs": {
+      "conversation": {},
+      "filename": {
+        "name": "filename"
+      },
+      "media": {
+        "name": "media"
+      },
+      "media_tags": {
+        "name": "media_tags",
+        "tooltip": "미디어 소켓을 태그 이름에 매핑합니다. 예: {\"media0\":\"image2\",\"media1\":\"image1\"}. 할당되지 않은 소켓은 <image>를 사용합니다."
+      },
+      "model_state": {
+        "name": "model_state"
+      },
+      "text": {
+        "name": "text"
+      },
+      "user_message": {
+        "name": "user_message"
+      }
+    }
+  },
+  "ChatInput": {
+    "description": "Chat에서 메시지 하나를 수신하고 저장된 모델 상태를 불러옵니다.",
+    "display_name": "채팅 입력",
+    "outputs": {
+      "0": {
+        "name": "text",
+        "tooltip": null
+      },
+      "1": {
+        "name": "model_state",
+        "tooltip": null
+      }
+    }
+  },
   "CheckpointLoader": {
     "display_name": "구성으로 체크포인트 로드 (지원 중단)",
     "inputs": {
@@ -4959,12 +4999,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "첫 번째 카메라의 대상 주위에 여러 카메라를 배치합니다. 기본값은 턴테이블이며, 원하면 기울일 수 있고, 대상을 정면 위와 아래에서 보는 뷰도 추가됩니다. Render Mesh는 카메라당 이미지 하나를 렌더링하고, Bake Texture From Views는 이를 다시 투영합니다.",
+    "description": "첫 번째 카메라의 대상을 중심으로 여러 카메라를 만듭니다. 기본값은 턴테이블이며, 원하면 기울일 수 있고, 바로 위와 아래에서 보는 뷰도 추가됩니다. 메시 렌더링은 카메라당 이미지 하나를 렌더링하고, 뷰에서 텍스처 베이크는 이를 다시 투영합니다. 카메라 대신 메시를 연결하면 해당 메시를 프레이밍하는 전면 카메라를 중심으로 공전합니다.",
     "display_name": "카메라 궤도 만들기",
     "inputs": {
       "camera_info": {
         "name": "camera_info",
-        "tooltip": "궤도의 첫 번째 카메라입니다. 카메라 목록을 입력하면 그 안의 모든 카메라를 중심으로 궤도가 생성됩니다."
+        "tooltip": "궤도의 첫 번째 카메라입니다. 카메라 목록은 그 안의 모든 카메라를 중심으로 공전합니다. 메시는 이를 프레이밍하는 전면 카메라에서 시작합니다."
       },
       "count": {
         "name": "개수",
@@ -4976,7 +5016,15 @@
       },
       "poles": {
         "name": "극점",
-        "tooltip": "궤도 뒤에 추가되는, 대상을 정면 위 및/또는 아래에서 바라보는 뷰입니다. 이미지의 상단은 첫 번째 카메라 반대 방향을 향합니다."
+        "tooltip": "대상을 바로 위 및/또는 아래에서 보는 뷰로, 궤도 뒤에 추가됩니다. 이미지의 위쪽은 입력 카메라에서 멀어지는 방향을 향합니다."
+      },
+      "start_pitch": {
+        "name": "start_pitch",
+        "tooltip": "입력 카메라에서 궤도의 첫 번째 카메라까지의 기울기입니다. 양수는 Create Camera Info의 pitch처럼 위로 올라갑니다."
+      },
+      "start_yaw": {
+        "name": "start_yaw",
+        "tooltip": "입력 카메라에서 궤도의 첫 번째 카메라까지의 회전으로, Create Camera Info의 yaw 방향을 따릅니다."
       },
       "yaw": {
         "name": "요",
@@ -5557,11 +5605,19 @@
     "inputs": {
       "back_image": {
         "name": "back_image",
-        "tooltip": "캐릭터의 뒷면을 정면에서 본 이미지로, 전면 이미지와 같은 구도(동일한 크기와 높이) 및 조명을 사용해야 합니다. 각 단계에서는 추가 뷰마다 메시도 예측하며, 표면이 해당 뷰를 향하는 부분에 이를 혼합합니다."
+        "tooltip": "정후면에서 본 캐릭터의 뒤쪽이며, 전면 이미지와 같은 방식으로 조명됩니다. 각 단계에서도 각 추가 뷰에서 메시를 예측하고, 표면이 해당 뷰를 향하는 부분에서 이를 혼합합니다."
       },
       "back_mask": {
         "name": "back_mask",
         "tooltip": "후면 이미지의 전경 mask입니다."
+      },
+      "bottom_image": {
+        "name": "bottom_image",
+        "tooltip": "바로 아래에서 본 캐릭터의 아랫면으로, 이미지 위쪽에 캐릭터의 뒤쪽이 오도록 하며 전면 이미지와 같은 방식으로 조명됩니다. 각 단계에서도 각 추가 뷰에서 메시를 예측하고, 표면이 해당 뷰를 향하는 부분에서 이를 혼합합니다."
+      },
+      "bottom_mask": {
+        "name": "bottom_mask",
+        "tooltip": "하단 이미지의 전경 마스크입니다."
       },
       "clip_vision": {
         "name": "clip_vision",
@@ -5577,7 +5633,7 @@
       },
       "left_image": {
         "name": "left_image",
-        "tooltip": "캐릭터의 왼쪽 측면을 정면에서 본 이미지로, 전면 이미지와 같은 구도(동일한 크기와 높이) 및 조명을 사용해야 합니다. 각 단계에서는 추가 뷰마다 메시도 예측하며, 표면이 해당 뷰를 향하는 부분에 이를 혼합합니다."
+        "tooltip": "정측면에서 본 캐릭터의 왼쪽이며, 전면 이미지와 같은 방식으로 조명됩니다. 각 단계에서도 각 추가 뷰에서 메시를 예측하고, 표면이 해당 뷰를 향하는 부분에서 이를 혼합합니다."
       },
       "left_mask": {
         "name": "left_mask",
@@ -5593,11 +5649,19 @@
       },
       "right_image": {
         "name": "right_image",
-        "tooltip": "캐릭터의 오른쪽 측면을 정면에서 본 이미지로, 전면 이미지와 같은 구도(동일한 크기와 높이) 및 조명을 사용해야 합니다. 각 단계에서는 추가 뷰마다 메시도 예측하며, 표면이 해당 뷰를 향하는 부분에 이를 혼합합니다."
+        "tooltip": "정측면에서 본 캐릭터의 오른쪽이며, 전면 이미지와 같은 방식으로 조명됩니다. 각 단계에서도 각 추가 뷰에서 메시를 예측하고, 표면이 해당 뷰를 향하는 부분에서 이를 혼합합니다."
       },
       "right_mask": {
         "name": "right_mask",
         "tooltip": "오른쪽 이미지의 전경 mask입니다."
+      },
+      "top_image": {
+        "name": "top_image",
+        "tooltip": "바로 위에서 본 캐릭터의 윗면으로, 이미지 위쪽에 캐릭터의 뒤쪽이 오도록 하며 전면 이미지와 같은 방식으로 조명됩니다. 각 단계에서도 각 추가 뷰에서 메시를 예측하고, 표면이 해당 뷰를 향하는 부분에서 이를 혼합합니다."
+      },
+      "top_mask": {
+        "name": "top_mask",
+        "tooltip": "상단 이미지의 전경 마스크입니다."
       }
     },
     "outputs": {
@@ -11653,6 +11717,38 @@
       }
     }
   },
+  "ImageOffset": {
+    "description": "이미지를 감싸서 이동시키고, 선택적으로 그리드로 반복하여 매끄럽게 타일링되는지 확인합니다.",
+    "display_name": "이미지 오프셋",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "가로로 이어 붙일 복사본 수입니다."
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "위에서 아래로 이어 붙일 복사본 수입니다."
+      },
+      "unit": {
+        "name": "unit",
+        "tooltip": "이미지 크기의 백분율 또는 픽셀 단위 오프셋입니다."
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "ImageOnlyCheckpointLoader": {
     "display_name": "이미지 전용 체크포인트 로드 (img2vid 모델)",
     "inputs": {
@@ -12268,6 +12364,95 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "description": "Kling 4.5 480p 초안을 동일한 샷, 모션 및 오디오를 유지한 1080p 동일 영상으로 렌더링합니다. 실행할 때마다 초안 길이에 대해 1080p 요금으로 다시 청구됩니다.",
+    "display_name": "Kling 4.5 초안에서 최종본으로",
+    "inputs": {
+      "model": {
+        "name": "모델"
+      },
+      "model_draft_id": {
+        "name": "draft_id"
+      },
+      "model_resolution": {
+        "name": "해상도"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "description": "첫 프레임으로 시작하거나 마지막 프레임으로 끝나거나 둘 다 지정된, 길이 3~45초의 오디오 포함 비디오를 생성합니다. 비디오는 첫 프레임의 종횡비를 따르며, 마지막 프레임만 있는 경우에는 마지막 프레임의 종횡비를 따릅니다.",
+    "display_name": "Kling 4.5 이미지에서 비디오로",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "model": {
+        "name": "모델"
+      },
+      "model_duration": {
+        "name": "길이"
+      },
+      "model_prompt": {
+        "name": "프롬프트"
+      },
+      "model_resolution": {
+        "name": "해상도"
+      },
+      "model_seed": {
+        "name": "시드"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "480p 결과의 Kling ID입니다. 1080p 최종본을 렌더링하려면 Kling 4.5 초안에서 최종본으로에 연결하세요."
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "description": "텍스트 프롬프트로부터 길이 3~45초의 오디오 포함 비디오를 생성합니다.",
+    "display_name": "Kling 4.5 텍스트에서 비디오로",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "model": {
+        "name": "모델"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "길이"
+      },
+      "model_prompt": {
+        "name": "프롬프트"
+      },
+      "model_resolution": {
+        "name": "해상도"
+      },
+      "model_seed": {
+        "name": "시드"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "480p 결과의 Kling ID입니다. 1080p 최종본을 렌더링하려면 Kling 4.5 초안에서 최종본으로에 연결하세요."
       }
     }
   },
@@ -16737,7 +16922,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "게임용으로 바로 사용할 수 있는 삼각형 메시를 대상 면 수에 맞춰 직접 생성합니다.",
+    "description": "지정한 목표 면 수로 게임용 메시를 직접 생성합니다. meshy-t2.5는 삼각형을, meshy-t3-preview는 사각형 또는 삼각형을 생성합니다. 사각형은 FBX 출력에서 유지되며, GLB는 삼각형화됩니다.",
     "display_name": "Meshy: 이미지에서 모델로 (스마트 토폴로지)",
     "inputs": {
       "control_after_generate": {
@@ -16770,7 +16955,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "생성된 메시의 대략적인 삼각형 수입니다."
+        "tooltip": "생성된 메시의 대략적인 면 수입니다. meshy-t3-preview 사각형: 100~15,000개."
       }
     },
     "outputs": {
@@ -17129,7 +17314,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "게임용으로 바로 사용할 수 있는 삼각형 메시를 대상 면 수에 맞춰 직접 생성합니다.",
+    "description": "지정한 목표 면 수로 게임용 메시를 직접 생성합니다. meshy-t2.5는 삼각형을, meshy-t3-preview는 사각형 또는 삼각형을 생성합니다. 사각형은 FBX 출력에서 유지되며, GLB는 삼각형화됩니다.",
     "display_name": "Meshy: 텍스트에서 모델로 (스마트 토폴로지)",
     "inputs": {
       "control_after_generate": {
@@ -17150,7 +17335,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "생성된 메시의 대략적인 삼각형 수입니다."
+        "tooltip": "생성된 메시의 대략적인 면 수입니다. meshy-t3-preview 사각형: 100~15,000개."
       }
     },
     "outputs": {
@@ -24756,6 +24941,10 @@
     "outputs": {
       "0": {
         "tooltip": null
+      },
+      "1": {
+        "name": "일치 항목",
+        "tooltip": null
       }
     }
   },
@@ -27564,6 +27753,46 @@
       },
       "shift_y": {
         "name": "Y축 이동"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "description": "이미지 가장자리 주변으로 어텐션을 래핑하여 모델이 매끄럽게 타일링되는 이미지를 생성하도록 합니다. Flux.1, Flux.3, Krea 2, Qwen Image 및 Qwen Image Edit, Qwen Image 2.1, Z-Image, Ideogram 4 및 4.6, MOSS-Image, MiniMax H3(각 비디오 프레임이 래핑됨) 및 MiniMax H3 Image를 지원합니다. 매끄러운 타일링 (VAE)과 함께 사용하세요.",
+    "display_name": "매끄러운 타일링",
+    "inputs": {
+      "model": {
+        "name": "모델"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "이미지 가장자리가 서로 이어지도록 VAE가 인코딩 및 디코딩하게 하여 타일링 이미지에 이음새가 없도록 합니다.",
+    "display_name": "매끄러운 타일링 (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
       }
     },
     "outputs": {
