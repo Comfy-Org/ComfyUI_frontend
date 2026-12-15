@@ -4,6 +4,7 @@ import { PRIMITIVE_NODE_TYPE } from '@/constants/primitiveNodeConstants'
 export type PreviewValue =
   | { readonly kind: 'image'; readonly urls: readonly string[] }
   | { readonly kind: 'value'; readonly value: unknown }
+  | { readonly kind: 'requiresRun' }
   | {
       readonly kind: 'filter'
       readonly filter: string
@@ -78,6 +79,121 @@ function rgbInt({ widget }: PreviewContext): PreviewValue | undefined {
 
 function asValue(value: unknown): PreviewValue | undefined {
   return value === undefined ? undefined : { kind: 'value', value }
+}
+
+const requiresRun = { kind: 'requiresRun' } as const
+
+function scalarText(value: unknown): string | undefined {
+  if (typeof value === 'string') return value
+  if (typeof value === 'boolean') return value ? 'True' : 'False'
+}
+
+function formatText({ widget }: PreviewContext): PreviewValue | undefined {
+  const template = widget('f_string')
+  if (typeof template !== 'string') return undefined
+  let result = ''
+  for (const match of template.matchAll(
+    /([^{}]+)|([{}])\2|\{([a-z])\}|[{}]/g
+  )) {
+    const literal = match.at(1)
+    const brace = match.at(2)
+    const name = match.at(3)
+    const part =
+      literal ?? brace ?? (name && scalarText(widget(`values.${name}`)))
+    if (part === undefined) return requiresRun
+    result += part
+  }
+  return asValue(result)
+}
+
+function* matchStarts(haystack: string, needle: string) {
+  for (
+    let index = haystack.indexOf(needle);
+    index !== -1;
+    index = haystack.indexOf(needle, index + needle.length)
+  )
+    yield index
+}
+
+function extractMatches(
+  text: string,
+  length: number,
+  matches: Iterable<number>,
+  mode: unknown
+): PreviewValue | undefined {
+  if (mode === 'First Match') {
+    for (const start of matches)
+      return asValue(text.slice(start, start + length))
+    return asValue('')
+  }
+  if (mode !== 'All Matches') return requiresRun
+  return asValue(
+    Array.from(matches, (start) => text.slice(start, start + length)).join('\n')
+  )
+}
+
+function replaceMatches(
+  text: string,
+  length: number,
+  matches: Iterable<number>,
+  widget: PreviewContext['widget']
+): PreviewValue | undefined {
+  const replacement = widget('replace')
+  if (typeof replacement !== 'string' || replacement.includes('\\'))
+    return requiresRun
+  const count = widget('count')
+  let result = ''
+  let from = 0
+  let replaced = 0
+  for (const start of matches) {
+    result += text.slice(from, start) + replacement
+    from = start + length
+    if (++replaced === count) break
+  }
+  return asValue(result + text.slice(from))
+}
+
+function literalPattern(
+  operation: 'match' | 'extract' | 'replace'
+): PreviewFunction {
+  return ({ widget }) => {
+    const text = widget('string')
+    const pattern = widget('regex_pattern')
+    if (typeof text !== 'string' || typeof pattern !== 'string')
+      return undefined
+    if (!pattern || /[.*+?^${}()|[\]\\\uD800-\uDFFF]/u.test(pattern))
+      return requiresRun
+    const caseSensitive = widget('case_insensitive') === false
+    if (!caseSensitive && /\P{ASCII}/u.test(text + pattern)) return requiresRun
+    const haystack = caseSensitive ? text : text.toLowerCase()
+    const needle = caseSensitive ? pattern : pattern.toLowerCase()
+    if (operation === 'match') return asValue(haystack.includes(needle))
+    const matches = matchStarts(haystack, needle)
+    if (operation === 'extract') {
+      return extractMatches(text, needle.length, matches, widget('mode'))
+    }
+    return replaceMatches(text, needle.length, matches, widget)
+  }
+}
+
+function jsonText({ widget }: PreviewContext): PreviewValue | undefined {
+  const text = widget('json_string')
+  const key = widget('key')
+  if (typeof text !== 'string' || typeof key !== 'string') return undefined
+  const start = text.indexOf('{')
+  if (start === -1) return asValue('')
+  try {
+    const parsed: unknown = JSON.parse(
+      text.slice(start, text.lastIndexOf('}') + 1)
+    )
+    if (!parsed || typeof parsed !== 'object') return requiresRun
+    const value: unknown = Object.hasOwn(parsed, key)
+      ? Reflect.get(parsed, key)
+      : null
+    return asValue(scalarText(value ?? '')) ?? requiresRun
+  } catch {
+    return requiresRun
+  }
 }
 
 function textsOf(
@@ -244,6 +360,7 @@ const previewFunctions: ReadonlyMap<
       )
     }
   ],
+  ['StringFormat', { STRING: formatText }],
   ['StringSubstring', { STRING: substring }],
   [
     'StringLength',
@@ -252,10 +369,13 @@ const previewFunctions: ReadonlyMap<
   [
     'CaseConverter',
     {
-      STRING: textFunction(['string', 'mode'], ([text, mode]) => {
+      STRING: ({ widget }) => {
+        const texts = textsOf(widget, ['string', 'mode'])
+        if (!texts) return undefined
+        const [text, mode] = texts
         const convert = caseConversions.get(mode)
-        return convert ? convert(text) : text
-      })
+        return (convert ? asValue(convert(text)) : asValue(text)) ?? requiresRun
+      }
     }
   ],
   ['StringTrim', { STRING: textFunction(['string', 'mode'], trimText) }],
@@ -274,6 +394,12 @@ const previewFunctions: ReadonlyMap<
   ],
   ['StringContains', { contains: containsText }],
   ['StringCompare', { BOOLEAN: compareTexts }],
+  ['RegexMatch', { matches: literalPattern('match') }],
+  ['RegexExtract', { STRING: literalPattern('extract') }],
+  ['RegexReplace', { STRING: literalPattern('replace') }],
+  ['JsonExtractString', { STRING: jsonText }],
+  ['ConvertDictionaryToString', { STRING: () => requiresRun }],
+  ['ConvertArrayToString', { STRING: () => requiresRun }],
   ['ComfyNotNode', { BOOLEAN: notValue }],
   ['ComfyAndNode', { BOOLEAN: shortCircuit(false) }],
   ['ComfyOrNode', { BOOLEAN: shortCircuit(true) }],

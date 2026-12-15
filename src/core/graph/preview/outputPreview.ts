@@ -63,15 +63,27 @@ function executedPreview(output: InstanceSlot): PreviewValue | undefined {
 
 function derive(output: InstanceSlot): PreviewValue | undefined {
   const { node, hosts } = output
+  const upstream = { requiresRun: false }
+  function sourcePreview(source: InstanceSlot): PreviewValue | undefined {
+    const preview = outputPreview(source)
+    if (preview?.kind !== 'requiresRun') return preview
+    upstream.requiresRun = true
+  }
   const derived = previewFunctionFor(
     node.type,
     output.name
   )?.({
     input(name) {
       const source = sourceOf({ node, hosts, name })
-      return source && outputPreview(source)
+      return source && sourcePreview(source)
     },
-    widget: (name) => inputValue({ node, hosts, name }),
+    widget(name) {
+      const input = { node, hosts, name }
+      const source = sourceOf(input)
+      if (!source) return unlinkedWidgetValue(input)
+      const preview = sourcePreview(source)
+      return preview?.kind === 'value' ? preview.value : undefined
+    },
     widgetPreview: (name) => widgetPreview(output, name),
     linkedInputs: (group) =>
       node.inputs
@@ -81,7 +93,11 @@ function derive(output: InstanceSlot): PreviewValue | undefined {
             name.startsWith(`${group}.`) && sourceOf({ node, hosts, name })
         )
   })
-  return derived ?? executedPreview(output)
+  return (
+    derived ??
+    executedPreview(output) ??
+    (upstream.requiresRun ? { kind: 'requiresRun' } : undefined)
+  )
 }
 
 /** An output slot's preview: what its preview function derives from its inputs, else its executed result. */
@@ -94,6 +110,10 @@ export function inputValue(input: InstanceSlot): unknown {
     const preview = outputPreview(source)
     return preview?.kind === 'value' ? preview.value : undefined
   }
+  return unlinkedWidgetValue(input)
+}
+
+function unlinkedWidgetValue(input: InstanceSlot): unknown {
   const widgetInput = widgetInputOf(input)
   return widgetInput && widgetValue(widgetInput, widgetInput.name)
 }

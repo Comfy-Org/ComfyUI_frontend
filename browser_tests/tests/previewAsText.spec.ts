@@ -11,6 +11,43 @@ import { webSocketFixture } from '@e2e/fixtures/ws'
 const wstest = mergeTests(test, webSocketFixture)
 
 test.describe('Preview as Text node', () => {
+  test(
+    'previews supported formatting and explains when a run is needed',
+    { tag: '@vue-nodes' },
+    async ({ comfyPage }) => {
+      await comfyPage.workflow.loadWorkflow('nodes/live_text_format')
+      const template = comfyPage.vueNodes.getWidgetByName(
+        'Format Text',
+        'f_string'
+      )
+      const preview = comfyPage.vueNodes.getWidgetByName(
+        'Preview as Text',
+        'preview_text'
+      )
+      const reason = comfyPage.page.getByText(
+        'Run the workflow to preview this input.',
+        { exact: false }
+      )
+
+      await test.step('Preview a named value and escaped braces', async () => {
+        await expect(preview).toHaveValue('Hello {world}, Comfy!')
+        await expect(reason).toBeHidden()
+      })
+
+      await test.step('Use a Python format specifier', async () => {
+        await template.fill('{a:>5}')
+        await expect(reason).toBeVisible()
+        await expect(preview).toHaveValue('')
+      })
+
+      await test.step('Return to a supported template', async () => {
+        await template.fill('Hello again')
+        await expect(preview).toHaveValue('Hello again')
+        await expect(reason).toBeHidden()
+      })
+    }
+  )
+
   test('does not include preview widget values in the API prompt', async ({
     comfyPage
   }) => {

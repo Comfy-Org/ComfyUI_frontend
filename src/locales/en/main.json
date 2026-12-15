@@ -198,6 +198,7 @@
     "reportIssueTooltip": "Submit the error report to Comfy Org",
     "reportSent": "Report Submitted",
     "copyToClipboard": "Copy to Clipboard",
+    "textPreviewRequiresRun": "Run the workflow to preview this input. It uses features that aren’t available in live preview.",
     "copySystemInfo": "Copy System Info",
     "copyAll": "Copy All",
     "openNewIssue": "Open New Issue",

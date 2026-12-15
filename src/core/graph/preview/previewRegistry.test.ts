@@ -27,6 +27,47 @@ function previewOf(
 describe('text previews', () => {
   it.for([
     {
+      node: 'StringFormat',
+      output: 'STRING',
+      values: { f_string: '{{{a}}} {a}', 'values.a': 'cat' },
+      expected: '{cat} cat'
+    },
+    {
+      node: 'StringFormat',
+      output: 'STRING',
+      values: { f_string: 'Enabled: {a}', 'values.a': false },
+      expected: 'Enabled: False'
+    },
+    {
+      node: 'RegexMatch',
+      output: 'matches',
+      values: { string: 'CaT', regex_pattern: 'cat', case_insensitive: true },
+      expected: true
+    },
+    {
+      node: 'RegexExtract',
+      output: 'STRING',
+      values: { string: 'Cat CAT', regex_pattern: 'cat', mode: 'All Matches' },
+      expected: 'Cat\nCAT'
+    },
+    {
+      node: 'RegexReplace',
+      output: 'STRING',
+      values: {
+        string: 'Cat CAT',
+        regex_pattern: 'cat',
+        replace: '$&',
+        count: 1
+      },
+      expected: '$& CAT'
+    },
+    {
+      node: 'JsonExtractString',
+      output: 'STRING',
+      values: { json_string: 'Result:\n```json\n{"a": true}\n```', key: 'a' },
+      expected: 'True'
+    },
+    {
       node: 'StringConcatenate',
       output: 'STRING',
       values: { string_a: 'cat', string_b: 'dog', delimiter: ', ' },
@@ -156,9 +197,34 @@ describe('text previews', () => {
     (mode) => {
       expect(
         previewOf('CaseConverter', 'STRING', { string: '𐐨TEST', mode })
-      ).toBeUndefined()
+      ).toEqual({ kind: 'requiresRun' })
     }
   )
+
+  it.for([
+    {
+      node: 'StringFormat',
+      output: 'STRING',
+      values: { f_string: '{a:>5}', 'values.a': 'cat' }
+    },
+    {
+      node: 'StringFormat',
+      output: 'STRING',
+      values: { f_string: '{a}', 'values.a': 5 }
+    },
+    {
+      node: 'RegexMatch',
+      output: 'matches',
+      values: { string: 'cat', regex_pattern: '\\w+' }
+    },
+    {
+      node: 'JsonExtractString',
+      output: 'STRING',
+      values: { json_string: '{"a": 1.0}', key: 'a' }
+    }
+  ])('$node requires a run for $values', ({ node, output, values }) => {
+    expect(previewOf(node, output, values)).toEqual({ kind: 'requiresRun' })
+  })
 })
 
 describe('logic previews', () => {
