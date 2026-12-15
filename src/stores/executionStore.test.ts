@@ -3537,19 +3537,24 @@ describe('useExecutionStore - storeJob and workflow path tracking', () => {
     })
     expect(store.queuedJobs['job-1']?.workflow).toStrictEqual(workflow)
     expect(store.queuedJobs['job-1']?.shareId).toBeUndefined()
-    expect(store.jobIdToWorkflowId.get('job-1')).toBe('wf-1')
     expect(store.jobIdToSessionWorkflowPath.get('job-1')).toBe(
       '/workflows/foo.json'
     )
   })
 
   it('registerJobWorkflowIdMapping ignores empty inputs', () => {
+    const workflow = fromPartial<LoadedComfyWorkflow>({
+      activeState: { id: 'wf-1' },
+      path: '/workflows/foo.json'
+    })
+    Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
     store.registerJobWorkflowIdMapping('job-1', 'wf-1')
     store.registerJobWorkflowIdMapping('', 'wf-2')
     store.registerJobWorkflowIdMapping('job-2', '')
 
-    expect(store.jobIdToWorkflowId.get('job-1')).toBe('wf-1')
-    expect(store.jobIdToWorkflowId.size).toBe(1)
+    expect(store.openWorkflowForJob('job-1')).toStrictEqual(workflow)
+    expect(store.openWorkflowForJob('')).toBeUndefined()
+    expect(store.openWorkflowForJob('job-2')).toBeUndefined()
   })
 
   it('ensureSessionWorkflowPath is idempotent and updates on change', () => {

@@ -2,7 +2,7 @@ import { getActivePinia } from 'pinia'
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, markRaw, nextTick } from 'vue'
+import { computed, markRaw, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import PropertiesPanel from '@/renderer/extensions/propertiesPanel/PropertiesPanel.vue'
@@ -44,6 +44,7 @@ vi.mock(
   })
 )
 
+vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 vi.mock<unknown>(import('@/scripts/app'), () => ({ app: mockApp }))
 
 vi.mock(import('@/composables/canvas/useFocusNode'), () => ({
