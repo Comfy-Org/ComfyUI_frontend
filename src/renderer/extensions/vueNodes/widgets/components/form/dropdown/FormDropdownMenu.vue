@@ -73,13 +73,13 @@ type LayoutConfig = {
   gap: string
 }
 
-function tracksOf(width: number, maxWidth: string): string {
-  return `repeat(auto-fill, minmax(min(${width}px, 100%), ${maxWidth}))`
+function tracksOf(width: number): string {
+  return `repeat(auto-fill, minmax(min(${width}px, 100%), 1fr))`
 }
 
 const LAYOUT_CONFIGS: Record<LayoutMode, LayoutConfig> = {
   grid: {
-    columns: tracksOf(THUMBNAIL_SIZE.default, '1fr'),
+    columns: tracksOf(THUMBNAIL_SIZE.default),
     itemHeight: 120,
     gap: 'calc(var(--spacing) * 4) calc(var(--spacing) * 2)'
   },
@@ -104,7 +104,7 @@ const layoutConfig = computed<LayoutConfig>(() => {
   const tileWidth = zoomThumbnail(thumbnailSize.value, 1)
   return {
     ...LAYOUT_CONFIGS.grid,
-    columns: tracksOf(tileWidth, `${tileWidth}px`)
+    columns: tracksOf(tileWidth)
   }
 })
 
@@ -112,7 +112,6 @@ const gridStyle = computed<CSSProperties>(() => ({
   display: 'grid',
   gridTemplateColumns: layoutConfig.value.columns,
   gap: layoutConfig.value.gap,
-  justifyContent: 'center',
   padding: '1rem',
   width: '100%'
 }))
