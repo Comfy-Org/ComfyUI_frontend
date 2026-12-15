@@ -13,6 +13,8 @@ import type {
   Exception
 } from '@sentry/vue'
 
+import { DISTRIBUTION } from '@/platform/distribution/types'
+
 import { sentryBeforeSend } from './sentryBeforeSend'
 import { capRepeatedSentryEvent } from './sentryRepeatCap'
 import {
@@ -178,6 +180,20 @@ export function resolveSentryEnvironment(hostname: string): string | undefined {
   )
 }
 
+/**
+ * Local builds run without the default integrations, so their events carry
+ * no browser/OS context. Tag the distribution, whether the Desktop app hosts
+ * the page, and the OS platform (same value the agent feedback form sends) so
+ * local reports can be told apart and matched to user feedback.
+ */
+export function localHostTags(): Record<string, string> {
+  return {
+    distribution: DISTRIBUTION,
+    desktop_host: String('electronAPI' in window),
+    os_platform: navigator.platform || 'unknown'
+  }
+}
+
 const RESOURCE_TIMING_BUFFER_SIZE = 1000
 
 function expandResourceTimingBuffer(): void {
@@ -202,7 +218,12 @@ export function initSentry({
     dsn,
     enabled,
     release: __COMFYUI_FRONTEND_VERSION__,
-    initialScope: { tags: { frontend_commit: __COMFYUI_FRONTEND_COMMIT__ } },
+    initialScope: {
+      tags: {
+        frontend_commit: __COMFYUI_FRONTEND_COMMIT__,
+        ...(isCloud ? {} : localHostTags())
+      }
+    },
     environment: isCloud
       ? resolveSentryEnvironment(window.location.hostname)
       : undefined,

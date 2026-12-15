@@ -13,7 +13,11 @@ vi.mock(import('@sentry/vue'), { spy: true })
 
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 
-import { initSentry, resolveSentryEnvironment } from './initSentry'
+import {
+  initSentry,
+  localHostTags,
+  resolveSentryEnvironment
+} from './initSentry'
 import { resetSentryRepeatCapForTests } from './sentryRepeatCap'
 
 beforeEach(() => {
@@ -392,6 +396,46 @@ it('tags every Sentry event with the frontend commit', () => {
     tags: { frontend_commit: __COMFYUI_FRONTEND_COMMIT__ }
   })
   expect(initOptions(false).initialScope).toEqual({
-    tags: { frontend_commit: __COMFYUI_FRONTEND_COMMIT__ }
+    tags: expect.objectContaining({
+      frontend_commit: __COMFYUI_FRONTEND_COMMIT__
+    })
   })
+})
+
+it('tags local Sentry events with distribution, Desktop host and OS platform', () => {
+  const platform = vi
+    .spyOn(navigator, 'platform', 'get')
+    .mockReturnValue('Win32')
+  vi.stubGlobal('electronAPI', {})
+  try {
+    expect(initOptions(false).initialScope).toEqual({
+      tags: {
+        frontend_commit: __COMFYUI_FRONTEND_COMMIT__,
+        distribution: __DISTRIBUTION__,
+        desktop_host: 'true',
+        os_platform: 'Win32'
+      }
+    })
+  } finally {
+    platform.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('reports a browser host and unknown platform when neither is exposed', () => {
+  const platform = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('')
+  try {
+    expect(localHostTags()).toEqual({
+      distribution: __DISTRIBUTION__,
+      desktop_host: 'false',
+      os_platform: 'unknown'
+    })
+  } finally {
+    platform.mockRestore()
+  }
+})
+
+it('keeps cloud events free of local host tags', () => {
+  const tags = initOptions(true).initialScope as { tags: object }
+  expect(Object.keys(tags.tags)).toEqual(['frontend_commit'])
 })
