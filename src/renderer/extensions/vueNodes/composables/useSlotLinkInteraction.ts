@@ -7,6 +7,11 @@ import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
+import type { GestureState } from '@/lib/litegraph/src/canvas/reduceGesture'
+import {
+  idleGesture,
+  reduceGesture
+} from '@/lib/litegraph/src/canvas/reduceGesture'
 import {
   hasModifierKey,
   selectSlotLinks
@@ -65,7 +70,6 @@ interface SlotInteractionHandlers {
 
 interface SlotPress {
   readonly pointerId: number
-  readonly client: Point
   readonly node: LGraphNode | undefined
   readonly withModifier: boolean
 }
@@ -171,22 +175,8 @@ export function useSlotLinkInteraction({
   let activeAdapter: LinkConnectorAdapter | null = null
   let autoPan: AutoPanController | null = null
   let press: SlotPress | null = null
-  let hasDragged = false
+  let gesture: GestureState = idleGesture
   let startDrag: ((event: PointerEvent) => void) | null = null
-
-  const latchDragPastClickDrift = (event: PointerEvent) => {
-    if (hasDragged || !press) return
-    hasDragged =
-      Math.hypot(
-        event.clientX - press.client.x,
-        event.clientY - press.client.y
-      ) > CanvasPointer.maxClickDrift
-  }
-
-  const isSlotClick = (event: PointerEvent) => {
-    latchDragPastClickDrift(event)
-    return press !== null && !hasDragged && !press.withModifier
-  }
 
   const selectClickedSlotLinks = (node: LGraphNode | undefined) => {
     const { graph } = useApp().canvas
@@ -374,7 +364,7 @@ export function useSlotLinkInteraction({
     activeAdapter?.reset()
     pointerSession.clear()
     press = null
-    hasDragged = false
+    gesture = idleGesture
     startDrag = null
     endDrag()
     activeAdapter = null
@@ -502,14 +492,17 @@ export function useSlotLinkInteraction({
   const node = nodeId ? canvas.graph?.getNodeById(nodeId) : null
   const handlePointerMove = (event: PointerEvent) => {
     if (!pointerSession.matches(event)) return
-    latchDragPastClickDrift(event)
+    gesture = reduceGesture(gesture, {
+      type: 'move',
+      position: { x: event.clientX, y: event.clientY }
+    }).state
     if (canvasStore.isReadOnly) {
       autoPan?.stop()
       return
     }
 
     event.stopPropagation()
-    if (!hasDragged) return
+    if (gesture.phase !== 'dragging') return
     if (startDrag) {
       const start = startDrag
       startDrag = null
@@ -628,8 +621,14 @@ export function useSlotLinkInteraction({
 
     raf.flush()
 
-    if (isSlotClick(event)) {
-      const pressedNode = press?.node
+    const result = reduceGesture(gesture, {
+      type: 'up',
+      position: { x: event.clientX, y: event.clientY },
+      acceptsDoubleClick: false
+    })
+    gesture = result.state
+    if (result.effects.includes('click') && press && !press.withModifier) {
+      const pressedNode = press.node
       cleanupInteraction()
       selectClickedSlotLinks(pressedNode)
       useApp().canvas.setDirty(true, true)
@@ -892,10 +891,16 @@ export function useSlotLinkInteraction({
     pointerSession.begin(event.pointerId)
     press = {
       pointerId: event.pointerId,
-      client: { x: event.clientX, y: event.clientY },
       node: resolvedNode ?? undefined,
       withModifier: hasModifierKey(event)
     }
+    gesture = reduceGesture(idleGesture, {
+      type: 'down',
+      position: { x: event.clientX, y: event.clientY },
+      timeStamp: event.timeStamp,
+      button: event.button,
+      policy: CanvasPointer.gesturePolicy()
+    }).state
     startDrag = beginLinkDrag
 
     toCanvasPointerEvent(event)
