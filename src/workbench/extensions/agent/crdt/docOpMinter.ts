@@ -323,7 +323,9 @@ function slotDivergenceShape(
 /**
  * Coarse, privacy-safe class of a slot-not-in-doc divergence. Sent as a tag so
  * Desktop, which forwards only allowlisted token-valued keys, can still say
- * which case fired.
+ * which case fired. `any_type_rename` means the document carries an any-type
+ * (`*`) slot while the missing live input is named otherwise; it is a heuristic
+ * for the extension rename case, not proof of it.
  */
 export type SlotDivergenceKind =
   | 'subgraph_host'

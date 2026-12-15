@@ -1,19 +1,24 @@
 import { describe, expect, it } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 import { slotDivergenceKind } from './docOpMinter'
 
 describe('slotDivergenceKind', () => {
-  const plain = () => new LGraphNode('Plain')
+  function plain() {
+    return new LGraphNode('Plain')
+  }
 
   it('is unknown without a live node', () => {
     expect(slotDivergenceKind(undefined, { name: 'image' }, {})).toBe('unknown')
   })
 
   it('names a subgraph host before any other class', () => {
-    const host = plain()
-    host.isSubgraphNode = (() => true) as LGraphNode['isSubgraphNode']
+    const host = createTestSubgraphNode(createTestSubgraph())
     expect(
       slotDivergenceKind(
         host,
