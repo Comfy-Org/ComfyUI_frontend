@@ -552,6 +552,88 @@ describe('readSubgraphDefinitions', () => {
     }
   )
 
+  describe('tuple-form definition links', () => {
+    function withStoredLinks(
+      definition: ExportedSubgraph,
+      links: Array<[string, unknown]>
+    ): Y.Doc {
+      const doc = seed(definition)
+      doc.transact(() => {
+        const stored = storedDefinition(doc, definition.id)
+        const map = new Y.Map<unknown>()
+        for (const [id, link] of links) map.set(id, link)
+        stored.set('links', map)
+        stored.set(
+          'link_order',
+          links.map(([id]) => id)
+        )
+      })
+      return doc
+    }
+
+    it('reads a stored tuple link as the object form', () => {
+      const definition = createTestSubgraphData({
+        nodes: [interiorNode(1), interiorNode(2)]
+      })
+      const doc = withStoredLinks(definition, [['7', [7, 1, 0, 2, 0, 'IMAGE']]])
+
+      const { definitions, malformed } = readSubgraphDefinitions(doc)
+
+      expect(malformed).toEqual([])
+      expect(definitions[0]?.links).toEqual([interiorLink(7, 1, 2)])
+    })
+
+    it('reads tuple and object links side by side in mint order', () => {
+      const definition = createTestSubgraphData({
+        nodes: [interiorNode(1), interiorNode(2)]
+      })
+      const doc = withStoredLinks(definition, [
+        ['8', interiorLink(8, 2, 1)],
+        ['7', [7, 1, 0, 2, 0, 'IMAGE']]
+      ])
+
+      const { definitions, malformed } = readSubgraphDefinitions(doc)
+
+      expect(malformed).toEqual([])
+      expect(definitions[0]?.links).toEqual([
+        interiorLink(8, 2, 1),
+        interiorLink(7, 1, 2)
+      ])
+    })
+
+    it('reads tuple links inside a nested definition', () => {
+      const inner = createTestSubgraphData({
+        nodes: [interiorNode(1), interiorNode(2)]
+      })
+      const outer = createTestSubgraphData({
+        nodes: [interiorNode(3, inner.id)]
+      })
+      const doc = seed(outer)
+      doc.transact(() => {
+        storedDefinition(doc, outer.id).set('definitions', {
+          subgraphs: [{ ...inner, links: [[7, 1, 0, 2, 0, 'IMAGE']] }]
+        })
+      })
+
+      const { definitions, malformed } = readSubgraphDefinitions(doc)
+
+      expect(malformed).toEqual([])
+      expect(definitions[0]?.definitions?.subgraphs?.[0]?.links).toEqual([
+        interiorLink(7, 1, 2)
+      ])
+    })
+
+    it('still reports a link array too short to be a link as malformed', () => {
+      const definition = createTestSubgraphData()
+      const doc = withStoredLinks(definition, [['7', [7, 1, 0]]])
+
+      expect(readSubgraphDefinitions(doc)).toEqual({
+        definitions: [],
+        malformed: [{ id: definition.id, issues: expect.any(String) }]
+      })
+    })
+  })
+
   it('reads a node named twice in the order register once', () => {
     const definition = createTestSubgraphData({
       nodes: [interiorNode(1), interiorNode(2)],
