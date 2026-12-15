@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 
 import { TimeoutError } from 'es-toolkit/error'
-import { withTimeout } from 'es-toolkit/promise'
+import { delay, withTimeout } from 'es-toolkit/promise'
 
 import { i18n } from '@/i18n'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -30,6 +30,11 @@ const UPLOAD_HANDSHAKE_TIMEOUT_MS = 30 * 1000
 const UPLOAD_FLOOR_BYTES_PER_SECOND = 64 * 1024
 const DEFERRED_FETCH_TIMEOUT_MS = 60 * 1000
 const MAX_CONCURRENT_UPLOADS = 3
+const UPLOAD_RETRY_DELAY_MS = 1000
+// Gateway answers that mean the request never reached a healthy upload handler.
+const RETRYABLE_UPLOAD_STATUSES = new Set([502, 503, 504, 520, 522, 524])
+// The server read a request body that ended early, so the bytes were cut in transit.
+const TRUNCATED_MULTIPART_PATTERN = /\bmultipart\b.*\bEOF\b/i
 const MAX_TELEMETRY_FILE_TYPE_LENGTH = 128
 const MIME_TYPE_PATTERN =
   /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
@@ -121,6 +126,19 @@ function backendErrorText(body: Record<string, unknown>): string | undefined {
     if (typeof message === 'string') return message
   }
   return typeof body.message === 'string' ? body.message : undefined
+}
+
+// One retry covers a connection that dropped mid-upload; a file the server
+// rejected on its merits (decode, size, type) fails on the first answer.
+function isTransientUploadFailure(cause: unknown): boolean {
+  if (cause instanceof AgentApiError) {
+    if (RETRYABLE_UPLOAD_STATUSES.has(cause.status)) return true
+    if (cause.status !== 400) return false
+    const body = backendErrorBody(cause)
+    const text = body ? backendErrorText(body) : undefined
+    return text !== undefined && TRUNCATED_MULTIPART_PATTERN.test(text)
+  }
+  return cause instanceof TypeError
 }
 
 function isIdentifyingWord(word: string): boolean {
@@ -369,6 +387,22 @@ export function useAttachment(options: UseAttachmentOptions) {
     }
   }
 
+  function uploadAttempt(id: string, file: File): Promise<UploadResult> {
+    const controller = new AbortController()
+    const deadline = new AbortController()
+    inFlight.set(id, controller)
+    return withTimeout(
+      () => options.upload(file, controller.signal),
+      options.uploadTimeoutMs ?? uploadDeadlineMs(file),
+      { signal: deadline.signal }
+    )
+      .catch((error: unknown) => {
+        if (error instanceof TimeoutError) controller.abort()
+        throw error
+      })
+      .finally(() => deadline.abort())
+  }
+
   async function resolveUpload(id: string, file: File): Promise<UploadResult> {
     const key = fileUploadKey(file)
     const contentHash = contentHashFor(file)
@@ -380,19 +414,16 @@ export function useAttachment(options: UseAttachmentOptions) {
     }
 
     const generation = uploadGeneration
-    const controller = new AbortController()
-    const deadline = new AbortController()
-    inFlight.set(id, controller)
-    const result = await withTimeout(
-      () => options.upload(file, controller.signal),
-      options.uploadTimeoutMs ?? uploadDeadlineMs(file),
-      { signal: deadline.signal }
+    const result = await uploadAttempt(id, file).catch(
+      async (cause: unknown) => {
+        if (canceled.has(id) || !isTransientUploadFailure(cause))
+          return Promise.reject(cause)
+        await delay(UPLOAD_RETRY_DELAY_MS)
+        return canceled.has(id)
+          ? Promise.reject(cause)
+          : uploadAttempt(id, file)
+      }
     )
-      .catch((error: unknown) => {
-        if (error instanceof TimeoutError) controller.abort()
-        throw error
-      })
-      .finally(() => deadline.abort())
     const hash = await contentHash
     if (canceled.has(id)) throw new DOMException('Aborted', 'AbortError')
     if (generation === uploadGeneration) {
