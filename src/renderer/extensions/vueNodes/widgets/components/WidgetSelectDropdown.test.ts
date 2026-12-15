@@ -200,7 +200,7 @@ describe('WidgetSelectDropdown', () => {
   })
 
   it('does not forward internal widget metadata to the dropdown DOM', () => {
-    const widget = createMockWidget<string | undefined>({
+    const widget = registerTestWidget({
       value: 'model_a.safetensors',
       name: 'test_model',
       type: 'combo',
