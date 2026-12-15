@@ -17,6 +17,8 @@ const FAKE_GH = `#!/usr/bin/env bash
 [ "$1" = run ] && exit 0
 while [ $# -gt 0 ]; do
   case "$1" in
+    --paginate) paginate=true; shift ;;
+    --slurp) slurp=true; shift ;;
     --jq) filter=$2; shift 2 ;;
     */workflows/*) fixture=runs.json; shift ;;
     */jobs*) fixture=jobs.json; shift ;;
@@ -24,6 +26,10 @@ while [ $# -gt 0 ]; do
     *) shift ;;
   esac
 done
+if [[ "$fixture" == runs.json && "$paginate" == true && "$slurp" == true ]]; then
+  jq '[.workflow_runs[] | {workflow_runs: [.] }]' "$FIXTURES/$fixture"
+  exit
+fi
 jq -rc "$filter" "$FIXTURES/$fixture"
 `
 
@@ -52,7 +58,12 @@ function harvest(jobs: Job[], artifacts: { name: string; expired: boolean }[]) {
   chmodSync(join(root, 'gh'), 0o755)
   writeFileSync(
     join(root, 'runs.json'),
-    JSON.stringify({ workflow_runs: [{ id: 900, conclusion: 'failure' }] })
+    JSON.stringify({
+      workflow_runs: [
+        { id: 901, display_title: 'E2E metadata for 17', conclusion: null },
+        { id: 900, display_title: 'E2E tests for 17', conclusion: 'failure' }
+      ]
+    })
   )
   writeFileSync(join(root, 'jobs.json'), JSON.stringify({ jobs }))
   writeFileSync(join(root, 'artifacts.json'), JSON.stringify({ artifacts }))

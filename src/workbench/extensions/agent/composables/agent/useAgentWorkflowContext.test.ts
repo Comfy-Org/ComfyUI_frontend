@@ -11,6 +11,10 @@ import type {
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 import type { AgentCrdtStatus } from '@/workbench/extensions/agent/crdt/agentCrdtStatus'
+import {
+  markDocumentCaughtUp,
+  markDocumentUnfollowed
+} from '@/workbench/extensions/agent/crdt/unfollowedDocuments'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 
@@ -279,6 +283,48 @@ describe('useAgentWorkflowContext', () => {
           context: { workflowId: 'cloud-a' }
         })
       )
+    })
+
+    it('withholds the draft of a document tab this page stopped following, whatever is bound now', () => {
+      // PM-2041: a chat switch left the tab unfollowed while the agent kept
+      // building; the next send carried the old canvas and the server seeded
+      // the document back to it.
+      const tab = workflow('workflows/a.json', 'tab-a')
+      markDocumentUnfollowed('cloud-a')
+      const context = setup({
+        open: [tab],
+        selected: tab,
+        cloudIds: { [tab.path]: 'cloud-a' },
+        bound: 'cloud-other'
+      })
+
+      expect(context.draft()).toBeUndefined()
+      expect(context.canvasMissedDocumentFrames('cloud-a')).toBe(true)
+      expect(context.canvasStaleCauseFor('cloud-a')).toBe('tab_inactive')
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_canvas_draft_withheld_stale',
+          tags: expect.objectContaining({ stale_cause: 'tab_inactive' }),
+          context: { workflowId: 'cloud-a' }
+        })
+      )
+      markDocumentCaughtUp('cloud-a')
+    })
+
+    it('sends the draft again once the unfollowed document caught up', () => {
+      const tab = workflow('workflows/a.json', 'tab-a')
+      markDocumentUnfollowed('cloud-a')
+      markDocumentCaughtUp('cloud-a')
+      const context = setup({
+        open: [tab],
+        selected: tab,
+        cloudIds: { [tab.path]: 'cloud-a' },
+        bound: 'cloud-a'
+      })
+
+      expect(context.draft()).toEqual({ content: tab.activeState })
+      expect(context.canvasStaleCauseFor('cloud-a')).toBeNull()
     })
 
     it('keeps the draft of an unbound workflow while the bound canvas is stale', () => {

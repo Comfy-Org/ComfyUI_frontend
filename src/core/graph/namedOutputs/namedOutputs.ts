@@ -38,7 +38,7 @@ function storedNames(
   return useOutputNameStore().get(outputKeys(graph, node)[slot]) ?? []
 }
 
-/** The labels of an output's names, which its getters, the hidden links labelled with them, show. */
+/** The labels of an output's names, which its getters, the hidden links labeled with them, show. */
 export function getOutputLabels(
   graph: Pick<LGraph, 'rootGraph'>,
   output: SlotRef
@@ -134,7 +134,7 @@ function claimName(graph: LGraph, output: SlotRef, label: string): string {
 
 const claimedLabels = new WeakMap<LGraphNode, Map<string, string>>()
 
-/** The name a getter labelled `label` shows once `claimOutputNames` renamed its output's names, as a pasted getter of a pasted setter. */
+/** The name a getter labeled `label` shows once `claimOutputNames` renamed its output's names, as a pasted getter of a pasted setter. */
 export function claimedLabel(
   node: LGraphNode,
   slot: number,
@@ -265,7 +265,7 @@ export function inheritOutputName(
   if (label) claimName(graph, output, label)
 }
 
-/** In a workflow that has never named an output, names each labelled hidden link's output after its label, so links labelled before output names existed load as getters. */
+/** In a workflow that has never named an output, names each labeled hidden link's output after its label, so links labeled before output names existed load as getters. */
 export function adoptLegacyGetters(root: LGraph): void {
   if (root.extra.outputNamesVersion) return
   const presentations = useLinkPresentationStore()

@@ -375,7 +375,7 @@ vi.mock(import('./crdt/docOpMinter'), { spy: true })
 
 // The mock replaces the real `attachDocOpMinter` body entirely. It only
 // captures `deps` for assertions below — it must NOT reproduce any of that
-// body's own behaviour (e.g. the doc-bound probe registration), or a test
+// body's own behavior (e.g. the doc-bound probe registration), or a test
 // against the reimplementation could stay green while the real one breaks.
 // The doc-bound probe's registration/disposal is covered directly against
 // the real `attachDocOpMinter` in `docOpMinter.test.ts`.
@@ -4702,7 +4702,7 @@ describe('AgentPanelRoot attach flow', () => {
   })
 
   it('claims a dragover carrying files so a drop can reach the panel', async () => {
-    // Without cancelling dragover the browser fires no drop at all, so this is
+    // Without canceling dragover the browser fires no drop at all, so this is
     // what makes the advertised drag-and-drop work.
     stubUploadFetch()
     renderWithSelectedTarget()
@@ -6129,11 +6129,11 @@ describe('AgentPanelRoot error context attach (FRONT-4380)', () => {
         'asset'
       ])
     )
-    const draftWithNeighbour = store.draft
+    const draftWithNeighbor = store.draft
 
     await askAgentAboutIssues(allIssuesContext({ count: 3 }))
     await waitFor(() => expect(store.errorContext).toMatchObject({ count: 3 }))
-    expect(store.draft).toBe(draftWithNeighbour)
+    expect(store.draft).toBe(draftWithNeighbor)
     expect(store.prompt.references.map((r) => r.kind)).toEqual([
       'error',
       'asset'
@@ -6141,7 +6141,7 @@ describe('AgentPanelRoot error context attach (FRONT-4380)', () => {
 
     await askAgentAboutIssues(allIssuesContext({ count: 4 }))
     await waitFor(() => expect(store.errorContext).toMatchObject({ count: 4 }))
-    expect(store.draft).toBe(draftWithNeighbour)
+    expect(store.draft).toBe(draftWithNeighbor)
     expect(store.prompt.references.map((r) => r.kind)).toEqual([
       'error',
       'asset'
@@ -6726,6 +6726,16 @@ describe('AgentPanelRoot history', () => {
       expect(useAgentConversationStore().threadId).toBe('th-first')
     )
     expect(loadedThreads).toEqual(['th-second', 'th-first'])
+    await vi.waitFor(() =>
+      expect(
+        telemetry.trackAgentThreadStarted.mock.calls.filter(
+          ([metadata]) => metadata.source === 'workflow_tab_follow'
+        )
+      ).toHaveLength(2)
+    )
+    expect(telemetry.trackAgentThreadStarted).not.toHaveBeenCalledWith({
+      source: 'history_select'
+    })
   })
 
   describe('following the active workflow tab', () => {

@@ -168,7 +168,7 @@ describe('CheckoutTransitionConfirm', () => {
   })
 
   describe('reactivation', () => {
-    function cancelled(overrides: Partial<SubscriptionPreview> = {}) {
+    function canceledPreview(overrides: Partial<SubscriptionPreview> = {}) {
       return upgrade({
         requires_reactivation_confirmation: true,
         cancel_at: '2026-07-01T00:00:00Z',
@@ -184,7 +184,7 @@ describe('CheckoutTransitionConfirm', () => {
       'renders the banner only for a served requires_reactivation_confirmation (served $served)',
       ({ served, banner }) => {
         renderTransition({
-          previewData: cancelled({
+          previewData: canceledPreview({
             requires_reactivation_confirmation: served
           })
         })
@@ -206,7 +206,7 @@ describe('CheckoutTransitionConfirm', () => {
       'asks for charge consent only for a served requires_reactivation_charge_confirmation (served $served)',
       ({ served, checkbox }) => {
         renderTransition({
-          previewData: cancelled({
+          previewData: canceledPreview({
             amount_due_cents: 99_900,
             requires_reactivation_charge_confirmation: served
           })
@@ -220,7 +220,7 @@ describe('CheckoutTransitionConfirm', () => {
 
     it('names the served cancel_at, not the period end, as the end date', () => {
       renderTransition({
-        previewData: cancelled({ cancel_at: '2026-06-15T00:00:00Z' })
+        previewData: canceledPreview({ cancel_at: '2026-06-15T00:00:00Z' })
       })
       expect(screen.getByText(/Your Standard was set to end/).textContent).toBe(
         'Your Standard was set to end on Jun 15, 2026. You will be charged $15.00 today and renew on Jul 19, 2026.'
@@ -228,14 +228,16 @@ describe('CheckoutTransitionConfirm', () => {
     })
 
     it('hides the banner when the preview carries no cancel_at to name', () => {
-      renderTransition({ previewData: cancelled({ cancel_at: undefined }) })
+      renderTransition({
+        previewData: canceledPreview({ cancel_at: undefined })
+      })
       expect(screen.queryByText('Reactivating your subscription')).toBeNull()
     })
 
     it('discloses an upgrade reactivation with the charge in the confirm label', async () => {
       const onConfirm = vi.fn()
       renderTransition({
-        previewData: cancelled({ amount_due_cents: 1500 }),
+        previewData: canceledPreview({ amount_due_cents: 1500 }),
         onConfirm
       })
       expect(screen.getByText('Reactivating your subscription')).toBeTruthy()
@@ -247,7 +249,7 @@ describe('CheckoutTransitionConfirm', () => {
 
     it('renews on the server renewal date, the one the summary shows', () => {
       renderTransition({
-        previewData: cancelled({
+        previewData: canceledPreview({
           cancel_at: '2026-10-25T00:00:00Z',
           effective_at: '2026-09-27T00:00:00Z',
           renewal_at: '2026-10-25T00:00:00Z',
@@ -266,7 +268,7 @@ describe('CheckoutTransitionConfirm', () => {
     it('unlocks the confirm once the served charge consent is given', async () => {
       const onConfirm = vi.fn()
       renderTransition({
-        previewData: cancelled({
+        previewData: canceledPreview({
           amount_due_cents: 4500,
           requires_reactivation_charge_confirmation: true
         }),
@@ -286,7 +288,7 @@ describe('CheckoutTransitionConfirm', () => {
 
     it('drops the acknowledgement when a replacement quote arrives', async () => {
       const consentQuote = () =>
-        cancelled({
+        canceledPreview({
           amount_due_cents: 4500,
           requires_reactivation_charge_confirmation: true
         })
@@ -299,7 +301,7 @@ describe('CheckoutTransitionConfirm', () => {
 
     it('labels a downgrade reactivation without a charge', () => {
       renderTransition({
-        previewData: cancelled({
+        previewData: canceledPreview({
           transition_type: 'downgrade',
           amount_due_cents: 0,
           requires_reactivation_charge_confirmation: false
@@ -311,7 +313,7 @@ describe('CheckoutTransitionConfirm', () => {
 
     it('titles an annual duration change as a full year billed today', () => {
       renderTransition({
-        previewData: cancelled({
+        previewData: canceledPreview({
           transition_type: 'duration_change',
           new_plan: plan('STANDARD', 'ANNUAL', 19_200)
         })
@@ -325,7 +327,7 @@ describe('CheckoutTransitionConfirm', () => {
 
     it('leaves the renewal clause out when the quote carries no renewal date', () => {
       renderTransition({
-        previewData: cancelled({
+        previewData: canceledPreview({
           effective_at: '2026-01-31T00:00:00Z',
           renewal_at: undefined,
           new_plan: plan('CREATOR', 'MONTHLY', 3500)

@@ -9,7 +9,7 @@ import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import { createUuidv4 } from '@/utils/uuid'
 
 /**
- * Characterisation baseline for QA-1 / invariant I2: undo after a *compound*
+ * Characterization baseline for QA-1 / invariant I2: undo after a *compound*
  * edit.
  *
  * Links, reroutes, widget values and positions each already have their own
@@ -26,7 +26,7 @@ import { createUuidv4 } from '@/utils/uuid'
  * `this.rootGraph.configure(graphData)` — on the *same* LGraph instance.
  * Reaching `ChangeTracker` from a unit test means mocking `app`, `api`, the
  * workflow store and the node-output store, at which point `loadGraphData` is a
- * stub and no graph behaviour is under test at all (see
+ * stub and no graph behavior is under test at all (see
  * `src/scripts/changeTracker.test.ts`, where `loadGraphData` is
  * `vi.fn(() => Promise.resolve())`).
  *
@@ -38,13 +38,13 @@ import { createUuidv4 } from '@/utils/uuid'
  * navigation, node outputs. Those need a browser-level test.
  *
  * These assertions describe what `main` does **today**. They are a baseline,
- * not a specification: where current behaviour looks questionable it is
+ * not a specification: where current behavior looks questionable it is
  * asserted as-is and called out in a comment.
  */
 
 const NODE_TYPE = 'test/compound-undo'
 
-/** A node with an input, an output and two serialised widgets. */
+/** A node with an input, an output and two serialized widgets. */
 class CompoundNode extends LGraphNode {
   static override title = 'CompoundUndoNode'
 
@@ -152,7 +152,7 @@ function linkInto(
   )
 }
 
-function serialisedReroutes(state: ISerialisedGraph) {
+function serializedReroutes(state: ISerialisedGraph) {
   return state.extra?.reroutes ?? []
 }
 
@@ -303,7 +303,7 @@ describe('compound undo', () => {
       expect(linkInto(graph, middleId, 0)).toBeUndefined()
       expect(linkInto(graph, sinkId, 0)).toBeUndefined()
       expect(graph.links.size).toBe(0)
-      // The preserved reroute chain's floating link is serialised and restored
+      // The preserved reroute chain's floating link is serialized and restored
       // with the snapshot, so redo reproduces the post-delete state exactly.
       expect(graph.floatingLinks.size).toBe(1)
       expect(graph.getNodeById(sinkId)!.inputs[0].link).toBeNull()
@@ -317,7 +317,7 @@ describe('compound undo', () => {
 
       // The post-removal snapshot still carries the orphan, with no links.
       expect(
-        serialisedReroutes(redoState).map((reroute) => reroute.id)
+        serializedReroutes(redoState).map((reroute) => reroute.id)
       ).toEqual([rerouteId])
 
       restore(graph, redoState)
@@ -329,7 +329,7 @@ describe('compound undo', () => {
       // reload validation discarded; see ADR-CRDT-LAYOUT-0003.)
       expect(graph.reroutes.size).toBe(1)
       expect(
-        serialisedReroutes(snapshot(graph)).map((reroute) => reroute.id)
+        serializedReroutes(snapshot(graph)).map((reroute) => reroute.id)
       ).toEqual([rerouteId])
     })
 

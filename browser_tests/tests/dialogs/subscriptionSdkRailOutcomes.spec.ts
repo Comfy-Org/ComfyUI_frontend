@@ -407,11 +407,11 @@ test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
   test('shows the server end date for a cancelled plan after a reload', async ({
     page
   }) => {
-    let cancelled = false
+    let canceled = false
     const routes = await setupRail(page, {
       workspace: workspace('personal', 'owner'),
       billingStatus: () =>
-        cancelled
+        canceled
           ? {
               ...ACTIVE_STANDARD_STATUS,
               subscription_status: 'canceled',
@@ -419,7 +419,7 @@ test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
             }
           : ACTIVE_STANDARD_STATUS,
       onCancel: () => {
-        cancelled = true
+        canceled = true
       }
     })
     await page.goto(APP_URL)

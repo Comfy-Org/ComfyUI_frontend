@@ -10037,6 +10037,87 @@ describe('useAgentSession (v1 composition root)', () => {
     })
   })
 
+  it.for(['no_funds', 'budget_exceeded', 'manual_block'] as const)(
+    'keeps a %s payment refusal out of Sentry and reports it to Datadog',
+    async (reason) => {
+      const postMessage = vi
+        .fn<
+          (
+            threadId: string,
+            req: PostMessageInput
+          ) => Promise<AgentTurnAccepted>
+        >()
+        .mockRejectedValue(admissionError(reason, 'Refused'))
+      const session = useAgentSession({
+        rest: fakeRest({ postMessage }),
+        events: fakeEvents().source
+      })
+      session.start()
+
+      expect(await session.sendMessage('make a cat')).toBe(false)
+      expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
+        surface: 'agent',
+        errorType: 'agent_send_admission_refused',
+        level: 'warning',
+        sentryMode: 'never',
+        tags: {
+          status: 402,
+          operation: undefined,
+          reason,
+          reattached: undefined
+        }
+      })
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ errorType: 'agent_send_message_failed' })
+      )
+    }
+  )
+
+  it('keeps a funds_unavailable billing outage in Sentry', async () => {
+    const postMessage = vi
+      .fn<
+        (threadId: string, req: PostMessageInput) => Promise<AgentTurnAccepted>
+      >()
+      .mockRejectedValue(admissionError('funds_unavailable', 'Retry', 30))
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source
+    })
+    session.start()
+
+    expect(await session.sendMessage('make a cat')).toBe(false)
+    expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
+      surface: 'agent',
+      errorType: 'agent_send_message_failed',
+      tags: { status: 503, operation: undefined, retryAfterSeconds: 30 }
+    })
+  })
+
+  it('still sends a 402 without an admission body to Sentry', async () => {
+    const postMessage = vi
+      .fn<
+        (threadId: string, req: PostMessageInput) => Promise<AgentTurnAccepted>
+      >()
+      .mockRejectedValue(
+        new AgentApiError('payment required', 402, {
+          error: { message: 'payment required', type: 'PAYMENT_REQUIRED' }
+        })
+      )
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source
+    })
+    session.start()
+
+    expect(await session.sendMessage('make a cat')).toBe(false)
+    expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
+      surface: 'agent',
+      errorType: 'agent_send_message_failed',
+      tags: { status: 402, operation: undefined, retryAfterSeconds: undefined }
+    })
+  })
+
   it('tags a send failure with its status and operation so a thin alert stays diagnosable (PM-2103)', async () => {
     const postMessage = vi
       .fn<

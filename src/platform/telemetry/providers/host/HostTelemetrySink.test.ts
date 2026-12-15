@@ -645,8 +645,11 @@ describe('HostTelemetrySink', () => {
     {
       name: TelemetryEvents.AGENT_SKILL_SELECTED,
       track: (sink: HostTelemetrySink) =>
-        sink.trackAgentSkillSelected({ source: 'add_menu' }),
-      properties: { source: 'add_menu' }
+        sink.trackAgentSkillSelected({
+          source: 'add_menu',
+          skill_kind: 'user'
+        }),
+      properties: { source: 'add_menu', skill_kind: 'user' }
     },
     {
       name: TelemetryEvents.AGENT_SKILL_SAVED,
