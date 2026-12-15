@@ -8605,6 +8605,14 @@
         "name": "immagini",
         "tooltip": "Immagini di riferimento facoltative, fino a 14."
       },
+      "input_detail": {
+        "name": "input_detail",
+        "tooltip": "Quanti dettagli il modello legge da ogni immagine di input. Raramente cambia i risultati; livelli più alti costano leggermente di più. 'auto' usa l'impostazione predefinita di Google (alta). Con una maschera, l'immagine 1 usa sempre l'impostazione predefinita."
+      },
+      "mask": {
+        "name": "maschera",
+        "tooltip": "Dipingi in bianco ciò che deve cambiare nell'immagine 1, incluse le ombre, e descrivi solo quella modifica. Il grigio oltre il 50% è considerato bianco, quindi i bordi morbidi non hanno effetto e la modifica può sfumare leggermente oltre il bordo. L'output mantiene le dimensioni dell'immagine 1, ridimensionandola nell'intervallo da 512 x 512 a 2048 x 2048 se necessario; la risoluzione viene ignorata."
+      },
       "prompt": {
         "name": "prompt",
         "tooltip": "Prompt testuale che descrive l'immagine da generare o le modifiche da applicare."
@@ -8625,7 +8633,7 @@
       },
       "system_prompt": {
         "name": "prompt_di_sistema",
-        "tooltip": "Istruzioni fondamentali che determinano il comportamento di un'IA."
+        "tooltip": "Istruzioni fondamentali che determinano il comportamento di un'IA. Non vengono inviate con una maschera: le modifiche con maschera di Google non accettano un prompt di sistema."
       },
       "thinking_level": {
         "name": "livello_di_ragionamento"
@@ -8682,6 +8690,26 @@
       "1": {
         "name": "immagine",
         "tooltip": "Rendering del design finale realizzato da Google."
+      }
+    }
+  },
+  "GeminiNanoBanana3Upscale": {
+    "description": "Ingrandisci le immagini con Gemini Nano Banana 3. Il modello ridisegna i dettagli fini, quindi il testo piccolo e le texture possono cambiare.",
+    "display_name": "Gemini Nano Banana 3 Upscale",
+    "inputs": {
+      "image": {
+        "name": "immagine",
+        "tooltip": "Ogni immagine di un batch viene ingrandita e fatturata separatamente."
+      },
+      "resolution": {
+        "name": "risoluzione",
+        "tooltip": "2K: 2x, fino a circa 4 MP. 4K: 4x per input fino a circa 2 MP, altrimenti 2x, fino a circa 16,7 MP. 8K: 4x, richiede un input più grande di circa 2 MP o con un lato lungo di 4096 px. Gli input già al limite vengono restituiti alla dimensione limite, che può essere più piccola dell'input."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "immagini",
+        "tooltip": "Le immagini della stessa dimensione vengono prodotte come un unico batch. Se le dimensioni differiscono, ogni immagine viene prodotta separatamente e i nodi successivi vengono eseguiti una volta per immagine."
       }
     }
   },
@@ -10407,6 +10435,270 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DImageToModelNode": {
+    "description": "Genera un modello 3D da un'immagine con Hi3D v3.0.",
+    "display_name": "Hi3D: Da immagine a modello",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "image": {
+        "name": "immagine"
+      },
+      "model": {
+        "name": "modello",
+        "tooltip": "Flash è il più veloce e sceglie autonomamente il numero di facce."
+      },
+      "model_format": {
+        "name": "formato"
+      },
+      "model_remove_background": {
+        "name": "remove_background"
+      },
+      "model_seed": {
+        "name": "seme"
+      },
+      "model_texture": {
+        "name": "texture"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DImageToReliefNode": {
+    "description": "Trasforma un'immagine in una mesh di rilievo stampabile con Hi3D. Le dimensioni sono in millimetri.",
+    "display_name": "Hi3D: Da immagine a rilievo",
+    "inputs": {
+      "background": {
+        "name": "sfondo",
+        "tooltip": "Rimuovi ritaglia il rilievo secondo il contorno del soggetto; mantieni lo crea su una piastra di base."
+      },
+      "background_strength": {
+        "name": "intensità"
+      },
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "format": {
+        "name": "formato"
+      },
+      "height_mm": {
+        "name": "height_mm",
+        "tooltip": "Altezza del rilievo."
+      },
+      "image": {
+        "name": "immagine"
+      },
+      "model": {
+        "name": "modello"
+      },
+      "seed": {
+        "name": "seme",
+        "tooltip": "Il seme controlla se il nodo deve essere eseguito di nuovo; i risultati non sono deterministici indipendentemente dal seme."
+      },
+      "style": {
+        "name": "stile"
+      },
+      "width_mm": {
+        "name": "width_mm",
+        "tooltip": "Larghezza dell'intera immagine, inclusi i margini trasparenti."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMultiViewToModelNode": {
+    "description": "Genera un modello 3D da una vista frontale più viste posteriore, sinistra e destra facoltative con Hi3D v3.0.",
+    "display_name": "Hi3D: Da viste multiple a modello",
+    "inputs": {
+      "back": {
+        "name": "retro"
+      },
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "front": {
+        "name": "fronte"
+      },
+      "left": {
+        "name": "sinistra"
+      },
+      "model": {
+        "name": "modello"
+      },
+      "model_face_count": {
+        "name": "face_count"
+      },
+      "model_format": {
+        "name": "formato"
+      },
+      "model_remove_background": {
+        "name": "remove_background"
+      },
+      "model_seed": {
+        "name": "seed"
+      },
+      "model_texture": {
+        "name": "texture"
+      },
+      "right": {
+        "name": "destra"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMulticolorModelNode": {
+    "description": "Riduci un modello con texture a pochi colori piatti per la stampa 3D multimateriale con Hi3D.",
+    "display_name": "Hi3D: Modello multicolore",
+    "inputs": {
+      "colors": {
+        "name": "colori",
+        "tooltip": "0 usa tutti i colori necessari."
+      },
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "format": {
+        "name": "formato",
+        "tooltip": "3MF si apre negli slicer; non ha anteprima."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Un modello GLB con texture."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Il seed controlla se il nodo deve essere eseguito nuovamente; i risultati non sono deterministici indipendentemente dal seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DSplitModelNode": {
+    "description": "Taglia un modello in parti stampabili con Hi3D. Ogni parte è una mesh separata nel GLB.",
+    "display_name": "Hi3D: Dividi modello",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "mode": {
+        "name": "modalità"
+      },
+      "mode_joint": {
+        "name": "giunto"
+      },
+      "mode_merge_joints": {
+        "name": "merge_joints"
+      },
+      "mode_template": {
+        "name": "modello"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Modello GLB, STL o OBJ fino a 200 MB."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Il seed controlla se il nodo deve essere eseguito nuovamente; i risultati non sono deterministici indipendentemente dal seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelMultiViewNode": {
+    "description": "Applica texture a un modello GLB esistente da una vista frontale e, facoltativamente, da viste posteriore, sinistra e destra con Hi3D. La geometria viene mantenuta.",
+    "display_name": "Hi3D: Modello con texture (viste multiple)",
+    "inputs": {
+      "back": {
+        "name": "posteriore"
+      },
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "front": {
+        "name": "frontale"
+      },
+      "left": {
+        "name": "sinistra"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Qualsiasi modello GLB, con o senza texture."
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "Aggiungi una mappa metallicità-ruvidità."
+      },
+      "right": {
+        "name": "destra"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Il seed controlla se il nodo deve essere rieseguito; i risultati non sono deterministici indipendentemente dal seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelNode": {
+    "description": "Applica texture a un modello GLB esistente da un'immagine di riferimento con Hi3D. La geometria viene mantenuta.",
+    "display_name": "Hi3D: Modello con texture",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "image": {
+        "name": "immagine"
+      },
+      "model": {
+        "name": "modello",
+        "tooltip": "Flash crea una texture da 4096 px, Qualità da 8192 px."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Qualsiasi modello GLB, con o senza texture."
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "Aggiungi una mappa metallicità-ruvidità."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Il seed controlla se il nodo deve essere rieseguito; i risultati non sono deterministici indipendentemente dal seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -23297,6 +23589,114 @@
       }
     }
   },
+  "PixverseV7ImageToVideoNode": {
+    "description": "Anima un'immagine in un video fino a 60 secondi con PixVerse V7, facoltativamente con audio nativo. L'output mantiene le proporzioni dell'immagine di input.",
+    "display_name": "PixVerse V7 da immagine a video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "image": {
+        "name": "immagine"
+      },
+      "model": {
+        "name": "modello",
+        "tooltip": "Impostazioni del modello e della generazione."
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_quality": {
+        "name": "qualità"
+      },
+      "model_seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7ReferenceToVideoNode": {
+    "description": "Genera un video fino a 60 secondi da immagini, video e audio di riferimento con PixVerse V7. Indica i riferimenti nel prompt, ad esempio \"{'@'}Image1 danza come {'@'}Video1 al ritmo di {'@'}Audio1\".",
+    "display_name": "PixVerse V7 da riferimento a video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "model": {
+        "name": "modello",
+        "tooltip": "Impostazioni del modello e della generazione."
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_quality": {
+        "name": "qualità"
+      },
+      "model_seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7TextToVideoNode": {
+    "description": "Genera un video fino a 60 secondi a partire da un prompt di testo con PixVerse V7, facoltativamente con audio nativo.",
+    "display_name": "PixVerse V7 da testo a video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "model": {
+        "name": "modello",
+        "tooltip": "Impostazioni del modello e della generazione."
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_quality": {
+        "name": "qualità"
+      },
+      "model_seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PolyexponentialScheduler": {
     "display_name": "PolyexponentialScheduler",
     "inputs": {
@@ -24295,6 +24695,43 @@
       },
       "latents": {
         "name": "latent"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "RecastProNode": {
+    "description": "Sostituisce una o due persone o animali in un video con quelli nelle tue foto, mantenendo movimento, fotocamera, tagli e suono del video.",
+    "display_name": "Recast Pro",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "keep_original_outfit": {
+        "name": "keep_original_outfit",
+        "tooltip": "Attivo: le nuove persone mantengono sempre gli abiti delle persone che sostituiscono. Disattivo: li mantengono comunque, a meno che il prompt non richieda l'abbigliamento delle foto."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Facoltativo: chi diventa chi. Fai riferimento alle foto come @Image1, @Image2, ..., ad es. \"Sostituisci l'uomo a sinistra con @Image1 e la donna con @Image2.\" Indica ogni foto oppure nessuna. Al massimo due persone o animali."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "Da 1 a 10 foto della nuova persona o animale, oppure delle due nuove persone o animali, di almeno 256x256 con un rapporto d'aspetto da 0.4 a 2.5. Senza un prompt, tutte le foto devono mostrare lo stesso soggetto."
+      },
+      "resolution": {
+        "name": "risoluzione"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Il seed controlla se il nodo deve essere rieseguito; i risultati non sono deterministici indipendentemente dal seed."
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "Video di origine, lungo da 5 a 45 secondi, almeno 256x256."
       }
     },
     "outputs": {
@@ -30182,7 +30619,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Decodifica speculativa con la testa di previsione multi-token del checkpoint. Nessun effetto senza pesi MTP. auto adatta profondità e ampiezza della bozza alle corrispondenze di token osservate e al costo di esecuzione; 2-5 fissa una profondità della bozza costante; le modalità tree fissano sia l'ampiezza sia la profondità. L'output campionato mantiene la distribuzione corretta, ma differisce dall'output non MTP con lo stesso seed."
+        "tooltip": "Decodifica speculativa. auto usa MTP nativo adattivo quando disponibile. dflash8 e dflash16 fissano la larghezza di verifica DFlash inclusa; dflash auto si adatta tra i due. off usa la generazione ordinaria. L'output campionato differisce dalla generazione ordinaria con lo stesso seed."
       },
       "prompt": {
         "name": "prompt"
@@ -30260,7 +30697,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Decodifica speculativa con la testa di previsione multi-token del checkpoint. Nessun effetto senza pesi MTP. auto adatta profondità e ampiezza della bozza alle corrispondenze di token osservate e al costo di esecuzione; 2-5 fissa una profondità della bozza costante; le modalità tree fissano sia l'ampiezza sia la profondità. L'output campionato mantiene la distribuzione corretta, ma differisce dall'output non MTP con lo stesso seed."
+        "tooltip": "Decodifica speculativa. auto usa MTP nativo adattivo quando disponibile. dflash8 e dflash16 fissano la larghezza di verifica DFlash inclusa; dflash auto si adatta tra i due. off usa la generazione ordinaria. L'output campionato differisce dalla generazione ordinaria con lo stesso seed."
       },
       "prompt": {
         "name": "prompt"
@@ -30338,7 +30775,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Decodifica speculativa con la testa di previsione multi-token del checkpoint. Nessun effetto senza pesi MTP. auto adatta la profondità e l'ampiezza della bozza alle corrispondenze di token osservate e al costo di esecuzione; 2-5 imposta una profondità della bozza costante; le modalità tree impostano sia l'ampiezza sia la profondità. L'output campionato mantiene la distribuzione corretta, ma differisce dall'output non MTP con lo stesso seme."
+        "tooltip": "Decodifica speculativa. auto usa MTP nativo adattivo quando disponibile. dflash8 e dflash16 fissano la larghezza di verifica DFlash inclusa; dflash auto si adatta tra i due. off usa la generazione ordinaria. L'output campionato differisce dalla generazione ordinaria con lo stesso seed."
       },
       "prompt": {
         "name": "prompt"
@@ -33308,6 +33745,35 @@
       },
       "model_target_language": {
         "name": "lingua_destinazione"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "VeedFabric2Node": {
+    "description": "Trasforma un'immagine fissa e una traccia vocale in un video parlato con sincronizzazione labiale con VEED Fabric 2.0. Pensato per riprese lunghe, fino a 5 minuti; il video dura quanto l'audio.",
+    "display_name": "VEED Fabric 2.0",
+    "inputs": {
+      "audio": {
+        "name": "audio",
+        "tooltip": "Voce per il lip-sync, da 1 a 300 secondi. Imposta la durata del video."
+      },
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "image": {
+        "name": "immagine",
+        "tooltip": "Immagine con un volto chiaramente visibile. Il video è in 16:9, 9:16, 1:1 oppure vicino a 3:2 o 2:3; l'immagine viene ritagliata al formato più vicino."
+      },
+      "resolution": {
+        "name": "risoluzione"
+      },
+      "seed": {
+        "name": "seme",
+        "tooltip": "Il seme controlla se il nodo deve essere eseguito nuovamente; i risultati non sono deterministici indipendentemente dal seme."
       }
     },
     "outputs": {

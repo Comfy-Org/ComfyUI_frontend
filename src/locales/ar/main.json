@@ -749,7 +749,7 @@
     },
     "errorAccessForbidden": "تم رفض الوصول إلى هذا المورد.",
     "errorConnectionRefused": "تعذر الاتصال بالمصدر. يرجى المحاولة لاحقًا.",
-    "errorDownloadCancelled": "تم إلغاء التنزيل.",
+    "errorDownloadCancelled": "أُلغي التنزيل.",
     "errorFileTooLarge": "الملف يتجاوز الحد الأقصى المسموح به للحجم",
     "errorFormatNotAllowed": "يسمح فقط بصيغة SafeTensor",
     "errorHttpError": "حدث خطأ أثناء جلب البيانات الوصفية.",
@@ -763,7 +763,7 @@
     "errorNetworkError": "حدث خطأ في الشبكة. يرجى التحقق من الاتصال والمحاولة مرة أخرى.",
     "errorNetworkTimeout": "انتهت مهلة الطلب. يرجى المحاولة مرة أخرى.",
     "errorRateLimited": "عدد كبير جدًا من الطلبات. يرجى المحاولة بعد بضع دقائق.",
-    "errorRequestCancelled": "تم إلغاء الطلب.",
+    "errorRequestCancelled": "أُلغي الطلب.",
     "errorResourceNotFound": "لم يتم العثور على الملف. يرجى التحقق من عنوان URL والمحاولة مرة أخرى.",
     "errorServiceUnavailable": "الخدمة غير متوفرة مؤقتًا. يرجى المحاولة لاحقًا.",
     "errorSourceServerError": "الخادم المصدر يواجه مشاكل. يرجى المحاولة لاحقًا.",
@@ -1035,7 +1035,7 @@
     },
     "errors": {
       "auth/account-exists-with-different-credential": "تعذر تسجيل دخولك بهذه الطريقة. جرّب خيار تسجيل دخول آخر، أو أعد تعيين كلمة المرور للمتابعة.",
-      "auth/cancelled-popup-request": "كانت نافذة تسجيل دخول أخرى مفتوحة بالفعل، لذا تم إلغاء هذه النافذة. يُرجى المحاولة مرة أخرى.",
+      "auth/cancelled-popup-request": "كانت نافذة أخرى لتسجيل الدخول مفتوحة بالفعل، لذا أُلغيت هذه النافذة. يُرجى المحاولة مرة أخرى.",
       "auth/email-already-in-use": "تعذر إنشاء حساب باستخدام هذا البريد الإلكتروني. جرّب تسجيل الدخول أو إعادة تعيين كلمة المرور بدلاً من ذلك.",
       "auth/invalid-credential": "بيانات اعتماد تسجيل الدخول غير صالحة. يُرجى التحقق من بريدك الإلكتروني وكلمة المرور. إذا سبق لك تسجيل الدخول باستخدام Google أو GitHub، فاستخدم ذلك بدلًا من ذلك.",
       "auth/invalid-email": "يرجى إدخال عنوان بريد إلكتروني صالح.",
@@ -1114,7 +1114,9 @@
     },
     "showPassword": "إظهار كلمة المرور",
     "signOut": {
-      "saveFailed": "تم إلغاء تسجيل الخروج بسبب فشل حفظ \"{workflow}\".",
+      "cleanupFailed": "تم تسجيل خروجك، لكن لم يتمكن هذا المتصفح من حذف مسودات سير العمل المحلية لديك. امسح بيانات هذا الموقع قبل مشاركة هذا المتصفح.",
+      "continueToSignIn": "متابعة لتسجيل الدخول",
+      "saveFailed": "أُلغي تسجيل الخروج لأن حفظ \"{workflow}\" فشل.",
       "signOut": "تسجيل الخروج",
       "signOutAnyway": "تسجيل الخروج على أي حال",
       "success": "تم تسجيل الخروج بنجاح",
@@ -2194,7 +2196,7 @@
     "confirmSummary": "تأكيد تسجيل الدخول من سطح المكتب؟",
     "continueToCloud": "المتابعة إلى Comfy Cloud بدلاً من ذلك",
     "declinedDetail": "لم يتم ربط تطبيق ComfyUI لسطح المكتب بحسابك. ابدأ تسجيل الدخول مرة أخرى من تطبيق سطح المكتب إذا كنت تقصد الموافقة عليه.",
-    "declinedSummary": "تم إلغاء تسجيل الدخول من سطح المكتب",
+    "declinedSummary": "أُلغي تسجيل الدخول إلى سطح المكتب",
     "expiredDetail": "انتهت صلاحية طلب تسجيل الدخول أو تم استخدامه بالفعل. ابدأ عملية تسجيل الدخول مرة أخرى من تطبيق ComfyUI لسطح المكتب.",
     "expiredSummary": "فشل تسجيل الدخول من سطح المكتب",
     "failedDetail": "حدث خطأ أثناء إكمال تسجيل الدخول من سطح المكتب. ابدأ عملية تسجيل الدخول مرة أخرى من تطبيق ComfyUI لسطح المكتب.",
@@ -2240,7 +2242,7 @@
   },
   "electronFileDownload": {
     "cancel": "إلغاء التنزيل",
-    "cancelled": "تم الإلغاء",
+    "cancelled": "أُلغي",
     "inProgress": "جارٍ التنزيل",
     "pause": "إيقاف التنزيل مؤقتًا",
     "paused": "تم الإيقاف مؤقتًا",
@@ -2584,10 +2586,10 @@
       },
       "run_cancelled": {
         "itemLabel": "{nodeName}",
-        "message": "تم إلغاء التشغيل قبل اكتماله.",
-        "title": "تم إلغاء التشغيل",
-        "toastMessage": "تم إلغاء التشغيل قبل اكتماله.",
-        "toastTitle": "تم إلغاء التشغيل"
+        "message": "أُلغي التشغيل قبل اكتماله.",
+        "title": "أُلغي التشغيل",
+        "toastMessage": "أُلغي التشغيل قبل اكتماله.",
+        "toastTitle": "أُلغي التشغيل"
       },
       "run_ended_unexpectedly": {
         "itemLabel": "{nodeName}",
@@ -3963,6 +3965,7 @@
     },
     "connected": "متصل: شغّل وكيل سير عمل هنا عبر Comfy MCP.",
     "copyConfig": "نسخ",
+    "copyInstall": "نسخ الأمر",
     "description": "اسمح لوكيل ذكاء اصطناعي مثل Claude أو Cursor بتشغيل سير العمل على ComfyUI هذا عبر Comfy MCP. يعمل على جهازك.",
     "label": "الوكيل",
     "locations": {
@@ -4606,6 +4609,7 @@
     "Gemini": "جيميني",
     "Grok": "Grok",
     "HeyGen": "HeyGen",
+    "Hi3D": "Hi3D",
     "Higgsfield": "Higgsfield",
     "HitPaw": "HitPaw",
     "Ideogram": "إيديوغرام",
@@ -5071,7 +5075,7 @@
     "missingModels": {
       "accountChanged": "توقف الرفع لأن الحساب أو مساحة العمل تغيّرا. حاول مرة أخرى.",
       "cancelUpload": "إلغاء الرفع",
-      "cancelled": "تم إلغاء الرفع.",
+      "cancelled": "أُلغي الرفع.",
       "checkAgain": "تحقق مرة أخرى",
       "chooseAgain": "اختر مرة أخرى",
       "chooseFile": "اختر ملفًا",
@@ -5621,6 +5625,7 @@
     "noErrors": "لا توجد مشكلات",
     "noSelection": "حدد عقدة لعرض خصائصها ومعلوماتها.",
     "nodeState": "حالة العقدة",
+    "nodeWarningsTitle": "تحذير عقدة | تحذيرات العقد",
     "nodes": "العقد",
     "nodesAffected": "{count} عقدة متأثرة | {count} عقد متأثرة",
     "nodesNoneDesc": "لا توجد عقد",
@@ -5645,14 +5650,20 @@
     "setupNodesSummary": "{nodes} عقد — {count} عنصر | {nodes} عقد — {count} عناصر",
     "setupRequired": "الإعداد مطلوب",
     "setupSummary": "{count} عنصر | {count} عناصر",
-    "severityCountsStatus": "{errors} أخطاء مانعة، {setup} إعدادات مطلوبة",
+    "severityBlockingCount": "{count} حاجب",
     "severityErrorLabel": "أخطاء مانعة",
+    "severitySetupCount": "يتطلب {count} إعدادًا",
     "severitySetupLabel": "الإعداد مطلوب",
+    "severityWarningCount": "{count} تحذير | {count} تحذيرات",
+    "severityWarningLabel": "تحذيرات",
     "showAdvancedInputsButton": "إظهار المدخلات المتقدمة",
     "showAdvancedShort": "إظهار الخيارات المتقدمة",
     "showInput": "إظهار المدخل",
     "title": "لا توجد عقد محددة | عقدة واحدة محددة | {count} عقد محددة",
     "togglePanel": "تبديل لوحة الخصائص",
+    "warningsDetected": "تم اكتشاف تحذير | تم اكتشاف تحذيرات",
+    "warningsFilter": "{count} تحذير | {count} تحذيرات",
+    "warningsFromRun": "أبلغت العقد عن تحذيرات أثناء التشغيل",
     "workflowOverview": "نظرة عامة على سير العمل"
   },
   "secrets": {
@@ -6346,7 +6357,7 @@
           "tooExpensive": "باهظة جدًا"
         },
         "subtitle": "اختياري، لكنه يساعد في تحسين Comfy Cloud.",
-        "title": "لماذا تلغي؟"
+        "title": "لماذا تُلغي؟"
       }
     },
     "cancelPlan": "إلغاء الخطة",
@@ -6375,8 +6386,8 @@
     "descriptionWorkspace": "اختر أفضل خطة لمساحة العمل الخاصة بك",
     "downgrade": {
       "body": "سيتم إزالة جميع الأعضاء الآخرين من مساحة العمل هذه فورًا.",
-      "bodyReactivation": "تم إلغاء اشتراكك. تغيير خطتك سيعيد تفعيل الاشتراك وسيتم خصم {amount} اليوم.",
-      "bodyRemovalAndReactivation": "سيتم إزالة جميع الأعضاء الآخرين في مساحة العمل هذه فورًا. تم إلغاء اشتراكك، لذا تغيير خطتك سيعيد تفعيله وسيتم خصم {amount} اليوم.",
+      "bodyReactivation": "تم إلغاء اشتراكك. سيؤدي تغيير خطتك إلى استئنافه، وستُحصّل منك {amount} اليوم.",
+      "bodyRemovalAndReactivation": "ستُزال جميع الأعضاء الآخرين في مساحة العمل هذه فورًا. تم إلغاء اشتراكك، لذا سيؤدي تغيير خطتك أيضًا إلى استئنافه، وستُحصّل منك {amount} اليوم.",
       "confirm": "تغيير الخطة",
       "confirmationPhrase": "أنا أفهم",
       "confirmationPrompt": "اكتب \"{phrase}\" للتأكيد.",
@@ -6631,7 +6642,7 @@
         "checkboxLabel": "أفهم أنه سيتم خصم {amount} اليوم",
         "confirmButton": "تأكيد وإعادة التفعيل",
         "confirmButtonWithCharge": "تأكيد وإعادة التفعيل — {amount} اليوم",
-        "confirmationRequired": "تم إلغاء اشتراكك — يرجى تأكيد رسوم إعادة التفعيل قبل المتابعة",
+        "confirmationRequired": "تم إلغاء اشتراكك — يُرجى تأكيد رسوم إعادة التفعيل قبل المتابعة",
         "downgradeBody": "كان من المقرر أن ينتهي {plan} الخاص بك في {date}. التحويل إلى {newPlan} يعيد تفعيله — لن يتم خصم أي مبلغ اليوم، ولكن سيتم التجديد تلقائيًا في {nextDate} بالسعر الجديد بدلاً من الانتهاء.",
         "durationChangeBody": "كان من المقرر أن ينتهي {plan} الخاص بك في {date}. التحويل إلى الفوترة السنوية يعيد تفعيله وسيتم خصم مبلغ السنة الكاملة، {amount}، اليوم. بعد ذلك سيتم التجديد سنويًا في {nextDate} بدلاً من الانتهاء.",
         "durationChangeBodyMonthly": "كان من المقرر أن ينتهي {plan} الخاص بك في {date}. التحويل إلى الفوترة الشهرية يعيد تفعيله — سيتم خصم {amount} اليوم، وسيتم التجديد تلقائيًا في {nextDate} بدلاً من الانتهاء.",
@@ -6709,7 +6720,7 @@
       "expiredBody": "انتهت صلاحيته، أو تغيّرت خطتك منذ تقديمه. أغلق عملية الإلغاء وأعد فتحها للاطلاع على خياراتك الحالية.",
       "expiredTitle": "هذا العرض لم يعد متاحًا",
       "failed": "تعذر علينا تطبيق هذا العرض، ولم تتغير خطتك. لا يزال بإمكانك الإلغاء.",
-      "failedBody": "حدث خطأ من جانبنا، ولم تتغير خطتك {plan}. حاول مجددًا، أو تابع الإلغاء.",
+      "failedBody": "حدث خطأ من جانبنا، ولم تتغير خطتك {plan}. حاول مرة أخرى، أو تابع الإلغاء.",
       "failedTitle": "تعذر تطبيق خصمك",
       "finePrint": "عرض لمرة واحدة. بعد تجديد واحد، يعود {plan} إلى {regular}/شهر. ألغِ في أي وقت. | عرض لمرة واحدة. بعد {months} من التجديدات، يعود {plan} إلى {regular}/شهر. ألغِ في أي وقت.",
       "keepCredits": "احتفظ برصيدك الشهري البالغ {credits} وكل شيء آخر في {plan}.",

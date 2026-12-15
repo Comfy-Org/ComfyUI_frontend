@@ -763,7 +763,7 @@
     "errorNetworkError": "Ocorreu um erro de rede. Verifique sua conexão e tente novamente.",
     "errorNetworkTimeout": "Tempo de solicitação esgotado. Por favor, tente novamente.",
     "errorRateLimited": "Muitas solicitações. Tente novamente em alguns minutos.",
-    "errorRequestCancelled": "Solicitação cancelada.",
+    "errorRequestCancelled": "A solicitação foi cancelada.",
     "errorResourceNotFound": "Arquivo não encontrado. Verifique a URL e tente novamente.",
     "errorServiceUnavailable": "Serviço temporariamente indisponível. Tente novamente mais tarde.",
     "errorSourceServerError": "O servidor de origem está com problemas. Tente novamente mais tarde.",
@@ -1114,7 +1114,9 @@
     },
     "showPassword": "Mostrar senha",
     "signOut": {
-      "saveFailed": "Saída cancelada porque salvar \"{workflow}\" falhou.",
+      "cleanupFailed": "Você saiu, mas este navegador não conseguiu excluir seus rascunhos locais de fluxos de trabalho. Limpe os dados deste site antes de compartilhar este navegador.",
+      "continueToSignIn": "Continuar para fazer login",
+      "saveFailed": "A saída foi cancelada porque não foi possível salvar \"{workflow}\".",
       "signOut": "Sair",
       "signOutAnyway": "Sair mesmo assim",
       "success": "Logout realizado com sucesso",
@@ -2584,9 +2586,9 @@
       },
       "run_cancelled": {
         "itemLabel": "{nodeName}",
-        "message": "A execução foi cancelada antes de ser concluída.",
+        "message": "A execução foi cancelada antes de terminar.",
         "title": "Execução cancelada",
-        "toastMessage": "A execução foi cancelada antes de ser concluída.",
+        "toastMessage": "A execução foi cancelada antes de terminar.",
         "toastTitle": "Execução cancelada"
       },
       "run_ended_unexpectedly": {
@@ -3963,6 +3965,7 @@
     },
     "connected": "Conectado: um agente executou um fluxo de trabalho aqui por meio do Comfy MCP.",
     "copyConfig": "Copiar",
+    "copyInstall": "Copiar comando",
     "description": "Permita que um agente de IA, como Claude ou Cursor, execute fluxos de trabalho neste ComfyUI por meio do Comfy MCP. Ele é executado na sua máquina.",
     "label": "Agente",
     "locations": {
@@ -4606,6 +4609,7 @@
     "Gemini": "Gemini",
     "Grok": "Grok",
     "HeyGen": "HeyGen",
+    "Hi3D": "Hi3D",
     "Higgsfield": "Higgsfield",
     "HitPaw": "HitPaw",
     "Ideogram": "Ideogram",
@@ -5071,7 +5075,7 @@
     "missingModels": {
       "accountChanged": "O envio foi interrompido porque a conta ou o espaço de trabalho foi alterado. Tente novamente.",
       "cancelUpload": "Cancelar envio",
-      "cancelled": "Envio cancelado.",
+      "cancelled": "Upload cancelado.",
       "checkAgain": "Verificar novamente",
       "chooseAgain": "Escolher novamente",
       "chooseFile": "Escolher arquivo",
@@ -5621,6 +5625,7 @@
     "noErrors": "Nenhum problema",
     "noSelection": "Selecione um nó para ver suas propriedades e informações.",
     "nodeState": "Estado do nó",
+    "nodeWarningsTitle": "Aviso do nó | Avisos do nó",
     "nodes": "Nós",
     "nodesAffected": "{count} nó afetado | {count} nós afetados",
     "nodesNoneDesc": "NENHUM NÓ",
@@ -5645,14 +5650,20 @@
     "setupNodesSummary": "{nodes} nós — {count} item | {nodes} nós — {count} itens",
     "setupRequired": "Configuração necessária",
     "setupSummary": "{count} item | {count} itens",
-    "severityCountsStatus": "{errors} bloqueadores, {setup} configurações necessárias",
+    "severityBlockingCount": "Bloqueantes: {count}",
     "severityErrorLabel": "Erros bloqueadores",
+    "severitySetupCount": "Configuração necessária: {count}",
     "severitySetupLabel": "Configuração necessária",
+    "severityWarningCount": "{count} aviso | {count} avisos",
+    "severityWarningLabel": "Avisos",
     "showAdvancedInputsButton": "Mostrar entradas avançadas",
     "showAdvancedShort": "Mostrar avançado",
     "showInput": "Mostrar entrada",
     "title": "Nenhum nó selecionado | 1 nó selecionado | {count} nós selecionados",
     "togglePanel": "Alternar painel de propriedades",
+    "warningsDetected": "Aviso detectado | Avisos detectados",
+    "warningsFilter": "{count} Aviso | {count} Avisos",
+    "warningsFromRun": "Os nós relataram avisos durante a execução",
     "workflowOverview": "Visão geral do fluxo de trabalho"
   },
   "secrets": {
@@ -6303,7 +6314,7 @@
     },
     "cancelFlow": {
       "cancelled": {
-        "title": "Seu plano foi cancelado"
+        "title": "Seu plano está cancelado"
       },
       "confirm": {
         "cancelPlan": "Cancelar meu plano",
@@ -6375,8 +6386,8 @@
     "descriptionWorkspace": "Escolha o melhor plano para seu workspace",
     "downgrade": {
       "body": "Todos os outros membros deste workspace serão removidos imediatamente.",
-      "bodyReactivation": "Sua assinatura está cancelada. Alterar seu plano irá reativá-la, e você será cobrado {amount} hoje.",
-      "bodyRemovalAndReactivation": "Todos os outros membros deste workspace serão removidos imediatamente. Sua assinatura está cancelada, então alterar seu plano também irá reativá-la, e você será cobrado {amount} hoje.",
+      "bodyReactivation": "Sua assinatura está cancelada. Alterar seu plano a reativará, e será cobrado {amount} hoje.",
+      "bodyRemovalAndReactivation": "Todos os outros membros deste espaço de trabalho serão removidos imediatamente. Sua assinatura está cancelada, portanto, alterar seu plano também a reativará, e será cobrado {amount} hoje.",
       "confirm": "Mudar plano",
       "confirmationPhrase": "Eu entendo",
       "confirmationPrompt": "Digite \"{phrase}\" para confirmar.",
@@ -6705,11 +6716,11 @@
       "appliedBody": "O desconto de {percent}% será aplicado à sua próxima cobrança, a partir de {date}. | O desconto de {percent}% será aplicado às suas próximas {months} cobranças, a partir de {date}.",
       "appliedTitle": "Você permanecerá no {plan}",
       "checkAgain": "Verificar novamente",
-      "declinedBody": "Seu plano {plan} não foi alterado. Você pode mantê-lo pelo preço atual ou continuar cancelando.",
+      "declinedBody": "Seu plano {plan} não mudou. Você pode mantê-lo pelo preço atual ou continuar cancelando.",
       "expiredBody": "Ela expirou ou seu plano mudou desde que foi feita. Feche e reabra o cancelamento para ver suas opções atuais.",
       "expiredTitle": "Esta oferta não está mais disponível",
       "failed": "Não foi possível aplicar esta oferta, e seu plano não foi alterado. Você ainda pode cancelar.",
-      "failedBody": "Algo deu errado do nosso lado, e seu plano {plan} não foi alterado. Tente novamente ou continue cancelando.",
+      "failedBody": "Algo deu errado do nosso lado, e seu plano {plan} não mudou. Tente novamente ou continue cancelando.",
       "failedTitle": "Não foi possível aplicar seu desconto",
       "finePrint": "Oferta única. Após 1 renovação, o {plan} volta para {regular}/mês. Cancele a qualquer momento. | Oferta única. Após {months} renovações, o {plan} volta para {regular}/mês. Cancele a qualquer momento.",
       "keepCredits": "Mantenha seus {credits} créditos mensais e tudo o mais no {plan}.",
