@@ -16,6 +16,24 @@ const privateImports = [
 
 const consumer = `
 import type {
+  CanvasColor,
+  CanvasColour,
+  ISerialisableNodeInput,
+  ISerialisableNodeOutput,
+  ISerialisedGraph,
+  ISerialisedGroup,
+  ISerialisedNode,
+  ISerializableNodeInput,
+  ISerializableNodeOutput,
+  ISerializedGraph,
+  ISerializedGroup,
+  ISerializedNode,
+  SerialisableGraph,
+  SerialisableLLink,
+  SerialisableReroute,
+  SerializableGraph,
+  SerializableLLink,
+  SerializableReroute,
   ComfyNodeDef,
   IBaseWidget,
   ICurveWidget,
@@ -31,6 +49,16 @@ import type {
 } from '@comfyorg/comfyui-frontend-types'
 
 type Check<T extends true> = T
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
+export type CanvasColorAlias = Check<Same<CanvasColour, CanvasColor>>
+export type NodeInputAlias = Check<Same<ISerialisableNodeInput, ISerializableNodeInput>>
+export type NodeOutputAlias = Check<Same<ISerialisableNodeOutput, ISerializableNodeOutput>>
+export type GraphAlias = Check<Same<ISerialisedGraph, ISerializedGraph>>
+export type GroupAlias = Check<Same<ISerialisedGroup, ISerializedGroup>>
+export type NodeAlias = Check<Same<ISerialisedNode, ISerializedNode>>
+export type SerializableGraphAlias = Check<Same<SerialisableGraph, SerializableGraph>>
+export type LLinkAlias = Check<Same<SerialisableLLink, SerializableLLink>>
+export type RerouteAlias = Check<Same<SerialisableReroute, SerializableReroute>>
 export type DistinctIds = Check<NodeId extends LinkId ? false : true>
 export type PointContract = Check<Point extends [number, number] ? true : false>
 export type SizeContract = Check<Size extends [number, number] ? true : false>
