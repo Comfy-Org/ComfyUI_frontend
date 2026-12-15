@@ -175,6 +175,7 @@ jobs:
       contents: read
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+      DATADOG_API_KEY: ${{ secrets.DATADOG_API_KEY }}
 
   test:
     needs: [preflight, unit]
@@ -436,6 +437,8 @@ jobs:
       ]
     runs-on: ubuntu-latest
     if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.changes.outputs.should-run == 'true' }}
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -482,7 +485,30 @@ jobs:
           PLAYWRIGHT_VERSION: ${{ steps.playwright-version.outputs.version }}
         run: |
           PLAYWRIGHT_JSON_OUTPUT_NAME=playwright-report/report.json \
-          pnpm dlx "@playwright/test@$PLAYWRIGHT_VERSION" merge-reports --reporter=html,json ./all-blob-reports
+          PLAYWRIGHT_JUNIT_OUTPUT_FILE=playwright-junit/junit.xml \
+          pnpm dlx "@playwright/test@$PLAYWRIGHT_VERSION" merge-reports --reporter=html,json,junit ./all-blob-reports
+
+      # No secret on fork PRs and Dependabot: skip the upload. The upload is
+      # continue-on-error so it cannot fail CI.
+      - name: Check Datadog upload is configured
+        id: datadog
+        if: ${{ !cancelled() }}
+        env:
+          DATADOG_API_KEY: ${{ secrets.DATADOG_API_KEY }}
+        run: echo "enabled=$([ -n "$DATADOG_API_KEY" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload test results to Datadog
+        if: ${{ !cancelled() && steps.datadog.outputs.enabled == 'true' && hashFiles('playwright-junit/junit.xml') != '' }}
+        continue-on-error: true
+        uses: DataDog/junit-upload-github-action@d7f44d0bc4cf89ec72b30a424d7cf710fecacc1f # v4.2.0
+        with:
+          api_key: ${{ secrets.DATADOG_API_KEY }}
+          site: us5.datadoghq.com
+          files: playwright-junit/junit.xml
+          auto-discovery: 'false'
+          service: comfyui-frontend-playwright-${{ matrix.project }}
+          datadog-ci-version: v5.29.0
+          env: ci
 
       - name: Upload HTML report
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

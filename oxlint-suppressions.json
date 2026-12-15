@@ -398,7 +398,7 @@
   },
   "src/lib/litegraph/src/connectivitySystem.ts": {
     "comfy/no-new-error-throw": {
-      "count": 6
+      "count": 4
     }
   },
   "src/lib/litegraph/src/extensionPersistence.ts": {

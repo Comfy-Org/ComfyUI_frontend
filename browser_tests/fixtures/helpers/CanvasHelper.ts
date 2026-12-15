@@ -206,7 +206,9 @@ export class CanvasHelper {
   }
 
   async moveMouseToEmptyArea(): Promise<void> {
-    await this.page.mouse.move(10, 10)
+    const box = await this.canvas.boundingBox()
+    if (!box) throw new Error('Canvas has no bounding box')
+    await this.page.mouse.move(box.x + box.width - 2, box.y + box.height - 2)
   }
 
   async isReadOnly(): Promise<boolean> {

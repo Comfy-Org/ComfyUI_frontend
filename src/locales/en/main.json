@@ -1313,6 +1313,7 @@
     "dark": "Dark",
     "light": "Light",
     "manageExtensions": "Extensions",
+    "backHome": "Back home",
     "customNodesManager": "Custom Nodes Manager",
     "settings": "Settings",
     "help": "Help",
@@ -3748,12 +3749,17 @@
     "paymentRecovery": {
       "title": "Subscription paused",
       "ownerDescription": "Update your payment method to restore the workspace's subscription and run workflows.",
+      "ownerInvoiceDescription": "Pay the {amount} invoice to restore the workspace's subscription and run workflows, or update your payment method.",
       "memberDescription": "Ask your workspace owner to restore the workspace's subscription.",
       "paymentFailedOwnerTitle": "Your payment didn't go through",
       "paymentFailedMemberTitle": "This workspace's payment didn't go through",
       "paymentFailedOwnerDescription": "Update your payment method to keep running workflows.",
       "paymentFailedMemberDescription": "Ask your workspace owner to update the workspace's payment method.",
+      "outstandingPaymentTitle": "You have an outstanding payment",
+      "outstandingPaymentDescription": "Update your payment method to change plans.",
+      "outstandingPaymentInvoiceDescription": "Pay the {amount} invoice to change plans, or update your payment method.",
       "ownerCta": "Update payment",
+      "payInvoiceCta": "Pay invoice",
       "memberCta": "Ok, got it",
       "ownerRunLabel": "Update payment to run",
       "memberRunLabel": "Run",
@@ -4253,7 +4259,8 @@
         "contactSales": "Contact sales"
       },
       "paused": {
-        "body": "This workspace's subscription is paused. Update payment to resume."
+        "body": "This workspace's subscription is paused. Update payment to resume.",
+        "invoiceBody": "This workspace's subscription is paused. Pay the {amount} invoice to resume, or update your payment method."
       },
       "planCheckout": {
         "dismiss": "Dismiss",

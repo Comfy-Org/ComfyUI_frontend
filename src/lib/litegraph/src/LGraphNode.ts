@@ -73,6 +73,7 @@ import {
   disconnectInput,
   disconnectOutput
 } from './connectivitySystem'
+import type { ConnectSlotsOptions } from './connectivitySystem'
 import {
   UNASSIGNED_NODE_ID,
   toNodeId,
@@ -3232,7 +3233,7 @@ export class LGraphNode
 
   connect(
     slot: number | string,
-    target_node: LGraphNode | number | null,
+    target_node: LGraphNode | NodeId | number | null,
     target_slot: number | string,
     afterRerouteId?: RerouteId,
     options?: { requestedId: LinkId }
@@ -3252,7 +3253,7 @@ export class LGraphNode
     inputNode: LGraphNode,
     input: INodeInputSlot,
     afterRerouteId: RerouteId | undefined,
-    options?: { requestedId: LinkId }
+    options?: ConnectSlotsOptions
   ): LLink | null | undefined {
     const { graph } = this
     if (!graph) throw new NullGraphError()

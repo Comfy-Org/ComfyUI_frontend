@@ -607,6 +607,15 @@ function isAttachmentTypeRejection(error: unknown): boolean {
 
 function reportSendFailure(error: unknown, reattached?: boolean): void {
   if (isAttachmentTypeRejection(error)) return
+  if (error instanceof AgentResponseUnreadableError && error.htmlBody) {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'agent_send_html_response',
+      level: 'warning',
+      fingerprint: ['agent_send_html_response']
+    })
+    return
+  }
   reportError(error, {
     surface: 'agent',
     errorType: 'agent_send_message_failed',

@@ -299,10 +299,22 @@ export class AgentOwnerHandoffFailedError extends Error {
 }
 
 export class AgentResponseUnreadableError extends Error {
-  constructor(cause: unknown) {
+  /** True when the 2xx body was an HTML page, not Cloud's JSON. */
+  readonly htmlBody: boolean
+
+  constructor(
+    cause: unknown,
+    { htmlBody = false }: { htmlBody?: boolean } = {}
+  ) {
     super('Unreadable agent response body', { cause })
     this.name = 'AgentResponseUnreadableError'
+    this.htmlBody = htmlBody
   }
+}
+
+function isHtmlResponse(response: Response): boolean {
+  const mediaType = response.headers.get('Content-Type')?.split(';', 1)[0]
+  return mediaType?.trim().toLowerCase() === 'text/html'
 }
 
 type PaginationStopReason =
@@ -1008,7 +1020,12 @@ export function createAgentRestClient() {
             ok: false,
             cause:
               cause instanceof SyntaxError || treatBodyFailureAsUnreadable
-                ? new AgentResponseUnreadableError(cause)
+                ? new AgentResponseUnreadableError(cause, {
+                    htmlBody:
+                      treatBodyFailureAsUnreadable &&
+                      cause instanceof SyntaxError &&
+                      isHtmlResponse(response)
+                  })
                 : cause
           }))
   }
