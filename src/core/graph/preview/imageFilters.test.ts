@@ -79,7 +79,7 @@ describe('applyFilter matches the backend node', () => {
   )
 
   it.for(['none', 'floyd-steinberg', 'bayer-2', 'bayer-4'] as const)(
-    'quantizes two colour clusters to two colours with %s dithering',
+    'quantizes two color clusters to two colors with %s dithering',
     (dither) => {
       const clusters = pixels(4, 4, backend.quantize.clusters)
 
@@ -119,7 +119,7 @@ describe('applyFilter matches the backend node', () => {
     }
   )
 
-  it('quantizes an image where every pixel has its own colour', () => {
+  it('quantizes an image where every pixel has its own color', () => {
     const side = 512
     const data = new Uint8ClampedArray(side * side * 4).map((_, i) =>
       i % 4 === 3 ? 255 : ((i >> 2) >> ((i % 4) * 8)) & 255
@@ -134,12 +134,12 @@ describe('applyFilter matches the backend node', () => {
       }
     )
 
-    const colours = new Set(
+    const colors = new Set(
       Array.from({ length: side * side }, (_, i) =>
         result?.data.slice(i * 4, i * 4 + 3).join()
       )
     )
-    expect(colours.size).toBe(4)
+    expect(colors.size).toBe(4)
   })
 
   it('keeps the alpha channel', () => {
