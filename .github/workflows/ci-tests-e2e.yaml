@@ -185,16 +185,47 @@ jobs:
       pull-requests: write
 
   lint-and-format:
-    name: lint-and-format${{ github.event.action == 'edited' && !github.event.changes.base && '-metadata' || '' }}
     needs: [lint-pr, lint-queue]
-    if: ${{ always() && (github.event.action != 'edited' || github.event.changes.base) && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
+    if: ${{ always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
+    permissions:
+      actions: read
     runs-on: ubuntu-latest
-    permissions: {}
     steps:
       - name: Check candidate lint result
+        if: github.event.action != 'edited' || github.event.changes.base
         env:
           RESULT: ${{ github.event_name == 'pull_request' && needs.lint-pr.result || needs.lint-queue.result }}
         run: test "$RESULT" = success
+      # Edited titles and descriptions create a newer check suite on the same
+      # commit. Keep the required names and wait for the actual test jobs.
+      - &metadata-verdict
+        name: Verify the original result on a metadata edit
+        if: github.event.action == 'edited' && !github.event.changes.base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          CHECK: ${{ github.job }}
+        shell: bash
+        run: |
+          api="repos/$GITHUB_REPOSITORY/actions"
+          run=$(gh api --paginate --slurp "$api/workflows/ci-tests-e2e.yaml/runs?event=pull_request&head_sha=$SHA&per_page=100" |
+            jq -er '[.[].workflow_runs[] | select(.display_title == ("E2E tests for " + env.PR) and
+              .head_sha == env.SHA and .id < (env.GITHUB_RUN_ID | tonumber))] | max_by(.id).id // empty')
+          echo "Verifying $CHECK from $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
+          for _ in {1..120}; do
+            result=$(gh api --paginate --slurp "$api/runs/$run/jobs?per_page=100" |
+              jq -r '[.[].jobs[] | select(.name == env.CHECK)] | .[0].conclusion // "pending"')
+            case "$result" in
+              success) exit 0 ;;
+              pending)
+                state=$(gh api "$api/runs/$run" --jq .status)
+                [[ "$state" != completed ]] || exit 1 ;;
+              *) echo "::error::$CHECK finished with $result"; exit 1 ;;
+            esac
+            sleep 30
+          done
+          exit 1
 
   changes:
     if: ${{ (github.event.action != 'edited' || github.event.changes.base) }}
@@ -347,17 +378,19 @@ jobs:
       DATADOG_API_KEY: ${{ secrets.DATADOG_API_KEY }}
 
   test:
-    name: test${{ github.event.action == 'edited' && !github.event.changes.base && '-metadata' || '' }}
     needs: [preflight, unit]
-    if: ${{ always() && (github.event.action != 'edited' || github.event.changes.base) && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
+    if: ${{ always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
+    permissions:
+      actions: read
     runs-on: ubuntu-latest
-    permissions: {}
     steps:
       - name: Check unit result
+        if: github.event.action != 'edited' || github.event.changes.base
         env:
           PREFLIGHT: ${{ needs.preflight.result }}
           UNIT: ${{ needs.unit.result }}
         run: test "$PREFLIGHT" = success && test "$UNIT" = success
+      - *metadata-verdict
 
   ecosystem:
     needs: preflight
@@ -691,8 +724,7 @@ jobs:
   # skipped. Branch rulesets require this instead of the individual matrix-
   # expanded check names so PRs with no e2e-relevant changes aren't stuck.
   e2e-status:
-    name: e2e-status${{ github.event.action == 'edited' && !github.event.changes.base && '-metadata' || '' }}
-    if: ${{ always() && (github.event.action != 'edited' || github.event.changes.base) }}
+    if: ${{ always() }}
     needs:
       [
         auth-scope,
@@ -703,6 +735,8 @@ jobs:
         playwright-tests-cloud-sharded,
         playwright-tests
       ]
+    permissions:
+      actions: read
     runs-on: ubuntu-latest
     steps:
       - name: Require the selected live auth journey
@@ -723,9 +757,11 @@ jobs:
             success:false:skipped|success:true:success) ;;
             *) echo "::error::Auth scope=$SCOPE required=$REQUIRED journey=$AUTH"; exit 1 ;;
           esac
+      - *metadata-verdict
 
       - name: Check E2E results
         id: matrix-verdict
+        if: github.event.action != 'edited' || github.event.changes.base
         env:
           PREFLIGHT: ${{ needs.preflight.result }}
           CHANGES: ${{ needs.changes.result }}

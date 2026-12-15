@@ -370,10 +370,57 @@ describe('candidate prerequisites', () => {
       ])
     })
     for (const job of ['lint-and-format', 'test', 'e2e-status']) {
-      expect(pipeline.jobs[job].name).toContain('github.event.changes.base')
-      expect(pipeline.jobs[job].if).toContain('github.event.changes.base')
+      const required = pipeline.jobs[job]
+      expect(required.name ?? job).toBe(job)
+      expect(required.if).toContain('always()')
+      expect(required.steps?.filter((step) => step.env?.CHECK)).toHaveLength(1)
+      for (const step of required.steps ?? []) {
+        expect(step.if).toContain(
+          step.env?.CHECK
+            ? '!github.event.changes.base'
+            : 'github.event.changes.base'
+        )
+      }
     }
   })
+
+  it.for([
+    ['success', 0],
+    ['failure', 1],
+    ['cancelled', 1],
+    ['skipped', 1],
+    ['missing', 1]
+  ] as const)(
+    'checks the current PR result on metadata edits (%s)',
+    ([result, expected]) => {
+      const script = pipeline.jobs['e2e-status'].steps?.find(
+        (step) => step.env?.CHECK
+      )?.run
+      if (!script) throw new Error('Missing metadata check')
+      const command = `
+      gh() {
+        case "$*" in
+          *workflows/*) echo '[{"workflow_runs":[{"id":7,"display_title":"E2E tests for 17","head_sha":"later"},{"id":6,"display_title":"E2E metadata for 17","head_sha":"abc"},{"id":5,"display_title":"E2E tests for 29","head_sha":"abc"}]},{"workflow_runs":[{"id":4,"display_title":"E2E tests for 17","head_sha":"abc"}]}]' ;;
+          */runs/4*--jq*) echo completed ;;
+          */runs/4/jobs*) echo '[{"jobs":[{"name":"test","conclusion":"success"}]},{"jobs":[{"name":"e2e-status","conclusion":"${result}"}]}]' ;;
+          *) exit 2 ;;
+        esac
+      }
+      ${script}
+    `
+      const run = spawnSync('bash', ['-eo', 'pipefail', '-c', command], {
+        env: {
+          PATH: process.env.PATH,
+          GITHUB_RUN_ID: '8',
+          PR: '17',
+          SHA: 'abc',
+          CHECK: result === 'missing' ? 'lint-and-format' : 'e2e-status'
+        },
+        timeout: 5000
+      })
+      expect(run.status).toBe(expected)
+    }
+  )
 
   it.for([
     ['current', 'open', 'abc', 'main', 0],
