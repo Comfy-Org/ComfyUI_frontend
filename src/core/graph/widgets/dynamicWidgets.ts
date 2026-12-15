@@ -5,6 +5,7 @@ import { assert } from '@/base/assert'
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
@@ -109,6 +110,25 @@ function carryLinks(
     const link = inputLinks.get(input)
     if (replacement && link) inputLinks.set(replacement, link)
   }
+}
+
+/**
+ * The given widgets plus the auxiliary widgets they own (a seed's
+ * `control_after_generate`, a combo's `control_filter_list`). Those carry no
+ * group prefix, so removing a dynamic child by name alone leaks them: every
+ * option switch then adds another, and the duplicates serialize as
+ * `control_after_generate#1`, `#2`, ...
+ */
+function withLinkedWidgets(
+  node: LGraphNode,
+  widgets: readonly IBaseWidget[]
+): IBaseWidget[] {
+  const owned = new Set<IBaseWidget>()
+  for (const widget of widgets) {
+    owned.add(widget)
+    for (const linked of widget.linkedWidgets ?? []) owned.add(linked)
+  }
+  return (node.widgets ?? []).filter((widget) => owned.has(widget))
 }
 
 function syncNodeWidgetOrder(node: LGraphNode) {
@@ -231,7 +251,10 @@ function dynamicComboWidget(
     const previous = captureInputLayout(node)
     const inputLinks = new Map(previous.links)
     const removedInputs = remove(node.inputs, isInGroup)
-    for (const child of node.widgets.filter(isInGroup)) {
+    for (const child of withLinkedWidgets(
+      node,
+      node.widgets.filter(isInGroup)
+    )) {
       optionValues.set(child.name, { type: child.type, value: child.value })
       const restoreComponents = child.widgetId
         ? useWidgetComponents().keep(child.widgetId)
@@ -737,7 +760,10 @@ function reconcileAutogrowGroup(
 
   notifyRelinked(node, moved)
   const removedNames = new Set(removed.map((input) => input.widget?.name))
-  for (const widget of node.widgets.filter((w) => removedNames.has(w.name)))
+  for (const widget of withLinkedWidgets(
+    node,
+    node.widgets.filter((w) => removedNames.has(w.name))
+  ))
     node.removeWidget(widget)
   syncNodeWidgetOrder(node)
   refitHeight(node)
@@ -800,8 +826,10 @@ function removeGroupChildren(node: LGraphNode, groupName: string) {
   if (finalInputs.length === previous.inputs.length) return
   const result = replaceNodeInputs(node, previous, finalInputs)
   if (!result.ok) return
-  for (const widget of node.widgets?.filter((w) => w.name.startsWith(prefix)) ??
-    [])
+  for (const widget of withLinkedWidgets(
+    node,
+    node.widgets?.filter((w) => w.name.startsWith(prefix)) ?? []
+  ))
     node.removeWidget(widget)
   forgetDynamicChildren(node, groupName)
   syncNodeWidgetOrder(node)
