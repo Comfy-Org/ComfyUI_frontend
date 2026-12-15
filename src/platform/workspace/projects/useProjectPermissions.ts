@@ -4,8 +4,6 @@ import type {
 } from '@comfyorg/ingest-types'
 import { computed } from 'vue'
 
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
-import { projectRoles } from '@/platform/workspace/api/projectRoles'
 import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 
@@ -112,15 +110,40 @@ export function useProjectPermissions() {
 
   function canCancelQueue(): boolean {
     if (!projectsStore.available) return true
-    const project = projectsStore.selectedProject
-    if (typeof project?.can_cancel_runs === 'boolean') {
-      return project.can_cancel_runs
+    const canCancelRuns = projectsStore.selectedProject?.can_cancel_runs
+    if (typeof canCancelRuns === 'boolean') return canCancelRuns
+    return false
+  }
+
+  function canCancelJob(job?: { can_cancel?: boolean } | null): boolean {
+    if (typeof job?.can_cancel === 'boolean') return job.can_cancel
+    if (!projectsStore.available) return true
+    if (projectsStore.selectedProject?.is_default) return canCancelQueue()
+    return false
+  }
+
+  function canDeleteJob(job?: { can_delete?: boolean } | null): boolean {
+    if (typeof job?.can_delete === 'boolean') return job.can_delete
+    if (!projectsStore.available) return true
+    if (projectsStore.selectedProject?.is_default) {
+      return can('project.queue', 'write_own')
     }
-    return pendingServerFact(
-      'BE-28887',
-      can('project.queue', 'write_own') ||
-        (project?.writable === false && project.my_role !== projectRoles.viewer)
-    )
+    return false
+  }
+
+  function canModifyAsset(asset?: { can_modify?: boolean } | null): boolean {
+    if (typeof asset?.can_modify === 'boolean') return asset.can_modify
+    if (!projectsStore.available) return true
+    return false
+  }
+
+  function canEditAssetMetadata(
+    asset?: { is_immutable?: boolean; can_modify?: boolean } | null
+  ): boolean {
+    if (asset?.is_immutable === true) return false
+    if (typeof asset?.can_modify === 'boolean') return asset.can_modify
+    if (asset?.is_immutable !== false) return false
+    return canModifyAsset(asset)
   }
 
   return {
@@ -129,6 +152,10 @@ export function useProjectPermissions() {
     canIn,
     canWriteWorkflow,
     canDuplicateWorkflow,
-    canCancelQueue
+    canCancelQueue,
+    canCancelJob,
+    canDeleteJob,
+    canModifyAsset,
+    canEditAssetMetadata
   }
 }

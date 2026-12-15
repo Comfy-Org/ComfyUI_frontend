@@ -30,7 +30,7 @@ export function trackSearchQuery(
  * Empty queries are skipped. `results` is read at fire time and only its
  * `.length` is observed, so callers can pass any reactive array (filtered
  * suggestions, displayed results, etc.). The pending debounced call is
- * cancelled on scope dispose so a user who types-and-closes within the
+ * canceled on scope dispose so a user who types-and-closes within the
  * window doesn't emit a stale event.
  *
  * The captured `query` is truncated to MAX_QUERY_CHARS to cap PII

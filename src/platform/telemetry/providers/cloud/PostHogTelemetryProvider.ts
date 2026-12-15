@@ -88,11 +88,13 @@ import type {
   BeginCheckoutMetadata,
   BootstrapCompleteMetadata,
   CustomDeploymentTelemetryEvent,
+  ProjectsTelemetryEvent,
   DefaultViewSetMetadata,
   EnterLinearMetadata,
   ExecutionErrorMetadata,
   ExecutionSuccessMetadata,
   ExecutionTriggerSource,
+  FirstRunScreenDismissedMetadata,
   ShareFlowMetadata,
   ShareLinkOpenedMetadata,
   HelpCenterClosedMetadata,
@@ -111,6 +113,8 @@ import type {
   SearchQueryMetadata,
   PageViewMetadata,
   PageVisibilityMetadata,
+  PaymentRecoveryClickedMetadata,
+  PaymentRecoveryShownMetadata,
   ResubscribeClickMetadata,
   RunButtonProperties,
   RunOnCloudTelemetryEvent,
@@ -644,6 +648,14 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     this.trackEvent(TelemetryEvents.RESUBSCRIBE_BUTTON_CLICKED, metadata)
   }
 
+  trackPaymentRecoveryShown(metadata: PaymentRecoveryShownMetadata): void {
+    this.trackEvent(TelemetryEvents.PAYMENT_RECOVERY_SHOWN, metadata)
+  }
+
+  trackPaymentRecoveryClicked(metadata: PaymentRecoveryClickedMetadata): void {
+    this.trackEvent(TelemetryEvents.PAYMENT_RECOVERY_CLICKED, metadata)
+  }
+
   trackApiCreditTopupButtonPurchaseClicked(amount: number): void {
     this.trackEvent(TelemetryEvents.API_CREDIT_TOPUP_BUTTON_PURCHASE_CLICKED, {
       credit_amount: amount
@@ -911,6 +923,10 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     this.trackEvent(event.name, event.properties)
   }
 
+  trackProjectsEvent(event: ProjectsTelemetryEvent): void {
+    this.trackEvent(event.name, event.properties)
+  }
+
   trackAgentMessageFeedback(metadata: AgentMessageFeedbackMetadata): void {
     this.trackEvent(TelemetryEvents.AGENT_MESSAGE_FEEDBACK, metadata)
   }
@@ -1174,6 +1190,12 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     metadata: AgentOnboardingNotShownMetadata
   ): void {
     this.trackEvent(TelemetryEvents.AGENT_ONBOARDING_NOT_SHOWN, metadata)
+  }
+
+  trackFirstRunScreenDismissed(
+    metadata: FirstRunScreenDismissedMetadata
+  ): void {
+    this.trackEvent(TelemetryEvents.FIRST_RUN_SCREEN_DISMISSED, metadata)
   }
 
   trackAgentSendGated(metadata: AgentSendGatedMetadata): void {

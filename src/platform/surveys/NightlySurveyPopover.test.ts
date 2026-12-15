@@ -24,7 +24,6 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   }
 }))
 
-// Node's Web Locks grant on real timers; tests use the tab-local fallback.
 vi.mock(import('@/platform/messaging/onboardingTourSlot'), { spy: true })
 
 describe('NightlySurveyPopover', () => {

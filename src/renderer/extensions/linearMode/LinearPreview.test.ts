@@ -189,6 +189,68 @@ describe('LinearPreview', () => {
     }
   })
 
+  it.for([
+    [
+      'projects on, default project with can_delete absent',
+      listProjectsByRole.editor,
+      'proj-default',
+      undefined,
+      false
+    ],
+    [
+      'projects on with can_delete true',
+      listProjectsByRole.editor,
+      'proj-studio',
+      true,
+      true
+    ],
+    [
+      'projects on with can_delete false',
+      listProjectsByRole.editor,
+      'proj-studio',
+      false,
+      false
+    ],
+    [
+      'projects on with project admin and can_delete false',
+      listProjectsByRole.projectAdmin,
+      'proj-studio',
+      false,
+      false
+    ],
+    ['projects off with can_delete absent', null, null, undefined, true],
+    ['projects off with can_delete false', null, null, false, true]
+  ] as const)(
+    'gates selected asset Delete menu by job can_delete for %s',
+    async ([, response, projectId, canDelete, expected]) => {
+      try {
+        if (response) {
+          vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+          const store = useProjectsStore()
+          await store.load()
+          store.select(projectId)
+        }
+
+        const asset = fromPartial<AssetItem>({
+          id: 'job-1',
+          name: 'out.png',
+          tags: ['output'],
+          user_metadata: {
+            jobId: 'job-1',
+            subfolder: '',
+            ...(typeof canDelete === 'boolean' && { can_delete: canDelete })
+          }
+        })
+        renderPreview({}, { asset, canShowPreview: true })
+        await screen.findByText('Reuse Parameters')
+        const more = screen.queryByRole('button', { name: 'More Options' })
+        expect(more !== null).toBe(expected)
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    }
+  )
+
   it('shows the selected asset actions and latent image when a selection is made', async () => {
     const asset = fromPartial<AssetItem>({
       id: 'a1',

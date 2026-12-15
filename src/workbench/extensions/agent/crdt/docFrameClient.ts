@@ -260,7 +260,7 @@ function parseBoundedString(
 }
 
 /**
- * The relay serialises `applied`/`skipped` with `omitempty`, so an empty list
+ * The relay serializes `applied`/`skipped` with `omitempty`, so an empty list
  * arrives as an absent field. Absent means empty; present-but-malformed is a
  * protocol violation.
  */
@@ -290,7 +290,7 @@ function parseDocOpFailure(value: unknown): DocOpFailure | null {
   }
 }
 
-// Defence in depth behind the server's identical cap. The counts are not
+// Defense in depth behind the server's identical cap. The counts are not
 // byte-identical: Go's json.Marshal HTML-escapes `<`, `>` and `&`, so the
 // server always counts >= this and is the stricter of the two.
 function encodedJsonSize(value: Record<string, unknown>): number | null {

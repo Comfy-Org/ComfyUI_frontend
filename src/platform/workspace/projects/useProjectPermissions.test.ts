@@ -384,7 +384,7 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
         ]
       },
       'proj-studio',
-      true
+      false
     ],
     [
       'active viewer with can_cancel_runs absent',
@@ -415,7 +415,7 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
         ]
       },
       frozenProject.id,
-      true
+      false
     ],
     [
       'frozen viewer with can_cancel_runs absent',
@@ -447,10 +447,10 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
         ]
       },
       frozenProject.id,
-      true
+      false
     ]
   ])(
-    'falls back to BE-28887 bridge when can_cancel_runs is absent for %s',
+    'fails closed when can_cancel_runs is absent for %s',
     async ([, response, projectId, expected]) => {
       await loadAndSelect(response, projectId)
       const { canCancelQueue } = useProjectPermissions()
@@ -458,6 +458,51 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
       expect(canCancelQueue()).toBe(expected)
     }
   )
+
+  it('prefers boolean Project.can_cancel_runs in both directions, fails closed when absent, and allows when projects are off', async () => {
+    const viewerWithTrue: ListProjectsResponse = {
+      ...listProjectsByRole.viewer,
+      projects: [
+        listProjectsByRole.viewer.projects[0],
+        {
+          ...listProjectsByRole.viewer.projects[1],
+          can_cancel_runs: true
+        }
+      ]
+    }
+    const editorWithFalse: ListProjectsResponse = {
+      ...listProjectsByRole.editor,
+      projects: [
+        listProjectsByRole.editor.projects[0],
+        {
+          ...listProjectsByRole.editor.projects[1],
+          can_cancel_runs: false
+        }
+      ]
+    }
+    const editorWithAbsent: ListProjectsResponse = {
+      ...listProjectsByRole.editor,
+      projects: [
+        listProjectsByRole.editor.projects[0],
+        {
+          ...listProjectsByRole.editor.projects[1],
+          can_cancel_runs: undefined as unknown as boolean
+        }
+      ]
+    }
+
+    const { canCancelQueue } = useProjectPermissions()
+    expect(canCancelQueue()).toBe(true)
+
+    await loadAndSelect(viewerWithTrue, 'proj-studio')
+    expect(canCancelQueue()).toBe(true)
+
+    await loadAndSelect(editorWithFalse, 'proj-studio')
+    expect(canCancelQueue()).toBe(false)
+
+    await loadAndSelect(editorWithAbsent, 'proj-studio')
+    expect(canCancelQueue()).toBe(false)
+  })
 
   it('checks existing workflows against their recorded project rather than the selected project', async () => {
     const writableStudio = {
@@ -638,4 +683,305 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
       })
     ).toBe(true)
   })
+
+  it.for([
+    [
+      'editor (write_own) on own job',
+      listProjectsByRole.editor,
+      'proj-studio',
+      { can_cancel: true, can_delete: true },
+      true,
+      true
+    ],
+    [
+      'editor (write_own) on another member job',
+      listProjectsByRole.editor,
+      'proj-studio',
+      { can_cancel: false, can_delete: false },
+      false,
+      false
+    ],
+    [
+      'project admin (write_all) on another member job',
+      listProjectsByRole.projectAdmin,
+      'proj-studio',
+      { can_cancel: true, can_delete: false },
+      true,
+      false
+    ],
+    [
+      'project admin (write_all) on own job',
+      listProjectsByRole.projectAdmin,
+      'proj-studio',
+      { can_cancel: true, can_delete: true },
+      true,
+      true
+    ],
+    [
+      'viewer (read_own) on job without per-job flags',
+      listProjectsByRole.viewer,
+      'proj-studio',
+      {},
+      false,
+      false
+    ],
+    [
+      'editor (write_own) in non-default project with missing per-job flags fails closed',
+      listProjectsByRole.editor,
+      'proj-studio',
+      {},
+      false,
+      false
+    ],
+    [
+      'project admin (write_all) in non-default project with missing per-job flags fails closed',
+      listProjectsByRole.projectAdmin,
+      'proj-studio',
+      {},
+      false,
+      false
+    ],
+    [
+      'default project on own job with flags present',
+      listProjectsByRole.editor,
+      'proj-default',
+      { can_cancel: true, can_delete: true },
+      true,
+      true
+    ],
+    [
+      'default project with missing per-job flags falls back to project permissions',
+      listProjectsByRole.editor,
+      'proj-default',
+      {},
+      true,
+      true
+    ],
+    [
+      'viewer (read_own) with explicit true overrides read-only project permissions',
+      listProjectsByRole.viewer,
+      'proj-studio',
+      { can_cancel: true, can_delete: true },
+      true,
+      true
+    ],
+    [
+      'projects off honors explicit false flags',
+      null,
+      null,
+      { can_cancel: false, can_delete: false },
+      false,
+      false
+    ],
+    [
+      'projects off defaults to true when job flags are absent',
+      null,
+      null,
+      {},
+      true,
+      true
+    ]
+  ] as const)(
+    'gates canCancelJob and canDeleteJob for %s',
+    async ([, response, projectId, job, expectedCancel, expectedDelete]) => {
+      if (response) {
+        vi.mocked(projectsApi.list).mockResolvedValueOnce(response)
+        const store = useProjectsStore()
+        await store.load()
+        store.select(projectId)
+      }
+      const { canCancelJob, canDeleteJob } = useProjectPermissions()
+
+      expect(canCancelJob(job)).toBe(expectedCancel)
+      expect(canDeleteJob(job)).toBe(expectedDelete)
+    }
+  )
+
+  it.for([
+    [
+      'editor (write_own) on own asset',
+      listProjectsByRole.editor,
+      'proj-studio',
+      { can_modify: true },
+      true
+    ],
+    [
+      'editor (write_own) on another member asset',
+      listProjectsByRole.editor,
+      'proj-studio',
+      { can_modify: false },
+      false
+    ],
+    [
+      'project admin (write_all) on another member asset',
+      listProjectsByRole.projectAdmin,
+      'proj-studio',
+      { can_modify: true },
+      true
+    ],
+    [
+      'editor (write_own) on asset without can_modify fails closed',
+      listProjectsByRole.editor,
+      'proj-studio',
+      {},
+      false
+    ],
+    [
+      'viewer (read_own) on asset without can_modify',
+      listProjectsByRole.viewer,
+      'proj-studio',
+      {},
+      false
+    ],
+    [
+      'default project on own asset',
+      listProjectsByRole.editor,
+      'proj-default',
+      { can_modify: true },
+      true
+    ],
+    [
+      'viewer (read_own) with explicit can_modify true overrides read-only project permissions',
+      listProjectsByRole.viewer,
+      'proj-studio',
+      { can_modify: true },
+      true
+    ],
+    [
+      'projects off honors explicit can_modify false',
+      null,
+      null,
+      { can_modify: false },
+      false
+    ],
+    [
+      'projects off defaults to true when can_modify is absent',
+      null,
+      null,
+      {},
+      true
+    ]
+  ] as const)(
+    'gates canModifyAsset for %s',
+    async ([, response, projectId, asset, expected]) => {
+      if (response) {
+        vi.mocked(projectsApi.list).mockResolvedValueOnce(response)
+        const store = useProjectsStore()
+        await store.load()
+        store.select(projectId)
+      }
+      const { canModifyAsset } = useProjectPermissions()
+
+      expect(canModifyAsset(asset)).toBe(expected)
+    }
+  )
+
+  it('prefers boolean Asset.can_modify in both directions, fails closed when absent, and allows when projects are off', async () => {
+    const { canModifyAsset } = useProjectPermissions()
+    expect(canModifyAsset({})).toBe(true)
+    expect(canModifyAsset({ can_modify: false })).toBe(false)
+
+    await loadAndSelect(listProjectsByRole.viewer, 'proj-studio')
+    expect(canModifyAsset({ can_modify: true })).toBe(true)
+    expect(canModifyAsset({})).toBe(false)
+
+    await loadAndSelect(listProjectsByRole.editor, 'proj-studio')
+    expect(canModifyAsset({ can_modify: false })).toBe(false)
+    expect(canModifyAsset({})).toBe(false)
+  })
+
+  it('fails closed for per-item helpers when projects are available but permissions are missing', async () => {
+    const response: ListProjectsResponse = {
+      ...listProjectsByRole.owner,
+      projects: []
+    }
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(response)
+    const store = useProjectsStore()
+    await store.load()
+    const { canCancelJob, canDeleteJob, canModifyAsset } =
+      useProjectPermissions()
+
+    expect(canCancelJob({})).toBe(false)
+    expect(canDeleteJob({})).toBe(false)
+    expect(canModifyAsset({})).toBe(false)
+  })
+
+  it.for([
+    ['runner (read)', listProjectsByRole.runner, false],
+    ['viewer (read)', listProjectsByRole.viewer, false],
+    ['builder (write)', listProjectsByRole.builder, true],
+    ['editor (write)', listProjectsByRole.editor, true],
+    ['project admin (write)', listProjectsByRole.projectAdmin, true]
+  ] as const)(
+    'gates canWriteWorkflow on another member workflow for %s',
+    async ([, response, expected]) => {
+      vi.mocked(projectsApi.list).mockResolvedValueOnce(response)
+      const store = useProjectsStore()
+      await store.load()
+      store.select('proj-studio')
+      setProjectWorkflowMeta('wf-other-member', {
+        id: 'remote-other',
+        projectId: 'proj-studio',
+        delete_restorable: true,
+        latestVersion: 1
+      })
+      const { canWriteWorkflow } = useProjectPermissions()
+
+      expect(
+        canWriteWorkflow({ instanceId: 'wf-other-member', isPersisted: true })
+      ).toBe(expected)
+    }
+  )
+
+  it.for([
+    [
+      'is_immutable true overrides can_modify true',
+      null,
+      null,
+      { is_immutable: true, can_modify: true },
+      false
+    ],
+    [
+      'can_modify true with is_immutable omitted is editable',
+      listProjectsByRole.viewer,
+      'proj-studio',
+      { can_modify: true },
+      true
+    ],
+    [
+      'can_modify false is not editable',
+      null,
+      null,
+      { is_immutable: false, can_modify: false },
+      false
+    ],
+    ['both absent defaults to not editable', null, null, {}, false],
+    [
+      'is_immutable false with can_modify absent on viewer is not editable',
+      listProjectsByRole.viewer,
+      'proj-studio',
+      { is_immutable: false },
+      false
+    ],
+    [
+      'is_immutable false with can_modify absent when projects off is editable',
+      null,
+      null,
+      { is_immutable: false },
+      true
+    ]
+  ] as const)(
+    'gates canEditAssetMetadata when %s',
+    async ([, response, projectId, asset, expected]) => {
+      if (response) {
+        vi.mocked(projectsApi.list).mockResolvedValueOnce(response)
+        const store = useProjectsStore()
+        await store.load()
+        store.select(projectId)
+      }
+      const { canEditAssetMetadata } = useProjectPermissions()
+
+      expect(canEditAssetMetadata(asset)).toBe(expected)
+    }
+  )
 })

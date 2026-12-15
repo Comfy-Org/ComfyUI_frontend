@@ -94,7 +94,7 @@ test.describe('Node search box', { tag: '@node' }, () => {
       await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
         button: 'right'
       })
-      await comfyPage.contextMenu.clickLitegraphMenuItem('Paste')
+      await comfyPage.contextMenu.clickMenuItemExact('Paste')
       await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace)
       await comfyPage.nextFrame()
       await expect(comfyPage.searchBox.input).toHaveCount(0)

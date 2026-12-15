@@ -59,11 +59,14 @@ import type {
   BeginCheckoutMetadata,
   BootstrapCompleteMetadata,
   CustomDeploymentTelemetryEvent,
+  ProjectsTelemetryEvent,
   DefaultViewSetMetadata,
   EnterLinearMetadata,
   ExecutionErrorMetadata,
   ExecutionOutcomeMetadata,
+  RunImageOutputMetadata,
   ExecutionSuccessMetadata,
+  FirstRunScreenDismissedMetadata,
   HelpCenterClosedMetadata,
   HelpCenterOpenedMetadata,
   VersionUpdateSurfaceResolvedMetadata,
@@ -87,6 +90,8 @@ import type {
   SearchQueryMetadata,
   PageViewMetadata,
   PageVisibilityMetadata,
+  PaymentRecoveryClickedMetadata,
+  PaymentRecoveryShownMetadata,
   ResubscribeClickMetadata,
   RunButtonProperties,
   LocalMcpTelemetryEvent,
@@ -112,6 +117,7 @@ import type {
   UiButtonClickMetadata,
   UnifiedAuthRefreshMetadata,
   UnifiedAuthRetryMetadata,
+  UnroutableJobFrameMetadata,
   WidgetFavoriteToggledMetadata,
   PromptEditorClosedMetadata,
   PromptEditorExposureMetadata,
@@ -253,6 +259,16 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackResubscribeClicked(metadata: ResubscribeClickMetadata): void {
     this.dispatch((provider) => provider.trackResubscribeClicked?.(metadata))
+  }
+
+  trackPaymentRecoveryShown(metadata: PaymentRecoveryShownMetadata): void {
+    this.dispatch((provider) => provider.trackPaymentRecoveryShown?.(metadata))
+  }
+
+  trackPaymentRecoveryClicked(metadata: PaymentRecoveryClickedMetadata): void {
+    this.dispatch((provider) =>
+      provider.trackPaymentRecoveryClicked?.(metadata)
+    )
   }
 
   trackAddApiCreditButtonClicked(metadata?: AddCreditsClickMetadata): void {
@@ -468,6 +484,10 @@ export class TelemetryRegistry implements TelemetryDispatcher {
     this.dispatch((provider) => provider.trackWorkflowExecution?.())
   }
 
+  trackRunImageOutput(metadata: RunImageOutputMetadata): void {
+    this.dispatch((provider) => provider.trackRunImageOutput?.(metadata))
+  }
+
   trackExecutionOutcome(metadata: ExecutionOutcomeMetadata): void {
     this.dispatch((provider) => provider.trackExecutionOutcome?.(metadata))
   }
@@ -502,6 +522,10 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackCustomDeploymentEvent(event: CustomDeploymentTelemetryEvent): void {
     this.dispatch((provider) => provider.trackCustomDeploymentEvent?.(event))
+  }
+
+  trackProjectsEvent(event: ProjectsTelemetryEvent): void {
+    this.dispatch((provider) => provider.trackProjectsEvent?.(event))
   }
 
   trackAgentMessageFeedback(metadata: AgentMessageFeedbackMetadata): void {
@@ -746,6 +770,14 @@ export class TelemetryRegistry implements TelemetryDispatcher {
     )
   }
 
+  trackFirstRunScreenDismissed(
+    metadata: FirstRunScreenDismissedMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackFirstRunScreenDismissed?.(metadata)
+    )
+  }
+
   trackAgentSendGated(metadata: AgentSendGatedMetadata): void {
     this.dispatch((provider) => provider.trackAgentSendGated?.(metadata))
   }
@@ -796,5 +828,9 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackFetchStatusRetry(metadata: FetchStatusRetryMetadata): void {
     this.dispatch((provider) => provider.trackFetchStatusRetry?.(metadata))
+  }
+
+  trackUnroutableJobFrame(metadata: UnroutableJobFrameMetadata): void {
+    this.dispatch((provider) => provider.trackUnroutableJobFrame?.(metadata))
   }
 }

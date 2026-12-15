@@ -14,6 +14,7 @@ const forwarded = useForwardProps(restProps)
 <template>
   <DropdownMenuLabel
     v-bind="forwarded"
+    data-part="menu-label"
     :class="cn('px-3 py-1.5 text-xs text-muted-foreground', className)"
   >
     <slot />

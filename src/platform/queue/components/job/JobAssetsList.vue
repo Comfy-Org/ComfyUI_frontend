@@ -189,7 +189,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { can, canCancelQueue } = useProjectPermissions()
+const { can, canCancelQueue, canCancelJob, canDeleteJob } =
+  useProjectPermissions()
 const scrollContainer = ref<HTMLElement | null>(null)
 const hoveredJobId = ref<string | null>(null)
 const activeRowElement = ref<HTMLElement | null>(null)
@@ -383,20 +384,27 @@ function toggleSelected(jobId: string, selected: boolean | 'indeterminate') {
 
 function isCancelable(job: JobListItem) {
   return (
-    canCancelQueue() && job.showClear !== false && isActiveJobState(job.state)
+    canCancelJob(job.taskRef?.job) &&
+    job.showClear !== false &&
+    isActiveJobState(job.state)
   )
 }
 
 function isFailedDeletable(job: JobListItem) {
   return (
-    can('project.queue', 'write_own') &&
+    canDeleteJob(job.taskRef?.job) &&
     job.showClear !== false &&
     (job.state === 'failed' || job.state === 'cancelled')
   )
 }
 
 function canSelectHeld(job: JobListItem) {
-  return heldJobActions && canCancelQueue() && job.state === 'held'
+  return (
+    heldJobActions &&
+    canCancelQueue() &&
+    canCancelJob(job.taskRef?.job) &&
+    job.state === 'held'
+  )
 }
 
 function canResumeHeld(job: JobListItem) {

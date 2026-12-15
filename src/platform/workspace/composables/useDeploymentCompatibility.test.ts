@@ -125,6 +125,7 @@ function ready(deployments: WorkspaceDeployment[]): DeploymentPickState {
     pickSource: null,
     defaultDeploymentId: null,
     gonePickedDeploymentId: null,
+    pickRequired: false,
     goneDefaultDeploymentId: null,
     buildsVisible: true
   }

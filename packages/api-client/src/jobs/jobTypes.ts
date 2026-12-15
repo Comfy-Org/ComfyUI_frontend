@@ -87,7 +87,9 @@ const zRawJobListItem = z
     execution_error: zExecutionError.nullable().optional(),
     workflow_id: z.string().nullable().optional(),
     priority: z.number().optional(),
-    budget_hold: zJobBudgetHold.optional()
+    budget_hold: zJobBudgetHold.optional(),
+    can_cancel: zJobEntry.shape.can_cancel,
+    can_delete: zJobEntry.shape.can_delete
   })
   .passthrough()
 
@@ -144,7 +146,7 @@ const zJobOutputAsset = z
 
 /**
  * Paginated list of a single job's output assets. The envelope is lenient
- * where `zJobsListResponse` is strict: the cloud serialiser drops null fields
+ * where `zJobsListResponse` is strict: the cloud serializer drops null fields
  * (`exclude_none=True`) and this endpoint's pagination convention is
  * unconfirmed, so a missing bookkeeping field must degrade to "no more pages"
  * rather than reject the payload and silently disable enrichment.

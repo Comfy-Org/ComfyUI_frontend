@@ -218,7 +218,14 @@ describe('AssetCard', () => {
   })
 
   it.for([
-    ['projects off, mutable with can_modify false', null, false, false, true],
+    [
+      'projects off, mutable with can_modify absent',
+      null,
+      false,
+      undefined,
+      true
+    ],
+    ['projects off, mutable with can_modify false', null, false, false, false],
     ['projects off, immutable with can_modify true', null, true, true, false],
     [
       'projects on, mutable with can_modify true on viewer',
@@ -235,14 +242,14 @@ describe('AssetCard', () => {
       false
     ],
     [
-      'projects on, mutable with can_modify absent on editor (bridge)',
+      'projects on, mutable with can_modify absent on editor',
       listProjectsByRole.editor,
       false,
       undefined,
-      true
+      false
     ],
     [
-      'projects on, mutable with can_modify absent on viewer (bridge)',
+      'projects on, mutable with can_modify absent on viewer',
       listProjectsByRole.viewer,
       false,
       undefined,

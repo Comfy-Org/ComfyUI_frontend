@@ -538,7 +538,7 @@ describe('WorkflowTemplateDetail', () => {
   })
   it.for([
     ['error', 'img', 'Download failed'],
-    ['cancelled', 'text', 'Cancelled']
+    ['cancelled', 'text', 'Canceled']
   ] as const)(
     'marks a %s download and offers Retry on its row',
     ([reason, kind, label]) => {

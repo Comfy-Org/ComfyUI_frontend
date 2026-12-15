@@ -359,7 +359,7 @@ const {
   getMaxSeats
 } = useBillingContext()
 
-const isCancelled = computed(() => subscription.value?.isCancelled ?? false)
+const isCanceled = computed(() => subscription.value?.isCancelled ?? false)
 
 const currentBillingCycle = ref<BillingCycle>('yearly')
 
@@ -426,7 +426,7 @@ const getButtonLabel = (tier: PricingTierConfig): string => {
       : tier.name
 
   if (isCurrentPlan(tier.key)) {
-    return isCancelled.value
+    return isCanceled.value
       ? t('subscription.resubscribeTo', { plan: planName })
       : t('subscription.currentPlan')
   }
@@ -440,7 +440,7 @@ const getButtonSeverity = (
   tier: PricingTierConfig
 ): 'primary' | 'secondary' => {
   if (isCurrentPlan(tier.key)) {
-    return isCancelled.value ? 'primary' : 'secondary'
+    return isCanceled.value ? 'primary' : 'secondary'
   }
   if (tier.key === 'creator') return 'primary'
   return 'secondary'
@@ -449,8 +449,8 @@ const getButtonSeverity = (
 const isButtonDisabled = (tier: PricingTierConfig): boolean => {
   if (isLoading) return true
   if (isCurrentPlan(tier.key)) {
-    // Allow clicking current plan button when cancelled (for resubscribe)
-    return !isCancelled.value
+    // Allow clicking current plan button when canceled (for resubscribe)
+    return !isCanceled.value
   }
   return false
 }
@@ -494,9 +494,9 @@ const getVideoEstimateDisplay = (tier: PricingTierConfig): number =>
 function handleSubscribe(tierKey: CheckoutTierKey) {
   if (isLoading) return
 
-  // Handle resubscribe for cancelled subscription on current plan
+  // Handle resubscribe for canceled subscription on current plan
   if (isCurrentPlan(tierKey)) {
-    if (isCancelled.value) {
+    if (isCanceled.value) {
       emit('resubscribe')
     }
     return
