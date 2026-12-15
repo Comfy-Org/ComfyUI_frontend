@@ -1,6 +1,11 @@
 import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
+import {
+  isFloatInputSpec,
+  isIntInputSpec,
+} from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 
+import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { inputLink, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
@@ -34,7 +39,7 @@ export interface NodeSplitRule {
   outputs: Readonly<Record<string, OutputEnd>>
 }
 
-type NodeSplitSkipReason = RewriteBlocker | 'unmappedLink'
+type NodeSplitSkipReason = RewriteBlocker | 'unmappedLink' | 'outOfRange'
 
 export interface NodeSplitPlan {
   rewrites: GraphRewrite[]
@@ -79,6 +84,21 @@ function widgetValues(
   )
 }
 
+function outsideInputRange(
+  type: string,
+  values: Readonly<Record<string, TWidgetValue>>,
+): boolean {
+  const nodeDef = LiteGraph.registered_node_types[type]?.nodeData
+  if (!(nodeDef instanceof ComfyNodeDefImpl)) return false
+  return Object.entries(values).some(([name, value]) => {
+    if (typeof value !== 'number' || !Object.hasOwn(nodeDef.inputs, name))
+      return false
+    const spec = nodeDef.inputs[name]
+    if (!isIntInputSpec(spec) && !isFloatInputSpec(spec)) return false
+    return value < (spec.min ?? -Infinity) || value > (spec.max ?? Infinity)
+  })
+}
+
 function properties(
   node: LGraphNode,
   spec: SplitNode,
@@ -106,9 +126,8 @@ function splitRewrite(
   if (blocker) return blocker
   const rewire = rewiredLinks(graph, node, rule)
   if (!rewire) return 'unmappedLink'
-  return {
-    remove: [node],
-    add: Object.entries(rule.nodes).map(([key, spec]) => {
+  const add: GraphRewrite['add'] = Object.entries(rule.nodes).map(
+    ([key, spec]) => {
       const [x, y] = spec.offset(node)
       return {
         key,
@@ -117,10 +136,11 @@ function splitRewrite(
         widgets: widgetValues(node, spec),
         properties: properties(node, spec),
       }
-    }),
-    connect: rule.connect,
-    rewire,
-  }
+    },
+  )
+  if (add.some(({ type, widgets }) => outsideInputRange(type, widgets)))
+    return 'outOfRange'
+  return { remove: [node], add, connect: rule.connect, rewire }
 }
 
 /**
