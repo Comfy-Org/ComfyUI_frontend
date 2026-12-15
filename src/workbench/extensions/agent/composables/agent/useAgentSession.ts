@@ -47,11 +47,11 @@ import {
   isAgentEvent,
   parseAgentWsEvent,
   toTurnId,
-  zAgentAdmissionError,
   zAttachmentRejection,
   zDisownedWorkflowError,
   zTurnInProgressError
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import { parseAdmissionError } from '@/workbench/extensions/agent/services/agent/agentAdmissionError'
 import {
   agentRequestFailureFingerprint,
   describeAgentRequestFailure
@@ -587,16 +587,6 @@ const turnStartedAt = new Map<TurnId, number>()
 
 const CREDENTIAL_REFRESH_INTERVAL_MS = 4 * 60 * 1000
 
-function parseAdmissionError(error: unknown) {
-  if (!(error instanceof AgentApiError)) return undefined
-  const parsed = zAgentAdmissionError.safeParse(error.body)
-  if (!parsed.success) return undefined
-  const expectedStatus =
-    parsed.data.error.type === 'PAYMENT_REQUIRED' ? 402 : 503
-  if (error.status !== expectedStatus) return undefined
-  return { ...parsed.data.error, retryAfterSeconds: error.retryAfterSeconds }
-}
-
 function isAttachmentTypeRejection(error: unknown): boolean {
   return (
     error instanceof AgentApiError &&
@@ -613,6 +603,23 @@ function reportSendFailure(error: unknown, reattached?: boolean): void {
       errorType: 'agent_send_html_response',
       level: 'warning',
       fingerprint: ['agent_send_html_response']
+    })
+    return
+  }
+  const admission = parseAdmissionError(error)
+  if (admission) {
+    // Out of credits, a blocked workspace or a billing outage is the user's
+    // account state, shown inline; Datadog keeps the counts.
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'agent_send_admission_refused',
+      level: 'warning',
+      sentryMode: 'never',
+      tags: {
+        status: admission.type === 'PAYMENT_REQUIRED' ? 402 : 503,
+        reason: admission.reason,
+        retryAfterSeconds: admission.retryAfterSeconds
+      }
     })
     return
   }

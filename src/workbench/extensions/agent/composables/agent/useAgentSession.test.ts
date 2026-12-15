@@ -10037,6 +10037,67 @@ describe('useAgentSession (v1 composition root)', () => {
     })
   })
 
+  it.for([
+    { reason: 'no_funds' as const, status: 402 },
+    { reason: 'budget_exceeded' as const, status: 402 },
+    { reason: 'manual_block' as const, status: 402 },
+    { reason: 'funds_unavailable' as const, status: 503 }
+  ])(
+    'keeps a $reason admission refusal out of Sentry and reports it to Datadog',
+    async ({ reason, status }) => {
+      const postMessage = vi
+        .fn<
+          (
+            threadId: string,
+            req: PostMessageInput
+          ) => Promise<AgentTurnAccepted>
+        >()
+        .mockRejectedValue(admissionError(reason, 'Refused'))
+      const session = useAgentSession({
+        rest: fakeRest({ postMessage }),
+        events: fakeEvents().source
+      })
+      session.start()
+
+      expect(await session.sendMessage('make a cat')).toBe(false)
+      expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
+        surface: 'agent',
+        errorType: 'agent_send_admission_refused',
+        level: 'warning',
+        sentryMode: 'never',
+        tags: { status, reason, retryAfterSeconds: undefined }
+      })
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ errorType: 'agent_send_message_failed' })
+      )
+    }
+  )
+
+  it('still sends a 402 without an admission body to Sentry', async () => {
+    const postMessage = vi
+      .fn<
+        (threadId: string, req: PostMessageInput) => Promise<AgentTurnAccepted>
+      >()
+      .mockRejectedValue(
+        new AgentApiError('payment required', 402, {
+          error: { message: 'payment required', type: 'PAYMENT_REQUIRED' }
+        })
+      )
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source
+    })
+    session.start()
+
+    expect(await session.sendMessage('make a cat')).toBe(false)
+    expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
+      surface: 'agent',
+      errorType: 'agent_send_message_failed',
+      tags: { status: 402, operation: undefined, retryAfterSeconds: undefined }
+    })
+  })
+
   it('tags a send failure with its status and operation so a thin alert stays diagnosable (PM-2103)', async () => {
     const postMessage = vi
       .fn<
