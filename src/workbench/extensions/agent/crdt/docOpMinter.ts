@@ -305,6 +305,35 @@ function slotDivergenceShape(
   }
 }
 
+/**
+ * Coarse, privacy-safe class of a slot-not-in-doc divergence. Sent as a tag so
+ * Desktop, which forwards only allowlisted token-valued keys, can still say
+ * which case fired. `any_type_rename` means the document carries an any-type
+ * (`*`) slot while the missing live input is named otherwise; it is a heuristic
+ * for the extension rename case, not proof of it.
+ */
+export type SlotDivergenceKind =
+  | 'subgraph_host'
+  | 'any_type_rename'
+  | 'declared'
+  | 'undeclared'
+  | 'unknown'
+
+export function slotDivergenceKind(
+  node: LGraphNode | undefined,
+  input: Pick<INodeInputSlot, 'name'>,
+  shape: Record<string, unknown>
+): SlotDivergenceKind {
+  if (!node) return 'unknown'
+  if (node.isSubgraphNode()) return 'subgraph_host'
+  const docInputs = shape.docInputs
+  if (input.name !== '*' && Array.isArray(docInputs) && docInputs.includes('*'))
+    return 'any_type_rename'
+  if (shape.declared === true) return 'declared'
+  if (shape.declared === false) return 'undeclared'
+  return 'unknown'
+}
+
 function reachableIntentGraph(
   graph: LGraph,
   graphId: string
@@ -881,11 +910,17 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     message: string,
     errorType: string,
     context: Record<string, unknown>,
-    budget: Set<string> = reported
+    budget: Set<string> = reported,
+    tags?: Record<string, string>
   ): void {
     if (budget.has(key)) return
     budget.add(key)
-    reportError(new Error(message), { surface: 'agent', errorType, context })
+    reportError(new Error(message), {
+      surface: 'agent',
+      errorType,
+      context,
+      ...(tags ? { tags } : {})
+    })
   }
 
   function noteVisibleUnboundEdit(eventRootGraphId: string): void {
@@ -1286,21 +1321,18 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     input: Pick<INodeInputSlot, 'name'>
   ): void {
     const { link_id: linkId, to_node: nodeId } = operation
+    const shape = slotDivergenceShape(
+      target.node,
+      input,
+      deps.docInputNames(target.nodeId)
+    )
     reportOnce(
       `${action}:${nodeId}:${input.name}`,
       `${action} targets input ${input.name} of node ${String(nodeId)}, which the bound document does not carry; the bound doc diverges from the local graph`,
       'agent_crdt_link_slot_not_in_doc',
-      {
-        action,
-        linkId,
-        nodeId,
-        input: input.name,
-        ...slotDivergenceShape(
-          target.node,
-          input,
-          deps.docInputNames(target.nodeId)
-        )
-      }
+      { action, linkId, nodeId, input: input.name, ...shape },
+      reported,
+      { slot_divergence: slotDivergenceKind(target.node, input, shape) }
     )
   }
 
