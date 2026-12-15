@@ -1890,7 +1890,10 @@ export interface AgentRunModeChangedMetadata extends Record<string, unknown> {
 export type AgentThreadStartSource =
   | 'new_chat_button'
   | 'first_open'
+  /** The user picked the chat from the chat history list. */
   | 'history_select'
+  /** The panel followed a workflow tab switch and opened that workflow's chat. */
+  | 'workflow_tab_follow'
   | 'history_delete'
 export interface AgentThreadStartedMetadata extends Record<string, unknown> {
   source: AgentThreadStartSource

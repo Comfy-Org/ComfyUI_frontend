@@ -141,11 +141,12 @@ type PromptEditState =
 
 /**
  * Thread starts the session attributes through its pending source;
- * `history_select` is reported where the history picker resolves instead.
+ * `history_select` is reported where the history picker resolves, and
+ * `workflow_tab_follow` where a tab switch opens its workflow's chat.
  */
 export type AgentSessionThreadStartSource = Exclude<
   AgentThreadStartSource,
-  'history_select'
+  'history_select' | 'workflow_tab_follow'
 >
 
 export interface OffscreenBlankSendFailure {
