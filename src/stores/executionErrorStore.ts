@@ -27,6 +27,7 @@ import { useDialogService } from '@/services/dialogService'
 import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
 import type { NodeError, PromptError } from '@comfyorg/api-client/types'
 import {
+  appendNodeExecutionId,
   getAncestorExecutionIds,
   tryNormalizeNodeExecutionId
 } from '@comfyorg/graph-model/nodeIdentification'
@@ -35,10 +36,12 @@ import type {
   NodeLocatorId
 } from '@comfyorg/graph-model/nodeIdentification'
 import {
+  executionIdFromState,
   executionIdToNodeLocatorId,
   getExecutionIdByNode,
   getNodeByExecutionId
 } from '@/utils/graphTraversalUtil'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import type { UUID } from '@/utils/uuid'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import {
@@ -1006,6 +1009,11 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     () => hasNonWarningIssue.value || lastNodeWarnings.value !== null
   )
 
+  whenever(
+    () => hasAnyError.value && !hasNonWarningIssue.value,
+    dismissErrorOverlay
+  )
+
   const allErrorExecutionIds = computed<string[]>(() => {
     const ids: string[] = []
     if (surfacedNodeErrors.value) {
@@ -1078,6 +1086,15 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return hasErrorForSlot(nodeError.errors, slotName)
   }
 
+  function executionIdInCurrentHost(rootGraph: LGraph, node: LGraphNode) {
+    if (node.graph === canvasStore.currentGraph) {
+      const { currentHost } = useSubgraphNavigationStore()
+      const hostId = currentHost && executionIdFromState(rootGraph, currentHost)
+      if (hostId) return appendNodeExecutionId(hostId, node.id)
+    }
+    return getExecutionIdByNode(rootGraph, node)
+  }
+
   function containsAny(executionIds: () => string[]) {
     const ancestorIds = computed(
       () => new Set(executionIds().flatMap(getAncestorExecutionIds))
@@ -1085,7 +1102,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return (node: LGraphNode): boolean => {
       const rootGraph = useApp().rootGraphOrUndefined
       if (!rootGraph) return false
-      const execId = getExecutionIdByNode(rootGraph, node)
+      const execId = executionIdInCurrentHost(rootGraph, node)
       return !!execId && ancestorIds.value.has(execId)
     }
   }
