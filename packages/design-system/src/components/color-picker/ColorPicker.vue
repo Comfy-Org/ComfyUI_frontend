@@ -8,7 +8,7 @@ import type {
 } from '@comfyorg/design-system/lib/color-picker/types'
 import {
   hexToHsva,
-  hsbToRgb,
+  hsvToRgb,
   hsvaToHex,
   rgbToHex
 } from '@comfyorg/shared-frontend-utils/colorUtil'
@@ -33,7 +33,7 @@ const {
   redLabel,
   greenLabel,
   blueLabel,
-  saturationBrightnessLabel,
+  saturationValueLabel,
   formatLabel,
   ...restProps
 } = defineProps<ColorPickerProps>()
@@ -73,9 +73,7 @@ watch(
   { deep: true, flush: 'sync' }
 )
 
-const baseRgb = computed(() =>
-  hsbToRgb({ h: hsva.value.h, s: hsva.value.s, b: hsva.value.v })
-)
+const baseRgb = computed(() => hsvToRgb(hsva.value))
 
 const previewColor = computed(() => hsvaToHex(hsva.value))
 
@@ -141,7 +139,7 @@ const isOpen = ref(false)
         :red-label
         :green-label
         :blue-label
-        :saturation-brightness-label
+        :saturation-value-label
         :format-label
       />
     </PopoverContent>

@@ -13,7 +13,7 @@ const labels = {
   redLabel: 'Red',
   greenLabel: 'Green',
   blueLabel: 'Blue',
-  saturationBrightnessLabel: 'Saturation and brightness',
+  saturationValueLabel: 'Saturation and brightness',
   formatLabel: 'Format'
 }
 
@@ -123,7 +123,7 @@ describe('ColorPicker', () => {
         redLabel: 'Crimson channel',
         greenLabel: 'Emerald channel',
         blueLabel: 'Azure channel',
-        saturationBrightnessLabel: 'Color intensity and luminance',
+        saturationValueLabel: 'Color intensity and luminance',
         formatLabel: 'Value representation'
       }
     })
@@ -163,7 +163,7 @@ describe('ColorPicker', () => {
     await rerender({
       hueLabel: 'Updated hue',
       alphaLabel: 'Updated opacity',
-      saturationBrightnessLabel: 'Updated intensity'
+      saturationValueLabel: 'Updated intensity'
     })
     expect(screen.getByRole('slider', { name: 'Updated hue' })).toBeVisible()
     expect(
