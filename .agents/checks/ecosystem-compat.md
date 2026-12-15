@@ -1,6 +1,6 @@
 ---
 name: ecosystem-compat
-description: Checks whether changes break exported symbols that downstream consumers may depend on, or call backend endpoints that have no contract
+description: Checks whether changes break exported symbols that downstream consumers may depend on, or start relying on backend routes, methods, or request/response fields that no contract describes
 severity-default: high
 tools: [Grep, Read, glob, mcp__comfy_codesearch__search_code]
 ---
