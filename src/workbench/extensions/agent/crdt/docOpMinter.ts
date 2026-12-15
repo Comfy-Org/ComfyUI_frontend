@@ -93,8 +93,12 @@ export interface DocOpMinterDeps {
    * switch is loading another workflow into the shared canvas graph.
    */
   boundRootGraphId(): RootGraphId | null
-  /** Whether `graphId` belongs to an open workflow tab that is not on the canvas. */
-  isBackgroundWorkflowRoot?(graphId: string): boolean
+  /** Whether a widget write's node lives only in background, non-bound tabs. */
+  isBackgroundWorkflowWrite?(graphId: string, nodeId: NodeId): boolean
+  /** The bound workflow's own live root graph, on the canvas or not. */
+  boundGraph?(): LGraph | null
+  /** Whether an open tab other than the bound workflow holds this node. */
+  isHeldByUnboundTab?(graphId: string, nodeId: NodeId): boolean
   /**
    * The bound document's input slot names for a node, in document order, or
    * null when the document holds no such node (its `add_node` is still in
@@ -395,7 +399,7 @@ function promotedHostPayload(
  * in live order, and a reload reads it back in the DEFINITION's order
  * (`_applyPromotedWidgetValues`). A reorder permutes the live definition
  * without minting, so the document's copy still holds the old order — seeding
- * against it would land every value on a neighbour. Only a document that
+ * against it would land every value on a neighbor. Only a document that
  * declares no definition at all leaves the live order unopposed.
  *
  * A refused write is dropped before enqueue so its `opaque_widgets` rejection
@@ -456,27 +460,26 @@ function isInteriorRoute(route: string[]): route is [string, ...string[]] {
   return route.length > 0
 }
 
-function withoutCancelledAdd<Op extends PendingOp>(
+function withoutCanceledAdd<Op extends PendingOp>(
   pending: Op[],
   nodeId: NodeId
 ): Op[] {
-  const cancelledLinkIds = new Set<WireNodeId>()
+  const canceledLinkIds = new Set<WireNodeId>()
   for (const entry of pending) {
     if (entry.kind !== 'connect') continue
     const { from_node, to_node, link_id } = entry.operation
-    if (from_node === nodeId || to_node === nodeId)
-      cancelledLinkIds.add(link_id)
+    if (from_node === nodeId || to_node === nodeId) canceledLinkIds.add(link_id)
   }
   return pending.filter((entry) => {
     switch (entry.kind) {
       case 'add_node':
         return entry.node.id !== nodeId
       case 'connect':
-        return !cancelledLinkIds.has(entry.operation.link_id)
+        return !canceledLinkIds.has(entry.operation.link_id)
       case 'disconnect':
         return (
           entry.operation.to_node !== nodeId &&
-          !cancelledLinkIds.has(entry.operation.link_id)
+          !canceledLinkIds.has(entry.operation.link_id)
         )
       case 'op':
       case 'promoted_write':
@@ -792,7 +795,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     }
   }
 
-  function serialisedDefinition(subgraph: Subgraph): SubgraphDefinition | null {
+  function serializedDefinition(subgraph: Subgraph): SubgraphDefinition | null {
     try {
       const definition: SubgraphDefinition = JSON.parse(
         JSON.stringify(subgraph.asSerialisable())
@@ -833,7 +836,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         return true
       }
       const definition = dependenciesAvailable
-        ? serialisedDefinition(subgraph)
+        ? serializedDefinition(subgraph)
         : null
       if (!definition) return false
       operations.push({
@@ -1023,6 +1026,23 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return null
   }
 
+  function widgetIntentScope(
+    graph: LGraph,
+    event: IntentOf<'set_widget'>
+  ): { ownerRoot: LGraph; eventGraph: LGraph | Subgraph | null } {
+    const visible = reachableIntentGraph(graph, event.graphId)
+    if (visible) return { ownerRoot: graph, eventGraph: visible }
+    const bound = deps.boundGraph?.() ?? null
+    const reached =
+      bound !== null &&
+      bound.id === deps.boundRootGraphId() &&
+      !deps.isHeldByUnboundTab?.(event.graphId, event.nodeId)
+        ? reachableIntentGraph(bound, event.graphId)
+        : null
+    if (!bound || !reached) return { ownerRoot: graph, eventGraph: null }
+    return { ownerRoot: bound, eventGraph: reached }
+  }
+
   function routeSetWidget(
     event: IntentOf<'set_widget'>,
     retried: HeldPromotedWrite | null
@@ -1031,16 +1051,25 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (pendingAdds.has(nodeKey(event.graphId, event.nodeId))) return
     const graph = deps.getGraph()
     if (!graph) return
-    const eventGraph = reachableIntentGraph(graph, event.graphId)
+    const { ownerRoot, eventGraph } = widgetIntentScope(graph, event)
     const owner = eventGraph
       ? findNodeInHierarchy(eventGraph, event.nodeId)
       : null
     if (!isValueWidgetWrite(owner, event)) return
     const rootGraphId = rootGraphIdForWidgetWrite(owner, eventGraph, graph)
     if (rootGraphId === null) return
-    const routed = routedWidgetOperation(graph, rootGraphId, event, owner, deps)
+    const routed = routedWidgetOperation(
+      ownerRoot,
+      rootGraphId,
+      event,
+      owner,
+      deps
+    )
     if ('unresolvedGraphId' in routed) {
-      if (owner === null && deps.isBackgroundWorkflowRoot?.(event.graphId))
+      if (
+        owner === null &&
+        deps.isBackgroundWorkflowWrite?.(event.graphId, event.nodeId)
+      )
         return
       reportUnresolvedWidgetOwner(routed.unresolvedGraphId, event, {
         boundRootGraphId: deps.boundRootGraphId(),
@@ -1048,7 +1077,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         ownerRootGraphId:
           owner?.graph?.rootGraph.id ?? eventGraph?.rootGraph.id ?? null,
         ownerResolved: owner !== null,
-        intentGraphRegistered: findSubgraphByUuid(graph, event.graphId) !== null
+        intentGraphRegistered:
+          findSubgraphByUuid(ownerRoot, event.graphId) !== null
       })
       return
     }
@@ -1325,15 +1355,15 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     })
   }
 
-  function dropCancelledGrownSlots(removedNodeId: NodeId): void {
-    const cancelled = [...pendingGrownSlots].filter(
+  function dropCanceledGrownSlots(removedNodeId: NodeId): void {
+    const canceled = [...pendingGrownSlots].filter(
       ([, state]) =>
         !state.sent &&
         !pending.some((entry) => isQueuedConnect(entry, state.growLinkId))
     )
-    for (const [key] of cancelled) pendingGrownSlots.delete(key)
-    for (const [, state] of cancelled)
-      for (const entry of withoutCancelledAdd(state.deferred, removedNodeId))
+    for (const [key] of canceled) pendingGrownSlots.delete(key)
+    for (const [, state] of canceled)
+      for (const entry of withoutCanceledAdd(state.deferred, removedNodeId))
         routeLinkOp(state.rootGraphId, entry)
   }
 
@@ -1355,8 +1385,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const key = nodeKey(event.graph.id, event.node.id)
     if (pendingAdds.get(key) === event.node) {
       pendingAdds.delete(key)
-      pending = withoutCancelledAdd(pending, event.node.id)
-      dropCancelledGrownSlots(event.node.id)
+      pending = withoutCanceledAdd(pending, event.node.id)
+      dropCanceledGrownSlots(event.node.id)
       return
     }
     schedule({

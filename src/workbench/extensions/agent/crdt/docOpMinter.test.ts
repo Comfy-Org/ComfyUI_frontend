@@ -43,6 +43,7 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { createUuidv4 } from '@/utils/uuid'
 
@@ -380,6 +381,8 @@ describe('attachDocOpMinter', () => {
   let boundWorkflow: ComfyWorkflow
   let unboundVisibleIntentRootGraphIds: string[]
   let backgroundWorkflowRootIds: Set<string>
+  let liveBoundGraph: LGraph | null
+  let heldByUnboundTab: boolean
 
   function registeredDynamicComboScenario() {
     const scenario = dynamicComboScenario(graph)
@@ -411,6 +414,8 @@ describe('attachDocOpMinter', () => {
     })
     unboundVisibleIntentRootGraphIds = []
     backgroundWorkflowRootIds = new Set()
+    liveBoundGraph = null
+    heldByUnboundTab = false
     minter = attachDocOpMinter({
       isEnabled: () => enabled,
       isDocBound: () => bound,
@@ -421,8 +426,10 @@ describe('attachDocOpMinter', () => {
       enqueue: (operations) => minted.push(...operations),
       getGraph: () => (graphAvailable ? graph : null),
       boundRootGraphId: () => (unbound ? null : rootGraphId),
-      isBackgroundWorkflowRoot: (graphId) =>
+      isBackgroundWorkflowWrite: (graphId) =>
         backgroundWorkflowRootIds.has(graphId),
+      boundGraph: () => liveBoundGraph,
+      isHeldByUnboundTab: () => heldByUnboundTab,
       docInputNames: (nodeId) => docInputNames(nodeId),
       docWidgetValue: (nodeId, widgetName) =>
         docWidgetValue(nodeId, widgetName),
@@ -4006,6 +4013,122 @@ describe('attachDocOpMinter', () => {
     expect(minted).toEqual([])
     expect(reportError).not.toHaveBeenCalled()
     expect(unboundVisibleIntentRootGraphIds).toEqual([])
+  })
+
+  describe('an interior widget write while the bound tab is not on the canvas', () => {
+    function boundTabWithInterior() {
+      const boundGraph = new LGraph()
+      rootGraphId = toRootGraphId(boundGraph.id)
+      liveBoundGraph = boundGraph
+      const subgraph = createTestSubgraph({ rootGraph: boundGraph })
+      boundGraph.subgraphs.set(subgraph.id, subgraph)
+      const host = createTestSubgraphNode(subgraph)
+      const { source } = seedGraph(subgraph)
+      withGraphIntentSource('load', () => boundGraph.add(host))
+      return { boundGraph, subgraph, host, source }
+    }
+
+    it('mints the root-keyed write with the interior path from the bound tab graph', async () => {
+      const { boundGraph, host, source } = boundTabWithInterior()
+
+      emitGraphIntent({
+        type: 'set_widget',
+        graphId: boundGraph.id,
+        nodeId: source.id,
+        name: 'steps',
+        value: 42,
+        previous: 20
+      })
+      await afterFlush()
+
+      expect(minted).toEqual([
+        {
+          op: 'set_widget',
+          node_id: source.id,
+          widget: 'steps',
+          value: 42,
+          path: [String(host.id), String(source.id)],
+          inner_widget: 'steps'
+        }
+      ])
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('mints a subgraph-keyed write with the interior path from the bound tab graph', async () => {
+      const { subgraph, host, source } = boundTabWithInterior()
+
+      emitGraphIntent({
+        type: 'set_widget',
+        graphId: subgraph.id,
+        nodeId: source.id,
+        name: 'steps',
+        value: 42,
+        previous: 20
+      })
+      await afterFlush()
+
+      expect(minted).toEqual([
+        {
+          op: 'set_widget',
+          node_id: source.id,
+          widget: 'steps',
+          value: 42,
+          path: [String(host.id), String(source.id)],
+          inner_widget: 'steps'
+        }
+      ])
+    })
+
+    function writeInteriorSteps(graphId: string, nodeId: NodeId) {
+      emitGraphIntent({
+        type: 'set_widget',
+        graphId,
+        nodeId,
+        name: 'steps',
+        value: 42,
+        previous: 20
+      })
+    }
+
+    it('refuses the bound tab graph when it is not the bound document root', async () => {
+      const { boundGraph, source } = boundTabWithInterior()
+      rootGraphId = toRootGraphId(new LGraph().id)
+
+      writeInteriorSteps(boundGraph.id, source.id)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportError).toHaveBeenCalledOnce()
+    })
+
+    it('does not mint into the bound document when an unbound open tab also holds the node', async () => {
+      const { subgraph, source } = boundTabWithInterior()
+      heldByUnboundTab = true
+
+      writeInteriorSteps(subgraph.id, source.id)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+    })
+
+    it('lets the canvas graph answer before the bound tab graph', async () => {
+      const { subgraph, source } = boundTabWithInterior()
+      const visibleCopy = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(subgraph.id, visibleCopy)
+      const visibleHost = createTestSubgraphNode(visibleCopy)
+      const visibleSource = new TestSource()
+      withGraphIntentSource('load', () => {
+        visibleCopy.add(visibleSource)
+        graph.add(visibleHost)
+      })
+      expect(visibleSource.id).toBe(source.id)
+
+      writeInteriorSteps(subgraph.id, source.id)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(unboundVisibleIntentRootGraphIds).toEqual([graph.id])
+    })
   })
 
   it('reports distinct bound and visible roots for a late widget write', async () => {

@@ -71,6 +71,7 @@ interface Window {
     admission?: Promise<Response>
     view?: { scale: number; offset: [number, number] }
     viewport?: [number, number]
+    release?: () => void
   }
   __CONFIG__?: {
     gtm_container_id?: string

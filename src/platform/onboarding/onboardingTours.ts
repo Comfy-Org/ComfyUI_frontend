@@ -16,9 +16,9 @@ export type CoachPlacement =
   | 'right'
   | 'center'
   | 'bottom'
-  /** Left of the target, vertically centred on it (clamps to the viewport edge). */
+  /** Left of the target, vertically centered on it (clamps to the viewport edge). */
   | 'leftCenter'
-  /** Right of the target, vertically centred on it (clamps to the viewport edge). */
+  /** Right of the target, vertically centered on it (clamps to the viewport edge). */
   | 'rightCenter'
   /** Sits on whichever horizontal side of the target has more room. */
   | 'auto'
@@ -82,7 +82,7 @@ interface LandingStep extends StepBase {
   image?: string
 }
 
-/** Spotlights a target, or centres itself when the step names none. */
+/** Spotlights a target, or centers itself when the step names none. */
 export interface SpotlightStep extends StepBase {
   kind: 'spotlight'
   /** Element to spotlight (the first laid-out registered candidate wins). */

@@ -431,7 +431,7 @@ describe('Reroute position lives only in layoutStore', () => {
     const pos = reroute.pos
 
     // Move it in the store only. A mirrored copy on the class could not see
-    // this without a synchronisation step.
+    // this without a synchronization step.
     layoutStore.applyOperation({
       type: 'moveReroute',
       graphId: graph.rootGraph.id,

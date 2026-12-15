@@ -64,10 +64,10 @@ function setup({
   bound = 'wf-1',
   active = true,
   status = crdtStatus(),
-  isOpenWorkflowGraph = () => false
+  openWorkflowsHoldingNode = () => []
 }: {
   bound?: string | null
-  isOpenWorkflowGraph?: (graphId: string) => boolean
+  openWorkflowsHoldingNode?: Options['openWorkflowsHoldingNode']
   active?: boolean
   status?: AgentCrdtStatus
 } = {}) {
@@ -122,7 +122,7 @@ function setup({
           canvasFor: () => null,
           boundRootGraphId: () => null,
           visibleWorkflowIdFor: () => null,
-          isOpenWorkflowGraph
+          openWorkflowsHoldingNode
         })
         return () => null
       }
@@ -206,11 +206,13 @@ describe(useAgentDocumentSync, () => {
     expect(lineage.size).toBe(0)
   })
 
-  it('passes the open-workflow-tab check to the op producer so background-tab writes are skipped', () => {
-    const isOpenWorkflowGraph = vi.fn((graphId: string) => graphId === 'g-bg')
-    const { minterInputs } = setup({ isOpenWorkflowGraph })
+  it('passes the open-tab node lookup to the op producer so background-tab writes are attributed', () => {
+    const openWorkflowsHoldingNode = vi.fn<Options['openWorkflowsHoldingNode']>(
+      () => []
+    )
+    const { minterInputs } = setup({ openWorkflowsHoldingNode })
 
-    expect(minterInputs.isOpenWorkflowGraph).toBe(isOpenWorkflowGraph)
+    expect(minterInputs.openWorkflowsHoldingNode).toBe(openWorkflowsHoldingNode)
   })
 
   it('delivers held restores when the follower connects and when the bound workflow changes', async () => {

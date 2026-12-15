@@ -22,7 +22,7 @@ export class CancelSubscriptionDialog extends BaseDialog {
       name: 'Cancel my plan'
     })
     this.cancelledHeading = this.root.getByRole('heading', {
-      name: 'Your plan is cancelled'
+      name: 'Your plan is canceled'
     })
     this.doneButton = this.root.getByRole('button', { name: 'Done' })
   }
