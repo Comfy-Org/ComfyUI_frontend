@@ -77,7 +77,10 @@ export function useTopupCheckoutBanner(enabled: MaybeRefOrGetter<boolean>) {
 
   const read = useAsyncState(readTopupCheckouts, NO_CHECKOUTS, {
     immediate: false,
-    resetOnExecute: false
+    resetOnExecute: false,
+    // readTopupCheckouts already reported the failure; VueUse's default
+    // onError (globalThis.reportError) would resend it to Sentry as unhandled.
+    onError: () => {}
   })
   const dismissed = shallowRef<ReadonlySet<string>>(new Set())
 

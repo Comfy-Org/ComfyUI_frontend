@@ -66,4 +66,17 @@ describe('useTopupCheckoutBanner failure reporting', () => {
       surface: 'billing'
     })
   })
+
+  it('does not resend a failed read as an unhandled global error', async () => {
+    const globalReportError = vi.fn()
+    vi.stubGlobal('reportError', globalReportError)
+    try {
+      const dropped = new WorkspaceApiError('Failed to fetch')
+      await readTwice(dropped, dropped)
+
+      expect(globalReportError).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })
