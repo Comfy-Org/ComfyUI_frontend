@@ -36,6 +36,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
 import { useApp } from '@/scripts/appInstance'
 import { clearNodeOwnedStoreState } from '@/stores/clearNodeOwnedStoreState'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWidgetComponents } from '@/stores/widgetComponents'
 import type { EndpointPatch, EndpointUpdate } from '@/stores/linkStore'
 import { useLinkStore } from '@/stores/linkStore'
@@ -515,7 +516,11 @@ function removeReplacedServerTypes(
     )
   )
   if (!types.length) return
-  useMissingNodesErrorStore().removeMissingNodesByType(types)
+  const missingNodesStore = useMissingNodesErrorStore()
+  const hadMissingNodes = missingNodesStore.missingNodesError !== null
+  missingNodesStore.removeMissingNodesByType(types)
+  if (hadMissingNodes)
+    useExecutionErrorStore().retireResolvedMissingNodePromptError()
   useDeprecatedNodesStore().removeByType(types)
 }
 
@@ -562,7 +567,11 @@ function replaceMissingNode(
   if (!replacement?.editorOnly || !replacePlaceholder(node, replacement))
     return false
 
-  useMissingNodesErrorStore().removeMissingNodesByNodeId(String(match.nodeId))
+  const missingNodesStore = useMissingNodesErrorStore()
+  const hadMissingNodes = missingNodesStore.missingNodesError !== null
+  missingNodesStore.removeMissingNodesByNodeId(String(match.nodeId))
+  if (hadMissingNodes)
+    useExecutionErrorStore().retireResolvedMissingNodePromptError()
   return true
 }
 
