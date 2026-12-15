@@ -291,6 +291,20 @@ export class HostDoc {
     )
   }
 
+  /** Runs `steps` as one host step: a single `doc_update` at the next seq. */
+  coalesce<T>(steps: () => T): { value: T; update: HostFrame } {
+    const before = Y.encodeStateVector(this.doc)
+    const seq = this.seq
+    const value = steps()
+    this.seq = seq + 1
+    const update = this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      []
+    )
+    return { value, update }
+  }
+
   applyWire(ops: WireOpEnvelope[]): WireApplyResult {
     const before = Y.encodeStateVector(this.doc)
     const seen = new Set(
