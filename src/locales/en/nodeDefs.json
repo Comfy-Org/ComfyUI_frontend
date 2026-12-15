@@ -3229,6 +3229,45 @@
       }
     }
   },
+  "Chat": {
+    "display_name": "Chat",
+    "description": "Chat transcript, inline media and model-state saving. One workflow run is one turn.",
+    "inputs": {
+      "text": {
+        "name": "text"
+      },
+      "filename": {
+        "name": "filename"
+      },
+      "model_state": {
+        "name": "model_state"
+      },
+      "user_message": {
+        "name": "user_message"
+      },
+      "media": {
+        "name": "media"
+      },
+      "media_tags": {
+        "name": "media_tags",
+        "tooltip": "Maps media sockets to tag names, for example {\"media0\":\"image2\",\"media1\":\"image1\"}. Unassigned sockets use <image>."
+      }
+    }
+  },
+  "ChatInput": {
+    "display_name": "Chat Input",
+    "description": "Receives one message from Chat and loads its saved model state.",
+    "outputs": {
+      "0": {
+        "name": "text",
+        "tooltip": null
+      },
+      "1": {
+        "name": "model_state",
+        "tooltip": null
+      }
+    }
+  },
   "CheckpointLoader": {
     "display_name": "Load Checkpoint With Config (DEPRECATED)",
     "inputs": {
@@ -12210,6 +12249,95 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "display_name": "Kling 4.5 Draft to Final",
+    "description": "Render a Kling 4.5 480p draft as the same video at 1080p, with the same shots, motion and audio. Each run is billed again at the 1080p rate for the draft's length.",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "model_draft_id": {
+        "name": "draft_id"
+      },
+      "model_resolution": {
+        "name": "resolution"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "display_name": "Kling 4.5 Image to Video",
+    "description": "Generate a video with audio that starts on a first frame, ends on a last frame, or both, 3 to 45 seconds long. The video takes the aspect ratio of the first frame, or of the last frame when it is the only one.",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "model_duration": {
+        "name": "duration"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "resolution"
+      },
+      "model_seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "Kling ID of a 480p result. Connect it to Kling 4.5 Draft to Final to render the 1080p final."
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "display_name": "Kling 4.5 Text to Video",
+    "description": "Generate a video with audio from a text prompt, 3 to 45 seconds long.",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "duration"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "resolution"
+      },
+      "model_seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "Kling ID of a 480p result. Connect it to Kling 4.5 Draft to Final to render the 1080p final."
       }
     }
   },
@@ -23168,6 +23296,114 @@
       }
     }
   },
+  "PixverseV7ImageToVideoNode": {
+    "display_name": "PixVerse V7 Image to Video",
+    "description": "Animates an image into a video of up to 60 seconds with PixVerse V7, optionally with native audio. The output keeps the aspect ratio of the input image.",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Model and generation settings."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_quality": {
+        "name": "quality"
+      },
+      "model_seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7ReferenceToVideoNode": {
+    "display_name": "PixVerse V7 Reference to Video",
+    "description": "Generates a video of up to 60 seconds from reference images, videos and audio with PixVerse V7. Name the references in the prompt, for example '{'@'}Image1 dances like {'@'}Video1 to the beat of {'@'}Audio1'.",
+    "inputs": {
+      "model": {
+        "name": "model",
+        "tooltip": "Model and generation settings."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_quality": {
+        "name": "quality"
+      },
+      "model_seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7TextToVideoNode": {
+    "display_name": "PixVerse V7 Text to Video",
+    "description": "Generates a video of up to 60 seconds from a text prompt with PixVerse V7, optionally with native audio.",
+    "inputs": {
+      "model": {
+        "name": "model",
+        "tooltip": "Model and generation settings."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_quality": {
+        "name": "quality"
+      },
+      "model_seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PolyexponentialScheduler": {
     "display_name": "PolyexponentialScheduler",
     "inputs": {
@@ -24783,6 +25019,10 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "matches",
         "tooltip": null
       }
     }

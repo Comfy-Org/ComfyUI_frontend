@@ -3608,6 +3608,45 @@
       }
     }
   },
+  "Chat": {
+    "description": "Chat-Transkript, Inline-Medien und Speichern des Modellzustands. Ein Workflow-Durchlauf entspricht einem Gesprächszug.",
+    "display_name": "Chat",
+    "inputs": {
+      "filename": {
+        "name": "Dateiname"
+      },
+      "media": {
+        "name": "Medien"
+      },
+      "media_tags": {
+        "name": "media_tags",
+        "tooltip": "Ordnet Medien-Sockets Tag-Namen zu, zum Beispiel {\"media0\":\"image2\",\"media1\":\"image1\"}. Nicht zugewiesene Sockets verwenden <image>."
+      },
+      "model_state": {
+        "name": "model_state"
+      },
+      "text": {
+        "name": "Text"
+      },
+      "user_message": {
+        "name": "user_message"
+      }
+    }
+  },
+  "ChatInput": {
+    "description": "Empfängt eine Nachricht von Chat und lädt den gespeicherten Modellzustand.",
+    "display_name": "Chat-Eingabe",
+    "outputs": {
+      "0": {
+        "name": "Text",
+        "tooltip": null
+      },
+      "1": {
+        "name": "model_state",
+        "tooltip": null
+      }
+    }
+  },
   "CheckpointLoader": {
     "display_name": "Checkpoint mit Konfiguration laden (VERALTET)",
     "inputs": {
@@ -12324,6 +12363,95 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "description": "Rendern Sie einen Kling-4.5-Entwurf in 480p als dasselbe Video in 1080p, mit denselben Einstellungen, Bewegungen und Audio. Jeder Durchlauf wird erneut zum 1080p-Tarif für die Länge des Entwurfs berechnet.",
+    "display_name": "Kling 4.5 Entwurf zu Final",
+    "inputs": {
+      "model": {
+        "name": "Modell"
+      },
+      "model_draft_id": {
+        "name": "draft_id"
+      },
+      "model_resolution": {
+        "name": "Auflösung"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "description": "Erzeugen Sie ein Video mit Audio, das mit einem ersten Frame beginnt, mit einem letzten Frame endet oder beides, mit einer Länge von 3 bis 45 Sekunden. Das Video übernimmt das Seitenverhältnis des ersten Frames beziehungsweise des letzten Frames, wenn nur dieser vorhanden ist.",
+    "display_name": "Kling 4.5 Bild zu Video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_duration": {
+        "name": "Dauer"
+      },
+      "model_prompt": {
+        "name": "Prompt"
+      },
+      "model_resolution": {
+        "name": "Auflösung"
+      },
+      "model_seed": {
+        "name": "Seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "Kling-ID eines 480p-Ergebnisses. Verbinden Sie sie mit Kling 4.5 Entwurf zu Final, um die finale 1080p-Version zu rendern."
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "description": "Erzeugen Sie aus einem Text-Prompt ein Video mit Audio, mit einer Länge von 3 bis 45 Sekunden.",
+    "display_name": "Kling 4.5 Text zu Video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "Dauer"
+      },
+      "model_prompt": {
+        "name": "Prompt"
+      },
+      "model_resolution": {
+        "name": "Auflösung"
+      },
+      "model_seed": {
+        "name": "Seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "Kling-ID eines 480p-Ergebnisses. Verbinden Sie sie mit Kling 4.5 Entwurf zu Final, um die finale 1080p-Version zu rendern."
       }
     }
   },
@@ -23168,6 +23296,114 @@
       }
     }
   },
+  "PixverseV7ImageToVideoNode": {
+    "description": "Animiert ein Bild mit PixVerse V7 zu einem bis zu 60 Sekunden langen Video, optional mit nativem Audio. Die Ausgabe behält das Seitenverhältnis des Eingabebilds bei.",
+    "display_name": "PixVerse V7 Bild zu Video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "image": {
+        "name": "Bild"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Modell- und Generierungseinstellungen."
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "Prompt"
+      },
+      "model_quality": {
+        "name": "Qualität"
+      },
+      "model_seed": {
+        "name": "Seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7ReferenceToVideoNode": {
+    "description": "Generiert mit PixVerse V7 ein bis zu 60 Sekunden langes Video aus Referenzbildern, -videos und -audio. Benennen Sie die Referenzen im Prompt, zum Beispiel „{'@'}Bild1 tanzt wie {'@'}Video1 zum Takt von {'@'}Audio1“.",
+    "display_name": "PixVerse V7 Referenz zu Video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Modell- und Generierungseinstellungen."
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "Prompt"
+      },
+      "model_quality": {
+        "name": "Qualität"
+      },
+      "model_seed": {
+        "name": "Seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7TextToVideoNode": {
+    "description": "Generiert mit PixVerse V7 ein bis zu 60 Sekunden langes Video aus einem Text-Prompt, optional mit nativem Audio.",
+    "display_name": "PixVerse V7 Text zu Video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Modell- und Generierungseinstellungen."
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "Prompt"
+      },
+      "model_quality": {
+        "name": "Qualität"
+      },
+      "model_seed": {
+        "name": "Seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PolyexponentialScheduler": {
     "display_name": "PolyexponentialScheduler",
     "inputs": {
@@ -24811,6 +25047,10 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "Übereinstimmungen",
         "tooltip": null
       }
     }

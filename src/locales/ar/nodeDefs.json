@@ -3608,6 +3608,45 @@
       }
     }
   },
+  "Chat": {
+    "description": "سجل المحادثة، والوسائط المضمنة، وحفظ حالة النموذج. كل تشغيل لسير العمل هو دور واحد.",
+    "display_name": "دردشة",
+    "inputs": {
+      "filename": {
+        "name": "filename"
+      },
+      "media": {
+        "name": "media"
+      },
+      "media_tags": {
+        "name": "media_tags",
+        "tooltip": "يربط مقابس الوسائط بأسماء الوسوم، مثل {\"media0\":\"image2\",\"media1\":\"image1\"}. تستخدم المقابس غير المعيّنة <image>."
+      },
+      "model_state": {
+        "name": "model_state"
+      },
+      "text": {
+        "name": "text"
+      },
+      "user_message": {
+        "name": "user_message"
+      }
+    }
+  },
+  "ChatInput": {
+    "description": "يتلقى رسالة واحدة من الدردشة ويحمّل حالة النموذج المحفوظة الخاصة بها.",
+    "display_name": "إدخال الدردشة",
+    "outputs": {
+      "0": {
+        "name": "text",
+        "tooltip": null
+      },
+      "1": {
+        "name": "model_state",
+        "tooltip": null
+      }
+    }
+  },
   "CheckpointLoader": {
     "display_name": "تحميل نقطة التحقق مع الإعدادات (متوقف)",
     "inputs": {
@@ -12324,6 +12363,95 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "description": "صيّر مسودة Kling 4.5 بدقة 480p كالفيديو نفسه بدقة 1080p، مع اللقطات والحركة والصوت نفسها. تُحتسب تكلفة كل تشغيل مرة أخرى بسعر 1080p لطول المسودة.",
+    "display_name": "Kling 4.5 من المسودة إلى النهائي",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "model_draft_id": {
+        "name": "draft_id"
+      },
+      "model_resolution": {
+        "name": "resolution"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "description": "أنشئ فيديو مع صوت يبدأ بإطار أول، أو ينتهي بإطار أخير، أو كليهما، بطول من 3 إلى 45 ثانية. يأخذ الفيديو نسبة أبعاد الإطار الأول، أو الإطار الأخير عندما يكون هو الإطار الوحيد.",
+    "display_name": "Kling 4.5 من صورة إلى فيديو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_duration": {
+        "name": "duration"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "resolution"
+      },
+      "model_seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "معرّف Kling لنتيجة بدقة 480p. وصّله بعقدة Kling 4.5 من المسودة إلى النهائي لتصيير النسخة النهائية بدقة 1080p."
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "description": "أنشئ فيديو مع صوت من موجّه نصي، بطول من 3 إلى 45 ثانية.",
+    "display_name": "Kling 4.5 من نص إلى فيديو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "duration"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "resolution"
+      },
+      "model_seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "معرّف Kling لنتيجة بدقة 480p. وصّله بعقدة Kling 4.5 من المسودة إلى النهائي لتصيير النسخة النهائية بدقة 1080p."
       }
     }
   },
@@ -23168,6 +23296,114 @@
       }
     }
   },
+  "PixverseV7ImageToVideoNode": {
+    "description": "يُحرّك صورةً لتحويلها إلى فيديو يصل طوله إلى 60 ثانية باستخدام PixVerse V7، مع صوت أصلي اختياريًا. يحافظ الإخراج على نسبة أبعاد صورة الإدخال.",
+    "display_name": "PixVerse V7 من صورة إلى فيديو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "image": {
+        "name": "صورة"
+      },
+      "model": {
+        "name": "النموذج",
+        "tooltip": "إعدادات النموذج والتوليد."
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "الموجّه"
+      },
+      "model_quality": {
+        "name": "الجودة"
+      },
+      "model_seed": {
+        "name": "البذرة"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7ReferenceToVideoNode": {
+    "description": "يُنشئ فيديو يصل طوله إلى 60 ثانية من صور ومقاطع فيديو وصوت مرجعية باستخدام PixVerse V7. سمِّ المراجع في الموجّه، على سبيل المثال: «{'@'}Image1 يرقص مثل {'@'}Video1 على إيقاع {'@'}Audio1».",
+    "display_name": "PixVerse V7 من المراجع إلى فيديو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "model": {
+        "name": "النموذج",
+        "tooltip": "إعدادات النموذج والتوليد."
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "الموجّه"
+      },
+      "model_quality": {
+        "name": "الجودة"
+      },
+      "model_seed": {
+        "name": "البذرة"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7TextToVideoNode": {
+    "description": "يُنشئ فيديو يصل طوله إلى 60 ثانية من موجّه نصي باستخدام PixVerse V7، مع صوت أصلي اختياريًا.",
+    "display_name": "PixVerse V7 من نص إلى فيديو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "model": {
+        "name": "النموذج",
+        "tooltip": "إعدادات النموذج والتوليد."
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "الموجّه"
+      },
+      "model_quality": {
+        "name": "الجودة"
+      },
+      "model_seed": {
+        "name": "البذرة"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PolyexponentialScheduler": {
     "display_name": "جدولة متعددة الأسية",
     "inputs": {
@@ -24811,6 +25047,10 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "المطابقات",
         "tooltip": null
       }
     }

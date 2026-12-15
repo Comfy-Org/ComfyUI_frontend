@@ -2155,6 +2155,7 @@
     "z-image": "z-image",
     "shader": "shader",
     "model_state": "model_state",
+    "chat": "chat",
     "trellis": "trellis",
     "direct3d_v3": "direct3d_v3",
     "mesh": "mesh",

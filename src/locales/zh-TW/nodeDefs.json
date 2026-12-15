@@ -3608,6 +3608,45 @@
       }
     }
   },
+  "Chat": {
+    "description": "聊天記錄、內嵌媒體與模型狀態儲存。每次工作流程執行代表一輪對話。",
+    "display_name": "聊天",
+    "inputs": {
+      "filename": {
+        "name": "檔案名稱"
+      },
+      "media": {
+        "name": "媒體"
+      },
+      "media_tags": {
+        "name": "媒體標籤",
+        "tooltip": "將媒體插槽對應至標籤名稱，例如 {\"media0\":\"image2\",\"media1\":\"image1\"}。未指派的插槽會使用 <image>。"
+      },
+      "model_state": {
+        "name": "模型狀態"
+      },
+      "text": {
+        "name": "文字"
+      },
+      "user_message": {
+        "name": "使用者訊息"
+      }
+    }
+  },
+  "ChatInput": {
+    "description": "從聊天接收一則訊息，並載入其儲存的模型狀態。",
+    "display_name": "聊天輸入",
+    "outputs": {
+      "0": {
+        "name": "文字",
+        "tooltip": null
+      },
+      "1": {
+        "name": "模型狀態",
+        "tooltip": null
+      }
+    }
+  },
   "CheckpointLoader": {
     "display_name": "載入檢查點與設定檔（已淘汰）",
     "inputs": {
@@ -12324,6 +12363,95 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "description": "將 Kling 4.5 的 480p 草稿以相同鏡頭、動作及音訊，算繪為相同影片的 1080p 版本。每次執行都會依草稿長度，按 1080p 費率再次計費。",
+    "display_name": "Kling 4.5 草稿轉正式版",
+    "inputs": {
+      "model": {
+        "name": "模型"
+      },
+      "model_draft_id": {
+        "name": "草稿 ID"
+      },
+      "model_resolution": {
+        "name": "解析度"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "description": "生成含音訊的影片，可從首幀開始、在末幀結束，或同時指定兩者；片長為 3 至 45 秒。影片會採用首幀的長寬比；若只提供末幀，則採用末幀的長寬比。",
+    "display_name": "Kling 4.5 圖片轉影片",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "model": {
+        "name": "模型"
+      },
+      "model_duration": {
+        "name": "時長"
+      },
+      "model_prompt": {
+        "name": "提示詞"
+      },
+      "model_resolution": {
+        "name": "解析度"
+      },
+      "model_seed": {
+        "name": "種子"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "草稿 ID",
+        "tooltip": "480p 結果的 Kling ID。將其連接至 Kling 4.5 草稿轉正式版，以算繪 1080p 正式版。"
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "description": "根據文字提示詞生成含音訊的影片，片長為 3 至 45 秒。",
+    "display_name": "Kling 4.5 文字轉影片",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "model": {
+        "name": "模型"
+      },
+      "model_aspect_ratio": {
+        "name": "長寬比"
+      },
+      "model_duration": {
+        "name": "時長"
+      },
+      "model_prompt": {
+        "name": "提示詞"
+      },
+      "model_resolution": {
+        "name": "解析度"
+      },
+      "model_seed": {
+        "name": "種子"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "草稿 ID",
+        "tooltip": "480p 結果的 Kling ID。將其連接至 Kling 4.5 草稿轉正式版，以算繪 1080p 正式版。"
       }
     }
   },
@@ -23168,6 +23296,114 @@
       }
     }
   },
+  "PixverseV7ImageToVideoNode": {
+    "description": "使用 PixVerse V7 將影像製作成最長 60 秒的影片，並可選擇加入原生音訊。輸出會保留輸入影像的長寬比。",
+    "display_name": "PixVerse V7 圖片轉影片",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "image": {
+        "name": "影像"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "模型與生成設定。"
+      },
+      "model_duration_seconds": {
+        "name": "持續時間（秒）"
+      },
+      "model_generate_audio": {
+        "name": "生成音訊"
+      },
+      "model_prompt": {
+        "name": "提示詞"
+      },
+      "model_quality": {
+        "name": "品質"
+      },
+      "model_seed": {
+        "name": "種子"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7ReferenceToVideoNode": {
+    "description": "使用 PixVerse V7 根據參考影像、影片與音訊生成最長 60 秒的影片。請在提示詞中指名參考資料，例如「{'@'}Image1 隨著 {'@'}Audio1 的節拍，像 {'@'}Video1 一樣跳舞」。",
+    "display_name": "PixVerse V7 參考資料轉影片",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "模型與生成設定。"
+      },
+      "model_aspect_ratio": {
+        "name": "長寬比"
+      },
+      "model_duration_seconds": {
+        "name": "持續時間（秒）"
+      },
+      "model_generate_audio": {
+        "name": "生成音訊"
+      },
+      "model_prompt": {
+        "name": "提示詞"
+      },
+      "model_quality": {
+        "name": "品質"
+      },
+      "model_seed": {
+        "name": "種子"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7TextToVideoNode": {
+    "description": "使用 PixVerse V7 根據文字提示詞生成最長 60 秒的影片，並可選擇加入原生音訊。",
+    "display_name": "PixVerse V7 文字轉影片",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "模型與生成設定。"
+      },
+      "model_aspect_ratio": {
+        "name": "長寬比"
+      },
+      "model_duration_seconds": {
+        "name": "持續時間（秒）"
+      },
+      "model_generate_audio": {
+        "name": "生成音訊"
+      },
+      "model_prompt": {
+        "name": "提示詞"
+      },
+      "model_quality": {
+        "name": "品質"
+      },
+      "model_seed": {
+        "name": "種子"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PolyexponentialScheduler": {
     "display_name": "多指數排程器",
     "inputs": {
@@ -24811,6 +25047,10 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "符合項",
         "tooltip": null
       }
     }
