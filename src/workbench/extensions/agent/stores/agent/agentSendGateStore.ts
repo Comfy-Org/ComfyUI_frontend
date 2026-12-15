@@ -71,7 +71,7 @@ export const MAX_HOLD_MS =
  * discarded a request it may already have queued. Unresolved deliberately —
  * it turns on whether cloud cancels on client disconnect, which needs an
  * experiment against the service rather than a reading of this file, and
- * holding on every ambiguous failure would change behaviour for every failed
+ * holding on every ambiguous failure would change behavior for every failed
  * send.
  */
 export const useAgentSendGateStore = defineStore('agentSendGate', () => {

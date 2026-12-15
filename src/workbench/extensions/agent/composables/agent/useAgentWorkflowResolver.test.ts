@@ -734,6 +734,27 @@ describe('Agent workflow resolution', () => {
     reopened.stop()
   })
 
+  it('reports a rate-limited listing to Datadog only', async () => {
+    const { resolver, listCloudWorkflows } = setup([
+      workflow('workflows/current.json', 'Current')
+    ])
+    const error = new AgentApiError(
+      '',
+      429,
+      {},
+      undefined,
+      'list_cloud_workflows'
+    )
+    listCloudWorkflows.mockRejectedValueOnce(error)
+
+    expect(await resolver.refreshCloudWorkflowIds()).toBe(false)
+    expect(reportError).toHaveBeenCalledWith(error, {
+      surface: 'agent',
+      errorType: 'agent_cloud_workflow_ids_refresh_failed',
+      sentryMode: 'never'
+    })
+  })
+
   it('preserves known identities on refresh failure and recovers on retry', async () => {
     const { resolver, listCloudWorkflows } = setup(
       [workflow('workflows/current.json', 'Current')],

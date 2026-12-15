@@ -255,6 +255,7 @@ export const useExecutionStore = defineStore('execution', () => {
 
   const jobIdToStampedWorkflowId = new Map<JobId, string>()
   const MAX_STAMPED_WORKFLOW_ID_ENTRIES = 4000
+  const unroutableJobIdsReported = new Set<JobId>()
   let jobIdsAtLoad: Set<JobId> | undefined
 
   const initializingJobIds = ref<Set<JobId>>(new Set())
@@ -601,6 +602,7 @@ export const useExecutionStore = defineStore('execution', () => {
     pendingSkippedOutputsByJobId.clear()
     jobIdToWorkflow.clear()
     jobIdToStampedWorkflowId.clear()
+    unroutableJobIdsReported.clear()
 
     cancelPendingProgressUpdates()
   }
@@ -668,11 +670,30 @@ export const useExecutionStore = defineStore('execution', () => {
     jobId: JobId | undefined,
     workflowId?: string
   ): boolean {
+    return rememberStampAndResolveActiveOwnership(jobId, workflowId) ?? false
+  }
+
+  function rememberStampAndResolveActiveOwnership(
+    jobId: JobId | undefined,
+    workflowId?: string
+  ): boolean | undefined {
     if (!jobId) return false
     rememberStampedWorkflowId(jobId, workflowId)
     const activeWorkflow = workflowStore.activeWorkflow
     if (!activeWorkflow) return false
-    return isJobOwnedBy(jobId, activeWorkflow, workflowId)
+    return ownershipOf(jobId, activeWorkflow, workflowId)
+  }
+
+  function ownershipOf(
+    jobId: JobId,
+    workflow: ComfyWorkflow,
+    workflowId?: string
+  ): boolean | undefined {
+    return (
+      ownershipByInstance(jobId, workflow) ??
+      ownershipByPath(jobId, workflow) ??
+      ownershipByWorkflowId(jobId, workflow, workflowId)
+    )
   }
 
   function isJobOwnedBy(
@@ -680,12 +701,17 @@ export const useExecutionStore = defineStore('execution', () => {
     workflow: ComfyWorkflow,
     workflowId?: string
   ): boolean {
-    return (
-      ownershipByInstance(jobId, workflow) ??
-      ownershipByPath(jobId, workflow) ??
-      ownershipByWorkflowId(jobId, workflow, workflowId) ??
-      false
-    )
+    return ownershipOf(jobId, workflow, workflowId) ?? false
+  }
+
+  function reportUnroutableFrame(jobId: JobId): void {
+    if (jobIdToStampedWorkflowId.has(jobId)) return
+    if (unroutableJobIdsReported.has(jobId)) return
+    if (unroutableJobIdsReported.size >= MAX_STAMPED_WORKFLOW_ID_ENTRIES) return
+    unroutableJobIdsReported.add(jobId)
+    useTelemetry()?.trackUnroutableJobFrame({
+      predates_load: predatesLoad(jobId)
+    })
   }
 
   function focusedJobFor(workflow: ComfyWorkflow): JobId | undefined {
@@ -700,10 +726,9 @@ export const useExecutionStore = defineStore('execution', () => {
     jobId: JobId | undefined,
     workflowId?: string
   ): boolean {
-    return (
-      rememberStampAndCheckActiveWorkflow(jobId, workflowId) &&
-      jobId === activeJobId.value
-    )
+    const owned = rememberStampAndResolveActiveOwnership(jobId, workflowId)
+    if (owned === undefined && jobId) reportUnroutableFrame(jobId)
+    return owned === true && jobId === activeJobId.value
   }
 
   function setActiveJob(jobId: JobId | null) {

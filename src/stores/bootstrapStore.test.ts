@@ -7,12 +7,14 @@ import {
 } from '@/platform/auth/session/workspaceSignInHandoff'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useUserStore } from '@/platform/localUsers/userStore'
+import { USER_STYLESHEET_ID } from '@/platform/localUsers/userStylesheet'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { AxiosResponse } from 'axios'
-import { AxiosError } from 'axios'
+import { AxiosError, CanceledError } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { mergeCustomNodesI18n } from '@/i18n'
 import * as i18nModule from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -46,8 +48,12 @@ function requestFailure(status: number) {
 
 describe('bootstrapStore', () => {
   beforeEach(() => {
+    document.getElementById(USER_STYLESHEET_ID)?.remove()
     vi.spyOn(api, 'getCustomNodesI18n').mockResolvedValue({})
     vi.spyOn(api, 'prefetchNodeDefs').mockImplementation(() => {})
+    vi.spyOn(api, 'getUserData').mockResolvedValue(
+      new Response('', { status: 404 })
+    )
     vi.spyOn(i18nModule, 'mergeCustomNodesI18n').mockImplementation(() => {})
     useSettingStore().isReady = false
     useAuthStore().isInitialized = false
@@ -71,6 +77,8 @@ describe('bootstrapStore', () => {
   })
 
   it('starts store bootstrap (settings, i18n, node defs prefetch)', async () => {
+    vi.spyOn(api, 'getUserConfig').mockResolvedValue({ storage: 'server' })
+    vi.mocked(useUserStore().initialize).mockReset()
     const store = useBootstrapStore()
     const settingStore = useSettingStore()
     void store.startStoreBootstrap()
@@ -80,6 +88,94 @@ describe('bootstrapStore', () => {
       expect(store.isI18nReady).toBe(true)
     })
     expect(api.prefetchNodeDefs).toHaveBeenCalledOnce()
+    expect(document.getElementById(USER_STYLESHEET_ID)).toBeInstanceOf(
+      HTMLLinkElement
+    )
+  })
+
+  describe('user.css on a multi-user server', () => {
+    function recordUserDataRequests(): string[] {
+      const requestedAs: string[] = []
+      vi.mocked(api.getUserData).mockImplementation(async () => {
+        requestedAs.push(api.user)
+        return new Response(`/* ${api.user} */`, { status: 200 })
+      })
+      return requestedAs
+    }
+
+    beforeEach(() => {
+      const previousUser = api.user
+      api.user = ''
+      vi.spyOn(api, 'getUserConfig').mockResolvedValue({
+        storage: 'server',
+        users: { alice: 'Alice', bob: 'Bob' }
+      })
+      vi.mocked(useUserStore().initialize).mockReset()
+      Object.assign(useUserStore(), { needsLogin: undefined })
+      return () => {
+        api.user = previousUser
+      }
+    })
+
+    it('loads the saved user stylesheet without another selection', async () => {
+      const requestedAs = recordUserDataRequests()
+      safeLocalStorage.setItem('Comfy.userId', 'bob')
+
+      await useBootstrapStore().startStoreBootstrap()
+
+      await vi.waitFor(() =>
+        expect(document.getElementById(USER_STYLESHEET_ID)?.textContent).toBe(
+          '/* bob */'
+        )
+      )
+      expect(requestedAs).toEqual(['bob'])
+    })
+
+    it('waits for user selection, then loads the selected user stylesheet', async () => {
+      const requestedAs = recordUserDataRequests()
+      const settle = vi.spyOn(bootstrapTracer, 'settle')
+      const userStore = useUserStore()
+      void useBootstrapStore().startStoreBootstrap()
+      await vi.waitFor(() =>
+        expect(settle).toHaveBeenCalledWith(
+          'auth-gate/needs-login',
+          expect.any(Function)
+        )
+      )
+      expect(userStore.needsLogin).toBe(true)
+      expect(requestedAs).toEqual([])
+
+      await userStore.login({ userId: 'bob', username: 'Bob' })
+
+      await vi.waitFor(() =>
+        expect(document.getElementById(USER_STYLESHEET_ID)?.textContent).toBe(
+          '/* bob */'
+        )
+      )
+      expect(requestedAs).toEqual(['bob'])
+    })
+
+    it('swaps the stylesheet when a different user is selected later', async () => {
+      const requestedAs = recordUserDataRequests()
+      const userStore = useUserStore()
+      void useBootstrapStore().startStoreBootstrap()
+      await vi.waitFor(() => expect(userStore.needsLogin).toBe(true))
+
+      await userStore.login({ userId: 'alice', username: 'Alice' })
+      await vi.waitFor(() =>
+        expect(document.getElementById(USER_STYLESHEET_ID)?.textContent).toBe(
+          '/* alice */'
+        )
+      )
+
+      await userStore.login({ userId: 'bob', username: 'Bob' })
+      await vi.waitFor(() =>
+        expect(document.getElementById(USER_STYLESHEET_ID)?.textContent).toBe(
+          '/* bob */'
+        )
+      )
+      expect(requestedAs).toEqual(['alice', 'bob'])
+    })
   })
 
   it('records both store phases when their loads reject', async () => {
@@ -119,6 +215,28 @@ describe('bootstrapStore', () => {
       expect(store.i18nError).toBeUndefined()
       expect(mergeCustomNodesI18n).not.toHaveBeenCalled()
     })
+
+    it.for([
+      {
+        label: 'aborted by the browser',
+        makeError: () =>
+          new AxiosError('Request aborted', AxiosError.ECONNABORTED)
+      },
+      { label: 'cancelled', makeError: () => new CanceledError() }
+    ])(
+      'treats a request $label (page unload/redirect) as no translations',
+      async ({ makeError }) => {
+        vi.mocked(api.getCustomNodesI18n).mockRejectedValueOnce(makeError())
+        const store = useBootstrapStore()
+        void store.startStoreBootstrap()
+
+        await vi.waitFor(() => {
+          expect(store.isI18nReady).toBe(true)
+        })
+        expect(store.i18nError).toBeUndefined()
+        expect(mergeCustomNodesI18n).not.toHaveBeenCalled()
+      }
+    )
 
     it('surfaces failures other than a missing endpoint', async () => {
       vi.mocked(api.getCustomNodesI18n).mockRejectedValueOnce(
@@ -192,6 +310,8 @@ describe('bootstrapStore', () => {
     })
 
     it('boots the web session before waiting for a sign-in and loads stores for a session-only user without prefetching node defs', async () => {
+      vi.spyOn(api, 'getUserConfig').mockResolvedValue({ storage: 'server' })
+      vi.mocked(useUserStore().initialize).mockReset()
       const boot = vi.mocked(bootCloudIdentity)
       const store = useBootstrapStore()
       const bootstrapPromise = store.startStoreBootstrap()
@@ -212,6 +332,8 @@ describe('bootstrapStore', () => {
 
       expect(useSettingStore().isReady).toBe(true)
       expect(api.prefetchNodeDefs).not.toHaveBeenCalled()
+      expect(api.getUserData).not.toHaveBeenCalled()
+      expect(document.getElementById(USER_STYLESHEET_ID)).toBeNull()
     })
 
     it('traces the identity boot and the sign-in wait between Firebase init and the user store', async () => {

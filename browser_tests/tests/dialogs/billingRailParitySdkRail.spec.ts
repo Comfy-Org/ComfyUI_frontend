@@ -96,7 +96,7 @@ const ACTIVE_STANDARD = {
   occupied_seats: 1
 } satisfies BillingStatusResponse
 
-const CANCELLED_STANDARD = {
+const CANCELED_STANDARD = {
   ...ACTIVE_STANDARD,
   subscription_status: 'canceled',
   cancel_at: '2099-02-20T00:00:00Z'
@@ -239,7 +239,7 @@ async function setupParity(
   })
   await page.route('**/api/billing/subscription/cancel', (route) => {
     routes.cancelRequests.push(route.request())
-    server.status = CANCELLED_STANDARD
+    server.status = CANCELED_STANDARD
     return route.fulfill(
       jsonRoute({ billing_op_id: OPERATION_ID, status: 'pending' })
     )
@@ -367,7 +367,7 @@ async function expectPortalReturnRefresh(page: Page) {
   await expect.poll(() => routes.openedUrls()).toEqual([PORTAL_URL])
   expect(routes.portalRequests.map(billingClient)).toEqual([expectedTransport])
 
-  routes.server.status = CANCELLED_STANDARD
+  routes.server.status = CANCELED_STANDARD
   const readsBeforeReturn = routes.statusRequests.length
   await returnToTab(page)
 

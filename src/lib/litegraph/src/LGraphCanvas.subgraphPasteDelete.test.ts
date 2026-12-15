@@ -36,7 +36,7 @@ import {
  * `proxyWidgets` clearing and preview auto-exposure. None of that outlives the
  * paste. This file starts where that one stops: what the *deletions* do.
  *
- * These assertions characterise the ECS stores (ADR-CRDT-LAYOUT-0003). Where they differ
+ * These assertions characterize the ECS stores (ADR-CRDT-LAYOUT-0003). Where they differ
  * from pre-ECS `main` — phantom reroute floating entries, widget-store leaks
  * on host deletion — the delta is intended and called out inline.
  */
@@ -244,7 +244,7 @@ describe('subgraph copy/paste then delete in both orders', () => {
       LLink.getReroutes(f.rootGraph, f.rootGraph.getLink(f.copyInLinkId)!)
     ).toStrictEqual([f.reroute])
 
-    // Only inbound links are serialised, so the copy has no outbound link.
+    // Only inbound links are serialized, so the copy has no outbound link.
     expect(f.copy.outputs[0].links ?? []).toHaveLength(0)
 
     // On main, `createReroute` seeded `floatingLinkIds` from a non-floating
@@ -362,7 +362,7 @@ describe('subgraph copy/paste then delete in both orders', () => {
     // That shared state is: both definitions released, both instances gone,
     // every real link gone — and the reroute survives on a *real* floating
     // link. Where main kept the reroute alive via a phantom `floatingLinkIds`
-    // entry (no matching graph record), the ECS link store materialises the
+    // entry (no matching graph record), the ECS link store materializes the
     // preserved chain as an actual floating link in `graph.floatingLinks`
     // (ADR-CRDT-LAYOUT-0003). Both deleted hosts' widget states are released rather than
     // leaked.
