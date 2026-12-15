@@ -47,6 +47,9 @@
   "Comfy_Canvas_CopySelected": {
     "label": "העתקה"
   },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "החלפה מחזורית של נראות קישורים בקנבס"
+  },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "מחיקת הפריטים הנבחרים"
   },
@@ -88,6 +91,9 @@
   },
   "Comfy_Canvas_SelectAll": {
     "label": "בחירת הכול"
+  },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "המרת הפלטים של הצמתים הנבחרים לקישורים בעלי שם"
   },
   "Comfy_Canvas_ShowSelectedLinks": {
     "label": "הצג קישורים נבחרים"

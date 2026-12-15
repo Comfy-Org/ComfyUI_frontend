@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "対応するモデルのアテンション層にブロックスパースアテンションを適用し、長いシーケンスの計算量を削減します。短いシーケンスでは通常、密なアテンションの方が高速なため、速度向上はシーケンス長に応じて大きくなります。start_percent/end_percent の範囲外、dense_blocks の場合、および min_tokens 未満では、モデルは密なモデルアテンションバックエンドを使用します。このフォールバックの選択には、Model Attention Backend ノードを使用してください。",
+    "description": "対象となるモデルのアテンションレイヤーにブロックスパースアテンションを適用し、長いシーケンスの計算量を削減します。短いシーケンスでは通常、密な処理のほうが高速なため、速度向上はシーケンス長に応じて大きくなります。start/end_percent の範囲外、dense_blocks、min_tokens 未満、および Seamless Tiling 使用時は、モデルは密なモデルアテンションバックエンドを使用します。そのフォールバックを選択するには、Model Attention Backend ノードを使用してください。",
     "display_name": "モデルのブロックスパースアテンション",
     "inputs": {
       "dense_blocks": {
@@ -3608,6 +3608,46 @@
       }
     }
   },
+  "Chat": {
+    "description": "チャットの記録、インラインメディア、モデル状態の保存を行います。ワークフローの1回の実行が1ターンです。",
+    "display_name": "チャット",
+    "inputs": {
+      "conversation": {},
+      "filename": {
+        "name": "filename"
+      },
+      "media": {
+        "name": "media"
+      },
+      "media_tags": {
+        "name": "media_tags",
+        "tooltip": "メディアソケットをタグ名にマッピングします。例: {\"media0\":\"image2\",\"media1\":\"image1\"}。割り当てられていないソケットでは <image> を使用します。"
+      },
+      "model_state": {
+        "name": "model_state"
+      },
+      "text": {
+        "name": "text"
+      },
+      "user_message": {
+        "name": "user_message"
+      }
+    }
+  },
+  "ChatInput": {
+    "description": "Chat から1つのメッセージを受け取り、保存されたモデル状態を読み込みます。",
+    "display_name": "チャット入力",
+    "outputs": {
+      "0": {
+        "name": "text",
+        "tooltip": null
+      },
+      "1": {
+        "name": "model_state",
+        "tooltip": null
+      }
+    }
+  },
   "CheckpointLoader": {
     "display_name": "設定でチェックポイントを読み込む（非推奨）",
     "inputs": {
@@ -4959,12 +4999,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "最初のカメラのターゲットを囲む複数のカメラです。デフォルトではターンテーブルで、必要に応じて傾けられ、真下および真上からのビューも追加されます。Render Meshはカメラごとに1枚の画像をレンダリングし、Bake Texture From Viewsはそれらを投影し戻します。",
+    "description": "最初のカメラのターゲットを囲む複数のカメラです。デフォルトではターンテーブルになり、必要に応じて傾けることができ、真上および真下からのビューも追加されます。Render Mesh はカメラごとに1枚の画像をレンダリングし、Bake Texture From Views はそれらをメッシュに投影し直します。カメラの代わりにメッシュを接続すると、そのメッシュをフレームに収める正面カメラを基準に周回します。",
     "display_name": "カメラ軌道を作成",
     "inputs": {
       "camera_info": {
         "name": "camera_info",
-        "tooltip": "軌道の最初のカメラです。カメラリストを指定すると、その中のすべてのカメラを中心に軌道を作成します。"
+        "tooltip": "周回の最初のカメラです。カメラリストでは、その中のすべてのカメラを周回します。メッシュでは、それをフレームに収める正面カメラから開始します。"
       },
       "count": {
         "name": "数",
@@ -4976,7 +5016,15 @@
       },
       "poles": {
         "name": "極",
-        "tooltip": "ターゲットを真上または真下から見るビューで、軌道の後に追加されます。画像の上端は最初のカメラから遠ざかる方向を向きます。"
+        "tooltip": "ターゲットを真上および／または真下から見るビューで、周回の後に追加されます。画像の上方向は入力カメラから離れる方向を指します。"
+      },
+      "start_pitch": {
+        "name": "start_pitch",
+        "tooltip": "入力カメラから周回の最初のカメラまでの傾きです。Create Camera Info の pitch と同様に、正の値で上方向に傾きます。"
+      },
+      "start_yaw": {
+        "name": "start_yaw",
+        "tooltip": "入力カメラから周回の最初のカメラまでの回転量です。Create Camera Info の yaw 方向に従います。"
       },
       "yaw": {
         "name": "ヨー",
@@ -5557,11 +5605,19 @@
     "inputs": {
       "back_image": {
         "name": "back_image",
-        "tooltip": "キャラクターの背面を真正面から見た画像です。正面画像と同じスケールと高さでフレーミングし、同様に照明を当ててください。各ステップでは追加ビューごとにメッシュも予測し、表面がそのビューを向いている箇所でブレンドします。"
+        "tooltip": "正面画像と同様に照明された、真後ろから見たキャラクターの背面です。各ステップでは追加ビューごとにメッシュも予測し、表面がそのビューを向いている箇所でブレンドします。"
       },
       "back_mask": {
         "name": "back_mask",
         "tooltip": "背面画像の前景maskです。"
+      },
+      "bottom_image": {
+        "name": "bottom_image",
+        "tooltip": "正面画像と同様に照明された、真下から見たキャラクターの下面です。背面が画像の上部に配置されます。各ステップでは追加ビューごとにメッシュも予測し、表面がそのビューを向いている箇所でブレンドします。"
+      },
+      "bottom_mask": {
+        "name": "bottom_mask",
+        "tooltip": "下面画像の前景マスクです。"
       },
       "clip_vision": {
         "name": "clip_vision",
@@ -5577,7 +5633,7 @@
       },
       "left_image": {
         "name": "left_image",
-        "tooltip": "キャラクターの左側面を真正面から見た画像です。正面画像と同じスケールと高さでフレーミングし、同様に照明を当ててください。各ステップでは追加ビューごとにメッシュも予測し、表面がそのビューを向いている箇所でブレンドします。"
+        "tooltip": "正面画像と同様に照明された、真横から見たキャラクターの左側です。各ステップでは追加ビューごとにメッシュも予測し、表面がそのビューを向いている箇所でブレンドします。"
       },
       "left_mask": {
         "name": "left_mask",
@@ -5593,11 +5649,19 @@
       },
       "right_image": {
         "name": "right_image",
-        "tooltip": "キャラクターの右側面を真正面から見た画像です。正面画像と同じスケールと高さでフレーミングし、同様に照明を当ててください。各ステップでは追加ビューごとにメッシュも予測し、表面がそのビューを向いている箇所でブレンドします。"
+        "tooltip": "正面画像と同様に照明された、真横から見たキャラクターの右側です。各ステップでは追加ビューごとにメッシュも予測し、表面がそのビューを向いている箇所でブレンドします。"
       },
       "right_mask": {
         "name": "right_mask",
         "tooltip": "右画像の前景maskです。"
+      },
+      "top_image": {
+        "name": "top_image",
+        "tooltip": "正面画像と同様に照明された、真上から見たキャラクターの上面です。背面が画像の上部に配置されます。各ステップでは追加ビューごとにメッシュも予測し、表面がそのビューを向いている箇所でブレンドします。"
+      },
+      "top_mask": {
+        "name": "top_mask",
+        "tooltip": "上面画像の前景マスクです。"
       }
     },
     "outputs": {
@@ -8541,6 +8605,14 @@
         "name": "画像",
         "tooltip": "任意の参照画像。最大14枚まで指定できます。"
       },
+      "input_detail": {
+        "name": "input_detail",
+        "tooltip": "モデルが各入力画像から読み取る詳細度。結果が変わることはほとんどありませんが、高いレベルではコストがわずかに増加します。'auto' は Google のデフォルト（high）を使用します。マスク使用時、画像 1 は常にデフォルトを使用します。"
+      },
+      "mask": {
+        "name": "マスク",
+        "tooltip": "画像 1 で変更すべき箇所を影を含めて白で塗り、その変更のみを説明してください。50% を超えるグレーは白として扱われるため、ソフトなエッジは効果がなく、編集はエッジをわずかに越えてなじむ場合があります。出力は画像 1 のサイズを維持し、必要に応じて 512 x 512 ～ 2048 x 2048 の範囲にリサイズされます。解像度は無視されます。"
+      },
       "prompt": {
         "name": "プロンプト",
         "tooltip": "生成する画像または適用する編集を説明するテキストプロンプト。"
@@ -8561,7 +8633,7 @@
       },
       "system_prompt": {
         "name": "システムプロンプト",
-        "tooltip": "AIの動作を規定する基本指示。"
+        "tooltip": "AI の動作を定める基本指示。マスクと一緒には送信されません。Google のマスク編集ではシステムプロンプトを受け付けないためです。"
       },
       "thinking_level": {
         "name": "思考レベル"
@@ -8618,6 +8690,26 @@
       "1": {
         "name": "画像",
         "tooltip": "最終デザインをGoogleが独自にレンダリングしたもの。"
+      }
+    }
+  },
+  "GeminiNanoBanana3Upscale": {
+    "description": "Gemini Nano Banana 3 で画像をアップスケールします。モデルは細部を描き直すため、小さな文字やテクスチャが変わる場合があります。",
+    "display_name": "Gemini Nano Banana 3 アップスケール",
+    "inputs": {
+      "image": {
+        "name": "画像",
+        "tooltip": "バッチ内の各画像は個別にアップスケールされ、個別に課金されます。"
+      },
+      "resolution": {
+        "name": "解像度",
+        "tooltip": "2K: 約 4 MP まで、2 倍。4K: 約 2 MP までの入力は 4 倍、それ以外は約 16.7 MP まで 2 倍。8K: 4 倍。約 2 MP より大きい入力、または長辺が 4096 px の入力が必要です。すでに上限に達している入力は上限サイズで返されるため、入力より小さくなる場合があります。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "画像",
+        "tooltip": "同一サイズの画像は 1 つのバッチとして出力されます。サイズが異なる場合、各画像は個別に出力され、後続のノードは画像ごとに 1 回実行されます。"
       }
     }
   },
@@ -10347,6 +10439,270 @@
       }
     }
   },
+  "Hi3DImageToModelNode": {
+    "description": "Hi3D v3.0 を使用して、1 枚の画像から 3D モデルを生成します。",
+    "display_name": "Hi3D: 画像からモデル",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後に制御"
+      },
+      "image": {
+        "name": "画像"
+      },
+      "model": {
+        "name": "モデル",
+        "tooltip": "Flash が最も高速で、面数を自動選択します。"
+      },
+      "model_format": {
+        "name": "形式"
+      },
+      "model_remove_background": {
+        "name": "remove_background"
+      },
+      "model_seed": {
+        "name": "シード"
+      },
+      "model_texture": {
+        "name": "テクスチャ"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DImageToReliefNode": {
+    "description": "Hi3D で画像を印刷可能なレリーフメッシュに変換します。サイズの単位はミリメートルです。",
+    "display_name": "Hi3D: 画像からレリーフ",
+    "inputs": {
+      "background": {
+        "name": "背景",
+        "tooltip": "削除では被写体の輪郭に沿ってレリーフを切り出し、保持ではベースプレート上にレリーフを作成します。"
+      },
+      "background_strength": {
+        "name": "強度"
+      },
+      "control_after_generate": {
+        "name": "生成後に制御"
+      },
+      "format": {
+        "name": "形式"
+      },
+      "height_mm": {
+        "name": "height_mm",
+        "tooltip": "レリーフの高さ。"
+      },
+      "image": {
+        "name": "画像"
+      },
+      "model": {
+        "name": "モデル"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。シードにかかわらず、結果は非決定的です。"
+      },
+      "style": {
+        "name": "スタイル"
+      },
+      "width_mm": {
+        "name": "width_mm",
+        "tooltip": "透明な余白を含む画像全体の幅。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "3Dモデル",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMultiViewToModelNode": {
+    "description": "Hi3D v3.0 を使用して、正面ビューと、任意の背面・左側面・右側面ビューから3Dモデルを生成します。",
+    "display_name": "Hi3D: マルチビューからモデル",
+    "inputs": {
+      "back": {
+        "name": "背面"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "front": {
+        "name": "正面"
+      },
+      "left": {
+        "name": "左"
+      },
+      "model": {
+        "name": "モデル"
+      },
+      "model_face_count": {
+        "name": "面数"
+      },
+      "model_format": {
+        "name": "形式"
+      },
+      "model_remove_background": {
+        "name": "背景を削除"
+      },
+      "model_seed": {
+        "name": "シード"
+      },
+      "model_texture": {
+        "name": "テクスチャ"
+      },
+      "right": {
+        "name": "右"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "3Dモデル",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMulticolorModelNode": {
+    "description": "Hi3D を使用して、テクスチャ付きモデルをマルチマテリアル3Dプリント向けの少数のフラットカラーに減色します。",
+    "display_name": "Hi3D: マルチカラーモデル",
+    "inputs": {
+      "colors": {
+        "name": "色数",
+        "tooltip": "0の場合、必要なだけ多くの色を使用します。"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "format": {
+        "name": "形式",
+        "tooltip": "3MFはスライサーで開けますが、プレビューはありません。"
+      },
+      "model_3d": {
+        "name": "3Dモデル",
+        "tooltip": "テクスチャ付きGLBモデル。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。結果はシードにかかわらず非決定的です。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "3Dモデル",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DSplitModelNode": {
+    "description": "Hi3D を使用してモデルを印刷可能なパーツに切り分けます。各パーツはGLB内の別個のメッシュになります。",
+    "display_name": "Hi3D: モデルを分割",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "mode": {
+        "name": "モード"
+      },
+      "mode_joint": {
+        "name": "ジョイント"
+      },
+      "mode_merge_joints": {
+        "name": "ジョイントを結合"
+      },
+      "mode_template": {
+        "name": "テンプレート"
+      },
+      "model_3d": {
+        "name": "3Dモデル",
+        "tooltip": "最大200 MBのGLB、STL、またはOBJモデル。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。結果はシードにかかわらず非決定的です。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelMultiViewNode": {
+    "description": "Hi3D を使用して、正面図と任意の背面図・左側面図・右側面図から既存の GLB モデルにテクスチャを描画します。ジオメトリは維持されます。",
+    "display_name": "Hi3D: モデルにテクスチャを適用（マルチビュー）",
+    "inputs": {
+      "back": {
+        "name": "背面"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "front": {
+        "name": "正面"
+      },
+      "left": {
+        "name": "左"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "テクスチャの有無を問わない任意の GLB モデル。"
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "メタリック・ラフネスマップを追加します。"
+      },
+      "right": {
+        "name": "右"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。結果はシードにかかわらず非決定的です。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelNode": {
+    "description": "Hi3D を使用して、1 枚の参照画像から既存の GLB モデルにテクスチャを描画します。ジオメトリは維持されます。",
+    "display_name": "Hi3D：モデルにテクスチャを適用",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "image": {
+        "name": "画像"
+      },
+      "model": {
+        "name": "モデル",
+        "tooltip": "Flash は 4096 px のテクスチャを作成し、Quality は 8192 px のテクスチャを作成します。"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "テクスチャの有無を問わない任意の GLB モデル。"
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "メタリック・ラフネスマップを追加します。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。結果はシードにかかわらず非決定的です。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
   "HiDreamO1PatchSeamSmoothing": {
     "description": "サンプリングの後半で、複数のシフトしたパッチグリッド位置にわたってモデル出力を平均化します。継ぎ目を除去します。",
     "display_name": "HiDream-O1 パッチ継ぎ目スムージング",
@@ -11653,6 +12009,38 @@
       }
     }
   },
+  "ImageOffset": {
+    "description": "画像を折り返しながら移動し、必要に応じてグリッド状に繰り返して、シームレスにタイル化できるか確認します。",
+    "display_name": "画像をオフセット",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "横に並べてつなぐコピー数です。"
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "上から下へ連結するコピー数。"
+      },
+      "unit": {
+        "name": "unit",
+        "tooltip": "画像サイズに対する割合、またはピクセル単位でのオフセットです。"
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "ImageOnlyCheckpointLoader": {
     "display_name": "画像のみのチェックポイントローダー（img2vidモデル）",
     "inputs": {
@@ -12268,6 +12656,95 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "description": "Kling 4.5の480pドラフトを、ショット、動き、音声を同一にした1080pの動画としてレンダリングします。実行のたびに、ドラフトの長さに対して1080p料金で再度請求されます。",
+    "display_name": "Kling 4.5 ドラフトから最終版へ",
+    "inputs": {
+      "model": {
+        "name": "モデル"
+      },
+      "model_draft_id": {
+        "name": "draft_id"
+      },
+      "model_resolution": {
+        "name": "解像度"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "description": "最初のフレームから始まる、最後のフレームで終わる、またはその両方を満たす、3～45秒の音声付き動画を生成します。動画のアスペクト比は最初のフレームのものを使用し、最後のフレームのみの場合は最後のフレームのものを使用します。",
+    "display_name": "Kling 4.5 画像から動画へ",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "model": {
+        "name": "モデル"
+      },
+      "model_duration": {
+        "name": "長さ"
+      },
+      "model_prompt": {
+        "name": "プロンプト"
+      },
+      "model_resolution": {
+        "name": "解像度"
+      },
+      "model_seed": {
+        "name": "シード"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "480p結果のKling ID。1080pの最終版をレンダリングするには、Kling 4.5 ドラフトから最終版へに接続してください。"
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "description": "テキストプロンプトから、3～45秒の音声付き動画を生成します。",
+    "display_name": "Kling 4.5 テキストから動画へ",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "model": {
+        "name": "モデル"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "長さ"
+      },
+      "model_prompt": {
+        "name": "プロンプト"
+      },
+      "model_resolution": {
+        "name": "解像度"
+      },
+      "model_seed": {
+        "name": "シード"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "480p結果のKling ID。1080pの最終版をレンダリングするには、Kling 4.5 ドラフトから最終版へに接続してください。"
       }
     }
   },
@@ -16737,7 +17214,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "指定した目標面数で、ゲーム対応の三角形メッシュを直接生成します。",
+    "description": "目標面数でゲーム対応メッシュを直接生成します。meshy-t2.5では三角形、meshy-t3-previewでは四角形または三角形を使用します。四角形はFBX出力で保持され、GLBは三角形化されます。",
     "display_name": "Meshy: 画像からモデルへ（スマートトポロジー）",
     "inputs": {
       "control_after_generate": {
@@ -16770,7 +17247,7 @@
       },
       "target_polycount": {
         "name": "目標ポリゴン数",
-        "tooltip": "生成されるメッシュ内のおおよその三角形数。"
+        "tooltip": "生成されるメッシュのおおよその面数。meshy-t3-previewの四角形: 100～15,000。"
       }
     },
     "outputs": {
@@ -17129,7 +17606,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "指定した目標面数で、ゲーム対応の三角形メッシュを直接生成します。",
+    "description": "目標面数でゲーム対応メッシュを直接生成します。meshy-t2.5では三角形、meshy-t3-previewでは四角形または三角形を使用します。四角形はFBX出力で保持され、GLBは三角形化されます。",
     "display_name": "Meshy: テキストからモデルへ（スマートトポロジー）",
     "inputs": {
       "control_after_generate": {
@@ -17150,7 +17627,7 @@
       },
       "target_polycount": {
         "name": "目標ポリゴン数",
-        "tooltip": "生成されるメッシュ内のおおよその三角形数。"
+        "tooltip": "生成されるメッシュのおおよその面数。meshy-t3-previewの四角形: 100～15,000。"
       }
     },
     "outputs": {
@@ -23112,6 +23589,114 @@
       }
     }
   },
+  "PixverseV7ImageToVideoNode": {
+    "description": "PixVerse V7 を使用して、画像を最長 60 秒の動画にアニメーション化します。必要に応じてネイティブ音声も使用できます。出力は入力画像のアスペクト比を維持します。",
+    "display_name": "PixVerse V7 画像から動画",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "image": {
+        "name": "画像"
+      },
+      "model": {
+        "name": "モデル",
+        "tooltip": "モデルおよび生成設定。"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "プロンプト"
+      },
+      "model_quality": {
+        "name": "品質"
+      },
+      "model_seed": {
+        "name": "シード"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7ReferenceToVideoNode": {
+    "description": "PixVerse V7 を使用して、参照画像、動画、音声から最長 60 秒の動画を生成します。プロンプト内で参照に名前を付けます。例：{'@'}Image1 が {'@'}Audio1 のビートに合わせて {'@'}Video1 のように踊る。",
+    "display_name": "PixVerse V7 参照から動画",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後に制御"
+      },
+      "model": {
+        "name": "モデル",
+        "tooltip": "モデルと生成設定。"
+      },
+      "model_aspect_ratio": {
+        "name": "アスペクト比"
+      },
+      "model_duration_seconds": {
+        "name": "長さ（秒）"
+      },
+      "model_generate_audio": {
+        "name": "音声を生成"
+      },
+      "model_prompt": {
+        "name": "プロンプト"
+      },
+      "model_quality": {
+        "name": "品質"
+      },
+      "model_seed": {
+        "name": "シード"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7TextToVideoNode": {
+    "description": "PixVerse V7でテキストプロンプトから最大60秒の動画を生成します。ネイティブ音声を追加することもできます。",
+    "display_name": "PixVerse V7 テキストから動画",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後に制御"
+      },
+      "model": {
+        "name": "モデル",
+        "tooltip": "モデルと生成設定。"
+      },
+      "model_aspect_ratio": {
+        "name": "アスペクト比"
+      },
+      "model_duration_seconds": {
+        "name": "長さ（秒）"
+      },
+      "model_generate_audio": {
+        "name": "音声を生成"
+      },
+      "model_prompt": {
+        "name": "プロンプト"
+      },
+      "model_quality": {
+        "name": "品質"
+      },
+      "model_seed": {
+        "name": "シード"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PolyexponentialScheduler": {
     "display_name": "ポリ指数スケジューラー",
     "inputs": {
@@ -24118,6 +24703,43 @@
       }
     }
   },
+  "RecastProNode": {
+    "description": "動画内の1人または2人の人物や動物を、写真内の人物や動物に置き換えます。動画の動き、カメラ、カット、音声は維持されます。",
+    "display_name": "Recast Pro",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後に制御"
+      },
+      "keep_original_outfit": {
+        "name": "元の服装を維持",
+        "tooltip": "オン：新しい人物は常に置き換える人物の服装を維持します。オフ：プロンプトで写真の服装を指定しない限り、同様に元の服装を維持します。"
+      },
+      "prompt": {
+        "name": "プロンプト",
+        "tooltip": "任意：誰を誰に置き換えるかを指定します。写真は@Image1、@Image2、...のように参照します。例：'左側の男性を@Image1に、女性を@Image2に置き換えてください。' すべての写真を指定するか、まったく指定しないでください。人物または動物は最大2人（2匹）です。"
+      },
+      "reference_images": {
+        "name": "参照画像",
+        "tooltip": "新しい人物または動物、あるいは新しい2人（2匹）の写真を1～10枚指定します。各画像は最低256x256、アスペクト比は0.4～2.5である必要があります。プロンプトを指定しない場合、すべての写真には同じ人物または動物が写っている必要があります。"
+      },
+      "resolution": {
+        "name": "解像度"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。シードにかかわらず、結果は非決定的です。"
+      },
+      "video": {
+        "name": "動画",
+        "tooltip": "長さ5～45秒、最低256x256の元動画。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "RecordAudio": {
     "display_name": "録音",
     "inputs": {
@@ -24755,6 +25377,10 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "一致項目",
         "tooltip": null
       }
     }
@@ -27572,6 +28198,46 @@
       }
     }
   },
+  "SeamlessTiling": {
+    "description": "画像の端をまたいでアテンションをラップすることで、モデルがシームレスにタイル状につながる画像を生成するようにします。Flux.1、Flux.3、Krea 2、Qwen ImageおよびQwen Image Edit、Qwen Image 2.1、Z-Image、Ideogram 4および4.6、MOSS-Image、MiniMax H3（各動画フレームがラップされます）、MiniMax H3 Imageに対応しています。シームレスタイリング（VAE）と組み合わせて使用してください。",
+    "display_name": "シームレスタイリング",
+    "inputs": {
+      "model": {
+        "name": "モデル"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "VAE が画像の端を折り返した状態でエンコードおよびデコードを行うようにし、タイル画像に継ぎ目ができないようにします。",
+    "display_name": "シームレスタイリング（VAE）",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "SeedNode": {
     "display_name": "シード",
     "inputs": {
@@ -29953,7 +30619,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "チェックポイントのマルチトークン予測ヘッドを使用した投機的デコーディング。MTP の重みがない場合は効果がありません。auto は観測されたトークン一致と実行コストに合わせてドラフトの深さと幅を調整します。2-5 は一定のドラフト深さに固定します。tree モードは幅と深さの両方を固定します。サンプリングされた出力は正しい分布を維持しますが、同じシードでも非 MTP 出力とは異なります。"
+        "tooltip": "投機的デコーディング。autoは利用可能な場合、適応型ネイティブMTPを使用します。dflash8とdflash16はバンドルされたDFlashの検証幅を固定し、dflash autoは両者の間で適応します。offは通常の生成を使用します。サンプリングされた出力は、同じシードでも通常の生成とは異なります。"
       },
       "prompt": {
         "name": "プロンプト"
@@ -30031,7 +30697,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "チェックポイントのマルチトークン予測ヘッドを使用した投機的デコーディング。MTP の重みがない場合は効果がありません。auto は観測されたトークン一致と実行コストに合わせてドラフトの深さと幅を調整します。2-5 は一定のドラフト深さに固定します。tree モードは幅と深さの両方を固定します。サンプリングされた出力は正しい分布を維持しますが、同じシードでも非 MTP 出力とは異なります。"
+        "tooltip": "投機的デコーディング。autoは利用可能な場合、適応型ネイティブMTPを使用します。dflash8とdflash16はバンドルされたDFlashの検証幅を固定し、dflash autoは両者の間で適応します。offは通常の生成を使用します。サンプリングされた出力は、同じシードでも通常の生成とは異なります。"
       },
       "prompt": {
         "name": "プロンプト"
@@ -30109,7 +30775,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "checkpoint のmulti-token-predictionヘッドによる投機的デコードです。MTPの重みがない場合は効果がありません。auto は、観測されたトークン一致と実行コストに応じてドラフトの深さと幅を調整します。2～5は一定のドラフト深さに固定します。tree モードは幅と深さの両方を固定します。サンプリング出力は正しい分布を維持しますが、同じシードでも非MTP出力とは異なります。"
+        "tooltip": "投機的デコーディング。autoは利用可能な場合、適応型ネイティブMTPを使用します。dflash8とdflash16はバンドルされたDFlashの検証幅を固定し、dflash autoは両者の間で適応します。offは通常の生成を使用します。サンプリングされた出力は、同じシードでも通常の生成とは異なります。"
       },
       "prompt": {
         "name": "プロンプト"
@@ -33079,6 +33745,35 @@
       },
       "model_target_language": {
         "name": "対象言語"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "VeedFabric2Node": {
+    "description": "静止画と音声トラックから、VEED Fabric 2.0で会話し、リップシンクする動画を作成します。最大5分の長回し向けで、動画の長さは音声と同じです。",
+    "display_name": "VEED Fabric 2.0",
+    "inputs": {
+      "audio": {
+        "name": "音声",
+        "tooltip": "リップシンクさせる音声（1～300秒）。動画の長さを設定します。"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "image": {
+        "name": "画像",
+        "tooltip": "顔がはっきり見える画像。動画は16:9、9:16、1:1、または3:2か2:3に近い比率になります。画像はこれらのうち最も近い比率にトリミングされます。"
+      },
+      "resolution": {
+        "name": "解像度"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。シードに関係なく、結果は非決定的です。"
       }
     },
     "outputs": {

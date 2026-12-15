@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "적격 모델 어텐션 레이어에 블록 희소 어텐션을 적용하여 긴 시퀀스의 연산량을 줄입니다. 짧은 시퀀스는 일반적으로 밀집 어텐션이 더 빠르므로, 속도 향상은 시퀀스 길이에 따라 커집니다. start_percent/end_percent 범위 밖, dense_blocks 및 min_tokens 미만에서는 모델이 밀집 모델 어텐션 백엔드를 사용합니다. 해당 대체 방식을 선택하려면 모델 어텐션 백엔드 노드를 사용하세요.",
+    "description": "적격 모델 어텐션 레이어에 블록 희소 어텐션을 적용하여 긴 시퀀스의 연산량을 줄입니다. 짧은 시퀀스에서는 일반적으로 밀집 어텐션이 더 빠르므로, 속도 향상은 시퀀스 길이가 길수록 커집니다. start/end_percent 범위 밖, dense_blocks, min_tokens 미만 및 심리스 타일링 사용 시 모델은 밀집 모델 어텐션 백엔드를 사용합니다. 이 대체 백엔드를 선택하려면 모델 어텐션 백엔드 노드를 사용하세요.",
     "display_name": "모델 희소 어텐션",
     "inputs": {
       "dense_blocks": {
@@ -3608,6 +3608,46 @@
       }
     }
   },
+  "Chat": {
+    "description": "채팅 기록, 인라인 미디어 및 모델 상태 저장입니다. 워크플로 실행 1회가 한 턴입니다.",
+    "display_name": "채팅",
+    "inputs": {
+      "conversation": {},
+      "filename": {
+        "name": "filename"
+      },
+      "media": {
+        "name": "media"
+      },
+      "media_tags": {
+        "name": "media_tags",
+        "tooltip": "미디어 소켓을 태그 이름에 매핑합니다. 예: {\"media0\":\"image2\",\"media1\":\"image1\"}. 할당되지 않은 소켓은 <image>를 사용합니다."
+      },
+      "model_state": {
+        "name": "model_state"
+      },
+      "text": {
+        "name": "text"
+      },
+      "user_message": {
+        "name": "user_message"
+      }
+    }
+  },
+  "ChatInput": {
+    "description": "Chat에서 메시지 하나를 수신하고 저장된 모델 상태를 불러옵니다.",
+    "display_name": "채팅 입력",
+    "outputs": {
+      "0": {
+        "name": "text",
+        "tooltip": null
+      },
+      "1": {
+        "name": "model_state",
+        "tooltip": null
+      }
+    }
+  },
   "CheckpointLoader": {
     "display_name": "구성으로 체크포인트 로드 (지원 중단)",
     "inputs": {
@@ -4959,12 +4999,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "첫 번째 카메라의 대상 주위에 여러 카메라를 배치합니다. 기본값은 턴테이블이며, 원하면 기울일 수 있고, 대상을 정면 위와 아래에서 보는 뷰도 추가됩니다. Render Mesh는 카메라당 이미지 하나를 렌더링하고, Bake Texture From Views는 이를 다시 투영합니다.",
+    "description": "첫 번째 카메라의 대상을 중심으로 여러 카메라를 만듭니다. 기본값은 턴테이블이며, 원하면 기울일 수 있고, 바로 위와 아래에서 보는 뷰도 추가됩니다. 메시 렌더링은 카메라당 이미지 하나를 렌더링하고, 뷰에서 텍스처 베이크는 이를 다시 투영합니다. 카메라 대신 메시를 연결하면 해당 메시를 프레이밍하는 전면 카메라를 중심으로 공전합니다.",
     "display_name": "카메라 궤도 만들기",
     "inputs": {
       "camera_info": {
         "name": "camera_info",
-        "tooltip": "궤도의 첫 번째 카메라입니다. 카메라 목록을 입력하면 그 안의 모든 카메라를 중심으로 궤도가 생성됩니다."
+        "tooltip": "궤도의 첫 번째 카메라입니다. 카메라 목록은 그 안의 모든 카메라를 중심으로 공전합니다. 메시는 이를 프레이밍하는 전면 카메라에서 시작합니다."
       },
       "count": {
         "name": "개수",
@@ -4976,7 +5016,15 @@
       },
       "poles": {
         "name": "극점",
-        "tooltip": "궤도 뒤에 추가되는, 대상을 정면 위 및/또는 아래에서 바라보는 뷰입니다. 이미지의 상단은 첫 번째 카메라 반대 방향을 향합니다."
+        "tooltip": "대상을 바로 위 및/또는 아래에서 보는 뷰로, 궤도 뒤에 추가됩니다. 이미지의 위쪽은 입력 카메라에서 멀어지는 방향을 향합니다."
+      },
+      "start_pitch": {
+        "name": "start_pitch",
+        "tooltip": "입력 카메라에서 궤도의 첫 번째 카메라까지의 기울기입니다. 양수는 Create Camera Info의 pitch처럼 위로 올라갑니다."
+      },
+      "start_yaw": {
+        "name": "start_yaw",
+        "tooltip": "입력 카메라에서 궤도의 첫 번째 카메라까지의 회전으로, Create Camera Info의 yaw 방향을 따릅니다."
       },
       "yaw": {
         "name": "요",
@@ -5557,11 +5605,19 @@
     "inputs": {
       "back_image": {
         "name": "back_image",
-        "tooltip": "캐릭터의 뒷면을 정면에서 본 이미지로, 전면 이미지와 같은 구도(동일한 크기와 높이) 및 조명을 사용해야 합니다. 각 단계에서는 추가 뷰마다 메시도 예측하며, 표면이 해당 뷰를 향하는 부분에 이를 혼합합니다."
+        "tooltip": "정후면에서 본 캐릭터의 뒤쪽이며, 전면 이미지와 같은 방식으로 조명됩니다. 각 단계에서도 각 추가 뷰에서 메시를 예측하고, 표면이 해당 뷰를 향하는 부분에서 이를 혼합합니다."
       },
       "back_mask": {
         "name": "back_mask",
         "tooltip": "후면 이미지의 전경 mask입니다."
+      },
+      "bottom_image": {
+        "name": "bottom_image",
+        "tooltip": "바로 아래에서 본 캐릭터의 아랫면으로, 이미지 위쪽에 캐릭터의 뒤쪽이 오도록 하며 전면 이미지와 같은 방식으로 조명됩니다. 각 단계에서도 각 추가 뷰에서 메시를 예측하고, 표면이 해당 뷰를 향하는 부분에서 이를 혼합합니다."
+      },
+      "bottom_mask": {
+        "name": "bottom_mask",
+        "tooltip": "하단 이미지의 전경 마스크입니다."
       },
       "clip_vision": {
         "name": "clip_vision",
@@ -5577,7 +5633,7 @@
       },
       "left_image": {
         "name": "left_image",
-        "tooltip": "캐릭터의 왼쪽 측면을 정면에서 본 이미지로, 전면 이미지와 같은 구도(동일한 크기와 높이) 및 조명을 사용해야 합니다. 각 단계에서는 추가 뷰마다 메시도 예측하며, 표면이 해당 뷰를 향하는 부분에 이를 혼합합니다."
+        "tooltip": "정측면에서 본 캐릭터의 왼쪽이며, 전면 이미지와 같은 방식으로 조명됩니다. 각 단계에서도 각 추가 뷰에서 메시를 예측하고, 표면이 해당 뷰를 향하는 부분에서 이를 혼합합니다."
       },
       "left_mask": {
         "name": "left_mask",
@@ -5593,11 +5649,19 @@
       },
       "right_image": {
         "name": "right_image",
-        "tooltip": "캐릭터의 오른쪽 측면을 정면에서 본 이미지로, 전면 이미지와 같은 구도(동일한 크기와 높이) 및 조명을 사용해야 합니다. 각 단계에서는 추가 뷰마다 메시도 예측하며, 표면이 해당 뷰를 향하는 부분에 이를 혼합합니다."
+        "tooltip": "정측면에서 본 캐릭터의 오른쪽이며, 전면 이미지와 같은 방식으로 조명됩니다. 각 단계에서도 각 추가 뷰에서 메시를 예측하고, 표면이 해당 뷰를 향하는 부분에서 이를 혼합합니다."
       },
       "right_mask": {
         "name": "right_mask",
         "tooltip": "오른쪽 이미지의 전경 mask입니다."
+      },
+      "top_image": {
+        "name": "top_image",
+        "tooltip": "바로 위에서 본 캐릭터의 윗면으로, 이미지 위쪽에 캐릭터의 뒤쪽이 오도록 하며 전면 이미지와 같은 방식으로 조명됩니다. 각 단계에서도 각 추가 뷰에서 메시를 예측하고, 표면이 해당 뷰를 향하는 부분에서 이를 혼합합니다."
+      },
+      "top_mask": {
+        "name": "top_mask",
+        "tooltip": "상단 이미지의 전경 마스크입니다."
       }
     },
     "outputs": {
@@ -8541,6 +8605,14 @@
         "name": "이미지",
         "tooltip": "선택 사항인 참조 이미지로, 최대 14개까지 가능합니다."
       },
+      "input_detail": {
+        "name": "input_detail",
+        "tooltip": "모델이 각 입력 이미지에서 읽는 세부 정보의 양입니다. 결과가 바뀌는 경우는 드물며, 높은 수준은 비용이 약간 더 듭니다. 'auto'는 Google의 기본값(높음)을 사용합니다. 마스크 사용 시 이미지 1은 항상 기본값을 사용합니다."
+      },
+      "mask": {
+        "name": "마스크",
+        "tooltip": "이미지 1에서 변경할 부분(그림자 포함)을 흰색으로 칠하고, 그 변경만 설명하세요. 50%를 초과하는 회색은 흰색으로 간주되므로 부드러운 가장자리는 효과가 없으며, 편집이 가장자리를 약간 넘어 혼합될 수 있습니다. 출력은 이미지 1의 크기를 유지하며, 필요하면 512 x 512~2048 x 2048 범위로 크기가 조정됩니다. 해상도는 무시됩니다."
+      },
       "prompt": {
         "name": "프롬프트",
         "tooltip": "생성할 이미지 또는 적용할 편집을 설명하는 텍스트 프롬프트입니다."
@@ -8561,7 +8633,7 @@
       },
       "system_prompt": {
         "name": "시스템 프롬프트",
-        "tooltip": "AI의 동작을 결정하는 기본 지침입니다."
+        "tooltip": "AI의 동작을 지시하는 기본 지침입니다. 마스크와 함께 전송되지는 않습니다. Google의 마스크 편집은 시스템 프롬프트를 허용하지 않습니다."
       },
       "thinking_level": {
         "name": "사고 수준"
@@ -8618,6 +8690,26 @@
       "1": {
         "name": "이미지",
         "tooltip": "최종 디자인을 Google에서 직접 렌더링한 결과입니다."
+      }
+    }
+  },
+  "GeminiNanoBanana3Upscale": {
+    "description": "Gemini Nano Banana 3로 이미지를 업스케일합니다. 모델이 미세한 세부 사항을 다시 그리므로 작은 텍스트와 텍스처가 변경될 수 있습니다.",
+    "display_name": "Gemini Nano Banana 3 업스케일",
+    "inputs": {
+      "image": {
+        "name": "이미지",
+        "tooltip": "배치의 각 이미지는 개별적으로 업스케일되며 요금이 청구됩니다."
+      },
+      "resolution": {
+        "name": "해상도",
+        "tooltip": "2K: 약 4 MP까지 2배. 4K: 약 2 MP 이하의 입력은 4배, 그 외에는 2배이며 약 16.7 MP까지 가능합니다. 8K: 4배이며, 약 2 MP보다 크거나 긴 변이 4096 px인 입력이 필요합니다. 이미 한계에 도달한 입력은 한계 크기로 반환되며, 이 크기는 입력보다 작을 수 있습니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "이미지",
+        "tooltip": "크기가 같은 이미지는 하나의 배치로 출력됩니다. 크기가 다르면 각 이미지가 별도로 출력되며, 다음 노드는 이미지마다 한 번씩 실행됩니다."
       }
     }
   },
@@ -10347,6 +10439,270 @@
       }
     }
   },
+  "Hi3DImageToModelNode": {
+    "description": "Hi3D v3.0을 사용하여 이미지 한 장으로 3D 모델을 생성합니다.",
+    "display_name": "Hi3D: 이미지를 모델로",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "image": {
+        "name": "이미지"
+      },
+      "model": {
+        "name": "모델",
+        "tooltip": "Flash가 가장 빠르며 면 수를 자체적으로 선택합니다."
+      },
+      "model_format": {
+        "name": "형식"
+      },
+      "model_remove_background": {
+        "name": "remove_background"
+      },
+      "model_seed": {
+        "name": "시드"
+      },
+      "model_texture": {
+        "name": "텍스처"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DImageToReliefNode": {
+    "description": "Hi3D를 사용하여 이미지를 인쇄 가능한 릴리프 메시로 변환합니다. 크기는 밀리미터 단위입니다.",
+    "display_name": "Hi3D: 이미지를 릴리프로",
+    "inputs": {
+      "background": {
+        "name": "배경",
+        "tooltip": "제거는 피사체 윤곽에 맞춰 릴리프를 잘라내고, 유지는 베이스 플레이트 위에 릴리프를 만듭니다."
+      },
+      "background_strength": {
+        "name": "강도"
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "format": {
+        "name": "형식"
+      },
+      "height_mm": {
+        "name": "height_mm",
+        "tooltip": "릴리프 높이입니다."
+      },
+      "image": {
+        "name": "이미지"
+      },
+      "model": {
+        "name": "모델"
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "시드는 노드를 다시 실행할지 여부를 제어합니다. 시드와 관계없이 결과는 비결정적입니다."
+      },
+      "style": {
+        "name": "스타일"
+      },
+      "width_mm": {
+        "name": "width_mm",
+        "tooltip": "투명한 여백을 포함한 전체 이미지의 너비입니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMultiViewToModelNode": {
+    "description": "Hi3D v3.0을 사용하여 전면 뷰와 선택 사항인 후면, 왼쪽 및 오른쪽 뷰로부터 3D 모델을 생성합니다.",
+    "display_name": "Hi3D: 다중 뷰를 모델로",
+    "inputs": {
+      "back": {
+        "name": "후면"
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "front": {
+        "name": "전면"
+      },
+      "left": {
+        "name": "왼쪽"
+      },
+      "model": {
+        "name": "모델"
+      },
+      "model_face_count": {
+        "name": "face_count"
+      },
+      "model_format": {
+        "name": "형식"
+      },
+      "model_remove_background": {
+        "name": "remove_background"
+      },
+      "model_seed": {
+        "name": "시드"
+      },
+      "model_texture": {
+        "name": "텍스처"
+      },
+      "right": {
+        "name": "오른쪽"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMulticolorModelNode": {
+    "description": "Hi3D를 사용하여 텍스처가 적용된 모델을 다중 재료 3D 프린팅을 위한 몇 가지 단색으로 줄입니다.",
+    "display_name": "Hi3D: 다색 모델",
+    "inputs": {
+      "colors": {
+        "name": "색상",
+        "tooltip": "0을 사용하면 필요한 만큼의 색상을 사용합니다."
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "format": {
+        "name": "형식",
+        "tooltip": "3MF는 슬라이서에서 열리며 미리보기가 없습니다."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "텍스처가 적용된 GLB 모델입니다."
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "시드는 노드를 다시 실행할지 여부를 제어합니다. 결과는 시드와 관계없이 비결정적입니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DSplitModelNode": {
+    "description": "Hi3D를 사용하여 모델을 프린트 가능한 부품으로 자릅니다. 각 부품은 GLB의 별도 메시입니다.",
+    "display_name": "Hi3D: 모델 분할",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "mode": {
+        "name": "모드"
+      },
+      "mode_joint": {
+        "name": "조인트"
+      },
+      "mode_merge_joints": {
+        "name": "merge_joints"
+      },
+      "mode_template": {
+        "name": "템플릿"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "최대 200MB의 GLB, STL 또는 OBJ 모델입니다."
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "시드는 노드를 다시 실행할지 여부를 제어합니다. 결과는 시드와 관계없이 비결정적입니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelMultiViewNode": {
+    "description": "Hi3D를 사용하여 전면 뷰와 선택 사항인 후면, 왼쪽 및 오른쪽 뷰를 바탕으로 기존 GLB 모델에 텍스처를 입힙니다. 지오메트리는 유지됩니다.",
+    "display_name": "Hi3D: 모델 텍스처링(다중 뷰)",
+    "inputs": {
+      "back": {
+        "name": "후면"
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "front": {
+        "name": "전면"
+      },
+      "left": {
+        "name": "왼쪽"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "텍스처 유무와 관계없이 모든 GLB 모델."
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "금속성-거칠기 맵을 추가합니다."
+      },
+      "right": {
+        "name": "오른쪽"
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "시드는 노드를 다시 실행할지 여부를 제어합니다. 시드와 관계없이 결과는 비결정적입니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelNode": {
+    "description": "Hi3D를 사용하여 하나의 참조 이미지로 기존 GLB 모델에 텍스처를 입힙니다. 지오메트리는 유지됩니다.",
+    "display_name": "Hi3D: 모델 텍스처링",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "image": {
+        "name": "이미지"
+      },
+      "model": {
+        "name": "모델",
+        "tooltip": "Flash는 4096 px 텍스처를 만들고, Quality는 8192 px 텍스처를 만듭니다."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "텍스처 유무와 관계없이 모든 GLB 모델."
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "금속성-거칠기 맵을 추가합니다."
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "시드는 노드를 다시 실행할지 여부를 제어합니다. 시드와 관계없이 결과는 비결정적입니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
   "HiDreamO1PatchSeamSmoothing": {
     "description": "샘플링 후반부에 여러 번 이동된 패치 그리드 위치에서 모델 출력을 평균화합니다. 이음새를 제거합니다.",
     "display_name": "HiDream-O1 Patch Seam Smoothing",
@@ -11653,6 +12009,38 @@
       }
     }
   },
+  "ImageOffset": {
+    "description": "이미지를 감싸서 이동시키고, 선택적으로 그리드로 반복하여 매끄럽게 타일링되는지 확인합니다.",
+    "display_name": "이미지 오프셋",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "가로로 이어 붙일 복사본 수입니다."
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "위에서 아래로 이어 붙일 복사본 수입니다."
+      },
+      "unit": {
+        "name": "unit",
+        "tooltip": "이미지 크기의 백분율 또는 픽셀 단위 오프셋입니다."
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "ImageOnlyCheckpointLoader": {
     "display_name": "이미지 전용 체크포인트 로드 (img2vid 모델)",
     "inputs": {
@@ -12268,6 +12656,95 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "description": "Kling 4.5 480p 초안을 동일한 샷, 모션 및 오디오를 유지한 1080p 동일 영상으로 렌더링합니다. 실행할 때마다 초안 길이에 대해 1080p 요금으로 다시 청구됩니다.",
+    "display_name": "Kling 4.5 초안에서 최종본으로",
+    "inputs": {
+      "model": {
+        "name": "모델"
+      },
+      "model_draft_id": {
+        "name": "draft_id"
+      },
+      "model_resolution": {
+        "name": "해상도"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "description": "첫 프레임으로 시작하거나 마지막 프레임으로 끝나거나 둘 다 지정된, 길이 3~45초의 오디오 포함 비디오를 생성합니다. 비디오는 첫 프레임의 종횡비를 따르며, 마지막 프레임만 있는 경우에는 마지막 프레임의 종횡비를 따릅니다.",
+    "display_name": "Kling 4.5 이미지에서 비디오로",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "model": {
+        "name": "모델"
+      },
+      "model_duration": {
+        "name": "길이"
+      },
+      "model_prompt": {
+        "name": "프롬프트"
+      },
+      "model_resolution": {
+        "name": "해상도"
+      },
+      "model_seed": {
+        "name": "시드"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "480p 결과의 Kling ID입니다. 1080p 최종본을 렌더링하려면 Kling 4.5 초안에서 최종본으로에 연결하세요."
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "description": "텍스트 프롬프트로부터 길이 3~45초의 오디오 포함 비디오를 생성합니다.",
+    "display_name": "Kling 4.5 텍스트에서 비디오로",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "model": {
+        "name": "모델"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "길이"
+      },
+      "model_prompt": {
+        "name": "프롬프트"
+      },
+      "model_resolution": {
+        "name": "해상도"
+      },
+      "model_seed": {
+        "name": "시드"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "480p 결과의 Kling ID입니다. 1080p 최종본을 렌더링하려면 Kling 4.5 초안에서 최종본으로에 연결하세요."
       }
     }
   },
@@ -16737,7 +17214,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "게임용으로 바로 사용할 수 있는 삼각형 메시를 대상 면 수에 맞춰 직접 생성합니다.",
+    "description": "지정한 목표 면 수로 게임용 메시를 직접 생성합니다. meshy-t2.5는 삼각형을, meshy-t3-preview는 사각형 또는 삼각형을 생성합니다. 사각형은 FBX 출력에서 유지되며, GLB는 삼각형화됩니다.",
     "display_name": "Meshy: 이미지에서 모델로 (스마트 토폴로지)",
     "inputs": {
       "control_after_generate": {
@@ -16770,7 +17247,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "생성된 메시의 대략적인 삼각형 수입니다."
+        "tooltip": "생성된 메시의 대략적인 면 수입니다. meshy-t3-preview 사각형: 100~15,000개."
       }
     },
     "outputs": {
@@ -17129,7 +17606,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "게임용으로 바로 사용할 수 있는 삼각형 메시를 대상 면 수에 맞춰 직접 생성합니다.",
+    "description": "지정한 목표 면 수로 게임용 메시를 직접 생성합니다. meshy-t2.5는 삼각형을, meshy-t3-preview는 사각형 또는 삼각형을 생성합니다. 사각형은 FBX 출력에서 유지되며, GLB는 삼각형화됩니다.",
     "display_name": "Meshy: 텍스트에서 모델로 (스마트 토폴로지)",
     "inputs": {
       "control_after_generate": {
@@ -17150,7 +17627,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "생성된 메시의 대략적인 삼각형 수입니다."
+        "tooltip": "생성된 메시의 대략적인 면 수입니다. meshy-t3-preview 사각형: 100~15,000개."
       }
     },
     "outputs": {
@@ -23112,6 +23589,114 @@
       }
     }
   },
+  "PixverseV7ImageToVideoNode": {
+    "description": "PixVerse V7를 사용하여 이미지를 최대 60초 길이의 비디오로 애니메이션화하며, 선택적으로 기본 오디오를 포함할 수 있습니다. 출력은 입력 이미지의 종횡비를 유지합니다.",
+    "display_name": "PixVerse V7 이미지-비디오",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "image": {
+        "name": "이미지"
+      },
+      "model": {
+        "name": "모델",
+        "tooltip": "모델 및 생성 설정입니다."
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "프롬프트"
+      },
+      "model_quality": {
+        "name": "품질"
+      },
+      "model_seed": {
+        "name": "시드"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7ReferenceToVideoNode": {
+    "description": "PixVerse V7를 사용하여 참조 이미지, 비디오 및 오디오에서 최대 60초 길이의 비디오를 생성합니다. 프롬프트에서 참조의 이름을 지정하세요. 예: '{'@'}Image1은 {'@'}Video1처럼 {'@'}Audio1의 비트에 맞춰 춤춥니다'.",
+    "display_name": "PixVerse V7 참조-비디오",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "model": {
+        "name": "모델",
+        "tooltip": "모델 및 생성 설정입니다."
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_quality": {
+        "name": "quality"
+      },
+      "model_seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7TextToVideoNode": {
+    "description": "PixVerse V7을 사용하여 텍스트 프롬프트로 최대 60초 길이의 비디오를 생성하며, 선택적으로 기본 오디오를 포함할 수 있습니다.",
+    "display_name": "PixVerse V7 텍스트-비디오",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "model": {
+        "name": "모델",
+        "tooltip": "모델 및 생성 설정입니다."
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_quality": {
+        "name": "quality"
+      },
+      "model_seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PolyexponentialScheduler": {
     "display_name": "다항 지수 스케줄러",
     "inputs": {
@@ -24118,6 +24703,43 @@
       }
     }
   },
+  "RecastProNode": {
+    "description": "비디오의 움직임, 카메라, 장면 전환 및 사운드를 유지하면서 비디오 속 한두 명의 사람 또는 동물을 사진 속 대상으로 교체합니다.",
+    "display_name": "Recast Pro",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "keep_original_outfit": {
+        "name": "keep_original_outfit",
+        "tooltip": "On: 새 인물은 항상 교체하는 인물의 옷을 유지합니다. Off: 프롬프트에서 사진 속 의상을 요청하지 않는 한 역시 해당 옷을 유지합니다."
+      },
+      "prompt": {
+        "name": "프롬프트",
+        "tooltip": "선택 사항: 누가 누구로 바뀌는지 지정합니다. 사진은 @Image1, @Image2, ...로 참조하세요. 예: '왼쪽 남성을 @Image1로, 여성을 @Image2로 교체하세요.' 모든 사진을 지정하거나 하나도 지정하지 마세요. 최대 두 명의 사람 또는 동물만 가능합니다."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "새 사람 또는 동물, 또는 새 대상 두 명의 사진 1~10장입니다. 각 사진은 최소 256x256이고 종횡비가 0.4~2.5여야 합니다. 프롬프트가 없으면 모든 사진에 동일한 대상이 있어야 합니다."
+      },
+      "resolution": {
+        "name": "해상도"
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "시드는 노드를 다시 실행할지 여부를 제어합니다. 시드와 관계없이 결과는 비결정적입니다."
+      },
+      "video": {
+        "name": "비디오",
+        "tooltip": "길이 5~45초, 최소 256x256의 원본 비디오입니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "RecordAudio": {
     "display_name": "오디오 녹음",
     "inputs": {
@@ -24755,6 +25377,10 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "일치 항목",
         "tooltip": null
       }
     }
@@ -27572,6 +28198,46 @@
       }
     }
   },
+  "SeamlessTiling": {
+    "description": "이미지 가장자리 주변으로 어텐션을 래핑하여 모델이 매끄럽게 타일링되는 이미지를 생성하도록 합니다. Flux.1, Flux.3, Krea 2, Qwen Image 및 Qwen Image Edit, Qwen Image 2.1, Z-Image, Ideogram 4 및 4.6, MOSS-Image, MiniMax H3(각 비디오 프레임이 래핑됨) 및 MiniMax H3 Image를 지원합니다. 매끄러운 타일링 (VAE)과 함께 사용하세요.",
+    "display_name": "매끄러운 타일링",
+    "inputs": {
+      "model": {
+        "name": "모델"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "이미지 가장자리가 서로 이어지도록 VAE가 인코딩 및 디코딩하게 하여 타일링 이미지에 이음새가 없도록 합니다.",
+    "display_name": "매끄러운 타일링 (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "SeedNode": {
     "display_name": "시드",
     "inputs": {
@@ -29953,7 +30619,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "checkpoint의 multi-token-prediction 헤드를 사용하는 speculative decoding입니다. MTP 가중치가 없으면 효과가 없습니다. auto는 관찰된 토큰 일치와 실행 비용에 맞춰 초안 깊이와 너비를 조정합니다. 2-5는 일정한 초안 깊이를 고정합니다. tree 모드는 너비와 깊이를 모두 고정합니다. 샘플링된 출력은 올바른 분포를 유지하지만, 동일한 시드에서 비MTP 출력과는 다릅니다."
+        "tooltip": "추측적 디코딩입니다. 사용 가능한 경우 auto는 적응형 네이티브 MTP를 사용합니다. dflash8 및 dflash16은 번들된 DFlash 검증 폭을 고정하며, dflash auto는 그 사이에서 조정합니다. off는 일반 생성을 사용합니다. 샘플링된 출력은 동일한 seed에 대해서도 일반 생성과 다릅니다."
       },
       "prompt": {
         "name": "프롬프트"
@@ -30031,7 +30697,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "checkpoint의 multi-token-prediction 헤드를 사용하는 speculative decoding입니다. MTP 가중치가 없으면 효과가 없습니다. auto는 관찰된 토큰 일치와 실행 비용에 맞춰 초안 깊이와 너비를 조정합니다. 2-5는 일정한 초안 깊이를 고정합니다. tree 모드는 너비와 깊이를 모두 고정합니다. 샘플링된 출력은 올바른 분포를 유지하지만, 동일한 시드에서 비MTP 출력과는 다릅니다."
+        "tooltip": "추측적 디코딩입니다. 사용 가능한 경우 auto는 적응형 네이티브 MTP를 사용합니다. dflash8 및 dflash16은 번들된 DFlash 검증 폭을 고정하며, dflash auto는 그 사이에서 조정합니다. off는 일반 생성을 사용합니다. 샘플링된 출력은 동일한 seed에 대해서도 일반 생성과 다릅니다."
       },
       "prompt": {
         "name": "프롬프트"
@@ -30109,7 +30775,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "체크포인트의 multi-token-prediction 헤드를 사용하는 추측 디코딩입니다. MTP 가중치가 없으면 효과가 없습니다. auto는 관찰된 토큰 일치와 실행 비용에 맞춰 초안 깊이와 폭을 조정합니다. 2-5는 일정한 초안 깊이를 고정합니다. tree 모드는 폭과 깊이를 모두 고정합니다. 샘플링된 출력은 올바른 분포를 유지하지만, 같은 시드에서도 비 MTP 출력과는 다릅니다."
+        "tooltip": "추측적 디코딩입니다. 사용 가능한 경우 auto는 적응형 네이티브 MTP를 사용합니다. dflash8 및 dflash16은 번들된 DFlash 검증 폭을 고정하며, dflash auto는 그 사이에서 조정합니다. off는 일반 생성을 사용합니다. 샘플링된 출력은 동일한 seed에 대해서도 일반 생성과 다릅니다."
       },
       "prompt": {
         "name": "프롬프트"
@@ -33079,6 +33745,35 @@
       },
       "model_target_language": {
         "name": "대상_언어"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "VeedFabric2Node": {
+    "description": "정지 이미지와 음성 트랙을 VEED Fabric 2.0으로 말하고 립싱크하는 비디오로 만듭니다. 최대 5분 길이의 롱테이크용이며, 비디오 길이는 오디오 길이와 같습니다.",
+    "display_name": "VEED Fabric 2.0",
+    "inputs": {
+      "audio": {
+        "name": "오디오",
+        "tooltip": "립싱크에 사용할 음성, 1~300초. 비디오 길이를 설정합니다."
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "image": {
+        "name": "이미지",
+        "tooltip": "얼굴이 선명하게 보이는 이미지입니다. 비디오는 16:9, 9:16, 1:1 또는 3:2나 2:3에 가까운 비율이며, 이미지는 이들 중 가장 가까운 비율로 잘립니다."
+      },
+      "resolution": {
+        "name": "해상도"
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "시드는 노드를 다시 실행할지 여부를 제어합니다. 시드와 관계없이 결과는 비결정적입니다."
       }
     },
     "outputs": {
