@@ -170,8 +170,8 @@ export async function measurePanFlicks(comfyPage: ComfyPage, name: string) {
     steps.push(direction * travel)
     await mouse.down({ button: 'middle' })
     for (let step = 1; step <= PAN_FLICK_STEPS; step++) {
-      const travelled = (from + direction * step) * PAN_FLICK_DISTANCE
-      await mouse.move(center.x + travelled, center.y + travelled / 2)
+      const traveled = (from + direction * step) * PAN_FLICK_DISTANCE
+      await mouse.move(center.x + traveled, center.y + traveled / 2)
       await wait(comfyPage, STEP_GAP_MS / 2)
     }
     await mouse.up({ button: 'middle' })
@@ -226,8 +226,8 @@ export async function measureNodeNudges(comfyPage: ComfyPage, name: string) {
     )
     await mouse.down()
     for (let step = 1; step <= NUDGE_STEPS; step++) {
-      const travelled = (from + direction * step) * NUDGE_DISTANCE
-      await mouse.move(grip.x + travelled, grip.y + travelled / 2)
+      const traveled = (from + direction * step) * NUDGE_DISTANCE
+      await mouse.move(grip.x + traveled, grip.y + traveled / 2)
       await wait(comfyPage, STEP_GAP_MS / 2)
     }
     await mouse.up()
@@ -242,10 +242,10 @@ export async function measureNodeNudges(comfyPage: ComfyPage, name: string) {
     axes.forEach((axis) => {
       const moved =
         positions[nudge + 1][axis.index] - positions[nudge][axis.index]
-      const travelled = direction * axis.travel
+      const traveled = direction * axis.travel
       expect(
-        Math.abs(moved - travelled),
-        `nudge ${nudge} moved ${moved} on ${axis.name}, pointer travelled ${travelled}`
+        Math.abs(moved - traveled),
+        `nudge ${nudge} moved ${moved} on ${axis.name}, pointer travelled ${traveled}`
       ).toBeLessThan(axis.snapAllowance)
     })
   )

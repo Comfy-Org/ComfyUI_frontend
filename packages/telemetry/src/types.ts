@@ -1593,7 +1593,7 @@ export interface AgentStarterPromptClickedMetadata extends Record<
   unknown
 > {
   prompt_id: AgentStarterPromptId
-  /** Slot position, so a reorder is visible rather than silently re-labelling. */
+  /** Slot position, so a reorder is visible rather than silently re-labeling. */
   prompt_index: number
   /** Size of the rendered set, so a set that grew or shrank is visible too. */
   prompt_count: number
@@ -2254,6 +2254,7 @@ export type PaymentRecoverySurface =
   | 'billing_tab_banner'
   | 'credit_banner'
   | 'pricing_notice'
+  | 'plan_change_dialog'
   | 'credits_flyout'
   | 'workspace_popover'
   | 'credits_tile'
@@ -2269,7 +2270,7 @@ export interface PaymentRecoveryShownMetadata {
 export interface PaymentRecoveryClickedMetadata {
   surface: PaymentRecoverySurface
   workspace_id: string | null
-  action: 'update_payment'
+  action: 'update_payment' | 'pay_invoice'
 }
 
 export interface BeginCheckoutMetadata

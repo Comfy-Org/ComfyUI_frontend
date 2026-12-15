@@ -2045,7 +2045,7 @@ describe('LiveGraphApplier', () => {
         .getNodeById(toNodeId(1))
         ?.widgets?.find((widget) => widget.name === 'overflow')?.value
 
-    // Initial configure resolves the collision in favour of the named entry.
+    // Initial configure resolves the collision in favor of the named entry.
     expect(overflowWidget()).toBe(7)
 
     // A later frame carrying only the alias must not overturn that.

@@ -134,7 +134,7 @@ import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import type { DeploymentSwitchOutcome } from '@/platform/workspace/stores/deploymentPickStore'
 import {
-  DEPLOYMENT_SWITCH_CANCELLED,
+  DEPLOYMENT_SWITCH_CANCELED,
   useDeploymentPickStore
 } from '@/platform/workspace/stores/deploymentPickStore'
 
@@ -333,7 +333,7 @@ const hoverTooltip = computed(() => {
 function report(summary: string, refusal: DeploymentSwitchOutcome) {
   if (refusal === null) return
   switchingTo.value = null
-  if (refusal === DEPLOYMENT_SWITCH_CANCELLED) return
+  if (refusal === DEPLOYMENT_SWITCH_CANCELED) return
   isOpen.value = false
   useToast().error(summary, { description: refusal, duration: 8000 })
 }

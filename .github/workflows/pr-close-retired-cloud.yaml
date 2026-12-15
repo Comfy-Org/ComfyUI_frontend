@@ -5,19 +5,20 @@ on:
     types: [opened, reopened, edited]
     branches: ['cloud/**']
 
-permissions:
-  pull-requests: write
-
 concurrency:
   group: close-retired-cloud-${{ github.event.pull_request.number }}
   cancel-in-progress: false
 
+permissions: {}
+
 jobs:
   close:
+    permissions:
+      pull-requests: write
     if: github.repository == 'Comfy-Org/ComfyUI_frontend'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/github-script@v9
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const { data: pr } = await github.rest.pulls.get({

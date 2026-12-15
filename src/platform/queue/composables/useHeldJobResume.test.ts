@@ -530,10 +530,10 @@ describe('useHeldJobResume', () => {
   it('cancels the given jobs and refreshes the queue', async () => {
     const { cancelJobs } = setupComposable()
 
-    const cancelled = await cancelJobs(['held-1', 'held-2'])
+    const canceled = await cancelJobs(['held-1', 'held-2'])
 
     expect(cancelJobsSpy).toHaveBeenCalledWith(['held-1', 'held-2'])
-    expect(cancelled).toEqual(['held-1', 'held-2'])
+    expect(canceled).toEqual(['held-1', 'held-2'])
     expect(updateQueue).toHaveBeenCalled()
   })
 
@@ -541,13 +541,13 @@ describe('useHeldJobResume', () => {
     const jobIds = Array.from({ length: 101 }, (_, i) => `held-${i}`)
     const { cancelJobs } = setupComposable()
 
-    const cancelled = await cancelJobs(jobIds)
+    const canceled = await cancelJobs(jobIds)
 
     expect(cancelJobsSpy.mock.calls).toEqual([
       [jobIds.slice(0, 100)],
       [jobIds.slice(100)]
     ])
-    expect(cancelled).toEqual(jobIds)
+    expect(canceled).toEqual(jobIds)
   })
 
   it('reports only the batches the server accepted as cancelled', async () => {
@@ -557,9 +557,9 @@ describe('useHeldJobResume', () => {
       .mockResolvedValueOnce({ cancelled: ['held-100'] })
     const { cancelJobs } = setupComposable()
 
-    const cancelled = await cancelJobs(jobIds)
+    const canceled = await cancelJobs(jobIds)
 
-    expect(cancelled).toEqual(['held-100'])
+    expect(canceled).toEqual(['held-100'])
     expect(updateQueue).toHaveBeenCalled()
   })
 

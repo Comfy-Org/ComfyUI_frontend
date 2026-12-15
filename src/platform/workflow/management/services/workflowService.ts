@@ -1045,7 +1045,7 @@ export const useWorkflowService = () => {
    * Close a workflow with confirmation if there are unsaved changes
    * @param workflow The workflow to close
    * @returns true if the workflow was closed; false if the user
-   * cancelled or the replacement/default load reported failure (the
+   * canceled or the replacement/default load reported failure (the
    * workflow then stays open with its draft intact)
    */
   const closeWorkflow = async (
