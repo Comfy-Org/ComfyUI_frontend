@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { nextTick } from 'vue'
 
 import { useLoad3dViewer } from '@/extensions/core/load3d/composables/useLoad3dViewer'
@@ -129,6 +130,10 @@ describe('useLoad3dViewer', () => {
       setCameraState: vi.fn(),
       addEventListener: vi.fn(),
       hasAnimations: vi.fn().mockReturnValue(false),
+      animationManager: fromPartial({
+        selectedAnimationIndex: 0,
+        animationClips: []
+      }),
       isSplatModel: vi.fn().mockReturnValue(false),
       isPlyModel: vi.fn().mockReturnValue(false),
       getSourceFormat: vi.fn().mockReturnValue(null),
@@ -991,6 +996,10 @@ describe('useLoad3dViewer', () => {
       )
       expect(mockLoad3d.addEventListener).toHaveBeenCalledWith(
         'animationProgressChange',
+        expect.any(Function)
+      )
+      expect(mockLoad3d.addEventListener).toHaveBeenCalledWith(
+        'animationSelectionChange',
         expect.any(Function)
       )
     })

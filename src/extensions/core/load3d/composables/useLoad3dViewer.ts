@@ -298,7 +298,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
   })
 
   watch(selectedAnimation, (newValue) => {
-    if (load3d) {
+    if (load3d && load3d.animationManager.selectedAnimationIndex !== newValue) {
       load3d.updateSelectedAnimation(newValue)
     }
   })
@@ -336,6 +336,10 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       }
     )
 
+    load3d.addEventListener('animationSelectionChange', (index: number) => {
+      selectedAnimation.value = index
+    })
+
     // Initialize animation list if animations already exist
     if (load3d.hasAnimations()) {
       const clips = load3d.animationManager.animationClips
@@ -344,6 +348,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
         index
       }))
       animationDuration.value = load3d.getAnimationDuration()
+      selectedAnimation.value = load3d.animationManager.selectedAnimationIndex
     }
   }
 

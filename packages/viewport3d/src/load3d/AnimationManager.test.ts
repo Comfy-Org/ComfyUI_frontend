@@ -99,6 +99,20 @@ describe('AnimationManager', () => {
   })
 
   describe('updateSelectedAnimation', () => {
+    it('announces the selected clip', () => {
+      manager.setupModelAnimations(
+        makeAnimatedModel([makeClip('walk', 2), makeClip('run', 3)]),
+        null
+      )
+
+      manager.updateSelectedAnimation(1)
+
+      expect(events.emitEvent).toHaveBeenCalledWith(
+        'animationSelectionChange',
+        1
+      )
+    })
+
     it('warns and does nothing when called before any setup', () => {
       manager.updateSelectedAnimation(0)
 
@@ -195,6 +209,27 @@ describe('AnimationManager', () => {
   })
 
   describe('setAnimationTime', () => {
+    it.for([1, 2])(
+      'seeks the clip time and pose at playback speed %s',
+      (speed) => {
+        const track = new THREE.NumberKeyframeTrack(
+          '.position[x]',
+          [0, 4],
+          [0, 4]
+        )
+        const model = makeAnimatedModel([
+          new THREE.AnimationClip('slide', 4, [track])
+        ])
+        manager.setupModelAnimations(model, null)
+        manager.setAnimationSpeed(speed)
+
+        manager.setAnimationTime(0.75)
+
+        expect(manager.getAnimationTime()).toBe(0.75)
+        expect(model.position.x).toBeCloseTo(0.75)
+      }
+    )
+
     it('clamps the requested time to [0, duration]', () => {
       manager.setupModelAnimations(makeAnimatedModel([makeClip('a', 4)]), null)
       events.emitEvent.mockClear()
