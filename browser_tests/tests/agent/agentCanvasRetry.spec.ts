@@ -24,8 +24,7 @@ test(
         'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25500#discussion_r4905183932'
     }
   },
-  async ({ agentConversation, blockCanvasRemovals, page }) => {
-    test.setTimeout(90_000)
+  async ({ agentConversation, blockCanvasRemovals, comfyPage, page }) => {
     await agentConversation.runTurns()
     const earlier = agentConversation.vueNodes.getNodeLocator('3')
     const later = agentConversation.vueNodes.getNodeLocator('9')
@@ -61,7 +60,7 @@ test(
 
       await page.getByTestId('crdt-dev-panel-copy-report').click()
       await expect
-        .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+        .poll(() => comfyPage.clipboard.readText())
         .toContain('**Stale cause:** projection_failed')
     })
   }

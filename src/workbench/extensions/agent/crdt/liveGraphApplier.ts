@@ -145,7 +145,6 @@ export interface LiveGraphApplierDeps {
 export interface ApplyResult {
   createdNodeIds: NodeId[]
   failureCount: number
-  /** `failureCount` split by failure kind (an error type or a short reason). */
   failureKinds: Readonly<Record<string, number>>
 }
 

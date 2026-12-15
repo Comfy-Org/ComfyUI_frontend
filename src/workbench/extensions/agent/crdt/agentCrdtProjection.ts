@@ -15,6 +15,7 @@ import { isLiveAgentUpdate } from './layoutFollowerBridge'
 import { LiveGraphApplier, readDocWidgetValue } from './liveGraphApplier'
 import type {
   ApplyMode,
+  ApplyResult,
   FrameChanges,
   LiveGraphApplierDeps,
   NodeChange,
@@ -56,22 +57,13 @@ export type FrameOutcome =
       nodes: DocNodeDelta
       createdNodeIds: NodeId[]
       failureCount: number
-      /** `failureCount` split by failure kind; omitted means not broken down. */
-      failureKinds?: Readonly<Record<string, number>>
+      failureKinds: ApplyResult['failureKinds']
     }
 
 type RetryOutcome = Pick<
   Extract<FrameOutcome, { applied: true }>,
-  'applied' | 'createdNodeIds' | 'failureCount' | 'failureKinds'
+  'applied' | 'createdNodeIds' | 'failureCount'
 >
-
-function addFailureKinds(
-  total: Record<string, number>,
-  kinds: Readonly<Record<string, number>> | undefined
-): void {
-  for (const [kind, count] of Object.entries(kinds ?? {}))
-    total[kind] = (total[kind] ?? 0) + count
-}
 
 const EMPTY_DELTA: DocNodeDelta = { added: [], removed: [] }
 
@@ -257,7 +249,6 @@ export class AgentCrdtProjection {
     if (!target || target.failedProjections.length === 0 || !this.getGraph())
       return null
     const createdNodeIds: NodeId[] = []
-    const failureKinds: Record<string, number> = {}
     let failureCount = 0
     const stillFailing: FailedProjection[] = []
     const queued = target.failedProjections.splice(0)
@@ -275,13 +266,12 @@ export class AgentCrdtProjection {
         createdNodeIds.push(...outcome.createdNodeIds)
         if (outcome.failureCount === 0) continue
         failureCount += outcome.failureCount
-        addFailureKinds(failureKinds, outcome.failureKinds)
         stillFailing.push(failed)
       }
     } finally {
       target.failedProjections.unshift(...stillFailing, ...queued.slice(index))
     }
-    return { applied: true, createdNodeIds, failureCount, failureKinds }
+    return { applied: true, createdNodeIds, failureCount }
   }
 
   hasPendingFailure(workflowId: string): boolean {

@@ -94,6 +94,12 @@ const clientState = vi.hoisted(() => ({
   transport: null as DocFrameTransport | null
 }))
 
+const fakeGraph = fromPartial<LGraph>({ getNodeById: () => null })
+
+function getFakeGraph() {
+  return fakeGraph
+}
+
 const projectionState = vi.hoisted(() => {
   const NO_NODES: DocNodeDelta = { added: [], removed: [] }
   const notApplied = (nodes: DocNodeDelta = NO_NODES): FrameOutcome => ({
@@ -112,7 +118,8 @@ const projectionState = vi.hoisted(() => {
     hadChanges,
     nodes,
     createdNodeIds,
-    failureCount
+    failureCount,
+    failureKinds: {}
   })
   return {
     NO_NODES,
@@ -2260,12 +2267,8 @@ describe('useAgentCrdtFollower', () => {
   })
 
   describe('live-graph sync', () => {
-    // The projection is module-mocked, so the graph only needs to be a
-    // distinct reference the composable hands through.
-    const fakeGraph = fromPartial<LGraph>({ getNodeById: () => null })
-
     it('applies every frame for the followed workflow through the projection', () => {
-      const { unmount, status } = mountFollower('wf-1', true, () => fakeGraph)
+      const { unmount, status } = mountFollower('wf-1', true, getFakeGraph)
 
       const update = { workflowId: 'wf-1', seq: 9 }
       dispatchFrame('doc_update', update)
@@ -2280,7 +2283,7 @@ describe('useAgentCrdtFollower', () => {
       projectionState.applyFrame.mockReturnValueOnce(
         projectionState.applied([], { added: [], removed: ['node-private'] })
       )
-      const { unmount } = mountFollower('wf-1', true, () => fakeGraph)
+      const { unmount } = mountFollower('wf-1', true, getFakeGraph)
 
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
@@ -2304,7 +2307,7 @@ describe('useAgentCrdtFollower', () => {
     })
 
     it('does not report an applied frame that changed nothing and did not fail', () => {
-      const { unmount } = mountFollower('wf-1', true, () => fakeGraph)
+      const { unmount } = mountFollower('wf-1', true, getFakeGraph)
 
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
@@ -2318,7 +2321,7 @@ describe('useAgentCrdtFollower', () => {
     })
 
     it('does not report an empty reconnect catch-up frame', () => {
-      const { unmount } = mountFollower('wf-1', true, () => fakeGraph)
+      const { unmount } = mountFollower('wf-1', true, getFakeGraph)
 
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
@@ -2336,7 +2339,7 @@ describe('useAgentCrdtFollower', () => {
       projectionState.applyFrame.mockReturnValueOnce(
         projectionState.applied([], { added: [], removed: [] }, 0, true)
       )
-      const { unmount } = mountFollower('wf-1', true, () => fakeGraph)
+      const { unmount } = mountFollower('wf-1', true, getFakeGraph)
 
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
@@ -2362,7 +2365,7 @@ describe('useAgentCrdtFollower', () => {
       projectionState.applyFrame.mockReturnValueOnce(
         projectionState.applied([], { added: [], removed: [] }, 1)
       )
-      const { unmount } = mountFollower('wf-1', true, () => fakeGraph)
+      const { unmount } = mountFollower('wf-1', true, getFakeGraph)
 
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
@@ -2393,7 +2396,7 @@ describe('useAgentCrdtFollower', () => {
           agent_graph_apply_failed: 1
         }
       })
-      const { unmount } = mountFollower('wf-1', true, () => fakeGraph)
+      const { unmount } = mountFollower('wf-1', true, getFakeGraph)
 
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
@@ -2418,7 +2421,7 @@ describe('useAgentCrdtFollower', () => {
       projectionState.applyFrame.mockReturnValueOnce(
         projectionState.notApplied()
       )
-      const { unmount, status } = mountFollower('wf-1', true, () => fakeGraph)
+      const { unmount, status } = mountFollower('wf-1', true, getFakeGraph)
 
       dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 9 })
 
@@ -2938,7 +2941,7 @@ describe('useAgentCrdtFollower', () => {
     })
 
     it('arms a lineage replacement on a doc_reset and rebinds the replacement document', () => {
-      const { unmount } = mountFollower('wf-1', true, () => fakeGraph)
+      const { unmount } = mountFollower('wf-1', true, getFakeGraph)
       const replacementDoc = {
         share: new Map(),
         getMap: () => ({ toJSON: () => ({}), get: () => undefined })
