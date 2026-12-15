@@ -109,22 +109,13 @@ export const formatClockTime = (
   }).format(d)
 }
 
-/**
- * Localized date + clock time, e.g. "Dec 14, 10:36:53 PM". The year is only
- * included when it differs from the current year.
- *
- * @param ts Unix timestamp in milliseconds
- * @param locale BCP-47 locale string
- * @param clockPreferenceLocale Optional locale source for hour-cycle preference
- * @param now Reference timestamp used to decide whether to show the year
- * @returns Localized date and time string
- */
-export const formatDateTime = (
+/** Localized date + clock time, e.g. "Dec 14, 10:36:53 PM"; the year is shown only when it differs from `now`'s year. */
+export function formatDateTime(
   ts: number,
   locale: string,
   clockPreferenceLocale?: string,
   now: number = Date.now()
-): string => {
+): string {
   const d = new Date(ts)
   const { hourCycle } = new Intl.DateTimeFormat(clockPreferenceLocale, {
     hour: 'numeric'
@@ -141,14 +132,8 @@ export const formatDateTime = (
   }).format(d)
 }
 
-/**
- * Duration with millisecond precision, e.g. "0.840s", "2m 47.950s",
- * "1h 0m 5.000s". Negative values are clamped to zero.
- *
- * @param ms Duration in milliseconds
- * @returns Formatted duration string
- */
-export const formatPreciseDuration = (ms: number): string => {
+/** Duration with millisecond precision, e.g. "2m 47.950s"; negative values clamp to "0.000s". */
+export function formatPreciseDuration(ms: number): string {
   const totalMs = Math.max(0, Math.round(ms))
   const hours = Math.floor(totalMs / 3_600_000)
   const minutes = Math.floor((totalMs % 3_600_000) / 60_000)
