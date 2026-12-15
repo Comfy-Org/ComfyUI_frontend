@@ -19,6 +19,7 @@ export type SlotRef =
   | { readonly slot: SlotName; readonly occurrence?: number }
   | { readonly index: number }
 
+/** Ends one registration. Safe to call more than once. */
 export type Unsubscribe = () => void
 
 export type JsonValue =
@@ -41,6 +42,7 @@ export interface Size {
 
 export interface Bounds extends Point, Size {}
 
+/** `'never'` mutes the node and `'bypass'` passes its inputs through. */
 export type NodeMode = 'always' | 'never' | 'bypass'
 
 /** The reason a refused context's signal is aborted with. */

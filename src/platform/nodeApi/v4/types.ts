@@ -283,6 +283,7 @@ export interface NodeSnapshot {
   readonly id: string
   readonly type: string
   readonly title: string | undefined
+  /** `undefined` for a mode that has no name here. */
   readonly mode: NodeMode | undefined
   readonly collapsed: boolean
   readonly pinned: boolean
