@@ -44,19 +44,28 @@ function statusError(
   )
 }
 
-function requestError(
-  error: unknown,
-  signal: AbortSignal,
+type RequestErrorOptions = {
+  error: unknown
+  signal: AbortSignal
   config: InternalAxiosRequestConfig
-): AxiosError {
-  return AxiosError.from(
-    error,
-    signal.aborted
-      ? signal.reason instanceof DOMException &&
-        signal.reason.name === 'TimeoutError'
-        ? AxiosError.ETIMEDOUT
-        : AxiosError.ERR_CANCELED
-      : AxiosError.ERR_NETWORK,
+}
+
+function requestError({
+  error,
+  signal,
+  config
+}: RequestErrorOptions): AxiosError {
+  if (!signal.aborted) {
+    return AxiosError.from(error, AxiosError.ERR_NETWORK, config)
+  }
+  if (
+    signal.reason instanceof DOMException &&
+    signal.reason.name === 'TimeoutError'
+  ) {
+    return AxiosError.from(error, AxiosError.ETIMEDOUT, config)
+  }
+  return new axios.CanceledError(
+    signal.reason instanceof Error ? signal.reason.message : undefined,
     config
   )
 }
@@ -75,7 +84,7 @@ export function createWebSessionAdapter(send: WebSessionSend): AxiosAdapter {
       })
       data = await response.text()
     } catch (error) {
-      throw requestError(error, signal, config)
+      throw requestError({ error, signal, config })
     }
 
     const result: AxiosResponse<string> = {

@@ -1,5 +1,5 @@
 import axios, { AxiosError } from 'axios'
-import { expect, it, vi } from 'vitest'
+import { assert, expect, it, vi } from 'vitest'
 
 import type { WebSessionSend } from '@comfyorg/api-client/webSessionFetch'
 
@@ -36,7 +36,7 @@ it('reports a timeout while reading the response body as a timeout with no respo
     .get('/workspaces/w-1/deployments', { timeout: 10 })
     .catch((err: unknown) => err)
 
-  if (!axios.isAxiosError(error)) throw new Error('expected an AxiosError')
+  assert.instanceOf(error, AxiosError)
   expect(error.code).toBe(AxiosError.ETIMEDOUT)
   expect(error.response).toBeUndefined()
 })
@@ -55,7 +55,7 @@ it('reports a dropped connection while reading the response body as a network er
     .get('/workspaces/w-1/deployments')
     .catch((err: unknown) => err)
 
-  if (!axios.isAxiosError(error)) throw new Error('expected an AxiosError')
+  assert.instanceOf(error, AxiosError)
   expect(error.code).toBe(AxiosError.ERR_NETWORK)
   expect(error.response).toBeUndefined()
 })
