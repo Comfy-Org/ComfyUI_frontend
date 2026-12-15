@@ -1,4 +1,4 @@
-# ADR-MESSAGING-ARBITER-0178: Update toast holds the pushed slot
+# ADR-MESSAGING-ARBITER-update-toast-holds-the-pushed-slot: Update toast holds the pushed slot
 
 Date: 2026-12-12
 
@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-ADR-MESSAGING-ARBITER-0080 and ADR-MESSAGING-ARBITER-0176 put the What's New
+ADR-MESSAGING-ARBITER-whats-new-popup-holds-the-pushed-slot and ADR-MESSAGING-ARBITER-floating-surveys-hold-the-pushed-slot put the What's New
 popup and floating surveys behind the pushed slot. #22003's last adapter step
 is "remaining custom pushes". On main, the only unprompted pushed message
 still outside the slot is the update-available toast
@@ -49,4 +49,4 @@ The update toast no longer opens over a tour, survey or What's New card that
 holds the slot, and two tabs no longer show it together. A toast refused by
 the slot stays hidden until eligibility changes or the page reloads. With
 this step every unprompted pushed producer on main goes through the slot;
-native CMS announcements wait for a feed, as ADR-MESSAGING-ARBITER-0176 says.
+native CMS announcements wait for a feed, as ADR-MESSAGING-ARBITER-floating-surveys-hold-the-pushed-slot says.

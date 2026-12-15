@@ -1,4 +1,4 @@
-# ADR-ECS-SLOTS-0067: Output names are node components keyed by output
+# ADR-ECS-SLOTS-output-name-components: Output names are node components keyed by output
 
 Date: 2026-12-04
 
@@ -17,10 +17,10 @@ identifies one Set node.
 ## Decision
 
 Store an output's name as a component in a dedicated store built on the shared
-widget-component lifecycle (ADR-WIDGET-COMPONENTS-0058). The component is keyed
+widget-component lifecycle (ADR-WIDGET-COMPONENTS-shared-component-lifecycle-and-persistence). The component is keyed
 by graph, node, and output slot name, and persists in the node's
 `properties.outputNames`. Two outputs on one node with the same slot name are
-keyed like duplicate widget names (ADR-ECS-0008): the first keeps the slot name
+keyed like duplicate widget names (ADR-ECS-entity-component-system): the first keeps the slot name
 and a repeat takes the first free `name#n`, without renaming the slot. An output
 without a slot name is keyed by `#` and its type, made unique the same
 way, so adding an output of another type before it leaves its key alone. When outputs move, their
@@ -122,7 +122,7 @@ that output's links go, and no two outputs of one type hold the same name.
 
 The widget-component lifecycle covers node-level slot components as well as
 widget components. Node attach and configure, not the shared lifecycle, claim unique output
-names, so ADR-WIDGET-COMPONENTS-0058's lifecycle stays free of feature rules.
+names, so ADR-WIDGET-COMPONENTS-shared-component-lifecycle-and-persistence's lifecycle stays free of feature rules.
 Code that removes or reorders outputs without `removeOutput` or the subgraph
 reorder leaves names on the old indices, as it would leave links. Workflows
 opened by a frontend without this component show such hidden links with their
