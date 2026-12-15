@@ -180,12 +180,7 @@ export function resolveSentryEnvironment(hostname: string): string | undefined {
   )
 }
 
-/**
- * Local builds run without the default integrations, so their events carry
- * no browser/OS context. Tag the distribution, whether the Desktop app hosts
- * the page, and the OS platform (same value the agent feedback form sends) so
- * local reports can be told apart and matched to user feedback.
- */
+/** Sentry tags identifying a local build's distribution, Desktop host and OS platform. */
 export function localHostTags(): Record<string, string> {
   return {
     distribution: DISTRIBUTION,
