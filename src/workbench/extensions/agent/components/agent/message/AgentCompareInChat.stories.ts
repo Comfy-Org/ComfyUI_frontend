@@ -79,7 +79,7 @@ const meta: Meta<typeof AgentPanel> = {
   component: AgentPanel,
   parameters: { layout: 'fullscreen' },
   args: {
-    historyGroups: { current: [], today: [], yesterday: [], earlier: [] },
+    historyGroups: { recent: [], workflows: [] },
     userName: 'Comfy user',
     activeTab: { path: 'workflows/upscale.json', name: 'upscale' }
   },

@@ -11505,6 +11505,49 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     })
   })
 
+  it('treats an HTML page in place of the send ack as an uncertain send without Retry, reported as a warning', async () => {
+    const htmlPage = new AgentResponseUnreadableError(
+      new SyntaxError(
+        'Unexpected token \'<\', "<html><hea"... is not valid JSON'
+      ),
+      { htmlBody: true }
+    )
+    const rest = fakeRest({
+      postMessage: vi.fn(async () => {
+        throw htmlPage
+      })
+    })
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    session.start()
+
+    expect(await session.sendMessage('make me a cat')).toBe(false)
+
+    expect(session.entries.value.at(-1)).toMatchObject({
+      role: 'user',
+      pending: {
+        status: 'failed',
+        failure: {
+          kind: 'request',
+          message: enMessages.agent.sendFailedUncertain,
+          retryable: false,
+          uncertain: true
+        }
+      }
+    })
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(htmlPage, {
+      surface: 'agent',
+      errorType: 'agent_send_html_response',
+      level: 'warning',
+      fingerprint: ['agent_send_html_response']
+    })
+    expect(telemetry.trackAgentError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        failure_stage: 'post_acceptance',
+        retryable: false
+      })
+    )
+  })
+
   it('keeps the expected 404 history and 409 cancel races out of the sinks', async () => {
     const session = useAgentSession({
       rest: fakeRest({
@@ -12369,7 +12412,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         status: 'failed',
         failure: {
           kind: 'request',
-          message: 'Message failed to send: Unreadable agent response body',
+          message: enMessages.agent.sendFailedUncertain,
           retryable: false
         }
       }
@@ -13585,7 +13628,15 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       label: 'unreadable ack',
       makeError: () =>
         new AgentResponseUnreadableError(new SyntaxError('truncated json')),
-      expectedMessage: `${enMessages.agent.sendFailed}: Unreadable agent response body`
+      expectedMessage: enMessages.agent.sendFailedUncertain
+    },
+    {
+      label: 'accepted ack body times out',
+      makeError: () =>
+        new AgentResponseUnreadableError(
+          new DOMException('Agent post message timeout', 'TimeoutError')
+        ),
+      expectedMessage: enMessages.agent.sendFailedUncertain
     }
   ])(
     'drops events for an unknown turn when ack is lost ($label) and deduplicates the failed row once history loads',

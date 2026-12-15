@@ -360,7 +360,7 @@
     "queued": "Queued",
     "running": "Running",
     "failed": "Failed",
-    "cancelled": "Cancelled",
+    "cancelled": "Canceled",
     "agentWorking": "Agent is working on this workflow",
     "agentWorkingAndWorkflowRunning": "Agent is working and workflow is running",
     "agentModified": "Agent updated this workflow",
@@ -782,8 +782,19 @@
     "Advanced Node Search": "Advanced Node Search",
     "Hide Link": "Hide Link",
     "Hide Links": "Hide Links",
+    "Connect to Named Output": "Connect to Named Output",
+    "Connect to Input": "Connect to Input",
+    "Name Output": "Name Output",
+    "Make Setter": "Make Setter",
+    "Go to Setter": "Go to Setter",
+    "Getters": "Getters",
+    "Disconnect Links": "Disconnect Links",
+    "Remove Name": "Remove Name",
     "Show Link": "Show Link",
     "Show Links": "Show Links",
+    "Disconnect Links": "Disconnect Links",
+    "Rename Slot": "Rename Slot",
+    "Remove Slot": "Remove Slot",
     "Add Group": "Add Group",
     "Add Group For Selected Nodes": "Add Group For Selected Nodes",
     "Save Selected as Template": "Save Selected as Template",
@@ -815,6 +826,7 @@
     "Unpack Subgraph": "Unpack Subgraph",
     "Edit Subgraph Widgets": "Edit Subgraph Widgets",
     "Convert to Subgraph": "Convert to Subgraph",
+    "Convert to Named Links": "Convert to Named Links",
     "Align Selected To": "Align Selected To",
     "Distribute Nodes": "Distribute Nodes",
     "Remove Bypass": "Remove Bypass",
@@ -989,7 +1001,7 @@
     "updateConsent": "You previously opted in to reporting crashes. We are now tracking event-based metrics to help identify bugs and improve the app. No personal identifiable information is collected."
   },
   "desktopStart": {
-    "initialising": "Initialising..."
+    "initialising": "Initializing..."
   },
   "serverStart": {
     "title": "Starting ComfyUI",
@@ -1301,6 +1313,7 @@
     "dark": "Dark",
     "light": "Light",
     "manageExtensions": "Extensions",
+    "backHome": "Back home",
     "customNodesManager": "Custom Nodes Manager",
     "settings": "Settings",
     "help": "Help",
@@ -1406,10 +1419,10 @@
       "retryDownloadNamed": "Retry download for {model}",
       "downloadFailedStatus": "Download failed",
       "downloadFailedReason": "The download couldn't be completed.",
-      "cancelledShort": "Cancelled",
+      "cancelledShort": "Canceled",
       "moreFailureOptions": "More options for {model}",
       "downloadFailedNamed": "Download failed for {model}",
-      "downloadCancelledNamed": "Download cancelled for {model}",
+      "downloadCancelledNamed": "Download canceled for {model}",
       "askAgentAboutFailure": "Ask agent about this failure",
       "downloadsFailed": "{count} download failed | {count} downloads failed",
       "retryAllDownloads": "Retry all",
@@ -1465,7 +1478,12 @@
     "focusMode": "Focus Mode",
     "hideLinks": "Hide Links",
     "showLinks": "Show Links",
-    "toggleLinkVisibility": "Toggle Link Visibility"
+    "toggleLinkVisibility": "Toggle Link Visibility",
+    "linkVisibility": {
+      "hideHidden": "Links: hiding hidden links",
+      "showAll": "Links: showing all",
+      "hideAll": "Links: hiding all"
+    }
   },
   "zoomControls": {
     "label": "Zoom Controls",
@@ -1489,7 +1507,7 @@
     "enterFilenamePrompt": "Enter the filename:",
     "pathInUse": "\"{path}\" is already in use. Choose a different name.",
     "invalidWorkflowName": "That name can't be used. Use letters or numbers, not only dots, spaces or slashes.",
-    "workflowNameAdjusted": "Name changed to \"{name}\": removed dots, spaces or slashes that can't be saved.",
+    "workflowNameAdjusted": "Name changed to \"{name}\": removed or replaced characters that can't be used in a file name.",
     "saveWorkflow": "Save workflow",
     "savedAsApp": "Converted to app workflow",
     "savedAsWorkflow": "Converted to node graph only workflow",
@@ -1543,7 +1561,7 @@
     "paused": "Paused",
     "resume": "Resume Download",
     "cancel": "Cancel Download",
-    "cancelled": "Cancelled"
+    "cancelled": "Canceled"
   },
   "layerEditor": {
     "title": "Compositor",
@@ -1802,12 +1820,14 @@
     "Select All": "Select All",
     "Show Selected Links": "Show Selected Links",
     "Node Links": "Node Links",
+    "Hidden Links": "Hidden Links",
     "Canvas Toggle Lock": "Canvas Toggle Lock",
     "Minimap": "Minimap",
     "Pin/Unpin Selected Items": "Pin/Unpin Selected Items",
     "Bypass/Unbypass Selected Nodes": "Bypass/Unbypass Selected Nodes",
     "Collapse/Expand Selected Nodes": "Collapse/Expand Selected Nodes",
     "Hide/Show Links on Selected Nodes": "Hide/Show Links on Selected Nodes",
+    "Convert Outputs of Selected Nodes to Named Links": "Convert Outputs of Selected Nodes to Named Links",
     "Mute/Unmute Selected Nodes": "Mute/Unmute Selected Nodes",
     "Pin/Unpin Selected Nodes": "Pin/Unpin Selected Nodes",
     "Unlock Canvas": "Unlock Canvas",
@@ -1852,6 +1872,7 @@
     "Unload Models": "Unload Models",
     "Unload Models and Execution Cache": "Unload Models and Execution Cache",
     "New": "New",
+    "Focus start screen search": "Focus start screen search",
     "Replay Onboarding": "Replay Onboarding",
     "Clipspace": "Clipspace",
     "Manager": "Manager",
@@ -2356,6 +2377,7 @@
     "LUMA_RAY32_KEYFRAME": "LUMA_RAY32_KEYFRAME",
     "MASK": "MASK",
     "MESH": "MESH",
+    "MESHY_MOTION_TASK_ID": "MESHY_MOTION_TASK_ID",
     "MESHY_RIGGED_TASK_ID": "MESHY_RIGGED_TASK_ID",
     "MESHY_TASK_ID": "MESHY_TASK_ID",
     "MHR_POSE_DATA": "MHR_POSE_DATA",
@@ -3140,7 +3162,7 @@
       "unsavedChangesTitle": "Unsaved Changes",
       "unsavedChangesMessage": "You have unsaved changes that will be lost when you sign out. Do you want to continue?",
       "signOutAnyway": "Sign out anyway",
-      "saveFailed": "Sign-out cancelled because saving \"{workflow}\" failed."
+      "saveFailed": "Sign-out canceled because saving \"{workflow}\" failed."
     },
     "signOutEverywhere": {
       "action": "Sign out of all devices",
@@ -3166,7 +3188,7 @@
       "auth/invalid-credential": "Invalid login credentials. Please check your email and password. If you have signed in with Google or GitHub before, use that instead.",
       "auth/network-request-failed": "Network error. Please check your connection and try again.",
       "auth/popup-closed-by-user": "The sign-in window closed before sign-in finished. Please try again.",
-      "auth/cancelled-popup-request": "Another sign-in window was already open, so this one was cancelled. Please try again.",
+      "auth/cancelled-popup-request": "Another sign-in window was already open, so this one was canceled. Please try again.",
       "auth/popup-blocked": "Your browser blocked the sign-in window. Please allow pop-ups for this site and try again.",
       "auth/account-exists-with-different-credential": "We couldn't sign you in with this method. Try another sign-in option, or reset your password to continue.",
       "generic": "Something went wrong while signing you in. Please try again.",
@@ -3227,7 +3249,7 @@
     "approvalPendingDetail": "A confirmation dialog will ask whether to connect the ComfyUI desktop app to your account. Only approve it if you just started signing in from the ComfyUI desktop app; otherwise cancel it.",
     "redeemingSummary": "Finishing desktop sign-in",
     "redeemingDetail": "Connecting the ComfyUI desktop app to your account.",
-    "declinedSummary": "Desktop sign-in cancelled",
+    "declinedSummary": "Desktop sign-in canceled",
     "declinedDetail": "The ComfyUI desktop app was not connected to your account. Start signing in again from the desktop app if you meant to approve it.",
     "continueToCloud": "Continue to Comfy Cloud instead"
   },
@@ -3513,8 +3535,8 @@
       "savings": "You'll save {savings} on this payment. | You'll save {savings} across these {months} payments.",
       "renewsAfterOffer": "After the offer ends, your plan renews at {regular}/mo.",
       "failedTitle": "We couldn't apply your discount",
-      "failedBody": "Something went wrong on our end, and your {plan} plan hasn't changed. Try again, or continue cancelling.",
-      "declinedBody": "Your {plan} plan hasn't changed. You can keep it at its current price or continue cancelling.",
+      "failedBody": "Something went wrong on our end, and your {plan} plan hasn't changed. Try again, or continue canceling.",
+      "declinedBody": "Your {plan} plan hasn't changed. You can keep it at its current price or continue canceling.",
       "expiredTitle": "This offer is no longer available",
       "expiredBody": "It expired, or your plan changed since it was made. Close and reopen cancellation to see your current options.",
       "supportCode": "If this keeps happening, contact support with code DISCOUNT_NOT_APPLIED.",
@@ -3530,8 +3552,8 @@
     "downgrade": {
       "title": "Change to {plan} plan?",
       "body": "All other members of this workspace will be immediately removed.",
-      "bodyReactivation": "Your subscription is cancelled. Changing your plan will resume it, and you'll be charged {amount} today.",
-      "bodyRemovalAndReactivation": "All other members of this workspace will be immediately removed. Your subscription is cancelled, so changing your plan will also resume it, and you'll be charged {amount} today.",
+      "bodyReactivation": "Your subscription is canceled. Changing your plan will resume it, and you'll be charged {amount} today.",
+      "bodyRemovalAndReactivation": "All other members of this workspace will be immediately removed. Your subscription is canceled, so changing your plan will also resume it, and you'll be charged {amount} today.",
       "confirmationPhrase": "I understand",
       "confirmationPrompt": "Type \"{phrase}\" to confirm.",
       "confirm": "Change plan",
@@ -3727,12 +3749,17 @@
     "paymentRecovery": {
       "title": "Subscription paused",
       "ownerDescription": "Update your payment method to restore the workspace's subscription and run workflows.",
+      "ownerInvoiceDescription": "Pay the {amount} invoice to restore the workspace's subscription and run workflows, or update your payment method.",
       "memberDescription": "Ask your workspace owner to restore the workspace's subscription.",
       "paymentFailedOwnerTitle": "Your payment didn't go through",
       "paymentFailedMemberTitle": "This workspace's payment didn't go through",
       "paymentFailedOwnerDescription": "Update your payment method to keep running workflows.",
       "paymentFailedMemberDescription": "Ask your workspace owner to update the workspace's payment method.",
+      "outstandingPaymentTitle": "You have an outstanding payment",
+      "outstandingPaymentDescription": "Update your payment method to change plans.",
+      "outstandingPaymentInvoiceDescription": "Pay the {amount} invoice to change plans, or update your payment method.",
       "ownerCta": "Update payment",
+      "payInvoiceCta": "Pay invoice",
       "memberCta": "Ok, got it",
       "ownerRunLabel": "Update payment to run",
       "memberRunLabel": "Run",
@@ -3935,7 +3962,7 @@
         "confirmButton": "Confirm & reactivate",
         "confirmButtonWithCharge": "Confirm & reactivate — {amount} today",
         "checkboxLabel": "I understand I'll be charged {amount} today",
-        "confirmationRequired": "Your subscription is cancelled — please confirm the reactivation charge before continuing",
+        "confirmationRequired": "Your subscription is canceled — please confirm the reactivation charge before continuing",
         "amountChanged": "The charge amount changed since you confirmed it — please review and try again",
         "unavailable": "We can't confirm this reactivation right now — please choose your plan again"
       },
@@ -3966,11 +3993,11 @@
     },
     "cancelFlow": {
       "keepPlan": "Keep my plan",
-      "continueCancelling": "Continue cancelling",
+      "continueCancelling": "Continue canceling",
       "done": "Done",
       "genericPlanName": "Comfy Cloud",
       "survey": {
-        "title": "Why are you cancelling?",
+        "title": "Why are you canceling?",
         "subtitle": "Optional, but it helps make Comfy Cloud better.",
         "reasons": {
           "tooExpensive": "Too expensive",
@@ -4009,7 +4036,7 @@
         }
       },
       "cancelled": {
-        "title": "Your plan is cancelled"
+        "title": "Your plan is canceled"
       }
     },
     "projectChange": {
@@ -4232,7 +4259,8 @@
         "contactSales": "Contact sales"
       },
       "paused": {
-        "body": "This workspace's subscription is paused. Update payment to resume."
+        "body": "This workspace's subscription is paused. Update payment to resume.",
+        "invoiceBody": "This workspace's subscription is paused. Pay the {amount} invoice to resume, or update your payment method."
       },
       "planCheckout": {
         "dismiss": "Dismiss",
@@ -4543,7 +4571,8 @@
     "create": {
       "title": "Create project",
       "submit": "Create project",
-      "created": "Project created"
+      "created": "Project created",
+      "switchFailed": "Your project is ready, but we couldn't switch to it. Pick it from the project menu at the top."
     },
     "edit": {
       "title": "Edit project",
@@ -4979,7 +5008,7 @@
       "upload": "Upload",
       "cancelUpload": "Cancel upload",
       "hide": "Hide",
-      "cancelled": "Upload cancelled.",
+      "cancelled": "Upload canceled.",
       "failed": "Upload failed. Try again."
     },
     "checkFailure": {
@@ -5321,7 +5350,7 @@
     "connectionError": "Please check your connection and try again",
     "errorAccessForbidden": "Access to this resource is forbidden.",
     "errorConnectionRefused": "Unable to connect to the source. Please try again later.",
-    "errorDownloadCancelled": "Download was cancelled.",
+    "errorDownloadCancelled": "Download was canceled.",
     "errorFileTooLarge": "File exceeds the maximum allowed size limit",
     "errorFormatNotAllowed": "Only SafeTensor format is allowed",
     "errorHttpError": "An error occurred while fetching metadata.",
@@ -5334,7 +5363,7 @@
     "errorNetworkError": "A network error occurred. Please check your connection and try again.",
     "errorNetworkTimeout": "Request timed out. Please try again.",
     "errorRateLimited": "Too many requests. Please try again in a few minutes.",
-    "errorRequestCancelled": "Request was cancelled.",
+    "errorRequestCancelled": "Request was canceled.",
     "errorResourceNotFound": "The file was not found. Please check the URL and try again.",
     "errorServiceUnavailable": "Service temporarily unavailable. Please try again later.",
     "errorSourceServerError": "The source server is experiencing issues. Please try again later.",
@@ -6680,11 +6709,11 @@
         "toastMessage": "ComfyUI could not reach a server over the network. Check your connection and run again."
       },
       "run_cancelled": {
-        "title": "Run cancelled",
-        "message": "The run was cancelled before it finished.",
+        "title": "Run canceled",
+        "message": "The run was canceled before it finished.",
         "itemLabel": "{nodeName}",
-        "toastTitle": "Run cancelled",
-        "toastMessage": "The run was cancelled before it finished."
+        "toastTitle": "Run canceled",
+        "toastMessage": "The run was canceled before it finished."
       },
       "run_stopped_by_node": {
         "title": "Run stopped by a node",
@@ -7243,10 +7272,15 @@
     "history": "Chat history",
     "showChatHistory": "Show chat history",
     "backToPreviousChat": "Back to previous chat",
-    "historyCurrent": "Current",
-    "historyToday": "Today",
-    "historyYesterday": "Yesterday",
-    "historyEarlier": "Earlier",
+    "historyRecent": "Recent",
+    "historyUntitledWorkflow": "Untitled workflow",
+    "historyDuplicateWorkflowName": "{name} ({index})",
+    "historyTimeMinutes": "{count}m",
+    "historyTimeHours": "{count}h",
+    "historyTimeDays": "{count}d",
+    "historyTimeWeeks": "{count}w",
+    "historyTimeMonths": "{count}mo",
+    "historyTimeYears": "{count}y",
     "historyEmpty": "No conversations yet",
     "historyIncomplete": "Some chats could not be loaded. Showing the ones we have.",
     "historyOpenFailed": "Could not open. Select this chat to retry.",

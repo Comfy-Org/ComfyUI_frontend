@@ -244,7 +244,7 @@ describe('CancelSubscriptionDialogContent', () => {
         screen.getByRole('button', { name: /^cancel my plan$/i })
       )
 
-      await screen.findByRole('heading', { name: 'Your plan is cancelled' })
+      await screen.findByRole('heading', { name: 'Your plan is canceled' })
       unmount()
       expect(
         useTelemetry()?.trackSubscriptionCancellation
@@ -559,7 +559,7 @@ describe('CancelSubscriptionDialogContent', () => {
       )
 
       expect(
-        await screen.findByRole('heading', { name: 'Your plan is cancelled' })
+        await screen.findByRole('heading', { name: 'Your plan is canceled' })
       ).toBeInTheDocument()
       expect(
         screen.getByText(
@@ -650,7 +650,7 @@ describe('CancelSubscriptionDialogContent', () => {
         screen.getByRole('button', { name: /^cancel my plan$/i })
       )
 
-      await screen.findByRole('heading', { name: 'Your plan is cancelled' })
+      await screen.findByRole('heading', { name: 'Your plan is canceled' })
       expect(
         vi
           .mocked(useTelemetry()?.trackSubscriptionCancellation)

@@ -28,7 +28,7 @@ import type {
 } from '@comfyorg/telemetry/types'
 import { clearLegacyAgentStorage } from '@/platform/workflow/persistence/base/storageIO'
 import {
-  getWorkspaceId,
+  getAccountStorageScope,
   StorageKeys
 } from '@/platform/workflow/persistence/base/storageKeys'
 import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
@@ -607,6 +607,15 @@ function isAttachmentTypeRejection(error: unknown): boolean {
 
 function reportSendFailure(error: unknown, reattached?: boolean): void {
   if (isAttachmentTypeRejection(error)) return
+  if (error instanceof AgentResponseUnreadableError && error.htmlBody) {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'agent_send_html_response',
+      level: 'warning',
+      fingerprint: ['agent_send_html_response']
+    })
+    return
+  }
   reportError(error, {
     surface: 'agent',
     errorType: 'agent_send_message_failed',
@@ -658,7 +667,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     workspaceId,
     workflow
   } = deps
-  const threadStorageKey = StorageKeys.agentThread(getWorkspaceId())
+  const threadStorageKey = (): string =>
+    StorageKeys.agentThread(getAccountStorageScope())
   clearLegacyAgentStorage()
 
   const conversationStore = useAgentConversationStore()
@@ -1038,7 +1048,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     // with no surviving thread has no resumed turn the binding could serve.
     if (
       conversationStore.threadId === null &&
-      safeLocalStorage.getItem(threadStorageKey) === null
+      safeLocalStorage.getItem(threadStorageKey()) === null
     ) {
       rememberedWorkflowId = null
       boundWorkflowId.value = null
@@ -1088,7 +1098,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const surviving = conversationStore.threadId
     const stored =
       conversationStore.messages.length === 0
-        ? safeLocalStorage.getItem(threadStorageKey)
+        ? safeLocalStorage.getItem(threadStorageKey())
         : null
     const initialThreadId = surviving ?? stored
     if (surviving !== null) drainPendingAskNotices(surviving)
@@ -1618,8 +1628,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function forgetMissingThread(threadId: string, clearActive: boolean): void {
     invalidateChat(threadId)
     deletedThreads.add(threadId)
-    if (safeLocalStorage.getItem(threadStorageKey) === threadId)
-      safeLocalStorage.removeItem(threadStorageKey)
+    if (safeLocalStorage.getItem(threadStorageKey()) === threadId)
+      safeLocalStorage.removeItem(threadStorageKey())
     if (clearActive && conversationStore.threadId === threadId) {
       resetToBlankChat()
       onThreadActivated?.(null)
@@ -1887,8 +1897,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       deletedThreads.add(threadId)
       if (conversationStore.threadId === threadId)
         conversationStore.setThreadId(null)
-      if (safeLocalStorage.getItem(threadStorageKey) === threadId)
-        safeLocalStorage.removeItem(threadStorageKey)
+      if (safeLocalStorage.getItem(threadStorageKey()) === threadId)
+        safeLocalStorage.removeItem(threadStorageKey())
       return false
     }
     const diagnostics = describeAgentRequestFailure(error)
@@ -2391,7 +2401,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       'agent_thread_activated_callback_failed'
     )
     const threadPersistence = safeLocalStorage.write(
-      threadStorageKey,
+      threadStorageKey(),
       ack.thread_id
     )
     if (threadPersistence.result !== 'ok')
@@ -2605,16 +2615,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
         message: i18n.global.t('agent.sendFailedDisownedWorkflow')
       }
     }
-    const message = error instanceof Error ? error.message : String(error)
-    if (isUnreadableAckFailure(error)) {
-      return {
-        kind: 'request',
-        message: `${i18n.global.t('agent.sendFailed')}: ${message}`,
-        retryable: false,
-        uncertain: true
-      }
-    }
-    if (error instanceof DOMException && error.name === 'TimeoutError') {
+    if (
+      isUnreadableAckFailure(error) ||
+      (error instanceof DOMException && error.name === 'TimeoutError')
+    ) {
       return {
         kind: 'request',
         message: i18n.global.t('agent.sendFailedUncertain'),
@@ -3191,15 +3195,15 @@ export function useAgentSession(deps: AgentSessionDeps) {
   ): Promise<PostedTurn | null> {
     const { sendId, origin, workspaceIdAtSend } = params
     const controller = new AbortController()
-    const userCancelled = () =>
+    const userCanceled = () =>
       conversationStore.getPendingSend(sendId)?.stopRequested !== undefined ||
       isDeletedThreadOrigin(origin) ||
       currentWorkspaceId() !== workspaceIdAtSend
-    const cancelled = () => stopped || userCancelled()
+    const canceled = () => stopped || userCanceled()
     const stopWatching = watch(
-      cancelled,
+      canceled,
       (ended) => {
-        if (ended) controller.abort(userCancelled() ? 'user' : 'teardown')
+        if (ended) controller.abort(userCanceled() ? 'user' : 'teardown')
       },
       { flush: 'sync', immediate: true }
     )
@@ -3207,8 +3211,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const deadlineAt = Date.now() + LOCAL_SEND_RECONNECT_DEADLINE_MS
     try {
       const reconnected = await waitForLocalAgentReturn(controller.signal)
-      if (controller.signal.aborted || cancelled()) {
-        if (controller.signal.reason === 'user' || userCancelled())
+      if (controller.signal.aborted || canceled()) {
+        if (controller.signal.reason === 'user' || userCanceled())
           conversationStore.takePendingSend(sendId)
         else recordFailedPendingSend(sendId, origin, retryableNetworkFailure())
         return null
@@ -4182,7 +4186,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function resetToBlankChat(blankChatId?: string): void {
     clearUnactivatedThread(blankChatId)
     onThreadActivated?.(null)
-    safeLocalStorage.removeItem(threadStorageKey)
+    safeLocalStorage.removeItem(threadStorageKey())
   }
 
   function newChat(
@@ -4203,7 +4207,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function activateLoadedThread(threadId: string): void {
     drainPendingAskNotices(threadId)
-    safeLocalStorage.setItem(threadStorageKey, threadId)
+    safeLocalStorage.setItem(threadStorageKey(), threadId)
     onThreadActivated?.(threadId)
   }
 
@@ -5095,7 +5099,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     } catch (error) {
       // `onStatus` floats this job (`void reconcileTurn(turn)`), so a rethrow
       // would land as an `unhandledrejection` the session never sees. Abort is
-      // the expected end of a cancelled job; anything else is an unexpected
+      // the expected end of a canceled job; anything else is an unexpected
       // settlement or storage failure and goes through the module's reporter.
       if (!recovery.signal.aborted)
         reportError(error, {
@@ -5904,7 +5908,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     pruneSkillTurns()
     onThreadActivated?.(null)
     forgetBinding()
-    safeLocalStorage.removeItem(threadStorageKey)
+    safeLocalStorage.removeItem(threadStorageKey())
   }
 
   const isSending = computed(() => conversationStore.hasSendingPendingSend)

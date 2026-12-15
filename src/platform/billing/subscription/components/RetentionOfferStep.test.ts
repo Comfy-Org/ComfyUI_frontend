@@ -159,7 +159,7 @@ describe('RetentionOfferStep', () => {
   })
 
   it.for([
-    { action: 'Continue cancelling', outcome: 'continueToCancel' },
+    { action: 'Continue canceling', outcome: 'continueToCancel' },
     { action: 'Close', outcome: 'dismissed' }
   ] as const)(
     '$action before accepting decides $outcome',
@@ -242,7 +242,7 @@ describe('RetentionOfferStep', () => {
     await screen.findByRole('button', { name: 'Check again' })
 
     expect(
-      screen.queryByRole('button', { name: 'Continue cancelling' })
+      screen.queryByRole('button', { name: 'Continue canceling' })
     ).not.toBeInTheDocument()
 
     await user.click(screen.getAllByRole('button', { name: 'Close' })[0])
@@ -250,7 +250,7 @@ describe('RetentionOfferStep', () => {
     expect(onDecide).toHaveBeenCalledExactlyOnceWith('pending')
   })
 
-  it('lets the owner retry or continue cancelling after the discount is refused', async () => {
+  it('lets the owner retry or continue canceling after the discount is refused', async () => {
     vi.mocked(billingApi.acceptRetentionOffer).mockRejectedValueOnce(
       new WorkspaceApiError('busy', 409, 'SUBSCRIPTION_CHANGE_IN_PROGRESS')
     )
@@ -288,9 +288,7 @@ describe('RetentionOfferStep', () => {
       screen.getByRole('button', { name: 'Keep Pro and save 30%' })
     )
     await screen.findByRole('button', { name: 'Try again' })
-    await user.click(
-      screen.getByRole('button', { name: 'Continue cancelling' })
-    )
+    await user.click(screen.getByRole('button', { name: 'Continue canceling' }))
 
     expect(onDecide).toHaveBeenCalledExactlyOnceWith('continueToCancel')
   })
@@ -323,9 +321,7 @@ describe('RetentionOfferStep', () => {
     expect(
       screen.queryByRole('button', { name: 'Try again' })
     ).not.toBeInTheDocument()
-    await user.click(
-      screen.getByRole('button', { name: 'Continue cancelling' })
-    )
+    await user.click(screen.getByRole('button', { name: 'Continue canceling' }))
     await user.click(screen.getByRole('button', { name: 'Keep my plan' }))
 
     expect(onDecide.mock.calls).toEqual([['continueToCancel'], ['dismissed']])

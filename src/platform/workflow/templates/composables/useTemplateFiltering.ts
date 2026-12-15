@@ -339,7 +339,7 @@ export function useTemplateFiltering<T extends TemplateInfo>(
   watchDebounced(
     selectedModels,
     (newValue) => {
-      void settingStore.set('Comfy.Templates.SelectedModels', newValue)
+      settingStore.setInBackground('Comfy.Templates.SelectedModels', newValue)
     },
     { debounce: 500, deep: true }
   )
@@ -347,7 +347,7 @@ export function useTemplateFiltering<T extends TemplateInfo>(
   watchDebounced(
     selectedUseCases,
     (newValue) => {
-      void settingStore.set('Comfy.Templates.SelectedUseCases', newValue)
+      settingStore.setInBackground('Comfy.Templates.SelectedUseCases', newValue)
     },
     { debounce: 500, deep: true }
   )
@@ -355,7 +355,7 @@ export function useTemplateFiltering<T extends TemplateInfo>(
   watchDebounced(
     selectedRunsOn,
     (newValue) => {
-      void settingStore.set('Comfy.Templates.SelectedRunsOn', newValue)
+      settingStore.setInBackground('Comfy.Templates.SelectedRunsOn', newValue)
     },
     { debounce: 500, deep: true }
   )
@@ -363,7 +363,7 @@ export function useTemplateFiltering<T extends TemplateInfo>(
   watchDebounced(
     sortBy,
     (newValue) => {
-      void settingStore.set('Comfy.Templates.SortBy', newValue)
+      settingStore.setInBackground('Comfy.Templates.SortBy', newValue)
     },
     { debounce: 500 }
   )

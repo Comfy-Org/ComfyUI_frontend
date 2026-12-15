@@ -24,7 +24,7 @@ import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { LLink } from '@/lib/litegraph/src/LLink'
 import { Reroute } from '@/lib/litegraph/src/Reroute'
 import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
-import { detachSerialisedLinks } from '@/lib/litegraph/src/linkDeduplication'
+import { detachSerializedLinks } from '@/lib/litegraph/src/linkDeduplication'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
@@ -34,6 +34,7 @@ import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { forEachNode } from '@/utils/graphTraversalUtil'
 import { createUuidv4 } from '@/utils/uuid'
 import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
+import { claimedLabel } from '@/core/graph/namedOutputs/namedOutputs'
 
 export interface InsertResult {
   created: Positionable[]
@@ -77,7 +78,7 @@ export function serializeItems(
   canvas: LGraphCanvas,
   items?: Iterable<Positionable>
 ): ClipboardItems {
-  const serialisable: Required<ClipboardItems> = {
+  const serializable: Required<ClipboardItems> = {
     nodes: [],
     groups: [],
     reroutes: [],
@@ -96,7 +97,7 @@ export function serializeItems(
       cloned.inputs = item
         .serialize()
         .inputs?.map((input) => ({ ...input, link: null }))
-      serialisable.nodes.push(cloned)
+      serializable.nodes.push(cloned)
       for (const { link: linkId } of item.inputs) {
         if (linkId == null) continue
 
@@ -104,7 +105,7 @@ export function serializeItems(
         const link = graph?.links.get(linkId)
         if (!graph || !link) continue
 
-        serialisable.links.push({
+        serializable.links.push({
           ...link.asSerialisable(),
           ...useLinkPresentationStore().getPresentation(
             graphScopeOf(graph),
@@ -116,9 +117,9 @@ export function serializeItems(
         subgraphs.add(item.subgraph)
       }
     } else if (item instanceof LGraphGroup) {
-      serialisable.groups.push(item.serialize())
+      serializable.groups.push(item.serialize())
     } else if (item instanceof Reroute) {
-      serialisable.reroutes.push(item.asSerialisable())
+      serializable.reroutes.push(item.asSerialisable())
     }
   }
   for (const subgraph of subgraphs) {
@@ -127,9 +128,9 @@ export function serializeItems(
         subgraphs.add(node.subgraph)
       }
     }
-    serialisable.subgraphs.push(structuredClone(subgraph.asSerialisable()))
+    serializable.subgraphs.push(structuredClone(subgraph.asSerialisable()))
   }
-  return serialisable
+  return serializable
 }
 
 export function insertItems(
@@ -344,7 +345,7 @@ function recordDocumentSlots(
   info: ISerialisedNode
 ): void {
   const { documentSlotNames, targetNameByLink } = context
-  for (const [name, linkId] of detachSerialisedLinks(info))
+  for (const [name, linkId] of detachSerializedLinks(info))
     if (!targetNameByLink.has(linkId)) targetNameByLink.set(linkId, name)
   documentSlotNames.set(node, {
     inputs: (info.inputs ?? []).map((input) => input.name),
@@ -432,7 +433,10 @@ function createClipboardLink(
     graphScopeOf(graph),
     {
       hidden: info.hidden === true,
-      label: typeof info.label === 'string' ? info.label : undefined
+      label:
+        typeof info.label === 'string'
+          ? claimedLabel(originNode, link.origin_slot, info.label)
+          : undefined
     },
     link.id
   )

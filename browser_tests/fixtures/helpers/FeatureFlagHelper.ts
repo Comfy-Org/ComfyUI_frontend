@@ -1,6 +1,8 @@
 import type { BrowserContext, Page, Route } from '@playwright/test'
 
-type FeaturesRouteHandler = (route: Route) => Promise<void>
+type RemoveRoute = () => Promise<void>
+
+const pageMergeRemovals = new WeakMap<Page, RemoveRoute[]>()
 
 async function mergeFeatures(
   route: Route,
@@ -13,13 +15,17 @@ async function mergeFeatures(
   })
 }
 
-export async function mergeContextServerFeatures(
-  context: BrowserContext,
-  origin: string,
+async function settleAll(operations: Iterable<Promise<void>>): Promise<void> {
+  const results = await Promise.allSettled(operations)
+  const failure = results.find((result) => result.status === 'rejected')
+  if (failure) throw failure.reason
+}
+
+async function routeMergedFeatures(
+  target: Page | BrowserContext,
+  url: string | ((url: URL) => boolean),
   features: Record<string, unknown>
-): Promise<() => Promise<void>> {
-  const matches = (url: URL) =>
-    url.origin === origin && url.pathname === '/api/features'
+): Promise<RemoveRoute> {
   const inFlight = new Set<Promise<void>>()
   let draining = false
   const handler = (route: Route) => {
@@ -30,18 +36,37 @@ export async function mergeContextServerFeatures(
       inFlight.delete(operation)
     })
   }
-  await context.route(matches, handler)
+  await target.route(url, handler)
   return async () => {
     draining = true
-    const results = await Promise.allSettled(inFlight)
-    await context.unroute(matches, handler)
-    const failure = results.find((result) => result.status === 'rejected')
-    if (failure) throw failure.reason
+    try {
+      await settleAll(inFlight)
+    } finally {
+      await target.unroute(url, handler)
+    }
   }
 }
 
+export function mergeContextServerFeatures(
+  context: BrowserContext,
+  origin: string,
+  features: Record<string, unknown>
+): Promise<RemoveRoute> {
+  return routeMergedFeatures(
+    context,
+    (url) => url.origin === origin && url.pathname === '/api/features',
+    features
+  )
+}
+
+/** Drains every `mergeServerFeatures()` route on `page`, from any helper instance. */
+export async function drainPageFeatureMerges(page: Page): Promise<void> {
+  const removals = pageMergeRemovals.get(page) ?? []
+  await settleAll(removals.map((remove) => remove()))
+}
+
 export class FeatureFlagHelper {
-  private readonly featuresRouteHandlers: FeaturesRouteHandler[] = []
+  private readonly featuresRouteRemovals: RemoveRoute[] = []
 
   constructor(private readonly page: Page) {}
 
@@ -216,29 +241,36 @@ export class FeatureFlagHelper {
    * Mock server feature flags via route interception on /api/features.
    */
   async mockServerFeatures(features: Record<string, unknown>): Promise<void> {
-    await this.routeFeatures((route) =>
+    const handler = (route: Route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(features)
       })
+    await this.page.route('**/api/features', handler)
+    this.featuresRouteRemovals.push(() =>
+      this.page.unroute('**/api/features', handler)
     )
   }
 
-  /** Merge features into the real /api/features response. */
+  /**
+   * Merge features into the real /api/features response. The `comfyPageFixture`
+   * `page` fixture drains these routes at teardown.
+   */
   async mergeServerFeatures(features: Record<string, unknown>): Promise<void> {
-    await this.routeFeatures((route) => mergeFeatures(route, features))
+    const remove = await routeMergedFeatures(
+      this.page,
+      '**/api/features',
+      features
+    )
+    this.featuresRouteRemovals.push(remove)
+    const removals = pageMergeRemovals.get(this.page) ?? []
+    pageMergeRemovals.set(this.page, [...removals, remove])
   }
 
   async clearMocks(): Promise<void> {
-    const handlers = this.featuresRouteHandlers.splice(0)
-    for (const handler of handlers)
-      await this.page.unroute('**/api/features', handler)
-  }
-
-  private async routeFeatures(handler: FeaturesRouteHandler): Promise<void> {
-    this.featuresRouteHandlers.push(handler)
-    await this.page.route('**/api/features', handler)
+    const removals = this.featuresRouteRemovals.splice(0)
+    await settleAll(removals.map((remove) => remove()))
   }
 }
 

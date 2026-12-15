@@ -82,11 +82,11 @@ export class RetentionFlowMockHelper {
     })
     await page.route('**/api/billing/subscription/cancel', (r) => {
       this.cancelRequests.push(r.request().postDataJSON() ?? {})
-      const cancelled: CancelSubscriptionResponse = {
+      const canceled: CancelSubscriptionResponse = {
         billing_op_id: 'op-cancel-e2e',
         cancel_at: '2099-02-20T00:00:00Z'
       }
-      return r.fulfill(jsonRoute(cancelled))
+      return r.fulfill(jsonRoute(canceled))
     })
     await page.route('**/api/billing/ops/**', (r) => {
       const settled: BillingOpStatusResponse = {
