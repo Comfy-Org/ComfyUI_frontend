@@ -122,6 +122,19 @@ synchronously whether recovery is certain.
   a sign-out, their keys include the persistence generation so deleting an old
   copy cannot delete a concurrent new save at the same draft path. Hydration
   migrates that generation's fallback payloads when IndexedDB is available.
+- (2026-12-15, after first production builds) A localStorage that is already
+  full cannot take the new index, which made migration fail for exactly the
+  users it exists for. When the index write hits the quota, migration first
+  stores that scope's payloads in IndexedDB, removes their legacy keys, and
+  retries the index. If the retry still fails, or a first migration is undone,
+  the removed keys are written back before falling back, so the legacy layout
+  stays complete. Failures of localStorage itself report as
+  `workflow_draft_localstorage_write_failed`, not as IndexedDB failures.
+- (2026-12-15) The browser can close a connection (another tab deleting the
+  database, storage pressure, a backgrounded mobile page). The backend reopens
+  it on the next operation instead of sending every later save to a
+  localStorage rescue copy. A transaction error the browser reports as `null`
+  is replaced by a named `DOMException`.
 
 ## Alternatives considered
 
@@ -138,6 +151,9 @@ synchronously whether recovery is certain.
   are safe to replay and also cover deletes that arrive after a recreation.
 - Store only overflow drafts in IndexedDB under the v2 index. Rejected: older
   tabs would prune those entries (see above).
+- Free localStorage room for the migration index by evicting the oldest
+  legacy drafts. Rejected: loses user work; moving them to IndexedDB first frees
+  the same room without loss.
 - Use workflow timestamps as the sign-out cutoff. Rejected: server timestamps
   and browser clock rollback can leave pre-sign-out private content behind.
 - Clear IndexedDB immediately without identifying each write's generation.

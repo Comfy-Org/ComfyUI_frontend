@@ -64,6 +64,7 @@ let state: DraftPayloadState = { storage: initialStorage() }
 let hydration: Promise<void> | null = null
 let channel: BroadcastChannel | null = null
 let reportedPersistFailure = false
+let reportedLocalStorageFailure = false
 let epoch = safeLocalStorage.getItem(CLEAR_EPOCH_KEY)
 let writerId = createWriterId()
 let rescueGeneration = 0
@@ -129,7 +130,7 @@ function clearMirror(): void {
 function synchronizeEpoch(): boolean {
   const current = safeLocalStorage.read(CLEAR_EPOCH_KEY)
   if (!current.ok) {
-    reportPersistFailure(current.error)
+    reportLocalStorageFailure(current.error)
     return false
   }
   if (current.value !== epoch) {
@@ -315,15 +316,36 @@ export function mirroredPayloadIds(prefix: string): string[] {
   return [...mirror.keys()].filter((id) => id.startsWith(prefix))
 }
 
+function toReportable(error: unknown, fallback: string): unknown {
+  return error ?? new Error(fallback)
+}
+
 function reportPersistFailure(error: unknown): void {
   if (reportedPersistFailure) return
   reportedPersistFailure = true
-  reportError(error, {
-    surface: 'graph',
-    errorType: 'workflow_draft_indexeddb_write_failed',
-    level: 'warning',
-    tags: { store: 'workflowDraftStoreV2' }
-  })
+  reportError(
+    toReportable(error, 'IndexedDB draft write failed without an error'),
+    {
+      surface: 'graph',
+      errorType: 'workflow_draft_indexeddb_write_failed',
+      level: 'warning',
+      tags: { store: 'workflowDraftStoreV2' }
+    }
+  )
+}
+
+function reportLocalStorageFailure(error: unknown): void {
+  if (reportedLocalStorageFailure) return
+  reportedLocalStorageFailure = true
+  reportError(
+    toReportable(error, 'localStorage draft write failed without an error'),
+    {
+      surface: 'graph',
+      errorType: 'workflow_draft_localstorage_write_failed',
+      level: 'warning',
+      tags: { store: 'workflowDraftStoreV2' }
+    }
+  )
 }
 
 function isPayload(value: unknown): value is DraftPayloadV2 {
@@ -571,15 +593,15 @@ function removeObsoleteLocalPayload(key: string): boolean {
   const raw = safeLocalStorage.read(key)
   const current = safeLocalStorage.read(CLEAR_EPOCH_KEY)
   if (!raw.ok || !current.ok) {
-    if (!raw.ok) reportPersistFailure(raw.error)
-    if (!current.ok) reportPersistFailure(current.error)
+    if (!raw.ok) reportLocalStorageFailure(raw.error)
+    if (!current.ok) reportLocalStorageFailure(current.error)
     return false
   }
   if (raw.value === null) return true
   const payload = parsePayload(raw.value)
   if (payload && payloadEpoch(payload) === current.value) return true
   const removed = safeLocalStorage.remove(key)
-  if (!removed.ok) reportPersistFailure(removed.error)
+  if (!removed.ok) reportLocalStorageFailure(removed.error)
   return removed.ok
 }
 
@@ -601,7 +623,7 @@ function clearObsoleteLocalPayloads(): boolean {
     }
     return cleared
   } catch (error) {
-    reportPersistFailure(error)
+    reportLocalStorageFailure(error)
     return false
   }
 }
@@ -612,7 +634,7 @@ export async function clearMirroredPayloads({
   const nextEpoch = crypto.randomUUID()
   const published = safeLocalStorage.write(CLEAR_EPOCH_KEY, nextEpoch)
   if (published.result !== 'ok') {
-    reportPersistFailure(published.error)
+    reportLocalStorageFailure(published.error)
     clearMirror()
     return false
   }
@@ -817,6 +839,8 @@ interface MigrationStaging {
     sourceKey: string
   }[]
   payloads: { id: string; payload: DraftPayloadV2; sourceKey: string }[]
+  /** Legacy payload keys removed early to make room for a new index. */
+  freed: { key: string; raw: string }[]
 }
 
 function isLegacySourceKept(key: string): boolean {
@@ -858,6 +882,51 @@ async function migrateLegacyPayload(
   }
 }
 
+async function moveLegacyPayloads(
+  target: DraftPayloadBackend,
+  moves: LegacyMove[],
+  movedKeys: MovedKeys,
+  staging: MigrationStaging
+): Promise<'moved' | 'retained' | 'obsolete'> {
+  let result: 'moved' | 'retained' = 'moved'
+  for (const move of moves) {
+    const outcome = await migrateLegacyPayload(target, move, movedKeys, staging)
+    if (outcome === 'obsolete') return 'obsolete'
+    if (outcome === 'retained') result = 'retained'
+  }
+  return result
+}
+
+/**
+ * Removes legacy payload keys already stored in IndexedDB, so a full
+ * localStorage has room for the index that replaces them.
+ */
+function freeMovedPayloads(
+  moves: LegacyMove[],
+  movedKeys: MovedKeys
+): { key: string; raw: string }[] {
+  const freed: { key: string; raw: string }[] = []
+  for (const { key, raw } of moves) {
+    if (movedKeys.get(key) !== raw) continue
+    if (safeLocalStorage.getItem(key) !== raw) continue
+    if (safeLocalStorage.remove(key).ok) freed.push({ key, raw })
+  }
+  return freed
+}
+
+function restoreFreedPayloads(freed: { key: string; raw: string }[]): boolean {
+  let restored = true
+  for (const { key, raw } of freed) {
+    if (safeLocalStorage.getItem(key) !== null) continue
+    const written = safeLocalStorage.write(key, raw)
+    if (written.result !== 'ok') {
+      reportLocalStorageFailure(written.error)
+      restored = false
+    }
+  }
+  return restored
+}
+
 async function migrateLegacyScope(
   target: DraftPayloadBackend,
   indexKey: string,
@@ -869,30 +938,47 @@ async function migrateLegacyScope(
   if (!legacyRaw || !legacy) return true
   const scope = indexKey.slice(StorageKeys.prefixes.draftIndex.length)
   const { index, moves } = planLegacyScope(scope, legacy)
-  if (moves.length > 0) {
-    const v3Key = StorageKeys.draftIndexV3(scope)
-    const previous = safeLocalStorage.getItem(v3Key)
-    const raw = JSON.stringify(index)
-    const written = safeLocalStorage.write(v3Key, raw)
-    if (written.result !== 'ok') {
-      reportPersistFailure(written.error)
-      return false
-    }
+  if (moves.length === 0) {
+    movedKeys.set(indexKey, legacyRaw)
+    return true
+  }
+  const v3Key = StorageKeys.draftIndexV3(scope)
+  const previous = safeLocalStorage.getItem(v3Key)
+  const raw = JSON.stringify(index)
+  const stage = () =>
     staging.indexes.push({
       key: v3Key,
       written: raw,
       previous,
       sourceKey: indexKey
     })
+  const written = safeLocalStorage.write(v3Key, raw)
+  if (written.result === 'ok') {
+    stage()
+    const outcome = await moveLegacyPayloads(target, moves, movedKeys, staging)
+    if (outcome !== 'moved') return false
+    movedKeys.set(indexKey, legacyRaw)
+    return true
   }
-  let moved = true
-  for (const move of moves) {
-    const outcome = await migrateLegacyPayload(target, move, movedKeys, staging)
-    if (outcome === 'obsolete') return false
-    if (outcome === 'retained') moved = false
+  if (written.result !== 'quota-exceeded') {
+    reportLocalStorageFailure(written.error)
+    return false
   }
-  if (moved) movedKeys.set(indexKey, legacyRaw)
-  return moved
+  // localStorage is full: move the payloads to IndexedDB first, then their
+  // legacy keys make room for the index.
+  const outcome = await moveLegacyPayloads(target, moves, movedKeys, staging)
+  if (outcome !== 'moved') return false
+  const freed = freeMovedPayloads(moves, movedKeys)
+  const retried = safeLocalStorage.write(v3Key, raw)
+  if (retried.result !== 'ok') {
+    reportLocalStorageFailure(retried.error)
+    restoreFreedPayloads(freed)
+    return false
+  }
+  staging.freed.push(...freed)
+  stage()
+  movedKeys.set(indexKey, legacyRaw)
+  return true
 }
 
 interface RescueCopy extends LegacyMove {
@@ -958,7 +1044,7 @@ async function migrateLocalStorageDrafts(
   const startedEpoch = epoch
   let migrated = true
   const movedKeys: MovedKeys = new Map()
-  const staging: MigrationStaging = { indexes: [], payloads: [] }
+  const staging: MigrationStaging = { indexes: [], payloads: [], freed: [] }
   const legacyIndexKeys = safeLocalStorage
     .keys()
     .filter((key) => key.startsWith(StorageKeys.prefixes.draftIndex))
@@ -988,6 +1074,7 @@ async function undoStagedMigration(
     if (previous === null) safeLocalStorage.removeItem(key)
     else safeLocalStorage.write(key, previous)
   }
+  restoreFreedPayloads(staging.freed)
   for (const { id, payload, sourceKey } of staging.payloads) {
     if (!isCurrentPayload(payload)) continue
     if (!isLegacySourceKept(sourceKey)) continue
@@ -1047,14 +1134,22 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
+    request.onerror = () =>
+      reject(
+        request.error ??
+          new DOMException('IndexedDB request failed', 'UnknownError')
+      )
   })
 }
 
 function transactionDone(transaction: IDBTransaction): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     transaction.oncomplete = () => resolve()
-    transaction.onerror = () => reject(transaction.error)
+    transaction.onerror = () =>
+      reject(
+        transaction.error ??
+          new DOMException('IndexedDB transaction failed', 'UnknownError')
+      )
     transaction.onabort = () =>
       reject(
         transaction.error ??
@@ -1063,27 +1158,94 @@ function transactionDone(transaction: IDBTransaction): Promise<void> {
   })
 }
 
-async function openIndexedDbDraftBackend(): Promise<DraftPayloadBackend> {
+function openDatabase(): Promise<IDBDatabase> {
   const request = indexedDB.open(DB_NAME, 1)
   request.onupgradeneeded = () => {
     if (!request.result.objectStoreNames.contains(DB_STORE))
       request.result.createObjectStore(DB_STORE)
   }
-  const db = await withTimeout(requestResult(request), OPEN_TIMEOUT_MS)
-  db.onversionchange = () => db.close()
+  return withTimeout(requestResult(request), OPEN_TIMEOUT_MS)
+}
 
-  function readwrite(): IDBTransaction {
-    return db.transaction(DB_STORE, 'readwrite')
+function isClosedConnection(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'InvalidStateError'
+}
+
+async function openIndexedDbDraftBackend(): Promise<DraftPayloadBackend> {
+  let db: IDBDatabase | null = null
+  let reopening: Promise<IDBDatabase> | null = null
+  let disposed = false
+
+  function adopt(opened: IDBDatabase): IDBDatabase {
+    const forget = () => {
+      if (db === opened) db = null
+    }
+    // The browser can close a connection (another tab deleting the
+    // database, storage pressure, a backgrounded page); reopen on next use.
+    opened.onversionchange = () => {
+      opened.close()
+      forget()
+    }
+    opened.onclose = forget
+    db = opened
+    return opened
   }
 
+  const closedError = () =>
+    new DOMException('Draft database was closed', 'InvalidStateError')
+
+  function connect(): Promise<IDBDatabase> {
+    if (disposed) return Promise.reject(closedError())
+    if (db) return Promise.resolve(db)
+    reopening ??= openDatabase()
+      .finally(() => {
+        reopening = null
+      })
+      .then((opened) => {
+        if (!disposed) return adopt(opened)
+        opened.close()
+        return Promise.reject(closedError())
+      })
+    return reopening
+  }
+
+  /**
+   * Starts a transaction and its first requests in one synchronous step,
+   * reopening once if the connection was closed.
+   */
+  async function begin<T>(
+    mode: IDBTransactionMode,
+    start: (store: IDBObjectStore, transaction: IDBTransaction) => T
+  ): Promise<T> {
+    const run = (connection: IDBDatabase) => {
+      const transaction = connection.transaction(DB_STORE, mode)
+      return start(transaction.objectStore(DB_STORE), transaction)
+    }
+    const current = await connect()
+    try {
+      return run(current)
+    } catch (error) {
+      if (disposed || !isClosedConnection(error)) return Promise.reject(error)
+      if (db === current) db = null
+      return run(await connect())
+    }
+  }
+
+  adopt(await openDatabase())
+
   return {
-    close: () => db.close(),
+    close: () => {
+      disposed = true
+      db?.close()
+      db = null
+    },
     async loadAll() {
-      const store = db.transaction(DB_STORE, 'readonly').objectStore(DB_STORE)
-      const [keys, values] = await Promise.all([
-        requestResult(store.getAllKeys()),
-        requestResult(store.getAll())
-      ])
+      const [keys, values] = await Promise.all(
+        await begin('readonly', (store) => [
+          requestResult(store.getAllKeys()),
+          requestResult(store.getAll())
+        ])
+      )
       const payloads = new Map<string, DraftPayloadV2>()
       keys.forEach((key, i) => {
         const value: unknown = values[i]
@@ -1095,10 +1257,14 @@ async function openIndexedDbDraftBackend(): Promise<DraftPayloadBackend> {
     async update(id, decide, operationEpoch = epoch) {
       if (!synchronizeEpoch()) return undefined
       if (operationEpoch !== epoch) return undefined
-      const transaction = readwrite()
-      const done = transactionDone(transaction)
-      const store = transaction.objectStore(DB_STORE)
-      const read = store.get(id)
+      const { done, store, read } = await begin(
+        'readwrite',
+        (store, transaction) => ({
+          done: transactionDone(transaction),
+          store,
+          read: store.get(id)
+        })
+      )
       let result: DraftPayloadV2 | undefined
       read.onsuccess = () => {
         if (!synchronizeEpoch() || operationEpoch !== epoch) return
@@ -1122,9 +1288,14 @@ async function openIndexedDbDraftBackend(): Promise<DraftPayloadBackend> {
       return result
     },
     async clear() {
-      const transaction = readwrite()
-      const done = transactionDone(transaction)
-      const request = transaction.objectStore(DB_STORE).openCursor()
+      const { transaction, done, request } = await begin(
+        'readwrite',
+        (store, transaction) => ({
+          transaction,
+          done: transactionDone(transaction),
+          request: store.openCursor()
+        })
+      )
       request.onsuccess = () => {
         const cursor = request.result
         if (!cursor) return
@@ -1252,6 +1423,7 @@ export function resetDraftPayloadStoreForTests({
   closeChannel()
   hydration = null
   reportedPersistFailure = false
+  reportedLocalStorageFailure = false
   epoch = safeLocalStorage.getItem(CLEAR_EPOCH_KEY)
   writerId = createWriterId()
   rescueGeneration = 0
