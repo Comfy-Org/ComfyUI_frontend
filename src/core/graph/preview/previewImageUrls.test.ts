@@ -81,7 +81,9 @@ describe('useRenderedImageUrls', () => {
     await settle()
     const first = urls.value?.[0]
 
+    vi.useFakeTimers()
     recipe.value = composite('/cat.png', '/second-stroke.png')
+    await vi.runAllTimersAsync()
     await settle()
     const second = urls.value?.[0]
     expect([live.has(first!), second && live.has(second)]).toEqual([
@@ -91,6 +93,35 @@ describe('useRenderedImageUrls', () => {
 
     scope.stop()
     expect(live.size).toBe(0)
+  })
+
+  it('renders only the last of several quick recipe changes', async () => {
+    const recipe = ref(composite('/cat.png', '/stroke-0.png'))
+    const { result: urls } = mount(() => useRenderedImageUrls(recipe))
+    await settle()
+    vi.useFakeTimers()
+
+    recipe.value = composite('/cat.png', '/stroke-1.png')
+    await vi.advanceTimersByTimeAsync(50)
+    recipe.value = composite('/cat.png', '/stroke-2.png')
+    await vi.runAllTimersAsync()
+    await settle()
+
+    expect([objectUrls, urls.value]).toEqual([2, ['blob:render-1']])
+  })
+
+  it('shows nothing for a quantized image, whose palette differs from the backend', async () => {
+    const { result: urls } = mount(() =>
+      useRenderedImageUrls({
+        kind: 'filter',
+        filter: 'quantize',
+        params: { colors: 16, dither: 'none' },
+        source: image('/cat.png')
+      })
+    )
+    await settle()
+
+    expect(urls.value).toBe(undefined)
   })
 
   it('shows nothing for a recipe it cannot render exactly', async () => {

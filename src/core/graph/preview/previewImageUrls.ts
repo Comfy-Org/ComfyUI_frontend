@@ -1,11 +1,13 @@
 import { computed, onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter } from 'vue'
 
-import { applyFilter, canApplyFilter } from '@/core/graph/preview/imageFilters'
+import { applyFilter, rendersExactly } from '@/core/graph/preview/imageFilters'
 import { sourceImage } from '@/core/graph/preview/previewRegistry'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 
 type Recipe = Exclude<PreviewValue, { kind: 'image' }>
+
+const RECIPE_SETTLE_MS = 120
 
 interface Render {
   readonly key: string
@@ -55,7 +57,7 @@ function baseImage(
 function isExact(value: PreviewValue): boolean {
   if (value.kind === 'image') return true
   if (value.kind === 'filter')
-    return canApplyFilter(value.filter, value.params) && isExact(value.source)
+    return rendersExactly(value.filter, value.params) && isExact(value.source)
   return isExact(value.base) && isExact(value.overlay)
 }
 
@@ -75,17 +77,21 @@ function useRenderedRecipe(
 
   watch(
     key,
-    (next, _previous, onCleanup) => {
+    (next, previous, onCleanup) => {
       const current = recipe()
       if (!next || !current) return show(undefined)
       let superseded = false
+      const start = () =>
+        void renderToObjectUrls(current, () => superseded).then((urls) => {
+          if (!urls) return
+          if (superseded) urls.forEach((url) => URL.revokeObjectURL(url))
+          else show({ key: next, urls })
+        })
+      const timer = previous ? setTimeout(start, RECIPE_SETTLE_MS) : undefined
+      if (!timer) start()
       onCleanup(() => {
         superseded = true
-      })
-      void renderToObjectUrls(current).then((urls) => {
-        if (!urls) return
-        if (superseded) urls.forEach((url) => URL.revokeObjectURL(url))
-        else show({ key: next, urls })
+        clearTimeout(timer)
       })
     },
     { immediate: true }
@@ -100,11 +106,12 @@ function useRenderedRecipe(
 }
 
 async function renderToObjectUrls(
-  value: PreviewValue
+  value: PreviewValue,
+  isSuperseded: () => boolean
 ): Promise<readonly string[] | undefined> {
   const urls = await Promise.all(
     Array.from({ length: batchSize(value) }, (_, index) =>
-      renderToObjectUrl(value, index)
+      renderToObjectUrl(value, index, isSuperseded)
     )
   )
   const complete = urls.filter((url) => url !== undefined)
@@ -121,9 +128,10 @@ function batchSize(value: PreviewValue): number {
 
 async function renderToObjectUrl(
   value: PreviewValue,
-  index: number
+  index: number,
+  isSuperseded: () => boolean
 ): Promise<string | undefined> {
-  const canvas = await renderToCanvas(value, index)
+  const canvas = await renderToCanvas(value, index, isSuperseded)
   const blob =
     canvas &&
     (await new Promise<Blob | null>((resolve) =>
@@ -134,20 +142,24 @@ async function renderToObjectUrl(
 
 async function renderToCanvas(
   value: PreviewValue,
-  index: number
+  index: number,
+  isSuperseded: () => boolean
 ): Promise<HTMLCanvasElement | undefined> {
+  if (isSuperseded()) return undefined
   if (value.kind === 'image') {
     const url = value.urls[Math.min(index, value.urls.length - 1)]
     const image = url && (await loadImage(url))
     return image ? canvasOf(image) : undefined
   }
   if (value.kind === 'filter') {
-    const source = await renderToCanvas(value.source, index)
-    return source && filterCanvas(source, value.filter, value.params)
+    const source = await renderToCanvas(value.source, index, isSuperseded)
+    return source && !isSuperseded()
+      ? filterCanvas(source, value.filter, value.params)
+      : undefined
   }
   const [base, overlay] = await Promise.all([
-    renderToCanvas(value.base, index),
-    renderToCanvas(value.overlay, index)
+    renderToCanvas(value.base, index, isSuperseded),
+    renderToCanvas(value.overlay, index, isSuperseded)
   ])
   if (!base) return undefined
   if (overlay)

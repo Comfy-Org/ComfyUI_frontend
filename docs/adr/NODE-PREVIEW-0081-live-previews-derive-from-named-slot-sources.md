@@ -164,7 +164,9 @@ A recipe is plain, serializable data. Equal graph state produces an equal
 recipe, so its serialized form tells a consumer when its recipe changed.
 Each consumer owns the images rendered for it: `usePreviewImageUrls` renders
 its recipe on a 2D canvas into object URLs when the recipe changes, and
-revokes them when the recipe changes again or the consumer's scope ends. No
+revokes them when the recipe changes again or the consumer's scope ends. A
+change to a recipe already shown waits until edits pause for 120 ms, and a
+render that a newer recipe supersedes stops before its next filter step. No
 render is shared, so no consumer can drop an image another one still shows,
 at the cost of rendering a recipe twice when two consumers show it. Invert,
 blur, sharpen, quantize, crop, flip, rotate, brightness, and contrast render
@@ -178,7 +180,8 @@ which is uncropped when the chain holds a crop.
 
 Image compare and Preview Image read `useRenderedImageUrls`, which returns a URL
 only once every step of the recipe has rendered exactly. They show nothing
-while a render is pending or when a step has no renderer, because the source
+while a render is pending, when a step has no renderer, or when a step only
+approximates the backend, as quantize does, because the source
 image would misrepresent what reaches them. Preview Image shows this live image
 only until it has executed images of its own.
 

@@ -67,9 +67,14 @@ function transformFor(
   return Object.hasOwn(filters, filter) ? filters[filter](params) : undefined
 }
 
-/** Whether the client can render this filter with these params. */
-export function canApplyFilter(filter: string, params: Params): boolean {
-  return transformFor(filter, params) !== undefined
+const approximateFilters = new Set(['quantize'])
+
+/** Whether the client renders this filter with these params exactly as the backend does. */
+export function rendersExactly(filter: string, params: Params): boolean {
+  return (
+    !approximateFilters.has(filter) &&
+    transformFor(filter, params) !== undefined
+  )
 }
 
 /** The filter applied as the backend node applies it, or undefined when the client cannot render it with these params. */
