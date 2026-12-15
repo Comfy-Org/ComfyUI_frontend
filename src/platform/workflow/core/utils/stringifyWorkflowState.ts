@@ -1,16 +1,6 @@
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-const reportedSites = new Set<string>()
-
-/**
- * JSON-encodes workflow state captured from the live graph.
- *
- * Returns `undefined` instead of throwing when the state cannot be encoded
- * (for example a cyclic value an extension wrote into a node field). The
- * first failure per call site is reported as a handled error; later ones are
- * skipped silently so a debounced caller does not flood telemetry.
- */
 export function stringifyWorkflowState(
   state: unknown,
   site: string
@@ -18,15 +8,13 @@ export function stringifyWorkflowState(
   try {
     return JSON.stringify(state)
   } catch (error) {
-    if (!reportedSites.has(site)) {
-      reportedSites.add(site)
-      reportError(error, {
-        surface: 'graph',
-        errorType: 'failure_serializing_workflow_state',
-        tags: { site, outcome: 'skipped' },
-        context: { site }
-      })
-    }
+    reportError(error, {
+      surface: 'graph',
+      errorType: 'failure_serializing_workflow_state',
+      oncePerPage: `failure_serializing_workflow_state:${site}`,
+      tags: { site, outcome: 'skipped' },
+      context: { site }
+    })
     return undefined
   }
 }
@@ -40,9 +28,4 @@ export function cloneWorkflowState(
   return json === undefined
     ? undefined
     : (JSON.parse(json) as ComfyWorkflowJSON)
-}
-
-/** Test hook: forget which sites already reported. */
-export function resetWorkflowStateSerializationReports(): void {
-  reportedSites.clear()
 }

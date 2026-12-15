@@ -88,14 +88,12 @@ function settingsRecordSeen(scopedKey: string): boolean {
 
 const unsavedScopes = new Map<string, boolean>()
 let settingsWrites: Promise<void> = Promise.resolve()
-let reportedWriteFailure = false
 
 function reportWriteFailure(failure: unknown): void {
-  if (reportedWriteFailure) return
-  reportedWriteFailure = true
   reportError(failure, {
     surface: 'agent',
     errorType: 'failure_persisting_agent_onboarding_completion',
+    oncePerPage: 'failure_persisting_agent_onboarding_completion',
     level: 'warning'
   })
 }
