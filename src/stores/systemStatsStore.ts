@@ -25,7 +25,11 @@ export const useSystemStatsStore = defineStore('systemStats', () => {
     fetchSystemStatsData,
     null, // initial value
     {
-      immediate: true
+      immediate: true,
+      // Failures are logged above and exposed via `error`. Without this,
+      // vueuse forwards them to globalThis.reportError, which error monitoring
+      // records as an unhandled error (e.g. a network Fetch timeout).
+      onError: () => {}
     }
   )
 
