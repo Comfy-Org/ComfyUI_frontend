@@ -147,12 +147,9 @@ function closingKey(workflow: ComfyWorkflow): ComfyWorkflow {
   return toRaw(workflow)
 }
 
-// Saves of one workflow run one at a time. Requests made while a save runs
-// share a single follow-up save, so a held Ctrl+S (one keydown per key repeat)
-// sends at most two requests instead of one per repeat, which the server
-// refuses with 429 while the file is busy.
 const runningSaves = new WeakMap<ComfyWorkflow, Promise<boolean>>()
 const queuedSaves = new WeakMap<ComfyWorkflow, Promise<boolean>>()
+const queuedSaveTickets = new WeakMap<ComfyWorkflow, { cancelled: boolean }>()
 
 function serializeSave(
   workflow: ComfyWorkflow,
@@ -163,13 +160,17 @@ function serializeSave(
   if (queued) return queued
 
   const running = runningSaves.get(key)
+  const ticket = { cancelled: false }
   const next = running
     ? running.then(
-        () => startQueuedSave(key, save),
-        () => startQueuedSave(key, save)
+        () => startQueuedSave(key, save, ticket),
+        () => startQueuedSave(key, save, ticket)
       )
     : save()
-  if (running) queuedSaves.set(key, next)
+  if (running) {
+    queuedSaves.set(key, next)
+    queuedSaveTickets.set(key, ticket)
+  }
   runningSaves.set(key, next)
 
   const release = () => {
@@ -181,10 +182,17 @@ function serializeSave(
 
 function startQueuedSave(
   key: ComfyWorkflow,
-  save: () => Promise<boolean>
+  save: () => Promise<boolean>,
+  ticket: { cancelled: boolean }
 ): Promise<boolean> {
   queuedSaves.delete(key)
-  return save()
+  queuedSaveTickets.delete(key)
+  return ticket.cancelled ? Promise.resolve(false) : save()
+}
+
+function cancelQueuedSave(workflow: ComfyWorkflow): void {
+  const ticket = queuedSaveTickets.get(toRaw(workflow))
+  if (ticket) ticket.cancelled = true
 }
 
 /**
@@ -1369,6 +1377,7 @@ export const useWorkflowService = () => {
       if (workflowStore.isOpen(workflow)) return false
     }
     if (!stillTarget()) return false
+    cancelQueuedSave(workflow)
     const unbookmarked = await workflowStore.deleteWorkflow(workflow)
     if (projectDelete && !silent) trackWorkflowDeleted(restorable)
     if (!unbookmarked) {

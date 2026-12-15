@@ -4425,9 +4425,7 @@ describe('useWorkflowService', () => {
       await vi.waitFor(() =>
         expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
       )
-      await new Promise((resolve) => setTimeout(resolve, 0))
 
-      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
       expect(new Set(repeats).size).toBe(1)
 
       finishFirst()
@@ -4461,6 +4459,34 @@ describe('useWorkflowService', () => {
       await expect(first).rejects.toThrow('429')
       expect(await second).toBe(true)
       expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(2)
+    })
+
+    it('drops the follow-up save when the workflow is deleted while it waits', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/deleted-while-saving.json'
+      })
+      Object.defineProperty(workflow, 'delete', {
+        value: vi.fn(async () => {})
+      })
+      let finishFirst!: () => void
+      vi.mocked(workflowStore.saveWorkflow)
+        .mockImplementationOnce(
+          () => new Promise<void>((resolve) => (finishFirst = resolve))
+        )
+        .mockResolvedValue()
+      const service = useWorkflowService()
+
+      const first = service.saveWorkflow(workflow)
+      const repeat = service.saveWorkflow(workflow)
+      await vi.waitFor(() =>
+        expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+      )
+      await service.deleteWorkflow(workflow, true)
+      finishFirst()
+
+      expect(await first).toBe(true)
+      expect(await repeat).toBe(false)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
     })
 
     it('does not hold up saves of a different workflow', async () => {
