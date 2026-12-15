@@ -112,13 +112,6 @@ function carryLinks(
   }
 }
 
-/**
- * The given widgets plus the auxiliary widgets they own (a seed's
- * `control_after_generate`, a combo's `control_filter_list`). Those carry no
- * group prefix, so removing a dynamic child by name alone leaks them: every
- * option switch then adds another, and the duplicates serialize as
- * `control_after_generate#1`, `#2`, ...
- */
 function withLinkedWidgets(
   node: LGraphNode,
   widgets: readonly IBaseWidget[]
