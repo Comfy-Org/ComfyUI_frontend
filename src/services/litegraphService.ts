@@ -1037,20 +1037,18 @@ export const useLitegraphService = () => {
   function foreignSubgraphCopyItems(type: string): ClipboardItems | undefined {
     const rootGraph = useApp().rootGraphOrUndefined
     if (!rootGraph || rootGraph.subgraphs.has(type)) return undefined
-    if (
-      !(
-        LiteGraph.registered_node_types[type]?.prototype instanceof SubgraphNode
+    if (!(type in LiteGraph.registered_node_types)) return undefined
+    const registered = LiteGraph.registered_node_types[type]
+    if (!(registered.prototype instanceof SubgraphNode)) return undefined
+
+    const owner = useWorkflowStore().openWorkflows.find((workflow) => {
+      const definition = workflow.graph?.subgraphs.get(type)
+      return (
+        definition &&
+        subgraphNodeRegistrations.get(definition)?.generated === registered
       )
-    )
-      return undefined
-    const workflowStore = useWorkflowStore()
-    const active = workflowStore.activeWorkflow
-    return subgraphDefinitionCopyItems(
-      workflowStore.openWorkflows
-        .filter((workflow) => workflow !== active)
-        .map((workflow) => workflow.activeState),
-      type
-    )
+    })
+    return subgraphDefinitionCopyItems(owner?.activeState, type)
   }
 
   function insertSubgraphItems(

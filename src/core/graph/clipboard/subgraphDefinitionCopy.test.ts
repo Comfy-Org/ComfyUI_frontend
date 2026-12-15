@@ -20,7 +20,7 @@ describe('subgraphDefinitionCopyItems', () => {
     const unrelated = subgraph('Unrelated')
 
     const items = subgraphDefinitionCopyItems(
-      [null, workflow([unrelated]), workflow([unrelated, wanted])],
+      workflow([unrelated, wanted]),
       wanted.id
     )
 
@@ -37,7 +37,7 @@ describe('subgraphDefinitionCopyItems', () => {
     const sibling = subgraph('Sibling')
 
     const items = subgraphDefinitionCopyItems(
-      [workflow([parent, sibling, grandchild])],
+      workflow([parent, sibling, grandchild]),
       parent.id
     )
 
@@ -53,10 +53,7 @@ describe('subgraphDefinitionCopyItems', () => {
 
   it('returns nothing when no open workflow defines the subgraph', () => {
     expect(
-      subgraphDefinitionCopyItems(
-        [workflow([subgraph('Other')])],
-        createUuidv4()
-      )
+      subgraphDefinitionCopyItems(workflow([subgraph('Other')]), createUuidv4())
     ).toBeUndefined()
   })
 
@@ -65,22 +62,22 @@ describe('subgraphDefinitionCopyItems', () => {
 
     expect(
       subgraphDefinitionCopyItems(
-        [
-          fromAny<ComfyWorkflowJSON, unknown>({
-            definitions: { subgraphs: [broken] }
-          })
-        ],
+        fromAny<ComfyWorkflowJSON, unknown>({
+          definitions: { subgraphs: [broken] }
+        }),
         broken.id
       )
     ).toBeUndefined()
   })
 
-  it('leaves the source workflow untouched', () => {
-    const wanted = subgraph('Wanted')
+  it('leaves the source and nested definitions untouched', () => {
+    const child = subgraph('Child', [instanceOf('Note')])
+    const wanted = subgraph('Wanted', [instanceOf(child.id)], [child])
     const source = workflow([wanted])
     const before = structuredClone(source)
 
-    const items = subgraphDefinitionCopyItems([source], wanted.id)
+    const items = subgraphDefinitionCopyItems(source, wanted.id)
+    expect(items?.subgraphs).toHaveLength(2)
     items?.subgraphs?.forEach((definition) => (definition.name = 'mutated'))
 
     expect(source).toEqual(before)

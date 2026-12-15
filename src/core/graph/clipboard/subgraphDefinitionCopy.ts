@@ -1,3 +1,4 @@
+import { cloneDeep } from 'es-toolkit/compat'
 import type {
   ClipboardItems,
   ExportedSubgraph
@@ -36,36 +37,33 @@ function reachableDefinitions(
 
 /** Items that insert one instance of `subgraphId` with an owned copy of its definition. */
 export function subgraphDefinitionCopyItems(
-  workflows: Iterable<ComfyWorkflowJSON | null | undefined>,
+  workflow: ComfyWorkflowJSON | null | undefined,
   subgraphId: string
 ): ClipboardItems | undefined {
-  for (const workflow of workflows) {
-    const definitions = workflow?.definitions?.subgraphs
-    if (!definitions?.length) continue
+  const definitions = workflow?.definitions?.subgraphs
+  if (!definitions?.length) return undefined
 
-    const parsed = zClipboardItems.safeParse({
-      nodes: [
-        {
-          id: 1,
-          type: subgraphId,
-          pos: [0, 0],
-          size: [100, 100],
-          flags: {},
-          order: 0,
-          mode: 0,
-          properties: {}
-        }
-      ],
-      subgraphs: structuredClone(definitions)
-    })
-    if (!parsed.success) continue
-    const byId = definitionsById(parsed.data.subgraphs ?? [])
-    if (!byId.has(subgraphId)) continue
+  const parsed = zClipboardItems.safeParse({
+    nodes: [
+      {
+        id: 1,
+        type: subgraphId,
+        pos: [0, 0],
+        size: [100, 100],
+        flags: {},
+        order: 0,
+        mode: 0,
+        properties: {}
+      }
+    ],
+    subgraphs: cloneDeep(definitions)
+  })
+  if (!parsed.success) return undefined
+  const byId = definitionsById(parsed.data.subgraphs ?? [])
+  if (!byId.has(subgraphId)) return undefined
 
-    return {
-      ...parsed.data,
-      subgraphs: reachableDefinitions(byId, subgraphId)
-    }
+  return {
+    ...parsed.data,
+    subgraphs: reachableDefinitions(byId, subgraphId)
   }
-  return undefined
 }

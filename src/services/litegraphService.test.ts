@@ -719,7 +719,8 @@ describe("useLitegraphService().addNodeOnGraph with another workflow's subgraph"
         }
       ]
     })
-    const backgroundSubgraph = createTestRootGraph().createSubgraph(definition)
+    const background = createTestRootGraph()
+    const backgroundSubgraph = background.createSubgraph(definition)
     const nodeDef = createNodeDefV1({
       name: subgraphId,
       display_name: 'Background subgraph',
@@ -739,8 +740,18 @@ describe("useLitegraphService().addNodeOnGraph with another workflow's subgraph"
       useSubgraphService().registerNewSubgraph(e.detail.subgraph, e.detail.data)
     )
     const workflowStore = useWorkflowStore()
+    const other = createTestRootGraph()
+    const duplicate = { ...definition, name: 'Other version' }
+    other.createSubgraph(duplicate)
     Reflect.set(workflowStore, 'openWorkflows', [
       fromPartial<LoadedComfyWorkflow>({
+        graph: other,
+        activeState: fromAny<ComfyWorkflowJSON, unknown>({
+          definitions: { subgraphs: [duplicate] }
+        })
+      }),
+      fromPartial<LoadedComfyWorkflow>({
+        graph: background,
         activeState: fromAny<ComfyWorkflowJSON, unknown>({
           definitions: { subgraphs: [definition] }
         })
@@ -765,9 +776,10 @@ describe("useLitegraphService().addNodeOnGraph with another workflow's subgraph"
     const subgraphId = '00000000-0000-4000-8000-000000000162'
     const definition = createTestSubgraphData({ id: subgraphId })
     const nodeDef = createNodeDefV1({ name: subgraphId, category: 'subgraph' })
+    const background = createTestRootGraph()
     useLitegraphService().registerSubgraphNodeDef(
       nodeDef,
-      createTestRootGraph().createSubgraph(definition),
+      background.createSubgraph(definition),
       subgraphInstanceData(subgraphId)
     )
     const activeGraph = createTestRootGraph()
@@ -776,6 +788,7 @@ describe("useLitegraphService().addNodeOnGraph with another workflow's subgraph"
     useCanvasStore().canvas = fromPartial<LGraphCanvas>(app.canvas)
     Reflect.set(useWorkflowStore(), 'openWorkflows', [
       fromPartial<LoadedComfyWorkflow>({
+        graph: background,
         activeState: fromAny<ComfyWorkflowJSON, unknown>({
           definitions: { subgraphs: [definition] }
         })
