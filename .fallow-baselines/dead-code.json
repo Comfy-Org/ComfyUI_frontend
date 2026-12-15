@@ -31,7 +31,7 @@
     "src/scripts/app.ts->src/scripts/ui.ts",
     "src/scripts/app.ts->src/platform/extensions/services/extensionService.ts",
     "src/platform/telemetry/utils/getExecutionContext.ts->src/scripts/app.ts",
-    "src/platform/workflow/core/services/workflowService.ts->src/scripts/app.ts",
+    "src/platform/workflow/management/services/workflowService.ts->src/scripts/app.ts",
     "src/platform/workflow/management/stores/workflowStore.ts->src/scripts/app.ts",
     "src/platform/workflow/management/stores/comfyWorkflow.ts->src/platform/workflow/management/stores/workflowStore.ts->src/scripts/changeTracker.ts",
     "src/platform/customNodes/manager/components/manager/ManagerDialog.vue->src/platform/customNodes/manager/components/manager/button/PackInstallButton.vue->src/platform/customNodes/manager/composables/nodePack/usePackInstall.ts->src/platform/customNodes/manager/composables/useConflictDetection.ts->src/platform/customNodes/manager/composables/useManagerDialog.ts->src/platform/customNodes/manager/composables/useManagerState.ts",
