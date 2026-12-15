@@ -341,7 +341,13 @@ type CameraTransition = {
 }
 
 function cameraAt(
-  { anchor, startScale, startCentre, targetCentre, target }: CameraTransition,
+  {
+    anchor,
+    startScale,
+    startCentre: startCenter,
+    targetCentre: targetCenter,
+    target
+  }: CameraTransition,
   t: number
 ): DragAndScaleState {
   const scale = startScale * (target.scale / startScale) ** t
@@ -349,9 +355,9 @@ function cameraAt(
     scale,
     offset: [
       anchor[0] / scale -
-        (startCentre[0] + (targetCentre[0] - startCentre[0]) * t),
+        (startCenter[0] + (targetCenter[0] - startCenter[0]) * t),
       anchor[1] / scale -
-        (startCentre[1] + (targetCentre[1] - startCentre[1]) * t)
+        (startCenter[1] + (targetCenter[1] - startCenter[1]) * t)
     ]
   }
 }

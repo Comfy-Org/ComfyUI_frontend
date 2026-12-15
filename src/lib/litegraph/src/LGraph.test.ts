@@ -433,9 +433,9 @@ describe('LGraph', () => {
     })
   })
 
-  test('can be instantiated', ({ expect, minimalSerialisableGraph }) => {
+  test('can be instantiated', ({ expect, minimalSerializableGraph }) => {
     const extra = { consumerData: 'TestGraph' }
-    const graph = new LGraph({ ...minimalSerialisableGraph, extra })
+    const graph = new LGraph({ ...minimalSerializableGraph, extra })
     expect(graph).toBeInstanceOf(LGraph)
     expect(graph.extra).toEqual(extra)
   })
@@ -445,8 +445,8 @@ describe('LGraph', () => {
     expect(LiteGraph.LGraph).toBe(LGraph)
   })
 
-  test('populates optional values', ({ expect, minimalSerialisableGraph }) => {
-    const dGraph = new LGraph(minimalSerialisableGraph)
+  test('populates optional values', ({ expect, minimalSerializableGraph }) => {
+    const dGraph = new LGraph(minimalSerializableGraph)
     expect(dGraph.links).toBeInstanceOf(Map)
     expect(dGraph.nodes).toBeInstanceOf(Array)
     expect(dGraph.groups).toBeInstanceOf(Array)
@@ -2117,7 +2117,7 @@ describe('Subgraph Unpacking', () => {
 
     rootGraph.unpackSubgraph(subgraphNode)
 
-    // Unpacking centres the subgraph contents on the wrapper node, moving the
+    // Unpacking centers the subgraph contents on the wrapper node, moving the
     // group from [10, 20] to [100, 75].
     const unpacked = rootGraph.groups.find((g) => g.title === 'inner')!
     expect(
@@ -2598,6 +2598,16 @@ describe('Zero UUID handling in configure', () => {
     expect(subgraph.id).toBe(id)
     expect(graph.subgraphs.get(id)).toBe(subgraph)
     expect(graph.subgraphs.has(zeroUuid)).toBe(false)
+  })
+
+  it('gives a root graph a new ID on clear()', () => {
+    const graph = new LGraph()
+    const { id } = graph
+
+    graph.clear()
+
+    expect(graph.id).not.toBe(id)
+    expect(graph.id).not.toBe(zeroUuid)
   })
 
   it('creates a subgraph exposing IO without warning', () => {

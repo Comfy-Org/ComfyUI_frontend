@@ -172,7 +172,7 @@ const buildStatus = (
 
 /**
  * The two clients the status read can go through, so the rows below pin one
- * behaviour on both rather than one path's behaviour twice.
+ * behavior on both rather than one path's behavior twice.
  */
 const statusReadPaths = [
   {
@@ -404,11 +404,14 @@ describe('useSubscription', () => {
         cancel_at: '2025-12-01T12:00:00Z'
       })
 
-      const { isCancelled, formattedEndDate, fetchStatus } =
-        useSubscriptionWithScope()
+      const {
+        isCancelled: isCanceled,
+        formattedEndDate,
+        fetchStatus
+      } = useSubscriptionWithScope()
       await fetchStatus()
 
-      expect(isCancelled.value).toBe(true)
+      expect(isCanceled.value).toBe(true)
       expect(formattedEndDate.value).toBe('Dec 1, 2025')
     })
   })

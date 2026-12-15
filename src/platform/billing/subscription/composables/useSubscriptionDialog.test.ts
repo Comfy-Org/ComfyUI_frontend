@@ -1230,7 +1230,7 @@ describe('useSubscriptionDialog', () => {
       ).toBeNull()
     })
 
-    // One behaviour, two entry points: a pending checkout is adopted by
+    // One behavior, two entry points: a pending checkout is adopted by
     // whichever rail owns the operation. Half-railed recovery is the ambiguity
     // FE-2484 and FE-2483 exist together to remove.
     it.for([

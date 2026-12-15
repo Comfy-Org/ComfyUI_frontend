@@ -248,7 +248,7 @@ describe('FormDropdownMenu', () => {
 
   /** Regression: slow trackpad vertical scrolls emit small-delta frames with
    *  stray horizontal jitter (`|deltaX| > |deltaY|`). preventDefault-ing those
-   *  cancelled the native scroll and starved the VirtualGrid's `useScroll`,
+   *  canceled the native scroll and starved the VirtualGrid's `useScroll`,
    *  leaving rows blank. Horizontal-swipe-to-navigate is blocked at the page
    *  boundary by `overscroll-behavior: none` on `html, body`, so the local
    *  handler must NOT preventDefault these events. The `pure vertical` case

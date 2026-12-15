@@ -450,7 +450,7 @@ function promotedHostPayload(
  * in live order, and a reload reads it back in the DEFINITION's order
  * (`_applyPromotedWidgetValues`). A reorder permutes the live definition
  * without minting, so the document's copy still holds the old order — seeding
- * against it would land every value on a neighbour. Only a document that
+ * against it would land every value on a neighbor. Only a document that
  * declares no definition at all leaves the live order unopposed.
  *
  * A refused write is dropped before enqueue so its `opaque_widgets` rejection
@@ -511,17 +511,16 @@ function isInteriorRoute(route: string[]): route is [string, ...string[]] {
   return route.length > 0
 }
 
-function withoutCancelledAdd<Op extends PendingOp>(
+function withoutCanceledAdd<Op extends PendingOp>(
   pending: Op[],
   nodeId: NodeId,
   interior = false
 ): Op[] {
-  const cancelledLinkIds = new Set<WireNodeId>()
+  const canceledLinkIds = new Set<WireNodeId>()
   for (const entry of pending) {
     if (entry.kind !== 'connect' || !!entry.interior !== interior) continue
     const { from_node, to_node, link_id } = entry.operation
-    if (from_node === nodeId || to_node === nodeId)
-      cancelledLinkIds.add(link_id)
+    if (from_node === nodeId || to_node === nodeId) canceledLinkIds.add(link_id)
   }
   return pending.filter((entry) => {
     switch (entry.kind) {
@@ -530,12 +529,12 @@ function withoutCancelledAdd<Op extends PendingOp>(
           entry.node.id !== nodeId || isInteriorRoute(entry.route) !== interior
         )
       case 'connect':
-        return !cancelledLinkIds.has(entry.operation.link_id)
+        return !canceledLinkIds.has(entry.operation.link_id)
       case 'disconnect':
         return (
           interior ||
           (entry.operation.to_node !== nodeId &&
-            !cancelledLinkIds.has(entry.operation.link_id))
+            !canceledLinkIds.has(entry.operation.link_id))
         )
       case 'op':
       case 'promoted_write':
@@ -855,7 +854,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     }
   }
 
-  function serialisedDefinition(subgraph: Subgraph): SubgraphDefinition | null {
+  function serializedDefinition(subgraph: Subgraph): SubgraphDefinition | null {
     try {
       const definition: SubgraphDefinition = JSON.parse(
         JSON.stringify(subgraph.asSerialisable())
@@ -896,7 +895,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         return true
       }
       const definition = dependenciesAvailable
-        ? serialisedDefinition(subgraph)
+        ? serializedDefinition(subgraph)
         : null
       if (!definition) return false
       operations.push({
@@ -1552,15 +1551,15 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     })
   }
 
-  function dropCancelledGrownSlots(removedNodeId: NodeId): void {
-    const cancelled = [...pendingGrownSlots].filter(
+  function dropCanceledGrownSlots(removedNodeId: NodeId): void {
+    const canceled = [...pendingGrownSlots].filter(
       ([, state]) =>
         !state.sent &&
         !pending.some((entry) => isQueuedConnect(entry, state.growLinkId))
     )
-    for (const [key] of cancelled) pendingGrownSlots.delete(key)
-    for (const [, state] of cancelled)
-      for (const entry of withoutCancelledAdd(state.deferred, removedNodeId))
+    for (const [key] of canceled) pendingGrownSlots.delete(key)
+    for (const [, state] of canceled)
+      for (const entry of withoutCanceledAdd(state.deferred, removedNodeId))
         routeLinkOp(state.rootGraphId, entry)
   }
 
@@ -1579,10 +1578,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       isBoundRootGraph(event.graph, 'node_delete', event.node.id)
     ) {
       pendingAdds.delete(key)
-      pending = withoutCancelledAdd(pending, event.node.id, interior)
+      pending = withoutCanceledAdd(pending, event.node.id, interior)
       if (interior) return
       forgetPendingNodeState(event.node.id)
-      dropCancelledGrownSlots(event.node.id)
+      dropCanceledGrownSlots(event.node.id)
       return
     }
     const route = deleteNodeRoute(

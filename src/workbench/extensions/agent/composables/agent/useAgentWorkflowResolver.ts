@@ -99,7 +99,7 @@ export function useAgentWorkflowResolver({
   /**
    * A run that lost to a newer refresh reports the newer run's outcome. Once
    * the panel is gone there is no newer run, and waiting on the latest promise
-   * could be waiting on itself, so a cancelled run settles as `incomplete`.
+   * could be waiting on itself, so a canceled run settles as `incomplete`.
    */
   async function supersededOutcome(): Promise<CloudWorkflowRefreshOutcome> {
     if (disposed) return 'incomplete'
