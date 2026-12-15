@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import axios from 'axios'
 import { ConfigProvider } from 'reka-ui'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -262,7 +262,11 @@ describe('HelpCenterMenuContent ComfyUI update', () => {
   })
 
   async function startUpdate() {
+    const previousClientId = api.clientId
     api.clientId = 'test-client'
+    onTestFinished(() => {
+      api.clientId = previousClientId
+    })
     const request = vi
       .spyOn(axios.Axios.prototype, 'request')
       .mockResolvedValue({ data: '' })
@@ -274,7 +278,6 @@ describe('HelpCenterMenuContent ComfyUI update', () => {
         expect.objectContaining({ method: 'post', url: 'manager/queue/start' })
       )
     })
-    await new Promise((resolve) => setTimeout(resolve, 0))
 
     const params: unknown = request.mock.calls.find(
       ([config]) => config.url === 'manager/queue/update_comfyui'
@@ -395,7 +398,6 @@ describe('HelpCenterMenuContent ComfyUI update', () => {
       await waitFor(() => {
         expect(useToast().toasts).toContainEqual(expect.objectContaining(toast))
       })
-      await new Promise((resolve) => setTimeout(resolve, 0))
       expect(request).not.toHaveBeenCalledWith(
         expect.objectContaining({ url: 'manager/reboot' })
       )
