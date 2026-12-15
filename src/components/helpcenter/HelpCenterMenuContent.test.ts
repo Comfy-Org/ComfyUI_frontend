@@ -405,6 +405,31 @@ describe('HelpCenterMenuContent ComfyUI update', () => {
     }
   )
 
+  it('tells the user the outcome is unknown when the connection drops before the queue has answered', async () => {
+    const request = vi
+      .spyOn(axios.Axios.prototype, 'request')
+      .mockImplementation(async (config) => {
+        if (config.url === 'manager/queue/start')
+          api.dispatchCustomEvent('reconnecting')
+        return { data: '' }
+      })
+    const { user } = renderComponent()
+
+    await user.click(screen.getByRole('menuitem', { name: 'Update ComfyUI' }))
+
+    await waitFor(() => {
+      expect(useToast().toasts).toContainEqual(
+        expect.objectContaining({
+          kind: 'error',
+          description: expect.stringContaining('connection')
+        })
+      )
+    })
+    expect(request).not.toHaveBeenCalledWith(
+      expect.objectContaining({ url: 'manager/reboot' })
+    )
+  })
+
   it.for([
     { name: 'submission', url: 'manager/queue/update_comfyui' },
     { name: 'queue startup', url: 'manager/queue/start' }
