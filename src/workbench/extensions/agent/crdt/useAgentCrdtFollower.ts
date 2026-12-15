@@ -78,6 +78,10 @@ import {
   recordUnsyncedHumanOps,
   releaseUnsyncedHumanOpsRecorder
 } from './unsyncedHumanOps'
+import {
+  markDocumentCaughtUp,
+  markDocumentUnfollowed
+} from './unfollowedDocuments'
 import { createWaitingEditTracker } from './waitingEditTracker'
 
 export { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS }
@@ -695,6 +699,14 @@ function startAgentCrdtFollower(
   const connected = ref(false)
   let catchUpAwaitingProjectionFor: string | null = null
   const syncCanvasMayBeStale = ref(false)
+  // The document the last confirmed subscribe followed. Survives the
+  // `connected` reset a retarget does first, so a rebind still knows the
+  // canvas it leaves behind was live on that document.
+  let confirmedWorkflowId: string | null = null
+  // Whether the followed document's latest frame came from the agent. Only
+  // then can the document keep moving after the tab stops following it; a
+  // document a person wrote last holds nothing the tab lacks.
+  let agentWroteLast = false
   const projectionFailureFor = ref<string | null>(null)
   const syncStaleCause = ref<SyncStaleCause | null>(null)
   const canvasMayBeStale = computed(
@@ -779,6 +791,8 @@ function startAgentCrdtFollower(
     syncCanvasMayBeStale.value = false
     syncStaleCause.value = null
     catchUpAwaitingProjectionFor = null
+    if (subscribedWorkflowId.value !== null)
+      markDocumentCaughtUp(subscribedWorkflowId.value)
   }
 
   function followerDocIsBehind(): boolean {
@@ -793,6 +807,12 @@ function startAgentCrdtFollower(
     syncStaleCause.value = null
     projectionFailureFor.value = null
     catchUpAwaitingProjectionFor = null
+  }
+
+  function settleCaughtUpCanvas(): void {
+    clearCanvasStaleness()
+    if (subscribedWorkflowId.value !== null)
+      markDocumentCaughtUp(subscribedWorkflowId.value)
   }
 
   const applyRejectedOps = (
@@ -1321,10 +1341,11 @@ function startAgentCrdtFollower(
     if (ok) {
       notifyLineageConfirmed(detail, events)
       const workflowId = subscribedWorkflowId.value
+      confirmedWorkflowId = workflowId
       const projectionIsClean =
         workflowId === null || retryFailedProjection(workflowId)
       if (subscribeBaselineIsIntegrated(detail.seq)) {
-        if (projectionIsClean) clearCanvasStaleness()
+        if (projectionIsClean) settleCaughtUpCanvas()
         else {
           clearSyncStaleness()
           markProjectionStale(workflowId)
@@ -1366,6 +1387,7 @@ function startAgentCrdtFollower(
       return
     }
     lifecycle.onDocumentUpdate()
+    agentWroteLast = isAgentFrame(update.actor)
     updatesApplied.value = bridge.follower.updatesApplied
     lastFrameType.value = event.type
     retryFailedProjection(update.workflowId)
@@ -1578,7 +1600,14 @@ function startAgentCrdtFollower(
   const rebindProjection = (next: string | null): void => {
     const current = subscribedWorkflowId.value
     if (current === next) return
+    const leavesLiveCanvas =
+      current !== null &&
+      agentWroteLast &&
+      (current === confirmedWorkflowId || canvasMayBeStale.value)
+    confirmedWorkflowId = null
+    agentWroteLast = false
     clearCanvasStaleness()
+    if (leavesLiveCanvas) markDocumentUnfollowed(current)
     if (current !== null) {
       projection.unbind(current)
       reportPendingFrames(current, 'discarded', NOTHING_APPLIED)
@@ -1616,8 +1645,10 @@ function startAgentCrdtFollower(
       ((next === previousWorkflowId && next === current) ||
         (next === null && heldSenders.has(current)))
     ) {
-      if (connected.value || canvasMayBeStale.value)
+      if (connected.value || canvasMayBeStale.value) {
         markCanvasStale('tab_inactive')
+        if (agentWroteLast) markDocumentUnfollowed(current)
+      }
     } else {
       rebindProjection(null)
     }

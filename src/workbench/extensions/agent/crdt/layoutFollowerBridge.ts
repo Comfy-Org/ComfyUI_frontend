@@ -21,6 +21,7 @@ import { FollowerSchemaError, assertReadableSchema } from './schemaGuard'
 /** A document update after the follower bridge has classified its provenance. */
 export interface ClassifiedDocUpdate extends DocUpdate {
   catchUp: boolean
+  beforeSubscribeAck?: boolean
 }
 
 export function isLiveAgentUpdate(
@@ -357,6 +358,7 @@ export class LayoutFollowerBridge extends EventTarget {
 
     const classifiedUpdate: ClassifiedDocUpdate = {
       ...update,
+      beforeSubscribeAck: this.ackSeq === null,
       catchUp: isCatchUp
     }
     this.dispatchEvent(

@@ -1,4 +1,7 @@
-import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
+import type {
+  ExportedSubgraph,
+  SerializableLLink
+} from '@comfyorg/graph-model/serialisation'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
 const DEFINITION_ID = '4d3f5a6e-0b1c-4d2e-9f80-1a2b3c4d5e6f'
@@ -230,4 +233,43 @@ export function agentNestedSubgraphDefinition(): ExportedSubgraph {
       ]
     }
   }
+}
+
+type LinkTuple = [
+  SerializableLLink['id'],
+  SerializableLLink['origin_id'],
+  SerializableLLink['origin_slot'],
+  SerializableLLink['target_id'],
+  SerializableLLink['target_slot'],
+  SerializableLLink['type']
+]
+
+export type TupleLinkSubgraph = Omit<
+  ExportedSubgraph,
+  'links' | 'definitions'
+> & {
+  links?: LinkTuple[]
+  definitions?: { subgraphs?: TupleLinkSubgraph[] }
+}
+
+function withTupleLinks(definition: ExportedSubgraph): TupleLinkSubgraph {
+  return {
+    ...definition,
+    links: definition.links?.map((link) => [
+      link.id,
+      link.origin_id,
+      link.origin_slot,
+      link.target_id,
+      link.target_slot,
+      link.type
+    ]),
+    definitions: definition.definitions && {
+      subgraphs: definition.definitions.subgraphs?.map(withTupleLinks)
+    }
+  }
+}
+
+/** The nested definition with every interior link in tuple form. */
+export function agentTupleLinkNestedSubgraphDefinition(): TupleLinkSubgraph {
+  return withTupleLinks(agentNestedSubgraphDefinition())
 }

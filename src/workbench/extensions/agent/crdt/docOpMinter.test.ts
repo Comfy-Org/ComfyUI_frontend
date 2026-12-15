@@ -1527,7 +1527,8 @@ describe('attachDocOpMinter', () => {
               declared: declares,
               liveInputs: ['mask', 'basic_pipe'],
               docInputs: ['mask']
-            }
+            },
+            tags: { slot_divergence: declares ? 'declared' : 'undeclared' }
           })
         )
       }

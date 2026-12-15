@@ -69,6 +69,7 @@ interface DocumentSlotNames {
 }
 
 export interface InsertOptions {
+  finalizeNode?: (node: LGraphNode) => void
   connectInputs?: boolean
 
   position?: Point
@@ -212,6 +213,9 @@ export function insertItems(
     canvas.selectItems(result.created)
     forEachNode(graph, (n) => n.onGraphConfigured?.())
     forEachNode(graph, (n) => n.onAfterGraphConfigured?.())
+    if (options.finalizeNode) {
+      for (const node of result.nodes.values()) options.finalizeNode(node)
+    }
   } catch (error) {
     operationFailed = true
     operationError = error

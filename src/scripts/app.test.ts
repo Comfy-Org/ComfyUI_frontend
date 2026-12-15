@@ -48,7 +48,8 @@ import {
   LGraphCanvas,
   LGraphEventMode,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
+  SubgraphNode
 } from '@/lib/litegraph/src/litegraph'
 import * as keybindingServiceModule from '@/platform/keybindings/keybindingService'
 import type { SerializableGraph } from '@comfyorg/graph-model/serialisation'
@@ -136,6 +137,7 @@ import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import {
   createTestRootGraph,
   createTestSubgraph,
+  createTestSubgraphData,
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -893,6 +895,58 @@ describe('ComfyApp', () => {
           open_source: 'file_drop',
           file_kind: 'video',
           alt_held: false
+        })
+      )
+    })
+
+    it('reports a subgraph node whose definition only another workflow has as missing', async () => {
+      const foreignSubgraphType = '00000000-0000-4000-8000-0000000003b1'
+      const foreignDefinition = createTestSubgraphData({
+        id: foreignSubgraphType
+      })
+      useSubgraphService().registerNewSubgraph(
+        createTestRootGraph().createSubgraph(foreignDefinition),
+        foreignDefinition
+      )
+      expect(
+        LiteGraph.registered_node_types[foreignSubgraphType]?.prototype
+      ).toBeInstanceOf(SubgraphNode)
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
+      const trackWorkflowOpened = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackWorkflowOpened })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+
+      await app.loadGraphData(
+        {
+          ...createWorkflowGraphData(),
+          last_node_id: 1,
+          nodes: [
+            {
+              id: 1,
+              type: foreignSubgraphType,
+              pos: [0, 0],
+              size: [100, 100],
+              flags: {},
+              order: 0,
+              mode: 0,
+              properties: {}
+            }
+          ]
+        },
+        true,
+        true,
+        null,
+        { openSource: 'file_button' }
+      )
+
+      expect(trackWorkflowOpened).toHaveBeenCalledWith(
+        expect.objectContaining({
+          missing_node_count: 1,
+          missing_node_types: [foreignSubgraphType]
         })
       )
     })
