@@ -253,6 +253,12 @@ function isNodeMode(value: unknown): value is LGraphEventMode {
   return typeof value === 'number' && Number.isInteger(value)
 }
 
+function constructorNameOf(value: unknown): string | undefined {
+  if (value === null || typeof value !== 'object') return undefined
+  const ctor: unknown = Reflect.get(value, 'constructor')
+  return typeof ctor === 'function' ? ctor.name : undefined
+}
+
 function reportInvalidNodeMode(node: LGraphNode, value: unknown): void {
   if (invalidNodeModeReported) return
   invalidNodeModeReported = true
@@ -264,10 +270,7 @@ function reportInvalidNodeMode(node: LGraphNode, value: unknown): void {
     context: {
       nodeType: node.type,
       valueType: typeof value,
-      valueConstructor:
-        value !== null && typeof value === 'object'
-          ? value.constructor.name
-          : undefined
+      valueConstructor: constructorNameOf(value)
     }
   })
 }

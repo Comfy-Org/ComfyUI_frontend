@@ -35,6 +35,13 @@ describe('LGraphNode mode guard', () => {
     )
   })
 
+  it('ignores a prototype-less object without throwing', () => {
+    const { node } = attachedNode()
+    const bare = Object.create(null) as LGraphEventMode
+    expect(() => (node.mode = bare)).not.toThrow()
+    expect(node.mode).toBe(LGraphEventMode.ALWAYS)
+  })
+
   it('still accepts numeric modes', () => {
     const { node } = attachedNode()
     node.mode = LGraphEventMode.NEVER
