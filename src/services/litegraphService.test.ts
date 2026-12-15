@@ -7,8 +7,8 @@ import { i18n, mergeCustomNodesI18n } from '@/i18n'
 import type {
   ExportedSubgraphInstance,
   IContextMenuValue,
-  ISerialisedGraph,
-  ISerialisedNode
+  ISerializedGraph,
+  ISerializedNode
 } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphNode,
@@ -1021,7 +1021,7 @@ describe('configuring a generated node from a saved payload', () => {
     )
   })
 
-  function savedNode(): ISerialisedNode {
+  function savedNode(): ISerializedNode {
     return {
       id: 7,
       type: nodeName,
@@ -1037,7 +1037,7 @@ describe('configuring a generated node from a saved payload', () => {
     }
   }
 
-  function savedGraph(id: string): ISerialisedGraph {
+  function savedGraph(id: string): ISerializedGraph {
     return {
       id,
       revision: 0,

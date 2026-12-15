@@ -3,7 +3,7 @@ import { computed } from 'vue'
 
 import { transferReplacementOwnership } from '@/core/graph/nodeShell/nodeShellState'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import {
   toOwningGraphId,
   toRootGraphId
@@ -141,7 +141,7 @@ describe('nodeDataStore registration via LGraph', () => {
   function unknownNodeSerialization(
     node: LGraphNode,
     type = 'missing/Node'
-  ): ISerialisedNode {
+  ): ISerializedNode {
     return {
       ...node.serialize(),
       type,

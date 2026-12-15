@@ -53,7 +53,7 @@ current authority boundaries.
   serializers. Subgraph serialization does the same for definition metadata and
   interfaces.
 - `computeExecutionOrder` derives topology order and writes `node.order`; the
-  same mutable field remains in `ISerialisedNode` and normal node serialization.
+  same mutable field remains in `ISerializedNode` and normal node serialization.
 - Allocation helpers centralize mint/observe behavior over root-shared
   `LGraph.state`, but that state remains publicly replaceable and clipboard
   import still advances counters through the live graph.

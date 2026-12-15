@@ -17,7 +17,7 @@ import {
 } from '@/lib/litegraph/src/graphIntents'
 import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedGraph } from '@comfyorg/graph-model/serialisation'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import type {
   ComfyNodeDef as ComfyNodeDefV1,
@@ -133,7 +133,7 @@ const CATALOG: WidgetCatalog = {
   }
 }
 
-function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
+function toWorkflowJson({ nodes, ...rest }: ISerializedGraph): WorkflowJSON {
   return {
     ...rest,
     nodes: nodes.map(({ flags, ...node }) => ({ ...node, flags: { ...flags } }))

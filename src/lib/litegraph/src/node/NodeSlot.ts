@@ -9,7 +9,7 @@ import { MAX_MULTITYPE_SLICES } from '@/constants/slotColors'
 
 import { LabelPosition, SlotShape, SlotType } from '@/lib/litegraph/src/draw'
 import type {
-  CanvasColour,
+  CanvasColor,
   DefaultConnectionColors,
   INodeSlot,
   OptionalProps
@@ -74,7 +74,7 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
     return this._node
   }
 
-  get highlightColor(): CanvasColour {
+  get highlightColor(): CanvasColor {
     return LiteGraph.NODE_TEXT_HIGHLIGHT_COLOR
   }
 

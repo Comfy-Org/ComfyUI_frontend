@@ -51,7 +51,7 @@ import {
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
 import * as keybindingServiceModule from '@/platform/keybindings/keybindingService'
-import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+import type { SerializableGraph } from '@comfyorg/graph-model/serialisation'
 import type {
   ComfyApiWorkflow,
   ComfyWorkflowJSON
@@ -7390,7 +7390,7 @@ describe('ComfyApp', () => {
       return { ...createWorkflowGraphData(), id }
     }
 
-    function serializedGraph(id: string): SerialisableGraph {
+    function serializedGraph(id: string): SerializableGraph {
       return {
         id,
         revision: 0,

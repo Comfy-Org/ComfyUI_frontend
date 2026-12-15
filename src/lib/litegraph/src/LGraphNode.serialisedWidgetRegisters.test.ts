@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
 
 function serializedNode(
   widgets: readonly { name: string; value: TWidgetValue }[]
-): ISerialisedNode {
+): ISerializedNode {
   const graph = new LGraph()
   const node = new LGraphNode('test')
   node.serialize_widgets = true
@@ -88,7 +88,7 @@ describe('serialised widget registers', () => {
     it('survives the JSON round trip a saved workflow makes', () => {
       const saved = JSON.parse(
         JSON.stringify(serializedNode([{ name: '__proto__', value: 'kept' }]))
-      ) as ISerialisedNode
+      ) as ISerializedNode
 
       expect(Object.hasOwn(saved.widgets_values_named!, '__proto__')).toBe(true)
     })
@@ -97,7 +97,7 @@ describe('serialised widget registers', () => {
       LiteGraph.namedValuesRestore = true
       const saved = JSON.parse(
         JSON.stringify(serializedNode([{ name: '__proto__', value: 'kept' }]))
-      ) as ISerialisedNode
+      ) as ISerializedNode
 
       const graph = new LGraph()
       const node = new LGraphNode('test')

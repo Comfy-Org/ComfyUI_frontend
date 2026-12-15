@@ -1,6 +1,6 @@
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useBooleanWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useBooleanWidget'
 import { useFloatWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useFloatWidget'
@@ -54,7 +54,7 @@ function addWidgetFromValue(node: LGraphNode, value: unknown) {
 
 function addWidgetsFromSerializedValues(
   this: LGraphNode,
-  info: ISerialisedNode
+  info: ISerializedNode
 ) {
   if (!this.has_errors || !info.widgets_values) return
 

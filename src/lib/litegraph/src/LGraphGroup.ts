@@ -48,7 +48,7 @@ import {
   isPointInRect,
   snapPoint
 } from './measure'
-import type { ISerialisedGroup } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedGroup } from '@comfyorg/graph-model/serialisation'
 
 export interface IGraphGroupFlags extends Record<string, unknown> {
   pinned?: true
@@ -296,7 +296,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     this.pin(false)
   }
 
-  configure(o: ISerialisedGroup): void {
+  configure(o: ISerializedGroup): void {
     this.id = toGroupId(o.id)
     this.title = o.title
     const [x, y, width, height] = o.bounding
@@ -305,7 +305,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     this.flags = o.flags || this.flags
   }
 
-  serialize(): ISerialisedGroup {
+  serialize(): ISerializedGroup {
     const b = this._bounding
     return {
       id: this.id,

@@ -46,7 +46,7 @@ import {
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
 import type {
-  ISerialisedGraph,
+  ISerializedGraph,
   Vector2,
   LGraphNode
 } from '@/lib/litegraph/src/litegraph'
@@ -1717,7 +1717,7 @@ export class ComfyApp implements IComfyApp {
           return { loaded: false }
         }
         try {
-          graph.configure(graphData as ISerialisedGraph, undefined, {
+          graph.configure(graphData as ISerializedGraph, undefined, {
             preserveMountedNodeSizes: options.restoreHistory
           })
 

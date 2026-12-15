@@ -2,7 +2,7 @@ import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID
 } from '@/lib/litegraph/src/constants'
-import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+import type { SerializableGraph } from '@comfyorg/graph-model/serialisation'
 
 /**
  * Workflow with two subgraph definitions whose internal nodes already
@@ -164,4 +164,4 @@ export const uniqueSubgraphNodeIds = {
       }
     ]
   }
-} as const satisfies SerialisableGraph
+} as const satisfies SerializableGraph

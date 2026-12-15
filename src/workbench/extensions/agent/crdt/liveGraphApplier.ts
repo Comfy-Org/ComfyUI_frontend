@@ -42,10 +42,10 @@ import { containsCenter } from '@/lib/litegraph/src/measure'
 import { topologicalSortSubgraphs } from '@/lib/litegraph/src/subgraph/subgraphDeduplication'
 import type {
   ExportedSubgraph,
-  ISerialisableNodeInput,
-  ISerialisableNodeOutput,
-  ISerialisedGroup,
-  ISerialisedNode
+  ISerializableNodeInput,
+  ISerializableNodeOutput,
+  ISerializedGroup,
+  ISerializedNode
 } from '@comfyorg/graph-model/serialisation'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { isWidgetValue } from '@comfyorg/graph-model/widgets'
@@ -184,7 +184,7 @@ const AGENT_APPLY_TAGS = { subsystem: 'agent-crdt', layer: 'graph-api' }
 type DocNode = {
   id: string
   type: string
-  serialised: ISerialisedNode
+  serialised: ISerializedNode
   modeUnreadable?: true
 } & (
   | {
@@ -272,8 +272,8 @@ const zDocGroup = zGroup.extend({ id: z.unknown().optional() })
  * The `meta.groups` records that configure a canvas group, keyed by id; a
  * record without a usable id is keyed by a hash of its content.
  */
-export function readDocGroups(groups: unknown): Map<string, ISerialisedGroup> {
-  const parsed = new Map<string, ISerialisedGroup>()
+export function readDocGroups(groups: unknown): Map<string, ISerializedGroup> {
+  const parsed = new Map<string, ISerializedGroup>()
   if (!Array.isArray(groups)) return parsed
   for (const record of groups) {
     const group = zDocGroup.safeParse(structuredClone(record))
@@ -596,7 +596,7 @@ function readDocNode(
     [OPAQUE_WIDGETS_KEY]: widgetRecord,
     ...rest
   } = parsed.data
-  const serialized: ISerialisedNode = {
+  const serialized: ISerializedNode = {
     ...rest,
     pos,
     size,
@@ -1159,7 +1159,7 @@ function positionalWidgetValues(
   })
 }
 
-function addGroup(graph: LGraph, serialized: ISerialisedGroup): LGraphGroup {
+function addGroup(graph: LGraph, serialized: ISerializedGroup): LGraphGroup {
   const group = new LGraphGroup()
   group.configure(serialized)
   graph.add(group)
@@ -1223,7 +1223,7 @@ function floorSizeToContent(node: LGraphNode): void {
   node.setSize([Math.max(width, minWidth), Math.max(height, minHeight)])
 }
 
-function configureRemoteNode(node: LGraphNode, info: ISerialisedNode): void {
+function configureRemoteNode(node: LGraphNode, info: ISerializedNode): void {
   applyRemoteDynamicGroupRowCount(node, () => node.configure(info))
 }
 
@@ -1717,13 +1717,13 @@ export class LiveGraphApplier {
   ): LGraphNode {
     const node = built ?? this.createNodeOrPlaceholder(graph, docNode)
     node.id = toNodeId(docNode.id)
-    const info: ISerialisedNode = {
+    const info: ISerializedNode = {
       ...docNode.serialised,
       inputs: docNode.serialised.inputs?.map(
-        (input): ISerialisableNodeInput => ({ ...input })
+        (input): ISerializableNodeInput => ({ ...input })
       ),
       outputs: docNode.serialised.outputs?.map(
-        (output): ISerialisableNodeOutput => ({ ...output })
+        (output): ISerializableNodeOutput => ({ ...output })
       )
     }
     if (docNode.widgetRecord)
@@ -1781,7 +1781,7 @@ export class LiveGraphApplier {
   private configureSubgraphNodeWidgets(
     node: LGraphNode,
     docNode: DocNode,
-    info: ISerialisedNode,
+    info: ISerializedNode,
     mode: ApplyMode
   ): void {
     const beforeConfigurePromotedKeys = promotedInputKeys(node)
@@ -1797,7 +1797,7 @@ export class LiveGraphApplier {
   private configureOrdinaryNodeWidgets(
     node: LGraphNode,
     docNode: DocNode,
-    info: ISerialisedNode,
+    info: ISerializedNode,
     mode: ApplyMode
   ): void {
     const constructed = serializableWidgets(node)
@@ -2936,7 +2936,7 @@ interface DocInterior {
   type: string | undefined
 }
 
-function toDocInterior(node: ISerialisedNode): DocInterior {
+function toDocInterior(node: ISerializedNode): DocInterior {
   return { id: String(node.id), type: node.type }
 }
 
@@ -3084,7 +3084,7 @@ function applyFlags(
 
 function applyProperties(
   node: LGraphNode,
-  properties: ISerialisedNode['properties']
+  properties: ISerializedNode['properties']
 ): void {
   for (const [key, value] of Object.entries(properties ?? {})) {
     if (node.properties[key] !== value) node.setProperty(key, value)
@@ -3093,7 +3093,7 @@ function applyProperties(
 
 function applyAppearance(
   node: LGraphNode,
-  source: ISerialisedNode,
+  source: ISerializedNode,
   edited: (key: string) => boolean
 ): void {
   const target = (key: 'color' | 'bgcolor') =>

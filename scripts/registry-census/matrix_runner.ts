@@ -8,8 +8,8 @@ import { vi } from 'vitest'
 
 import defaultWorkflow from '../../browser_tests/assets/default.json'
 import type {
-  ISerialisedGraph,
-  ISerialisedNode,
+  ISerializedGraph,
+  ISerializedNode,
   LGraph,
   LGraphCanvas,
   LGraphNode
@@ -82,7 +82,7 @@ interface OpRecord {
 type ReloadWidgetPair = [name: string, named: unknown, positional: unknown]
 
 interface ReloadComparisonNode {
-  id: ISerialisedNode['id']
+  id: ISerializedNode['id']
   widgets: ReloadWidgetPair[]
   positionalOnly?: unknown[]
 }
@@ -92,8 +92,8 @@ interface ReloadComparisonGraph {
 }
 
 const normalizeReloadGraph = (
-  serialized: ISerialisedGraph,
-  isMangled: (nodeId: ISerialisedNode['id'], widgetName: string) => boolean
+  serialized: ISerializedGraph,
+  isMangled: (nodeId: ISerializedNode['id'], widgetName: string) => boolean
 ): ReloadComparisonGraph => ({
   nodes: serialized.nodes.map((node): ReloadComparisonNode => {
     const positional = node.widgets_values ?? []
@@ -110,8 +110,8 @@ const normalizeReloadGraph = (
 })
 
 const reloadGraph = (
-  serialized: ISerialisedGraph,
-  isMangled: (nodeId: ISerialisedNode['id'], widgetName: string) => boolean,
+  serialized: ISerializedGraph,
+  isMangled: (nodeId: ISerializedNode['id'], widgetName: string) => boolean,
   pinia: ReturnType<typeof createTestingPinia>,
   LGraphClass: typeof LGraph
 ): string => {
@@ -167,7 +167,7 @@ function coreIsLastWriter(
 }
 
 interface Capture {
-  serialised: ISerialisedNode
+  serialised: ISerializedNode
   produced: unknown
   captured: boolean
 }
@@ -179,7 +179,7 @@ function captureSerialization(node: LGraphNode): Capture | null {
   let before: unknown[] | null = null
   let named: Record<string, unknown> = {}
   let orderBefore: string[] = []
-  function capture(this: LGraphNode, serialized: ISerialisedNode) {
+  function capture(this: LGraphNode, serialized: ISerializedNode) {
     produced = serialized.widgets_values
     before = Array.isArray(produced) ? [...produced] : null
     named = { ...serialized.widgets_values_named }
@@ -952,7 +952,7 @@ function emittedFormVerdict(
 
 function classifyFormNode(
   node: LGraphNode,
-  sn: ISerialisedNode | undefined,
+  sn: ISerializedNode | undefined,
   producer: FormProducer,
   src: string
 ): FormRow {
@@ -992,7 +992,7 @@ function classifyFormNode(
 
 function measureFormAgreement(
   nodes: LGraphNode[],
-  byId: Map<string, ISerialisedNode>,
+  byId: Map<string, ISerializedNode>,
   producer: FormProducer,
   src: string
 ): FormRow[] {
@@ -1004,13 +1004,13 @@ function measureFormAgreement(
 function recordFormAgreement(
   row: Record<string, unknown>,
   nodes: LGraphNode[],
-  serialized: { nodes: ISerialisedNode[] },
+  serialized: { nodes: ISerializedNode[] },
   producer: FormProducer,
   driven: FormRow[],
   measurementErrors: string[]
 ): void {
   try {
-    const byId = new Map<string, ISerialisedNode>()
+    const byId = new Map<string, ISerializedNode>()
     for (const sn of serialized.nodes) byId.set(String(sn.id), sn)
     const formNodes = [
       ...measureFormAgreement(nodes, byId, producer, 'battery'),
@@ -1526,7 +1526,7 @@ export async function runPack(
   }
   row.driveTypes = driven
 
-  let serialized: ISerialisedGraph | undefined
+  let serialized: ISerializedGraph | undefined
   await op('serialize', () => {
     serialized = graph.serialize()
     row.serialized = S(serialized)

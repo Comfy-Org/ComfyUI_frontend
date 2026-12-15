@@ -6,7 +6,7 @@ import {
   LGraphNode,
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
+import type { ISerializedGraph } from '@/lib/litegraph/src/litegraph'
 import { useLinkStore } from '@/stores/linkStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -34,7 +34,7 @@ describe('LGraph Serialisation', () => {
     expect(minimalGraph.groups[0].title).toEqual(groupTitle)
 
     const serialized = JSON.stringify(minimalGraph.serialize())
-    const deserialized = JSON.parse(serialized) as ISerialisedGraph
+    const deserialized = JSON.parse(serialized) as ISerializedGraph
     minimalGraph.clear()
 
     const copied = new LGraph(deserialized)
@@ -69,7 +69,7 @@ describe('LGraph Serialisation', () => {
     const serialized = JSON.stringify(graph.serialize())
     graph.clear()
 
-    const copied = new LGraph(JSON.parse(serialized) as ISerialisedGraph)
+    const copied = new LGraph(JSON.parse(serialized) as ISerializedGraph)
     const copiedLink = useLinkStore().getInputSlotLink(
       graphScopeOf(copied),
       expectedLink.targetNodeId,

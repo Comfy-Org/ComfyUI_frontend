@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedGraph } from '@comfyorg/graph-model/serialisation'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -43,7 +43,7 @@ const CATALOG: WidgetCatalog = {
   types: { TestSource: { widget_order: ['steps'] } }
 }
 
-function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
+function toWorkflowJson({ nodes, ...rest }: ISerializedGraph): WorkflowJSON {
   return {
     ...rest,
     nodes: nodes.map(({ flags, ...node }) => ({ ...node, flags: { ...flags } }))
@@ -82,7 +82,7 @@ function nodeIds(graph: LGraph) {
  * bind again over the same doc, apply anything collected meanwhile, and
  * deliver the host's catch-up for the follower's state vector.
  */
-function bindFollower(graph: LGraph, saved: ISerialisedGraph) {
+function bindFollower(graph: LGraph, saved: ISerializedGraph) {
   const host = mint(toWorkflowJson(saved), CATALOG)
   const follower = new FollowerDoc()
   let liveGraph: LGraph | null = graph

@@ -8,7 +8,7 @@ import {
   Reroute
 } from '@/lib/litegraph/src/litegraph'
 import { enableSubgraphNodeCreation } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+import type { SerializableGraph } from '@comfyorg/graph-model/serialisation'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
 import { useRerouteStore } from '@/stores/rerouteStore'
@@ -190,7 +190,7 @@ describe('Reroute ↔ rerouteStore integration', () => {
     LiteGraph.registerNodeType('dummy', LGraphNode)
     const data = structuredClone(
       duplicateSubgraphNodeIds
-    ) as unknown as SerialisableGraph
+    ) as unknown as SerializableGraph
     const [a, b] = data.definitions!.subgraphs!
     a.reroutes = [{ id: 1, pos: [0, 0], linkIds: [1] }]
     a.links![0].parentId = toRerouteId(1)

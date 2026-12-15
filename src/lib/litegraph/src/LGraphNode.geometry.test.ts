@@ -7,7 +7,7 @@ import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { bindMountedNodeSize } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { LayoutSource } from '@/renderer/core/layout/types'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 
 describe('layout geometry projection', () => {
   beforeEach(() => {
@@ -347,7 +347,7 @@ describe('configuring geometry from a saved node', () => {
     graph.add(node)
     node.pos = [10, 20]
     node.size = [300, 120]
-    const saved: ISerialisedNode = JSON.parse(
+    const saved: ISerializedNode = JSON.parse(
       JSON.stringify({ id: node.id, type: 'test', pos: [40], size: [500] })
     )
 

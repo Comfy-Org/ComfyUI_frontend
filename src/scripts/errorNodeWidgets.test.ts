@@ -2,19 +2,19 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 
 const onConfigureBeforeImport = LGraphNode.prototype.onConfigure
 const { installErrorNodeWidgets } = await import('./errorNodeWidgets')
 const onConfigureAtImport = LGraphNode.prototype.onConfigure
 
 function configureMissingNode(
-  widgets_values: ISerialisedNode['widgets_values']
+  widgets_values: ISerializedNode['widgets_values']
 ) {
   const node = new LGraphNode('MissingNode')
   node.has_errors = true
   node.configure(
-    fromPartial<ISerialisedNode>({ id: 1, type: 'MissingNode', widgets_values })
+    fromPartial<ISerializedNode>({ id: 1, type: 'MissingNode', widgets_values })
   )
   return node
 }

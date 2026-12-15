@@ -453,11 +453,11 @@ that knows about legacy format quirks.
 ### Current serialization structure
 
 ```
-ISerialisedGraph {
-  nodes: ISerialisedNode[]          // widgets_values[], inputs[], outputs[]
+ISerializedGraph {
+  nodes: ISerializedNode[]          // widgets_values[], inputs[], outputs[]
   links: SerializedLLinkArray[]     // [id, origin_id, origin_slot, target_id, target_slot, type]
-  reroutes: SerialisableReroute[]
-  groups: ISerialisedGroup[]
+  reroutes: SerializableReroute[]
+  groups: ISerializedGroup[]
   subgraphs: ExportedSubgraph[]     // recursive: each contains its own nodes, links, etc.
 }
 ```

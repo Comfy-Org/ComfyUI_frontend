@@ -33,7 +33,7 @@ import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 
 import type {
   ExportedSubgraphInstance,
-  ISerialisedNode
+  ISerializedNode
 } from '@comfyorg/graph-model/serialisation'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import type {
@@ -1167,11 +1167,11 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     ctx.restore()
   }
 
-  override serialize(): ISerialisedNode {
+  override serialize(): ISerializedNode {
     return this.serializeFromStoreState(this._state)
   }
 
-  override serializeFromStoreState(state: NodeState): ISerialisedNode {
+  override serializeFromStoreState(state: NodeState): ISerializedNode {
     const serialized = super.serializeFromStoreState(state)
     const serializedProperties = { ...serialized.properties }
     const rootGraphId = this.rootGraph.id

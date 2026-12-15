@@ -16,17 +16,17 @@ import cloneDeep from 'es-toolkit/compat/cloneDeep'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type {
   ExportedSubgraph,
-  ISerialisedGraph,
-  ISerialisedNode,
-  SerialisableGraph,
-  SerialisableLLink
+  ISerializedGraph,
+  ISerializedNode,
+  SerializableGraph,
+  SerializableLLink
 } from '@comfyorg/graph-model/serialisation'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 
-type ConfiguredGraph = (ISerialisedGraph | SerialisableGraph) &
+type ConfiguredGraph = (ISerializedGraph | SerializableGraph) &
   Partial<Pick<ExportedSubgraph, 'inputs' | 'outputs' | 'reroutes'>>
 
-type ConfiguredLink = SerializedLLinkArray | SerialisableLLink
+type ConfiguredLink = SerializedLLinkArray | SerializableLLink
 
 function linkFields(link: ConfiguredLink) {
   if (!Array.isArray(link)) return link
@@ -170,7 +170,7 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
  * same numeric ids.
  */
 export function detachSerializedLinks(
-  nodeData: ISerialisedNode
+  nodeData: ISerializedNode
 ): Map<string, LinkId> {
   const linkByInputName = new Map<string, LinkId>()
   for (const input of nodeData.inputs ?? []) {
@@ -207,7 +207,7 @@ function isAutogrowGroupInput(node: LGraphNode, inputName: string): boolean {
 /** Realigns group-widget child links before their widget values are restored. */
 export function realignGroupWidgetChildLinks(
   node: LGraphNode,
-  nodeData: Pick<ISerialisedNode, 'id' | 'inputs'>
+  nodeData: Pick<ISerializedNode, 'id' | 'inputs'>
 ): void {
   const { graph } = node
   if (!graph) return
@@ -232,7 +232,7 @@ export function realignGroupWidgetChildLinks(
  */
 export function realignInputLinkSlots(
   graph: LGraph,
-  nodesData: Iterable<readonly [NodeId, Pick<ISerialisedNode, 'id' | 'inputs'>]>
+  nodesData: Iterable<readonly [NodeId, Pick<ISerializedNode, 'id' | 'inputs'>]>
 ): void {
   for (const [nodeId, nodeData] of nodesData) {
     const node = graph.getNodeById(nodeId)

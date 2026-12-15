@@ -1,5 +1,5 @@
 import type { Rectangle } from './infrastructure/Rectangle'
-import type { CanvasColour } from '@comfyorg/graph-model/interfaces'
+import type { CanvasColor } from '@comfyorg/graph-model/interfaces'
 import { litegraph } from './litegraphInstance'
 import { RenderShape, TitleMode } from '@comfyorg/graph-model/globalEnums'
 import { cachedMeasureText } from './utils/textMeasureCache'
@@ -40,7 +40,7 @@ export interface IDrawBoundingOptions {
   /** @deprecated This is node-specific: it should be removed entirely, and behavior defined by the caller more explicitly */
   title_mode?: TitleMode
   /** The color that should be drawn */
-  color?: CanvasColour
+  color?: CanvasColor
   /** The distance between the edge of the {@link area} and the middle of the line */
   padding?: number
   /** @deprecated This is node-specific: it should be removed entirely, and behavior defined by the caller more explicitly */

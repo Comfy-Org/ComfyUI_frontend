@@ -14,7 +14,7 @@ import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
 import type {
   DefaultConnectionColors,
   Positionable,
-  CanvasColour
+  CanvasColor
 } from '@comfyorg/graph-model/interfaces'
 import type {
   Bounds,
@@ -135,7 +135,7 @@ export abstract class SubgraphIONodeBase<
     return this.isPointerOver ? 2.5 : 2
   }
 
-  protected get sideStrokeStyle(): CanvasColour {
+  protected get sideStrokeStyle(): CanvasColor {
     return this.isPointerOver ? 'white' : '#efefef'
   }
 

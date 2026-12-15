@@ -4,7 +4,7 @@ import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import {
@@ -29,7 +29,7 @@ let notifyFailureReports = 0
 
 /** Maps each link id to the serialized input names that referenced it. */
 export function captureSerializedInputLinks(
-  nodesData: readonly ISerialisedNode[] | undefined
+  nodesData: readonly ISerializedNode[] | undefined
 ): ReadonlyMap<LinkId, readonly string[]> {
   const namesByLinkId = new Map<LinkId, string[]>()
   for (const node of nodesData ?? []) {

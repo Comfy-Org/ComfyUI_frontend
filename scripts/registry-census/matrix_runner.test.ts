@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import type { ISerialisedNode } from '@/lib/litegraph/src/litegraph'
+import type { ISerializedNode } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 
 import {
@@ -665,7 +665,7 @@ async function rowFor(
 
 function serializingPack(
   name: string,
-  serializer: (serialized: ISerialisedNode) => void
+  serializer: (serialized: ISerializedNode) => void
 ) {
   return async () => {
     const { useExtensionService } =
@@ -681,7 +681,7 @@ function serializingPack(
 
 function numericNamePack(
   name: string,
-  serializer?: (this: LGraphNode, serialized: ISerialisedNode) => void
+  serializer?: (this: LGraphNode, serialized: ISerializedNode) => void
 ) {
   return async () => {
     const { useExtensionService } =
@@ -692,7 +692,7 @@ function numericNamePack(
         const configure = nodeType.prototype.configure
         nodeType.prototype.configure = function (
           this: LGraphNode,
-          info: ISerialisedNode
+          info: ISerializedNode
         ) {
           configure.call(this, info)
           const widgets = this.widgets ?? []
@@ -871,7 +871,7 @@ describe('form proof, hooks that rewrite in place', () => {
               const configure = nodeType.prototype.configure
               nodeType.prototype.configure = function (
                 this: LGraphNode,
-                info: ISerialisedNode
+                info: ISerializedNode
               ) {
                 configure.call(this, info)
                 if (!this.widgets || this.widgets.length < 3) return

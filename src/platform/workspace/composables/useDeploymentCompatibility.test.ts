@@ -6,7 +6,7 @@ import type { EffectScope } from 'vue'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, Subgraph } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import {
   createTestRootGraph,
   createTestSubgraph,
@@ -93,7 +93,7 @@ function addNodes(target: LGraph | Subgraph, root: LGraph, fakes: FakeNode[]) {
     node.mode = fake.mode ?? LGraphEventMode.ALWAYS
     node.isVirtualNode = fake.isVirtualNode
     if (fake.serializedType) {
-      node.last_serialization = fromPartial<ISerialisedNode>({
+      node.last_serialization = fromPartial<ISerializedNode>({
         type: fake.serializedType
       })
     }

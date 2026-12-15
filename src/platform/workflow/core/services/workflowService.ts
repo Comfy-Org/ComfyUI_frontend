@@ -44,7 +44,7 @@ import {
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   ClipboardItems,
-  SerialisableGraph
+  SerializableGraph
 } from '@comfyorg/graph-model/serialisation'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 // oxlint-disable-next-line comfy/no-restricted-paths
@@ -429,7 +429,7 @@ export const useWorkflowService = () => {
   }
 
   function addViewRestore(
-    workflow: Pick<ComfyWorkflowJSON | SerialisableGraph, 'extra'>
+    workflow: Pick<ComfyWorkflowJSON | SerializableGraph, 'extra'>
   ) {
     if (!settingStore.get('Comfy.EnableWorkflowViewRestore')) return
 

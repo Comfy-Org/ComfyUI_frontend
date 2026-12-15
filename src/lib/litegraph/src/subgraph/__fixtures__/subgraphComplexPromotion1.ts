@@ -2,7 +2,7 @@ import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID
 } from '@/lib/litegraph/src/constants'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedGraph } from '@comfyorg/graph-model/serialisation'
 
 export const subgraphComplexPromotion1 = {
   id: 'e49902fa-ee3e-40e6-a59e-c8931888ad0e',
@@ -323,4 +323,4 @@ export const subgraphComplexPromotion1 = {
     frontendVersion: '1.42.3'
   },
   version: 0.4
-} as const as unknown as ISerialisedGraph
+} as const as unknown as ISerializedGraph

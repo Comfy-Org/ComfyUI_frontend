@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type {
-  ISerialisedNode,
-  SerialisableGraph
+  ISerializedNode,
+  SerializableGraph
 } from '@comfyorg/graph-model/serialisation'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
@@ -68,7 +68,7 @@ beforeEach(() => {
   LiteGraph.registerNodeType('test/throwing', ThrowingNode)
 })
 
-function serializedNode(id: number, type: string): ISerialisedNode {
+function serializedNode(id: number, type: string): ISerializedNode {
   return {
     id,
     type,
@@ -118,13 +118,13 @@ const workflowWithMiddleNode = (type: string) =>
     groups: [{ id: 1, title: 'bad group', bounding: [0, 0, 10, 10] }],
     extensionData: { source: 'workflow-that-failed' },
     extra: {}
-  }) satisfies SerialisableGraph & {
+  }) satisfies SerializableGraph & {
     extensionData: { source: string }
   }
 
 const failingWorkflow = () => workflowWithMiddleNode('test/throwing')
 const sameWorkflowThatLoads = () => workflowWithMiddleNode('test/good')
-function workflowThatFailsAfterGroups(): SerialisableGraph {
+function workflowThatFailsAfterGroups(): SerializableGraph {
   const workflow = sameWorkflowThatLoads()
   return {
     ...workflow,
@@ -134,7 +134,7 @@ function workflowThatFailsAfterGroups(): SerialisableGraph {
 }
 
 /** A failure inside a nested definition, before any root node is created. */
-const failingNestedWorkflow = (): SerialisableGraph => ({
+const failingNestedWorkflow = (): SerializableGraph => ({
   id: BAD_ID,
   version: 1,
   revision: 0,
@@ -173,7 +173,7 @@ const failingNestedWorkflow = (): SerialisableGraph => ({
   extra: {}
 })
 
-const unrelatedWorkflow = (): SerialisableGraph => ({
+const unrelatedWorkflow = (): SerializableGraph => ({
   id: GOOD_ID,
   version: 1,
   revision: 0,
@@ -195,7 +195,7 @@ const unrelatedWorkflow = (): SerialisableGraph => ({
 })
 
 function graphAfterFailedConfigure(
-  data: SerialisableGraph = failingWorkflow()
+  data: SerializableGraph = failingWorkflow()
 ) {
   const graph = new LGraph()
   expect(() => graph.configure(data)).toThrow('onConfigure exploded')

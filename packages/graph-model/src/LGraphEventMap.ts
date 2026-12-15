@@ -13,13 +13,13 @@ import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import type { NodeSlotType } from './globalEnums'
 import type {
   ExportedSubgraph,
-  ISerialisedGraph,
-  SerialisableGraph
+  ISerializedGraph,
+  SerializableGraph
 } from './serialisation'
 
 export interface LGraphEventMap {
   configuring: {
-    data: ISerialisedGraph | SerialisableGraph
+    data: ISerializedGraph | SerializableGraph
 
     clearGraph: boolean
   }
