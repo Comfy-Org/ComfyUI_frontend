@@ -31,6 +31,7 @@ import { LayoutFollowerBridge } from './layoutFollowerBridge'
 import type { BatchOutcome, OpSenderDeps } from './opSender'
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 import { hasUnsyncedHumanOps, recordUnsyncedHumanOps } from './unsyncedHumanOps'
+import { documentMayHaveMissedFrames } from './unfollowedDocuments'
 
 const bridgeState = (() => {
   const liveSubscriptions = new Map<object, Set<string>>()
@@ -971,6 +972,51 @@ describe('useAgentCrdtFollower', () => {
       })
 
       expect(status().canvasMayBeStale).toBe(false)
+      unmount()
+    })
+
+    it('remembers a document it stopped following on a binding change until its catch-up applies', async () => {
+      // PM-2041: the binding moved to another chat while wf-1 was followed;
+      // the tab still shows wf-1's canvas, which can fall behind the document.
+      const { unmount, workflowId } = mountFollower('wf-1')
+      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(false)
+
+      workflowId.value = 'wf-2'
+      await nextTick()
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(true)
+
+      workflowId.value = 'wf-1'
+      await nextTick()
+      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 2 })
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(true)
+
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 2,
+        catchUp: true
+      })
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(false)
+      unmount()
+    })
+
+    it('remembers a document left behind by a tab switch until its catch-up applies', async () => {
+      const { unmount, isTargetActive } = mountFollower('wf-1')
+      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+
+      isTargetActive.value = false
+      await nextTick()
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(true)
+
+      isTargetActive.value = true
+      await nextTick()
+      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 2 })
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 2,
+        catchUp: true
+      })
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(false)
       unmount()
     })
 
