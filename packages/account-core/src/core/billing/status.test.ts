@@ -88,18 +88,23 @@ describe('createBillingStatusReader', () => {
   )
 
   it.for([
-    { name: 'omits', renewalInvoice: { amount_due: 2000, currency: 'usd' } },
+    {
+      name: 'omits',
+      renewalInvoice: { amount_due: 2000, currency: 'usd' },
+      hasLink: false
+    },
     {
       name: 'empties',
       renewalInvoice: {
         amount_due: 2000,
         currency: 'usd',
         hosted_invoice_url: ''
-      }
+      },
+      hasLink: true
     }
   ])(
     'reads a renewal invoice whose server $name the payment link',
-    async ({ renewalInvoice }) => {
+    async ({ renewalInvoice, hasLink }) => {
       const { scopeSource } = fakeSession()
       const { transport } = fakeTransport([
         httpOk({
@@ -117,6 +122,12 @@ describe('createBillingStatusReader', () => {
         amount_due: 2000n,
         currency: 'usd'
       })
+      expect(
+        Object.hasOwn(
+          result.value.status.renewal_invoice ?? {},
+          'hosted_invoice_url'
+        )
+      ).toBe(hasLink)
     }
   )
 
