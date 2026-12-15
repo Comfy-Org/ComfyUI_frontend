@@ -124,6 +124,16 @@ function withLinkedWidgets(
   return (node.widgets ?? []).filter((widget) => owned.has(widget))
 }
 
+const LINKED_WIDGET_KEY = '\u0000linked:'
+
+function linkedWidgetKey(owner: IBaseWidget, index: number): string {
+  return `${owner.name}${LINKED_WIDGET_KEY}${index}`
+}
+
+function isLinkedWidgetKey(key: string): boolean {
+  return key.includes(LINKED_WIDGET_KEY)
+}
+
 function syncNodeWidgetOrder(node: LGraphNode) {
   const graphId = resolveNodeRootGraphId(node)
   if (!graphId || !node.widgets) return
@@ -179,14 +189,16 @@ function dynamicComboWidget(
   }
   function restoreRemovedValues(
     value: string | undefined,
-    widgetNames: string[]
+    addedWidgets: IBaseWidget[]
   ) {
+    const widgetNames = addedWidgets.filter(isInGroup).map(({ name }) => name)
     const widgets = node.widgets
     if (!widgets) return
     const graphId = resolveNodeRootGraphId(node)
     const removedValues = removedWidgetValues.get(value)
     const names = new Set(widgetNames)
-    for (const name of removedValues?.keys() ?? []) names.add(name)
+    for (const name of removedValues?.keys() ?? [])
+      if (!isLinkedWidgetKey(name)) names.add(name)
     for (const name of names) {
       const addedWidget = widgets.find((widget) => widget.name === name)
       if (!addedWidget) continue
@@ -207,6 +219,11 @@ function dynamicComboWidget(
       else if (removed?.type === addedWidget.type)
         addedWidget.value = removed.value
     }
+    for (const owner of addedWidgets)
+      owner.linkedWidgets?.forEach((linked, index) => {
+        const removed = removedValues?.get(linkedWidgetKey(owner, index))
+        if (removed?.type === linked.type) linked.value = removed.value
+      })
   }
   function addOptionInputs(spec: (typeof options)[string] | undefined) {
     const inputTypes: [Record<string, InputSpec> | undefined, boolean][] = [
@@ -244,11 +261,17 @@ function dynamicComboWidget(
     const previous = captureInputLayout(node)
     const inputLinks = new Map(previous.links)
     const removedInputs = remove(node.inputs, isInGroup)
-    for (const child of withLinkedWidgets(
-      node,
-      node.widgets.filter(isInGroup)
-    )) {
-      optionValues.set(child.name, { type: child.type, value: child.value })
+    const children = node.widgets.filter(isInGroup)
+    for (const child of children)
+      child.linkedWidgets?.forEach((linked, index) =>
+        optionValues.set(linkedWidgetKey(child, index), {
+          type: linked.type,
+          value: linked.value
+        })
+      )
+    for (const child of withLinkedWidgets(node, children)) {
+      if (isInGroup(child))
+        optionValues.set(child.name, { type: child.type, value: child.value })
       const restoreComponents = child.widgetId
         ? useWidgetComponents().keep(child.widgetId)
         : undefined
@@ -273,10 +296,7 @@ function dynamicComboWidget(
     const result = commitMutatedInputs(node, previous, inputLinks)
     if (!result.ok) return
     notifyRelinked(node, result.replacements)
-    restoreRemovedValues(
-      value,
-      addedWidgets.map(({ name }) => name)
-    )
+    restoreRemovedValues(value, addedWidgets)
     if (!node.graph) return
     node._setConcreteSlots()
     node.arrange()

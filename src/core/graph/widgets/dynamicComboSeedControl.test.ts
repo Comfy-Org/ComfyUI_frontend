@@ -5,15 +5,19 @@ import { useLitegraphService } from '@/services/litegraphService'
 import type { InputSpec } from '@comfyorg/object-info-parser'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 
-/**
- * Shaped after `GeminiVideoOmniV2` / `ByteDanceSeedreamNodeV3`: a dynamic
- * combo whose options each carry a seed with a `control_after_generate`.
- */
-function seedComboNode() {
+function seedComboNode(withTopLevelSeed = false) {
   const graph = new LGraph()
   const node = new LGraphNode('SeedInDynamicCombo')
   node.widgets = []
   graph.add(node)
+  if (withTopLevelSeed)
+    useLitegraphService().addNodeInput(
+      node,
+      transformInputSpecV1ToV2(['INT', { control_after_generate: true }], {
+        name: 'seed',
+        isOptional: false
+      })
+    )
   const seed: InputSpec = ['INT', { control_after_generate: true }]
   const spec = [
     'COMFY_DYNAMICCOMBO_V3',
@@ -33,9 +37,12 @@ function seedComboNode() {
   }
 }
 
-const names = (node: LGraphNode) => node.widgets?.map((w) => w.name) ?? []
-const control = (node: LGraphNode) =>
-  node.widgets?.find((w) => w.name === 'control_after_generate')
+function names(node: LGraphNode) {
+  return node.widgets?.map((w) => w.name) ?? []
+}
+function control(node: LGraphNode) {
+  return node.widgets?.find((w) => w.name === 'control_after_generate')
+}
 
 describe('seed control inside a dynamic combo', () => {
   test('switching options keeps exactly one control_after_generate', () => {
@@ -73,5 +80,22 @@ describe('seed control inside a dynamic combo', () => {
     node.widgets[0].value = 'a'
 
     expect(control(node)?.value).toBe('fixed')
+  })
+
+  test('restores the combo seed control onto its own control, not another seed control', () => {
+    const node = seedComboNode(true)
+    const combo = node.widgets.find((w) => w.name === 'model')
+    if (!combo) throw new Error('combo missing')
+    combo.value = 'a'
+    const controls = () =>
+      node.widgets.filter((w) => w.name.startsWith('control_after_generate'))
+    const [topLevel, comboControl] = controls()
+    topLevel.value = 'increment'
+    comboControl.value = 'fixed'
+
+    combo.value = 'b'
+    combo.value = 'a'
+
+    expect(controls().map((w) => w.value)).toEqual(['increment', 'fixed'])
   })
 })
