@@ -310,10 +310,12 @@ describe('candidate prerequisites', () => {
         env: {
           PATH: process.env.PATH,
           ASSET_CACHE_BUST: '20261213',
+          AUTH_REQUEST: '42-2',
           GITHUB_OUTPUT: output
         }
       })
       expect(result.status).toBe(0)
+      expect(readFileSync(output, 'utf8')).toContain('"auth_request":"42-2"')
       expect(readFileSync(output, 'utf8')).toContain(
         '"asset_cache_bust":"20261213"'
       )
@@ -389,6 +391,8 @@ describe('candidate prerequisites', () => {
     ['failure', 1],
     ['cancelled', 1],
     ['skipped', 1],
+    ['legacy', 0],
+    ['finishing', 0],
     ['missing', 1]
   ] as const)(
     'checks the current PR result on metadata edits (%s)',
@@ -398,11 +402,15 @@ describe('candidate prerequisites', () => {
       )?.run
       if (!script) throw new Error('Missing metadata check')
       const command = `
+      dir=$(mktemp -d)
+      trap 'rm -rf "$dir"' EXIT
       gh() {
         case "$*" in
-          *workflows/*) echo '[{"workflow_runs":[{"id":7,"display_title":"E2E tests for 17","head_sha":"later"},{"id":6,"display_title":"E2E metadata for 17","head_sha":"abc"},{"id":5,"display_title":"E2E tests for 29","head_sha":"abc"}]},{"workflow_runs":[{"id":4,"display_title":"E2E tests for 17","head_sha":"abc"}]}]' ;;
-          */runs/4*--jq*) echo completed ;;
-          */runs/4/jobs*) echo '[{"jobs":[{"name":"test","conclusion":"success"}]},{"jobs":[{"name":"e2e-status","conclusion":"${result}"}]}]' ;;
+          *workflows/*) echo '[{"workflow_runs":[{"id":7,"display_title":"E2E tests for 17","head_sha":"later"},{"id":6,"display_title":"E2E metadata for 17","head_sha":"abc","pull_requests":[{"number":17}]},{"id":5,"display_title":"E2E tests for 29","head_sha":"abc"}]},{"workflow_runs":[{"id":4,"display_title":"${result === 'legacy' ? 'Original PR title' : 'E2E tests for 17'}","head_sha":"abc","pull_requests":[{"number":17}]}]}]' ;;
+          */runs/4*--jq*) touch "$dir/completed"; echo completed ;;
+          */runs/4/jobs*)
+            if [[ "${result}" == finishing && ! -f "$dir/completed" ]]; then echo '[{"jobs":[]}]'; return; fi
+            echo '[{"jobs":[{"name":"test","conclusion":"success"}]},{"jobs":[{"name":"e2e-status","conclusion":"${result === 'legacy' || result === 'finishing' ? 'success' : result}"}]}]' ;;
           *) exit 2 ;;
         esac
       }
@@ -782,13 +790,23 @@ it.for([
 )
 
 it.for([
-  ['current revision', 'a'.repeat(40), 'true', 0],
-  ['preview digest', '1510e270edb6a8b6ae6b2562312ab152685fefbe', 'true', 0],
-  ['stale revision', 'b'.repeat(40), 'true', 1],
-  ['missing session probe', 'a'.repeat(40), 'false', 1]
-] satisfies [string, string, string, number][])(
+  ['current revision', {}, 0],
+  [
+    'preview digest',
+    { VERSION: '1510e270edb6a8b6ae6b2562312ab152685fefbe' },
+    0
+  ],
+  ['stale revision', { VERSION: 'b'.repeat(40) }, 1],
+  ['missing session probe', { PROBE: 'false' }, 1],
+  ['previous attempt', { AUTH_REQUEST: '42-3' }, 1],
+  ['previous run', { AUTH_REQUEST: '43-2' }, 1],
+  ['other sender', { STATUS_SENDER: 'other' }, 1],
+  ['other PR', { NUMBER: '18' }, 1],
+  ['other revision', { SHA: 'def', VERSION: 'def' }, 1],
+  ['pending deployment', { STATE: 'pending' }, 1]
+] satisfies [string, Record<string, string>, number][])(
   'preview readiness for %s',
-  ([, revision, enabled, expected]) => {
+  ([, overrides, expected]) => {
     const command = pipeline.jobs['wait-for-preview'].steps?.at(-1)?.run
     expect(command).toBeDefined()
     const run = spawnSync(
@@ -798,11 +816,15 @@ it.for([
         'pipefail',
         '-c',
         `
+    gh() {
+      [[ "$*" == */commits/${'a'.repeat(40)}/statuses* ]] || return 1
+      echo '[[{"state":"'"$STATE"'","context":"preview/cloud","creator":{"login":"cloud[bot]"},"target_url":"https://fe-pr-123.testenvs.comfy.org","description":"Deployed PR 123 for request 42-2"}]]'
+    }
     curl() {
       if [[ "$*" == *api/features ]]; then
-        echo '{"web_session_probe":${enabled}}'
+        echo '{"web_session_probe":'"$PROBE"'}'
       else
-        echo 'X-Frontend-Version: ${revision}'
+        echo "X-Frontend-Version: $VERSION"
       fi
     }
     sleep() { exit 1; }
@@ -811,7 +833,17 @@ it.for([
       ],
       {
         encoding: 'utf8',
-        env: { PATH: process.env.PATH, NUMBER: '123', SHA: 'a'.repeat(40) }
+        env: {
+          PATH: process.env.PATH,
+          NUMBER: '123',
+          SHA: 'a'.repeat(40),
+          VERSION: 'a'.repeat(40),
+          PROBE: 'true',
+          AUTH_REQUEST: '42-2',
+          STATUS_SENDER: 'cloud[bot]',
+          STATE: 'success',
+          ...overrides
+        }
       }
     )
     expect(run.status).toBe(expected)
