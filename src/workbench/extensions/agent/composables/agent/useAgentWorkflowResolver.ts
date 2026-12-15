@@ -271,10 +271,12 @@ export function useAgentWorkflowResolver({
   }
 
   function cloudIdFor(workflow: ComfyWorkflow): string | undefined {
-    return (
-      uniqueSavedCloudIdFor(workflow, workflows.openWorkflows) ??
-      boundCloudIdFor(workflow)
-    )
+    // A partial listing can hide a same-named workflow, so a name only
+    // identifies a tab once the whole listing has been read.
+    const saved = listingComplete.value
+      ? uniqueSavedCloudIdFor(workflow, workflows.openWorkflows)
+      : undefined
+    return saved ?? boundCloudIdFor(workflow)
   }
 
   function authoritativeCloudIdFor(

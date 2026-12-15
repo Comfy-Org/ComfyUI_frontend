@@ -258,6 +258,29 @@ describe('Agent workflow resolution', () => {
     expect(resolver.persistedCloudIdFor(other)).toBe('cloud-other')
   })
 
+  it('does not name-match a tab to a Cloud workflow while the listing is partial', async () => {
+    const portrait = workflow('workflows/portrait.json', 'Portrait')
+    const { resolver, bindings, listCloudWorkflows } = setup([portrait])
+    // The page holding the same-named second workflow failed to load.
+    listCloudWorkflows.mockResolvedValueOnce(
+      listing([{ id: 'cloud-portrait-a', name: 'Portrait' }], false)
+    )
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('incomplete')
+
+    expect(resolver.cloudIdFor(portrait)).toBeUndefined()
+    expect(resolver.openTabsSnapshot()).toBeUndefined()
+    expect(resolver.openWorkflowFor('cloud-portrait-a')).toBeNull()
+
+    bindings.bind('cloud-portrait-b', portrait.path)
+    expect(resolver.cloudIdFor(portrait)).toBe('cloud-portrait-b')
+
+    listCloudWorkflows.mockResolvedValueOnce(
+      listing([{ id: 'cloud-portrait-a', name: 'Portrait' }])
+    )
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('complete')
+    expect(resolver.cloudIdFor(portrait)).toBe('cloud-portrait-a')
+  })
+
   it('distinguishes open references from stored and explicitly bound closed workflows', async () => {
     const { resolver, workflows, bindings } = setup(
       [workflow('workflows/a.json', 'A')],
