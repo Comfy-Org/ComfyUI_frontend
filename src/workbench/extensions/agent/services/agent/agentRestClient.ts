@@ -1418,7 +1418,7 @@ export function createAgentRestClient() {
     )
   }
 
-  /** `name` narrows the listing to workflows whose name contains it. */
+  /** `name` narrows the listing to names containing it, ignoring case; callers keep exact matches. */
   async function listCloudWorkflows(
     options: { signal?: AbortSignal; name?: string } = {}
   ): Promise<CloudWorkflowListing> {

@@ -31,6 +31,7 @@ test.describe(
       await expect(panel.pendingSendError).toContainText(
         enMessages.agent.ambiguousWorkflowTarget
       )
+      expect(sameNamed.nameLookups).toEqual([sameNamed.name])
       await expect(sameNamed.activeTab()).toBeVisible()
     })
 
@@ -91,6 +92,41 @@ test.describe(
         .poll(() => sameNamed.postedWorkflowIds)
         .toEqual([sameNamed.tabWorkflowId])
       await expect(sameNamed.panel.pendingSendError).toHaveCount(0)
+    })
+  }
+)
+
+test.describe(
+  'A Cloud workflow named only once past a listing that stops short',
+  { tag: ['@cloud', '@agent'] },
+  () => {
+    test.use({ sameNamedLibrary: 'one named past a short listing' })
+
+    test('sends to the only workflow found by its name', async ({
+      sameNamed
+    }) => {
+      await sameNamed.panel.sendMessage(PROMPT)
+
+      await expect
+        .poll(() => sameNamed.postedWorkflowIds)
+        .toEqual([sameNamed.tabWorkflowId])
+      expect(sameNamed.nameLookups).toEqual([sameNamed.name])
+      await expect(sameNamed.panel.pendingSendError).toHaveCount(0)
+    })
+
+    test('refuses the send when the name lookup fails', async ({
+      sameNamed
+    }) => {
+      sameNamed.nameLookupFails = true
+      const { panel } = sameNamed
+
+      await panel.sendMessage(PROMPT)
+
+      await expect(panel.pendingSendError).toContainText(
+        enMessages.agent.ambiguousWorkflowTarget
+      )
+      expect(sameNamed.postedWorkflowIds).toEqual([])
+      expect(new Set(sameNamed.nameLookups)).toEqual(new Set([sameNamed.name]))
     })
   }
 )

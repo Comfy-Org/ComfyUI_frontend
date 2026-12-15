@@ -53,7 +53,10 @@ function referencingTranscript(): AgentMessage[] {
   ]
 }
 
-export type SameNamedLibrary = 'two same-named' | 'one named'
+export type SameNamedLibrary =
+  | 'two same-named'
+  | 'one named'
+  | 'one named past a short listing'
 
 class SameNamedWorkflows {
   readonly panel: AgentPanel
@@ -64,7 +67,9 @@ class SameNamedWorkflows {
   readonly otherChat = OTHER_CHAT
   readonly otherRequest = OTHER_REQUEST
   readonly postedWorkflowIds: (string | undefined)[] = []
+  readonly nameLookups: string[] = []
   secondPageFails = false
+  nameLookupFails = false
   private readonly chats: AgentWorkflowChatsMock
 
   constructor(
@@ -105,12 +110,19 @@ class SameNamedWorkflows {
 
   async route(): Promise<void> {
     await this.chats.route(this.page)
-    await this.page.route('**/api/workflows?*', (route) =>
-      this.secondPageFails &&
-      new URL(route.request().url()).searchParams.has('offset')
+    await this.page.route('**/api/workflows?*', (route) => {
+      const params = new URL(route.request().url()).searchParams
+      const name = params.get('name')
+      if (name !== null) {
+        this.nameLookups.push(name)
+        return this.nameLookupFails
+          ? route.fulfill({ status: 503, json: { error: 'unavailable' } })
+          : route.fallback()
+      }
+      return this.secondPageFails && params.has('offset')
         ? route.fulfill({ status: 503, json: { error: 'unavailable' } })
         : route.fallback()
-    )
+    })
     const runMode: AgentRunMode = { mode: 'ask_approval', credit_limit: null }
     await this.page.route('**/api/agent/run-mode', (route) =>
       route.fulfill(jsonRoute(runMode))
@@ -137,7 +149,11 @@ class SameNamedWorkflows {
   secondPageRead() {
     return this.page.waitForResponse((response) => {
       const url = new URL(response.url())
-      return url.pathname === '/api/workflows' && url.searchParams.has('offset')
+      return (
+        url.pathname === '/api/workflows' &&
+        url.searchParams.has('offset') &&
+        !url.searchParams.has('name')
+      )
     })
   }
 
@@ -177,7 +193,7 @@ export const sameNamedWorkflowTest = agentTest.extend<{
   sameNamedLibrary: ['two same-named', { option: true }],
   sameNamed: async ({ page, agentFlagEnabled, sameNamedLibrary }, use) => {
     const library = new SameNamedWorkflows(page, sameNamedLibrary)
-    library.secondPageFails = sameNamedLibrary === 'two same-named'
+    library.secondPageFails = sameNamedLibrary !== 'one named'
     await bootAgentApp(page, agentFlagEnabled, {
       beforeNavigate: () => library.route()
     })

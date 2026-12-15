@@ -214,10 +214,27 @@ export function useAgentWorkflowResolver({
   }
 
   /**
+   * When the walk stops short, the send's saved tab is looked up by its exact
+   * name, so a unique match can still be targeted.
+   */
+  async function cloudWorkflowListingForSend(
+    target?: ComfyWorkflow
+  ): Promise<CloudWorkflowRefreshOutcome> {
+    const outcome = await listingForSend()
+    if (
+      outcome === 'incomplete' &&
+      target !== undefined &&
+      cloudIdFor(target) === undefined
+    )
+      await lookUpSavedCloudId(target)
+    return outcome
+  }
+
+  /**
    * Restarting a walk that is still paging a large library can push it past the
    * pre-send wait, so a send waits for one that still covers its tabs.
    */
-  async function cloudWorkflowListingForSend(): Promise<CloudWorkflowRefreshOutcome> {
+  async function listingForSend(): Promise<CloudWorkflowRefreshOutcome> {
     const walk = joinableWalk
     if (walk && stillCovers(walk)) {
       // Coverage is judged again: tabs and refusals can change during the wait.

@@ -60,18 +60,24 @@ export class AgentWorkflowChatsMock {
     )
     // Cloud's ingest pages this list by `limit`/`offset` and never sends a
     // `next_cursor`: Comfy-Org/cloud services/ingest/openapi.yaml.
+    // `name` narrows the list to workflows whose name contains it.
     const cloudWorkflowPage = (url: URL): WorkflowListResponse => {
       const offset = Number(url.searchParams.get('offset') ?? 0)
       const limit = Number(
         url.searchParams.get('limit') ?? CLOUD_WORKFLOW_PAGE_SIZE
       )
+      const name = url.searchParams.get('name')
+      const matching =
+        name === null
+          ? listedWorkflows
+          : listedWorkflows.filter((workflow) => workflow.name?.includes(name))
       return {
-        data: listedWorkflows.slice(offset, offset + limit),
+        data: matching.slice(offset, offset + limit),
         pagination: {
           offset,
           limit,
-          total: listedWorkflows.length,
-          has_more: offset + limit < listedWorkflows.length
+          total: matching.length,
+          has_more: offset + limit < matching.length
         }
       }
     }

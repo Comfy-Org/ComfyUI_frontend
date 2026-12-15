@@ -216,7 +216,10 @@ export interface AgentSessionDeps {
       workflowId: string | undefined,
       isCurrent: () => boolean
     ): Promise<boolean> | boolean
-    prepare?(clientMessageId?: string): Promise<boolean | void>
+    prepare?(
+      clientMessageId?: string,
+      origin?: TurnOrigin
+    ): Promise<boolean | void>
     /** The server refused this workflow id; forget every cached trace of it. */
     disowned?(workflowId: string): void
     /** Whether another saved workflow already owns this id. */
@@ -1955,11 +1958,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   async function prepareWorkflow(
-    clientMessageId?: string
+    clientMessageId?: string,
+    origin?: TurnOrigin
   ): Promise<'settled' | 'timed-out'> {
     if (!workflow?.prepare) return 'settled'
     return await Promise.race([
-      workflow.prepare(clientMessageId).then(
+      workflow.prepare(clientMessageId, origin).then(
         () => 'settled' as const,
         () => 'settled' as const
       ),
@@ -3322,7 +3326,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
       missedCause: initialSendMissedCause()
     })
     try {
-      const preparation = await prepareWorkflow(clientMessageId)
+      const preparation = await prepareWorkflow(
+        clientMessageId,
+        resolved.turnOrigin
+      )
       const wfContext = withOriginBinding(
         workflow?.current(resolved.turnOrigin),
         resolved.originContext
