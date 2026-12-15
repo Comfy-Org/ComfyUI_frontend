@@ -3856,7 +3856,7 @@ describe('AgentPanelRoot attach flow', () => {
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           kind: 'warning',
-          title: 'library.png could not be retrieved'
+          title: "Couldn't load library.png"
         })
       ])
     } finally {

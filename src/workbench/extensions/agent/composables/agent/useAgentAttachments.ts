@@ -157,19 +157,24 @@ export function useAgentAttachments({
   async function attachDroppedAsset(
     dataTransfer: DataTransfer | null
   ): Promise<boolean> {
-    const asset = dataTransfer && getDroppedAsset(dataTransfer)
-    if (!asset) {
-      warnAttachment(t('agent.assetNotAttachable'))
-      return false
-    }
+    let asset: DroppedAsset | undefined
     try {
+      asset = dataTransfer ? getDroppedAsset(dataTransfer) : undefined
+      if (!asset) {
+        warnAttachment(t('agent.assetNotAttachable'))
+        return false
+      }
       return await stageDroppedAsset(asset)
     } catch (error) {
       reportError(error, {
         surface: 'agent',
         errorType: 'error_attaching_dropped_agent_asset'
       })
-      warnAttachment(t('agent.assetFetchFailed', { name: asset.name }))
+      warnAttachment(
+        asset
+          ? t('agent.assetLoadFailed', { name: asset.name })
+          : t('agent.assetNotAttachable')
+      )
       return false
     }
   }

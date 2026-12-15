@@ -83,7 +83,7 @@ test.describe('Agent composer asset drop', { tag: '@cloud' }, () => {
         } else {
           await expect(
             toast.withText(
-              enMessages.agent.assetFetchFailed.replace('{name}', ASSET_NAME)
+              enMessages.agent.assetLoadFailed.replace('{name}', ASSET_NAME)
             )
           ).toBeVisible()
           await expect(panel.attachmentChips).toHaveCount(0)

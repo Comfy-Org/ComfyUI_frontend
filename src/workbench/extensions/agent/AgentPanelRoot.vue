@@ -2355,20 +2355,8 @@ async function onPanelDrop(event: DragEvent): Promise<void> {
   }
   if ((event.dataTransfer?.files.length ?? 0) === 0 && isAssetDrag(event)) {
     event.preventDefault()
-    void attachments.attachDroppedAsset(event.dataTransfer).then(
-      (attached) => {
-        if (attached)
-          useTelemetry()?.trackAgentAttachButtonClicked({
-            method: 'drag_drop'
-          })
-      },
-      (error: unknown) => {
-        reportError(error, {
-          surface: 'agent',
-          errorType: 'error_attaching_dropped_agent_asset'
-        })
-      }
-    )
+    if (await attachments.attachDroppedAsset(event.dataTransfer))
+      useTelemetry()?.trackAgentAttachButtonClicked({ method: 'drag_drop' })
     return
   }
   const files = Array.from(event.dataTransfer?.files ?? [])
