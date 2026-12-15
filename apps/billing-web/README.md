@@ -340,6 +340,15 @@ The alias points checkout and handoff requests to
 that backend's `/api/features`. Use the dedicated Stripe sandbox configured in
 Cloud PR #22415 before opening the billing preview.
 
+For the January California test, use `standard-monthly` with the Cloud
+individual sandbox Product (`txcd_10105001`). Billing-web sends the plan and
+billing address and displays the tax and total returned by Cloud. Stripe
+gets the tax code from the Product behind the price. Changing the workspace
+or opening checkout from a desktop app does not select another tax code.
+Use separate Products for the other [Stripe AIaaS categories](https://docs.stripe.com/tax/tax-codes).
+Verify the Product code and compare the quoted amounts with the finalized
+first invoice.
+
 The Vercel project is `billing-web` under the `comfyui` team, so every
 deployment answers on `billing-web-<hash>-comfyui.vercel.app` and every branch
 on `billing-web-git-<branch>-comfyui.vercel.app`; CI also aliases each pull
