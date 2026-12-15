@@ -72,8 +72,8 @@ class DeprecatedNode:
 _execution_warning_releases: dict[str, threading.Event] = {}
 
 
-def release_execution_warning(text: str) -> None:
-    _execution_warning_releases.setdefault(text, threading.Event()).set()
+def release_execution_warning(prompt_id: str) -> None:
+    _execution_warning_releases.setdefault(prompt_id, threading.Event()).set()
 
 
 class EmitExecutionWarning:
@@ -94,7 +94,7 @@ class EmitExecutionWarning:
     OUTPUT_NODE = True
     FUNCTION = "emit"
     CATEGORY = "DevTools"
-    DESCRIPTION = "Send count execution_warning events for this node, optionally after POST /devtools/release_execution_warning names its text, and optionally fail afterwards"
+    DESCRIPTION = "Send count execution_warning events for this node, optionally after POST /devtools/release_execution_warning names its prompt id, and optionally fail afterwards"
 
     @classmethod
     def IS_CHANGED(cls, **kwargs):
@@ -105,12 +105,14 @@ class EmitExecutionWarning:
         return True
 
     def emit(self, text, count, raise_error, wait_for_release, unique_id, value=None):
-        if wait_for_release:
-            release = _execution_warning_releases.setdefault(text, threading.Event())
-            if not release.wait(timeout=30.0):
-                raise TimeoutError(f"No release for execution warning {text!r} within 30 s")
-            release.clear()
         server = PromptServer.instance
+        if wait_for_release:
+            prompt_id = server.last_prompt_id
+            release = _execution_warning_releases.setdefault(prompt_id, threading.Event())
+            released = release.wait(timeout=30.0)
+            _execution_warning_releases.pop(prompt_id, None)
+            if not released:
+                raise TimeoutError(f"No release for prompt {prompt_id} within 30 s")
         for _ in range(count):
             server.send_sync(
                 "execution_warning",

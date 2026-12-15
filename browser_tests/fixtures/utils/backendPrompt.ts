@@ -43,14 +43,14 @@ export async function backendPromptStatus(
   return promptId in history ? 'finished' : 'unknown'
 }
 
-/** Lets an Emit Execution Warning node that waits for release send `text`. */
+/** Lets the Emit Execution Warning node waiting for release in `promptId` continue. */
 export async function releaseExecutionWarning(
   comfyPage: ComfyPage,
-  text: string
+  promptId: string
 ): Promise<void> {
   const response = await comfyPage.request.post(
     `${comfyPage.apiUrl}/api/devtools/release_execution_warning`,
-    { data: { text } }
+    { data: { prompt_id: promptId } }
   )
   if (!response.ok())
     throw new Error(`Releasing execution warning failed: ${response.status()}`)

@@ -32,14 +32,17 @@ test.describe('Node warnings from a backend run', { tag: '@ui' }, () => {
           }
         })
         const promptId = await queueBackendPrompt(comfyPage)
-        await expect
-          .poll(() => backendPromptStatus(comfyPage, promptId), {
-            timeout: BACKEND_RUN_TIMEOUT
-          })
-          .toBe('running')
+        try {
+          await expect
+            .poll(() => backendPromptStatus(comfyPage, promptId), {
+              timeout: BACKEND_RUN_TIMEOUT
+            })
+            .toBe('running')
 
-        await comfyPage.workflow.reloadAndWaitForApp()
-        await releaseExecutionWarning(comfyPage, 'Sent after reload')
+          await comfyPage.workflow.reloadAndWaitForApp()
+        } finally {
+          await releaseExecutionWarning(comfyPage, promptId)
+        }
         await expect
           .poll(() => backendPromptStatus(comfyPage, promptId), {
             timeout: BACKEND_RUN_TIMEOUT
@@ -64,14 +67,17 @@ test.describe('Node warnings from a backend run', { tag: '@ui' }, () => {
           }
         })
         const promptId = await queueBackendPrompt(comfyPage)
-        await expect
-          .poll(() => backendPromptStatus(comfyPage, promptId), {
-            timeout: BACKEND_RUN_TIMEOUT
-          })
-          .toBe('running')
+        try {
+          await expect
+            .poll(() => backendPromptStatus(comfyPage, promptId), {
+              timeout: BACKEND_RUN_TIMEOUT
+            })
+            .toBe('running')
 
-        await comfyPage.workflow.reloadAndWaitForApp()
-        await releaseExecutionWarning(comfyPage, 'Raised after reload')
+          await comfyPage.workflow.reloadAndWaitForApp()
+        } finally {
+          await releaseExecutionWarning(comfyPage, promptId)
+        }
         await expect
           .poll(() => backendPromptStatus(comfyPage, promptId), {
             timeout: BACKEND_RUN_TIMEOUT

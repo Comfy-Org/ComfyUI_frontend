@@ -78,7 +78,7 @@ async def setup_folder_structure(request: Request):
 @server.PromptServer.instance.routes.post("/devtools/release_execution_warning")
 async def release_execution_warning_route(request: Request):
     body: dict[str, str] = await request.json()
-    release_execution_warning(body["text"])
+    release_execution_warning(body["prompt_id"])
     return web.Response(status=200)
 
 
