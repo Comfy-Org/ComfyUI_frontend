@@ -193,20 +193,17 @@ async function startQueuedSave(
   return ticket.cancelled ? false : save()
 }
 
-function holdQueuedSaveForDeletion(
+function holdQueuedSaveForDeletion<T>(
   workflow: ComfyWorkflow,
-  deletion: Promise<unknown>
-): void {
+  deleteFile: (onFileRemoved: () => void) => Promise<T>
+): Promise<T> {
   const ticket = queuedSaveTickets.get(toRaw(workflow))
-  if (!ticket) return
-  ticket.deletions.push(
-    deletion.then(
-      () => {
-        ticket.cancelled = true
-      },
-      () => {}
-    )
-  )
+  const cancel = () => {
+    if (ticket) ticket.cancelled = true
+  }
+  const deletion = deleteFile(cancel)
+  ticket?.deletions.push(deletion.then(cancel, () => {}))
+  return deletion
 }
 
 /**
@@ -1391,9 +1388,11 @@ export const useWorkflowService = () => {
       if (workflowStore.isOpen(workflow)) return false
     }
     if (!stillTarget()) return false
-    const deletion = workflowStore.deleteWorkflow(workflow)
-    holdQueuedSaveForDeletion(workflow, deletion)
-    const unbookmarked = await deletion
+    const unbookmarked = await holdQueuedSaveForDeletion(
+      workflow,
+      (onFileRemoved) =>
+        workflowStore.deleteWorkflow(workflow, { onFileRemoved })
+    )
     if (projectDelete && !silent) trackWorkflowDeleted(restorable)
     if (!unbookmarked) {
       toast.warning(t('sideToolbar.workflowTab.deletedButBookmarksNotUpdated'))
