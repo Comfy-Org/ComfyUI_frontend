@@ -165,4 +165,34 @@ describe('buildBoundaries', () => {
   ])('$name', ({ records, from, to, allowed }) => {
     expect(fallowAllows(records, from, to)).toBe(allowed)
   })
+
+  it('emits no internal zone for a domain whose modules are all public entry points', () => {
+    const webcam = domain('webcam', [{ path: 'src/ext/webcam.ts' }], {
+      publicEntryPoints: ['src/ext/webcam.ts']
+    })
+    const names = buildBoundaries([webcam]).boundaries.zones.map(
+      ({ name }) => name
+    )
+    expect(names).toContain('webcam/public')
+    expect(names).not.toContain('webcam')
+  })
+
+  it('keeps the internal zone when a domain mixes an exact public module with a private one', () => {
+    const mixed = domain(
+      'mixed',
+      [{ path: 'src/ext/mixed.ts' }, { path: 'src/ext/internal.ts' }],
+      { publicEntryPoints: ['src/ext/mixed.ts'] }
+    )
+    const names = buildBoundaries([mixed]).boundaries.zones.map(
+      ({ name }) => name
+    )
+    expect(names).toEqual(expect.arrayContaining(['mixed/public', 'mixed']))
+  })
+
+  it('keeps the internal zone when a domain has modules beyond its public entry points', () => {
+    const names = buildBoundaries([images()]).boundaries.zones.map(
+      ({ name }) => name
+    )
+    expect(names).toEqual(expect.arrayContaining(['images/public', 'images']))
+  })
 })

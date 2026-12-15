@@ -7,8 +7,8 @@ import type { User } from 'firebase/auth'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/scripts/api'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { AuthStoreError, useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { AuthStoreError, useAuthStore } from '@/platform/auth/stores/authStore'
 
 import type {
   SkillPack,

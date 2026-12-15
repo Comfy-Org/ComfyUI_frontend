@@ -22,6 +22,7 @@
     </MenuItem>
   </TextTooltip>
   <MenuItem
+    v-if="canCreate"
     :class="switcherItemClass"
     data-testid="deployment-switcher-create"
     @select="emit('createCustomDeployment')"
@@ -46,7 +47,10 @@ import {
 } from '@/platform/workspace/utils/platformLink'
 import { switcherItemClass } from './deploymentSwitcherStyles'
 
-const { hasDeployments } = defineProps<{ hasDeployments: boolean }>()
+const { hasDeployments, canCreate = true } = defineProps<{
+  hasDeployments: boolean
+  canCreate?: boolean
+}>()
 const emit = defineEmits<{ createCustomDeployment: [] }>()
 const buildsUrl = computed(() =>
   platformSurfaceLink('/profile/builds', 'deployment-switcher')

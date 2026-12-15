@@ -5,9 +5,9 @@ import {
 } from '@comfyorg/ingest-types/zod'
 
 import { withAgentAuth } from '@/platform/auth/agentAuth'
+import { AuthStoreError } from '@/platform/auth/stores/authStore'
 import { parseErrorResponse } from '@/platform/remote/comfyui/errors'
 import { api } from '@/scripts/api'
-import { AuthStoreError } from '@/stores/authStore'
 
 import type {
   BuiltinSkill,
@@ -65,44 +65,46 @@ export function isLoopbackOnlyRefusal(
 
 type AgentRequestInit = Parameters<typeof withAgentAuth>[0]
 
-/**
- * Publish and delete need the caller's credential. A sign-in that cannot
- * produce one is the same refusal as a 401 from the backend, so it gets the
- * same handling instead of surfacing as an unknown error.
- */
+type SkillPacksOutcome<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: unknown }
+
+function unwrapSkillPacksOutcome<T>(outcome: SkillPacksOutcome<T>): T {
+  if (!outcome.ok) throw outcome.error
+  return outcome.value
+}
+
 async function withRequiredAgentAuth(
   init: AgentRequestInit
-): Promise<AgentRequestInit> {
+): Promise<SkillPacksOutcome<AgentRequestInit>> {
   try {
-    return await withAgentAuth(init)
+    return { ok: true, value: await withAgentAuth(init) }
   } catch (error) {
     if (error instanceof AuthStoreError) {
-      throw new SkillPacksApiError(error.message, 401)
+      return {
+        ok: false,
+        error: new SkillPacksApiError(error.message, 401)
+      }
     }
-    throw error
+    return { ok: false, error }
   }
 }
 
-/**
- * The local agent lists skill packs for the session alone, so a credential
- * that cannot be produced is left off the request. No other credential is
- * sent in its place.
- */
 async function withOptionalAgentAuth(
   init: AgentRequestInit
-): Promise<AgentRequestInit> {
+): Promise<SkillPacksOutcome<AgentRequestInit>> {
   try {
-    return await withAgentAuth(init)
+    return { ok: true, value: await withAgentAuth(init) }
   } catch (error) {
-    if (error instanceof AuthStoreError) return init
-    throw error
+    if (error instanceof AuthStoreError) return { ok: true, value: init }
+    return { ok: false, error }
   }
 }
 
 export async function listSkillPacks(): Promise<SkillPack[]> {
   const response = await api.fetchApi(
     '/agent/skills',
-    await withOptionalAgentAuth({})
+    unwrapSkillPacksOutcome(await withOptionalAgentAuth({}))
   )
   if (!response.ok) throw await toApiError(response)
   return zAgentSkillListResponse.parse(await response.json()).skills
@@ -135,11 +137,13 @@ export async function publishSkillPack(
 ): Promise<SkillPack> {
   const response = await api.fetchApi(
     '/agent/skills',
-    await withRequiredAgentAuth({
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    })
+    unwrapSkillPacksOutcome(
+      await withRequiredAgentAuth({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+    )
   )
   if (!response.ok) throw await toApiError(response)
   return zAgentSkill.parse(await response.json())
@@ -147,11 +151,14 @@ export async function publishSkillPack(
 
 export async function deleteSkillPack(name: string): Promise<void> {
   if (name.length > MAX_NAME_LENGTH || !PACK_NAME_PATTERN.test(name)) {
-    throw new SkillPacksApiError('Invalid skill pack name', 400)
+    unwrapSkillPacksOutcome({
+      ok: false,
+      error: new SkillPacksApiError('Invalid skill pack name', 400)
+    })
   }
   const response = await api.fetchApi(
     `/agent/skills/${encodeURIComponent(name)}`,
-    await withRequiredAgentAuth({ method: 'DELETE' })
+    unwrapSkillPacksOutcome(await withRequiredAgentAuth({ method: 'DELETE' }))
   )
   if (!response.ok) throw await toApiError(response)
 }

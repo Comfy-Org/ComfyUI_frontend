@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 import { agentNewChatTest as test } from '@e2e/fixtures/agentNewChatFixture'
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/agentConversation'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 
 // One turn in which the agent adds three nodes to a seeded graph, so the chat
 // ends bound to a workflow document that holds nodes.
@@ -96,12 +96,15 @@ test.describe(
         await panel
           .getByRole('button', { name: enMessages.agent.showChatHistory })
           .click()
+        const recentHistory = panel.getByRole('region', {
+          name: enMessages.agent.historyRecent
+        })
         const firstPrompt =
           agentConversation.conversation.turns[0].request.content
         await expect(
-          panel.getByRole('button', { name: firstPrompt.slice(0, 60) })
+          recentHistory.getByRole('button', { name: firstPrompt.slice(0, 60) })
         ).toBeVisible()
-        await panel
+        await recentHistory
           .getByRole('button', { name: enMessages.agent.chatOptions })
           .click()
         await page.getByRole('menuitem', { name: enMessages.g.delete }).click()

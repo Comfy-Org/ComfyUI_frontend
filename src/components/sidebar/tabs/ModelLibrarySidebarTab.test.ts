@@ -3,8 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
+
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 
 import { useNodeDragToCanvas } from '@/composables/node/useNodeDragToCanvas'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -66,7 +68,7 @@ const mockModel = fromPartial<ComfyModelDef>({
   simplified_file_name: 'model',
   title: 'Model',
   directory: 'checkpoints',
-  searchable: 'checkpoints/model.safetensors',
+  searchable: ['checkpoints/model.safetensors'],
   load: () => Promise.resolve()
 })
 
@@ -148,8 +150,22 @@ vi.mock<unknown>(import('./modelLibrary/ElectronDownloadItems.vue'), () => ({
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: {} }
+  messages: {
+    en: {
+      sideToolbar: {
+        modelLibraryTab: { noMatch: 'No models match “{query}”' }
+      },
+      modelSearch: {
+        askAgent: { findAndDownload: 'Ask agent to find and download it' }
+      }
+    }
+  }
 })
+
+const askAgentPort = {
+  canAskAgent: ref(false),
+  askAgentAboutIssues: vi.fn(async () => {})
+}
 
 describe('ModelLibrarySidebarTab', () => {
   beforeEach(() => {
@@ -164,10 +180,62 @@ describe('ModelLibrarySidebarTab', () => {
     return render(ModelLibrarySidebarTab, {
       global: {
         plugins: [i18n],
-        stubs: { teleport: true }
+        stubs: { teleport: true },
+        provide: { [AskAgentPortKey]: askAgentPort }
       }
     })
   }
+
+  describe('asking the agent', () => {
+    async function searchFor(query: string) {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      renderComponent()
+      await nextTick()
+      await user.type(screen.getByRole('combobox'), query)
+      await vi.advanceTimersByTimeAsync(300)
+      return user
+    }
+    const askRow = () =>
+      screen.queryByRole('button', {
+        name: 'Ask agent to find and download it'
+      })
+
+    it('says nothing matched and offers the agent', async () => {
+      askAgentPort.canAskAgent.value = true
+      const user = await searchFor('juggernaut')
+
+      expect(
+        screen.getByText('No models match “juggernaut”')
+      ).toBeInTheDocument()
+      await user.click(askRow()!)
+
+      expect(askAgentPort.askAgentAboutIssues).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entryPoint: 'model_search',
+          label: 'juggernaut'
+        })
+      )
+    })
+
+    it('offers the agent after matching models', async () => {
+      askAgentPort.canAskAgent.value = true
+      await searchFor('model')
+
+      expect(screen.queryByText(/No models match/)).not.toBeInTheDocument()
+      expect(askRow()).toBeInTheDocument()
+    })
+
+    it('says nothing matched without the agent when it is off', async () => {
+      askAgentPort.canAskAgent.value = false
+      await searchFor('juggernaut')
+
+      expect(
+        screen.getByText('No models match “juggernaut”')
+      ).toBeInTheDocument()
+      expect(askRow()).not.toBeInTheDocument()
+    })
+  })
 
   it('renders search input', () => {
     renderComponent()
@@ -332,7 +400,7 @@ describe('ModelLibrarySidebarTab', () => {
         fromPartial<ComfyModelDef>({
           key: 'checkpoints/model.safetensors',
           directory: 'checkpoints',
-          searchable: 'checkpoints/model.safetensors',
+          searchable: ['checkpoints/model.safetensors'],
           load
         })
       ]
@@ -415,7 +483,7 @@ describe('ModelLibrarySidebarTab', () => {
             simplified_file_name: 'model-new',
             title: 'Model New',
             directory: 'checkpoints',
-            searchable: 'checkpoints/model-new.safetensors',
+            searchable: ['checkpoints/model-new.safetensors'],
             load: () => Promise.resolve()
           })
         ]
@@ -465,7 +533,7 @@ describe('ModelLibrarySidebarTab', () => {
               simplified_file_name: `bulk-${i}`,
               title: `bulk-${i}`,
               directory: 'checkpoints',
-              searchable: `checkpoints/bulk-${i}.safetensors`,
+              searchable: [`checkpoints/bulk-${i}.safetensors`],
               load: () => Promise.resolve()
             })
           )
@@ -483,6 +551,38 @@ describe('ModelLibrarySidebarTab', () => {
       expect(
         screen.getByText('sideToolbar.searchResultsCapped')
       ).toBeInTheDocument()
+    })
+
+    it('keeps exact matches within the cap ahead of typo matches', async () => {
+      const user = userEvent.setup()
+      renderComponent()
+      await nextTick()
+      const model = (name: string) =>
+        fromPartial<ComfyModelDef>({
+          key: `checkpoints/${name}.safetensors`,
+          file_name: `${name}.safetensors`,
+          simplified_file_name: name,
+          title: name,
+          directory: 'checkpoints',
+          searchable: [`checkpoints/${name}.safetensors`],
+          load: () => Promise.resolve()
+        })
+      Object.assign(useModelStore(), {
+        models: [
+          ...Array.from({ length: 520 }, (_, i) => model(`smapler-${i}`)),
+          model('sampler-exact')
+        ]
+      })
+
+      await user.type(screen.getByRole('combobox'), 'sampler')
+      await vi.advanceTimersByTimeAsync(300)
+
+      const { children: folders = [] } = getRoot()
+      const leafLabels = folders.flatMap(({ children: leaves = [] }) =>
+        leaves.map((leaf) => leaf.label)
+      )
+      expect(leafLabels).toHaveLength(500)
+      expect(leafLabels).toContain('sampler-exact')
     })
 
     it('does not re-expand a collapsed folder when a reload lands mid-search', async () => {
@@ -510,7 +610,7 @@ describe('ModelLibrarySidebarTab', () => {
             simplified_file_name: 'model-late',
             title: 'Model Late',
             directory: 'checkpoints',
-            searchable: 'checkpoints/model-late.safetensors',
+            searchable: ['checkpoints/model-late.safetensors'],
             load: () => Promise.resolve()
           })
         ]
@@ -545,7 +645,7 @@ describe('ModelLibrarySidebarTab', () => {
             simplified_file_name: 'zzz-model',
             title: 'Zzz Model',
             directory: 'checkpoints',
-            searchable: 'checkpoints/zzz-model.safetensors',
+            searchable: ['checkpoints/zzz-model.safetensors'],
             load: () => Promise.resolve()
           })
         ]

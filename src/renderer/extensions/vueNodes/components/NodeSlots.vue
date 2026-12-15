@@ -53,8 +53,8 @@
 import { computed, inject, onBeforeUnmount, onErrorCaptured, ref } from 'vue'
 
 import { useErrorHandling } from '@/composables/useErrorHandling'
-import { autogrowInputRole } from '@/core/graph/widgets/dynamicWidgets'
 import { st } from '@/i18n'
+import { isHiddenAutogrowGroupInput } from '@/lib/litegraph/src/node/autogrowGroupInput'
 import type { INodeSlot, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -127,7 +127,7 @@ function isOutputConnected(index: number): boolean {
 const settingStore = useSettingStore()
 
 function isListedInput(node: LGraphNode, input: INodeInputSlot, index: number) {
-  if (autogrowInputRole(node, input)) return false
+  if (isHiddenAutogrowGroupInput(node, input)) return false
   return (
     !!nodeData.showAdvanced ||
     settingStore.get('Comfy.Node.AlwaysShowAdvancedWidgets') ||
@@ -137,8 +137,8 @@ function isListedInput(node: LGraphNode, input: INodeInputSlot, index: number) {
 }
 
 const filteredInputs = computed(() => {
-  const app = useApp()
-  const node = app.isGraphReady ? getNodeByState(app.rootGraph, nodeData) : null
+  const rootGraph = useApp().rootGraphOrUndefined
+  const node = rootGraph ? getNodeByState(rootGraph, nodeData) : null
   const inputs =
     unified || !node
       ? nodeData.inputs

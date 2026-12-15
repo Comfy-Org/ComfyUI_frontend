@@ -7,7 +7,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode
@@ -15,13 +15,17 @@ import {
 import { reorderSubgraphInputs } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
+import { useDialogService } from '@/services/dialogService'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
 import { testI18n } from '@/utils/__tests__/testI18n'
 import { isSubgraph } from '@/utils/typeGuardUtil'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import SubgraphIoPanel from './SubgraphIoPanel.vue'
 
 vi.mock(import('@/scripts/app'))
+vi.mock(import('@/services/dialogService'))
 
 const edits: {
   name: string
@@ -58,18 +62,28 @@ const edits: {
   }
 ]
 
-async function renderInputNode(side: 'inputNode' | 'outputNode' = 'inputNode') {
+async function renderInputNode(
+  side: 'inputNode' | 'outputNode' = 'inputNode',
+  inputs = ['first', 'second'],
+  widgetInputs: string[] = []
+) {
   stubCanvasGetContext()
   const graph = createTestSubgraph({
-    inputs: [
-      { name: 'first', type: 'STRING' },
-      { name: 'second', type: 'STRING' }
-    ],
+    inputs: inputs.map((name) => ({ name, type: 'STRING' })),
     outputs: [
       { name: 'image', type: 'IMAGE' },
       { name: 'mask', type: 'MASK' }
     ]
   })
+  for (const name of widgetInputs) {
+    const interior = new LGraphNode(`Interior ${name}`)
+    const slot = interior.addInput('text', 'STRING')
+    slot.widget = {
+      name: interior.addWidget('text', 'text', '', () => {}).name
+    }
+    graph.add(interior)
+    graph.inputs.find((input) => input.name === name)?.connect(slot, interior)
+  }
   const host = createTestSubgraphNode(graph)
   graph.rootGraph.add(host)
   vi.spyOn(app, 'rootGraph', 'get').mockReturnValue(graph.rootGraph)
@@ -214,6 +228,104 @@ describe('subgraph input node ports', () => {
     }
   )
 
+  it('removes the port whose label is right-clicked', async () => {
+    const { host } = await renderInputNode()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    await user.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByText('second')
+    })
+    await user.click(screen.getByRole('menuitem', { name: 'Remove Slot' }))
+
+    expect(host.inputs.map(({ name }) => name)).toEqual(['first'])
+  })
+
+  it('hides the links of the port whose widget is right-clicked', async () => {
+    const { graph } = await renderInputNode('inputNode', ['first'], ['first'])
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    await user.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByTestId('node-widget')
+    })
+    await user.click(screen.getByRole('menuitem', { name: 'Hide Links' }))
+
+    const store = useLinkPresentationStore()
+    expect(
+      graph.inputs[0].linkIds.map(
+        (linkId) => store.getPresentation(graphScopeOf(graph), linkId)?.hidden
+      )
+    ).toEqual([true])
+  })
+
+  it.for([
+    {
+      pressed: 'label',
+      widgetInputs: [],
+      target: () => screen.getByText('first'),
+      prompts: 1,
+      expected: ['renamed']
+    },
+    {
+      pressed: 'widget',
+      widgetInputs: ['first'],
+      target: () => screen.getByTestId('node-widget'),
+      prompts: 0,
+      expected: ['first']
+    }
+  ])(
+    'prompts $prompts time(s) to rename when the port $pressed is double-pressed',
+    async ({ widgetInputs, target, prompts, expected }) => {
+      vi.mocked(useDialogService().prompt).mockResolvedValue('renamed')
+      const { graph } = await renderInputNode(
+        'inputNode',
+        ['first'],
+        widgetInputs
+      )
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+      vi.advanceTimersByTime(1)
+      await user.dblClick(target())
+
+      expect(useDialogService().prompt).toHaveBeenCalledTimes(prompts)
+      await vi.waitFor(() =>
+        expect(graph.inputs.map((input) => input.displayName)).toEqual(expected)
+      )
+    }
+  )
+
+  it('leaves a Ctrl+Alt press after a click to break links instead of renaming', async () => {
+    await renderInputNode('inputNode', ['first'])
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const label = screen.getByText('first')
+    vi.advanceTimersByTime(1)
+
+    await user.click(label)
+    await user.keyboard('{Control>}{Alt>}')
+    await user.click(label)
+    await user.keyboard('{/Alt}{/Control}')
+
+    expect(useDialogService().prompt).not.toHaveBeenCalled()
+  })
+
+  it('does not count a drag as the first click of a rename', async () => {
+    await renderInputNode('inputNode', ['first'])
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const label = screen.getByText('first')
+    vi.advanceTimersByTime(1)
+
+    await user.pointer([
+      { keys: '[MouseLeft>]', target: label, coords: { x: 0, y: 0 } },
+      { target: label, coords: { x: 40, y: 0 } },
+      { target: label, coords: { x: 0, y: 0 } },
+      { keys: '[/MouseLeft]', target: label },
+      { keys: '[MouseLeft]', target: label, coords: { x: 0, y: 0 } }
+    ])
+
+    expect(useDialogService().prompt).not.toHaveBeenCalled()
+  })
+
   it('ignores Alt+ArrowDown while a handle drag is in progress', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20)
     const { host } = await renderInputNode()
@@ -227,6 +339,24 @@ describe('subgraph input node ports', () => {
     ])
     firstHandle.focus()
     await user.keyboard('{Alt>}{ArrowDown}{/Alt}')
+    await user.pointer({ keys: '[/MouseLeft]', target: firstHandle })
+
+    expect(host.inputs.map(({ name }) => name)).toEqual(['second', 'first'])
+  })
+
+  it('drops a handle drag that is released after the input order changes', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20)
+    const { host } = await renderInputNode()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const [firstHandle] = screen.getAllByRole('button', { name: /^Reorder / })
+    vi.advanceTimersByTime(1)
+
+    await user.pointer([
+      { keys: '[MouseLeft>]', target: firstHandle, coords: { y: 0 } },
+      { target: firstHandle, coords: { y: 30 } }
+    ])
+    reorderSubgraphInputs(host.subgraph, [1, 0])
+    await nextTick()
     await user.pointer({ keys: '[/MouseLeft]', target: firstHandle })
 
     expect(host.inputs.map(({ name }) => name)).toEqual(['second', 'first'])
@@ -248,5 +378,92 @@ describe('subgraph input node ports', () => {
     await user.pointer({ keys: '[/MouseLeft]', target: document.body })
 
     expect(host.inputs.map(({ name }) => name)).toEqual(['first', 'second'])
+  })
+
+  it('lists widgetless inputs above widget inputs', async () => {
+    await renderInputNode(
+      'inputNode',
+      ['image', 'seed', 'mask', 'steps'],
+      ['seed', 'steps']
+    )
+
+    expect(
+      screen
+        .getAllByTestId('subgraph-input-port')
+        .map((port) => port.getAttribute('aria-label'))
+    ).toEqual(['image', 'mask', 'seed', 'steps'])
+  })
+
+  it.for([
+    {
+      name: 'a widgetless input down into the widget inputs',
+      handle: 'mask',
+      key: 'ArrowDown'
+    },
+    {
+      name: 'a widget input up into the widgetless inputs',
+      handle: 'seed',
+      key: 'ArrowUp'
+    }
+  ])('does not move $name with Alt+arrow', async ({ handle, key }) => {
+    const { graph } = await renderInputNode(
+      'inputNode',
+      ['image', 'seed', 'mask', 'steps'],
+      ['seed', 'steps']
+    )
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    screen.getByRole('button', { name: `Reorder ${handle}` }).focus()
+    await user.keyboard(`{Alt>}{${key}}{/Alt}`)
+
+    expect(graph.inputs.map(({ name }) => name)).toEqual([
+      'image',
+      'mask',
+      'seed',
+      'steps'
+    ])
+  })
+
+  it('stores the displayed order when a widget input moves within its section', async () => {
+    const { graph } = await renderInputNode(
+      'inputNode',
+      ['image', 'seed', 'mask', 'steps'],
+      ['seed', 'steps']
+    )
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    screen.getByRole('button', { name: 'Reorder steps' }).focus()
+    await user.keyboard('{Alt>}{ArrowUp}{/Alt}')
+
+    expect(graph.inputs.map(({ name }) => name)).toEqual([
+      'image',
+      'mask',
+      'steps',
+      'seed'
+    ])
+  })
+
+  it('drops a widgetless input dragged past the widget inputs at the end of its section', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20)
+    const { graph } = await renderInputNode(
+      'inputNode',
+      ['first', 'second', 'seed'],
+      ['seed']
+    )
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const handle = screen.getByRole('button', { name: 'Reorder first' })
+    vi.advanceTimersByTime(1)
+
+    await user.pointer([
+      { keys: '[MouseLeft>]', target: handle, coords: { y: 0 } },
+      { target: handle, coords: { y: 100 } },
+      { keys: '[/MouseLeft]', target: handle, coords: { y: 100 } }
+    ])
+
+    expect(graph.inputs.map(({ name }) => name)).toEqual([
+      'second',
+      'first',
+      'seed'
+    ])
   })
 })

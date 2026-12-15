@@ -197,3 +197,4 @@ minimumReleaseAgeExclude:
 
 patchedDependencies:
   '@total-typescript/shoehorn@0.1.2': patches/@total-typescript__shoehorn@0.1.2.patch
+  '@vue/runtime-core@3.5.44': patches/@vue__runtime-core@3.5.44.patch

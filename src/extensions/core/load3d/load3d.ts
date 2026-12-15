@@ -273,11 +273,13 @@ export const preview3DExtension: ComfyExtension = {
   onNodeOutputsUpdated(
     nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>
   ) {
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return
     for (const [locatorId, output] of Object.entries(nodeOutputs)) {
       const result = (output as Load3dPreviewOutput).result
       if (!result?.[0]) continue
 
-      const node = getNodeByLocatorId(useApp().rootGraph, locatorId)
+      const node = getNodeByLocatorId(rootGraph, locatorId)
       if (!node || node.constructor.comfyClass !== 'Preview3D') continue
 
       applyPreview3DOutput(node, result)
@@ -437,11 +439,13 @@ function createPreview3DAdvancedExtension(
     onNodeOutputsUpdated(
       nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>
     ) {
+      const rootGraph = useApp().rootGraphOrUndefined
+      if (!rootGraph) return
       for (const [locatorId, output] of Object.entries(nodeOutputs)) {
         const reported = readModel3DOutput(output)
         if (!reported) continue
 
-        const node = getNodeByLocatorId(useApp().rootGraph, locatorId)
+        const node = getNodeByLocatorId(rootGraph, locatorId)
         if (!node || node.constructor.comfyClass !== comfyClass) continue
 
         useLoad3d(node).waitForLoad3d((load3d) => {

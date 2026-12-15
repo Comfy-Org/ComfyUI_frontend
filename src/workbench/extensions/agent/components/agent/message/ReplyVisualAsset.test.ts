@@ -3,9 +3,14 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
+import { useTelemetry } from '@comfyorg/telemetry'
+
+import { DISTRIBUTION } from '@/platform/distribution/types'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 import ReplyVisualAsset from './ReplyVisualAsset.vue'
+
+vi.mock(import('@comfyorg/telemetry'))
 
 const i18n = createI18n({
   legacy: false,
@@ -68,7 +73,18 @@ describe('ReplyVisualAsset', () => {
         global: { plugins: [i18n] }
       })
 
-      await fireEvent.error(screen.getByTestId(testId))
+      const preview = screen.getByTestId(testId)
+      const track = useTelemetry()?.trackAgentReplyMediaLoadFailed
+      expect(track).not.toHaveBeenCalled()
+
+      await fireEvent.error(preview)
+
+      expect(track).toHaveBeenCalledExactlyOnceWith({
+        media_kind: kind,
+        url_type: 'api_view',
+        resource_kind: 'output',
+        environment: DISTRIBUTION === 'localhost' ? 'local' : DISTRIBUTION
+      })
 
       expect(screen.queryByTestId(testId)).toBeNull()
       expect(screen.queryByTestId('reply-video-affordance')).toBeNull()

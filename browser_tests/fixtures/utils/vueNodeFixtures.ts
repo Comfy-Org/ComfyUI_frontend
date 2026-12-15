@@ -125,7 +125,14 @@ export class VueNodeFixture {
                 .and(this.root.getByLabel(nameOrLocator, { exact: true }))
             )
         : slotLocators.filter({ has: nameOrLocator })
-    return filteredLocator.getByTestId('slot-dot').locator('..')
+    return filteredLocator.getByTestId('slot-connection-dot')
+  }
+
+  /** Container of a widget row's input slot, which hides the slot until it is revealed. */
+  getWidgetSlotContainer(widgetName: string): Locator {
+    return this.root
+      .locator(`[data-widget-name="${widgetName}"]`)
+      .locator('[data-part="row-slot"]')
   }
 
   /** Locator for the resize handle at the given corner, scoped to this node. */
@@ -203,24 +210,30 @@ export class VueNodeFixture {
     deltaX: number,
     deltaY: number
   ): Promise<void> {
-    await this.dragHandle(this.getResizeHandle(corner), deltaX, deltaY)
+    await this.dragHandle(
+      this.getResizeHandle(corner),
+      deltaX,
+      deltaY,
+      corner === 'NW' ? { x: 1, y: 1 } : undefined
+    )
   }
 
   /** Drag `handle` by (deltaX, deltaY) viewport pixels. */
   async dragHandle(
     handle: Locator,
     deltaX: number,
-    deltaY: number
+    deltaY: number,
+    position?: { x: number; y: number }
   ): Promise<void> {
-    await handle.hover()
+    await handle.hover({ position })
     const box = await handle.boundingBox()
     if (!box) {
       throw new Error('Resize handle has no bounding box')
     }
 
     const page = this.locator.page()
-    const startX = box.x + box.width / 2
-    const startY = box.y + box.height / 2
+    const startX = box.x + (position?.x ?? box.width / 2)
+    const startY = box.y + (position?.y ?? box.height / 2)
     await page.mouse.move(startX, startY)
     await page.mouse.down()
     await page.mouse.move(startX + deltaX, startY + deltaY, {

@@ -73,6 +73,16 @@
         :search-query="activeSearchQuery"
       />
 
+      <p
+        v-if="hasNoMatches"
+        class="px-4 pt-3 pb-1 text-xs text-muted-foreground"
+      >
+        {{
+          $t('sideToolbar.modelLibraryTab.noMatch', {
+            query: activeSearchQuery.trim()
+          })
+        }}
+      </p>
       <TreeExplorer
         v-model:expanded-keys="expandedKeys"
         class="model-lib-tree-explorer"
@@ -86,18 +96,31 @@
           />
         </template>
       </TreeExplorer>
+      <SidebarAskAgentRow
+        v-if="agentQuery"
+        :label="$t(MODEL_SEARCH_ROW_KEYS.label)"
+        :divided="!hasNoMatches"
+        @click="askAgentAboutSearch"
+      />
     </template>
   </SidebarTabTemplate>
 </template>
 
 <script setup lang="ts">
+import { createTermSearch } from '@/base/common/termSearch'
 import { computed, onMounted, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import SidebarTopArea from '@comfyorg/design-system/navigation/SidebarTopArea'
 import TreeExplorer from '@/components/common/TreeExplorer.vue'
+import SidebarAskAgentRow from '@/components/sidebar/tabs/SidebarAskAgentRow.vue'
 import SidebarTabTemplate from '@/components/sidebar/tabs/SidebarTabTemplate.vue'
+import {
+  MODEL_SEARCH_ROW_KEYS,
+  modelSearchAgentContext
+} from '@/components/sidebar/tabs/modelLibrary/modelSearchAgentContext'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import ElectronDownloadItems from '@/components/sidebar/tabs/modelLibrary/ElectronDownloadItems.vue'
 import ModelPreview from '@/components/sidebar/tabs/modelLibrary/ModelPreview.vue'
 import WorkspaceLibrarySection from '@/components/sidebar/tabs/modelLibrary/WorkspaceLibrarySection.vue'
@@ -150,21 +173,36 @@ const { toggleNodeOnEvent } = useTreeExpansion(expandedKeys)
 // query is the path to the tail.
 const SEARCH_RESULT_LIMIT = 500
 
+const modelSearch = computed(() =>
+  createTermSearch(modelStore.models, (model) => model.searchable)
+)
+
 const searchResults = computed<{ models: ComfyModelDef[]; capped: boolean }>(
   () => {
-    const search = activeSearchQuery.value.toLocaleLowerCase()
-    if (!search) return { models: [], capped: false }
-    const matches: ComfyModelDef[] = []
-    for (const model of modelStore.models) {
-      if (!model.searchable.includes(search)) continue
-      if (matches.length === SEARCH_RESULT_LIMIT) {
-        return { models: matches, capped: true }
-      }
-      matches.push(model)
+    if (!activeSearchQuery.value.trim()) return { models: [], capped: false }
+    const matches = modelSearch.value(activeSearchQuery.value)
+    return {
+      models: matches.slice(0, SEARCH_RESULT_LIMIT),
+      capped: matches.length > SEARCH_RESULT_LIMIT
     }
-    return { models: matches, capped: false }
   }
 )
+
+const hasNoMatches = computed(
+  () =>
+    activeSearchQuery.value.trim() !== '' &&
+    searchResults.value.models.length === 0
+)
+
+const askAgentPort = useAskAgentPort()
+const agentQuery = computed(() =>
+  askAgentPort.canAskAgent.value ? activeSearchQuery.value.trim() : ''
+)
+function askAgentAboutSearch() {
+  void askAgentPort.askAgentAboutIssues(
+    modelSearchAgentContext(agentQuery.value)
+  )
+}
 
 const handleSearch = async (query: string) => {
   autoExpandedSearchKeys.clear()

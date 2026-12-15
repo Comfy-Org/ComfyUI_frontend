@@ -66,22 +66,17 @@
         >
           {{ $t('workspacePanel.billingStatus.ending.contactSales') }}
         </Button>
-        <Button
+        <PaymentRecoveryActions
           v-else-if="banner.action === 'updatePayment'"
-          variant="inverted"
-          size="lg"
-          :loading="isUpdatingPayment"
-          @click="updatePayment"
-        >
-          {{ $t('workspacePanel.billingStatus.updatePayment') }}
-        </Button>
+          surface="status_banner"
+          :offers-invoice="banner.payInvoiceAmount !== undefined"
+        />
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -100,6 +95,7 @@ import {
   isTopUpDeniedPastDue,
   usePaymentRecoveryDialog
 } from '@/platform/billing/composables/usePaymentRecoveryDialog'
+import PaymentRecoveryActions from '@/platform/billing/components/PaymentRecoveryActions.vue'
 import { isMemberTopUpDenial } from '@/platform/billing/legacy160/platform/billing/addCreditsAvailability'
 import { pausedBannerCopy } from '@/platform/billing/composables/usePausedBanner'
 import { usePlanEnded } from '@/platform/billing/composables/usePlanEnded'
@@ -132,7 +128,8 @@ const {
   canManageBilling,
   canOpenPlans,
   planKind,
-  runDeniedPaymentPastDue
+  runDeniedPaymentPastDue,
+  endingNoticeStartsAt
 } = useBillingCapabilities()
 const {
   kind: overallKind,
@@ -151,17 +148,13 @@ const {
   isDisplayable: canShowScheduledChange
 } = useScheduledPlanChange()
 const { showTopUpCreditsDialog } = useBillingDialogs()
-const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
+const { reportShownWhile, payInvoiceAmount } = usePaymentRecoveryDialog()
 const { button: plansButton, open: openPlans } = usePlatformPlansLink()
 const { isSalesManagedPlan, isEnterprisePlan: isEndedEnterprisePlan } =
   usePlanEnded()
 
 const canManage = computed(() => permissions.value.canManageSubscription)
-// Strictly ENTERPRISE: an unrecognized tier must not borrow Enterprise copy
-// (isUnknownTier's contract) nor lose its Reactivate path.
-const isEnterprisePlan = computed(() =>
-  pendingServerFact('BE-25244', subscription.value?.tier === 'ENTERPRISE')
-)
+const isEnterprisePlan = computed(() => endingNoticeStartsAt.value !== null)
 const refillDate = computed(() => longDate(nextCreditRefillAt.value))
 const planEndDate = computed(() => longDate(subscription.value?.endDate))
 const planEndedDate = computed(() => {
@@ -178,6 +171,8 @@ interface BannerView {
   body: string
   action: BannerAction | null
   dismissible: boolean
+  paymentRecovery?: true
+  payInvoiceAmount?: string
 }
 
 const bs = 'workspacePanel.billingStatus'
@@ -288,12 +283,17 @@ const outOfCreditsBody = (key: string, noDateKey: string): string =>
 
 const pausedView = (): BannerView => {
   const paused = pausedBannerCopy(canManageBilling.value)
+  const amount = paused.action ? payInvoiceAmount.value : null
   return {
     muted: paused.muted,
     title: t(paused.titleKey),
-    body: t(paused.bodyKey),
+    body: amount
+      ? t('workspacePanel.billingStatus.paused.invoiceBody', { amount })
+      : t(paused.bodyKey),
     action: paused.action,
-    dismissible: false
+    dismissible: false,
+    paymentRecovery: true,
+    ...(amount && { payInvoiceAmount: amount })
   }
 }
 
@@ -310,7 +310,8 @@ const pastDueView = (): BannerView => ({
   title: t(`${bs}.outOfCredits.title`),
   body: t(pastDueBodyKey()),
   action: canManageBilling.value ? 'updatePayment' : null,
-  dismissible: true
+  dismissible: true,
+  paymentRecovery: true
 })
 
 function refusedOutOfCreditsBody(): string {
@@ -415,6 +416,8 @@ const banner = computed<BannerView | null>(() => {
   const view = bannerViews[kind.value]()
   return view && section === 'billing' ? forBillingTab(view) : view
 })
+
+reportShownWhile('status_banner', () => banner.value?.paymentRecovery === true)
 
 function handleAddCredits() {
   void showTopUpCreditsDialog()

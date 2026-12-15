@@ -316,6 +316,9 @@
       "path": "src/platform/auth/agentAuth.ts"
     },
     {
+      "path": "src/platform/auth/agentPartnerNodeToken.ts"
+    },
+    {
       "path": "src/platform/auth/__mocks__/agentAuth.ts"
     },
     {
