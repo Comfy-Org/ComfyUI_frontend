@@ -31,12 +31,12 @@ Do not flag additive exports, optional members, or internal changes. A required 
 
 ## Backend Endpoints
 
-The frontend consumes backend contracts too. Flag a new backend route, or a changed method, path, request body or response field, that the diff calls (`api.fetchApi`, `api.apiURL`, or the ingest client) when the route is in neither contract:
+The frontend consumes backend contracts too. Flag a backend route the diff starts calling (`api.fetchApi`, `api.apiURL`, `api.internalURL`, or the ingest client), or a method, request body field or response field it starts relying on, when the matching contract does not describe it:
 
 - **Core**: `packages/comfyui-api-types/openapi.yaml`, vendored from `Comfy-Org/ComfyUI`.
 - **Cloud**: `@comfyorg/ingest-types`, generated from Cloud's ingest spec.
 
-Do not flag the change when the PR description links the Core or Cloud pull request that adds the route to its spec, or when shared behavior stays off until both backends serve it. Otherwise report it as high: an endpoint shipped by the frontend first tends to land as a temporary route and get rebuilt once the backend contract exists. Cloud's spec owners and gates are described in `Comfy-Org/cloud` `docs/systems/05-public-api.md`.
+Do not flag the change when the PR description links the Core or Cloud pull request that adds it to that spec, or when shared behavior stays off until both backends serve it. Otherwise report it as high: an endpoint shipped by the frontend first tends to land as a temporary route and get rebuilt once the backend contract exists.
 
 ## Method
 
