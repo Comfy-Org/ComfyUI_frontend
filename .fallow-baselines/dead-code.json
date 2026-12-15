@@ -498,7 +498,6 @@
     "src/stores/nodeOutputStore.ts:useNodeOutputStore.revokeAllPreviews",
     "src/stores/nodeOutputStore.ts:useNodeOutputStore.latestPreview",
     "src/stores/subgraphNavigationStore.ts:useSubgraphNavigationStore.activeSubgraph",
-    "src/stores/userFileStore.ts:useUserFileStore.fileTree",
     "src/stores/workspace/bottomPanelStore.ts:useBottomPanelStore.setActiveTab",
     "src/stores/workspace/favoritedWidgetsStore.ts:useFavoritedWidgetsStore.favoritedWidgets",
     "src/stores/workspace/favoritedWidgetsStore.ts:useFavoritedWidgetsStore.addFavorite",
