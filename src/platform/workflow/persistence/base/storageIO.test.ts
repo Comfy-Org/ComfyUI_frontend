@@ -24,6 +24,7 @@ import {
   readIndex,
   readOpenPaths,
   readPayload,
+  resetStorageAvailable,
   writeActivePath,
   writeIndex,
   writeOpenPaths,
@@ -35,6 +36,7 @@ vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 describe('storageIO', () => {
   beforeEach(() => {
     vi.resetModules()
+    resetStorageAvailable()
   })
 
   describe('index operations', () => {
@@ -553,6 +555,12 @@ describe('storageIO', () => {
 
   describe('clearAllWorkflowStorage', () => {
     it('clears all restorable workflow keys from localStorage', () => {
+      expect(
+        writePayload('ws-1', 'private-draft', {
+          data: '{"private":"workflow-content"}',
+          updatedAt: 1
+        })
+      ).toBe(true)
       localStorage.setItem('Comfy.Workflow.DraftIndex.v2:ws-1', '{}')
       localStorage.setItem('Comfy.Workflow.Draft.v2:ws-1:abc', '{}')
       localStorage.setItem('Comfy.Workflow.Draft.v2:ws-2:def', '{}')
@@ -572,10 +580,12 @@ describe('storageIO', () => {
 
       void clearAllWorkflowStorage()
 
+      expect(readPayload('ws-1', 'private-draft')).toBeNull()
+      expect(getPayloadKeys('ws-1')).toEqual([])
       expect(
-        [...Array(localStorage.length)].map((_, index) =>
-          localStorage.key(index)
-        )
+        [...Array(localStorage.length)]
+          .map((_, index) => localStorage.key(index))
+          .filter((key) => key !== 'Comfy.Workflow.DraftEpoch')
       ).toEqual(['unrelated'])
       expect(localStorage.getItem('unrelated')).toBe('keep')
     })
@@ -645,7 +655,13 @@ describe('storageIO', () => {
         activeIndex: 0
       })
 
-      expect(localStorage).toHaveLength(0)
+      expect(isolatedStorageIO.readIndex('ws-1')).toBeNull()
+      expect(isolatedStorageIO.readPayload('ws-1', 'draft-1')).toBeNull()
+      expect(
+        [...Array(localStorage.length)]
+          .map((_, index) => localStorage.key(index))
+          .filter((key) => key !== 'Comfy.Workflow.DraftEpoch')
+      ).toEqual([])
       expect(sessionStorage).toHaveLength(0)
     })
 
@@ -735,10 +751,11 @@ describe('storageIO', () => {
       void clearAllWorkspaceStorage()
 
       expect(
-        [...Array(localStorage.length)].map((_, index) =>
-          localStorage.key(index)
-        )
+        [...Array(localStorage.length)]
+          .map((_, index) => localStorage.key(index))
+          .filter((key) => key !== 'Comfy.Workflow.DraftEpoch')
       ).toEqual(['unrelated'])
+      expect(localStorage.getItem('unrelated')).toBe('keep')
     })
 
     it('clears saved skill drafts on account logout', () => {
@@ -748,10 +765,11 @@ describe('storageIO', () => {
       void clearAllWorkspaceStorage()
 
       expect(
-        [...Array(localStorage.length)].map((_, index) =>
-          localStorage.key(index)
-        )
+        [...Array(localStorage.length)]
+          .map((_, index) => localStorage.key(index))
+          .filter((key) => key !== 'Comfy.Workflow.DraftEpoch')
       ).toEqual(['unrelated'])
+      expect(localStorage.getItem('unrelated')).toBe('keep')
     })
   })
 

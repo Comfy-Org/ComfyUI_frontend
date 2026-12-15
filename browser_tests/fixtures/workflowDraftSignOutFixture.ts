@@ -36,7 +36,7 @@ class WorkflowDraftSignOutHelper {
     )
   }
 
-  async seedPrivateDraft(): Promise<void> {
+  async seedPrivateDraft(updatedAt = Date.now()): Promise<void> {
     await this.storagePage.evaluate(
       async (payload) => {
         const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -73,7 +73,7 @@ class WorkflowDraftSignOutHelper {
           'Resize alignment probe text',
           'Private workflow prompt left behind after sign-out.'
         ),
-        updatedAt: Date.now()
+        updatedAt
       }
     )
   }
@@ -106,9 +106,11 @@ class WorkflowDraftSignOutHelper {
     )
   }
 
-  async holdDraftStorage(): Promise<void> {
+  async holdDraftStorage({
+    writeAfterClear = false
+  }: { writeAfterClear?: boolean } = {}): Promise<void> {
     await this.storagePage.evaluate(
-      async (payload) => {
+      async ({ payload, writeAfterClear }) => {
         const db = await new Promise<IDBDatabase>((resolve, reject) => {
           const request = indexedDB.open('comfy-workflow-drafts', 1)
           request.onupgradeneeded = () => {
@@ -130,7 +132,37 @@ class WorkflowDraftSignOutHelper {
         let keepActive = true
         let queuedReads = 256
         channel.onmessage = ({ data }) => {
-          if (data?.type === 'clear') keepActive = false
+          if (data?.type !== 'clear') return
+          keepActive = false
+          if (writeAfterClear) {
+            localStorage.setItem(
+              'Comfy.Workflow.DraftIndex.v3:test-user-e2e:personal',
+              JSON.stringify({
+                v: 2,
+                updatedAt: 1,
+                order: ['new-peer-draft'],
+                entries: {
+                  'new-peer-draft': {
+                    path: 'workflows/new-peer.json',
+                    name: 'new-peer',
+                    isTemporary: true,
+                    updatedAt: 1
+                  }
+                }
+              })
+            )
+            const peer = db.transaction('payloads', 'readwrite')
+            peer.objectStore('payloads').put(
+              {
+                data: '{"revision":"new peer edit"}',
+                updatedAt: 1,
+                persistenceEpoch: localStorage.getItem(
+                  'Comfy.Workflow.DraftEpoch'
+                )
+              },
+              'test-user-e2e:personal:new-peer-draft'
+            )
+          }
         }
         const held = db.transaction('payloads', 'readwrite')
         const heldStore = held.objectStore('payloads')
@@ -153,8 +185,11 @@ class WorkflowDraftSignOutHelper {
         })
       },
       {
-        data: await readFile(assetPath('default.json'), 'utf8'),
-        updatedAt: Date.now()
+        payload: {
+          data: await readFile(assetPath('default.json'), 'utf8'),
+          updatedAt: Date.now()
+        },
+        writeAfterClear
       }
     )
   }

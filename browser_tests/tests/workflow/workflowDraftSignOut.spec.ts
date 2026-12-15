@@ -8,6 +8,28 @@ test.describe(
   () => {
     test.use({ initialSettings: { 'Comfy.Workflow.Persist': false } })
 
+    test('removes private drafts even when their timestamps are ahead of the browser clock', async ({
+      comfyPage,
+      draftSignOut
+    }) => {
+      const { page } = comfyPage
+
+      await test.step('prepare a draft written before the browser clock moved backwards', async () => {
+        await draftSignOut.seedPrivateDraft(Date.now() + 24 * 60 * 60 * 1000)
+        expect(await draftSignOut.readStoredDrafts()).toHaveLength(1)
+      })
+
+      await test.step('sign out through the account menu', async () => {
+        await comfyPage.currentUserPopover.open()
+        await page.getByTestId('logout-menu-item').click()
+        await expect(page).toHaveURL(/\/cloud\/login/)
+      })
+
+      await test.step('leave no private workflow content for the next browser user', async () => {
+        expect(await draftSignOut.readStoredDrafts()).toEqual([])
+      })
+    })
+
     test('removes stored workflow content when signing out during hydration', async ({
       comfyPage,
       draftSignOut
@@ -29,6 +51,37 @@ test.describe(
       await test.step('sign-out removed the stored workflow content', async () => {
         const remainingDrafts = await readPersistedDraftPayloads(page)
         expect(remainingDrafts.map(({ id }) => id)).toEqual([])
+      })
+    })
+
+    test('keeps a lower-timestamp peer edit committed after sign-out cleanup starts', async ({
+      comfyPage,
+      draftSignOut
+    }) => {
+      const { page } = comfyPage
+
+      await test.step('hold hydration with private drafts already in browser storage', async () => {
+        await draftSignOut.seedPrivateDraft(Date.now() + 24 * 60 * 60 * 1000)
+        await draftSignOut.holdDraftStorage({ writeAfterClear: true })
+        await page.reload()
+        await comfyPage.waitForAppReady()
+      })
+
+      await test.step('sign out while the peer commits a genuinely new edit', async () => {
+        await comfyPage.currentUserPopover.open()
+        await page.getByTestId('logout-menu-item').click()
+        await expect(page).toHaveURL(/\/cloud\/login/)
+      })
+
+      await test.step('retain only the post-cleanup peer edit', async () => {
+        const remainingDrafts = await draftSignOut.readStoredDrafts()
+        expect(remainingDrafts.map(({ id }) => id)).toEqual([
+          'test-user-e2e:personal:new-peer-draft'
+        ])
+        expect(remainingDrafts[0].payload).toMatchObject({
+          data: '{"revision":"new peer edit"}',
+          updatedAt: 1
+        })
       })
     })
 

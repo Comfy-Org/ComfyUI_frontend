@@ -22,9 +22,12 @@ import {
   clearMirroredPayloads,
   deleteMirroredPayload,
   deleteMirroredPayloads,
+  decodeDraftPayload,
   draftIndexKey,
   draftPayloadStorage,
+  encodeDraftPayload,
   isDraftPayloadStoreReady,
+  localDraftPayloadPrefix,
   mirroredPayloadIds,
   readMirroredPayload,
   rollbackMirroredPayload,
@@ -184,11 +187,13 @@ export function readPayload(
     return readMirroredPayload(payloadId(workspaceId, draftKey))
 
   try {
-    const key = `${StorageKeys.prefixes.draftPayload}${workspaceId}:${draftKey}`
+    const prefix = localDraftPayloadPrefix(workspaceId)
+    if (prefix === null) return null
+    const key = `${prefix}${draftKey}`
     const json = safeLocalStorage.getItem(key)
     if (!json) return null
 
-    return JSON.parse(json) as DraftPayloadV2
+    return decodeDraftPayload(json)
   } catch {
     return null
   }
@@ -205,8 +210,15 @@ export function writePayload(
   if (storage === 'indexedDB')
     return writeMirroredPayload(payloadId(workspaceId, draftKey), payload)
 
-  const key = `${StorageKeys.prefixes.draftPayload}${workspaceId}:${draftKey}`
-  return isDraftWritten(safeLocalStorage.write(key, JSON.stringify(payload)))
+  const raw = encodeDraftPayload(payload)
+  if (raw === null) return false
+  const prefix = localDraftPayloadPrefix(workspaceId, payload)
+  if (prefix === null) return false
+  const key = `${prefix}${draftKey}`
+  if (!isDraftWritten(safeLocalStorage.write(key, raw))) return false
+  if (decodeDraftPayload(raw) !== null) return true
+  safeLocalStorage.removeItem(key)
+  return false
 }
 
 /**
@@ -234,8 +246,8 @@ export function deletePayload(workspaceId: string, draftKey: string): void {
     deleteMirroredPayload(payloadId(workspaceId, draftKey))
     return
   }
-  const key = `${StorageKeys.prefixes.draftPayload}${workspaceId}:${draftKey}`
-  safeLocalStorage.removeItem(key)
+  const prefix = localDraftPayloadPrefix(workspaceId)
+  if (prefix !== null) safeLocalStorage.removeItem(`${prefix}${draftKey}`)
 }
 
 /**
@@ -256,7 +268,8 @@ export function getPayloadKeys(workspaceId: string): string[] {
     return mirroredPayloadIds(idPrefix).map((id) => id.slice(idPrefix.length))
   }
 
-  const prefix = `${StorageKeys.prefixes.draftPayload}${workspaceId}:`
+  const prefix = localDraftPayloadPrefix(workspaceId)
+  if (prefix === null) return []
   return safeLocalStorage
     .keys()
     .filter((key) => key.startsWith(prefix))
@@ -640,14 +653,25 @@ function removeStorageKeys(
   storage: SafeStorage,
   keys: string[],
   prefixes: string[] = []
-): void {
-  for (const key of storage.keys()) {
-    if (
-      keys.includes(key) ||
-      prefixes.some((prefix) => key.startsWith(prefix))
-    ) {
-      storage.removeItem(key)
+): boolean {
+  try {
+    const backend = storage.asStorage()
+    const storedKeys = Array.from({ length: backend.length }, (_, i) =>
+      backend.key(i)
+    )
+    let removed = true
+    for (const key of storedKeys) {
+      if (key === null) return false
+      if (
+        (keys.includes(key) ||
+          prefixes.some((prefix) => key.startsWith(prefix))) &&
+        !storage.remove(key).ok
+      )
+        removed = false
     }
+    return removed
+  } catch {
+    return false
   }
 }
 
@@ -827,22 +851,26 @@ export function clearUnscopedAgentStorage(): void {
 export function clearAllWorkflowStorage(): Promise<boolean> {
   const localPrefixes = [
     StorageKeys.prefixes.draftIndex,
-    StorageKeys.prefixes.draftPayload,
     StorageKeys.prefixes.draftIndexV3,
-    StorageKeys.prefixes.draftPayloadRescue,
     StorageKeys.prefixes.lastActivePath,
     StorageKeys.prefixes.lastOpenPaths,
     'Comfy.Workflow.Drafts:',
     'Comfy.Workflow.DraftOrder:'
   ]
 
-  removeStorageKeys(safeLocalStorage, legacyLocalRestoreKeys, localPrefixes)
-  removeStorageKeys(
+  const localCleared = removeStorageKeys(
+    safeLocalStorage,
+    legacyLocalRestoreKeys,
+    localPrefixes
+  )
+  const sessionCleared = removeStorageKeys(
     safeSessionStorage,
     sessionRestoreKeys,
     sessionRestorePrefixes
   )
-  return clearMirroredPayloads()
+  return clearMirroredPayloads().then(
+    (payloadsCleared) => localCleared && sessionCleared && payloadsCleared
+  )
 }
 
 export function clearAllWorkspaceStorage(): Promise<boolean> {

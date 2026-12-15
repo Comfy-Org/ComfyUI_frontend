@@ -19,7 +19,6 @@ import {
   adoptContendedSlot,
   createEmptyIndex,
   getEntryByPath,
-  getMostRecentKey,
   moveEntry,
   removeEntry,
   removeKeys,
@@ -657,17 +656,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     })
   }
 
-  /**
-   * Gets the most recent draft path.
-   */
-  function getMostRecentPath(): string | null {
-    const index = loadIndex()
-    const key = getMostRecentKey(index)
-    if (!key) return null
-
-    return getIndexEntry(index, key)?.path ?? null
-  }
-
   function getMostRecentReadablePath(): string | null {
     const index = loadIndex()
     for (const key of [...index.order].reverse()) {
@@ -762,7 +750,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     markDraftUsed,
     getDraft,
     setLineage,
-    getMostRecentPath,
     loadPersistedWorkflow,
     reset
   }

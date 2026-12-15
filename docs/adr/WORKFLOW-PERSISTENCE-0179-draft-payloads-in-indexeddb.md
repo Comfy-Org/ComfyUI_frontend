@@ -59,11 +59,15 @@ synchronously whether recovery is certain.
   `BroadcastChannel`. A tab applies a put unless it knows a newer copy or a
   delete of that version, and a delete only to that version or older.
   Messages that arrive while hydrating are replayed after the snapshot under
-  the same rules; a sign-out clear drops the ones buffered before it. A
-  received clear drops only copies at or older than its time. The sender
-  deletes IndexedDB records under the same cutoff in one transaction, so
-  delayed cleanup cannot remove a newer committed edit. Sign-out waits for
-  cleanup and warns when the browser refuses durable deletion.
+  the same rules. Sign-out publishes a new opaque persistence generation in
+  localStorage before removing recovery copies or awaiting IndexedDB. Payloads,
+  copied payloads and broadcasts retain their originating generation. Pending
+  writes, recovery replay and hydration discard work from an obsolete
+  generation. IndexedDB cleanup removes obsolete-generation records rather than
+  comparing workflow timestamps, which may be ahead of the browser clock.
+  Genuine saves from the current generation survive delayed cleanup regardless
+  of their timestamps. Sign-out waits for cleanup and warns when the browser
+  refuses generation publication or durable deletion.
 - Migrations run under a Web Lock (`comfy-workflow-drafts-migration`), so two
   tabs never migrate and undo at once. A browser without Web Locks keeps the
   localStorage layout instead of starting a first migration (an unlocked
@@ -100,8 +104,10 @@ synchronously whether recovery is certain.
   with `draftStorage`). Eviction of saved, closed drafts is off in IndexedDB
   mode: its check reads the mirror, which can be behind another tab's unsaved
   edit, and a wrong delete cannot be undone.
-- When IndexedDB is missing or fails to open, the v2 localStorage layout is used
-  unchanged.
+- When IndexedDB is missing or fails to open, payloads use localStorage. After
+  a sign-out, their keys include the persistence generation so deleting an old
+  copy cannot delete a concurrent new save at the same draft path. Hydration
+  migrates that generation's fallback payloads when IndexedDB is available.
 
 ## Alternatives considered
 
@@ -118,6 +124,11 @@ synchronously whether recovery is certain.
   are safe to replay and also cover deletes that arrive after a recreation.
 - Store only overflow drafts in IndexedDB under the v2 index. Rejected: older
   tabs would prune those entries (see above).
+- Use workflow timestamps as the sign-out cutoff. Rejected: server timestamps
+  and browser clock rollback can leave pre-sign-out private content behind.
+- Clear IndexedDB immediately without identifying each write's generation.
+  Rejected: a write already queued by another tab can recreate private content
+  after the clear, while a delayed clear can delete genuine new edits.
 
 ## Consequences
 
@@ -133,5 +144,12 @@ synchronously whether recovery is certain.
 - An IndexedDB-only session that later falls back to localStorage (IndexedDB
   blocked) does not see the IndexedDB drafts until IndexedDB works again; it
   never deletes them.
+- Untagged legacy payloads are accepted only before the first generation
+  change. Older builds do not participate in the generation protocol and must
+  reload to preserve recovery after a sign-out in another tab.
+- LocalStorage checkpoints cannot make physical erasure crash-atomic across
+  tabs. If a browser process dies between writing an obsolete recovery copy
+  and removing it, the next load rejects that copy, but its bytes can remain
+  until cleanup runs again.
 - Browser tests read drafts through `browser_tests/fixtures/utils/draftStorage.ts`,
   which covers both stores.

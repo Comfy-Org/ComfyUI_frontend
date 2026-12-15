@@ -1418,8 +1418,15 @@ describe('useWorkflowPersistenceV2', () => {
 
   it('resumes workflow writes once workspace readiness is confirmed after authentication recovers', async () => {
     distributionMocks.isCloud = true
+    expect(
+      storageIO.writePayload('workspace-a', 'private-draft', {
+        data: '{"private":"pre-logout-workflow"}',
+        updatedAt: 1
+      })
+    ).toBe(true)
     localStorage.setItem('Comfy.Workflow.DraftIndex.v2:workspace-a', '{}')
     sessionStorage.setItem('Comfy.Workflow.ActivePath:test-client', '{}')
+    localStorage.setItem('unrelated', 'keep')
     mountWorkflowPersistence()
 
     const onLogout = vi.mocked(useCurrentUser().onUserLogout).mock.calls[0][0]
@@ -1427,7 +1434,12 @@ describe('useWorkflowPersistenceV2', () => {
       .calls[0][0]
     onLogout()
 
-    expect(localStorage).toHaveLength(0)
+    expect(
+      [...Array(localStorage.length)]
+        .map((_, index) => localStorage.key(index))
+        .filter((key) => key !== 'Comfy.Workflow.DraftEpoch')
+    ).toEqual(['unrelated'])
+    expect(localStorage.getItem('unrelated')).toBe('keep')
     expect(sessionStorage).toHaveLength(0)
     expect(
       storageIO.writePayload('workspace-a', 'blocked', {
@@ -1455,6 +1467,13 @@ describe('useWorkflowPersistenceV2', () => {
         updatedAt: 3
       })
     ).toBe(true)
+    expect(storageIO.readPayload('workspace-a', 'private-draft')).toBeNull()
+    expect(storageIO.readPayload('workspace-a', 'blocked')).toBeNull()
+    expect(storageIO.readPayload('workspace-a', 'still-blocked')).toBeNull()
+    expect(storageIO.readPayload('workspace-a', 'resumed')).toMatchObject({
+      data: '{}',
+      updatedAt: 3
+    })
   })
 
   it('keeps storage fenced when the workspace becomes ready after a second logout', async () => {
@@ -1517,21 +1536,18 @@ describe('useWorkflowPersistenceV2', () => {
     onUserResolved({ id: 'user-b' })
     await vi.runAllTimersAsync()
 
-    const sourcePayloadKey = StorageKeys.draftPayload(
-      workflow.path,
-      sourceWorkspaceId
-    )
-    const destinationPayloadKey = StorageKeys.draftPayload(
-      workflow.path,
-      draftScope('user-b', destinationWorkspaceId)
-    )
-    const personalPayloadKey = StorageKeys.draftPayload(
-      workflow.path,
-      'personal'
-    )
-    expect(localStorage.getItem(sourcePayloadKey)).toBeNull()
-    expect(localStorage.getItem(destinationPayloadKey)).toBeNull()
-    expect(localStorage.getItem(personalPayloadKey)).toBeNull()
+    const draftKey = StorageKeys.draftKey(workflow.path)
+    const sourceScope = draftScope('unauthenticated', sourceWorkspaceId)
+    const destinationScope = draftScope('user-b', destinationWorkspaceId)
+    expect(
+      [...Array(localStorage.length)]
+        .map((_, index) => localStorage.key(index))
+        .filter((key) => key !== 'Comfy.Workflow.DraftEpoch')
+    ).toEqual([])
+    expect(storageIO.readPayload(sourceWorkspaceId, draftKey)).toBeNull()
+    expect(storageIO.readPayload(sourceScope, draftKey)).toBeNull()
+    expect(storageIO.readPayload(destinationScope, draftKey)).toBeNull()
+    expect(storageIO.readPayload('personal', draftKey)).toBeNull()
 
     sessionStorage.setItem(
       WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
@@ -1547,9 +1563,15 @@ describe('useWorkflowPersistenceV2', () => {
     apiEvents.dispatchEvent(new Event('graphChanged'))
     await vi.runAllTimersAsync()
 
-    expect(localStorage.getItem(sourcePayloadKey)).toBeNull()
-    expect(localStorage.getItem(personalPayloadKey)).toBeNull()
-    expect(localStorage.getItem(destinationPayloadKey)).not.toBeNull()
+    expect(storageIO.readPayload(sourceWorkspaceId, draftKey)).toBeNull()
+    expect(storageIO.readPayload(sourceScope, draftKey)).toBeNull()
+    expect(storageIO.readPayload('personal', draftKey)).toBeNull()
+    expect(
+      storageIO.readPayload(draftScope('user-b', sourceWorkspaceId), draftKey)
+    ).toBeNull()
+    expect(storageIO.readPayload(destinationScope, draftKey)).toMatchObject({
+      data: JSON.stringify({ marker: 'destination-edit' })
+    })
   })
 
   it('replaces the active graph before restoring a directly switched account', async () => {
