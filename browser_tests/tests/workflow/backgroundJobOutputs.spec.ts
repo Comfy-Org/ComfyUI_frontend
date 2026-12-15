@@ -1,5 +1,6 @@
 import { expect, mergeTests } from '@playwright/test'
 
+import noteWorkflow from '@e2e/assets/nodes/note_nodes.json' with { type: 'json' }
 import { cloudAppFixture, waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
 import { WorkflowsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import { PROJECTS_AVAILABLE } from '@e2e/fixtures/data/cloudProjects'
@@ -17,19 +18,7 @@ const test = mergeTests(cloudAppFixture, webSocketFixture)
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 const BACKGROUND_GRAPH_ID = '11111111-1111-4111-8111-111111111111'
 
-const blankWorkflow = (id: string) =>
-  JSON.stringify({
-    id,
-    revision: 0,
-    last_node_id: 0,
-    last_link_id: 0,
-    nodes: [],
-    links: [],
-    groups: [],
-    config: {},
-    extra: {},
-    version: 0.4
-  })
+const workflowWithId = (id: string) => JSON.stringify({ ...noteWorkflow, id })
 
 test(
   'a clean background tab receives outputs from a job that outlived a reload',
@@ -40,8 +29,8 @@ test(
     await new CloudWorkspaceMockHelper(page).setup()
     await page.addInitScript(() => sessionStorage.setItem('clientId', 'e2e'))
     await mockWorkspaceUserdata(page, PROJECTS_AVAILABLE, {
-      'workflows/background.json': blankWorkflow(BACKGROUND_GRAPH_ID),
-      'workflows/foreground.json': blankWorkflow(
+      'workflows/background.json': workflowWithId(BACKGROUND_GRAPH_ID),
+      'workflows/foreground.json': workflowWithId(
         '22222222-2222-4222-8222-222222222222'
       )
     })

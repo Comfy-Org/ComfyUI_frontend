@@ -280,16 +280,15 @@ function readUsableDraft(
   }
 }
 
-function readDraftGraphId(workflow: ComfyWorkflow): string | undefined {
+function readDraftContent(workflow: ComfyWorkflow): string | undefined {
   const runtime = workflowRuntime()
   if (!runtime.isDraftPersistenceEnabled()) return
   const draft = runtime.getDraft(runtime.getDraftKey(workflow))
   if (!draft || draft.updatedAt < workflow.lastModified) return
-  return readContentGraphId(draft.data)
+  return draft.data
 }
 
-function readContentGraphId(content: string | null): string | undefined {
-  if (!content) return
+function parseGraphId(content: string): string | undefined {
   try {
     const parsed: unknown = JSON.parse(content)
     if (typeof parsed !== 'object' || parsed === null || !('id' in parsed))
@@ -485,6 +484,7 @@ export class ComfyWorkflow extends UserFile {
   readonly tintCanvasBg?: string
   /** Unique, stable identity for this workflow instance in the current session. */
   readonly instanceId = generateUUID()
+  private storedGraphId?: string
 
   /**
    * The change tracker for the workflow. Non-reactive raw object.
@@ -599,11 +599,13 @@ export class ComfyWorkflow extends UserFile {
   }
 
   get graphId(): string | undefined {
-    return (
-      this.changeTracker?.activeState.id ??
-      readDraftGraphId(this) ??
-      readContentGraphId(this.originalContent)
-    )
+    if (this.changeTracker?.activeState.id)
+      return this.changeTracker.activeState.id
+    if (!this.storedGraphId) {
+      const content = readDraftContent(this) ?? this.originalContent
+      this.storedGraphId = content ? parseGraphId(content) : undefined
+    }
+    return this.storedGraphId
   }
 
   readStoredContent(): Promise<void> {
@@ -636,6 +638,7 @@ export class ComfyWorkflow extends UserFile {
     } finally {
       this.changeTracker = null
       this.activeMode = null
+      this.storedGraphId = undefined
       super.unload()
     }
   }
