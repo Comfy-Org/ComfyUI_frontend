@@ -1,7 +1,6 @@
 import { until, useAsyncState } from '@vueuse/core'
 import axios from 'axios'
 import { defineStore, storeToRefs } from 'pinia'
-import { watch } from 'vue'
 
 import { bootCloudIdentity } from '@/platform/auth/session/cloudIdentityBoot'
 import { needsWorkspaceAccountChoice } from '@/platform/auth/session/workspaceSignInHandoff'
@@ -15,7 +14,6 @@ import { api } from '@/scripts/api'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useUserStore } from '@/platform/localUsers/userStore'
-import { loadUserStylesheet } from '@/platform/localUsers/userStylesheet'
 
 /**
  * Backends that vendor no custom-node locale files do not implement
@@ -143,14 +141,6 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
 
     if (!isCloud) {
       api.prefetchNodeDefs()
-      watch(
-        () => userStore.currentUserId,
-        () =>
-          void loadUserStylesheet({
-            multiUser: Boolean(userStore.isMultiUserServer)
-          }),
-        { immediate: true, flush: 'post' }
-      )
     }
     const storeLoads = loadAuthenticatedStores()
     void Promise.allSettled(storeLoads).then(() => {

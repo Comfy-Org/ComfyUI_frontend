@@ -14,6 +14,7 @@ import type { AxiosResponse } from 'axios'
 import { AxiosError } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { mergeCustomNodesI18n } from '@/i18n'
 import * as i18nModule from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -76,6 +77,8 @@ describe('bootstrapStore', () => {
   })
 
   it('starts store bootstrap (settings, i18n, node defs prefetch)', async () => {
+    vi.spyOn(api, 'getUserConfig').mockResolvedValue({ storage: 'server' })
+    vi.mocked(useUserStore().initialize).mockReset()
     const store = useBootstrapStore()
     const settingStore = useSettingStore()
     void store.startStoreBootstrap()
@@ -112,6 +115,20 @@ describe('bootstrapStore', () => {
       return () => {
         api.user = previousUser
       }
+    })
+
+    it('loads the saved user stylesheet without another selection', async () => {
+      const requestedAs = recordUserDataRequests()
+      safeLocalStorage.setItem('Comfy.userId', 'bob')
+
+      await useBootstrapStore().startStoreBootstrap()
+
+      await vi.waitFor(() =>
+        expect(document.getElementById(USER_STYLESHEET_ID)?.textContent).toBe(
+          '/* bob */'
+        )
+      )
+      expect(requestedAs).toEqual(['bob'])
     })
 
     it('waits for user selection, then loads the selected user stylesheet', async () => {
@@ -271,6 +288,8 @@ describe('bootstrapStore', () => {
     })
 
     it('boots the web session before waiting for a sign-in and loads stores for a session-only user without prefetching node defs', async () => {
+      vi.spyOn(api, 'getUserConfig').mockResolvedValue({ storage: 'server' })
+      vi.mocked(useUserStore().initialize).mockReset()
       const boot = vi.mocked(bootCloudIdentity)
       const store = useBootstrapStore()
       const bootstrapPromise = store.startStoreBootstrap()
