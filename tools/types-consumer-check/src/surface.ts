@@ -72,31 +72,38 @@ export function surfaceChanges(
   return [...removed, ...changed, ...added]
 }
 
+function featuresEntries(
+  declaration: ts.VariableDeclaration
+): readonly ts.Expression[] {
+  const map = declaration.initializer
+  if (
+    !ts.isIdentifier(declaration.name) ||
+    declaration.name.text !== 'FEATURES' ||
+    !map ||
+    !ts.isNewExpression(map)
+  )
+    return []
+  const entries = map.arguments?.[0]
+  return entries && ts.isArrayLiteralExpression(entries) ? entries.elements : []
+}
+
+function entryName(entry: ts.Expression): string[] {
+  if (!ts.isArrayLiteralExpression(entry)) return []
+  return entry.elements
+    .slice(0, 1)
+    .filter(ts.isStringLiteralLike)
+    .map((name) => name.text)
+}
+
 /** The names `source` gives as the first element of each entry in `new Map([...])` assigned to `FEATURES`. */
 export function featureNames(source: ts.SourceFile): Set<string> {
-  const names = new Set<string>()
-  for (const statement of source.statements) {
-    if (!ts.isVariableStatement(statement)) continue
-    for (const declaration of statement.declarationList.declarations) {
-      const map = declaration.initializer
-      if (
-        !ts.isIdentifier(declaration.name) ||
-        declaration.name.text !== 'FEATURES' ||
-        !map ||
-        !ts.isNewExpression(map)
-      )
-        continue
-      const entries = map.arguments?.[0]
-      if (!entries || !ts.isArrayLiteralExpression(entries)) continue
-      for (const entry of entries.elements) {
-        const name = ts.isArrayLiteralExpression(entry)
-          ? entry.elements[0]
-          : undefined
-        if (name && ts.isStringLiteralLike(name)) names.add(name.text)
-      }
-    }
-  }
-  return names
+  return new Set(
+    source.statements
+      .filter(ts.isVariableStatement)
+      .flatMap((statement) => statement.declarationList.declarations)
+      .flatMap(featuresEntries)
+      .flatMap(entryName)
+  )
 }
 
 function isReference(type: ts.Type): type is ts.TypeReference {
