@@ -2125,8 +2125,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const { graph, linkConnector, pointer } = this
     if (!graph) throw new NullGraphError()
 
+    const canvasWindow = this.getCanvasWindow()
+    const cancelDrag = () => pointer.reset()
+    canvasWindow.addEventListener('blur', cancelDrag)
     pointer.onDragEnd = (upEvent) => linkConnector.dropLinks(graph, upEvent)
     pointer.finally = () => {
+      canvasWindow.removeEventListener('blur', cancelDrag)
       this._autoPan?.stop()
       this._autoPan = null
       this.linkConnector.reset(true)
