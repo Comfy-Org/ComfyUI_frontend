@@ -4525,6 +4525,55 @@ describe('useWorkflowService', () => {
       expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(2)
     })
 
+    it.for(['before', 'during'] as const)(
+      'waits for a second deletion registered %s the first deletion wait',
+      async (timing) => {
+        const workflow = createModeTestWorkflow({
+          path: 'workflows/overlapping-deletes.json'
+        })
+        let finishSave!: () => void
+        let refuseDelete!: (reason: Error) => void
+        let finishDelete!: () => void
+        const refused = new Promise<boolean>((_, reject) => {
+          refuseDelete = reject
+        })
+        const removed = new Promise<boolean>((resolve) => {
+          finishDelete = () => resolve(true)
+        })
+        vi.mocked(workflowStore.saveWorkflow)
+          .mockImplementationOnce(
+            () => new Promise<void>((resolve) => (finishSave = resolve))
+          )
+          .mockResolvedValue()
+        const early = timing === 'before'
+        vi.spyOn(workflowStore, 'deleteWorkflow')
+          .mockReturnValueOnce(early ? removed : refused)
+          .mockReturnValueOnce(early ? refused : removed)
+        const service = useWorkflowService()
+        const first = service.saveWorkflow(workflow)
+        const repeat = service.saveWorkflow(workflow)
+        await vi.waitFor(() =>
+          expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+        )
+        const one = service.deleteWorkflow(workflow, true)
+        if (!early) {
+          finishSave()
+          await first
+        }
+        const two = service.deleteWorkflow(workflow, true)
+        if (early) {
+          finishSave()
+          await first
+        }
+        refuseDelete(new Error('409'))
+        await expect(early ? two : one).rejects.toThrow('409')
+        finishDelete()
+        await expect(early ? one : two).resolves.toBe(true)
+        await expect(repeat).resolves.toBe(false)
+        expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+      }
+    )
+
     it('does not hold up saves of a different workflow', async () => {
       const busy = createModeTestWorkflow({ path: 'workflows/busy.json' })
       const other = createModeTestWorkflow({ path: 'workflows/other.json' })

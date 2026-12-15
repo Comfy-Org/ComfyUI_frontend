@@ -149,7 +149,7 @@ function closingKey(workflow: ComfyWorkflow): ComfyWorkflow {
 
 const runningSaves = new WeakMap<ComfyWorkflow, Promise<boolean>>()
 const queuedSaves = new WeakMap<ComfyWorkflow, Promise<boolean>>()
-type QueuedSaveTicket = { cancelled: boolean; deletion?: Promise<void> }
+type QueuedSaveTicket = { cancelled: boolean; deletions: Promise<void>[] }
 
 const queuedSaveTickets = new WeakMap<ComfyWorkflow, QueuedSaveTicket>()
 
@@ -162,7 +162,7 @@ function serializeSave(
   if (queued) return queued
 
   const running = runningSaves.get(key)
-  const ticket: QueuedSaveTicket = { cancelled: false }
+  const ticket: QueuedSaveTicket = { cancelled: false, deletions: [] }
   const next = running
     ? running.then(
         () => startQueuedSave(key, save, ticket),
@@ -187,7 +187,7 @@ async function startQueuedSave(
   save: () => Promise<boolean>,
   ticket: QueuedSaveTicket
 ): Promise<boolean> {
-  if (ticket.deletion) await ticket.deletion
+  for (const deletion of ticket.deletions) await deletion
   queuedSaves.delete(key)
   queuedSaveTickets.delete(key)
   return ticket.cancelled ? false : save()
@@ -199,11 +199,13 @@ function holdQueuedSaveForDeletion(
 ): void {
   const ticket = queuedSaveTickets.get(toRaw(workflow))
   if (!ticket) return
-  ticket.deletion = deletion.then(
-    () => {
-      ticket.cancelled = true
-    },
-    () => {}
+  ticket.deletions.push(
+    deletion.then(
+      () => {
+        ticket.cancelled = true
+      },
+      () => {}
+    )
   )
 }
 
