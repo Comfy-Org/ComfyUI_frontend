@@ -30,7 +30,7 @@ export function isHtmlMenuLabel(label: string): boolean {
   return /<[a-z][\s\S]*>/i.test(label)
 }
 
-/** Sanitizes a markup menu label to inline formatting and a few colour styles. */
+/** Sanitizes a markup menu label to inline formatting and a few color styles. */
 export function sanitizeMenuLabelHtml(html: string): string {
   return menuSanitizer.sanitize(html, {
     ALLOWED_TAGS,

@@ -60,7 +60,7 @@ test(
     const preview = reopened.getByTestId('reply-image-preview')
     await expect(preview).toHaveCount(1, { timeout: 10_000 })
     await expect(preview).toHaveJSProperty('naturalWidth', 64)
-    // figcaption is the compact grey tile the grid falls back to, and nothing
+    // figcaption is the compact gray tile the grid falls back to, and nothing
     // else in the panel renders one.
     await expect(reopened.locator('figcaption')).toHaveCount(0)
     await testInfo.attach('extensionless-ref-after-reload.png', {

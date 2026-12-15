@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, computed } from 'vue'
+import type { EffectScope } from 'vue'
 
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -12,7 +13,19 @@ import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
 
-import { useBoundingBoxesSources } from './useBoundingBoxesSources'
+import { useBoundingBoxesSources as useBoundingBoxesSourcesUnscoped } from './useBoundingBoxesSources'
+
+const scopes: EffectScope[] = []
+
+afterEach(() => scopes.splice(0).forEach((scope) => scope.stop()))
+
+function useBoundingBoxesSources(
+  ...args: Parameters<typeof useBoundingBoxesSourcesUnscoped>
+) {
+  const scope = effectScope()
+  scopes.push(scope)
+  return scope.run(() => useBoundingBoxesSourcesUnscoped(...args))!
+}
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))

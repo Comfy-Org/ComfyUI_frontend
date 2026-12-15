@@ -153,6 +153,9 @@ export class SceneManager implements SceneManagerInterface {
       this.scene.background = null
     }
 
+    this.sparkRenderer.dispose()
+    this.gridHelper.dispose()
+
     this.backgroundScene.clear()
 
     this.scene.clear()

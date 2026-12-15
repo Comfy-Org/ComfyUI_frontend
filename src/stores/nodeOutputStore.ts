@@ -227,11 +227,17 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     })
   }
 
-  function getNodeImageUrls(node: LGraphNode): string[] | undefined {
-    const previews = getNodePreviews(node)
+  function getNodeImageUrls(
+    node: LGraphNode,
+    executionId?: NodeExecutionId
+  ): string[] | undefined {
+    const locatorId = nodeToNodeLocatorId(node)
+    const previews = readLayer(previewLayers.value, locatorId, executionId)
     if (previews?.length) return previews
 
-    const outputs = getNodeOutputs(node)
+    const outputs = executionId
+      ? readExecutedOutput(outputLayers.value, locatorId, executionId)
+      : getNodeOutputs(node)
     if (!outputs?.images?.length) return
 
     const rand = randParamFor(outputs)

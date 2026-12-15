@@ -193,7 +193,7 @@ const goToPrevious = () => {
 
 /**
  * Rotates the flex order so the active slide always sits at the same slot, with
- * a neighbour either side. Keeping every slide in flow matters: the frame is
+ * a neighbor either side. Keeping every slide in flow matters: the frame is
  * `w-auto` with a fixed aspect ratio, so it derives its width from the height of
  * its in-flow children and collapses if they are taken out.
  */

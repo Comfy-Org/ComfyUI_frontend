@@ -660,7 +660,7 @@ const {
   ambiguousTarget: targetWorkflowAmbiguous,
   draft: targetWorkflowDraft,
   canvasFor: canvasForWorkflow,
-  canvasMissedDocumentFrames,
+  canvasStaleCauseFor,
   boundRootGraphId,
   visibleWorkflowIdFor,
   openWorkflowsHoldingNode,
@@ -764,9 +764,7 @@ const turnDispatch = useAgentTurnDispatch({
   originWorkflow,
   openWorkflow: enqueueActiveTab,
   canvasStaleCause: (workflowId) =>
-    canvasMissedDocumentFrames(workflowId ?? undefined)
-      ? crdtStatus.value.canvasStaleCause
-      : null,
+    canvasStaleCauseFor(workflowId ?? undefined),
   commitCanvasPlacement: commitCanvasPlacementForSend,
   refreshHistory: (reportFailure) => refreshHistory(reportFailure),
   heldOnCurrentChat: () => gateHoldOnCurrentChat.value,
@@ -859,7 +857,9 @@ const {
     adopted: adoptTurnWorkflow,
     liveTabPath: (sent) => originWorkflow(sent)?.path,
     restored: restoreChatWorkflow,
-    prepare: async () => (await cloudWorkflowListingForSend()) === 'complete',
+    prepare: async (_clientMessageId, origin) =>
+      (await cloudWorkflowListingForSend(originWorkflow(origin))) ===
+      'complete',
     disowned: forgetCloudWorkflowId,
     ownsWorkflowId: (workflowId) => storedWorkflowFor(workflowId) !== null,
     tabs: openTabsSnapshot,
@@ -1119,11 +1119,11 @@ void refreshCloudWorkflowIds()
 onBeforeUnmount(() => {
   runPanelTeardown({
     invalidateConsentHeldSubmission: () => {
-      dropConsentHoldOnPanelClose((cancelled) =>
+      dropConsentHoldOnPanelClose((canceled) =>
         withdrawSubmission(
-          cancelled.clientMessageId,
-          cancelled.snapshot,
-          cancelled.revision
+          canceled.clientMessageId,
+          canceled.snapshot,
+          canceled.revision
         )
       )
     },
@@ -1478,7 +1478,7 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
   showBlankChat: showBlankChatForVisibleWorkflow,
   trackThreadStarted: () => {
     dropProvisionalTitleUnlessPending()
-    useTelemetry()?.trackAgentThreadStarted({ source: 'history_select' })
+    useTelemetry()?.trackAgentThreadStarted({ source: 'workflow_tab_follow' })
   },
   trackChatOpenFailed: (reason) =>
     trackAgentError(
@@ -1545,12 +1545,12 @@ async function onSelectHistory(
   dropProvisionalTitleUnlessPending()
   if (currentChatReady.value && id === threadId.value)
     return onShowTarget(isCurrent, warnRestoreFailed)
-  const cancelled = composerStore.cancelGateHold()
-  if (cancelled !== null)
+  const canceled = composerStore.cancelGateHold()
+  if (canceled !== null)
     withdrawSubmission(
-      cancelled.clientMessageId,
-      cancelled.snapshot,
-      cancelled.revision
+      canceled.clientMessageId,
+      canceled.snapshot,
+      canceled.revision
     )
   errorAttachRun++
   invalidateNodeAsks()
@@ -1937,12 +1937,12 @@ function onDeleteHistory(id: string): void {
 
 function resetComposerForChatSwitch(): void {
   dropProvisionalTitleUnlessPending()
-  const cancelled = composerStore.cancelGateHold()
-  if (cancelled !== null)
+  const canceled = composerStore.cancelGateHold()
+  if (canceled !== null)
     withdrawSubmission(
-      cancelled.clientMessageId,
-      cancelled.snapshot,
-      cancelled.revision
+      canceled.clientMessageId,
+      canceled.snapshot,
+      canceled.revision
     )
   cancelWorkflowSelection()
   canvasStore.stopNodePicking()
@@ -2357,20 +2357,8 @@ async function onPanelDrop(event: DragEvent): Promise<void> {
   }
   if ((event.dataTransfer?.files.length ?? 0) === 0 && isAssetDrag(event)) {
     event.preventDefault()
-    void attachments.attachDroppedAsset(event.dataTransfer).then(
-      (attached) => {
-        if (attached)
-          useTelemetry()?.trackAgentAttachButtonClicked({
-            method: 'drag_drop'
-          })
-      },
-      (error: unknown) => {
-        reportError(error, {
-          surface: 'agent',
-          errorType: 'error_attaching_dropped_agent_asset'
-        })
-      }
-    )
+    if (await attachments.attachDroppedAsset(event.dataTransfer))
+      useTelemetry()?.trackAgentAttachButtonClicked({ method: 'drag_drop' })
     return
   }
   const files = Array.from(event.dataTransfer?.files ?? [])

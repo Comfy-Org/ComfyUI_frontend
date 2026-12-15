@@ -1,12 +1,12 @@
 const presentedGraphLoadFailures = new WeakSet<object>()
 
-function normaliseGraphLoadFailure(error: unknown): Error {
+function normalizeGraphLoadFailure(error: unknown): Error {
   if (error instanceof Error) return error
   return new Error(typeof error === 'string' ? error : String(error))
 }
 
 export function markGraphLoadFailurePresented(error: unknown): Error {
-  const failure = normaliseGraphLoadFailure(error)
+  const failure = normalizeGraphLoadFailure(error)
   presentedGraphLoadFailures.add(failure)
   return failure
 }

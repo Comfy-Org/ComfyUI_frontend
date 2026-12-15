@@ -62,7 +62,7 @@ const ENDING_SOON_NOTICE_STARTS_AT = new Date(
   Date.parse(ENDING_SOON_CANCEL_AT) - 14 * DAY_MS
 ).toISOString()
 
-const CANCELLED_ACTIVE_ENTERPRISE_STATUS = {
+const CANCELED_ACTIVE_ENTERPRISE_STATUS = {
   ...ACTIVE_ENTERPRISE_STATUS,
   cancel_at: FAR_OUT_CANCEL_AT,
   subscription_status: 'canceled'
@@ -212,7 +212,7 @@ test.describe('Enterprise workspace billing', { tag: '@cloud' }, () => {
   }) => {
     const workspace = await setupSalesManagedWorkspace(
       page,
-      CANCELLED_ACTIVE_ENTERPRISE_STATUS
+      CANCELED_ACTIVE_ENTERPRISE_STATUS
     )
     await serveSalesManagedFacts(page, {
       endingNoticeStartsAt: FAR_OUT_NOTICE_STARTS_AT

@@ -1876,7 +1876,7 @@ describe('SubgraphWidgetPromotion', () => {
 // `queueMicrotask`, leaving `hostNode.widgets.length` and the store's tracked
 // id count for that node disagreeing for one tick -- exactly the window the
 // Vue widget grid (useProcessedWidgets) reads from two different sources to
-// render. The fix defers the demotion itself by a microtask, cancelled by a
+// render. The fix defers the demotion itself by a microtask, canceled by a
 // same-tick reconnect, so a rewire never drops the widget at all.
 describe('Promoted widget rewire desync (PM-1328 / PM-1253 / PM-1254)', () => {
   function makeInteriorNode(title: string, value: WidgetValue = 1) {
