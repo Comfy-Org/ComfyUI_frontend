@@ -216,6 +216,16 @@ describe('createCapabilitiesReader', () => {
       }
     },
     {
+      served: {
+        billing_notice_audience: 'enterprise',
+        ending_notice_starts_at: '2026-11-12T00:00:00Z'
+      },
+      expected: {
+        billingNoticeAudience: undefined,
+        endingNoticeStartsAt: '2026-11-12T00:00:00Z'
+      }
+    },
+    {
       served: {},
       expected: {
         billingNoticeAudience: undefined,
@@ -358,6 +368,30 @@ describe('createCapabilitiesReader', () => {
 
       assert.isOk(result.status === 'ok')
       expect(result.value.hasParkedBillingOperation).toBe(expected)
+    }
+  )
+
+  it.for([
+    { served: true, expected: true },
+    { served: false, expected: false },
+    { served: undefined, expected: undefined }
+  ])(
+    'keeps has_resumable_held_jobs $served instead of dropping it',
+    async ({ served, expected }) => {
+      const { scopeSource } = fakeSession()
+      const { transport } = fakeTransport([
+        httpOk(
+          capabilitiesBody(
+            served === undefined ? {} : { has_resumable_held_jobs: served }
+          )
+        )
+      ])
+      const reader = createCapabilitiesReader({ transport, scopeSource })
+
+      const result = await reader.read()
+
+      assert.isOk(result.status === 'ok')
+      expect(result.value.hasResumableHeldJobs).toBe(expected)
     }
   )
 
