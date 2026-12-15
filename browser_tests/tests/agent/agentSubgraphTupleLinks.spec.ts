@@ -36,10 +36,19 @@ test.describe(
               page.evaluate(
                 ([outerId, innerId]) => {
                   const subgraphs = window.app!.graph.subgraphs
-                  const links = (id: string) =>
-                    [...(subgraphs.get(id)?.links.values() ?? [])].map(
-                      (link) => [link.origin_id, link.target_id]
+                  // Interior ids can be reallocated on registration, so
+                  // check each link's endpoints by role, not by number.
+                  const links = (id: string) => {
+                    const subgraph = subgraphs.get(id)
+                    if (!subgraph) return null
+                    const interior = new Set(
+                      subgraph.nodes.map((node) => String(node.id))
                     )
+                    return [...subgraph.links.values()].map((link) => ({
+                      fromInterior: interior.has(String(link.origin_id)),
+                      toOutput: String(link.target_id) === '-20'
+                    }))
+                  }
                   return {
                     outerNodes:
                       subgraphs.get(outerId)?.nodes.map(({ type }) => type) ??
@@ -54,8 +63,8 @@ test.describe(
           )
           .toEqual({
             outerNodes: [NESTED_INNER_ID],
-            outerLinks: [[1, -20]],
-            innerLinks: [[1, -20]]
+            outerLinks: [{ fromInterior: true, toOutput: true }],
+            innerLinks: [{ fromInterior: true, toOutput: true }]
           })
       })
 
