@@ -113,8 +113,6 @@ const onSubmitSurvey = async (payload: Record<string, unknown>) => {
 async function advanceFromSurvey(replaying: boolean, replayOwner: string) {
   try {
     const failure = await router.push(userCheckRoute())
-    // A newer navigation took over, or something else already moved the user
-    // to user check while the survey was saving: both mean onboarding moved on.
     if (
       isNavigationFailure(
         failure,
