@@ -95,6 +95,18 @@ describe('useRenderedImageUrls', () => {
     expect(live.size).toBe(0)
   })
 
+  it('keeps showing the previous render while a newer recipe waits to render', async () => {
+    const recipe = ref(composite('/cat.png', '/stroke-0.png'))
+    const { result: urls } = mount(() => useRenderedImageUrls(recipe))
+    await settle()
+    vi.useFakeTimers()
+
+    recipe.value = composite('/cat.png', '/stroke-1.png')
+    await vi.advanceTimersByTimeAsync(50)
+
+    expect(urls.value).toEqual(['blob:render-0'])
+  })
+
   it('renders only the last of several quick recipe changes', async () => {
     const recipe = ref(composite('/cat.png', '/stroke-0.png'))
     const { result: urls } = mount(() => useRenderedImageUrls(recipe))

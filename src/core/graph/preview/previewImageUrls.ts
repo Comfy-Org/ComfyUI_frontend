@@ -9,11 +9,6 @@ type Recipe = Exclude<PreviewValue, { kind: 'image' }>
 
 const RECIPE_SETTLE_MS = 120
 
-interface Render {
-  readonly key: string
-  readonly urls: readonly string[]
-}
-
 /** Image URLs that show a preview: its rendered recipe, or the image the recipe starts from until the render lands. */
 export function usePreviewImageUrls(
   value: MaybeRefOrGetter<PreviewValue | undefined>
@@ -68,11 +63,11 @@ function useRenderedRecipe(
     const current = recipe()
     return current && JSON.stringify(current)
   })
-  const render = shallowRef<Render>()
+  const rendered = shallowRef<readonly string[]>()
 
-  function show(next: Render | undefined) {
-    render.value?.urls.forEach((url) => URL.revokeObjectURL(url))
-    render.value = next
+  function show(urls: readonly string[] | undefined) {
+    rendered.value?.forEach((url) => URL.revokeObjectURL(url))
+    rendered.value = urls
   }
 
   watch(
@@ -83,9 +78,8 @@ function useRenderedRecipe(
       let superseded = false
       const start = () =>
         void renderToObjectUrls(current, () => superseded).then((urls) => {
-          if (!urls) return
-          if (superseded) urls.forEach((url) => URL.revokeObjectURL(url))
-          else show({ key: next, urls })
+          if (superseded) urls?.forEach((url) => URL.revokeObjectURL(url))
+          else show(urls)
         })
       const timer = previous ? setTimeout(start, RECIPE_SETTLE_MS) : undefined
       if (!timer) start()
@@ -98,11 +92,7 @@ function useRenderedRecipe(
   )
   onScopeDispose(() => show(undefined))
 
-  return computed(() =>
-    render.value && render.value.key === key.value
-      ? render.value.urls
-      : undefined
-  )
+  return computed(() => (key.value ? rendered.value : undefined))
 }
 
 async function renderToObjectUrls(
