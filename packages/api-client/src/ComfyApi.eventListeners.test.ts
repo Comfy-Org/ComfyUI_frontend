@@ -120,8 +120,10 @@ describe('ComfyApi b_preview deprecation', () => {
     const second = vi.fn()
 
     api.addEventListener('b_preview', first)
-    api.addEventListener('b_preview', second)
+    expect(console.warn).toHaveBeenCalledOnce()
 
+    api.addEventListener('b_preview', second)
+    new ComfyApi(ports).addEventListener('b_preview', vi.fn())
     expect(console.warn).toHaveBeenCalledOnce()
     expect(String(vi.mocked(console.warn).mock.calls[0][0])).toContain(
       'b_preview_with_metadata'
