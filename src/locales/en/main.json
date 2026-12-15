@@ -4591,7 +4591,7 @@
       "members": "Members",
       "runOn": "Run on",
       "runOnShared": "Comfy Cloud",
-      "runOnOwn": "Own machines only"
+      "runOnOwn": "Only builds added to this project"
     },
     "members": {
       "searchPlaceholder": "Invite by email",
