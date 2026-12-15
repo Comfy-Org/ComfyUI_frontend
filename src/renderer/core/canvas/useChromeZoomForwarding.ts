@@ -11,7 +11,10 @@ const OVERLAY_SELECTOR = [
   '[role="listbox"]',
   '.p-dialog',
   '.p-popover',
-  '[data-reka-popper-content-wrapper]'
+  '[data-reka-popper-content-wrapper]',
+  // Legacy ComfyDialog (e.g. clipspace) and litegraph context menus
+  '.comfy-modal',
+  '.litecontextmenu'
 ].join(',')
 
 const isInsideOverlay = (target: EventTarget | null) =>
