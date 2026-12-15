@@ -15,14 +15,16 @@ export interface LightInfoEntry {
   castShadow?: boolean
 }
 
-export interface HemisphereLightEntry {
-  type: 'hemisphere'
+export interface LightEnvironment {
   color: string
-  intensity: number
   groundColor?: string
+  intensity: number
 }
 
-export type LightInfoLight = LightInfoEntry | HemisphereLightEntry
+export interface LightInfoSet {
+  lights: LightInfoEntry[]
+  environment?: LightEnvironment
+}
 
 export const LIGHT_TYPES: readonly LightInfoType[] = [
   'directional',

@@ -28,7 +28,7 @@ import type {
   ModelAnimationState,
   UpDirection
 } from './interfaces'
-import type { LightInfoLight } from '#/lightInfo/types'
+import type { LightInfoSet } from '#/lightInfo/types'
 import { computeLetterboxedViewport, isLoad3dActive } from './load3dViewport'
 import { computeModelStats } from './modelStats'
 import type { ModelStats } from './modelStats'
@@ -260,7 +260,7 @@ class Load3d extends Viewport3d {
     this.forceRender()
   }
 
-  getLightInfo(): LightInfoLight[] {
+  getLightInfo(): LightInfoSet {
     return this.lightingManager.getLightInfo()
   }
 

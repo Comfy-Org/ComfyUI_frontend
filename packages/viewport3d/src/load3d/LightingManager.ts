@@ -4,7 +4,7 @@ import type {
   EventManagerInterface,
   LightingManagerInterface
 } from './interfaces'
-import type { LightInfoLight } from '#/lightInfo/types'
+import type { LightInfoEntry, LightInfoSet } from '#/lightInfo/types'
 
 export class LightingManager implements LightingManagerInterface {
   lights: THREE.Light[] = []
@@ -69,28 +69,21 @@ export class LightingManager implements LightingManagerInterface {
     this.eventManager.emitEvent('lightIntensityChange', intensity)
   }
 
-  getLightInfo(): LightInfoLight[] {
-    return this.lights.flatMap((light): LightInfoLight[] => {
-      const color = `#${light.color.getHexString()}`
-      if (light instanceof THREE.AmbientLight) {
-        return [{ type: 'hemisphere', color, intensity: light.intensity }]
+  getLightInfo(): LightInfoSet {
+    const lights = this.lights
+      .filter((light) => light instanceof THREE.DirectionalLight)
+      .map(directionalLightEntry)
+    const ambient = this.lights.find(
+      (light) => light instanceof THREE.AmbientLight
+    )
+    if (!ambient) return { lights }
+    return {
+      lights,
+      environment: {
+        color: `#${ambient.color.getHexString()}`,
+        intensity: ambient.intensity
       }
-      if (light instanceof THREE.DirectionalLight) {
-        const { x, y, z } = light.position
-        const target = light.target.position
-        return [
-          {
-            type: 'directional',
-            color,
-            intensity: light.intensity,
-            position: { x, y, z },
-            target: { x: target.x, y: target.y, z: target.z },
-            castShadow: light.castShadow
-          }
-        ]
-      }
-      return []
-    })
+    }
   }
 
   setHDRIMode(hdriActive: boolean): void {
@@ -100,4 +93,17 @@ export class LightingManager implements LightingManagerInterface {
   }
 
   reset(): void {}
+}
+
+function directionalLightEntry(light: THREE.DirectionalLight): LightInfoEntry {
+  const { x, y, z } = light.position
+  const target = light.target.position
+  return {
+    type: 'directional',
+    color: `#${light.color.getHexString()}`,
+    intensity: light.intensity,
+    position: { x, y, z },
+    target: { x: target.x, y: target.y, z: target.z },
+    castShadow: light.castShadow
+  }
 }

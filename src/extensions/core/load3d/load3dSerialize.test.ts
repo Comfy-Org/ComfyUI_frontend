@@ -7,7 +7,7 @@ import type {
   CameraState,
   ModelAnimationState
 } from '@comfyorg/viewport3d/load3d/interfaces'
-import type { LightInfoLight } from '@comfyorg/viewport3d/lightInfo/types'
+import type { LightInfoSet } from '@comfyorg/viewport3d/lightInfo/types'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 function makeNode(props: Record<string, unknown> = {}): LGraphNode {
@@ -21,9 +21,10 @@ const baseCameraState: CameraState = {
   cameraType: 'perspective'
 } as unknown as CameraState
 
-const viewportLights: LightInfoLight[] = [
-  { type: 'hemisphere', color: '#ffffff', intensity: 1.5 }
-]
+const viewportLights: LightInfoSet = {
+  lights: [],
+  environment: { color: '#ffffff', intensity: 1.5 }
+}
 
 function makeLoad3d({
   cameraType = 'perspective',

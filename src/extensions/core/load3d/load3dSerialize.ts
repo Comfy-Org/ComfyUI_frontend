@@ -6,13 +6,13 @@ import type {
   CameraState,
   Model3DInfo
 } from '@comfyorg/viewport3d/load3d/interfaces'
-import type { LightInfoLight } from '@comfyorg/viewport3d/lightInfo/types'
+import type { LightInfoSet } from '@comfyorg/viewport3d/lightInfo/types'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 type Load3dSerializedBase = {
   camera_info: CameraState | null
   model_3d_info: Model3DInfo
-  light_info: LightInfoLight[]
+  light_info: LightInfoSet
 }
 
 export function snapshotLoad3dState(

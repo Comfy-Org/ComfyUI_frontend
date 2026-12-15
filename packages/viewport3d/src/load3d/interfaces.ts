@@ -12,7 +12,7 @@ import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'
 import type { ViewHelper } from 'three/examples/jsm/helpers/ViewHelper'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader'
 
-import type { LightInfoLight } from '#/lightInfo/types'
+import type { LightInfoSet } from '#/lightInfo/types'
 
 export type MaterialMode =
   | 'original'
@@ -180,7 +180,7 @@ export interface ControlsManagerInterface extends BaseManager {
 export interface LightingManagerInterface extends BaseManager {
   lights: THREE.Light[]
   setLightIntensity(intensity: number): void
-  getLightInfo(): LightInfoLight[]
+  getLightInfo(): LightInfoSet
 }
 
 export interface ViewHelperManagerInterface extends BaseManager {
