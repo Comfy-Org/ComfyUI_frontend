@@ -147,6 +147,46 @@ function closingKey(workflow: ComfyWorkflow): ComfyWorkflow {
   return toRaw(workflow)
 }
 
+// Saves of one workflow run one at a time. Requests made while a save runs
+// share a single follow-up save, so a held Ctrl+S (one keydown per key repeat)
+// sends at most two requests instead of one per repeat, which the server
+// refuses with 429 while the file is busy.
+const runningSaves = new WeakMap<ComfyWorkflow, Promise<boolean>>()
+const queuedSaves = new WeakMap<ComfyWorkflow, Promise<boolean>>()
+
+function serializeSave(
+  workflow: ComfyWorkflow,
+  save: () => Promise<boolean>
+): Promise<boolean> {
+  const key = toRaw(workflow)
+  const queued = queuedSaves.get(key)
+  if (queued) return queued
+
+  const running = runningSaves.get(key)
+  const next = running
+    ? running.then(
+        () => startQueuedSave(key, save),
+        () => startQueuedSave(key, save)
+      )
+    : save()
+  if (running) queuedSaves.set(key, next)
+  runningSaves.set(key, next)
+
+  const release = () => {
+    if (runningSaves.get(key) === next) runningSaves.delete(key)
+  }
+  next.then(release, release)
+  return next
+}
+
+function startQueuedSave(
+  key: ComfyWorkflow,
+  save: () => Promise<boolean>
+): Promise<boolean> {
+  queuedSaves.delete(key)
+  return save()
+}
+
 /**
  * The id to fall back to when incoming workflow data carries none.
  *
@@ -647,7 +687,10 @@ export const useWorkflowService = () => {
    * Save a workflow
    * @param workflow The workflow to save
    */
-  const saveWorkflow = async (workflow: ComfyWorkflow): Promise<boolean> => {
+  const saveWorkflow = (workflow: ComfyWorkflow): Promise<boolean> =>
+    serializeSave(workflow, () => saveWorkflowNow(workflow))
+
+  const saveWorkflowNow = async (workflow: ComfyWorkflow): Promise<boolean> => {
     if (workflow.isTemporary) {
       return await saveWorkflowAs(workflow)
     }
