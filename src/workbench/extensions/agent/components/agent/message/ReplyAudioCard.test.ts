@@ -1,7 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/vue'
+import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useTelemetry } from '@comfyorg/telemetry'
+
+import { DISTRIBUTION } from '@/platform/distribution/types'
 import { i18n } from '@/i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { api } from '@/scripts/api'
@@ -10,6 +13,7 @@ import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 import ReplyAudioCard from './ReplyAudioCard.vue'
 
 vi.mock(import('@/scripts/api'))
+vi.mock(import('@comfyorg/telemetry'))
 
 const isAssetPreviewSupported = vi.hoisted(() => vi.fn(() => false))
 const findOutputAsset = vi.hoisted(() =>
@@ -62,6 +66,20 @@ describe('ReplyAudioCard', () => {
     expect(screen.getByText('qa_audio_opus_00001')).toBeInTheDocument()
     expect(screen.getByText('0:00 / 0:00')).toBeInTheDocument()
     expect(api.fetchApi).not.toHaveBeenCalled()
+  })
+
+  it('reports a failed reply audio load without sending the URL', async () => {
+    renderCard()
+
+    await fireEvent.error(audioElement())
+
+    expect(
+      useTelemetry()?.trackAgentReplyMediaLoadFailed
+    ).toHaveBeenCalledExactlyOnceWith({
+      media_kind: 'audio',
+      url_type: 'external',
+      environment: DISTRIBUTION === 'localhost' ? 'local' : DISTRIBUTION
+    })
   })
 
   it('starts playback from the play button', async () => {

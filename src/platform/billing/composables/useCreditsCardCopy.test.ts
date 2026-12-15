@@ -15,6 +15,7 @@ import type {
   CreditsCardFacts
 } from '@comfyorg/account-core/billing'
 import { BillingCreditsCard } from '@comfyorg/account-ui/billing'
+import type { PlanRequiredNote } from '@comfyorg/account-ui/billing'
 
 import { useCreditsCardCopy } from './useCreditsCardCopy'
 
@@ -43,13 +44,16 @@ const activeFacts: CreditsCardFacts = {
   endDate: null
 }
 
-const SUBSCRIBE_NOTE =
-  "Buying credits doesn't start a Cloud plan. Subscribe to run workflows on Cloud."
+const SUBSCRIBE_NOTE: PlanRequiredNote = {
+  title: 'You need a Cloud plan to run workflows on Cloud',
+  body: "Buying credits doesn't start a plan.",
+  action: 'Choose a plan'
+}
 
 const CARD_NOTES = [
   'You used 211 more credits than you had. Add credits to keep running.',
   'Already subtracts 286 credits from recent runs',
-  SUBSCRIBE_NOTE,
+  SUBSCRIBE_NOTE.title,
   "Couldn't load your balance."
 ]
 
@@ -64,7 +68,7 @@ const i18n = createI18n({
 function renderCard(
   facts: CreditsCardFacts,
   addCredits: AddCreditsAvailability = ENABLED,
-  planCreditNote: string | null = null
+  planCreditNote: PlanRequiredNote | null = null
 ) {
   const onRetry = vi.fn()
   const onAddCredits = vi.fn()
@@ -94,7 +98,7 @@ describe('BillingCreditsCard with the app copy', () => {
     case: string
     facts: Partial<CreditsCardFacts>
     availability?: AddCreditsAvailability
-    planCreditNote?: string
+    planCreditNote?: PlanRequiredNote
     available: string
     plan: string | null
     topUp: string | null
@@ -181,7 +185,7 @@ describe('BillingCreditsCard with the app copy', () => {
       topUp: null,
       inUse: false,
       addCredits: true,
-      notes: [SUBSCRIBE_NOTE]
+      notes: [SUBSCRIBE_NOTE.title]
     },
     {
       case: 'an ended plan without a note',
@@ -205,7 +209,7 @@ describe('BillingCreditsCard with the app copy', () => {
       topUp: '633',
       inUse: false,
       addCredits: true,
-      notes: [SUBSCRIBE_NOTE]
+      notes: [SUBSCRIBE_NOTE.title]
     },
     {
       case: 'a server that refuses top-up to a member',

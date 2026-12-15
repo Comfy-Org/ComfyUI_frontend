@@ -3,7 +3,7 @@ import type { BillingOperationRecordView } from '@/platform/billing/sdk/operatio
 import { fakeBillingSdk } from '@/platform/billing/sdk/billingSdkTestUtils'
 import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, nextTick } from 'vue'
 
@@ -87,7 +87,7 @@ vi.mock<unknown>(import('@datadog/browser-rum'), () => ({
   datadogRum: { addAction: mockRumAddAction }
 }))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@/services/dialogService'))
 
@@ -1230,7 +1230,7 @@ describe('useSubscriptionDialog', () => {
       ).toBeNull()
     })
 
-    // One behaviour, two entry points: a pending checkout is adopted by
+    // One behavior, two entry points: a pending checkout is adopted by
     // whichever rail owns the operation. Half-railed recovery is the ambiguity
     // FE-2484 and FE-2483 exist together to remove.
     it.for([

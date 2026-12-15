@@ -234,7 +234,7 @@ function sleep(page: Page): Promise<unknown> {
 // or its still-running prompt (queue-busy). Draining to idle in an afterEach
 // - while the finishing test's own page is still open, so any late events
 // land there - is what makes each test unable to affect the next.
-// Scope is this page's own prompts, for both the cancelling and the result: a
+// Scope is this page's own prompts, for both the canceling and the result: a
 // co-tenant's busy queue is neither cleared nor charged to us, and leftovers
 // from an earlier test on the shared backend need waitForQueueQuiet instead.
 // Cancellation repeats each poll because a pending entry can be promoted to
@@ -270,7 +270,7 @@ export async function drainBackendToIdle(
 }
 
 /**
- * Polls until the WHOLE backend queue is empty, cancelling nothing. Use this
+ * Polls until the WHOLE backend queue is empty, canceling nothing. Use this
  * where the work being waited on is not this page's own - a previous test's
  * still-draining execution on the shared backend, which
  * {@link drainBackendToIdle} cannot see and must not cancel. Returns 0 when

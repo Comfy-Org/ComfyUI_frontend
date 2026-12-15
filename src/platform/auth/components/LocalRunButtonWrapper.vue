@@ -25,7 +25,7 @@ import { useI18n } from 'vue-i18n'
 import ComfyQueueButton from '@/platform/queue/components/run/ComfyQueueButton.vue'
 import Button from '@comfyorg/design-system/button/Button'
 import { usePartnerNodesRunGate } from '@/platform/auth/partnerNode/usePartnerNodesRunGate'
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 
 const { t } = useI18n()
 const { gate, partnerNodes } = usePartnerNodesRunGate()

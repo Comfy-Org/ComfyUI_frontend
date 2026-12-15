@@ -46,35 +46,47 @@ function isRendered(element: Element): boolean {
   return element.checkVisibility({ visibilityProperty: true })
 }
 
-function hasOpenRekaDialog(): boolean {
+function isOther(except: Element | undefined) {
+  return (dialog: Element) => !except?.contains(dialog)
+}
+
+function hasOpenRekaDialog(except?: Element): boolean {
   return Array.from(
     document.querySelectorAll('[role="dialog"][data-state="open"]')
-  ).some(
-    (dialog) =>
-      dialog.closest('[data-reka-popper-content-wrapper]') === null &&
-      isRendered(dialog)
   )
+    .filter(isOther(except))
+    .some(
+      (dialog) =>
+        dialog.closest('[data-reka-popper-content-wrapper]') === null &&
+        isRendered(dialog)
+    )
 }
 
 function hasOpenNativeDialog(): boolean {
   return Array.from(document.querySelectorAll('dialog[open]')).some(isRendered)
 }
 
-function hasVisibleAriaModal(): boolean {
+function hasVisibleAriaModal(except?: Element): boolean {
   return Array.from(
     document.querySelectorAll('[role="dialog"][aria-modal="true"]')
-  ).some(isRendered)
+  )
+    .filter(isOther(except))
+    .some(isRendered)
 }
 
 function hasVisibleLegacyModal(): boolean {
   return Array.from(document.querySelectorAll('.comfy-modal')).some(isRendered)
 }
 
-export function isModalOpen(managedDialogCount: number): boolean {
+/** Whether any modal is open. `except` leaves out one dialog, such as the one that is closing. */
+export function isModalOpen(
+  managedDialogCount: number,
+  except?: Element
+): boolean {
   return (
     managedDialogCount > 0 ||
-    hasVisibleAriaModal() ||
-    hasOpenRekaDialog() ||
+    hasVisibleAriaModal(except) ||
+    hasOpenRekaDialog(except) ||
     hasOpenNativeDialog() ||
     hasVisibleLegacyModal()
   )

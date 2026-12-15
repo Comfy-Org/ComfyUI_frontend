@@ -6,7 +6,7 @@ import { useAgentPanelStore } from './agentPanelStore'
 
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 /**
  * Regression pin for the duplicate Pinia id `agentPanel`.

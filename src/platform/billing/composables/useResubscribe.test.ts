@@ -8,7 +8,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
-import { AuthStoreError } from '@/stores/authStore'
+import { AuthStoreError } from '@/platform/auth/stores/authStore'
 import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
@@ -122,7 +122,7 @@ describe('useResubscribe', () => {
   })
 
   it('refuses whenever the policy denies it', async () => {
-    // Behaviour change: the old gate short-circuited on the legacy rail and ran
+    // Behavior change: the old gate short-circuited on the legacy rail and ran
     // no membership check, so a denial there never reached this branch.
     useBillingCapabilities().canReactivate = computed(() => false)
     state.canReactivatePlan = false

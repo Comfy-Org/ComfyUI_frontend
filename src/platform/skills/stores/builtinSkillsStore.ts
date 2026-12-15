@@ -3,8 +3,8 @@ import { computed, ref, watch } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
-import { skillPacksReporting } from '@/platform/skills/api/skillPacksReporting'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { skillFetchReporting } from '@/platform/skills/api/skillPacksReporting'
 import {
   isLoopbackOnlyRefusal,
   listBuiltinSkills
@@ -105,7 +105,7 @@ export const useBuiltinSkillsStore = defineStore('builtinSkills', () => {
     reportError(error, {
       errorType: 'error_fetching_agent_builtin_skills',
       surface: 'agent',
-      ...skillPacksReporting(error)
+      ...skillFetchReporting(error)
     })
   }
 

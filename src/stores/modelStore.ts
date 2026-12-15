@@ -65,8 +65,8 @@ export class ComfyModelDef {
   has_loaded_metadata: boolean = false
   /** If true, a metadata load request has been triggered, but may or may not yet have finished loading */
   is_load_requested: boolean = false
-  /** A string full of auto-computed lowercase-only searchable text for this model */
-  searchable: string = ''
+  /** The text fields that model library search matches against */
+  searchable: string[] = []
 
   constructor(name: string, directory: string, pathIndex: number) {
     this.path_index = pathIndex
@@ -92,10 +92,8 @@ export class ComfyModelDef {
       this.author,
       this.description,
       this.trigger_phrase,
-      this.tags.join(', ')
+      ...this.tags
     ]
-      .join('\n')
-      .toLowerCase()
   }
 
   /** Loads the model metadata from the server, filling in this object if data is available */

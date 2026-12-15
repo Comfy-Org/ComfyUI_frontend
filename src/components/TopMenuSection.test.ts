@@ -19,7 +19,7 @@ import { computed, defineComponent, h, nextTick, onMounted, ref } from 'vue'
 import type { Component } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { openDeployToComfyApiDialog } from '@/platform/workflow/deploy/composables/lazyDeployToComfyApiDialog'
@@ -40,7 +40,9 @@ import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPi
 import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
@@ -61,7 +63,7 @@ vi.mock(
   () => ({ useManagerSurveyDialog: () => managerSurveyDialog })
 )
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 const distribution = vi.hoisted(() => ({ isCloud: false, isDesktop: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -336,6 +338,29 @@ describe('TopMenuSection', () => {
       element_group: 'top_menu'
     })
   })
+
+  it.for([
+    { name: 'opens on the errors tab', hasAnyError: true, tab: 'errors' },
+    { name: 'keeps the last tab', hasAnyError: false, tab: 'settings' }
+  ])(
+    'when the workflow has errors=$hasAnyError, the panel button $name',
+    async ({ hasAnyError, tab }) => {
+      const pinia = getActivePinia()!
+      vi.mocked(useSettingStore(pinia).get).mockImplementation(
+        (key) => key === 'Comfy.RightSidePanel.ShowErrorsTab' || undefined
+      )
+      Object.assign(useExecutionErrorStore(pinia), { hasAnyError })
+      const propertiesPanelStore = usePropertiesPanelStore(pinia)
+      propertiesPanelStore.activeTab = 'settings'
+      const { user } = createWrapper({ pinia })
+
+      await user.click(
+        screen.getByRole('button', { name: 'Toggle properties panel' })
+      )
+
+      expect(propertiesPanelStore.activeTab).toBe(tab)
+    }
+  )
 
   it('hides queue progress overlay when QPO V2 is enabled', async () => {
     const pinia = getActivePinia()!

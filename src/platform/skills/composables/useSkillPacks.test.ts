@@ -13,7 +13,7 @@ import {
 import type { SkillPack } from '@/platform/skills/types'
 import { useSkillPacks } from './useSkillPacks'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
 
@@ -77,6 +77,34 @@ describe('useSkillPacks', () => {
     await expect(mountSkillPacks().deleteSkillPack(pack)).resolves.toBe(false)
 
     expect(reportError).toHaveBeenCalledWith(denied, {
+      errorType: 'error_fetching_agent_skill_packs',
+      surface: 'agent',
+      sentryMode: 'never'
+    })
+  })
+
+  it('keeps a rate-limited delete on the default reporting', async () => {
+    const limited = new SkillPacksApiError('HTTP 429', 429)
+    vi.mocked(deleteSkillPack).mockRejectedValueOnce(limited)
+
+    await mountSkillPacks().deleteSkillPack(pack)
+
+    expect(reportError).toHaveBeenCalledWith(limited, {
+      errorType: 'error_deleting_agent_skill_pack',
+      surface: 'agent'
+    })
+  })
+
+  it('reports a rate-limited relisting to Datadog only', async () => {
+    const limited = new SkillPacksApiError('HTTP 429', 429)
+    vi.mocked(deleteSkillPack).mockRejectedValueOnce(
+      new SkillPacksApiError('not found', 404)
+    )
+    vi.mocked(listSkillPacks).mockRejectedValueOnce(limited)
+
+    await mountSkillPacks().deleteSkillPack(pack)
+
+    expect(reportError).toHaveBeenCalledWith(limited, {
       errorType: 'error_fetching_agent_skill_packs',
       surface: 'agent',
       sentryMode: 'never'

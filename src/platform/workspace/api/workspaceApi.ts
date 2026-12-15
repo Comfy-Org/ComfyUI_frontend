@@ -27,7 +27,7 @@ import type {
   UpdateWorkspaceRequest,
   WorkspaceDeployment,
   WorkspaceDeploymentCpuServer,
-  WorkspaceDeploymentList,
+  WorkspaceDeploymentList as GeneratedWorkspaceDeploymentList,
   WorkspaceWithRole
 } from '@comfyorg/ingest-types'
 import {
@@ -39,6 +39,7 @@ import {
   zWorkspaceDeploymentCpuServer
 } from '@comfyorg/ingest-types/zod'
 import {
+  DEPLOYMENT_COMPATIBILITY_TIMEOUT_MS,
   DEPLOYMENT_LISTING_TIMEOUT_MS,
   DEPLOYMENT_START_TIMEOUT_MS
 } from './deploymentListingTimeouts'
@@ -62,6 +63,12 @@ export type Member = GeneratedMember & {
   monthly_credit_limit?: number | null
 }
 
+/** Deployments whose cached listing row ingest should check against comfy-deploy before answering. */
+export interface DeploymentListingRechecks {
+  startedDeploymentIds: readonly string[]
+  refusedDeploymentIds: readonly string[]
+}
+
 export interface ListMembersParams {
   offset?: number
   limit?: number
@@ -74,7 +81,9 @@ export type { ListWorkspacesResponse }
 export type { CurrentWorkspaceResponse }
 
 export type { WorkspaceDeployment }
-export type { WorkspaceDeploymentList }
+export type WorkspaceDeploymentList = GeneratedWorkspaceDeploymentList & {
+  pick_required?: boolean
+}
 
 export type { DeploymentCompatibility }
 
@@ -192,7 +201,7 @@ export const workspaceApi = {
   },
   async listDeployments(
     workspaceId: WorkspaceId,
-    startedDeploymentIds: readonly string[]
+    { startedDeploymentIds, refusedDeploymentIds }: DeploymentListingRechecks
   ): Promise<WorkspaceDeploymentList> {
     const auth = await requestAuth()
     try {
@@ -200,7 +209,10 @@ export const workspaceApi = {
         ingestApiUrl(`/workspaces/${workspaceId}/deployments`),
         {
           ...auth,
-          params: { started_deployment_id: startedDeploymentIds },
+          params: {
+            started_deployment_id: startedDeploymentIds,
+            refused_deployment_id: refusedDeploymentIds
+          },
           paramsSerializer: { indexes: null },
           timeout: DEPLOYMENT_LISTING_TIMEOUT_MS,
           __skipStatusRetry: true
@@ -437,7 +449,7 @@ export const workspaceApi = {
       const response = await workspaceApiClient.post<unknown>(
         ingestApiUrl(`/workspaces/${workspaceId}/deployments/compatibility`),
         { node_types: nodeTypes } satisfies DeploymentCompatibilityRequest,
-        auth
+        { ...auth, timeout: DEPLOYMENT_COMPATIBILITY_TIMEOUT_MS }
       )
       return zDeploymentCompatibility.parse(response.data)
     } catch (err) {

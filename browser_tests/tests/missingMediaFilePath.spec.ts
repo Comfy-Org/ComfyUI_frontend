@@ -82,6 +82,7 @@ test.describe(
           size: 1024,
           mime_type: 'image/png',
           tags: ['input'],
+          can_modify: true,
           created_at: '2026-05-22T00:00:00Z',
           updated_at: '2026-05-22T00:00:00Z',
           last_access_time: '2026-05-22T00:00:00Z'
@@ -107,6 +108,7 @@ test.describe(
           size: 1024,
           mime_type: 'image/png',
           tags: ['input'],
+          can_modify: true,
           created_at: '2026-05-22T00:00:00Z',
           updated_at: '2026-05-22T00:00:00Z',
           last_access_time: '2026-05-22T00:00:00Z'

@@ -1,3 +1,4 @@
+import type { PreviewSubscribeResponse } from '@comfyorg/billing-core'
 import { computed } from 'vue'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -23,7 +24,12 @@ const {
   ReactivationAmountChangedError
 } = vi.hoisted(() => {
   class ReactivationConfirmationRequiredError extends Error {
-    constructor(public preview: { cost_today_cents: number }) {
+    constructor(
+      public preview: Pick<
+        PreviewSubscribeResponse,
+        'cost_today_cents' | 'project_change'
+      >
+    ) {
       super('reactivation confirmation required')
     }
   }
@@ -195,6 +201,39 @@ describe('showDowngradeToPersonalDialog', () => {
     await resultPromise
   })
 
+  it('shows the confirm dialog with the frozen projects even with no other members', async () => {
+    const projectChange = {
+      freezes_projects: [{ id: 'p1', name: 'Marketing' }],
+      over_project_limit: false
+    }
+    previewDowngrade.mockResolvedValue({
+      preview: {
+        allowed: true,
+        transition_type: 'downgrade',
+        cost_today_cents: 0,
+        project_change: projectChange
+      },
+      requiresReactivationConfirmation: false
+    })
+
+    const resultPromise =
+      useBillingDialogs().showDowngradeToPersonalDialog(options)
+    await vi.waitFor(() =>
+      expect(useDialogStore().showDialog).toHaveBeenCalledOnce()
+    )
+
+    expect(downgradeToPersonal).not.toHaveBeenCalled()
+    const [args] = vi.mocked(
+      useDialogStore().showDialog<Component, typeof DowngradeContent>
+    ).mock.calls[0]
+    assert(args.props)
+    expect(args.props.projectChange).toStrictEqual(projectChange)
+
+    assert(args.dialogComponentProps?.onClose)
+    args.dialogComponentProps.onClose()
+    await resultPromise
+  })
+
   it('returns the downgrade result after member confirmation', async () => {
     const result = {
       preview: { allowed: true, transition_type: 'downgrade' },
@@ -257,8 +296,8 @@ describe('showDowngradeToPersonalDialog', () => {
   })
 
   it('updates the open dialog with fresh values and lets a retry succeed after status drift', async () => {
-    // Open-time state: not cancelled, so the dialog was never told to send
-    // confirmReactivation. The subscription gets cancelled before the user
+    // Open-time state: not canceled, so the dialog was never told to send
+    // confirmReactivation. The subscription gets canceled before the user
     // clicks confirm; downgradeToPersonal's own fresh preview catches it.
     hasOtherMembers.value = true
     previewDowngrade.mockResolvedValue({
@@ -270,7 +309,13 @@ describe('showDowngradeToPersonalDialog', () => {
       requiresReactivationConfirmation: false
     })
     downgradeToPersonal.mockRejectedValueOnce(
-      new ReactivationConfirmationRequiredError({ cost_today_cents: 1500 })
+      new ReactivationConfirmationRequiredError({
+        cost_today_cents: 1500,
+        project_change: {
+          freezes_projects: [{ id: 'proj-studio', name: 'Studio' }],
+          over_project_limit: false
+        }
+      })
     )
     const result = {
       preview: { allowed: true, transition_type: 'downgrade' },
@@ -297,7 +342,14 @@ describe('showDowngradeToPersonalDialog', () => {
 
     expect(useDialogStore().updateDialog).toHaveBeenCalledWith({
       key: 'downgrade-remove-members',
-      contentProps: { requiresReactivation: true, chargeCents: 1500 }
+      contentProps: {
+        requiresReactivation: true,
+        chargeCents: 1500,
+        projectChange: {
+          freezes_projects: [{ id: 'proj-studio', name: 'Studio' }],
+          over_project_limit: false
+        }
+      }
     })
     expect(downgradeToPersonal).toHaveBeenNthCalledWith(
       1,

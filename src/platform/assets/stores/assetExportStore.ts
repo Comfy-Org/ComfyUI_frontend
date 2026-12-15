@@ -35,7 +35,7 @@ const POLL_INTERVAL_MS = 10_000
 const MAX_TASK_NOT_FOUND_ATTEMPTS = 2
 
 /**
- * `DELETE /tasks/{id}` is task-type agnostic, so an export can be cancelled
+ * `DELETE /tasks/{id}` is task-type agnostic, so an export can be canceled
  * server-side even though this store offers no cancel control. Treating
  * `cancelled` as finished is what lets such an export leave `activeExports`,
  * stop being polled, and be cleared by `clearFinishedExports`.
@@ -72,9 +72,9 @@ function shouldIgnoreExportUpdate(
     )
   const ignoresFailed =
     existing?.status === 'failed' && existing.downloadTriggered
-  const ignoresCancelled =
+  const ignoresCanceled =
     existing?.status === 'cancelled' && data.status !== 'completed'
-  return ignoresCompleted || ignoresFailed || ignoresCancelled
+  return ignoresCompleted || ignoresFailed || ignoresCanceled
 }
 
 function settleUnknownExportStatus(
@@ -198,7 +198,7 @@ export const useAssetExportStore = defineStore('assetExport', () => {
     // Completion is authoritative even when fetching the signed URL failed;
     // late progress/cancellation frames must not revive polling or erase the
     // retryable download error.
-    // A cancelled export is only superseded by an authoritative completion;
+    // A canceled export is only superseded by an authoritative completion;
     // a stale progress message must not revive it and resume polling.
     if (shouldIgnoreExportUpdate(existing, data)) return
     if (settleUnknownExportStatus(existing, data)) return
