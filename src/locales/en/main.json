@@ -6201,6 +6201,22 @@
       "failed": "could not be converted"
     }
   },
+  "load3dMeshSplit": {
+    "title": "Load 3D nodes",
+    "convertSelected": "Convert to Load 3D (Advanced) + Render Mesh | Convert {count} Load 3D Nodes to Load 3D (Advanced) + Render Mesh",
+    "convertAll": "Convert All Load 3D Nodes to Load 3D (Advanced) + Render Mesh",
+    "converted": "Converted {count} Load 3D node to Load 3D (Advanced) + Render Mesh | Converted {count} Load 3D nodes to Load 3D (Advanced) + Render Mesh",
+    "leftUnchanged": "Left {count} Load 3D node unchanged: {reasons} | Left {count} Load 3D nodes unchanged: {reasons}",
+    "reasons": {
+      "bypassed": "bypassed or muted",
+      "locked": "cannot be removed",
+      "floatingLink": "has a floating link",
+      "subgraphIO": "connects to a subgraph input or output",
+      "virtualSource": "fed by a frontend-only node",
+      "unmappedLink": "uses mesh_path, normal or recording_video, which Render Mesh does not replace",
+      "failed": "could not be converted"
+    }
+  },
   "mathExpressionFold": {
     "title": "Math nodes",
     "convertSelected": "Convert to Math Expression | Convert {count} Math Nodes to Math Expression",

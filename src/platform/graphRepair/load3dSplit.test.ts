@@ -4,7 +4,7 @@ import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 
 import { applyGraphRewrite } from './graphRewrite'
-import { load3dSplit } from './load3dSplit'
+import { load3dMeshSplit, load3dSplit } from './load3dSplit'
 import { planNodeSplit } from './nodeSplit'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
@@ -55,6 +55,13 @@ beforeEach(() => {
     [],
     ['model_3d', 'model_3d_info', 'camera_info', 'light_info', 'bg_image'],
     ['image', 'mask', 'normal', 'depth'],
+  )
+  defineType('Get3DComponents', [], ['model_3d'], ['mesh'])
+  defineType(
+    'RenderMesh',
+    ['mode', 'width', 'height'],
+    ['mesh', 'model_3d_info', 'camera_info'],
+    ['image', 'mask'],
   )
 })
 
@@ -111,5 +118,53 @@ describe('retiring Load 3D', () => {
     expect(planNodeSplit(graph, [old], load3dSplit).skipped).toEqual([
       { node: old, reason: 'unmappedLink' },
     ])
+  })
+
+  it('can instead feed the model through Get 3D Components into Render Mesh at the same size', () => {
+    const graph = new LGraph()
+    const old = LiteGraph.createNode('Load3D')
+    assert.exists(old)
+    graph.add(old)
+    old.widgets![2].value = 512
+    old.widgets![3].value = 768
+    const imageSink = sink(graph, 'IMAGE')
+    old.connect('image', imageSink, 0)
+
+    const [rewrite] = planNodeSplit(graph, [old], load3dMeshSplit).rewrites
+    assert.exists(rewrite)
+    expect(applyGraphRewrite(graph, rewrite)).toBe(true)
+
+    const render = graph.nodes.find((node) => node.type === 'RenderMesh')
+    assert.exists(render)
+    expect(origin(graph, imageSink)).toBe('RenderMesh.image')
+    expect(
+      render.inputs.map((_, slot) => {
+        const link = inputLink(graph, render.id, slot)
+        const source = link && graph.getNodeById(link.origin_id)
+        return (
+          link && `${source?.type}.${source?.outputs[link.origin_slot].name}`
+        )
+      }),
+    ).toEqual([
+      'Get3DComponents.mesh',
+      'Load3DAdvanced.model_3d_info',
+      'Load3DAdvanced.camera_info',
+    ])
+    expect(
+      Object.fromEntries(render.widgets!.map((w) => [w.name, w.value])),
+    ).toMatchObject({ width: 512, height: 768 })
+  })
+
+  it('leaves a Load 3D whose normal is used unchanged when converting to Render Mesh', () => {
+    const graph = new LGraph()
+    const old = LiteGraph.createNode('Load3D')
+    assert.exists(old)
+    graph.add(old)
+    old.connect('normal', sink(graph, 'NORMAL'), 0)
+
+    expect(planNodeSplit(graph, [old], load3dMeshSplit).skipped).toEqual([
+      { node: old, reason: 'unmappedLink' },
+    ])
+    expect(planNodeSplit(graph, [old], load3dSplit).rewrites).toHaveLength(1)
   })
 })
