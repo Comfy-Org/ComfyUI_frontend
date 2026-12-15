@@ -3338,7 +3338,7 @@ describe('LiveGraphApplier', () => {
             {
               ...definition,
               links: [[7, 1, 0, 1, 0, 'IMAGE']]
-            } as unknown
+            }
           ]
         }
       })
