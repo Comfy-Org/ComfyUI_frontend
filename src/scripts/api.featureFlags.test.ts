@@ -639,7 +639,7 @@ describe('API Feature Flags', () => {
   })
 
   /**
-   * Pins the resolution behaviour `getServerFeature` had before any override
+   * Pins the resolution behavior `getServerFeature` had before any override
    * layer was placed in front of it, so a future layer cannot quietly change
    * how server values, falsy values, nested paths or defaults resolve.
    */

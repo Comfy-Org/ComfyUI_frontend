@@ -5,6 +5,9 @@ import type {
   ProjectCopyOpenOutcome,
   ProjectCountBucket,
   ProjectMutationOutcome,
+  ProjectRunTargetRepickOutcome,
+  ProjectRunTargetRepickSource,
+  ProjectRunTargetUnavailableReason,
   ProjectSwitchOutcome,
   ProjectUnsavedDialogChoice,
   ProjectsTelemetryEvent
@@ -157,4 +160,40 @@ export function trackProjectActionRefusedFromError(
   if (!(error instanceof WorkspaceApiError)) return
   if (!isProjectActionRefusedCode(error.code)) return
   trackProjectActionRefused(error.code, surface)
+}
+
+export function trackRunTargetRepicked({
+  source,
+  optionCount,
+  outcome
+}: {
+  source: ProjectRunTargetRepickSource
+  optionCount: number
+  outcome: ProjectRunTargetRepickOutcome
+}): void {
+  send({
+    name: 'projects:run_target_repicked',
+    properties: {
+      source,
+      option_count_bucket: countBucket(optionCount),
+      outcome
+    }
+  })
+}
+
+export function trackRunTargetFallbackApplied(): void {
+  send({
+    name: 'projects:run_target_fallback_applied'
+  })
+}
+
+export function trackRunTargetUnavailable(
+  reason: ProjectRunTargetUnavailableReason
+): void {
+  send({
+    name: 'projects:run_target_unavailable_shown',
+    properties: {
+      reason
+    }
+  })
 }

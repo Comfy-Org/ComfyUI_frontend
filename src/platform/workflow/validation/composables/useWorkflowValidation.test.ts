@@ -8,7 +8,7 @@ import type {
 
 import { useWorkflowValidation } from './useWorkflowValidation'
 
-function serialisedNode(
+function serializedNode(
   slots: Pick<ComfyNode, 'id' | 'inputs' | 'outputs'>
 ): ComfyNode {
   return {
@@ -30,11 +30,11 @@ function workflowWithMissingOriginLink(): ComfyWorkflowJSON {
     last_node_id: 2,
     links: [[1, 1, 0, 2, 0, '*']],
     nodes: [
-      serialisedNode({
+      serializedNode({
         id: 1,
         outputs: [{ links: [], name: 'out', type: '*' }]
       }),
-      serialisedNode({ id: 2, inputs: [{ link: 1, name: 'in', type: '*' }] })
+      serializedNode({ id: 2, inputs: [{ link: 1, name: 'in', type: '*' }] })
     ],
     version: 0.4
   }

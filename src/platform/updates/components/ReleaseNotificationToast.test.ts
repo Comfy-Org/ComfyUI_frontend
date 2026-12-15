@@ -53,6 +53,26 @@ vi.mock(import('@/utils/markdownRendererUtil'), () => ({
 
 vi.mock(import('@/composables/useErrorHandling'))
 
+const delivery = vi.hoisted(() => ({
+  slotFree: true,
+  confirmShown: vi.fn(),
+  dismiss: vi.fn(),
+  stop: vi.fn()
+}))
+
+vi.mock(import('@/platform/messaging/updateToastDelivery'), async () => {
+  const { computed, toValue } = await import('vue')
+  return {
+    defaultUpdateToastDeliveryDeps: vi.fn(),
+    gateUpdateToastDelivery: vi.fn((wanted) => ({
+      confirmShown: delivery.confirmShown,
+      dismiss: delivery.dismiss,
+      stop: delivery.stop,
+      allowed: computed(() => (delivery.slotFree ? toValue(wanted) : null))
+    }))
+  }
+})
+
 // Mock release store
 
 beforeEach(() => {
@@ -75,6 +95,7 @@ describe('ReleaseNotificationToast', () => {
 
   beforeEach(() => {
     mockData.isDesktop = false
+    delivery.slotFree = true
     Object.assign(useReleaseStore(), { recentRelease: null })
     Object.assign(useReleaseStore(), { shouldShowToast: true })
   })
@@ -128,6 +149,51 @@ describe('ReleaseNotificationToast', () => {
     expect(
       useReleaseStore().reportSurfaceShown
     ).toHaveBeenCalledExactlyOnceWith('release_toast', '1.2.3')
+  })
+
+  it('stays hidden while another message holds the pushed slot', () => {
+    delivery.slotFree = false
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        version: '1.2.3',
+        content: '# Test Release'
+      } as ReleaseNote
+    })
+
+    renderComponent()
+
+    expect(screen.queryByText('1.2.3')).not.toBeInTheDocument()
+    expect(useReleaseStore().reportSurfaceShown).not.toHaveBeenCalled()
+    expect(delivery.confirmShown).not.toHaveBeenCalled()
+  })
+
+  it('confirms the render to the slot once visible', async () => {
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        version: '1.2.3',
+        content: '# Test Release'
+      } as ReleaseNote
+    })
+
+    renderComponent()
+    await nextTick()
+
+    expect(delivery.confirmShown).toHaveBeenCalledOnce()
+  })
+
+  it('records a dismissal when the user skips', async () => {
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        version: '1.2.3',
+        content: '# Test Release'
+      } as ReleaseNote
+    })
+
+    renderComponent()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /skip/i }))
+
+    expect(delivery.dismiss).toHaveBeenCalledOnce()
   })
 
   it('calls handleSkipRelease when skip button is clicked', async () => {
@@ -322,6 +388,8 @@ describe('ReleaseNotificationToast', () => {
     await nextTick()
 
     expect(vi.getTimerCount()).toBe(0)
+    expect(screen.queryByText('New update is out!')).not.toBeInTheDocument()
+    expect(delivery.dismiss).not.toHaveBeenCalled()
   })
 
   it('restarts auto-hide after being hidden longer than the timeout', async () => {

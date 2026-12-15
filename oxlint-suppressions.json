@@ -357,6 +357,11 @@
       "count": 1
     }
   },
+  "browser_tests/tests/agent/agentPromotedExtraStoredValue.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 3
+    }
+  },
   "browser_tests/tests/agent/agentPromotedWidgetWrite.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -398,6 +403,11 @@
     }
   },
   "browser_tests/tests/agent/agentSubgraphInteriorDelete.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "browser_tests/tests/agent/agentSubgraphInteriorOrder.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
     }
@@ -643,12 +653,30 @@
       "count": 1
     }
   },
+  "browser_tests/tests/links/connectByNodeIdExtension.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "browser_tests/tests/links/linkVisibility.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
     }
   },
+  "browser_tests/tests/links/namedOutputLinks.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    },
+    "vitest/prefer-each": {
+      "count": 1
+    }
+  },
   "browser_tests/tests/liveCloud/openOnCloud.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "browser_tests/tests/load3d/load3d.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
     }
@@ -838,6 +866,14 @@
       "count": 3
     }
   },
+  "browser_tests/tests/subgraph/subgraphLibraryOwner.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 4
+    },
+    "vitest/prefer-each": {
+      "count": 1
+    }
+  },
   "browser_tests/tests/subgraph/subgraphLifecycle.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 3
@@ -960,7 +996,7 @@
   },
   "browser_tests/tests/vueNodes/interactions/node/resize.spec.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 7
+      "count": 8
     }
   },
   "browser_tests/tests/vueNodes/interactions/node/resizeContentRatchet.spec.ts": {
@@ -1277,6 +1313,11 @@
       "count": 3
     }
   },
+  "packages/api-client/src/ComfyApi.globalSubgraphs.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "packages/api-client/src/ComfyApi.ts": {
     "comfy/no-new-error-throw": {
       "count": 14
@@ -1332,9 +1373,27 @@
       "count": 1
     }
   },
+  "packages/design-system/src/components/search-input/SearchAutocomplete.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    },
+    "vitest/no-conditional-expect": {
+      "count": 2
+    }
+  },
   "packages/design-system/src/components/search-input/SearchInput.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
+    }
+  },
+  "packages/graph-model/src/interfaces.ts": {
+    "comfy/no-british-spelling": {
+      "count": 1
+    }
+  },
+  "packages/graph-model/src/serialisation.ts": {
+    "comfy/no-british-spelling": {
+      "count": 8
     }
   },
   "packages/graph-model/src/workflowJsonSchema.test.ts": {
@@ -1577,6 +1636,11 @@
   "src/base/common/downloadUtil.ts": {
     "comfy/no-new-error-throw": {
       "count": 4
+    }
+  },
+  "src/base/common/termSearch.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
     }
   },
   "src/base/dom/translatedFragmentUnmount.test.ts": {
@@ -1849,6 +1913,16 @@
   "src/core/graph/clipboard/graphTransfer.ts": {
     "comfy/no-new-error-throw": {
       "count": 6
+    }
+  },
+  "src/core/graph/clipboard/subgraphDefinitionCopy.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/core/graph/namedOutputs/namedOutputs.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 14
     }
   },
   "src/core/graph/nodeDef/inputSpecInterpreter.cap.test.ts": {
@@ -2232,7 +2306,7 @@
   },
   "src/lib/litegraph/src/LGraphCanvas.ts": {
     "comfy/no-new-error-throw": {
-      "count": 66
+      "count": 64
     },
     "comfy/no-positional-boolean-params": {
       "count": 13
@@ -2243,6 +2317,14 @@
       "count": 1
     },
     "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
+  "src/lib/litegraph/src/LGraphNode.connectById.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    },
+    "vitest/no-conditional-expect": {
       "count": 1
     }
   },
@@ -2373,7 +2455,7 @@
   },
   "src/lib/litegraph/src/connectivitySystem.ts": {
     "comfy/no-new-error-throw": {
-      "count": 6
+      "count": 4
     }
   },
   "src/lib/litegraph/src/extensionPersistence.ts": {
@@ -2596,6 +2678,11 @@
       "count": 1
     }
   },
+  "src/platform/account/components/CurrentUserPopoverWorkspace.vue": {
+    "comfy/no-british-spelling": {
+      "count": 1
+    }
+  },
   "src/platform/account/components/ProfileMenuWorkspace.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -2678,7 +2765,7 @@
   },
   "src/platform/assets/components/sidebar/AssetsSidebarTab.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 1
+      "count": 2
     }
   },
   "src/platform/assets/composables/useAssetBrowser.perf.test.ts": {
@@ -2698,7 +2785,7 @@
   },
   "src/platform/assets/composables/useMediaAssetActions.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 2
+      "count": 4
     },
     "comfy/no-unread-hoisted-mock-state": {
       "count": 9
@@ -2886,6 +2973,11 @@
       "count": 1
     }
   },
+  "src/platform/billing/components/SubscriptionPausedDialog.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "src/platform/billing/components/SubscriptionTransitionPreviewWorkspaceReactivation.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -2906,7 +2998,7 @@
   },
   "src/platform/billing/components/UnifiedPricingTable.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 5
+      "count": 6
     },
     "comfy/no-unread-hoisted-mock-state": {
       "count": 1
@@ -2919,7 +3011,7 @@
   },
   "src/platform/billing/components/settings/BillingStatusBanner.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 9
+      "count": 10
     }
   },
   "src/platform/billing/components/settings/CreditsPanel.test.ts": {
@@ -3090,7 +3182,7 @@
   },
   "src/platform/billing/legacy160/platform/billing/components/settings/BillingStatusBanner.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 9
+      "count": 10
     }
   },
   "src/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard.test.ts": {
@@ -3413,6 +3505,11 @@
       "count": 1
     }
   },
+  "src/platform/messaging/updateToastDelivery.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "src/platform/messaging/whatsNewDelivery.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -3433,6 +3530,11 @@
   },
   "src/platform/openOnCloud/cloudCompatibilityApi.ts": {
     "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
+  "src/platform/openOnCloud/components/RunOnCloudDialog.test.ts": {
+    "comfy/no-conditional-test-logic": {
       "count": 1
     }
   },
@@ -3975,7 +4077,7 @@
   },
   "src/platform/workflowErrors/panel/useErrorGroups.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 12
+      "count": 11
     }
   },
   "src/platform/workflowErrors/panel/useErrorsTabIndicator.test.ts": {
@@ -4269,6 +4371,11 @@
   },
   "src/renderer/extensions/linearMode/LinearControls.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
+      "count": 1
+    }
+  },
+  "src/renderer/extensions/linearMode/LinearPreview.test.ts": {
+    "comfy/no-conditional-test-logic": {
       "count": 1
     }
   },
@@ -4630,7 +4737,7 @@
   },
   "src/scripts/app.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 24
+      "count": 25
     },
     "comfy/no-unread-hoisted-mock-state": {
       "count": 1
@@ -4737,7 +4844,7 @@
   },
   "src/services/litegraphService.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 1
+      "count": 2
     }
   },
   "src/services/litegraphService.ts": {
@@ -4895,11 +5002,6 @@
       "count": 1
     }
   },
-  "src/utils/fuseUtil.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
   "src/utils/graphTraversalUtil.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 3
@@ -4935,6 +5037,11 @@
       "count": 1
     }
   },
+  "src/utils/rankedSearch.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "src/utils/searchAndReplace.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -4962,7 +5069,7 @@
   },
   "src/workbench/extensions/agent/AgentPanelRoot.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 75
+      "count": 73
     },
     "comfy/no-unread-hoisted-mock-state": {
       "count": 4
@@ -4979,6 +5086,24 @@
   "src/workbench/extensions/agent/components/agent/AgentPanel.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 5
+    }
+  },
+  "src/workbench/extensions/agent/components/agent/AgentSkillList.actions.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
+  "src/workbench/extensions/agent/components/agent/AgentSkillList.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 3
+    }
+  },
+  "src/workbench/extensions/agent/components/agent/ChatHistoryScreen.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    },
+    "vitest/no-conditional-expect": {
+      "count": 1
     }
   },
   "src/workbench/extensions/agent/components/agent/Composer.test.ts": {
@@ -5460,7 +5585,7 @@
   },
   "tools/ci/src/cicd/ci-prerequisites.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 2
+      "count": 23
     }
   },
   "tools/ci/src/cicd/close-retired-cloud.test.ts": {
@@ -5484,6 +5609,24 @@
     }
   },
   "tools/ci/src/cicd/plan-playwright-videos.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "tools/ci/src/cicd/preview-gate.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    },
+    "vitest/no-conditional-expect": {
+      "count": 1
+    }
+  },
+  "tools/ci/src/cicd/sanitize-fork-storybook-artifact.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "tools/ci/src/cicd/storybook-fork-artifact-contract.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
     }

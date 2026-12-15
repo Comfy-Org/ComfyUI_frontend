@@ -1343,7 +1343,7 @@ describe('useMembersPanel', () => {
       expect(panel.isPlanEnded.value).toBe(true)
     })
 
-    // A stale payload can still carry the pre-reconcile shape: cancelled with
+    // A stale payload can still carry the pre-reconcile shape: canceled with
     // access already closed. It reads as ended, never as an unexplained
     // dead end.
     it('treats a cancelled plan whose access has closed as ended', async () => {

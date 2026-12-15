@@ -139,7 +139,8 @@ const {
   missing,
   body,
   points,
-  note
+  note,
+  initialCorrelationId
 } = defineProps<{
   videoSources?: ComponentProps<typeof Video>['sources']
   posterSrc?: string
@@ -148,11 +149,13 @@ const {
   body?: string
   points?: string[]
   note?: string
+  initialCorrelationId?: string
 }>()
 
 const emit = defineEmits<{
   done: []
   dismiss: []
+  platformClicked: []
 }>()
 
 const { t } = useI18n()
@@ -162,7 +165,7 @@ const buildPoints = [
   t('openOnCloud.deploySetupDialog.pointGpu'),
   t('openOnCloud.deploySetupDialog.pointPricing')
 ]
-const correlationId = ref(createJourneyId())
+const correlationId = ref(initialCorrelationId ?? createJourneyId())
 function platformUrlFor(id: string): string {
   return platformSurfaceLink(
     '/profile/deploy?onboarding=custom_comfy_cloud',
@@ -178,6 +181,7 @@ function trackPlatformClick(id: string) {
     element_group: 'run_on_cloud',
     correlation_id: id
   })
+  emit('platformClicked')
 }
 
 function startNextHandoff() {

@@ -66,7 +66,7 @@ const workflowExecutionIntent = {
 } as const
 
 describe('DatadogRumTelemetryProvider', () => {
-  it('keeps Workspace attribution and the original time on both Run vitals', () => {
+  it('uses Datadog-compatible names and keeps attribution and timing on both Run vitals', () => {
     const provider = new DatadogRumTelemetryProvider()
     const context = {
       workspace_target: 'workspace_web',
@@ -91,12 +91,12 @@ describe('DatadogRumTelemetryProvider', () => {
     })
     expect(addDurationVital).toHaveBeenNthCalledWith(
       1,
-      'app:workflow_run_image_output_started',
+      'app_workflow_run_image_output_started',
       { startTime: started_at_unix_ms, duration: 1, context }
     )
     expect(addDurationVital).toHaveBeenNthCalledWith(
       2,
-      'app:workflow_run_image_output_resolved',
+      'app_workflow_run_image_output_resolved',
       {
         startTime: started_at_unix_ms,
         duration: 123,
@@ -352,6 +352,17 @@ describe('DatadogRumTelemetryProvider', () => {
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.FETCH_STATUS_RETRY,
       metadata
+    )
+  })
+
+  it('records job frames no workflow can place as RUM actions', () => {
+    new DatadogRumTelemetryProvider().trackUnroutableJobFrame({
+      predates_load: false
+    })
+
+    expect(addAction).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.JOB_FRAME_UNROUTED,
+      { predates_load: false }
     )
   })
 

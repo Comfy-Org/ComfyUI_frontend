@@ -155,7 +155,7 @@ test.describe(
     }) => {
       const agentPanel = new AgentPanel(page)
       const panel = agentPanel.root
-      const historyRow = panel.getByRole('button', {
+      const historyRow = agentPanel.historyRecentRegion.getByRole('button', {
         name: THREAD_TITLE,
         exact: true
       })
@@ -202,7 +202,7 @@ test.describe(
       await panel
         .getByRole('button', { name: enMessages.agent.showChatHistory })
         .click()
-      await panel
+      await agentPanel.historyRecentRegion
         .getByRole('button', { name: THREAD_TITLE, exact: true })
         .click()
 
