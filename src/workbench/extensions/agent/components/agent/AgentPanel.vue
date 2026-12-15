@@ -186,6 +186,7 @@ const emit = defineEmits<{
 
 const openingChat = computed(() => openingWorkflowName !== undefined)
 const boundToTab = computed(() => !workflowDetached && activeTab !== null)
+const turnInFlight = computed(() => streaming || submitting)
 
 const detachedChatUnavailable = computed(
   () => workflowDetached && sessionId !== null && !targetRestoring
@@ -591,7 +592,7 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
             :limit="visibleOwnLimit"
             @dismiss="dismissOwnLimitWait"
           />
-          <AgentNpsCard :paused="streaming || submitting" />
+          <AgentNpsCard :paused="turnInFlight" />
           <Composer
             ref="composerRef"
             :streaming
