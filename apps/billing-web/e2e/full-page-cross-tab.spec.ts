@@ -4,7 +4,7 @@
  * re-read the server rather than trusting what they last rendered.
  *
  * Playwright's Chromium disables the back-forward cache, so the restore is
- * modelled by dispatching `pageshow` with `persisted: true`, the event the
+ * modeled by dispatching `pageshow` with `persisted: true`, the event the
  * browser fires on a real restore.
  */
 import type { Page } from '@playwright/test'

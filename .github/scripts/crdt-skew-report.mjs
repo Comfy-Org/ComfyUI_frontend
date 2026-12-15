@@ -97,7 +97,7 @@ function firstLines(messages) {
 /**
  * `no-skew-signal` is only allowed once the suite provably ran to completion and every
  * test passed. A zero `numFailedTests` is not sufficient on its own: vitest also reports
- * zero failures for a suite that was cancelled, that collected no tests at all, or that
+ * zero failures for a suite that was canceled, that collected no tests at all, or that
  * skipped tests, and each of those would otherwise publish a cheerful all-clear about an
  * upstream revision nothing actually exercised.
  *

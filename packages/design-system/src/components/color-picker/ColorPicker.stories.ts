@@ -20,7 +20,7 @@ const meta: Meta<ComponentPropsAndSlots<typeof ColorPicker>> = {
     redLabel: 'Red',
     greenLabel: 'Green',
     blueLabel: 'Blue',
-    saturationBrightnessLabel: 'Saturation and brightness',
+    saturationValueLabel: 'Saturation and brightness',
     formatLabel: 'Color format'
   },
   parameters: { layout: 'padded' },

@@ -1104,7 +1104,7 @@ describe('AddCreditsDialogContent top-up telemetry', () => {
 
     await waitFor(() =>
       expect(hoisted.showSubscription).toHaveBeenCalledWith({
-        reason: 'subscribe_to_run'
+        reason: 'upgrade_to_add_credits'
       })
     )
     expect(useDialogStore().isDialogOpen('top-up-credits')).toBe(false)

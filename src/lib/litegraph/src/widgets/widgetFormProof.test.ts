@@ -237,7 +237,7 @@ describe('needsFormButHasNone', () => {
     { name: 'absent payload', serialised: {} },
     { name: 'null payload', serialised: { widgets_values: null } },
     { name: 'scalar payload', serialised: { widgets_values: 'clip.mp4' } }
-  ])('does not flag $name', ({ serialised }) => {
-    expect(needsFormButHasNone(serialised)).toBe(false)
+  ])('does not flag $name', ({ serialised: serialized }) => {
+    expect(needsFormButHasNone(serialized)).toBe(false)
   })
 })
