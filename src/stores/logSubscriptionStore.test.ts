@@ -134,16 +134,33 @@ describe('useLogSubscriptionStore', () => {
     expect(subscribe).toHaveBeenLastCalledWith(false)
   })
 
-  it('sends later writes after an earlier write fails', async () => {
-    const subscribe = vi
-      .spyOn(api, 'subscribeLogs')
-      .mockRejectedValueOnce(new Error('network'))
-      .mockResolvedValue()
+  it('recovers after a timed-out write', async () => {
+    const { subscribe, resolvers } = deferredWrites()
+    let failStalled: (err: Error) => void = () => {}
+    subscribe.mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          failStalled = reject
+        })
+    )
     const { setSubscribed } = useLogSubscriptionStore()
     const task = Symbol('task')
+    const terminal = Symbol('terminal')
 
-    await expect(setSubscribed(task, true)).rejects.toThrow('network')
-    await setSubscribed(task, false)
-    expect(subscribe).toHaveBeenLastCalledWith(false)
+    const stalled = setSubscribed(task, true).catch((err: unknown) => err)
+    const release = setSubscribed(task, false)
+    const reacquire = setSubscribed(terminal, true)
+    await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(1))
+    await Promise.resolve()
+    expect(subscribe).toHaveBeenCalledTimes(1)
+
+    failStalled(new Error('timeout of 60000ms exceeded'))
+    expect(await stalled).toEqual(new Error('timeout of 60000ms exceeded'))
+    await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(2))
+    expect(subscribe).toHaveBeenLastCalledWith(true)
+    resolvers[0]()
+    await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(3))
+    resolvers[1]()
+    await Promise.all([release, reacquire])
   })
 })
