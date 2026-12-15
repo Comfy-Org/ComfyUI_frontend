@@ -148,6 +148,33 @@ const LOCAL_CORPUS: {
       'shape mismatch: value tensor of shape [405, 96] cannot be broadcast to indexing result of shape [1620, 96]'
   },
   {
+    expected: 'tensor_shape_mismatch',
+    exceptionMessage:
+      'Given normalized_shape=[2560], expected input with shape [*, 2560], but got input of size[1, 77, 4096]'
+  },
+  {
+    expected: 'tensor_shape_mismatch',
+    exceptionMessage:
+      'linear(): input and weight.T shapes cannot be multiplied (154x2048 and 768x320)'
+  },
+  {
+    expected: 'model_incompatible',
+    exceptionMessage:
+      'ERROR: controlnet file is invalid and does not contain a valid controlnet model.'
+  },
+  {
+    expected: 'content_blocked',
+    exceptionType: 'Exception',
+    exceptionMessage:
+      "API Error: The request was refused by the model's content policy. Retrying the same input will not succeed."
+  },
+  {
+    expected: 'content_blocked',
+    exceptionType: 'Exception',
+    exceptionMessage:
+      'API Error: The request failed because the output image may contain sensitive information. Request id: 1'
+  },
+  {
     expected: 'gpu_error',
     exceptionMessage:
       'CUDA error: no kernel image is available for execution on the device'
@@ -178,6 +205,16 @@ const LOCAL_CORPUS: {
     expected: 'network_error',
     exceptionMessage:
       "HTTPSConnectionPool(host='huggingface.co', port=443): Max retries exceeded with url: /x"
+  },
+  {
+    expected: 'network_error',
+    exceptionMessage:
+      'Unable to connect to the API server due to local network issues. Please check your internet connection or proxy settings.'
+  },
+  {
+    expected: 'network_error',
+    exceptionType: 'comfy_api_nodes.util.common_exceptions.LocalNetworkError',
+    exceptionMessage: 'Request to the API server did not complete'
   },
   {
     expected: 'node_code_error',

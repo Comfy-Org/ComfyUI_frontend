@@ -19,9 +19,11 @@ import * as registryService from '@/services/comfyRegistryService'
 import type { components as RegistryComponents } from '@/types/comfyRegistryTypes'
 import PackUpdateButton from '@/platform/customNodes/manager/components/manager/button/PackUpdateButton.vue'
 import ManagerProgressToast from '@/platform/customNodes/manager/components/ManagerProgressToast.vue'
+import { useServerLogs } from '@/platform/customNodes/manager/services/useServerLogs'
 import { useComfyManagerService } from '@/platform/customNodes/manager/services/comfyManagerService'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 type InstalledPacksResponse =
   ManagerComponents['schemas']['InstalledPacksResponse']
@@ -36,14 +38,16 @@ vi.mock(
   })
 )
 
+vi.mock(import('@comfyorg/telemetry/reportError'))
+
 vi.mock(
   import('@/platform/customNodes/manager/services/useServerLogs'),
   () => ({
-    useServerLogs: () => ({
+    useServerLogs: vi.fn(() => ({
       startListening: vi.fn(),
       stopListening: vi.fn(),
       logs: ref([])
-    })
+    }))
   })
 )
 
@@ -247,6 +251,119 @@ describe('useComfyManagerStore', () => {
       expect(useToast().toasts).toEqual(expectedToasts)
     }
   )
+
+  describe('task log streams', () => {
+    const installRequest = (
+      id: string
+    ): ManagerComponents['schemas']['InstallPackParams'] => ({
+      id,
+      mode: 'cache',
+      channel: 'default',
+      version: '2.0.0',
+      selected_version: '2.0.0'
+    })
+
+    const stopListeningOf = (call: number) =>
+      vi.mocked(useServerLogs).mock.results[call].value.stopListening
+
+    const completeTask = (
+      taskId: string,
+      pendingTaskIds: string[] = []
+    ): void => {
+      const status = {
+        status_str: 'success' as const,
+        completed: true,
+        messages: []
+      }
+      api.dispatchCustomEvent('cm-task-completed', {
+        ui_id: taskId,
+        kind: 'install',
+        result: 'success',
+        status,
+        timestamp: '2026-09-19T00:00:00Z',
+        state: {
+          installed_packs: {},
+          running_queue: [],
+          pending_queue: pendingTaskIds.map((ui_id) => ({
+            ui_id,
+            client_id: 'test-client',
+            kind: 'install' as const,
+            params: installRequest('test-pack')
+          })),
+          history: {}
+        }
+      })
+    }
+
+    it('stops only the stream of the task that completed', async () => {
+      const store = useComfyManagerStore()
+      await store.installPack.call(installRequest('first-pack'))
+      await store.installPack.call(installRequest('second-pack'))
+      const [first, second] = vi
+        .mocked(mockManagerService.installPack)
+        .mock.calls.map((call) => call[1])
+      assert.isDefined(first)
+      assert.isDefined(second)
+
+      completeTask(first, [second])
+
+      expect(stopListeningOf(0)).toHaveBeenCalledOnce()
+      expect(stopListeningOf(1)).not.toHaveBeenCalled()
+    })
+
+    it('keeps a stream open while its request still has queued subtasks', async () => {
+      const store = useComfyManagerStore()
+      await store.installPack.call(installRequest('test-pack'))
+      const taskId = vi.mocked(mockManagerService.installPack).mock.calls[0][1]
+      assert.isDefined(taskId)
+
+      completeTask(`${taskId}_a`, [`${taskId}_b`])
+      expect(stopListeningOf(0)).not.toHaveBeenCalled()
+
+      completeTask(`${taskId}_b`)
+      expect(stopListeningOf(0)).toHaveBeenCalledOnce()
+    })
+
+    it('stops the stream when submitting the task fails', async () => {
+      vi.mocked(mockManagerService.installPack).mockResolvedValueOnce(null)
+      const store = useComfyManagerStore()
+
+      await store.installPack.call(installRequest('test-pack'))
+
+      expect(stopListeningOf(0)).toHaveBeenCalledOnce()
+    })
+
+    it('stops every stream when task state is reset', async () => {
+      const store = useComfyManagerStore()
+      await store.installPack.call(installRequest('test-pack'))
+
+      store.resetTaskState()
+
+      expect(stopListeningOf(0)).toHaveBeenCalledOnce()
+    })
+
+    it('reports a stream that fails to stop instead of rejecting', async () => {
+      const failure = new Error('unsubscribe failed')
+      vi.mocked(useServerLogs).mockReturnValueOnce({
+        startListening: vi.fn(),
+        stopListening: vi.fn().mockRejectedValue(failure),
+        logs: ref([])
+      })
+      const store = useComfyManagerStore()
+      await store.installPack.call(installRequest('test-pack'))
+
+      store.resetTaskState()
+
+      await vi.waitFor(() =>
+        expect(reportError).toHaveBeenCalledWith(
+          failure,
+          expect.objectContaining({
+            errorType: 'failure_stopping_task_log_stream'
+          })
+        )
+      )
+    })
+  })
 
   it('clears a rejected installation request and lets the user retry', async () => {
     vi.mocked(mockManagerService.installPack).mockImplementationOnce(
