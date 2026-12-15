@@ -7,10 +7,7 @@ import { TestIds } from '@e2e/fixtures/selectors'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { boxAspectRatio } from '@e2e/fixtures/utils/locatorBox'
-import {
-  imageColorCount,
-  imageDifference
-} from '@e2e/fixtures/utils/imagePixel'
+import { imageDifference } from '@e2e/fixtures/utils/imagePixel'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 
@@ -721,7 +718,7 @@ test.describe(
   'Image Compare — sides behind unrun filters',
   { tag: ['@widget', '@vue-nodes'] },
   () => {
-    test('Compare sharpened and quantized previews before running', async ({
+    test('Compares a sharpened side before running and leaves a quantized side empty', async ({
       comfyPage
     }) => {
       await comfyPage.workflow.loadWorkflow(
@@ -731,9 +728,6 @@ test.describe(
       const compare = comfyPage.vueNodes.getNodeLocator('4')
       const before = compare.locator('img[alt="Before image"]')
       const after = compare.locator('img[alt="After image"]')
-      const quantizeColors = comfyPage.vueNodes
-        .getNodeLocator('3')
-        .getByRole('spinbutton', { name: 'colors', exact: true })
 
       await test.step('Open the workflow without running it', async () => {
         await expect(before, 'the sharpened side renders').toBeVisible()
@@ -742,21 +736,10 @@ test.describe(
             message: 'the before side is sharpened, not the loaded image'
           })
           .toBeGreaterThan(0.01)
-        await expect
-          .poll(() => imageColorCount(after), {
-            message: 'the after side is quantized to 4 colours'
-          })
-          .toBeLessThanOrEqual(4)
-      })
-
-      await test.step('Set Quantize Image colors to 2', async () => {
-        await quantizeColors.fill('2')
-        await quantizeColors.press('Enter')
-        await expect
-          .poll(() => imageColorCount(after), {
-            message: 'the after side follows the new colour count'
-          })
-          .toBeLessThanOrEqual(2)
+        await expect(
+          after,
+          'quantize only approximates the backend palette, so its side stays empty'
+        ).toHaveCount(0)
       })
 
       await test.step('Mute Sharpen Image with Ctrl+M', async () => {
@@ -767,8 +750,8 @@ test.describe(
 
       await test.step('Unmute Sharpen Image with Ctrl+M', async () => {
         await comfyPage.page.keyboard.press('Control+m')
-        await expect.poll(() => imageColorCount(after)).toBeLessThanOrEqual(2)
         await expect(before).toBeVisible()
+        await expect(after).toHaveCount(0)
       })
     })
 
