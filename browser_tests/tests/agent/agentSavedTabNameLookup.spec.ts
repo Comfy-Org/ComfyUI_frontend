@@ -9,6 +9,7 @@ import { Topbar } from '@e2e/fixtures/components/Topbar'
 
 const TAB_NAME = 'Unsaved Workflow'
 const RENAMED = 'Renamed Study'
+const LATER_LISTING_NAME = 'Landscape'
 const OTHER_WORKFLOW = {
   id: 'c4a7e1d2-9b3f-4e6a-8d15-7f0c2b9a4e68',
   name: TAB_NAME
@@ -55,6 +56,7 @@ test.describe(
 
     test('does not reference another workflow when the tab is renamed during the lookup', async ({
       page,
+      toast,
       workflowSelection
     }) => {
       const panel = new AgentPanel(page)
@@ -75,9 +77,42 @@ test.describe(
       workflowSelection.answerNameLookups([OTHER_WORKFLOW])
 
       await expect(
-        page
-          .getByTestId('toast')
-          .getByText(enMessages.agent.targetNavigationUnavailable)
+        toast.withText(enMessages.agent.targetNavigationUnavailable)
+      ).toBeVisible()
+      await expect(
+        panel.root.getByTestId('workflow-reference-chip')
+      ).toHaveCount(0)
+    })
+
+    test('does not reference a workflow that a newer listing names differently', async ({
+      page,
+      toast,
+      workflowSelection
+    }) => {
+      const panel = new AgentPanel(page)
+      workflowSelection.holdNameLookups()
+      await pickTab(panel)
+      await expect.poll(() => workflowSelection.savedPaths.length).toBe(1)
+      workflowSelection.finishSave(true)
+      await expect
+        .poll(() => workflowSelection.nameLookups())
+        .toEqual([TAB_NAME])
+
+      // The newer listing names the saved workflow differently from the tab.
+      const savedId = workflowSelection.savedWorkflowId(TAB_NAME)!
+      workflowSelection.renameListedWorkflow(TAB_NAME, LATER_LISTING_NAME)
+      workflowSelection.completeListing()
+      const listingsBefore = workflowSelection.workflowLookups()
+      // Re-activating the saved tab makes the panel list Cloud workflows again.
+      await page.getByTestId('workflow-tab').first().click()
+      await new Topbar(page).getWorkflowTab(TAB_NAME).click()
+      await expect
+        .poll(() => workflowSelection.workflowLookups())
+        .toBeGreaterThan(listingsBefore)
+      workflowSelection.answerNameLookups([{ id: savedId, name: TAB_NAME }])
+
+      await expect(
+        toast.withText(enMessages.agent.targetNavigationUnavailable)
       ).toBeVisible()
       await expect(
         panel.root.getByTestId('workflow-reference-chip')

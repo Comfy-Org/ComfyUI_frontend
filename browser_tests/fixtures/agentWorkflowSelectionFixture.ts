@@ -23,6 +23,8 @@ type WorkflowSelection = {
   resumeWorkflowLookups: () => void
   workflowLookups: () => number
   stopListingShort: () => void
+  completeListing: () => void
+  renameListedWorkflow: (from: string, to: string) => void
   holdNameLookups: () => void
   answerNameLookups: (entries: CloudWorkflowEntry[]) => void
   nameLookups: () => string[]
@@ -269,6 +271,13 @@ export const workflowSelectionTest = base.extend<{
       workflowLookups: () => lookupCount,
       stopListingShort: () => {
         listingStopsShort = true
+      },
+      renameListedWorkflow: (from, to) => {
+        const workflow = workflows.find((entry) => entry.name === from)
+        if (workflow) workflow.name = to
+      },
+      completeListing: () => {
+        listingStopsShort = false
       },
       holdNameLookups: () => {
         heldNameLookups = new Promise((resolve) => {

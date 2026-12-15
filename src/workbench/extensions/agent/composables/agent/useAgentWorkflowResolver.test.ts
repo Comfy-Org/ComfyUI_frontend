@@ -497,6 +497,43 @@ describe('Agent workflow resolution', () => {
       expect(resolver.cloudIdFor(portrait)).toBe('cloud-walked')
     })
 
+    it('drops the result when a newer listing names the id differently mid-lookup', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows, lookup, deliver } =
+        await heldLookup(portrait)
+      listCloudWorkflows.mockResolvedValueOnce(
+        listing([{ id: 'cloud-x', name: 'Landscape' }])
+      )
+      await resolver.refreshCloudWorkflowListing()
+      deliver(listing([{ id: 'cloud-x', name: 'Portrait' }]))
+
+      expect(await lookup).toBeUndefined()
+      expect(resolver.cloudIdFor(portrait)).toBeUndefined()
+    })
+
+    it('drops the result when a partial listing finishes mid-lookup', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows, lookup, deliver } =
+        await heldLookup(portrait)
+      listCloudWorkflows.mockResolvedValueOnce(listing([], false))
+      await resolver.refreshCloudWorkflowListing()
+      deliver(listing([{ id: 'cloud-portrait', name: 'Portrait' }]))
+
+      expect(await lookup).toBeUndefined()
+      expect(resolver.cloudIdFor(portrait)).toBeUndefined()
+    })
+
+    it('keeps the result when a listing that is still pending mid-lookup never published', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows, lookup, deliver } =
+        await heldLookup(portrait)
+      listCloudWorkflows.mockReturnValueOnce(new Promise(() => {}))
+      void resolver.refreshCloudWorkflowListing()
+      deliver(listing([{ id: 'cloud-portrait', name: 'Portrait' }]))
+
+      expect(await lookup).toBe('cloud-portrait')
+    })
+
     it('aborts the search and returns nothing when the panel is disposed', async () => {
       const portrait = workflow('workflows/portrait.json', 'Portrait')
       const scope = effectScope()

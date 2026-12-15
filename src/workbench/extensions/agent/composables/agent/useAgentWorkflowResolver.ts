@@ -99,6 +99,8 @@ export function useAgentWorkflowResolver({
   const nameLookups = new Set<AbortController>()
   const confirmedCloudIdsByName = ref<ReadonlyMap<string, string>>(new Map())
   let refreshGeneration = 0
+  /** Listings that have published their result; a name lookup compares it before and after its await. */
+  let publishedListings = 0
   let refreshController: AbortController | null = null
   let latestRefreshPromise: Promise<CloudWorkflowRefreshOutcome> | null = null
   /** The walk still running that a send may wait for, and what it began with. */
@@ -142,6 +144,7 @@ export function useAgentWorkflowResolver({
           signal: controller.signal
         })
         if (generation !== refreshGeneration) return await supersededOutcome()
+        publishedListings++
         listedCloudIds.value = new Set(entries.map(({ id }) => id))
         listingComplete.value = complete
         listingPartial.value = !complete
@@ -370,11 +373,14 @@ export function useAgentWorkflowResolver({
     const controller = new AbortController()
     nameLookups.add(controller)
     const timer = setTimeout(() => controller.abort(), MAX_NAME_LOOKUP_MS)
+    const listingsAtStart = publishedListings
     try {
       const { entries, complete } = await listCloudWorkflows({
         name,
         signal: controller.signal
       })
+      // A listing that finished meanwhile may name this id differently.
+      if (publishedListings !== listingsAtStart) return undefined
       const matches = entries.filter((entry) => entry.name === name)
       if (!complete || matches.length !== 1) return undefined
       const [{ id }] = matches
