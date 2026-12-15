@@ -1030,6 +1030,30 @@ describe('useAgentCrdtFollower', () => {
       unmount()
     })
 
+    it('keeps the mark across a second detour that leaves before the catch-up', async () => {
+      const { unmount, workflowId } = mountFollower('wf-1')
+      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 2,
+        actor: 'agent:turn-1'
+      })
+      workflowId.value = 'wf-2'
+      await nextTick()
+
+      workflowId.value = 'wf-1'
+      await nextTick()
+      workflowId.value = 'wf-2'
+      await nextTick()
+
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(true)
+      workflowId.value = 'wf-1'
+      await nextTick()
+      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 0 })
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(false)
+      unmount()
+    })
+
     it('does not remember a document a person wrote last', async () => {
       // A cleared canvas whose deletes reached the document holds nothing
       // the document lacks; its next draft must still be sent.

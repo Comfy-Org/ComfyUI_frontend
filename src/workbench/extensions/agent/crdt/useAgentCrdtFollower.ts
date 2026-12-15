@@ -807,6 +807,10 @@ function startAgentCrdtFollower(
     syncStaleCause.value = null
     projectionFailureFor.value = null
     catchUpAwaitingProjectionFor = null
+  }
+
+  function settleCaughtUpCanvas(): void {
+    clearCanvasStaleness()
     if (subscribedWorkflowId.value !== null)
       markDocumentCaughtUp(subscribedWorkflowId.value)
   }
@@ -1341,7 +1345,7 @@ function startAgentCrdtFollower(
       const projectionIsClean =
         workflowId === null || retryFailedProjection(workflowId)
       if (subscribeBaselineIsIntegrated(detail.seq)) {
-        if (projectionIsClean) clearCanvasStaleness()
+        if (projectionIsClean) settleCaughtUpCanvas()
         else {
           clearSyncStaleness()
           markProjectionStale(workflowId)
