@@ -1009,6 +1009,18 @@ export class AgentConversationHarness {
     return this.hostSocket.releaseHeldClientOps().length
   }
 
+  /** Sends held batches and a host write as one update; returns the ack sender. */
+  async releaseHeldHumanOpsBehindHostWrite(
+    operations: RecordedGraphOperation[]
+  ): Promise<() => void> {
+    const { update, results } =
+      this.hostSocket.judgeHeldClientOpsWith(operations)
+    await this.sendHostFrame(update, true)
+    return () => {
+      for (const result of results) this.hostSocket.send(result)
+    }
+  }
+
   // A host-side edit outside the recording, pushed as one `doc_update`. The
   // follower applies frames in order, so a rendered effect of this edit
   // proves every earlier frame (a catch-up included) has been applied too.
