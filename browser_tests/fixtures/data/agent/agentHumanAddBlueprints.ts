@@ -231,3 +231,28 @@ export function agentNestedSubgraphDefinition(): ExportedSubgraph {
     }
   }
 }
+
+function withTupleLinks(definition: ExportedSubgraph): ExportedSubgraph {
+  // The Agent can write interior links in the root tuple form; the stored
+  // definition is not an ExportedSubgraph until the decoder converts them.
+  return {
+    ...definition,
+    links: definition.links?.map((link) => [
+      link.id,
+      link.origin_id,
+      link.origin_slot,
+      link.target_id,
+      link.target_slot,
+      link.type
+    ]),
+    definitions: definition.definitions && {
+      ...definition.definitions,
+      subgraphs: definition.definitions.subgraphs?.map(withTupleLinks)
+    }
+  } as unknown as ExportedSubgraph
+}
+
+/** The nested definition with every interior link in tuple form. */
+export function agentTupleLinkNestedSubgraphDefinition(): ExportedSubgraph {
+  return withTupleLinks(agentNestedSubgraphDefinition())
+}

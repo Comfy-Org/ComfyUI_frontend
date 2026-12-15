@@ -8,7 +8,10 @@ import {
 import * as Y from 'yjs'
 
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
-import { zSparseSubgraphDefinition } from '@comfyorg/graph-model/workflowSchema'
+import {
+  zComfyLink,
+  zSparseSubgraphDefinition
+} from '@comfyorg/graph-model/workflowSchema'
 
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 
@@ -152,27 +155,13 @@ function projectDefinitionLinks(
   )
 }
 
-/**
- * A definition link in the `[id, origin_id, origin_slot, target_id,
- * target_slot, type]` tuple form root workflow links use, as the object form
- * `ExportedSubgraph.links` declares. Producers outside LiteGraph (a model
- * writing a workflow by hand) emit the tuple inside definitions too; refusing
- * it drops the whole subgraph. Anything else is left for the schema to judge.
- */
 function objectFormLink(link: unknown): unknown {
-  if (!Array.isArray(link) || link.length < 5 || link.length > 6) return link
-  const [id, origin_id, origin_slot, target_id, target_slot, type] = link
-  return {
-    id,
-    origin_id,
-    origin_slot,
-    target_id,
-    target_slot,
-    ...(link.length === 6 ? { type } : {})
-  }
+  const tuple = zComfyLink.safeParse(link)
+  if (!tuple.success) return link
+  const [id, origin_id, origin_slot, target_id, target_slot, type] = tuple.data
+  return { id, origin_id, origin_slot, target_id, target_slot, type }
 }
 
-/** Tuple links as objects at every definition depth, without mutating `definition`. */
 function withObjectFormLinks(definition: unknown): unknown {
   if (
     typeof definition !== 'object' ||

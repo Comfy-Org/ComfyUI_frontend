@@ -623,9 +623,14 @@ describe('readSubgraphDefinitions', () => {
       ])
     })
 
-    it('still reports a link array too short to be a link as malformed', () => {
+    it.for<[string, unknown[]]>([
+      ['too short', [7, 1, 0]],
+      ['missing its type', [7, 1, 0, 2, 0]],
+      ['carrying a non-numeric slot', [7, 1, 'out', 2, 0, 'IMAGE']],
+      ['too long', [7, 1, 0, 2, 0, 'IMAGE', 'extra']]
+    ])('still reports a link array %s as malformed', ([, link]) => {
       const definition = createTestSubgraphData()
-      const doc = withStoredLinks(definition, [['7', [7, 1, 0]]])
+      const doc = withStoredLinks(definition, [['7', link]])
 
       expect(readSubgraphDefinitions(doc)).toEqual({
         definitions: [],
