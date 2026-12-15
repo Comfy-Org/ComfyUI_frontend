@@ -422,7 +422,6 @@ export class ChangeTracker implements WorkflowChangeTracker {
   _restoringState: boolean = false
   private restoreChain?: Promise<void>
   private preview?: { interrupt: () => void; rollback: () => void }
-  private captureRequired = false
 
   /** Whether a workflow load is configuring this tracker's graph. */
   get isLoadingGraph(): boolean {
@@ -510,12 +509,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
   prepareForSave() {
     if (isActiveTracker(this) && canCaptureCanvas(this)) {
       this.preview?.interrupt()
-      this.captureRequired = true
-      try {
-        this.captureCanvasState()
-      } finally {
-        this.captureRequired = false
-      }
+      this.captureCanvasState()
     }
   }
 
@@ -613,13 +607,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
       return
     }
 
-    const currentState = this.captureRequired
-      ? (clone(graph.serialize()) as ComfyWorkflowJSON)
-      : cloneWorkflowState(
-          graph.serialize() as ComfyWorkflowJSON,
-          'change_tracker_capture'
-        )
-    if (!currentState) return
+    const currentState = clone(graph.serialize()) as ComfyWorkflowJSON
     if (!ChangeTracker.graphEqual(this.activeState, currentState)) {
       const previousState = this.activeState
       const nodeHistoryWidgets = collectNodeHistoryWidgets(graph)

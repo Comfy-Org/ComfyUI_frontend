@@ -1,4 +1,7 @@
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
 import {
   cloneWorkflowState,
@@ -79,10 +82,12 @@ describe('stringifyWorkflowState', () => {
   })
 
   it('clones through JSON and returns undefined on a cycle', () => {
-    const state = { nodes: [{ id: 1 }] }
+    const state = fromPartial<ComfyWorkflowJSON>({ nodes: [] })
     const copy = cloneWorkflowState(state, 'clone')
     expect(copy).toEqual(state)
     expect(copy).not.toBe(state)
-    expect(cloneWorkflowState(cyclicWorkflow(), 'clone')).toBeUndefined()
+    expect(
+      cloneWorkflowState(fromAny(cyclicWorkflow()), 'clone')
+    ).toBeUndefined()
   })
 })

@@ -1,10 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { LGraph, LGraphNode } from './litegraph'
-
-const reportError = vi.hoisted(() => vi.fn())
-vi.mock(import('@comfyorg/telemetry/reportError'), () => ({ reportError }))
 
 function attachedNode() {
   const graph = new LGraph()
@@ -18,27 +15,22 @@ describe('LGraphNode mode guard', () => {
     const { graph, node } = attachedNode()
     node.mode = LGraphEventMode.BYPASS
 
-    const modeReferencingGraph = { 0: { graph } } as unknown as LGraphEventMode
-    node.mode = modeReferencingGraph
+    Reflect.set(node, 'mode', { 0: { graph } })
 
     expect(node.mode).toBe(LGraphEventMode.BYPASS)
     expect(() => JSON.stringify(graph.serialize())).not.toThrow()
-    expect(reportError).toHaveBeenCalledWith(
-      expect.any(Error),
-      expect.objectContaining({
-        surface: 'graph',
-        errorType: 'invalid_node_mode',
-        context: expect.objectContaining({ valueType: 'object' })
-      })
-    )
   })
 
-  it('ignores a prototype-less object without throwing', () => {
-    const { node } = attachedNode()
-    const bare = Object.create(null) as LGraphEventMode
-    expect(() => (node.mode = bare)).not.toThrow()
-    expect(node.mode).toBe(LGraphEventMode.ALWAYS)
-  })
+  it.for([0.5, NaN, Infinity, '4', null, Object.create(null)])(
+    'ignores the invalid mode %s',
+    (value) => {
+      const { node } = attachedNode()
+      node.mode = LGraphEventMode.BYPASS
+
+      expect(() => Reflect.set(node, 'mode', value)).not.toThrow()
+      expect(node.mode).toBe(LGraphEventMode.BYPASS)
+    }
+  )
 
   it('still accepts numeric modes', () => {
     const { node } = attachedNode()

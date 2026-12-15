@@ -1,3 +1,4 @@
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 const reportedSites = new Set<string>()
@@ -31,10 +32,15 @@ export function stringifyWorkflowState(
   }
 }
 
-/** Deep-copies workflow state through JSON; `undefined` when it cannot. */
-export function cloneWorkflowState<T>(state: T, site: string): T | undefined {
+/** Deep-copies a serialized workflow through JSON; `undefined` when it cannot. */
+export function cloneWorkflowState(
+  state: ComfyWorkflowJSON,
+  site: string
+): ComfyWorkflowJSON | undefined {
   const json = stringifyWorkflowState(state, site)
-  return json === undefined ? undefined : (JSON.parse(json) as T)
+  return json === undefined
+    ? undefined
+    : (JSON.parse(json) as ComfyWorkflowJSON)
 }
 
 /** Test hook: forget which sites already reported. */

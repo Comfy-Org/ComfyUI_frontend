@@ -692,17 +692,24 @@ describe('ChangeTracker', () => {
       return state
     }
 
-    it('skips an undo capture instead of throwing', () => {
+    it('skips the debounced squash instead of throwing from its timer', async () => {
+      vi.useFakeTimers()
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
       const initial = createState(1)
       const tracker = createTracker(initial)
       mockCanvasState(cyclicState())
 
-      expect(() => tracker.captureCanvasState()).not.toThrow()
+      const squash = tracker.squashState()
+      await vi.advanceTimersByTimeAsync(50)
+
+      await expect(squash).resolves.toBeUndefined()
       expect(tracker.activeState).toEqual(initial)
       expect(tracker.undoQueue).toEqual([])
     })
 
-    it('fails the save instead of saving the last captured state', () => {
+    it('still fails the save instead of saving the last captured state', () => {
       const tracker = createTracker(createState(1))
       mockCanvasState(cyclicState())
 
