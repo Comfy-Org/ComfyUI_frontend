@@ -1,15 +1,5 @@
 import type { AgentStatusWsMessage } from './executionTypes'
 
-/**
- * Owns how the shared ComfyApi socket treats Agent messages, so Agent rules
- * live in one place instead of across the socket handler.
- *
- * - `agent_status` updates the `agent` server feature.
- * - Cloud mirrors Agent stream frames (`agent_*`) onto the main socket. The
- *   Agent events socket owns them, so the shared client does not report them
- *   as unknown. Registered listeners still receive them.
- * - A new identity must not inherit the previous account's `agent` feature.
- */
 const AGENT_FEATURE = 'agent'
 const AGENT_STREAM_PREFIX = 'agent_'
 
@@ -27,6 +17,7 @@ export function withoutAgentFeature(features: ServerFeatures): ServerFeatures {
   return rest
 }
 
+/** Cloud mirrors Agent stream frames onto the main socket; the Agent events socket owns them. */
 export function isMirroredAgentFrame(type: string): boolean {
   return type.startsWith(AGENT_STREAM_PREFIX)
 }
