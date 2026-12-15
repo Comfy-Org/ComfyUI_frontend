@@ -13,9 +13,9 @@ export function usePlanEnded() {
   // A cancel-scheduled subscription stays active until cancel_at and the
   // backend permits seat adds the whole time — capability, invite endpoint,
   // and Stripe write path all allow it (DES-1200; verified on cloud/main
-  // 2026-09-23) — so cancelled workspaces keep invites live. Two payload
+  // 2026-09-23) — so canceled workspaces keep invites live. Two payload
   // shapes report a terminal plan: subscription_status 'ended', and a
-  // cancelled row whose access has already closed (the backend reconciles
+  // canceled row whose access has already closed (the backend reconciles
   // that shape into 'ended' on read, but a stale payload can still carry
   // it). Scoped by subscription shape, not seat capacity: when a plan
   // truly ends the backend collapses max_seats to the no-plan default of 1

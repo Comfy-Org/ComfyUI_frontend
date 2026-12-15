@@ -575,7 +575,7 @@
   },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "Deslocamento da curva de redirecionamento",
-    "tooltip": "O deslocamento do ponto de controle bezier a partir do ponto central de redirecionamento"
+    "tooltip": "O deslocamento do ponto de controle da curva Bézier em relação ao ponto central do redirecionamento"
   },
   "pysssss_SnapToGrid": {
     "name": "Sempre alinhar à grade",

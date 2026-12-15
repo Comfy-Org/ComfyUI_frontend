@@ -87,6 +87,10 @@ export const StorageKeys = {
     return `Comfy.Workflow.DraftIndex.v2:${workspaceId}`
   },
 
+  draftIndexV3(workspaceId: string): string {
+    return `Comfy.Workflow.DraftIndex.v3:${workspaceId}`
+  },
+
   /**
    * Individual draft payload key for localStorage.
    * @param path - Workflow path (will be hashed to create key)
@@ -166,6 +170,8 @@ export const StorageKeys = {
   prefixes: {
     draftIndex: 'Comfy.Workflow.DraftIndex.v2:',
     draftPayload: 'Comfy.Workflow.Draft.v2:',
+    draftIndexV3: 'Comfy.Workflow.DraftIndex.v3:',
+    draftPayloadRescue: 'Comfy.Workflow.Draft.v3:',
     activePath: 'Comfy.Workflow.ActivePath:',
     openPaths: 'Comfy.Workflow.OpenPaths:',
     lastActivePath: 'Comfy.Workflow.LastActivePath:',

@@ -4,7 +4,7 @@ import { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { TestIds } from '@e2e/fixtures/selectors'
 
-/** Drives a node's appearance the way a user does: toolbox colour, menu shape. */
+/** Drives a node's appearance the way a user does: toolbox color, menu shape. */
 export class NodeAppearanceEditor {
   private readonly contextMenu: ContextMenu
   private readonly vueNodes: VueNodeHelpers

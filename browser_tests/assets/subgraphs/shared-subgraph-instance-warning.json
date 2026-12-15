@@ -1,0 +1,236 @@
+{
+  "id": "7f9e2c41-5b3a-4d8e-9c61-0a2b3c4d5e03",
+  "revision": 0,
+  "last_node_id": 6,
+  "last_link_id": 21,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "PrimitiveInt",
+      "pos": [100, 100],
+      "size": [300, 100],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "value",
+          "type": "INT",
+          "widget": {
+            "name": "value"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "INT",
+          "type": "INT",
+          "links": [20]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveInt"
+      },
+      "widgets_values": [1, "fixed"]
+    },
+    {
+      "id": 2,
+      "type": "PrimitiveInt",
+      "pos": [600, 100],
+      "size": [300, 100],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "value",
+          "type": "INT",
+          "widget": {
+            "name": "value"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "INT",
+          "type": "INT",
+          "links": [21]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveInt"
+      },
+      "widgets_values": [0, "fixed"]
+    },
+    {
+      "id": 5,
+      "type": "7f9e2c41-5b3a-4d8e-9c61-0a2b3c4d5e10",
+      "pos": [100, 400],
+      "size": [400, 200],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "count",
+          "type": "INT",
+          "widget": {
+            "name": "count"
+          },
+          "link": 20
+        }
+      ],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [0],
+      "title": "Warns"
+    },
+    {
+      "id": 6,
+      "type": "7f9e2c41-5b3a-4d8e-9c61-0a2b3c4d5e10",
+      "pos": [600, 400],
+      "size": [400, 200],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "count",
+          "type": "INT",
+          "widget": {
+            "name": "count"
+          },
+          "link": 21
+        }
+      ],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [0],
+      "title": "Quiet"
+    }
+  ],
+  "links": [
+    [20, 1, 0, 5, 0, "INT"],
+    [21, 2, 0, 6, 0, "INT"]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 1,
+      "offset": [0, 0]
+    }
+  },
+  "version": 0.4,
+  "definitions": {
+    "subgraphs": [
+      {
+        "id": "7f9e2c41-5b3a-4d8e-9c61-0a2b3c4d5e10",
+        "version": 1,
+        "state": {
+          "lastGroupId": 0,
+          "lastNodeId": 3,
+          "lastLinkId": 1,
+          "lastRerouteId": 0
+        },
+        "revision": 0,
+        "config": {},
+        "name": "Warning Subgraph",
+        "inputNode": {
+          "id": -10,
+          "bounding": [0, 300, 120, 60]
+        },
+        "outputNode": {
+          "id": -20,
+          "bounding": [1000, 300, 120, 60]
+        },
+        "inputs": [
+          {
+            "id": "7f9e2c41-5b3a-4d8e-9c61-0a2b3c4d5e11",
+            "name": "count",
+            "type": "INT",
+            "linkIds": [1],
+            "pos": [100, 320]
+          }
+        ],
+        "outputs": [],
+        "widgets": [],
+        "nodes": [
+          {
+            "id": 3,
+            "type": "DevToolsEmitExecutionWarning",
+            "pos": [300, 200],
+            "size": [400, 200],
+            "flags": {},
+            "order": 0,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "text",
+                "type": "STRING",
+                "widget": {
+                  "name": "text"
+                },
+                "link": null
+              },
+              {
+                "name": "count",
+                "type": "INT",
+                "widget": {
+                  "name": "count"
+                },
+                "link": 1
+              },
+              {
+                "name": "raise_error",
+                "type": "BOOLEAN",
+                "widget": {
+                  "name": "raise_error"
+                },
+                "link": null
+              },
+              {
+                "name": "wait_for_release",
+                "type": "BOOLEAN",
+                "widget": {
+                  "name": "wait_for_release"
+                },
+                "link": null
+              },
+              {
+                "name": "value",
+                "type": "*",
+                "link": null
+              }
+            ],
+            "outputs": [
+              {
+                "name": "*",
+                "type": "*",
+                "links": null
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "DevToolsEmitExecutionWarning"
+            },
+            "widgets_values": ["Interior warning", 1, false, false]
+          }
+        ],
+        "links": [
+          {
+            "id": 1,
+            "origin_id": -10,
+            "origin_slot": 0,
+            "target_id": 3,
+            "target_slot": 1,
+            "type": "INT"
+          }
+        ],
+        "groups": [],
+        "extra": {}
+      }
+    ]
+  }
+}

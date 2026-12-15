@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { createTermMatcher } from '@/base/common/termSearch'
 import { useEventListener } from '@vueuse/core'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 
@@ -193,12 +194,10 @@ const candidateWidgets = computed<WidgetItem[]>(() => {
     })
 })
 const filteredCandidates = computed<WidgetItem[]>(() => {
-  const query = searchQuery.value.toLowerCase()
-  if (!query) return candidateWidgets.value
-  return candidateWidgets.value.filter(
-    ([n, w]: WidgetItem) =>
-      n.title.toLowerCase().includes(query) ||
-      w.name.toLowerCase().includes(query)
+  const matches = createTermMatcher(searchQuery.value)
+  if (!matches) return candidateWidgets.value
+  return candidateWidgets.value.filter(([n, w]: WidgetItem) =>
+    matches([n.title, w.name])
   )
 })
 
@@ -208,17 +207,12 @@ const recommendedWidgets = computed(() => {
   return filteredCandidates.value.filter(isRecommendedWidget)
 })
 
-function rowMatchesQuery(row: ActiveRow, query: string): boolean {
-  return (
-    row.node.title.toLowerCase().includes(query) ||
-    rowDisplayName(row).toLowerCase().includes(query)
-  )
-}
-
 const filteredActive = computed<ActiveRow[]>(() => {
-  const query = searchQuery.value.toLowerCase()
-  if (!query) return activeRows.value
-  return activeRows.value.filter((row) => rowMatchesQuery(row, query))
+  const matches = createTermMatcher(searchQuery.value)
+  if (!matches) return activeRows.value
+  return activeRows.value.filter((row) =>
+    matches([row.node.title, rowDisplayName(row)])
+  )
 })
 
 const filteredActivePromoted = computed<PromotedRow[]>(() =>

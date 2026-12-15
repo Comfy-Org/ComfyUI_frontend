@@ -57,6 +57,8 @@ import {
   agentHumanAddBlueprint,
   agentNestedSubgraphDefinition
 } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import type { TupleLinkSubgraph } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
 import type { ExpectedTurn } from '@e2e/fixtures/data/agent/agentConversationExpectations'
 import { RECORDED_EXPECTATIONS } from '@e2e/fixtures/data/agent/agentConversationExpectations'
@@ -830,8 +832,8 @@ export class AgentConversationHarness {
           : this.cancelWaiters.get(target[2])
       if (release === undefined) return route.fulfill({ status: 404 })
       release()
-      const cancelled: AgentCancelAccepted = { status: 'cancelling' }
-      return route.fulfill(jsonRoute(cancelled))
+      const canceled: AgentCancelAccepted = { status: 'cancelling' }
+      return route.fulfill(jsonRoute(canceled))
     })
     await page.route('**/api/workflows**', (route) =>
       route.fulfill(
@@ -1009,6 +1011,18 @@ export class AgentConversationHarness {
     return this.hostSocket.releaseHeldClientOps().length
   }
 
+  /** Sends held batches and a host write as one update; returns the ack sender. */
+  async releaseHeldHumanOpsBehindHostWrite(
+    operations: RecordedGraphOperation[]
+  ): Promise<() => void> {
+    const { update, results } =
+      this.hostSocket.judgeHeldClientOpsWith(operations)
+    await this.sendHostFrame(update, true)
+    return () => {
+      for (const result of results) this.hostSocket.send(result)
+    }
+  }
+
   // A host-side edit outside the recording, pushed as one `doc_update`. The
   // follower applies frames in order, so a rendered effect of this edit
   // proves every earlier frame (a catch-up included) has been applied too.
@@ -1169,10 +1183,12 @@ export class AgentConversationHarness {
     )
   }
 
-  pushNestedDefinition(): void {
-    this.hostSocket.send(
-      this.host.seedDefinition(agentNestedSubgraphDefinition())
-    )
+  pushNestedDefinition(
+    definition:
+      | ExportedSubgraph
+      | TupleLinkSubgraph = agentNestedSubgraphDefinition()
+  ): void {
+    this.hostSocket.send(this.host.seedDefinition(definition))
   }
 
   // A frontend-only node added the way a person actually adds one: the node

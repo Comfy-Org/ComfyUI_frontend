@@ -905,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "Uygun model dikkat katmanlarına blok-seyrek dikkat uygular ve uzun diziler için hesaplama yükünü azaltır. Hız artışı dizi uzunluğuyla birlikte büyür; çünkü kısa dizilerde yoğun dikkat genellikle daha hızlıdır. start_percent/end_percent dışında, dense_blocks kapsamında ve min_tokens altında model, yoğun model dikkat arka ucunu kullanır. Bu geri dönüş seçeneğini belirlemek için Model Dikkat Arka Ucu düğümünü kullanın.",
+    "description": "Uygun model dikkat katmanlarına blok-seyrek dikkat uygular; uzun diziler için işlem yükünü azaltır. Kısa dizilerde yoğun işlem genellikle daha hızlı olduğundan, hız kazancı dizi uzunluğuyla artar. start/end_percent dışında, dense_blocks ile, min_tokens altında ve Kesintisiz Döşeme ile model yoğun model dikkat arka ucunu kullanır. Bu geri dönüşü seçmek için Model Attention Backend düğümünü kullanın.",
     "display_name": "Model Seyrek Dikkat",
     "inputs": {
       "dense_blocks": {
@@ -3608,6 +3608,46 @@
       }
     }
   },
+  "Chat": {
+    "description": "Sohbet dökümü, satır içi medya ve model durumu kaydetme. Bir iş akışı çalıştırması bir turdur.",
+    "display_name": "Sohbet",
+    "inputs": {
+      "conversation": {},
+      "filename": {
+        "name": "dosya adı"
+      },
+      "media": {
+        "name": "medya"
+      },
+      "media_tags": {
+        "name": "medya_etiketleri",
+        "tooltip": "Medya soketlerini etiket adlarıyla eşler; örneğin {\"media0\":\"image2\",\"media1\":\"image1\"}. Atanmamış soketler <image> kullanır."
+      },
+      "model_state": {
+        "name": "model_durumu"
+      },
+      "text": {
+        "name": "metin"
+      },
+      "user_message": {
+        "name": "kullanıcı_mesajı"
+      }
+    }
+  },
+  "ChatInput": {
+    "description": "Sohbetten bir mesaj alır ve kaydedilmiş model durumunu yükler.",
+    "display_name": "Sohbet Girdisi",
+    "outputs": {
+      "0": {
+        "name": "metin",
+        "tooltip": null
+      },
+      "1": {
+        "name": "model_durumu",
+        "tooltip": null
+      }
+    }
+  },
   "CheckpointLoader": {
     "display_name": "Yapılandırmayla Kontrol Noktası Yükle (ESKİ)",
     "inputs": {
@@ -4959,12 +4999,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "İlk kameranın hedefinin çevresinde birkaç kamera: varsayılan olarak bir döner tabla, istenirse eğik, ayrıca doğrudan aşağı ve yukarı bakan görünümler. Render Mesh her kamera için bir görüntü işler; Bake Texture From Views ise bunları geri yansıtır.",
+    "description": "İlk kameranın hedefinin çevresinde birkaç kamera: varsayılan olarak bir döner tabla, istenirse eğik; ayrıca doğrudan aşağı ve yukarı bakan görünümler. Render Mesh kamera başına bir görüntü oluşturur; Bake Texture From Views bunları geri yansıtır. Önünde konumlanan bir kameranın etrafında dönmek için kamera yerine bir mesh bağlayın.",
     "display_name": "Kamera Yörüngesi Oluştur",
     "inputs": {
       "camera_info": {
         "name": "camera_info",
-        "tooltip": "Yörüngedeki ilk kamera. Bir kamera listesi, içindeki her kameranın yörüngesini oluşturur."
+        "tooltip": "Yörüngedeki ilk kamera. Bir kamera listesi, içindeki her kameranın etrafında yörünge oluşturur. Bir mesh, onu kadrajlayan önden bir kamerayla başlar."
       },
       "count": {
         "name": "sayı",
@@ -4976,7 +5016,15 @@
       },
       "poles": {
         "name": "kutuplar",
-        "tooltip": "Yörüngeden sonra eklenen, hedefe doğrudan aşağı ve/veya yukarı bakan görünümler. Görüntülerinin üst kısmı ilk kameranın aksi yönünü gösterir."
+        "tooltip": "Yörüngeden sonra eklenen, hedefe doğrudan aşağı ve/veya yukarı bakan görünümler. Görüntülerinin üstü, giriş kamerasının ters yönünü gösterir."
+      },
+      "start_pitch": {
+        "name": "başlangıç_eğim",
+        "tooltip": "Giriş kamerasından yörüngenin ilk kamerasına eğim; Create Camera Info'nun pitch'i gibi, pozitif değer yükselir."
+      },
+      "start_yaw": {
+        "name": "başlangıç_yalpalama",
+        "tooltip": "Giriş kamerasından yörüngenin ilk kamerasına, Create Camera Info'nun yaw yönünde dönüş."
       },
       "yaw": {
         "name": "sapma",
@@ -5557,11 +5605,19 @@
     "inputs": {
       "back_image": {
         "name": "back_image",
-        "tooltip": "Karakterin arka tarafı; tam karşıdan görülmüş, kadrajı ayarlanmış (aynı ölçek ve yükseklikte) ve ön görüntü gibi aydınlatılmış olmalıdır. Her adım, her ek görünümden mesh'i de tahmin eder ve yüzey o görünüme baktığı yerlerde bunları harmanlar."
+        "tooltip": "Karakterin arka tarafı; tam karşıdan görülür ve ön görüntü gibi aydınlatılır. Her adımda mesh, her ek görünümden de tahmin edilir ve yüzey o görünüme baktığı yerde harmanlanır."
       },
       "back_mask": {
         "name": "back_mask",
         "tooltip": "Arka görüntünün ön plan maskesi."
+      },
+      "bottom_image": {
+        "name": "alt_görüntü",
+        "tooltip": "Karakterin alt tarafı; doğrudan aşağıdan, sırtı görüntünün üstünde olacak şekilde görülür ve ön görüntü gibi aydınlatılır. Her adımda mesh, her ek görünümden de tahmin edilir ve yüzey o görünüme baktığı yerde harmanlanır."
+      },
+      "bottom_mask": {
+        "name": "alt_mask",
+        "tooltip": "Alt görüntünün ön plan maskesi."
       },
       "clip_vision": {
         "name": "clip_vision",
@@ -5577,7 +5633,7 @@
       },
       "left_image": {
         "name": "left_image",
-        "tooltip": "Karakterin sol tarafı; tam karşıdan görülmüş, kadrajı ayarlanmış (aynı ölçek ve yükseklikte) ve ön görüntü gibi aydınlatılmış olmalıdır. Her adım, her ek görünümden mesh'i de tahmin eder ve yüzey o görünüme baktığı yerlerde bunları harmanlar."
+        "tooltip": "Karakterin sol tarafı; tam karşıdan görülür ve ön görüntü gibi aydınlatılır. Her adımda mesh, her ek görünümden de tahmin edilir ve yüzey o görünüme baktığı yerde harmanlanır."
       },
       "left_mask": {
         "name": "left_mask",
@@ -5593,11 +5649,19 @@
       },
       "right_image": {
         "name": "right_image",
-        "tooltip": "Karakterin sağ tarafı; tam karşıdan görülmüş, kadrajı ayarlanmış (aynı ölçek ve yükseklikte) ve ön görüntü gibi aydınlatılmış olmalıdır. Her adım, her ek görünümden mesh'i de tahmin eder ve yüzey o görünüme baktığı yerlerde bunları harmanlar."
+        "tooltip": "Karakterin sağ tarafı; tam karşıdan görülür ve ön görüntü gibi aydınlatılır. Her adımda mesh, her ek görünümden de tahmin edilir ve yüzey o görünüme baktığı yerde harmanlanır."
       },
       "right_mask": {
         "name": "right_mask",
         "tooltip": "Sağ görüntünün ön plan maskesi."
+      },
+      "top_image": {
+        "name": "üst_görüntü",
+        "tooltip": "Karakterin üst kısmı; doğrudan yukarıdan, sırtı görüntünün üstünde olacak şekilde görülür ve ön görüntü gibi aydınlatılır. Her adımda mesh, her ek görünümden de tahmin edilir ve yüzey o görünüme baktığı yerde harmanlanır."
+      },
+      "top_mask": {
+        "name": "üst_mask",
+        "tooltip": "Üst görüntünün ön plan maskesi."
       }
     },
     "outputs": {
@@ -8541,6 +8605,14 @@
         "name": "görüntüler",
         "tooltip": "İsteğe bağlı referans görüntüleri, en fazla 14 adet."
       },
+      "input_detail": {
+        "name": "girdi ayrıntısı",
+        "tooltip": "Modelin her bir girdi görüntüsünden okuduğu ayrıntı miktarı. Sonuçları nadiren değiştirir; daha yüksek düzeyler biraz daha fazla maliyetlidir. 'auto', Google'ın varsayılanını (yüksek) kullanır. mask ile görüntü 1 her zaman varsayılanı kullanır."
+      },
+      "mask": {
+        "name": "mask",
+        "tooltip": "Görüntü 1'de değiştirilmesi gereken kısmı gölgeler dâhil beyaza boyayın ve yalnızca bu değişikliği açıklayın. %50'nin üzerindeki gri beyaz sayılır; dolayısıyla yumuşak kenarlar etkili olmaz ve düzenleme kenarın biraz ötesine taşabilir. Çıktı, gerekirse 512 x 512 ile 2048 x 2048 aralığına yeniden boyutlandırılarak görüntü 1'in boyutunu korur - çözünürlük yok sayılır."
+      },
       "prompt": {
         "name": "istem",
         "tooltip": "Oluşturulacak görüntüyü veya uygulanacak düzenlemeleri açıklayan metin istemi."
@@ -8561,7 +8633,7 @@
       },
       "system_prompt": {
         "name": "sistem_istemi",
-        "tooltip": "Bir yapay zekânın davranışını belirleyen temel talimatlar."
+        "tooltip": "Bir yapay zekânın davranışını belirleyen temel talimatlar. mask ile gönderilmez: Google'ın mask düzenlemeleri sistem prompt kabul etmez."
       },
       "thinking_level": {
         "name": "düşünme_düzeyi"
@@ -8618,6 +8690,26 @@
       "1": {
         "name": "görüntü",
         "tooltip": "Nihai tasarımın Google tarafından oluşturulan render'ı."
+      }
+    }
+  },
+  "GeminiNanoBanana3Upscale": {
+    "description": "Görüntüleri Gemini Nano Banana 3 ile büyütün. Model ince ayrıntıları yeniden çizer; bu nedenle küçük metinler ve dokular değişebilir.",
+    "display_name": "Gemini Nano Banana 3 Büyütme",
+    "inputs": {
+      "image": {
+        "name": "görüntü",
+        "tooltip": "Bir batch içindeki her görüntü ayrı ayrı büyütülür ve ücretlendirilir."
+      },
+      "resolution": {
+        "name": "çözünürlük",
+        "tooltip": "2K: yaklaşık 4 MP'ye kadar 2x. 4K: yaklaşık 2 MP'ye kadar olan girdiler için 4x, diğer durumlarda yaklaşık 16,7 MP'ye kadar 2x. 8K: 4x; yaklaşık 2 MP'den büyük veya uzun kenarı 4096 px olan bir girdi gerekir. Zaten sınıra ulaşmış girdiler, girdiden daha küçük olabilen sınır boyutunda döner."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "görüntüler",
+        "tooltip": "Aynı boyuttaki görüntüler tek bir batch olarak çıkar. Boyutlar farklıysa her görüntü ayrı çıkar ve sonraki düğümler her görüntü için bir kez çalışır."
       }
     }
   },
@@ -10347,6 +10439,270 @@
       }
     }
   },
+  "Hi3DImageToModelNode": {
+    "description": "Hi3D v3.0 ile tek bir görüntüden 3B model oluşturun.",
+    "display_name": "Hi3D: Görüntüden Modele",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturmadan sonra kontrol et"
+      },
+      "image": {
+        "name": "görüntü"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Flash en hızlı seçenektir ve yüz sayısını kendisi belirler."
+      },
+      "model_format": {
+        "name": "biçim"
+      },
+      "model_remove_background": {
+        "name": "arka planı kaldır"
+      },
+      "model_seed": {
+        "name": "seed"
+      },
+      "model_texture": {
+        "name": "doku"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "3b_model",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DImageToReliefNode": {
+    "description": "Hi3D ile bir görüntüyü yazdırılabilir bir kabartma mesh'e dönüştürün. Boyutlar milimetre cinsindendir.",
+    "display_name": "Hi3D: Görüntüden Kabartmaya",
+    "inputs": {
+      "background": {
+        "name": "arka plan",
+        "tooltip": "Kaldır, kabartmayı öznenin dış hattına göre keser; koru, onu bir taban plakası üzerinde oluşturur."
+      },
+      "background_strength": {
+        "name": "güç"
+      },
+      "control_after_generate": {
+        "name": "oluşturmadan sonra kontrol et"
+      },
+      "format": {
+        "name": "biçim"
+      },
+      "height_mm": {
+        "name": "yükseklik_mm",
+        "tooltip": "Kabartma yüksekliği."
+      },
+      "image": {
+        "name": "görüntü"
+      },
+      "model": {
+        "name": "model"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "seed, düğümün yeniden çalıştırılıp çalıştırılmayacağını denetler; sonuçlar seed ne olursa olsun deterministik değildir."
+      },
+      "style": {
+        "name": "stil"
+      },
+      "width_mm": {
+        "name": "genişlik_mm",
+        "tooltip": "Saydam kenar boşlukları dâhil tüm görüntünün genişliği."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMultiViewToModelNode": {
+    "description": "Hi3D v3.0 ile ön görünümden ve isteğe bağlı arka, sol ve sağ görünümlerden bir 3D model oluşturun.",
+    "display_name": "Hi3D: Çoklu Görünümden Modele",
+    "inputs": {
+      "back": {
+        "name": "arka"
+      },
+      "control_after_generate": {
+        "name": "oluşturma sonrası denetim"
+      },
+      "front": {
+        "name": "ön"
+      },
+      "left": {
+        "name": "sol"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_face_count": {
+        "name": "face_count"
+      },
+      "model_format": {
+        "name": "biçim"
+      },
+      "model_remove_background": {
+        "name": "remove_background"
+      },
+      "model_seed": {
+        "name": "tohum"
+      },
+      "model_texture": {
+        "name": "doku"
+      },
+      "right": {
+        "name": "sağ"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMulticolorModelNode": {
+    "description": "Hi3D ile çok malzemeli 3D baskı için dokulu bir modeli birkaç düz renge indirgeyin.",
+    "display_name": "Hi3D: Çok Renkli Model",
+    "inputs": {
+      "colors": {
+        "name": "renkler",
+        "tooltip": "0, gerektiği kadar renk kullanır."
+      },
+      "control_after_generate": {
+        "name": "oluşturma sonrası denetim"
+      },
+      "format": {
+        "name": "biçim",
+        "tooltip": "3MF, dilimleme yazılımlarında açılır; önizlemesi yoktur."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Dokulu bir GLB modeli."
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Tohum, düğümün yeniden çalıştırılıp çalıştırılmayacağını denetler; sonuçlar tohumdan bağımsız olarak deterministik değildir."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DSplitModelNode": {
+    "description": "Hi3D ile bir modeli yazdırılabilir parçalara ayırın. Her parça, GLB içinde ayrı bir ağdır.",
+    "display_name": "Hi3D: Modeli Böl",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası denetim"
+      },
+      "mode": {
+        "name": "mod"
+      },
+      "mode_joint": {
+        "name": "eklem"
+      },
+      "mode_merge_joints": {
+        "name": "eklemleri birleştir"
+      },
+      "mode_template": {
+        "name": "şablon"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "200 MB'a kadar GLB, STL veya OBJ modeli."
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Tohum, düğümün yeniden çalıştırılıp çalıştırılmayacağını denetler; sonuçlar tohumdan bağımsız olarak deterministik değildir."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelMultiViewNode": {
+    "description": "Hi3D ile mevcut bir GLB modelini ön görünümden ve isteğe bağlı arka, sol ve sağ görünümlerden boyayın. Geometri korunur.",
+    "display_name": "Hi3D: Modeli Dokulandır (Çoklu Görünüm)",
+    "inputs": {
+      "back": {
+        "name": "arka"
+      },
+      "control_after_generate": {
+        "name": "üretim sonrası kontrol"
+      },
+      "front": {
+        "name": "ön"
+      },
+      "left": {
+        "name": "sol"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Dokulu olsun ya da olmasın, herhangi bir GLB model."
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "Metaliklik-pürüzlülük haritası ekleyin."
+      },
+      "right": {
+        "name": "sağ"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed, düğümün yeniden çalıştırılıp çalıştırılmayacağını belirler; sonuçlar seed'den bağımsız olarak deterministik değildir."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelNode": {
+    "description": "Hi3D ile mevcut bir GLB modelini tek bir referans görüntüsünden boyayın. Geometri korunur.",
+    "display_name": "Hi3D: Model Dokulama",
+    "inputs": {
+      "control_after_generate": {
+        "name": "üretim sonrası kontrol"
+      },
+      "image": {
+        "name": "görüntü"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Flash 4096 px, Quality ise 8192 px doku oluşturur."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Dokulu olsun ya da olmasın, herhangi bir GLB model."
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "Metaliklik-pürüzlülük haritası ekleyin."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed, düğümün yeniden çalıştırılıp çalıştırılmayacağını belirler; sonuçlar seed'den bağımsız olarak deterministik değildir."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
   "HiDreamO1PatchSeamSmoothing": {
     "description": "Örneklemenin son kısmında model çıktısını birden fazla kaydırılmış yama-ızgara pozisyonunda ortalar. Dikişleri yok eder.",
     "display_name": "HiDream-O1 Yama Dikiş Yumuşatma",
@@ -11653,6 +12009,38 @@
       }
     }
   },
+  "ImageOffset": {
+    "description": "Görüntüyü sararak kaydırır ve kesintisiz döşenip döşenmediğini kontrol etmek için isteğe bağlı olarak bir ızgarada tekrarlar.",
+    "display_name": "Görüntüyü Kaydır",
+    "inputs": {
+      "image": {
+        "name": "görüntü"
+      },
+      "repeat_x": {
+        "name": "x_tekrarı",
+        "tooltip": "Yan yana birleştirilen kopya sayısı."
+      },
+      "repeat_y": {
+        "name": "y_tekrarı",
+        "tooltip": "Yukarıdan aşağıya birleştirilecek kopya sayısı."
+      },
+      "unit": {
+        "name": "birim",
+        "tooltip": "Görüntü boyutunun yüzdesi olarak veya piksel cinsinden kaydırma."
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "ImageOnlyCheckpointLoader": {
     "display_name": "Sadece Görüntü Kontrol Noktası Yükleyici (img2vid modeli)",
     "inputs": {
@@ -12268,6 +12656,95 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "description": "Bir Kling 4.5 480p taslağını, aynı çekimler, hareket ve sesle aynı videonun 1080p sürümü olarak işleyin. Her çalıştırma, taslağın süresi için 1080p tarifesi üzerinden yeniden ücretlendirilir.",
+    "display_name": "Kling 4.5 Taslaktan Finale",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "model_draft_id": {
+        "name": "draft_id"
+      },
+      "model_resolution": {
+        "name": "çözünürlük"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "description": "İlk kareyle başlayan, son kareyle biten veya her ikisini de kullanan, 3 ila 45 saniye uzunluğunda sesli bir video oluşturun. Video, ilk karenin en-boy oranını veya yalnızca son kare varsa son karenin en-boy oranını alır.",
+    "display_name": "Kling 4.5 Görüntüden Videoya",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası denetim"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_duration": {
+        "name": "süre"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_resolution": {
+        "name": "çözünürlük"
+      },
+      "model_seed": {
+        "name": "tohum"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "480p sonucunun Kling kimliği. 1080p finali işlemek için bunu Kling 4.5 Taslaktan Finale bağlayın."
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "description": "Metin isteminden, 3 ila 45 saniye uzunluğunda sesli bir video oluşturun.",
+    "display_name": "Kling 4.5 Metinden Videoya",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası denetim"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "süre"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_resolution": {
+        "name": "çözünürlük"
+      },
+      "model_seed": {
+        "name": "tohum"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "480p sonucunun Kling kimliği. 1080p finali işlemek için bunu Kling 4.5 Taslaktan Finale bağlayın."
       }
     }
   },
@@ -16737,7 +17214,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "Doğrudan hedef yüz sayısında, oyuna hazır bir üçgen ağ oluşturun.",
+    "description": "Hedef yüz sayısında doğrudan oyuna hazır bir mesh oluşturun: meshy-t2.5 ile üçgenler, meshy-t3-preview ile dörtgenler veya üçgenler. Dörtgenler FBX çıktısında korunur; GLB üçgenleştirilir.",
     "display_name": "Meshy: Görüntüden Modele (Akıllı Topoloji)",
     "inputs": {
       "control_after_generate": {
@@ -16770,7 +17247,7 @@
       },
       "target_polycount": {
         "name": "hedef_poligon_sayısı",
-        "tooltip": "Oluşturulan ağdaki yaklaşık üçgen sayısı."
+        "tooltip": "Oluşturulan mesh içindeki yaklaşık yüz sayısı. meshy-t3-preview dörtgenleri: 100 ila 15.000."
       }
     },
     "outputs": {
@@ -17129,7 +17606,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "Doğrudan hedef yüz sayısında, oyuna hazır bir üçgen ağ oluşturun.",
+    "description": "Hedef yüz sayısında doğrudan oyuna hazır bir mesh oluşturun: meshy-t2.5 ile üçgenler, meshy-t3-preview ile dörtgenler veya üçgenler. Dörtgenler FBX çıktısında korunur; GLB üçgenleştirilir.",
     "display_name": "Meshy: Metinden Modele (Akıllı Topoloji)",
     "inputs": {
       "control_after_generate": {
@@ -17150,7 +17627,7 @@
       },
       "target_polycount": {
         "name": "hedef_poligon_sayısı",
-        "tooltip": "Oluşturulan ağdaki yaklaşık üçgen sayısı."
+        "tooltip": "Oluşturulan mesh içindeki yaklaşık yüz sayısı. meshy-t3-preview dörtgenleri: 100 ila 15.000."
       }
     },
     "outputs": {
@@ -23112,6 +23589,114 @@
       }
     }
   },
+  "PixverseV7ImageToVideoNode": {
+    "description": "PixVerse V7 ile bir görüntüyü, isteğe bağlı yerleşik sesle, 60 saniyeye kadar uzunlukta bir videoya dönüştürür. Çıktı, giriş görüntüsünün en-boy oranını korur.",
+    "display_name": "PixVerse V7 Görüntüden Videoya",
+    "inputs": {
+      "control_after_generate": {
+        "name": "üretim sonrası kontrol"
+      },
+      "image": {
+        "name": "görüntü"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Model ve üretim ayarları."
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_quality": {
+        "name": "kalite"
+      },
+      "model_seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7ReferenceToVideoNode": {
+    "description": "PixVerse V7 ile referans görüntülerden, videolardan ve seslerden 60 saniyeye kadar video üretir. İstem içinde referansları adlandırın; örneğin, '{'@'}Image1, {'@'}Audio1 ritmiyle {'@'}Video1 gibi dans eder'.",
+    "display_name": "PixVerse V7 Referanstan Videoya",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Model ve oluşturma ayarları."
+      },
+      "model_aspect_ratio": {
+        "name": "en_boy_oranı"
+      },
+      "model_duration_seconds": {
+        "name": "süre_saniye"
+      },
+      "model_generate_audio": {
+        "name": "ses_oluştur"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_quality": {
+        "name": "kalite"
+      },
+      "model_seed": {
+        "name": "tohum"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7TextToVideoNode": {
+    "description": "PixVerse V7 ile bir metin isteminden, isteğe bağlı yerel sesle, en fazla 60 saniyelik bir video oluşturur.",
+    "display_name": "PixVerse V7 Metinden Videoya",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Model ve oluşturma ayarları."
+      },
+      "model_aspect_ratio": {
+        "name": "en_boy_oranı"
+      },
+      "model_duration_seconds": {
+        "name": "süre_saniye"
+      },
+      "model_generate_audio": {
+        "name": "ses_oluştur"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_quality": {
+        "name": "kalite"
+      },
+      "model_seed": {
+        "name": "tohum"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PolyexponentialScheduler": {
     "display_name": "ÇokÜstelZamanlayıcı",
     "inputs": {
@@ -24118,6 +24703,43 @@
       }
     }
   },
+  "RecastProNode": {
+    "description": "Videodaki bir veya iki kişiyi ya da hayvanı, videonun hareketini, kamerasını, kesmelerini ve sesini koruyarak fotoğraflarınızdakilerle değiştirin.",
+    "display_name": "Recast Pro",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "keep_original_outfit": {
+        "name": "orijinal_kıyafeti_koru",
+        "tooltip": "Açık: yeni kişiler her zaman yerlerini aldıkları kişilerin kıyafetlerini korur. Kapalı: istem fotoğraflardaki kıyafeti istemediği sürece onlar da bu kıyafetleri korur."
+      },
+      "prompt": {
+        "name": "istem",
+        "tooltip": "İsteğe bağlı: kimin kime dönüşeceği. Fotoğraflara @Image1, @Image2, ... olarak başvurun; örn. 'Soldaki adamı @Image1 ile, kadını da @Image2 ile değiştirin.' Ya tüm fotoğrafları adlandırın ya da hiçbirini. En fazla iki kişi veya hayvan."
+      },
+      "reference_images": {
+        "name": "referans_görüntüler",
+        "tooltip": "En az 256x256 çözünürlükte ve 0,4 ila 2,5 en-boy oranında, yeni kişi veya hayvana ya da iki yeni kişiye veya hayvana ait 1 ila 10 fotoğraf. İstem olmadan, tüm fotoğraflarda aynı kişi veya hayvan gösterilmelidir."
+      },
+      "resolution": {
+        "name": "çözünürlük"
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Tohum, düğümün yeniden çalıştırılıp çalıştırılmayacağını belirler; sonuçlar tohumdan bağımsız olarak deterministik değildir."
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "En az 256x256 çözünürlükte, 5 ila 45 saniye uzunluğunda kaynak video."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "RecordAudio": {
     "display_name": "Ses Kaydet",
     "inputs": {
@@ -24755,6 +25377,10 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "eşleşmeler",
         "tooltip": null
       }
     }
@@ -27572,6 +28198,46 @@
       }
     }
   },
+  "SeamlessTiling": {
+    "description": "Dikkat mekanizmasını görüntü kenarları boyunca sararak modelin kusursuz döşenen görüntüler oluşturmasını sağlar. Flux.1, Flux.3, Krea 2, Qwen Image ve Qwen Image Edit, Qwen Image 2.1, Z-Image, Ideogram 4 ve 4.6, MOSS-Image, MiniMax H3 (her video karesi sarılır) ve MiniMax H3 Image desteklenir. Bunu Kesintisiz Döşeme (VAE) ile birlikte kullanın.",
+    "display_name": "Kesintisiz Döşeme",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "VAE'nin görüntü kenarları sarılmış şekilde kodlamasını ve kod çözmesini sağlar; böylece döşenebilir görüntülerde dikiş izi olmaz.",
+    "display_name": "Kesintisiz Döşeme (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "SeedNode": {
     "display_name": "Tohum",
     "inputs": {
@@ -29953,7 +30619,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Kontrol noktasının çoklu belirteç tahmini başlığıyla spekülatif kod çözme. MTP ağırlıkları olmadan etkisi yoktur. auto, taslak derinliğini ve genişliğini gözlemlenen belirteç eşleşmelerine ve yürütme maliyetine göre uyarlar; 2-5 sabit bir taslak derinliği belirler; tree modları hem genişliği hem de derinliği belirler. Örneklenen çıktı doğru dağılımı korur ancak aynı seed için MTP olmayan çıktından farklıdır."
+        "tooltip": "Spekülatif kod çözme. auto, kullanılabildiğinde uyarlanabilir yerel MTP kullanır. dflash8 ve dflash16, paketlenmiş DFlash doğrulama genişliğini sabitler; dflash bunlar arasında uyarlanabilir. off, normal oluşturmayı kullanır. Örneklenmiş çıktı, aynı tohum için normal oluşturmadan farklıdır."
       },
       "prompt": {
         "name": "istem"
@@ -30031,7 +30697,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Kontrol noktasının çoklu belirteç tahmini başlığıyla spekülatif kod çözme. MTP ağırlıkları olmadan etkisi yoktur. auto, taslak derinliğini ve genişliğini gözlemlenen belirteç eşleşmelerine ve yürütme maliyetine göre uyarlar; 2-5 sabit bir taslak derinliği belirler; tree modları hem genişliği hem de derinliği belirler. Örneklenen çıktı doğru dağılımı korur ancak aynı seed için MTP olmayan çıktından farklıdır."
+        "tooltip": "Spekülatif kod çözme. auto, kullanılabildiğinde uyarlanabilir yerel MTP kullanır. dflash8 ve dflash16, paketlenmiş DFlash doğrulama genişliğini sabitler; dflash bunlar arasında uyarlanabilir. off, normal oluşturmayı kullanır. Örneklenmiş çıktı, aynı tohum için normal oluşturmadan farklıdır."
       },
       "prompt": {
         "name": "istem"
@@ -30109,7 +30775,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Kontrol noktasının multi-token-prediction başlığıyla spekülatif kod çözme. MTP ağırlıkları olmadan etkisi yoktur. auto, taslak derinliğini ve genişliğini gözlemlenen belirteç eşleşmelerine ve yürütme maliyetine göre uyarlar; 2-5 sabit bir taslak derinliği belirler; tree modları hem genişliği hem de derinliği sabitler. Örneklenmiş çıktı doğru dağılımını korur, ancak aynı tohum için MTP olmayan çıktıdan farklıdır."
+        "tooltip": "Spekülatif kod çözme. auto, kullanılabildiğinde uyarlanabilir yerel MTP kullanır. dflash8 ve dflash16, paketlenmiş DFlash doğrulama genişliğini sabitler; dflash bunlar arasında uyarlanabilir. off, normal oluşturmayı kullanır. Örneklenmiş çıktı, aynı tohum için normal oluşturmadan farklıdır."
       },
       "prompt": {
         "name": "istem"
@@ -33079,6 +33745,35 @@
       },
       "model_target_language": {
         "name": "hedef_dil"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "VeedFabric2Node": {
+    "description": "Sabit bir görüntüyü ve bir konuşma kaydını VEED Fabric 2.0 ile konuşan, dudak senkronizasyonlu bir videoya dönüştürün. En fazla 5 dakikalık uzun çekimler için tasarlanmıştır; video, ses kadar uzundur.",
+    "display_name": "VEED Fabric 2.0",
+    "inputs": {
+      "audio": {
+        "name": "ses",
+        "tooltip": "Dudak senkronizasyonu yapılacak konuşma, 1 ila 300 saniye. Video uzunluğunu belirler."
+      },
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "image": {
+        "name": "görüntü",
+        "tooltip": "Yüzün açıkça göründüğü görüntü. Video 16:9, 9:16, 1:1 ya da 3:2 veya 2:3'e yakındır; görüntü bunlardan en yakınına kırpılır."
+      },
+      "resolution": {
+        "name": "çözünürlük"
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Tohum, düğümün yeniden çalıştırılıp çalıştırılmayacağını kontrol eder; sonuçlar tohumdan bağımsız olarak deterministik değildir."
       }
     },
     "outputs": {

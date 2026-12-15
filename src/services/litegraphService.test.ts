@@ -5,10 +5,12 @@ vi.mock(import('@/scripts/app'))
 
 import { i18n, mergeCustomNodesI18n } from '@/i18n'
 import type {
+  ExportedSubgraph,
   ExportedSubgraphInstance,
   IContextMenuValue,
   ISerialisedGraph,
-  ISerialisedNode
+  ISerialisedNode,
+  LGraphCanvas
 } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphNode,
@@ -29,6 +31,13 @@ import { app } from '@/scripts/app'
 import { setProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { useSubgraphService } from '@/services/subgraphService'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { zComfyWorkflow1 } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { useWidgetStore } from '@/stores/widgetStore'
 import {
   createMockCanvasRenderingContext2D,
@@ -54,6 +63,20 @@ function createNodeDefV1(
     input: { required: {} },
     ...overrides
   }
+}
+
+function savedWorkflow(subgraphs: ExportedSubgraph[]): ComfyWorkflowJSON {
+  return zComfyWorkflow1.parse({
+    version: 1,
+    state: { lastNodeId: 0, lastLinkId: 0, lastGroupId: 0, lastRerouteId: 0 },
+    nodes: [],
+    links: [],
+    definitions: { subgraphs }
+  })
+}
+
+function inputName(input: { name: string }) {
+  return input.name
 }
 
 function subgraphInstanceData(type: string): ExportedSubgraphInstance {
@@ -174,10 +197,7 @@ describe('useLitegraphService().registerSubgraphNodeDef ownership', () => {
     visibleGraph.add(node)
 
     expect(node.subgraph).toBe(visibleSubgraph)
-    expect(node.inputs.map(({ name }) => name)).toEqual([
-      'visibleSlot',
-      'visibleOnly'
-    ])
+    expect(node.inputs.map(inputName)).toEqual(['visibleSlot', 'visibleOnly'])
     expect(node.constructor.nodeData?.display_name).toBe('Visible subgraph')
     expect(node.properties.definitionOwner).toBe('visible')
 
@@ -698,6 +718,198 @@ describe('useLitegraphService().addNodeOnGraph', () => {
   })
 })
 
+describe("useLitegraphService().addNodeOnGraph with another workflow's subgraph", () => {
+  it.for([false, true])(
+    'adds an owned copy with derived registration = %s',
+    (derived) => {
+      const subgraphId = '00000000-0000-4000-8000-000000000160'
+      const definition = createTestSubgraphData({
+        id: subgraphId,
+        name: 'Background definition',
+        inputs: [
+          {
+            id: '00000000-0000-4000-8000-0000000001a0',
+            name: 'backgroundSlot',
+            type: 'INT'
+          }
+        ]
+      })
+      const background = createTestRootGraph()
+      const backgroundSubgraph = background.createSubgraph({
+        ...definition,
+        name: 'Live version',
+        inputs: []
+      })
+      const nodeDef = createNodeDefV1({
+        name: subgraphId,
+        display_name: 'Background subgraph',
+        category: 'subgraph'
+      })
+      useLitegraphService().registerSubgraphNodeDef(
+        nodeDef,
+        backgroundSubgraph,
+        subgraphInstanceData(subgraphId)
+      )
+
+      if (derived) {
+        const Registered = LiteGraph.registered_node_types[subgraphId]
+        assert.exists(Registered)
+        class DerivedSubgraphNode extends Registered {}
+        LiteGraph.registerNodeType(subgraphId, DerivedSubgraphNode)
+      }
+
+      const activeGraph = createTestRootGraph()
+      Reflect.set(app, 'rootGraph', activeGraph)
+      app.canvas.graph = activeGraph
+      useCanvasStore().canvas = fromPartial<LGraphCanvas>(app.canvas)
+      activeGraph.events.addEventListener('subgraph-created', (e) =>
+        useSubgraphService().registerNewSubgraph(
+          e.detail.subgraph,
+          e.detail.data
+        )
+      )
+      const workflowStore = useWorkflowStore()
+      const other = createTestRootGraph()
+      const duplicate = { ...definition, name: 'Other version' }
+      other.createSubgraph(duplicate)
+      Reflect.set(workflowStore, 'openWorkflows', [
+        fromPartial<LoadedComfyWorkflow>({
+          graph: other,
+          activeState: savedWorkflow([duplicate])
+        }),
+        fromPartial<LoadedComfyWorkflow>({
+          graph: background,
+          activeState: savedWorkflow([definition])
+        })
+      ])
+
+      const node = useLitegraphService().addNodeOnGraph(nodeDef, {
+        pos: [10, 20]
+      })
+
+      assert.instanceOf(node, SubgraphNode)
+      expect(activeGraph.nodes).toContain(node)
+      expect(node.subgraph).not.toBe(backgroundSubgraph)
+      expect(node.subgraph.id).not.toBe(subgraphId)
+      expect(activeGraph.subgraphs.get(node.subgraph.id)).toBe(node.subgraph)
+      expect(node.subgraph.name).toBe('Background definition')
+      expect(node.inputs.map(inputName)).toEqual(['backgroundSlot'])
+      expect(reportError).not.toHaveBeenCalled()
+    }
+  )
+
+  it('reports and returns null and rolls back nested copies when final sizing throws', () => {
+    const subgraphId = '00000000-0000-4000-8000-000000000162'
+    const child = createTestSubgraphData({ name: 'Nested' })
+    const definition = createTestSubgraphData({
+      id: subgraphId,
+      nodes: [{ ...subgraphInstanceData(child.id), id: 1, properties: {} }]
+    })
+    const nodeDef = createNodeDefV1({ name: subgraphId, category: 'subgraph' })
+    const background = createTestRootGraph()
+    useLitegraphService().registerSubgraphNodeDef(
+      nodeDef,
+      background.createSubgraph(definition),
+      subgraphInstanceData(subgraphId)
+    )
+    const activeGraph = createTestRootGraph()
+    Reflect.set(app, 'rootGraph', activeGraph)
+    app.canvas.graph = activeGraph
+    useCanvasStore().canvas = fromPartial<LGraphCanvas>(app.canvas)
+    Reflect.set(useWorkflowStore(), 'openWorkflows', [
+      fromPartial<LoadedComfyWorkflow>({
+        graph: background,
+        activeState: savedWorkflow([definition, child])
+      })
+    ])
+    activeGraph.events.addEventListener('subgraph-created', (e) =>
+      useSubgraphService().registerNewSubgraph(e.detail.subgraph, e.detail.data)
+    )
+    const original = useLitegraphService().addNodeOnGraph(nodeDef)
+    assert.instanceOf(original, SubgraphNode)
+    const before = [...activeGraph.subgraphs]
+    expect(before).toHaveLength(2)
+    const failure = new Error('resize failed')
+    activeGraph.events.addEventListener(
+      'node:added',
+      ({ detail: { node } }) => {
+        node.onAfterGraphConfigured = () => {
+          node.onResize = () => {
+            throw failure
+          }
+        }
+      },
+      { once: true }
+    )
+    expect(useLitegraphService().addNodeOnGraph(nodeDef)).toBeNull()
+    expect(activeGraph.nodes).toEqual([original])
+    expect([...activeGraph.subgraphs]).toEqual(before)
+    expect(reportError).toHaveBeenCalledTimes(1)
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({ cause: failure }),
+      expect.objectContaining({ errorType: 'failure_copying_foreign_subgraph' })
+    )
+  })
+
+  it('reports and returns null when inserting the copy throws', () => {
+    const subgraphId = '00000000-0000-4000-8000-000000000162'
+    const definition = createTestSubgraphData({ id: subgraphId })
+    const nodeDef = createNodeDefV1({ name: subgraphId, category: 'subgraph' })
+    const background = createTestRootGraph()
+    useLitegraphService().registerSubgraphNodeDef(
+      nodeDef,
+      background.createSubgraph(definition),
+      subgraphInstanceData(subgraphId)
+    )
+    const activeGraph = createTestRootGraph()
+    Reflect.set(app, 'rootGraph', activeGraph)
+    app.canvas.graph = activeGraph
+    useCanvasStore().canvas = fromPartial<LGraphCanvas>(app.canvas)
+    Reflect.set(useWorkflowStore(), 'openWorkflows', [
+      fromPartial<LoadedComfyWorkflow>({
+        graph: background,
+        activeState: savedWorkflow([definition])
+      })
+    ])
+    const failure = new Error('insert failed')
+    vi.mocked(app.canvas.emitBeforeChange).mockImplementationOnce(() => {
+      throw failure
+    })
+
+    expect(useLitegraphService().addNodeOnGraph(nodeDef)).toBeNull()
+    expect(activeGraph.nodes).toEqual([])
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({ cause: failure }),
+      expect.objectContaining({ errorType: 'failure_copying_foreign_subgraph' })
+    )
+  })
+
+  it('still refuses when no open workflow defines the subgraph', () => {
+    const subgraphId = '00000000-0000-4000-8000-000000000161'
+    const backgroundSubgraph = createTestRootGraph().createSubgraph(
+      createTestSubgraphData({ id: subgraphId })
+    )
+    const nodeDef = createNodeDefV1({ name: subgraphId, category: 'subgraph' })
+    useLitegraphService().registerSubgraphNodeDef(
+      nodeDef,
+      backgroundSubgraph,
+      subgraphInstanceData(subgraphId)
+    )
+    const activeGraph = createTestRootGraph()
+    Reflect.set(app, 'rootGraph', activeGraph)
+    Reflect.set(useWorkflowStore(), 'openWorkflows', [])
+
+    expect(useLitegraphService().addNodeOnGraph(nodeDef)).toBeNull()
+    expect(activeGraph.nodes).toEqual([])
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        errorType: 'failure_creating_subgraph_node_target_missing'
+      })
+    )
+  })
+})
+
 describe('useLitegraphService().registerNodeDef slot text', () => {
   const nodeName = 'TestBackendSlotText'
 
@@ -713,8 +925,8 @@ describe('useLitegraphService().registerNodeDef slot text', () => {
         mask: ['MASK', { display_name: 'Live Mask Label' }]
       }
     },
-    output: ['LATENT'],
-    output_name: ['Live Latent Name'],
+    output: ['LATENT', 'FLOAT'],
+    output_name: ['Live Latent Name', 'FLOAT'],
     output_node: false
   }
 
@@ -735,7 +947,8 @@ describe('useLitegraphService().registerNodeDef slot text', () => {
       en: {
         nodeDefs: {
           [nodeName]: {
-            inputs: { mask: { name: 'Translated Mask Label' } }
+            inputs: { mask: { name: 'Translated Mask Label' } },
+            outputs: { 1: { name: 'Confidence' } }
           }
         }
       }
@@ -761,6 +974,12 @@ describe('useLitegraphService().registerNodeDef slot text', () => {
     )
     expect(node?.outputs[0]?.localized_name).toBe('Live Latent Name')
   })
+
+  it('uses a custom translation when the output name matches its type', () => {
+    const node = LiteGraph.createNode(nodeName)
+
+    expect(node?.outputs[1]?.localized_name).toBe('Confidence')
+  })
 })
 
 describe('useLitegraphService().registerNodeDef slot text (non-en)', () => {
@@ -778,8 +997,8 @@ describe('useLitegraphService().registerNodeDef slot text (non-en)', () => {
         mask: ['MASK', { display_name: 'Live Mask Label' }]
       }
     },
-    output: ['LATENT'],
-    output_name: ['Live Latent Name'],
+    output: ['LATENT', 'FLOAT', 'FLOAT'],
+    output_name: ['Live Latent Name', 'FLOAT', 'FLOAT'],
     output_node: false
   }
 
@@ -793,7 +1012,13 @@ describe('useLitegraphService().registerNodeDef slot text (non-en)', () => {
       }
     })
     i18n.global.mergeLocaleMessage('zh', {
-      nodeDefs: { [nodeName]: { inputs: { mask: { name: '翻译遮罩' } } } }
+      dataTypes: { FLOAT: '浮点' },
+      nodeDefs: {
+        [nodeName]: {
+          inputs: { mask: { name: '翻译遮罩' } },
+          outputs: { 1: { name: '置信度' } }
+        }
+      }
     })
     i18n.global.locale.value = 'zh'
     await useLitegraphService().registerNodeDef(nodeName, nodeDef)
@@ -810,6 +1035,13 @@ describe('useLitegraphService().registerNodeDef slot text (non-en)', () => {
     const mask = node?.inputs.find((input) => input.name === 'mask')
 
     expect(mask?.localized_name).toBe('翻译遮罩')
+  })
+
+  it('uses the translated type only for the output without a translation', () => {
+    const node = LiteGraph.createNode(nodeName)
+
+    expect(node?.outputs[1]?.localized_name).toBe('置信度')
+    expect(node?.outputs[2]?.localized_name).toBe('浮点')
   })
 
   it('falls back to the live backend value, not the en snapshot', () => {

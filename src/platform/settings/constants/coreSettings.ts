@@ -1157,7 +1157,7 @@ export const CORE_SETTINGS: SettingParams[] = [
   {
     id: 'LiteGraph.Reroute.SplineOffset',
     name: 'Reroute spline offset',
-    tooltip: 'The bezier control point offset from the reroute centre point',
+    tooltip: 'The bezier control point offset from the reroute center point',
     type: 'slider',
     defaultValue: 20,
     attrs: {

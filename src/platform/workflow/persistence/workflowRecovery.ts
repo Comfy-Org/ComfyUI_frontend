@@ -14,13 +14,21 @@ import {
 import { useApp } from '@/scripts/appInstance'
 import { getPathDetails } from '@/utils/formatUtil'
 
+import {
+  isDraftPayloadStoreReady,
+  secureUnconfirmedPayloads
+} from './base/draftPayloadStore'
 import { isStorageAvailable, readOpenPaths } from './base/storageIO'
 import { getWorkflowPersistenceScope } from './base/storageKeys'
 import { useWorkflowTabState } from './composables/useWorkflowTabState'
 import { useWorkflowDraftStoreV2 } from './stores/workflowDraftStoreV2'
 
 export function checkpointWorkflowRecovery(): boolean {
-  if (!useSettingStore().get('Comfy.Workflow.Persist') || !isStorageAvailable())
+  if (
+    !useSettingStore().get('Comfy.Workflow.Persist') ||
+    !isStorageAvailable() ||
+    !isDraftPayloadStoreReady()
+  )
     return false
 
   const workflowStore = useWorkflowStore()
@@ -78,6 +86,7 @@ export function checkpointWorkflowRecovery(): boolean {
       )
     )
       return false
+    if (!secureUnconfirmedPayloads()) return false
 
     const preservedDraftKeys = preservePendingDraftKeys(
       paths,

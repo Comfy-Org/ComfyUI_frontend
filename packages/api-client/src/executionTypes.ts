@@ -6,6 +6,7 @@ import type {
 } from '@comfyorg/ingest-types'
 import { zPromptOutputsSkippedNodeError } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { zNodeId } from '@comfyorg/graph-model/workflowSchema'
 import type { TaskStatus } from './taskSchema'
 import { resultItemType } from './resultItemTypeSchema'
@@ -146,6 +147,11 @@ export const zRelayedNodeErrors = z.record(
   zRelayedNodeError
 ) satisfies z.ZodType<NonNullable<ExecutionError['node_errors']>>
 
+export interface ExecutionWarningWsMessage extends StampedWorkflowId {
+  node: NodeExecutionId
+  text: string
+  prompt_id: JobId
+}
 export interface ProgressTextWsMessage {
   nodeId: NodeId
   text: string

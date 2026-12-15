@@ -9,7 +9,7 @@ import type { JobDetail } from '@comfyorg/api-client/jobs/jobTypes'
  * Expanded folder view must drop output records that resolve to the same
  * composite `${nodeId}-${subfolder}-${filename}` key; otherwise Vue's keyed
  * v-for in VirtualGrid collides and one asset visibly duplicates its
- * neighbours while scrolling.
+ * neighbors while scrolling.
  */
 
 const STACK_JOB_ID = '00000000-0000-4000-a000-000000000001'

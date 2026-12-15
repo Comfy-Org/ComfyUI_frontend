@@ -575,7 +575,7 @@
   },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "Spline-Versatz für Reroute",
-    "tooltip": "Der Versatz des Bezier-Kontrollpunkts vom Mittelpunkt der Reroute"
+    "tooltip": "Der Versatz des Bézier-Kontrollpunkts vom Mittelpunkt der Umleitung"
   },
   "pysssss_SnapToGrid": {
     "name": "Immer am Raster ausrichten",

@@ -322,7 +322,7 @@ export function mapSubgraphInputsAndLinks(
   for (const [, connections] of groupedByOutput) {
     const inputLinks: SerialisableLLink[] = []
 
-    // Create serialised links for all links (will be recreated in subgraph)
+    // Create serialized links for all links (will be recreated in subgraph)
     for (const resolved of connections) {
       const { link, input } = resolved
       if (!input) continue
@@ -403,7 +403,7 @@ export function mapSubgraphOutputsAndLinks(
   for (const [, connections] of groupedByOutput) {
     const outputLinks: SerialisableLLink[] = []
 
-    // Create serialised links for all links (will be recreated in subgraph)
+    // Create serialized links for all links (will be recreated in subgraph)
     for (const resolved of connections) {
       const { link, output } = resolved
       if (!output) continue

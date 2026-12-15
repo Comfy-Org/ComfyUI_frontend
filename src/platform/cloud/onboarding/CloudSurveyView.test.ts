@@ -4,7 +4,11 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import {
+  createMemoryHistory,
+  createRouter,
+  NavigationFailureType
+} from 'vue-router'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -258,13 +262,38 @@ describe('CloudSurveyView', () => {
     expect(router.currentRoute.value.name).toBe('survey')
     expect(mocks.restoreSurveyReplayRequest).toHaveBeenCalledWith('account-a')
     expect(mocks.reportError).toHaveBeenCalledWith(
-      expect.objectContaining({ type: expect.any(Number) }),
+      expect.objectContaining({ type: NavigationFailureType.aborted }),
       {
         surface: 'platform',
-        errorType: 'error_navigating_from_onboarding_survey'
+        errorType: 'error_navigating_from_onboarding_survey',
+        tags: { navigation_failure: 'aborted' }
       }
     )
     expect(screen.getByRole('button', { name: 'Submit survey' })).toBeEnabled()
+  })
+
+  it('treats already being on user check as success', async () => {
+    mocks.isSurveyReplayRequested.mockReturnValue(true)
+    const { router } = await renderView()
+    mocks.submitSurvey.mockImplementation(async () => {
+      await router.push({ name: 'cloud-user-check' })
+      return { status: 'stored' }
+    })
+    const push = vi.spyOn(router, 'push')
+    await waitFor(() =>
+      expect(mocks.getSurveyCompletedStatus).toHaveBeenCalledOnce()
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Submit survey' }))
+
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(2))
+    await expect(push.mock.results[1].value).resolves.toMatchObject({
+      type: NavigationFailureType.duplicated
+    })
+    expect(router.currentRoute.value.name).toBe('cloud-user-check')
+    expect(mocks.reportError).not.toHaveBeenCalled()
+    expect(mocks.restoreSurveyReplayRequest).not.toHaveBeenCalled()
+    expect(useToast().toasts).toEqual([])
   })
 
   it('submits and advances once when submit fires twice before re-render', async () => {

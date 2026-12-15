@@ -151,7 +151,7 @@ function autogrowChain(inputCount: number, connectedSlots: number[]) {
 }
 
 /** mobcat40/ComfyUI-PromptChain js/lib/order-chain.js:123 `updateInputLabels`. */
-function replaceSlotsWithLabelledCopies(node: LGraphNode) {
+function replaceSlotsWithLabeledCopies(node: LGraphNode) {
   for (const [index, slot] of node.inputs.entries()) {
     if (!slot.name.includes('in_')) continue
     slot.label = slot.link == null ? 'in' : 'PromptChain'
@@ -179,7 +179,7 @@ describe('comfyui-promptchain indexed slot replacement', () => {
   it('keeps the link store correct when the pack replaces every slot', () => {
     const { graph, target } = autogrowChain(4, [0, 1, 2])
 
-    replaceSlotsWithLabelledCopies(target)
+    replaceSlotsWithLabeledCopies(target)
     target.removeInput(0)
 
     expect(target.inputs).toHaveLength(3)
@@ -193,9 +193,9 @@ describe('comfyui-promptchain indexed slot replacement', () => {
     const live = autogrowChain(4, [0, 1, 2])
     const updateEndpoints = vi.spyOn(useLinkStore(), 'updateEndpoints')
 
-    replaceSlotsWithLabelledCopies(live.target)
+    replaceSlotsWithLabeledCopies(live.target)
     trimEmptyAutogrowSlots(live.target)
-    replaceSlotsWithLabelledCopies(live.target)
+    replaceSlotsWithLabeledCopies(live.target)
     live.target.removeInput(0)
 
     expect(updateEndpoints).toHaveBeenCalledOnce()
@@ -238,7 +238,7 @@ describe('comfyui-promptchain indexed slot replacement', () => {
   it('keeps connected inputs when the pack re-reads slot.link', () => {
     const { target } = autogrowChain(4, [0, 1, 2])
 
-    replaceSlotsWithLabelledCopies(target)
+    replaceSlotsWithLabeledCopies(target)
     trimEmptyAutogrowSlots(target)
 
     expect(target.inputs).toHaveLength(4)
@@ -247,7 +247,7 @@ describe('comfyui-promptchain indexed slot replacement', () => {
   it('retains every link in the serialized workflow after trimming slots', () => {
     const { graph, target } = autogrowChain(4, [0, 1, 2])
 
-    replaceSlotsWithLabelledCopies(target)
+    replaceSlotsWithLabeledCopies(target)
     trimEmptyAutogrowSlots(target)
 
     expect(
