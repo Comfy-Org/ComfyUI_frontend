@@ -1428,12 +1428,15 @@ export function createAgentRestClient() {
     )
   }
 
+  /** `name` narrows the listing to names containing it, ignoring case; callers keep exact matches. */
   async function listCloudWorkflows(
-    options: { signal?: AbortSignal } = {}
+    options: { signal?: AbortSignal; name?: string } = {}
   ): Promise<CloudWorkflowListing> {
     const result = await listAllPages(
       'list_cloud_workflows',
-      '/workflows',
+      options.name === undefined
+        ? '/workflows'
+        : `/workflows?name=${encodeURIComponent(options.name)}`,
       zCloudWorkflowIndex,
       (page) => page.data,
       {

@@ -43,6 +43,7 @@ function setup(
   const listCloudWorkflows = vi.fn(
     async (_options?: {
       signal?: AbortSignal
+      name?: string
     }): Promise<CloudWorkflowListing> => listing(cloud)
   )
   const getCloudWorkflow = vi.fn(
@@ -258,6 +259,364 @@ describe('Agent workflow resolution', () => {
     expect(resolver.persistedCloudIdFor(other)).toBe('cloud-other')
   })
 
+  it('does not name-match a tab to a Cloud workflow while the listing is partial', async () => {
+    const portrait = workflow('workflows/portrait.json', 'Portrait')
+    const { resolver, bindings, listCloudWorkflows } = setup([portrait])
+    listCloudWorkflows.mockResolvedValueOnce(
+      listing([{ id: 'cloud-portrait-a', name: 'Portrait' }], false)
+    )
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('incomplete')
+
+    expect(resolver.cloudIdFor(portrait)).toBeUndefined()
+    expect(resolver.openTabsSnapshot()).toBeUndefined()
+    expect(resolver.openWorkflowFor('cloud-portrait-a')).toBeNull()
+
+    bindings.bind('cloud-portrait-b', portrait.path)
+    expect(resolver.cloudIdFor(portrait)).toBe('cloud-portrait-b')
+
+    listCloudWorkflows.mockResolvedValueOnce(
+      listing([{ id: 'cloud-portrait-a', name: 'Portrait' }])
+    )
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('complete')
+    expect(resolver.cloudIdFor(portrait)).toBe('cloud-portrait-a')
+  })
+
+  it('resolves neither lookup direction through a name only a partial listing has seen', async () => {
+    const portrait = workflow('workflows/portrait.json', 'Portrait')
+    const { resolver, listCloudWorkflows } = setup([portrait])
+    listCloudWorkflows.mockResolvedValueOnce(
+      listing([{ id: 'cloud-portrait-a', name: 'Portrait' }], false)
+    )
+    await resolver.refreshCloudWorkflowListing()
+
+    expect(resolver.cloudIdFor(portrait)).toBeUndefined()
+    expect(resolver.boundOrOpenWorkflowFor('cloud-portrait-a')).toBeNull()
+    expect(resolver.storedWorkflowFor('cloud-portrait-a')).toBeNull()
+    expect(resolver.cloudIdAmbiguous(portrait)).toBe(true)
+  })
+
+  it('refuses an unbound saved tab after a partial listing even with no same-named entry', async () => {
+    const portrait = workflow('workflows/portrait.json', 'Portrait')
+    const { resolver, listCloudWorkflows } = setup([portrait])
+    listCloudWorkflows.mockResolvedValueOnce(
+      listing([{ id: 'cloud-other', name: 'Other' }], false)
+    )
+    await resolver.refreshCloudWorkflowListing()
+
+    expect(resolver.cloudIdAmbiguous(portrait)).toBe(true)
+    expect(
+      resolver.cloudIdAmbiguous(
+        workflow('workflows/new.json', 'New', { isTemporary: true })
+      )
+    ).toBe(false)
+  })
+
+  it('keeps names the last complete listing confirmed through a transient partial listing', async () => {
+    const portrait = workflow('workflows/portrait.json', 'Portrait')
+    const { resolver, listCloudWorkflows } = setup(
+      [portrait],
+      [
+        { id: 'cloud-portrait', name: 'Portrait' },
+        { id: 'cloud-other', name: 'Other' }
+      ]
+    )
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('complete')
+    listCloudWorkflows.mockResolvedValueOnce(
+      listing([{ id: 'cloud-other', name: 'Other' }], false)
+    )
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('incomplete')
+
+    expect(resolver.cloudIdFor(portrait)).toBe('cloud-portrait')
+    expect(resolver.boundOrOpenWorkflowFor('cloud-portrait')?.path).toBe(
+      portrait.path
+    )
+    expect(resolver.cloudIdAmbiguous(portrait)).toBe(false)
+  })
+
+  it.for([
+    {
+      title: 'a second id under the confirmed name',
+      entries: [{ id: 'cloud-portrait-b', name: 'Portrait' }]
+    },
+    {
+      title: 'the confirmed id under another name',
+      entries: [{ id: 'cloud-portrait', name: 'Renamed' }]
+    }
+  ])(
+    'withdraws a confirmed name when a partial listing shows $title',
+    async ({ entries }) => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows } = setup(
+        [portrait],
+        [{ id: 'cloud-portrait', name: 'Portrait' }]
+      )
+      await resolver.refreshCloudWorkflowListing()
+      listCloudWorkflows.mockResolvedValueOnce(listing(entries, false))
+      await resolver.refreshCloudWorkflowListing()
+
+      expect(resolver.cloudIdFor(portrait)).toBeUndefined()
+      expect(resolver.boundOrOpenWorkflowFor('cloud-portrait')).toBeNull()
+      expect(resolver.cloudIdAmbiguous(portrait)).toBe(true)
+    }
+  )
+
+  describe('looking up a saved tab by name', () => {
+    it('finds the single exact match when the full listing stopped short', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows } = setup([portrait])
+      listCloudWorkflows.mockResolvedValueOnce(listing([], false))
+      await resolver.refreshCloudWorkflowListing()
+      listCloudWorkflows.mockResolvedValueOnce(
+        listing([
+          { id: 'cloud-portrait', name: 'Portrait' },
+          { id: 'cloud-portrait-2', name: 'Portrait 2' }
+        ])
+      )
+
+      expect(await resolver.lookUpSavedCloudId(portrait)).toBe('cloud-portrait')
+      expect(listCloudWorkflows).toHaveBeenLastCalledWith(
+        expect.objectContaining({ name: 'Portrait' })
+      )
+    })
+
+    it.for([
+      {
+        title: 'two exact matches',
+        result: listing([
+          { id: 'cloud-portrait-a', name: 'Portrait' },
+          { id: 'cloud-portrait-b', name: 'Portrait' }
+        ])
+      },
+      {
+        title: 'an incomplete search',
+        result: listing([{ id: 'cloud-portrait', name: 'Portrait' }], false)
+      }
+    ])('finds nothing for $title', async ({ result }) => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows } = setup([portrait])
+      listCloudWorkflows.mockResolvedValueOnce(listing([], false))
+      await resolver.refreshCloudWorkflowListing()
+      listCloudWorkflows.mockResolvedValueOnce(result)
+
+      expect(await resolver.lookUpSavedCloudId(portrait)).toBeUndefined()
+    })
+
+    it('keeps a confirmed id when the search is refused', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows } = setup(
+        [portrait],
+        [{ id: 'cloud-portrait', name: 'Portrait' }]
+      )
+      await resolver.refreshCloudWorkflowListing()
+      listCloudWorkflows.mockResolvedValueOnce(listing([], false))
+      await resolver.refreshCloudWorkflowListing()
+      listCloudWorkflows.mockResolvedValueOnce(
+        listing([{ id: 'cloud-portrait', name: 'Portrait' }], false)
+      )
+
+      expect(await resolver.lookUpSavedCloudId(portrait)).toBeUndefined()
+      expect(resolver.cloudIdFor(portrait)).toBe('cloud-portrait')
+      expect(resolver.boundOrOpenWorkflowFor('cloud-portrait')).toBe(
+        resolver.openWorkflowFor('cloud-portrait')
+      )
+    })
+
+    async function heldLookup(portrait: ComfyWorkflow) {
+      const setupResult = setup([portrait])
+      setupResult.listCloudWorkflows.mockResolvedValueOnce(listing([], false))
+      await setupResult.resolver.refreshCloudWorkflowListing()
+      let deliver!: (result: CloudWorkflowListing) => void
+      setupResult.listCloudWorkflows.mockReturnValueOnce(
+        new Promise<CloudWorkflowListing>((resolve) => {
+          deliver = resolve
+        })
+      )
+      const lookup = setupResult.resolver.lookUpSavedCloudId(portrait)
+      return { ...setupResult, lookup, deliver }
+    }
+
+    it('never binds another workflow after the tab is renamed mid-lookup', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { workflows, lookup, deliver } = await heldLookup(portrait)
+      workflows.openWorkflows[0].filename = 'Landscape'
+      deliver(
+        listing([
+          { id: 'cloud-old-name', name: 'Portrait' },
+          { id: 'cloud-landscape', name: 'Landscape' }
+        ])
+      )
+
+      expect(await lookup).toBeUndefined()
+    })
+
+    it('drops the result when another saved tab takes the name mid-lookup', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { workflows, lookup, deliver } = await heldLookup(portrait)
+      workflows.workflows.push(workflow('workflows/second.json', 'Portrait'))
+      deliver(listing([{ id: 'cloud-portrait', name: 'Portrait' }]))
+
+      expect(await lookup).toBeUndefined()
+    })
+
+    it('drops an id the server refused mid-lookup', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, lookup, deliver } = await heldLookup(portrait)
+      resolver.forgetCloudWorkflowId('cloud-portrait')
+      deliver(listing([{ id: 'cloud-portrait', name: 'Portrait' }]))
+
+      expect(await lookup).toBeUndefined()
+    })
+
+    it('drops an id already bound to another open tab', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const other = workflow('workflows/other.json', 'Other')
+      const setupResult = setup([portrait, other])
+      setupResult.listCloudWorkflows.mockResolvedValueOnce(listing([], false))
+      await setupResult.resolver.refreshCloudWorkflowListing()
+      setupResult.bindings.bind('cloud-portrait', other.path)
+      setupResult.listCloudWorkflows.mockResolvedValueOnce(
+        listing([{ id: 'cloud-portrait', name: 'Portrait' }])
+      )
+
+      expect(
+        await setupResult.resolver.lookUpSavedCloudId(portrait)
+      ).toBeUndefined()
+    })
+
+    it('drops the result when a complete walk confirms another id mid-lookup', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows, lookup, deliver } =
+        await heldLookup(portrait)
+      listCloudWorkflows.mockResolvedValueOnce(
+        listing([{ id: 'cloud-walked', name: 'Portrait' }])
+      )
+      await resolver.refreshCloudWorkflowListing()
+      deliver(listing([{ id: 'cloud-looked-up', name: 'Portrait' }]))
+
+      expect(await lookup).toBeUndefined()
+      expect(resolver.cloudIdFor(portrait)).toBe('cloud-walked')
+    })
+
+    it('drops the result when a newer listing names the id differently mid-lookup', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows, lookup, deliver } =
+        await heldLookup(portrait)
+      listCloudWorkflows.mockResolvedValueOnce(
+        listing([{ id: 'cloud-x', name: 'Landscape' }])
+      )
+      await resolver.refreshCloudWorkflowListing()
+      deliver(listing([{ id: 'cloud-x', name: 'Portrait' }]))
+
+      expect(await lookup).toBeUndefined()
+      expect(resolver.cloudIdFor(portrait)).toBeUndefined()
+    })
+
+    it('drops the result when a partial listing finishes mid-lookup', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows, lookup, deliver } =
+        await heldLookup(portrait)
+      listCloudWorkflows.mockResolvedValueOnce(listing([], false))
+      await resolver.refreshCloudWorkflowListing()
+      deliver(listing([{ id: 'cloud-portrait', name: 'Portrait' }]))
+
+      expect(await lookup).toBeUndefined()
+      expect(resolver.cloudIdFor(portrait)).toBeUndefined()
+    })
+
+    it('keeps the result when a listing that is still pending mid-lookup never published', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows, lookup, deliver } =
+        await heldLookup(portrait)
+      let settleListing: (value: ReturnType<typeof listing>) => void = () => {}
+      listCloudWorkflows.mockReturnValueOnce(
+        new Promise((resolve) => {
+          settleListing = resolve
+        })
+      )
+      const refresh = resolver.refreshCloudWorkflowListing()
+      try {
+        deliver(listing([{ id: 'cloud-portrait', name: 'Portrait' }]))
+
+        expect(await lookup).toBe('cloud-portrait')
+      } finally {
+        settleListing(listing([]))
+        await refresh
+      }
+    })
+
+    it('aborts the search and returns nothing when the panel is disposed', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const scope = effectScope()
+      const setupResult = scope.run(() => setup([portrait]))!
+      setupResult.listCloudWorkflows.mockResolvedValueOnce(listing([], false))
+      await setupResult.resolver.refreshCloudWorkflowListing()
+      let signal: AbortSignal | undefined
+      setupResult.listCloudWorkflows.mockImplementationOnce(
+        (options) =>
+          new Promise((_, reject) => {
+            signal = options?.signal
+            signal?.addEventListener('abort', () => reject(signal?.reason))
+          })
+      )
+      const lookup = setupResult.resolver.lookUpSavedCloudId(portrait)
+      scope.stop()
+
+      expect(await lookup).toBeUndefined()
+      expect(signal?.aborted).toBe(true)
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('remembers the found id so a send need not search again', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows } = setup([portrait])
+      listCloudWorkflows.mockResolvedValueOnce(listing([], false))
+      await resolver.refreshCloudWorkflowListing()
+      listCloudWorkflows.mockResolvedValueOnce(
+        listing([{ id: 'cloud-portrait', name: 'Portrait' }])
+      )
+
+      await resolver.lookUpSavedCloudId(portrait)
+
+      expect(resolver.cloudIdFor(portrait)).toBe('cloud-portrait')
+      expect(resolver.cloudIdAmbiguous(portrait)).toBe(false)
+    })
+
+    it('confirms no id for a tab when the first page fails', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows } = setup([portrait])
+      listCloudWorkflows.mockRejectedValueOnce(new Error('first page failed'))
+
+      expect(await resolver.refreshCloudWorkflowListing()).toBe('failed')
+      expect(resolver.cloudIdFor(portrait)).toBeUndefined()
+      expect(await resolver.lookUpSavedCloudId(portrait)).toBeUndefined()
+      expect(listCloudWorkflows).toHaveBeenCalledOnce()
+    })
+
+    it('withdraws a confirmed id that a partial listing shows without a name', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows } = setup(
+        [portrait],
+        [{ id: 'cloud-portrait', name: 'Portrait' }]
+      )
+      await resolver.refreshCloudWorkflowListing()
+      listCloudWorkflows.mockResolvedValueOnce(
+        listing([{ id: 'cloud-portrait' }], false)
+      )
+      await resolver.refreshCloudWorkflowListing()
+
+      expect(resolver.cloudIdFor(portrait)).toBeUndefined()
+    })
+
+    it('does not search while the full listing is complete', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows } = setup([portrait])
+      await resolver.refreshCloudWorkflowListing()
+
+      expect(await resolver.lookUpSavedCloudId(portrait)).toBeUndefined()
+      expect(listCloudWorkflows).toHaveBeenCalledOnce()
+    })
+  })
+
   it('distinguishes open references from stored and explicitly bound closed workflows', async () => {
     const { resolver, workflows, bindings } = setup(
       [workflow('workflows/a.json', 'A')],
@@ -439,6 +798,232 @@ describe('Agent workflow resolution', () => {
     await Promise.all([first, second])
 
     expect(signals.map((signal) => signal?.aborted)).toEqual([true, false])
+  })
+
+  describe('looking up the send target after a partial walk', () => {
+    function nameCalls(
+      listCloudWorkflows: ReturnType<typeof setup>['listCloudWorkflows']
+    ) {
+      return listCloudWorkflows.mock.calls.flatMap(([options]) =>
+        options?.name === undefined ? [] : [options.name]
+      )
+    }
+
+    it('targets the only workflow the name lookup finds', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows } = setup([portrait])
+      listCloudWorkflows
+        .mockResolvedValueOnce(listing([], false))
+        .mockResolvedValueOnce(
+          listing([{ id: 'cloud-portrait', name: 'Portrait' }])
+        )
+
+      expect(await resolver.cloudWorkflowListingForSend(portrait)).toBe(
+        'incomplete'
+      )
+      expect(nameCalls(listCloudWorkflows)).toEqual(['Portrait'])
+      expect(resolver.cloudIdFor(portrait)).toBe('cloud-portrait')
+      expect(resolver.cloudIdAmbiguous(portrait)).toBe(false)
+    })
+
+    it('does not look up a name after a complete walk', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows } = setup([portrait])
+
+      expect(await resolver.cloudWorkflowListingForSend(portrait)).toBe(
+        'complete'
+      )
+      expect(nameCalls(listCloudWorkflows)).toEqual([])
+    })
+
+    it('keeps an id-less send when no listing is available', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows } = setup([portrait])
+      listCloudWorkflows.mockRejectedValueOnce(new Error('first page failed'))
+
+      expect(await resolver.cloudWorkflowListingForSend(portrait)).toBe(
+        'failed'
+      )
+      expect(nameCalls(listCloudWorkflows)).toEqual([])
+      expect(resolver.cloudIdFor(portrait)).toBeUndefined()
+      expect(resolver.cloudIdAmbiguous(portrait)).toBe(false)
+    })
+
+    it.for([
+      [
+        'two same-named workflows',
+        listing([
+          { id: 'cloud-a', name: 'Portrait' },
+          { id: 'cloud-b', name: 'Portrait' }
+        ])
+      ],
+      [
+        'an incomplete lookup',
+        listing([{ id: 'cloud-portrait', name: 'Portrait' }], false)
+      ],
+      ['no match', listing([{ id: 'cloud-other', name: 'Portrait copy' }])]
+    ] as const)('refuses the send after %s', async ([, found]) => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows } = setup([portrait])
+      listCloudWorkflows
+        .mockResolvedValueOnce(listing([], false))
+        .mockResolvedValueOnce(found)
+
+      await resolver.cloudWorkflowListingForSend(portrait)
+
+      expect(resolver.cloudIdFor(portrait)).toBeUndefined()
+      expect(resolver.cloudIdAmbiguous(portrait)).toBe(true)
+    })
+
+    it('refuses the send when the name lookup fails', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows } = setup([portrait])
+      listCloudWorkflows
+        .mockResolvedValueOnce(listing([], false))
+        .mockRejectedValueOnce(new Error('lookup failed'))
+
+      await resolver.cloudWorkflowListingForSend(portrait)
+
+      expect(resolver.cloudIdFor(portrait)).toBeUndefined()
+      expect(resolver.cloudIdAmbiguous(portrait)).toBe(true)
+    })
+
+    it('does not look up a tab that already has an id', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, bindings, listCloudWorkflows } = setup([portrait])
+      bindings.bind('cloud-bound', portrait.path)
+      listCloudWorkflows.mockResolvedValueOnce(listing([], false))
+
+      await resolver.cloudWorkflowListingForSend(portrait)
+
+      expect(nameCalls(listCloudWorkflows)).toEqual([])
+      expect(resolver.cloudIdFor(portrait)).toBe('cloud-bound')
+    })
+
+    it('targets nothing when the tab is renamed during the lookup', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, workflows, listCloudWorkflows } = setup([portrait])
+      listCloudWorkflows
+        .mockResolvedValueOnce(listing([], false))
+        .mockImplementationOnce(async () => {
+          workflows.openWorkflows[0].filename = 'Landscape'
+          return listing([{ id: 'cloud-portrait', name: 'Portrait' }])
+        })
+
+      await resolver.cloudWorkflowListingForSend(portrait)
+
+      expect(resolver.cloudIdFor(portrait)).toBeUndefined()
+      expect(resolver.cloudIdAmbiguous(portrait)).toBe(true)
+    })
+
+    it('does not give the found id to the tab the user switches to', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const landscape = workflow('workflows/landscape.json', 'Landscape')
+      const { resolver, listCloudWorkflows } = setup([portrait, landscape])
+      listCloudWorkflows
+        .mockResolvedValueOnce(listing([], false))
+        .mockResolvedValueOnce(
+          listing([{ id: 'cloud-portrait', name: 'Portrait' }])
+        )
+
+      await resolver.cloudWorkflowListingForSend(portrait)
+
+      expect(resolver.cloudIdFor(portrait)).toBe('cloud-portrait')
+      expect(resolver.cloudIdFor(landscape)).toBeUndefined()
+      expect(resolver.cloudIdAmbiguous(landscape)).toBe(true)
+    })
+
+    it('targets nothing when a newer listing publishes during the lookup', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows } = setup([portrait])
+      listCloudWorkflows
+        .mockResolvedValueOnce(listing([], false))
+        .mockImplementationOnce(async () => {
+          listCloudWorkflows.mockResolvedValueOnce(
+            listing([{ id: 'cloud-portrait', name: 'Landscape' }], false)
+          )
+          await resolver.refreshCloudWorkflowListing()
+          return listing([{ id: 'cloud-portrait', name: 'Portrait' }])
+        })
+
+      await resolver.cloudWorkflowListingForSend(portrait)
+
+      expect(resolver.cloudIdFor(portrait)).toBeUndefined()
+      expect(resolver.cloudIdAmbiguous(portrait)).toBe(true)
+    })
+
+    it('removes the old name when a lookup confirms the same id under a new name', async () => {
+      const landscape = workflow('workflows/landscape.json', 'Landscape')
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const other = workflow('workflows/other.json', 'Other')
+      const { resolver, listCloudWorkflows } = setup(
+        [landscape, portrait, other],
+        [
+          { id: 'x', name: 'Landscape' },
+          { id: 'z', name: 'Portrait' },
+          { id: 'y', name: 'Other' }
+        ]
+      )
+      await resolver.refreshCloudWorkflowListing()
+      listCloudWorkflows
+        .mockResolvedValueOnce(listing([{ id: 'z', name: 'Moved' }], false))
+        .mockResolvedValueOnce(listing([{ id: 'x', name: 'Portrait' }]))
+        .mockResolvedValueOnce(listing([], false))
+        .mockResolvedValueOnce(listing([]))
+
+      await resolver.cloudWorkflowListingForSend(portrait)
+      expect(resolver.cloudIdFor(portrait)).toBe('x')
+      expect(resolver.cloudIdFor(landscape)).toBeUndefined()
+      expect(resolver.cloudIdFor(other)).toBe('y')
+
+      await resolver.cloudWorkflowListingForSend(landscape)
+      expect(nameCalls(listCloudWorkflows)).toEqual(['Portrait', 'Landscape'])
+      expect(resolver.cloudIdFor(landscape)).toBeUndefined()
+      expect(resolver.cloudIdAmbiguous(landscape)).toBe(true)
+    })
+
+    it('rechecks the found id after a second consecutive partial walk', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows } = setup([portrait])
+      listCloudWorkflows
+        .mockResolvedValueOnce(listing([], false))
+        .mockResolvedValueOnce(
+          listing([{ id: 'cloud-portrait', name: 'Portrait' }])
+        )
+        .mockResolvedValueOnce(listing([{ id: 'cloud-a', name: 'A' }], false))
+        .mockResolvedValueOnce(listing([{ id: 'cloud-b', name: 'B' }], false))
+        .mockResolvedValueOnce(listing([]))
+      await resolver.cloudWorkflowListingForSend(portrait)
+
+      await resolver.cloudWorkflowListingForSend(portrait)
+      expect(nameCalls(listCloudWorkflows)).toEqual(['Portrait'])
+      expect(resolver.cloudIdFor(portrait)).toBe('cloud-portrait')
+
+      await resolver.cloudWorkflowListingForSend(portrait)
+      expect(nameCalls(listCloudWorkflows)).toEqual(['Portrait', 'Portrait'])
+      expect(resolver.cloudIdFor(portrait)).toBeUndefined()
+    })
+
+    it('looks up again, and refuses, after a partial walk shows the found id renamed', async () => {
+      const portrait = workflow('workflows/portrait.json', 'Portrait')
+      const { resolver, listCloudWorkflows } = setup([portrait])
+      listCloudWorkflows
+        .mockResolvedValueOnce(listing([], false))
+        .mockResolvedValueOnce(
+          listing([{ id: 'cloud-portrait', name: 'Portrait' }])
+        )
+        .mockResolvedValueOnce(
+          listing([{ id: 'cloud-portrait', name: 'Landscape' }], false)
+        )
+        .mockResolvedValueOnce(listing([]))
+      await resolver.cloudWorkflowListingForSend(portrait)
+
+      await resolver.cloudWorkflowListingForSend(portrait)
+
+      expect(nameCalls(listCloudWorkflows)).toEqual(['Portrait', 'Portrait'])
+      expect(resolver.cloudIdFor(portrait)).toBeUndefined()
+      expect(resolver.cloudIdAmbiguous(portrait)).toBe(true)
+    })
   })
 
   describe('listing for a send', () => {
