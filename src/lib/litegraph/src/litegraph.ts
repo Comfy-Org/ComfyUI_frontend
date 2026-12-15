@@ -11,7 +11,7 @@ import { registerLiteGraphInstance } from './litegraphInstance'
 import { loadPolyfills } from './polyfills'
 import type { CanvasEventDetail } from '@comfyorg/graph-model/events'
 
-// Must remain above LiteGraphGlobal (circular dependency due to abstract factory behaviour in `configure`)
+// Must remain above LiteGraphGlobal (circular dependency due to abstract factory behavior in `configure`)
 export { Subgraph } from './subgraph/Subgraph'
 
 export const LiteGraph = new LiteGraphGlobal()
@@ -163,7 +163,7 @@ export {
 } from './subgraph/subgraphUtils'
 export { NodeInputSlot } from './node/NodeInputSlot'
 export { NodeOutputSlot } from './node/NodeOutputSlot'
-export { inputAsSerialisable, outputAsSerialisable } from './node/slotUtils'
+export { inputAsSerializable, outputAsSerializable } from './node/slotUtils'
 export { MovingInputLink } from './canvas/MovingInputLink'
 export { ToInputRenderLink } from './canvas/ToInputRenderLink'
 export { LiteGraphGlobal } from './LiteGraphGlobal'

@@ -127,14 +127,14 @@ the pure helpers in `node/slotLinks.ts` (`outputHasLinks`,
 `outputLinkIds`, `outputLinks`), and `NodeOutputSlot.isConnected`,
 `serialize`, and `configure` derive from the store. Details:
 
-- **Wire format unchanged.** `outputAsSerialisable` / `toJSON` emit the
+- **Wire format unchanged.** `outputAsSerializable` / `toJSON` emit the
   serialized `outputs[].links` array from the store, sorted ascending by
   id (a determinism choice — equal to push order for organically built
   graphs) and `null` when empty. `configure` fires its output
   `onConnectionsChange` callbacks from the serialized argument.
 - **Floating links are never returned by link queries.** They are
   reroute-chain scaffolding, named by `isFloatingTopology`
-  (`src/types/linkTopology.ts`). `isOutputSlotConnected` /
+  (`packages/graph-model/src/linkTopology.ts`). `isOutputSlotConnected` /
   `getOutputSlotLinks` see fully-assigned links only, matching the
   mirror they replace; the one consumer with legacy floating-aware
   behavior (the slot-drag disconnect check) keeps its own

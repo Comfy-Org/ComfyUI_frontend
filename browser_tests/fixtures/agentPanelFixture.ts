@@ -41,6 +41,7 @@ import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
@@ -156,13 +157,22 @@ async function mockAgentBoot(
   )
 }
 
-export async function bootSubscribedAgentTab(
-  page: Page,
-  getAgentSocket: () => Promise<WebSocketRoute>,
-  turn: AgentTurnAccepted & { workflow_id: string },
+type BootSubscribedAgentTabOptions = Pick<BootAgentAppOptions, 'objectInfo'> & {
+  page: Page
+  getAgentSocket: () => Promise<WebSocketRoute>
+  turn: AgentTurnAccepted & { workflow_id: string }
   prompt: string
-) {
+}
+
+export async function bootSubscribedAgentTab({
+  page,
+  getAgentSocket,
+  turn,
+  prompt,
+  objectInfo
+}: BootSubscribedAgentTabOptions) {
   await bootAgentApp(page, true, {
+    objectInfo,
     beforeNavigate: async (page) => {
       await mockAgentTurnApi(page, turn)
       await mockWorkflowPersistence(page, turn.workflow_id)
@@ -331,7 +341,7 @@ export const restoredTargetlessAgentThreadTest =
       await page.addInitScript(
         ({ key, threadId }) => localStorage.setItem(key, threadId),
         {
-          key: StorageKeys.agentThread('personal'),
+          key: StorageKeys.agentThread(agentStorageScope()),
           threadId: AGENT_COMPOSER_THREAD_ID
         }
       )

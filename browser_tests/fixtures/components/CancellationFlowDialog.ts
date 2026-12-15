@@ -23,10 +23,10 @@ export class CancellationFlowDialog extends BaseDialog {
   constructor(page: Page) {
     super(page, page.locator('[data-dialog-key="cancel-subscription"]'))
     this.surveyHeading = this.root.getByRole('heading', {
-      name: 'Why are you cancelling?'
+      name: 'Why are you canceling?'
     })
     this.continueCancellingButton = this.root.getByRole('button', {
-      name: 'Continue cancelling'
+      name: 'Continue canceling'
     })
     this.offerHeading = this.root.getByRole('heading', {
       name: 'Before you go'
@@ -48,7 +48,7 @@ export class CancellationFlowDialog extends BaseDialog {
       name: 'Cancel my plan'
     })
     this.cancelledHeading = this.root.getByRole('heading', {
-      name: 'Your plan is cancelled'
+      name: 'Your plan is canceled'
     })
     this.doneButton = this.root.getByRole('button', { name: 'Done' })
   }

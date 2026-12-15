@@ -43,6 +43,42 @@ describe('HostTelemetrySink', () => {
     delete window.__comfyDesktop2
   })
 
+  it.for(['visible', 'queue_status_unknown'] as const)(
+    'uses the dedicated Desktop bridge for %s without generic capture',
+    (outcome) => {
+      const captureRunImageOutput = vi.fn()
+      const capture = vi.fn()
+      const Telemetry = { capture, captureRunImageOutput }
+      window.__comfyDesktop2 = { isRemote: () => false, Telemetry }
+      new HostTelemetrySink().trackRunImageOutput({
+        phase: 'resolved',
+        surface: 'vue_graph',
+        output_kind: 'persisted_image',
+        execution_mode: 'local',
+        started_at_unix_ms: 100,
+        duration_ms: 9,
+        outcome
+      })
+      expect(captureRunImageOutput).toHaveBeenCalledExactlyOnceWith(
+        'app:workflow_run_image_output_resolved',
+        { started_at_unix_ms: 100, duration_ms: 9, outcome }
+      )
+      expect(capture).not.toHaveBeenCalled()
+    }
+  )
+
+  it('drops Run vitals on Desktop builds without the dedicated bridge', () => {
+    new HostTelemetrySink().trackRunImageOutput({
+      phase: 'started',
+      surface: 'vue_graph',
+      output_kind: 'persisted_image',
+      execution_mode: 'local',
+      started_at_unix_ms: 100,
+      duration_ms: 1
+    })
+    expect(state.capture).not.toHaveBeenCalled()
+  })
+
   it('forwards run button telemetry to the host bridge', () => {
     new HostTelemetrySink().trackRunButton({
       subscribe_to_run: true,
@@ -910,6 +946,42 @@ describe('HostTelemetrySink', () => {
     )
   })
 
+  it('forwards payment recovery clicks to the host bridge', () => {
+    new HostTelemetrySink().trackPaymentRecoveryClicked({
+      surface: 'status_banner',
+      workspace_id: 'ws-paused',
+      action: 'update_payment'
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.PAYMENT_RECOVERY_CLICKED,
+      withBuild({
+        surface: 'status_banner',
+        workspace_id: 'ws-paused',
+        action: 'update_payment'
+      })
+    )
+  })
+
+  it('forwards payment recovery impressions to the host bridge', () => {
+    new HostTelemetrySink().trackPaymentRecoveryShown({
+      surface: 'credit_banner',
+      workspace_id: 'ws-paused',
+      can_manage_billing: false,
+      renewal_invoice_available: true
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.PAYMENT_RECOVERY_SHOWN,
+      withBuild({
+        surface: 'credit_banner',
+        workspace_id: 'ws-paused',
+        can_manage_billing: false,
+        renewal_invoice_available: true
+      })
+    )
+  })
+
   it('forwards version update surface impressions to the host bridge', () => {
     new HostTelemetrySink().trackVersionUpdateSurfaceShown({
       surface: 'release_toast',
@@ -996,6 +1068,18 @@ describe('HostTelemetrySink', () => {
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       event.name,
       withBuild(event.properties)
+    )
+  })
+
+  it('forwards Projects events with their name and properties to the host bridge', () => {
+    new HostTelemetrySink().trackProjectsEvent({
+      name: 'projects:switcher_opened',
+      properties: { project_count_bucket: '2-5' }
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      'projects:switcher_opened',
+      withBuild({ project_count_bucket: '2-5' })
     )
   })
 

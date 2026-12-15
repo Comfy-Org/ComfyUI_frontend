@@ -166,9 +166,13 @@ export function useDeploymentRows(
 ) {
   const { t, locale } = useI18n()
   const { flags } = useFeatureFlags()
-  const { deployments, pickedDeployment, pickedDeploymentId } = storeToRefs(
-    useDeploymentPickStore()
-  )
+  const {
+    deployments,
+    pickedDeployment,
+    pickedDeploymentId,
+    sharedCloudAllowed,
+    noPickReason
+  } = storeToRefs(useDeploymentPickStore())
   const { starts } = storeToRefs(useDeploymentStartStore())
   const { deploymentRowLabels, deploymentFullLabel } = useDeploymentLabels()
   const { markFor } = useDeploymentCompatibility()
@@ -299,7 +303,7 @@ export function useDeploymentRows(
         deployments.value,
         markFor,
         picked.deployment_id
-      ) ?? COMFY_CLOUD_ROW
+      ) ?? (sharedCloudAllowed.value ? COMFY_CLOUD_ROW : null)
     )
   })
 
@@ -486,13 +490,15 @@ export function useDeploymentRows(
   })
 
   const rows = computed(() => [
-    cloudRow(),
+    ...(sharedCloudAllowed.value ? [cloudRow()] : []),
     ...deployments.value.map(deploymentRow),
     ...unlistedBuildRows.value
   ])
 
-  const pickedValue = computed(
-    () => pickedDeploymentId.value ?? COMFY_CLOUD_ROW
+  const pickedValue = computed(() =>
+    noPickReason.value !== null
+      ? ''
+      : (pickedDeploymentId.value ?? COMFY_CLOUD_ROW)
   )
 
   const sections = computed(() =>
@@ -503,7 +509,9 @@ export function useDeploymentRows(
   )
 
   const pickedRow = computed(() =>
-    pickedDeployment.value ? deploymentRow(pickedDeployment.value) : null
+    noPickReason.value === null && pickedDeployment.value
+      ? deploymentRow(pickedDeployment.value)
+      : null
   )
   const isAnyStarting = computed(
     () =>
@@ -511,7 +519,9 @@ export function useDeploymentRows(
       rows.value.some((row) => row.tone === 'pending')
   )
 
-  const listsDeployments = computed(() => rows.value.length > 1)
+  const listsDeployments = computed(
+    () => deployments.value.length > 0 || unlistedBuildRows.value.length > 0
+  )
 
   return {
     sections,

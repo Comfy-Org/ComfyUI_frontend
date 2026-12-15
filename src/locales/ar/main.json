@@ -156,7 +156,6 @@
   "agent": {
     "addFromAssets": "اسحب أصلاً من لوحة الأصول",
     "addNodesFromGraph": "اذكر العُقد من الرسم البياني",
-    "addSkill": "إضافة مهارة",
     "addToPrompt": "إضافة إلى المطالبة",
     "agentCostNotice": "يستخدم Comfy Agent أرصدة مساحة عملك. تختلف التكاليف حسب النموذج والطلب.",
     "agentCostNoticeLabel": "إشعار تكلفة الوكيل",
@@ -197,6 +196,9 @@
     "backToPreviousChat": "العودة إلى المحادثة السابقة",
     "backToSkills": "العودة إلى المهارات",
     "beta": "تجريبي",
+    "builtinSkillsDetailPrompt": "مرّر المؤشر فوق مهارة أو ركّز عليها لمعرفة ما تفعله.",
+    "builtinSkillsHeading": "ما يأتي به الوكيل",
+    "builtinSkillsNote": "مهارات مدمجة في الوكيل. يختار إحداها عندما يتناسب طلبك معها، ويمكنك كتابة {command} في مربع الإنشاء لاستخدام إحداها مباشرةً.",
     "canvasIsEmptyAfterTurn": "هذه اللوحة فارغة — لم يُضف إليها شيء. لا يوجد هنا ما يمكن تشغيله أو حفظه أو تصديره بعد.",
     "canvasNotReadyForSend": "لوحة الرسم في علامة التبويب هذه ليست جاهزة بعد، لذا لم تُرسل رسالتك. حاول مجددًا بعد قليل.",
     "chatOptions": "خيارات المحادثة",
@@ -245,6 +247,9 @@
     "copyMarkdown": "نسخ بصيغة markdown",
     "copyTable": "نسخ الجدول",
     "copyUnavailable": "لا يمكن نسخ سوى المحادثة الحالية في هذا الإصدار",
+    "createSkillPrompt": "أنشئ مهارة تقوم بـ ",
+    "createSkillWithAgent": "إنشاء مهارة باستخدام الوكيل",
+    "createWithAgent": "إنشاء باستخدام الوكيل",
     "creditTransitionNotice": "لقد استخدمت أرصدة الوكيل المجانية. تستخدم أنشطة الوكيل اللاحقة أرصدة مساحة العمل الخاصة بك، والتي قد تتضمن أرصدة مدفوعة.",
     "creditsUsed": "استخدم الوكيل {credits} رصيدًا | استخدم الوكيل {credits} أرصدة",
     "delete": "حذف",
@@ -278,6 +283,7 @@
     "dismiss": "تجاهل",
     "downloadAssets": "تنزيل الأصول",
     "dragAndDropAssets": "اسحب الأصول وأفلتها هنا",
+    "editManually": "تحرير يدويًا",
     "editRejected": {
       "generic": "رُفض تعديلك ولم يُحفظ. أعد تحميل سير العمل إذا كانت لوحة العمل لا تزال تعرضه.",
       "genericPartial": "رُفض تعديلك ولم يُحفظ، رغم حفظ بعض التعديلات السابقة. أعد تحميل سير العمل إذا كانت لوحة العمل لا تزال تعرض الجزء المرفوض.",
@@ -296,7 +302,9 @@
       "withReasonTarget": "{notice} مرفوض: {target}"
     },
     "editSkill": "تعديل المهارة",
+    "editSkillPrompt": "حدّث المهارة {skill} بحيث تقوم بـ ",
     "editWhileWorking": "يمكنك متابعة التحرير أثناء عمله",
+    "editWithAgent": "تحرير باستخدام الوكيل",
     "entryButton": "الوكيل",
     "entryFailed": "الوكيل غير متاح",
     "entryFailedReason": "تعذر على ComfyUI بدء الوكيل: {reason}",
@@ -353,13 +361,18 @@
     "greetingQuestion": "ما الذي تريد إنشاءه؟",
     "helpful": "مفيد",
     "history": "سجل المحادثات",
-    "historyCurrent": "الحالية",
-    "historyEarlier": "سابقًا",
+    "historyDuplicateWorkflowName": "{name} ({index})",
     "historyEmpty": "لا توجد محادثات بعد",
     "historyIncomplete": "تعذّر تحميل بعض الدردشات. نعرض الدردشات المتاحة لدينا.",
     "historyOpenFailed": "تعذّر الفتح. حدّد هذه الدردشة لإعادة المحاولة.",
-    "historyToday": "اليوم",
-    "historyYesterday": "أمس",
+    "historyRecent": "الأخيرة",
+    "historyTimeDays": "{count} يوم",
+    "historyTimeHours": "{count} ساعة",
+    "historyTimeMinutes": "{count} دقيقة",
+    "historyTimeMonths": "{count} شهر",
+    "historyTimeWeeks": "{count} أسبوع",
+    "historyTimeYears": "{count} سنة",
+    "historyUntitledWorkflow": "سير عمل بلا عنوان",
     "latest": "الأحدث",
     "loadFailed": "تعذر تحميل لوحة الوكيل.",
     "loadingWorkflowChats": "جارٍ تحميل الدردشات الخاصة بـ {workflowName}",
@@ -391,7 +404,6 @@
     "noNodesToMention": "لا توجد عُقد في سير العمل هذا",
     "noNodesToReference": "لا توجد عُقد متاحة للإشارة إليها",
     "noSkillsFound": "لم يتم العثور على مهارات",
-    "noSkillsHint": "أضف مهارة لتعليم الوكيل تفضيلًا تكرره باستمرار.",
     "noSkillsYet": "لا توجد مهارات بعد",
     "noWorkflowsToReference": "لا توجد مهام سير عمل متاحة للإشارة إليها",
     "nodeAsk": {
@@ -562,16 +574,12 @@
     "showTarget": "إظهار الهدف",
     "showTargetWorkflow": "إظهار مخطط سير العمل المستهدف: {workflowName}",
     "skillDraftChanges": "تغييرات المسودة",
-    "skillDraftNote": "مسودة · محفوظة على هذا الجهاز فقط",
-    "skillDrafts": "مسودات",
     "skillInstructions": "التعليمات",
     "skillInstructionsPlaceholder": "التعليمات التي يتبعها الوكيل بمجرد تحميل هذه المهارة.",
-    "skillLimitHint": "أزل مهارة لإفساح المجال لهذه المهارة.",
-    "skillLimitTitle": "لقد بلغت الحد الأقصى",
+    "skillLimitHint": "اختصرها، أو احذف مهارة أخرى لإتاحة مساحة.",
+    "skillLimitTitle": "لا يمكن حفظ هذا التغيير",
     "skillName": "الاسم",
-    "skillNameHint": "أحرف وأرقام و'.' و'_' و'-'. هذا هو الاسم الذي يحمّل به الوكيل المهارة.",
     "skillNameLocked": "لا يمكن تغيير الاسم. لإعادة التسمية، احذف هذه المهارة ثم أضفها مجددًا.",
-    "skillNamePlaceholder": "مثال: my-render-defaults",
     "skillNotAvailable": "غير متاح",
     "skillOptions": "خيارات {name}",
     "skillSize": "{bytes} بايت",
@@ -579,6 +587,8 @@
     "skillWhenToUseHint": "سطر واحد يوضح متى تُحمَّل هذه المهارة. يُضم إلى كل موجّه سواء استُخدمت المهارة أم لا، لذا اجعله قصيرًا.",
     "skillWhenToUsePlaceholder": "حمّلني عندما يسأل المستخدم عن رفع الدقة",
     "skills": "المهارات",
+    "skillsEmptyBody": "المهارات هي تعليمات يتبعها الوكيل عندما يتناسب طلبك معها. صف ما تريده، وسيُنشئ الوكيل المهارة من أجلك.",
+    "skillsEmptyTitle": "علّم الوكيل كيف تعمل",
     "skillsLoadError": "تعذر تحميل المهارات. حاول مرة أخرى.",
     "skillsLoading": "جارٍ تحميل المهارات…",
     "skillsUnavailable": "المهارات غير متاحة الآن.",
@@ -652,9 +662,9 @@
     "turnWaitStarting": "في انتظار البدء…",
     "typeToSearch": "اكتب للبحث",
     "unavailableWorkflowReference": "{name} (غير متاح)",
+    "unknownNodeInstance": "تعذّر التعرّف على مثيل هذه العقدة. أعد إدخال الرسم البياني الفرعي الخاص بها وحددها مرة أخرى.",
     "unsavedWorkflow": "غير محفوظ",
     "untitledChat": "بلا عنوان",
-    "untitledSkill": "مهارة بلا عنوان",
     "updatingGraph": "يقوم الوكيل بتحديث الرسم البياني",
     "uploading": "جارٍ الرفع",
     "uploadingAttachments": "جارٍ رفع {count} مرفق | جارٍ رفع {count} مرفقات",
@@ -926,6 +936,38 @@
     "uploadSuccess": "تم استيراد النموذج بنجاح!",
     "uploadingModel": "جاري استيراد النموذج...",
     "useDisabledNoProvider": "نوع النموذج هذا غير مدعوم بعد"
+  },
+  "assetDetails": {
+    "asNewNode": "كعقدة {nodeType} جديدة",
+    "assetDetails": "تفاصيل الأصل",
+    "controls": "عناصر التحكم",
+    "copyFileName": "نسخ اسم الملف",
+    "createdOn": "أُنشئ في {date}",
+    "details": "التفاصيل",
+    "duration": "المدة",
+    "fileFacts": "معلومات الملف",
+    "filmstrip": "الأصول في هذه القائمة",
+    "fit": "ملاءمة",
+    "fps": "{fps} إطارًا في الثانية",
+    "frameRate": "معدل الإطارات",
+    "frames": "الإطارات",
+    "insertIntoWorkflow": "إدراج في مسار العمل",
+    "intoSelectedNode": "في العقدة المحددة",
+    "kind": {
+      "audio": "صوت",
+      "file": "ملف",
+      "image": "صورة",
+      "model": "نموذج ثلاثي الأبعاد",
+      "text": "نص",
+      "video": "فيديو"
+    },
+    "loadMoreLookFurther": "ابحث عن المزيد من الأصول",
+    "loadMoreRetry": "تعذر تحميل المزيد من الأصول. حاول مرة أخرى",
+    "loadingMore": "جارٍ تحميل المزيد من الأصول",
+    "openAsWorkflow": "فتح كمسار عمل",
+    "savedIn": "محفوظ في",
+    "zoom": "تكبير/تصغير",
+    "zoomLevel": "التكبير/التصغير: {level}"
   },
   "auth": {
     "accountChanged": {
@@ -1616,6 +1658,7 @@
     "Add Group For Selected Nodes": "إضافة مجموعة للعقد المحددة",
     "Add Node": "إضافة عقدة",
     "Add Subgraph to Library": "إضافة الرسم البياني الفرعي إلى المكتبة",
+    "Advanced Node Search": "بحث متقدم عن العُقد",
     "Align Selected To": "محاذاة المحدد إلى",
     "Bottom": "أسفل",
     "Bypass": "تجاوز",
@@ -1628,6 +1671,7 @@
     "Copy (Clipspace)": "نسخ (Clipspace)",
     "Copy Image": "نسخ الصورة",
     "Delete": "حذف",
+    "Disconnect Links": "فصل الروابط",
     "Distribute Nodes": "توزيع العقد",
     "Download Images": "تنزيل الصور",
     "Duplicate": "تكرار",
@@ -1659,8 +1703,11 @@
     "Properties Panel": "لوحة الخصائص",
     "Remove": "إزالة",
     "Remove Bypass": "إزالة التجاوز",
+    "Remove Slot": "إزالة المنفذ",
     "Rename": "إعادة تسمية",
+    "Rename Slot": "إعادة تسمية المنفذ",
     "RenameWidget": "إعادة تسمية الأداة",
+    "Repair": "إصلاح",
     "Resize": "تغيير الحجم",
     "Right": "يمين",
     "Run Branch": "تشغيل الفرع",
@@ -1909,6 +1956,7 @@
     "LUMA_RAY32_KEYFRAME": "LUMA_RAY32_KEYFRAME",
     "MASK": "قناع",
     "MESH": "شبكة",
+    "MESHY_MOTION_TASK_ID": "MESHY_MOTION_TASK_ID",
     "MESHY_RIGGED_TASK_ID": "MESHY_RIGGED_TASK_ID",
     "MESHY_TASK_ID": "MESHY_TASK_ID",
     "MHR_POSE_DATA": "MHR_POSE_DATA",
@@ -1990,6 +2038,7 @@
     "defaultDeleted": "محذوف",
     "defaultGone": "تم حذف الإعداد الافتراضي لمساحة العمل، لذا يبدأ الأعضاء على Comfy Cloud.",
     "defaultGoneOwner": "تم حذف الإعداد الافتراضي لمساحة العمل، لذا يبدأ الأعضاء على Comfy Cloud. اختر إعدادًا جديدًا ضمن الإعداد الافتراضي لمساحة العمل.",
+    "defaultProjectPickGone": "سيتم استخدام Comfy Cloud افتراضيًا لأن البيئة السابقة غير متاحة.",
     "deployCustomNodes": {
       "body": "أنشئ إصدارًا مخصصًا يشغّل العُقد والنماذج المخصصة لديك على Comfy Cloud، ويظهر ضمن «تشغيل على» لمساحة عملك.",
       "pointNodes": "انشر حزم العقد المخصصة أو الخاصة التي تحتاجها سير عملك",
@@ -2029,7 +2078,19 @@
     "pickFailed": "فشل {deployment}، لذا لن تعمل المهام. شغّله مجدداً، أو اختر نشراً جاهزاً.",
     "pickGone": "بيئة النشر التي اخترتها لم تعد موجودة.",
     "pickGoneDetail": "يعمل هذا المتصفح الآن على Comfy Cloud. اختر بيئة نشر مرة أخرى لاستخدام واحدة.",
+    "pickNeeded": "اختر مكان تشغيل مهام سير العمل في هذا المشروع.",
     "pickStopped": "{deployment} متوقف، لذا لن تعمل المهام. شغّله، أو اختر نشراً جاهزاً.",
+    "projectNoDeployments": "لا يوجد نشر متاح لهذا المشروع. اطلب من مسؤول مساحة العمل إضافة واحد.",
+    "projectNoTargets": "لا توجد لدى {project} أماكن للتشغيل فيها بعد. اطلب من مسؤول مساحة العمل إضافة واحد.",
+    "projectSwitchDialog": {
+      "body": "يشغّل {project} مسارات العمل في أماكن مختلفة عن مشروعك الأخير. اختر واحدًا للمتابعة.",
+      "done": "تم",
+      "gotIt": "فهمت",
+      "notNow": "ليس الآن",
+      "placeholder": "اختر مكان التشغيل",
+      "title": "اختر مكان التشغيل",
+      "unavailableTitle": "لا يمكن التشغيل هنا بعد"
+    },
     "reason": {
       "failed": "فشل {deployment}. ابدأه مجددًا لتشغيل المهام عليه.",
       "notReady": "{deployment} غير جاهز. اختره عندما يصبح جاهزًا.",
@@ -2047,6 +2108,8 @@
     "retryLabel": "إعادة محاولة بدء {deployment}",
     "runBlocked": {
       "failed": "فشل هذا النشر. انقر للتبديل.",
+      "noPick": "اختر مكان تشغيل مسارات العمل الخاصة بك في هذا المشروع.",
+      "noTargets": "لا يوجد نشر متاح لهذا المشروع. اطلب من مسؤول مساحة العمل إضافة واحد.",
       "notReady": "هذا النشر غير جاهز. انقر للتبديل.",
       "starting": "هذا النشر قيد البدء. انقر للتبديل.",
       "stopped": "هذا النشر متوقف. انقر للتبديل."
@@ -2329,6 +2392,13 @@
         "toastMessage": "تم حظر هذا الطلب بواسطة نظام مراقبة المحتوى. حاول تغيير النص أو المدخلات.",
         "toastTitle": "تم حظر المحتوى"
       },
+      "disk_error": {
+        "itemLabel": "{nodeName}",
+        "message": "قرصك ممتلئ. وفّر بعض المساحة، ثم شغّل مرة أخرى.",
+        "title": "القرص ممتلئ",
+        "toastMessage": "قرصك ممتلئ. وفّر بعض المساحة، ثم شغّل مرة أخرى.",
+        "toastTitle": "القرص ممتلئ"
+      },
       "execution_failed": {
         "itemLabel": "{nodeName}",
         "message": "حدث خطأ في العقدة أثناء التنفيذ.",
@@ -2336,12 +2406,26 @@
         "toastMessage": "حدث خطأ في هذه العقدة أثناء التنفيذ. تحقق من المدخلات أو جرّب إعدادًا مختلفًا.",
         "toastTitle": "فشل {nodeName}"
       },
+      "file_not_found": {
+        "itemLabel": "{nodeName}",
+        "message": "لم يتم العثور على ملف يحتاج إليه هذا التشغيل. تحقّق من مسار الملف، أو اختر الملف مرة أخرى.",
+        "title": "لم يتم العثور على الملف",
+        "toastMessage": "لم يتم العثور على ملف يحتاج إليه هذا التشغيل. تحقّق من مسار الملف، أو اختر الملف مرة أخرى.",
+        "toastTitle": "لم يتم العثور على الملف"
+      },
       "generation_stalled": {
         "itemLabel": "{nodeName}",
         "message": "توقف سير العمل عن التقدم. حاول تشغيله مرة أخرى.",
         "title": "توقف التوليد",
         "toastMessage": "توقف سير العمل عن التقدم. حاول تشغيله مرة أخرى.",
         "toastTitle": "توقف التوليد"
+      },
+      "gpu_error": {
+        "itemLabel": "{nodeName}",
+        "message": "أبلغت بطاقة الرسومات أو برنامج تشغيلها عن خطأ. حدّث برنامج تشغيل GPU، وأعد تشغيل ComfyUI ثم شغّل العملية مجدداً.",
+        "title": "خطأ في GPU",
+        "toastMessage": "أبلغت بطاقة الرسومات أو برنامج تشغيلها عن خطأ. حدّث برنامج تشغيل GPU، وأعد تشغيل ComfyUI ثم شغّل العملية مجدداً.",
+        "toastTitle": "خطأ في GPU"
       },
       "image_not_loaded": {
         "itemLabel": "{nodeName}",
@@ -2371,12 +2455,33 @@
         "toastMessage": "أدخل نصًا قبل تشغيل سير العمل هذا.",
         "toastTitle": "النص فارغ"
       },
+      "invalid_vae_input": {
+        "itemLabel": "{nodeName}",
+        "message": "إدخال VAE مفقود. لا تحتوي نقطة التحقق هذه على VAE: حمّل واحدًا باستخدام محمّل VAE وصِلْه.",
+        "title": "إدخال VAE غير صالح",
+        "toastMessage": "لدى {nodeName} إدخال VAE مفقود.",
+        "toastTitle": "إدخال VAE غير صالح"
+      },
       "invalid_workflow_request": {
         "itemLabel": "{nodeName}",
         "message": "طلب سير العمل غير صالح. تحقق من سير العمل وحاول مرة أخرى.",
         "title": "طلب سير عمل غير صالح",
         "toastMessage": "طلب سير العمل غير صالح. تحقق من سير العمل وحاول مرة أخرى.",
         "toastTitle": "طلب سير عمل غير صالح"
+      },
+      "missing_model": {
+        "itemLabel": "{nodeName}",
+        "message": "تعذّر على {nodeName} العثور على النموذج الذي يحتاج إليه. نزّل النموذج إلى مجلد النماذج الصحيح، ثم شغّله مرة أخرى.",
+        "title": "لم يتم العثور على النموذج",
+        "toastMessage": "تعذّر على {nodeName} العثور على النموذج الذي يحتاج إليه. نزّل النموذج إلى مجلد النماذج الصحيح، ثم شغّله مرة أخرى.",
+        "toastTitle": "لم يتم العثور على النموذج"
+      },
+      "missing_python_package": {
+        "itemLabel": "{nodeName}",
+        "message": "يحتاج {nodeName} إلى حزمة Python غير مثبّتة. ثبّت متطلبات حزمة العقد المخصصة، ثم أعد تشغيل ComfyUI.",
+        "title": "حزمة Python مفقودة",
+        "toastMessage": "يحتاج {nodeName} إلى حزمة Python غير مثبّتة.",
+        "toastTitle": "حزمة Python مفقودة"
       },
       "model_access_error": {
         "itemLabel": "{nodeName}",
@@ -2385,12 +2490,47 @@
         "toastMessage": "تعذر الوصول إلى نموذج أو أكثر من النماذج المطلوبة.",
         "toastTitle": "يتطلب الوصول إلى النموذج"
       },
+      "model_compiler_error": {
+        "itemLabel": "{nodeName}",
+        "message": "فشل مُصرّف النماذج في ComfyUI أثناء هذا التشغيل. ابدأ ComfyUI باستخدام الخيار --disable-comfy-compiler ثم شغّل العملية مجدداً.",
+        "title": "فشل مُصرّف النموذج",
+        "toastMessage": "فشل مُصرّف النماذج في ComfyUI أثناء هذا التشغيل. ابدأ ComfyUI باستخدام الخيار --disable-comfy-compiler ثم شغّل العملية مجدداً.",
+        "toastTitle": "فشل مُصرّف النموذج"
+      },
       "model_download_failed": {
         "itemLabel": "{nodeName}",
         "message": "تعذر تحميل نموذج. حاول مرة أخرى.",
         "title": "فشل تحميل النموذج",
         "toastMessage": "تعذر تحميل نموذج. حاول مرة أخرى.",
         "toastTitle": "فشل تحميل النموذج"
+      },
+      "model_file_unreadable": {
+        "itemLabel": "{nodeName}",
+        "message": "ملف النموذج تالف أو لم يُنزَّل إلا جزئيًا. احذفه ونزّله مرة أخرى.",
+        "title": "ملف النموذج تالف",
+        "toastMessage": "ملف النموذج تالف أو لم يُنزَّل إلا جزئيًا. احذفه ونزّله مرة أخرى.",
+        "toastTitle": "ملف النموذج تالف"
+      },
+      "model_incompatible": {
+        "itemLabel": "{nodeName}",
+        "message": "تم تحميل ملف النموذج هذا، لكنه من النوع غير المناسب لهذه العقدة، أو أن هذا الإصدار من ComfyUI لا يدعمه. تحقّق من نوع النموذج، أو حدّث ComfyUI وحزمة العقد.",
+        "title": "النموذج غير مدعوم",
+        "toastMessage": "تم تحميل ملف النموذج هذا، لكنه من النوع غير المناسب لهذه العقدة، أو أن هذا الإصدار من ComfyUI لا يدعمه. تحقّق من نوع النموذج، أو حدّث ComfyUI وحزمة العقد.",
+        "toastTitle": "النموذج غير مدعوم"
+      },
+      "network_error": {
+        "itemLabel": "{nodeName}",
+        "message": "تعذّر على ComfyUI الوصول إلى خادم عبر الشبكة. تحقّق من اتصالك وشغّل مرة أخرى.",
+        "title": "خطأ في الشبكة",
+        "toastMessage": "تعذّر على ComfyUI الوصول إلى خادم عبر الشبكة. تحقّق من اتصالك وشغّل مرة أخرى.",
+        "toastTitle": "خطأ في الشبكة"
+      },
+      "node_code_error": {
+        "itemLabel": "{nodeName}",
+        "message": "واجهت {nodeName} خللاً في شفرتها الخاصة. حدّث حزمة العقد المخصصة التابعة لها، أو أبلغ مؤلفها عن الخطأ.",
+        "title": "خطأ في العقدة",
+        "toastMessage": "واجهت {nodeName} خللاً في شفرتها الخاصة. حدّث حزمة العقد المخصصة التابعة لها أو أبلغ مؤلفها عن الخطأ.",
+        "toastTitle": "خطأ في العقدة"
       },
       "out_of_memory": {
         "itemLabel": "{nodeName}",
@@ -2434,6 +2574,13 @@
         "toastMessage": "فشل الطلب قبل اكتمال التشغيل. حاول مرة أخرى.",
         "toastTitle": "فشل الطلب"
       },
+      "run_cancelled": {
+        "itemLabel": "{nodeName}",
+        "message": "تم إلغاء التشغيل قبل اكتماله.",
+        "title": "تم إلغاء التشغيل",
+        "toastMessage": "تم إلغاء التشغيل قبل اكتماله.",
+        "toastTitle": "تم إلغاء التشغيل"
+      },
       "run_ended_unexpectedly": {
         "itemLabel": "{nodeName}",
         "message": "انتهى التشغيل بشكل غير متوقع. حاول مرة أخرى.",
@@ -2447,6 +2594,13 @@
         "title": "تعذر بدء التشغيل",
         "toastMessage": "تعذر بدء التشغيل. حاول مرة أخرى.",
         "toastTitle": "تعذر بدء التشغيل"
+      },
+      "run_stopped_by_node": {
+        "itemLabel": "{nodeName}",
+        "message": "أوقفت {nodeName} التشغيل عمدًا، مثلًا لأن الدفعة اكتملت.",
+        "title": "تم إيقاف التشغيل بواسطة عقدة",
+        "toastMessage": "أوقفت {nodeName} التشغيل عمدًا، مثلًا لأن الدفعة اكتملت.",
+        "toastTitle": "تم إيقاف التشغيل بواسطة عقدة"
       },
       "server_busy": {
         "itemLabel": "{nodeName}",
@@ -2490,6 +2644,13 @@
         "title": "ترقية الاشتراك مطلوبة",
         "toastMessage": "قم بترقية اشتراكك لاستخدام هذه النماذج الخاصة: {modelNames}.",
         "toastTitle": "ترقية الاشتراك مطلوبة"
+      },
+      "tensor_shape_mismatch": {
+        "itemLabel": "{nodeName}",
+        "message": "لا يتوافق جزآن من سير العمل هذا معاً، وعادةً ما يكون السبب نموذجاً أو LoRA أو مُرمّز نص من عائلة نماذج مختلفة. تحقّق من أنها جميعاً تطابق نقطة التحقق.",
+        "title": "النماذج غير متطابقة",
+        "toastMessage": "لا يتوافق جزآن من سير العمل هذا معاً، وعادةً ما يكون السبب نموذجاً أو LoRA أو مُرمّز نص من عائلة نماذج مختلفة. تحقّق من أنها جميعاً تطابق نقطة التحقق.",
+        "toastTitle": "النماذج غير متطابقة"
       },
       "timeout": {
         "itemLabel": "{nodeName}",
@@ -2952,6 +3113,7 @@
       "loadPresetFailed": "فشل في تحميل الإعداد المسبق \"{name}\"",
       "overwritePresetMessage": "يوجد إعداد مسبق باسم \"{name}\" بالفعل. هل تريد استبداله؟",
       "overwritePresetTitle": "استبدال الإعداد المسبق",
+      "presetConflict": "لم يتم تطبيق الإعداد المسبق \"{name}\" لأنه يعيّن {key} لأكثر من أمر واحد. لم تتغير اختصارات لوحة المفاتيح لديك.",
       "presetDeleted": "تم حذف الإعداد المسبق \"{name}\"",
       "presetImported": "تم استيراد إعداد مفاتيح الاختصار",
       "presetNamePrompt": "أدخل اسمًا للإعداد المسبق",
@@ -2963,6 +3125,7 @@
       "unsavedChangesMessage": "لديك تغييرات غير محفوظة ستفقد إذا انتقلت دون حفظ.",
       "unsavedChangesTo": "تغييرات غير محفوظة على {name}"
     },
+    "keybindingResetConflict": "لا يمكن إعادة الضبط: تم تعيين {key} إلى {command}. عيّن {key} إلى هذا الأمر لاستبداله، أو أزِله من {command} أولًا.",
     "keybindings": "اختصارات لوحة المفاتيح",
     "learnMore": "اعرف المزيد",
     "listening": "جاري الاستماع...",
@@ -3091,6 +3254,14 @@
     "resizeFromTopRight": "تغيير الحجم من الزاوية اليمنى العلوية",
     "resizeNumberedPreviewHeight": "تغيير ارتفاع المعاينة {index}",
     "resizePreviewHeight": "تغيير ارتفاع المعاينة",
+    "resizeSelectionFromBottom": "تغيير حجم التحديد من الأسفل",
+    "resizeSelectionFromBottomLeft": "تغيير حجم التحديد من الزاوية السفلية اليسرى",
+    "resizeSelectionFromBottomRight": "تغيير حجم التحديد من الزاوية السفلية اليمنى",
+    "resizeSelectionFromLeft": "تغيير حجم التحديد من اليسار",
+    "resizeSelectionFromRight": "تغيير حجم التحديد من اليمين",
+    "resizeSelectionFromTop": "تغيير حجم التحديد من الأعلى",
+    "resizeSelectionFromTopLeft": "تغيير حجم التحديد من الزاوية العلوية اليسرى",
+    "resizeSelectionFromTopRight": "تغيير حجم التحديد من الزاوية العلوية اليمنى",
     "resizeWidgetHeight": "تغيير ارتفاع {name}",
     "restart": "إعادة التشغيل",
     "restore": "استعادة",
@@ -3971,7 +4142,9 @@
       "flagged": "معلم",
       "importFailed": "خطأ في التثبيت",
       "pending": "قيد الانتظار",
-      "unknown": "غير معروف"
+      "unknown": "غير معروف",
+      "verified": "تم التحقق",
+      "verifiedTooltip": "تم التحقق: نشط في السجل ولا توجد تعارضات في هذه البيئة"
     },
     "survey": {
       "error": "تعذر تحميل هذا الاستبيان. يرجى المحاولة مرة أخرى لاحقًا.",
@@ -4096,6 +4269,7 @@
     "deletionUnsupported": "الأصول مفعّلة، لكن الخادم لا يدعم الحذف",
     "failedToCreateNode": "فشل في إنشاء العقدة",
     "failedToExportWorkflow": "فشل في تصدير سير العمل",
+    "fileSetOnSelectedNode": "تم تعيين الملف على عقدة {nodeType} المحددة",
     "jobIdToast": {
       "copied": "تم النسخ",
       "error": "خطأ",
@@ -4104,6 +4278,7 @@
     },
     "jobsDeleted": "تم حذف {n} / {total} من المهام",
     "noJobIdFound": "لم يتم العثور على معرف مهمة لهذا الأصل",
+    "noLoaderNodeSelected": "حدّد عقدة {nodeType} واحدة على اللوحة أولاً",
     "noWorkflowDataFound": "لا توجد بيانات سير عمل في هذا الأصل",
     "nodeAddedToWorkflow": "تمت إضافة عقدة {nodeType} إلى سير العمل",
     "nodeTypeNotFound": "نوع العقدة {nodeType} غير موجود",
@@ -4211,6 +4386,7 @@
     "File": "ملف",
     "Fit Group To Contents": "ملائمة المجموعة للمحتويات",
     "Focus Mode": "وضع التركيز",
+    "Focus start screen search": "تركيز البحث في شاشة البدء",
     "Group Selected Nodes": "تجميع العقد المحددة",
     "Help": "مساعدة",
     "Help Center": "مركز المساعدة",
@@ -4345,6 +4521,42 @@
       "findAndDownload": "اطلب من الوكيل العثور عليه وتنزيله",
       "findSimilar": "اطلب من الوكيل العثور على نموذج مشابه"
     }
+  },
+  "newTabStart": {
+    "addNodeHint": "انقر نقرًا مزدوجًا في أي مكان لإضافة عقدة",
+    "askAgent": "اسأل الوكيل",
+    "askAgentHint": "صف ما تريد إنشاؤه",
+    "askTheAgentAbout": "اسأل الوكيل عن “{query}”",
+    "audioGeneration": "توليد الصوت",
+    "clearSearch": "مسح البحث",
+    "downloadSize": "تنزيل بحجم {size}",
+    "editedAgo": "عُدّل {time}",
+    "emptyWorkflow": "سير عمل فارغ",
+    "finding": "جارٍ البحث…",
+    "imageGeneration": "إنشاء الصور",
+    "justNow": "الآن فقط",
+    "noMatches": "لا توجد مطابقات",
+    "noMatchesAskAgent": "لا توجد مطابقات. يمكنك سؤال الوكيل بدلًا من ذلك.",
+    "openFile": "فتح ملف",
+    "openFileHint": "حمّل سير عمل من ملف .json أو صورة أو فيديو",
+    "openInTab": "فتح",
+    "partner": "شريك",
+    "popularTemplates": "القوالب الشائعة",
+    "recent": "الأخيرة",
+    "resultCount": "{count} نتيجة | {count} نتائج",
+    "resultCountOrAskAgent": "{count} نتيجة، أو اسأل الوكيل | {count} نتائج، أو اسأل الوكيل",
+    "results": "مسارات العمل والقوالب",
+    "screenLabel": "شاشة البدء",
+    "searchLabel": "ابحث في مسارات العمل والقوالب",
+    "searchPlaceholder": "ابحث في مسارات العمل والقوالب",
+    "seeAll": "عرض الكل",
+    "sizeGigabytes": "{size} غيغابايت",
+    "sizeMegabytes": "{size} ميغابايت",
+    "startFromScratch": "ابدأ من الصفر",
+    "templates": "القوالب",
+    "templatesHint": "استعرض مسارات عمل جاهزة",
+    "threeDGeneration": "توليد ثلاثي الأبعاد",
+    "videoGeneration": "توليد الفيديو"
   },
   "nightly": {
     "badge": {
@@ -4552,6 +4764,8 @@
     "hideDevOnlyDescription": "يخفي العقد المخصصة للمطورين فقط ما لم يتم تفعيل وضع المطور",
     "hideExperimental": "إخفاء العقد التجريبية",
     "hideExperimentalDescription": "يخفي العقد التي تم تعليمها كتجريبية ما لم يتم تفعيلها صراحة",
+    "hideRerouteNode": "إخفاء عقدة إعادة التوجيه",
+    "hideRerouteNodeDescription": "يُخفي عقدة إعادة التوجيه عندما تكون إعادة توجيه الروابط مفضّلة",
     "hideSubgraph": "إخفاء عقد الرسم البياني الفرعي",
     "hideSubgraphDescription": "يخفي مؤقتًا عقد الرسم البياني الفرعي من مكتبة العقد والبحث"
   },
@@ -4585,7 +4799,9 @@
     "replaceFailed": "فشل في استبدال العقد",
     "replaceNode": "استبدال العقدة",
     "replaceSelected": "استبدال المحدد ({count})",
+    "replaceSelectedWithCoreEquivalents": "استبدال التحديد المؤهل بعُقد أساسية",
     "replaceWarning": "سيؤدي هذا إلى تعديل سير العمل بشكل دائم. احفظ نسخة أولاً إذا لم تكن متأكدًا.",
+    "replaceWithCoreEquivalent": "استبدال بالمكافئ الأساسي",
     "replaceable": "قابل للاستبدال",
     "replaced": "تم الاستبدال",
     "replacedAllNodes": "تم استبدال {count} نوع/أنواع من العقد",
@@ -4626,6 +4842,8 @@
   },
   "oauth": {
     "consent": {
+      "accountSignInNotice": "لا تتابع إلا إذا بدأت تسجيل الدخول هذا من {client}.",
+      "accountSignInTitle": "المتابعة إلى {client}",
       "allow": "متابعة",
       "appTypeNative": "تطبيق أصلي",
       "appTypeWeb": "تطبيق ويب",
@@ -4640,7 +4858,6 @@
       "loginRequired": "سجّل الدخول للمتابعة.",
       "missingRequest": "هذا الطلب التفويضي غير موجود. يرجى إعادة البدء من تطبيق العميل.",
       "noWorkspaces": "لا توجد مساحات عمل مؤهلة لهذا الطلب.",
-      "notYou": "لست أنت؟",
       "permissionsHeader": "الأذونات",
       "redirectNotice": "سيتم إعادة توجيهك إلى",
       "resourceFallback": "هذا التطبيق",
@@ -5052,6 +5269,7 @@
     "create": {
       "created": "تم إنشاء المشروع",
       "submit": "إنشاء مشروع",
+      "switchFailed": "مشروعك جاهز، لكن تعذر علينا التبديل إليه. اختره من قائمة المشاريع في الأعلى.",
       "title": "إنشاء مشروع"
     },
     "deleteWorkflow": {
@@ -5082,7 +5300,7 @@
       "namePlaceholder": "بلا عنوان",
       "runOn": "التشغيل على",
       "runOnOwn": "الأجهزة الخاصة فقط",
-      "runOnShared": "سحابة Comfy",
+      "runOnShared": "Comfy Cloud",
       "untitledDefault": "بلا عنوان {number}",
       "workspace": "مساحة العمل"
     },
@@ -5103,10 +5321,9 @@
     "members": {
       "clearSearch": "مسح البحث",
       "invite": "دعوة",
-      "inviteRole": "دور الأعضاء المدعوين",
       "noMatches": "لا توجد أعضاء مطابقة",
       "owner": "المالك",
-      "ownersSeeOutputs": "يمكن لمالكي مساحة العمل رؤية مخرجات الأعضاء",
+      "ownersSeeOutputs": "يمكن لمالكي مساحة العمل رؤية مخرجات الأعضاء.",
       "remove": "إزالة {name}",
       "roleFor": "دور {name}",
       "roles": {
@@ -5226,6 +5443,25 @@
     "skip": "تخطي",
     "update": "تحديث",
     "whatsNew": "ما الجديد؟"
+  },
+  "rerouteConversion": {
+    "convertAll": "تحويل جميع عُقد إعادة التوجيه إلى عمليات إعادة توجيه للروابط",
+    "convertSelected": "تحويل إلى إعادة توجيه الرابط | تحويل {count} من عُقد إعادة التوجيه إلى عمليات إعادة توجيه للروابط",
+    "converted": "تم تحويل عقدة إعادة توجيه واحدة إلى إعادة توجيه للرابط | تم تحويل {count} من عُقد إعادة التوجيه إلى عمليات إعادة توجيه للروابط",
+    "leftUnchanged": "تُركت عقدة إعادة توجيه واحدة دون تغيير: {reasons} | تُركت {count} من عُقد إعادة التوجيه دون تغيير: {reasons}",
+    "reasons": {
+      "bypassed": "تم تجاوزها أو كتمها",
+      "cycle": "جزء من حلقة",
+      "failed": "تعذر تحويلها",
+      "floatingLink": "لديها إعادة توجيه رابط غير متصلة",
+      "locked": "لا يمكن إزالتها",
+      "noInput": "لا يوجد اتصال إدخال",
+      "noOutput": "لا يوجد اتصال إخراج",
+      "subgraphInput": "تتلقى مدخلاً من رسم بياني فرعي",
+      "typeMismatch": "نوع الإدخال اللاحق غير متطابق",
+      "virtualSource": "تتلقى مدخلاً من عقدة خاصة بالواجهة الأمامية فقط"
+    },
+    "title": "عُقد إعادة التوجيه"
   },
   "rightSidePanel": {
     "addFavorite": "إضافة إلى المفضلة",
@@ -5969,17 +6205,21 @@
       "title": "مكتبة مساحة العمل"
     }
   },
+  "signedOutPreview": {
+    "bannerAction": "سجّل الدخول للتشغيل",
+    "bannerText": "أنت تستكشف Comfy Cloud دون حساب",
+    "body": "أنشئ حسابًا مجانيًا لتشغيل سير العمل هذا، وتحميل ملفاتك الخاصة، وتنزيل النتائج ومشاركتها. ستعود إلى سير العمل نفسه بعد إنشاء حسابك.",
+    "dialogTitle": "أنشئ حسابًا للمتابعة",
+    "heading": "شغّل سير العمل هذا على Comfy Cloud",
+    "keepExploring": "واصل الاستكشاف",
+    "signUp": "إنشاء حساب"
+  },
   "skillPacks": {
     "errors": {
       "bodyRequired": "التعليمات مطلوبة",
       "descriptionRequired": "حقل «متى تُستخدم» مطلوب",
       "descriptionSingleLine": "يجب أن يكون «متى تُستخدم» سطرًا واحدًا دون أحرف تحكم",
-      "descriptionTooLong": "يجب ألا يتجاوز «متى تُستخدم» {max} حرفًا",
-      "nameAlreadyExists": "توجد بالفعل مهارة باسم \"{name}\". عدّل تلك المهارة بدلًا من ذلك.",
-      "nameCharset": "يمكن أن يستخدم الاسم الأحرف والأرقام و'.' و'_' و'-' فقط، ويجب أن يتضمن حرفًا واحدًا على الأقل ليس نقطة",
-      "nameRequired": "الاسم مطلوب",
-      "nameReserved": "\"{name}\" هو اسم مهارة مضمّن ولا يمكن استخدامه",
-      "nameTooLong": "يجب أن يتكون الاسم من {max} حرفًا أو أقل"
+      "descriptionTooLong": "يجب ألا يتجاوز «متى تُستخدم» {max} حرفًا"
     }
   },
   "subgraphInputValues": {
@@ -6170,7 +6410,7 @@
     "maxDuration": {
       "creator": "30 دقيقة",
       "founder": "30 دقيقة",
-      "free": "٣٠ دقيقة",
+      "free": "١٠ دقائق",
       "pro": "ساعة واحدة",
       "standard": "30 دقيقة"
     },
@@ -6480,11 +6720,17 @@
     "scheduledChangeNotice": "تتغير خطتك إلى {plan} في {date}.",
     "signupPaymentRecovery": {
       "body": "أكمل الدفع لبدء خطتك.",
+      "cancelPayment": "إلغاء الدفع",
+      "cancelingPayment": "جارٍ إلغاء الدفع…",
+      "completeVerification": "إكمال التحقق",
       "contactSupport": "الاتصال بالدعم",
       "finishPayment": "إتمام الدفع",
+      "paymentDeclined": "اختر طريقة مختلفة لبدء خطتك.",
       "title": "لم تتم عملية الدفع لخطة {plan} الخاصة بك.",
       "titleNoPlan": "لم تتم عملية الدفع لخطتك.",
-      "unavailable": "تعذّر علينا فتح صفحة الدفع. حاول مرة أخرى أو تواصل مع الدعم."
+      "tryAnotherPaymentMethod": "جرّب طريقة دفع أخرى",
+      "unavailable": "تعذّر علينا فتح صفحة الدفع. حاول مرة أخرى أو تواصل مع الدعم.",
+      "waitingForCancellation": "انتظر حتى يكتمل إلغاء هذا الدفع قبل المحاولة مرة أخرى."
     },
     "subscribe": "اشترك",
     "subscribeFailed": "فشل الاشتراك",
@@ -6699,7 +6945,8 @@
       "retryDownloadNamed": "إعادة محاولة تنزيل {model}",
       "unavailable": "غير متاح",
       "unknown": "غير معروف",
-      "usedBy": "تستخدمه {nodes}"
+      "usedBy": "تستخدمه {nodes}",
+      "willUse": "سيستخدم {model}"
     },
     "error": {
       "loading": "تعذّر فتح القالب. يُرجى المحاولة مرة أخرى.",
@@ -6713,6 +6960,7 @@
     "loadingMore": "تحميل المزيد من القوالب...",
     "modelFilter": "مرشح النماذج",
     "modelsSelected": "{count} نماذج",
+    "moreTags": "+{count} أخرى: {tags}",
     "noResults": "لم يتم العثور على قوالب",
     "noResultsAskAgent": "جرّب كلمات أخرى، أو {askAgent}",
     "noResultsHint": "حاول تعديل البحث أو المرشحات",
@@ -6814,6 +7062,7 @@
     "migrateToLitegraphReroute": "سيتم إزالة عقد إعادة التوجيه في الإصدارات المستقبلية. انقر للترحيل إلى إعادة التوجيه الأصلية في Litegraph.",
     "missingMediaVerificationFailed": "فشل التحقق من الوسائط المفقودة. قد لا تظهر بعض المدخلات في علامة تبويب المشكلات.",
     "missingModelVerificationFailed": "فشل التحقق من النماذج المفقودة. قد لا تظهر بعض النماذج في علامة تبويب المشكلات.",
+    "missingModelsReplaced": "تم استبدال {count} نموذج مفقود | تم استبدال {count} نماذج مفقودة",
     "modelLoadedSuccessfully": "تم تحميل النموذج ثلاثي الأبعاد بنجاح",
     "modelsAndCacheCleared": "تم مسح النماذج وذاكرة التخزين المؤقت للتنفيذ.",
     "modelsUnloaded": "تم إلغاء تحميل النماذج.",
@@ -6843,6 +7092,7 @@
     "updateRequested": "تم طلب التحديث",
     "useApiKeyTip": "نصيحة: لا يمكنك الدخول عبر تسجيل الدخول العادي؟ استخدم خيار مفتاح API الخاص بـ Comfy.",
     "userNotAuthenticated": "المستخدم غير مصدق",
+    "workflowImageMissingMedia": "تعذر تضمين بعض الصور في صورة سير العمل",
     "workflowLinksFixed": "تم إصلاح {patched} من اتصالات العُقد وحذف {deleted} من الروابط غير الصالحة.",
     "workflowLinksFixedTitle": "تم إصلاح روابط سير العمل",
     "workflowValidationTitle": "التحقق من سير العمل"
@@ -7036,6 +7286,7 @@
     "enterFilename": "أدخل اسم الملف",
     "enterFilenamePrompt": "أدخل اسم الملف:",
     "exportWorkflow": "تصدير سير العمل",
+    "invalidWorkflowName": "لا يمكن استخدام هذا الاسم. استخدم أحرفًا أو أرقامًا، وليس نقاطًا أو مسافات أو شرطات مائلة فقط.",
     "pathInUse": "\"{path}\" مستخدم بالفعل. اختر اسمًا مختلفًا.",
     "saveWorkflow": "حفظ سير العمل",
     "savedAsApp": "تم التحويل إلى سير عمل تطبيق",
@@ -7043,7 +7294,8 @@
     "unreadableWorkflowMessage": "الملف المحفوظ لـ {name} فارغ أو تالف، لذا يتعذر فتحه. يمكنك حذفه من مهام سير العمل الخاصة بك.",
     "unreadableWorkflowTitle": "تعذّر فتح سير العمل هذا",
     "unsavedChangesLost": "لم تعد التغييرات غير المحفوظة على {name} متاحة، لذا بقي الملف المحفوظ كما هو.",
-    "unsavedChangesLostTitle": "لم تُحفظ التغييرات غير المحفوظة"
+    "unsavedChangesLostTitle": "لم تُحفظ التغييرات غير المحفوظة",
+    "workflowNameAdjusted": "تم تغيير الاسم إلى \"{name}\": أُزيلت أو استُبدلت الأحرف التي لا يمكن استخدامها في اسم ملف."
   },
   "workspace": {
     "addedToNamedWorkspace": "تمت إضافتك إلى {workspaceName}",
@@ -7059,6 +7311,8 @@
     "inviteSignIn": "تسجيل الدخول",
     "inviteSsoUnavailable": "اطلب من المسؤول إضافتك",
     "inviteSsoUnavailableDetail": "لا يمكن قبول روابط الدعوة من حساب SSO حتى الآن. اطلب من مسؤول مساحة العمل إضافتك إليها مباشرةً.",
+    "openCloudChoose": "اختر مساحة عمل",
+    "openCloudUnavailable": "تعذّر على هذا الحساب فتح مساحة العمل المطلوبة.",
     "switchFailed": "فشل في تبديل مساحة العمل. يرجى المحاولة مرة أخرى.",
     "viewWorkspace": "عرض مساحة العمل"
   },
@@ -7587,10 +7841,12 @@
     "chooseAccount": "اختر حساب Cloud",
     "continueWithAccount": "المتابعة باسم {email}",
     "continueWithApiKey": "المتابعة باستخدام مفتاح API المحفوظ",
+    "desktopAccountDetail": "لتبديل الحسابات، سجّل الدخول باستخدام الحساب الذي تستخدمه في تطبيق سطح المكتب.",
     "failedDetail": "لم يتمكّن Cloud من تأكيد حساب Comfy Workspace الخاص بك.",
     "reload": "أعد تحميل Cloud",
     "reloadDetail": "استغرق تسجيل الدخول إلى Workspace وقتًا طويلًا جدًا. أعد تحميل Cloud لاختيار حساب بأمان.",
-    "signIn": "سجّل الدخول باستخدام حساب Workspace الخاص بك"
+    "signIn": "سجّل الدخول باستخدام حساب Workspace الخاص بك",
+    "signInToAnotherAccount": "تسجيل الدخول إلى حساب آخر"
   },
   "workspaceSwitcher": {
     "cannotCreateWorkspace": "لا يمكنك إنشاء مساحة عمل على هذا الحساب حاليًا.",

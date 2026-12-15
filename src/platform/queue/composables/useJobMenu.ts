@@ -17,7 +17,6 @@ import {
 } from '@/platform/queue/components/job/useAskAgentAboutJob'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
-import { api } from '@/scripts/api'
 import { downloadBlob } from '@/scripts/utils'
 import { useDialogService } from '@/services/dialogService'
 import { getJobWorkflow } from '@/platform/queue/services/jobOutputCache'
@@ -86,9 +85,9 @@ export function useJobMenu(
   const cancelJob = async (item?: JobListItem | null) => {
     const target = resolveItem(item)
     if (!target) return
-    if (isActiveJobState(target.state)) await api.cancelJob(target.id)
+    if (isActiveJobState(target.state)) await queueStore.cancelJob(target.id)
     if (target.state === 'held') {
-      const response = await api.cancelJob(target.id)
+      const response = await queueStore.cancelJob(target.id)
       if (response?.cancelled) {
         trackHeldJobsEvent({
           operation: 'held_jobs',

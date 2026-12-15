@@ -77,13 +77,17 @@ import type {
   PageViewMetadata,
   PageVisibilityMetadata,
   RunButtonProperties,
+  RunImageOutputMetadata,
   LocalMcpTelemetryEvent,
+  ProjectsTelemetryEvent,
   RunOnCloudTelemetryEvent,
   SearchQueryMetadata,
   SettingChangedMetadata,
   ShareFlowMetadata,
   ShareLinkOpenedMetadata,
   SharedWorkflowRunMetadata,
+  PaymentRecoveryClickedMetadata,
+  PaymentRecoveryShownMetadata,
   ResubscribeClickMetadata,
   SubscriptionCancellationMetadata,
   SubscriptionMetadata,
@@ -112,6 +116,7 @@ import {
   hostProactiveGreetingProperties,
   reportHostProactiveGreetingFailure
 } from '@/platform/telemetry/hostProactiveGreeting'
+import { forwardDesktopRunImageOutput } from '@/platform/telemetry/desktopRunImageOutput'
 import { normalizeSurveyResponses } from '@/platform/telemetry/utils/surveyNormalization'
 
 type HostTelemetryProperties = Parameters<
@@ -252,6 +257,14 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.RESUBSCRIBE_BUTTON_CLICKED, metadata)
   }
 
+  trackPaymentRecoveryShown(metadata: PaymentRecoveryShownMetadata): void {
+    this.capture(TelemetryEvents.PAYMENT_RECOVERY_SHOWN, metadata)
+  }
+
+  trackPaymentRecoveryClicked(metadata: PaymentRecoveryClickedMetadata): void {
+    this.capture(TelemetryEvents.PAYMENT_RECOVERY_CLICKED, metadata)
+  }
+
   trackAddApiCreditButtonClicked(metadata?: AddCreditsClickMetadata): void {
     this.capture(TelemetryEvents.ADD_API_CREDIT_BUTTON_CLICKED, metadata)
   }
@@ -278,6 +291,10 @@ export class HostTelemetrySink implements TelemetryProvider {
 
   trackApiCreditTopupSucceeded(): void {
     this.capture(TelemetryEvents.API_CREDIT_TOPUP_SUCCEEDED)
+  }
+
+  trackRunImageOutput(metadata: RunImageOutputMetadata): void {
+    forwardDesktopRunImageOutput(metadata)
   }
 
   trackRunButton(properties: RunButtonProperties): void {
@@ -411,6 +428,10 @@ export class HostTelemetrySink implements TelemetryProvider {
   }
 
   trackLocalMcpEvent(event: LocalMcpTelemetryEvent): void {
+    this.capture(event.name, event.properties)
+  }
+
+  trackProjectsEvent(event: ProjectsTelemetryEvent): void {
     this.capture(event.name, event.properties)
   }
 

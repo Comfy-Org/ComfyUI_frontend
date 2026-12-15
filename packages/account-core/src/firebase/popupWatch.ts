@@ -66,7 +66,7 @@ interface WatchedAttempt {
 
 // Keyed by the provider object each sign-in hands to `signInWithPopup`, which
 // Firebase passes on to `_openPopup`, so a popup Firebase still opens for an
-// operation it already cancelled is never taken for a newer one.
+// operation it already canceled is never taken for a newer one.
 const attemptsByProvider = new WeakMap<object, WatchedAttempt>()
 const attemptsByEventId = new Map<string, WatchedAttempt>()
 const wrappedManagers = new WeakSet<object>()

@@ -10,7 +10,7 @@ import { useUserStore } from '@/platform/localUsers/userStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { AxiosResponse } from 'axios'
-import { AxiosError } from 'axios'
+import { AxiosError, CanceledError } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mergeCustomNodesI18n } from '@/i18n'
@@ -119,6 +119,28 @@ describe('bootstrapStore', () => {
       expect(store.i18nError).toBeUndefined()
       expect(mergeCustomNodesI18n).not.toHaveBeenCalled()
     })
+
+    it.for([
+      {
+        label: 'aborted by the browser',
+        makeError: () =>
+          new AxiosError('Request aborted', AxiosError.ECONNABORTED)
+      },
+      { label: 'cancelled', makeError: () => new CanceledError() }
+    ])(
+      'treats a request $label (page unload/redirect) as no translations',
+      async ({ makeError }) => {
+        vi.mocked(api.getCustomNodesI18n).mockRejectedValueOnce(makeError())
+        const store = useBootstrapStore()
+        void store.startStoreBootstrap()
+
+        await vi.waitFor(() => {
+          expect(store.isI18nReady).toBe(true)
+        })
+        expect(store.i18nError).toBeUndefined()
+        expect(mergeCustomNodesI18n).not.toHaveBeenCalled()
+      }
+    )
 
     it('surfaces failures other than a missing endpoint', async () => {
       vi.mocked(api.getCustomNodesI18n).mockRejectedValueOnce(
