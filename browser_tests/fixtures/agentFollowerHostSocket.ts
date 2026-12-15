@@ -398,11 +398,7 @@ export class AgentFollowerHostSocket {
     return batch.ops
   }
 
-  /**
-   * Judges every held batch, then `later`, as one host step, and returns
-   * that step's update and the batches' results unsent, so a caller can
-   * deliver the update ahead of the acknowledgement.
-   */
+  /** Judges held batches then `later` as one step; returns the update and unsent acks. */
   judgeHeldClientOpsWith(later: RecordedGraphOperation[]): {
     update: HostFrame
     results: HostFrame[]

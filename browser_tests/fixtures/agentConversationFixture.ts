@@ -1009,11 +1009,7 @@ export class AgentConversationHarness {
     return this.hostSocket.releaseHeldClientOps().length
   }
 
-  /**
-   * Folds every held batch and a later host write into one `doc_update`,
-   * waits until the page has handled it, and returns a function that sends
-   * the batches' acknowledgements.
-   */
+  /** Sends held batches and a host write as one update; returns the ack sender. */
   async releaseHeldHumanOpsBehindHostWrite(
     operations: RecordedGraphOperation[]
   ): Promise<() => void> {
