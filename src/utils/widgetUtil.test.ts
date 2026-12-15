@@ -5,7 +5,11 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { getWidgetDefaultValue, renameWidget } from '@/utils/widgetUtil'
+import {
+  commitWidgetLabel,
+  getWidgetDefaultValue,
+  renameWidget
+} from '@/utils/widgetUtil'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
@@ -67,6 +71,25 @@ function makeNode({
     isSubgraphNode: () => isSubgraph
   })
 }
+
+describe('commitWidgetLabel', () => {
+  it.for(['', ' \t '])(
+    'resets a cleared label to its default without changing the value (%j)',
+    (rawLabel) => {
+      const widget = makeWidget({
+        name: 'seed',
+        label: 'Custom seed',
+        value: 13
+      })
+
+      expect(commitWidgetLabel(widget, makeNode(), rawLabel)).toBe('')
+
+      expect(widget.label).toBeUndefined()
+      expect(widget.name).toBe('seed')
+      expect(widget.value).toBe(13)
+    }
+  )
+})
 
 describe('renameWidget', () => {
   it('writes the label to the widget and the input matched by widgetId', () => {

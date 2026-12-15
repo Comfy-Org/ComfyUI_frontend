@@ -84,18 +84,17 @@ export async function promptRenameWidget(
     defaultValue: widget.label,
     placeholder: widget.name
   })
-  return rawLabel === null ? null : commitWidgetLabel(widget, node, rawLabel)
+  if (rawLabel === null || !rawLabel.trim()) return null
+  return commitWidgetLabel(widget, node, rawLabel)
 }
 
-/** Applies a trimmed, non-empty widget label; returns it, or null when empty. */
+/** Applies a trimmed widget label, resetting to the default when empty. */
 export function commitWidgetLabel(
   widget: IBaseWidget,
   node: LGraphNode,
   rawLabel: string
-): string | null {
+): string {
   const label = rawLabel.trim()
-  if (!label) return null
-
   renameWidget(widget, node, label)
   widget.callback?.(widget.value)
   useCanvasStore().canvas?.setDirty(true)
