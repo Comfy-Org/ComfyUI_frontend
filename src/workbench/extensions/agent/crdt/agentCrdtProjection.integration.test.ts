@@ -1,10 +1,6 @@
 import { applyOps, mint, nodesMap } from '@comfyorg/comfy-multi-player'
 import { fromPartial } from '@total-typescript/shoehorn'
-import type {
-  Op,
-  WidgetCatalog,
-  WorkflowJSON
-} from '@comfyorg/comfy-multi-player'
+import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import * as Y from 'yjs'
 
@@ -21,6 +17,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'
 import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
+import { toWorkflowJson } from './__fixtures__/workflowJson'
 
 class TestSource extends LGraphNode {
   static override title = 'Test Source'
@@ -67,16 +64,6 @@ function applyHostOp(host: Y.Doc, op: Op) {
 
 type FrameClassification = Pick<ClassifiedDocUpdate, 'actor'> &
   Partial<Pick<ClassifiedDocUpdate, 'catchUp'>>
-
-function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
-  return {
-    ...rest,
-    nodes: nodes.map(({ flags, ...node }) => ({
-      ...node,
-      flags: { ...flags }
-    }))
-  }
-}
 
 function createRegisteredNode<T extends LGraphNode>(
   type: string,

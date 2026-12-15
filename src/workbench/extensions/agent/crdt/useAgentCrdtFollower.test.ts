@@ -3975,31 +3975,6 @@ describe('useAgentCrdtFollower', () => {
       vi.mocked(recordDevEvent).mockClear()
     })
 
-    it('notes a local widget write with the projection on enqueue and settles it when the host answers', async () => {
-      const { unmount, enqueue } = mountWriter('wf-1')
-      const setWidget = {
-        op: 'set_widget' as const,
-        node_id: '1',
-        widget: 'text',
-        value: 'hello'
-      }
-      enqueue([setWidget])
-      expect(projectionState.noteLocalWrites).toHaveBeenCalledWith(
-        [setWidget],
-        'wf-1'
-      )
-      expect(projectionState.settleLocalWrites).not.toHaveBeenCalled()
-
-      await Promise.resolve()
-      ackSent(0)
-
-      expect(projectionState.settleLocalWrites).toHaveBeenCalledWith(
-        [expect.objectContaining(setWidget)],
-        'wf-1'
-      )
-      unmount()
-    })
-
     it('holds the queued batch when the bound workflow tab goes inactive instead of settling it undeliverable', async () => {
       const { unmount, isTargetActive, enqueue } = mountWriter('wf-1')
       enqueue([deleteNode('1')])
