@@ -291,7 +291,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     getAgentSocket,
     postedMessages
   }) => {
-    await comfyPage.page.mouse.move(0, 0)
+    await comfyPage.page.mouse.move(-1, -1)
     await agentPanel.open()
 
     await test.step('Receive a reply with an image and a video', async () => {
@@ -385,7 +385,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
       'says a generated video could not be loaded',
       { tag: '@screenshot' },
       async ({ agentPanel, comfyPage, getAgentSocket, postedMessages }) => {
-        await comfyPage.page.mouse.move(0, 0)
+        await comfyPage.page.mouse.move(-1, -1)
         await agentPanel.open()
 
         await agentPanel.sendMessage('Generate a short video')
@@ -588,10 +588,15 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     })
 
     await test.step('remove the standing paywall after the final funded refresh', async () => {
+      const recovery = agentBilling.holdNextFundedRefresh()
       agentBilling.setFundingState('funded')
       await paywall
         .getByRole('button', { name: enMessages.agent.paywall.addCredits })
         .click()
+      await new TopUpCreditsDialog(page).waitForVisible()
+      await recovery.entered
+      recovery.release()
+      await recovery.completed
       await expect(paywall).toHaveCount(0)
     })
   })
@@ -657,6 +662,57 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     await expect(agentPanel.retryPendingButton).toHaveCount(0)
     await expect(agentPanel.deletePendingButton).toBeEnabled()
     expect(postCount).toBe(1)
+  })
+
+  test('offers Retry after Cloud rejects the send before starting a turn', async ({
+    agentPanel,
+    comfyPage
+  }) => {
+    let postCount = 0
+    let releaseRetryAcknowledgement!: () => void
+    const retryAcknowledgement = new Promise<void>((resolve) => {
+      releaseRetryAcknowledgement = resolve
+    })
+    await comfyPage.page.route(
+      '**/api/agent/threads/*/messages',
+      async (route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        postCount += 1
+        if (postCount === 1) {
+          await route.fulfill({
+            status: 400,
+            contentType: 'application/json',
+            body: JSON.stringify({ error: { message: 'Turn could not start' } })
+          })
+          return
+        }
+        await retryAcknowledgement
+        await route.fulfill({
+          status: 202,
+          contentType: 'application/json',
+          body: JSON.stringify({ thread_id: 'th-html', message_id: 'm-html' })
+        })
+      }
+    )
+    await agentPanel.open()
+
+    await agentPanel.sendMessage('Build a product photo workflow')
+
+    await expect(agentPanel.pendingSendError).toHaveText(
+      `${enMessages.agent.sendFailed}: Turn could not start`
+    )
+    await expect(agentPanel.retryPendingButton).toBeEnabled()
+
+    await agentPanel.retryPendingButton.click()
+
+    try {
+      await expect.poll(() => postCount).toBe(2)
+      await expect(agentPanel.sendingSpinner).toBeVisible()
+    } finally {
+      releaseRetryAcknowledgement()
+    }
+    await expect(agentPanel.sendingSpinner).toHaveCount(0)
+    await expect(agentPanel.pendingSendError).toHaveCount(0)
   })
 
   test.describe('diagnostic report', () => {

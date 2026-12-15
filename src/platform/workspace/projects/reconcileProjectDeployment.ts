@@ -16,7 +16,7 @@ import {
   showProjectDeploymentUnavailableDialog
 } from '@/platform/workspace/showProjectDeploymentDialogs'
 import {
-  DEPLOYMENT_SWITCH_CANCELLED,
+  DEPLOYMENT_SWITCH_CANCELED,
   useDeploymentPickStore
 } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -88,7 +88,7 @@ async function pickTargetWithGuard(
   const keepLeavePrompt = skipLeavePromptOnce()
   const refusal = await store.pickTarget(deploymentId)
   if (!store.isSwitching) keepLeavePrompt()
-  if (refusal !== null && refusal !== DEPLOYMENT_SWITCH_CANCELLED) {
+  if (refusal !== null && refusal !== DEPLOYMENT_SWITCH_CANCELED) {
     useToast().error(t('deploymentSwitcher.failedToSwitch'), {
       description: refusal,
       duration: 8000

@@ -99,10 +99,10 @@ describe('abortEnd', () => {
   it('tells the request timeout from a caller abort', () => {
     const timedOut = new AbortController()
     timedOut.abort(new DOMException('Fetch timeout', 'TimeoutError'))
-    const cancelled = new AbortController()
-    cancelled.abort()
+    const canceled = new AbortController()
+    canceled.abort()
 
     expect(abortEnd(timedOut.signal)).toBe('timeout')
-    expect(abortEnd(cancelled.signal)).toBe('cancelled')
+    expect(abortEnd(canceled.signal)).toBe('cancelled')
   })
 })

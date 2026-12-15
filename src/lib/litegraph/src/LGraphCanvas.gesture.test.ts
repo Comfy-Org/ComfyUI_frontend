@@ -31,7 +31,10 @@ import {
   LiteGraph,
   Reroute
 } from '@/lib/litegraph/src/litegraph'
-import { getSelectedLinkIds } from '@/lib/litegraph/src/canvas/linkSelection'
+import {
+  getSelectedLinkIds,
+  getSelectedSocket
+} from '@/lib/litegraph/src/canvas/linkSelection'
 import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 
@@ -51,8 +54,8 @@ const G_TITLE: Point = [220, 10]
 const G_RESIZE: Point = [497, 297]
 /** Reroute on the A to B link, below both nodes. */
 const REROUTE: Point = [200, 200]
-/** Centre marker of the A to B link, below both nodes. */
-const LINK_CENTRE: Point = [200, 250]
+/** Center marker of the A to B link, below both nodes. */
+const LINK_CENTER: Point = [200, 250]
 /** Empty canvas, outside every node and group. */
 const EMPTY: Point = [600, 500]
 /** Well past {@link CanvasPointer.maxClickDrift}. */
@@ -585,16 +588,19 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(callbackArgs.get('node.onMouseUp')).toBeUndefined()
     })
 
-    it('starts a link drag from an output slot', () => {
+    it('starts a link drag from an output slot only once the pointer moves past the click drift', () => {
       const output = a.addOutput('value', 'number')
       a.updateArea()
       const dragNewFromOutput = vi
         .spyOn(canvas.linkConnector, 'dragNewFromOutput')
         .mockImplementation(() => {})
-      const outputPosition = a.getOutputPos(0)
+      const [x, y] = a.getOutputPos(0)
 
-      gesture.press([outputPosition[0], outputPosition[1]])
+      gesture.press([x, y])
+      const startedOnPress = dragNewFromOutput.mock.calls.length
+      gesture.move([x + CanvasPointer.maxClickDrift + 1, y])
 
+      expect(startedOnPress).toBe(0)
       expect(dragNewFromOutput).toHaveBeenCalledWith(graph, a, output)
     })
 
@@ -890,15 +896,21 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(getSelectedLinkIds(graph)).toEqual([])
     })
 
-    it('clicking a slot without links keeps the canvas selection', () => {
+    it('clicking a slot without links selects that slot in place of the canvas selection', () => {
       a.addOutput('out', '*')
       a.updateArea()
       canvas.selectItems([b])
 
       gesture.click(a.getOutputPos(0))
 
+      expect(getSelectedSocket(graph)).toEqual({
+        nodeId: a.id,
+        node: a,
+        slot: 0,
+        direction: 'output'
+      })
       expect(getSelectedLinkIds(graph)).toEqual([])
-      expect(selectedTitles(canvas)).toEqual(['B'])
+      expect(selectedTitles(canvas)).toEqual([])
     })
   })
 
@@ -927,9 +939,14 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(canvas.linkConnector.isConnecting).toBe(false)
     })
 
-    it('shift press starts a link drag from the reroute', () => {
+    it('shift drag starts a link drag from the reroute only once the pointer moves past the click drift', () => {
       gesture.press(REROUTE, { shiftKey: true })
+      const connectingOnPress = canvas.linkConnector.isConnecting
+      gesture.move([REROUTE[0] + CanvasPointer.maxClickDrift + 1, REROUTE[1]], {
+        shiftKey: true
+      })
 
+      expect(connectingOnPress).toBe(false)
       expect(canvas.linkConnector.isConnecting).toBe(true)
       expect([...canvas.selectedItems]).toEqual([])
     })
@@ -940,19 +957,19 @@ describe('LGraphCanvas pointer gestures', () => {
 
     beforeEach(() => {
       link = connect(a, b)
-      link._pos = [...LINK_CENTRE]
+      link._pos = [...LINK_CENTER]
       canvas.renderedPaths.add(link)
     })
 
     it('click opens the link menu', () => {
-      gesture.click(LINK_CENTRE)
+      gesture.click(LINK_CENTER)
 
       expect(log).toEqual(['showLinkMenu'])
       expect(selectedTitles(canvas)).toEqual([])
     })
 
     it('drag pans the canvas instead of opening the menu', () => {
-      gesture.drag(LINK_CENTRE, FAR)
+      gesture.drag(LINK_CENTER, FAR)
 
       expect(log).toEqual([])
       expect(canvas.ds.offset).toEqual(FAR)
@@ -966,7 +983,7 @@ describe('LGraphCanvas pointer gestures', () => {
         rerouteId: null
       })
 
-      gesture.press(LINK_CENTRE, { shiftKey: true })
+      gesture.press(LINK_CENTER, { shiftKey: true })
 
       expect(canvas.linkConnector.isConnecting).toBe(true)
     })
@@ -1065,10 +1082,10 @@ describe('LGraphCanvas pointer gestures', () => {
     it('ctrl click selects a group title beneath a link centre', () => {
       const group = addGroup(graph, 'G', [0, 240, 500, 300])
       const link = connect(a, b)
-      link._pos = [...LINK_CENTRE]
+      link._pos = [...LINK_CENTER]
       canvas.renderedPaths.add(link)
 
-      gesture.click(LINK_CENTRE, { ctrlKey: true })
+      gesture.click(LINK_CENTER, { ctrlKey: true })
 
       expect([...canvas.selectedItems]).toEqual([group])
     })

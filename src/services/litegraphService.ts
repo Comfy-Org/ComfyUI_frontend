@@ -1,4 +1,9 @@
 import { insertItems } from '@/core/graph/clipboard/graphTransfer'
+import {
+  canHoldOutputName,
+  convertOutputsToNamedLinks
+} from '@/core/graph/namedOutputs/namedOutputs'
+import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipboardItems'
 import type {
   ExportedSubgraphInstance,
@@ -33,8 +38,8 @@ import {
   RenderShape,
   SubgraphNode,
   createBounds,
-  inputAsSerialisable,
-  outputAsSerialisable
+  inputAsSerializable,
+  outputAsSerializable
 } from '@/lib/litegraph/src/litegraph'
 import type {
   CreateNodeOptions,
@@ -170,7 +175,7 @@ function withDefinedSlots(
             })
           }
         : {
-            ...inputAsSerialisable(input, node, index),
+            ...inputAsSerializable(input, node, index),
             ...(input.pos && { pos: [input.pos[0], input.pos[1]] }),
             link: null
           }
@@ -184,7 +189,7 @@ function withDefinedSlots(
       if (!output) return outputData as ISerialisableNodeOutput
       return outputData
         ? { ...outputData, ...pick(output, RESERVED_SLOT_KEYS) }
-        : outputAsSerialisable(output, node, index)
+        : outputAsSerializable(output, node, index)
     }
   )
 
@@ -763,7 +768,7 @@ export const useLitegraphService = () => {
       }
 
       /**
-       * Configure the node from a serialised node. Keep 'name', 'type', 'shape',
+       * Configure the node from a serialized node. Keep 'name', 'type', 'shape',
        * and 'localized_name' information from the original node definition.
        */
       override configure(data: ISerialisedNode): void {
@@ -855,6 +860,25 @@ export const useLitegraphService = () => {
           canvas.setDirty(true, true)
         }
       })
+
+      const { graph } = canvas
+      if (
+        graph &&
+        canHoldOutputName(this) &&
+        this.outputs.some((output) => output.links?.length)
+      ) {
+        const selected = selectedCanvasNodes(canvas)
+        options.push({
+          content: t('contextMenu.Convert to Named Links'),
+          callback: () => {
+            convertOutputsToNamedLinks(
+              canvas,
+              graph,
+              selected.includes(this) ? selected : [this]
+            )
+          }
+        })
+      }
 
       if (!clipspace.returnNode) {
         options.push({
