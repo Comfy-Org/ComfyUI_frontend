@@ -722,6 +722,27 @@ describe('useWorkflowStore', () => {
       expect(workflow.isModified).toBe(true)
     })
 
+    it('reads the graph id of an unloaded workflow from its content, then a newer draft', async () => {
+      enableWorkflowPersistence()
+      await syncRemoteWorkflowsWithMeta([
+        { path: 'a.json', modified: 100, size: 1 }
+      ])
+      const workflow = store.getWorkflowByPath('workflows/a.json')!
+      const savedId = '11111111-1111-4111-8111-111111111111'
+      const draftId = '22222222-2222-4222-8222-222222222222'
+      vi.mocked(api.getUserData).mockResolvedValue({
+        status: 200,
+        text: () => Promise.resolve(JSON.stringify({ id: savedId }))
+      } as Response)
+
+      await workflow.readStoredContent()
+      expect(workflow.graphId).toBe(savedId)
+      expect(workflow.isLoaded).toBe(false)
+
+      saveV2Draft(workflow.path, { data: JSON.stringify({ id: draftId }) })
+      expect(workflow.graphId).toBe(draftId)
+    })
+
     describe('restoring a saved workflow over its draft', () => {
       const loadWithDraft = async (
         draftData: string,

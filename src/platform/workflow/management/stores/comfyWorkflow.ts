@@ -25,8 +25,6 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 const ownedGraph = Symbol('ownedGraph')
 const pendingLoads = new WeakMap<ComfyWorkflow, Promise<LoadedComfyWorkflow>>()
-const storedGraphIds = new WeakMap<ComfyWorkflow, string>()
-const pendingGraphIdReads = new WeakMap<ComfyWorkflow, Promise<void>>()
 
 function clearReleasedGraph(graph: LGraph | null): void {
   if (!graph) return
@@ -282,28 +280,24 @@ function readUsableDraft(
   }
 }
 
-function readJsonId(content: string | null): string | undefined {
+function readDraftGraphId(workflow: ComfyWorkflow): string | undefined {
+  const runtime = workflowRuntime()
+  if (!runtime.isDraftPersistenceEnabled()) return
+  const draft = runtime.getDraft(runtime.getDraftKey(workflow))
+  if (!draft || draft.updatedAt < workflow.lastModified) return
+  return readContentGraphId(draft.data)
+}
+
+function readContentGraphId(content: string | null): string | undefined {
   if (!content) return
   try {
     const parsed: unknown = JSON.parse(content)
-    if (typeof parsed !== 'object' || parsed === null) return
-    const id: unknown = (parsed as { id?: unknown }).id
-    return typeof id === 'string' ? id : undefined
+    if (typeof parsed !== 'object' || parsed === null || !('id' in parsed))
+      return
+    return isValidUuid(parsed.id) ? parsed.id : undefined
   } catch {
     return
   }
-}
-
-function readStoredGraphId(workflow: ComfyWorkflow): string | undefined {
-  const runtime = workflowRuntime()
-  const draft = runtime.isDraftPersistenceEnabled()
-    ? runtime.getDraft(runtime.getDraftKey(workflow))
-    : null
-  if (draft && draft.updatedAt >= workflow.lastModified) {
-    const draftId = readJsonId(draft.data)
-    if (isValidUuid(draftId)) return draftId
-  }
-  return readJsonId(workflow.originalContent)
 }
 
 function withTabId(
@@ -605,30 +599,17 @@ export class ComfyWorkflow extends UserFile {
   }
 
   get graphId(): string | undefined {
-    if (this.changeTracker) return this.changeTracker.activeState.id
-    const key = toRaw(this)
-    const known = storedGraphIds.get(key)
-    if (known !== undefined) return known
-    const read = readStoredGraphId(this)
-    if (read !== undefined) storedGraphIds.set(key, read)
-    return read
+    return (
+      this.changeTracker?.activeState.id ??
+      readDraftGraphId(this) ??
+      readContentGraphId(this.originalContent)
+    )
   }
 
-  prefetchGraphId(): Promise<void> {
-    if (this.graphId !== undefined || this.isTemporary) return Promise.resolve()
-    const key = toRaw(this)
-    const pending = pendingGraphIdReads.get(key)
-    if (pending) return pending
-    const reading = loadStoredWorkflowContent(
-      this,
-      workflowRuntime(),
-      false,
-      () => super.load()
+  readStoredContent(): Promise<void> {
+    return loadStoredWorkflowContent(this, workflowRuntime(), false, () =>
+      super.load()
     )
-      .catch(() => undefined)
-      .finally(() => pendingGraphIdReads.delete(key))
-    pendingGraphIdReads.set(key, reading)
-    return reading
   }
 
   /** Take ownership of `graph`, disposing any previously owned instance. */

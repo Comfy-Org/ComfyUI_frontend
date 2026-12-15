@@ -1,4 +1,4 @@
-import { createEventHook } from '@vueuse/core'
+import { createEventHook, until } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 
@@ -257,6 +257,7 @@ export const useExecutionStore = defineStore('execution', () => {
   const MAX_STAMPED_WORKFLOW_ID_ENTRIES = 4000
   const unroutableJobIdsReported = new Set<JobId>()
   let jobIdsAtLoad: Set<JobId> | undefined
+  let tabGraphIdsSettled = false
 
   const initializingJobIds = ref<Set<JobId>>(new Set())
   let initializationCheck: AbortController | undefined
@@ -644,7 +645,32 @@ export const useExecutionStore = defineStore('execution', () => {
   }
 
   function recordJobIdsAtLoad(jobIds: Iterable<JobId>) {
-    jobIdsAtLoad ??= new Set(jobIds)
+    if (jobIdsAtLoad) return
+    jobIdsAtLoad = new Set(jobIds)
+    if (jobIdsAtLoad.size) void readUndraftedTabs()
+    else tabGraphIdsSettled = true
+  }
+
+  async function readUndraftedTabs() {
+    await until(() => workflowStore.tabsRestored).toBe(true)
+    await Promise.all(
+      workflowStore.openWorkflows
+        .filter(
+          (workflow) =>
+            !workflow.changeTracker &&
+            !workflow.isTemporary &&
+            workflow.graphId === undefined
+        )
+        .map((workflow) =>
+          workflow.readStoredContent().catch((error: unknown) =>
+            reportError(error, {
+              surface: 'graph',
+              errorType: 'workflow_load_failure'
+            })
+          )
+        )
+    )
+    tabGraphIdsSettled = true
   }
 
   function outputOwnerFor(jobId: JobId): ComfyWorkflow | undefined {
@@ -658,24 +684,19 @@ export const useExecutionStore = defineStore('execution', () => {
   function soleOpenWorkflowForJob(jobId: JobId): ComfyWorkflow | undefined {
     const registered = registeredOpenWorkflowForJob(jobId)
     if (registered || !predatesLoad(jobId)) return registered
-    const matches = openWorkflowsWithJobGraphId(jobId)
-    if (matches.length === 1) return matches[0]
-    if (matches.length === 0 && jobGraphId(jobId))
-      for (const workflow of workflowStore.openWorkflows)
-        void workflow.prefetchGraphId()
+    const graphId = jobGraphId(jobId)
+    if (!graphId || !tabGraphIdsSettled) return
+    const matches = workflowStore.openWorkflows.filter(
+      (workflow) => workflow.graphId === graphId
+    )
+    if (matches.length !== 1) return
+    registerJobOwner(jobId, matches[0])
+    return matches[0]
   }
 
   function jobGraphId(jobId: JobId): string | undefined {
     return (
       jobIdToStampedWorkflowId.get(jobId) ?? jobIdToWorkflowId.value.get(jobId)
-    )
-  }
-
-  function openWorkflowsWithJobGraphId(jobId: JobId): ComfyWorkflow[] {
-    const graphId = jobGraphId(jobId)
-    if (!graphId) return []
-    return workflowStore.openWorkflows.filter(
-      (workflow) => workflow.graphId === graphId
     )
   }
 
@@ -1587,9 +1608,12 @@ export const useExecutionStore = defineStore('execution', () => {
   }
 
   function openWorkflowForJob(jobId: JobId): ComfyWorkflow | undefined {
-    return (
-      registeredOpenWorkflowForJob(jobId) ??
-      (predatesLoad(jobId) ? openWorkflowsWithJobGraphId(jobId)[0] : undefined)
+    const registered = registeredOpenWorkflowForJob(jobId)
+    if (registered || !predatesLoad(jobId)) return registered
+    const graphId = jobGraphId(jobId)
+    if (!graphId) return
+    return workflowStore.openWorkflows.find(
+      (w) => (w.activeState?.id ?? w.initialState?.id) === graphId
     )
   }
 

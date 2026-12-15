@@ -312,30 +312,33 @@ describe('executionStore workflow ownership', () => {
   })
 
   describe("the tab that keeps a job's outputs", () => {
-    it('is adopted for a job queued before the page loaded', async () => {
-      openTabs(uniqueWorkflow)
-      store.registerJobWorkflowIdMapping('job-at-load', 'unique-graph-id')
+    it('is found by reading an undrafted tab once tabs are restored', async () => {
+      const unread = createMockLoadedWorkflow({
+        path: 'workflows/unread.json',
+        changeTracker: null,
+        graphId: undefined,
+        readStoredContent: vi.fn(async () => {
+          Object.assign(unread, { graphId: 'unread-graph-id' })
+        })
+      })
+      openTabs(unread)
+      store.registerJobWorkflowIdMapping('job-at-load', 'unread-graph-id')
       store.recordJobIdsAtLoad(['job-at-load'])
+      expect(store.outputOwnerFor('job-at-load')).toBeUndefined()
 
-      expect(toRaw(await store.outputOwnerFor('job-at-load'))).toBe(
-        uniqueWorkflow
-      )
+      useWorkflowStore().markTabsRestored()
+
+      await expect
+        .poll(() => toRaw(store.outputOwnerFor('job-at-load')))
+        .toBe(unread)
+      expect(unread.readStoredContent).toHaveBeenCalledOnce()
+      expect(unread.changeTracker).toBeNull()
     })
 
-    it('is kept for a job that ends while tabs load', async () => {
-      openTabs(uniqueWorkflow)
-      store.registerJobWorkflowIdMapping('job-at-load', 'unique-graph-id')
-      store.recordJobIdsAtLoad(['job-at-load'])
-      const owner = store.outputOwnerFor('job-at-load')
-      fire('execution_success', { prompt_id: 'job-at-load', timestamp: 1 })
-
-      expect(toRaw(await owner)).toBe(uniqueWorkflow)
-    })
-
-    it('is none once the tab is closed', async () => {
+    it('is none once the tab is closed', () => {
       queueJobFrom('job-closed', closedWorkflow)
 
-      expect(await store.outputOwnerFor('job-closed')).toBeUndefined()
+      expect(store.outputOwnerFor('job-closed')).toBeUndefined()
     })
   })
 
