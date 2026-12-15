@@ -147,12 +147,7 @@ export function isSamePayment(
   return 'confirmationToken' in next && held.returnUrl === next.returnUrl
 }
 
-/**
- * Whether the server answered this purchase for good, so the next Pay is a
- * new purchase. A pending, conflicting, rate-limited, unanswered or 5xx
- * attempt is resent unchanged under its key; a purchase the server refuses
- * for now, or one it already ended unpaid under this key, is answered.
- */
+/** Whether the next Pay should use a new idempotency key. */
 export function settlesAttempt(result: TopupResult): boolean {
   if (result.status === 'ok' || result.status === 'declined') return true
   if (result.status === 'unsettled') return false

@@ -1756,6 +1756,90 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     expect(next.idempotencyKey).not.toBe(first.idempotencyKey)
   })
 
+  it.for<{
+    name: string
+    latest: TopupPurchaseResult
+    recovered: BillingOperationState
+    heading: string
+  }>([
+    {
+      name: 'paid in another tab',
+      latest: purchaseRead('paid', 'op_paid'),
+      recovered: {
+        ...settledTopup({ amountChargedCents: 2500, creditsAdded: 5275 }),
+        id: 'op_paid'
+      },
+      heading: 'Already completed'
+    },
+    {
+      name: 'still processing in another tab',
+      latest: purchaseRead('processing', 'op_paid'),
+      recovered: {
+        ...topupInFlight({
+          authenticationState: 'processing',
+          serverPhase: 'in_progress'
+        }),
+        id: 'op_paid'
+      },
+      heading: 'Payment in progress'
+    }
+  ])(
+    'follows a purchase $name when a replayed key answers PREVIOUS_OPERATION_FAILED, and offers no Pay',
+    async ({ latest, recovered, heading }) => {
+      const { fake, purchase } = renderPurchase(purchaseRead('open'))
+      fake.createInteractiveTopup
+        .mockResolvedValueOnce(NO_ANSWER)
+        .mockResolvedValueOnce(PREVIOUS_ATTEMPT_FAILED)
+      await screen.findByText('Add credits · Acme Team')
+      await userEvent.click(payButton())
+      await waitFor(() => expect(payButton()).toBeEnabled())
+      purchase.read = latest
+      fake.recover.mockResolvedValue({ status: 'ok', value: recovered })
+
+      await userEvent.click(payButton())
+
+      expect(
+        await screen.findByRole('heading', { name: heading })
+      ).toBeVisible()
+      expect(
+        screen.queryByText(PREVIOUS_ATTEMPT_FAILED_COPY)
+      ).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Pay' })).toBeNull()
+      expect(fake.createInteractiveTopup).toHaveBeenCalledTimes(2)
+    }
+  )
+
+  it('offers Stripe Checkout for a carried balance when a replayed key answers PREVIOUS_OPERATION_FAILED', async () => {
+    const { fake, purchase } = renderPurchase(purchaseRead('open'))
+    fake.createInteractiveTopup
+      .mockResolvedValueOnce(NO_ANSWER)
+      .mockResolvedValueOnce(PREVIOUS_ATTEMPT_FAILED)
+    await screen.findByText('Add credits · Acme Team')
+    await userEvent.click(payButton())
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    purchase.read = purchaseRead('open', 'op_topup')
+    fake.recover.mockResolvedValue({
+      status: 'ok',
+      value: {
+        ...pendingOperation('op_topup'),
+        phase: 'failed',
+        declineReason: 'generic',
+        retryable: false,
+        hostedCheckoutAmountCents: 2500
+      }
+    })
+
+    await userEvent.click(payButton())
+
+    expect(
+      await screen.findByRole('button', { name: 'Continue to Stripe Checkout' })
+    ).toBeVisible()
+    expect(
+      screen.queryByText(PREVIOUS_ATTEMPT_FAILED_COPY)
+    ).not.toBeInTheDocument()
+    expect(fake.createInteractiveTopup).toHaveBeenCalledTimes(2)
+  })
+
   it('says a newer purchase replaced this one when Cloud refuses a stale page’s Pay', async () => {
     const { fake, purchase } = renderPurchase(purchaseRead('open'))
     fake.createInteractiveTopup.mockResolvedValueOnce({
