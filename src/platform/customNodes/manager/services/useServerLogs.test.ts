@@ -4,9 +4,11 @@ import { nextTick } from 'vue'
 
 import { useServerLogs } from '@/platform/customNodes/manager/services/useServerLogs'
 import type { LogsWsMessage } from '@comfyorg/api-client/executionTypes'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 
 vi.mock(import('@/scripts/api'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 vi.mock(import('@vueuse/core'), { spy: true })
 
@@ -24,6 +26,20 @@ describe('useServerLogs', () => {
   it('should subscribe to logs when immediate is true', async () => {
     useServerLogs({ immediate: true })
     await vi.waitFor(() => expect(api.subscribeLogs).toHaveBeenCalledWith(true))
+  })
+
+  it('reports a failed immediate subscription instead of leaving it unhandled', async () => {
+    const error = new Error('timeout of 60000ms exceeded')
+    vi.mocked(api.subscribeLogs).mockRejectedValueOnce(error)
+
+    useServerLogs({ immediate: true })
+
+    await vi.waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(error, {
+        surface: 'platform',
+        errorType: 'failure_starting_server_log_stream'
+      })
+    )
   })
 
   it('should start listening when startListening is called', async () => {

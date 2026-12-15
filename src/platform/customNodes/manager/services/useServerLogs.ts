@@ -2,6 +2,7 @@ import { useEventListener } from '@vueuse/core'
 import { onUnmounted, ref } from 'vue'
 
 import type { LogsWsMessage } from '@comfyorg/api-client/executionTypes'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 import { useLogSubscriptionStore } from '@/stores/logSubscriptionStore'
 import type { components } from '@comfyorg/api-client/generatedManagerTypes'
@@ -94,7 +95,12 @@ export const useServerLogs = (options: UseServerLogsOptions = {}) => {
   }
 
   if (immediate) {
-    void start()
+    start().catch((error: unknown) => {
+      reportError(error, {
+        surface: 'platform',
+        errorType: 'failure_starting_server_log_stream'
+      })
+    })
   }
 
   onUnmounted(async () => {
