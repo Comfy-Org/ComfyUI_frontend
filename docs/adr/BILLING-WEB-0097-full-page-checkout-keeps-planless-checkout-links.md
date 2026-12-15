@@ -12,9 +12,9 @@ Amends [ADR-BILLING-WEB-0038](BILLING-WEB-0038-checkout-only-hosts-own-plan-sele
 
 ADR-BILLING-WEB-0038 rule 3 sends every planless `/v1/checkout` to plan
 selection in the host app. The full-page checkout (the `full_page` checkout
-UI variant) can explain a missing plan and let the customer complete
-checkout without leaving billing-web, so a redirect throws away a link it
-could finish.
+UI variant) cannot complete a planless link, because it has no in-page plan
+selection, but it can explain on billing-web why the link cannot be paid
+instead of bouncing the customer to another app.
 
 ## Decision
 
@@ -30,8 +30,8 @@ returns planless links to the original rule 3.
 
 ## Considered Options
 
-- **Keep rule 3 unchanged.** Rejected: full-page customers would bounce to
-  the host for a step the page they landed on can do.
+- **Keep rule 3 unchanged.** Rejected: full-page customers would leave
+  billing-web without being told why the link they followed did not work.
 - **Keep every planless link and decide after sign-in.** Rejected: a
   signed-out visitor has no customer flag to read yet, so the link would
   wait on sign-in before anyone knows whether billing-web can complete it.
@@ -40,6 +40,8 @@ returns planless links to the original rule 3.
 
 ## Consequences
 
+- A kept planless link ends on the full-page checkout's invalid-link
+  screen; it never completes checkout until the page gains plan selection.
 - A planless link behaves differently by customer, so support and tests
   must name the variant when they describe what the link does.
 - The detailed routing constraints (the unbound tab while the flag is

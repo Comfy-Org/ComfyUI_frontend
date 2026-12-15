@@ -11,7 +11,7 @@ Accepted
 On Cloud, any flag whose resolution reads `getSessionOverride` (the
 `useFeatureFlags` resolvers and `api.getServerFeature`) can be overridden per
 tab with a `?ff=` link (`sessionFeatureFlagOverride.ts`); off Cloud, and in a
-getter that answers before reading it (`assetsEnabled` on Cloud), the link does
+getter that answers before reading it (`localMcpConnectEnabled` on Cloud), the link does
 nothing. `getSessionOverride` resolves the flag's prerequisites first and then
 applies the override only when `isComfyEmployee` passes. That employee check is
 the only thing between a shared link and the app's behaviour, so it fails

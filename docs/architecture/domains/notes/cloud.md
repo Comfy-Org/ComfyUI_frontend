@@ -17,6 +17,11 @@ Constraints that code in the `cloud` domain must keep. Edit this file with the c
 - `authError` renders only inside the email sign-in form (`CloudSignInForm`), so `usePostAuthRedirect` also toasts an OAuth resume failure for Google and GitHub sign-ins.
 - The legacy `/login` URL redirects to `cloud-login`, preserving query and hash, because unregistered it left the SPA on the splash screen.
 
+## Onboarding video carousel
+
+- The `useVideoCarousel` watchdog stays armed during playback and every progress report renews it, because a mid-decode freeze emits no `waiting`, `pause` or `ended`; silence from `timeupdate` is the only signal.
+- Once every source has failed, the failed marks are cleared and retried, because that is usually one dropped connection rather than dead sources.
+
 ## Desktop login code redemption
 
 - Codes are matched loosely (`dlc_` plus a bounded base64url body); the backend owns the exact length.

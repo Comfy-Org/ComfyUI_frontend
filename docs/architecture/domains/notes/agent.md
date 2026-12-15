@@ -183,6 +183,7 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 
 - Each `runPanelTeardown` step runs in its own try/catch, reports its own failure and never re-throws, and the reporter call has its own try/catch, because an error escaping an unmount hook reaches Vue's `logError`, which re-throws outside production (no `app.config.errorHandler`) and skips the rest of `unmountComponent`.
 - Teardown steps are a keyed record whose key names the failure in telemetry; insertion order is run order because no key is integer-like. Steps return `undefined`, not `void`, so an async step fails to compile.
+- Draft tracking also watches `chatDrafts.draftKey`, because a new chat replacing a pending one in the same tab can leave both the thread id and the tab path unchanged.
 - The panel claims the minimap's agent decoration layer while mounted and releases it on unmount.
 - The workflow tab activity tracker is registered once from extension setup, so it keeps tab state correct while the panel is unmounted.
 - The composer handles Escape through a global override registered with `keybindingService`, because after a pointer click on Send, Chrome leaves focus on the button and Safari and Firefox on `<body>`, so an editor-scoped handler never fires. Shortcuts that must work after a pointer click cannot rely on editor focus.

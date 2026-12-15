@@ -247,7 +247,7 @@ Constraints that code in the `billing` domain must keep. Edit this file with the
 - Firebase config comes only from the Cloud origin's `/api/features`, with no build-time fallback, because a session needs token exchange at that origin anyway and baked config fails silently after rotation.
 - The Stripe key, SSO flag and web-session probe share the one `/api/features` fetch through account-core; new fields must use the same fetch options.
 - The Stripe challenge port reads the key only when needed, callers before a key exists await the in-flight resolution, and per-key port caching compares and writes with no `await` between, so a newer key wins; no key reports the challenge unavailable.
-- The checkout UI flag (`checkoutUi.ts`) is one answer per user per tab, failures included, so remounts never show the other checkout; the authenticated read is pinned to the session's workspace. An anonymous visitor's answer is not memoized, so a later signed-in mount still asks.
+- The checkout UI flag (`checkoutUi.ts`) is one answer per user per tab, failures included, so remounts never show the other checkout; the authenticated read is pinned to the session's workspace. An anonymous visitor's answer is not memoized, so a later signed-in mount still asks. Only the latest user's answer is memoized, so signing in as A, then B, then A in one tab fetches A's answer again and can switch the variant.
 - A handoff tab exists only under `local_billing_web`, so it always pays top-ups in the page without reading `unified_billing_settings`.
 
 ## billing-web entry links and routing
@@ -337,6 +337,6 @@ Constraints that code in the `billing` domain must keep. Edit this file with the
 
 ## Planless checkout links
 
-- `apps/billing-web/src/router.ts` keeps a planless `/v1/checkout` link only for a tab already signed in when the link is routed whose customer has the full-page checkout flag, because the full-page checkout can explain and complete it; everyone else is sent synchronously to plan selection in the host app, as ADR-BILLING-WEB-0038 rule 3 requires (exception: ADR-BILLING-WEB-0097).
+- `apps/billing-web/src/router.ts` keeps a planless `/v1/checkout` link only for a tab already signed in when the link is routed whose customer has the full-page checkout flag, because the full-page checkout explains it on billing-web (it shows the invalid-link screen, since it has no in-page plan selection); everyone else is sent synchronously to plan selection in the host app, as ADR-BILLING-WEB-0038 rule 3 requires (exception: ADR-BILLING-WEB-0097).
 - While the full-page checkout flag is unanswered the tab stays unbound, and an answer that arrives after a newer navigation does nothing.
 - `/v1/pricing` always sends the customer to the host; plan selection still belongs to host apps, and removing the full-page checkout flag returns planless links to the original rule 3.
