@@ -137,7 +137,13 @@ describe('useAgentPromptQueue', () => {
       surface: 'agent',
       errorType: 'agent_send_admission_refused',
       level: 'warning',
-      sentryMode: 'never'
+      sentryMode: 'never',
+      tags: {
+        status: 402,
+        operation: undefined,
+        reason: 'no_funds',
+        reattached: undefined
+      }
     })
   })
 

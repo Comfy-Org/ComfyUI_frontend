@@ -10037,14 +10037,9 @@ describe('useAgentSession (v1 composition root)', () => {
     })
   })
 
-  it.for([
-    { reason: 'no_funds' as const, status: 402 },
-    { reason: 'budget_exceeded' as const, status: 402 },
-    { reason: 'manual_block' as const, status: 402 },
-    { reason: 'funds_unavailable' as const, status: 503 }
-  ])(
-    'keeps a $reason admission refusal out of Sentry and reports it to Datadog',
-    async ({ reason, status }) => {
+  it.for(['no_funds', 'budget_exceeded', 'manual_block'] as const)(
+    'keeps a %s payment refusal out of Sentry and reports it to Datadog',
+    async (reason) => {
       const postMessage = vi
         .fn<
           (
@@ -10065,7 +10060,12 @@ describe('useAgentSession (v1 composition root)', () => {
         errorType: 'agent_send_admission_refused',
         level: 'warning',
         sentryMode: 'never',
-        tags: { status, reason, retryAfterSeconds: undefined }
+        tags: {
+          status: 402,
+          operation: undefined,
+          reason,
+          reattached: undefined
+        }
       })
       expect(reportError).not.toHaveBeenCalledWith(
         expect.anything(),
@@ -10073,6 +10073,26 @@ describe('useAgentSession (v1 composition root)', () => {
       )
     }
   )
+
+  it('keeps a funds_unavailable billing outage in Sentry', async () => {
+    const postMessage = vi
+      .fn<
+        (threadId: string, req: PostMessageInput) => Promise<AgentTurnAccepted>
+      >()
+      .mockRejectedValue(admissionError('funds_unavailable', 'Retry', 30))
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source
+    })
+    session.start()
+
+    expect(await session.sendMessage('make a cat')).toBe(false)
+    expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
+      surface: 'agent',
+      errorType: 'agent_send_message_failed',
+      tags: { status: 503, operation: undefined, retryAfterSeconds: 30 }
+    })
+  })
 
   it('still sends a 402 without an admission body to Sentry', async () => {
     const postMessage = vi

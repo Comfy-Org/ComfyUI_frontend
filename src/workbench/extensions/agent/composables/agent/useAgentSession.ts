@@ -51,7 +51,10 @@ import {
   zDisownedWorkflowError,
   zTurnInProgressError
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import { parseAdmissionError } from '@/workbench/extensions/agent/services/agent/agentAdmissionError'
+import {
+  parseAdmissionError,
+  paymentRefusalReporting
+} from '@/workbench/extensions/agent/services/agent/agentAdmissionError'
 import {
   agentRequestFailureFingerprint,
   describeAgentRequestFailure
@@ -606,21 +609,9 @@ function reportSendFailure(error: unknown, reattached?: boolean): void {
     })
     return
   }
-  const admission = parseAdmissionError(error)
-  if (admission) {
-    // Out of credits, a blocked workspace or a billing outage is the user's
-    // account state, shown inline; Datadog keeps the counts.
-    reportError(error, {
-      surface: 'agent',
-      errorType: 'agent_send_admission_refused',
-      level: 'warning',
-      sentryMode: 'never',
-      tags: {
-        status: admission.type === 'PAYMENT_REQUIRED' ? 402 : 503,
-        reason: admission.reason,
-        retryAfterSeconds: admission.retryAfterSeconds
-      }
-    })
+  const paymentRefusal = paymentRefusalReporting(error, { reattached })
+  if (paymentRefusal) {
+    reportError(error, paymentRefusal)
     return
   }
   reportError(error, {
