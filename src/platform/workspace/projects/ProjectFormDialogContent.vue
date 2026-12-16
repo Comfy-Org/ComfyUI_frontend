@@ -180,6 +180,7 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   trackProjectActionRefused,
   trackProjectCreated,
+  trackProjectUpdated,
 } from '@/platform/workspace/projects/projectsTelemetry'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import {
@@ -417,11 +418,18 @@ async function submit() {
   ).length
   const outcome = await saveProject()
   saving.value = false
+  const failureKind = outcome.ok ? undefined : outcome.failure.kind
   if (!project) {
     trackProjectCreated({
       outcome: outcome.ok ? 'succeeded' : 'failed',
       nameLeftDefault,
       memberCount,
+      failureKind,
+    })
+  } else {
+    trackProjectUpdated({
+      outcome: outcome.ok ? 'succeeded' : 'failed',
+      failureKind,
     })
   }
   if (!outcome.ok) {
