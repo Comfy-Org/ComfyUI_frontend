@@ -192,7 +192,7 @@ async function readImageInputs(page: Page) {
   }, toNodeId(GPT_NODE_ID))
 }
 
-async function setUpFixture(page: Page) {
+async function setUpFixture(page: Page, holdUpdates: boolean) {
   await page.route('**/api/object_info', (route) =>
     route.fulfill(
       jsonRoute({
@@ -203,11 +203,17 @@ async function setUpFixture(page: Page) {
   )
 
   const host = new HostDoc(WORKFLOW_ID, seed, catalog)
+  const queued: (() => void)[] = []
+  let holding = holdUpdates
   const hostSocket = new AgentFollowerHostSocket(
     page,
     WORKFLOW_ID,
     host,
-    'apply'
+    'apply',
+    (frame) => {
+      if (holding) queued.push(() => hostSocket.send(frame))
+      else hostSocket.send(frame)
+    }
   )
   await hostSocket.install()
   await page.route('**/api/agent/threads?*', (route) =>
@@ -317,6 +323,10 @@ async function setUpFixture(page: Page) {
     gptNodeId,
     host,
     hostSocket,
+    releaseUpdates() {
+      holding = false
+      for (const send of queued.splice(0)) send()
+    },
     readImageInputs: () => readImageInputs(page)
   }
 }
@@ -368,10 +378,12 @@ async function sendSecondTurnAndReconnectFirstSlot(
 }
 
 export const autogrowHandWiredLinkTest = test.extend<{
+  holdImageUpdates: boolean
   autogrowHandWiredLink: AutogrowHandWiredLinkContext
 }>({
-  autogrowHandWiredLink: async ({ page }, use) => {
-    await use(await setUpFixture(page))
+  holdImageUpdates: [false, { option: true }],
+  autogrowHandWiredLink: async ({ page, holdImageUpdates }, use) => {
+    await use(await setUpFixture(page, holdImageUpdates))
   }
 })
 
