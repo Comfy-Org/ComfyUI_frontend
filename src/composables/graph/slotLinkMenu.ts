@@ -337,7 +337,6 @@ export function getSlotLinkOptions(
   ]
 }
 
-/** A selected socket can outlive its slot: the slot may be removed or converted after selection. */
 function slotExists({ node, slot, direction }: SlotMenuTarget): boolean {
   const slots = direction === 'input' ? node.inputs : node.outputs
   return slot >= 0 && slot < slots.length
