@@ -404,7 +404,7 @@ describe('Vue slot geometry', () => {
     )
   })
 
-  it('centres collapsed slots on the Vue header at the rendered collapsed width', () => {
+  it('centers collapsed slots on the Vue header at the rendered collapsed width', () => {
     const node = makeNode({
       inputs: [makeInput()],
       outputs: [makeOutput()],

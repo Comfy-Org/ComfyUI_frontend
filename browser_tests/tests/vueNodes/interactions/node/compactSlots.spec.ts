@@ -143,11 +143,11 @@ test.describe('Compacted node slots', { tag: ['@vue-nodes', '@node'] }, () => {
         .locator(`[data-slot-key="${KSAMPLER}-in-${negative}"]`)
         .boundingBox()
       if (!dot) throw new Error('negative row dot is not available')
-      const centre = { x: dot.x + dot.width / 2, y: dot.y + dot.height / 2 }
+      const center = { x: dot.x + dot.width / 2, y: dot.y + dot.height / 2 }
       await expect
         .poll(async () => {
           const end = await inputEndpointOnScreen(page, KSAMPLER, negative)
-          return Math.hypot(end.x - centre.x, end.y - centre.y)
+          return Math.hypot(end.x - center.x, end.y - center.y)
         })
         .toBeLessThan(1)
     })

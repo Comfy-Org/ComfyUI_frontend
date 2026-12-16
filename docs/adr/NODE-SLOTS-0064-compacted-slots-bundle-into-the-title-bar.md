@@ -37,7 +37,7 @@ The full slot list appears only in overlays positioned over the node's own body,
 **Drop palette.** While a link is dragged over a compacted node with two or more compatible slots, a palette lists only those slots, taking compatibility and the default slot from the same drag pipeline as an ordinary drop:
 
 1. It opens when the pointer enters the node. Passing nearby opens nothing.
-2. The row a plain drop would pick is centred on the height where the pointer entered, so releasing without moving still connects in one step. Near the title the palette rises above the node top rather than pushing that row below the pointer.
+2. The row a plain drop would pick is centered on the height where the pointer entered, so releasing without moving still connects in one step. Near the title the palette rises above the node top rather than pushing that row below the pointer.
 3. It closes as soon as the pointer leaves the node, the palette and a 32 screen-pixel margin.
 
 The palette covers the whole node width, so it never opens behind the pointer whichever side the link arrives from. With one compatible slot no palette opens and the surface drop connects directly. Releasing outside the close boundary behaves exactly like releasing on empty canvas. The open and close rule is the pure `nextDropPaletteState` transition.
