@@ -693,10 +693,6 @@ describe('ChangeTracker', () => {
     }
 
     it('skips the debounced squash instead of throwing from its timer', async () => {
-      vi.useFakeTimers()
-      onTestFinished(() => {
-        vi.useRealTimers()
-      })
       const initial = createState(1)
       const tracker = createTracker(initial)
       mockCanvasState(cyclicState())
@@ -713,6 +709,7 @@ describe('ChangeTracker', () => {
       const tracker = createTracker(createState(1))
       mockCanvasState(cyclicState())
 
+      expect(() => tracker.captureCanvasState()).toThrow(/circular/)
       expect(() => tracker.prepareForSave()).toThrow(/circular/)
     })
   })

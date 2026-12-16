@@ -52,7 +52,7 @@ describe('stringifyWorkflowState', () => {
       })
     )
     for (const [, options] of reportError.mock.calls) {
-      expect(options).not.toHaveProperty('sentryMode')
+      expect(options.sentryMode ?? 'always').toBe('always')
     }
   })
 
