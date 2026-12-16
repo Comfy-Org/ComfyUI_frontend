@@ -22,6 +22,7 @@ import {
   clearMirroredPayloads,
   deleteMirroredPayload,
   deleteMirroredPayloads,
+  deleteRecoveryCopy,
   decodeDraftPayload,
   draftIndexKey,
   draftPayloadStorage,
@@ -253,6 +254,10 @@ export function deletePayload(workspaceId: string, draftKey: string): void {
   }
   const prefix = localDraftPayloadPrefix(workspaceId)
   if (prefix !== null) safeLocalStorage.removeItem(`${prefix}${draftKey}`)
+  const id = payloadId(workspaceId, draftKey)
+  const owner = readMirroredPayload(id)?.migrationPath
+  if (owner && readIndex(workspaceId)?.entries[draftKey]?.path === owner)
+    deleteRecoveryCopy(id)
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   hydrateDraftPayloads,
   resetDraftPayloadStoreForTests
 } from '@/platform/workflow/persistence/base/draftPayloadStore'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { useWorkflowDraftStoreV2 } from './workflowDraftStoreV2'
@@ -429,6 +430,51 @@ describe('IndexedDB draft store recovery', () => {
     expect(legacyPayloadKeys()).toEqual([])
     await hydrateWith(backend)
     expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe('{}')
+  })
+
+  it('keeps the local owner when a newer recovery copy occupies its hash', async () => {
+    const path = 'workflows/4hbab.json'
+    const migrationPath = 'workflows/ewip.json'
+    expect(hashPath(path)).toBe(hashPath(migrationPath))
+    seedLegacyDraft({ path, data: '{"local":1}', updatedAt: 1 })
+    const { backend } = createMemoryBackend({
+      seed: [
+        [payloadId(path), { data: '{"other":1}', updatedAt: 2, migrationPath }]
+      ]
+    })
+    await hydrateWith(backend)
+    expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe('{"local":1}')
+    expect(legacyPayloadKeys()).toHaveLength(1)
+  })
+
+  it('removes a mirror-only legacy draft from the project and personal scopes', async () => {
+    const path = 'projects/proj-studio/wf-discard'
+    seedLegacyDraft({ path, data: '{}', updatedAt: 1 })
+    const put = localStorage.setItem.bind(localStorage)
+    const spy = vi
+      .spyOn(localStorage, 'setItem')
+      .mockImplementation((key, value) => {
+        if (key === V3_INDEX_KEY || isLegacyPayloadKey(key)) throw quota()
+        put(key, value)
+      })
+    const { backend, data } = createMemoryBackend()
+    await hydrateWith(backend)
+    spy.mockRestore()
+    setSelectedProjectId('proj-studio')
+    try {
+      const store = useWorkflowDraftStoreV2()
+      expect(store.getDraft(path)?.data).toBe('{}')
+      store.removeDraft(path)
+      expect(store.getDraft(path)).toBeNull()
+      expect(store.hasDraft(path)).toBe(false)
+    } finally {
+      setSelectedProjectId(undefined)
+    }
+    expect(useWorkflowDraftStoreV2().getDraft(path)).toBeNull()
+    await vi.waitFor(() => expect(data.has(payloadId(path))).toBe(false))
+    expect(localStorage.getItem(V2_INDEX_KEY)).not.toContain(path)
+    await hydrateWith(backend)
+    expect(useWorkflowDraftStoreV2().getDraft(path)).toBeNull()
   })
 
   it('preserves a suffixed legacy slot after a failed migration', async () => {

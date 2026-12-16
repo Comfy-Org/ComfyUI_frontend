@@ -57,7 +57,10 @@ const CLEAR_EPOCH_KEY = 'Comfy.Workflow.DraftEpoch'
 export const DRAFT_PAYLOAD_BUDGET_BYTES = 64 * 1024 * 1024
 
 type DraftPayloadState =
-  | { storage: 'pending' | 'localStorage' }
+  | {
+      storage: 'pending' | 'localStorage'
+      reopenRecovery?: () => Promise<DraftPayloadBackend>
+    }
   | { storage: 'indexedDB'; backend: DraftPayloadBackend }
 
 let state: DraftPayloadState = { storage: initialStorage() }
@@ -570,6 +573,29 @@ function deleteEverywhere(id: string, updatedAt: number): void {
   post({ type: 'delete', id, updatedAt, epoch: operationEpoch })
 }
 
+export function deleteRecoveryCopy(id: string): void {
+  if (state.storage !== 'localStorage' || !state.reopenRecovery) return
+  const current = readMirroredPayload(id)
+  if (!current?.migrationPath) return
+  dropMirror(id)
+  const operationEpoch = epoch
+  void state
+    .reopenRecovery()
+    .then(async (target) => {
+      try {
+        await target.update(
+          id,
+          (stored) =>
+            stored && isSamePayload(stored, current) ? null : undefined,
+          operationEpoch
+        )
+      } finally {
+        target.close()
+      }
+    })
+    .catch(reportPersistFailure)
+}
+
 export function deleteMirroredPayload(id: string): void {
   const current = mirror.get(id)
   if (!current) return
@@ -826,6 +852,9 @@ function planLegacyEntry({
   const slot = hasIndex
     ? claimSlot(entries, entry)
     : { key: draftKey, isNew: true }
+  // A failed publication can leave an unindexed copy in a reused hash slot.
+  const owner = mirror.get(`${scope}:${slot.key}`)?.migrationPath
+  if (owner !== undefined && owner !== entry.path) return 'conflict'
   if (!hasIndex) entries[draftKey] = entry
   if (slot.isNew) added.push(slot.key)
   if (!stored) {
@@ -1520,6 +1549,7 @@ async function hydrate(
       ([, payload]) => payload.migrationPath !== undefined
     )
     fallBackToLocalStorage()
+    state = { storage: 'localStorage', reopenRecovery: open }
     for (const [id, payload] of recovery) acceptPayload(id, payload)
     return
   }

@@ -134,6 +134,10 @@ synchronously whether recovery is certain.
   surviving copy only for its recorded path. The legacy index still identifies
   that copy after a checkpoint or an unrelated save. Waiting tabs refresh
   IndexedDB under the migration lock before deciding a payload is absent.
+  A conflicting recovery owner defers migration even when a local payload
+  exists. Explicit removal updates the legacy index and drops the matching
+  recovery copy. The backend delete compares the full record in its transaction
+  so a later write by another tab survives.
   Local storage failures report as `workflow_draft_localstorage_write_failed`.
 - (2026-12-15) The browser can close a connection (another tab deleting the
   database, storage pressure, a backgrounded mobile page). The backend reopens
