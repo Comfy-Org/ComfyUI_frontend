@@ -2,7 +2,6 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { useLoad3d } from '@/extensions/core/load3d/composables/useLoad3d'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
@@ -23,7 +22,7 @@ const { waitForLoad3d, markLoad3dSceneDirty, useLoad3dModule } = vi.hoisted(
 )
 
 vi.mock(import('@/extensions/core/load3d/composables/useLoad3d'), () => ({
-  useLoad3d: () => fromPartial<ReturnType<typeof useLoad3d>>({ waitForLoad3d }),
+  waitForLoad3d: (_node, callback) => waitForLoad3d(callback),
   get markLoad3dSceneDirty() {
     if (useLoad3dModule.unavailable)
       throw new TypeError('Failed to fetch dynamically imported module')
@@ -118,6 +117,24 @@ describe('load3dWidgets LOAD_3D', () => {
       load3dWidgets.LOAD_3D(node, 'image', ['LOAD_3D', {}], app)
 
       expect(node.widgets?.map(({ name }) => name)).toEqual(expected)
+    }
+  )
+
+  it.for([
+    { type: 'LOAD_3D', minHeight: 280 },
+    { type: 'PREVIEW_3D', minHeight: 280 },
+    { type: 'LOAD_3D_ADVANCED', minHeight: 280 },
+    { type: 'CAMERA_INFO_STATE', minHeight: 300 },
+    { type: 'CAMERA_ANGLE_VIEW', minHeight: 300 }
+  ])(
+    'keeps the $type viewport row at least $minHeight px tall',
+    ({ type, minHeight }) => {
+      const node = makeNode('Preview3DAdvanced', [])
+
+      load3dWidgets[type](node, 'view', [type, {}], app)
+
+      const viewport = node.widgets?.at(-1)
+      expect(viewport?.computeLayoutSize?.(node).minHeight).toBe(minHeight)
     }
   )
 

@@ -20,6 +20,7 @@ import {
 } from '@e2e/fixtures/data/agent/agentComposerPerformance'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 export const EXISTING_SKILL: AgentSkill = {
@@ -81,7 +82,7 @@ export const agentSkillsScreenTest =
         await page.addInitScript(
           ({ key, threadId }) => localStorage.setItem(key, threadId),
           {
-            key: StorageKeys.agentThread('personal'),
+            key: StorageKeys.agentThread(agentStorageScope()),
             threadId: AGENT_COMPOSER_THREAD_ID
           }
         )

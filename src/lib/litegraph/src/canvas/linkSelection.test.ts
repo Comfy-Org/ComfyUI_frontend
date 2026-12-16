@@ -23,6 +23,7 @@ import {
   getSelectedLinkDestinations,
   getSelectedLinkIds,
   getSelectedLinksAnchor,
+  getSelectedSocket,
   hideSelectedLinks,
   selectLinkDestination,
   selectLinksInMarquee,
@@ -313,14 +314,21 @@ describe('slot link selection', () => {
     expect(host.deselectAll).not.toHaveBeenCalled()
   })
 
-  it('does nothing for a slot without links', () => {
+  it('selects a slot without links, anchored at the slot', () => {
     const graph = new LGraph()
     const node = createTestNode(graph, [], ['number'])
     const host = slotHost(graph)
 
-    expect(selectSlotLinks(host, node, 'output', 0, { x: 0, y: 0 })).toBe(false)
-    expect(host.deselectAll).not.toHaveBeenCalled()
+    expect(selectSlotLinks(host, node, 'output', 0, { x: 30, y: 40 })).toBe(
+      true
+    )
     expect(getSelectedLinkIds(graph)).toEqual([])
+    expect(getSelectedSocket(graph)).toMatchObject({
+      node,
+      slot: 0,
+      direction: 'output'
+    })
+    expect(getSelectedLinksAnchor(graph)).toEqual({ x: 30, y: 40 })
   })
 
   it('does nothing while links are hidden on the whole canvas', () => {

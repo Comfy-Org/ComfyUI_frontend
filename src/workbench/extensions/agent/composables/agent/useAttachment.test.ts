@@ -1236,6 +1236,11 @@ describe('useAttachment', () => {
       expectedCause: 'network'
     },
     {
+      label: 'a picked file the browser can no longer read',
+      cause: new DOMException('unreadable', 'NotReadableError'),
+      expectedCause: 'file_unreadable'
+    },
+    {
       label: 'an upload error with a timeout-like message',
       cause: new Error('Timed out after an upstream timeout'),
       expectedCause: 'unknown'
@@ -1262,6 +1267,112 @@ describe('useAttachment', () => {
       )
     }
   )
+
+  it.for([
+    { label: 'a dropped connection', cause: new TypeError('Failed to fetch') },
+    {
+      label: 'a gateway timeout',
+      cause: new AgentApiError('gateway', 524, undefined)
+    },
+    {
+      label: 'a request body cut off in transit',
+      cause: new AgentApiError('rejected', 400, {
+        code: '',
+        message:
+          'failed to parse multipart form: failed to read multipart: multipart: NextPart: EOF'
+      })
+    }
+  ])(
+    'retries once after $label and settles the chip without reporting',
+    async ({ cause }) => {
+      const upload = vi
+        .fn()
+        .mockRejectedValueOnce(cause)
+        .mockResolvedValueOnce({ ref: 'shot-server.png' })
+      const onError = vi.fn()
+      const registry = chipRegistry()
+      const { addFiles } = useAttachment({ upload, onError, ...registry })
+
+      await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+      expect(upload).toHaveBeenCalledTimes(2)
+      expect(registry.chips).toMatchObject([
+        { name: 'shot.png', ref: 'shot-server.png', uploading: false }
+      ])
+      expect(onError).not.toHaveBeenCalled()
+      expect(reportError).not.toHaveBeenCalled()
+    }
+  )
+
+  it('reports a transient failure that repeats on the retry', async () => {
+    const upload = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    const onError = vi.fn()
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, onError, ...registry })
+
+    await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+    expect(upload).toHaveBeenCalledTimes(2)
+    expect(registry.chips).toEqual([])
+    expect(onError).toHaveBeenCalledOnce()
+    expect(reportError).toHaveBeenCalledOnce()
+  })
+
+  it.for([
+    {
+      label: 'a file the server cannot decode',
+      cause: new AgentApiError('rejected', 400, {
+        code: '',
+        message: 'image decode failed for shot.png: unexpected EOF'
+      })
+    },
+    {
+      label: 'a decode failure for a file named like the parser error',
+      cause: new AgentApiError('rejected', 400, {
+        code: '',
+        message: 'image decode failed for multipart.png: unexpected EOF'
+      })
+    },
+    { label: 'a server error', cause: new AgentApiError('boom', 500, {}) },
+    { label: 'an unexpected error', cause: new Error('nope') }
+  ])('does not retry $label', async ({ cause }) => {
+    const upload = vi.fn().mockRejectedValue(cause)
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+    expect(upload).toHaveBeenCalledOnce()
+    expect(reportError).toHaveBeenCalledOnce()
+  })
+
+  it('does not retry an upload cancelled while waiting to retry', async () => {
+    vi.useFakeTimers()
+    try {
+      const upload = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValueOnce({ ref: 'late.png' })
+      const registry = chipRegistry()
+      const { addFiles, cancelUpload } = useAttachment({
+        upload,
+        ...registry
+      })
+
+      const pending = addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+      await vi.waitFor(() => expect(upload).toHaveBeenCalledOnce())
+      await vi.advanceTimersByTimeAsync(500)
+      cancelUpload(registry.chips[0].id)
+      await vi.runAllTimersAsync()
+      await pending
+
+      expect(upload).toHaveBeenCalledOnce()
+      expect(registry.chips).toEqual([])
+      expect(reportError).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 
   it('tags the backend error code and a file-free error detail for an HTTP failure', async () => {
     const upload = vi.fn().mockRejectedValue(

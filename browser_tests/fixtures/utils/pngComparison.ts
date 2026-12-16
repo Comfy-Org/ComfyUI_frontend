@@ -81,3 +81,45 @@ export async function expectPngsToMatch(
     maxDiffPixelRatio
   )
 }
+
+/** Number of pixels whose RGBA bytes differ at all between two same-size PNGs. */
+export async function countDifferingPixels(
+  page: Page,
+  first: Buffer,
+  second: Buffer
+): Promise<number> {
+  return page.evaluate(
+    async (pngs) => {
+      const [a, b] = await Promise.all(
+        pngs.map(async (png) => {
+          const image = new Image()
+          image.src = `data:image/png;base64,${png}`
+          await image.decode()
+          const ctx = new OffscreenCanvas(image.width, image.height).getContext(
+            '2d',
+            { willReadFrequently: true }
+          )
+          if (!ctx) throw new Error('Cannot decode PNG')
+          ctx.drawImage(image, 0, 0)
+          return ctx.getImageData(0, 0, image.width, image.height)
+        })
+      )
+      if (a.width !== b.width || a.height !== b.height)
+        throw new Error(
+          `size ${a.width}x${a.height} differs from ${b.width}x${b.height}`
+        )
+      let count = 0
+      for (let i = 0; i < a.data.length; i += 4) {
+        if (
+          a.data[i] !== b.data[i] ||
+          a.data[i + 1] !== b.data[i + 1] ||
+          a.data[i + 2] !== b.data[i + 2] ||
+          a.data[i + 3] !== b.data[i + 3]
+        )
+          count++
+      }
+      return count
+    },
+    [first, second].map((png) => png.toString('base64'))
+  )
+}

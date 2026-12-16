@@ -20,7 +20,7 @@ function mount(
   return render(AgentPanel, {
     props: {
       entries: [],
-      historyGroups: { current: [], today: [], yesterday: [], earlier: [] },
+      historyGroups: { recent: [], workflows: [] },
       freeUsePlacement,
       onFreeUseNotice
     },

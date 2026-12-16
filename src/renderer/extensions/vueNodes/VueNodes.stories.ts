@@ -393,7 +393,7 @@ export const OtherControlTypes: Story = {
       const gradient = ref(63)
       const color = ref('#E06CBD')
       const enabled = ref(true)
-      const labelled = ref(false)
+      const labeled = ref(false)
       const graphId = createUuidv4()
       const widgetValueStore = useWidgetValueStore()
       const idOf = (name: string) => widgetId(graphId, toNodeId(1), name)
@@ -438,7 +438,15 @@ export const OtherControlTypes: Story = {
         })
       })
       onScopeDispose(() => widgetValueStore.clearGraph(graphId))
-      return { args, widgets, slider, gradient, color, enabled, labelled }
+      return {
+        args,
+        widgets,
+        slider,
+        gradient,
+        color,
+        enabled,
+        labelled: labeled
+      }
     },
     template: `
       <div class="lg-node flex flex-col gap-3 rounded-2xl bg-node p-3 text-xs text-node-foreground" :style="{ width: args.width + 'px' }">
