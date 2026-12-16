@@ -175,6 +175,7 @@ for (const scenario of [
       for (const { key, value } of values)
         await expect.soft(field(key)).toHaveValue(value)
       await turn(page, socket, true)
+      await expect(field('memo')).toHaveValue('edited')
       for (const { key, value } of values)
         await expect(field(key)).toHaveValue(value)
     }
