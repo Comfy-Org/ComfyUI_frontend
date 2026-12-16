@@ -113,6 +113,13 @@
           </template>
         </SingleSelect>
       </div>
+
+      <ProjectCustomBuildField
+        v-if="!project"
+        v-model="addBuild"
+        :own-builds-only="runOn === OWN"
+        :disabled="saving"
+      />
     </fieldset>
 
     <template #footer>
@@ -162,6 +169,7 @@ import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import ProjectCustomBuildField from '@/platform/workspace/projects/ProjectCustomBuildField.vue'
 import ProjectFrozenNotice from '@/platform/workspace/projects/ProjectFrozenNotice.vue'
 import ProjectLimitNotice from '@/platform/workspace/projects/ProjectLimitNotice.vue'
 import ProjectMembersField from '@/platform/workspace/projects/ProjectMembersField.vue'
@@ -178,6 +186,7 @@ import {
   MAX_UNTITLED_ATTEMPTS,
   nextUntitledNumber
 } from '@/platform/workspace/projects/untitledProjectName'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { isAbortError } from '@/utils/typeGuardUtil'
@@ -213,6 +222,7 @@ const toast = useToast()
 const dialogStore = useDialogStore()
 const projectsStore = useProjectsStore()
 const workspaceStore = useTeamWorkspaceStore()
+const frames = usePlatformFrameStore()
 const { userDisplayName, userEmail, resolvedUserInfo } = useCurrentUser()
 
 const nameInput = useTemplateRef<InstanceType<typeof Input>>('nameInput')
@@ -224,6 +234,7 @@ const runOn = ref<typeof SHARED | typeof OWN>(
   project?.shared_cloud_allowed === false ? OWN : SHARED
 )
 const members = ref<ProjectMemberInput[]>([])
+const addBuild = ref(false)
 const saving = ref(false)
 const ownersNoteShown = ref(true)
 const failure = ref<ProjectFailure | null>(null)
@@ -429,10 +440,22 @@ async function submit() {
   )
   const abandoned = disposed
   if (!abandoned) close()
-  if (!project && !abandoned) await switchIntoCreated(outcome.project.id)
+  if (!project && !abandoned) await continueIntoCreated(outcome.project.id)
 }
 
-async function switchIntoCreated(projectId: string) {
+async function continueIntoCreated(projectId: string) {
+  const outcome = await switchIntoCreated(projectId)
+  if (!addBuild.value || outcome === 'failed') return
+  const opened =
+    outcome === 'switched' &&
+    frames.isAvailable() &&
+    frames.open({ step: 'new', projectId }, 'set_up')
+  if (!opened) toast.info(t('projects.create.buildNotAdded'))
+}
+
+async function switchIntoCreated(
+  projectId: string
+): Promise<ProjectSwitchOutcome> {
   const switchStore = useProjectSwitchStore()
   const reachable =
     projectsStore.available &&
@@ -442,6 +465,7 @@ async function switchIntoCreated(projectId: string) {
     ? await switchStore.switchToOutcome(projectId).catch(switchFailure)
     : 'failed'
   if (outcome === 'failed') toast.error(t('projects.create.switchFailed'))
+  return outcome
 }
 
 function switchFailure(cause: unknown): ProjectSwitchOutcome {

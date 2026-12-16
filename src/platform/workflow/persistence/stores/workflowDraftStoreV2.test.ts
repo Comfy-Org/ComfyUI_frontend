@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
+import { useApp } from '@/scripts/appInstance'
 
 import {
   createEmptyIndex,
@@ -408,7 +409,7 @@ describe('workflowDraftStoreV2', () => {
       expect(setItemSpy).not.toHaveBeenCalled()
     })
 
-    it('keeps payload updatedAt stable when only recency is refreshed', () => {
+    it('keeps payload updatedAt stable when only recency is refreshed', async () => {
       const store = useWorkflowDraftStoreV2()
 
       store.saveDraft('workflows/a.json', '{"id":"a"}', {
@@ -422,7 +423,16 @@ describe('workflowDraftStoreV2', () => {
         name: 'b',
         isTemporary: true
       })
-      expect(store.getMostRecentPath()).toBe('workflows/b.json')
+      expect(
+        await store.loadPersistedWorkflow({ fallbackToLatestDraft: true })
+      ).toBe(true)
+      expect(useApp().loadGraphData).toHaveBeenLastCalledWith(
+        { id: 'b' },
+        true,
+        true,
+        'b',
+        { opening: 'reopened' }
+      )
 
       vi.advanceTimersByTime(60_000)
       store.markDraftUsed('workflows/a.json')
@@ -430,7 +440,16 @@ describe('workflowDraftStoreV2', () => {
       expect(store.getDraft('workflows/a.json')!.updatedAt).toBe(
         initialUpdatedAt
       )
-      expect(store.getMostRecentPath()).toBe('workflows/a.json')
+      expect(
+        await store.loadPersistedWorkflow({ fallbackToLatestDraft: true })
+      ).toBe(true)
+      expect(useApp().loadGraphData).toHaveBeenLastCalledWith(
+        { id: 'a' },
+        true,
+        true,
+        'a',
+        { opening: 'reopened' }
+      )
     })
 
     it('keeps all parked workflows when saving the 33rd draft', () => {
@@ -1069,6 +1088,8 @@ describe('workflowDraftStoreV2', () => {
           incomingPayloadBytes: expect.any(Number),
           writeTarget: 'payload',
           evictedDrafts: 0,
+          draftStorage: 'localStorage',
+          draftStoreBytes: 0,
           storageTotalBytes: expect.any(Number),
           storageDraftBytes: expect.any(Number),
           storageKeyCount: 2,
@@ -1570,29 +1591,31 @@ describe('workflowDraftStoreV2', () => {
     })
   })
 
-  describe('getMostRecentPath', () => {
-    it('returns most recently saved path', () => {
+  describe('loadPersistedWorkflow', () => {
+    it('restores the most recently saved draft', async () => {
       const store = useWorkflowDraftStoreV2()
 
-      store.saveDraft('workflows/a.json', '{}', {
+      store.saveDraft('workflows/a.json', '{"id":"a"}', {
         name: 'a',
         isTemporary: true
       })
-      store.saveDraft('workflows/b.json', '{}', {
+      store.saveDraft('workflows/b.json', '{"id":"b"}', {
         name: 'b',
         isTemporary: true
       })
 
-      expect(store.getMostRecentPath()).toBe('workflows/b.json')
+      expect(
+        await store.loadPersistedWorkflow({ fallbackToLatestDraft: true })
+      ).toBe(true)
+      expect(useApp().loadGraphData).toHaveBeenCalledExactlyOnceWith(
+        { id: 'b' },
+        true,
+        true,
+        'b',
+        { opening: 'reopened' }
+      )
     })
 
-    it('returns null when no drafts', () => {
-      const store = useWorkflowDraftStoreV2()
-      expect(store.getMostRecentPath()).toBeNull()
-    })
-  })
-
-  describe('loadPersistedWorkflow', () => {
     it('loads from preferred path when available', async () => {
       const store = useWorkflowDraftStoreV2()
 
@@ -1632,6 +1655,7 @@ describe('workflowDraftStoreV2', () => {
       })
 
       expect(result).toBe(false)
+      expect(useApp().loadGraphData).not.toHaveBeenCalled()
     })
 
     it('does not apply a draft after its identity becomes stale', async () => {

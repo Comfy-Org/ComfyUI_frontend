@@ -19,6 +19,7 @@ import { PROJECTS_AVAILABLE } from '@e2e/fixtures/data/cloudProjects'
 import { TEAM_WORKSPACE } from '@e2e/fixtures/data/cloudWorkspace'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
 import { mockWorkspaceUserdata } from '@e2e/fixtures/helpers/CloudWorkspaceUserdataMockHelper'
+import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
@@ -498,16 +499,11 @@ test.describe(
         .click()
       await modifyActiveGraph(page, studioTempMarker)
       await expect
-        .poll(() =>
-          page.evaluate(
-            (marker) =>
-              Object.entries(localStorage).some(
-                ([key, value]) =>
-                  key.startsWith('Comfy.Workflow.Draft.v2:') &&
-                  key.includes('~proj-studio:') &&
-                  value.includes(marker)
-              ),
-            studioTempMarker
+        .poll(async () =>
+          (await readPersistedDraftPayloads(page)).some(
+            ({ id, payload }) =>
+              id.includes('~proj-studio:') &&
+              JSON.stringify(payload).includes(studioTempMarker)
           )
         )
         .toBe(true)
@@ -575,13 +571,9 @@ test.describe(
         )
       })
       await expect
-        .poll(() =>
-          page.evaluate(() =>
-            Object.entries(localStorage).some(
-              ([key, value]) =>
-                key.startsWith('Comfy.Workflow.Draft.v2:') &&
-                value.includes('Preserved background group')
-            )
+        .poll(async () =>
+          (await readPersistedDraftPayloads(page)).some(({ payload }) =>
+            JSON.stringify(payload).includes('Preserved background group')
           )
         )
         .toBe(true)
