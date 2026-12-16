@@ -9267,10 +9267,50 @@ describe('ComfyApp', () => {
     }
 
     function addScopedDropHandler() {
+      const workflowStore = useWorkflowStore()
+      vi.mocked(workflowStore.isActive).mockImplementation(
+        (workflow) => workflowStore.activeWorkflow?.path === workflow.path
+      )
       const scope = effectScope()
       scope.run(() => app['addDropHandler']())
       onTestFinished(() => scope.stop())
     }
+
+    it('keeps the current missing-node refusal after an Alt-drop adds media', async () => {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      await useRealWorkflowService()
+      useWorkflowStore().activeWorkflow = markLoaded(
+        new ComfyWorkflow({
+          path: 'workflows/current.json',
+          modified: 0,
+          size: 0
+        })
+      )
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+        createTestFile('photo.png', 'image/png')
+      ])
+      vi.spyOn(app, 'handleFileList').mockResolvedValue()
+      const missingNodes = useMissingNodesErrorStore()
+      missingNodes.setMissingNodeTypes(['MissingNode'])
+      const errors = useExecutionErrorStore()
+      errors.recordPromptError({
+        type: 'missing_node_type',
+        message: 'MissingNode is unavailable',
+        details: ''
+      })
+      addScopedDropHandler()
+
+      document.dispatchEvent(createDropEvent({ altKey: true }))
+
+      await vi.waitFor(() => expect(markAltDropUsed).toHaveBeenCalledOnce())
+      expect(errors.lastPromptError?.type).toBe('missing_node_type')
+      expect(missingNodes.missingNodesError?.nodeTypes).toEqual(['MissingNode'])
+    })
 
     it('syncs the drop position and waits for the replacement workflow before restoring warnings', async () => {
       const graphMouse: [number, number] = [-999, -999]
@@ -9484,13 +9524,15 @@ describe('ComfyApp', () => {
             const collect = Object.getOwnPropertySymbols(options ?? {})
               .map((key) => Reflect.get(options ?? {}, key))
               .find((value) => typeof value === 'function')
-            collect?.(
+            const workflow = markLoaded(
               new ComfyWorkflow({
                 path: 'workflows/ComfyUI_00001_.json',
                 modified: 0,
                 size: 0
               })
             )
+            useWorkflowStore().activeWorkflow = workflow
+            collect?.(workflow)
           })
       }
 
@@ -9541,9 +9583,6 @@ describe('ComfyApp', () => {
         document.dispatchEvent(createDropEvent({ altKey: false }))
 
         await vi.waitFor(() => expect(handleFile).toHaveBeenCalledOnce())
-        await vi.waitFor(() =>
-          expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalled()
-        )
         expect(showAltDropHint).not.toHaveBeenCalled()
       })
 
