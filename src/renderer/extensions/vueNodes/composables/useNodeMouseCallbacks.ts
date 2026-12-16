@@ -45,8 +45,6 @@ const invokers: {
 
 const OWN_DOUBLE_CLICK_TARGETS = '.lg-slot, .lg-node-widget'
 
-const reportedFailures = new Set<string>()
-
 function toCanvasEvent<E extends MouseEvent>(
   canvas: LGraphCanvas,
   event: E
@@ -76,12 +74,10 @@ function reportMouseCallbackFailure(
   node: LGraphNode,
   callback: MouseCallback
 ) {
-  const key = `${node.type}:${callback}`
-  if (reportedFailures.has(key)) return
-  reportedFailures.add(key)
   reportError(error, {
     surface: 'graph',
     errorType: 'failure_invoking_node_mouse_callback',
+    oncePerPage: `failure_invoking_node_mouse_callback:${node.type}:${callback}`,
     tags: { node_type: node.type, callback }
   })
 }

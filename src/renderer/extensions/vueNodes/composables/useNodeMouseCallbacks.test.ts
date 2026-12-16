@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, useTemplateRef } from 'vue'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -11,7 +10,7 @@ import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTest
 import { useNodeMouseCallbacks } from './useNodeMouseCallbacks'
 
 vi.mock(import('@/scripts/app'))
-vi.mock(import('@comfyorg/telemetry/reportError'))
+vi.unmock(import('@comfyorg/telemetry/reportError'))
 
 function createCanvas(graph: LGraph) {
   const canvasElement = document.createElement('canvas')
@@ -327,11 +326,9 @@ describe('useNodeMouseCallbacks', () => {
     pointer.leave()
 
     expect(calls).toEqual([['enter'], ['leave']])
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(
-      expect.any(Error),
-      expect.objectContaining({
-        errorType: 'failure_invoking_node_mouse_callback'
-      })
+    expect(console.error).toHaveBeenCalledExactlyOnceWith(
+      '[Reported error]: failure_invoking_node_mouse_callback',
+      expect.any(Error)
     )
   })
 })

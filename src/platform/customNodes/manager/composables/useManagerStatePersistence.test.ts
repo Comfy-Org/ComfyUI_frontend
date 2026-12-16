@@ -1,10 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
-
 import { useManagerStatePersistence } from './useManagerStatePersistence'
 
-vi.mock(import('@comfyorg/telemetry/reportError'))
+vi.unmock(import('@comfyorg/telemetry/reportError'))
 
 describe('useManagerStatePersistence', () => {
   it('reports an unexpected write failure once', () => {
@@ -17,12 +15,9 @@ describe('useManagerStatePersistence', () => {
     reset()
     reset()
 
-    expect(reportError).toHaveBeenCalledOnce()
-    expect(reportError).toHaveBeenCalledWith(
-      failure,
-      expect.objectContaining({
-        errorType: 'error_persisting_manager_ui_state'
-      })
+    expect(console.warn).toHaveBeenCalledExactlyOnceWith(
+      '[Reported error]: error_persisting_manager_ui_state',
+      failure
     )
   })
 
@@ -37,6 +32,6 @@ describe('useManagerStatePersistence', () => {
 
     reset()
 
-    expect(reportError).not.toHaveBeenCalled()
+    expect(console.warn).not.toHaveBeenCalled()
   })
 })

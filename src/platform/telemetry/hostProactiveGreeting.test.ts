@@ -1,11 +1,21 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import type { ErrorReporterDependencies } from '@comfyorg/telemetry/reportError'
 
-vi.mock(import('@comfyorg/telemetry/reportError'))
+vi.unmock(import('@comfyorg/telemetry/reportError'))
+const { configureErrorReporter } =
+  await import('@comfyorg/telemetry/reportError')
+const captureException = vi.fn<ErrorReporterDependencies['captureException']>()
 const distribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => distribution)
 beforeEach(() => {
   distribution.isCloud = true
+  configureErrorReporter({
+    captureException,
+    isSentryEnabled: () => true,
+    isCloud: () => false,
+    isHostTelemetryEnabled: () => false,
+    getDesktopTelemetry: () => undefined
+  })
 })
 
 import {
@@ -84,7 +94,7 @@ it.for([
       'user-a',
       undefined
     )
-    expect(reportError).not.toHaveBeenCalled()
+    expect(captureException).not.toHaveBeenCalled()
   }
 )
 
@@ -109,7 +119,7 @@ it('does not warn when an aborted admission request later rejects', async () => 
   rejectAdmission(new Error('closed panel'))
 
   await expect(admission).resolves.toBe('denied')
-  expect(reportError).not.toHaveBeenCalled()
+  expect(captureException).not.toHaveBeenCalled()
 })
 
 it('fails closed and reports a sanitized warning once when host admission throws', async () => {
@@ -123,13 +133,16 @@ it('fails closed and reports a sanitized warning once when host admission throws
   expect(await getHostProactiveGreetingAdmission('user-b', 'token-b')).toBe(
     'denied'
   )
-  expect(reportError).toHaveBeenCalledExactlyOnceWith(
+  expect(captureException).toHaveBeenCalledExactlyOnceWith(
     new Error('Desktop proactive greeting bridge call failed'),
     {
-      errorType: 'failure_in_desktop_proactive_greeting_bridge',
-      surface: 'agent',
       level: 'warning',
-      tags: { operation: 'admission' }
+      extra: {},
+      tags: {
+        error_type: 'failure_in_desktop_proactive_greeting_bridge',
+        surface: 'agent',
+        operation: 'admission'
+      }
     }
   )
 })
@@ -155,13 +168,16 @@ it('warns once when subscription setup or disposal throws', () => {
 
   expect(subscribeToHostProactiveGreetingAdmission(vi.fn())).toBeUndefined()
   expect(subscribeToHostProactiveGreetingAdmission(vi.fn())).toBeUndefined()
-  expect(reportError).toHaveBeenCalledExactlyOnceWith(
+  expect(captureException).toHaveBeenCalledExactlyOnceWith(
     new Error('Desktop proactive greeting bridge call failed'),
     {
-      errorType: 'failure_in_desktop_proactive_greeting_bridge',
-      surface: 'agent',
       level: 'warning',
-      tags: { operation: 'subscribe' }
+      extra: {},
+      tags: {
+        error_type: 'failure_in_desktop_proactive_greeting_bridge',
+        surface: 'agent',
+        operation: 'subscribe'
+      }
     }
   )
 })

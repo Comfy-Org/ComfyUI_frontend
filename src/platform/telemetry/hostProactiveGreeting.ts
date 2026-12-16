@@ -24,15 +24,13 @@ type ProactiveGreetingBridge = ComfyDesktop2TelemetryBridge &
   ProactiveGreetingCapability
 
 type HostOperation = 'admission' | 'subscribe' | 'enroll' | 'capture'
-const reportedHostFailures = new Set<HostOperation>()
 
 export function reportHostProactiveGreetingFailure(
   operation: HostOperation
 ): void {
-  if (reportedHostFailures.has(operation)) return
-  reportedHostFailures.add(operation)
   reportError(new Error('Desktop proactive greeting bridge call failed'), {
     errorType: 'failure_in_desktop_proactive_greeting_bridge',
+    oncePerPage: `failure_in_desktop_proactive_greeting_bridge:${operation}`,
     surface: 'agent',
     level: 'warning',
     tags: { operation }
