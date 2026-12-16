@@ -1109,6 +1109,8 @@
           "src/lib/litegraph/src/LGraphNode.connectById.test.ts",
           "src/lib/litegraph/src/LGraphNode.fallbackWidgetNames.test.ts",
           "src/lib/litegraph/src/LGraphNode.geometry.test.ts",
+          "src/lib/litegraph/src/LGraphNode.invalidMode.test.ts",
+          "src/lib/litegraph/src/LGraphNode.invalidModeHostile.test.ts",
           "src/lib/litegraph/src/LGraphNode.namedValuesShadowDiff.test.ts",
           "src/lib/litegraph/src/LGraphNode.nodeState.test.ts",
           "src/lib/litegraph/src/LGraphNode.ownCollectionFields.test.ts",
