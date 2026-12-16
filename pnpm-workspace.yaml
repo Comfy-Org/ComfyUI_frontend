@@ -98,7 +98,7 @@ catalog:
   openai: ^7.45.1
   oxfmt: ^0.75.0
   oxlint: 1.97.0
-  oxlint-tsgolint: 7.0.2009
+  oxlint-tsgolint: 7.0.2008
   picocolors: ^1.1.1
   pinia: ^4.0.2
   postcss-html: ^2.0.0
