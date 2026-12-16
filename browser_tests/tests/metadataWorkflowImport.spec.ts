@@ -90,6 +90,25 @@ test.describe(
       ).toHaveLength(1)
     })
 
+    test('drops a PNG and JPEG XL together as images without opening their workflows', async ({
+      comfyPage
+    }) => {
+      await comfyPage.dragDrop.dropFilesOn(comfyPage.canvas, [
+        metadataFixturePath('with_metadata.png'),
+        metadataFixturePath('with_metadata.jxl')
+      ])
+      await comfyPage.expectNodeCount(3)
+      expect(
+        await comfyPage.nodeOps.getNodeRefsByType('LoadImage')
+      ).toHaveLength(2)
+      expect(
+        await comfyPage.nodeOps.getNodeRefsByType('BatchImagesNode')
+      ).toHaveLength(1)
+      expect(
+        await comfyPage.nodeOps.getNodeRefsByType('KSampler')
+      ).toHaveLength(0)
+    })
+
     for (const fileType of ['', 'application/octet-stream']) {
       test(`Alt-drop loads JPEG XL as an image with MIME ${fileType || 'unset'}`, async ({
         comfyPage

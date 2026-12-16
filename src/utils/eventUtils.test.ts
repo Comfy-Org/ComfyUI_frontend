@@ -1,3 +1,4 @@
+import * as fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
 import {
   fetchDroppedFile,
@@ -93,6 +94,41 @@ describe('getDroppedFiles', () => {
       expect(isMediaFile(file)).toBe(true)
     }
   )
+
+  it('keeps media membership and file order independent of JPEG XL MIME hints', () => {
+    const companion = fc.constantFrom(
+      ['png', 'image/png'],
+      ['webp', 'image/webp'],
+      ['json', 'application/json'],
+      ['mp4', 'video/mp4'],
+      ['wav', 'audio/wav']
+    )
+    fc.assert(
+      fc.property(
+        fc.array(companion, { maxLength: 8 }),
+        fc.array(companion, { maxLength: 8 }),
+        (before, after) => {
+          const files = [...before, ['JXL', 'image/jxl'], ...after]
+          for (const hint of ['', 'application/octet-stream', 'image/jxl']) {
+            const transfer = new DataTransfer()
+            for (const [index, [ext, mime]] of files.entries()) {
+              const type = ext === 'JXL' ? hint : mime
+              transfer.items.add(new File([], `${index}.${ext}`, { type }))
+            }
+            expect(
+              getDroppedFiles(transfer)
+                .filter(isMediaFile)
+                .map((file) => file.name)
+            ).toEqual(
+              files
+                .map(([ext], index) => `${index}.${ext}`)
+                .filter((name) => !name.endsWith('.json'))
+            )
+          }
+        }
+      )
+    )
+  })
 
   it('preserves a conflicting MIME type on a .jxl drop', () => {
     const transfer = new DataTransfer()
