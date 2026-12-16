@@ -8,7 +8,7 @@ import { checkedFields, isStoreKey } from '@/platform/nodeApi/v4/checkedFields'
 import type {
   InputSlotPatch,
   SlotOptions,
-  SlotPatch
+  HandleSlotPatch
 } from '@/platform/nodeApi/v4/types'
 import { checkedChoice, checkedString } from './checkedArguments'
 import type { LiveSlot } from './liveSlot'
@@ -151,7 +151,7 @@ function clearable<T>(check: (value: unknown) => T) {
 
 function fieldChecks(
   member: string
-): Record<keyof SlotPatch, (value: unknown) => SlotWrite> {
+): Record<keyof HandleSlotPatch, (value: unknown) => SlotWrite> {
   const text = (field: string) =>
     clearable((value) => checkedString(member, field, value))
   return {
