@@ -92,6 +92,9 @@
   "Comfy_Canvas_ShowSelectedLinks": {
     "label": "Show Selected Links"
   },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "Canvas Cycle Link Visibility"
+  },
   "Comfy_Canvas_ToggleLinkVisibility": {
     "label": "Canvas Toggle Link Visibility"
   },
@@ -109,6 +112,9 @@
   },
   "Comfy_Canvas_ToggleSelectedNodes_Collapse": {
     "label": "Collapse/Expand Selected Nodes"
+  },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "Convert Outputs of Selected Nodes to Named Links"
   },
   "Comfy_Canvas_ToggleSelectedNodes_Links": {
     "label": "Hide/Show Links on Selected Nodes"

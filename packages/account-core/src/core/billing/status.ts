@@ -1,5 +1,6 @@
 import {
   zBillingStatusResponse,
+  zRenewalInvoice,
   zSubscriptionTier
 } from '@comfyorg/ingest-types/zod'
 import type { z } from 'zod'
@@ -12,7 +13,10 @@ export const BILLING_STATUS_ROUTE = '/billing/status'
 
 const BillingStatusBodySchema = zBillingStatusResponse.extend({
   ended_at: zBillingStatusResponse.shape.ended_at.optional(),
-  next_charge: zBillingStatusResponse.shape.next_charge.optional()
+  next_charge: zBillingStatusResponse.shape.next_charge.optional(),
+  renewal_invoice: zRenewalInvoice
+    .partial({ hosted_invoice_url: true })
+    .optional()
 })
 
 function withoutUnsupportedTier(body: unknown): unknown {

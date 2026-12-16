@@ -52,6 +52,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 import { followedDoc } from './__fixtures__/followedDoc'
+import { MAX_SEPARATED_BATCH } from './batchPlacement'
 import { attachDocOpMinter } from './docOpMinter'
 import type { GraphOperation } from './graphOperations'
 import {
@@ -486,6 +487,10 @@ function sinkNode(id: number, pos: [number, number] = [400, 0]) {
     size: [200, 100],
     inputs: [{ name: 'image', type: 'IMAGE', link: null }]
   }
+}
+
+function framedSinkNode(_: unknown, index: number) {
+  return sinkNode(index + 1, [40, 40])
 }
 
 function storeRecord(target: Y.Doc, record: Record<string, unknown>) {
@@ -2040,7 +2045,7 @@ describe('LiveGraphApplier', () => {
         .getNodeById(toNodeId(1))
         ?.widgets?.find((widget) => widget.name === 'overflow')?.value
 
-    // Initial configure resolves the collision in favour of the named entry.
+    // Initial configure resolves the collision in favor of the named entry.
     expect(overflowWidget()).toBe(7)
 
     // A later frame carrying only the alias must not overturn that.
@@ -3319,6 +3324,37 @@ describe('LiveGraphApplier', () => {
       }
     )
 
+    it('registers a definition whose interior links arrive as tuples', () => {
+      const definition = createTestSubgraphData({
+        id: OUTER,
+        nodes: [interior('TestSink')],
+        links: []
+      })
+      const { graph, applyCollected } = setup({
+        nodes: [],
+        links: [],
+        definitions: {
+          subgraphs: [
+            {
+              ...definition,
+              links: [[7, 1, 0, 1, 0, 'IMAGE']]
+            }
+          ]
+        }
+      })
+
+      const result = applyCollected()
+
+      expect(result.failureCount).toBe(0)
+      expect(graph.subgraphs.has(OUTER)).toBe(true)
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          errorType: 'agent_subgraph_definitions_failed'
+        })
+      )
+    })
+
     it('reports a malformed definition and registers its valid sibling', () => {
       const { graph, applyCollected } = setup({
         nodes: [],
@@ -3532,6 +3568,175 @@ describe('LiveGraphApplier', () => {
         })
       })
     )
+  })
+
+  describe('a stale document root node that a live subgraph interior now holds', () => {
+    function convertedGraph() {
+      const graph = new LGraph()
+      const subgraph = createTestSubgraph({ rootGraph: graph, inputs: [] })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const interiorSource = LiteGraph.createNode('TestSource')
+      const interiorSink = LiteGraph.createNode('TestSink')
+      assert.exists(interiorSource)
+      assert.exists(interiorSink)
+      interiorSource.id = toNodeId(1)
+      interiorSink.id = toNodeId(2)
+      subgraph.add(interiorSource)
+      subgraph.add(interiorSink)
+      interiorSource.connect(0, interiorSink, 0)
+      graph.add(createTestSubgraphNode(subgraph, { id: 501 }))
+      const { doc, collector } = followedDoc(
+        {
+          nodes: [sourceNode(1), sinkNode(2)],
+          links: [[1, 1, 0, 2, 0, 'IMAGE']]
+        },
+        CATALOG
+      )
+      return { graph, subgraph, interiorSource, interiorSink, doc, collector }
+    }
+
+    it('leaves the interior nodes alone instead of adding root duplicates on a catch-up merge', () => {
+      const { graph, subgraph, interiorSource, interiorSink, doc, collector } =
+        convertedGraph()
+
+      const result = new LiveGraphApplier({
+        getGraph: () => graph
+      }).applyChanges(doc, collector.take(), {
+        actor: 'agent-remote',
+        opIds: [],
+        liveAgentTurn: false,
+        catchUp: true
+      })
+
+      expect(graph._nodes.map((node) => node.type)).not.toContain('TestSource')
+      expect(graph._nodes.map((node) => node.type)).not.toContain('TestSink')
+      expect(graph._nodes).toHaveLength(1)
+      expect(subgraph.getNodeById(toNodeId(1))).toBe(interiorSource)
+      expect(subgraph.getNodeById(toNodeId(2))).toBe(interiorSink)
+      expect(result).toEqual({ createdNodeIds: [], failureCount: 0 })
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ errorType: 'agent_graph_node_id_reminted' })
+      )
+      expect(reportError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'Live subgraph interior holds document root node 1'
+        }),
+        expect.objectContaining({
+          errorType: 'agent_graph_node_held_by_subgraph',
+          level: 'warning',
+          sentryMode: 'never',
+          context: expect.objectContaining({
+            nodeId: '1',
+            nodeType: 'TestSource',
+            existingOwnerKind: 'subgraph',
+            existingOwnerGraphId: subgraph.id,
+            catchUp: true
+          })
+        })
+      )
+    })
+
+    it('keeps the root create when the same frame removes its interior copy', () => {
+      const { graph, subgraph, doc, collector } = convertedGraph()
+      const result = new LiveGraphApplier({
+        getGraph: () => graph
+      }).applyChanges(
+        doc,
+        {
+          ...collector.take(),
+          interiorDeletes: new Map([[subgraph.id, new Set(['1'])]])
+        },
+        { actor: 'agent-remote', opIds: [], storedBeforeAck: true }
+      )
+      expect(result.failureCount).toBe(0)
+      expect(graph.getNodeById(toNodeId(1))?.type).toBe('TestSource')
+      expect(subgraph.getNodeById(toNodeId(1))).toBeFalsy()
+    })
+
+    it('leaves the interior nodes alone for a writerless frame before the subscribe ack', () => {
+      const { graph, subgraph, interiorSource, doc, collector } =
+        convertedGraph()
+
+      const result = new LiveGraphApplier({
+        getGraph: () => graph
+      }).applyChanges(doc, collector.take(), {
+        actor: 'agent-remote',
+        opIds: [],
+        storedBeforeAck: true,
+        catchUp: false
+      })
+
+      expect(graph._nodes).toHaveLength(1)
+      expect(subgraph.getNodeById(toNodeId(1))).toBe(interiorSource)
+      expect(result).toEqual({ createdNodeIds: [], failureCount: 0 })
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ errorType: 'agent_graph_node_id_reminted' })
+      )
+      expect(reportError).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          errorType: 'agent_graph_node_held_by_subgraph',
+          context: expect.objectContaining({ nodeId: '1', catchUp: false })
+        })
+      )
+    })
+
+    it.for([
+      {
+        name: 'a live agent turn',
+        context: { actor: 'agent:test:turn-1', opIds: [], liveAgentTurn: true },
+        mode: 'merge'
+      },
+      {
+        name: 'a writerless live update after the subscribe ack',
+        context: { actor: 'agent-remote', opIds: [], catchUp: false },
+        mode: 'merge'
+      },
+      {
+        name: 'a frame another tab wrote',
+        context: {
+          actor: 'human:user-1:tab-2',
+          opIds: [],
+          liveAgentTurn: false,
+          catchUp: false
+        },
+        mode: 'merge'
+      },
+      {
+        name: 'a revert of rejected ops',
+        context: { actor: 'agent:revert', opIds: [] },
+        mode: 'merge'
+      },
+      {
+        name: 'frames collected while no graph could take them',
+        context: { actor: 'agent-collected', opIds: [] },
+        mode: 'merge'
+      },
+      {
+        name: 'a lineage replacement',
+        context: { actor: 'agent-remote', opIds: [], catchUp: true },
+        mode: 'replace'
+      }
+    ] as const)('still adds the root node for $name', ({ context, mode }) => {
+      const { graph, doc, collector } = convertedGraph()
+
+      new LiveGraphApplier({ getGraph: () => graph }).applyChanges(
+        doc,
+        collector.take(),
+        context,
+        mode
+      )
+
+      expect(graph._nodes.map((node) => node.type)).toContain('TestSource')
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          errorType: 'agent_graph_node_held_by_subgraph'
+        })
+      )
+    })
   })
 
   it('routes a promoted host widget once and treats deferred callback writes as local', async () => {
@@ -4211,6 +4416,177 @@ describe('LiveGraphApplier', () => {
       ).toEqual(expected)
     }
   )
+
+  it('keeps the relative layout of an unconnected live-turn template whose nodes do not overlap each other', () => {
+    const { graph, doc, collector, applier, applyCollected } = setup({
+      nodes: [sourceNode(1)],
+      links: []
+    })
+    applyCollected()
+    const planned: Record<number, [number, number]> = {
+      2: [50, 20],
+      3: [300, 20],
+      4: [50, 180]
+    }
+
+    doc.transact(() => {
+      for (const [id, pos] of Object.entries(planned))
+        nodesMap(doc).set(
+          id,
+          new Y.Map<unknown>(Object.entries(sinkNode(Number(id), pos)))
+        )
+    })
+    applier.applyChanges(doc, collector.take(), {
+      ...CONTEXT,
+      liveAgentTurn: true
+    })
+
+    const positionOf = (id: number) => [
+      ...(graph.getNodeById(toNodeId(id))?.pos ?? [])
+    ]
+    expect(positionOf(1)).toEqual([0, 0])
+    const [originX, originY] = positionOf(2)
+    expect([originX, originY]).not.toEqual(planned[2])
+    expect(
+      [3, 4].map((id) => {
+        const [x, y] = positionOf(id)
+        return [x - originX, y - originY]
+      })
+    ).toEqual([
+      [planned[3][0] - planned[2][0], planned[3][1] - planned[2][1]],
+      [planned[4][0] - planned[2][0], planned[4][1] - planned[2][1]]
+    ])
+  })
+
+  it('separates overlapping nodes of an unconnected live-turn batch on an empty tab', () => {
+    const { graph, doc, collector, applier, applyCollected } = setup({
+      nodes: [],
+      links: []
+    })
+    applyCollected()
+
+    doc.transact(() => {
+      nodesMap(doc).set(
+        '1',
+        new Y.Map<unknown>(Object.entries(sourceNode(1, { pos: [0, 0] })))
+      )
+      nodesMap(doc).set(
+        '2',
+        new Y.Map<unknown>(Object.entries(sinkNode(2, [0, 60])))
+      )
+      linksMap(doc).set('3', [3, 1, 0, 2, 0, 'IMAGE'])
+    })
+    applier.applyChanges(doc, collector.take(), {
+      ...CONTEXT,
+      liveAgentTurn: true
+    })
+
+    const node = (id: number) => {
+      const found = graph.getNodeById(toNodeId(id))
+      if (!found) throw new Error(`node ${id} was not created`)
+      return found
+    }
+    expect([...node(1).pos]).toEqual([0, 0])
+    const [ax, ay] = node(1).pos
+    const [aw, ah] = node(1).size
+    const [bx, by] = node(2).pos
+    const [bw, bh] = node(2).size
+    expect(ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah).toBe(
+      false
+    )
+  })
+
+  it('separates live-turn nodes outside a new group and leaves the framed ones as planned', () => {
+    const { graph, doc, collector, applier, applyCollected } = setup({
+      nodes: [sourceNode(1)],
+      links: []
+    })
+    applyCollected()
+    const planned: Record<number, [number, number]> = {
+      2: [450, 40],
+      3: [450, 80],
+      4: [1200, 40],
+      5: [1200, 80]
+    }
+
+    doc.transact(() => {
+      for (const [id, pos] of Object.entries(planned))
+        nodesMap(doc).set(
+          id,
+          new Y.Map<unknown>(Object.entries(sinkNode(Number(id), pos)))
+        )
+      doc
+        .getMap('meta')
+        .set('groups', [
+          { id: 1, title: 'New', bounding: [400, -50, 400, 400] }
+        ])
+    })
+    applier.applyChanges(doc, collector.take(), {
+      ...CONTEXT,
+      liveAgentTurn: true
+    })
+
+    const node = (id: number) => {
+      const found = graph.getNodeById(toNodeId(id))
+      if (!found) throw new Error(`node ${id} was not created`)
+      return found
+    }
+    expect([2, 3, 4].map((id) => [...node(id).pos])).toEqual([
+      planned[2],
+      planned[3],
+      planned[4]
+    ])
+    const [ax, ay] = node(4).pos
+    const [aw, ah] = node(4).size
+    const [bx, by] = node(5).pos
+    const [bw, bh] = node(5).size
+    expect(ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah).toBe(
+      false
+    )
+  })
+
+  it('keeps the planned layout of a live batch above the total-node separation cap', () => {
+    const { graph, doc, collector, applier, applyCollected } = setup({
+      nodes: [],
+      links: []
+    })
+    applyCollected()
+    const framed = Array.from(
+      { length: MAX_SEPARATED_BATCH - 1 },
+      framedSinkNode
+    )
+    const unframed = [
+      sinkNode(MAX_SEPARATED_BATCH, [1200, 40]),
+      sinkNode(MAX_SEPARATED_BATCH + 1, [1200, 80])
+    ]
+
+    doc.transact(() => {
+      framed
+        .concat(unframed)
+        .forEach((node) =>
+          nodesMap(doc).set(
+            String(node.id),
+            new Y.Map<unknown>(Object.entries(node))
+          )
+        )
+      doc
+        .getMap('meta')
+        .set('groups', [{ id: 1, title: 'New', bounding: [0, -50, 600, 600] }])
+    })
+    applier.applyChanges(doc, collector.take(), {
+      ...CONTEXT,
+      liveAgentTurn: true
+    })
+
+    expect(
+      unframed.map(({ id }) => [
+        ...(graph.getNodeById(toNodeId(id))?.pos ?? [])
+      ])
+    ).toEqual([
+      [1200, 40],
+      [1200, 80]
+    ])
+  })
 
   it('scopes every write to the remote actor', () => {
     const actors: string[] = []

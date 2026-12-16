@@ -21,6 +21,16 @@ import { trackProjectActionRefusedFromError } from '@/platform/workspace/project
 
 const PAGE_LIMIT = 100
 
+const MUTATION_REFUSAL_SURFACE: Partial<
+  Record<string, 'workflows' | 'workflow_copy'>
+> = {
+  createProjectWorkflow: 'workflows',
+  renameProjectWorkflow: 'workflows',
+  saveProjectWorkflowVersion: 'workflows',
+  deleteProjectWorkflow: 'workflows',
+  forkProjectWorkflow: 'workflow_copy'
+}
+
 function workflowPathId(id: string): string | undefined {
   if (id === '' || id === '.' || id === '..') return undefined
   return encodeURIComponent(id)
@@ -65,10 +75,8 @@ function handleWorkflowError(err: unknown, operation: string): Promise<never> {
     handleAxiosError(err, operation)
   } catch (handled) {
     const formatted = formatProjectWorkflowError(handled)
-    trackProjectActionRefusedFromError(
-      formatted,
-      operation === 'forkProjectWorkflow' ? 'workflow_copy' : 'workflows'
-    )
+    const surface = MUTATION_REFUSAL_SURFACE[operation]
+    if (surface) trackProjectActionRefusedFromError(formatted, surface)
     return Promise.reject(formatted)
   }
 }

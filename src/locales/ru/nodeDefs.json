@@ -58,6 +58,81 @@
       }
     }
   },
+  "AceMusicFlashGenerateABC": {
+    "description": "Создаёт партитуру ABC и план YAML. Оба можно редактировать или подключить к Generate Music.",
+    "display_name": "Генерация ABC для ACE Music Flash",
+    "inputs": {
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "Количество последних токенов, проверяемых на повторения. Ноль отключает штраф."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "подпись"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "управление после генерации"
+      },
+      "duration": {
+        "name": "длительность"
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "Количество проходов через общие слои языковой модели для каждого сгенерированного токена."
+      },
+      "lyrics": {
+        "name": "текст песни"
+      },
+      "max_abc_tokens": {
+        "name": "max_abc_tokens"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "abc",
+        "tooltip": null
+      },
+      "1": {
+        "name": "план",
+        "tooltip": null
+      }
+    }
+  },
   "AddLayer": {
     "display_name": "Добавить слой",
     "inputs": {
@@ -6029,6 +6104,22 @@
       }
     }
   },
+  "EmptyAceMusicFlashLatentAudio": {
+    "display_name": "Пустое latent-аудио ACE Music Flash",
+    "inputs": {
+      "batch_size": {
+        "name": "batch_size"
+      },
+      "seconds": {
+        "name": "секунды"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "EmptyAceStep1_5LatentAudio": {
     "display_name": "Empty Ace Step 1.5 Latent Audio",
     "inputs": {
@@ -6902,6 +6993,148 @@
       "seed": {
         "name": "seed",
         "tooltip": "Seed определяет, должен ли узел запускаться повторно; результаты недетерминированы независимо от seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ImageToVideoNode": {
+    "description": "Анимирует изображение с помощью FLUX 3.1: оно становится начальным кадром клипа с синхронизированным аудио.",
+    "display_name": "Flux 3.1: изображение в видео",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "Соотношение сторон результата. «auto» выбирается на основе запроса и любых входных данных."
+      },
+      "control_after_generate": {
+        "name": "управление после генерации"
+      },
+      "duration": {
+        "name": "длительность",
+        "tooltip": "Длительность клипа в секундах."
+      },
+      "mode": {
+        "name": "режим",
+        "tooltip": "«quality» даёт наилучший результат, особенно с референсами; «fast» выполняется быстрее и стоит меньше за секунду."
+      },
+      "prompt": {
+        "name": "запрос",
+        "tooltip": "Как должна двигаться и звучать сцена; перед генерацией запрос интерпретируется и расширяется."
+      },
+      "resolution": {
+        "name": "разрешение",
+        "tooltip": "Разрешение вывода. Размеры кратны 32, поэтому для 720p при 16:9 это 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Допуск модерации: 0 — наиболее строгий."
+      },
+      "seed": {
+        "name": "сид",
+        "tooltip": "Сид для определения необходимости повторного запуска узла; FLUX выбирает собственный сид, поэтому фактические результаты недетерминированы независимо от этого значения."
+      },
+      "start_frame": {
+        "name": "start_frame",
+        "tooltip": "Начальный кадр клипа."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ReferenceToVideoNode": {
+    "description": "Создаёт видео с синхронизированным звуком по 1–8 референсам через FLUX 3.1: изображения задают объекты и окружение, clip задаёт движение или редактируется на месте, а аудио становится музыкой или голосом. Указывайте их в промпте как {'@'}Image1, {'@'}Video1 и {'@'}Audio1.",
+    "display_name": "Flux 3.1: референсы в видео",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "Соотношение сторон вывода. 'auto' выбирается на основе промпта и любых входных данных."
+      },
+      "audios": {
+        "name": "аудио",
+        "tooltip": "Референсное аудио длительностью до 60 секунд каждое, указываемое как @Audio1, @Audio2 и т. д."
+      },
+      "control_after_generate": {
+        "name": "управление после генерации"
+      },
+      "duration": {
+        "name": "длительность",
+        "tooltip": "Длительность клипа в секундах."
+      },
+      "images": {
+        "name": "изображения",
+        "tooltip": "Референсные изображения, указываемые в промпте как @Image1, @Image2 и т. д."
+      },
+      "mode": {
+        "name": "режим",
+        "tooltip": "'quality' даёт наилучший результат, особенно с референсами; 'fast' возвращает результат быстрее и стоит меньше за секунду."
+      },
+      "prompt": {
+        "name": "промпт",
+        "tooltip": "Что должно быть показано в клипе и как он должен звучать, а также для чего нужен каждый референс; указывайте их как @Image1, @Video1 и @Audio1. Чтобы отредактировать клип, подключите его как видео и укажите, что изменить, а что оставить."
+      },
+      "resolution": {
+        "name": "разрешение",
+        "tooltip": "Разрешение вывода. Размеры кратны 32, поэтому для 720p при 16:9 это 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Допуск модерации: 0 — наиболее строгий."
+      },
+      "seed": {
+        "name": "сид",
+        "tooltip": "Сид для определения необходимости повторного запуска узла; FLUX выбирает собственный сид, поэтому фактические результаты недетерминированы независимо от этого значения."
+      },
+      "videos": {
+        "name": "видео",
+        "tooltip": "Референсные клипы, указываемые как @Video1, @Video2 и т. д. Используются только первые 20 секунд каждого."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31TextToVideoNode": {
+    "description": "Создаёт видео с синхронизированным звуком по текстовому промпту через FLUX 3.1.",
+    "display_name": "Flux 3.1: текст в видео",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "Соотношение сторон вывода. 'auto' выбирается на основе промпта и любых входных данных."
+      },
+      "control_after_generate": {
+        "name": "управление после генерации"
+      },
+      "duration": {
+        "name": "длительность",
+        "tooltip": "Длительность клипа в секундах."
+      },
+      "mode": {
+        "name": "режим",
+        "tooltip": "'quality' даёт наилучший результат, особенно с референсами; 'fast' возвращает результат быстрее и стоит меньше за секунду."
+      },
+      "prompt": {
+        "name": "промпт",
+        "tooltip": "Что вы хотите, простыми словами; перед генерацией промпт интерпретируется и расширяется. Для многослойного аудио отдельно опишите фоновый звук, музыку и речь."
+      },
+      "resolution": {
+        "name": "разрешение",
+        "tooltip": "Разрешение вывода. Размеры кратны 32, поэтому 720p при соотношении 16:9 — это 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Допуск модерации: 0 — самый строгий."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed для определения необходимости повторного запуска узла; FLUX выбирает собственный seed, поэтому фактические результаты недетерминированы независимо от этого значения."
       }
     },
     "outputs": {
@@ -16358,12 +16591,16 @@
     }
   },
   "MeshyAnimateModelNode": {
-    "description": "Применить определённое анимационное действие к ранее скелетированной персонажу.",
+    "description": "Применяет библиотечную анимацию или клип Video to Motion к ранее риггированному персонажу.",
     "display_name": "Meshy: Анимировать модель",
     "inputs": {
       "action_id": {
         "name": "action_id",
         "tooltip": "Посетите https://docs.meshy.ai/en/api/animation-library для списка доступных значений."
+      },
+      "motion_task_id": {
+        "name": "motion_task_id",
+        "tooltip": "Клип Video to Motion, воспроизводимый вместо action_id. Риг должен быть двуногим."
       },
       "rig_task_id": {
         "name": "rig_task_id"
@@ -16384,6 +16621,45 @@
       }
     }
   },
+  "MeshyEditModelNode": {
+    "description": "Изменяет форму нетекстурированной модели Meshy по промпту из одного предложения. Результат — новая нетекстурированная высокополигональная GLB.",
+    "display_name": "Meshy: Редактирование модели",
+    "inputs": {
+      "control_after_generate": {
+        "name": "управление после генерации"
+      },
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "ID задачи нетекстурированной модели Meshy: «Текст в модель», «Изображение в модель» или «Несколько изображений в модель» с отключённой текстурой либо результат предыдущего редактирования. Текстурированные, Smart Topology и низкополигональные модели отклоняются. Подключите либо этот вход, либо model_3d."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Нетекстурированный замкнутый файл GLB для редактирования вместо ID задачи; Meshy отклоняет текстурированные файлы и файлы с отверстиями. Подключите либо этот вход, либо meshy_task_id."
+      },
+      "prompt": {
+        "name": "промпт",
+        "tooltip": "Одно предложение, описывающее изменение формы: добавить, удалить, увеличить или изменить форму детали. Может измениться вся модель. Для изменения цвета или материала используйте «Текстурирование модели»."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "До 5 изображений, показывающих, как должно выглядеть изменение."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Не отправляется в Meshy. Измените его, чтобы повторно выполнить редактирование с теми же входными данными."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "meshy_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
+        "tooltip": "Нетекстурированная высокополигональная GLB. «Текстурирование модели» принимает её как есть; она превышает лимит риггинга, поэтому «Риггинг модели» её отклоняет."
+      }
+    }
+  },
   "MeshyImageToModelNode": {
     "display_name": "Meshy: Изображение в модель",
     "inputs": {
@@ -16394,7 +16670,8 @@
         "name": "image"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7 работает на meshy-7.1."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16428,7 +16705,8 @@
         "name": "разрешение текстуры"
       },
       "symmetry_mode": {
-        "name": "symmetry_mode"
+        "name": "symmetry_mode",
+        "tooltip": "Не отправляется в Meshy."
       },
       "ultra_mode": {
         "name": "ультра-режим",
@@ -16605,7 +16883,8 @@
         "name": "images"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7 работает на meshy-7.1."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16639,7 +16918,8 @@
         "name": "разрешение текстуры"
       },
       "symmetry_mode": {
-        "name": "symmetry_mode"
+        "name": "symmetry_mode",
+        "tooltip": "Не отправляется в Meshy."
       },
       "ultra_mode": {
         "name": "ultra_mode",
@@ -16681,7 +16961,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7 работает на meshy-7.1."
       },
       "texture_image": {
         "name": "texture_image",
@@ -16719,6 +17000,10 @@
     "description": "Предоставляет персонажа с риггингом в стандартных форматах. Автоматический риггинг в настоящее время не подходит для моделей без текстур, не-гуманоидных объектов или гуманоидов с нечеткой структурой конечностей и тела.",
     "display_name": "Meshy: Скелетная Анимация Модели",
     "inputs": {
+      "animation_type": {
+        "name": "animation_type",
+        "tooltip": "biped для гуманоидов, quadruped для четырёхногих животных. Проверка риггинга укажет подходящий вариант."
+      },
       "height_meters": {
         "name": "height_meters",
         "tooltip": "Примерная высота модели персонажа в метрах. Это помогает для масштабирования и точности риггинга."
@@ -16728,7 +17013,7 @@
       },
       "texture_image": {
         "name": "texture_image",
-        "tooltip": "UV-развернутая текстура базового цвета модели."
+        "tooltip": "Не отправляется в Meshy."
       }
     },
     "outputs": {
@@ -16750,6 +17035,34 @@
       }
     }
   },
+  "MeshyRiggingCheckNode": {
+    "description": "Запрашивает у Meshy, можно ли риггировать и анимировать готовую модель и какой тип анимации подходит, прежде чем запускать «Риггинг модели».",
+    "display_name": "Meshy: Проверка риггинга",
+    "inputs": {
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "ID задачи готовой модели Meshy: результат «Текст в модель», «Изображение в модель», «Несколько изображений в модель», «Текстурирование модели» или «Редактирование модели»."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "riggable",
+        "tooltip": null
+      },
+      "1": {
+        "name": "animatable",
+        "tooltip": "Может ли «Анимация модели» анимировать модель после её риггинга."
+      },
+      "2": {
+        "name": "animation_type",
+        "tooltip": "biped, quadruped или other. Если указано quadruped, задайте animation_type в «Риггинге модели» как quadruped."
+      },
+      "3": {
+        "name": "причины",
+        "tooltip": "Причины, по которым модель нельзя зариггить или анимировать, по одной в строке. Если это возможно, пусто."
+      }
+    }
+  },
   "MeshyTextToModelNode": {
     "display_name": "Meshy: Текст в Модель",
     "inputs": {
@@ -16757,7 +17070,8 @@
         "name": "control after generate"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7 работает на meshy-7.1."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16952,7 +17266,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "Все варианты текстурируются с помощью meshy-7."
       },
       "pbr": {
         "name": "pbr"
@@ -16981,6 +17296,25 @@
       },
       "3": {
         "name": "FBX",
+        "tooltip": null
+      }
+    }
+  },
+  "MeshyVideoToMotionNode": {
+    "description": "Преобразует видео с одним человеком в клип движения для Animate Model. Снимите одного человека в полный рост, длительностью от 2 до 60 секунд.",
+    "display_name": "Meshy: Видео в движение",
+    "inputs": {
+      "video": {
+        "name": "видео"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "motion_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -26152,6 +26486,34 @@
       }
     }
   },
+  "SampleAceMusicFlash": {
+    "display_name": "Семплер ACE Music Flash",
+    "inputs": {
+      "conditioning": {
+        "name": "кондиционирование"
+      },
+      "control_after_generate": {
+        "name": "управление после генерации"
+      },
+      "model": {
+        "name": "модель"
+      },
+      "sampler": {
+        "name": "семплер"
+      },
+      "seed": {
+        "name": "зерно"
+      },
+      "steps": {
+        "name": "шаги"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "SamplerARVideo": {
     "display_name": "Sampler AR Video",
     "inputs": {
@@ -29039,6 +29401,102 @@
       },
       "3": {
         "name": "texture_image",
+        "tooltip": null
+      }
+    }
+  },
+  "TextEncodeAceMusicFlash": {
+    "description": "Генерирует музыкальные токены и кондиционирование с помощью ACE Music v1 Flash (https://acemusic.ai). Подключите seconds к Empty ACE Music Flash Latent Audio.",
+    "display_name": "ACE Music Flash — генерация музыки",
+    "inputs": {
+      "abc": {
+        "name": "abc",
+        "tooltip": "Подключите Generate ABC, вставьте нотную запись или оставьте пустым для музыки без нотной записи."
+      },
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "Количество последних токенов, проверяемых на повторы. Ноль отключает штраф."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "описание"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "управление после генерации"
+      },
+      "duration": {
+        "name": "длительность",
+        "tooltip": "Максимальная длительность в секундах. Песня может закончиться раньше."
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "Количество проходов через общие слои языковой модели для каждого сгенерированного токена."
+      },
+      "lyrics": {
+        "name": "текст песни"
+      },
+      "music_penalty_window": {
+        "name": "music_penalty_window",
+        "tooltip": "Количество последних токенов, проверяемых на повторения. Ноль отключает штраф."
+      },
+      "music_repetition_penalty": {
+        "name": "music_repetition_penalty"
+      },
+      "music_temperature": {
+        "name": "music_temperature"
+      },
+      "music_top_k": {
+        "name": "music_top_k"
+      },
+      "music_top_p": {
+        "name": "music_top_p"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "зерно"
+      },
+      "use_abc": {
+        "name": "use_abc",
+        "tooltip": "Генерировать здесь нотную запись, если вход ABC пуст."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "секунды",
         "tooltip": null
       }
     }

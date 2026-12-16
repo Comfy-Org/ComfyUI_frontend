@@ -4,6 +4,7 @@ import type { Command } from 'fast-check'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/scripts/api'
+import { useApp } from '@/scripts/appInstance'
 
 import { useWorkflowDraftStoreV2 } from './workflowDraftStoreV2'
 
@@ -215,28 +216,6 @@ class MoveDraftCommand implements Command<PersistenceModel, PersistenceReal> {
   }
 }
 
-class GetMostRecentPathCommand implements Command<
-  PersistenceModel,
-  PersistenceReal
-> {
-  check() {
-    return true
-  }
-
-  run(model: PersistenceModel, real: PersistenceReal) {
-    const result = real.draftStore.getMostRecentPath()
-    const expected =
-      model.lruOrder.length > 0
-        ? model.lruOrder[model.lruOrder.length - 1]
-        : null
-    expect(result).toBe(expected)
-  }
-
-  toString() {
-    return 'GetMostRecentPath()'
-  }
-}
-
 class ResetCommand implements Command<PersistenceModel, PersistenceReal> {
   check() {
     return true
@@ -317,7 +296,6 @@ describe('workflowDraftStoreV2 FSM', () => {
     fc
       .tuple(pathPool, pathPool, namePool)
       .map(([old, nw, name]) => new MoveDraftCommand(old, nw, name)),
-    fc.constant(new GetMostRecentPathCommand()),
     fc.constant(new ResetCommand()),
     fc.constant(new StoreResetCommand())
   ]
@@ -325,23 +303,47 @@ describe('workflowDraftStoreV2 FSM', () => {
   it(
     'maintains all invariants across random command sequences',
     { timeout: 30_000 },
-    () => {
-      fc.assert(
-        fc.property(fc.commands(allCommands, { size: 'medium' }), (cmds) => {
-          // Clear storage between each fast-check run
-          localStorage.clear()
-          sessionStorage.clear()
-          useWorkflowDraftStoreV2().$dispose()
+    async () => {
+      await fc.assert(
+        fc.asyncProperty(
+          fc.commands(allCommands, { size: 'medium' }),
+          async (cmds) => {
+            localStorage.clear()
+            sessionStorage.clear()
+            useWorkflowDraftStoreV2().$dispose()
+            vi.mocked(useApp().loadGraphData).mockClear()
 
-          const model: PersistenceModel = {
-            drafts: new Map(),
-            lruOrder: []
+            const model: PersistenceModel = {
+              drafts: new Map(),
+              lruOrder: []
+            }
+            const real: PersistenceReal = {
+              draftStore: useWorkflowDraftStoreV2()
+            }
+            fc.modelRun(() => ({ model, real }), cmds)
+
+            const latestPath = model.lruOrder.at(-1)
+            const latestDraft = latestPath
+              ? model.drafts.get(latestPath)
+              : undefined
+            const restored = await real.draftStore.loadPersistedWorkflow({
+              fallbackToLatestDraft: true
+            })
+
+            expect(restored).toBe(latestDraft !== undefined)
+            if (latestDraft) {
+              expect(useApp().loadGraphData).toHaveBeenCalledExactlyOnceWith(
+                JSON.parse(latestDraft.data),
+                true,
+                true,
+                latestDraft.name,
+                { opening: 'reopened' }
+              )
+            } else {
+              expect(useApp().loadGraphData).not.toHaveBeenCalled()
+            }
           }
-          const real: PersistenceReal = {
-            draftStore: useWorkflowDraftStoreV2()
-          }
-          fc.modelRun(() => ({ model, real }), cmds)
-        }),
+        ),
         { numRuns: 200 }
       )
     }

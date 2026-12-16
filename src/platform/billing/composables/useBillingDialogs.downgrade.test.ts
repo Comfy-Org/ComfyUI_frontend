@@ -296,8 +296,8 @@ describe('showDowngradeToPersonalDialog', () => {
   })
 
   it('updates the open dialog with fresh values and lets a retry succeed after status drift', async () => {
-    // Open-time state: not cancelled, so the dialog was never told to send
-    // confirmReactivation. The subscription gets cancelled before the user
+    // Open-time state: not canceled, so the dialog was never told to send
+    // confirmReactivation. The subscription gets canceled before the user
     // clicks confirm; downgradeToPersonal's own fresh preview catches it.
     hasOtherMembers.value = true
     previewDowngrade.mockResolvedValue({

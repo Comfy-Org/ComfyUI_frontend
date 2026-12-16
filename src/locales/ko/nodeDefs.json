@@ -58,6 +58,81 @@
       }
     }
   },
+  "AceMusicFlashGenerateABC": {
+    "description": "ABC 악보와 YAML 계획을 생성합니다. 둘 다 편집하거나 Generate Music에 연결할 수 있습니다.",
+    "display_name": "ACE Music Flash ABC 생성",
+    "inputs": {
+      "abc_penalty_window": {
+        "name": "ABC 패널티 범위",
+        "tooltip": "반복 여부를 확인할 최근 토큰 수입니다. 0이면 패널티가 비활성화됩니다."
+      },
+      "abc_repetition_penalty": {
+        "name": "ABC 반복 패널티"
+      },
+      "abc_temperature": {
+        "name": "ABC 온도"
+      },
+      "abc_top_k": {
+        "name": "ABC top-k"
+      },
+      "abc_top_p": {
+        "name": "ABC top-p"
+      },
+      "caption": {
+        "name": "캡션"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "duration": {
+        "name": "길이"
+      },
+      "loop_depth": {
+        "name": "루프 깊이",
+        "tooltip": "생성되는 각 토큰에 대해 언어 모델의 공유 레이어를 통과하는 횟수입니다."
+      },
+      "lyrics": {
+        "name": "가사"
+      },
+      "max_abc_tokens": {
+        "name": "최대 ABC 토큰 수"
+      },
+      "plan_mode": {
+        "name": "계획 모드"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "계획 패널티 범위"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "계획 반복 패널티"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "계획 온도"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "계획 top-k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "계획 top-p"
+      },
+      "seed": {
+        "name": "시드"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "ABC",
+        "tooltip": null
+      },
+      "1": {
+        "name": "계획",
+        "tooltip": null
+      }
+    }
+  },
   "AddLayer": {
     "display_name": "레이어 추가",
     "inputs": {
@@ -6029,6 +6104,22 @@
       }
     }
   },
+  "EmptyAceMusicFlashLatentAudio": {
+    "display_name": "빈 ACE Music Flash 잠재 오디오",
+    "inputs": {
+      "batch_size": {
+        "name": "배치 크기"
+      },
+      "seconds": {
+        "name": "초"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "EmptyAceStep1_5LatentAudio": {
     "display_name": "Empty Ace Step 1.5 Latent Audio",
     "inputs": {
@@ -6902,6 +6993,148 @@
       "seed": {
         "name": "시드",
         "tooltip": "시드는 노드를 다시 실행할지 여부를 제어합니다. 시드와 관계없이 결과는 비결정적입니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ImageToVideoNode": {
+    "description": "FLUX 3.1로 이미지에 애니메이션을 적용합니다. 이미지가 동기화된 오디오가 포함된 클립의 시작 프레임이 됩니다.",
+    "display_name": "Flux 3.1 이미지에서 비디오로",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "종횡비",
+        "tooltip": "출력 종횡비입니다. 'auto'는 프롬프트와 모든 입력을 바탕으로 선택됩니다."
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "duration": {
+        "name": "길이",
+        "tooltip": "클립 길이(초)."
+      },
+      "mode": {
+        "name": "모드",
+        "tooltip": "'quality'는 특히 참조 이미지가 있을 때 최상의 결과를 제공합니다. 'fast'는 더 빨리 결과를 반환하며 초당 비용이 더 낮습니다."
+      },
+      "prompt": {
+        "name": "프롬프트",
+        "tooltip": "장면이 움직이고 소리 나는 방식입니다. 프롬프트는 생성 전에 해석되고 확장됩니다."
+      },
+      "resolution": {
+        "name": "해상도",
+        "tooltip": "출력 해상도입니다. 크기는 32의 배수이므로, 16:9의 720p는 1280x704입니다."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "검토 허용 범위입니다. 0이 가장 엄격합니다."
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "노드를 다시 실행할지 결정하는 시드입니다. FLUX는 자체 시드를 선택하므로 이 값과 관계없이 실제 결과는 비결정적입니다."
+      },
+      "start_frame": {
+        "name": "시작 프레임",
+        "tooltip": "클립의 시작 프레임입니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ReferenceToVideoNode": {
+    "description": "FLUX 3.1을 통해 1~8개의 참조 자료로부터 동기화된 오디오가 포함된 비디오를 생성합니다. 이미지는 피사체와 설정을 제공하고, clip은 움직임을 제공하거나 제자리에서 편집되며, 오디오는 배경 음악이나 음성이 됩니다. 프롬프트에서 {'@'}Image1, {'@'}Video1 및 {'@'}Audio1로 참조하세요.",
+    "display_name": "Flux 3.1 참조 이미지에서 비디오로",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "출력 종횡비입니다. 'auto'는 프롬프트와 모든 입력을 바탕으로 선택됩니다."
+      },
+      "audios": {
+        "name": "오디오",
+        "tooltip": "각각 최대 60초 길이의 참조 오디오입니다. @Audio1, @Audio2 등으로 지정합니다."
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "duration": {
+        "name": "길이",
+        "tooltip": "clip 길이(초)입니다."
+      },
+      "images": {
+        "name": "이미지",
+        "tooltip": "참조 이미지입니다. 프롬프트에서 @Image1, @Image2 등으로 지정합니다."
+      },
+      "mode": {
+        "name": "모드",
+        "tooltip": "'quality'는 특히 참조 자료 사용 시 최상의 결과를 제공하며, 'fast'는 더 빨리 결과를 반환하고 초당 비용이 더 적게 듭니다."
+      },
+      "prompt": {
+        "name": "프롬프트",
+        "tooltip": "clip에 표시되고 들려야 할 내용 및 각 참조 자료의 용도입니다. @Image1, @Video1, @Audio1로 지정하세요. clip을 편집하려면 비디오로 연결하고 무엇을 변경하고 무엇을 유지할지 설명하세요."
+      },
+      "resolution": {
+        "name": "해상도",
+        "tooltip": "출력 해상도입니다. 크기는 32의 배수이므로, 16:9의 720p는 1280x704입니다."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "검토 허용 범위입니다. 0이 가장 엄격합니다."
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "노드를 다시 실행할지 결정하는 시드입니다. FLUX는 자체 시드를 선택하므로 이 값과 관계없이 실제 결과는 비결정적입니다."
+      },
+      "videos": {
+        "name": "비디오",
+        "tooltip": "참조 clip입니다. @Video1, @Video2 등으로 지정합니다. 각 clip의 처음 20초만 사용됩니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31TextToVideoNode": {
+    "description": "FLUX 3.1을 통해 텍스트 프롬프트로부터 동기화된 오디오가 포함된 비디오를 생성합니다.",
+    "display_name": "Flux 3.1 텍스트에서 비디오로",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "출력 종횡비입니다. 'auto'는 프롬프트와 모든 입력을 바탕으로 선택됩니다."
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "duration": {
+        "name": "길이",
+        "tooltip": "clip 길이(초)입니다."
+      },
+      "mode": {
+        "name": "모드",
+        "tooltip": "'quality'는 특히 참조 자료 사용 시 최상의 결과를 제공하며, 'fast'는 더 빨리 결과를 반환하고 초당 비용이 더 적게 듭니다."
+      },
+      "prompt": {
+        "name": "프롬프트",
+        "tooltip": "원하는 내용을 자연어로 입력하세요. 프롬프트는 생성 전에 해석되고 확장됩니다. 여러 레이어의 오디오를 위해 주변 소리, 음악, 음성을 각각 따로 설명하세요."
+      },
+      "resolution": {
+        "name": "해상도",
+        "tooltip": "출력 해상도입니다. 크기는 32의 배수이므로, 16:9에서 720p는 1280x704입니다."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "검토 허용 수준이며, 0이 가장 엄격합니다."
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "노드를 다시 실행할지 결정하는 시드입니다. FLUX는 자체 시드를 선택하므로 이 값과 관계없이 실제 결과는 비결정적입니다."
       }
     },
     "outputs": {
@@ -16358,12 +16591,16 @@
     }
   },
   "MeshyAnimateModelNode": {
-    "description": "이전에 리깅된 캐릭터에 특정 애니메이션 동작을 적용합니다.",
+    "description": "라이브러리 애니메이션 또는 Video to Motion 클립을 이전에 리깅된 캐릭터에 적용합니다.",
     "display_name": "Meshy: 모델 애니메이션",
     "inputs": {
       "action_id": {
         "name": "action_id",
         "tooltip": "사용 가능한 값 목록은 https://docs.meshy.ai/en/api/animation-library 를 방문하세요."
+      },
+      "motion_task_id": {
+        "name": "motion_task_id",
+        "tooltip": "action_id 대신 재생할 Video to Motion 클립입니다. 리그는 이족 보행이어야 합니다."
       },
       "rig_task_id": {
         "name": "rig_task_id"
@@ -16384,6 +16621,45 @@
       }
     }
   },
+  "MeshyEditModelNode": {
+    "description": "한 문장 프롬프트로 텍스처가 없는 Meshy 모델의 형태를 변경합니다. 결과물은 새로운 텍스처 없는 하이 폴리 GLB입니다.",
+    "display_name": "Meshy: 모델 편집",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "텍스처가 없는 Meshy 모델의 작업 ID입니다. 텍스처를 끈 Text to Model, Image to Model 또는 Multi-Image to Model, 혹은 이전 편집 결과여야 합니다. 텍스처 적용 모델, Smart Topology 모델 및 로우 폴리 모델은 거부됩니다. 이것 또는 model_3d 중 하나를 연결하세요."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "작업 ID 대신 편집할 텍스처 없는 방수형 GLB 파일입니다. Meshy는 텍스처가 적용된 파일과 구멍이 있는 파일을 거부합니다. 이것 또는 meshy_task_id 중 하나를 연결하세요."
+      },
+      "prompt": {
+        "name": "프롬프트",
+        "tooltip": "형태 변경을 설명하는 한 문장입니다. 부품을 추가, 제거, 확대 또는 재형성할 수 있습니다. 전체 모델이 변경될 수 있습니다. 색상이나 재질에는 Texture Model을 사용하세요."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "변경 결과의 모습을 보여 주는 최대 5개의 이미지입니다."
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "Meshy로 전송되지 않습니다. 동일한 입력으로 편집을 다시 실행하려면 변경하세요."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "meshy_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
+        "tooltip": "텍스처 없는 하이 폴리 GLB입니다. Texture Model은 이를 그대로 사용하지만, 리깅 한도를 초과하므로 Rig Model은 거부합니다."
+      }
+    }
+  },
   "MeshyImageToModelNode": {
     "display_name": "Meshy: 이미지 → 모델",
     "inputs": {
@@ -16394,7 +16670,8 @@
         "name": "image"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7은 meshy-7.1에서 실행됩니다."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16428,7 +16705,8 @@
         "name": "texture_resolution"
       },
       "symmetry_mode": {
-        "name": "symmetry_mode"
+        "name": "symmetry_mode",
+        "tooltip": "Meshy로 전송되지 않습니다."
       },
       "ultra_mode": {
         "name": "ultra_mode",
@@ -16605,7 +16883,8 @@
         "name": "images"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7은 meshy-7.1에서 실행됩니다."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16639,7 +16918,8 @@
         "name": "texture_resolution"
       },
       "symmetry_mode": {
-        "name": "symmetry_mode"
+        "name": "symmetry_mode",
+        "tooltip": "Meshy로 전송되지 않습니다."
       },
       "ultra_mode": {
         "name": "ultra_mode",
@@ -16681,7 +16961,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7은 meshy-7.1에서 실행됩니다."
       },
       "texture_image": {
         "name": "texture_image",
@@ -16719,6 +17000,10 @@
     "description": "표준 포맷으로 리깅된 캐릭터를 제공합니다. 자동 리깅은 텍스처가 없는 메시, 비휴머노이드 자산, 또는 팔다리와 신체 구조가 불분명한 휴머노이드 자산에는 적합하지 않습니다.",
     "display_name": "Meshy: 모델 리깅",
     "inputs": {
+      "animation_type": {
+        "name": "animation_type",
+        "tooltip": "휴머노이드는 biped, 네발동물은 quadruped입니다. 리깅 검사가 적합한 유형을 알려 줍니다."
+      },
       "height_meters": {
         "name": "height_meters",
         "tooltip": "캐릭터 모델의 대략적인 높이(미터 단위)입니다. 스케일링과 리깅 정확도에 도움이 됩니다."
@@ -16728,7 +17013,7 @@
       },
       "texture_image": {
         "name": "texture_image",
-        "tooltip": "모델의 UV 언랩된 기본 색상 텍스처 이미지입니다."
+        "tooltip": "Meshy로 전송되지 않습니다."
       }
     },
     "outputs": {
@@ -16750,6 +17035,34 @@
       }
     }
   },
+  "MeshyRiggingCheckNode": {
+    "description": "Rig Model을 실행하기 전에 완성된 모델을 리깅하고 애니메이션화할 수 있는지, 그리고 어떤 애니메이션 유형이 적합한지 Meshy에 문의합니다.",
+    "display_name": "Meshy: 리깅 검사",
+    "inputs": {
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "완성된 Meshy 모델의 작업 ID입니다. Text to Model, Image to Model, Multi-Image to Model, Texture Model 또는 Edit Model 출력이어야 합니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "리깅 가능",
+        "tooltip": null
+      },
+      "1": {
+        "name": "애니메이션 가능",
+        "tooltip": "리깅된 후 Animate Model이 모델을 애니메이션화할 수 있는지 여부입니다."
+      },
+      "2": {
+        "name": "animation_type",
+        "tooltip": "biped, quadruped 또는 other입니다. quadruped로 표시되면 Rig Model의 animation_type을 quadruped로 설정하세요."
+      },
+      "3": {
+        "name": "사유",
+        "tooltip": "모델을 리깅하거나 애니메이션화할 수 없는 이유입니다. 한 줄에 하나씩 표시됩니다. 가능하면 비어 있습니다."
+      }
+    }
+  },
   "MeshyTextToModelNode": {
     "display_name": "Meshy: 텍스트 → 모델",
     "inputs": {
@@ -16757,7 +17070,8 @@
         "name": "control after generate"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7은 meshy-7.1에서 실행됩니다."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16952,7 +17266,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "모든 옵션은 meshy-7로 텍스처링합니다."
       },
       "pbr": {
         "name": "pbr"
@@ -16981,6 +17296,25 @@
       },
       "3": {
         "name": "FBX",
+        "tooltip": null
+      }
+    }
+  },
+  "MeshyVideoToMotionNode": {
+    "description": "한 사람의 비디오를 Animate Model용 모션 클립으로 변환합니다. 전신이 프레임에 들어오도록 한 사람을 2~60초간 촬영하세요.",
+    "display_name": "Meshy: 비디오를 모션으로",
+    "inputs": {
+      "video": {
+        "name": "비디오"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "motion_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -26152,6 +26486,34 @@
       }
     }
   },
+  "SampleAceMusicFlash": {
+    "display_name": "ACE Music Flash 샘플러",
+    "inputs": {
+      "conditioning": {
+        "name": "컨디셔닝"
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "model": {
+        "name": "모델"
+      },
+      "sampler": {
+        "name": "샘플러"
+      },
+      "seed": {
+        "name": "시드"
+      },
+      "steps": {
+        "name": "단계"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "SamplerARVideo": {
     "display_name": "Sampler AR Video",
     "inputs": {
@@ -29039,6 +29401,102 @@
       },
       "3": {
         "name": "texture_image",
+        "tooltip": null
+      }
+    }
+  },
+  "TextEncodeAceMusicFlash": {
+    "description": "ACE Music v1 Flash(https://acemusic.ai)로 음악 토큰과 컨디셔닝을 생성합니다. seconds를 Empty ACE Music Flash latent Audio에 연결하세요.",
+    "display_name": "ACE Music Flash 음악 생성",
+    "inputs": {
+      "abc": {
+        "name": "abc",
+        "tooltip": "Generate ABC를 연결하거나 악보를 붙여 넣거나, 악보 없는 음악을 위해 비워 두세요."
+      },
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "반복 여부를 확인할 최근 토큰 수입니다. 0이면 패널티가 비활성화됩니다."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "캡션"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "duration": {
+        "name": "길이",
+        "tooltip": "최대 길이(초)입니다. 노래는 더 일찍 끝날 수 있습니다."
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "생성되는 각 토큰에 대해 언어 모델의 공유 레이어를 통과하는 횟수입니다."
+      },
+      "lyrics": {
+        "name": "가사"
+      },
+      "music_penalty_window": {
+        "name": "music_penalty_window",
+        "tooltip": "반복 여부를 확인할 최근 토큰 수입니다. 0이면 패널티가 비활성화됩니다."
+      },
+      "music_repetition_penalty": {
+        "name": "music_repetition_penalty"
+      },
+      "music_temperature": {
+        "name": "music_temperature"
+      },
+      "music_top_k": {
+        "name": "music_top_k"
+      },
+      "music_top_p": {
+        "name": "music_top_p"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "시드"
+      },
+      "use_abc": {
+        "name": "use_abc",
+        "tooltip": "ABC 입력이 비어 있으면 여기서 악보를 생성합니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "초",
         "tooltip": null
       }
     }

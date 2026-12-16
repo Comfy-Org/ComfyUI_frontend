@@ -21,6 +21,7 @@ import type { ReleaseModelOptions } from '@/platform/workflowErrors/missingModel
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
@@ -371,6 +372,111 @@ describe('scanNodeModelCandidates', () => {
       })
     }
   )
+
+  it.for([
+    { mode: undefined, value: 'flux/flux1-dev.safetensors', missing: true },
+    { mode: 'Never', value: 'flux/flux1-dev.safetensors', missing: true },
+    { mode: 'Exact name', value: 'flux1-dev.safetensors', missing: false }
+  ] as const)(
+    'with automatic replacement $mode, leaves the widget at $value',
+    ({ mode, value, missing }) => {
+      useSettingStore().settingValues[
+        'Comfy.ErrorSystem.AutoReplaceMissingModels'
+      ] = mode
+      const graph = makeGraph([])
+      const widget = makeComboWidget(
+        'ckpt_name',
+        'flux/flux1-dev.safetensors',
+        ['flux1-dev.safetensors']
+      )
+      const node = makeNode(1, 'CheckpointLoaderSimple', [widget])
+
+      const [candidate] = scanNodeModelCandidates(graph, node, noAssetSupport)
+
+      expect(widget.value).toBe(value)
+      expect(candidate.isMissing).toBe(missing)
+    }
+  )
+
+  it.for([
+    { case: 'an automatic replacement', listed: 'flux1-dev.safetensors' },
+    { case: 'a separator-only fix', listed: 'flux\\flux1-dev.safetensors' }
+  ])(
+    'updates the graph for $case without running widget or node hooks',
+    ({ listed }) => {
+      const graph = makeGraph([])
+      const callback = vi.fn()
+      const widget = Object.assign(
+        makeComboWidget('ckpt_name', 'flux/flux1-dev.safetensors', [listed]),
+        { callback }
+      )
+      const node = makeNode(1, 'CheckpointLoaderSimple', [widget])
+      const onWidgetChanged = vi.fn()
+      node.onWidgetChanged = onWidgetChanged
+      const versionBefore = node.graph!._version
+
+      scanNodeModelCandidates(
+        graph,
+        node,
+        noAssetSupport,
+        undefined,
+        undefined,
+        'Exact name'
+      )
+
+      expect(widget.value).toBe(listed)
+      expect(node.graph!._version).toBeGreaterThan(versionBefore)
+      expect(callback).not.toHaveBeenCalled()
+      expect(onWidgetChanged).not.toHaveBeenCalled()
+    }
+  )
+
+  it('suggests instead of replacing when the caller asks for no replacement', () => {
+    useSettingStore().settingValues[
+      'Comfy.ErrorSystem.AutoReplaceMissingModels'
+    ] = 'Exact name'
+    const graph = makeGraph([])
+    const widget = makeComboWidget('ckpt_name', 'flux/flux1-dev.safetensors', [
+      'flux1-dev.safetensors'
+    ])
+    const node = makeNode(1, 'CheckpointLoaderSimple', [widget])
+
+    const [candidate] = scanNodeModelCandidates(
+      graph,
+      node,
+      noAssetSupport,
+      undefined,
+      undefined,
+      'Never'
+    )
+
+    expect(widget.value).toBe('flux/flux1-dev.safetensors')
+    expect(candidate).toMatchObject({
+      isMissing: true,
+      replacements: ['flux1-dev.safetensors']
+    })
+  })
+
+  it('marks a setting-driven replacement for announcement', () => {
+    useSettingStore().settingValues[
+      'Comfy.ErrorSystem.AutoReplaceMissingModels'
+    ] = 'Alternative quantization'
+    const graph = makeGraph([])
+    const node = makeNode(1, 'UNETLoader', [
+      makeComboWidget('unet_name', 'flux1-dev-fp8.safetensors', [
+        'flux1-dev-bf16.safetensors'
+      ])
+    ])
+
+    const [candidate] = scanNodeModelCandidates(graph, node, noAssetSupport)
+
+    expect(candidate).toMatchObject({
+      name: 'flux1-dev-bf16.safetensors',
+      rewrittenFrom: 'flux1-dev-fp8.safetensors',
+      replacedAutomatically: true,
+      isMissing: false
+    })
+  })
 
   it('returns empty array for node with no widgets', () => {
     const graph = makeGraph([])
@@ -2227,6 +2333,25 @@ describe('remote combo inventory', () => {
       ['sub/other.safetensors']
     ])
     expect(candidates.some(hasPendingVerification)).toBe(false)
+  })
+
+  it('reports each deferred candidate as soon as its own inventory settles', async () => {
+    const first = makeRemoteCombo('first.safetensors')
+    const second = makeRemoteCombo('second.safetensors')
+    const candidates = [...first.scan(), ...second.scan()]
+    const verified: MissingModelCandidate[] = []
+
+    const verifying = verifyAssetSupportedCandidates(
+      candidates,
+      undefined,
+      (candidate) => verified.push(candidate)
+    )
+    first.settle('ready', ['first.safetensors'])
+    await vi.waitFor(() => expect(verified).toEqual([candidates[0]]))
+    second.settle('ready', ['second.safetensors'])
+    await verifying
+
+    expect(verified).toEqual(candidates)
   })
 
   it('discards the deferred result when the selected value changed', async () => {

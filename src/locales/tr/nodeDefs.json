@@ -58,6 +58,81 @@
       }
     }
   },
+  "AceMusicFlashGenerateABC": {
+    "description": "Bir ABC notası ve bir YAML planı oluşturun. Her ikisi de düzenlenebilir veya Müzik Oluştur'a bağlanabilir.",
+    "display_name": "ACE Music Flash ABC Oluştur",
+    "inputs": {
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "Tekrar için denetlenen son token sayısı. Sıfır, cezayı devre dışı bırakır."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "altyazı"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "oluşturmadan sonra kontrol"
+      },
+      "duration": {
+        "name": "süre"
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "Oluşturulan her token için dil modelinin paylaşılan katmanları boyunca geçiş sayısı."
+      },
+      "lyrics": {
+        "name": "şarkı sözleri"
+      },
+      "max_abc_tokens": {
+        "name": "max_abc_tokens"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "tohum"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "abc",
+        "tooltip": null
+      },
+      "1": {
+        "name": "plan",
+        "tooltip": null
+      }
+    }
+  },
   "AddLayer": {
     "display_name": "Katman Ekle",
     "inputs": {
@@ -6029,6 +6104,22 @@
       }
     }
   },
+  "EmptyAceMusicFlashLatentAudio": {
+    "display_name": "Boş ACE Music Flash Gizil Ses",
+    "inputs": {
+      "batch_size": {
+        "name": "batch_size"
+      },
+      "seconds": {
+        "name": "saniye"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "EmptyAceStep1_5LatentAudio": {
     "display_name": "Empty Ace Step 1.5 Latent Audio",
     "inputs": {
@@ -6902,6 +6993,148 @@
       "seed": {
         "name": "tohum",
         "tooltip": "Tohum, düğümün yeniden çalıştırılıp çalıştırılmayacağını kontrol eder; sonuçlar tohumdan bağımsız olarak deterministik değildir."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ImageToVideoNode": {
+    "description": "FLUX 3.1 ile bir görüntüyü canlandırır: görüntü, senkronize ses içeren bir klibin açılış karesi olur.",
+    "display_name": "Flux 3.1 Görüntüden Videoya",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "Çıktı en-boy oranı. 'auto', isteme ve tüm girdilere göre seçilir."
+      },
+      "control_after_generate": {
+        "name": "oluşturmadan sonra kontrol"
+      },
+      "duration": {
+        "name": "süre",
+        "tooltip": "Klibin saniye cinsinden uzunluğu."
+      },
+      "mode": {
+        "name": "mod",
+        "tooltip": "'quality', özellikle referanslarla en iyi sonucu verir; 'fast' daha çabuk sonuç döndürür ve saniye başına daha düşük maliyetlidir."
+      },
+      "prompt": {
+        "name": "istem",
+        "tooltip": "Sahnenin nasıl hareket etmesi ve ses çıkarması gerektiği; istem, oluşturmadan önce yorumlanır ve genişletilir."
+      },
+      "resolution": {
+        "name": "çözünürlük",
+        "tooltip": "Çıktı çözünürlüğü. Boyutlar 32'nin katlarıdır; bu nedenle 16:9 oranında 720p, 1280x704'tür."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Moderasyon toleransı; 0 en katı düzeydir."
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Düğümün yeniden çalıştırılıp çalıştırılmayacağını belirleyen tohum; FLUX kendi tohumunu seçtiği için gerçek sonuçlar bu değerden bağımsız olarak deterministik değildir."
+      },
+      "start_frame": {
+        "name": "start_frame",
+        "tooltip": "Klibin açılış karesi."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ReferenceToVideoNode": {
+    "description": "FLUX 3.1 aracılığıyla 1 ila 8 referanstan senkronize sesli bir video oluşturur: görseller özneleri ve ortamları taşır, bir clip hareketini aktarır veya yerinde düzenlenir ve ses müzik ya da seslendirme olur. İstem içinde bunlara {'@'}Image1, {'@'}Video1 ve {'@'}Audio1 olarak başvurun.",
+    "display_name": "Flux 3.1 Referanstan Videoya",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "Çıktı en-boy oranı. 'auto', isteme ve tüm girdilere göre seçilir."
+      },
+      "audios": {
+        "name": "sesler",
+        "tooltip": "@Audio1, @Audio2 vb. olarak başvurulan, her biri en fazla 60 saniyelik referans sesler."
+      },
+      "control_after_generate": {
+        "name": "oluşturmadan sonra kontrol"
+      },
+      "duration": {
+        "name": "süre",
+        "tooltip": "clip uzunluğu (saniye)."
+      },
+      "images": {
+        "name": "görseller",
+        "tooltip": "İstem içinde @Image1, @Image2 vb. olarak başvurulan referans görseller."
+      },
+      "mode": {
+        "name": "mod",
+        "tooltip": "'quality', özellikle referanslarla en iyi sonucu verir; 'fast' daha erken sonuç verir ve saniye başına daha az maliyetlidir."
+      },
+      "prompt": {
+        "name": "istem",
+        "tooltip": "clip'in ne göstermesi ve nasıl ses çıkarması gerektiği ile her referansın ne için kullanılacağı; bunlara @Image1, @Video1 ve @Audio1 olarak başvurun. Bir clip'i düzenlemek için onu video olarak bağlayın ve nelerin değişeceğini, nelerin aynı kalacağını belirtin."
+      },
+      "resolution": {
+        "name": "çözünürlük",
+        "tooltip": "Çıktı çözünürlüğü. Boyutlar 32'nin katlarıdır; bu nedenle 16:9 oranında 720p, 1280x704'tür."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Moderasyon toleransı; 0 en katı düzeydir."
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Düğümün yeniden çalıştırılıp çalıştırılmayacağını belirleyen tohum; FLUX kendi tohumunu seçtiği için gerçek sonuçlar bu değerden bağımsız olarak deterministik değildir."
+      },
+      "videos": {
+        "name": "videolar",
+        "tooltip": "@Video1, @Video2 vb. olarak başvurulan referans clip'ler. Her birinin yalnızca ilk 20 saniyesi kullanılır."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31TextToVideoNode": {
+    "description": "FLUX 3.1 aracılığıyla bir metin isteminden senkronize sesli bir video oluşturur.",
+    "display_name": "Flux 3.1 Metinden Videoya",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "Çıktı en-boy oranı. 'auto', isteme ve tüm girdilere göre seçilir."
+      },
+      "control_after_generate": {
+        "name": "oluşturmadan sonra kontrol"
+      },
+      "duration": {
+        "name": "süre",
+        "tooltip": "clip uzunluğu (saniye)."
+      },
+      "mode": {
+        "name": "mod",
+        "tooltip": "'quality', özellikle referanslarla en iyi sonucu verir; 'fast' daha erken sonuç verir ve saniye başına daha az maliyetlidir."
+      },
+      "prompt": {
+        "name": "istem",
+        "tooltip": "İstediğiniz şeyi sade bir dille yazın; istem, oluşturmadan önce yorumlanır ve genişletilir. Katmanlı ses için ortam sesini, müziği ve konuşmayı ayrı ayrı açıklayın."
+      },
+      "resolution": {
+        "name": "çözünürlük",
+        "tooltip": "Çıktı çözünürlüğü. Boyutlar 32'nin katlarıdır; bu nedenle 16:9'da 720p, 1280x704'tür."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Moderasyon toleransı; 0 en katı değerdir."
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Düğümün yeniden çalıştırılıp çalıştırılmayacağını belirleyen tohum; FLUX kendi tohumunu seçer, bu nedenle gerçek sonuçlar bu değerden bağımsız olarak deterministik değildir."
       }
     },
     "outputs": {
@@ -16358,12 +16591,16 @@
     }
   },
   "MeshyAnimateModelNode": {
-    "description": "Daha önce rig işlemi uygulanmış bir karaktere belirli bir animasyon hareketi uygula.",
+    "description": "Daha önce riglenmiş bir karaktere bir kütüphane animasyonu veya Video to Motion klibi uygulayın.",
     "display_name": "Meshy: Modeli Canlandır",
     "inputs": {
       "action_id": {
         "name": "action_id",
         "tooltip": "Mevcut değerlerin listesi için https://docs.meshy.ai/en/api/animation-library adresini ziyaret edin."
+      },
+      "motion_task_id": {
+        "name": "motion_task_id",
+        "tooltip": "action_id yerine oynatılacak bir Video to Motion klibi. Rig biped olmalıdır."
       },
       "rig_task_id": {
         "name": "rig_task_id"
@@ -16384,6 +16621,45 @@
       }
     }
   },
+  "MeshyEditModelNode": {
+    "description": "Dokusuz bir Meshy modelini tek cümlelik bir istemle yeniden şekillendirin. Sonuç, yeni ve dokusuz yüksek poligonlu bir GLB'dir.",
+    "display_name": "Meshy: Modeli Düzenle",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturmadan sonra kontrol"
+      },
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "Dokusuz bir Meshy modelinin görev kimliği: doku kapalıyken Text to Model, Image veya Multi-Image to Model ya da önceki bir düzenleme. Dokulu, Smart Topology ve düşük poligonlu modeller reddedilir. Bunu veya model_3d'yi bağlayın."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Görev kimliği yerine düzenlenecek dokusuz, kapalı bir GLB dosyası; Meshy dokulu dosyaları ve delikli dosyaları reddeder. Bunu veya meshy_task_id'yi bağlayın."
+      },
+      "prompt": {
+        "name": "istem",
+        "tooltip": "Şekil değişikliğini açıklayan tek cümle: bir parçayı ekleyin, kaldırın, büyütün veya yeniden şekillendirin. Modelin tamamı değişebilir. Renk veya malzeme için Doku Modeli'ni kullanın."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "Değişikliğin nasıl görünmesi gerektiğini gösteren en fazla 5 görüntü."
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Meshy'ye gönderilmez. Düzenlemeyi aynı girdilerle yeniden çalıştırmak için değiştirin."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "meshy_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
+        "tooltip": "Dokusuz yüksek poligonlu GLB. Doku Modeli bunu olduğu gibi kabul eder; rigleme sınırının üzerindedir, bu nedenle Rig Modeli bunu reddeder."
+      }
+    }
+  },
   "MeshyImageToModelNode": {
     "display_name": "Meshy: Görüntüden Modele",
     "inputs": {
@@ -16394,7 +16670,8 @@
         "name": "image"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7, meshy-7.1 üzerinde çalışır."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16428,7 +16705,8 @@
         "name": "texture_resolution"
       },
       "symmetry_mode": {
-        "name": "symmetry_mode"
+        "name": "symmetry_mode",
+        "tooltip": "Meshy'ye gönderilmez."
       },
       "ultra_mode": {
         "name": "ultra_mode",
@@ -16605,7 +16883,8 @@
         "name": "images"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7, meshy-7.1 üzerinde çalışır."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16639,7 +16918,8 @@
         "name": "texture_resolution"
       },
       "symmetry_mode": {
-        "name": "symmetry_mode"
+        "name": "symmetry_mode",
+        "tooltip": "Meshy'ye gönderilmez."
       },
       "ultra_mode": {
         "name": "ultra_mode",
@@ -16681,7 +16961,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7, meshy-7.1 üzerinde çalışır."
       },
       "texture_image": {
         "name": "texture_image",
@@ -16719,6 +17000,10 @@
     "description": "Standart formatlarda riglenmiş bir karakter sağlar. Otomatik rigleme, şu anda dokusuz meshler, insan olmayan varlıklar veya uzuv ve vücut yapısı belirsiz olan insan benzeri varlıklar için uygun değildir.",
     "display_name": "Meshy: Modeli Rigle",
     "inputs": {
+      "animation_type": {
+        "name": "animation_type",
+        "tooltip": "İnsansı için biped, dört ayaklı hayvan için quadruped. Rigging Check hangisinin uygun olduğunu belirtir."
+      },
       "height_meters": {
         "name": "height_meters",
         "tooltip": "Karakter modelinin yaklaşık yüksekliği (metre cinsinden). Ölçekleme ve rigleme doğruluğu için yardımcı olur."
@@ -16728,7 +17013,7 @@
       },
       "texture_image": {
         "name": "texture_image",
-        "tooltip": "Modelin UV-unwrap edilmiş temel renk doku görseli."
+        "tooltip": "Meshy'e gönderilmez."
       }
     },
     "outputs": {
@@ -16750,6 +17035,34 @@
       }
     }
   },
+  "MeshyRiggingCheckNode": {
+    "description": "Rig Modeli'ni çalıştırmadan önce Meshy'ye tamamlanmış bir modelin riglenip animasyon uygulanabilir olup olmadığını ve hangi animasyon türünün uygun olduğunu sorun.",
+    "display_name": "Meshy: Rigleme Denetimi",
+    "inputs": {
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "Tamamlanmış bir Meshy modelinin görev kimliği: Text, Image veya Multi-Image to Model, Doku Modeli ya da Modeli Düzenle çıktısı."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "riggable",
+        "tooltip": null
+      },
+      "1": {
+        "name": "animatable",
+        "tooltip": "Riglendikten sonra Animate Model'in modeli animasyonlu hâle getirip getiremeyeceği."
+      },
+      "2": {
+        "name": "animation_type",
+        "tooltip": "biped, quadruped veya other. Belirttiğinde Rig Modeli'nde animation_type değerini quadruped olarak ayarlayın."
+      },
+      "3": {
+        "name": "nedenler",
+        "tooltip": "Modelin neden riglenemediği veya canlandırılamadığı; her satırda bir neden. Yapılabiliyorsa boştur."
+      }
+    }
+  },
   "MeshyTextToModelNode": {
     "display_name": "Meshy: Metinden Modele",
     "inputs": {
@@ -16757,7 +17070,8 @@
         "name": "control after generate"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7, meshy-7.1 üzerinde çalışır."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16952,7 +17266,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "Her seçenek meshy-7 ile doku oluşturur."
       },
       "pbr": {
         "name": "pbr"
@@ -16981,6 +17296,25 @@
       },
       "3": {
         "name": "FBX",
+        "tooltip": null
+      }
+    }
+  },
+  "MeshyVideoToMotionNode": {
+    "description": "Tek bir kişinin yer aldığı videoyu Animate Model için bir hareket klibine dönüştürür. Tüm vücut karede olacak şekilde tek bir kişiyi 2 ila 60 saniye boyunca çekin.",
+    "display_name": "Meshy: Videodan Harekete",
+    "inputs": {
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "motion_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -26152,6 +26486,34 @@
       }
     }
   },
+  "SampleAceMusicFlash": {
+    "display_name": "ACE Music Flash Örnekleyici",
+    "inputs": {
+      "conditioning": {
+        "name": "koşullandırma"
+      },
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "model": {
+        "name": "model"
+      },
+      "sampler": {
+        "name": "örnekleyici"
+      },
+      "seed": {
+        "name": "tohum"
+      },
+      "steps": {
+        "name": "adımlar"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "SamplerARVideo": {
     "display_name": "Sampler AR Video",
     "inputs": {
@@ -29039,6 +29401,102 @@
       },
       "3": {
         "name": "doku_görseli",
+        "tooltip": null
+      }
+    }
+  },
+  "TextEncodeAceMusicFlash": {
+    "description": "ACE Music v1 Flash (https://acemusic.ai) ile müzik tokenları ve koşullandırma oluşturun. Saniye değerini Empty ACE Music Flash Latent Audio'ya bağlayın.",
+    "display_name": "ACE Music Flash Müzik Oluştur",
+    "inputs": {
+      "abc": {
+        "name": "abc",
+        "tooltip": "Generate ABC'yi bağlayın, bir nota yapıştırın veya notasız müzik için boş bırakın."
+      },
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "Tekrar açısından kontrol edilen yakın tarihli belirteçlerin sayısı. Sıfır, cezayı devre dışı bırakır."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "açıklama"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "oluşturmadan sonra kontrol"
+      },
+      "duration": {
+        "name": "süre",
+        "tooltip": "Saniye cinsinden en fazla süre. Şarkı daha erken bitebilir."
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "Oluşturulan her belirteç için dil modelinin paylaşılan katmanlarından geçiş sayısı."
+      },
+      "lyrics": {
+        "name": "şarkı sözleri"
+      },
+      "music_penalty_window": {
+        "name": "music_penalty_window",
+        "tooltip": "Tekrar için kontrol edilen yakın zamandaki tokenların sayısı. Sıfır, cezayı devre dışı bırakır."
+      },
+      "music_repetition_penalty": {
+        "name": "music_repetition_penalty"
+      },
+      "music_temperature": {
+        "name": "music_temperature"
+      },
+      "music_top_k": {
+        "name": "music_top_k"
+      },
+      "music_top_p": {
+        "name": "music_top_p"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "tohum"
+      },
+      "use_abc": {
+        "name": "use_abc",
+        "tooltip": "ABC girdisi boşsa burada bir nota oluşturun."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "saniye",
         "tooltip": null
       }
     }

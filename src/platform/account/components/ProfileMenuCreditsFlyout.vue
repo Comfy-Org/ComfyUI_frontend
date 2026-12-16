@@ -35,7 +35,7 @@
         :class="flyoutRowClass"
         :loading="isUpdatingPayment"
         data-testid="update-payment-button"
-        @click="updatePayment"
+        @click="updatePayment('credits_flyout')"
       >
         <i
           v-if="!isUpdatingPayment"

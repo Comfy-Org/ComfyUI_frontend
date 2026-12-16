@@ -1,5 +1,7 @@
 import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
 import { fromPartial } from '@total-typescript/shoehorn'
+import { clearJobsAuthBackoff } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
+import { fetchHistory } from '@comfyorg/api-client/jobs/fetchJobs'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { FirebaseError } from 'firebase/app'
@@ -33,6 +35,7 @@ import {
   releaseWorkflowStorageAuthFence,
   resetStorageAvailable
 } from '@/platform/workflow/persistence/base/storageIO'
+import { getAccountStorageScope } from '@/platform/workflow/persistence/base/storageKeys'
 import type { DesktopHostAuthState } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import {
   startDesktopHostSession,
@@ -94,6 +97,15 @@ vi.mock(import('@/composables/useFeatureFlags'))
 beforeEach(() => {
   vi.spyOn(api, 'resetSocket').mockResolvedValue(undefined)
 })
+
+async function openJobsAuthBackoff() {
+  clearJobsAuthBackoff()
+  const jobsFetch = vi.fn(async () => new Response(null, { status: 401 }))
+  await fetchHistory(jobsFetch)
+  await fetchHistory(jobsFetch)
+  expect(jobsFetch).toHaveBeenCalledOnce()
+  return jobsFetch
+}
 
 describe('useAuthStore', () => {
   let store: ReturnType<typeof useAuthStore>
@@ -263,6 +275,36 @@ describe('useAuthStore', () => {
         observedAuths(),
         'a later mint reuses the port the first one subscribed'
       ).toHaveLength(registeredByFirstMint)
+    })
+  })
+
+  describe('account-scoped browser storage', () => {
+    it('scopes Cloud storage to whichever account is signed in', async () => {
+      expect(getAccountStorageScope()).toBe('test-user-id:personal')
+
+      authStateCallback(null)
+      await nextTick()
+      expect(getAccountStorageScope()).toBe('unauthenticated:personal')
+
+      authStateCallback({ ...mockUser, uid: 'next-user-id' })
+      await nextTick()
+      expect(getAccountStorageScope()).toBe('next-user-id:personal')
+    })
+
+    it('keeps two API-key accounts apart when nobody is signed in', async () => {
+      authStateCallback(null)
+      const keys = useApiKeyAuthStore()
+      keys.currentUser = fromPartial<NonNullable<typeof keys.currentUser>>({
+        id: 'key-account-a'
+      })
+      await nextTick()
+      expect(getAccountStorageScope()).toBe('key-account-a:personal')
+
+      keys.currentUser = fromPartial<NonNullable<typeof keys.currentUser>>({
+        id: 'key-account-b'
+      })
+      await nextTick()
+      expect(getAccountStorageScope()).toBe('key-account-b:personal')
     })
   })
 
@@ -1356,6 +1398,34 @@ describe('useAuthStore', () => {
     })
   })
 
+  describe('jobs auth backoff', () => {
+    const accountB: MockUser = {
+      ...mockUser,
+      uid: 'account-b-id',
+      email: 'b@example.com'
+    }
+
+    it.for([
+      { change: 'a token refresh', apply: () => store.notifyTokenRefreshed() },
+      {
+        change: 'a direct account switch',
+        apply: () => authStateCallback(accountB)
+      },
+      { change: 'sign-out', apply: () => authStateCallback(null) }
+    ])(
+      'lets the next /jobs poll reach the server after $change',
+      async ({ apply }) => {
+        const jobsFetch = await openJobsAuthBackoff()
+
+        apply()
+        await nextTick()
+        await fetchHistory(jobsFetch)
+
+        expect(jobsFetch).toHaveBeenCalledTimes(2)
+      }
+    )
+  })
+
   describe('socket credential refresh', () => {
     const tokenResponse = (token: string) =>
       Response.json({
@@ -1618,7 +1688,10 @@ describe('useAuthStore in local/desktop distribution', () => {
     Object.assign(teams, { activeWorkspaceId: 'ws-ready', initState: 'ready' })
     finishInitialization()
 
-    await expect(context).resolves.toEqual({ headers, workspaceId: 'ws-ready' })
+    await expect(context).resolves.toEqual({
+      headers,
+      workspaceId: 'ws-ready'
+    })
     expect(ensureHeader).toHaveBeenCalledWith('ws-ready')
   })
 

@@ -10,7 +10,9 @@
         t(
           promotionStalled
             ? 'workspaceSignIn.reloadDetail'
-            : 'workspaceSignIn.failedDetail'
+            : desktopLaunch
+              ? 'workspaceSignIn.desktopAccountDetail'
+              : 'workspaceSignIn.failedDetail'
         )
       }}
     </Message>
@@ -31,7 +33,13 @@
       {{ t('workspaceSignIn.reload') }}
     </Button>
     <Button v-else variant="brand-solid" size="brand" @click="signIn">
-      {{ t('workspaceSignIn.signIn') }}
+      {{
+        t(
+          desktopLaunch
+            ? 'workspaceSignIn.signInToAnotherAccount'
+            : 'workspaceSignIn.signIn'
+        )
+      }}
     </Button>
   </div>
 </template>
@@ -54,6 +62,7 @@ import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previ
 
 const { t } = useI18n()
 const route = useRoute()
+const desktopLaunch = computed(() => route.query.desktopLaunch === '1')
 const router = useRouter()
 const { userEmail, isApiKeyLogin } = useCurrentUser()
 const webSession = useCloudWebSessionStore()
@@ -70,13 +79,15 @@ const continueLabel = computed(() => {
     state.phase !== 'signed_in' &&
     (state.phase !== 'signed_out' || state.outcome === 'revoked')
   ) {
-    return
+    return undefined
   }
 
   const email =
     state.phase === 'signed_in' ? state.session.user.email : userEmail.value
   if (email) return t('workspaceSignIn.continueWithAccount', { email })
-  if (isApiKeyLogin.value) return t('workspaceSignIn.continueWithApiKey')
+  return isApiKeyLogin.value
+    ? t('workspaceSignIn.continueWithApiKey')
+    : undefined
 })
 
 async function continueWithCloudAccount() {

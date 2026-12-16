@@ -245,6 +245,9 @@
   "Comfy_NewBlankWorkflow": {
     "label": "Nouveau flux de travail vierge"
   },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "Placer le focus sur la recherche de l’écran d’accueil"
+  },
   "Comfy_Onboarding_Replay": {
     "label": "Rejouer l’intégration"
   },

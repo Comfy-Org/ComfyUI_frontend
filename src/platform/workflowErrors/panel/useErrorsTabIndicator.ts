@@ -35,7 +35,7 @@ export function useErrorsTabIndicator({
   const missingNodesErrorStore = useMissingNodesErrorStore()
   const { activeMissingModelGraphIds } = storeToRefs(useMissingModelStore())
   const { activeMissingMediaGraphIds } = storeToRefs(useMissingMediaStore())
-  const { hasAnyError, allErrorExecutionIds } = storeToRefs(executionErrorStore)
+  const { allErrorExecutionIds } = storeToRefs(executionErrorStore)
 
   const activeMissingNodeGraphIds = computed<Set<string>>(() => {
     const app = useApp()
@@ -65,8 +65,8 @@ export function useErrorsTabIndicator({
       )
   )
 
-  const hasRelevantErrors = computed(() => {
-    if (!toValue(hasSelection)) return hasAnyError.value
+  const hasRelevantNonWarnings = computed(() => {
+    if (!toValue(hasSelection)) return executionErrorStore.hasNonWarningIssue
     return (
       selectedNodeIn(executionErrorStore.activeGraphErrorNodeIds) ||
       hasContainerInternalError.value ||
@@ -75,6 +75,19 @@ export function useErrorsTabIndicator({
       selectedNodeIn(activeMissingMediaGraphIds.value)
     )
   })
+
+  const hasRelevantWarnings = computed(() =>
+    toValue(hasSelection)
+      ? someSelectedNode(executionErrorStore.hasNodeWarning)
+      : executionErrorStore.lastNodeWarnings !== null
+  )
+
+  const hasRelevantErrors = computed(
+    () => hasRelevantNonWarnings.value || hasRelevantWarnings.value
+  )
+  const hasOnlyWarnings = computed(
+    () => hasRelevantWarnings.value && !hasRelevantNonWarnings.value
+  )
 
   const hasPendingErrorScanSelected = computed(() => {
     const app = useApp()
@@ -91,6 +104,7 @@ export function useErrorsTabIndicator({
 
   return {
     hasRelevantErrors,
+    hasOnlyWarnings,
     hasPendingErrorScanSelected,
     hasBlockingError: useHasBlockingError()
   }

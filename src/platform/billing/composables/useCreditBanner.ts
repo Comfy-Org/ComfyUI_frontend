@@ -46,7 +46,8 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
     runDeniedPaymentPastDue
   } = useBillingCapabilities()
   const { showTopUpCreditsDialog } = useBillingDialogs()
-  const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
+  const { updatePayment, reportShownWhile, isUpdatingPayment } =
+    usePaymentRecoveryDialog()
   const { t, locale } = useI18n()
   const { longDate } = useLongDate()
 
@@ -159,11 +160,13 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
     )
   }
 
+  const pastDue = computed(
+    () =>
+      runDeniedPaymentPastDue.value || isTopUpDeniedPastDue(topUpDenial.value)
+  )
+
   function outOfCreditsView(): BillingBannerView | null {
-    if (
-      runDeniedPaymentPastDue.value ||
-      isTopUpDeniedPastDue(topUpDenial.value)
-    ) {
+    if (pastDue.value) {
       return creditView(
         'outOfCredits',
         t(pastDueBodyKey()),
@@ -237,6 +240,11 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
     return null
   })
 
+  reportShownWhile(
+    'credit_banner',
+    () => kind.value === 'outOfCredits' && pastDue.value
+  )
+
   const copy = computed<Pick<BillingBannerCopy, 'dismiss' | 'actions'>>(() => ({
     dismiss: t(`${bs}.outOfCredits.dismiss`),
     actions: {
@@ -265,7 +273,7 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
   function act(action: BillingBannerAction) {
     if (view.value?.kind === 'autoTopUp') open()
     else if (action === 'addCredits') void showTopUpCreditsDialog()
-    else if (action === 'updatePayment') void updatePayment()
+    else if (action === 'updatePayment') void updatePayment('credit_banner')
   }
 
   return { view, copy, isUpdatingPayment, dismiss, act }

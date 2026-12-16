@@ -325,6 +325,7 @@ describe('load3dService', () => {
       appliedTexture: unknown
       gizmoEnabled: boolean
       hasAnimations: boolean
+      appliedAnimation: { clip: number; time: number } | null
       cameraType: 'perspective' | 'orthographic'
       backgroundInfo: { type: 'image' | 'color' }
       lightsIntensity: number | undefined
@@ -344,6 +345,7 @@ describe('load3dService', () => {
         appliedTexture = null,
         gizmoEnabled = false,
         hasAnimations = false,
+        appliedAnimation = null,
         cameraType = 'perspective',
         backgroundInfo = { type: 'color' },
         lightsIntensity = 0.8,
@@ -375,6 +377,7 @@ describe('load3dService', () => {
           scale: { x: 10, y: 11, z: 12 }
         }),
         hasAnimations: () => hasAnimations,
+        getAppliedAnimation: () => appliedAnimation,
         getCurrentCameraType: () => cameraType,
         getCameraState: () => ({ snapshot: true }),
         getSceneManager: () => ({
@@ -503,6 +506,8 @@ describe('load3dService', () => {
         }),
         applyGizmoTransform: vi.fn(),
         setGizmoEnabled: vi.fn(),
+        updateSelectedAnimation: vi.fn(),
+        setAnimationTime: vi.fn(),
         animationManager,
         toggleCamera: vi.fn(),
         setCameraState: vi.fn(),
@@ -871,6 +876,33 @@ describe('load3dService', () => {
         sourceOriginal
       )
     })
+
+    it.for([
+      {
+        appliedAnimation: { clip: 2, time: 0.75 },
+        selected: [[2]],
+        times: [[0.75]]
+      },
+      { appliedAnimation: null, selected: [], times: [] }
+    ])(
+      'carries the applied animation frame over: $appliedAnimation',
+      async ({ appliedAnimation, selected, times }) => {
+        const source = makeSource({
+          currentModel: makeModel(),
+          hasAnimations: true,
+          appliedAnimation
+        })
+        const { target } = makeTarget()
+        skeletonCloneMock.mockReturnValue(makeModel())
+
+        await copyLoad3dState(source, target)
+
+        expect(vi.mocked(target.updateSelectedAnimation).mock.calls).toEqual(
+          selected
+        )
+        expect(vi.mocked(target.setAnimationTime).mock.calls).toEqual(times)
+      }
+    )
 
     it('does not forward animation setup when the source has none', async () => {
       const source = makeSource({

@@ -453,7 +453,14 @@ user makes it and the moment the host answers for its op.
   carries the same value as the newest one (25, then 30, then 25), the older
   write's echo or settlement ends the newest write's hold. When an op settles
   as `unconfirmed`, `unacknowledged` or `undeliverable`, its hold ends without
-  a read-back. A conflicting frame consumed while the hold was active is not
+  a read-back. (Added 2026-12-13.) When the host acknowledges the op and its
+  workflow is the active one, settlement reads the registers it turned away
+  back from the document onto the canvas. If no graph is loaded when that
+  acknowledgement arrives, the read-back is skipped and the turned-away value
+  stays only in the document, as it did before read-back existed. Accepted:
+  a later write to that register or the draft reconciliation below brings
+  document and canvas back to one value, and a deferred read-back would need
+  per-workflow state that must never reach another workflow's graph. A conflicting frame consumed while the hold was active is not
   re-applied, but later frames are no longer held, so the canvas keeps the
   local value until a later frame writes that register or a turn's draft
   reconciles the document
@@ -481,13 +488,13 @@ overlay into it; the package's op-based CRDT v1 decision
 [ADR directory](https://github.com/Comfy-Org/comfy-multi-player/tree/86aecb931b4ec1662bf29aef24fb90af645a1536/docs/adr))
 carries the same rule (invariant 9, foreclosure 5). The package permits, but
 does not require, a presentation-only overlay for a client that renders from
-its follower document (KA-9; `docs/multiplayer-schema.md` §2.4). This frontend
+its follower document (KA-9; the package's [schema doc](https://github.com/Comfy-Org/comfy-multi-player/blob/86aecb931b4ec1662bf29aef24fb90af645a1536/docs/multiplayer-schema.md) §2.4). This frontend
 does not render from the follower document: the canvas is the live graph, which
 already shows the edit, so an overlay would only add a second model to
 reconcile, the failure the 2026-09-24 revision removed. The one preview the
 package sanctions beyond that is a client that runs `applyOps` over its own
 replica and converges with the host by projection-equality
-(`docs/multiplayer-schema.md` §2.2). That is a package and topology change. If
+([schema doc](https://github.com/Comfy-Org/comfy-multi-player/blob/86aecb931b4ec1662bf29aef24fb90af645a1536/docs/multiplayer-schema.md) §2.2). That is a package and topology change. If
 a preview beyond the hold is needed, it starts as a package ticket for
 client-side `applyOps` projection, and no frontend overlay work proceeds until
 it lands.

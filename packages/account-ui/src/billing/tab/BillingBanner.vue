@@ -47,7 +47,11 @@
         </p>
       </div>
       <div
-        v-if="look.dismissKey !== null || look.action"
+        v-if="
+          look.dismissKey !== null ||
+          look.action ||
+          $slots['additional-actions']
+        "
         :class="
           cn(
             'flex shrink-0 flex-wrap items-center gap-2 pl-6',
@@ -87,6 +91,7 @@
             @click="emit('action', look.action)"
           />
         </slot>
+        <slot name="additional-actions" />
       </div>
     </div>
   </div>

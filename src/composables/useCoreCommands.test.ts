@@ -920,6 +920,25 @@ describe('useCoreCommands', () => {
       expect(useNewTabStartStore().offer).toHaveBeenCalledWith(tab)
     })
 
+    it.for([
+      { metadata: undefined, embedWorkflow: true },
+      { metadata: { embedWorkflow: false }, embedWorkflow: false },
+      { metadata: { embedWorkflow: null }, embedWorkflow: true },
+      { metadata: { embedWorkflow: 0 }, embedWorkflow: true },
+      { metadata: { embedWorkflow: '' }, embedWorkflow: true }
+    ])(
+      'Comfy.ExportWorkflowImage passes embedWorkflow=$embedWorkflow for metadata $metadata',
+      async ({ metadata, embedWorkflow }) => {
+        await findCmd('Comfy.ExportWorkflowImage').function(metadata)
+
+        expect(useWorkflowService().exportWorkflowImage).toHaveBeenCalledWith({
+          filename: 'workflow',
+          renderImage: expect.any(Function),
+          embedWorkflow
+        })
+      }
+    )
+
     it('Comfy.LoadDefaultWorkflow loads the default tab as a user activation', async () => {
       Object.assign(app.rootGraph, { _nodes: [] })
 

@@ -26,6 +26,7 @@ import {
   authRejectionTags,
   isAuthRejectionStatus
 } from '@/platform/auth/authRejection'
+import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 import { markErrorReported, reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 import type { AuthCredential, AuthScheme } from '@comfyorg/api-client/authTypes'
@@ -230,6 +231,15 @@ export function isLoopbackOnlyRefusal(error: unknown): error is AgentApiError {
   )
 }
 
+/** Keeps a 429 `AgentApiError` out of Sentry; Datadog still counts it. */
+export function rateLimitReporting(
+  error: unknown
+): Pick<ReportErrorOptions, 'sentryMode'> {
+  return error instanceof AgentApiError && error.status === 429
+    ? { sentryMode: 'never' }
+    : {}
+}
+
 export function isCredentialNotOwnerRefusal(
   error: unknown
 ): error is AgentApiError {
@@ -299,10 +309,22 @@ export class AgentOwnerHandoffFailedError extends Error {
 }
 
 export class AgentResponseUnreadableError extends Error {
-  constructor(cause: unknown) {
+  /** True when the 2xx body was an HTML page, not Cloud's JSON. */
+  readonly htmlBody: boolean
+
+  constructor(
+    cause: unknown,
+    { htmlBody = false }: { htmlBody?: boolean } = {}
+  ) {
     super('Unreadable agent response body', { cause })
     this.name = 'AgentResponseUnreadableError'
+    this.htmlBody = htmlBody
   }
+}
+
+function isHtmlResponse(response: Response): boolean {
+  const mediaType = response.headers.get('Content-Type')?.split(';', 1)[0]
+  return mediaType?.trim().toLowerCase() === 'text/html'
 }
 
 type PaginationStopReason =
@@ -1008,7 +1030,12 @@ export function createAgentRestClient() {
             ok: false,
             cause:
               cause instanceof SyntaxError || treatBodyFailureAsUnreadable
-                ? new AgentResponseUnreadableError(cause)
+                ? new AgentResponseUnreadableError(cause, {
+                    htmlBody:
+                      treatBodyFailureAsUnreadable &&
+                      cause instanceof SyntaxError &&
+                      isHtmlResponse(response)
+                  })
                 : cause
           }))
   }
@@ -1401,12 +1428,15 @@ export function createAgentRestClient() {
     )
   }
 
+  /** `name` narrows the listing to names containing it, ignoring case; callers keep exact matches. */
   async function listCloudWorkflows(
-    options: { signal?: AbortSignal } = {}
+    options: { signal?: AbortSignal; name?: string } = {}
   ): Promise<CloudWorkflowListing> {
     const result = await listAllPages(
       'list_cloud_workflows',
-      '/workflows',
+      options.name === undefined
+        ? '/workflows'
+        : `/workflows?name=${encodeURIComponent(options.name)}`,
       zCloudWorkflowIndex,
       (page) => page.data,
       {

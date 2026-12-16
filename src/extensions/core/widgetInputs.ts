@@ -137,9 +137,9 @@ export class PrimitiveNode extends LGraphNode {
     return values
   }
 
-  override configure(serialisedNode: ISerialisedNode) {
-    const type = serialisedNode.outputs?.[0]?.type
-    super.configure(serialisedNode)
+  override configure(serializedNode: ISerialisedNode) {
+    const type = serializedNode.outputs?.[0]?.type
+    super.configure(serializedNode)
     if (
       !this.graph ||
       this.widgets?.length ||
@@ -151,7 +151,7 @@ export class PrimitiveNode extends LGraphNode {
     useWidgetValueStore().setNodeWidgetRestoration(
       this.graph.rootGraph.id,
       this.id,
-      createWidgetRestorationState(serialisedNode)
+      createWidgetRestorationState(serializedNode)
     )
   }
 

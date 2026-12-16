@@ -13,7 +13,7 @@ import {
   NETWORK_ERROR_CATALOG_ID,
   NODE_CODE_ERROR_CATALOG_ID,
   OUT_OF_MEMORY_CATALOG_ID,
-  RUN_CANCELLED_CATALOG_ID,
+  RUN_CANCELED_CATALOG_ID,
   RUN_STOPPED_BY_NODE_CATALOG_ID,
   TENSOR_SHAPE_MISMATCH_CATALOG_ID
 } from './catalogIds'
@@ -32,7 +32,7 @@ interface LocalRuntimeRule {
 const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
   {
     // Not failures: the user stopped the run, or a custom node ended it.
-    catalogId: RUN_CANCELLED_CATALOG_ID,
+    catalogId: RUN_CANCELED_CATALOG_ID,
     patterns: [
       /^task cancelled\b/i,
       /^upload cancelled\b/i,
@@ -104,7 +104,9 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       /\bcontent-moderated\b/i,
       /\bblocked the request\. reason: safety\b/i,
       /\bfailed safety check\b/i,
-      /\bcontent safety filter\b/i
+      /\bcontent safety filter\b/i,
+      /\brefused by the model's content policy\b/i,
+      /\boutput image may contain sensitive information\b/i
     ]
   },
   {
@@ -115,14 +117,16 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       /\bunknown model architecture\b/i,
       /\bcannot copy out of meta tensor\b/i,
       /\barchitecture type in GGUF file\b/i,
-      /\bmixing scaled FP8 with GGUF\b/i
+      /\bmixing scaled FP8 with GGUF\b/i,
+      /\bcontrolnet file is invalid\b/i
     ]
   },
   {
     // Usually models from different families mixed in one graph.
     catalogId: TENSOR_SHAPE_MISMATCH_CATALOG_ID,
     patterns: [
-      /\bmat1 and mat2 shapes cannot be multiplied\b/i,
+      /\bshapes cannot be multiplied\b/i,
+      /\bbut got input of size\b/i,
       /\bmust match the size of tensor\b/i,
       /\bis invalid for input of size\b/i,
       /\bexpanded size of the tensor\b/i,
@@ -172,7 +176,8 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       'requests.exceptions.SSLError',
       'requests.exceptions.ConnectTimeout',
       'requests.exceptions.ReadTimeout',
-      'urllib3.exceptions.MaxRetryError'
+      'urllib3.exceptions.MaxRetryError',
+      'comfy_api_nodes.util.common_exceptions.LocalNetworkError'
     ],
     patterns: [
       /\bconnection (refused|reset|aborted)\b/i,
@@ -180,7 +185,8 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       /\bread timed out\b/i,
       /\bcertificate verify failed\b/i,
       /\bgetaddrinfo failed\b/i,
-      /\btemporary failure in name resolution\b/i
+      /\btemporary failure in name resolution\b/i,
+      /\bdue to local network issues\b/i
     ]
   },
   {

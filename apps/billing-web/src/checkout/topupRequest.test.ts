@@ -1,11 +1,24 @@
 import type { TopupResult } from '@comfyorg/account-core/billing'
+import { readBillingErrorCode } from '@comfyorg/account-core/billing'
 
-import { settlesAttempt } from '@/checkout/topupRequest'
+import type { PayVerdict } from '@/checkout/payVerdict'
+import { interactiveVerdictOf, settlesAttempt } from '@/checkout/topupRequest'
 import {
   failedOperation,
   succeededOperation,
   unresolvedOperation
 } from '@/test/fakeBillingClient'
+
+const PREVIOUS_ATTEMPT_FAILED: TopupResult = {
+  status: 'error',
+  code: 'CONFLICT',
+  httpStatus: 409,
+  serverCode: readBillingErrorCode({
+    code: 'PREVIOUS_OPERATION_FAILED',
+    message: 'previous top-up failed; use a new idempotency key to retry'
+  }),
+  serverMessage: 'previous top-up failed; use a new idempotency key to retry'
+}
 
 describe('settlesAttempt', () => {
   it.for<{ name: string; result: TopupResult; settles: boolean }>([
@@ -62,6 +75,11 @@ describe('settlesAttempt', () => {
       settles: false
     },
     {
+      name: 'a 409 for an attempt the server already ended unpaid',
+      result: PREVIOUS_ATTEMPT_FAILED,
+      settles: true
+    },
+    {
       name: 'a rate limit',
       result: { status: 'error', code: 'REQUEST_FAILED', httpStatus: 429 },
       settles: false
@@ -83,5 +101,30 @@ describe('settlesAttempt', () => {
     }
   ])('$name settles the purchase: $settles', ({ result, settles }) => {
     expect(settlesAttempt(result)).toBe(settles)
+  })
+})
+
+describe('interactiveVerdictOf', () => {
+  it.for<{ name: string; result: TopupResult; verdict: PayVerdict }>([
+    {
+      name: 'a 409 for a purchase still under way is re-read',
+      result: { status: 'error', code: 'CONFLICT', httpStatus: 409 },
+      verdict: { kind: 'outcome', outcome: { kind: 'reconciling' } }
+    },
+    {
+      name: 'a 409 for an attempt the server already ended unpaid is a card to pay again',
+      result: PREVIOUS_ATTEMPT_FAILED,
+      verdict: {
+        kind: 'outcome',
+        outcome: {
+          kind: 'processing_error',
+          code: 'PREVIOUS_OPERATION_FAILED',
+          serverMessage:
+            'previous top-up failed; use a new idempotency key to retry'
+        }
+      }
+    }
+  ])('$name', ({ result, verdict }) => {
+    expect(interactiveVerdictOf(result)).toEqual(verdict)
   })
 })

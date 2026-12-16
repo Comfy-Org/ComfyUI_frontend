@@ -5,6 +5,7 @@ import type { User } from 'firebase/auth'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import type { LocationQueryRaw } from 'vue-router'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import {
@@ -19,7 +20,7 @@ import CloudWorkspaceAccountView from '@/platform/cloud/onboarding/CloudWorkspac
 
 vi.mock(import('firebase/auth'))
 
-async function showAccountChoice() {
+async function showAccountChoice(query: LocationQueryRaw = {}) {
   globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
   captureSignInHandoff()
   await redeemSignInHandoff(useAuthStore().loginWithCustomToken)
@@ -32,7 +33,10 @@ async function showAccountChoice() {
       { path: '/cloud/workspace-account', component: CloudWorkspaceAccountView }
     ]
   })
-  await router.push('/cloud/workspace-account?previousFullPath=%252F')
+  await router.push({
+    path: '/cloud/workspace-account',
+    query: { previousFullPath: encodeURIComponent('/'), ...query }
+  })
   render(CloudWorkspaceAccountView, {
     global: {
       plugins: [
@@ -91,6 +95,28 @@ describe('CloudWorkspaceAccountView', () => {
       expect(needsWorkspaceAccountChoice()).toBe(false)
     }
   )
+
+  it('offers another sign-in and keeps the Desktop launch destination', async () => {
+    const previousFullPath = encodeURIComponent(
+      '/?workspace=team-a&workspace_open=1'
+    )
+    const router = await showAccountChoice({
+      desktopLaunch: '1',
+      previousFullPath
+    })
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: enMessages.workspaceSignIn.signInToAnotherAccount
+      })
+    )
+
+    expect(router.currentRoute.value.name).toBe('cloud-login')
+    expect(router.currentRoute.value.query).toMatchObject({
+      previousFullPath,
+      switchAccount: 'true'
+    })
+  })
 
   it('takes a signed-out user to the account-switch sign-in page', async () => {
     const router = await showAccountChoice()

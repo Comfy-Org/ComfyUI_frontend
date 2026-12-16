@@ -27,7 +27,7 @@ import type { UnboundAbortReason } from './reportLostEdit'
 
 const SEND_RETRY_LIMIT = 5
 const SEND_RETRY_INTERVAL_MS = 500
-const RESULT_TIMEOUT_MS = 10_000
+export const RESULT_TIMEOUT_MS = 10_000
 const FAILURE_REPORT_WINDOW_MS = 60_000
 const MAX_FAILURE_REPORTS_PER_WINDOW = 3
 

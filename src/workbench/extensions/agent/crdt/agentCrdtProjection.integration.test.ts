@@ -1,10 +1,6 @@
 import { applyOps, mint, nodesMap } from '@comfyorg/comfy-multi-player'
 import { fromPartial } from '@total-typescript/shoehorn'
-import type {
-  Op,
-  WidgetCatalog,
-  WorkflowJSON
-} from '@comfyorg/comfy-multi-player'
+import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import * as Y from 'yjs'
 
@@ -18,9 +14,15 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
+import {
+  createTestSubgraph,
+  createTestSubgraphNode
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'
 import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
+import { toWorkflowJson } from './__fixtures__/workflowJson'
 
 class TestSource extends LGraphNode {
   static override title = 'Test Source'
@@ -66,17 +68,7 @@ function applyHostOp(host: Y.Doc, op: Op) {
 }
 
 type FrameClassification = Pick<ClassifiedDocUpdate, 'actor'> &
-  Partial<Pick<ClassifiedDocUpdate, 'catchUp'>>
-
-function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
-  return {
-    ...rest,
-    nodes: nodes.map(({ flags, ...node }) => ({
-      ...node,
-      flags: { ...flags }
-    }))
-  }
-}
+  Partial<Pick<ClassifiedDocUpdate, 'catchUp' | 'beforeSubscribeAck'>>
 
 function createRegisteredNode<T extends LGraphNode>(
   type: string,
@@ -206,6 +198,121 @@ function bindAndCatchUp(
 beforeEach(() => {
   LiteGraph.registerNodeType('TestSource', TestSource)
   LiteGraph.registerNodeType('TestNote', TestNote)
+})
+
+describe('AgentCrdtProjection catch-up deferred until the graph loads', () => {
+  function convertedGraphAwaitingCatchUp(
+    initial: FrameClassification = {
+      actor: 'agent:comfy:host',
+      catchUp: true
+    }
+  ) {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraph({ rootGraph: graph, inputs: [] })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    const interior = createRegisteredNode('TestSource', TestSource)
+    interior.id = toNodeId(1)
+    subgraph.add(interior)
+    graph.add(createTestSubgraphNode(subgraph, { id: 501 }))
+    const host = mint(
+      {
+        nodes: [
+          {
+            id: 1,
+            type: 'TestSource',
+            pos: [0, 0],
+            size: [210, 100],
+            flags: {},
+            order: 0,
+            mode: 0,
+            outputs: [{ name: 'image', type: 'IMAGE', links: [] }],
+            properties: {},
+            widgets_values: [20, 7]
+          }
+        ],
+        links: []
+      },
+      CATALOG
+    )
+    const follower = new FollowerDoc()
+    let loaded: LGraph | null = null
+    const projection = new AgentCrdtProjection(() => loaded)
+    projection.bind(WORKFLOW_ID, follower)
+    onTestFinished(() => {
+      projection.destroy()
+      follower.destroy()
+    })
+    let seq = 0
+    const deliver = (
+      update: Uint8Array,
+      classification: FrameClassification
+    ) => {
+      follower.applyRemoteUpdate(update)
+      expect(
+        projection.applyFrame({
+          workflowId: WORKFLOW_ID,
+          seq: ++seq,
+          update,
+          opIds: [],
+          ...classification
+        })
+      ).toMatchObject({ applied: false })
+    }
+    deliver(Y.encodeStateAsUpdate(host), initial)
+    const rootTypes = () => graph._nodes.map((node) => node.type)
+    return {
+      graph,
+      host,
+      deliver,
+      rootTypes,
+      load: () => {
+        loaded = graph
+        return projection.applyCollected(WORKFLOW_ID)
+      }
+    }
+  }
+
+  it('keeps a converted node in its subgraph when only the catch-up was held', () => {
+    const { load, rootTypes } = convertedGraphAwaitingCatchUp()
+
+    expect(load()).toMatchObject({ applied: true, failureCount: 0 })
+
+    expect(rootTypes()).not.toContain('TestSource')
+  })
+
+  it.for([
+    { beforeSubscribeAck: true, actor: undefined, added: false },
+    { beforeSubscribeAck: false, actor: undefined, added: true },
+    { beforeSubscribeAck: true, actor: 'agent-remote', added: true }
+  ])(
+    'projects a deferred frame with beforeSubscribeAck=$beforeSubscribeAck and actor=$actor',
+    ({ beforeSubscribeAck, actor, added }) => {
+      const { load, rootTypes } = convertedGraphAwaitingCatchUp({
+        beforeSubscribeAck,
+        actor,
+        catchUp: false
+      })
+      expect(load()).toMatchObject({
+        applied: true,
+        failureCount: added ? 1 : 0
+      })
+      expect(rootTypes().includes('TestSource')).toBe(added)
+    }
+  )
+
+  it('adds the node when a live frame was held after the catch-up', () => {
+    const { host, deliver, load, rootTypes } = convertedGraphAwaitingCatchUp()
+    const before = Y.encodeStateVector(host)
+    host.getMap('meta').set('touched', true)
+    deliver(Y.encodeStateAsUpdate(host, before), {
+      actor: 'agent:test:turn-1',
+      catchUp: false
+    })
+
+    load()
+
+    expect(rootTypes()).toContain('TestSource')
+  })
 })
 
 describe('AgentCrdtProjection catch-up over a live graph', () => {

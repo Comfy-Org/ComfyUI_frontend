@@ -30,7 +30,7 @@ export interface NextInvoice {
  * while an ANNUAL plan's `price_cents` is already the yearly total.
  * `renewalDate` is BE-computed and passed through untouched — backends own
  * period math including month-end bias — and goes null once a cancellation
- * is scheduled. Cancelled/inactive return null because the cancelled Toast
+ * is scheduled. Canceled/inactive return null because the canceled Toast
  * owns that state. A non-positive resolved amount also returns null (free
  * tier can look like an active subscription with no real invoice).
  * Intentionally limited to the subscription price: usage/overage pending

@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { hsbToRgb, rgbToHex } from '@comfyorg/shared-frontend-utils/colorUtil'
+import { hsvToRgb, rgbToHex } from '@comfyorg/shared-frontend-utils/colorUtil'
 
 const {
   type,
   hue = 0,
   saturation = 100,
-  brightness = 100
+  value = 100
 } = defineProps<{
   type: 'hue' | 'alpha'
   hue?: number
   saturation?: number
-  brightness?: number
+  value?: number
 }>()
 
 const modelValue = defineModel<number>({ required: true })
@@ -25,7 +25,7 @@ const trackBackground = computed(() => {
   if (type === 'hue') {
     return 'linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%)'
   }
-  const rgb = hsbToRgb({ h: hue, s: saturation, b: brightness })
+  const rgb = hsvToRgb({ h: hue, s: saturation, v: value })
   const hex = rgbToHex(rgb)
   return `linear-gradient(to right, transparent, ${hex})`
 })

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   ComfyWorkflow,
   LoadedComfyWorkflow
@@ -10,6 +11,10 @@ import type {
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 import type { AgentCrdtStatus } from '@/workbench/extensions/agent/crdt/agentCrdtStatus'
+import {
+  markDocumentCaughtUp,
+  markDocumentUnfollowed
+} from '@/workbench/extensions/agent/crdt/unfollowedDocuments'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 
@@ -280,6 +285,48 @@ describe('useAgentWorkflowContext', () => {
       )
     })
 
+    it('withholds the draft of a document tab this page stopped following, whatever is bound now', () => {
+      // PM-2041: a chat switch left the tab unfollowed while the agent kept
+      // building; the next send carried the old canvas and the server seeded
+      // the document back to it.
+      const tab = workflow('workflows/a.json', 'tab-a')
+      markDocumentUnfollowed('cloud-a')
+      const context = setup({
+        open: [tab],
+        selected: tab,
+        cloudIds: { [tab.path]: 'cloud-a' },
+        bound: 'cloud-other'
+      })
+
+      expect(context.draft()).toBeUndefined()
+      expect(context.canvasMissedDocumentFrames('cloud-a')).toBe(true)
+      expect(context.canvasStaleCauseFor('cloud-a')).toBe('tab_inactive')
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_canvas_draft_withheld_stale',
+          tags: expect.objectContaining({ stale_cause: 'tab_inactive' }),
+          context: { workflowId: 'cloud-a' }
+        })
+      )
+      markDocumentCaughtUp('cloud-a')
+    })
+
+    it('sends the draft again once the unfollowed document caught up', () => {
+      const tab = workflow('workflows/a.json', 'tab-a')
+      markDocumentUnfollowed('cloud-a')
+      markDocumentCaughtUp('cloud-a')
+      const context = setup({
+        open: [tab],
+        selected: tab,
+        cloudIds: { [tab.path]: 'cloud-a' },
+        bound: 'cloud-a'
+      })
+
+      expect(context.draft()).toEqual({ content: tab.activeState })
+      expect(context.canvasStaleCauseFor('cloud-a')).toBeNull()
+    })
+
     it('keeps the draft of an unbound workflow while the bound canvas is stale', () => {
       const tab = workflow('workflows/a.json', 'tab-a')
       const context = setup({
@@ -319,6 +366,47 @@ describe('useAgentWorkflowContext', () => {
       const context = setup({ open: [tab], selected: tab })
       expect(context.boundRootGraphId()).toBeNull()
       expect(context.visibleWorkflowIdFor(fromPartial<LGraph>({}))).toBeNull()
+    })
+
+    it('finds the open tabs whose live root graph or subgraph holds the node', () => {
+      const node = fromPartial({})
+      const holding = (id: unknown) => (id === toNodeId(7) ? node : null)
+      const loaded = workflow('workflows/a.json', 'tab-a', {
+        graph: fromPartial<LGraph>({
+          id: 'graph-a',
+          getNodeById: holding,
+          nodes: [],
+          subgraphs: new Map([
+            ['subgraph-a', fromPartial({ getNodeById: holding, nodes: [] })]
+          ])
+        })
+      })
+      const duplicate = workflow('workflows/a-copy.json', 'tab-a-copy', {
+        graph: fromPartial<LGraph>({
+          id: 'graph-a',
+          getNodeById: () => null,
+          nodes: [],
+          subgraphs: new Map()
+        })
+      })
+      const unloaded = workflow('workflows/b.json', 'tab-b', { graph: null })
+      const context = setup({
+        open: [loaded, duplicate, unloaded],
+        selected: loaded
+      })
+
+      expect(context.openWorkflowsHoldingNode('graph-a', toNodeId(7))).toEqual([
+        loaded
+      ])
+      expect(
+        context.openWorkflowsHoldingNode('subgraph-a', toNodeId(7))
+      ).toEqual([loaded])
+      expect(context.openWorkflowsHoldingNode('graph-a', toNodeId(8))).toEqual(
+        []
+      )
+      expect(
+        context.openWorkflowsHoldingNode('graph-closed', toNodeId(7))
+      ).toEqual([])
     })
   })
 

@@ -211,6 +211,7 @@ describe('deployment labels', () => {
       pickSource: 'workspace_default',
       defaultDeploymentId: deployment.deployment_id,
       gonePickedDeploymentId: null,
+      pickRequired: false,
       goneDefaultDeploymentId: null,
       buildsVisible: true
     }

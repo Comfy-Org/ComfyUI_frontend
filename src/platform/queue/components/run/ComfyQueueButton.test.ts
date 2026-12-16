@@ -1,4 +1,5 @@
 import userEvent from '@testing-library/user-event'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -13,6 +14,10 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 import type { JobListItem, JobStatus } from '@comfyorg/api-client/jobs/jobTypes'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import {
+  createWorkspaceRunEntry,
+  workspaceRunEntry
+} from '@/platform/telemetry/workspaceRunEntry'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
@@ -102,6 +107,47 @@ function createTask(id: string, status: JobStatus): TaskItemImpl {
 function getQueueButtonIcon() {
   return screen.getByTestId('queue-button-icon')
 }
+
+it('runs normally without Workspace attribution before launch settles', async () => {
+  const entry = createWorkspaceRunEntry()
+  entry.capture(
+    new URL(
+      'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace'
+    )
+  )
+  vi.spyOn(workspaceRunEntry, 'isPending', 'get').mockImplementation(
+    () => entry.isPending
+  )
+  const { user } = renderQueueButton()
+  const commands = useCommandStore()
+  const startupWorkflow = {
+    workflowId: 'startup-workflow',
+    graph: new LGraph(),
+    graphGeneration: 0
+  }
+  const runTarget = vi.fn(() =>
+    entry.forRun(startupWorkflow.workflowId, startupWorkflow.graph)
+  )
+  vi.mocked(commands.execute).mockImplementation(async () => {
+    runTarget()
+  })
+  const run = screen.getByTestId('queue-button')
+
+  expect(entry.isPending).toBe(true)
+  await user.click(run)
+
+  expect(commands.execute).toHaveBeenCalledExactlyOnceWith(
+    'Comfy.QueuePrompt',
+    {
+      metadata: { subscribe_to_run: false, trigger_source: 'button' }
+    }
+  )
+  expect(runTarget).toHaveReturnedWith(undefined)
+  expect(entry.bind({ ...startupWorkflow, deploymentConfirmed: true })).toBe(
+    true
+  )
+  expect(runTarget()).toEqual({ workspace_target: 'workspace_web' })
+})
 
 const missingModelCandidate: MissingModelCandidate = {
   nodeId: '1',

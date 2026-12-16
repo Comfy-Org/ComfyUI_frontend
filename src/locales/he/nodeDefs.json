@@ -58,6 +58,81 @@
       }
     }
   },
+  "AceMusicFlashGenerateABC": {
+    "description": "יצירת תו ABC ותוכנית YAML. ניתן לערוך את שניהם או לחבר אותם אל יצירת מוזיקה.",
+    "display_name": "יצירת ABC באמצעות ACE Music Flash",
+    "inputs": {
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "מספר הטוקנים האחרונים הנבדקים לאיתור חזרה. אפס משבית את הקנס."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "כיתוב"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "duration": {
+        "name": "משך"
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "מספר המעברים בשכבות המשותפות של מודל השפה עבור כל טוקן שנוצר."
+      },
+      "lyrics": {
+        "name": "מילות שיר"
+      },
+      "max_abc_tokens": {
+        "name": "max_abc_tokens"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "זרע"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "abc",
+        "tooltip": null
+      },
+      "1": {
+        "name": "תוכנית",
+        "tooltip": null
+      }
+    }
+  },
   "AddLayer": {
     "display_name": "הוסף שכבה",
     "inputs": {
@@ -6029,6 +6104,22 @@
       }
     }
   },
+  "EmptyAceMusicFlashLatentAudio": {
+    "display_name": "שמע latent ריק של ACE Music Flash",
+    "inputs": {
+      "batch_size": {
+        "name": "batch_size"
+      },
+      "seconds": {
+        "name": "שניות"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "EmptyAceStep1_5LatentAudio": {
     "display_name": "Empty Ace Step 1.5 Latent Audio",
     "inputs": {
@@ -6902,6 +6993,148 @@
       "seed": {
         "name": "זרע",
         "tooltip": "הזרע קובע אם יש להפעיל את הצומת מחדש; התוצאות אינן דטרמיניסטיות ללא קשר לזרע."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ImageToVideoNode": {
+    "description": "הנפשת תמונה באמצעות FLUX 3.1: היא הופכת לפריים הפותח של clip עם שמע מסונכרן.",
+    "display_name": "המרת תמונה לווידאו של flux 3.1",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "יחס ממדים של הפלט. ׳auto׳ נבחר לפי הפרומפט וכל קלט."
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "duration": {
+        "name": "משך",
+        "tooltip": "אורך ה-clip בשניות."
+      },
+      "mode": {
+        "name": "מצב",
+        "tooltip": "׳quality׳ מספק את התוצאה הטובה ביותר, במיוחד עם הפניות; ׳fast׳ מחזיר תוצאה מוקדם יותר ועלותו לשנייה נמוכה יותר."
+      },
+      "prompt": {
+        "name": "פרומפט",
+        "tooltip": "האופן שבו הסצנה אמורה לנוע ולהישמע; הפרומפט מפורש ומורחב לפני היצירה."
+      },
+      "resolution": {
+        "name": "רזולוציה",
+        "tooltip": "רזולוציית הפלט. הגדלים הם כפולות של 32, לכן 720p ביחס 16:9 הוא 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "סבילות סינון, 0 הוא הערך המחמיר ביותר."
+      },
+      "seed": {
+        "name": "זרע",
+        "tooltip": "זרע לקביעה אם הצומת צריך לפעול מחדש; FLUX בוחר זרע משלו, לכן התוצאות בפועל אינן דטרמיניסטיות ללא קשר לערך זה."
+      },
+      "start_frame": {
+        "name": "start_frame",
+        "tooltip": "הפריים הפותח של ה-clip."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ReferenceToVideoNode": {
+    "description": "יוצר וידאו עם אודיו מסונכרן מ-1 עד 8 הפניות באמצעות FLUX 3.1: תמונות מספקות נושאים וסביבות, קליפ מספק את התנועה שלו או נערך במקומו, ואודיו הופך לפסקול או לקול. יש להפנות אליהם בפרומפט כ-{'@'}Image1, {'@'}Video1 ו-{'@'}Audio1.",
+    "display_name": "Flux 3.1 מהפניות לווידאו",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "יחס הגובה-רוחב של הפלט. 'auto' נבחר לפי הפרומפט וכל קלט קיים."
+      },
+      "audios": {
+        "name": "קובצי אודיו",
+        "tooltip": "אודיו ייחוס באורך של עד 60 שניות לכל קובץ, שאליו מפנים כ-@Audio1, @Audio2 וכן הלאה."
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "duration": {
+        "name": "משך",
+        "tooltip": "אורך הקליפ בשניות."
+      },
+      "images": {
+        "name": "תמונות",
+        "tooltip": "תמונות ייחוס, שאליהן מפנים בפרומפט כ-@Image1, @Image2 וכן הלאה."
+      },
+      "mode": {
+        "name": "מצב",
+        "tooltip": "'quality' נותן את התוצאה הטובה ביותר, במיוחד עם הפניות; 'fast' מחזיר תוצאה מוקדם יותר ועולה פחות לשנייה."
+      },
+      "prompt": {
+        "name": "פרומפט",
+        "tooltip": "מה שהקליפ צריך להציג ולהישמע, ולמה מיועדת כל הפניה; יש להפנות אליהן כ-@Image1, @Video1 ו-@Audio1. כדי לערוך קליפ, חברו אותו כווידאו וציינו מה משתנה ומה נשאר."
+      },
+      "resolution": {
+        "name": "רזולוציה",
+        "tooltip": "רזולוציית הפלט. הגדלים הם כפולות של 32, לכן 720p ביחס 16:9 הוא 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "סבילות סינון, 0 הוא הערך המחמיר ביותר."
+      },
+      "seed": {
+        "name": "זרע",
+        "tooltip": "זרע לקביעה אם הצומת צריך לפעול מחדש; FLUX בוחר זרע משלו, לכן התוצאות בפועל אינן דטרמיניסטיות ללא קשר לערך זה."
+      },
+      "videos": {
+        "name": "סרטונים",
+        "tooltip": "קטעי וידאו ייחוס, שאליהם מפנים כ-@Video1, @Video2 וכן הלאה. נעשה שימוש רק ב-20 השניות הראשונות של כל אחד מהם."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31TextToVideoNode": {
+    "description": "יוצר וידאו עם אודיו מסונכרן מפרומפט טקסט באמצעות FLUX 3.1.",
+    "display_name": "Flux 3.1 מטקסט לווידאו",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "יחס הגובה-רוחב של הפלט. 'auto' נבחר לפי הפרומפט וכל קלט קיים."
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "duration": {
+        "name": "משך",
+        "tooltip": "אורך הקליפ בשניות."
+      },
+      "mode": {
+        "name": "מצב",
+        "tooltip": "'quality' נותן את התוצאה הטובה ביותר, במיוחד עם הפניות; 'fast' מחזיר תוצאה מוקדם יותר ועולה פחות לשנייה."
+      },
+      "prompt": {
+        "name": "פרומפט",
+        "tooltip": "מה שאתם רוצים, בשפה פשוטה; הפרומפט מפורש ומורחב לפני היצירה. תארו בנפרד צלילי רקע, מוזיקה ודיבור לקבלת אודיו בשכבות."
+      },
+      "resolution": {
+        "name": "רזולוציה",
+        "tooltip": "רזולוציית הפלט. המידות הן כפולות של 32, ולכן 720p ביחס 16:9 הוא 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "סבילות הסינון; 0 היא המחמירה ביותר."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "ערך seed המשמש לקבוע אם יש להפעיל את הצומת מחדש; FLUX בוחר seed משלו, ולכן התוצאות בפועל אינן דטרמיניסטיות ללא קשר לערך זה."
       }
     },
     "outputs": {
@@ -16358,12 +16591,16 @@
     }
   },
   "MeshyAnimateModelNode": {
-    "description": "החלת פעולה אנימטיבית מסוימת על דמות שעברה Rigging קודם לכן.",
+    "description": "החילו הנפשה מהספרייה או קליפ Video to Motion על דמות שהוגדר לה שלד בעבר.",
     "display_name": "Meshy: הנפשת מודל",
     "inputs": {
       "action_id": {
         "name": "action_id",
         "tooltip": "בקרו בכתובת https://docs.meshy.ai/en/api/animation-library לרשימת ערכים זמינים."
+      },
+      "motion_task_id": {
+        "name": "motion_task_id",
+        "tooltip": "קליפ Video to Motion שיופעל במקום action_id. השלד חייב להיות דו-רגלי."
       },
       "rig_task_id": {
         "name": "rig_task_id"
@@ -16384,6 +16621,45 @@
       }
     }
   },
+  "MeshyEditModelNode": {
+    "description": "עצבו מחדש מודל Meshy ללא מרקם בעזרת פרומפט בן משפט אחד. התוצאה היא GLB חדש, עתיר פוליגונים וללא מרקם.",
+    "display_name": "Meshy: עריכת מודל",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "מזהה משימה של מודל Meshy ללא מרקם: טקסט למודל, תמונה למודל או ריבוי תמונות למודל כאשר המרקם כבוי, או עריכה קודמת. מודלים עם מרקם, עם טופולוגיה חכמה ודלי פוליגונים נדחים. חברו את זה או את model_3d."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "קובץ GLB אטום למים וללא מרקם לעריכה במקום מזהה משימה; Meshy מסרב לקבצים עם מרקם ולקבצים עם חורים. חברו את זה או את meshy_task_id."
+      },
+      "prompt": {
+        "name": "פרומפט",
+        "tooltip": "משפט אחד המתאר שינוי צורה: הוספה, הסרה, הגדלה או עיצוב מחדש של חלק. המודל כולו עשוי להשתנות. לצבע או לחומר, השתמשו במודל מרקם."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "עד 5 תמונות המציגות כיצד השינוי אמור להיראות."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "אינו נשלח אל Meshy. שנו אותו כדי להפעיל שוב את העריכה עם אותם קלטים."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "meshy_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
+        "tooltip": "GLB עתיר פוליגונים וללא מרקם. מודל המרקם מקבל אותו כפי שהוא; הוא מעל למגבלת הריגינג, ולכן מודל הריגינג מסרב לו."
+      }
+    }
+  },
   "MeshyImageToModelNode": {
     "display_name": "Meshy: תמונה למודל",
     "inputs": {
@@ -16394,7 +16670,8 @@
         "name": "תמונה"
       },
       "model": {
-        "name": "מודל"
+        "name": "מודל",
+        "tooltip": "meshy-7 פועל על meshy-7.1."
       },
       "pose_mode": {
         "name": "מצב תנוחה",
@@ -16428,7 +16705,8 @@
         "name": "texture_resolution"
       },
       "symmetry_mode": {
-        "name": "מצב סימטריה"
+        "name": "מצב סימטריה",
+        "tooltip": "אינו נשלח אל Meshy."
       },
       "ultra_mode": {
         "name": "ultra_mode",
@@ -16605,7 +16883,8 @@
         "name": "תמונות"
       },
       "model": {
-        "name": "מודל"
+        "name": "מודל",
+        "tooltip": "meshy-7 פועל על meshy-7.1."
       },
       "pose_mode": {
         "name": "מצב פוזה",
@@ -16639,7 +16918,8 @@
         "name": "texture_resolution"
       },
       "symmetry_mode": {
-        "name": "מצב סימטריה"
+        "name": "מצב סימטריה",
+        "tooltip": "אינו נשלח אל Meshy."
       },
       "ultra_mode": {
         "name": "ultra_mode",
@@ -16681,7 +16961,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "מודל"
+        "name": "מודל",
+        "tooltip": "meshy-7 פועל על meshy-7.1."
       },
       "texture_image": {
         "name": "תמונת טקסטורה",
@@ -16719,6 +17000,10 @@
     "description": "מספק דמות מרושתת בפורמטים סטנדרטיים. ריג אוטומטי אינו מתאים כרגע לרשתות ללא טקסטורה, נכסים שאינם דמויות אדם, או דמויות אדם עם מבנה גפיים וגוף לא ברור.",
     "display_name": "Meshy: Rig Model",
     "inputs": {
+      "animation_type": {
+        "name": "סוג_הנפשה",
+        "tooltip": "biped עבור דמות אנושית, quadruped עבור בעל חיים בעל ארבע רגליים. בדיקת הריגינג מציינת איזה מהם מתאים."
+      },
       "height_meters": {
         "name": "height_meters",
         "tooltip": "הגובה המשוער של דגם הדמות במטרים. מסייע בדיוק הסקיילינג והריג."
@@ -16728,7 +17013,7 @@
       },
       "texture_image": {
         "name": "texture_image",
-        "tooltip": "תמונת טקסטורת צבע בסיסית של הדגם עם UV-unwrapped."
+        "tooltip": "לא נשלח אל Meshy."
       }
     },
     "outputs": {
@@ -16750,6 +17035,34 @@
       }
     }
   },
+  "MeshyRiggingCheckNode": {
+    "description": "שאלו את Meshy אם ניתן להגדיר שלד ולהנפיש מודל שהושלם, ואיזה סוג הנפשה מתאים, לפני הפעלת מודל הריגינג.",
+    "display_name": "Meshy: בדיקת ריגינג",
+    "inputs": {
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "מזהה משימה של מודל Meshy שהושלם: פלט של טקסט למודל, תמונה למודל, ריבוי תמונות למודל, מודל מרקם או מודל עריכה."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "riggable",
+        "tooltip": null
+      },
+      "1": {
+        "name": "animatable",
+        "tooltip": "האם מודל ההנפשה יכול להנפיש את המודל לאחר שהוגדר לו שלד."
+      },
+      "2": {
+        "name": "animation_type",
+        "tooltip": "דו-רגלי, ארבע-רגלי או אחר. הגדירו את animation_type במודל הריגינג ל-quadruped כאשר מצוין כך."
+      },
+      "3": {
+        "name": "סיבות",
+        "tooltip": "הסיבות לכך שלא ניתן לבצע ריגינג או הנפשה של המודל, סיבה אחת בכל שורה. ריק כאשר ניתן."
+      }
+    }
+  },
   "MeshyTextToModelNode": {
     "display_name": "Meshy: Text to Model",
     "inputs": {
@@ -16757,7 +17070,8 @@
         "name": "control after generate"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7 פועל על meshy-7.1."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16952,7 +17266,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "כל אפשרות יוצרת טקסטורות באמצעות meshy-7."
       },
       "pbr": {
         "name": "pbr"
@@ -16981,6 +17296,25 @@
       },
       "3": {
         "name": "FBX",
+        "tooltip": null
+      }
+    }
+  },
+  "MeshyVideoToMotionNode": {
+    "description": "הופך סרטון של אדם אחד לקליפ תנועה עבור Animate Model. יש לצלם אדם אחד כשכל גופו בפריים, למשך 2 עד 60 שניות.",
+    "display_name": "Meshy: וידאו לתנועה",
+    "inputs": {
+      "video": {
+        "name": "וידאו"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "מזהה_משימת_תנועה",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -26152,6 +26486,34 @@
       }
     }
   },
+  "SampleAceMusicFlash": {
+    "display_name": "דוגם ACE Music Flash",
+    "inputs": {
+      "conditioning": {
+        "name": "התניה"
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר היצירה"
+      },
+      "model": {
+        "name": "מודל"
+      },
+      "sampler": {
+        "name": "דוגם"
+      },
+      "seed": {
+        "name": "זרע"
+      },
+      "steps": {
+        "name": "שלבים"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "SamplerARVideo": {
     "display_name": "Sampler AR Video",
     "inputs": {
@@ -29039,6 +29401,102 @@
       },
       "3": {
         "name": "texture_image",
+        "tooltip": null
+      }
+    }
+  },
+  "TextEncodeAceMusicFlash": {
+    "description": "יצירת טוקני מוזיקה והתניה באמצעות ACE Music v1 Flash ‏(https://acemusic.ai). יש לחבר את seconds אל Empty ACE Music Flash Latent Audio.",
+    "display_name": "ACE Music Flash — יצירת מוזיקה",
+    "inputs": {
+      "abc": {
+        "name": "abc",
+        "tooltip": "חבר את Generate ABC, הדבק תווים, או השאר ריק למוזיקה ללא תווים."
+      },
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "מספר הטוקנים האחרונים הנבדקים לאיתור חזרות. אפס משבית את הקנס."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "טמפרטורת_abc"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "כיתוב"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "duration": {
+        "name": "משך",
+        "tooltip": "משך מרבי בשניות. השיר עשוי להסתיים מוקדם יותר."
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "מספר המעברים דרך השכבות המשותפות של מודל השפה עבור כל טוקן שנוצר."
+      },
+      "lyrics": {
+        "name": "מילים"
+      },
+      "music_penalty_window": {
+        "name": "חלון_קנס_מוזיקה",
+        "tooltip": "מספר הטוקנים האחרונים הנבדקים לצורך חזרתיות. אפס משבית את הקנס."
+      },
+      "music_repetition_penalty": {
+        "name": "קנס_חזרתיות_מוזיקה"
+      },
+      "music_temperature": {
+        "name": "טמפרטורת_מוזיקה"
+      },
+      "music_top_k": {
+        "name": "מוזיקה_top_k"
+      },
+      "music_top_p": {
+        "name": "מוזיקה_top_p"
+      },
+      "plan_mode": {
+        "name": "מצב_תכנון"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "זרע"
+      },
+      "use_abc": {
+        "name": "שימוש_ב-abc",
+        "tooltip": "צור כאן תווים אם קלט ה-ABC ריק."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "שניות",
         "tooltip": null
       }
     }

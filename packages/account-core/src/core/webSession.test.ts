@@ -75,9 +75,21 @@ describe('web session status mapping', () => {
     },
     {
       status: 401,
+      body: errorBody('SESSION_REVOKED'),
+      code: 'SESSION_REVOKED',
+      server: 'SESSION_REVOKED'
+    },
+    {
+      status: 401,
       body: errorBody('TOKEN_REVOKED'),
       code: 'SESSION_REVOKED',
       server: 'TOKEN_REVOKED'
+    },
+    {
+      status: 401,
+      body: errorBody('UNAUTHORIZED'),
+      code: 'NO_SESSION',
+      server: 'UNAUTHORIZED'
     },
     {
       status: 401,
@@ -174,6 +186,11 @@ describe('web session status mapping', () => {
       name: '500 carrying a revoked code',
       status: 500,
       body: errorBody('session_revoked')
+    },
+    {
+      name: '500 carrying uppercase SESSION_REVOKED',
+      status: 500,
+      body: errorBody('SESSION_REVOKED')
     },
     { name: '503 html page', status: 503, body: '<html>down</html>' },
     { name: '200 failing the session schema', status: 200, body: '{"user":{}}' }
