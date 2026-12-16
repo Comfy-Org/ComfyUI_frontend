@@ -4575,7 +4575,8 @@
       "title": "Create project",
       "submit": "Create project",
       "created": "Project created",
-      "switchFailed": "Your project is ready, but we couldn't switch to it. Pick it from the project menu at the top."
+      "switchFailed": "Your project is ready, but we couldn't switch to it. Pick it from the project menu at the top.",
+      "buildNotAdded": "Project created, but the custom build couldn't be added."
     },
     "edit": {
       "title": "Edit project",
@@ -4592,7 +4593,14 @@
       "members": "Members",
       "runOn": "Run on",
       "runOnShared": "Comfy Cloud",
-      "runOnOwn": "Own machines only"
+      "runOnOwn": "Only builds added to this project",
+      "customBuild": "Custom build",
+      "customBuildCloudHint": "Optional. Runs can use Comfy Cloud or this project's build.",
+      "customBuildOwnHint": "Runs in this project use only its own builds. Add one now, or later from Deploy.",
+      "customBuildAdd": "Add a custom build",
+      "customBuildPending": "A custom build will be added after the project is created.",
+      "customBuildRemove": "Remove",
+      "customBuildRemoveLabel": "Remove custom build"
     },
     "members": {
       "searchPlaceholder": "Invite by email",
