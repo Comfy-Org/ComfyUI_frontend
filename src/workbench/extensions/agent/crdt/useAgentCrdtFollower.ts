@@ -69,7 +69,7 @@ import {
   readSubgraphDefinitionIds
 } from './agentSubgraphDefinitions'
 import type { InteriorNodeRoute } from './agentSubgraphDefinitions'
-import type { InteriorNodeAddress,DeferredLinkInput } from './docOpMinter'
+import type { InteriorNodeAddress, DeferredLinkInput } from './docOpMinter'
 import { createUnechoedInteriorAdds } from './unechoedInteriorAdds'
 import { readDocSlotNames, readDocWidgetValue } from './liveGraphApplier'
 import { createOpCoalescer } from './opCoalescer'
