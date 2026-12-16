@@ -115,13 +115,17 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
     newName: string
   ) => {
     if (!folderNode.isDummyFolder) {
-      toastErrorHandler(new Error('Cannot rename non-folder node'))
-      return
+      toastErrorHandler(
+        new Error(t('sideToolbar.nodeLibraryTab.cannotRenameNonFolder'))
+      )
+      return false
     }
 
     if (newName.includes('/')) {
-      toastErrorHandler(new Error('Folder name cannot contain "/"'))
-      return
+      toastErrorHandler(
+        new Error(t('sideToolbar.nodeLibraryTab.folderNameContainsSlash'))
+      )
+      return false
     }
 
     const folderPath = folderNode.nodePath
@@ -129,14 +133,18 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
       folderPath.split('/').slice(0, -2).concat(newName).join('/') + '/'
 
     if (newNodePath === folderPath) {
-      return
+      return true
     }
 
     if (bookmarks.value.some((b: string) => b.startsWith(newNodePath))) {
       toastErrorHandler(
-        new Error(`Folder name "${newNodePath}" already exists`)
+        new Error(
+          t('sideToolbar.nodeLibraryTab.folderAlreadyExists', {
+            name: newName
+          })
+        )
       )
-      return
+      return false
     }
 
     const outcome = await settingStore.set(
@@ -145,8 +153,9 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
         b.startsWith(folderPath) ? b.replace(folderPath, newNodePath) : b
       )
     )
-    if (outcome.status === 'refused') return
+    if (outcome.status === 'refused') return false
     await renameBookmarkCustomization(folderPath, newNodePath)
+    return true
   }
 
   const deleteBookmarkFolder = (folderNode: ComfyNodeDefImpl) =>

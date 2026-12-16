@@ -1088,7 +1088,10 @@
         "extensions": "Extensions"
       },
       "noBookmarkedNodes": "No bookmarks yet",
-      "bookmarksStillSaving": "Your bookmarks are still saving. Try again in a moment."
+      "bookmarksStillSaving": "Your bookmarks are still saving. Try again in a moment.",
+      "cannotRenameNonFolder": "Only bookmark folders can be renamed.",
+      "folderNameContainsSlash": "Folder names cannot contain \"/\".",
+      "folderAlreadyExists": "A folder named \"{name}\" already exists."
     },
     "modelLibrary": "Model Library",
     "modelLibraryLoadFailed": "Failed to load models. Check the server connection and use Refresh to retry.",
