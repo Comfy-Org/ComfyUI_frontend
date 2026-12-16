@@ -387,6 +387,50 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     }
   }
 
+  private _isInputConnected(input: this['inputs'][number]): boolean {
+    if (input.linkId != null) return true
+    if (input.ownerSlot !== undefined) {
+      return this.subgraphNode?.isInputConnected(input.ownerSlot) ?? false
+    }
+    return false
+  }
+
+  private _findMatchingInputIndex(
+    slot: number,
+    outputType: ISlotType,
+    type: ISlotType,
+    onlyConnected: boolean
+  ): number {
+    const { inputs } = this
+    const eligible = (input: this['inputs'][number]) =>
+      !onlyConnected || this._isInputConnected(input)
+
+    // Prefer input with the same slot ID
+    const oppositeInput = inputs.at(slot)
+    if (
+      oppositeInput &&
+      eligible(oppositeInput) &&
+      litegraph().isValidConnection(oppositeInput.type, outputType) &&
+      litegraph().isValidConnection(oppositeInput.type, type)
+    ) {
+      return slot
+    }
+
+    // Preserve legacy behavior; use exact match first.
+    const exactMatch = inputs.findIndex(
+      (input) => eligible(input) && input.type === type
+    )
+    if (exactMatch !== -1) return exactMatch
+
+    // Find first matching slot - prefer exact type
+    return inputs.findIndex(
+      (input) =>
+        eligible(input) &&
+        litegraph().isValidConnection(input.type, outputType) &&
+        litegraph().isValidConnection(input.type, type)
+    )
+  }
+
   /**
    * Finds the index of the input slot on this node that matches the given output {@link slot} index.
    * Used when bypassing nodes.
@@ -398,33 +442,27 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     const { inputs } = this
     if (inputs.length === 0) return -1
 
-    const oppositeInput = inputs.at(slot)
-    const outputType = this.node.outputs[slot].type
-
-    // Any type short circuit - match slot ID, fallback to first slot
+    // Any type short circuit - prefer connected slot ID, then first connected slot
     if (type === '*' || type === '') {
+      const oppositeInput = inputs.at(slot)
+      if (oppositeInput && this._isInputConnected(oppositeInput)) return slot
+      const firstConnected = inputs.findIndex((input) =>
+        this._isInputConnected(input)
+      )
+      if (firstConnected !== -1) return firstConnected
       return inputs.length > slot ? slot : 0
     }
 
-    // Prefer input with the same slot ID
-    if (
-      oppositeInput &&
-      litegraph().isValidConnection(oppositeInput.type, outputType) &&
-      litegraph().isValidConnection(oppositeInput.type, type)
-    ) {
-      return slot
-    }
-
-    // Preserve legacy behavior; use exact match first.
-    const exactMatch = inputs.findIndex((input) => input.type === type)
-    if (exactMatch !== -1) return exactMatch
-
-    // Find first matching slot - prefer exact type
-    return inputs.findIndex(
-      (input) =>
-        litegraph().isValidConnection(input.type, outputType) &&
-        litegraph().isValidConnection(input.type, type)
+    const outputType = this.node.outputs[slot].type
+    const connectedMatch = this._findMatchingInputIndex(
+      slot,
+      outputType,
+      type,
+      true
     )
+    if (connectedMatch !== -1) return connectedMatch
+
+    return this._findMatchingInputIndex(slot, outputType, type, false)
   }
 
   /**

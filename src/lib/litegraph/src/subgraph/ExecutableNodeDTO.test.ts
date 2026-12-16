@@ -577,6 +577,135 @@ describe('Bypass node output resolution', () => {
       )
     }
   )
+
+  it('prefers a connected autogrow slot over an unconnected group slot and later typed inputs', () => {
+    const graph = new LGraph()
+
+    const upstreamNode = new LGraphNode('PrimitiveString')
+    upstreamNode.addOutput('STRING', 'STRING')
+    graph.add(upstreamNode)
+
+    const bypassedNode = new LGraphNode('StringFormat')
+    bypassedNode.addInput('values', 'COMFY_AUTOGROW_V3')
+    bypassedNode.addInput('values.a', '*')
+    bypassedNode.addInput('values.b', '*')
+    bypassedNode.addInput('f_string', 'STRING')
+    bypassedNode.addOutput('STRING', 'STRING')
+    bypassedNode.mode = LGraphEventMode.BYPASS
+    graph.add(bypassedNode)
+
+    upstreamNode.connect(0, bypassedNode, 1)
+
+    const nodeDtoMap = new Map()
+    const upstreamDto = new ExecutableNodeDTO(
+      upstreamNode,
+      [],
+      nodeDtoMap,
+      undefined
+    )
+    nodeDtoMap.set(upstreamDto.id, upstreamDto)
+
+    const bypassedDto = new ExecutableNodeDTO(
+      bypassedNode,
+      [],
+      nodeDtoMap,
+      undefined
+    )
+    nodeDtoMap.set(bypassedDto.id, bypassedDto)
+
+    const resolved = bypassedDto.resolveOutput(0, 'STRING', new Set())
+    expect(resolved?.node).toBe(upstreamDto)
+    expect(resolved?.origin_slot).toBe(0)
+    expect(bypassedDto.resolveOutput(0, '*', new Set())?.node).toBe(upstreamDto)
+  })
+
+  it('prefers a later connected input over an unconnected same-index exact-type input', () => {
+    const graph = new LGraph()
+
+    const upstreamNode = new LGraphNode('Upstream')
+    upstreamNode.addOutput('STRING', 'STRING')
+    graph.add(upstreamNode)
+
+    const bypassedNode = new LGraphNode('PromptEnhancer')
+    bypassedNode.addInput('base_url', 'STRING')
+    bypassedNode.addInput('prompts', 'COMFY_AUTOGROW_V3')
+    bypassedNode.addInput('prompts.text_1', '*')
+    bypassedNode.addOutput('STRING', 'STRING')
+    bypassedNode.mode = LGraphEventMode.BYPASS
+    graph.add(bypassedNode)
+
+    upstreamNode.connect(0, bypassedNode, 2)
+
+    const nodeDtoMap = new Map()
+    const upstreamDto = new ExecutableNodeDTO(
+      upstreamNode,
+      [],
+      nodeDtoMap,
+      undefined
+    )
+    nodeDtoMap.set(upstreamDto.id, upstreamDto)
+
+    const bypassedDto = new ExecutableNodeDTO(
+      bypassedNode,
+      [],
+      nodeDtoMap,
+      undefined
+    )
+    nodeDtoMap.set(bypassedDto.id, bypassedDto)
+
+    const resolved = bypassedDto.resolveOutput(0, 'STRING', new Set())
+    expect(resolved?.node).toBe(upstreamDto)
+    expect(resolved?.origin_slot).toBe(0)
+  })
+
+  it('prefers connected same-slot input when multiple compatible inputs are connected', () => {
+    const graph = new LGraph()
+
+    const firstSource = new LGraphNode('FirstSource')
+    firstSource.addOutput('STRING', 'STRING')
+    graph.add(firstSource)
+
+    const secondSource = new LGraphNode('SecondSource')
+    secondSource.addOutput('STRING', 'STRING')
+    graph.add(secondSource)
+
+    const bypassedNode = new LGraphNode('StringConcatenate')
+    bypassedNode.addInput('string_a', 'STRING')
+    bypassedNode.addInput('string_b', 'STRING')
+    bypassedNode.addOutput('STRING', 'STRING')
+    bypassedNode.mode = LGraphEventMode.BYPASS
+    graph.add(bypassedNode)
+
+    firstSource.connect(0, bypassedNode, 0)
+    secondSource.connect(0, bypassedNode, 1)
+
+    const nodeDtoMap = new Map()
+    const firstDto = new ExecutableNodeDTO(
+      firstSource,
+      [],
+      nodeDtoMap,
+      undefined
+    )
+    const secondDto = new ExecutableNodeDTO(
+      secondSource,
+      [],
+      nodeDtoMap,
+      undefined
+    )
+    const bypassedDto = new ExecutableNodeDTO(
+      bypassedNode,
+      [],
+      nodeDtoMap,
+      undefined
+    )
+    nodeDtoMap.set(firstDto.id, firstDto)
+    nodeDtoMap.set(secondDto.id, secondDto)
+    nodeDtoMap.set(bypassedDto.id, bypassedDto)
+
+    expect(bypassedDto.resolveOutput(0, 'STRING', new Set())?.node).toBe(
+      firstDto
+    )
+  })
 })
 
 describe('ALWAYS mode node output resolution', () => {
