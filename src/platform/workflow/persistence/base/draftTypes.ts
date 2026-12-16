@@ -57,6 +57,8 @@ export interface DraftPayloadV2 {
   updatedAt: number
   lineage?: DraftLineage
   protectedFromEviction?: true
+  /** Legacy owner of a migrated payload if index publication needs a retry. */
+  migrationPath?: string
   persistenceEpoch?: string | null
 }
 

@@ -24,6 +24,7 @@ const {
   rescueKeysFor,
   hydrateWith,
   seedLegacyDraft,
+  installLocks,
   legacyDraftKeys
 } = createIndexedDbDraftHarness(localStorage)
 
@@ -35,30 +36,34 @@ function quota(): DOMException {
   return new DOMException('The quota has been exceeded.', 'QuotaExceededError')
 }
 
+function isLegacyPayloadKey(key: string): boolean {
+  return key.startsWith(V2_PAYLOAD_PREFIX)
+}
+
 function legacyPayloadKeys(): string[] {
-  return Object.keys(localStorage).filter((key) =>
-    key.startsWith(V2_PAYLOAD_PREFIX)
-  )
+  return Object.keys(localStorage).filter(isLegacyPayloadKey)
 }
 
 function refuseIndexWhileLegacyPayloadsRemain(): void {
   const realSetItem = localStorage.setItem.bind(localStorage)
-  vi.spyOn(localStorage, 'setItem').mockImplementation(
-    (key: string, value: string) => {
-      if (
-        key.startsWith(StorageKeys.prefixes.draftIndexV3) &&
-        legacyPayloadKeys().length > 0
-      )
-        throw quota()
-      realSetItem(key, value)
-    }
-  )
+  vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+    if (
+      key.startsWith(StorageKeys.prefixes.draftIndexV3) &&
+      legacyPayloadKeys().length > 0
+    )
+      throw quota()
+    realSetItem(key, value)
+  })
+}
+
+function reportedErrorType([, options]: Parameters<
+  typeof reportError
+>): string {
+  return options.errorType
 }
 
 function reportedErrorTypes(): string[] {
-  return vi
-    .mocked(reportError)
-    .mock.calls.map(([, options]) => options.errorType)
+  return vi.mocked(reportError).mock.calls.map(reportedErrorType)
 }
 
 type Listener = (() => void) | null
@@ -196,6 +201,121 @@ describe('IndexedDB draft store recovery', () => {
     expect(store.getDraft('workflows/full2.json')?.data).toBe('{"full":2}')
   })
 
+  it('defers a quota retry if another tab publishes while the payload is moving', async () => {
+    writeV3Index({})
+    seedLegacyDraft({ path: 'workflows/source.json', data: '{}', updatedAt: 1 })
+    const { backend, holdNextWrite } = createMemoryBackend()
+    const held = holdNextWrite()
+    const put = localStorage.setItem.bind(localStorage)
+    refuseIndexWhileLegacyPayloadsRemain()
+    const ready = hydrateWith(backend)
+    await vi.waitFor(() => expect(held.started()).toBe(true))
+    const other = 'workflows/other.json'
+    const key = hashPath(other)
+    const next = JSON.stringify({
+      v: 2,
+      updatedAt: 2,
+      order: [key],
+      entries: {
+        [key]: { path: other, name: other, isTemporary: true, updatedAt: 2 }
+      }
+    })
+    put(V3_INDEX_KEY, next)
+    held.release()
+    await ready
+    expect(localStorage.getItem(V3_INDEX_KEY)).toBe(next)
+    expect(legacyPayloadKeys()).toHaveLength(1)
+    expect(localStorage.getItem(V2_INDEX_KEY)).not.toBeNull()
+  })
+
+  it('refreshes recovery records committed by the preceding lock holder', async () => {
+    const path = 'workflows/waiting.json'
+    seedLegacyDraft({ path, data: '{}', updatedAt: 1 })
+    const { backend, data } = createMemoryBackend()
+    installLocks({
+      request: async (_, run) => {
+        data.set(payloadId(path), {
+          data: '{}',
+          updatedAt: 1,
+          migrationPath: path
+        })
+        localStorage.removeItem(V2_PAYLOAD_PREFIX + hashPath(path))
+        return run()
+      }
+    })
+    await hydrateWith(backend)
+    expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe('{}')
+    expect(data.has(payloadId(path))).toBe(true)
+  })
+
+  it('restores a freed scope when the next workspace fails', async () => {
+    const path = 'workflows/first.json'
+    seedLegacyDraft({ path, data: '{}', updatedAt: 1 })
+    localStorage.setItem(
+      StorageKeys.draftIndex('other'),
+      localStorage.getItem(V2_INDEX_KEY) ?? ''
+    )
+    localStorage.setItem(
+      StorageKeys.prefixes.draftPayload + 'other:' + hashPath(path),
+      JSON.stringify({ data: '{}', updatedAt: 1 })
+    )
+    const { backend, passNextWrite, failNextWrite } = createMemoryBackend()
+    passNextWrite()
+    failNextWrite()
+    refuseIndexWhileLegacyPayloadsRemain()
+    await hydrateWith(backend)
+    expect(draftPayloadStorage()).toBe('localStorage')
+    expect(legacyPayloadKeys()).toHaveLength(1)
+    expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe('{}')
+  })
+
+  it('keeps colliding owners through failed rollback and a checkpoint reorder', async () => {
+    const first = 'workflows/ewip.json'
+    const second = 'workflows/4hbab.json'
+    const key = hashPath(first)
+    expect(hashPath(second)).toBe(key)
+    const suffix = key + ':' + second
+    const meta = { name: 'draft', isTemporary: true, updatedAt: 1 }
+    localStorage.setItem(
+      V2_INDEX_KEY,
+      JSON.stringify({
+        v: 2,
+        updatedAt: 1,
+        order: [key, suffix],
+        entries: {
+          [key]: { ...meta, path: first },
+          [suffix]: { ...meta, path: second }
+        }
+      })
+    )
+    for (const [slot, owner] of [
+      [key, 'a'],
+      [suffix, 'b']
+    ] as const)
+      localStorage.setItem(
+        V2_PAYLOAD_PREFIX + slot,
+        JSON.stringify({ data: JSON.stringify({ owner }), updatedAt: 1 })
+      )
+    const put = localStorage.setItem.bind(localStorage)
+    const spy = vi
+      .spyOn(localStorage, 'setItem')
+      .mockImplementation((name, value) => {
+        if (name === V3_INDEX_KEY || isLegacyPayloadKey(name)) throw quota()
+        put(name, value)
+      })
+    const { backend } = createMemoryBackend()
+    await hydrateWith(backend)
+    spy.mockRestore()
+    const store = useWorkflowDraftStoreV2()
+    expect(store.saveDraft(first, '{"new":true}', meta, { evict: false })).toBe(
+      true
+    )
+    store.reset()
+    await hydrateWith(backend)
+    expect(store.getDraft(second)?.data).toBe('{"owner":"b"}')
+    expect(store.getDraft(first)?.data).toBe('{"new":true}')
+  })
+
   it('puts freed legacy payloads back when the new index still does not fit', async () => {
     seedLegacyDraft({
       path: 'workflows/stuck.json',
@@ -203,12 +323,10 @@ describe('IndexedDB draft store recovery', () => {
       updatedAt: 1000
     })
     const realSetItem = localStorage.setItem.bind(localStorage)
-    vi.spyOn(localStorage, 'setItem').mockImplementation(
-      (key: string, value: string) => {
-        if (key.startsWith(StorageKeys.prefixes.draftIndexV3)) throw quota()
-        realSetItem(key, value)
-      }
-    )
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key.startsWith(StorageKeys.prefixes.draftIndexV3)) throw quota()
+      realSetItem(key, value)
+    })
     const { data, backend } = createMemoryBackend()
 
     await hydrateWith(backend)
@@ -236,7 +354,7 @@ describe('IndexedDB draft store recovery', () => {
     const realSetItem = localStorage.setItem.bind(localStorage)
     const refuseIndex = vi
       .spyOn(localStorage, 'setItem')
-      .mockImplementation((key: string, value: string) => {
+      .mockImplementation((key, value) => {
         if (key === V3_INDEX_KEY) throw quota()
         realSetItem(key, value)
       })
@@ -265,7 +383,7 @@ describe('IndexedDB draft store recovery', () => {
     const realSetItem = localStorage.setItem.bind(localStorage)
     const refuse = vi
       .spyOn(localStorage, 'setItem')
-      .mockImplementation((key: string, value: string) => {
+      .mockImplementation((key, value) => {
         if (
           key.startsWith(StorageKeys.prefixes.draftIndexV3) ||
           key.startsWith(V2_PAYLOAD_PREFIX)
@@ -277,6 +395,15 @@ describe('IndexedDB draft store recovery', () => {
 
     await hydrateWith(backend)
     refuse.mockRestore()
+    const store = useWorkflowDraftStoreV2()
+    expect(store.getDraft('workflows/lost.json')?.data).toBe('{"lost":1}')
+    expect(
+      store.saveDraft('workflows/next.json', '{}', {
+        name: 'next',
+        isTemporary: true
+      })
+    ).toBe(true)
+    store.reset()
     await hydrateWith(backend)
 
     expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
@@ -285,7 +412,26 @@ describe('IndexedDB draft store recovery', () => {
     ).toBe('{"lost":1}')
   })
 
-  it('recovers a moved draft whose slot key changed during the failed migration', async () => {
+  it('adopts a surviving copy into an existing empty index on retry', async () => {
+    writeV3Index({})
+    const path = 'workflows/existing.json'
+    seedLegacyDraft({ path, data: '{}', updatedAt: 1 })
+    const put = localStorage.setItem.bind(localStorage)
+    const spy = vi
+      .spyOn(localStorage, 'setItem')
+      .mockImplementation((key, value) => {
+        if (key === V3_INDEX_KEY || isLegacyPayloadKey(key)) throw quota()
+        put(key, value)
+      })
+    const { backend } = createMemoryBackend()
+    await hydrateWith(backend)
+    spy.mockRestore()
+    expect(legacyPayloadKeys()).toEqual([])
+    await hydrateWith(backend)
+    expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe('{}')
+  })
+
+  it('preserves a suffixed legacy slot after a failed migration', async () => {
     const path = 'workflows/4hbab.json'
     const suffixedKey = `${hashPath(path)}:${path}`
     localStorage.setItem(
@@ -306,7 +452,7 @@ describe('IndexedDB draft store recovery', () => {
     const realSetItem = localStorage.setItem.bind(localStorage)
     const refuse = vi
       .spyOn(localStorage, 'setItem')
-      .mockImplementation((key: string, value: string) => {
+      .mockImplementation((key, value) => {
         if (
           key.startsWith(StorageKeys.prefixes.draftIndexV3) ||
           key.startsWith(V2_PAYLOAD_PREFIX)
@@ -331,12 +477,10 @@ describe('IndexedDB draft store recovery', () => {
       updatedAt: 1000
     })
     const realSetItem = localStorage.setItem.bind(localStorage)
-    vi.spyOn(localStorage, 'setItem').mockImplementation(
-      (key: string, value: string) => {
-        if (key.startsWith(StorageKeys.prefixes.draftIndexV3)) throw quota()
-        realSetItem(key, value)
-      }
-    )
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key.startsWith(StorageKeys.prefixes.draftIndexV3)) throw quota()
+      realSetItem(key, value)
+    })
 
     await hydrateWith(createMemoryBackend().backend)
 
@@ -360,17 +504,32 @@ describe('IndexedDB draft store recovery', () => {
 
     expect(saved).toBe(true)
     await vi.waitFor(() =>
-      expect(
-        (
-          fake.data.get(payloadId('workflows/reopen.json')) as
-            | { data: string }
-            | undefined
-        )?.data
-      ).toBe('{"reopen":1}')
+      expect(fake.data.get(payloadId('workflows/reopen.json'))).toMatchObject({
+        data: '{"reopen":1}'
+      })
     )
     expect(fake.connections).toHaveLength(2)
     expect(rescueKeysFor(payloadId('workflows/reopen.json'))).toEqual([])
     expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('does not reopen an owner-disposed backend for a queued save', async () => {
+    const fake = await hydrateWithFakeIndexedDb()
+    vi.useFakeTimers()
+    try {
+      expect(
+        useWorkflowDraftStoreV2().saveDraft('workflows/disposed.json', '{}', {
+          name: 'disposed',
+          isTemporary: true
+        })
+      ).toBe(true)
+      resetDraftPayloadStoreForTests()
+      await vi.runAllTimersAsync()
+      expect(fake.connections).toHaveLength(1)
+      expect(fake.data.size).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('reports a real error when IndexedDB fails a write with a null error', async () => {

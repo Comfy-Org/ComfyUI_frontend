@@ -125,11 +125,16 @@ synchronously whether recovery is certain.
 - (2026-12-15, after first production builds) A localStorage that is already
   full cannot take the new index, which made migration fail for exactly the
   users it exists for. When the index write hits the quota, migration first
-  stores that scope's payloads in IndexedDB, removes their legacy keys, and
-  retries the index. If the retry still fails, or a first migration is undone,
-  the removed keys are written back before falling back, so the legacy layout
-  stays complete. Failures of localStorage itself report as
-  `workflow_draft_localstorage_write_failed`, not as IndexedDB failures.
+  stores the payloads in IndexedDB and checks both index snapshots again.
+  A concurrent index change defers the retry. First migration preserves the
+  legacy slots, including collision suffixes, independently of recency order.
+  Only a confirmed copy with the same slot and workflow path can free space.
+  If publication fails, migration tries to restore the original payloads.
+  When restoration also fails, fallback reads and key enumeration use the
+  surviving copy only for its recorded path. The legacy index still identifies
+  that copy after a checkpoint or an unrelated save. Waiting tabs refresh
+  IndexedDB under the migration lock before deciding a payload is absent.
+  Local storage failures report as `workflow_draft_localstorage_write_failed`.
 - (2026-12-15) The browser can close a connection (another tab deleting the
   database, storage pressure, a backgrounded mobile page). The backend reopens
   it on the next operation instead of sending every later save to a

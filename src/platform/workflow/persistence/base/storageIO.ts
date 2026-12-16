@@ -191,7 +191,12 @@ export function readPayload(
     if (prefix === null) return null
     const key = `${prefix}${draftKey}`
     const json = safeLocalStorage.getItem(key)
-    if (!json) return null
+    if (!json) {
+      const recovered = readMirroredPayload(payloadId(workspaceId, draftKey))
+      if (!recovered?.migrationPath) return null
+      const owner = readIndex(workspaceId)?.entries[draftKey]?.path
+      return owner === recovered.migrationPath ? recovered : null
+    }
 
     return decodeDraftPayload(json)
   } catch {
@@ -270,10 +275,24 @@ export function getPayloadKeys(workspaceId: string): string[] {
 
   const prefix = localDraftPayloadPrefix(workspaceId)
   if (prefix === null) return []
-  return safeLocalStorage
-    .keys()
-    .filter((key) => key.startsWith(prefix))
-    .map((key) => key.slice(prefix.length))
+  const keys = new Set(
+    safeLocalStorage
+      .keys()
+      .filter((key) => key.startsWith(prefix))
+      .map((key) => key.slice(prefix.length))
+  )
+  const idPrefix = `${workspaceId}:`
+  const recovered = mirroredPayloadIds(idPrefix)
+  if (recovered.length) {
+    const index = readIndex(workspaceId)
+    for (const id of recovered) {
+      const key = id.slice(idPrefix.length)
+      const owner = index?.entries[key]?.path
+      if (owner && readMirroredPayload(id)?.migrationPath === owner)
+        keys.add(key)
+    }
+  }
+  return [...keys]
 }
 
 export interface LocalStorageUsage {
