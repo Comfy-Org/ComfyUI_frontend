@@ -7,6 +7,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import type {
   BillingOperationReceipt,
   BillingOperationState,
+  PreviewSubscribeResult,
   SubscriptionPreview
 } from '@comfyorg/account-core/billing'
 import { readBillingErrorCode } from '@comfyorg/account-core/billing'
@@ -816,6 +817,71 @@ describe('CheckoutView', () => {
     expirePromo(fake)
     reportConfirm('ctoken_stale')
     await expectFreshConfirmation(fake, 3, 1)
+  })
+
+  it('unlocks Pay for a replacement address that supersedes a mandatory stale quote refresh', async () => {
+    const fake = await renderCheckout(CHECKOUT_PATH, {
+      preview: { status: 'ok', value: cardQuote({ automatic_tax: true }) }
+    })
+    await screen.findByRole('button', { name: 'Pay and subscribe' })
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: cardQuote({ automatic_tax: true, quote_id: 'first', tax_cents: 0 })
+    })
+    reportAddress('94105')
+    await waitFor(() => expect(formProps.value.canSubmit).toBe(true))
+    let answerStale: (result: PreviewSubscribeResult) => void = () => {}
+    let answerReplacement: (result: PreviewSubscribeResult) => void = () => {}
+    fake.subscribe.mockResolvedValueOnce({
+      status: 'error',
+      code: 'QUOTE_STALE'
+    })
+    fake.previewSubscribe
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (answerStale = resolve))
+      )
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (answerReplacement = resolve))
+      )
+    reportConfirm('ctoken_stale')
+    await waitFor(() => expect(fake.previewSubscribe).toHaveBeenCalledTimes(3))
+    reportAddress('94102')
+    await waitFor(() =>
+      expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          billingAddress: expect.objectContaining({ postal_code: '94102' })
+        }),
+        expect.anything()
+      )
+    )
+    answerStale({
+      status: 'ok',
+      value: cardQuote({
+        automatic_tax: true,
+        quote_id: 'stale',
+        tax_cents: 90
+      })
+    })
+    await nextTick()
+    expect(formProps.value.canSubmit).toBe(false)
+    answerReplacement({
+      status: 'ok',
+      value: cardQuote({
+        automatic_tax: true,
+        quote_id: 'replacement',
+        tax_cents: 173,
+        amount_due_cents: 2973
+      })
+    })
+    await waitFor(() => expect(formProps.value.canSubmit).toBe(true))
+    expect(formProps.value.amountCents).toBe(2973)
+    expect(fake.subscribe).toHaveBeenCalledOnce()
+    reportConfirm('ctoken_replacement')
+    await waitFor(() =>
+      expect(fake.subscribe).toHaveBeenLastCalledWith(
+        expect.objectContaining({ quote_id: 'replacement' })
+      )
+    )
   })
 
   it('charges at the instant the quote was priced, not at the instant it arrives', async () => {

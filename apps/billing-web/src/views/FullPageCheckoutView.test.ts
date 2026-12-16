@@ -541,6 +541,118 @@ describe('FullPageCheckoutView', () => {
     expect(tab('Saved')).toHaveAttribute('aria-selected', 'true')
   })
 
+  async function renderRatedSavedCard() {
+    const fake = await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) },
+      paymentMethods: { status: 'ok', value: [MASTERCARD] }
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        quote_id: 'obsolete',
+        quote_version: 2,
+        tax_cents: 173,
+        amount_due_cents: 2173
+      })
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    return fake
+  }
+
+  async function retrySavedAddress() {
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Try again' })
+    )
+    await waitFor(() => expect(form.mounts).toBe(2))
+    reportPhase({ phase: 'payment_element_ready', element: 'address' })
+    await nextTick()
+    expect(payButton()).toBeDisabled()
+    await userEvent.click(payButton())
+  }
+
+  it('blocks Saved Pay until the replacement field confirms a complete address', async () => {
+    const fake = await renderRatedSavedCard()
+    reportPhase({
+      phase: 'payment_element_failed',
+      element: 'payment',
+      element_phase: 'update'
+    })
+    await retrySavedAddress()
+    expect(fake.subscribe).not.toHaveBeenCalled()
+  })
+
+  it('discards the saved address quote and ignores a late refresh from a failed form', async () => {
+    const fake = await renderRatedSavedCard()
+    const pending = deferredQuote()
+    fake.previewSubscribe.mockReturnValueOnce(pending.promise)
+    form.emit('billingAddressChange', { ...TAX_ADDRESS, postal_code: '94102' })
+    await waitFor(() => expect(fake.previewSubscribe).toHaveBeenCalledTimes(3))
+    reportPhase({
+      phase: 'payment_element_failed',
+      element: 'payment',
+      element_phase: 'update'
+    })
+    await retrySavedAddress()
+    pending.resolve({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        quote_id: 'late',
+        quote_version: 2,
+        tax_cents: 179,
+        amount_due_cents: 2179
+      })
+    })
+    await capturePromisesFlushed()
+    expect(payButton()).toBeDisabled()
+    expect(fake.subscribe).not.toHaveBeenCalled()
+  })
+
+  it('requires a new saved-card address quote after a failed form is replaced during Pay', async () => {
+    const fake = await renderRatedSavedCard()
+    let settlePay: (result: SubscriptionCommandResult) => void = () => {}
+    fake.subscribe.mockImplementationOnce(
+      () => new Promise((resolve) => (settlePay = resolve))
+    )
+    await userEvent.click(payButton())
+    await waitFor(() => expect(form.locked()).toBe(true))
+    reportPhase({
+      phase: 'payment_element_failed',
+      element: 'address',
+      element_phase: 'mount'
+    })
+    settlePay({
+      status: 'ok',
+      value: { phase: 'failed', operation: failedOperation('card_declined') }
+    })
+    await retrySavedAddress()
+    expect(fake.subscribe).toHaveBeenCalledOnce()
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        quote_id: 'fresh',
+        quote_version: 2,
+        tax_cents: 180,
+        amount_due_cents: 2180
+      })
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    await userEvent.click(payButton())
+    await waitFor(() =>
+      expect(fake.subscribe).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          quote_id: 'fresh',
+          saved_payment_method_id: 'pm_mastercard'
+        })
+      )
+    )
+  })
+
   it('keeps the on-file payment path when an automatic-tax upgrade has no payment configuration', async () => {
     const upgrade = previewOf({
       transition_type: 'upgrade',

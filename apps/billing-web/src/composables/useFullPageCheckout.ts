@@ -872,7 +872,7 @@ export function useFullPageCheckout() {
     if (phase.phase === 'payment_element_ready' && phase.element === 'payment')
       dispatch({ type: 'elementReady' })
     else if (phase.phase === 'payment_element_failed') {
-      changeBillingAddress(undefined)
+      taxQuote.change(undefined, requoteTaxAddress)
       dispatch({ type: 'elementFailed' })
     }
   }

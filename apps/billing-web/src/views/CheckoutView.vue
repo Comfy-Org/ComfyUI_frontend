@@ -996,15 +996,15 @@ async function refreshAfterRefusal(
   promotionCode?: string
 ) {
   quoteIsCurrent.value = false
+  needsTaxRefresh.value = requiresAddress.value
   const requoted = await refreshAppliedPromo(
     requiresAddress.value ? promotionCode : undefined,
     (code) => quotePlan(planSlug.value, teamCreditStopId.value, code)
   )
   if (!requoted) return
-  if (requoted.status !== 'ok') {
-    needsTaxRefresh.value = requiresAddress.value
+  if (requoted.status !== 'ok')
     submitFailure.value = coded('failure', 'QUOTE_REFRESH_FAILED')
-  } else if (reason === 'QUOTE_STALE' && !submitFailure.value)
+  else if (reason === 'QUOTE_STALE' && !submitFailure.value)
     submitFailure.value = coded('failure', 'QUOTE_STALE')
 }
 

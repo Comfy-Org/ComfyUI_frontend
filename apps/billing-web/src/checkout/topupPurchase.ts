@@ -20,11 +20,15 @@ export type PurchaseRecovery =
     }
   | { readonly kind: 'processing' }
   | { readonly kind: 'paid' }
+  | { readonly kind: 'restart' }
   | { readonly kind: 'support'; readonly reference: string }
   | { readonly kind: 'ended'; readonly code: EndedPurchaseCode }
   | { readonly kind: 'unreadable'; readonly event: CheckoutPageEvent }
 
-export function purchaseRecovery(read: TopupPurchaseResult): PurchaseRecovery {
+export function purchaseRecovery(
+  read: TopupPurchaseResult,
+  requiresNewPurchase = false
+): PurchaseRecovery {
   if (read.status === 'error')
     return 'serverCode' in read && matchesServerCode(read, 'PURCHASE_NOT_FOUND')
       ? { kind: 'ended', code: 'PURCHASE_NOT_FOUND' }
@@ -36,8 +40,12 @@ export function purchaseRecovery(read: TopupPurchaseResult): PurchaseRecovery {
   if (status === 'reconciliation_needed')
     return { kind: 'support', reference: billingOpId ?? purchaseId }
   if (billingOpId === undefined && status === 'paid') return { kind: 'paid' }
-  if (billingOpId === undefined && status === 'processing')
+  if (
+    status === 'processing' &&
+    (billingOpId === undefined || requiresNewPurchase)
+  )
     return { kind: 'processing' }
+  if (requiresNewPurchase && status !== 'paid') return { kind: 'restart' }
   if (status === 'superseded')
     return { kind: 'ended', code: 'PURCHASE_SUPERSEDED' }
   if (status === 'expired') return { kind: 'ended', code: 'PURCHASE_EXPIRED' }

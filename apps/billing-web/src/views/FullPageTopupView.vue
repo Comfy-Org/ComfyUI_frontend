@@ -149,6 +149,7 @@ function openBillingSettings() {
       <component
         :is="recoveryColumn"
         :can-pay="canPayHosted"
+        :consent="autoTopUpConsent"
         :outcome="carriedBalanceCheckoutError"
         @pay="payCarriedBalanceCheckout"
       />

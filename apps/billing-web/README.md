@@ -40,7 +40,9 @@ Only `/billing/preview-subscribe` receives the selected address. Editing it
 hides the old totals and disables Pay until the latest preview supplies
 `tax_cents`, a quote ID and a version. Zero tax is a completed result.
 Subscribe sends the accepted quote ID and version. If the price changes,
-the buyer must review the replacement before paying again.
+the buyer must review the replacement before paying again. A replacement
+Stripe form must confirm the address again, even if the old form failed
+while Pay was in progress.
 
 ## Manual credit top-ups
 
@@ -58,10 +60,16 @@ to `/api/billing/topup/checkout/purchase`. If the server lacks the hosted
 route, payment stops. Checkout never drops the purchase ID to fall back to
 an unbound payment.
 
+After `TOPUP_CHECKOUT_BUSY`, retry with the same purchase ID. After
+`TOPUP_CHECKOUT_NOT_PAYABLE`, check the purchase again before offering
+Add credits. If payment is processing, complete or needs support, show
+that outcome and keep the buyer out of a second payment.
+
 Carried balance recovery requires both the original purchase ID and the failed
-operation ID. An earlier direct attempt without a carried balance offer cannot
-use the fresh hosted route. Purchase links with auto top-up enrollment stay
-unavailable on the tax path until they can preserve consent.
+operation ID. Display any auto top-up terms and the monthly limit before the
+buyer continues. Purchase links with enrollment stay unavailable on the tax
+path. An earlier direct attempt without a carried balance offer cannot use the
+fresh hosted route.
 
 ## Authentication
 

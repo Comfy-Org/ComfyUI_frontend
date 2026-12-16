@@ -249,6 +249,7 @@ export function useFullPageTopup() {
   let held: HeldAttempt | undefined
   let unsettledOperationId: string | undefined
   let purchaseOperationId: string | undefined
+  let requiresNewPurchase = false
   const carriedBalanceOffer = shallowRef<{ id: string; amountCents: number }>()
   const offersCarriedBalanceCheckout = computed(
     () =>
@@ -302,7 +303,10 @@ export function useFullPageTopup() {
             ? awaitedOperationOf(page.value)
             : { operation: { id: unsettledOperationId, kind: 'topup' } }
       }
-    return purchaseRecovery(await topup.readTopupPurchase(purchaseId))
+    return purchaseRecovery(
+      await topup.readTopupPurchase(purchaseId),
+      requiresNewPurchase
+    )
   }
 
   function endPurchase(code: string) {
@@ -323,6 +327,13 @@ export function useFullPageTopup() {
     if (recovery.kind === 'ended') return endPurchase(recovery.code)
     if (recovery.kind === 'unreadable') return dispatch(recovery.event)
     carriedBalanceOffer.value = undefined
+    if (recovery.kind === 'restart') {
+      page.value = {
+        kind: 'refused',
+        server: { code: PURCHASE_NOT_PAYABLE_HERE }
+      }
+      return
+    }
     if (recovery.kind === 'paid') {
       page.value = { kind: 'terminal', attribution: 'settled' }
       return
@@ -507,7 +518,7 @@ export function useFullPageTopup() {
   }
 
   watch(purchase.operation, (operation) => {
-    if (operation === undefined) return
+    if (operation === undefined || requiresNewPurchase) return
     if (operation.phase === 'failed' && operation.id === purchaseOperationId)
       recordCarriedBalance(operation)
     dispatch({ type: 'operationChanged', operation, ...outcomeFor(operation) })
@@ -631,6 +642,15 @@ export function useFullPageTopup() {
     })
     if (mine !== payGeneration) return
     if (result.status === 'ok') return window.location.assign(result.url)
+    if (
+      purchaseId !== undefined &&
+      'serverCode' in result &&
+      matchesServerCode(result, 'TOPUP_CHECKOUT_NOT_PAYABLE')
+    ) {
+      requiresNewPurchase = true
+      dispatch({ type: 'payRejectedAsPending' })
+      return reconcile()
+    }
     await follow(refusalVerdict(result))
   }
 
