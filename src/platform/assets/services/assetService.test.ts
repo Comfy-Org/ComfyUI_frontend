@@ -329,16 +329,14 @@ describe(assetService.uploadAssetFromBase64, () => {
     async ({ inDefaultProject, omitProject }) => {
       vi.mocked(fetch).mockResolvedValueOnce(new Response('hello'))
       vi.mocked(api.fetchApi).mockResolvedValueOnce(
-        buildResponse({ id: 'missing-name' })
+        buildResponse({ ...validAsset(), created_new: true })
       )
 
-      await assetService
-        .uploadAssetFromBase64({
-          data: 'data:text/plain;base64,aGVsbG8=',
-          name: 'input.txt',
-          inDefaultProject
-        })
-        .catch(() => {})
+      await assetService.uploadAssetFromBase64({
+        data: 'data:text/plain;base64,aGVsbG8=',
+        name: 'input.txt',
+        inDefaultProject
+      })
 
       expect(vi.mocked(api.fetchApi).mock.calls[0][1]?.omitProject).toBe(
         omitProject
@@ -429,19 +427,6 @@ describe(assetService.uploadAssetAsync, () => {
 })
 
 describe(assetService.deleteAsset, () => {
-  it('addresses the Default project when asked', async () => {
-    vi.mocked(api.fetchApi).mockResolvedValueOnce(
-      new Response(null, { status: 204 })
-    )
-
-    await assetService.deleteAsset('asset-1', { inDefaultProject: true })
-
-    expect(api.fetchApi).toHaveBeenCalledWith('/assets/asset-1', {
-      method: 'DELETE',
-      omitProject: true
-    })
-  })
-
   it('throws an error containing the status code when the response is not ok', async () => {
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildResponse(null, { ok: false, status: 503 })

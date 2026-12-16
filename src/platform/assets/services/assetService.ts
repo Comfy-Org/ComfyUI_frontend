@@ -839,13 +839,9 @@ function createAssetService() {
     )
   }
 
-  async function deleteAsset(
-    id: AssetId,
-    options?: { inDefaultProject?: boolean }
-  ): Promise<void> {
+  async function deleteAsset(id: AssetId): Promise<void> {
     const res = await api.fetchApi(`${ASSETS_ENDPOINT}/${id}`, {
-      method: 'DELETE',
-      omitProject: options?.inDefaultProject
+      method: 'DELETE'
     })
 
     if (!res.ok && res.status !== 404) {

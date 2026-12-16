@@ -401,9 +401,7 @@ export function useUploadModelWizard(
       if (isStaleUpload(generation)) {
         if (preview?.createdNew) {
           try {
-            await assetService.deleteAsset(preview.id, {
-              inDefaultProject: true
-            })
+            await assetService.deleteAsset(preview.id)
           } catch (error) {
             console.error('Failed to clean up stale preview image:', error)
           }

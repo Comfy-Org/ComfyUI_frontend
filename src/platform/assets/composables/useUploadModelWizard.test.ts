@@ -115,9 +115,7 @@ describe('useUploadModelWizard', () => {
 
     await expect(upload).resolves.toBeNull()
     expect(assetService.uploadAssetAsync).not.toHaveBeenCalled()
-    expect(assetService.deleteAsset).toHaveBeenCalledWith('preview-id', {
-      inDefaultProject: true
-    })
+    expect(assetService.deleteAsset).toHaveBeenCalledWith('preview-id')
     expect(wizard.currentStep.value).toBe(1)
     expect(wizard.isUploading.value).toBe(false)
   })
