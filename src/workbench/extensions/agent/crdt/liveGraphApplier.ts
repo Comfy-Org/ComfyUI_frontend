@@ -70,6 +70,7 @@ import { withLiveAgentTurnWrites } from './agentRemoteProvenance'
 import {
   allSubgraphDefinitions,
   declaredInputNames,
+  readDocPromotedWidgets,
   readSubgraphDefinitions,
   readSubgraphInteriorTypes,
   readSubgraphInteriorWidgets
@@ -2040,11 +2041,19 @@ export class LiveGraphApplier {
     definitionId: string,
     nodeId: string
   ): LGraphNode | null {
-    const mapping = this.interiorIds.get(definitionId)
-    const liveId = mapping ? mapping.get(nodeId) : toNodeId(nodeId)
-    mapping?.delete(nodeId)
+    const liveId = this.liveInteriorId(definitionId, nodeId)
+    this.interiorIds.get(definitionId)?.delete(nodeId)
     if (!subgraph || liveId === undefined) return null
     return subgraph.getNodeById(liveId) ?? null
+  }
+
+  private liveInteriorId(
+    definitionId: string,
+    nodeId: string
+  ): NodeId | undefined {
+    const mapping = this.interiorIds.get(definitionId)
+    if (!mapping) return toNodeId(nodeId)
+    return mapping.get(nodeId) ?? unclaimedLiveId(mapping, nodeId)
   }
 
   private applyInteriors(
@@ -2098,10 +2107,8 @@ export class LiveGraphApplier {
     for (const [nodeId, names] of nodes) {
       const widgets = docNodes.get(nodeId)
       if (widgets === undefined) continue
-      const mapped = this.interiorIds.get(definitionId)?.get(nodeId)
-      const live = mapped
-        ? subgraph.getNodeById(mapped)
-        : subgraph.getNodeById(toNodeId(nodeId))
+      const liveId = this.liveInteriorId(definitionId, nodeId)
+      const live = liveId === undefined ? null : subgraph.getNodeById(liveId)
       if (!live) continue
       const docType = docTypes?.get(nodeId)
       if (docType !== undefined && docType !== live.type) {
@@ -2444,7 +2451,8 @@ export class LiveGraphApplier {
     widgets: DocNode['widgets'],
     mode: ApplyMode
   ): void {
-    const promoted = promotedInputs(node)
+    const promoted =
+      this.docOrderedPromotedInputs(node, widgets) ?? promotedInputs(node)
     if (Array.isArray(widgets) && widgets.length !== promoted.length) {
       this.reportHostWidgetDrift(node, widgets.length, promoted.length, mode)
       return
@@ -2457,6 +2465,26 @@ export class LiveGraphApplier {
       this.noteHostLayoutRebuild(node, widgets, keysAtEntry, mode)
       this.applyHostWidget(node, name, value)
     }
+  }
+
+  private docOrderedPromotedInputs(
+    node: LGraphNode,
+    widgets: DocNode['widgets']
+  ): INodeInputSlot[] | null {
+    if (!Array.isArray(widgets)) return null
+    const live = promotedInputs(node)
+    if (live.length !== widgets.length) return null
+    const doc = this.frameDocs.at(-1)
+    if (!doc || !node.graph?.isRootGraph) return null
+    if (nodesMap(doc).get(String(node.id))?.get('type') !== node.type)
+      return null
+    const names = readDocPromotedWidgets(doc, String(node.id))?.promotedNames
+    if (!names || names.length !== live.length) return null
+    const byName = new Map(live.map((input) => [input.name, input]))
+    if (byName.size !== live.length || new Set(names).size !== names.length)
+      return null
+    const ordered = names.flatMap((name) => byName.get(name) ?? [])
+    return ordered.length === live.length ? ordered : null
   }
 
   private refusesRebuiltHostArray(
@@ -3030,6 +3058,15 @@ function pairInteriors(
     mapping.set(id, remaining[index].id)
   }
   return mapping
+}
+
+function unclaimedLiveId(
+  mapping: ReadonlyMap<string, NodeId>,
+  nodeId: string
+): NodeId | undefined {
+  const liveId = toNodeId(nodeId)
+  for (const claimed of mapping.values()) if (claimed === liveId) return
+  return liveId
 }
 
 type InteriorSyncTargets = Map<string, Map<string, ReadonlySet<string> | 'all'>>
