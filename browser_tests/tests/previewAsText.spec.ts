@@ -14,7 +14,7 @@ test.describe('Live text preview', () => {
   test.use({ initialSettings: { 'Comfy.EnableTooltips': true } })
 
   test(
-    'previews supported formatting and explains when a run is needed',
+    'edits live text, runs Python formatting, and returns to live preview',
     { tag: '@vue-nodes' },
     async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow('nodes/live_text_format')
@@ -31,15 +31,19 @@ test.describe('Live text preview', () => {
       const output = comfyPage.vueNodes
         .getNodeByTitle('Format Text')
         .getByText('STRING', { exact: true })
+      const source = comfyPage.vueNodes.getWidgetByName('Text', 'value')
+      const previewNode = comfyPage.vueNodes.getNodeByTitle('Preview as Text')
       const tooltip = comfyPage.page.getByRole('tooltip')
 
-      await test.step('Preview a named value and escaped braces', async () => {
+      await test.step('Edit the linked text and see it update live', async () => {
         await expect(preview).toHaveValue('Hello {world}, Comfy!')
+        await source.fill('Comet')
+        await expect(preview).toHaveValue('Hello {world}, Comet!')
         await expect(reason).toBeHidden()
       })
 
-      await test.step('Use a Python format specifier', async () => {
-        await template.fill('{a:>5}')
+      await test.step('Check both tooltips for a Python format specifier', async () => {
+        await template.fill('[{a:>8}]')
         await expect(preview).toHaveValue('')
         await expect(reason).toBeHidden()
         await preview.hover()
@@ -50,15 +54,32 @@ test.describe('Live text preview', () => {
         await expect(tooltip).not.toContainText(runInstruction)
       })
 
-      await test.step('Return to a supported template', async () => {
-        await template.fill('Hello again')
-        await expect(preview).toHaveValue('Hello again')
+      await test.step('Run Python formatting and keep that result while live preview is blocked', async () => {
+        await comfyPage.runButton.click()
+        await expect(preview).toHaveValue('[   Comet]', { timeout: 30_000 })
+        await source.fill('Star')
+        await expect(preview).toHaveValue('[   Comet]')
+      })
+
+      await test.step('Restore live text and switch between Markdown and plain text', async () => {
+        await template.fill('# Hello {a}')
+        await expect(preview).toHaveValue('# Hello Star')
         await preview.hover()
         await expect(reason).toBeHidden()
         await template.hover()
         await output.hover()
         await expect(tooltip).toBeVisible()
         await expect(tooltip).not.toContainText('without format specifiers')
+        await previewNode.getByRole('button', { name: 'Markdown' }).click()
+        await expect(
+          previewNode.getByRole('heading', { name: 'Hello Star' })
+        ).toBeVisible()
+        await source.fill('Moon')
+        await expect(
+          previewNode.getByRole('heading', { name: 'Hello Moon' })
+        ).toBeVisible()
+        await previewNode.getByRole('button', { name: 'Plain text' }).click()
+        await expect(preview).toHaveValue('# Hello Moon')
       })
     }
   )

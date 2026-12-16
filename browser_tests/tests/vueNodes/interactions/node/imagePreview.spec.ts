@@ -353,9 +353,13 @@ test.describe(
       const substring = comfyPage.vueNodes
         .getNodeLocator('5')
         .getByRole('textbox', { name: 'substring' })
+      const text = comfyPage.vueNodes.getNodeLocator('5').getByRole('textbox', {
+        name: 'string',
+        exact: true
+      })
 
-      await test.step('Open the workflow: the text contains cat', async () => {
-        await expect
+      const expectInverted = () =>
+        expect
           .poll(
             async () =>
               isInverted(
@@ -365,18 +369,23 @@ test.describe(
             { message: 'the Switch passes on Invert Image Colors' }
           )
           .toBe(true)
+
+      await test.step('Open the workflow and see the inverted image', async () => {
+        await expectInverted()
       })
 
-      await test.step('Change the substring to dog', async () => {
+      await test.step('Search for dog and see the original image', async () => {
         await substring.fill('dog')
-      })
-
-      await test.step('Preview Image shows the original image', async () => {
         await expect
           .poll(() => imagePixel(preview, 0.5, 0.5), {
             message: 'the Switch passes on Load Image'
           })
           .toEqual(await imagePixel(loadedImage, 0.5, 0.5))
+      })
+
+      await test.step('Add dog to the text and see the inverted image again', async () => {
+        await text.fill('a cat and a dog on a mat')
+        await expectInverted()
       })
     })
 
