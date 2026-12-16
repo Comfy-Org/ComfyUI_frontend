@@ -1477,9 +1477,56 @@ describe('uploadImage multipart', () => {
     expect(init.method).toBe('POST')
     expect(init.body).toBeInstanceOf(FormData)
     expect(init.signal).toBe(controller.signal)
-    expect(appendSpy).toHaveBeenCalledWith('image', blob, 'x.png')
+    const [field, sent, name] = appendSpy.mock.calls.at(-1)!
+    expect([field, name]).toEqual(['image', 'x.png'])
+    expect(sent).toBeInstanceOf(Blob)
+    expect(sent.type).toBe('image/png')
+    expect(await sent.text()).toBe('bytes')
     expect(contentType(init)).toBeUndefined()
     appendSpy.mockRestore()
+  })
+
+  it('sends bytes read up front, not the picked file, so the body cannot be cut short while streaming', async () => {
+    respond(jsonResponse(200, { name: 'x.heic', subfolder: '', type: 'input' }))
+    const appendSpy = vi.spyOn(FormData.prototype, 'append')
+    const file = new File(['photo-bytes'], 'x.heic', { type: 'image/heic' })
+    const readSpy = vi.spyOn(file, 'arrayBuffer')
+
+    await makeClient().uploadImage(file, 'x.heic')
+
+    expect(readSpy).toHaveBeenCalledOnce()
+    const sent = appendSpy.mock.calls.at(-1)![1]
+    expect(sent).not.toBe(file)
+    expect(sent.type).toBe('image/heic')
+    expect(await sent.text()).toBe('photo-bytes')
+    appendSpy.mockRestore()
+  })
+
+  it('streams a file above the in-memory cap as is', async () => {
+    respond(jsonResponse(200, { name: 'v.mp4', subfolder: '', type: 'input' }))
+    const appendSpy = vi.spyOn(FormData.prototype, 'append')
+    const big = new Blob(['x'], { type: 'video/mp4' })
+    Object.defineProperty(big, 'size', { value: 25 * 1024 * 1024 + 1 })
+    const readSpy = vi.spyOn(big, 'arrayBuffer')
+
+    await makeClient().uploadImage(big, 'v.mp4')
+
+    expect(readSpy).not.toHaveBeenCalled()
+    expect(appendSpy).toHaveBeenCalledWith('image', big, 'v.mp4')
+    appendSpy.mockRestore()
+  })
+
+  it('fails before sending when the picked file cannot be read', async () => {
+    const file = new File(['x'], 'gone.jpg', { type: 'image/jpeg' })
+    vi.spyOn(file, 'arrayBuffer').mockRejectedValue(
+      new DOMException('unreadable', 'NotReadableError')
+    )
+    const callsBefore = vi.mocked(api.fetchApi).mock.calls.length
+
+    await expect(makeClient().uploadImage(file, 'gone.jpg')).rejects.toThrow(
+      'unreadable'
+    )
+    expect(vi.mocked(api.fetchApi).mock.calls.length).toBe(callsBefore)
   })
 })
 
