@@ -269,36 +269,12 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   }
 
   function retireResolvedMissingNodePromptError(rootGraphId: RootGraphId) {
+    if (isGraphLoading(findLiveRootGraph(rootGraphId))) return
     if (missingNodesStore.missingNodesErrorFor(rootGraphId)?.nodeTypes.length)
       return
     if (!isMissingNodePromptError(promptErrorFor(rootGraphId))) return
     updateRunErrors(rootGraphId, { promptError: null })
   }
-
-  const missingNodePresenceOfRootsWithMissingNodePromptErrors = computed(
-    () =>
-      new Map(
-        [...runErrorsByRoot.value]
-          .filter(([, state]) => isMissingNodePromptError(state.promptError))
-          .map(([rootGraphId]) => [
-            rootGraphId,
-            !!missingNodesStore.missingNodesErrorFor(rootGraphId)?.nodeTypes
-              .length
-          ])
-      )
-  )
-
-  watch(
-    missingNodePresenceOfRootsWithMissingNodePromptErrors,
-    (next, previous) => {
-      for (const [rootGraphId, hasMissingNodes] of next) {
-        if (hasMissingNodes || !previous.get(rootGraphId)) continue
-        if (isGraphLoading(findLiveRootGraph(rootGraphId))) continue
-        retireResolvedMissingNodePromptError(rootGraphId)
-      }
-    },
-    { flush: 'sync' }
-  )
 
   function classifyMissingResource(
     surfaces: ValidationErrorSurface[],
@@ -483,19 +459,19 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return rootGraph ? diagnosticsFor(rootGraph) : null
   })
 
-  watch(
-    () => {
-      const viewed = viewedDiagnostics.value
-      return viewed?.hasAnyError && !viewed.hasNonWarningIssue
-        ? viewed.rootGraphId
-        : null
-    },
-    (warningsOnlyRoot) => {
-      if (warningsOnlyRoot)
-        errorOverlayStore.dismissErrorOverlay(warningsOnlyRoot)
-    },
-    { immediate: true }
-  )
+  /** Whether `rootGraphId`'s overlay was requested and it still has an issue beyond warnings. */
+  function isErrorOverlayOpenFor(rootGraphId: RootGraphId | undefined) {
+    return (
+      rootGraphId !== undefined &&
+      errorOverlayStore.isErrorOverlayOpenFor(rootGraphId) &&
+      (!!executionErrorFor(rootGraphId) ||
+        !!promptErrorFor(rootGraphId) ||
+        nodeErrorsFor(rootGraphId) !== null ||
+        missingNodesStore.hasMissingNodes(rootGraphId) ||
+        missingModelStore.hasMissingModels(rootGraphId) ||
+        missingMediaStore.hasMissingMedia(rootGraphId))
+    )
+  }
 
   function surfaceNodeErrors(
     rootGraphId: RootGraphId,
@@ -713,6 +689,8 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     models: MissingModelCandidate[],
     options?: { silent?: boolean }
   ) {
+    if (options?.silent && !isErrorOverlayOpenFor(rootGraphId))
+      errorOverlayStore.dismissErrorOverlay(rootGraphId)
     missingModelStore.setMissingModels(rootGraphId, models)
     if (!options?.silent && missingModelStore.hasMissingModels(rootGraphId))
       showErrorOverlayIfViewed(rootGraphId)
@@ -723,6 +701,8 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     media: MissingMediaCandidate[],
     options?: { silent?: boolean }
   ) {
+    if (options?.silent && !isErrorOverlayOpenFor(rootGraphId))
+      errorOverlayStore.dismissErrorOverlay(rootGraphId)
     missingMediaStore.setMissingMedia(rootGraphId, media)
     if (!options?.silent && missingMediaStore.hasMissingMedia(rootGraphId))
       showErrorOverlayIfViewed(rootGraphId)
@@ -783,6 +763,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     nodeWarningsFor,
     diagnosticsFor,
     viewedDiagnostics,
+    isErrorOverlayOpenFor,
     syncLegacyErrorFlags,
 
     recordNodeErrors,

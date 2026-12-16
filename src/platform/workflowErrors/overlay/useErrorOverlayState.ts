@@ -2,7 +2,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { isIssuesTabEnabled } from '@/platform/settings/missingWarningVisibility'
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
 import { useErrorGroups } from '@/platform/workflowErrors/panel/useErrorGroups'
 import type {
@@ -247,7 +247,7 @@ export function useErrorOverlayState() {
 
   const isVisible = computed(() => {
     return (
-      useErrorOverlayStore().isErrorOverlayOpenFor(viewedRootGraphId()) &&
+      useExecutionErrorStore().isErrorOverlayOpenFor(viewedRootGraphId()) &&
       isIssuesTabEnabled() &&
       totalErrorCount.value > 0 &&
       overlayMessage.value.trim().length > 0

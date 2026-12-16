@@ -19,6 +19,8 @@ import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { downloadModel } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
@@ -72,6 +74,15 @@ const mockErrorGroups = await vi.hoisted(async () => {
 })
 
 const mockAllErrorGroups = mockErrorGroups.allErrorGroups
+
+const missingPortrait = {
+  nodeId: '3',
+  nodeType: 'LoadImage',
+  widgetName: 'image',
+  mediaType: 'image' as const,
+  name: 'portrait.png',
+  isMissing: true
+}
 
 vi.mock<unknown>(
   import('@/platform/workflowErrors/panel/useErrorGroups'),
@@ -220,6 +231,7 @@ describe('ErrorOverlay', () => {
         blockedLastRun: false
       }
     ]
+    useMissingMediaStore().setMissingMedia(ROOT, [missingPortrait])
     useErrorOverlayStore().showErrorOverlay(ROOT)
     renderOverlay()
 
@@ -264,9 +276,12 @@ describe('ErrorOverlay', () => {
 
   function renderMissingModelOnlyOverlay(names: string[] = ['a.safetensors']) {
     mockAllErrorGroups.value = [missingModelErrorGroup(names.length)]
-    mockErrorGroups.missingModelGroups.value = [
-      downloadableMissingModelGroup(names)
-    ]
+    const group = downloadableMissingModelGroup(names)
+    mockErrorGroups.missingModelGroups.value = [group]
+    useMissingModelStore().setMissingModels(
+      ROOT,
+      group.models.map(({ representative }) => representative)
+    )
     useErrorOverlayStore().showErrorOverlay(ROOT)
     return renderOverlay()
   }
@@ -302,6 +317,7 @@ describe('ErrorOverlay', () => {
     mockErrorGroups.missingModelGroups.value = [
       downloadableMissingModelGroup(['a.safetensors'])
     ]
+    useMissingMediaStore().setMissingMedia(ROOT, [missingPortrait])
     useErrorOverlayStore().showErrorOverlay(ROOT)
     renderOverlay()
 
@@ -446,14 +462,7 @@ describe('ErrorOverlay', () => {
           {
             name: 'portrait.png',
             mediaType: 'image',
-            representative: {
-              nodeId: '3',
-              nodeType: 'LoadImage',
-              widgetName: 'image',
-              mediaType: 'image',
-              name: 'portrait.png',
-              isMissing: true
-            },
+            representative: missingPortrait,
             referencingNodes: [
               { nodeId: '3', nodeType: 'LoadImage', widgetName: 'image' }
             ]
@@ -461,6 +470,7 @@ describe('ErrorOverlay', () => {
         ]
       }
     ]
+    useMissingMediaStore().setMissingMedia(ROOT, [missingPortrait])
     renderOverlay()
     useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
@@ -494,6 +504,7 @@ describe('ErrorOverlay', () => {
         blockedLastRun: false
       }
     ]
+    useMissingMediaStore().setMissingMedia(ROOT, [missingPortrait])
     renderOverlay()
     useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
@@ -520,10 +531,14 @@ describe('ErrorOverlay', () => {
       }
     ]
     askAgentMock.canAskAgent.value = false
+    useExecutionErrorStore().recordNodeErrors(ROOT, {
+      '1': makeNodeError(['Only error'])
+    })
     renderOverlay()
     useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
+    expect(screen.getByRole('status')).toBeVisible()
     expect(screen.queryByTestId('error-overlay-ask-agent')).toBeNull()
   })
 
@@ -589,6 +604,9 @@ describe('ErrorOverlay', () => {
       }
     ]
     const { emitted } = renderOverlay()
+    useExecutionErrorStore().recordNodeErrors(ROOT, {
+      '1': makeNodeError(['Required input is missing'])
+    })
     useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 
@@ -619,6 +637,7 @@ describe('ErrorOverlay', () => {
           blockedLastRun: false
         }
       ]
+      useMissingNodesErrorStore().setMissingNodeTypes(ROOT, ['MissingNode'])
       renderOverlay(props)
       useErrorOverlayStore().showErrorOverlay(ROOT)
       await nextTick()
@@ -712,6 +731,11 @@ describe('ErrorOverlay', () => {
           blockedLastRun: false
         }
       ]
+      const { models } = downloadableMissingModelGroup(['a.safetensors'])
+      useMissingModelStore().setMissingModels(
+        ROOT,
+        models.map(({ representative }) => representative)
+      )
       renderOverlay()
       useErrorOverlayStore().showErrorOverlay(ROOT)
       await nextTick()

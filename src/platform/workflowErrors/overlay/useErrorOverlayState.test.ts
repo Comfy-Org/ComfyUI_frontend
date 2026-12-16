@@ -566,7 +566,9 @@ describe('useErrorOverlayState', () => {
     ]
     mountOverlayState()
 
-    useExecutionErrorStore()
+    useExecutionErrorStore().recordNodeErrors(ROOT, {
+      '1': makeNodeError(['Failed'])
+    })
     useErrorOverlayStore().showErrorOverlay(OTHER_ROOT)
     await nextTick()
     expect(screen.getByTestId('visible')).toHaveTextContent('false')
@@ -676,7 +678,10 @@ describe('useErrorOverlayState', () => {
     ]
     mountOverlayState()
 
-    useExecutionErrorStore()
+    useExecutionErrorStore().recordNodeErrors(ROOT, {
+      '1': makeNodeError(['First error']),
+      '2': makeNodeError(['Second error'])
+    })
     useErrorOverlayStore().showErrorOverlay(ROOT)
     await nextTick()
 

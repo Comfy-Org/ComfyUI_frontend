@@ -654,6 +654,27 @@ describe.for([
 
     expect(useErrorOverlayStore().isErrorOverlayOpenFor(id)).toBe(false)
   })
+
+  it('keeps a silent scan in Issues after the overlay becomes warning-only', () => {
+    const store = useExecutionErrorStore()
+    const { graph, id } = createRoot()
+    useCanvasStore().currentGraph = graph
+    store.recordNodeWarning('job', '2', 'Using fallback')
+    store.showNodeWarningsOfJob(id, 'job')
+    store.recordNodeErrors(id, {
+      '1': nodeError([validationError('required_input_missing', 'input')])
+    })
+    useErrorOverlayStore().showErrorOverlay(id)
+    expect(store.isErrorOverlayOpenFor(id)).toBe(true)
+
+    store.clearSimpleNodeErrors(graph, createNodeExecutionId([toNodeId(1)]))
+    expect(store.isErrorOverlayOpenFor(id)).toBe(false)
+
+    surface(store, id, false, { silent: true })
+
+    expect(store.diagnosticsFor(graph).hasNonWarningIssue).toBe(true)
+    expect(store.isErrorOverlayOpenFor(id)).toBe(false)
+  })
 })
 
 describe('per-kind visibility', () => {
@@ -1074,25 +1095,27 @@ describe('node warnings', () => {
     })
   })
 
-  it('closes the viewed root overlay once only warnings remain', async () => {
-    const { graph, id } = createRoot()
-    useCanvasStore().currentGraph = graph
-    executionErrorStore.recordNodeWarning('job-1', '1', 'Falling back to CPU')
-    executionErrorStore.showNodeWarningsOfJob(id, 'job-1')
-    executionErrorStore.recordPromptError(id, {
+  it('hides an open overlay while only warnings remain and shows it for a later error', () => {
+    const { id } = createRoot()
+    const promptError = {
       type: 'prompt_no_outputs',
       message: 'No outputs',
       details: ''
-    })
+    }
+    executionErrorStore.recordNodeWarning('job-1', '1', 'Falling back to CPU')
+    executionErrorStore.showNodeWarningsOfJob(id, 'job-1')
+    executionErrorStore.recordPromptError(id, promptError)
     useErrorOverlayStore().showErrorOverlay(id)
-    await nextTick()
 
-    expect(useErrorOverlayStore().isErrorOverlayOpenFor(id)).toBe(true)
+    expect(executionErrorStore.isErrorOverlayOpenFor(id)).toBe(true)
 
     executionErrorStore.clearPromptError(id)
-    await nextTick()
 
-    expect(useErrorOverlayStore().isErrorOverlayOpenFor(id)).toBe(false)
+    expect(executionErrorStore.isErrorOverlayOpenFor(id)).toBe(false)
+
+    executionErrorStore.recordPromptError(id, promptError)
+
+    expect(executionErrorStore.isErrorOverlayOpenFor(id)).toBe(true)
   })
 
   it('drops warnings when the root graph is released', () => {

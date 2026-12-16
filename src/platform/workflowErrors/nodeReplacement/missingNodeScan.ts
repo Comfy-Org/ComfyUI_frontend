@@ -17,6 +17,7 @@ import {
 import { getCnrIdFromNode } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { getCoreEquivalent } from './coreEquivalentAllowlist'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 
 function replacementFieldsFor(replacement: NodeReplacement | null) {
   return {
@@ -90,9 +91,14 @@ function scanMissingNodes(rootGraph: LGraph): MissingNodeType[] {
 export function rescanAndSurfaceMissingNodes(rootGraph: LGraph): void {
   const types = scanMissingNodes(rootGraph)
   const rootGraphId = toRootGraphId(rootGraph.id)
-  if (useMissingNodesErrorStore().surfaceMissingNodes(rootGraphId, types)) {
+  const missingNodesStore = useMissingNodesErrorStore()
+  const hadMissingNodes =
+    missingNodesStore.missingNodesErrorFor(rootGraphId) !== null
+  if (missingNodesStore.surfaceMissingNodes(rootGraphId, types)) {
     useErrorOverlayStore().showErrorOverlay(rootGraphId)
   }
+  if (hadMissingNodes && !types.length)
+    useExecutionErrorStore().retireResolvedMissingNodePromptError(rootGraphId)
 }
 
 /** Re-resolve replacements on surfaced and pending missing nodes, for replacements that loaded after the workflow. */

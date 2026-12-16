@@ -568,19 +568,23 @@ function removeNodeErrors(
   const modelStore = useMissingModelStore()
   const mediaStore = useMissingMediaStore()
   const nodesStore = useMissingNodesErrorStore()
+  const hadMissingNodes = nodesStore.missingNodesErrorFor(rootGraphId) !== null
+  const executionErrorStore = useExecutionErrorStore()
 
   modelStore.removeMissingModelsByNodeId(rootGraphId, execId)
   modelStore.removeMissingModelsBySourceScope(rootGraphId, execId)
   mediaStore.removeMissingMediaByNodeId(rootGraphId, execId)
   nodesStore.removeMissingNodesByNodeId(rootGraphId, execId)
   useDeprecatedNodesStore().removeByNodeId(execId)
-  useExecutionErrorStore().removeNodeWarnings(rootGraphId, execId)
+  executionErrorStore.removeNodeWarnings(rootGraphId, execId)
 
   if (node.isSubgraphNode()) {
     modelStore.removeMissingModelsInContainer(rootGraphId, execId)
     mediaStore.removeMissingMediaInContainer(rootGraphId, execId)
     nodesStore.removeMissingNodesInContainer(rootGraphId, execId)
   }
+  if (hadMissingNodes)
+    executionErrorStore.retireResolvedMissingNodePromptError(rootGraphId)
 }
 
 function dropOutOfScopeMissingMedia(rootGraph: LGraph): void {

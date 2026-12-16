@@ -32,6 +32,7 @@ import type {
   CompatibilityCheck
 } from '@/platform/workspace/workflowDeploymentOffer'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 /** How long the dialog waits for the compatibility check to settle what to offer before it stays closed. */
@@ -116,7 +117,7 @@ async function offerCustomDeployment(
   if (!(await cardLoaded)) return
   const stillNoticed =
     workflowStore.activeWorkflow === noticedWorkflow &&
-    useErrorOverlayStore().isErrorOverlayOpenFor(rootGraphId) &&
+    useExecutionErrorStore().isErrorOverlayOpenFor(rootGraphId) &&
     !useAppMode().isAppMode.value &&
     !usePlatformFrameStore().isShown
   if (

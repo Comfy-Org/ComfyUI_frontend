@@ -226,7 +226,6 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { openCloudExtensions } from '@/platform/workspace/platformFrame/openCloudExtensions'
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useActionBarButtonStore } from '@/stores/actionBarButtonStore'
 import { useQueueUIStore } from '@/platform/queue/stores/queueStore'
@@ -376,7 +375,7 @@ const showErrorIndicatorOnPanelButton = computed(
   () =>
     hasErrorsToShow.value &&
     !isPropertiesPanelOpen.value &&
-    !useErrorOverlayStore().isErrorOverlayOpenFor(canvasStore.rootGraphId)
+    !executionErrorStore.isErrorOverlayOpenFor(canvasStore.rootGraphId)
 )
 
 const { isOpen: isPropertiesPanelOpen } = storeToRefs(propertiesPanelStore)

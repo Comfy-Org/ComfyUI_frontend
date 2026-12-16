@@ -37,6 +37,7 @@ import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharac
 import { clearNodeOwnedStoreState } from '@/stores/clearNodeOwnedStoreState'
 import { useApp } from '@/scripts/appInstance'
 import { viewedRootGraph } from '@/platform/workflow/management/viewedRootGraph'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWidgetComponents } from '@/stores/widgetComponents'
 import type { EndpointPatch, EndpointUpdate } from '@/stores/linkStore'
 import { useLinkStore } from '@/stores/linkStore'
@@ -517,10 +518,13 @@ function removeReplacedServerTypes(
     )
   )
   if (!types.length) return
-  useMissingNodesErrorStore().removeMissingNodesByType(
-    toRootGraphId(rootGraph.id),
-    types
-  )
+  const rootGraphId = toRootGraphId(rootGraph.id)
+  const missingNodesStore = useMissingNodesErrorStore()
+  const hadMissingNodes =
+    missingNodesStore.missingNodesErrorFor(rootGraphId) !== null
+  missingNodesStore.removeMissingNodesByType(rootGraphId, types)
+  if (hadMissingNodes)
+    useExecutionErrorStore().retireResolvedMissingNodePromptError(rootGraphId)
   useDeprecatedNodesStore().removeByType(types)
 }
 
@@ -569,10 +573,16 @@ function replaceMissingNode(
   if (!replacement?.editorOnly || !replacePlaceholder(node, replacement))
     return false
 
-  useMissingNodesErrorStore().removeMissingNodesByNodeId(
-    toRootGraphId(rootGraph.id),
+  const rootGraphId = toRootGraphId(rootGraph.id)
+  const missingNodesStore = useMissingNodesErrorStore()
+  const hadMissingNodes =
+    missingNodesStore.missingNodesErrorFor(rootGraphId) !== null
+  missingNodesStore.removeMissingNodesByNodeId(
+    rootGraphId,
     String(match.nodeId)
   )
+  if (hadMissingNodes)
+    useExecutionErrorStore().retireResolvedMissingNodePromptError(rootGraphId)
   return true
 }
 

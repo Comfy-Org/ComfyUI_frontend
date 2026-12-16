@@ -93,6 +93,7 @@ import {
 } from '@/utils/formatUtil'
 import type { AppMode } from '@comfyorg/graph-model/appMode'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { ensureNonZeroUuid } from '@/utils/uuid'
 import { insertPngTextChunk } from '@comfyorg/mask-editor/pngEncodeUtil'
@@ -1785,15 +1786,23 @@ export const useWorkflowService = () => {
     if (typesMayStillArrive && rootGraph) showPlaceholdersAsWaiting(rootGraph)
     if (!wf.graph) return
     const owningRootGraphId = toRootGraphId(wf.graph.id)
-    if (
-      !typesMayStillArrive &&
-      missingNodesErrorStore.surfaceMissingNodes(
+    if (!typesMayStillArrive) {
+      const hadMissingNodes =
+        missingNodesErrorStore.missingNodesErrorFor(owningRootGraphId) !== null
+      const shouldShowNotice = missingNodesErrorStore.surfaceMissingNodes(
         owningRootGraphId,
         missingNodeTypes ?? []
-      ) &&
-      !options?.silent
-    ) {
-      showMissingNodesNotice(owningRootGraphId, missingNodeTypes ?? [], opening)
+      )
+      if (hadMissingNodes)
+        useExecutionErrorStore().retireResolvedMissingNodePromptError(
+          owningRootGraphId
+        )
+      if (shouldShowNotice && !options?.silent)
+        showMissingNodesNotice(
+          owningRootGraphId,
+          missingNodeTypes ?? [],
+          opening
+        )
     }
     if (missingModelCandidates?.length) {
       useMissingModelStore().setMissingModels(

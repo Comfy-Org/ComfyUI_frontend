@@ -785,10 +785,11 @@ export class ComfyApp implements IComfyApp {
           workspace.spinner = false
           reportActiveWorkflowIfCurrent(activatedByDrop)
         }
-        useWorkflowService().showPendingWarnings(
-          undefined,
-          activatedByDrop ? { opening: 'brought_in' } : undefined
-        )
+        if (activatedByDrop && useWorkflowStore().isActive(activatedByDrop)) {
+          useWorkflowService().showPendingWarnings(undefined, {
+            opening: 'brought_in'
+          })
+        }
       } catch (error: unknown) {
         if (isGraphLoadFailurePresented(error)) return
         useToast().warning(
