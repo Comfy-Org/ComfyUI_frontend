@@ -1223,6 +1223,8 @@
       "deleteFailed": "Attempt to delete the workflow failed.",
       "dirtyCloseTitle": "Save Changes?",
       "dirtyClose": "The files below have been changed.  Would you like to save them before closing?",
+      "dirtyCloseReadOnlyTitle": "Close without saving?",
+      "dirtyCloseReadOnly": "You don't have permission to save changes to the files below. Closing will discard your unsaved changes.",
       "dirtyCloseHint": "Hold Shift to close without prompt",
       "dirtyCloseAnyway": "Close anyway",
       "confirmOverwriteTitle": "Overwrite existing file?",

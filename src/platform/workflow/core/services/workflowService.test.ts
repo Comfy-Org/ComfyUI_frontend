@@ -11,6 +11,12 @@ import {
   clearUnrecoveredDraftPaths,
   markUnrecoveredDraftPaths
 } from '@/platform/workspace/projects/projectSwitchState'
+import {
+  deleteProjectWorkflowMeta,
+  setProjectWorkflowMeta
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 
 import {
@@ -4698,6 +4704,209 @@ describe('useWorkflowService', () => {
       await service.closeWorkflow(workflow, { warnIfUnsaved: false })
 
       expect(discardPreviews).toHaveBeenCalledWith(workflow.path)
+    })
+
+    it('shows discardClose without Save when closing a modified workflow without write permission', async () => {
+      const viewerProject = listProjectsByRole.viewer.projects[1]
+      const projectsStore = useProjectsStore()
+      projectsStore.available = true
+      projectsStore.projects = listProjectsByRole.viewer.projects
+
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/readonly.json'
+      })
+      workflow.isModified = true
+      setProjectWorkflowMeta(workflow.instanceId, {
+        id: 'wf-readonly',
+        projectId: viewerProject.id,
+        latestVersion: 1
+      })
+      onTestFinished(() => deleteProjectWorkflowMeta(workflow.instanceId))
+
+      const confirmMock = vi.mocked(useDialogService().confirm)
+      confirmMock.mockResolvedValue(true)
+
+      const closed = await service.closeWorkflow(workflow)
+
+      expect(confirmMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'discardClose',
+          itemList: [workflow.path]
+        })
+      )
+      expect(closed).toBe(true)
+      expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
+      expect(workflowStore.closeWorkflow).toHaveBeenCalledWith(workflow)
+    })
+
+    it('keeps the workflow open when the user cancels discardClose', async () => {
+      const viewerProject = listProjectsByRole.viewer.projects[1]
+      const projectsStore = useProjectsStore()
+      projectsStore.available = true
+      projectsStore.projects = listProjectsByRole.viewer.projects
+
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/readonly.json'
+      })
+      workflow.isModified = true
+      setProjectWorkflowMeta(workflow.instanceId, {
+        id: 'wf-readonly',
+        projectId: viewerProject.id,
+        latestVersion: 1
+      })
+      onTestFinished(() => deleteProjectWorkflowMeta(workflow.instanceId))
+
+      vi.mocked(useDialogService().confirm).mockResolvedValue(null)
+
+      const closed = await service.closeWorkflow(workflow)
+
+      expect(closed).toBe(false)
+      expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
+      expect(workflowStore.closeWorkflow).not.toHaveBeenCalled()
+    })
+
+    it('shows dirtyClose with Save when closing a modified workflow with write permission', async () => {
+      const editorProject = listProjectsByRole.editor.projects[1]
+      const projectsStore = useProjectsStore()
+      projectsStore.available = true
+      projectsStore.projects = listProjectsByRole.editor.projects
+
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/writable.json'
+      })
+      workflow.isModified = true
+      setProjectWorkflowMeta(workflow.instanceId, {
+        id: 'wf-writable',
+        projectId: editorProject.id,
+        latestVersion: 1
+      })
+      onTestFinished(() => deleteProjectWorkflowMeta(workflow.instanceId))
+
+      const saveSpy = vi
+        .spyOn(workflowStore, 'saveWorkflow')
+        .mockResolvedValue(undefined)
+      const confirmMock = vi.mocked(useDialogService().confirm)
+      confirmMock.mockResolvedValue(true)
+
+      const closed = await service.closeWorkflow(workflow)
+
+      expect(confirmMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'dirtyClose',
+          itemList: [workflow.path]
+        })
+      )
+      expect(closed).toBe(true)
+      expect(saveSpy).toHaveBeenCalledWith(workflow)
+      expect(workflowStore.closeWorkflow).toHaveBeenCalledWith(workflow)
+    })
+
+    it('falls back to discardClose if write permission is revoked while dirtyClose is open', async () => {
+      const editorProject = listProjectsByRole.editor.projects[1]
+      const projectsStore = useProjectsStore()
+      projectsStore.available = true
+      projectsStore.projects = listProjectsByRole.editor.projects
+
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/revoked.json'
+      })
+      workflow.isModified = true
+      setProjectWorkflowMeta(workflow.instanceId, {
+        id: 'wf-revoked',
+        projectId: editorProject.id,
+        latestVersion: 1
+      })
+      onTestFinished(() => deleteProjectWorkflowMeta(workflow.instanceId))
+
+      const confirmMock = vi.mocked(useDialogService().confirm)
+      confirmMock
+        .mockImplementationOnce(async () => {
+          projectsStore.projects = listProjectsByRole.viewer.projects
+          return true
+        })
+        .mockResolvedValueOnce(true)
+
+      const closed = await service.closeWorkflow(workflow)
+
+      expect(confirmMock).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ type: 'dirtyClose' })
+      )
+      expect(confirmMock).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ type: 'discardClose' })
+      )
+      expect(closed).toBe(true)
+      expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
+      expect(workflowStore.closeWorkflow).toHaveBeenCalledWith(workflow)
+    })
+
+    it('uses per-workflow permissions in closeWorkflows and stops when dismissed', async () => {
+      const editorProject = listProjectsByRole.editor.projects[1]
+      const viewerProject = {
+        ...listProjectsByRole.viewer.projects[1],
+        id: 'proj-viewer-distinct'
+      }
+      const projectsStore = useProjectsStore()
+      projectsStore.available = true
+      projectsStore.projects = [
+        listProjectsByRole.editor.projects[0],
+        editorProject,
+        viewerProject
+      ]
+
+      const readOnlyWorkflow = createModeTestWorkflow({
+        path: 'workflows/readonly-batch.json'
+      })
+      readOnlyWorkflow.isModified = true
+      setProjectWorkflowMeta(readOnlyWorkflow.instanceId, {
+        id: 'wf-ro-batch',
+        projectId: viewerProject.id,
+        latestVersion: 1
+      })
+      onTestFinished(() =>
+        deleteProjectWorkflowMeta(readOnlyWorkflow.instanceId)
+      )
+
+      const writableWorkflow = createModeTestWorkflow({
+        path: 'workflows/writable-batch.json'
+      })
+      writableWorkflow.isModified = true
+      setProjectWorkflowMeta(writableWorkflow.instanceId, {
+        id: 'wf-rw-batch',
+        projectId: editorProject.id,
+        latestVersion: 1
+      })
+      onTestFinished(() =>
+        deleteProjectWorkflowMeta(writableWorkflow.instanceId)
+      )
+
+      const confirmMock = vi.mocked(useDialogService().confirm)
+      confirmMock.mockResolvedValueOnce(true).mockResolvedValueOnce(null)
+
+      await service.closeWorkflows([readOnlyWorkflow, writableWorkflow], {
+        warnIfUnsaved: true
+      })
+
+      expect(confirmMock).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          type: 'discardClose',
+          itemList: [readOnlyWorkflow.path]
+        })
+      )
+      expect(confirmMock).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          type: 'dirtyClose',
+          itemList: [writableWorkflow.path]
+        })
+      )
+      expect(workflowStore.closeWorkflow).toHaveBeenCalledWith(readOnlyWorkflow)
+      expect(workflowStore.closeWorkflow).not.toHaveBeenCalledWith(
+        writableWorkflow
+      )
+      expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
     })
   })
 
