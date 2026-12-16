@@ -123,15 +123,29 @@ synchronously whether recovery is certain.
   copy cannot delete a concurrent new save at the same draft path. Hydration
   migrates that generation's fallback payloads when IndexedDB is available.
 - (2026-12-16, after first production builds) A localStorage that is already
-  full cannot take the new index, so migration fails and the page stays on the
-  localStorage layout with every draft intact. Migration does not free room by
-  moving payloads out first: any key removed before the new index is published
-  can leave a draft that the localStorage reader, or an older frontend, no
-  longer sees, and concurrent tabs can claim the freed slot. Making room safely
-  needs an atomic migration record and is a separate change. Local storage
-  failures report as `workflow_draft_localstorage_write_failed`, with their own
-  once-per-page-session budget: a session with both storage failure classes can
-  emit one additional report.
+  full cannot take the new index. On the first migration (no v3 index in any
+  scope, under the migration lock) the scope then makes room in this order:
+  1. Copy each legacy payload into its planned IndexedDB slot, only where the
+     slot is empty or already holds the same version; a slot holding anything
+     else is left alone and its legacy key is never freed. Copies are not put
+     in the mirror or broadcast yet.
+  2. In one synchronous step with no await: stop if the legacy index changed
+     or a v3 index appeared; free only legacy keys whose value is unchanged
+     and which localStorage accepts rewriting in place, largest first, retrying
+     the index write after each; on success the scope continues as a normal
+     migration (mirror, broadcast, legacy keys removed after commit).
+  3. If the index still does not fit, put every freed key back in the same
+     step and undo the copies.
+     Between awaits a localStorage reader (this build's fallback or an older
+     frontend) therefore always sees either every legacy payload or the published
+     v3 index. If a later scope fails the first migration, every v3 index it
+     published is removed first, then the freed keys are put back, then the
+     copies are undone. If localStorage refuses to put a freed key back, that
+     scope's v3 index is published again and its IndexedDB copy is kept, so the
+     draft stays listed. Local storage failures report as
+     `workflow_draft_localstorage_write_failed`, with their own
+     once-per-page-session budget: a session with both storage failure classes can
+     emit one additional report.
 - (2026-12-15) The browser can close a connection (another tab deleting the
   database, storage pressure, a backgrounded mobile page). The backend reopens
   it on the next operation instead of sending every later save to a
@@ -155,10 +169,14 @@ synchronously whether recovery is certain.
   tabs would prune those entries (see above).
 - Free localStorage room for the migration index by evicting the oldest
   legacy drafts. Rejected: loses user work.
-- Free localStorage room by moving legacy payloads to IndexedDB before the new
-  index is published. Deferred: review reproduced lost or crossed drafts when a
-  rename, a concurrent save or an older reader runs between the move and the
-  index publication.
+- Free localStorage room by moving legacy payloads to IndexedDB, awaiting
+  IndexedDB between freeing a key and publishing the index. Rejected: review
+  reproduced lost or crossed drafts when a rename, a concurrent save or an
+  older reader ran in that window. The adopted order copies first and frees
+  and publishes in one synchronous step.
+- An atomic migration record in IndexedDB naming the freed keys. Not needed
+  while freeing and publishing share one synchronous step; revisit if a
+  browser is seen refusing to restore a key it just freed.
 - Use workflow timestamps as the sign-out cutoff. Rejected: server timestamps
   and browser clock rollback can leave pre-sign-out private content behind.
 - Clear IndexedDB immediately without identifying each write's generation.
@@ -181,6 +199,11 @@ synchronously whether recovery is certain.
 - An IndexedDB-only session that later falls back to localStorage (IndexedDB
   blocked) does not see the IndexedDB drafts until IndexedDB works again; it
   never deletes them.
+- Making room relies on localStorage accepting back, in the same task, the
+  bytes it just released. If it refuses after the index also failed to fit,
+  that draft is left only in IndexedDB without a v3 index and is reported;
+  another tab's localStorage write landing inside that one synchronous step is
+  the only known way to reach this.
 - Migration is not downgrade-compatible. A pinned older frontend reads only
   v2 drafts and cannot recover drafts moved to IndexedDB. The drafts remain
   intact and become available again after returning to this frontend. Before
