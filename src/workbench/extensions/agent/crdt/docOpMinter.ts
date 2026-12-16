@@ -141,6 +141,12 @@ export interface DocOpMinterDeps {
     interiorLinkIds?: readonly WireNodeId[]
   ): boolean
   onWidgetWriteRefused(nodeId: NodeId, widgetName: string): void
+  /**
+   * A deferred link edit on a grown input ended without reaching the host:
+   * dropped, or minted nothing once released. Document links held back for
+   * it in graph `rootGraphId` must be read again.
+   */
+  onDeferredLinkIntentEnded?(rootGraphId: string): void
 }
 
 /**
@@ -171,11 +177,16 @@ export interface DocOpMinter {
   /** Sends held undo/redo restore operations once the document can receive them; drops them if the binding moved. */
   deliverHeldRestores(): void
   /**
-   * True while a local connect or disconnect on this input waits for the
-   * bound document to learn the grown slot. The live graph already shows
-   * that edit, so a remote frame must not rewrite the input before it mints.
+   * True while a local connect or disconnect on this input of root graph
+   * `graphId` waits for the bound document to learn the grown slot. The live
+   * graph already shows that edit, so a remote frame must not rewrite the
+   * input before it mints.
    */
-  defersLinkIntent(nodeId: NodeId | string, inputName: string): boolean
+  defersLinkIntent(
+    graphId: string,
+    nodeId: NodeId | string,
+    inputName: string
+  ): boolean
   detach(): void
 }
 
@@ -647,6 +658,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   } | null = null
   const pendingAdds = new Map<string, LGraphNode>()
   const pendingGrownSlots = new Map<string, PendingGrownSlot>()
+  const releasedLinkOps = new WeakMap<PendingLinkOp, string>()
   const pendingWidgetValues = new Map<string, PendingWidgetValue>()
   const reported = new Set<string>()
   const reportedRefusals = new Set<string>()
@@ -717,8 +729,16 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (!deps.docInputNames(state.nodeId)?.includes(state.inputName))
       return false
     pendingGrownSlots.delete(pendingSlotKey(state))
-    for (const deferred of state.deferred) schedule(deferred)
+    for (const deferred of state.deferred) {
+      releasedLinkOps.set(deferred, state.rootGraphId)
+      schedule(deferred)
+    }
     return true
+  }
+
+  function endDeferredLinkIntent(state: PendingGrownSlot): void {
+    if (state.deferred.length > 0)
+      deps.onDeferredLinkIntentEnded?.(state.rootGraphId)
   }
 
   function pendingSlotKey(state: PendingGrownSlot): string {
@@ -732,6 +752,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       return false
     const key = pendingSlotKey(state)
     pendingGrownSlots.delete(key)
+    endDeferredLinkIntent(state)
     reportOnce(
       `dynamic_slot_workflow_changed:${key}`,
       `Grown input ${state.inputName} of node ${String(state.nodeId)} belongs to graph ${state.rootGraphId}, which is no longer bound; dropping its deferred link operations rather than replaying them into ${boundRootGraphId}`,
@@ -752,6 +773,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       return false
     const key = pendingSlotKey(state)
     pendingGrownSlots.delete(key)
+    endDeferredLinkIntent(state)
     reportOnce(
       `dynamic_slot_timeout:${key}`,
       `Grown input ${state.inputName} of node ${String(state.nodeId)} never reached the bound document; dropping its deferred link operations`,
@@ -904,7 +926,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     pending = []
     pendingAdds.clear()
     if (detached) return
-    const operations = resolvePendingOps(batch)
+    const unminted = new Set<string>()
+    const operations = resolvePendingOps(batch, unminted)
     for (const state of pendingGrownSlots.values()) {
       if (state.sent) continue
       state.sent = operations.some(
@@ -915,9 +938,24 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       )
     }
     if (operations.length > 0) deps.enqueue(operations)
+    for (const rootGraphId of unminted)
+      deps.onDeferredLinkIntentEnded?.(rootGraphId)
   }
 
-  function resolvePendingOps(batch: readonly PendingOp[]): GraphOperation[] {
+  function addressReleasedLinkOperation(
+    entry: PendingLinkOp,
+    unminted: Set<string> | undefined
+  ): GraphOperation[] {
+    const minted = addressLinkOperation(entry)
+    const released = releasedLinkOps.get(entry)
+    if (minted.length === 0 && released !== undefined) unminted?.add(released)
+    return minted
+  }
+
+  function resolvePendingOps(
+    batch: readonly PendingOp[],
+    unminted?: Set<string>
+  ): GraphOperation[] {
     const hosts: SubgraphNode[] = []
     const operations = batch.flatMap((entry): GraphOperation[] => {
       switch (entry.kind) {
@@ -927,7 +965,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
           return settledPromotedWrite(entry)
         case 'connect':
         case 'disconnect':
-          return addressLinkOperation(entry)
+          return addressReleasedLinkOperation(entry, unminted)
         case 'add_node': {
           const operation = mintAddNodeOperation(entry.graph, entry.node)
           if (!operation) return []
@@ -1875,15 +1913,14 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   })
 
   function defersLinkIntent(
+    graphId: string,
     nodeId: NodeId | string,
     inputName: string
   ): boolean {
-    const rootGraphId =
-      deps.boundRootGraphId() ?? deps.getGraph()?.rootGraph.id ?? null
     for (const state of pendingGrownSlots.values()) {
       if (
         state.deferred.length > 0 &&
-        state.rootGraphId === rootGraphId &&
+        state.rootGraphId === graphId &&
         String(state.nodeId) === String(nodeId) &&
         state.inputName === inputName
       )

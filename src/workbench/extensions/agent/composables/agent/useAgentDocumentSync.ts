@@ -145,8 +145,8 @@ export function useAgentDocumentSync({
       getCanvas: () => useApp().canvas,
       withRemoteActor: renderer.withRemoteActor,
       viewportBounds: renderer.viewportBounds,
-      holdsLocalLink: (nodeId, inputName) =>
-        docOpMinter.defersLinkIntent(nodeId, inputName)
+      holdsLocalLink: ({ graphId, nodeId, inputName }) =>
+        docOpMinter.defersLinkIntent(graphId, nodeId, inputName)
     },
     canvasFor,
     knownLineageFor(workflowId) {

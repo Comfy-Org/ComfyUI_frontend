@@ -37,7 +37,7 @@ import {
   LGraphNode,
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LLink } from '@/lib/litegraph/src/litegraph'
 import { containsCenter } from '@/lib/litegraph/src/measure'
 import { topologicalSortSubgraphs } from '@/lib/litegraph/src/subgraph/subgraphDeduplication'
 import type {
@@ -150,7 +150,14 @@ export interface LiveGraphApplierDeps {
    * yet; a document link into the input is then left unapplied so the edit
    * the user sees is not replaced before it is sent.
    */
-  holdsLocalLink?(nodeId: string, inputName: string): boolean
+  holdsLocalLink?(input: HeldLinkInput): boolean
+}
+
+export interface HeldLinkInput {
+  graphId: string
+  nodeId: string
+  inputName: string
+  linkId: number
 }
 
 export interface ApplyResult {
@@ -693,6 +700,20 @@ export function docLinksIncident(doc: Y.Doc, nodeId: string): DocLink[] {
       links.push(link)
   })
   return links
+}
+
+function liveTargetInput(
+  target: LGraphNode,
+  documentNames: readonly (string | undefined)[] | null,
+  documentSlot: number
+): { slot: number; name: string | undefined } {
+  const slot = resolveLiveInputSlot(target, documentNames, documentSlot)
+  return {
+    slot,
+    name:
+      documentNames?.[documentSlot] ??
+      (slot >= 0 ? target.inputs[slot].name : undefined)
+  }
 }
 
 function serializableWidgets(node: LGraphNode): IBaseWidget[] {
@@ -1338,8 +1359,8 @@ export class LiveGraphApplier {
       this.try(context, () => graph.remove(node))
     }
     const docLinks = linksMap(doc)
-    for (const id of graph.links.keys()) {
-      if (docLinks.has(String(id))) continue
+    for (const [id, link] of graph.links) {
+      if (docLinks.has(String(id)) || this.holdsLiveLink(graph, link)) continue
       this.try(context, () => graph.removeLink(id))
     }
     const docGroups = readDocGroups(doc.getMap<unknown>('meta').get('groups'))
@@ -1349,6 +1370,43 @@ export class LiveGraphApplier {
     for (const group of absentGroups) {
       this.try(context, () => graph.remove(group))
     }
+  }
+
+  private holdsDocLink(
+    graph: LGraph,
+    target: LGraphNode,
+    inputName: string | undefined,
+    linkId: number
+  ): boolean {
+    if (
+      inputName === undefined ||
+      !this.deps.holdsLocalLink?.({
+        graphId: graph.id,
+        nodeId: String(target.id),
+        inputName,
+        linkId
+      })
+    )
+      return false
+    if (linkId > graph.state.lastLinkId)
+      graph.state.lastLinkId = toLinkId(linkId)
+    return true
+  }
+
+  private holdsLiveLink(graph: LGraph, link: LLink): boolean {
+    const inputName = graph.getNodeById(link.target_id)?.inputs[
+      link.target_slot
+    ]?.name
+    return (
+      inputName !== undefined &&
+      (this.deps.holdsLocalLink?.({
+        graphId: graph.id,
+        nodeId: String(link.target_id),
+        inputName,
+        linkId: link.id
+      }) ??
+        false)
+    )
   }
 
   private write<T>(graph: LGraph, context: RemoteApplyContext, fn: () => T): T {
@@ -2651,22 +2709,16 @@ export class LiveGraphApplier {
     const target = graph.getNodeById(toNodeId(link.target))
     if (!origin || !target) return 'missing-node'
 
-    const targetNames = readDocSlotNames(doc, link.target, 'inputs')
-    const targetName = targetNames?.[link.targetSlot]
-    if (
-      targetName !== undefined &&
-      this.deps.holdsLocalLink?.(String(target.id), targetName)
+    const { slot: targetSlot, name: targetName } = liveTargetInput(
+      target,
+      readDocSlotNames(doc, link.target, 'inputs'),
+      link.targetSlot
     )
-      return 'held'
+    if (this.holdsDocLink(graph, target, targetName, link.id)) return 'held'
     const originSlot = liveOutputSlot(
       origin,
       readDocSlotNames(doc, link.origin, 'outputs'),
       link.originSlot
-    )
-    const targetSlot = resolveLiveInputSlot(
-      target,
-      targetNames,
-      link.targetSlot
     )
     if (originSlot < 0 || targetSlot < 0) {
       graph.removeLink(link.id)

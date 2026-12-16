@@ -1,4 +1,4 @@
-import { hasAppliedOp, nodesMap } from '@comfyorg/comfy-multi-player'
+import { hasAppliedOp, linksMap, nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
 import type * as Y from 'yjs'
 
@@ -81,6 +81,10 @@ function changesAgainstDoc(doc: Y.Doc, changes: FrameChanges): FrameChanges {
   return { ...changes, nodes }
 }
 
+function linkChanges(links: ReadonlySet<string>): FrameChanges {
+  return { nodes: new Map(), widgets: new Map(), resyncNodes: new Map(), links }
+}
+
 function hasFrameChanges(changes: FrameChanges): boolean {
   const collections = [
     changes.nodes,
@@ -120,6 +124,7 @@ export class AgentCrdtProjection {
   private readonly targets = new Map<string, BoundTarget>()
   private readonly replacedLineages = new Set<string>()
   private readonly localWrites = new Map<string, LocalWidgetWrites>()
+  private readonly heldLinks = new Map<string, Set<string>>()
   private projectingWorkflowId: string | null = null
   private readonly applier: LiveGraphApplier
 
@@ -143,14 +148,20 @@ export class AgentCrdtProjection {
         }
         return held ?? false
       },
-      holdsLocalLink: (nodeId, inputName) => {
-        const held = deps.holdsLocalLink?.(nodeId, inputName) ?? false
-        if (held) {
+      holdsLocalLink: (input) => {
+        const workflowId = this.projectingWorkflowId
+        const held = deps.holdsLocalLink?.(input) ?? false
+        if (!held || workflowId === null) return held
+        const links = this.heldLinks.get(workflowId) ?? new Set<string>()
+        const key = String(input.linkId)
+        if (!links.has(key)) {
           recordDevEvent('local_link_write_held', {
-            node_id: nodeId,
-            name: inputName
+            node_id: input.nodeId,
+            name: input.inputName
           })
         }
+        links.add(key)
+        this.heldLinks.set(workflowId, links)
         return held
       }
     })
@@ -193,6 +204,33 @@ export class AgentCrdtProjection {
     })
   }
 
+  /**
+   * Reads again the document links a pending local link edit held back. The
+   * applier holds any that are still waiting; one the document no longer
+   * carries is forgotten rather than removed from the live graph.
+   */
+  replayHeldLinks(
+    workflowId: string
+  ): Extract<FrameOutcome, { applied: true }> | null {
+    const target = this.targets.get(workflowId)
+    if (!target || !this.getGraph()) return null
+    const doc = target.follower.doc
+    const links = this.takeHeldLinks(workflowId, doc)
+    if (links.size === 0) return null
+    return this.apply(workflowId, target, linkChanges(links), {
+      actor: 'agent:settle',
+      opIds: []
+    })
+  }
+
+  private takeHeldLinks(workflowId: string, doc: Y.Doc): Set<string> {
+    const held = this.heldLinks.get(workflowId)
+    this.heldLinks.delete(workflowId)
+    if (!held || !hasReadableSchema(doc)) return new Set()
+    const docLinks = linksMap(doc)
+    return new Set([...held].filter((key) => docLinks.has(key)))
+  }
+
   /** Binding the same follower again keeps its collected, unapplied changes. */
   bind(workflowId: string, follower: FollowerDoc): void {
     if (this.targets.get(workflowId)?.follower === follower) return
@@ -211,6 +249,7 @@ export class AgentCrdtProjection {
     if (!target) return
     target.collector.destroy()
     this.targets.delete(workflowId)
+    this.heldLinks.delete(workflowId)
   }
 
   /**
@@ -321,15 +360,18 @@ export class AgentCrdtProjection {
     const target = this.targets.get(workflowId)
     if (!target || ops.length === 0 || !this.getGraph())
       return { applied: false, nodes: EMPTY_DELTA }
-    return this.apply(
-      workflowId,
-      target,
-      changesForRejectedOps(target.follower.doc, ops),
-      {
-        actor: 'agent:revert',
-        opIds: ops.map((op) => op.op_id)
-      }
-    )
+    const rejected = changesForRejectedOps(target.follower.doc, ops)
+    const changes: FrameChanges = {
+      ...rejected,
+      links: new Set([
+        ...rejected.links,
+        ...this.takeHeldLinks(workflowId, target.follower.doc)
+      ])
+    }
+    return this.apply(workflowId, target, changes, {
+      actor: 'agent:revert',
+      opIds: ops.map((op) => op.op_id)
+    })
   }
 
   /**
@@ -349,6 +391,7 @@ export class AgentCrdtProjection {
     }
     this.replacedLineages.add(workflowId)
     this.localWrites.delete(workflowId)
+    this.heldLinks.delete(workflowId)
   }
 
   private takeApplyMode(workflowId: string): ApplyMode {
@@ -379,6 +422,7 @@ export class AgentCrdtProjection {
       this.unbind(workflowId)
     this.replacedLineages.clear()
     this.localWrites.clear()
+    this.heldLinks.clear()
   }
 
   private apply(

@@ -383,6 +383,7 @@ describe('attachDocOpMinter', () => {
   let backgroundWorkflowRootIds: Set<string>
   let liveBoundGraph: LGraph | null
   let heldByUnboundTab: boolean
+  let endedLinkIntents: string[]
 
   function registeredDynamicComboScenario() {
     const scenario = dynamicComboScenario(graph)
@@ -416,6 +417,7 @@ describe('attachDocOpMinter', () => {
     backgroundWorkflowRootIds = new Set()
     liveBoundGraph = null
     heldByUnboundTab = false
+    endedLinkIntents = []
     minter = attachDocOpMinter({
       isEnabled: () => enabled,
       isDocBound: () => bound,
@@ -450,7 +452,9 @@ describe('attachDocOpMinter', () => {
           interiorLinkIds
         ),
       onWidgetWriteRefused: (nodeId, widgetName) =>
-        refusals.push([nodeId, widgetName])
+        refusals.push([nodeId, widgetName]),
+      onDeferredLinkIntentEnded: (rootGraphId) =>
+        endedLinkIntents.push(rootGraphId)
     })
   })
 
@@ -2673,6 +2677,106 @@ describe('attachDocOpMinter', () => {
       doc.destroy()
     }
   )
+
+  describe('a link edit deferred until the document learns a grown input', () => {
+    const IMAGE_3 = `${IMAGES_GROUP}.image_3`
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+    })
+
+    async function sentGrow() {
+      const sources = [new TestSource(), new TestSource(), new TestSource()]
+      const sink = new TestAutogrowSink()
+      withGraphIntentSource('load', () => {
+        for (const source of sources) graph.add(source)
+        graph.add(sink)
+        sources[0].connect(0, sink, 1)
+      })
+      const doc = mintDocFrom(graph)
+      docInputNames = (nodeId) =>
+        readDocSlotNames(doc, String(nodeId), 'inputs')
+      sources[1].connect(0, sink, 2)
+      await afterFlush()
+      expect(applyMinted(doc, minted)).toEqual(['applied'])
+      minted.length = 0
+      sources[2].connect(0, sink, 3)
+      await afterFlush()
+      expect(minted).toEqual([
+        expect.objectContaining({ op: 'connect', grow: expect.anything() })
+      ])
+      const grow = [...minted]
+      minted.length = 0
+      return { sources, sink, doc, grow }
+    }
+
+    it('reports the input only while an edit on it waits for the grown slot', async () => {
+      const { sources, sink, doc, grow } = await sentGrow()
+      const defers = (graphId: string = graph.id) =>
+        minter.defersLinkIntent(graphId, sink.id, IMAGE_3)
+      expect(defers()).toBe(false)
+
+      sources[0].connect(0, sink, 3)
+      await afterFlush()
+      expect(minted).toEqual([])
+      expect(defers()).toBe(true)
+      expect(defers('another-root-graph')).toBe(false)
+      expect(minter.defersLinkIntent(graph.id, sink.id, 'image_1')).toBe(false)
+
+      expect(applyMinted(doc, grow)).toEqual(['applied'])
+      expect(defers()).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      expect(defers()).toBe(false)
+      expect(minted).toContainEqual(
+        expect.objectContaining({
+          op: 'connect',
+          from_node: sources[0].id,
+          to_slot: 3
+        })
+      )
+      expect(endedLinkIntents).toEqual([])
+      doc.destroy()
+    })
+
+    it('announces a deferred edit dropped because the grow never landed', async () => {
+      const { sources, sink, doc } = await sentGrow()
+      sources[0].connect(0, sink, 3)
+      await afterFlush()
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_CATCH_UP_DEADLINE_MS)
+
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(false)
+      expect(minted).toEqual([])
+      expect(endedLinkIntents).toEqual([rootGraphId])
+      doc.destroy()
+    })
+
+    it('announces a released edit that mints nothing', async () => {
+      const { sink, doc, grow } = await sentGrow()
+      sink.disconnectInput(3)
+      await afterFlush()
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(true)
+
+      expect(applyMinted(doc, grow)).toEqual(['applied'])
+      let released = false
+      docInputNames = (nodeId) => {
+        const names = readDocSlotNames(doc, String(nodeId), 'inputs')
+        if (!released || names === null) {
+          released = names?.includes(IMAGE_3) ?? false
+          return names
+        }
+        return names.filter((name) => name !== IMAGE_3)
+      }
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(false)
+      expect(minted).toEqual([])
+      expect(endedLinkIntents).toEqual([rootGraphId])
+      doc.destroy()
+    })
+  })
 
   describe('PM-2003: a promoted write made while the document is catching up', () => {
     beforeEach(() => {

@@ -674,6 +674,8 @@ export function useAgentCrdtFollower(
       ) ?? false,
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       follower.value?.notifyWidgetWriteRefused(nodeId, widgetName),
+    replayHeldLinks: (rootGraphId: string) =>
+      follower.value?.replayHeldLinks(rootGraphId),
     subscriptionSent: () => follower.value?.subscriptionSent() ?? false,
     holdsWorkflow: (workflowId: string) =>
       follower.value?.holdsWorkflow(workflowId) ?? false,
@@ -1834,6 +1836,16 @@ function startAgentCrdtFollower(
       ),
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       rejectedOpNotifier.notifyWidgetWriteRefused(nodeId, widgetName),
+    replayHeldLinks: (rootGraphId: string) => {
+      const workflowId = subscribedWorkflowId.value
+      if (
+        !isCurrentWorkflow(workflowId) ||
+        getGraph()?.rootGraph.id !== rootGraphId
+      )
+        return
+      const outcome = projection.replayHeldLinks(workflowId)
+      if (outcome && outcome.failureCount > 0) markProjectionStale(workflowId)
+    },
     subscriptionSent: () =>
       bridge.subscribedWorkflowId !== null &&
       bridge.subscribedWorkflowId === subscribedWorkflowId.value,

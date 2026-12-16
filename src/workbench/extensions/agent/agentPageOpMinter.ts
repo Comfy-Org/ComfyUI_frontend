@@ -72,8 +72,8 @@ export function retainDocOpMinterForPage(
     existing.inputs = inputs
     return {
       deliverHeldRestores: () => existing.minter?.deliverHeldRestores(),
-      defersLinkIntent: (nodeId, inputName) =>
-        existing.minter?.defersLinkIntent(nodeId, inputName) ?? false
+      defersLinkIntent: (graphId, nodeId, inputName) =>
+        existing.minter?.defersLinkIntent(graphId, nodeId, inputName) ?? false
     }
   }
   const owner: PageOpMinter = {
@@ -146,7 +146,9 @@ export function retainDocOpMinterForPage(
         interiorLinkIds
       ) ?? false,
     onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) =>
-      session()?.notifyWidgetWriteRefused(nodeId, widgetName)
+      session()?.notifyWidgetWriteRefused(nodeId, widgetName),
+    onDeferredLinkIntentEnded: (rootGraphId: string) =>
+      session()?.replayHeldLinks(rootGraphId)
   })
   owner.minter = attached
   minters.set(transport, owner)
@@ -180,8 +182,8 @@ export function retainDocOpMinterForPage(
   })
   return {
     deliverHeldRestores: () => attached.deliverHeldRestores(),
-    defersLinkIntent: (nodeId, inputName) =>
-      attached.defersLinkIntent(nodeId, inputName)
+    defersLinkIntent: (graphId, nodeId, inputName) =>
+      attached.defersLinkIntent(graphId, nodeId, inputName)
   }
 }
 
