@@ -88,9 +88,13 @@ function scanMissingNodes(rootGraph: LGraph): MissingNodeType[] {
 /** Re-scan the graph for missing nodes and update the error store. */
 export function rescanAndSurfaceMissingNodes(rootGraph: LGraph): void {
   const types = scanMissingNodes(rootGraph)
-  if (useMissingNodesErrorStore().surfaceMissingNodes(types)) {
+  const missingNodesStore = useMissingNodesErrorStore()
+  const hadMissingNodes = missingNodesStore.missingNodesError !== null
+  if (missingNodesStore.surfaceMissingNodes(types)) {
     useExecutionErrorStore().showErrorOverlay()
   }
+  if (hadMissingNodes && !types.length)
+    useExecutionErrorStore().retireResolvedMissingNodePromptError()
 }
 
 /** Re-resolve replacements on surfaced and pending missing nodes, for replacements that loaded after the workflow. */
