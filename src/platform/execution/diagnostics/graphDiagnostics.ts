@@ -7,7 +7,9 @@ import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/mis
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { classifyPanelErrors } from '@/utils/errorSeverityClassification'
 import { hasErrorForSlot } from '@/utils/executionErrorUtil'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import {
+  executionIdFromState,
   executionIdToNodeLocatorId,
   getExecutionIdByNode,
   getNodeByExecutionId
@@ -19,7 +21,10 @@ import type {
   OwningGraphId,
   RootGraphId
 } from '@comfyorg/graph-model/graphScopeId'
-import { getAncestorExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
+import {
+  appendNodeExecutionId,
+  getAncestorExecutionIds
+} from '@comfyorg/graph-model/nodeIdentification'
 import type {
   NodeExecutionId,
   NodeLocatorId
@@ -30,6 +35,7 @@ export interface RunErrorReads {
   nodeErrorsFor(rootGraphId: RootGraphId): Record<string, NodeError> | null
   executionErrorFor(rootGraphId: RootGraphId): ExecutionErrorWsMessage | null
   promptErrorFor(rootGraphId: RootGraphId): PromptError | null
+  nodeWarningsFor(rootGraphId: RootGraphId): Record<string, string[]> | null
 }
 
 /** Read-only diagnostics of one live root graph, resolved against its current topology. */
@@ -37,18 +43,21 @@ export interface GraphDiagnostics {
   readonly rootGraph: LGraph
   readonly rootGraphId: RootGraphId
   readonly nodeErrors: Record<string, NodeError> | null
+  readonly nodeWarnings: Record<string, string[]> | null
   readonly surfacedNodeErrors: Record<string, NodeError> | null
   readonly errorClassification: ReturnType<typeof classifyPanelErrors>
   readonly blockingErrorNodeLocatorIds: ReadonlySet<NodeLocatorId>
   readonly allErrorExecutionIds: readonly string[]
   readonly executionErrorNodeLocatorId: NodeLocatorId | null
   readonly hasMissingError: boolean
+  readonly hasNonWarningIssue: boolean
   readonly hasAnyError: boolean
   getNodeErrors(nodeLocatorId: NodeLocatorId): NodeError | undefined
   slotHasError(nodeLocatorId: NodeLocatorId, slotName: string): boolean
   hasMissingModelOnNode(nodeLocatorId: NodeLocatorId): boolean
   hasMissingMediaOnNode(nodeLocatorId: NodeLocatorId): boolean
   isContainerWithInternalError(node: LGraphNode): boolean
+  hasNodeWarning(node: LGraphNode): boolean
   isContainerWithMissingResource(node: LGraphNode): boolean
   errorNodeIdsIn(owningGraphId: OwningGraphId): Set<string>
   missingResourceNodeIdsIn(owningGraphId: OwningGraphId): Set<string>
@@ -79,13 +88,28 @@ function nodeIdsOwnedBy(
   return ids
 }
 
+function executionIdInViewedHost(
+  rootGraph: LGraph,
+  node: LGraphNode
+): NodeExecutionId | null {
+  if (node.graph !== rootGraph) {
+    const { activeSubgraph, currentHost } = useSubgraphNavigationStore()
+    const hostId =
+      node.graph === activeSubgraph &&
+      currentHost &&
+      executionIdFromState(rootGraph, currentHost)
+    if (hostId) return appendNodeExecutionId(hostId, node.id)
+  }
+  return getExecutionIdByNode(rootGraph, node)
+}
+
 function containsNode(
   rootGraph: LGraph,
   executionIds: ReadonlySet<string>,
   node: LGraphNode
 ): boolean {
   if (!executionIds.size) return false
-  const executionId = getExecutionIdByNode(rootGraph, node)
+  const executionId = executionIdInViewedHost(rootGraph, node)
   return executionId !== null && executionIds.has(executionId)
 }
 
@@ -104,7 +128,8 @@ export function createGraphDiagnostics(
   rootGraph: LGraph,
   runErrors: RunErrorReads
 ): GraphDiagnostics {
-  const { nodeErrorsFor, executionErrorFor, promptErrorFor } = runErrors
+  const { nodeErrorsFor, executionErrorFor, promptErrorFor, nodeWarningsFor } =
+    runErrors
   const missingModelStore = useMissingModelStore()
   const missingMediaStore = useMissingMediaStore()
   const missingNodesStore = useMissingNodesErrorStore()
@@ -112,6 +137,7 @@ export function createGraphDiagnostics(
   const nodeErrors = computed(() => nodeErrorsFor(rootGraphId.value))
   const executionError = computed(() => executionErrorFor(rootGraphId.value))
   const promptError = computed(() => promptErrorFor(rootGraphId.value))
+  const nodeWarnings = computed(() => nodeWarningsFor(rootGraphId.value))
 
   const surfacedNodeErrors = computed(() =>
     nodeErrors.value
@@ -172,6 +198,9 @@ export function createGraphDiagnostics(
   const errorAncestorExecutionIds = computed(() =>
     ancestorsOf(allErrorExecutionIds.value)
   )
+  const warningAncestorExecutionIds = computed(() =>
+    ancestorsOf(Object.keys(nodeWarnings.value ?? {}))
+  )
 
   const missingModelLocatorIds = computed(() =>
     locatorIdsOf(
@@ -201,6 +230,14 @@ export function createGraphDiagnostics(
       missingMediaStore.hasMissingMedia(rootGraphId.value)
   )
 
+  const hasNonWarningIssue = computed(
+    () =>
+      !!executionError.value ||
+      !!promptError.value ||
+      nodeErrors.value !== null ||
+      hasMissingError.value
+  )
+
   function getNodeErrors(locatorId: NodeLocatorId) {
     return nodeErrorsByLocatorId.value.get(locatorId)
   }
@@ -212,6 +249,9 @@ export function createGraphDiagnostics(
     },
     get nodeErrors() {
       return nodeErrors.value
+    },
+    get nodeWarnings() {
+      return nodeWarnings.value
     },
     get surfacedNodeErrors() {
       return surfacedNodeErrors.value
@@ -231,13 +271,11 @@ export function createGraphDiagnostics(
     get hasMissingError() {
       return hasMissingError.value
     },
+    get hasNonWarningIssue() {
+      return hasNonWarningIssue.value
+    },
     get hasAnyError() {
-      return (
-        !!executionError.value ||
-        !!promptError.value ||
-        nodeErrors.value !== null ||
-        hasMissingError.value
-      )
+      return hasNonWarningIssue.value || nodeWarnings.value !== null
     },
     getNodeErrors,
     slotHasError(locatorId, slotName) {
@@ -252,6 +290,9 @@ export function createGraphDiagnostics(
     },
     isContainerWithInternalError(node) {
       return containsNode(rootGraph, errorAncestorExecutionIds.value, node)
+    },
+    hasNodeWarning(node) {
+      return containsNode(rootGraph, warningAncestorExecutionIds.value, node)
     },
     isContainerWithMissingResource(node) {
       return containsNode(

@@ -4,21 +4,38 @@ interface SearchText {
   text: string
   compact: string
   words: string[]
+  charMask: number
+}
+
+interface CharBits {
+  ascii: Int32Array
+  other: Map<number, number>
 }
 
 interface SearchTerm extends SearchText {
   maxEdits: number
+  charBits?: CharBits
 }
 
 type TermMatch = 'literal' | 'typo' | 'approximate'
-type FieldMatch = TermMatch | 'none'
 
-const matchOrder: readonly FieldMatch[] = [
-  'literal',
-  'typo',
-  'approximate',
-  'none'
-]
+const termMatches: readonly TermMatch[] = ['literal', 'typo', 'approximate']
+
+const approximateThreshold = 0.3
+const approximateDistance = 100
+const bitParallelLimit = 32
+
+function charMaskOf(text: string): number {
+  let mask = 0
+  for (let i = 0; i < text.length; i++) mask |= 1 << (text.charCodeAt(i) & 31)
+  return mask
+}
+
+function bitCount(bits: number): number {
+  let count = 0
+  for (; bits; bits &= bits - 1) count++
+  return count
+}
 
 function toWords(value: string, boundary: RegExp): string[] {
   return value
@@ -30,9 +47,10 @@ function toWords(value: string, boundary: RegExp): string[] {
 function toSearchText(value: string): SearchText {
   const plain = deburr(value)
   const text = plain.toLocaleLowerCase()
+  const compact = text.replace(/[^\p{L}\p{N}]/gu, '')
   return {
     text,
-    compact: text.replace(/[^\p{L}\p{N}]/gu, ''),
+    compact,
     words: [
       ...new Set([
         ...toWords(plain, /[^\p{L}\p{N}]+/u),
@@ -41,7 +59,8 @@ function toSearchText(value: string): SearchText {
           /[^\p{L}\p{N}]+|(?<=\p{Ll})(?=\p{Lu})|(?<=\p{Lu})(?=\p{Lu}\p{Ll})/u
         )
       ])
-    ]
+    ],
+    charMask: charMaskOf(compact)
   }
 }
 
@@ -55,8 +74,14 @@ function toCachedSearchTexts(fields: readonly string[]): SearchText[] {
   return searchTexts
 }
 
-function typoAllowance(compact: string): number {
-  return /\p{N}/u.test(compact) ? 0 : Math.floor(compact.length / 5)
+function reversedCharBits(term: string): CharBits {
+  const bits: CharBits = { ascii: new Int32Array(128), other: new Map() }
+  for (let i = 0; i < term.length; i++) {
+    const code = term.charCodeAt(term.length - 1 - i)
+    if (code < 128) bits.ascii[code] |= 1 << i
+    else bits.other.set(code, (bits.other.get(code) ?? 0) | (1 << i))
+  }
+  return bits
 }
 
 function toSearchTerms(query: string): SearchTerm[] {
@@ -67,9 +92,25 @@ function toSearchTerms(query: string): SearchTerm[] {
       const term = toSearchText(value)
       return {
         ...term,
-        maxEdits: typoAllowance(term.compact)
+        maxEdits: /\p{N}/u.test(term.compact)
+          ? 0
+          : Math.floor(term.compact.length / 5),
+        charBits:
+          term.compact.length <= bitParallelLimit
+            ? reversedCharBits(term.compact)
+            : undefined
       }
     })
+}
+
+let editRows = [new Int32Array(0), new Int32Array(0), new Int32Array(0)]
+
+function resetEditRows(width: number): Int32Array {
+  if (editRows[0].length < width)
+    editRows = editRows.map(() => new Int32Array(width))
+  const first = editRows[0]
+  for (let j = 0; j < width; j++) first[j] = j
+  return first
 }
 
 function editDistanceToPrefix(
@@ -77,82 +118,94 @@ function editDistanceToPrefix(
   word: string,
   limit: number
 ): number {
-  let beforePrevious: number[] = []
-  let previous = Array.from({ length: word.length + 1 }, (_, j) => j)
+  const width = word.length + 1
+  let previous = resetEditRows(width)
   for (let i = 1; i <= term.length; i++) {
-    const current = [i]
-    for (let j = 1; j <= word.length; j++) {
-      const substitution = term[i - 1] === word[j - 1] ? 0 : 1
-      current[j] = Math.min(
+    const beforePrevious = editRows[(i + 1) % 3]
+    const current = editRows[i % 3]
+    previous = editRows[(i + 2) % 3]
+    const termChar = term.charCodeAt(i - 1)
+    current[0] = i
+    let rowMin = i
+    for (let j = 1; j < width; j++) {
+      const wordChar = word.charCodeAt(j - 1)
+      let value = Math.min(
         previous[j] + 1,
         current[j - 1] + 1,
-        previous[j - 1] + substitution
+        previous[j - 1] + (termChar === wordChar ? 0 : 1)
       )
-      const transposed =
-        i > 1 &&
+      if (
         j > 1 &&
-        term[i - 1] === word[j - 2] &&
-        term[i - 2] === word[j - 1]
-      if (transposed)
-        current[j] = Math.min(current[j], beforePrevious[j - 2] + 1)
+        termChar === word.charCodeAt(j - 2) &&
+        term.charCodeAt(i - 2) === wordChar
+      )
+        value = Math.min(value, beforePrevious[j - 2] + 1)
+      current[j] = value
+      rowMin = Math.min(rowMin, value)
     }
-    if (Math.min(...current) > limit) return limit + 1
-    beforePrevious = previous
+    if (rowMin > limit) return limit + 1
     previous = current
   }
-  const lastLetter = term[term.length - 1]
-  return Math.min(
-    limit + 1,
-    ...previous.filter((_, j) => j > 0 && word[j - 1] === lastLetter)
+  return distanceEndingOn(
+    previous,
+    word,
+    term.charCodeAt(term.length - 1),
+    limit
   )
 }
 
-const approximateThreshold = 0.3
-const approximateDistance = 100
-
-function sharedCharacterCount(term: string, text: string): number {
-  const available = new Map<string, number>()
-  for (const char of text) available.set(char, (available.get(char) ?? 0) + 1)
-  let shared = 0
-  for (const char of term) {
-    const count = available.get(char) ?? 0
-    if (count === 0) continue
-    available.set(char, count - 1)
-    shared++
-  }
-  return shared
+function distanceEndingOn(
+  row: Int32Array,
+  word: string,
+  letter: number,
+  limit: number
+): number {
+  let distance = limit + 1
+  for (let j = 1; j <= word.length; j++)
+    if (word.charCodeAt(j - 1) === letter) distance = Math.min(distance, row[j])
+  return distance
 }
 
-function approximateScore(term: string, field: string): number {
-  const maxEdits = Math.floor(term.length * approximateThreshold)
+function approximateWindow(termLength: number, fieldLength: number): number {
   const latestStart = approximateThreshold * approximateDistance + 1
-  const text = field.slice(0, latestStart + term.length + maxEdits)
-  if (sharedCharacterCount(term, text) < term.length - maxEdits) return Infinity
-  let previous = new Uint16Array(text.length + 1)
-  let current = new Uint16Array(text.length + 1)
-  for (let i = 1; i <= term.length; i++) {
-    current[0] = i
-    let rowMin = i
-    for (let j = 1; j <= text.length; j++) {
-      const substitution =
-        term[term.length - i] === text[text.length - j] ? 0 : 1
-      current[j] = Math.min(
-        previous[j] + 1,
-        current[j - 1] + 1,
-        previous[j - 1] + substitution
-      )
-      rowMin = Math.min(rowMin, current[j])
-    }
-    if (rowMin > maxEdits) return Infinity
-    ;[previous, current] = [current, previous]
-  }
-  let best = Infinity
-  for (let end = 0; end <= text.length; end++) {
-    const start = Math.max(0, text.length - end - 1)
-    best = Math.min(
-      best,
-      previous[end] / term.length + start / approximateDistance
-    )
+  const maxEdits = Math.floor(termLength * approximateThreshold)
+  return Math.min(fieldLength, latestStart + termLength + maxEdits)
+}
+
+function placedScore(
+  distance: number,
+  termLength: number,
+  window: number,
+  end: number
+): number {
+  return (
+    distance / termLength + Math.max(0, window - end - 1) / approximateDistance
+  )
+}
+
+function bitParallelScore(
+  bits: CharBits,
+  termLength: number,
+  field: string
+): number {
+  const window = approximateWindow(termLength, field.length)
+  const highBit = 1 << (termLength - 1)
+  let pv = -1
+  let mv = 0
+  let distance = termLength
+  let best = placedScore(distance, termLength, window, 0)
+  for (let end = 1; end <= window; end++) {
+    const code = field.charCodeAt(window - end)
+    const eq = code < 128 ? bits.ascii[code] : (bits.other.get(code) ?? 0)
+    const xv = eq | mv
+    const xh = (((eq & pv) + pv) ^ pv) | eq
+    const ph = mv | ~(xh | pv)
+    const mh = pv & xh
+    if (ph & highBit) distance++
+    else if (mh & highBit) distance--
+    pv = (mh << 1) | ~(xv | (ph << 1))
+    mv = (ph << 1) & xv
+    best = Math.min(best, placedScore(distance, termLength, window, end))
   }
   return best
 }
@@ -161,9 +214,14 @@ function matchesApproximately(
   term: SearchTerm,
   fields: readonly SearchText[]
 ): boolean {
+  const { compact, charBits } = term
+  if (!charBits) return false
+  const maxEdits = Math.floor(compact.length * approximateThreshold)
   return fields.some(
     (field) =>
-      approximateScore(term.compact, field.compact) <= approximateThreshold
+      bitCount(term.charMask & ~field.charMask) <= maxEdits &&
+      bitParallelScore(charBits, compact.length, field.compact) <=
+        approximateThreshold
   )
 }
 
@@ -185,7 +243,7 @@ function abbreviatesWord(
 }
 
 interface TermsMatch {
-  match: FieldMatch
+  match: TermMatch
   looseTerms: number
 }
 
@@ -193,7 +251,7 @@ function matchTerm(
   term: SearchTerm,
   fields: readonly SearchText[],
   approximate: boolean
-): TermsMatch {
+): TermsMatch | undefined {
   const literal = fields.some(
     (field) =>
       field.text.includes(term.text) ||
@@ -211,8 +269,8 @@ function matchTerm(
       )
     )
   if (typo) return { match: 'typo', looseTerms: 0 }
-  if (!approximate || !matchesApproximately(term, fields))
-    return { match: 'none', looseTerms: 1 }
+  if (!approximate || !term.compact || !matchesApproximately(term, fields))
+    return undefined
   return {
     match: 'approximate',
     looseTerms: abbreviatesWord(term, fields) ? 0 : 1
@@ -222,21 +280,17 @@ function matchTerm(
 function matchTerms(
   terms: readonly SearchTerm[],
   fields: readonly SearchText[],
-  approximate = false
-): TermsMatch {
-  let result: TermsMatch = { match: 'literal', looseTerms: 0 }
+  approximate: boolean
+): TermsMatch | undefined {
+  let worst = 0
+  let looseTerms = 0
   for (const term of terms) {
-    const { match, looseTerms } = matchTerm(term, fields, approximate)
-    if (match === 'none') return { match, looseTerms }
-    result = {
-      match:
-        matchOrder.indexOf(match) > matchOrder.indexOf(result.match)
-          ? match
-          : result.match,
-      looseTerms: result.looseTerms + looseTerms
-    }
+    const result = matchTerm(term, fields, approximate)
+    if (!result) return undefined
+    worst = Math.max(worst, termMatches.indexOf(result.match))
+    looseTerms += result.looseTerms
   }
-  return result
+  return { match: termMatches[worst], looseTerms }
 }
 
 /** Returns whether fields match every term of `query`, ignoring case, accents and punctuation and tolerating typos in long terms; `undefined` for a blank query. */
@@ -246,32 +300,31 @@ export function createTermMatcher(
   const terms = toSearchTerms(query)
   if (!terms.length) return undefined
   return (fields) =>
-    matchTerms(terms, fields.map(toSearchText)).match !== 'none'
+    matchTerms(terms, fields.map(toSearchText), false) !== undefined
 }
 
-interface TermSearchMatch<T> {
+interface TermSearchMatch<T> extends TermsMatch {
   item: T
-  match: TermMatch
-  looseTerms: number
 }
 
 /**
  * Like `createTermSearch`, but reports how each result matched. With
- * `approximate`, a term may also match anywhere in a field within
- * 30% of its length in edits; those results come last, with terms that
- * abbreviate a word (`ckpt` for `checkpoint`) ahead of looser ones.
- * `looseTerms` counts the terms that matched neither way.
+ * `approximate`, a term may also match anywhere in a field within 30% of its
+ * length in edits; those results come last, with terms that abbreviate a word
+ * (`ckpt` for `checkpoint`) ahead of looser ones, and are skipped once `limit`
+ * better matches are found. `looseTerms` counts the terms that matched neither
+ * way.
  */
 export function createTermMatchSearch<T>(
   items: readonly T[],
   fieldsOf: (item: T) => readonly string[],
   { approximate = false }: { approximate?: boolean } = {}
-): (query: string) => TermSearchMatch<T>[] {
+): (query: string, limit?: number) => TermSearchMatch<T>[] {
   const index = items.map((item) => ({
     item,
     fields: toCachedSearchTexts(fieldsOf(item))
   }))
-  return (query) => {
+  return (query, limit = Infinity) => {
     const terms = toSearchTerms(query)
     if (!terms.length)
       return items.map((item) => ({
@@ -279,20 +332,23 @@ export function createTermMatchSearch<T>(
         match: 'literal' as const,
         looseTerms: 0
       }))
-    const tiers: Record<TermMatch, TermSearchMatch<T>[]> = {
-      literal: [],
-      typo: [],
-      approximate: []
+    const found: TermSearchMatch<T>[] = []
+    const misses: typeof index = []
+    for (const entry of index) {
+      const match = matchTerms(terms, entry.fields, false)
+      if (match) found.push({ item: entry.item, ...match })
+      else misses.push(entry)
     }
-    for (const { item, fields } of index) {
-      const { match, looseTerms } = matchTerms(terms, fields, approximate)
-      if (match !== 'none') tiers[match].push({ item, match, looseTerms })
-    }
-    return [
-      ...tiers.literal,
-      ...tiers.typo,
-      ...tiers.approximate.sort((a, b) => a.looseTerms - b.looseTerms)
-    ]
+    if (approximate && found.length < limit)
+      for (const { item, fields } of misses) {
+        const match = matchTerms(terms, fields, true)
+        if (match) found.push({ item, ...match })
+      }
+    return found.sort(
+      (a, b) =>
+        termMatches.indexOf(a.match) - termMatches.indexOf(b.match) ||
+        a.looseTerms - b.looseTerms
+    )
   }
 }
 

@@ -95,6 +95,7 @@ function mountOverlayState() {
         <span data-testid="has-error">{{ hasError }}</span>
         <span data-testid="title">{{ overlayTitle }}</span>
         <span data-testid="message">{{ overlayMessage }}</span>
+        <span data-testid="downloads">{{ downloadableMissingModelGroups.length }}</span>
       </section>
     `
   })
@@ -439,6 +440,8 @@ describe('useErrorOverlayState', () => {
         blockedLastRun: false
       }
     ]
+    const groups = mockAllErrorGroups.value
+    groups.push({ ...groups[0], type: 'missing_media', severity: 'warning' })
     mountOverlayState()
 
     useExecutionErrorStore()
@@ -449,6 +452,7 @@ describe('useErrorOverlayState', () => {
     expect(screen.getByTestId('message')).toHaveTextContent(
       'Import a model, or open the node to replace it.'
     )
+    expect(screen.getByTestId('downloads')).toHaveTextContent('1')
   })
 
   it('uses group copy for one execution group with multiple errors', async () => {

@@ -93,6 +93,14 @@
         </Button>
       </template>
       <Button
+        v-else-if="type === 'discardClose'"
+        variant="destructive"
+        @click="handleConfirm"
+      >
+        <i class="icon-[lucide--x]" />
+        {{ confirmLabel ?? $t('g.close') }}
+      </Button>
+      <Button
         v-else-if="type === 'reinstall'"
         variant="destructive"
         @click="handleConfirm"

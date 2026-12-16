@@ -28,10 +28,12 @@ type ConfiguredGraph = (ISerialisedGraph | SerialisableGraph) &
 
 type ConfiguredLink = SerializedLLinkArray | SerialisableLLink
 
-function linkFields(link: ConfiguredLink) {
+export function normalizeConfiguredLink(
+  link: ConfiguredLink
+): SerialisableLLink {
   if (!Array.isArray(link)) return link
-  const [id, origin_id, origin_slot, target_id, target_slot] = link
-  return { id, origin_id, origin_slot, target_id, target_slot }
+  const [id, origin_id, origin_slot, target_id, target_slot, type] = link
+  return { id, origin_id, origin_slot, target_id, target_slot, type }
 }
 
 export function remapLinkReferences(
@@ -90,7 +92,7 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
   const survivorByDuplicateId = new Map<number, number>()
   const links: ConfiguredLink[] = []
   for (const link of data.links) {
-    const fields = linkFields(link)
+    const fields = normalizeConfiguredLink(link)
     const key = `${toNodeId(fields.target_id)}:${fields.target_slot}`
     const survivorIndex = survivorIndexByTarget.get(key)
     if (survivorIndex === undefined) {
@@ -98,7 +100,7 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
       links.push(link)
       continue
     }
-    const survivor = linkFields(links[survivorIndex])
+    const survivor = normalizeConfiguredLink(links[survivorIndex])
     const isExactDuplicate =
       toNodeId(survivor.origin_id) === toNodeId(fields.origin_id) &&
       survivor.origin_slot === fields.origin_slot
@@ -142,12 +144,12 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
   if (presentation) {
     const survivorById = new Map(
       links.map((link) => {
-        const fields = linkFields(link)
+        const fields = normalizeConfiguredLink(link)
         return [fields.id, fields]
       })
     )
     for (const link of data.links) {
-      const fields = linkFields(link)
+      const fields = normalizeConfiguredLink(link)
       const survivorId = survivorByDuplicateId.get(fields.id)
       if (survivorId === undefined || survivorId === fields.id) continue
       const survivor = survivorById.get(survivorId)

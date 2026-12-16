@@ -574,6 +574,7 @@ function removeNodeErrors(
   mediaStore.removeMissingMediaByNodeId(rootGraphId, execId)
   nodesStore.removeMissingNodesByNodeId(rootGraphId, execId)
   useDeprecatedNodesStore().removeByNodeId(execId)
+  useExecutionErrorStore().removeNodeWarnings(rootGraphId, execId)
 
   if (node.isSubgraphNode()) {
     modelStore.removeMissingModelsInContainer(rootGraphId, execId)

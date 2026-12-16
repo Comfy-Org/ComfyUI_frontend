@@ -2944,6 +2944,7 @@ describe('useExecutionStore - WebSocket event handlers', () => {
         'progress',
         'progress_state',
         'execution_error',
+        'execution_warning',
         'prompt_outputs_skipped'
       ]
 
@@ -3078,6 +3079,51 @@ describe('useExecutionStore - frames from a background workflow', () => {
 
     expect(store.activeJobId).toBe('job-visible')
     expect(store.nodeProgressStates['1'].prompt_id).toBe('job-visible')
+  })
+
+  it("shows each job's warnings on its own root as focus follows the tab", async () => {
+    const errorStore = useExecutionErrorStore()
+    const visibleRoot = toRootGraphId('visible-graph')
+    const backgroundRoot = toRootGraphId('background-graph')
+    fire('execution_start', { prompt_id: 'job-visible', timestamp: 0 })
+    fire('execution_start', { prompt_id: 'job-background', timestamp: 0 })
+    fire('execution_warning', {
+      prompt_id: 'job-visible',
+      node: '1',
+      text: 'A'
+    })
+    fire('execution_warning', {
+      prompt_id: 'job-background',
+      node: '1',
+      text: 'B'
+    })
+
+    expect(errorStore.nodeWarningsFor(visibleRoot)).toEqual({ '1': ['A'] })
+
+    useWorkflowStore().activeWorkflow = backgroundWorkflow
+    await nextTick()
+
+    expect(errorStore.nodeWarningsFor(backgroundRoot)).toEqual({ '1': ['B'] })
+    expect(errorStore.nodeWarningsFor(visibleRoot)).toEqual({ '1': ['A'] })
+  })
+
+  it("keeps a finished run's warnings until the next run takes focus", () => {
+    const errorStore = useExecutionErrorStore()
+    const visibleRoot = toRootGraphId('visible-graph')
+    fire('execution_start', { prompt_id: 'job-visible', timestamp: 0 })
+    fire('execution_warning', {
+      prompt_id: 'job-visible',
+      node: '1',
+      text: 'A'
+    })
+    fire('execution_success', { prompt_id: 'job-visible', timestamp: 0 })
+
+    expect(errorStore.nodeWarningsFor(visibleRoot)).toEqual({ '1': ['A'] })
+
+    queueJob('job-next', visibleWorkflow)
+    fire('execution_start', { prompt_id: 'job-next', timestamp: 0 })
+
+    expect(errorStore.nodeWarningsFor(visibleRoot)).toBeNull()
   })
 
   it('clears the canvas but keeps tracking the running job when switching to a workflow with no job', async () => {
@@ -3346,19 +3392,24 @@ describe('useExecutionStore - storeJob and workflow path tracking', () => {
     })
     expect(store.queuedJobs['job-1']?.workflow).toStrictEqual(workflow)
     expect(store.queuedJobs['job-1']?.shareId).toBeUndefined()
-    expect(store.jobIdToWorkflowId.get('job-1')).toBe('wf-1')
     expect(store.jobIdToSessionWorkflowPath.get('job-1')).toBe(
       '/workflows/foo.json'
     )
   })
 
   it('registerJobWorkflowIdMapping ignores empty inputs', () => {
+    const workflow = fromPartial<LoadedComfyWorkflow>({
+      activeState: { id: 'wf-1' },
+      path: '/workflows/foo.json'
+    })
+    Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
     store.registerJobWorkflowIdMapping('job-1', 'wf-1')
     store.registerJobWorkflowIdMapping('', 'wf-2')
     store.registerJobWorkflowIdMapping('job-2', '')
 
-    expect(store.jobIdToWorkflowId.get('job-1')).toBe('wf-1')
-    expect(store.jobIdToWorkflowId.size).toBe(1)
+    expect(store.openWorkflowForJob('job-1')).toStrictEqual(workflow)
+    expect(store.openWorkflowForJob('')).toBeUndefined()
+    expect(store.openWorkflowForJob('job-2')).toBeUndefined()
   })
 
   it('ensureSessionWorkflowPath is idempotent and updates on change', () => {

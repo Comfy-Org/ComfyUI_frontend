@@ -575,7 +575,7 @@
   },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "リルートスプラインオフセット",
-    "tooltip": "リルート中心点からのベジエ制御点のオフセット"
+    "tooltip": "リルート中心点からのベジェ制御点オフセット"
   },
   "pysssss_SnapToGrid": {
     "name": "常にグリッドにスナップ",

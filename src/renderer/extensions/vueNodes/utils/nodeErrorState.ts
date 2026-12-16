@@ -34,15 +34,18 @@ export function nodeHasError(
   return !!diagnostics && hasNodeErrorIn(diagnostics, state, node)
 }
 
+export type NodeErrorSeverity = 'none' | 'warning' | 'missing' | 'error'
+
 export function getNodeErrorSeverity(
   state: NodeState,
   diagnostics: GraphDiagnostics | null,
   node: LGraphNode | null
-): 'none' | 'missing' | 'error' {
+): NodeErrorSeverity {
   if (!diagnostics) return 'none'
   const locator = locatorIdFromState(state, diagnostics.rootGraphId)
   if (locator && diagnostics.blockingErrorNodeLocatorIds.has(locator)) {
     return 'error'
   }
-  return hasNodeErrorIn(diagnostics, state, node) ? 'missing' : 'none'
+  if (hasNodeErrorIn(diagnostics, state, node)) return 'missing'
+  return node && diagnostics.hasNodeWarning(node) ? 'warning' : 'none'
 }

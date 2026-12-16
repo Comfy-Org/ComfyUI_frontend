@@ -1025,6 +1025,128 @@ describe('clearRunErrors', () => {
   })
 })
 
+describe('node warnings', () => {
+  let executionErrorStore: ReturnType<typeof useExecutionErrorStore>
+
+  beforeEach(() => {
+    executionErrorStore = useExecutionErrorStore()
+  })
+
+  it('shows every warning of the job the workflow shows', () => {
+    const { graph, id } = createRoot()
+    executionErrorStore.recordNodeWarning('job-1', '1', 'Falling back to CPU')
+    executionErrorStore.recordNodeWarning('job-2', '2', 'Low VRAM')
+    executionErrorStore.recordNodeWarning('job-2', '2', 'Slow sampler')
+
+    expect(executionErrorStore.nodeWarningsFor(id)).toBeNull()
+
+    executionErrorStore.showNodeWarningsOfJob(id, 'job-2')
+
+    expect(executionErrorStore.nodeWarningsFor(id)).toEqual({
+      '2': ['Low VRAM', 'Slow sampler']
+    })
+    expect(executionErrorStore.diagnosticsFor(graph).hasAnyError).toBe(true)
+    expect(executionErrorStore.diagnosticsFor(graph).hasNonWarningIssue).toBe(
+      false
+    )
+  })
+
+  it('shows warnings only on the root whose job produced them', () => {
+    const a = createRoot()
+    const b = createRoot()
+    executionErrorStore.recordNodeWarning('job-1', '1', 'Falling back to CPU')
+
+    executionErrorStore.showNodeWarningsOfJob(a.id, 'job-1')
+
+    expect(executionErrorStore.nodeWarningsFor(b.id)).toBeNull()
+    expect(executionErrorStore.diagnosticsFor(b.graph).hasAnyError).toBe(false)
+  })
+
+  it('keeps warnings when run errors are cleared for a new run', () => {
+    const { id } = createRoot()
+    executionErrorStore.recordNodeWarning('job-1', '1', 'Falling back to CPU')
+    executionErrorStore.showNodeWarningsOfJob(id, 'job-1')
+
+    executionErrorStore.clearRunErrors(id, { keepNodeWarnings: true })
+
+    expect(executionErrorStore.nodeWarningsFor(id)).toEqual({
+      '1': ['Falling back to CPU']
+    })
+  })
+
+  it('closes the overlay once only warnings remain on its root', async () => {
+    const { graph, id } = createRoot()
+    executionErrorStore.diagnosticsFor(graph)
+    executionErrorStore.recordNodeWarning('job-1', '1', 'Falling back to CPU')
+    executionErrorStore.showNodeWarningsOfJob(id, 'job-1')
+    executionErrorStore.recordPromptError(id, {
+      type: 'prompt_no_outputs',
+      message: 'No outputs',
+      details: ''
+    })
+    useErrorOverlayStore().showErrorOverlay(id)
+    await nextTick()
+
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(id)).toBe(true)
+
+    executionErrorStore.clearPromptError(id)
+    await nextTick()
+
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(id)).toBe(false)
+  })
+
+  it('drops warnings when the root graph is released', () => {
+    const { id } = createRoot()
+    executionErrorStore.recordNodeWarning('job-1', '1', 'Falling back to CPU')
+    executionErrorStore.showNodeWarningsOfJob(id, 'job-1')
+
+    releaseRootGraph(id)
+
+    expect(executionErrorStore.nodeWarningsFor(id)).toBeNull()
+  })
+
+  it('keeps warnings out of the error execution ids', () => {
+    const { graph, id } = createRoot()
+    executionErrorStore.recordNodeWarning('job-1', '1', 'Falling back to CPU')
+    executionErrorStore.showNodeWarningsOfJob(id, 'job-1')
+
+    expect(
+      executionErrorStore.diagnosticsFor(graph).allErrorExecutionIds
+    ).toEqual([])
+  })
+
+  it("removes a node's warnings and those inside it", () => {
+    const { id } = createRoot()
+    executionErrorStore.recordNodeWarning('job-1', '5', 'Outer')
+    executionErrorStore.recordNodeWarning('job-1', '5:2', 'Inner')
+    executionErrorStore.recordNodeWarning('job-1', '50', 'Sibling')
+    executionErrorStore.showNodeWarningsOfJob(id, 'job-1')
+
+    executionErrorStore.removeNodeWarnings(id, '5')
+
+    expect(executionErrorStore.nodeWarningsFor(id)).toEqual({
+      '50': ['Sibling']
+    })
+  })
+
+  it('prunes warnings of finished jobs no workflow shows', () => {
+    const { id } = createRoot()
+    executionErrorStore.recordNodeWarning('job-shown', '1', 'Shown')
+    executionErrorStore.recordNodeWarning('job-running', '1', 'Running')
+    executionErrorStore.recordNodeWarning('job-finished', '1', 'Finished')
+    executionErrorStore.showNodeWarningsOfJob(id, 'job-shown')
+
+    executionErrorStore.pruneNodeWarnings((jobId) => jobId === 'job-running')
+
+    executionErrorStore.showNodeWarningsOfJob(id, 'job-running')
+    expect(executionErrorStore.nodeWarningsFor(id)).toEqual({
+      '1': ['Running']
+    })
+    executionErrorStore.showNodeWarningsOfJob(id, 'job-finished')
+    expect(executionErrorStore.nodeWarningsFor(id)).toBeNull()
+  })
+})
+
 describe('added-node error scan coordination', () => {
   it('keeps overlapping scans isolated by graph until every scan finishes', () => {
     const store = useExecutionErrorStore()

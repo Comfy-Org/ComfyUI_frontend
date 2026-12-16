@@ -37,11 +37,11 @@ export function useErrorsTabIndicator({
     return someSelectedNode((node) => ids.has(String(node.id)))
   }
 
-  const hasRelevantErrors = computed(() => {
+  const hasRelevantNonWarnings = computed(() => {
     const graph = toValue(currentGraph)
     const current = diagnostics.value
     if (!graph || !current) return false
-    if (!toValue(hasSelection)) return current.hasAnyError
+    if (!toValue(hasSelection)) return current.hasNonWarningIssue
     const owningGraphId = toOwningGraphId(graph.id)
     return (
       selectedNodeIn(current.errorNodeIdsIn(owningGraphId)) ||
@@ -54,6 +54,21 @@ export function useErrorsTabIndicator({
       selectedNodeIn(current.missingResourceNodeIdsIn(owningGraphId))
     )
   })
+
+  const hasRelevantWarnings = computed(() => {
+    const current = diagnostics.value
+    if (!current) return false
+    return toValue(hasSelection)
+      ? someSelectedNode(current.hasNodeWarning)
+      : current.nodeWarnings !== null
+  })
+
+  const hasRelevantErrors = computed(
+    () => hasRelevantNonWarnings.value || hasRelevantWarnings.value
+  )
+  const hasOnlyWarnings = computed(
+    () => hasRelevantWarnings.value && !hasRelevantNonWarnings.value
+  )
 
   const hasPendingErrorScanSelected = computed(() => {
     const rootGraph = toValue(currentGraph)?.rootGraph
@@ -69,6 +84,7 @@ export function useErrorsTabIndicator({
 
   return {
     hasRelevantErrors,
+    hasOnlyWarnings,
     hasPendingErrorScanSelected,
     hasBlockingError: computed(
       () => !!diagnostics.value?.errorClassification.hasBlockingError

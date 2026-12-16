@@ -376,7 +376,9 @@ export class QueueSubmission {
     const executionStore = useExecutionStore()
     const executionErrorStore = useExecutionErrorStore()
     const telemetry = useTelemetry()
-    executionErrorStore.clearRunErrors(queueingRootGraphId)
+    executionErrorStore.clearRunErrors(queueingRootGraphId, {
+      keepNodeWarnings: true
+    })
     let queueResultOverride: boolean | null = null
 
     let activeSubmission: QueuePromptOptions['submission']

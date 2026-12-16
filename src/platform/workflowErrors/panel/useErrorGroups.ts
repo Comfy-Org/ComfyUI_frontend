@@ -27,6 +27,7 @@ import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import type { ErrorCardData, ErrorGroup, ErrorItem } from './types'
+import { t } from '@/i18n'
 import { shouldRenderExecutionItemList } from './executionItemList'
 import { someNodeTypeInSelection } from './selectionEmphasis'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
@@ -108,6 +109,13 @@ function resolveNodeInfo(rootGraph: LGraph | null, nodeId: NodeExecutionId) {
     }),
     graphNodeId: graphNode ? String(graphNode.id) : undefined
   }
+}
+
+function resolveNodeType(
+  rootGraph: LGraph | null,
+  nodeId: NodeExecutionId
+): string | undefined {
+  return rootGraph ? getNodeByExecutionId(rootGraph, nodeId)?.type : undefined
 }
 
 function nodeIdsOf(nodeTypes: readonly MissingNodeType[]): string[] {
@@ -347,7 +355,10 @@ export function useErrorGroups(
     const rootGraph = viewedRootGraph()
     const diagnostics = executionErrorStore.viewedDiagnostics
     if (!rootGraph || !diagnostics) return map
-    for (const execId of diagnostics.allErrorExecutionIds) {
+    for (const execId of [
+      ...diagnostics.allErrorExecutionIds,
+      ...Object.keys(diagnostics.nodeWarnings ?? {})
+    ]) {
       const node = getNodeByExecutionId(rootGraph, execId)
       if (node) map.set(execId, node)
     }
@@ -779,6 +790,41 @@ export function useErrorGroups(
     )
   })
 
+  function buildNodeWarningGroups(filterBySelection = false): ErrorGroup[] {
+    const cards = Object.entries(
+      executionErrorStore.viewedDiagnostics?.nodeWarnings ?? {}
+    )
+      .flatMap(([rawNodeId, messages]) => {
+        const nodeId = tryNormalizeNodeExecutionId(rawNodeId)
+        if (!nodeId) return []
+        if (filterBySelection && !isErrorInSelection(nodeId)) return []
+        const rootGraph = viewedRootGraph()
+        const classType = resolveNodeType(rootGraph, nodeId) ?? rawNodeId
+        const card = createErrorCard({
+          rootGraph,
+          nodeId,
+          classType,
+          idPrefix: 'warning'
+        })
+        return [{ ...card, errors: messages.map((message) => ({ message })) }]
+      })
+      .sort(compareNodeId)
+    if (!cards.length) return []
+    return [
+      {
+        type: 'execution' as const,
+        severity: 'warning' as const,
+        groupKey: 'execution:node_warning',
+        displayTitle: t('rightSidePanel.nodeWarningsTitle', cards.length),
+        displayMessage: t('rightSidePanel.warningsFromRun'),
+        count: cards.length,
+        cards,
+        priority: 4,
+        blockedLastRun: false
+      }
+    ]
+  }
+
   function buildMissingModelGroups(blockedLastRun: boolean): ErrorGroup[] {
     if (!missingModelGroups.value.length) return []
     const count = countMissingModels(missingModelGroups.value)
@@ -949,7 +995,8 @@ export function useErrorGroups(
       ...toSortedGroups(groupsMap),
       ...buildMissingNodeGroups(promptErrorAbsorbed),
       ...buildMissingModelGroups(blockedMissingGroups.has('missing_model')),
-      ...buildMissingMediaGroups(blockedMissingGroups.has('missing_media'))
+      ...buildMissingMediaGroups(blockedMissingGroups.has('missing_media')),
+      ...buildNodeWarningGroups()
     ]
   })
 
@@ -967,7 +1014,8 @@ export function useErrorGroups(
         someNodeTypeInSelection(nodeTypes, selectionMatchedAssetNodeIds.value)
       ),
       ...buildMissingModelGroupsForSelection(false),
-      ...buildMissingMediaGroupsForSelection(false)
+      ...buildMissingMediaGroupsForSelection(false),
+      ...buildNodeWarningGroups(true)
     ]
   })
 

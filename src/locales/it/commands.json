@@ -47,6 +47,9 @@
   "Comfy_Canvas_CopySelected": {
     "label": "Copia"
   },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "Alterna la visibilità dei collegamenti nell'area di disegno"
+  },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "Elimina elementi selezionati"
   },
@@ -88,6 +91,9 @@
   },
   "Comfy_Canvas_SelectAll": {
     "label": "Seleziona tutto"
+  },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "Converti gli output dei nodi selezionati in collegamenti denominati"
   },
   "Comfy_Canvas_ShowSelectedLinks": {
     "label": "Mostra collegamenti selezionati"

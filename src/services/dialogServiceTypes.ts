@@ -44,7 +44,14 @@ export type ConfirmOptions = BaseConfirmOptions &
       }
     | {
         /** Pre-configured dialog type */
-        type?: Exclude<ConfirmationDialogType, 'dirtyClose'>
+        type: 'discardClose'
+        denyLabel?: never
+        /** Override the discard/close button label. Defaults to `g.close`. */
+        confirmLabel?: string
+      }
+    | {
+        /** Pre-configured dialog type */
+        type?: Exclude<ConfirmationDialogType, 'dirtyClose' | 'discardClose'>
         denyLabel?: never
         confirmLabel?: never
       }

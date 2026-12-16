@@ -1,3 +1,4 @@
+import { omit } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import type { EffectScope } from 'vue'
 import { computed, effectScope, onScopeDispose, ref, toRaw, watch } from 'vue'
@@ -56,6 +57,7 @@ interface RunErrorState {
   nodeErrorsJobId: string | null
   executionError: ExecutionErrorWsMessage | null
   promptError: PromptError | null
+  nodeWarningsJobId: string | null
   promptErrorRecordedAt: number | null
 }
 
@@ -92,6 +94,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   const errorOverlayStore = useErrorOverlayStore()
 
   const runErrorsByRoot = ref(new Map<RootGraphId, RunErrorState>())
+  const nodeWarningsByJob = ref(new Map<string, Record<string, string[]>>())
   const graphEffects = new WeakMap<LGraph, GraphEffects>()
   const flagSyncedGraphs = new Set<LGraph>()
 
@@ -115,6 +118,13 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return runErrorsFor(rootGraphId)?.promptError ?? null
   }
 
+  function nodeWarningsFor(
+    rootGraphId: RootGraphId
+  ): Record<string, string[]> | null {
+    const jobId = runErrorsFor(rootGraphId)?.nodeWarningsJobId
+    return (jobId && nodeWarningsByJob.value.get(jobId)) || null
+  }
+
   function updateRunErrors(
     rootGraphId: RootGraphId,
     patch: Partial<RunErrorState>
@@ -125,12 +135,18 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       nodeErrorsJobId: null,
       executionError: null,
       promptError: null,
+      nodeWarningsJobId: null,
       promptErrorRecordedAt: null,
       ...runErrorsByRoot.value.get(rootGraphId),
       ...patch
     }
 
-    if (!next.nodeErrors && !next.executionError && !next.promptError) {
+    if (
+      !next.nodeErrors &&
+      !next.executionError &&
+      !next.promptError &&
+      !next.nodeWarningsJobId
+    ) {
       runErrorsByRoot.value.delete(rootGraphId)
     } else {
       runErrorsByRoot.value.set(rootGraphId, next)
@@ -501,9 +517,63 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     })
   }
 
-  function clearRunErrors(rootGraphId: RootGraphId) {
-    runErrorsByRoot.value.delete(rootGraphId)
+  /** Clears `rootGraphId`'s run errors; `keepNodeWarnings` leaves its last job's warnings shown. */
+  function clearRunErrors(
+    rootGraphId: RootGraphId,
+    { keepNodeWarnings = false }: { keepNodeWarnings?: boolean } = {}
+  ) {
+    if (keepNodeWarnings)
+      updateRunErrors(rootGraphId, {
+        absorbedValidationErrors: new WeakMap(),
+        nodeErrors: null,
+        executionError: null,
+        promptError: null,
+        promptErrorRecordedAt: null
+      })
+    else runErrorsByRoot.value.delete(rootGraphId)
     errorOverlayStore.dismissErrorOverlay(rootGraphId)
+  }
+
+  function recordNodeWarning(
+    jobId: string,
+    executionId: string,
+    message: string
+  ) {
+    const warnings = nodeWarningsByJob.value.get(jobId)
+    nodeWarningsByJob.value.set(jobId, {
+      ...warnings,
+      [executionId]: [...(warnings?.[executionId] ?? []), message]
+    })
+  }
+
+  function showNodeWarningsOfJob(rootGraphId: RootGraphId, jobId: string) {
+    updateRunErrors(rootGraphId, { nodeWarningsJobId: jobId })
+  }
+
+  function removeNodeWarnings(rootGraphId: RootGraphId, executionId: string) {
+    const jobId = runErrorsFor(rootGraphId)?.nodeWarningsJobId
+    const warnings = jobId && nodeWarningsByJob.value.get(jobId)
+    if (!warnings) return
+    const removed = Object.keys(warnings).filter(
+      (id) => id === executionId || id.startsWith(`${executionId}:`)
+    )
+    if (!removed.length) return
+    const remaining = omit(warnings, removed)
+    if (Object.keys(remaining).length > 0)
+      nodeWarningsByJob.value.set(jobId, remaining)
+    else nodeWarningsByJob.value.delete(jobId)
+  }
+
+  function pruneNodeWarnings(isLiveJob: (jobId: string) => boolean) {
+    const shown = new Set(
+      [...runErrorsByRoot.value.values()].map(
+        (state) => state.nodeWarningsJobId
+      )
+    )
+    for (const jobId of nodeWarningsByJob.value.keys()) {
+      if (!shown.has(jobId) && !isLiveJob(jobId))
+        nodeWarningsByJob.value.delete(jobId)
+    }
   }
 
   function promptErrorOutlivesJob(
@@ -648,16 +718,24 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     const existing = graphEffects.get(graph)
     if (existing) return existing
     const scope = effectScope(true)
-    const entry = {
-      scope,
-      diagnostics: scope.run(() =>
-        createGraphDiagnostics(graph, {
-          nodeErrorsFor,
-          executionErrorFor,
-          promptErrorFor
-        })
-      )!
-    }
+    const diagnostics = scope.run(() => {
+      const projected = createGraphDiagnostics(graph, {
+        nodeErrorsFor,
+        executionErrorFor,
+        promptErrorFor,
+        nodeWarningsFor
+      })
+      watch(
+        () => projected.hasAnyError && !projected.hasNonWarningIssue,
+        (onlyWarnings) => {
+          if (onlyWarnings)
+            errorOverlayStore.dismissErrorOverlay(projected.rootGraphId)
+        },
+        { immediate: true }
+      )
+      return projected
+    })!
+    const entry = { scope, diagnostics }
     graphEffects.set(graph, entry)
     return entry
   }
@@ -696,6 +774,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     nodeErrorsFor,
     executionErrorFor,
     promptErrorFor,
+    nodeWarningsFor,
     diagnosticsFor,
     viewedDiagnostics,
     syncLegacyErrorFlags,
@@ -705,11 +784,15 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     surfaceNodeErrors,
     recordExecutionError,
     recordPromptError,
+    recordNodeWarning,
+    showNodeWarningsOfJob,
+    pruneNodeWarnings,
     recordSubmissionRefusal,
 
     clearRunErrors,
     clearExecutionStartErrors,
     clearPromptError,
+    removeNodeWarnings,
     retireResolvedMissingNodePromptError,
     retireResolvedMissingResourceErrors,
 

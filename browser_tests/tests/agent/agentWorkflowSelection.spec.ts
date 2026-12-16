@@ -56,7 +56,7 @@ const test = mergeTests(agentTest, workflowSelectionTest).extend<{
       .click()
     await expect(tabs).toHaveCount(2)
     for (const [store, prefix] of [
-      ['local', 'Comfy.Workflow.DraftIndex.v2:'],
+      ['local', 'Comfy.Workflow.DraftIndex.v'],
       ['session', 'Comfy.Workflow.OpenPaths:']
     ] as const)
       await expect
