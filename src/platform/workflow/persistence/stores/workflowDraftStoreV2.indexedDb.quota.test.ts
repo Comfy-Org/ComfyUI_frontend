@@ -45,8 +45,7 @@ interface FullStorage {
   refuse: (key: string) => boolean
 }
 
-/** Caps localStorage at what it holds now plus `spare` characters. */
-function fillLocalStorage(spare = 50): FullStorage {
+function capLocalStorageAtCurrentUsage(spare = 50): FullStorage {
   const budget = usedChars() + spare
   const options: FullStorage = { refuse: () => false }
   const realSetItem = localStorage.setItem.bind(localStorage)
@@ -94,8 +93,7 @@ function v3IndexKeys(): string[] {
   )
 }
 
-/** Legacy entries a localStorage-layout reader could not find. */
-function unlistedDrafts(): string[] {
+function legacyEntriesWithoutPayloadOrV3Index(): string[] {
   const missing: string[] = []
   for (const key of Object.keys(localStorage)) {
     if (!key.startsWith(StorageKeys.prefixes.draftIndex)) continue
@@ -121,7 +119,7 @@ describe('IndexedDB draft migration with a full localStorage', () => {
   it('moves drafts to IndexedDB when the new index only fits after the move', async () => {
     seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
     seedLegacyDraft({ path: 'workflows/b.json', data: BIG, updatedAt: 2000 })
-    fillLocalStorage()
+    capLocalStorageAtCurrentUsage()
     const { data, backend } = createMemoryBackend()
 
     await hydrateWith(backend)
@@ -140,15 +138,15 @@ describe('IndexedDB draft migration with a full localStorage', () => {
   it('keeps every legacy draft listed while IndexedDB writes are pending', async () => {
     seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
     seedOtherWorkspaceDraft('workflows/o.json', BIG)
-    fillLocalStorage()
+    capLocalStorageAtCurrentUsage()
     const { backend, passNextWrite, failNextWrite } = createMemoryBackend()
     const update = backend.update.getMockImplementation()
     const violations: string[][] = []
     backend.update.mockImplementation(async (...args) => {
-      const missing = unlistedDrafts()
+      const missing = legacyEntriesWithoutPayloadOrV3Index()
       if (missing.length > 0) violations.push(missing)
       const result = await update!(...args)
-      const after = unlistedDrafts()
+      const after = legacyEntriesWithoutPayloadOrV3Index()
       if (after.length > 0) violations.push(after)
       return result
     })
@@ -159,14 +157,14 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     await hydrateWith(backend)
 
     expect(violations).toEqual([])
-    expect(unlistedDrafts()).toEqual([])
+    expect(legacyEntriesWithoutPayloadOrV3Index()).toEqual([])
   })
 
   it('rolls back a workspace that made room when a later workspace fails', async () => {
     seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
     seedOtherWorkspaceDraft('workflows/o.json', BIG)
     const before = legacySnapshot()
-    fillLocalStorage()
+    capLocalStorageAtCurrentUsage()
     const { data, backend, passNextWrite, failNextWrite } =
       createMemoryBackend()
     passNextWrite()
@@ -201,7 +199,7 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
     seedOtherWorkspaceDraft('workflows/o.json', BIG)
     const freedKey = `${V2_PAYLOAD_PREFIX}${hashPath('workflows/a.json')}`
-    const full = fillLocalStorage()
+    const full = capLocalStorageAtCurrentUsage()
     const { data, backend, passNextWrite, failNextWrite } =
       createMemoryBackend()
     passNextWrite()
@@ -230,7 +228,7 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 5000 })
     const before = legacySnapshot()
     const foreign = { data: '{"foreign":true}', updatedAt: 1000 }
-    fillLocalStorage()
+    capLocalStorageAtCurrentUsage()
     const { data, backend } = createMemoryBackend({
       seed: [[payloadId('workflows/a.json'), foreign]]
     })
@@ -246,7 +244,7 @@ describe('IndexedDB draft migration with a full localStorage', () => {
   it('never frees a draft that an older tab rewrote while it was copied', async () => {
     seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
     const key = `${V2_PAYLOAD_PREFIX}${hashPath('workflows/a.json')}`
-    fillLocalStorage()
+    capLocalStorageAtCurrentUsage()
     const { data, backend, holdNextWrite } = createMemoryBackend()
     const write = holdNextWrite()
     const hydrated = hydrateWith(backend)
