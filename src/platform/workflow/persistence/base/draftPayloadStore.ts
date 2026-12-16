@@ -57,10 +57,7 @@ const CLEAR_EPOCH_KEY = 'Comfy.Workflow.DraftEpoch'
 export const DRAFT_PAYLOAD_BUDGET_BYTES = 64 * 1024 * 1024
 
 type DraftPayloadState =
-  | {
-      storage: 'pending' | 'localStorage'
-      reopenRecovery?: () => Promise<DraftPayloadBackend>
-    }
+  | { storage: 'pending' | 'localStorage' }
   | { storage: 'indexedDB'; backend: DraftPayloadBackend }
 
 let state: DraftPayloadState = { storage: initialStorage() }
@@ -573,29 +570,6 @@ function deleteEverywhere(id: string, updatedAt: number): void {
   post({ type: 'delete', id, updatedAt, epoch: operationEpoch })
 }
 
-export function deleteRecoveryCopy(id: string): void {
-  if (state.storage !== 'localStorage' || !state.reopenRecovery) return
-  const current = readMirroredPayload(id)
-  if (!current?.migrationPath) return
-  dropMirror(id)
-  const operationEpoch = epoch
-  void state
-    .reopenRecovery()
-    .then(async (target) => {
-      try {
-        await target.update(
-          id,
-          (stored) =>
-            stored && isSamePayload(stored, current) ? null : undefined,
-          operationEpoch
-        )
-      } finally {
-        target.close()
-      }
-    })
-    .catch(reportPersistFailure)
-}
-
 export function deleteMirroredPayload(id: string): void {
   const current = mirror.get(id)
   if (!current) return
@@ -821,56 +795,10 @@ function claimSlot(
   return { key, isNew: !existing }
 }
 
-type PlanLegacyEntryOptions = {
-  scope: string
-  draftKey: string
-  entry: DraftEntryMeta
-  key: string
-  entries: Partial<Record<string, DraftEntryMeta>>
-  hasIndex: boolean
-  added: string[]
-  moves: LegacyMove[]
-}
-
-function planLegacyEntry({
-  scope,
-  draftKey,
-  entry,
-  key,
-  entries,
-  hasIndex,
-  added,
-  moves
-}: PlanLegacyEntryOptions): 'skipped' | 'conflict' | 'adopted' | 'planned' {
-  const stored = readStoredPayload(key)
-  const sourceId = `${scope}:${draftKey}`
-  if (!stored && mirror.get(sourceId)?.migrationPath !== entry.path)
-    return 'skipped'
-
-  const slot = hasIndex
-    ? claimSlot(entries, entry)
-    : { key: draftKey, isNew: true }
-  const owner = mirror.get(`${scope}:${slot.key}`)?.migrationPath
-  if (owner !== undefined && owner !== entry.path) return 'conflict'
-  if (!hasIndex) entries[draftKey] = entry
-  if (slot.isNew) added.push(slot.key)
-  if (!stored) {
-    if (slot.key !== draftKey) return 'conflict'
-    return 'adopted'
-  }
-  moves.push({
-    id: `${scope}:${slot.key}`,
-    key,
-    raw: stored.raw,
-    payload: { ...stored.payload, migrationPath: entry.path }
-  })
-  return 'planned'
-}
-
 function planLegacyScope(
   scope: string,
   legacy: DraftIndexV2
-): { index: DraftIndexV2; moves: LegacyMove[]; adopted: boolean } | null {
+): { index: DraftIndexV2; moves: LegacyMove[] } {
   const current = parseStored(StorageKeys.draftIndexV3(scope), isDraftIndexV2)
   const entries: Partial<Record<string, DraftEntryMeta>> = {
     ...current?.entries
@@ -878,25 +806,16 @@ function planLegacyScope(
   const legacyEntries: Partial<Record<string, DraftEntryMeta>> = legacy.entries
   const added: string[] = []
   const moves: LegacyMove[] = []
-  let adopted = false
   for (const draftKey of legacy.order) {
     const entry = legacyEntries[draftKey]
     const prefix = localDraftPayloadPrefix(scope)
     if (prefix === null) continue
     const key = `${prefix}${draftKey}`
-    if (!entry) continue
-    const result = planLegacyEntry({
-      scope,
-      draftKey,
-      entry,
-      key,
-      entries,
-      hasIndex: current !== null,
-      added,
-      moves
-    })
-    if (result === 'conflict') return null
-    if (result === 'adopted') adopted = true
+    const stored = entry ? readStoredPayload(key) : null
+    if (!entry || !stored) continue
+    const slot = claimSlot(entries, entry)
+    if (slot.isNew) added.push(slot.key)
+    moves.push({ id: `${scope}:${slot.key}`, key, ...stored })
   }
   const order = current?.order ?? []
   return {
@@ -906,8 +825,7 @@ function planLegacyScope(
       order: [...added, ...order.filter((key) => key in entries)],
       entries: definedEntries(entries)
     },
-    moves,
-    adopted
+    moves
   }
 }
 
@@ -921,7 +839,6 @@ interface MigrationStaging {
     sourceKey: string
   }[]
   payloads: { id: string; payload: DraftPayloadV2; sourceKey: string }[]
-  freed: { key: string; raw: string }[]
 }
 
 function isLegacySourceKept(key: string): boolean {
@@ -963,85 +880,6 @@ async function migrateLegacyPayload(
   }
 }
 
-type MoveLegacyOptions = {
-  target: DraftPayloadBackend
-  moves: LegacyMove[]
-  movedKeys: MovedKeys
-  staging: MigrationStaging
-}
-
-async function moveLegacyPayloads({
-  target,
-  moves,
-  movedKeys,
-  staging
-}: MoveLegacyOptions): Promise<'moved' | 'retained' | 'obsolete'> {
-  let result: 'moved' | 'retained' = 'moved'
-  for (const move of moves) {
-    const outcome = await migrateLegacyPayload(target, move, movedKeys, staging)
-    if (outcome === 'obsolete') return 'obsolete'
-    if (outcome === 'retained') result = 'retained'
-  }
-  return result
-}
-
-function freeMovedPayloads(
-  moves: LegacyMove[],
-  movedKeys: MovedKeys
-): { key: string; raw: string }[] {
-  const freed: { key: string; raw: string }[] = []
-  for (const { key, raw } of moves) {
-    if (movedKeys.get(key) !== raw) continue
-    if (safeLocalStorage.getItem(key) !== raw) continue
-    if (safeLocalStorage.remove(key).ok) freed.push({ key, raw })
-  }
-  return freed
-}
-
-function restoreFreedPayloads(freed: { key: string; raw: string }[]): boolean {
-  let restored = true
-  for (const { key, raw } of freed) {
-    if (safeLocalStorage.getItem(key) !== null) continue
-    const written = safeLocalStorage.write(key, raw)
-    if (written.result !== 'ok') {
-      reportLocalStorageFailure(written.error)
-      restored = false
-    }
-  }
-  return restored
-}
-
-type RetrySnapshot = {
-  v3Key: string
-  previous: string | null
-  indexKey: string
-  legacyRaw: string
-}
-
-function indexesUnchanged({
-  v3Key,
-  previous,
-  indexKey,
-  legacyRaw
-}: RetrySnapshot): boolean {
-  const latest = safeLocalStorage.read(v3Key)
-  return (
-    latest.ok &&
-    latest.value === previous &&
-    safeLocalStorage.getItem(indexKey) === legacyRaw
-  )
-}
-
-function recoverableMoves(scope: string, moves: LegacyMove[]): LegacyMove[] {
-  const prefix = localDraftPayloadPrefix(scope)
-  if (!prefix) return []
-  return moves.filter(
-    (move) =>
-      move.id === `${scope}:${move.key.slice(prefix.length)}` &&
-      mirror.get(move.id)?.migrationPath === move.payload.migrationPath
-  )
-}
-
 async function migrateLegacyScope(
   target: DraftPayloadBackend,
   indexKey: string,
@@ -1052,17 +890,16 @@ async function migrateLegacyScope(
   const legacy = parseStored(indexKey, isDraftIndexV2)
   if (!legacyRaw || !legacy) return true
   const scope = indexKey.slice(StorageKeys.prefixes.draftIndex.length)
-  const v3Key = StorageKeys.draftIndexV3(scope)
-  const previous = safeLocalStorage.getItem(v3Key)
-  const plan = planLegacyScope(scope, legacy)
-  if (!plan) return false
-  const { index, moves, adopted } = plan
-  if (moves.length === 0 && !adopted) {
-    movedKeys.set(indexKey, legacyRaw)
-    return true
-  }
-  const raw = JSON.stringify(index)
-  function stage() {
+  const { index, moves } = planLegacyScope(scope, legacy)
+  if (moves.length > 0) {
+    const v3Key = StorageKeys.draftIndexV3(scope)
+    const previous = safeLocalStorage.getItem(v3Key)
+    const raw = JSON.stringify(index)
+    const written = safeLocalStorage.write(v3Key, raw)
+    if (written.result !== 'ok') {
+      reportLocalStorageFailure(written.error)
+      return false
+    }
     staging.indexes.push({
       key: v3Key,
       written: raw,
@@ -1070,54 +907,14 @@ async function migrateLegacyScope(
       sourceKey: indexKey
     })
   }
-  const written = safeLocalStorage.write(v3Key, raw)
-  switch (written.result) {
-    case 'ok': {
-      stage()
-      const outcome = await moveLegacyPayloads({
-        target,
-        moves,
-        movedKeys,
-        staging
-      })
-      if (outcome !== 'moved') return false
-      movedKeys.set(indexKey, legacyRaw)
-      return true
-    }
-    case 'failed':
-      reportLocalStorageFailure(written.error)
-      return false
-    case 'quota-exceeded':
-      break
+  let moved = true
+  for (const move of moves) {
+    const outcome = await migrateLegacyPayload(target, move, movedKeys, staging)
+    if (outcome === 'obsolete') return false
+    if (outcome === 'retained') moved = false
   }
-  const outcome = await moveLegacyPayloads({
-    target,
-    moves,
-    movedKeys,
-    staging
-  })
-  function keepLegacyPayloads() {
-    for (const { key } of moves) movedKeys.delete(key)
-  }
-  if (
-    outcome !== 'moved' ||
-    !indexesUnchanged({ v3Key, previous, indexKey, legacyRaw })
-  ) {
-    keepLegacyPayloads()
-    return false
-  }
-  const freed = freeMovedPayloads(recoverableMoves(scope, moves), movedKeys)
-  const retried = safeLocalStorage.write(v3Key, raw)
-  if (retried.result !== 'ok') {
-    reportLocalStorageFailure(retried.error)
-    restoreFreedPayloads(freed)
-    keepLegacyPayloads()
-    return false
-  }
-  staging.freed.push(...freed)
-  stage()
-  movedKeys.set(indexKey, legacyRaw)
-  return true
+  if (moved) movedKeys.set(indexKey, legacyRaw)
+  return moved
 }
 
 interface RescueCopy extends LegacyMove {
@@ -1183,7 +980,7 @@ async function migrateLocalStorageDrafts(
   const startedEpoch = epoch
   let migrated = true
   const movedKeys: MovedKeys = new Map()
-  const staging: MigrationStaging = { indexes: [], payloads: [], freed: [] }
+  const staging: MigrationStaging = { indexes: [], payloads: [] }
   const legacyIndexKeys = safeLocalStorage
     .keys()
     .filter((key) => key.startsWith(StorageKeys.prefixes.draftIndex))
@@ -1213,7 +1010,6 @@ async function undoStagedMigration(
     if (previous === null) safeLocalStorage.removeItem(key)
     else safeLocalStorage.write(key, previous)
   }
-  restoreFreedPayloads(staging.freed)
   for (const { id, payload, sourceKey } of staging.payloads) {
     if (!isCurrentPayload(payload)) continue
     if (!isLegacySourceKept(sourceKey)) continue
@@ -1463,28 +1259,6 @@ function fallBackToLocalStorage(): void {
   state = { storage: 'localStorage' }
 }
 
-async function refreshLegacySnapshot(
-  opened: DraftPayloadBackend,
-  startedEpoch: string | null
-): Promise<boolean> {
-  if (
-    safeLocalStorage
-      .keys()
-      .some((key) => key.startsWith(StorageKeys.prefixes.draftIndex))
-  ) {
-    try {
-      const fresh = await opened.loadAll()
-      clearMirror()
-      for (const [id, payload] of fresh) acceptPayload(id, payload)
-    } catch (error) {
-      reportPersistFailure(error)
-      return false
-    }
-    if (!synchronizeEpoch() || startedEpoch !== epoch) return false
-  }
-  return true
-}
-
 async function hydrate(
   open: () => Promise<DraftPayloadBackend>
 ): Promise<void> {
@@ -1523,8 +1297,6 @@ async function hydrate(
       .some((key) => key.startsWith(StorageKeys.prefixes.draftIndexV3))
     if (!hadIndex && !migrationLocks())
       return { migrated: false, hadIndexedDbIndex: false }
-    if (!(await refreshLegacySnapshot(opened, startedEpoch)))
-      return { migrated: false, hadIndexedDbIndex: hadIndex }
     const ok = await migrateLocalStorageDrafts(opened, !hadIndex).catch(
       (error: unknown) => {
         reportPersistFailure(error)
@@ -1540,12 +1312,7 @@ async function hydrate(
   }
   if (!migrated && !hadIndexedDbIndex) {
     opened.close()
-    const recovery = [...mirror].filter(
-      ([, payload]) => payload.migrationPath !== undefined
-    )
     fallBackToLocalStorage()
-    state = { storage: 'localStorage', reopenRecovery: open }
-    for (const [id, payload] of recovery) acceptPayload(id, payload)
     return
   }
 

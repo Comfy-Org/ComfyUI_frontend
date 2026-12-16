@@ -117,28 +117,13 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     }
   }
 
-  function discardLegacyPayload(
-    scope: string,
-    key: string,
-    path: string
-  ): void {
-    const recovered =
-      draftPayloadStorage() === 'localStorage' &&
-      readPayload(scope, key)?.migrationPath === path
-    deletePayload(scope, key)
-    if (!recovered) return
-    const latest = readIndex(scope)
-    if (latest?.entries[key]?.path !== path || readPayload(scope, key)) return
-    writeIndex(scope, removeEntry(latest, path).index)
-  }
-
   function removeLegacyDraftIfPresent(path: string): void {
     const legacyScope = legacyProjectScopeForPath(path)
     if (!legacyScope) return
     const index = readIndex(legacyScope)
     if (index) {
       const { removedKey } = removeEntry(index, path)
-      if (removedKey) discardLegacyPayload(legacyScope, removedKey, path)
+      if (removedKey) deletePayload(legacyScope, removedKey)
     }
     const cached = getCachedIndex(legacyScope)
     if (cached) {

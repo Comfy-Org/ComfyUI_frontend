@@ -22,7 +22,6 @@ import {
   clearMirroredPayloads,
   deleteMirroredPayload,
   deleteMirroredPayloads,
-  deleteRecoveryCopy,
   decodeDraftPayload,
   draftIndexKey,
   draftPayloadStorage,
@@ -192,12 +191,7 @@ export function readPayload(
     if (prefix === null) return null
     const key = `${prefix}${draftKey}`
     const json = safeLocalStorage.getItem(key)
-    if (!json) {
-      const recovered = readMirroredPayload(payloadId(workspaceId, draftKey))
-      if (!recovered?.migrationPath) return null
-      const owner = readIndex(workspaceId)?.entries[draftKey]?.path
-      return owner === recovered.migrationPath ? recovered : null
-    }
+    if (!json) return null
 
     return decodeDraftPayload(json)
   } catch {
@@ -254,10 +248,6 @@ export function deletePayload(workspaceId: string, draftKey: string): void {
   }
   const prefix = localDraftPayloadPrefix(workspaceId)
   if (prefix !== null) safeLocalStorage.removeItem(`${prefix}${draftKey}`)
-  const id = payloadId(workspaceId, draftKey)
-  const owner = readMirroredPayload(id)?.migrationPath
-  if (owner && readIndex(workspaceId)?.entries[draftKey]?.path === owner)
-    deleteRecoveryCopy(id)
 }
 
 /**
@@ -280,24 +270,10 @@ export function getPayloadKeys(workspaceId: string): string[] {
 
   const prefix = localDraftPayloadPrefix(workspaceId)
   if (prefix === null) return []
-  const keys = new Set(
-    safeLocalStorage
-      .keys()
-      .filter((key) => key.startsWith(prefix))
-      .map((key) => key.slice(prefix.length))
-  )
-  const idPrefix = `${workspaceId}:`
-  const recovered = mirroredPayloadIds(idPrefix)
-  if (recovered.length) {
-    const index = readIndex(workspaceId)
-    for (const id of recovered) {
-      const key = id.slice(idPrefix.length)
-      const owner = index?.entries[key]?.path
-      if (owner && readMirroredPayload(id)?.migrationPath === owner)
-        keys.add(key)
-    }
-  }
-  return [...keys]
+  return safeLocalStorage
+    .keys()
+    .filter((key) => key.startsWith(prefix))
+    .map((key) => key.slice(prefix.length))
 }
 
 export interface LocalStorageUsage {

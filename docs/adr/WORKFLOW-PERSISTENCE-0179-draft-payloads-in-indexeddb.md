@@ -122,23 +122,16 @@ synchronously whether recovery is certain.
   a sign-out, their keys include the persistence generation so deleting an old
   copy cannot delete a concurrent new save at the same draft path. Hydration
   migrates that generation's fallback payloads when IndexedDB is available.
-- (2026-12-15, after first production builds) A localStorage that is already
-  full cannot take the new index, which made migration fail for exactly the
-  users it exists for. When the index write hits the quota, migration first
-  stores the payloads in IndexedDB and checks both index snapshots again.
-  A concurrent index change defers the retry. First migration preserves the
-  legacy slots, including collision suffixes, independently of recency order.
-  Only a confirmed copy with the same slot and workflow path can free space.
-  If publication fails, migration tries to restore the original payloads.
-  When restoration also fails, fallback reads and key enumeration use the
-  surviving copy only for its recorded path. The legacy index still identifies
-  that copy after a checkpoint or an unrelated save. Waiting tabs refresh
-  IndexedDB under the migration lock before deciding a payload is absent.
-  A conflicting recovery owner defers migration even when a local payload
-  exists. Explicit removal updates the legacy index and drops the matching
-  recovery copy. The backend delete compares the full record in its transaction
-  so a later write by another tab survives.
-  Local storage failures report as `workflow_draft_localstorage_write_failed`.
+- (2026-12-16, after first production builds) A localStorage that is already
+  full cannot take the new index, so migration fails and the page stays on the
+  localStorage layout with every draft intact. Migration does not free room by
+  moving payloads out first: any key removed before the new index is published
+  can leave a draft that the localStorage reader, or an older frontend, no
+  longer sees, and concurrent tabs can claim the freed slot. Making room safely
+  needs an atomic migration record and is a separate change. Local storage
+  failures report as `workflow_draft_localstorage_write_failed`, with their own
+  once-per-page-session budget: a session with both storage failure classes can
+  emit one additional report.
 - (2026-12-15) The browser can close a connection (another tab deleting the
   database, storage pressure, a backgrounded mobile page). The backend reopens
   it on the next operation instead of sending every later save to a
@@ -161,8 +154,11 @@ synchronously whether recovery is certain.
 - Store only overflow drafts in IndexedDB under the v2 index. Rejected: older
   tabs would prune those entries (see above).
 - Free localStorage room for the migration index by evicting the oldest
-  legacy drafts. Rejected: loses user work; moving them to IndexedDB first frees
-  the same room without loss.
+  legacy drafts. Rejected: loses user work.
+- Free localStorage room by moving legacy payloads to IndexedDB before the new
+  index is published. Deferred: review reproduced lost or crossed drafts when a
+  rename, a concurrent save or an older reader runs between the move and the
+  index publication.
 - Use workflow timestamps as the sign-out cutoff. Rejected: server timestamps
   and browser clock rollback can leave pre-sign-out private content behind.
 - Clear IndexedDB immediately without identifying each write's generation.
