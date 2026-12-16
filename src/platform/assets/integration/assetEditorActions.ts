@@ -1,13 +1,16 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { setNodeWidgetValue } from '@/core/graph/widgets/nodeWidgetValues'
-import { isGeneratedTempOutput } from '@/platform/assets/adapters/outputAssetMappers'
+import {
+  getStoredAssetRoot,
+  isGeneratedTempOutput
+} from '@/platform/assets/adapters/outputAssetMappers'
 import { getStoredOutputIdentity } from '@/platform/assets/adapters/outputAssetResolver'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { getAssetStoredFilename } from '@/platform/assets/utils/assetStoragePolicy'
 import {
-  getOutputSubfolder,
-  getAssetType
+  getAssetType,
+  getOutputSubfolder
 } from '@comfyorg/assets-core/metadata'
 import { clearDeletedAssetWidgetValues } from '@/platform/assets/integration/clearDeletedAssetWidgetValues'
 import { clearNodePreviewCacheForValues } from '@/platform/assets/integration/clearNodePreviewCacheForValues'
@@ -37,9 +40,9 @@ export function useAssetEditorActions() {
   const nodeDefStore = useNodeDefStore()
 
   function annotatedLoaderPath(asset: AssetItem) {
-    const assetType = isGeneratedTempOutput(asset)
-      ? 'temp'
-      : getAssetType(asset, 'input')
+    const assetType =
+      getStoredAssetRoot(asset) ??
+      (isGeneratedTempOutput(asset) ? 'temp' : getAssetType(asset, 'input'))
     return createAnnotatedPath({
       filename: getAssetStoredFilename(
         asset,

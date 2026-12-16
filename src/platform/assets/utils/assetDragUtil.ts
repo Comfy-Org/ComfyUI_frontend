@@ -13,6 +13,7 @@ import { api } from '@/scripts/api'
 
 import {
   getAssetType,
+  getStoredAssetRoot,
   isGeneratedTempOutput
 } from '@/platform/assets/adapters/outputAssetMappers'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
@@ -81,7 +82,9 @@ export function startAssetDrag(
   const assetInfo = {
     filename: getAssetStoredFilename(asset, storedHash),
     subfolder: getOutputSubfolder(asset),
-    type: isGeneratedTempOutput(asset) ? 'temp' : getAssetType(asset.tags),
+    type:
+      getStoredAssetRoot(asset) ??
+      (isGeneratedTempOutput(asset) ? 'temp' : getAssetType(asset.tags)),
     display_name: asset.display_name || asset.name,
     attachment_ref: storedHash ?? asset.name,
     ...assetMediaSources(asset)

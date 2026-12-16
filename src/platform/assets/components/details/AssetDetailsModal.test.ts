@@ -11,6 +11,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
 import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
+import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 
 vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
 
@@ -1059,5 +1060,28 @@ describe('AssetDetailsModal', () => {
         )
       }
     )
+
+    it('says a job result stored as input is saved in input', async () => {
+      const [open] = await resolveOutputAssetItems({
+        jobId: 'job-1',
+        nodeId: '5',
+        subfolder: '',
+        outputCount: 1,
+        allOutputs: [
+          {
+            filename: 'a.png',
+            subfolder: '',
+            type: 'input',
+            nodeId: '5',
+            mediaType: 'images',
+            url: 'https://example.com/a.png'
+          }
+        ]
+      })
+      await renderModal(open, [open])
+      const region = info().getByRole('region', { name: 'Saved in' })
+
+      expect(region).toHaveTextContent(/Saved in\s*input\s*·\s*Imported$/)
+    })
   })
 })
