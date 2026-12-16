@@ -213,6 +213,7 @@ import { isCloud } from '@/platform/distribution/types'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtractionUtil'
 import { openHdrViewer } from '@/services/hdrViewerService'
+import { useProjectOutputsRefresh } from '@/platform/assets/composables/useProjectOutputsRefresh'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
@@ -558,6 +559,11 @@ const assetDetails = useAssetDetails(
 const refreshAssets = async () => {
   await currentAssets.value.invalidate()
 }
+
+useProjectOutputsRefresh(
+  () => isNonDefaultProject.value && activeTab.value === 'output',
+  () => assetsStore.outputAssets.loadNew()
+)
 
 watch(
   activeTab,
