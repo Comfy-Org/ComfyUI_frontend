@@ -220,8 +220,6 @@ export function realignGroupWidgetChildLinks(
   if (!inputs?.some((input) => isGroupWidgetChildInput(node, input.name)))
     return
 
-  // Autogrow links are left out here, so one may still hold a child's slot.
-  // The graph-level pass after configure moves both and reports real failures.
   realignInputLinkSlots(graph, [[node.id, { id: nodeData.id, inputs }]], {
     reportRejected: false
   })
