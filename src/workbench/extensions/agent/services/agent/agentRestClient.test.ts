@@ -1502,6 +1502,22 @@ describe('uploadImage multipart', () => {
     appendSpy.mockRestore()
   })
 
+  it('sends nothing when the upload is cancelled while the file is read', async () => {
+    const file = new File(['x'], 'a.jpg', { type: 'image/jpeg' })
+    const controller = new AbortController()
+    const read = file.arrayBuffer.bind(file)
+    vi.spyOn(file, 'arrayBuffer').mockImplementation(async () => {
+      controller.abort()
+      return read()
+    })
+    const callsBefore = vi.mocked(api.fetchApi).mock.calls.length
+
+    await expect(
+      makeClient().uploadImage(file, 'a.jpg', controller.signal)
+    ).rejects.toMatchObject({ name: 'AbortError' })
+    expect(vi.mocked(api.fetchApi).mock.calls.length).toBe(callsBefore)
+  })
+
   it('streams a file above the in-memory cap as is', async () => {
     respond(jsonResponse(200, { name: 'v.mp4', subfolder: '', type: 'input' }))
     const appendSpy = vi.spyOn(FormData.prototype, 'append')

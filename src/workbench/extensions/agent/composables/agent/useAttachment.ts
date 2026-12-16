@@ -341,6 +341,8 @@ export function useAttachment(options: UseAttachmentOptions) {
     if (cause instanceof TimeoutError) return 'timeout'
     if (cause instanceof DOMException && cause.name === 'AbortError')
       return 'aborted'
+    if (cause instanceof DOMException && cause.name === 'NotReadableError')
+      return 'file_unreadable'
     if (cause instanceof TypeError) return 'network'
     return 'unknown'
   }
