@@ -237,6 +237,7 @@ import { startCrdtLog } from './crdt/crdtLog'
 import type { CrdtLogLevel } from './crdt/crdtLogLevel'
 import { attachAgentWriteOverwriteWatch } from './crdt/agentWriteOverwrites'
 import { retainDocOpMinterForPage } from './agentPageOpMinter'
+import { graphForProjection } from './crdt/agentCrdtProjection'
 import {
   retainAgentFollowerSessionsForPage,
   useAgentCrdtFollower
@@ -1440,7 +1441,10 @@ const {
   // root graph exists.
   getGraph: () =>
     canvasStore.canvas && useApp().isGraphReady
-      ? (useApp().rootGraphOrUndefined ?? null)
+      ? graphForProjection(
+          useApp().rootGraphOrUndefined,
+          workflowStore.activeWorkflow?.changeTracker
+        )
       : null,
   events: {
     onAppliedUpdate({ workflowId, opIds, isLive }) {

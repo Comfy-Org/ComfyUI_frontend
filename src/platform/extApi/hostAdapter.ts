@@ -533,6 +533,9 @@ function createHostDocumentBackend(
 
   return {
     info,
+    get transaction() {
+      return workflowStore.activeWorkflow?.changeTracker.transaction
+    },
     isOpen: () => {
       const root = rootOf()
       return root !== undefined && useApp().rootGraphOrUndefined === root

@@ -26,6 +26,7 @@ import type {
 } from './types'
 
 export interface HostDocumentBackend {
+  readonly transaction?: object
   readonly info: DocumentInfo
   isOpen(): boolean
   isSharedDoc(): boolean

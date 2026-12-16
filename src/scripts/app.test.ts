@@ -3642,6 +3642,49 @@ describe('ComfyApp', () => {
         expect(heard).toEqual([documentUid(tabA)])
       })
 
+      it('reports both identities on replacement, undo and redo', async () => {
+        const { tabB, graphB } = await twoLiveTabs()
+        const tracker = tabB.changeTracker
+        assert(tracker)
+        useComfyApiStore().host.providePacks([TEST_PACK])
+        const ctx = (await servedApi()).registerPack({
+          url: moduleUrl(TEST_PACK.segment)
+        })
+        const doc = ctx.documents.active()
+        assert(doc)
+        const heard: unknown[] = []
+        onTestFinished(
+          doc.onCommit(
+            ({ source, addedNodeIds, removedNodeIds, changedNodeIds }) =>
+              heard.push([source, addedNodeIds, removedNodeIds, changedNodeIds])
+          )
+        )
+        const original = graphB.getNodeById(toNodeId(1))
+        assert(original)
+        const before = nodeIdOf(original)
+        class Other extends LGraphNode {}
+        LiteGraph.registerNodeType('Other', Other)
+        onTestFinished(() => {
+          delete LiteGraph.registered_node_types.Other
+        })
+        const added = LiteGraph.createNode('Other')
+        assert(added)
+        const saved = original.id
+        tracker.beforeChange()
+        graphB.remove(original)
+        added.id = saved
+        graphB.add(added)
+        tracker.afterChange()
+        const after = nodeIdOf(added)
+        await tracker.undo()
+        await tracker.redo()
+        expect(heard).toEqual([
+          ['local', [after], [before], []],
+          ['undo', [before], [after], []],
+          ['redo', [after], [before], []]
+        ])
+      })
+
       it('delivers only the change on the second pass of an actual load', async () => {
         const { workflowStore } = await realWorkflowService()
         useComfyApiStore().host.providePacks([TEST_PACK])

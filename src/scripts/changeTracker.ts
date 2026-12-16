@@ -1,3 +1,4 @@
+import { shallowRef } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import _ from 'es-toolkit/compat'
 
@@ -429,10 +430,24 @@ export class ChangeTracker implements WorkflowChangeTracker {
   undoQueue: ComfyWorkflowJSON[] = []
   redoQueue: ComfyWorkflowJSON[] = []
   changeCount: number = 0
+  private readonly currentChange = shallowRef<{ includesRemote: boolean }>()
+  private readonly restoring = shallowRef(false)
+
+  get transaction() {
+    return this.currentChange.value
+  }
+
   /**
    * Whether the redo/undo restoring is in progress.
    */
-  _restoringState: boolean = false
+  get _restoringState() {
+    return this.restoring.value
+  }
+
+  set _restoringState(value: boolean) {
+    this.restoring.value = value
+  }
+
   private restoreChain?: Promise<void>
   private settlingRestore = false
   private settlingTimer?: ReturnType<typeof setTimeout>
@@ -708,40 +723,47 @@ export class ChangeTracker implements WorkflowChangeTracker {
     }
 
     const currentState = clone(graph.serialize()) as ComfyWorkflowJSON
-    if (!ChangeTracker.graphEqual(this.activeState, currentState)) {
-      const remote = isApplyingRemoteChange()
-      if (
-        !remote &&
-        (this.settlingRestore ||
-          (this.delivering && this.delivering !== 'local'))
-      ) {
-        this.takeIntoRestoredState(currentState)
-        return
-      }
-      const previousState = this.activeState
-      const nodeHistoryWidgets = collectNodeHistoryWidgets(graph)
-      if (
-        !this.delivering &&
-        !differsOnlyInNodeHistoryWidgets(
-          previousState,
-          currentState,
-          nodeHistoryWidgets
-        )
-      ) {
-        this.undoQueue.push(previousState)
-        if (this.undoQueue.length > ChangeTracker.MAX_HISTORY) {
-          this.undoQueue.shift()
-        }
-        this.redoQueue.length = 0
-      }
-
-      this.commitState(currentState)
-      this.updateModified(previousState)
-      forgetRemovedNodeHistories(graph, nodeHistoryWidgets)
-      void this.squashState()
-      this.commit(remote ? 'remote' : (this.delivering ?? 'local'))
+    if (ChangeTracker.graphEqual(this.activeState, currentState)) return
+    const remote = isApplyingRemoteChange() || this.transaction?.includesRemote
+    if (
+      !remote &&
+      (this.settlingRestore || (this.delivering && this.delivering !== 'local'))
+    ) {
+      this.takeIntoRestoredState(currentState)
+      return
     }
+    this.recordCanvasChange(graph, currentState, remote ? 'remote' : 'local')
   }
+
+  private recordCanvasChange(
+    graph: LGraph,
+    currentState: ComfyWorkflowJSON,
+    source: 'remote' | 'local'
+  ) {
+    const previousState = this.activeState
+    const nodeHistoryWidgets = collectNodeHistoryWidgets(graph)
+    if (
+      !this.delivering &&
+      !differsOnlyInNodeHistoryWidgets(
+        previousState,
+        currentState,
+        nodeHistoryWidgets
+      )
+    ) {
+      this.undoQueue.push(previousState)
+      if (this.undoQueue.length > ChangeTracker.MAX_HISTORY) {
+        this.undoQueue.shift()
+      }
+      this.redoQueue.length = 0
+    }
+
+    this.commitState(currentState)
+    this.updateModified(previousState)
+    forgetRemovedNodeHistories(graph, nodeHistoryWidgets)
+    void this.squashState()
+    this.commit(source)
+  }
+
   private takeIntoRestoredState(state: ComfyWorkflowJSON) {
     if (ChangeTracker.graphEqual(this.activeState, this.initialState))
       this.initialState = clone(state)
@@ -1007,13 +1029,21 @@ export class ChangeTracker implements WorkflowChangeTracker {
   }
 
   beforeChange() {
+    if (!this.changeCount) this.currentChange.value = { includesRemote: false }
     this.changeCount++
   }
 
   afterChange() {
     if (this.changeCount === 0) return
-    if (!--this.changeCount) {
+    if (--this.changeCount) {
+      if (this.transaction && isApplyingRemoteChange())
+        this.transaction.includesRemote = true
+      return
+    }
+    try {
       this.captureCanvasState()
+    } finally {
+      this.currentChange.value = undefined
     }
   }
 

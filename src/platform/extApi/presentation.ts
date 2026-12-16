@@ -1,5 +1,5 @@
 import { toFrozenSavable } from './schema'
-import { restoreRefusal, runningAs } from '@/platform/nodeApi/shared/runningAs'
+import { updateRefusal, runningAs } from '@/platform/nodeApi/shared/runningAs'
 import type {
   AppChromeEnv,
   AppChromePresentation,
@@ -627,7 +627,7 @@ export function createPresentationRegistry(
         return callbacks.setEphemeralComponent(nodeId, token, value)
       },
       requestEdit(targetDocUid, reason, build) {
-        if (restoreRefusal('present.requestEdit')) return
+        if (updateRefusal('present.requestEdit')) return
         callbacks.onAuditedEdit({ packId, docUid: targetDocUid, reason }, build)
       }
     }

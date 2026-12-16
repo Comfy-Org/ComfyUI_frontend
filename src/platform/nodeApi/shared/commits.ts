@@ -27,9 +27,14 @@ import {
 } from './identities'
 import { reportWarning } from './reportWarning'
 
+interface SavedNode {
+  readonly id: number | string
+  readonly type: string
+}
+
 interface SavedGraph {
   readonly id?: string
-  readonly nodes?: readonly { readonly id: number | string }[]
+  readonly nodes?: readonly SavedNode[]
   readonly links?: readonly unknown[] | null
   readonly definitions?: { readonly subgraphs?: readonly SavedGraph[] }
 }
@@ -47,26 +52,23 @@ interface Subscription {
   readonly listener: (event: HostCommitEvent) => void
 }
 
-const applyingOps = new Map<DocumentUid, GraphOp[]>()
+const applyingOps = new WeakMap<object, GraphOp[]>()
 const removedNodes = new Map<
   DocumentUid,
   Map<string, { id: NodeId; type: string }>
 >()
 
-/** Collects successful operations while the current transaction commits. */
-export function applying<T>(doc: DocumentUid, fn: () => T) {
-  if (applyingOps.has(doc)) return fn()
-  applyingOps.set(doc, [])
-  try {
-    return fn()
-  } finally {
-    applyingOps.delete(doc)
-  }
+/** Keeps successful operations until the host's outermost transaction ends. */
+export function recordApplied(key: object | undefined, op: GraphOp) {
+  if (!key) return
+  const ops = applyingOps.get(key) ?? []
+  ops.push(op)
+  applyingOps.set(key, ops)
 }
 
-/** Adds one applied operation to the current document transaction. */
-export function recordApplied(doc: DocumentUid, op: GraphOp) {
-  applyingOps.get(doc)?.push(op)
+function takeOps(commit: GraphCommit) {
+  const key = commit.workflow.changeTracker?.transaction
+  return key ? structuredClone(applyingOps.get(key) ?? []) : []
 }
 
 const MAX_PASSES = 4
@@ -78,12 +80,12 @@ const retired = new Map<DocumentUid, ReadonlyMap<NodeId, string>>()
 let removedTypes: ReadonlyMap<string, string> | undefined
 let stopHearing: (() => void) | undefined
 
-function indexed(
+function indexed<T>(
   state: SavedGraph,
-  entries: (graph: SavedGraph) => readonly (readonly [string, unknown])[]
-): Map<string, unknown> {
+  entries: (graph: SavedGraph) => readonly (readonly [string, T])[]
+): Map<string, T> {
   const graphs = [state]
-  const index = new Map<string, unknown>()
+  const index = new Map<string, T>()
   for (const graph of graphs) {
     graphs.push(...(graph.definitions?.subgraphs ?? []))
     if (graph.id === undefined) continue
@@ -94,7 +96,7 @@ function indexed(
   return index
 }
 
-function nodesOf(state: SavedGraph): Map<string, unknown> {
+function nodesOf(state: SavedGraph): Map<string, SavedNode> {
   return indexed(state, ({ nodes }) =>
     (nodes ?? []).map((node) => [String(node.id), node] as const)
   )
@@ -197,7 +199,10 @@ function takeWidgetChanges(root: LGraph, keep: boolean): WidgetChange[] {
     const node = savedNodeId(root, write.graphId, write.nodeId)
     const widgetId = node && widgetIdOf(node.id, write.name)
     if (!keep || !node || !widgetId || isEqual(value, previous)) continue
-    if (!resolveNode(node.id)?.node.serialize_widgets) continue
+    const live = resolveNode(node.id)?.node
+    if (!live?.serialize_widgets) continue
+    const widget = live.widgets?.find((item) => item.name === write.name)
+    if (!widget || widget.serialize === false) continue
     changes.push({
       nodeId: node.id,
       widgetId,
@@ -207,6 +212,41 @@ function takeWidgetChanges(root: LGraph, keep: boolean): WidgetChange[] {
     })
   }
   return changes
+}
+
+function nodeChanges(
+  doc: DocumentUid,
+  root: LGraph,
+  initialLoad: boolean,
+  previous: SavedGraph,
+  next: SavedGraph
+) {
+  const gone = retired.get(doc) ?? new Map<NodeId, string>()
+  retired.delete(doc)
+  const before = initialLoad ? new Map<string, SavedNode>() : nodesOf(previous)
+  const after = nodesOf(next)
+  const nodes = differing(before, after)
+  const removed = new Map(initialLoad ? gone : nodeIdsAt(root, nodes.removed))
+  const goneNodes = removedNodes.get(doc)
+  removedNodes.delete(doc)
+  if (initialLoad) return { nodes, removed }
+  const candidates = new Set([...nodes.changed, ...(goneNodes?.keys() ?? [])])
+  for (const key of candidates) {
+    const old = before.get(key)
+    const present = after.get(key)
+    if (!old || !present) continue
+    const [graphId, savedId] = key.split('\u0000')
+    const replaced =
+      goneNodes?.get(key) ??
+      (old.type !== present.type
+        ? savedNodeId(root, graphId, savedId, old.type)
+        : undefined)
+    if (replaced && replaced.id !== savedNodeId(root, graphId, savedId)?.id) {
+      nodes.added.push(key)
+      removed.set(replaced.id, replaced.type)
+    }
+  }
+  return { nodes, removed }
 }
 
 function commitEvent(
@@ -224,27 +264,7 @@ function commitEvent(
     root,
     source === 'local' || source === 'remote'
   )
-  const gone = retired.get(doc) ?? new Map<NodeId, string>()
-  retired.delete(doc)
-  const nodes = differing(
-    initialLoad ? new Map() : nodesOf(previous),
-    nodesOf(next)
-  )
-  const removed = new Map(initialLoad ? gone : nodeIdsAt(root, nodes.removed))
-  const goneNodes = removedNodes.get(doc)
-  removedNodes.delete(doc)
-  if (!initialLoad && goneNodes) {
-    const replaced = new Set<string>()
-    for (const [key, old] of goneNodes) {
-      const [graphId, savedId] = key.split('\u0000')
-      const now = savedNodeId(root, graphId, savedId)
-      if (now && now.id !== old.id && !nodes.added.includes(key)) {
-        replaced.add(key)
-        removed.set(old.id, old.type)
-      }
-    }
-    nodes.added.push(...replaced)
-  }
+  const { nodes, removed } = nodeChanges(doc, root, initialLoad, previous, next)
   const { links, touched } = initialLoad
     ? { links: [], touched: new Set<string>() }
     : linkChanges(previous, next)
@@ -253,7 +273,7 @@ function commitEvent(
     documentUid: doc,
     version,
     source,
-    ops: structuredClone(applyingOps.get(doc)?.splice(0) ?? []),
+    ops: takeOps(commit),
     addedNodeIds: [...nodeIdsAt(root, nodes.added).keys()],
     changedNodeIds: [...nodeIdsAt(root, changed).keys()],
     removedNodeIds: [...removed.keys()],
@@ -314,7 +334,7 @@ function deliver(commit: GraphCommit): void {
   passes.set(doc, pass)
   try {
     const tracker = commit.workflow.changeTracker
-    if (tracker) applying(doc, () => tracker.runTransaction(run))
+    if (tracker) tracker.runTransaction(run)
     else run()
   } finally {
     if (pass === 1) passes.delete(doc)

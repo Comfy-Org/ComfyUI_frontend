@@ -400,16 +400,22 @@ export function endRestore(root: LGraph): void {
   doc.held = false
 }
 
-/** The `NodeId` and type of the node saved as `savedId` in the graph `graphId` of `root`: the live node's, else the one last there. */
+/** The `NodeId` and type of the node saved as `savedId` in the graph `graphId` of `root`: the live node's, else the one last there, matching the prior type on replacement. */
 export function savedNodeId(
   root: LGraph,
   graphId: string,
-  savedId: string
+  savedId: string,
+  type?: string
 ): { readonly id: NodeId; readonly type: string } | undefined {
   const node = graphIn(root, graphId)?.getNodeById(toNodeId(savedId))
   const live = node && idOf(node)
-  if (node && live) return { id: live, type: node.type }
-  const entry = byRoot.get(root)?.saved.get(savedKey(graphId, savedId))?.at(-1)
+  if (node && live && (type === undefined || node.type === type))
+    return { id: live, type: node.type }
+  const entries = byRoot.get(root)?.saved.get(savedKey(graphId, savedId))
+  const entry =
+    type === undefined
+      ? entries?.at(-1)
+      : entries?.findLast((item) => item.type === type)
   return entry && { id: entry.id, type: entry.type }
 }
 

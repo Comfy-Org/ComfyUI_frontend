@@ -1,3 +1,4 @@
+import { isSavableJsonValue } from '@/platform/extApi/schema'
 import type { NodeId, WidgetChange } from '@/platform/extApi/types'
 
 import { nodeTypeOf } from './commits'
@@ -20,7 +21,9 @@ function isWidgetChange(entry: unknown): boolean {
     'name' in entry &&
     typeof entry.name === 'string' &&
     'previous' in entry &&
-    'value' in entry
+    'value' in entry &&
+    (entry.previous === undefined || isSavableJsonValue(entry.previous)) &&
+    (entry.value === undefined || isSavableJsonValue(entry.value))
   )
 }
 

@@ -1,4 +1,4 @@
-import { applying, recordApplied } from '@/platform/nodeApi/shared/commits'
+import { recordApplied } from '@/platform/nodeApi/shared/commits'
 import { PACK_PROPERTIES } from '@/platform/nodeApi/shared/packProperties'
 import {
   editRefusal,
@@ -880,7 +880,7 @@ function caughtAtTurn(
 function applyOps(turn: TurnContext, ops: readonly GraphOp[]): DispatchResult {
   for (const [index, op] of ops.entries()) {
     const failure = caughtAtTurn(turn, op, index)
-    if (!failure) recordApplied(turn.preflight.backend.info.uid, op)
+    if (!failure) recordApplied(turn.preflight.backend.transaction, op)
     if (failure) {
       return fail(
         index,
@@ -1027,9 +1027,7 @@ function createDocumentReader(
         planned.push(parsed)
       }
       const turn = turnOf(preflight)
-      const result = applying(backend.info.uid, () =>
-        backend.runUndoStep(() => applyOps(turn, planned), options)
-      )
+      const result = backend.runUndoStep(() => applyOps(turn, planned), options)
       return reportOnce(host, pack, result, turn.cause)
     },
 

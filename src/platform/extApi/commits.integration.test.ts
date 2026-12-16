@@ -98,6 +98,36 @@ describe('commits on a real graph and tracker', () => {
     expect(events[0].changedWidgets).toEqual([])
   })
 
+  it('omits widgets marked serialize=false even when the node saves other widgets', async () => {
+    const real = await setupRealGraph()
+    const events = heardBy(real, 'check')
+    const node = liveNode(real.sourceId)
+    const widget = node.widgets?.[0]
+    assert(widget)
+    widget.serialize = false
+    real.tracker.captureCanvasState()
+    events.length = 0
+    widget.value = 47
+    setMood(real, real.targetId, 'bold')
+    expect(events[0].changedWidgets).toEqual([])
+  })
+  it('rejects a non-JSON widget value before visiting the first change', async () => {
+    const real = await setupRealGraph()
+    const events = heardBy(real, 'check')
+    real.document.dispatch([
+      { op: 'setWidgetValues', nodeId: real.sourceId, values: { steps: 25 } }
+    ])
+    const change = events[0].changedWidgets[0]
+    assert(change)
+    const body = vi.fn()
+    Reflect.apply(nodes.forEach, undefined, [
+      [change, { ...change, value: BigInt(10) }],
+      'ModelNode',
+      body
+    ])
+    expect(body).not.toHaveBeenCalled()
+  })
+
   it('honours a pack deactivated by an earlier listener', async () => {
     const real = await setupRealGraph()
     heardBy(real, 'a', () => real.runtime.deactivatePack('b'))
@@ -557,4 +587,16 @@ describe('comfy.nodes.forEach', () => {
       ).toEqual([message])
     }
   )
+})
+
+it('keeps pack operations until a surrounding canvas action commits', async () => {
+  const real = await setupRealGraph()
+  const events = heardBy(real, 'reader')
+  real.tracker.beforeChange()
+  const result = setMood(real, real.sourceId, 'bold')
+  real.tracker.afterChange()
+  expect(result.ok).toBe(true)
+  expect(events.map(({ ops }) => ops)).toEqual([
+    [{ op: 'setProperty', nodeId: real.sourceId, name: 'mood', value: 'bold' }]
+  ])
 })

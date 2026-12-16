@@ -1,6 +1,8 @@
+import { shallowReactive } from 'vue'
+
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 
-const loadingGraphs = new WeakSet<LGraph>()
+const loadingGraphs = shallowReactive(new WeakSet<LGraph>())
 const graphLoadGenerations = new WeakMap<LGraph, number>()
 
 /** Marks `graph` as being configured by a workflow load until `endGraphLoad`. */
