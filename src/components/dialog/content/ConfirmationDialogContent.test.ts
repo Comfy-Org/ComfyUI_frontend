@@ -98,6 +98,15 @@ describe('ConfirmationDialogContent', () => {
       expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
     })
 
+    it("type='dirtyClose' with hideConfirm renders Cancel and No (no Save)", () => {
+      renderComponent({ type: 'dirtyClose', hideConfirm: true })
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'No' })).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Save' })
+      ).not.toBeInTheDocument()
+    })
+
     it("type='info' renders only OK (no Cancel)", () => {
       renderComponent({ type: 'info' })
       expect(screen.getByRole('button', { name: 'OK' })).toBeInTheDocument()

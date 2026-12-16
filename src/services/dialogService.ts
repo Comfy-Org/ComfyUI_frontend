@@ -307,6 +307,7 @@ export const useDialogService = (): CoreDialogService => {
     hint,
     denyLabel,
     confirmLabel,
+    hideConfirm,
     key = GLOBAL_PROMPT_KEY
   }: ConfirmOptions): Promise<boolean | null> {
     const show = (resolve: (value: boolean | null) => void) => {
@@ -321,7 +322,8 @@ export const useDialogService = (): CoreDialogService => {
           onConfirm: resolve,
           hint,
           denyLabel,
-          confirmLabel
+          confirmLabel,
+          hideConfirm
         },
         dialogComponentProps: {
           size: 'md',

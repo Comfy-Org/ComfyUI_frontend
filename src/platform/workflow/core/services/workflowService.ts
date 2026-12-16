@@ -28,6 +28,8 @@ import {
   projectWorkflowDraftKey
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { projectFailureFrom } from '@/platform/workspace/projects/projectFailure'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { trackWorkflowDeleted } from '@/platform/workspace/projects/projectsTelemetry'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
@@ -392,6 +394,7 @@ export const useWorkflowService = () => {
   const settingStore = useSettingStore()
   const workflowStore = useWorkflowStore()
   const toast = useToast()
+  const { canWriteWorkflow } = useProjectPermissions()
   const dialogService = useDialogService()
   const workflowThumbnail = useWorkflowThumbnail()
   const missingNodesErrorStore = useMissingNodesErrorStore()
@@ -708,6 +711,17 @@ export const useWorkflowService = () => {
    */
   const saveWorkflow = (workflow: ComfyWorkflow): Promise<boolean> =>
     serializeSave(workflow, () => saveWorkflowNow(workflow))
+
+  /** Save before closing; a project permission refusal becomes a toast and keeps the workflow open. */
+  const saveBeforeClose = (workflow: ComfyWorkflow): Promise<boolean> =>
+    saveWorkflow(workflow).catch((error: unknown) => {
+      if (projectFailureFrom(error).kind !== 'permission_denied')
+        return Promise.reject(error)
+      toast.error(t('workflowService.savePermissionDeniedTitle'), {
+        description: t('workflowService.savePermissionDenied')
+      })
+      return false
+    })
 
   const saveWorkflowNow = async (workflow: ComfyWorkflow): Promise<boolean> => {
     if (workflow.isTemporary) {
@@ -1143,19 +1157,27 @@ export const useWorkflowService = () => {
     }
   ): Promise<boolean> => {
     if (workflow.isModified && options.warnIfUnsaved) {
+      // A project role without write access cannot save, so only offer
+      // closing without saving, or canceling.
+      const canSave = canWriteWorkflow(workflow)
       const confirmed = await dialogService.confirm({
-        title: t('sideToolbar.workflowTab.dirtyCloseTitle'),
+        title: canSave
+          ? t('sideToolbar.workflowTab.dirtyCloseTitle')
+          : t('sideToolbar.workflowTab.dirtyCloseReadOnlyTitle'),
         type: 'dirtyClose',
-        message: t('sideToolbar.workflowTab.dirtyClose'),
+        message: canSave
+          ? t('sideToolbar.workflowTab.dirtyClose')
+          : t('sideToolbar.workflowTab.dirtyCloseReadOnly'),
         itemList: [workflow.path],
         hint: options.hint,
-        denyLabel: t('sideToolbar.workflowTab.dirtyCloseAnyway')
+        denyLabel: t('sideToolbar.workflowTab.dirtyCloseAnyway'),
+        hideConfirm: !canSave
       })
       // Cancel
       if (confirmed === null) return false
 
-      if (confirmed) {
-        const saved = await saveWorkflow(workflow)
+      if (confirmed && canSave) {
+        const saved = await saveBeforeClose(workflow)
         if (!saved) return false
       }
     }

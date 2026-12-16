@@ -41,12 +41,15 @@ export type ConfirmOptions = BaseConfirmOptions &
         denyLabel?: string
         /** Override the save button label. Defaults to `g.save`. */
         confirmLabel?: string
+        /** Hide the save button and offer Cancel instead (the user cannot save). */
+        hideConfirm?: boolean
       }
     | {
         /** Pre-configured dialog type */
         type?: Exclude<ConfirmationDialogType, 'dirtyClose'>
         denyLabel?: never
         confirmLabel?: never
+        hideConfirm?: never
       }
   )
 

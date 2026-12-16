@@ -50,7 +50,7 @@
       </div>
 
       <Button
-        v-if="type !== 'info' && type !== 'dirtyClose'"
+        v-if="type !== 'info' && (type !== 'dirtyClose' || hideConfirm)"
         variant="secondary"
         autofocus
         @click="onCancel"
@@ -87,7 +87,7 @@
           <i class="icon-[lucide--x]" />
           {{ denyLabel ?? $t('g.no') }}
         </Button>
-        <Button autofocus @click="handleConfirm">
+        <Button v-if="!hideConfirm" autofocus @click="handleConfirm">
           <i class="icon-[lucide--save]" />
           {{ confirmLabel ?? $t('g.save') }}
         </Button>
@@ -131,6 +131,7 @@ const props = defineProps<{
   hint?: string
   denyLabel?: string
   confirmLabel?: string
+  hideConfirm?: boolean
 }>()
 
 const { t } = useI18n()

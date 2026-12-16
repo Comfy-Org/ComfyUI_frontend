@@ -41,6 +41,8 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { blankGraph, defaultGraph } from '@/scripts/defaultGraph'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useRunOnCloudHandoff } from '@/platform/openOnCloud/useRunOnCloudHandoff'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -191,6 +193,18 @@ vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
+
+vi.mock(import('@/platform/workspace/projects/useProjectPermissions'), {
+  spy: true
+})
+
+/** Make the project role read-only for workflows; returns a fresh service. */
+function useReadOnlyWorkflowService() {
+  vi.mocked(useProjectPermissions).mockReturnValue(
+    fromAny({ canWriteWorkflow: () => false })
+  )
+  return useWorkflowService()
+}
 
 function createWorkflow(
   warnings: PendingWarnings | null = null,
@@ -4684,6 +4698,113 @@ describe('useWorkflowService', () => {
 
       expect(closed).toBe(false)
       expect(workflowStore.closeWorkflow).not.toHaveBeenCalled()
+    })
+
+    it('offers only close or cancel when the user cannot write the workflow', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/shared.json'
+      })
+      workflow.isModified = true
+      const service = useReadOnlyWorkflowService()
+      vi.mocked(useDialogService().confirm).mockResolvedValue(false)
+      const save = vi.spyOn(workflowStore, 'saveWorkflow')
+
+      const closed = await service.closeWorkflow(workflow)
+
+      expect(useDialogService().confirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'dirtyClose',
+          hideConfirm: true,
+          message: t('sideToolbar.workflowTab.dirtyCloseReadOnly')
+        })
+      )
+      expect(save).not.toHaveBeenCalled()
+      expect(closed).toBe(true)
+    })
+
+    it('never saves for a read-only user even if the dialog confirms', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/shared.json'
+      })
+      workflow.isModified = true
+      const service = useReadOnlyWorkflowService()
+      vi.mocked(useDialogService().confirm).mockResolvedValue(true)
+      const save = vi.spyOn(workflowStore, 'saveWorkflow')
+
+      await service.closeWorkflow(workflow)
+
+      expect(save).not.toHaveBeenCalled()
+    })
+
+    it('keeps a read-only workflow open when the close is cancelled', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/shared.json'
+      })
+      workflow.isModified = true
+      const service = useReadOnlyWorkflowService()
+      vi.mocked(useDialogService().confirm).mockResolvedValue(null)
+
+      const closed = await service.closeWorkflow(workflow)
+
+      expect(closed).toBe(false)
+      expect(workflowStore.closeWorkflow).not.toHaveBeenCalled()
+    })
+
+    it('shows the Save option when the user can write the workflow', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/mine.json'
+      })
+      workflow.isModified = true
+      vi.mocked(useDialogService().confirm).mockResolvedValue(null)
+
+      await service.closeWorkflow(workflow)
+
+      expect(useDialogService().confirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          hideConfirm: false,
+          message: t('sideToolbar.workflowTab.dirtyClose')
+        })
+      )
+    })
+
+    it('turns a permission refusal on save into a toast and keeps the tab open', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/mine.json'
+      })
+      workflow.isModified = true
+      vi.mocked(useDialogService().confirm).mockResolvedValue(true)
+      vi.spyOn(workflowStore, 'saveWorkflow').mockRejectedValue(
+        new WorkspaceApiError(
+          'You do not have permission to do this (permission_denied)',
+          403,
+          'permission_denied'
+        )
+      )
+
+      const closed = await service.closeWorkflow(workflow)
+
+      expect(closed).toBe(false)
+      expect(useToast().error).toHaveBeenCalledWith(
+        t('workflowService.savePermissionDeniedTitle'),
+        { description: t('workflowService.savePermissionDenied') }
+      )
+      expect(workflowStore.closeWorkflow).not.toHaveBeenCalled()
+    })
+
+    it('still rethrows other save failures when closing', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/mine.json'
+      })
+      workflow.isModified = true
+      vi.mocked(useDialogService().confirm).mockResolvedValue(true)
+      vi.spyOn(workflowStore, 'saveWorkflow').mockRejectedValue(
+        new WorkspaceApiError('Server error', 500, 'internal_error')
+      )
+
+      await expect(service.closeWorkflow(workflow)).rejects.toThrow(
+        'Server error'
+      )
+      expect(useToast().error).not.toHaveBeenCalled()
     })
 
     it('should release the closed workflow node previews', async () => {
