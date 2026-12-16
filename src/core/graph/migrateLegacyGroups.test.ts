@@ -246,10 +246,10 @@ describe('serialized legacy migration', () => {
   })
 
   it.for([
-    ['positive'],
-    ['positive', 'positive'],
-    ['positive', 'renamed negative']
-  ])('refuses ambiguous saved boundary inputs %j', (names) => {
+    { name: 'missing', names: ['positive'] },
+    { name: 'duplicate', names: ['positive', 'positive'] },
+    { name: 'unmatched', names: ['positive', 'renamed negative'] }
+  ])('refuses $name saved boundary inputs', ({ names }) => {
     const { workflow, instance, member } = fixture()
     const defs = {
       Pair: schema('Pair', { positive: ['IMAGE', {}], negative: ['IMAGE', {}] })
