@@ -591,13 +591,24 @@ describe('node id minting for a graph that shares its id space', () => {
     expect(node.id).toBe(toNodeId(1))
   })
 
-  it('leaves a subgraph-interior mint sequential even when its root graph is doc-bound', () => {
+  it('mints a subgraph-interior node from the disjoint range when its root graph is doc-bound', () => {
     const subgraph = createTestSubgraph()
     const unbind = bindRootGraph(subgraph.rootGraph.id)
 
     const node = new DummyNode()
     subgraph.add(node)
     unbind()
+
+    const minted = BigInt(node.id)
+    expect((minted >> 40n) & 1n).toBe(0n)
+    expect((minted >> 41n) & 1n).toBe(1n)
+  })
+
+  it('leaves a subgraph-interior mint sequential when its root graph is not doc-bound', () => {
+    const subgraph = createTestSubgraph()
+
+    const node = new DummyNode()
+    subgraph.add(node)
 
     expect(node.id).toBe(toNodeId(1))
   })
