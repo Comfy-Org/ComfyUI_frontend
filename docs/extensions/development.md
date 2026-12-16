@@ -50,6 +50,51 @@ _Custom Node JavaScript (loaded dynamically):_
 - **JavaScript extensions** = Frontend enhancements (how nodes look/behave in the UI)
 - A custom node package can have both, just Python, or (rarely) just JavaScript
 
+## Upgrade frontend types after the lint-toolchain update
+
+When upgrading `@comfyorg/comfyui-frontend-types` to declarations that include
+the lint-toolchain update, remove the redundant type arguments shown below.
+Older explicit calls produce TypeScript error TS2558. JavaScript calls and
+runtime behavior are unchanged.
+
+For `addWidget`, drop the second type argument. You can keep the widget type
+argument or let TypeScript infer it from the first parameter.
+
+Before:
+
+```ts
+node.addWidget<'number', number>('number', 'strength', 0.5, () => {})
+```
+
+After:
+
+```ts
+node.addWidget<'number'>('number', 'strength', 0.5, () => {})
+```
+
+Remove the type argument from `select`, `deselect`, and `processSelect`.
+
+Before:
+
+```ts
+canvas.select<LGraphNode>(node)
+canvas.deselect<LGraphNode>(node)
+canvas.processSelect<LGraphNode>(node, undefined)
+```
+
+After:
+
+```ts
+canvas.select(node)
+canvas.deselect(node)
+canvas.processSelect(node, undefined)
+```
+
+The no-detail `LGraphCanvas.dispatch` overload also drops its type parameter.
+Calls with an event name and detail still support the event type argument.
+Run your extension's TypeScript check after upgrading the types package.
+A browser smoke test does not check explicit TypeScript arguments.
+
 ## Keep a seed input without adding a generation control
 
 If your custom node manages how its seed changes, set `control_after_generate`

@@ -63,7 +63,7 @@ function renderComponent(widgetId: WidgetId, modelValue: number) {
 }
 
 const getGradientSlider = () => screen.getByTestId('gradient-slider')
-const getNumberInput = () => screen.getByRole('spinbutton') as HTMLInputElement
+const getNumberInput = () => screen.getByRole<HTMLInputElement>('spinbutton')
 
 describe('WidgetInputNumberGradientSlider', () => {
   describe('Value updates', () => {

@@ -47,9 +47,9 @@ export async function measureSelectionBounds(
       const nodeVisualBounds: Record<string, CompactRect> = {}
 
       for (const id of ids) {
-        const nodeEl = document.querySelector(
+        const nodeEl = document.querySelector<HTMLElement>(
           `[data-node-id="${id}"]`
-        ) as HTMLElement | null
+        )
         const isLegacyCanvasNodeWithoutVueDom = !nodeEl
 
         if (isLegacyCanvasNodeWithoutVueDom) {
