@@ -226,7 +226,6 @@ export function useUploadModelWizard(
         data: wizardData.value.previewImage,
         name: `${baseFilename}_preview.${extension}`,
         tags: ['preview'],
-        // URL downloads land in the Default project, which validates preview_id.
         inDefaultProject: true
       })
       return {
