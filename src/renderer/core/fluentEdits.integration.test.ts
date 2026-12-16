@@ -1,4 +1,6 @@
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
+
+import { nodeReads, widgetReads } from '@/platform/nodeApi/shared/reads'
 import { markRaw, ref } from 'vue'
 
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
@@ -117,11 +119,11 @@ describe('fluent edit host integration', () => {
     assert.exists(target)
     const sourceId = result.createdNodes[source.id]
     const targetId = result.createdNodes[target.id]
-    expect(document.getNode(sourceId)).toMatchObject({
+    expect(nodeReads.get(sourceId)).toMatchObject({
       title: 'Source',
       position: { x: 71, y: 123 }
     })
-    expect(document.getWidgetValue(targetId, 'steps')).toBe(37)
+    expect(widgetReads.getValue(widgetReads.find(targetId, 'steps'))).toBe(37)
     expect(document.getLinks()).toMatchObject([
       { source: { nodeId: sourceId }, target: { nodeId: targetId } }
     ])

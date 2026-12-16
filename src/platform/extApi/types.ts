@@ -7,11 +7,17 @@ export type ApiVersion = readonly [major: number, minor: number, patch: number]
 export type PackId = string & { readonly __brand: 'PackId' }
 export type DocumentUid = string & { readonly __brand: 'DocumentUid' }
 export type GraphScopeId = string & { readonly __brand: 'GraphScopeId' }
-/** Opaque graph-scoped identity for one live node lifetime. Do not persist it. */
-export type NodeId = string & { readonly __brand: 'NodeId' }
+/** One node for its whole life in its open document, kept across undo and redo; retired by a load or a close. Opaque, never saved. */
+export type NodeId = string & { readonly __brand: 'comfy.NodeId' }
 export type PendingNodeId = `pending:${string}`
-export type LinkId = string & { readonly __brand: 'LinkId' }
-export type WidgetId = string & { readonly __brand: 'WidgetId' }
+export type LinkId = string & { readonly __brand: 'comfy.LinkId' }
+/** A widget, by its node and name, for as long as its node keeps its `NodeId`; one removed and added again under its name has the same id. */
+export type WidgetId = string & { readonly __brand: 'comfy.WidgetId' }
+/** A slot, by its node, side and name and occurrence, or by index for an unnamed slot; it lives as long as its node's `NodeId`. */
+export type SlotId = string & { readonly __brand: 'comfy.SlotId' }
+/** A group, by its saved id in its graph, for as long as its document stays open and unloaded. */
+export type GroupId = string & { readonly __brand: 'comfy.GroupId' }
+export type SlotSide = 'input' | 'output'
 export type SlotName = string
 
 /** Addresses a node slot safely across duplicate promoted names and unnamed slots. */
@@ -114,6 +120,8 @@ export interface DocumentsService {
 
 export interface NodeRecord {
   readonly id: NodeId
+  /** The LiteGraph id the file, the prompt and backend messages use. */
+  readonly savedId: string
   readonly graphId: GraphScopeId
   readonly type: string
   readonly title: string
@@ -131,6 +139,9 @@ export interface NodeRecord {
 }
 
 export interface SlotRecord {
+  readonly id: SlotId
+  readonly nodeId: NodeId
+  readonly side: SlotSide
   readonly index: number
   readonly name: SlotName
   readonly occurrence: number
@@ -142,6 +153,7 @@ export interface SlotRecord {
 
 export interface WidgetRecord {
   readonly id: WidgetId
+  readonly nodeId: NodeId
   readonly name: string
   readonly type: string
   readonly label: string | undefined
@@ -160,7 +172,7 @@ export interface LinkRecord {
 }
 
 export interface GroupRecord {
-  readonly id: string
+  readonly id: GroupId
   readonly graphId: GraphScopeId
   readonly title: string
   readonly color: string | undefined
@@ -178,30 +190,24 @@ export interface DocumentReader {
   activeGraphId(): GraphScopeId
   subgraphs(): readonly { readonly id: GraphScopeId; readonly name: string }[]
 
-  getNode(nodeId: NodeId): NodeRecord | undefined
   queryNodes(query?: NodeQuery): readonly NodeRecord[]
-  /** Read-only screen-space bounding rect for anchored popovers and pickers. */
-  getScreenRect(nodeId: NodeId): Bounds | undefined
   getLinks(filter?: {
     readonly graphId?: GraphScopeId
     readonly sourceNodeId?: NodeId
     readonly targetNodeId?: NodeId
   }): readonly LinkRecord[]
   getGroups(graphId?: GraphScopeId): readonly GroupRecord[]
-  getGroupNodeIds(groupId: string): readonly NodeId[]
   measureNodesBounds(
     nodeIds: readonly NodeId[],
     options?: { readonly padding?: number }
   ): Bounds | undefined
   getSelection(): readonly NodeId[]
-  getWidgetValue(nodeId: NodeId, widgetName: string): JsonValue | undefined
   getComponent<T = JsonValue>(
     ref: ComponentRef<T>,
     targetId: NodeId | WidgetId | DocumentUid
   ): T | undefined
 
   select(nodeIds: readonly NodeId[]): boolean
-  centerOn(nodeId: NodeId): boolean
   snapshot(): Readonly<Record<string, JsonValue>>
 
   edit(
@@ -239,7 +245,7 @@ export interface NodeDraft {
 }
 
 export interface GroupDraft {
-  readonly id: string
+  readonly id: GroupId
   bounds(
     bounds: Bounds,
     patch?: { readonly title?: string; readonly color?: string | null }
@@ -257,7 +263,7 @@ export interface EditBuilder {
   ): NodeDraft
   node(id: NodeId | PendingNodeId): NodeDraft
   addGroup(group: Omit<Extract<GraphOp, { op: 'addGroup' }>, 'op'>): EditBuilder
-  group(groupId: string): GroupDraft
+  group(groupId: GroupId): GroupDraft
   connect(
     source: { readonly nodeId: NodeId | PendingNodeId; readonly slot: SlotRef },
     target: { readonly nodeId: NodeId | PendingNodeId; readonly slot: SlotRef }
@@ -354,10 +360,10 @@ export type GraphOp =
       readonly bounds: Bounds
       readonly color?: string
     }
-  | { readonly op: 'removeGroup'; readonly groupId: string }
+  | { readonly op: 'removeGroup'; readonly groupId: GroupId }
   | {
       readonly op: 'setGroupBounds'
-      readonly groupId: string
+      readonly groupId: GroupId
       readonly bounds: Bounds
       readonly title?: string
       readonly color?: string | null
@@ -461,6 +467,11 @@ export interface DefinitionsService {
    */
   setTypeColor(slotType: string, color: string): Unsubscribe
   getTypeColor(slotType: string): string | undefined
+  /** Saves, or stops saving, the widget values of each node of `nodeTypes` that joins a graph after this call; refused for a type whose widget values are the user's content. */
+  setSerializeWidgets(
+    nodeTypes: string | readonly string[],
+    serialize: boolean
+  ): Unsubscribe
   /** Re-fetches node definitions and combo lists after model or file changes. */
   refresh(): Promise<boolean>
   onRefreshed(listener: () => void): Unsubscribe
@@ -668,7 +679,7 @@ export interface MenuContext {
   readonly doc: DocumentReader
   readonly nodeId?: NodeId
   readonly selectedNodeIds: readonly NodeId[]
-  readonly groupId?: string
+  readonly groupId?: GroupId
   /** Pack-scoped ephemeral presentation writer for updating previews from menu actions. */
   readonly ephemeral?: EphemeralPresentWriter
 }
@@ -760,6 +771,17 @@ export interface NodeOverlayService {
     nodeId: NodeId,
     fraction: number | null
   ): void
+  /** A pack's memory per node, kept across undo and redo; never saved, cloned or sent. */
+  createState<T>(): NodeState<T>
+}
+
+/** Values kept per node. An entry goes when a load or a close retires its node's id, and all go when the pack's signal aborts. */
+export interface NodeState<T> {
+  get(nodeId: NodeId): T | undefined
+  /** `false`, and nothing kept, for an id no open workflow knows. */
+  set(nodeId: NodeId, value: T): boolean
+  has(nodeId: NodeId): boolean
+  delete(nodeId: NodeId): boolean
 }
 
 export interface ExecutionStartEvent {
@@ -1497,13 +1519,46 @@ export interface Comfy {
 
 /** Calls about one document, named by its `DocumentUid`; none in this preview. */
 export interface ComfyDocuments {}
-/** Calls about one node, named by its `NodeId`, from any module; none in this preview. */
-export interface ComfyNodes {}
-/** Calls about one widget, named by its `WidgetId`, from any module; none in this preview. */
-export interface ComfyWidgets {}
-/** Calls about one slot, named by its `SlotId`, from any module; none in this preview. */
-export interface ComfySlots {}
+/** Calls about one node, named by its `NodeId`, from any module. Each read is a frozen snapshot built at the call, `undefined` for an absent, retired or bad id. */
+export interface ComfyNodes {
+  get(id: NodeId | undefined): NodeRecord | undefined
+  /** The node saved as `savedId` in the open document `doc`, in its root graph or in `graphId`. */
+  find(
+    doc: DocumentUid | undefined,
+    savedId: string,
+    graphId?: GraphScopeId
+  ): NodeId | undefined
+  /** The node an execution id such as `'12:5'` names, in `doc` or the document on screen. */
+  findByExecutionId(executionId: string, doc?: DocumentUid): NodeId | undefined
+  getProperty(id: NodeId | undefined, name: string): JsonValue | undefined
+  getProperties(
+    id: NodeId | undefined
+  ): Readonly<Record<string, JsonValue>> | undefined
+  /** The node's rect on screen, while its graph is the one shown. */
+  getScreenRect(id: NodeId | undefined): Bounds | undefined
+  /** Centers the canvas on the node; `false` if its graph is not the one shown. */
+  centerOn(id: NodeId | undefined): boolean
+}
+/** Calls about one widget, named by its `WidgetId`, from any module. */
+export interface ComfyWidgets {
+  /** The id of the widget `name` on the node, if the node has one by that name now. */
+  find(nodeId: NodeId | undefined, name: string): WidgetId | undefined
+  get(id: WidgetId | undefined): WidgetRecord | undefined
+  getValue(id: WidgetId | undefined): JsonValue | undefined
+}
+/** Calls about one slot, named by its `SlotId`, from any module. */
+export interface ComfySlots {
+  /** The id of the slot `name` on the node's `side`; `occurrence` picks among slots that share the name, the first by default. */
+  find(
+    nodeId: NodeId | undefined,
+    side: SlotSide,
+    name: string,
+    occurrence?: number
+  ): SlotId | undefined
+}
 /** Calls that make or break a link, from any module; none in this preview. */
 export interface ComfyLinks {}
-/** Calls about one group, named by its `GroupId`, from any module; none in this preview. */
-export interface ComfyGroups {}
+/** Calls about one group, named by its `GroupId`, from any module. */
+export interface ComfyGroups {
+  get(id: GroupId | undefined): GroupRecord | undefined
+}

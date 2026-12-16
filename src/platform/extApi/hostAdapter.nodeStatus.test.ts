@@ -1,11 +1,10 @@
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { ref } from 'vue'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createComfyExtApiHost } from '@/platform/extApi/hostAdapter'
-import { getExtensionNodeId } from '@/platform/extApi/nodeIdentity'
-import { documentUidForGraphId } from '@/platform/extApi/registryAccess'
 import { createExtensionRuntime } from '@/platform/extApi/runtime'
+import { documentOfRoot, idOf } from '@/platform/nodeApi/shared/identities'
 import { app } from '@/scripts/app'
 import { nodeBadges } from '@/systems/badgeSystem'
 import { nodeStatusProgress } from '@/systems/nodeStatus'
@@ -23,11 +22,9 @@ function statusRows(node: LGraphNode) {
 function addDemoNode() {
   const node = new LGraphNode('Demo')
   app.rootGraph.add(node)
-  return {
-    node,
-    docUid: documentUidForGraphId(app.rootGraph.id),
-    nodeId: getExtensionNodeId(app.rootGraph, node)
-  }
+  const nodeId = idOf(node)
+  assert(nodeId)
+  return { node, docUid: documentOfRoot(app.rootGraph), nodeId }
 }
 
 describe('ctx.nodes on the host adapter', () => {

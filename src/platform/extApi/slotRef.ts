@@ -1,7 +1,10 @@
 import type { SlotRecord, SlotRef } from './types'
 
-export type SlotResolution =
-  | { readonly ok: true; readonly slot: SlotRecord }
+/** A slot's place on its node, without the ids a record adds. */
+export type SlotShape = Omit<SlotRecord, 'id' | 'nodeId' | 'side'>
+
+export type SlotResolution<S extends SlotShape = SlotShape> =
+  | { readonly ok: true; readonly slot: S }
   | {
       readonly ok: false
       readonly reason: 'entity_not_found' | 'ambiguous_slot'
@@ -9,10 +12,10 @@ export type SlotResolution =
     }
 
 /** Resolves a `SlotRef` against a node's slot list, rejecting ambiguous duplicate names. */
-export function resolveSlotRef(
-  slots: readonly SlotRecord[],
+export function resolveSlotRef<S extends SlotShape>(
+  slots: readonly S[],
   ref: SlotRef
-): SlotResolution {
+): SlotResolution<S> {
   if ('index' in ref) {
     if (
       !Number.isInteger(ref.index) ||
@@ -62,8 +65,8 @@ export function resolveSlotRef(
 
 /** Builds a stable `SlotRef` for a slot record (uses `{ index }` for unnamed slots). */
 export function slotRefFromSlot(
-  slots: readonly SlotRecord[],
-  slot: SlotRecord
+  slots: readonly SlotShape[],
+  slot: SlotShape
 ): SlotRef {
   if (slot.name === '') {
     return { index: slot.index }
@@ -84,7 +87,7 @@ export function buildSlotRecords(
     readonly isWidgetInput: boolean
     readonly isConnected: boolean
   }[]
-): readonly SlotRecord[] {
+): readonly SlotShape[] {
   const seen = new Map<string, number>()
   return rawSlots.map((raw, index) => {
     const occurrence = seen.get(raw.name) ?? 0

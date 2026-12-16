@@ -2,12 +2,9 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { getExtensionNodeId } from '@/platform/extApi/nodeIdentity'
-import {
-  documentUidForGraphId,
-  getExtEphemeralWriter
-} from '@/platform/extApi/registryAccess'
+import { getExtEphemeralWriter } from '@/platform/extApi/registryAccess'
 import { toSafeJsonValue } from '@/platform/extApi/schema'
+import { documentOfRoot, idOf } from '@/platform/nodeApi/shared/identities'
 import type {
   AttachedWidgetDefinition,
   JsonValue,
@@ -60,13 +57,13 @@ function mountAttachedWidget(): void {
   mountController?.abort()
   mountController = null
   const container = containerRef.value
-  if (!container || !node.graph) return
+  const extNodeId = idOf(node)
+  if (!container || !node.graph || !extNodeId) return
   container.replaceChildren()
 
   const controller = new AbortController()
   mountController = controller
-  const extNodeId = getExtensionNodeId(node.graph, node)
-  const docUid = documentUidForGraphId(node.graph.rootGraph.id)
+  const docUid = documentOfRoot(node.graph.rootGraph)
   const changeListeners = new Set<(next: JsonValue | undefined) => void>()
   const themeListeners = new Set<(theme: ThemeTokens) => void>()
 

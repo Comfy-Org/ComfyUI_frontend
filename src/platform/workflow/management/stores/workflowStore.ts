@@ -18,6 +18,7 @@ import {
   getLegacyWorkflowId
 } from '@/platform/workflow/core/utils/workflowId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { closeDocument } from '@/platform/nodeApi/shared/identities'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 // oxlint-disable-next-line comfy/no-restricted-paths
@@ -395,6 +396,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       workflow.isModified = false
       workflow.unload()
     }
+    closeDocument(workflow)
   }
 
   /**

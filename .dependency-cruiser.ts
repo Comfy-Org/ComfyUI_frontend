@@ -69,7 +69,7 @@ export default {
     {
       name: 'node-api-host-entry',
       comment:
-        'The host reaches the node API at run time only through its dispatcher over every version and the always-enabled extension name (ADR-EXTENSIONS-NODE-API-0070 decision 7, ADR-EXTENSIONS-NODE-API-0071 Consequences).',
+        'The host reaches the node API at run time only through its dispatcher over every version, the always-enabled extension name, the identity table every surface shares, and the shared reads, records, node state and serialize choice that the lazily loaded extension runtime builds on (ADR-EXTENSIONS-NODE-API-0070 decision 7, ADR-EXTENSIONS-NODE-API-0071 Consequences).',
       severity: 'error',
       from: {
         pathNot: '^src/platform/nodeApi/'
@@ -77,7 +77,7 @@ export default {
       to: {
         path: '^src/platform/nodeApi/',
         pathNot:
-          '^src/platform/nodeApi/(nodeApiHost|shared/canvasSource|v4/defs/nodeTypeHooksName|v4/types)\\.ts$'
+          '^src/platform/nodeApi/(nodeApiHost|shared/canvasSource|shared/identities|shared/nodeState|shared/reads|shared/records|shared/serializeWidgets|v4/defs/nodeTypeHooksName|v4/types)\\.ts$'
       }
     },
     {

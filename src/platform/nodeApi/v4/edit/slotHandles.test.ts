@@ -364,7 +364,7 @@ describe('slot handles', () => {
     it('does not outlive an undo, which rebuilds the slots', () => {
       const mask = targetHandle.inputs.at(1)
       graph.configure(graph.serialize())
-      host.afterHistoryRestore()
+      host.afterHistoryRestore(graph)
 
       expect(mask?.isDeleted).toBe(true)
       expect(targetHandle.inputs.at(1)).not.toBe(mask)
@@ -379,7 +379,7 @@ describe('slot handles', () => {
       target.removeInput(0)
       source.removeOutput(1)
 
-      host.afterHistoryRestore()
+      host.afterHistoryRestore(graph)
 
       expect(mask?.isDeleted).toBe(false)
       expect(targetHandle.inputs.at(0)).toBe(mask)
@@ -394,7 +394,7 @@ describe('slot handles', () => {
       const mask = targetHandle.inputs.at(1)
       graph.remove(target)
 
-      host.afterHistoryRestore()
+      host.afterHistoryRestore(graph)
 
       expect(mask?.isDeleted).toBe(true)
     })

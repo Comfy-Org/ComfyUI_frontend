@@ -266,7 +266,6 @@ function processWidget(
     updateHandler: (next) => {
       const normalized = ctx.hostNode?.graph
         ? (normalizeExtWidgetValue(
-            ctx.hostNode.graph,
             ctx.hostNode,
             name,
             next as JsonValue
@@ -321,8 +320,7 @@ export function computeProcessedWidgets({
     nodeData.id
   )
   const extWidgetDirectives = hostNode?.graph
-    ? (evaluateExtNodePresentationForNode(hostNode.graph, hostNode)?.widgets ??
-      {})
+    ? (evaluateExtNodePresentationForNode(hostNode)?.widgets ?? {})
     : {}
   const ctx: WidgetProcessingContext = {
     nodeData,

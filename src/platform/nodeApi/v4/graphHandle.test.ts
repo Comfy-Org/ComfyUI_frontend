@@ -42,7 +42,7 @@ describe('the graph on screen', () => {
     const definition = graph.subgraphs()[0]
 
     root.configure(root.serialize())
-    host.afterHistoryRestore()
+    host.afterHistoryRestore(root)
 
     expect(rootScope?.isDeleted).toBe(false)
     expect(definition.isDeleted).toBe(false)
@@ -359,7 +359,7 @@ describe('graph scopes', () => {
     const kept = scope.node(String(inner.id))
 
     root.configure(root.serialize())
-    host.afterHistoryRestore()
+    host.afterHistoryRestore(root)
 
     expect(kept?.isDeleted).toBe(false)
     expect(scope.node(String(inner.id))).toBe(kept)

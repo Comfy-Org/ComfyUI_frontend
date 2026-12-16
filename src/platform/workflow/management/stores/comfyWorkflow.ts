@@ -4,6 +4,7 @@ import type { Raw } from 'vue'
 import { assert } from '@/base/assert'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import { withGraphIntentSourceForRootGraph } from '@/lib/litegraph/src/graphIntents'
+import { releaseRoot } from '@/platform/nodeApi/shared/identities'
 import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
 import { UserFile } from '@/stores/userFileStore'
 import type { UserFileSaveOptions } from '@/stores/userFileStore'
@@ -28,6 +29,7 @@ const pendingLoads = new WeakMap<ComfyWorkflow, Promise<LoadedComfyWorkflow>>()
 
 function clearReleasedGraph(graph: LGraph | null): void {
   if (!graph) return
+  releaseRoot(graph)
   try {
     withGraphIntentSourceForRootGraph('load', graph, () => graph.clear())
   } catch (error) {

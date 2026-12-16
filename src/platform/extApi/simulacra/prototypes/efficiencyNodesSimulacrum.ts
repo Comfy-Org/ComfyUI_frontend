@@ -1,3 +1,4 @@
+import { nodeIn } from '@/platform/extApi/simulacra/readerNodes'
 import { t } from '@/platform/extApi/schema'
 import { defineNodeSpec } from '@/platform/extApi/tokens'
 import type {
@@ -311,7 +312,7 @@ function findSpawnOrigin(
   readonly y: number
 } {
   if (anchorNodeId) {
-    const anchor = doc.getNode(anchorNodeId)
+    const anchor = nodeIn(doc, anchorNodeId)
     if (anchor) {
       return {
         x: Math.round(anchor.position.x + anchor.size.width + 64),
@@ -433,7 +434,7 @@ export const activateEfficiencyNodesSimulacrum: SimulacrumActivate = (ctx) => {
     label: 'Quick-Spawn Loader + KSampler Nearby',
     when: (menuCtx) =>
       menuCtx.nodeId !== undefined &&
-      menuCtx.doc.getNode(menuCtx.nodeId) !== undefined,
+      nodeIn(menuCtx.doc, menuCtx.nodeId) !== undefined,
     run(menuCtx) {
       if (!menuCtx.nodeId) return
       const ok = spawnLoaderAndKSampler(menuCtx.doc, menuCtx.nodeId)

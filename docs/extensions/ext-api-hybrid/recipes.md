@@ -250,7 +250,7 @@ ctx.menus.addAction({
   when: ({ groupId }) => groupId !== undefined,
   run({ doc, groupId }) {
     if (!groupId) return
-    const members = doc.getGroupNodeIds(groupId)
+    const members = comfy.groups.get(groupId)?.nodeIds ?? []
     if (members.length === 0) return
 
     doc.edit((tx) => {
@@ -290,7 +290,7 @@ ctx.menus.addAction({
 **Why it's shaped this way:**
 
 - `defineCommand()` ensures the menu ID and label live in one place and can also be registered as a keyboard shortcut via `ctx.commands.register(cmd, run)`.
-- `doc.getGroupNodeIds(groupId)` and `doc.measureNodesBounds(nodeIds, { padding: 30 })` give you group membership and tight bounding boxes without touching LiteGraph geometry internals.
+- `comfy.groups.get(groupId)?.nodeIds` and `doc.measureNodesBounds(nodeIds, { padding: 30 })` give you group membership and tight bounding boxes without touching LiteGraph geometry internals.
 
 ---
 
@@ -585,7 +585,7 @@ ctx.queue.registerPromptTransform({
       const target = doc
         .queryNodes({ scope: 'all' })
         .find((n) => n.title === title)
-      const v = target ? doc.getWidgetValue(target.id, field) : undefined
+      const v = target?.widgets.find((w) => w.name === field)?.value
       return v === undefined ? full : String(v)
     })
   }
@@ -670,7 +670,7 @@ ctx.defs.setTypeColor('MYPACK_BUS', '#f59e0b')
 
 // 2. Node double-click handler
 ctx.rules.onNodeDoubleClick(({ doc, nodeId }) => {
-  const node = doc.getNode(nodeId)
+  const node = comfy.nodes.get(nodeId)
   if (!node || node.type !== 'ResolutionPad') return
   doc.edit((tx) => tx.node(nodeId).collapsed(!node.collapsed))
 })

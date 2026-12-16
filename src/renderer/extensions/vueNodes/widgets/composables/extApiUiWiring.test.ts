@@ -1,16 +1,22 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  assert,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
 import { registerLinkRule } from '@/lib/litegraph/src/linkQuestion'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ExtApiHost, HostDocumentBackend } from '@/platform/extApi/host'
-import { getExtensionNodeId } from '@/platform/extApi/nodeIdentity'
 import { abortPrompt } from '@/platform/extApi/promptPipeline'
 import {
   canExtDropOnNode,
   collectExtMenuActionsForActiveDoc,
   dispatchExtNodeDoubleClick,
-  documentUidForGraphId,
   evaluateExtConnectionRules,
   evaluateExtNodePresentationForNode,
   executeExtTextCommand,
@@ -57,12 +63,25 @@ import {
   shouldExpand
 } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import { graphToPrompt } from '@/utils/executionUtil'
+import {
+  documentOfRoot,
+  idOf,
+  provideDocuments
+} from '@/platform/nodeApi/shared/identities'
+import { nodeReads } from '@/platform/nodeApi/shared/reads'
 import { useNodeApiHost } from '@/platform/nodeApi/nodeApiHost'
 import { activateSimulacrum } from '@/platform/extApi/simulacra/activate'
 
-function createMinimalHost(rootGraphId = 'root-1'): ExtApiHost {
+function nodeIdOf(node: LGraphNode): NodeId {
+  const id = idOf(node)
+  assert(id)
+  return id
+}
+
+function createMinimalHost(graph = new LGraph()): ExtApiHost {
+  const rootGraphId = graph.id
   const docInfo: DocumentInfo = {
-    uid: documentUidForGraphId(rootGraphId),
+    uid: documentOfRoot(graph),
     name: 'test.json',
     path: undefined,
     rootGraphId: rootGraphId as GraphScopeId
@@ -73,15 +92,12 @@ function createMinimalHost(rootGraphId = 'root-1'): ExtApiHost {
     isSharedDoc: () => false,
     activeGraphId: () => rootGraphId as GraphScopeId,
     subgraphs: () => [],
-    getNode: () => undefined,
+    getNode: (id) => nodeReads.get(id),
     getAllNodes: () => [],
-    getScreenRect: () => undefined,
     getLinks: () => [],
     getGroups: () => [],
     getSelection: () => [],
-    getWidgetValue: () => undefined,
     select: () => true,
-    centerOn: () => true,
     setStatus: () => {},
     setProgress: () => {},
     snapshot: () => ({}),
@@ -173,10 +189,11 @@ describe('extApi UI consumer wiring', () => {
     const graph = new LGraph()
     const node = new LGraphNode('Idle')
     graph.add(node)
+    const nodeId = nodeIdOf(node)
     expect(
       collectExtMenuActionsForActiveDoc('node', {
-        nodeId: '1',
-        selectedNodeIds: ['1']
+        nodeId,
+        selectedNodeIds: [nodeId]
       })
     ).toEqual([])
     expect(
@@ -196,8 +213,8 @@ describe('extApi UI consumer wiring', () => {
     const graph = new LGraph()
     const node = new LGraphNode('Demo')
     graph.add(node)
-    const extNodeId = getExtensionNodeId(graph, node)
-    const runtime = createExtensionRuntime(createMinimalHost(graph.id))
+    const extNodeId = nodeIdOf(node)
+    const runtime = createExtensionRuntime(createMinimalHost(graph))
     setActiveExtensionRuntime(runtime)
 
     const initialRegVersion = extRegistryVersion.value
@@ -297,40 +314,13 @@ describe('extApi UI consumer wiring', () => {
     const graph = new LGraph()
     const node = new LGraphNode('VideoExport')
     node.type = 'VideoExport'
+    node.addWidget('combo', 'format', 'gif', () => {}, {
+      values: ['mp4', 'gif']
+    })
     graph.add(node)
-    const extNodeId = getExtensionNodeId(graph, node)
+    const extNodeId = nodeIdOf(node)
 
-    const nodeRecord: NodeRecord = {
-      id: extNodeId,
-      graphId: graph.id as GraphScopeId,
-      type: 'VideoExport',
-      title: 'VideoExport',
-      mode: 'always',
-      collapsed: false,
-      pinned: false,
-      color: undefined,
-      bgColor: undefined,
-      position: { x: 0, y: 0 },
-      size: { width: 220, height: 140 },
-      inputs: [],
-      outputs: [],
-      widgets: [
-        {
-          id: `${extNodeId}:format` as WidgetId,
-          name: 'format',
-          type: 'combo',
-          label: 'format',
-          value: 'gif',
-          disabled: false,
-          hidden: false
-        }
-      ]
-    }
-
-    const host = createMinimalHost(graph.id)
-    const activeBackend = host.documents.active()!
-    activeBackend.getNode = (id: NodeId) =>
-      id === extNodeId ? nodeRecord : undefined
+    const host = createMinimalHost(graph)
 
     const runtime = createExtensionRuntime(host)
     setActiveExtensionRuntime(runtime)
@@ -374,7 +364,7 @@ describe('extApi UI consumer wiring', () => {
 
     const writer = runtime.presentation.createEphemeralWriter(
       'hybrid-b' as PackId,
-      documentUidForGraphId(graph.id),
+      documentOfRoot(graph),
       {
         setStatus: () => {},
         setProgress: () => {},
@@ -385,7 +375,7 @@ describe('extApi UI consumer wiring', () => {
     writer.setPreview(extNodeId, { text: '84ms' })
 
     expect(extPresentationVersion.value).toBeGreaterThan(initialPresVersion)
-    const pres = evaluateExtNodePresentationForNode(graph, node)
+    const pres = evaluateExtNodePresentationForNode(node)
     expect(pres?.widgets.crf.state).toBe('hidden')
 
     expect(getExtNodePreviewsForNode(graph, node)).toEqual([
@@ -405,7 +395,7 @@ describe('extApi UI consumer wiring', () => {
       )?.text
     ).toBe('sunset!')
 
-    dispatchExtNodeDoubleClick(graph, node)
+    dispatchExtNodeDoubleClick(node)
     expect(doubleClicked).toEqual([extNodeId])
     expect(getExtCustomTypeColor('CUSTOM_BUS')).toBe('#f59e0b')
     expect(listExtCustomTypeColors()).toEqual({ CUSTOM_BUS: '#f59e0b' })
@@ -427,13 +417,14 @@ describe('extApi UI consumer wiring', () => {
     virtualNode.comfyClass = 'LegacyVirtual'
     graph.add(virtualNode)
 
-    const promptExtId = getExtensionNodeId(graph, promptNode)
-    const virtualExtId = getExtensionNodeId(graph, virtualNode)
+    const promptExtId = nodeIdOf(promptNode)
+    const virtualExtId = nodeIdOf(virtualNode)
     const records = new Map<NodeId, NodeRecord>([
       [
         promptExtId,
         {
           id: promptExtId,
+          savedId: '1',
           graphId: graph.id as GraphScopeId,
           type: 'CLIPTextEncode',
           title: 'CLIPTextEncode',
@@ -449,6 +440,7 @@ describe('extApi UI consumer wiring', () => {
           widgets: [
             {
               id: 'w:text' as WidgetId,
+              nodeId: promptExtId,
               name: 'text',
               type: 'text',
               label: undefined,
@@ -463,6 +455,7 @@ describe('extApi UI consumer wiring', () => {
         virtualExtId,
         {
           id: virtualExtId,
+          savedId: '1',
           graphId: graph.id as GraphScopeId,
           type: 'LegacyVirtual',
           title: 'LegacyVirtual',
@@ -480,7 +473,7 @@ describe('extApi UI consumer wiring', () => {
       ]
     ])
 
-    const host = createMinimalHost(graph.id)
+    const host = createMinimalHost(graph)
     const backend = host.documents.active()!
     backend.getNode = (id) => records.get(id)
     backend.getAllNodes = () => [...records.values()]
@@ -533,39 +526,9 @@ describe('extApi UI consumer wiring', () => {
   it('leaves a widget value that is not JSON out of the prompt transforms', async () => {
     const graph = new LGraph()
     const node = new LGraphNode('CLIPTextEncode')
+    node.addWidget('text', 'text', 'cat', () => {})
     graph.add(node)
-    const nodeId = getExtensionNodeId(graph, node)
-    const host = createMinimalHost(graph.id)
-    const backend = host.documents.active()!
-    backend.getNode = (id) =>
-      id === nodeId
-        ? {
-            id,
-            graphId: graph.id as GraphScopeId,
-            type: 'CLIPTextEncode',
-            title: 'CLIPTextEncode',
-            mode: 'always',
-            collapsed: false,
-            pinned: false,
-            color: undefined,
-            bgColor: undefined,
-            position: { x: 0, y: 0 },
-            size: { width: 200, height: 100 },
-            inputs: [],
-            outputs: [],
-            widgets: [
-              {
-                id: 'w:text' as WidgetId,
-                name: 'text',
-                type: 'text',
-                label: undefined,
-                value: 'cat',
-                disabled: false,
-                hidden: false
-              }
-            ]
-          }
-        : undefined
+    const host = createMinimalHost(graph)
     const runtime = createExtensionRuntime(host)
     setActiveExtensionRuntime(runtime)
     const transform = vi.fn(({ value }: { value: JsonValue }) =>
@@ -591,6 +554,9 @@ describe('extApi UI consumer wiring', () => {
 
   it('enforces connection rules, node drops, importers, widget normalizers, previews, and queue notifications', async () => {
     const graph = new LGraph()
+    const workflow = { graph }
+    provideDocuments(() => [workflow])
+    onTestFinished(() => provideDocuments(() => []))
     const nodeA = new LGraphNode('NodeA')
     nodeA.id = toNodeId(10)
     nodeA.type = 'NodeA'
@@ -598,47 +564,8 @@ describe('extApi UI consumer wiring', () => {
     nodeA.addInput('IN', 'LATENT')
     graph.add(nodeA)
 
-    const extIdA = getExtensionNodeId(graph, nodeA)
-    const recordA: NodeRecord = {
-      id: extIdA,
-      graphId: graph.id as GraphScopeId,
-      type: 'NodeA',
-      title: 'NodeA',
-      mode: 'always',
-      collapsed: false,
-      pinned: false,
-      color: undefined,
-      bgColor: undefined,
-      position: { x: 0, y: 0 },
-      size: { width: 200, height: 100 },
-      inputs: [
-        {
-          index: 0,
-          name: 'IN',
-          label: 'IN',
-          occurrence: 0,
-          type: 'LATENT',
-          isWidgetInput: false,
-          isConnected: false
-        }
-      ],
-      outputs: [
-        {
-          index: 0,
-          name: 'OUT',
-          label: 'OUT',
-          occurrence: 0,
-          type: 'LATENT',
-          isWidgetInput: false,
-          isConnected: false
-        }
-      ],
-      widgets: []
-    }
-
-    const host = createMinimalHost(graph.id)
-    const backend = host.documents.active()!
-    backend.getNode = (id) => (id === extIdA ? recordA : undefined)
+    const extIdA = nodeIdOf(nodeA)
+    const host = createMinimalHost(graph)
 
     const runtime = createExtensionRuntime(host)
     setActiveExtensionRuntime(runtime)
@@ -676,7 +603,6 @@ describe('extApi UI consumer wiring', () => {
 
     const unsubValidator = registerLinkRule((output, input) =>
       evaluateExtConnectionRules(
-        graph,
         output.node,
         output.index,
         input.node,
@@ -693,10 +619,10 @@ describe('extApi UI consumer wiring', () => {
       type: 'application/octet-stream'
     })
     expect(canExtDropOnNode(nodeA, [presetFile])).toBe(true)
-    expect(await handleExtNodeDrop(graph, nodeA, presetFile)).toBe(true)
+    expect(await handleExtNodeDrop(nodeA, presetFile)).toBe(true)
     expect(droppedNames).toEqual(['look.preset'])
 
-    expect(normalizeExtWidgetValue(graph, nodeA, 'width', 517)).toBe(520)
+    expect(normalizeExtWidgetValue(nodeA, 'width', 517)).toBe(520)
 
     const imported = await tryExtImportWorkflow(
       new File([JSON.stringify({ version: 1 })], 'demo.custom.json', {
@@ -707,7 +633,7 @@ describe('extApi UI consumer wiring', () => {
 
     const writer = runtime.presentation.createEphemeralWriter(
       'wiring-pack' as PackId,
-      documentUidForGraphId(graph.id),
+      documentOfRoot(graph),
       {
         setStatus: () => {},
         setProgress: () => {},
@@ -736,12 +662,12 @@ describe('extApi UI consumer wiring', () => {
       offStart()
     }
     expect(afterRuns).toEqual([['p-1']])
-    expect(rejected).toEqual([documentUidForGraphId(graph.id)])
+    expect(rejected).toEqual([documentOfRoot(graph)])
     expect(startedPrompts).toEqual(['p-start-1'])
 
     const packWriter = getExtEphemeralWriter(
       'wiring-pack' as PackId,
-      documentUidForGraphId(graph.id)
+      documentOfRoot(graph)
     )
     expect(packWriter).toBeDefined()
     packWriter?.setPreview(extIdA, { text: 'hello\nworld' })
@@ -749,7 +675,7 @@ describe('extApi UI consumer wiring', () => {
       { kind: 'text', lines: ['hello', 'world'] }
     ])
     expect(
-      setExtWidgetValue(documentUidForGraphId(graph.id), extIdA, 'width', 512, {
+      setExtWidgetValue(documentOfRoot(graph), extIdA, 'width', 512, {
         coalesceKey: 'drag-1'
       })
     ).toBe(true)

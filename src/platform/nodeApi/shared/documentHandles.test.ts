@@ -235,7 +235,7 @@ describe('document handles', () => {
       const root = new LGraph()
       const kept = probes.handleFor(root, 'k', graphProbe)
 
-      handles.afterHistoryRestore()
+      handles.afterHistoryRestore(root)
 
       expect(kept.resolveGraph()).toBe(root)
       expect(probes.handleFor(root, 'k', graphProbe)).toBe(kept)
@@ -251,7 +251,7 @@ describe('document handles', () => {
       const stays = probes.handleFor(root, 'stays', graphProbe)
 
       present.delete('gone')
-      handles.afterHistoryRestore()
+      handles.afterHistoryRestore(root)
       present.add('gone')
 
       expect(gone.resolveGraph()).toBeUndefined()
@@ -279,7 +279,7 @@ describe('document handles', () => {
         const inSubgraph = probes.handleFor(subgraph, 'k', graphProbe)
 
         root.subgraphs.delete(subgraph.id)
-        handles.afterHistoryRestore()
+        handles.afterHistoryRestore(root)
         root.subgraphs.set(subgraph.id, subgraph)
 
         expect(askedAbout).toEqual([root])
@@ -297,12 +297,12 @@ describe('document handles', () => {
       const root = new LGraph()
       const handle = probes.handleFor(root, 'k', graphProbe)
 
-      handles.afterHistoryRestore()
+      handles.afterHistoryRestore(root)
       expect(handle.resolveGraph()).toBe(root)
       expect(probes.handleFor(root, 'k', graphProbe)).toBe(handle)
 
       reissuable.add('k')
-      handles.afterHistoryRestore()
+      handles.afterHistoryRestore(root)
       present.add('k')
 
       expect(handle.resolveGraph()).toBeUndefined()
@@ -345,7 +345,7 @@ describe('document handles', () => {
         const readWhileHeld = kept.read()
         if (end === 'its configure') {
           handles.beforeHistoryRestore(root, restoring(root, ['1']))
-          handles.afterHistoryRestore()
+          handles.afterHistoryRestore(root)
         } else handles.endLoad()
 
         expect(readWhileHeld).toBeUndefined()
@@ -367,7 +367,7 @@ describe('document handles', () => {
       occupants.set('2', newcomer)
       const takenDuringRestore = handleFor(root, '2')
       const readDuringRestore = lacked.read()
-      handles.afterHistoryRestore()
+      handles.afterHistoryRestore(root)
 
       expect(readDuringRestore).toBeUndefined()
       expect(takenDuringRestore).not.toBe(lacked)
@@ -388,7 +388,7 @@ describe('document handles', () => {
       const askedDuringRemoval = handleFor(root, '2')
       const read = askedDuringRemoval.read()
       occupants.delete('2')
-      handles.afterHistoryRestore()
+      handles.afterHistoryRestore(root)
       occupants.set('2', outgoing)
 
       expect(askedDuringRemoval).toBe(lacked)
@@ -409,7 +409,7 @@ describe('document handles', () => {
       root.configure(root.serialize())
       occupants.set('2', newcomer)
       const takenByCallback = handleFor(root, '2')
-      handles.afterHistoryRestore()
+      handles.afterHistoryRestore(root)
 
       expect(takenByCallback).not.toBe(takenInRemoval)
       expect(takenInRemoval.read()).toBeUndefined()
@@ -425,7 +425,7 @@ describe('document handles', () => {
       const lacked = handleFor(root, '2')
 
       handles.beforeHistoryRestore(root, restoring(root, []))
-      handles.afterHistoryRestore()
+      handles.afterHistoryRestore(root)
 
       expect(lacked.read()).toBe(node)
       expect(handleFor(root, '2')).toBe(lacked)
@@ -461,7 +461,7 @@ describe('document handles', () => {
 
         handles.beforeHistoryRestore(root, restoring(root, ['1']))
         occupants.delete('2')
-        handles.afterHistoryRestore()
+        handles.afterHistoryRestore(root)
         occupants.set('2', node)
 
         expect(handleFor(root, '2') === lacked).toBe(kept)
@@ -511,9 +511,9 @@ describe('holding the handles of gone entities', () => {
     const state = new WeakMap([[handleFor('1'), 'kept']])
     present.delete('1')
 
-    handles.afterHistoryRestore()
+    handles.afterHistoryRestore(new LGraph())
     for (let key = 3; key < 1000; key++) handleFor(String(key))
-    handles.afterHistoryRestore()
+    handles.afterHistoryRestore(new LGraph())
     present.add('1')
 
     expect(state.get(handleFor('1'))).toBe('kept')

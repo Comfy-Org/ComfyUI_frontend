@@ -6,6 +6,7 @@ import {
   callListener,
   reportIfRejected
 } from '@/platform/nodeApi/shared/listeners'
+import { holdsUserContent } from '@/platform/nodeApi/shared/serializeWidgets'
 import type { IssuedPack } from '@/platform/nodeApi/v4/packs'
 import type { Unsubscribe } from '@/platform/extApi/types'
 import type { NodeDef, NodeDefBuilder } from '@/platform/nodeApi/v4/types'
@@ -116,8 +117,7 @@ export function createExtensions(installer: HookInstaller): Extensions {
       const opened = createNodeDefBuilder(
         {
           def: def(),
-          widgetsHoldUserContent:
-            Reflect.get(nodeType.nodeClass, 'widgetsHoldUserContent') === true
+          widgetsHoldUserContent: holdsUserContent(nodeType.nodeClass)
         },
         extension.pack
       )

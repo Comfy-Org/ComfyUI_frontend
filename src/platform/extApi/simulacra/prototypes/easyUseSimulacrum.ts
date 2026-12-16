@@ -1,3 +1,5 @@
+import { nodeIn } from '@/platform/extApi/simulacra/readerNodes'
+import { nodeReads } from '@/platform/nodeApi/shared/reads'
 import { defineCommand } from '@/platform/extApi/tokens'
 import type {
   ComfyExtensionContext,
@@ -16,7 +18,7 @@ function resolveGroupNodes(
 ): readonly NodeRecord[] {
   const result: NodeRecord[] = []
   for (const nodeId of group.nodeIds) {
-    const node = doc.getNode(nodeId)
+    const node = nodeIn(doc, nodeId)
     if (node) result.push(node)
   }
   return result
@@ -88,7 +90,7 @@ function focusGroupOnCanvas(
     return
   }
   doc.select(group.nodeIds)
-  doc.centerOn(firstNodeId)
+  nodeReads.centerOn(firstNodeId)
 }
 
 function matchesFilter(needle: string, text: string): boolean {
@@ -126,7 +128,7 @@ function buildNodeRow(doc: DocumentReader, node: NodeRecord): HTMLElement {
 
   row.addEventListener('click', () => {
     doc.select([node.id])
-    doc.centerOn(node.id)
+    nodeReads.centerOn(node.id)
   })
 
   row.append(title, state)

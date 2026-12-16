@@ -45,6 +45,7 @@ import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
 import {
   LGraph,
   LGraphCanvas,
+  LGraphGroup,
   LGraphNode,
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
@@ -100,7 +101,18 @@ import {
 } from '@/renderer/core/clipboard/mediaClipboard'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
-import { joinedV4Handles } from '@/platform/nodeApi/v4/__tests__/publishedApi'
+import {
+  joinedV4Handles,
+  servedApi
+} from '@/platform/nodeApi/v4/__tests__/publishedApi'
+import {
+  documentOfRoot,
+  documentUid,
+  idOf,
+  isKnownId,
+  resolveNode
+} from '@/platform/nodeApi/shared/identities'
+import type { NodeId } from '@/platform/extApi/types'
 import { useComfyApiStore } from '@/platform/nodeApi/v4/comfyApiStore'
 import { bindMountedNodeSize } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
@@ -171,6 +183,8 @@ import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import type { importA1111 } from './pnginfo'
 import {
+  TEST_PACK,
+  moduleUrl,
   registerPublishedTestPack,
   registerTestPack
 } from '@/platform/nodeApi/v4/__tests__/testPack'
@@ -3312,7 +3326,7 @@ describe('ComfyApp', () => {
       }
     )
 
-    async function twoLiveTabs(
+    async function realWorkflowService(
       extendProbe?: Parameters<ComfyHandles['defs']['extend']>[2]
     ) {
       const { comfy, packId } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
@@ -3339,7 +3353,16 @@ describe('ComfyApp', () => {
       vi.mocked(workflowStore.getWorkflowByPath).mockRestore()
       vi.mocked(workflowStore.isActive).mockRestore()
       vi.mocked(workflowStore.openWorkflow).mockRestore()
-      const probe = { '1': { class_type: 'HandleProbe', inputs: {} } }
+      return { comfy, workflowService, workflowStore }
+    }
+
+    const probe = { '1': { class_type: 'HandleProbe', inputs: {} } }
+
+    async function twoLiveTabs(
+      extendProbe?: Parameters<ComfyHandles['defs']['extend']>[2]
+    ) {
+      const { comfy, workflowService, workflowStore } =
+        await realWorkflowService(extendProbe)
       await app.loadApiJson(probe, 'tab-a')
       const tabA = workflowStore.activeWorkflow
       assert(tabA?.graph && tabA.changeTracker)
@@ -3356,8 +3379,9 @@ describe('ComfyApp', () => {
       }
     }
 
-    it('retires the handles of the open workflow when a tab switch shows the live graph of another, and gives working ones there', async () => {
-      const { comfy, workflowService, tabA, graphA } = await twoLiveTabs()
+    it('refuses edits through the handles of a tab a switch hides, gives working ones in the tab shown, and works again once its tab is back', async () => {
+      const { comfy, workflowService, tabA, graphA, tabB, graphB } =
+        await twoLiveTabs()
       const inB = comfy.graph.node('1')
       assert(inB)
 
@@ -3366,11 +3390,19 @@ describe('ComfyApp', () => {
       expect(app.rootGraph).toBe(graphA)
       expect(inB.isDeleted).toBe(true)
       expect(inB.setTitle('Edited in a tab not shown')).toBe(false)
+      expect(graphB.getNodeById(toNodeId(1))?.title).not.toBe(
+        'Edited in a tab not shown'
+      )
       const inA = comfy.graph.node('1')
       assert(inA)
       expect(inA.isDeleted).toBe(false)
       expect(inA.setTitle('Edited on screen')).toBe(true)
       expect(graphA.getNodeById(toNodeId(1))?.title).toBe('Edited on screen')
+      await expect(workflowService.openWorkflow(tabB)).resolves.toBe(true)
+      expect(inB.setTitle('Edited back on screen')).toBe(true)
+      expect(graphB.getNodeById(toNodeId(1))?.title).toBe(
+        'Edited back on screen'
+      )
     })
 
     it('calls onRemoved for no node of a tab a switch leaves, and for each node of a tab that closes, leaving the tab on screen intact', async () => {
@@ -3410,12 +3442,294 @@ describe('ComfyApp', () => {
         }
       ])
 
+      const idInA = idOf(graphA.nodes[0])
+
       await useWorkflowStore().syncWorkflows()
 
+      expect(isKnownId(idInA)).toBe(false)
       expect(removed).toEqual([idOfA])
       expect(useWorkflowStore().openWorkflows).toContain(tabA)
       expect(app.rootGraph).toBe(graphB)
       expect(graphB.nodes.map((node) => node.type)).toEqual(['HandleProbe'])
+    })
+
+    describe('the identity table', () => {
+      function nodeIdOf(node: LGraphNode | null | undefined) {
+        const id = node ? idOf(node) : undefined
+        assert(id)
+        return id
+      }
+
+      it('keeps the id of a node through the undo and redo of its add, and names nothing between', async () => {
+        const { tabB, graphB } = await twoLiveTabs()
+        const tracker = tabB.changeTracker
+        assert(tracker)
+        const added = new LGraphNode('Added')
+        graphB.add(added)
+        tracker.captureCanvasState()
+        const id = nodeIdOf(added)
+
+        await tracker.undo()
+        expect(resolveNode(id)).toBeUndefined()
+        await tracker.redo()
+
+        expect(resolveNode(id)?.node).toBe(graphB.getNodeById(added.id))
+        expect(resolveNode(id)?.node).not.toBe(added)
+      })
+
+      it('keeps the id of a node an undo rebuilds in a tab not on screen', async () => {
+        const { workflowService, tabA, tabB, graphB } = await twoLiveTabs()
+        const tracker = tabB.changeTracker
+        assert(tracker)
+        const id = nodeIdOf(graphB.getNodeById(toNodeId(1)))
+        const titled = graphB.getNodeById(toNodeId(1))
+        assert(titled)
+        titled.title = 'Edited in B'
+        tracker.captureCanvasState()
+
+        await workflowService.openWorkflow(tabA)
+        await tracker.undo()
+
+        const rebuilt = graphB.getNodeById(toNodeId(1))
+        expect(rebuilt).not.toBe(titled)
+        expect(resolveNode(id)?.node).toBe(rebuilt)
+      })
+
+      it('resolves no node of a tab not on screen while an undo rebuilds it', async () => {
+        const { workflowService, tabA, tabB, graphB } = await twoLiveTabs()
+        const tracker = tabB.changeTracker
+        assert(tracker)
+        const id = nodeIdOf(graphB.getNodeById(toNodeId(1)))
+        graphB.add(new LGraphNode('Added'))
+        tracker.captureCanvasState()
+        await workflowService.openWorkflow(tabA)
+        const duringRebuild: unknown[] = []
+        vi.spyOn(
+          LiteGraph.registered_node_types.HandleProbe.prototype,
+          'onAdded'
+        ).mockImplementation(function (this: LGraphNode) {
+          duringRebuild.push(resolveNode(idOf(this)))
+        })
+
+        await tracker.undo()
+
+        expect(duringRebuild).toEqual([undefined])
+        expect(resolveNode(id)?.node).toBe(graphB.getNodeById(toNodeId(1)))
+      })
+
+      it('retires the ids of the workflow a load replaces, so an undo across the load does not bring them back, and leaves the other tab alone', async () => {
+        const { tabA, graphA, graphB } = await twoLiveTabs()
+        const inA = nodeIdOf(graphA.getNodeById(toNodeId(1)))
+        const inB = nodeIdOf(graphB.getNodeById(toNodeId(1)))
+        const saved = structuredClone(graphB.serialize()) as ComfyWorkflowJSON
+
+        await app.loadGraphData(structuredClone(saved), false)
+        await app.loadGraphData(saved, false, false, null, {
+          restoreHistory: true
+        })
+
+        expect(app.rootGraph).toBe(graphB)
+        expect(resolveNode(inB)).toBeUndefined()
+        expect(idOf(graphB.nodes[0])).not.toBe(inB)
+        expect(resolveNode(inA)?.node).toBe(graphA.getNodeById(toNodeId(1)))
+        expect(tabA.graph).toBe(graphA)
+      })
+
+      it('retires the ids and the uid of a tab that closes, and leaves the tab on screen alone', async () => {
+        const { workflowService, tabA, graphA, tabB, graphB } =
+          await twoLiveTabs()
+        const inA = nodeIdOf(graphA.getNodeById(toNodeId(1)))
+        const inB = nodeIdOf(graphB.getNodeById(toNodeId(1)))
+        const closedUid = documentUid(tabA)
+
+        await workflowService.closeWorkflow(tabA, { warnIfUnsaved: false })
+
+        expect(resolveNode(inA)).toBeUndefined()
+        expect(documentUid(tabA)).not.toBe(closedUid)
+        expect(resolveNode(inB)?.node).toBe(graphB.getNodeById(toNodeId(1)))
+        expect(documentOfRoot(graphB)).toBe(documentUid(tabB))
+      })
+
+      it('keeps the ids a clean open mints while it configures, under the one uid its workflow has after adoption', async () => {
+        await twoLiveTabs()
+        const minted: NodeId[] = []
+        vi.spyOn(
+          LiteGraph.registered_node_types.HandleProbe.prototype,
+          'onAdded'
+        ).mockImplementation(function (this: LGraphNode) {
+          minted.push(nodeIdOf(this))
+        })
+
+        await app.loadApiJson(probe, 'tab-c')
+        const tabC = useWorkflowStore().activeWorkflow
+        assert(tabC?.graph)
+
+        expect(documentOfRoot(tabC.graph)).toBe(documentUid(tabC))
+        expect(minted).toHaveLength(1)
+        expect(resolveNode(minted[0])?.node).toBe(
+          tabC.graph.getNodeById(toNodeId(1))
+        )
+      })
+
+      it('delivers each local commit once to an onLocalCommit added while the graph on screen has no workflow', async () => {
+        const { workflowStore } = await realWorkflowService()
+        useComfyApiStore().host.providePacks([TEST_PACK])
+        const ctx = (await servedApi()).registerPack({
+          url: moduleUrl(TEST_PACK.segment)
+        })
+        const heard: string[] = []
+        ctx.documents.onLocalCommit((event) => heard.push(event.doc.info.uid))
+        await app.loadApiJson(probe, 'tab-a')
+        const tabA = workflowStore.activeWorkflow
+        assert(tabA?.graph)
+        heard.length = 0
+
+        tabA.graph.add(new LGraphNode('Added'))
+
+        expect(heard).toEqual([documentUid(tabA)])
+      })
+
+      it('resolves each open tab through ctx.documents by its uid, and lists both', async () => {
+        const { tabA, tabB } = await twoLiveTabs()
+        useComfyApiStore().host.providePacks([TEST_PACK])
+        const ctx = (await servedApi()).registerPack({
+          url: moduleUrl(TEST_PACK.segment)
+        })
+
+        expect(ctx.documents.all().map(({ uid }) => uid)).toEqual([
+          documentUid(tabA),
+          documentUid(tabB)
+        ])
+        expect(ctx.documents.get(documentUid(tabA))?.info.name).toBe(
+          tabA.filename
+        )
+        expect(ctx.documents.active()?.info.uid).toBe(documentUid(tabB))
+      })
+
+      it('gives frozen node and group records through a document reader, as comfy.nodes.get does', async () => {
+        const { tabB, graphB } = await twoLiveTabs()
+        graphB.add(new LGraphGroup('Group'))
+        useComfyApiStore().host.providePacks([TEST_PACK])
+        const ctx = (await servedApi()).registerPack({
+          url: moduleUrl(TEST_PACK.segment)
+        })
+        const reader = ctx.documents.get(documentUid(tabB))
+        assert(reader)
+
+        const [node] = reader.queryNodes({ scope: 'all' })
+        const [group] = reader.getGroups()
+
+        expect(Object.isFrozen(node)).toBe(true)
+        expect(Object.isFrozen(node.position)).toBe(true)
+        expect(Object.isFrozen(node.inputs)).toBe(true)
+        expect(Object.isFrozen(group)).toBe(true)
+        expect(Object.isFrozen(group.bounds)).toBe(true)
+      })
+
+      it('keeps a pack’s per-node state through a delete and its undo, and drops it when a load retires the id', async () => {
+        const { tabB, graphB } = await twoLiveTabs()
+        const tracker = tabB.changeTracker
+        assert(tracker)
+        useComfyApiStore().host.providePacks([TEST_PACK])
+        const ctx = (await servedApi()).registerPack({
+          url: moduleUrl(TEST_PACK.segment)
+        })
+        const state = ctx.nodes.createState<string>()
+        const node = graphB.getNodeById(toNodeId(1))
+        const id = nodeIdOf(node)
+        assert(node)
+        expect(state.set(id, 'kept')).toBe(true)
+
+        graphB.remove(node)
+        tracker.captureCanvasState()
+        await tracker.undo()
+        expect(resolveNode(id)?.node).toBe(graphB.getNodeById(toNodeId(1)))
+        expect(state.get(id)).toBe('kept')
+        await app.loadGraphData(structuredClone(tracker.activeState), false)
+
+        expect(state.has(id)).toBe(false)
+        expect(state.set(id, 'late')).toBe(false)
+      })
+    })
+
+    describe('ctx.defs.setSerializeWidgets', () => {
+      async function servedContext() {
+        useComfyApiStore().host.providePacks([TEST_PACK])
+        return (await servedApi()).registerPack({
+          url: moduleUrl(TEST_PACK.segment)
+        })
+      }
+
+      it('sets serialize_widgets on each node of the type as it is added, loaded and rebuilt by undo, and its removal leaves those nodes alone', async () => {
+        const { tabB, graphB } = await twoLiveTabs()
+        const tracker = tabB.changeTracker
+        assert(tracker)
+        const stop = (await servedContext()).defs.setSerializeWidgets(
+          ['HandleProbe'],
+          false
+        )
+        const added = LiteGraph.createNode('HandleProbe')
+        assert(added)
+        graphB.add(added)
+        expect(added.serialize_widgets).toBe(false)
+
+        tracker.captureCanvasState()
+        await tracker.undo()
+        await tracker.redo()
+        expect(graphB.getNodeById(added.id)?.serialize_widgets).toBe(false)
+        await app.loadGraphData(structuredClone(tracker.activeState), false)
+        expect(graphB.nodes.map((node) => node.serialize_widgets)).toEqual([
+          false,
+          false
+        ])
+
+        stop()
+        stop()
+        const later = LiteGraph.createNode('HandleProbe')
+        assert(later)
+        graphB.add(later)
+
+        expect(later.serialize_widgets).toBeUndefined()
+        expect(graphB.nodes[0].serialize_widgets).toBe(false)
+      })
+
+      it('refuses to stop saving a type whose widget values are the user’s content and a bad argument, reports each reason once, and gives a removal that does nothing', async () => {
+        nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        class UserContentProbe extends LGraphNode {
+          static widgetsHoldUserContent = true
+        }
+        LiteGraph.registerNodeType('UserContentProbe', UserContentProbe)
+        onTestFinished(() => {
+          delete LiteGraph.registered_node_types.UserContentProbe
+        })
+        const ctx = await servedContext()
+        vi.mocked(reportError).mockClear()
+
+        const stop = ctx.defs.setSerializeWidgets(['UserContentProbe'], false)
+        ctx.defs.setSerializeWidgets('UserContentProbe', false)
+        ctx.defs.setSerializeWidgets([], false)
+        ctx.defs.setSerializeWidgets('UserContentProbe', fromAny(1))
+        const node = LiteGraph.createNode('UserContentProbe')
+        assert(node)
+        app.rootGraph.add(node)
+
+        expect(() => stop()).not.toThrow()
+        expect(node.serialize_widgets).toBeUndefined()
+        expect(vi.mocked(reportError).mock.calls).toEqual([
+          [
+            expect.objectContaining({
+              message: expect.stringContaining('not the user’s content')
+            }),
+            expect.objectContaining({ errorType: 'ext_api_pack_failure' })
+          ],
+          [
+            expect.objectContaining({
+              message: expect.stringContaining('a node type name')
+            }),
+            expect.objectContaining({ errorType: 'ext_api_pack_failure' })
+          ]
+        ])
+      })
     })
 
     it('tells onWorkflowLoaded listeners about the tab a switch shows from its live graph, after its afterLoadGraph hooks', async () => {

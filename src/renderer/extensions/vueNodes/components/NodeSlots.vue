@@ -153,7 +153,7 @@ const slotDecorations = computed(() => {
   const rootGraph = useApp().rootGraphOrUndefined
   const node = rootGraph ? getNodeByState(rootGraph, nodeData) : null
   if (!node?.graph) return {}
-  return evaluateExtNodePresentationForNode(node.graph, node)?.slots ?? {}
+  return evaluateExtNodePresentationForNode(node)?.slots ?? {}
 })
 
 const body =

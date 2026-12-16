@@ -2,7 +2,8 @@ import { assert, describe, expect, it, vi } from 'vitest'
 
 import type { ExtApiHost, HostDocumentBackend } from './host'
 import { createExtensionRuntime } from './runtime'
-import { buildSlotRecords } from './slotRef'
+import { fakeSlotRecords } from './__tests__/testing'
+import { widgetValueIn } from './simulacra/readerNodes'
 import { STABLE } from './types'
 import type {
   ComponentTarget,
@@ -100,6 +101,7 @@ function createFakeHost(): FakeHostState {
       '1' as NodeId,
       {
         id: '1' as NodeId,
+        savedId: '1',
         graphId: rootGraphId,
         type: 'LoraLoader',
         title: 'LoRA',
@@ -110,7 +112,7 @@ function createFakeHost(): FakeHostState {
         bgColor: undefined,
         position: { x: 10, y: 20 },
         size: { width: 200, height: 120 },
-        inputs: buildSlotRecords([
+        inputs: fakeSlotRecords('1' as NodeId, 'input', [
           {
             name: 'model',
             type: 'MODEL',
@@ -118,7 +120,7 @@ function createFakeHost(): FakeHostState {
             isConnected: false
           }
         ]),
-        outputs: buildSlotRecords([
+        outputs: fakeSlotRecords('1' as NodeId, 'output', [
           {
             name: 'MODEL',
             type: 'MODEL',
@@ -129,6 +131,7 @@ function createFakeHost(): FakeHostState {
         widgets: [
           {
             id: `${rootGraphId}:1:lora_name` as WidgetId,
+            nodeId: '1' as NodeId,
             name: 'lora_name',
             type: 'combo',
             label: 'LoRA Name',
@@ -143,6 +146,7 @@ function createFakeHost(): FakeHostState {
       '2' as NodeId,
       {
         id: '2' as NodeId,
+        savedId: '2',
         graphId: rootGraphId,
         type: 'SubgraphBridge',
         title: 'Bridge',
@@ -153,7 +157,7 @@ function createFakeHost(): FakeHostState {
         bgColor: undefined,
         position: { x: 300, y: 20 },
         size: { width: 200, height: 120 },
-        inputs: buildSlotRecords([
+        inputs: fakeSlotRecords('2' as NodeId, 'input', [
           {
             name: 'image',
             type: 'IMAGE',
@@ -167,7 +171,7 @@ function createFakeHost(): FakeHostState {
             isConnected: false
           }
         ]),
-        outputs: buildSlotRecords([
+        outputs: fakeSlotRecords('2' as NodeId, 'output', [
           {
             name: 'IMAGE',
             type: 'IMAGE',
@@ -213,24 +217,10 @@ function createFakeHost(): FakeHostState {
     subgraphs: () => [{ id: subGraphId, name: 'Inner' }],
     getNode: (id) => nodes.get(id),
     getAllNodes: () => [...nodes.values()],
-    getScreenRect: (id) => {
-      const node = nodes.get(id)
-      return node
-        ? {
-            x: node.position.x,
-            y: node.position.y,
-            width: node.size.width,
-            height: node.size.height
-          }
-        : undefined
-    },
     getLinks: () => [...links.values()],
     getGroups: () => [],
     getSelection: () => [],
-    getWidgetValue: (nodeId, widgetName) =>
-      nodes.get(nodeId)?.widgets.find((w) => w.name === widgetName)?.value,
     select: () => true,
-    centerOn: (id) => nodes.has(id),
     setStatus: (packId, id, status) => {
       if (status) shownStatuses.set(`${packId} ${id}`, status)
       else shownStatuses.delete(`${packId} ${id}`)
@@ -264,6 +254,7 @@ function createFakeHost(): FakeHostState {
       const graphId = op.graphId ?? rootGraphId
       nodes.set(id, {
         id,
+        savedId: id,
         graphId,
         type: op.type,
         title: op.title ?? def.title,
@@ -274,7 +265,9 @@ function createFakeHost(): FakeHostState {
         bgColor: undefined,
         position: op.position ?? { x: 0, y: 0 },
         size: { width: 200, height: 100 },
-        inputs: buildSlotRecords(
+        inputs: fakeSlotRecords(
+          id,
+          'input',
           def.inputs.map((inp) => ({
             name: inp.name,
             type: inp.type,
@@ -282,7 +275,9 @@ function createFakeHost(): FakeHostState {
             isConnected: false
           }))
         ),
-        outputs: buildSlotRecords(
+        outputs: fakeSlotRecords(
+          id,
+          'output',
           def.outputs.map((out) => ({
             name: out.name,
             type: out.type,
@@ -561,7 +556,7 @@ describe('minimal extension runtime (@comfyorg/ext preview)', () => {
       if (batchResult.ok) {
         createdSamplerId = batchResult.createdNodes.sampler
       }
-      expect(doc.getWidgetValue('1' as NodeId, 'lora_name')).toBe(
+      expect(widgetValueIn(doc, '1' as NodeId, 'lora_name')).toBe(
         'custom.safetensors'
       )
       expect(doc.getLinks()).toHaveLength(1)

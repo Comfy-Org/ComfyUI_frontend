@@ -1,3 +1,4 @@
+import { nodeIn } from '@/platform/extApi/simulacra/readerNodes'
 import { t } from '@/platform/extApi/schema'
 import {
   defineCommand,
@@ -400,7 +401,7 @@ function snapSelectedNodes(
 ): void {
   const gridSize = readGridSize(ctx)
   const nodes = selectedNodeIds
-    .map((id) => doc.getNode(id))
+    .map((id) => nodeIn(doc, id))
     .filter((node): node is NonNullable<typeof node> => node !== undefined)
   if (nodes.length === 0) return
 

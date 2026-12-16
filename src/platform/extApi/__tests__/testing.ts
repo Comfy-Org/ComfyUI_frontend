@@ -12,6 +12,7 @@ import type {
   ExecutionStartEvent,
   GraphOp,
   GraphScopeId,
+  GroupId,
   GroupRecord,
   JsonValue,
   LinkId,
@@ -25,6 +26,9 @@ import type {
   NodeStatusOverlay,
   PackId,
   SettingDefinition,
+  SlotId,
+  SlotRecord,
+  SlotSide,
   ThemeTokens,
   WidgetBinding,
   WidgetId
@@ -193,9 +197,31 @@ function toMutableNode(
   }
 }
 
+/** Slot records as a fake host gives them, with ids made from the node id, side and index. */
+export function fakeSlotRecords(
+  nodeId: NodeId,
+  side: SlotSide,
+  raw: Parameters<typeof buildSlotRecords>[0]
+): readonly SlotRecord[] {
+  return buildSlotRecords(raw).map((shape) => ({
+    ...shape,
+    id: `${nodeId}:${side}:${shape.index}` as SlotId,
+    nodeId,
+    side
+  }))
+}
+
+function widgetValueOf(
+  node: NodeRecord | undefined,
+  name: string
+): JsonValue | undefined {
+  return node?.widgets.find((w) => w.name === name)?.value
+}
+
 function toNodeRecord(node: MutableNode): NodeRecord {
   return {
     id: node.id,
+    savedId: node.id,
     graphId: node.graphId,
     type: node.type,
     title: node.title,
@@ -206,10 +232,11 @@ function toNodeRecord(node: MutableNode): NodeRecord {
     bgColor: node.bgColor,
     position: { ...node.position },
     size: { ...node.size },
-    inputs: buildSlotRecords(node.inputs),
-    outputs: buildSlotRecords(node.outputs),
+    inputs: fakeSlotRecords(node.id, 'input', node.inputs),
+    outputs: fakeSlotRecords(node.id, 'output', node.outputs),
     widgets: node.widgets.map((w) => ({
       id: `${node.id}:${w.name}` as WidgetId,
+      nodeId: node.id,
       name: w.name,
       type: w.type,
       label: w.label,
@@ -341,7 +368,7 @@ function applyGroupOp(
 ): void {
   if (op.op === 'addGroup') {
     state.groups.push({
-      id: `grp:${state.groups.length + 1}`,
+      id: `grp:${state.groups.length + 1}` as GroupId,
       graphId: op.graphId ?? state.rootGraphId,
       title: op.title,
       color: op.color,
@@ -557,31 +584,16 @@ export function createTestDocument(options: TestDocumentOptions = {}) {
       return found ? toNodeRecord(found) : undefined
     },
     getAllNodes: () => [...state.nodes.values()].map(toNodeRecord),
-    getScreenRect(nodeId) {
-      const node = state.nodes.get(nodeId)
-      return node
-        ? {
-            x: node.position.x,
-            y: node.position.y,
-            width: node.size.width,
-            height: node.size.height
-          }
-        : undefined
-    },
     getLinks: () => [...state.links],
     getGroups: (graphId) =>
       graphId
         ? state.groups.filter((g) => g.graphId === graphId)
         : [...state.groups],
     getSelection: () => [...state.selection],
-    getWidgetValue: (nodeId, widgetName) =>
-      state.nodes.get(nodeId)?.widgets.find((w) => w.name === widgetName)
-        ?.value,
     select(nodeIds) {
       state.selection = [...nodeIds]
       return true
     },
-    centerOn: (nodeId) => state.nodes.has(nodeId),
     setStatus: (packId, nodeId, status) =>
       setPackEntry(state.statuses, nodeId, packId, status),
     setProgress: (packId, nodeId, fraction) =>
@@ -939,8 +951,9 @@ export function createTestExtApiHost(options: TestExtApiHostOptions = {}) {
           ? runtime.getEphemeralWriter(bindingOptions.packId, doc.uid)
           : undefined
       },
-      getValue: () => doc.backend.getWidgetValue(nodeId, widgetName),
-      getSiblingValue: (sibling) => doc.backend.getWidgetValue(nodeId, sibling),
+      getValue: () => widgetValueOf(doc.backend.getNode(nodeId), widgetName),
+      getSiblingValue: (sibling) =>
+        widgetValueOf(doc.backend.getNode(nodeId), sibling),
       setValue(value, setOptions) {
         const reader = runtime.getActiveDocumentReader()
         if (!reader) return false

@@ -873,7 +873,7 @@ const shownProgress = computed(() =>
 const extNodePresentation = computed(() => {
   const node = lgraphNode.value
   if (!node?.graph) return undefined
-  return evaluateExtNodePresentationForNode(node.graph, node)
+  return evaluateExtNodePresentationForNode(node)
 })
 
 const extAttachedWidgets = computed(() => listExtAttachedWidgets(nodeData.type))

@@ -1,3 +1,4 @@
+import { nodeIn } from '@/platform/extApi/simulacra/readerNodes'
 import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 /** Shows a widget normalizer, a node double-click rule, a custom slot type colour and the deprecated virtual-node resolver. */
@@ -11,7 +12,7 @@ export const activateBenCorpusHardeningHybrid: SimulacrumActivate = (ctx) => {
   })
 
   ctx.rules.onNodeDoubleClick(({ doc, nodeId }) => {
-    const node = doc.getNode(nodeId)
+    const node = nodeIn(doc, nodeId)
     if (!node || node.type !== 'ResolutionPad') return
     doc.edit((tx) => tx.node(nodeId).collapsed(!node.collapsed))
   })
@@ -20,7 +21,7 @@ export const activateBenCorpusHardeningHybrid: SimulacrumActivate = (ctx) => {
     id: 'legacy-set-get-bridge',
     nodeTypes: ['SetNode', 'GetNode'],
     resolve({ doc, nodeId }) {
-      const node = doc.getNode(nodeId)
+      const node = nodeIn(doc, nodeId)
       if (!node) return undefined
       return { omitFromPrompt: true }
     }

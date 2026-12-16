@@ -2,8 +2,9 @@ import type { ComponentsRegistry } from './components'
 import { createEdit } from './edits'
 import type { ExtApiHost, HostDocumentBackend } from './host'
 import type { ExtensionRegistries } from './registries'
-import { isSavableJsonValue, toFrozenSavable } from './schema'
+import { isSavableJsonValue } from './schema'
 import { buildSlotRecords, resolveSlotRef } from './slotRef'
+import type { SlotShape } from './slotRef'
 import type {
   Bounds,
   CommitEvent,
@@ -24,7 +25,6 @@ import type {
   NodeRecord,
   PackId,
   PendingNodeId,
-  SlotRecord,
   Unsubscribe,
   WidgetId
 } from './types'
@@ -35,8 +35,8 @@ const MAX_LOCAL_COMMIT_PASSES = 4
 interface PendingNodeInfo {
   readonly type: string
   readonly graphId: GraphScopeId
-  readonly inputs: readonly SlotRecord[]
-  readonly outputs: readonly SlotRecord[]
+  readonly inputs: readonly SlotShape[]
+  readonly outputs: readonly SlotShape[]
 }
 
 function isPendingNodeId(id: string): id is PendingNodeId {
@@ -599,9 +599,7 @@ function createDocumentReader(
     info: backend.info,
     activeGraphId: () => backend.activeGraphId(),
     subgraphs: () => backend.subgraphs(),
-    getNode: (nodeId) => backend.getNode(nodeId),
     queryNodes,
-    getScreenRect: (nodeId) => backend.getScreenRect(nodeId),
     getLinks(filter) {
       const links = backend.getLinks()
       if (!filter) return links
@@ -615,10 +613,6 @@ function createDocumentReader(
       )
     },
     getGroups: (graphId) => backend.getGroups(graphId),
-    getGroupNodeIds(groupId) {
-      const group = backend.getGroups().find((g) => g.id === groupId)
-      return group ? [...group.nodeIds] : []
-    },
     measureNodesBounds(nodeIds, options): Bounds | undefined {
       const padding = options?.padding ?? 0
       let minX = Number.POSITIVE_INFINITY
@@ -644,10 +638,6 @@ function createDocumentReader(
       }
     },
     getSelection: () => backend.getSelection(),
-    getWidgetValue: (nodeId, widgetName) => {
-      const val = backend.getWidgetValue(nodeId, widgetName)
-      return val === undefined ? undefined : (toFrozenSavable(val) ?? val)
-    },
     getComponent<T = JsonValue>(
       ref: ComponentRef<T>,
       targetId: NodeId | WidgetId | DocumentUid
@@ -655,7 +645,6 @@ function createDocumentReader(
       return components.readComponent(backend, ref, targetId)
     },
     select: (nodeIds) => backend.select(nodeIds),
-    centerOn: (nodeId) => backend.centerOn(nodeId),
     snapshot: () => backend.snapshot(),
 
     edit(build, options) {

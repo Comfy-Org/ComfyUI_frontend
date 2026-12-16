@@ -1,5 +1,12 @@
 import { clamp } from 'es-toolkit'
 
+import { createNodeState } from '@/platform/nodeApi/shared/nodeState'
+import {
+  checkedSerializeChoice,
+  chooseSerializeWidgets,
+  userContentRefusal
+} from '@/platform/nodeApi/shared/serializeWidgets'
+
 import type { ComponentsRegistry } from './components'
 import type { ExtApiHost, HostDocumentBackend } from './host'
 import type { PresentationRegistry } from './presentation'
@@ -84,6 +91,13 @@ export function createDefinitionsService(
   packId: PackId,
   signal: AbortSignal
 ): DefinitionsService {
+  const reportedRefusals = new Set<string>()
+  function refuseSerializeChoice(reason: string, error: unknown) {
+    if (!reportedRefusals.has(reason))
+      host.reportFailure(packId, 'defs.setSerializeWidgets', error)
+    reportedRefusals.add(reason)
+    return () => {}
+  }
   return {
     get: (type) => host.defs.get(type),
     has: (type) => host.defs.has(type),
@@ -93,6 +107,20 @@ export function createDefinitionsService(
     setTypeColor: (slotType, color) =>
       registries.setCustomTypeColor(packId, slotType, color, signal),
     getTypeColor: (slotType) => registries.getCustomTypeColor(slotType),
+    setSerializeWidgets(nodeTypes, serialize) {
+      const member = 'ctx.defs.setSerializeWidgets'
+      let types: readonly string[]
+      try {
+        types = checkedSerializeChoice(member, nodeTypes, serialize)
+      } catch (error) {
+        return refuseSerializeChoice('invalid_argument', error)
+      }
+      const refusal = userContentRefusal(member, types, { serialize })
+      if (refusal) return refuseSerializeChoice('user_content', refusal)
+      return bindAutoDispose(signal, () =>
+        chooseSerializeWidgets(types, { serialize })
+      )
+    },
     refresh: () => host.defs.refresh(),
     onRefreshed: (listener) =>
       bindAutoDispose(signal, () =>
@@ -204,6 +232,9 @@ export function createNodeOverlayService(
           : clamp(fraction, 0, 1)
       recordShown(shownProgress, docUid, nodeId, shown !== null)
       backend.setProgress(packId, nodeId, shown)
+    },
+    createState() {
+      return createNodeState(signal)
     }
   }
 }

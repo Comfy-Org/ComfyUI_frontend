@@ -4,15 +4,15 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { NodeId as GraphNodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId as GraphWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
-import { getExtensionNodeId } from '@/platform/extApi/nodeIdentity'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
-  documentUidForGraphId,
   extRegistryVersion,
   getExtEphemeralWriter,
   getExtWidgetType,
   setExtWidgetValue
 } from '@/platform/extApi/registryAccess'
 import { toSafeJsonValue } from '@/platform/extApi/schema'
+import { documentOfRoot, idOf } from '@/platform/nodeApi/shared/identities'
 import type {
   JsonValue,
   NodeId as ExtNodeId,
@@ -76,18 +76,23 @@ function isJsonRecord(
 }
 
 function readSiblingWidgetValue(
-  lgNode:
-    | ReturnType<NonNullable<typeof canvasStore.currentGraph>['getNodeById']>
-    | undefined,
+  lgNode: LGraphNode,
   siblingName: string
 ): JsonValue | undefined {
-  const sibling = lgNode?.widgets?.find((w) => w.name === siblingName)
+  const sibling = lgNode.widgets?.find((w) => w.name === siblingName)
   return sibling ? toSafeJsonValue(sibling.value) : undefined
+}
+
+interface BoundNode {
+  readonly graph: LGraph
+  readonly lgNode: LGraphNode
+  readonly extNodeId: ExtNodeId
 }
 
 function createWidgetBinding(
   controller: AbortController,
-  packId: PackId
+  packId: PackId,
+  { graph, lgNode, extNodeId }: BoundNode
 ): WidgetBinding {
   const changeListeners = new Set<(next: JsonValue | undefined) => void>()
   const themeListeners = new Set<(theme: ThemeTokens) => void>()
@@ -126,15 +131,7 @@ function createWidgetBinding(
     ? rawOptions
     : {}
 
-  const lgNode =
-    nodeId !== undefined
-      ? canvasStore.currentGraph?.getNodeById(nodeId)
-      : undefined
-  const extNodeId = lgNode?.graph
-    ? getExtensionNodeId(lgNode.graph, lgNode)
-    : (String(nodeId ?? '') as ExtNodeId)
-
-  const docUid = documentUidForGraphId(canvasStore.rootGraphId ?? '')
+  const docUid = documentOfRoot(graph.rootGraph)
   const name = widgetName(widgetId) ?? ''
 
   return {
@@ -183,14 +180,21 @@ function mountRenderer(): void {
   unmountRenderer()
   const el = containerRef.value
   const typeName = widgetType(widgetId)
-  if (!el || !typeName) return
+  const graph = canvasStore.currentGraph
+  const lgNode = nodeId === undefined ? undefined : graph?.getNodeById(nodeId)
+  const extNodeId = lgNode && idOf(lgNode)
+  if (!el || !typeName || !graph || !lgNode || !extNodeId) return
   const registered = getExtWidgetType(typeName)
   if (!registered) return
 
   captureWheel.value = registered.definition.interaction?.captureWheel === true
   const controller = new AbortController()
   mountController = controller
-  const binding = createWidgetBinding(controller, registered.packId)
+  const binding = createWidgetBinding(controller, registered.packId, {
+    graph,
+    lgNode,
+    extNodeId
+  })
 
   const defaultVal = registered.definition.defaultValue
   if (modelValue.value === undefined && defaultVal !== undefined) {

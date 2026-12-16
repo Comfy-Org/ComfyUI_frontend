@@ -139,10 +139,10 @@ test.describe(
         vhsNode.addOutput('VHS_FILENAMES', 'VHS_FILENAMES')
         graph.add(vhsNode)
         // Ensure node has an extension identity registered
-        extApi.getNodeId(graph, vhsNode)
+        extApi.getNodeId(vhsNode)
 
         const readNodeView = () => {
-          const pres = extApi.evaluateNodePresentation(graph, vhsNode)
+          const pres = extApi.evaluateNodePresentation(vhsNode)
           return {
             crfState: pres?.widgets.crf?.state,
             crfReason: pres?.widgets.crf?.reason,
@@ -375,7 +375,7 @@ test.describe(
         loopNode.addInput('latent_in', 'LATENT')
         loopNode.addOutput('latent_out', 'LATENT')
         graph.add(loopNode)
-        extApi.getNodeId(graph, loopNode)
+        extApi.getNodeId(loopNode)
 
         const linksBefore = graph.links.size
         const selfLoopLink = loopNode.connectSlots(

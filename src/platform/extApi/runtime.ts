@@ -1,3 +1,5 @@
+import { nodeReads } from '@/platform/nodeApi/shared/reads'
+
 import { createComponentsRegistry } from './components'
 import type { ComponentsRegistry } from './components'
 import { createDocumentsService } from './documents'
@@ -23,6 +25,7 @@ import { STABLE } from './types'
 import type {
   AuditedEditRequest,
   ComfyExtensionContext,
+  ComfyNodes,
   DocumentReader,
   DocumentUid,
   EditBuilder,
@@ -45,6 +48,8 @@ export interface ExtensionRuntime {
   readonly presentation: PresentationRegistry
   readonly promptPipeline: PromptPipelineRegistry
   readonly auditedEdits: readonly AuditedEditRequest[]
+  /** `comfy.nodes`, which the host reads through the runtime so a session with no pack never loads it. */
+  readonly nodes: ComfyNodes
   getActiveDocumentReader(): DocumentReader | undefined
   getEphemeralWriter(
     packId: PackId,
@@ -249,6 +254,7 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     presentation,
     promptPipeline,
     auditedEdits,
+    nodes: nodeReads,
     getActiveDocumentReader: () => hostDocuments.active(),
     getEphemeralWriter,
     createPromptTransformContext,

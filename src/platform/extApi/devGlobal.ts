@@ -1,12 +1,10 @@
 import type { GraphIntentSource } from '@/lib/litegraph/src/graphIntents'
 import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { idOf } from '@/platform/nodeApi/shared/identities'
 
 import { getSharedExtensionRuntime } from './loader'
-import { getExtensionNodeId } from './nodeIdentity'
 import { abortPrompt } from './promptPipeline'
 import {
-  documentUidForGraphId,
   evaluateExtNodePresentationForNode,
   executeExtTextCommand,
   getExtNodePreviewsForNode,
@@ -27,8 +25,7 @@ export interface ExtApiDevGlobal {
   activatePack: (packId: string, activate: SimulacrumActivate) => Promise<void>
   deactivatePack: ExtensionRuntime['deactivatePack']
   activePacks: () => readonly string[]
-  getNodeId: (graph: LGraph, node: LGraphNode) => string
-  documentUidForGraphId: typeof documentUidForGraphId
+  getNodeId: typeof idOf
   evaluateNodePresentation: typeof evaluateExtNodePresentationForNode
   getNodePreviews: typeof getExtNodePreviewsForNode
   queryCompletions: typeof queryExtCompletions
@@ -55,8 +52,7 @@ export function installExtApiDevGlobal(): ExtApiDevGlobal {
       activateSimulacrum(runtime, packId, activate),
     deactivatePack: (packId) => runtime.deactivatePack(packId),
     activePacks: () => runtime.activePacks(),
-    getNodeId: (graph, node) => getExtensionNodeId(graph, node),
-    documentUidForGraphId,
+    getNodeId: idOf,
     evaluateNodePresentation: evaluateExtNodePresentationForNode,
     getNodePreviews: getExtNodePreviewsForNode,
     queryCompletions: queryExtCompletions,

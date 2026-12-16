@@ -546,7 +546,7 @@ describe('widget handles', () => {
       expect(handle.getValue()).toBe(3)
 
       node.removeWidget(node.widgets?.[1] ?? widget)
-      host.afterHistoryRestore()
+      host.afterHistoryRestore(graph)
       node.addWidget('number', 'seed', 4, () => {}, {})
 
       expectGone(handle)
@@ -571,7 +571,7 @@ describe('widget handles', () => {
       const handle = comfy.graph.node(String(node.id))?.widgets.get('seed')
 
       graph.configure(graph.serialize())
-      host.afterHistoryRestore()
+      host.afterHistoryRestore(graph)
       const rebuilt = graph.getNodeById(node.id)?.widgets?.[0]
       assert(rebuilt)
       rebuilt.value = 6

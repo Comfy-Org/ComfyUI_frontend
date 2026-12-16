@@ -1,3 +1,4 @@
+import { nodeIn } from '@/platform/extApi/simulacra/readerNodes'
 import { t } from '@/platform/extApi/schema'
 import { defineComponent } from '@/platform/extApi/tokens'
 import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
@@ -55,7 +56,7 @@ export const activateRgthreeSimulacrum: SimulacrumActivate = (ctx) => {
     order: 20,
     label(menuCtx) {
       const node = menuCtx.nodeId
-        ? menuCtx.doc.getNode(menuCtx.nodeId)
+        ? nodeIn(menuCtx.doc, menuCtx.nodeId)
         : undefined
       return node?.mode === 'bypass' ? 'Unbypass Node' : 'Bypass Node'
     },
@@ -63,7 +64,7 @@ export const activateRgthreeSimulacrum: SimulacrumActivate = (ctx) => {
     run(menuCtx) {
       if (!menuCtx.nodeId) return
       const targetNodeId = menuCtx.nodeId
-      const node = menuCtx.doc.getNode(targetNodeId)
+      const node = nodeIn(menuCtx.doc, targetNodeId)
       if (!node) return
       const nextBypass = node.mode !== 'bypass'
       const currentMeta = menuCtx.doc.getComponent(

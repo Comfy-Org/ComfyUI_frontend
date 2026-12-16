@@ -1,9 +1,14 @@
 import { ref } from 'vue'
 
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  documentOfGraphId,
+  documentOfRoot,
+  idOf,
+  peekId
+} from '@/platform/nodeApi/shared/identities'
 import type { PromptBuildHooks } from '@/utils/executionUtil'
 
-import { getExtensionNodeId, peekExtensionNodeId } from './nodeIdentity'
 import type { RegisteredWidgetType, ResolvedMenuAction } from './registries'
 import type { ExtensionRuntime } from './runtime'
 import { isSavableJsonValue } from './schema'
@@ -21,6 +26,7 @@ import type {
   MenuContext,
   MenuTarget,
   MergedNodePresentation,
+  GroupId,
   NodeId,
   PackId,
   TextCommandEdit,
@@ -37,11 +43,6 @@ export const extRegistryVersion = ref(0)
 
 /** Reactive version counter incremented when declarative or ephemeral presentation changes. */
 export const extPresentationVersion = ref(0)
-
-/** Computes the canonical `DocumentUid` for a root graph ID. */
-export function documentUidForGraphId(graphId: string): DocumentUid {
-  return `doc:${graphId}` as DocumentUid
-}
 
 /** Binds or clears the lazily loaded active extension runtime. */
 export function setActiveExtensionRuntime(
@@ -123,7 +124,6 @@ export function listExtCustomTypeColors(): Readonly<Record<string, string>> {
 }
 
 export function evaluateExtNodePresentationForNode(
-  graph: LGraph,
   node: LGraphNode,
   owningPackId?: PackId
 ): MergedNodePresentation | undefined {
@@ -131,21 +131,18 @@ export function evaluateExtNodePresentationForNode(
   if (!activeRuntime) return undefined
   const doc = activeRuntime.getActiveDocumentReader()
   if (!doc) return undefined
-  const extNodeId = peekExtensionNodeId(graph, node)
+  const extNodeId = peekId(node)
   if (!extNodeId) return undefined
-  const record = doc.getNode(extNodeId)
+  const record = activeRuntime.nodes.get(extNodeId)
   if (!record) return undefined
   return activeRuntime.presentation.evaluateNode(record, { owningPackId })
 }
 
-export function dispatchExtNodeDoubleClick(
-  graph: LGraph,
-  node: LGraphNode
-): void {
+export function dispatchExtNodeDoubleClick(node: LGraphNode): void {
   if (!activeRuntime) return
   const doc = activeRuntime.getActiveDocumentReader()
-  if (!doc) return
-  const extNodeId = getExtensionNodeId(graph, node)
+  const extNodeId = idOf(node)
+  if (!doc || !extNodeId) return
   activeRuntime.registries.dispatchNodeDoubleClick(doc, extNodeId)
 }
 
@@ -155,16 +152,15 @@ export function getExtNodePreviewsForNode(
 ): readonly EphemeralPreviewItem[] {
   void extPresentationVersion.value
   if (!activeRuntime) return []
-  const extNodeId = peekExtensionNodeId(graph, node)
+  const extNodeId = peekId(node)
   if (!extNodeId) return []
   return activeRuntime.presentation.getNodePreviews(
-    documentUidForGraphId(graph.rootGraph.id),
+    documentOfRoot(graph.rootGraph),
     extNodeId
   )
 }
 
 export function normalizeExtWidgetValue(
-  graph: LGraph,
   node: LGraphNode,
   widgetName: string,
   value: JsonValue
@@ -173,10 +169,11 @@ export function normalizeExtWidgetValue(
     return value
   }
   const doc = activeRuntime.getActiveDocumentReader()
-  if (!doc) return value
+  const nodeId = idOf(node)
+  if (!doc || !nodeId) return value
   return activeRuntime.registries.normalizeWidgetValue({
     doc,
-    nodeId: getExtensionNodeId(graph, node),
+    nodeId,
     nodeType: node.type,
     widgetName,
     value
@@ -184,7 +181,6 @@ export function normalizeExtWidgetValue(
 }
 
 export function evaluateExtConnectionRules(
-  graph: LGraph,
   outputNode: LGraphNode,
   outputIndex: number,
   inputNode: LGraphNode,
@@ -194,11 +190,11 @@ export function evaluateExtConnectionRules(
     return true
   }
   const doc = activeRuntime.getActiveDocumentReader()
-  if (!doc) return true
-  const sourceId = getExtensionNodeId(graph, outputNode)
-  const targetId = getExtensionNodeId(graph, inputNode)
-  const sourceRecord = doc.getNode(sourceId)
-  const targetRecord = doc.getNode(targetId)
+  const sourceId = idOf(outputNode)
+  const targetId = idOf(inputNode)
+  if (!doc || !sourceId || !targetId) return true
+  const sourceRecord = activeRuntime.nodes.get(sourceId)
+  const targetRecord = activeRuntime.nodes.get(targetId)
   const sourceSlot = sourceRecord?.outputs[outputIndex]
   const targetSlot = targetRecord?.inputs[inputIndex]
   if (!sourceRecord || !targetRecord || !sourceSlot || !targetSlot) return true
@@ -231,19 +227,14 @@ export function canExtDropOnNode(
 }
 
 export async function handleExtNodeDrop(
-  graph: LGraph,
   node: LGraphNode,
   file: File
 ): Promise<boolean> {
   if (!activeRuntime) return false
   const doc = activeRuntime.getActiveDocumentReader()
-  if (!doc) return false
-  return activeRuntime.registries.dispatchNodeDrop(
-    doc,
-    getExtensionNodeId(graph, node),
-    node.type,
-    file
-  )
+  const nodeId = idOf(node)
+  if (!doc || !nodeId) return false
+  return activeRuntime.registries.dispatchNodeDrop(doc, nodeId, node.type, file)
 }
 
 export async function tryExtImportWorkflow(
@@ -264,7 +255,7 @@ export async function tryExtImportWorkflow(
 }
 
 function resolveExtLegacyVirtualNode(
-  graph: LGraph,
+  _graph: LGraph,
   node: LGraphNode
 ): {
   readonly omitFromPrompt: boolean
@@ -277,9 +268,9 @@ function resolveExtLegacyVirtualNode(
     return { omitFromPrompt: false, overrides: {} }
   }
   const doc = activeRuntime.getActiveDocumentReader()
-  if (!doc) return { omitFromPrompt: false, overrides: {} }
-  const record = doc.getNode(getExtensionNodeId(graph, node))
-  if (!record) return { omitFromPrompt: false, overrides: {} }
+  const nodeId = idOf(node)
+  const record = nodeId && activeRuntime.nodes.get(nodeId)
+  if (!doc || !record) return { omitFromPrompt: false, overrides: {} }
   return activeRuntime.promptPipeline.resolveLegacyVirtualNode(doc, record)
 }
 
@@ -297,12 +288,13 @@ async function runExtPromptWidgetTransforms(
     return { ok: true, value }
   }
   const doc = activeRuntime.getActiveDocumentReader()
-  if (!doc) return { ok: true, value }
-  const record = doc.getNode(getExtensionNodeId(graph, node))
-  const widgetRecord = record?.widgets.find((w) => w.name === widgetName)
-  if (!record || !widgetRecord) return { ok: true, value }
+  const nodeId = idOf(node)
+  const record = nodeId && activeRuntime.nodes.get(nodeId)
+  const widgetRecord =
+    record && record.widgets.find((w) => w.name === widgetName)
+  if (!doc || !record || !widgetRecord) return { ok: true, value }
   const { signal } = new AbortController()
-  const docUid = documentUidForGraphId(graph.rootGraph.id)
+  const docUid = documentOfRoot(graph.rootGraph)
   return activeRuntime.promptPipeline.runWidgetTransforms(
     {
       doc,
@@ -362,7 +354,8 @@ export function notifyExtQueueAfterRun(
   promptIds: readonly string[]
 ): void {
   if (queueAfterRunListeners.size === 0 || promptIds.length === 0) return
-  const docUid = documentUidForGraphId(graphId)
+  const docUid = documentOfGraphId(graphId)
+  if (!docUid) return
   for (const listener of queueAfterRunListeners) {
     listener({ docUid, promptIds })
   }
@@ -370,7 +363,8 @@ export function notifyExtQueueAfterRun(
 
 export function notifyExtQueueRejected(graphId: string): void {
   if (queueRejectedListeners.size === 0) return
-  const docUid = documentUidForGraphId(graphId)
+  const docUid = documentOfGraphId(graphId)
+  if (!docUid) return
   for (const listener of queueRejectedListeners) {
     listener(docUid)
   }
@@ -381,7 +375,8 @@ export function notifyExtExecutionStart(
   promptId?: string
 ): void {
   if (executionStartListeners.size === 0) return
-  const docUid = documentUidForGraphId(graphId)
+  const docUid = documentOfGraphId(graphId)
+  if (!docUid) return
   for (const listener of executionStartListeners) {
     listener({ docUid, promptId })
   }
@@ -402,7 +397,8 @@ export function setExtWidgetValue(
   options?: { readonly coalesceKey?: string }
 ): boolean {
   const doc = activeRuntime?.getActiveDocumentReader()
-  if (!doc || doc.info.uid !== docUid || !doc.getNode(nodeId)) return false
+  if (!doc || doc.info.uid !== docUid || !activeRuntime?.nodes.get(nodeId))
+    return false
   const result = doc.edit((tx) => {
     tx.node(nodeId).widgets({ [widgetName]: value })
   }, options)
@@ -412,9 +408,9 @@ export function setExtWidgetValue(
 export function collectExtMenuActionsForActiveDoc(
   target: MenuTarget,
   params: {
-    readonly nodeId?: string
-    readonly selectedNodeIds: readonly string[]
-    readonly groupId?: string
+    readonly nodeId?: NodeId
+    readonly selectedNodeIds: readonly NodeId[]
+    readonly groupId?: GroupId
   }
 ): readonly ResolvedMenuAction[] {
   void extRegistryVersion.value
@@ -423,8 +419,8 @@ export function collectExtMenuActionsForActiveDoc(
   if (!doc) return []
   const ctx: MenuContext = {
     doc,
-    nodeId: params.nodeId as NodeId | undefined,
-    selectedNodeIds: params.selectedNodeIds as readonly NodeId[],
+    nodeId: params.nodeId,
+    selectedNodeIds: params.selectedNodeIds,
     groupId: params.groupId
   }
   return activeRuntime.registries.collectMenuActions(
