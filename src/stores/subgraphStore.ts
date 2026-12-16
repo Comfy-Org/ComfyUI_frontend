@@ -396,10 +396,23 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       duration: 4000
     })
   }
+  function reportMissingBlueprint(
+    action: 'edit' | 'find' | 'delete',
+    nodeType: string
+  ) {
+    reportError(
+      new Error(`Cannot ${action} missing subgraph blueprint: ${nodeType}`),
+      {
+        errorType: 'subgraph_blueprint_missing',
+        surface: 'graph',
+        context: { action, nodeType }
+      }
+    )
+  }
   async function editBlueprint(nodeType: string) {
     const name = nodeType.slice(BLUEPRINT_TYPE_PREFIX.length)
     if (!(name in subgraphCache)) {
-      console.error(`Cannot edit missing subgraph blueprint: ${nodeType}`)
+      reportMissingBlueprint('edit', nodeType)
       return
     }
     const blueprint = subgraphCache[name]
@@ -412,7 +425,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
   function getBlueprint(nodeType: string): ComfyWorkflowJSON | undefined {
     const name = nodeType.slice(BLUEPRINT_TYPE_PREFIX.length)
     if (!(name in subgraphCache)) {
-      console.error(`Cannot find subgraph blueprint: ${nodeType}`)
+      reportMissingBlueprint('find', nodeType)
       return
     }
     const blueprint = subgraphCache[name]
@@ -421,7 +434,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
   async function deleteBlueprint(nodeType: string) {
     const name = nodeType.slice(BLUEPRINT_TYPE_PREFIX.length)
     if (!(name in subgraphCache)) {
-      console.error(`Cannot delete missing subgraph blueprint: ${nodeType}`)
+      reportMissingBlueprint('delete', nodeType)
       return
     }
     const blueprint = subgraphCache[name]
