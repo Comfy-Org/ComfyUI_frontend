@@ -99,7 +99,6 @@ export const desktopAgentConsentTest = mergeTests(
         const auth = {
           getState: async () =>
             (state ??= await window.__desktopConsentAuthState()),
-          // Like Desktop: a read that names the token cloud refused gets a new one.
           getWorkspaceToken: async (
             workspaceId: string,
             options?: { rejectedToken?: string }

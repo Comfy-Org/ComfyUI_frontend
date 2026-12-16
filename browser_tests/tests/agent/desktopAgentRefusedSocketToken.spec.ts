@@ -9,7 +9,7 @@ import { AgentRemoteApplyHarness } from '@e2e/fixtures/helpers/AgentRemoteApplyH
 
 test.describe(
   'Desktop Agent socket credential refusal',
-  { tag: ['@desktop', '@agent', '@ui'] },
+  { tag: ['@desktop', '@agent', '@ui', '@vue-nodes'] },
   () => {
     test.use({ desktopSignedIn: true })
     test.describe.configure({ timeout: 60_000 })
