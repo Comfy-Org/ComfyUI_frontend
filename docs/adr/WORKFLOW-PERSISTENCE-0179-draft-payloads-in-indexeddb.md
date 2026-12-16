@@ -122,6 +122,21 @@ synchronously whether recovery is certain.
   a sign-out, their keys include the persistence generation so deleting an old
   copy cannot delete a concurrent new save at the same draft path. Hydration
   migrates that generation's fallback payloads when IndexedDB is available.
+- (2026-12-16, after first production builds) A localStorage that is already
+  full cannot take the new index, so migration fails and the page stays on the
+  localStorage layout with every draft intact. Migration does not free room by
+  moving payloads out first: any key removed before the new index is published
+  can leave a draft that the localStorage reader, or an older frontend, no
+  longer sees, and concurrent tabs can claim the freed slot. Making room safely
+  needs an atomic migration record and is a separate change. Local storage
+  failures report as `workflow_draft_localstorage_write_failed`, with their own
+  once-per-page-session budget: a session with both storage failure classes can
+  emit one additional report.
+- (2026-12-15) The browser can close a connection (another tab deleting the
+  database, storage pressure, a backgrounded mobile page). The backend reopens
+  it on the next operation instead of sending every later save to a
+  localStorage rescue copy. A transaction error the browser reports as `null`
+  is replaced by a named `DOMException`.
 
 ## Alternatives considered
 
@@ -138,6 +153,12 @@ synchronously whether recovery is certain.
   are safe to replay and also cover deletes that arrive after a recreation.
 - Store only overflow drafts in IndexedDB under the v2 index. Rejected: older
   tabs would prune those entries (see above).
+- Free localStorage room for the migration index by evicting the oldest
+  legacy drafts. Rejected: loses user work.
+- Free localStorage room by moving legacy payloads to IndexedDB before the new
+  index is published. Deferred: review reproduced lost or crossed drafts when a
+  rename, a concurrent save or an older reader runs between the move and the
+  index publication.
 - Use workflow timestamps as the sign-out cutoff. Rejected: server timestamps
   and browser clock rollback can leave pre-sign-out private content behind.
 - Clear IndexedDB immediately without identifying each write's generation.
