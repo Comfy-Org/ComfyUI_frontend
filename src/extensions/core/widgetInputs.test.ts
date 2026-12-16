@@ -178,6 +178,58 @@ describe('PrimitiveNode', () => {
     expect(primitive.widgets?.[0].value).toBe(value)
   })
 
+  function stringFixture() {
+    const graph = new LGraph()
+    const addTarget = (title: string) => {
+      const node = new LGraphNode(title)
+      graph.add(node)
+      node.addInput('text', 'STRING')
+      node.inputs[0].widget = {
+        name: 'text',
+        [GET_CONFIG]: () => ['STRING', {}]
+      }
+      node.addWidget('text', 'text', 'stale', () => {})
+      return node
+    }
+    const target = addTarget('Target')
+    const primitive = new PrimitiveNode('Primitive')
+    graph.add(primitive)
+    primitive.connect(0, target, 0)
+    return { addTarget, graph, primitive, target }
+  }
+
+  it.for([
+    { replace: true, expected: 'seed=42' },
+    { replace: false, expected: 'seed=%Source.seed%' }
+  ])(
+    'applies text replacements only when enabled (replace: $replace)',
+    ({ replace, expected }) => {
+      const { graph, primitive, target } = stringFixture()
+      const source = new LGraphNode('Source')
+      graph.add(source)
+      source.addWidget('number', 'seed', 42, () => {})
+      primitive.properties['Run widget replace on values'] = replace
+      primitive.widgets![0].value = 'seed=%Source.seed%'
+
+      primitive.applyToGraph()
+
+      expect(target.widgets?.[0].value).toBe(expected)
+    }
+  )
+
+  it('also applies its value to the targets of extra links', () => {
+    const { addTarget, primitive, target } = stringFixture()
+    const pending = addTarget('Pending')
+    primitive.widgets![0].value = 'shared'
+
+    primitive.applyToGraph([
+      fromPartial<LLink>({ target_id: pending.id, target_slot: 0 })
+    ])
+
+    expect(target.widgets?.[0].value).toBe('shared')
+    expect(pending.widgets?.[0].value).toBe('shared')
+  })
+
   it('restores named main and control values when enabled', () => {
     LiteGraph.namedValuesRestore = true
     const { primitive, target } = intFixture()

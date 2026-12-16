@@ -2,7 +2,7 @@ import type {
   LGraph,
   LGraphNode,
   LLink,
-  SerialisedLLinkArray
+  SerializedLLinkArray
 } from '@comfyorg/graph-model/entityRegistry'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useLinkStore } from '@/stores/linkStore'
@@ -26,12 +26,14 @@ import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 type ConfiguredGraph = (ISerialisedGraph | SerialisableGraph) &
   Partial<Pick<ExportedSubgraph, 'inputs' | 'outputs' | 'reroutes'>>
 
-type ConfiguredLink = SerialisedLLinkArray | SerialisableLLink
+type ConfiguredLink = SerializedLLinkArray | SerialisableLLink
 
-function linkFields(link: ConfiguredLink) {
+export function normalizeConfiguredLink(
+  link: ConfiguredLink
+): SerialisableLLink {
   if (!Array.isArray(link)) return link
-  const [id, origin_id, origin_slot, target_id, target_slot] = link
-  return { id, origin_id, origin_slot, target_id, target_slot }
+  const [id, origin_id, origin_slot, target_id, target_slot, type] = link
+  return { id, origin_id, origin_slot, target_id, target_slot, type }
 }
 
 export function remapLinkReferences(
@@ -90,7 +92,7 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
   const survivorByDuplicateId = new Map<number, number>()
   const links: ConfiguredLink[] = []
   for (const link of data.links) {
-    const fields = linkFields(link)
+    const fields = normalizeConfiguredLink(link)
     const key = `${toNodeId(fields.target_id)}:${fields.target_slot}`
     const survivorIndex = survivorIndexByTarget.get(key)
     if (survivorIndex === undefined) {
@@ -98,7 +100,7 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
       links.push(link)
       continue
     }
-    const survivor = linkFields(links[survivorIndex])
+    const survivor = normalizeConfiguredLink(links[survivorIndex])
     const isExactDuplicate =
       toNodeId(survivor.origin_id) === toNodeId(fields.origin_id) &&
       survivor.origin_slot === fields.origin_slot
@@ -142,12 +144,12 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
   if (presentation) {
     const survivorById = new Map(
       links.map((link) => {
-        const fields = linkFields(link)
+        const fields = normalizeConfiguredLink(link)
         return [fields.id, fields]
       })
     )
     for (const link of data.links) {
-      const fields = linkFields(link)
+      const fields = normalizeConfiguredLink(link)
       const survivorId = survivorByDuplicateId.get(fields.id)
       if (survivorId === undefined || survivorId === fields.id) continue
       const survivor = survivorById.get(survivorId)
@@ -169,7 +171,7 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
  * the destination graph's link map, which may hold unrelated links with the
  * same numeric ids.
  */
-export function detachSerialisedLinks(
+export function detachSerializedLinks(
   nodeData: ISerialisedNode
 ): Map<string, LinkId> {
   const linkByInputName = new Map<string, LinkId>()
@@ -187,11 +189,6 @@ function groupNameOf(inputName: string): string | undefined {
   return separator < 1 ? undefined : inputName.slice(0, separator)
 }
 
-/**
- * Whether a group widget on `node` owns `inputName`'s slot. Group widgets
- * (dynamic combos) name their child inputs `<group widget name>.<key>` and
- * replace the whole set whenever their own value changes.
- */
 function isGroupWidgetChildInput(node: LGraphNode, inputName: string): boolean {
   const groupName = groupNameOf(inputName)
   if (groupName === undefined) return false
@@ -199,27 +196,6 @@ function isGroupWidgetChildInput(node: LGraphNode, inputName: string): boolean {
   return node.widgets?.some((widget) => widget.name === groupName) ?? false
 }
 
-/**
- * Whether a registered autogrow group owns `inputName`'s slot.
- *
- * Autogrow groups grow and renumber their own slots while the graph
- * configures, and realigning their links by name that early destroys them
- * (see `browser_tests/tests/subgraph/subgraphConvertAutogrowInputs.spec.ts`,
- * "loads with both reference images connected").
- *
- * Ownership comes from the registry `applyAutogrow` populates, under the same
- * key autogrow's own connection handler resolves a slot's group by. A group
- * is not a widget, so there is no widget name to match a prefix against as
- * {@link isGroupWidgetChildInput} does, and the dotted name alone will not
- * serve: `INodeInputSlot.name` is an arbitrary string, so an ordinary input
- * may be dotted without belonging to any group.
- *
- * The registry only covers groups the selected option laid out. Children of
- * an option that is not selected still reach this filter, because
- * `ComfyNode.configure` appends every serialized input the definition lacks.
- * Realigning those is harmless: their group's handler bails on the same
- * missing key, so nothing renumbers behind the move.
- */
 function isAutogrowGroupInput(node: LGraphNode, inputName: string): boolean {
   const groupName = groupNameOf(inputName)
   if (groupName === undefined) return false
@@ -230,23 +206,7 @@ function isAutogrowGroupInput(node: LGraphNode, inputName: string): boolean {
   )
 }
 
-/**
- * Realigns a node's input links by name before its group widget values are
- * applied, for nodes that have a group widget child input.
- *
- * Applying a group widget's value rebuilds every child input of the group and
- * hands each surviving link to the new input of the same name. A link sitting
- * on the wrong slot — the node definition lays out the default option's
- * children, while `target_slot` counts the serialized layout — is handed to an
- * input that the selected option does not define, and is dropped. Through a
- * subgraph boundary that demotes the promoted widget to a disconnected input
- * slot.
- *
- * The node's ordinary inputs join the batch so that a link still occupying a
- * child's destination slot is moved in the same atomic update instead of
- * blocking it. Links owned by an autogrow group are left to
- * {@link LGraph.configure}'s final pass.
- */
+/** Realigns group-widget child links before their widget values are restored. */
 export function realignGroupWidgetChildLinks(
   node: LGraphNode,
   nodeData: Pick<ISerialisedNode, 'id' | 'inputs'>

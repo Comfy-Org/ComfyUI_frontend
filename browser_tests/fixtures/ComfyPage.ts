@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { config as dotenvConfig } from 'dotenv'
-import MCR from 'monocart-coverage-reports'
+import { MCR } from 'monocart-coverage-reports'
 
 import { COVERAGE_OUTPUT_DIR } from '@e2e/coverageConfig'
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
@@ -43,6 +43,7 @@ import { ConfirmDialog } from '@e2e/fixtures/components/ConfirmDialog'
 import { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
 import { CurrentUserPopover } from '@e2e/fixtures/components/CurrentUserPopover'
 import { MediaLightbox } from '@e2e/fixtures/components/MediaLightbox'
+import { NewTabStartScreen } from '@e2e/fixtures/components/NewTabStartScreen'
 import { QueuePanel } from '@e2e/fixtures/components/QueuePanel'
 import { SettingDialog } from '@e2e/fixtures/components/SettingDialog'
 import { TemplatesDialog } from '@e2e/fixtures/components/TemplatesDialog'
@@ -54,7 +55,11 @@ import { ClipboardHelper } from '@e2e/fixtures/helpers/ClipboardHelper'
 import { CloudAuthHelper } from '@e2e/fixtures/helpers/CloudAuthHelper'
 import { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
 import { DragDropHelper } from '@e2e/fixtures/helpers/DragDropHelper'
-import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
+import {
+  FeatureFlagHelper,
+  drainPageFeatureMerges,
+  mergeContextServerFeatures
+} from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import { KeyboardHelper } from '@e2e/fixtures/helpers/KeyboardHelper'
 import { ModelLibraryHelper } from '@e2e/fixtures/helpers/ModelLibraryHelper'
 import { NodeOperationsHelper } from '@e2e/fixtures/helpers/NodeOperationsHelper'
@@ -93,6 +98,7 @@ export class ComfyPage {
   public readonly templatesDialog: TemplatesDialog
   public readonly titleEditor: TitleEditor
   public readonly mediaLightbox: MediaLightbox
+  public readonly newTabStart: NewTabStartScreen
   public readonly vueNodes: VueNodeHelpers
   public readonly appMode: AppModeHelper
   public readonly subgraph: SubgraphHelper
@@ -149,6 +155,7 @@ export class ComfyPage {
     this.templatesDialog = new TemplatesDialog(page)
     this.titleEditor = new TitleEditor(page)
     this.mediaLightbox = new MediaLightbox(page)
+    this.newTabStart = new NewTabStartScreen(page)
     this.vueNodes = new VueNodeHelpers(page)
     this.appMode = new AppModeHelper(this)
     this.subgraph = new SubgraphHelper(this)
@@ -300,10 +307,16 @@ export class ComfyPage {
 
     if (clearStorage) {
       await this.page.goto(`${this.url}/api/users`)
-      await this.page.evaluate((id) => {
+      await this.page.evaluate(async (id) => {
         localStorage.clear()
         sessionStorage.clear()
         localStorage.setItem('Comfy.userId', id)
+        await new Promise<void>((resolve) => {
+          const request = indexedDB.deleteDatabase('comfy-workflow-drafts')
+          request.onsuccess = () => resolve()
+          request.onerror = () => resolve()
+          request.onblocked = () => resolve()
+        })
       }, this.id)
 
       for (const [k, v] of Object.entries(initialLocalStorage))
@@ -314,6 +327,7 @@ export class ComfyPage {
 
     await this.page.waitForFunction(() => document.fonts.ready)
     await this.waitForAppReady()
+    await this.page.mouse.move(-1, -1)
     if ((await this.settings.getSetting('Comfy.UseNewMenu')) === 'Disabled')
       await this.startInFocusMode()
   }
@@ -511,20 +525,22 @@ export const comfyPageFixture = base.extend<{
   firebaseLogin: [true, { option: true }],
 
   page: async ({ page, browserName }, use) => {
-    if (browserName !== 'chromium' || !COLLECT_COVERAGE) {
-      return use(page)
-    }
-
-    await page.coverage.startJSCoverage({ resetOnNavigation: false })
+    const collectCoverage = browserName === 'chromium' && COLLECT_COVERAGE
+    if (collectCoverage)
+      await page.coverage.startJSCoverage({ resetOnNavigation: false })
     await use(page)
-    if (page.isClosed()) return
-    const coverage = await page.coverage.stopJSCoverage()
-
-    const mcr = MCR({
-      outputDir: COVERAGE_OUTPUT_DIR,
-      reports: []
-    })
-    await mcr.add(coverage)
+    try {
+      if (!page.isClosed()) await drainPageFeatureMerges(page)
+    } finally {
+      if (collectCoverage && !page.isClosed()) {
+        const coverage = await page.coverage.stopJSCoverage()
+        const mcr = MCR({
+          outputDir: COVERAGE_OUTPUT_DIR,
+          reports: []
+        })
+        await mcr.add(coverage)
+      }
+    }
   },
 
   comfyPage: async (
@@ -576,6 +592,10 @@ export const comfyPageFixture = base.extend<{
       })
       if (testInfo.tags.includes('@cloud')) {
         const context = page.context()
+        const appOrigin = new URL(comfyPage.url).origin
+        cleanups.push(
+          await mergeContextServerFeatures(context, appOrigin, { assets: true })
+        )
         await mockWebSessionServer(context)
         await context.route('**/api/billing/status', (route) =>
           route.fulfill({

@@ -329,6 +329,38 @@ export class VueNodeHelpers {
     }
   }
 
+  getNumberWidgetInput(node: string | Locator, widgetName: string): Locator {
+    return this.getWidgetRowByLabel(node, widgetName).getByRole('spinbutton', {
+      name: widgetName
+    })
+  }
+
+  async editAndCommitNumber(
+    nodeTitle: string,
+    widgetName: string,
+    value: string
+  ): Promise<void> {
+    const nodeId = await this.getNodeIdByTitle(nodeTitle)
+    const input = this.getNumberWidgetInput(
+      this.getNodeLocator(nodeId),
+      widgetName
+    )
+    await input.fill(value)
+    await input.press('Enter')
+    await expect
+      .poll(() =>
+        this.page.evaluate(
+          ({ nodeId, widgetName }) =>
+            window
+              .app!.graph.getNodeById(nodeId)
+              ?.widgets?.find((widget) => widget.name === widgetName)?.value,
+          { nodeId: toNodeId(nodeId), widgetName }
+        )
+      )
+      .toBe(Number(value))
+    await new VueNodeFixture(this.getNodeLocator(nodeId)).title.click()
+  }
+
   async setInputNumberValue(widget: Locator, value: string): Promise<void> {
     const { input } = this.getInputNumberControls(widget)
     await input.fill(value)

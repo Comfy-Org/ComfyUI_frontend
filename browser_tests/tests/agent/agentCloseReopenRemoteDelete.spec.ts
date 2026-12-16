@@ -61,6 +61,9 @@ test.describe(
       await test.step('reopen from persistence and receive host catch-up', async () => {
         const before = agentConversation.subscribeCount()
         await comfyPage.workflow.openPersistedWorkflow(savedName)
+        await expect(
+          agentConversation.vueNodes.getNodeLocator('6')
+        ).toBeVisible()
         await agentConversation.sendPrompt()
         await expect
           .poll(() => agentConversation.subscribeCount())

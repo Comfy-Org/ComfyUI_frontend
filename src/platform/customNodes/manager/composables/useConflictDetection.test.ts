@@ -156,7 +156,6 @@ describe('useConflictDetection', () => {
   }
 
   beforeEach(() => {
-    // Setup mocks
     vi.mocked(useManagerState()).isNewManagerUI = computed(() => true)
     vi.mocked(useComfyManagerService).mockReturnValue(mockComfyManagerService)
     vi.mocked(useComfyRegistryService).mockReturnValue(mockRegistryService)
@@ -166,7 +165,6 @@ describe('useConflictDetection', () => {
     mockSystemStatsStore = useSystemStatsStore()
     mockSystemStatsStore.$patch({ systemStats, isInitialized: true })
 
-    // Reset mock implementations
     vi.mocked(mockInstalledPacks.startFetchInstalled).mockResolvedValue(
       undefined
     )
@@ -178,7 +176,8 @@ describe('useConflictDetection', () => {
       {}
     )
 
-    // Reset the installedPacksWithVersions data
+    mockInstalledPacks.installedPacks.value = []
+    mockInstalledPacks.isReady.value = false
     mockInstalledPacksWithVersions.value = []
   })
 
@@ -324,8 +323,46 @@ describe('useConflictDetection', () => {
       })
     })
 
+    it('does not report an installed Flagged version as a conflict', async () => {
+      mockInstalledPacks.isReady.value = true
+      mockInstalledPacks.installedPacks.value = [
+        { id: 'flagged-pack', name: 'Flagged Pack' }
+      ]
+      mockInstalledPacksWithVersions.value = [
+        { id: 'flagged-pack', version: '1.1.0' }
+      ]
+      vi.mocked(mockRegistryService.getBulkNodeVersions).mockResolvedValue({
+        node_versions: [
+          {
+            status: 'success',
+            identifier: { node_id: 'flagged-pack', version: '1.1.0' },
+            node_version: {
+              node_id: 'flagged-pack',
+              version: '1.1.0',
+              status: 'NodeVersionStatusFlagged'
+            }
+          }
+        ]
+      })
+
+      const { runFullConflictAnalysis, hasConflicts } = useConflictDetection()
+      const result = await runFullConflictAnalysis()
+
+      expect(result.results).toEqual([
+        expect.objectContaining({
+          package_id: 'flagged-pack',
+          has_conflict: false,
+          conflicts: []
+        })
+      ])
+      expect(hasConflicts.value).toBe(false)
+    })
+
     it('should detect import failures', async () => {
       mockInstalledPacks.isReady.value = true
+      mockInstalledPacks.installedPacks.value = [
+        { id: 'fail-pack', name: 'Fail Pack' }
+      ]
       mockInstalledPacksWithVersions.value = [
         {
           id: 'fail-pack',
@@ -336,14 +373,9 @@ describe('useConflictDetection', () => {
       vi.mocked(
         mockComfyManagerService.getImportFailInfoBulk
       ).mockResolvedValue({
-        'fail-pack': {
-          error: 'Import error',
-          name: 'fail-pack',
-          path: '/path/to/pack'
-        } as { error?: string; traceback?: string } | null // The actual API returns different structure than types
+        'fail-pack': { error: 'Import error' }
       })
 
-      // Mock registry response for the package
       vi.mocked(mockRegistryService.getBulkNodeVersions).mockResolvedValue({
         node_versions: []
       })
@@ -352,7 +384,6 @@ describe('useConflictDetection', () => {
       const result = await runFullConflictAnalysis()
 
       expect(result.results).toHaveLength(1)
-      // Import failure should match the actual implementation
       expect(result.results[0].conflicts).toContainEqual({
         type: 'import_failed',
         current_value: 'Import error',
@@ -391,7 +422,15 @@ describe('useConflictDetection', () => {
       expect(types).not.toContain('banned')
     })
 
-    it('forwards supported_os/supported_accelerators to the systemCompatibility checks', () => {
+    it('reports no conflict for a NodeVersion with NodeVersionStatusFlagged', () => {
+      const { checkNodeCompatibility } = useConflictDetection()
+
+      expect(
+        checkNodeCompatibility({ status: 'NodeVersionStatusFlagged' })
+      ).toEqual({ hasConflict: false, conflicts: [] })
+    })
+
+    it('checks requirements against the running system without a prior collect', () => {
       const { checkNodeCompatibility } = useConflictDetection()
       checkNodeCompatibility({
         status: 'NodeVersionStatusActive',
@@ -399,10 +438,10 @@ describe('useConflictDetection', () => {
         supported_accelerators: ['CUDA']
       })
 
-      expect(checkOSCompatibility).toHaveBeenCalledWith(['Linux'], undefined)
+      expect(checkOSCompatibility).toHaveBeenCalledWith(['Linux'], 'darwin')
       expect(checkAcceleratorCompatibility).toHaveBeenCalledWith(
         ['CUDA'],
-        undefined
+        'mps'
       )
     })
   })

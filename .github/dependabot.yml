@@ -13,6 +13,8 @@ updates:
           - 'vue*'
           - '@vue/*'
           - '@vueuse/*'
+        exclude-patterns:
+          - 'vue-eslint-parser'
         update-types:
           - 'minor'
           - 'patch'
@@ -29,7 +31,10 @@ updates:
         patterns:
           - 'eslint*'
           - '@eslint/*'
+          - 'oxlint'
+          - 'oxlint-tsgolint'
           - 'typescript-eslint'
+          - 'vue-eslint-parser'
         update-types:
           - 'minor'
           - 'patch'

@@ -99,6 +99,27 @@ describe('WidgetColorPicker Value Binding', () => {
   })
 
   describe('Edge Cases', () => {
+    it.for(['hsv', 'hsb'] as const)(
+      'round-trips edits using the %s widget format',
+      async (format) => {
+        const value = `${format}(210, 50%, 80%)`
+        const widget = createColorWidget(value, { format })
+        const onUpdateModelValue = vi.fn()
+        const { rerender } = renderComponent(widget, value, {
+          'onUpdate:modelValue': onUpdateModelValue
+        })
+
+        const input = screen.getByTestId('color-picker-input')
+        expect(input).toHaveValue('#6699cc')
+
+        await fireEvent.update(input, '#ff0000')
+        expect(onUpdateModelValue).toHaveBeenCalledWith('#ff0000')
+
+        await rerender({ modelValue: '#ff0000' })
+        expect(input).toHaveValue('#ff0000')
+      }
+    )
+
     it('renders color picker with empty value', () => {
       const widget = createColorWidget('')
       renderComponent(widget, '')

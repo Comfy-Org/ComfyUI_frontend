@@ -56,7 +56,7 @@ export const legacyWorkflowFixture = zComfyWorkflow.parse(
 
 type WorkflowLink = NonNullable<ComfyWorkflowJSON['links']>[number]
 
-function normaliseLink(link: WorkflowLink) {
+function normalizeLink(link: WorkflowLink) {
   if (Array.isArray(link)) {
     const [id, originId, originSlot, targetId, targetSlot, type] = link
     return { id, originId, originSlot, targetId, targetSlot, type }
@@ -117,7 +117,7 @@ export function projectWorkflow(workflow: ComfyWorkflowJSON) {
       }))
     })),
     links: (workflow.links ?? [])
-      .map(normaliseLink)
+      .map(normalizeLink)
       .sort((a, b) => a.id - b.id)
       .map(({ id, originId, originSlot, targetId, targetSlot, type }) => ({
         id,

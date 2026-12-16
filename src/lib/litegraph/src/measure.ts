@@ -136,24 +136,24 @@ export function overlapBounding(a: ReadOnlyRect, b: ReadOnlyRect): boolean {
 }
 
 /**
- * Returns the centre of a rectangle.
+ * Returns the center of a rectangle.
  * @param rect The rectangle, as `x, y, width, height`
- * @returns The centre of the rectangle, as `x, y`
+ * @returns The center of the rectangle, as `x, y`
  */
-export function getCentre(rect: ReadOnlyRect): Point {
+export function getCenter(rect: ReadOnlyRect): Point {
   return [rect[0] + rect[2] * 0.5, rect[1] + rect[3] * 0.5]
 }
 
 /**
- * Determines if rectangle {@link a} contains the centre point of rectangle {@link b}.
+ * Determines if rectangle {@link a} contains the center point of rectangle {@link b}.
  * @param a Container rectangle A as `x, y, width, height`
  * @param b Sub-rectangle B as `x, y, width, height`
  * @returns `true` if {@link a} contains most of {@link b}, otherwise `false`
  */
-export function containsCentre(a: ReadOnlyRect, b: ReadOnlyRect): boolean {
-  const centreX = b[0] + b[2] * 0.5
-  const centreY = b[1] + b[3] * 0.5
-  return isInRect(centreX, centreY, a)
+export function containsCenter(a: ReadOnlyRect, b: ReadOnlyRect): boolean {
+  const centerX = b[0] + b[2] * 0.5
+  const centerY = b[1] + b[3] * 0.5
+  return isInRect(centerX, centerY, a)
 }
 
 /**
@@ -225,7 +225,7 @@ export function rotateLink(
   let x: number
   let y: number
 
-  // Normalise to left
+  // Normalize to left
   switch (from) {
     case to:
     case LinkDirection.CENTER:
@@ -398,16 +398,16 @@ export function expandRectToGrid(rect: Rect, snapTo: number): boolean {
 }
 
 /**
- * Aligns a {@link Rect} relative to the edges or centre of a {@link container} rectangle.
+ * Aligns a {@link Rect} relative to the edges or center of a {@link container} rectangle.
  *
  * With no {@link inset}, the element will be placed on the interior of the {@link container},
- * with their edges lined up on the {@link anchors}.  A positive {@link inset} moves the element towards the centre,
+ * with their edges lined up on the {@link anchors}.  A positive {@link inset} moves the element towards the center,
  * negative will push it outside the {@link container}.
  * @param rect The bounding rect of the element to align.
  * If using the element's pos/size backing store, this function will move the element.
  * @param anchors The direction(s) to anchor the element to
  * @param container The rectangle inside which to align the element
- * @param inset Relative offset from each {@link anchors} edge, with positive always leading to the centre, as an `[x, y]` point
+ * @param inset Relative offset from each {@link anchors} edge, with positive always leading to the center, as an `[x, y]` point
  * @returns The original {@link rect}, modified in place.
  */
 export function alignToContainer(
@@ -422,8 +422,8 @@ export function alignToContainer(
   } else if (hasFlag(anchors, Alignment.Right)) {
     // Right
     rect[0] = containerX + containerWidth - insetX - rect[2]
-  } else if (hasFlag(anchors, Alignment.Centre)) {
-    // Horizontal centre
+  } else if (hasFlag(anchors, Alignment.Center)) {
+    // Horizontal center
     rect[0] = containerX + containerWidth * 0.5 - rect[2] * 0.5
   }
 
@@ -450,7 +450,7 @@ export function alignToContainer(
  * If using the element's pos/size backing store, this function will move the element.
  * @param anchors The direction(s) to anchor the element to
  * @param other The rectangle to align {@link rect} to
- * @param outset Relative offset from each {@link anchors} edge, with positive always moving away from the centre of the {@link other}, as an `[x, y]` point
+ * @param outset Relative offset from each {@link anchors} edge, with positive always moving away from the center of the {@link other}, as an `[x, y]` point
  * @returns The original {@link rect}, modified in place.
  */
 export function alignOutsideContainer(
@@ -465,8 +465,8 @@ export function alignOutsideContainer(
   } else if (hasFlag(anchors, Alignment.Right)) {
     // Right
     rect[0] = otherX + otherWidth + outsetX
-  } else if (hasFlag(anchors, Alignment.Centre)) {
-    // Horizontal centre
+  } else if (hasFlag(anchors, Alignment.Center)) {
+    // Horizontal center
     rect[0] = otherX + otherWidth * 0.5 - rect[2] * 0.5
   }
 

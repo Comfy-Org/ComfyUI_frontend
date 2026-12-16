@@ -1,9 +1,7 @@
 import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
 
 import { evenGap, spaceEvenly } from './arrange'
-import type { Axis, VisualBox } from './arrange'
-
-type RowEnd = 'start' | 'end'
+import type { Axis, RowEnd, VisualBox } from './arrange'
 
 function fixedEnd(index: number, gapCount: number): RowEnd {
   return index >= (gapCount - 1) / 2 ? 'start' : 'end'
@@ -40,7 +38,7 @@ export function setGap(
   )
 }
 
-/** The centre of each gap between ordered boxes `gap` apart, on the middle of their shared cross extent. */
+/** The center of each gap between ordered boxes `gap` apart, on the middle of their shared cross extent. */
 export function gapMidpoints(
   ordered: VisualBox[],
   axis: Axis,

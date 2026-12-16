@@ -23,6 +23,7 @@
             : 'text-muted-foreground'
         )
       "
+      :aria-pressed="isSelected(index)"
       :disabled="disabled"
       @click="handleSelect(index)"
     >

@@ -21,6 +21,7 @@ for (const mode of ['litegraph', 'vue'] as const) {
 
         await topbar.openBlankWorkflows(1)
         await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
+        await comfyPage.newTabStart.dismiss()
         const [tabA, tabB] = await topbar.getTabNames()
         await comfyPage.expectNodeCount(0)
 

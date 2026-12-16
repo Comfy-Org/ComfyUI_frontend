@@ -434,7 +434,7 @@ describe('useExecutionStore - reconcileInitializingJobs', () => {
     store = useExecutionStore()
   })
 
-  it('should remove job IDs not present in active jobs', () => {
+  it('should remove job IDs not present in pending jobs', () => {
     store.initializingJobIds = new Set(['job-1', 'job-2', 'job-3'])
 
     store.reconcileInitializingJobs(new Set(['job-1']))
@@ -442,7 +442,7 @@ describe('useExecutionStore - reconcileInitializingJobs', () => {
     expect(store.initializingJobIds).toEqual(new Set(['job-1']))
   })
 
-  it('should be a no-op when all initializing IDs are active', () => {
+  it('should be a no-op when all initializing IDs are pending', () => {
     store.initializingJobIds = new Set(['job-1', 'job-2'])
 
     store.reconcileInitializingJobs(new Set(['job-1', 'job-2', 'job-3']))
@@ -458,7 +458,22 @@ describe('useExecutionStore - reconcileInitializingJobs', () => {
     expect(store.initializingJobIds).toEqual(new Set())
   })
 
-  it('should clear all initializing IDs when no active jobs exist', () => {
+  it('marks a pending job as initializing when it is waiting for a machine', async () => {
+    vi.mocked(api.getJobDetail).mockResolvedValue({
+      id: 'job-9',
+      status: 'pending',
+      create_time: 0,
+      queue_reason: 'capacity'
+    })
+
+    store.reconcileInitializingJobs(new Set(['job-9']))
+
+    await vi.waitFor(() =>
+      expect(store.initializingJobIds.has('job-9')).toBe(true)
+    )
+  })
+
+  it('should clear all initializing IDs when no pending jobs exist', () => {
     store.initializingJobIds = new Set(['job-1', 'job-2'])
 
     store.reconcileInitializingJobs(new Set())
@@ -3062,38 +3077,11 @@ describe('useExecutionStore - WebSocket event handlers', () => {
     })
   })
 
-  describe('notification', () => {
-    it('marks a job as initializing when text indicates waiting for a machine', () => {
-      fire('notification', {
-        id: 'job-9',
-        value: 'Waiting for a machine to become available'
-      })
-
-      expect(store.initializingJobIds.has('job-9')).toBe(true)
-    })
-
-    it('ignores notifications without an id', () => {
-      fire('notification', {
-        id: '',
-        value: 'Waiting for a machine'
-      })
-
-      expect(store.initializingJobIds.size).toBe(0)
-    })
-
-    it('ignores notifications without the waiting-for-machine sentinel', () => {
-      fire('notification', { id: 'job-9', value: 'Hello' })
-
-      expect(store.initializingJobIds.has('job-9')).toBe(false)
-    })
-  })
-
   describe('unbindExecutionEvents', () => {
     it('removes every listener registered by bindExecutionEvents', async () => {
       const apiModule = await import('@/scripts/api')
 
       const events = [
-        'notification',
         'execution_start',
         'execution_cached',
         'execution_interrupted',
@@ -3102,6 +3090,7 @@ describe('useExecutionStore - WebSocket event handlers', () => {
         'progress',
         'progress_state',
         'execution_error',
+        'execution_warning',
         'prompt_outputs_skipped'
       ]
 
@@ -3236,6 +3225,50 @@ describe('useExecutionStore - frames from a background workflow', () => {
 
     expect(store.activeJobId).toBe('job-visible')
     expect(store.nodeProgressStates['1'].prompt_id).toBe('job-visible')
+  })
+
+  it('shows the warnings of the focused job as focus follows the tab', async () => {
+    const errorStore = useExecutionErrorStore()
+    errorStore.setActiveGraph('visible-graph', visibleWorkflow.path)
+    fire('execution_start', { prompt_id: 'job-visible', timestamp: 0 })
+    fire('execution_start', { prompt_id: 'job-background', timestamp: 0 })
+    fire('execution_warning', {
+      prompt_id: 'job-visible',
+      node: '1',
+      text: 'A'
+    })
+    fire('execution_warning', {
+      prompt_id: 'job-background',
+      node: '1',
+      text: 'B'
+    })
+
+    expect(errorStore.lastNodeWarnings).toEqual({ '1': ['A'] })
+
+    useWorkflowStore().activeWorkflow = backgroundWorkflow
+    await nextTick()
+    errorStore.setActiveGraph('background-graph', backgroundWorkflow.path)
+
+    expect(errorStore.lastNodeWarnings).toEqual({ '1': ['B'] })
+  })
+
+  it("keeps a finished run's warnings until the next run takes focus", () => {
+    const errorStore = useExecutionErrorStore()
+    errorStore.setActiveGraph('visible-graph', visibleWorkflow.path)
+    fire('execution_start', { prompt_id: 'job-visible', timestamp: 0 })
+    fire('execution_warning', {
+      prompt_id: 'job-visible',
+      node: '1',
+      text: 'A'
+    })
+    fire('execution_success', { prompt_id: 'job-visible', timestamp: 0 })
+
+    expect(errorStore.lastNodeWarnings).toEqual({ '1': ['A'] })
+
+    queueJob('job-next', visibleWorkflow)
+    fire('execution_start', { prompt_id: 'job-next', timestamp: 0 })
+
+    expect(errorStore.lastNodeWarnings).toBeNull()
   })
 
   it('clears the canvas but keeps tracking the running job when switching to a workflow with no job', async () => {
@@ -3504,19 +3537,24 @@ describe('useExecutionStore - storeJob and workflow path tracking', () => {
     })
     expect(store.queuedJobs['job-1']?.workflow).toStrictEqual(workflow)
     expect(store.queuedJobs['job-1']?.shareId).toBeUndefined()
-    expect(store.jobIdToWorkflowId.get('job-1')).toBe('wf-1')
     expect(store.jobIdToSessionWorkflowPath.get('job-1')).toBe(
       '/workflows/foo.json'
     )
   })
 
   it('registerJobWorkflowIdMapping ignores empty inputs', () => {
+    const workflow = fromPartial<LoadedComfyWorkflow>({
+      activeState: { id: 'wf-1' },
+      path: '/workflows/foo.json'
+    })
+    Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
     store.registerJobWorkflowIdMapping('job-1', 'wf-1')
     store.registerJobWorkflowIdMapping('', 'wf-2')
     store.registerJobWorkflowIdMapping('job-2', '')
 
-    expect(store.jobIdToWorkflowId.get('job-1')).toBe('wf-1')
-    expect(store.jobIdToWorkflowId.size).toBe(1)
+    expect(store.openWorkflowForJob('job-1')).toStrictEqual(workflow)
+    expect(store.openWorkflowForJob('')).toBeUndefined()
+    expect(store.openWorkflowForJob('job-2')).toBeUndefined()
   })
 
   it('ensureSessionWorkflowPath is idempotent and updates on change', () => {

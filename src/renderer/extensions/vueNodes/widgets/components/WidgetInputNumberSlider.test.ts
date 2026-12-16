@@ -89,6 +89,43 @@ describe('WidgetInputNumberSlider', () => {
     expect(emitted('update:modelValue')).toEqual([[expected]])
   })
 
+  describe('number field with a declared round', () => {
+    const options = { step2: 0.1, round: 0.05, precision: 2 }
+
+    it.for([
+      { key: '{ArrowUp}', expected: 5.2 },
+      { key: '{PageDown}', expected: 4.1 }
+    ])('snaps the $key step to the round', async ({ key, expected }) => {
+      const user = userEvent.setup()
+      const { emitted } = renderComponent(5.123456, options)
+
+      await user.click(screen.getByRole('spinbutton'))
+      await user.keyboard(key)
+
+      expect(emitted('update:modelValue')).toEqual([[expected]])
+    })
+
+    it('steps from the typed draft before it is committed', async () => {
+      const user = userEvent.setup()
+      const { emitted } = renderComponent(5.123456, options)
+
+      await user.tripleClick(screen.getByRole('spinbutton'))
+      await user.keyboard('8{ArrowUp}')
+
+      expect(emitted('update:modelValue')).toEqual([[8.1]])
+    })
+
+    it('keeps every digit of a typed value', async () => {
+      const user = userEvent.setup()
+      const { emitted } = renderComponent(5.123456, options)
+
+      await user.tripleClick(screen.getByRole('spinbutton'))
+      await user.keyboard('0.987654321{Enter}')
+
+      expect(emitted('update:modelValue')).toEqual([[0.987654321]])
+    })
+  })
+
   it('commits a typed number input on Enter', async () => {
     const user = userEvent.setup()
     const { emitted } = renderComponent(5)

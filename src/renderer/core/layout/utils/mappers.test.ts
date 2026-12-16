@@ -29,7 +29,7 @@ describe('mappers', () => {
 
   it('derives position, size and bounds from the one stored rect', () => {
     const doc = new Y.Doc()
-    const ynode = doc.getMap('node') as NodeLayoutMap
+    const ynode: NodeLayoutMap = doc.getMap('node')
     ynode.set('rect', [5, 6, 70, 80])
 
     const back = yNodeToLayout(ynode)
@@ -41,7 +41,7 @@ describe('mappers', () => {
 
   it('yields a usable layout for a map with no rect', () => {
     const doc = new Y.Doc()
-    const ynode = doc.getMap('node') as NodeLayoutMap
+    const ynode: NodeLayoutMap = doc.getMap('node')
 
     const back = yNodeToLayout(ynode)
 

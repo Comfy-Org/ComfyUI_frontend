@@ -9,7 +9,7 @@ import type {
   ActivePathPointer,
   OpenPathsPointer
 } from '@/platform/workflow/persistence/base/draftTypes'
-import { getWorkspaceId } from '@/platform/workflow/persistence/base/storageKeys'
+import { getWorkflowPersistenceScope } from '@/platform/workflow/persistence/base/storageKeys'
 import {
   clearActivePath,
   readActivePath,
@@ -37,7 +37,7 @@ export function useWorkflowTabState() {
    */
   function getActivePath(): string | null {
     const clientId = getClientId()
-    const workspaceId = getWorkspaceId()
+    const workspaceId = getWorkflowPersistenceScope()
 
     const pointer = readActivePath(clientId, workspaceId, api.initialClientId)
     return pointer?.path ?? null
@@ -48,7 +48,7 @@ export function useWorkflowTabState() {
    */
   function setActivePath(path: string): void {
     const clientId = getClientId()
-    const workspaceId = getWorkspaceId()
+    const workspaceId = getWorkflowPersistenceScope()
     if (!clientId) return
 
     const pointer: ActivePathPointer = {
@@ -63,7 +63,7 @@ export function useWorkflowTabState() {
     const clientId = getClientId()
     if (!clientId) return
 
-    clearActivePath(clientId, getWorkspaceId())
+    clearActivePath(clientId, getWorkflowPersistenceScope())
   }
 
   /**
@@ -72,7 +72,7 @@ export function useWorkflowTabState() {
    */
   function getOpenPaths(): { paths: string[]; activeIndex: number } | null {
     const clientId = getClientId()
-    const workspaceId = getWorkspaceId()
+    const workspaceId = getWorkflowPersistenceScope()
 
     const pointer = readOpenPaths(clientId, workspaceId, api.initialClientId)
     if (!pointer) return null
@@ -80,18 +80,26 @@ export function useWorkflowTabState() {
     return { paths: pointer.paths, activeIndex: pointer.activeIndex }
   }
 
-  /**
-   * Sets the open workflow paths for the current tab.
-   */
-  function setOpenPaths(paths: string[], activeIndex: number): void {
+  function getOpenPathDraftKeys(): Record<string, string> | undefined {
     const clientId = getClientId()
-    const workspaceId = getWorkspaceId()
+    const workspaceId = getWorkflowPersistenceScope()
+    return readOpenPaths(clientId, workspaceId, api.initialClientId)?.draftKeys
+  }
+
+  function setOpenPaths(
+    paths: string[],
+    activeIndex: number,
+    draftKeys?: Record<string, string>
+  ): void {
+    const clientId = getClientId()
+    const workspaceId = getWorkflowPersistenceScope()
     if (!clientId) return
 
     const pointer: OpenPathsPointer = {
       workspaceId,
       paths,
-      activeIndex
+      activeIndex,
+      ...(draftKeys && Object.keys(draftKeys).length > 0 ? { draftKeys } : {})
     }
     writeOpenPaths(clientId, pointer)
   }
@@ -101,6 +109,7 @@ export function useWorkflowTabState() {
     setActivePath,
     clearActivePathPointer,
     getOpenPaths,
+    getOpenPathDraftKeys,
     setOpenPaths
   }
 }

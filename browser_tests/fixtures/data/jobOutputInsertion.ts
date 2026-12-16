@@ -22,6 +22,7 @@ export const jobOutputInsertionCases: readonly JobOutputInsertionCase[] = [
       hash: imageOutputFilename,
       mime_type: 'image/png',
       tags: ['output'],
+      can_modify: true,
       created_at: createdAt,
       updated_at: createdAt
     },
@@ -45,6 +46,7 @@ export const jobOutputInsertionCases: readonly JobOutputInsertionCase[] = [
       hash: videoOutputFilename,
       mime_type: 'video/mp4',
       tags: ['output'],
+      can_modify: true,
       created_at: createdAt,
       updated_at: createdAt
     },

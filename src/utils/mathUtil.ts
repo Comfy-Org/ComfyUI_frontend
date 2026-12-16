@@ -25,6 +25,39 @@ export function denormalize(
 
 type Vec2 = Readonly<PointTuple>
 
+/** The fewest decimal places, at most 100, that represent `value` exactly. */
+export function decimalPlaces(value: number): number {
+  let places = 0
+  while (places < 100 && Number(value.toFixed(places)) !== value) places++
+  return places
+}
+
+/** One unit in the last of `places` decimal places, such as 0.01 for 2. */
+export function decimalUnit(places: number): number {
+  return Number((10 ** -places).toFixed(places))
+}
+
+/** `value` rounded to the nearest multiple of `multiple`, without float error past `places` decimals. */
+export function roundToMultiple(
+  value: number,
+  multiple: number,
+  places = decimalPlaces(multiple)
+): number {
+  return Number((Math.round(value / multiple) * multiple).toFixed(places))
+}
+
+/** Decimal places, from 0 to 100, that show `value` to `digits` significant digits. */
+export function significantFractionDigits(
+  value: number,
+  digits: number
+): number {
+  const magnitude =
+    Number.isFinite(value) && value !== 0
+      ? Math.floor(Math.log10(Math.abs(value)))
+      : 0
+  return Math.min(Math.max(digits - 1 - magnitude, 0), 100)
+}
+
 /** `value` wrapped into `[0, length)`. Unlike `%`, negatives wrap to the end. */
 export const wrapIndex = (value: number, length: number): number =>
   ((value % length) + length) % length

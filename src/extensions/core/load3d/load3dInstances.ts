@@ -157,6 +157,11 @@ export async function copyLoad3dState(source: Load3d, target: Load3d) {
           modelClone,
           sourceOriginalModel
         )
+        const appliedAnimation = source.getAppliedAnimation()
+        if (appliedAnimation) {
+          target.updateSelectedAnimation(appliedAnimation.clip)
+          target.setAnimationTime(appliedAnimation.time)
+        }
       }
     }
   }
@@ -187,9 +192,7 @@ export async function copyLoad3dState(source: Load3d, target: Load3d) {
     await target.setBackgroundImage('')
   }
 
-  target.setLightIntensity(
-    source.getLightingManager().lights[1]?.intensity || 1
-  )
+  target.setLightIntensity(source.getLightingManager().currentIntensity)
 
   if (sourceCameraType === 'perspective') {
     target.setFOV(source.getCameraManager().perspectiveCamera.fov)

@@ -77,10 +77,10 @@ async function handleModelUpload(file: File, node: LGraphNode) {
       )
     )
 
-    const { useLoad3d, markLoad3dSceneDirty } =
+    const { waitForLoad3d, markLoad3dSceneDirty } =
       await import('@/extensions/core/load3d/composables/useLoad3d')
 
-    useLoad3d(node).waitForLoad3d(async (load3d) => {
+    waitForLoad3d(node, async (load3d) => {
       try {
         reportLoadModelOutcome(await load3d.loadModel(modelUrl))
       } catch {

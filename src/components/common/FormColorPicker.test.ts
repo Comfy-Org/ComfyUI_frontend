@@ -38,7 +38,7 @@ describe('FormColorPicker', () => {
       label: 'Color',
       'onUpdate:modelValue': onUpdate
     })
-    const input = screen.getByPlaceholderText('Color') as HTMLInputElement
+    const input = screen.getByPlaceholderText<HTMLInputElement>('Color')
 
     await user.clear(input)
     await user.type(input, '#abcdef{enter}')
@@ -53,7 +53,7 @@ describe('FormColorPicker', () => {
       label: 'Color',
       'onUpdate:modelValue': onUpdate
     })
-    const input = screen.getByPlaceholderText('Color') as HTMLInputElement
+    const input = screen.getByPlaceholderText<HTMLInputElement>('Color')
 
     await user.clear(input)
     await user.type(input, '#ab')
@@ -67,7 +67,7 @@ describe('FormColorPicker', () => {
       label: 'Color',
       'onUpdate:modelValue': onUpdate
     })
-    const input = screen.getByPlaceholderText('Color') as HTMLInputElement
+    const input = screen.getByPlaceholderText<HTMLInputElement>('Color')
 
     await user.clear(input)
     await user.type(input, '#ab{enter}')
@@ -83,7 +83,7 @@ describe('FormColorPicker', () => {
       label: 'Color',
       'onUpdate:modelValue': onUpdate
     })
-    const input = screen.getByPlaceholderText('Color') as HTMLInputElement
+    const input = screen.getByPlaceholderText<HTMLInputElement>('Color')
 
     await user.clear(input)
     await user.type(input, '#11223344{enter}')
@@ -97,13 +97,13 @@ describe('FormColorPicker', () => {
       label: 'Color',
       disabled: true
     })
-    const textInput = screen.getByPlaceholderText('Color') as HTMLInputElement
+    const textInput = screen.getByPlaceholderText<HTMLInputElement>('Color')
     expect(textInput.disabled).toBe(true)
 
     // oxlint-disable-next-line testing-library/no-node-access, testing-library/no-container -- the picker trigger has no stable accessible name
-    const trigger = container.querySelector(
+    const trigger = container.querySelector<HTMLButtonElement>(
       '.color-picker-wrapper > button'
-    ) as HTMLButtonElement | null
+    )
     expect(trigger).not.toBeNull()
     expect(trigger?.disabled).toBe(true)
   })

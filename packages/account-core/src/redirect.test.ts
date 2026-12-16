@@ -32,6 +32,10 @@ describe('safeInternalPath', () => {
     )
   })
 
+  it('falls back when normalization leaves an ambiguous path', () => {
+    expect(safeInternalPath('/workshop/..//', ORIGIN, HOME)).toBe(HOME)
+  })
+
   it('carries the workspace deep-link parameter through a sign-in redirect', () => {
     expect(
       safeInternalPath('/v1/pricing?workspace=w-abc&x=1', ORIGIN, HOME)
