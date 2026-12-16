@@ -15,6 +15,7 @@ export interface PlatformFrameRequest {
   startAtNodes?: boolean
   deploymentId?: string
   handsOverWorkflow?: boolean
+  projectId?: string
   releaseId?: string
   version?: number
 }
@@ -39,6 +40,8 @@ export function platformFrameUrl(
   if (request.step === 'new' && request.startAtNodes)
     url.searchParams.set('start', 'nodes')
   if (workspaceId) url.searchParams.set('workspace', workspaceId)
+  if (request.step === 'new' && request.projectId)
+    url.searchParams.set('project', request.projectId)
   if (request.deploymentId)
     url.searchParams.set('deployment', request.deploymentId)
   if (request.step === 'follow' && request.releaseId) {

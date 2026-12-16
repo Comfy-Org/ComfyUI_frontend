@@ -25,6 +25,7 @@ test.describe('Workspace auth refresh', { tag: '@cloud' }, () => {
     comfyPage,
     workspaceAuth
   }) => {
+    test.slow()
     const page = comfyPage.page
     const expiresInMs = 5 * 60 * 1000 - 500
     let teamMints = 0

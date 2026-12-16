@@ -38,6 +38,7 @@ import {
   MISSING_TAG
 } from '@comfyorg/assets-core/metadata'
 import { cappedTotalParams } from '@/platform/assets/utils/cappedTotalParams'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { isCloud } from '@/platform/distribution/types'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { api } from '@/scripts/api'
@@ -551,14 +552,13 @@ function createAssetService() {
     return useModelToNodeStore().isModelWidget(nodeType, widgetName)
   }
 
-  /**
-   * Whether widget-embedded asset pickers (canvas + Vue node model widgets) are
-   * enabled on Comfy Cloud without a deployment: MODEL_NODE_MAPPINGS is maintained for
-   * cloud asset tagging. NOT the asset-API gate — that is
-   * useFeatureFlags().flags.assetsEnabled.
-   */
   function isWidgetAssetPickerEnabled(): boolean {
-    return isCloud && !useDeploymentPickStore().bootDeployment
+    return (
+      isCloud &&
+      !useDeploymentPickStore().bootDeployment &&
+      !isSignedOutPreview() &&
+      useFeatureFlags().flags.assetsEnabled
+    )
   }
 
   /**
@@ -612,7 +612,7 @@ function createAssetService() {
    * @param options.limit - Maximum number of assets to return (default: 500)
    * @param options.offset - Number of assets to skip (ignored when `after` is set)
    * @param options.after - Keyset cursor from a prior response's `next_cursor`
-   * @param options.signal - Optional abort signal for cancelling the request
+   * @param options.signal - Optional abort signal for canceling the request
    * @returns Promise<AssetResponse> - Page of assets plus pagination metadata
    */
   async function getAssetsPageForNodeType(
@@ -679,7 +679,7 @@ function createAssetService() {
    * @param options - Pagination options
    * @param options.limit - Maximum number of assets to return (default: 500)
    * @param options.offset - Number of assets to skip (default: 0)
-   * @param options.signal - Optional abort signal for cancelling the request
+   * @param options.signal - Optional abort signal for canceling the request
    * @returns Promise<AssetItem[]> - Full asset objects filtered by tag, excluding missing assets
    */
   async function getAssetsByTag(
@@ -748,7 +748,7 @@ function createAssetService() {
    * @param includePublic - Whether to include public assets (default: true)
    * @param options - Pagination options
    * @param options.limit - Page size for each request (default: 500)
-   * @param options.signal - Optional abort signal for cancelling requests
+   * @param options.signal - Optional abort signal for canceling requests
    * @returns Promise<AssetItem[]> - Full asset objects filtered by tag
    */
   async function getAllAssetsByTag(
@@ -981,6 +981,7 @@ function createAssetService() {
    * @param params.name - Display name (determines extension)
    * @param params.tags - Optional freeform tags
    * @param params.user_metadata - Optional custom metadata object
+   * @param params.inDefaultProject - Create the asset in the Default project instead of the selected one
    * @returns Promise<AssetItem & { created_new: boolean }> - Asset object with created_new flag
    * @throws Error if upload fails
    */
@@ -989,6 +990,7 @@ function createAssetService() {
     name: string
     tags?: string[]
     user_metadata?: Record<string, unknown>
+    inDefaultProject?: boolean
   }): Promise<AssetItem & { created_new: boolean }> {
     // Validate that data is a data URL
     if (!params.data || !params.data.startsWith('data:')) {
@@ -1014,7 +1016,8 @@ function createAssetService() {
 
     const res = await api.fetchApi(ASSETS_ENDPOINT, {
       method: 'POST',
-      body: formData
+      body: formData,
+      omitProject: params.inDefaultProject
     })
 
     if (!res.ok) {

@@ -22,7 +22,8 @@ import { get } from 'es-toolkit/compat'
 import { trimEnd } from 'es-toolkit'
 import { ref } from 'vue'
 
-import { combineAbortSignals } from './abortSignal'
+import { combineAbortSignals, createTimeoutSignal } from './abortSignal'
+import { createConcurrencyLimit } from './concurrencyLimit'
 import defaultClientFeatureFlags from './clientFeatureFlags.json' with { type: 'json' }
 import type { ApiAuthProvider, AuthTokenRequest } from './apiAuthProvider'
 import { anonymousApiAuthProvider } from './apiAuthProvider'
@@ -52,6 +53,7 @@ import type {
   ExecutionInterruptedWsMessage,
   ExecutionStartWsMessage,
   ExecutionSuccessWsMessage,
+  ExecutionWarningWsMessage,
   FeatureFlagsWsMessage,
   LogsRawResponse,
   LogsWsMessage,
@@ -80,7 +82,13 @@ import type {
   ComfyWorkflowJSON
 } from '@comfyorg/graph-model/workflowSchema'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import type { JobAssetsResult, JobDetail, JobListItem } from './jobs/jobTypes'
+import type {
+  JobAssetsResult,
+  JobDetail,
+  JobListItem,
+  JobStatus
+} from './jobs/jobTypes'
+import { zJobDetail } from './jobs/jobTypes'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import type { AuthCredential, AuthHeader, AuthScheme } from './authTypes'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
@@ -100,6 +108,7 @@ import { resumeHeldJobs } from './resumeHeldJobs'
 import type { HeldJobsResumeOutcome } from './resumeHeldJobs'
 
 const SERVER_FEATURE_FLAGS_TIMEOUT_MS = 5_000
+const GLOBAL_SUBGRAPH_FETCH_CONCURRENCY = 6
 const POLICY_VIOLATION_CLOSE_CODE = 1008
 
 interface QueuePromptRequestBody {
@@ -167,6 +176,8 @@ interface FetchApiOptions extends RequestInit {
   onAuthCredential?: (credential: AuthCredential) => void
   /** Send once, for callers that already retry on their own backoff. */
   skipStatusRetry?: boolean
+  /** Address the Default project: send no selected-project header or scope. */
+  omitProject?: boolean
 }
 
 /**
@@ -221,6 +232,7 @@ interface BackendApiCalls {
   execution_start: ExecutionStartWsMessage
   execution_success: ExecutionSuccessWsMessage
   execution_error: ExecutionErrorWsMessage
+  execution_warning: ExecutionWarningWsMessage
   execution_interrupted: ExecutionInterruptedWsMessage
   execution_cached: ExecutionCachedWsMessage
   prompt_outputs_skipped: PromptOutputsSkippedData
@@ -760,11 +772,15 @@ export class ComfyApi extends EventTarget {
       onAuthScheme,
       onAuthCredential,
       skipStatusRetry,
+      omitProject,
       ...requestOptions
     } = options ?? {}
     const retryPolicy = skipStatusRetry ? NO_RETRY_POLICY : undefined
     const headers = copyHeaders(requestOptions.headers)
-    const project = this.ports.isCloud ? this.ports.projectScope?.() : undefined
+    const project =
+      this.ports.isCloud && !omitProject
+        ? this.ports.projectScope?.()
+        : undefined
     let unifiedRetryOn401 = false
     let sendOnWebSession: WebSessionSend | undefined
 
@@ -1321,6 +1337,7 @@ export class ComfyApi extends EventTarget {
               break
             case 'execution_start':
             case 'execution_error':
+            case 'execution_warning':
             case 'execution_interrupted':
             case 'execution_cached':
             case 'execution_success':
@@ -1375,7 +1392,7 @@ export class ComfyApi extends EventTarget {
   }
 
   /**
-   * Initialises sockets and realtime updates
+   * Initializes sockets and realtime updates
    */
   async init() {
     await this.createSocket()
@@ -1505,10 +1522,14 @@ export class ComfyApi extends EventTarget {
 
   /**
    * Gets a list of embedding names
+   *
+   * Resolves an empty list on 404: Comfy Cloud does not serve this local-only
+   * route, and extensions call this without handling a rejection.
    * @throws When the request fails or the response does not match the schema
    */
   async getEmbeddings(): Promise<GetEmbeddingsResponse> {
     const resp = await this.fetchApi('/embeddings', { cache: 'no-store' })
+    if (resp.status === 404) return []
     if (!resp.ok) {
       throw new Error(`Failed to fetch /embeddings: ${resp.status}`)
     }
@@ -1769,6 +1790,26 @@ export class ComfyApi extends EventTarget {
     signal?: AbortSignal
   ): Promise<JobDetail | undefined> {
     return fetchJobDetail(this.fetchApi.bind(this), jobId, signal)
+  }
+
+  /** Reads job status while distinguishing a missing job from a failed lookup. */
+  async getJobStatus(
+    jobId: string,
+    signal?: AbortSignal
+  ): Promise<JobStatus | 'not_found' | undefined> {
+    try {
+      const res = await this.fetchApi(`/jobs/${encodeURIComponent(jobId)}`, {
+        signal
+      })
+      if (res.status === 404) return 'not_found'
+      if (!res.ok) return undefined
+      const parsed = zJobDetail
+        .pick({ status: true })
+        .safeParse(await res.json())
+      return parsed.success ? parsed.data.status : undefined
+    } catch {
+      return undefined
+    }
   }
 
   /**
@@ -2096,8 +2137,11 @@ export class ComfyApi extends EventTarget {
     return resp.json()
   }
 
-  async getGlobalSubgraphData(id: string): Promise<string> {
-    const resp = await this.fetchApi('/global_subgraphs/' + id)
+  async getGlobalSubgraphData(
+    id: string,
+    signal?: AbortSignal
+  ): Promise<string> {
+    const resp = await this.fetchApi('/global_subgraphs/' + id, { signal })
     if (resp.status !== 200) {
       throw new Error(
         `Failed to fetch global subgraph '${id}': ${resp.status} ${resp.statusText}`
@@ -2119,8 +2163,15 @@ export class ComfyApi extends EventTarget {
     const resp = await this.fetchApi('/global_subgraphs')
     if (resp.status !== 200) return {}
     const subgraphs: Record<string, GlobalSubgraphData> = await resp.json()
+    const limit = createConcurrencyLimit(GLOBAL_SUBGRAPH_FETCH_CONCURRENCY)
     for (const [k, v] of Object.entries(subgraphs)) {
-      if (!v.data) v.data = this.getGlobalSubgraphData(k)
+      if (!v.data)
+        v.data = limit(() =>
+          this.getGlobalSubgraphData(
+            k,
+            createTimeoutSignal(FETCH_RESPONSE_HEADERS_TIMEOUT_MS)
+          )
+        )
     }
     return subgraphs
   }
@@ -2145,10 +2196,11 @@ export class ComfyApi extends EventTarget {
     const url = this.ports.isCloud
       ? this.apiURL('/logs/subscribe')
       : this.internalURL('/logs/subscribe')
-    return await axios.patch(url, {
-      enabled,
-      clientId: this.clientId
-    })
+    return await axios.patch(
+      url,
+      { enabled, clientId: this.clientId },
+      { timeout: FETCH_RESPONSE_HEADERS_TIMEOUT_MS }
+    )
   }
 
   async getFolderPaths({ signal }: { signal?: AbortSignal } = {}): Promise<

@@ -2,6 +2,7 @@ import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { webSessionUser } from '@/platform/auth/session/webSessionUser'
 import { isCloud } from '@/platform/distribution/types'
 import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { resolveOverrideWithRequirements } from '@/utils/featureFlagOverrideRequirements'
 
 const STORAGE_KEY = 'Comfy.FeatureFlagOverride'
 const QUERY_PARAM = 'ff'
@@ -12,7 +13,7 @@ type OverrideMap = Record<string, unknown>
 /**
  * Overrides apply only to a signed-in Comfy employee, so a link handed to a
  * customer stays inert on their machine. With every flag overridable, this is
- * the only thing standing between a `?ff=` link and the app's behaviour, so it
+ * the only thing standing between a `?ff=` link and the app's behavior, so it
  * fails closed.
  *
  * Reads the identity modules rather than `authStore`, which imports
@@ -163,8 +164,11 @@ export function getSessionOverride<T>(
   if (!isCloud) return undefined
 
   const overrides = loadSessionOverrides()
-  if (!Object.hasOwn(overrides, flagKey)) return undefined
+  const override = resolveOverrideWithRequirements(flagKey, (key) =>
+    Object.hasOwn(overrides, key) ? overrides[key] : undefined
+  )
+  if (override === undefined) return undefined
   if (!isComfyEmployee()) return undefined
 
-  return overrides[flagKey] as T
+  return override as T
 }

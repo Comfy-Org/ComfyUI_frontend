@@ -55,11 +55,7 @@ const EXAMPLE_NODE_DEFS: ComfyNodeDefImpl[] = (
       output_node: false
     }
   ] as ComfyNodeDef[]
-).map((nodeDef: ComfyNodeDef) => {
-  const def = new ComfyNodeDefImpl(nodeDef)
-  def['postProcessSearchScores'] = (s) => s
-  return def
-})
+).map((nodeDef: ComfyNodeDef) => new ComfyNodeDefImpl(nodeDef))
 
 const NODE_DEFS_WITH_SEARCH_ALIASES: ComfyNodeDefImpl[] = (
   [
@@ -103,11 +99,7 @@ const NODE_DEFS_WITH_SEARCH_ALIASES: ComfyNodeDefImpl[] = (
       // No search_aliases
     }
   ] as ComfyNodeDef[]
-).map((nodeDef: ComfyNodeDef) => {
-  const def = new ComfyNodeDefImpl(nodeDef)
-  def['postProcessSearchScores'] = (s) => s
-  return def
-})
+).map((nodeDef: ComfyNodeDef) => new ComfyNodeDefImpl(nodeDef))
 
 describe('nodeSearchService', () => {
   it('searches with input filter', () => {
@@ -224,11 +216,7 @@ const DYNAMIC_COMBO_NODE_DEFS: ComfyNodeDefImpl[] = (
       output_node: false
     }
   ] as ComfyNodeDef[]
-).map((nodeDef: ComfyNodeDef) => {
-  const def = new ComfyNodeDefImpl(nodeDef)
-  def['postProcessSearchScores'] = (s) => s
-  return def
-})
+).map((nodeDef: ComfyNodeDef) => new ComfyNodeDefImpl(nodeDef))
 
 describe('input filtering for nested dynamic inputs', () => {
   const search = (value: string) => {

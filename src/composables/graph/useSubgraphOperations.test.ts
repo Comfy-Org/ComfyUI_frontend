@@ -107,7 +107,34 @@ describe('useSubgraphOperations', () => {
     expect(captureCanvasState).toHaveBeenCalledOnce()
   })
 
-  it('records the placement corrected after mount in the unpack history entry', () => {
+  it.for<{
+    name: string
+    beforeMount: (right: LGraphNode) => void
+    expected: number[][][]
+  }>([
+    {
+      name: 'records the placement corrected after mount in the unpack history entry',
+      beforeMount: () => {},
+      expected: [
+        [
+          [0, -45],
+          [210, -45]
+        ]
+      ]
+    },
+    {
+      name: 'keeps a move made before mount out of the unpack history entry',
+      beforeMount: (right) => {
+        right.pos = [600, 50]
+      },
+      expected: [
+        [
+          [0, 50],
+          [210, 50]
+        ]
+      ]
+    }
+  ])('$name', ({ beforeMount, expected }) => {
     const vueNodesMode = LiteGraph.vueNodesMode
     LiteGraph.vueNodesMode = true
     onTestFinished(() => {
@@ -154,6 +181,7 @@ describe('useSubgraphOperations', () => {
 
     useSubgraphOperations().unpackSubgraph()
     const [unpackedLeft, unpackedRight] = unpackedNodes()
+    beforeMount(unpackedRight)
     bindMountedNodeSize(graph, unpackedLeft.id, () => {}).report(
       { width: 190, height: 200 },
       false
@@ -163,12 +191,7 @@ describe('useSubgraphOperations', () => {
       false
     )
 
-    expect(history).toEqual([
-      [
-        [0, -45],
-        [210, -45]
-      ]
-    ])
+    expect(history).toEqual(expected)
   })
 
   it('addSubgraphToLibrary calls publishSubgraph when single SubgraphNode selected', async () => {

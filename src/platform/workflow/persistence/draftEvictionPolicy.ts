@@ -2,7 +2,7 @@ import { isEqual } from 'es-toolkit/compat'
 
 import type { DraftEvictionPolicy } from '@/platform/workflow/persistence/base/draftCacheV2'
 import { readOpenPaths } from '@/platform/workflow/persistence/base/storageIO'
-import { getWorkspaceId } from '@/platform/workflow/persistence/base/storageKeys'
+import { getWorkflowPersistenceScope } from '@/platform/workflow/persistence/base/storageKeys'
 import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
 import type { WorkflowStore } from '@/platform/workflow/management/stores/workflowStoreTypes'
 
@@ -11,7 +11,7 @@ export function createDraftEvictionPolicy(
   workflowStore: Pick<WorkflowStore, 'getWorkflowByPath' | 'isOpen'>,
   getStoredOpenPaths: () => readonly string[] = () => [
     ...(useWorkflowTabState().getOpenPaths()?.paths ?? []),
-    ...(readOpenPaths(null, getWorkspaceId())?.paths ?? [])
+    ...(readOpenPaths(null, getWorkflowPersistenceScope())?.paths ?? [])
   ]
 ): DraftEvictionPolicy {
   return {

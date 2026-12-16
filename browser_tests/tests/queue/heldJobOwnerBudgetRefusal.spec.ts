@@ -35,7 +35,7 @@ test.describe('Held job resume refused by a budget', { tag: '@ui' }, () => {
   })
 
   test.beforeEach(async ({ page, jobsRoutes }) => {
-    await new FeatureFlagHelper(page).seedServerFlags({
+    await new FeatureFlagHelper(page).mergeServerFeatures({
       workspace_budgets_hard_caps_enabled: true
     })
     await jobsRoutes.mockJobsScenario({ history: [], queue: [] })

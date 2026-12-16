@@ -28,7 +28,8 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
           .click()
         await expect(searchBoxV2.dialog).toBeHidden()
         await comfyPage.page.mouse.click(260, 120)
-        const [node] = await comfyPage.nodeOps.getNodeRefsByType('TextGenerate')
+        const [node] =
+          await comfyPage.nodeOps.getNodeRefsByType('TextGenerateV2')
         await node.centerOnNode()
         await expect(temperature).toHaveValue('0.700000')
         await expect(topP).toHaveValue('0.95')
@@ -49,7 +50,8 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
       })
 
       await test.step('Temperature shows 0.7 with no padding', async () => {
-        const [node] = await comfyPage.nodeOps.getNodeRefsByType('TextGenerate')
+        const [node] =
+          await comfyPage.nodeOps.getNodeRefsByType('TextGenerateV2')
         await node.centerOnNode()
         await expect(temperature).toHaveValue('0.7')
         await expect(topP).toHaveValue('0.95')
@@ -74,7 +76,7 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
       await test.step('Add a Generate Text node', async () => {
         await comfyPage.nodeOps.clearGraph()
         const node = await comfyPage.nodeOps.addNode(
-          'TextGenerate',
+          'TextGenerateV2',
           {},
           { x: 0, y: 0 }
         )
@@ -204,6 +206,32 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
     await expect
       .poll(async () => Number(await controls.input.inputValue()))
       .toBeLessThan(afterIncrement)
+  })
+
+  test('keeps every typed digit and snaps the next step to the declared round', async ({
+    comfyPage
+  }) => {
+    await comfyPage.workflow.loadWorkflow('vueNodes/linked-int-widget')
+
+    const cfgWidget = comfyPage.vueNodes
+      .getWidgetRowByLabel('KSampler', 'cfg')
+      .first()
+    const controls = comfyPage.vueNodes.getInputNumberControls(cfgWidget)
+    const [ksamplerNode] = await comfyPage.nodeOps.getNodeRefsByType('KSampler')
+    const graphWidget = await ksamplerNode.getWidgetByName('cfg')
+
+    await test.step('typed value keeps every digit', async () => {
+      await controls.input.fill('7.123456')
+      await controls.input.blur()
+      await expect(controls.input).toHaveValue('7.123456')
+      await expect.poll(() => graphWidget.getValue()).toBe(7.123456)
+    })
+
+    await test.step('increment snaps to round 0.01', async () => {
+      await controls.incrementButton.click()
+      await expect(controls.input).toHaveValue('7.22')
+      await expect.poll(() => graphWidget.getValue()).toBe(7.22)
+    })
   })
 
   test('persists value across a serialize and reload round-trip', async ({

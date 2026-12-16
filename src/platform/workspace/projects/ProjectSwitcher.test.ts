@@ -2,6 +2,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
@@ -9,7 +10,9 @@ import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projec
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true
@@ -21,6 +24,7 @@ describe('ProjectSwitcher', () => {
   beforeEach(() => {
     setSelectedProjectId(undefined)
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
+    useWorkflowStore().markTabsRestored()
     listProjects = vi.spyOn(projectsApi, 'list')
   })
 
@@ -51,24 +55,53 @@ describe('ProjectSwitcher', () => {
     expect(trigger).not.toHaveTextContent('Default')
   })
 
-  it('calls projectsStore.select and updates the trigger label on switch', async () => {
+  it('switches projects via projectSwitchStore and updates the trigger label', async () => {
     listProjects.mockResolvedValue(listProjectsByRole.owner)
     const user = userEvent.setup({ pointerEventsCheck: 0 })
 
     await useProjectsStore().load()
+    const switchSpy = vi
+      .spyOn(useProjectSwitchStore(), 'switchTo')
+      .mockImplementation(async (projectId) => {
+        useProjectsStore().select(projectId)
+        return true
+      })
     render(ProjectSwitcher, { global: { plugins: [i18n] } })
 
     const trigger = await screen.findByTestId('project-switcher-trigger')
-    const selectSpy = vi.spyOn(useProjectsStore(), 'select')
 
     await user.click(trigger)
     await user.click(
       await screen.findByRole('menuitemradio', { name: /^Studio/ })
     )
 
-    expect(selectSpy).toHaveBeenCalledWith('proj-studio')
+    expect(switchSpy).toHaveBeenCalledWith('proj-studio')
     await waitFor(() => {
       expect(trigger).toHaveTextContent('Studio')
+    })
+  })
+
+  it('catches switch errors and surfaces them through the error toast', async () => {
+    listProjects.mockResolvedValue(listProjectsByRole.owner)
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const toastError = vi.spyOn(useToast(), 'error')
+
+    await useProjectsStore().load()
+    vi.spyOn(useProjectSwitchStore(), 'switchTo').mockRejectedValueOnce(
+      new Error('Switch failed')
+    )
+    render(ProjectSwitcher, { global: { plugins: [i18n] } })
+
+    const trigger = await screen.findByTestId('project-switcher-trigger')
+    await user.click(trigger)
+    await user.click(
+      await screen.findByRole('menuitemradio', { name: /^Studio/ })
+    )
+
+    await waitFor(() => {
+      expect(toastError).toHaveBeenCalledWith(expect.any(String), {
+        description: 'Switch failed'
+      })
     })
   })
 })

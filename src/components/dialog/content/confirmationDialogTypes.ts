@@ -1,8 +1,10 @@
 export type ConfirmationDialogType =
   | 'default'
+  | 'explicitCancel'
   | 'overwrite'
   | 'overwriteBlueprint'
   | 'delete'
   | 'dirtyClose'
+  | 'discardClose'
   | 'reinstall'
   | 'info'
