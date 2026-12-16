@@ -484,7 +484,7 @@ export class ComfyWorkflow extends UserFile {
   readonly tintCanvasBg?: string
   /** Unique, stable identity for this workflow instance in the current session. */
   readonly instanceId = generateUUID()
-  private storedGraphId?: string
+  private storedGraphId?: string | null
 
   /**
    * The change tracker for the workflow. Non-reactive raw object.
@@ -601,11 +601,11 @@ export class ComfyWorkflow extends UserFile {
   get graphId(): string | undefined {
     if (this.changeTracker?.activeState.id)
       return this.changeTracker.activeState.id
-    if (!this.storedGraphId) {
+    if (this.storedGraphId === undefined) {
       const content = readDraftContent(this) ?? this.originalContent
-      this.storedGraphId = content ? parseGraphId(content) : undefined
+      if (content) this.storedGraphId = parseGraphId(content) ?? null
     }
-    return this.storedGraphId
+    return this.storedGraphId ?? undefined
   }
 
   readStoredContent(): Promise<void> {
