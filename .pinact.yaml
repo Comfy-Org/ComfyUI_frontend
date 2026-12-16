@@ -11,3 +11,9 @@ files:
 ignore_actions:
   - name: actions/checkout
     ref: '^v7$'
+
+rules:
+  - ignore: true
+    conditions:
+      - expr: |
+          ActionRepoOwner == "Comfy-Org" && ActionVersion matches "^[0-9a-f]{40}$" && !(VersionComment matches "^v[0-9]")
