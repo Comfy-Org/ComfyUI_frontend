@@ -845,7 +845,7 @@ describe('createCapabilitiesReader', () => {
       })
       expect(await older).toMatchObject({
         status: 'ok',
-        value: { revision: 42 }
+        value: { revision: 42, freshUntil: 0 }
       })
       expect(reader.getSnapshot()?.revision).toBe(43)
     })

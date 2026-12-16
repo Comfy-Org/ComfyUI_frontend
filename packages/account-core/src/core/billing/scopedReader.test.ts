@@ -611,6 +611,32 @@ describe('a forced refresh', () => {
     }
   )
 
+  it.for(CASES)(
+    'keeps what it published when the read it replaced is denied later, for $name',
+    async (readerCase) => {
+      const { scopeSource } = fakeSession()
+      const { transport, releases } = heldTransport([
+        httpStatus(403),
+        httpOk(readerCase.body)
+      ])
+      const reader = readerCase.create({ transport, scopeSource })
+
+      const older = reader.read()
+      const refreshed = reader.read({ forceRefresh: true })
+      expect(releases).toHaveLength(2)
+      releases[1]()
+      const refreshedResult = await refreshed
+      releases[0]()
+
+      expect(await older).toMatchObject({
+        status: 'error',
+        code: 'ACCESS_DENIED'
+      })
+      assert(refreshedResult.status === 'ok')
+      expect(reader.getSnapshot()).toBe(refreshedResult.value)
+    }
+  )
+
   it('shares its request with a read that arrives while it is in flight', async () => {
     const { scopeSource } = fakeSession()
     const { transport, calls } = fakeTransport([httpOk(CATALOG)])
