@@ -12,6 +12,7 @@ import {
   PrimitiveNode,
   widgetInputsExtension
 } from '@/extensions/core/widgetInputs'
+import { GroupNodeConfig } from '@/extensions/core/groupNode'
 import {
   LGraph,
   LGraphCanvas,
@@ -268,6 +269,144 @@ describe('serialized legacy migration', () => {
       kind: 'refused'
     })
     expect(workflow).toEqual(before)
+  })
+
+  it.for([
+    {
+      version: 0.4,
+      links: [[11, 9, 0, 1, 2, 'IMAGE']],
+      expectedLinks: [[11, 9, 0, 1, 0, 'IMAGE']]
+    },
+    {
+      version: 1,
+      links: [
+        {
+          id: 11,
+          origin_id: 9,
+          origin_slot: 0,
+          target_id: 1,
+          target_slot: 2,
+          type: 'IMAGE'
+        }
+      ],
+      expectedLinks: [
+        {
+          id: 11,
+          origin_id: 9,
+          origin_slot: 0,
+          target_id: 1,
+          target_slot: 0,
+          type: 'IMAGE'
+        }
+      ]
+    }
+  ])(
+    'migrates a v$version saved host with sockets for its plain widgets',
+    async ({ version, links, expectedLinks }) => {
+      const { workflow, defs, group, instance } = fixture()
+      useWidgetStore().registerCustomWidgets(ComfyWidgets)
+      await useLitegraphService().registerNodeDef('Pair', defs.Pair)
+      const config = new GroupNodeConfig(
+        'Pair',
+        { nodes: group.nodes, links: [] },
+        defs
+      )
+      await useLitegraphService().registerNodeDef(instance.type, config.build())
+      const host = LiteGraph.createNode(instance.type)
+      assert(host)
+      instance.inputs = host.serialize().inputs
+      assert(instance.inputs)
+      instance.inputs[2].link = 11
+      const saved = {
+        ...workflow,
+        version,
+        state: {
+          lastNodeId: 99,
+          lastLinkId: 100,
+          lastGroupId: 0,
+          lastRerouteId: 0
+        },
+        nodes: [
+          instance,
+          {
+            ...node('Pair', 9),
+            outputs: [{ name: 'out', type: 'IMAGE', links: [11] }]
+          }
+        ],
+        links
+      }
+      const before = structuredClone(saved)
+
+      const result = converted(saved, defs)
+      expect(result.nodes[0].inputs).toEqual([
+        expect.objectContaining({ name: 'in', link: 11 })
+      ])
+      expect(result.links).toEqual(expectedLinks)
+      const clipboard = workflowToClipboardItems(result)
+      assert(clipboard)
+      const loaded = receivingGraph()
+      loaded.configure({
+        ...loaded.serialize(),
+        version: 1,
+        state: saved.state,
+        nodes: clipboard.nodes ?? [],
+        links: clipboard.links ?? [],
+        definitions: { subgraphs: clipboard.subgraphs ?? [] }
+      })
+      const loadedHost = loaded.nodes[0]
+      assert.instanceOf(loadedHost, SubgraphNode)
+      expect(loadedHost.inputs[0].link).toBe(11)
+      expect(widgetValues(loadedHost.subgraph.nodes[0])).toEqual({
+        first: 'edited A',
+        second: 'edited B'
+      })
+      expect(saved).toEqual(before)
+    }
+  )
+
+  it.for([
+    {
+      name: 'connected widget socket',
+      input: {
+        name: 'first',
+        type: 'STRING',
+        link: 13,
+        widget: { name: 'first' }
+      },
+      links: []
+    },
+    {
+      name: 'widget socket referenced by a parent link',
+      input: {
+        name: 'first',
+        type: 'STRING',
+        link: null,
+        widget: { name: 'first' }
+      },
+      links: [[13, 9, 0, 1, 1, 'STRING']]
+    },
+    {
+      name: 'unknown widget socket',
+      input: {
+        name: 'unknown',
+        type: 'STRING',
+        link: null,
+        widget: { name: 'unknown' }
+      },
+      links: []
+    },
+    {
+      name: 'non-widget socket',
+      input: { name: 'first', type: 'STRING', link: null },
+      links: []
+    }
+  ])('refuses an unmapped $name', ({ input, links }) => {
+    const { workflow, defs, instance } = fixture()
+    instance.inputs?.push(input)
+    const saved = { ...workflow, links }
+    const before = structuredClone(saved)
+    expect(migrateLegacyGroups(saved, defs)).toMatchObject({ kind: 'refused' })
+    expect(saved).toEqual(before)
   })
 
   it('completes omitted member outputs before validating internal links', () => {

@@ -552,6 +552,36 @@ function convertNodes(
   }
 }
 
+function removeUnlinkedGroupWidgetInputs(
+  instance: ComfyNode,
+  plan: Plan,
+  parentLinks: NonNullable<Container['links']>
+) {
+  const saved = instance.inputs ?? []
+  const retained = saved.filter((input) => {
+    const widget = plan.config.newToOldWidgetMap[input.name]
+    return (
+      input.link != null ||
+      !input.widget ||
+      !Object.hasOwn(plan.config.newToOldWidgetMap, input.name) ||
+      Object.hasOwn(
+        plan.config.oldToNewInputMap[widget.node.index ?? -1] ?? {},
+        widget.inputName
+      )
+    )
+  })
+  if (retained.length === saved.length) return
+  for (const link of parentLinks) {
+    const targetId = Array.isArray(link) ? link[3] : link.target_id
+    if (toNodeId(targetId) !== toNodeId(instance.id)) continue
+    const slot = Array.isArray(link) ? link[4] : link.target_slot
+    const targetSlot = retained.indexOf(saved[slot])
+    if (Array.isArray(link)) link[4] = targetSlot
+    else link.target_slot = targetSlot
+  }
+  instance.inputs = retained
+}
+
 function migrateContainers(
   workflow: ComfyWorkflowJSON,
   containers: Container[],
@@ -591,6 +621,7 @@ function migrateContainers(
     if (name === undefined) return { kind: 'node', node: instance }
     const plan = plans.get(name)
     if (!plan) return { kind: 'refused', reason: `Unprepared group: ${name}` }
+    removeUnlinkedGroupWidgetInputs(instance, plan, parentLinks)
     const inputSlots = new Set(
       Object.values(plan.config.oldToNewInputMap).flatMap((mapping) =>
         Object.values(mapping ?? {})
