@@ -53,7 +53,11 @@ import {
   attachDocOpMinter,
   wireNodeSnapshot
 } from './docOpMinter'
-import type { DocOpMinter, DocOpMinterDeps } from './docOpMinter'
+import type {
+  DeferredLinkInput,
+  DocOpMinter,
+  DocOpMinterDeps
+} from './docOpMinter'
 import type { GraphOperation } from './graphOperations'
 import { readDocPromotedWidgets } from './agentSubgraphDefinitions'
 import { followedDoc } from './__fixtures__/followedDoc'
@@ -383,7 +387,7 @@ describe('attachDocOpMinter', () => {
   let backgroundWorkflowRootIds: Set<string>
   let liveBoundGraph: LGraph | null
   let heldByUnboundTab: boolean
-  let endedLinkIntents: string[]
+  let endedLinkIntents: DeferredLinkInput[]
 
   function registeredDynamicComboScenario() {
     const scenario = dynamicComboScenario(graph)
@@ -453,8 +457,7 @@ describe('attachDocOpMinter', () => {
         ),
       onWidgetWriteRefused: (nodeId, widgetName) =>
         refusals.push([nodeId, widgetName]),
-      onDeferredLinkIntentEnded: (rootGraphId) =>
-        endedLinkIntents.push(rootGraphId)
+      onDeferredLinkIntentEnded: (input) => endedLinkIntents.push(input)
     })
   })
 
@@ -2749,7 +2752,9 @@ describe('attachDocOpMinter', () => {
 
       expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(false)
       expect(minted).toEqual([])
-      expect(endedLinkIntents).toEqual([rootGraphId])
+      expect(endedLinkIntents).toEqual([
+        { rootGraphId, nodeId: String(sink.id), inputName: IMAGE_3 }
+      ])
       doc.destroy()
     })
 
@@ -2773,7 +2778,9 @@ describe('attachDocOpMinter', () => {
 
       expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(false)
       expect(minted).toEqual([])
-      expect(endedLinkIntents).toEqual([rootGraphId])
+      expect(endedLinkIntents).toEqual([
+        { rootGraphId, nodeId: String(sink.id), inputName: IMAGE_3 }
+      ])
       doc.destroy()
     })
   })

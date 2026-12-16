@@ -12,7 +12,11 @@ import type { FollowerDoc } from './followerDoc'
 import type { GraphOperation } from './graphOperations'
 import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
 import { isLiveAgentUpdate } from './layoutFollowerBridge'
-import { LiveGraphApplier, readDocWidgetValue } from './liveGraphApplier'
+import {
+  LiveGraphApplier,
+  readDocLink,
+  readDocWidgetValue
+} from './liveGraphApplier'
 import type {
   ApplyMode,
   FrameChanges,
@@ -21,8 +25,22 @@ import type {
   RemoteApplyContext
 } from './liveGraphApplier'
 import { LocalWidgetWrites } from './localWidgetWrites'
-import { changesForRejectedOps } from './rejectedOpChanges'
+import {
+  addressedLinkInputs,
+  changesForRejectedOps,
+  linkInputKey,
+  withoutOwnedInputs
+} from './rejectedOpChanges'
+import type { OwnsLinkInput } from './rejectedOpChanges'
 import { hasReadableSchema } from './schemaGuard'
+
+/** The live input a held document link targets. */
+export interface HeldLinkTarget {
+  nodeId: string
+  inputName: string
+}
+
+const NO_OWNED_INPUTS: OwnsLinkInput = () => false
 
 interface BoundTarget {
   follower: FollowerDoc
@@ -124,7 +142,7 @@ export class AgentCrdtProjection {
   private readonly targets = new Map<string, BoundTarget>()
   private readonly replacedLineages = new Set<string>()
   private readonly localWrites = new Map<string, LocalWidgetWrites>()
-  private readonly heldLinks = new Map<string, Set<string>>()
+  private readonly heldLinks = new Map<string, Map<string, HeldLinkTarget>>()
   private projectingWorkflowId: string | null = null
   private readonly applier: LiveGraphApplier
 
@@ -152,7 +170,8 @@ export class AgentCrdtProjection {
         const workflowId = this.projectingWorkflowId
         const held = deps.holdsLocalLink?.(input) ?? false
         if (!held || workflowId === null) return held
-        const links = this.heldLinks.get(workflowId) ?? new Set<string>()
+        const links =
+          this.heldLinks.get(workflowId) ?? new Map<string, HeldLinkTarget>()
         const key = String(input.linkId)
         if (!links.has(key)) {
           recordDevEvent('local_link_write_held', {
@@ -160,7 +179,7 @@ export class AgentCrdtProjection {
             name: input.inputName
           })
         }
-        links.add(key)
+        links.set(key, { nodeId: input.nodeId, inputName: input.inputName })
         this.heldLinks.set(workflowId, links)
         return held
       }
@@ -205,17 +224,26 @@ export class AgentCrdtProjection {
   }
 
   /**
-   * Reads again the document links a pending local link edit held back. The
-   * applier holds any that are still waiting; one the document no longer
-   * carries is forgotten rather than removed from the live graph.
+   * Reads again the document links held back for `input` while its local
+   * link edit was pending. The applier holds any that are still waiting; one
+   * the document no longer carries is forgotten rather than removed from the
+   * live graph, and one into an input a newer local edit owns is left alone.
    */
   replayHeldLinks(
-    workflowId: string
+    workflowId: string,
+    input: HeldLinkTarget,
+    ownsInput: OwnsLinkInput = NO_OWNED_INPUTS
   ): Extract<FrameOutcome, { applied: true }> | null {
     const target = this.targets.get(workflowId)
     if (!target || !this.getGraph()) return null
     const doc = target.follower.doc
-    const links = this.takeHeldLinks(workflowId, doc)
+    const held = this.takeHeldLinks(
+      workflowId,
+      doc,
+      (_, link) =>
+        link.nodeId === input.nodeId && link.inputName === input.inputName
+    )
+    const links = withoutOwnedInputs(doc, held, ownsInput)
     if (links.size === 0) return null
     return this.apply(workflowId, target, linkChanges(links), {
       actor: 'agent:settle',
@@ -223,12 +251,19 @@ export class AgentCrdtProjection {
     })
   }
 
-  private takeHeldLinks(workflowId: string, doc: Y.Doc): Set<string> {
+  private takeHeldLinks(
+    workflowId: string,
+    doc: Y.Doc,
+    matches: (key: string, link: HeldLinkTarget) => boolean
+  ): Set<string> {
     const held = this.heldLinks.get(workflowId)
-    this.heldLinks.delete(workflowId)
-    if (!held || !hasReadableSchema(doc)) return new Set()
+    if (!held) return new Set()
+    const taken = [...held].filter(([key, link]) => matches(key, link))
+    for (const [key] of taken) held.delete(key)
+    if (held.size === 0) this.heldLinks.delete(workflowId)
+    if (!hasReadableSchema(doc)) return new Set()
     const docLinks = linksMap(doc)
-    return new Set([...held].filter((key) => docLinks.has(key)))
+    return new Set(taken.flatMap(([key]) => (docLinks.has(key) ? [key] : [])))
   }
 
   /** Binding the same follower again keeps its collected, unapplied changes. */
@@ -355,17 +390,30 @@ export class AgentCrdtProjection {
    * live graph.
    * @returns the apply result for the rejected operations.
    */
-  revertRejected(workflowId: string, ops: readonly Op[]): FrameOutcome {
+  revertRejected(
+    workflowId: string,
+    ops: readonly Op[],
+    ownsInput: OwnsLinkInput = NO_OWNED_INPUTS
+  ): FrameOutcome {
     this.settleLocalWrites({ operations: ops, workflowId })
     const target = this.targets.get(workflowId)
     if (!target || ops.length === 0 || !this.getGraph())
       return { applied: false, nodes: EMPTY_DELTA }
-    const rejected = changesForRejectedOps(target.follower.doc, ops)
+    const doc = target.follower.doc
+    const rejected = changesForRejectedOps(doc, ops, ownsInput)
+    const addressed = addressedLinkInputs(ops)
+    const held = this.takeHeldLinks(workflowId, doc, (key) => {
+      const link = readDocLink(doc, key)
+      return (
+        link !== null &&
+        addressed.has(linkInputKey(link.target, link.targetSlot))
+      )
+    })
     const changes: FrameChanges = {
       ...rejected,
       links: new Set([
         ...rejected.links,
-        ...this.takeHeldLinks(workflowId, target.follower.doc)
+        ...withoutOwnedInputs(doc, held, ownsInput)
       ])
     }
     return this.apply(workflowId, target, changes, {

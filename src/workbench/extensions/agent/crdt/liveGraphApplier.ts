@@ -212,7 +212,7 @@ type DocNode = {
   | { widgets?: never; widgetRecord: Record<string, unknown> }
 )
 
-interface DocLink {
+export interface DocLink {
   id: LinkId
   origin: string
   originSlot: number
@@ -633,7 +633,8 @@ function readDocNode(
     : { ...node, widgetRecord }
 }
 
-function readDocLink(doc: Y.Doc, key: string): DocLink | null {
+/** The document link stored under `key`, or null when absent or malformed. */
+export function readDocLink(doc: Y.Doc, key: string): DocLink | null {
   const raw = linksMap(doc).get(key)
   const tuple = raw instanceof Y.Array ? raw.toArray() : raw
   const id = parseLinkId(key)

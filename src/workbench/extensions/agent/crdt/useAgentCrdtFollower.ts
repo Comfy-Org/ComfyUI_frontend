@@ -69,6 +69,9 @@ import {
 import { readDocSlotNames, readDocWidgetValue } from './liveGraphApplier'
 import { createOpCoalescer } from './opCoalescer'
 import { createOpSender } from './opSender'
+import { addressedLinkInputs, linkInputKey } from './rejectedOpChanges'
+import type { OwnsLinkInput } from './rejectedOpChanges'
+import type { DeferredLinkInput } from './docOpMinter'
 import type { OpSender, BatchOutcome, OpsResultView } from './opSender'
 import { createRejectedOpNotifier } from './rejectedOpNotice'
 import type { LostEdits } from './rejectedOpNotice'
@@ -674,8 +677,8 @@ export function useAgentCrdtFollower(
       ) ?? false,
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       follower.value?.notifyWidgetWriteRefused(nodeId, widgetName),
-    replayHeldLinks: (rootGraphId: string) =>
-      follower.value?.replayHeldLinks(rootGraphId),
+    replayHeldLinks: (input: DeferredLinkInput) =>
+      follower.value?.replayHeldLinks(input),
     subscriptionSent: () => follower.value?.subscriptionSent() ?? false,
     holdsWorkflow: (workflowId: string) =>
       follower.value?.holdsWorkflow(workflowId) ?? false,
@@ -828,7 +831,11 @@ function startAgentCrdtFollower(
       getGraph() === null
     )
       return false
-    const projectionOutcome = projection.revertRejected(workflowId, rejected)
+    const projectionOutcome = projection.revertRejected(
+      workflowId,
+      rejected,
+      pendingLinkInputs(workflowId)
+    )
     if (!projectionOutcome.applied) return true
     reportMaterialized(workflowId, projectionOutcome.createdNodeIds)
     reportAgentProjection(
@@ -840,6 +847,15 @@ function startAgentCrdtFollower(
       projectionOutcome
     )
     return true
+  }
+
+  const pendingLinkInputs = (workflowId: string): OwnsLinkInput => {
+    const inputs = new Set<string>()
+    for (const group of senders.get(workflowId)?.pendingOps() ?? []) {
+      if (group.workflowId !== workflowId) continue
+      for (const key of addressedLinkInputs(group.ops)) inputs.add(key)
+    }
+    return (nodeId, slot) => inputs.has(linkInputKey(nodeId, slot))
   }
 
   const drainRejectedOps = (workflowId: string): void => {
@@ -1836,14 +1852,18 @@ function startAgentCrdtFollower(
       ),
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       rejectedOpNotifier.notifyWidgetWriteRefused(nodeId, widgetName),
-    replayHeldLinks: (rootGraphId: string) => {
+    replayHeldLinks: (input: DeferredLinkInput) => {
       const workflowId = subscribedWorkflowId.value
       if (
         !isCurrentWorkflow(workflowId) ||
-        getGraph()?.rootGraph.id !== rootGraphId
+        getGraph()?.rootGraph.id !== input.rootGraphId
       )
         return
-      const outcome = projection.replayHeldLinks(workflowId)
+      const outcome = projection.replayHeldLinks(
+        workflowId,
+        input,
+        pendingLinkInputs(workflowId)
+      )
       if (outcome && outcome.failureCount > 0) markProjectionStale(workflowId)
     },
     subscriptionSent: () =>

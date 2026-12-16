@@ -147,8 +147,7 @@ export function retainDocOpMinterForPage(
       ) ?? false,
     onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) =>
       session()?.notifyWidgetWriteRefused(nodeId, widgetName),
-    onDeferredLinkIntentEnded: (rootGraphId: string) =>
-      session()?.replayHeldLinks(rootGraphId)
+    onDeferredLinkIntentEnded: (input) => session()?.replayHeldLinks(input)
   })
   owner.minter = attached
   minters.set(transport, owner)

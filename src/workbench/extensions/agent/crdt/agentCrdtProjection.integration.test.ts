@@ -1311,6 +1311,10 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
 })
 
 describe('AgentCrdtProjection document links held for a waiting local edit', () => {
+  function heldInput(note: LGraphNode) {
+    return { nodeId: String(note.id), inputName: 'image' }
+  }
+
   function heldScenario() {
     const { graph, source, note } = buildLiveGraph()
     let holding = false
@@ -1345,7 +1349,9 @@ describe('AgentCrdtProjection document links held for a waiting local edit', () 
     const { projection, note, release } = heldScenario()
     release()
 
-    expect(projection.replayHeldLinks(WORKFLOW_ID)).toMatchObject({
+    expect(
+      projection.replayHeldLinks(WORKFLOW_ID, heldInput(note))
+    ).toMatchObject({
       applied: true,
       failureCount: 0
     })
@@ -1359,18 +1365,18 @@ describe('AgentCrdtProjection document links held for a waiting local edit', () 
     })
     release()
 
-    expect(projection.replayHeldLinks(WORKFLOW_ID)).toBeNull()
+    expect(projection.replayHeldLinks(WORKFLOW_ID, heldInput(note))).toBeNull()
     expect(note.inputs[0].link).toBe(local.id)
   })
 
   it('keeps holding a link whose edit is still waiting', () => {
     const { projection, note, local, release } = heldScenario()
 
-    projection.replayHeldLinks(WORKFLOW_ID)
+    projection.replayHeldLinks(WORKFLOW_ID, heldInput(note))
     expect(note.inputs[0].link).toBe(local.id)
 
     release()
-    projection.replayHeldLinks(WORKFLOW_ID)
+    projection.replayHeldLinks(WORKFLOW_ID, heldInput(note))
     expect(note.inputs[0].link).toBe(50)
   })
 
@@ -1383,18 +1389,88 @@ describe('AgentCrdtProjection document links held for a waiting local edit', () 
         op: 'connect',
         op_id: 'rejected-connect',
         link_id: Number(local.id),
-        to_node: note.id
+        to_node: note.id,
+        to_slot: 0
       })
     ])
 
     expect(note.inputs[0].link).toBe(50)
   })
 
+  it('replays only the held links of the input whose edit ended', () => {
+    const { projection, note, local, release } = heldScenario()
+    release()
+
+    expect(
+      projection.replayHeldLinks(WORKFLOW_ID, {
+        nodeId: String(note.id),
+        inputName: 'other'
+      })
+    ).toBeNull()
+    expect(note.inputs[0].link).toBe(local.id)
+
+    projection.replayHeldLinks(WORKFLOW_ID, heldInput(note))
+    expect(note.inputs[0].link).toBe(50)
+  })
+
+  it('leaves a held link alone while a newer local edit owns its input', () => {
+    const { projection, note, local, release } = heldScenario()
+    release()
+
+    expect(
+      projection.replayHeldLinks(
+        WORKFLOW_ID,
+        heldInput(note),
+        (nodeId, slot) => nodeId === String(note.id) && slot === 0
+      )
+    ).toBeNull()
+    expect(note.inputs[0].link).toBe(local.id)
+  })
+
+  it('does not restore a document link over a newer local edit on rejection', () => {
+    const { projection, note, local, release } = heldScenario()
+    release()
+
+    projection.revertRejected(
+      WORKFLOW_ID,
+      [
+        fromPartial<Op>({
+          op: 'connect',
+          op_id: 'rejected-connect',
+          link_id: 999,
+          to_node: note.id,
+          to_slot: 0
+        })
+      ],
+      (nodeId, slot) => nodeId === String(note.id) && slot === 0
+    )
+
+    expect(note.inputs[0].link).toBe(local.id)
+  })
+
+  it('replays no held or document link for a rejected grow without a slot', () => {
+    const { projection, note, local, release } = heldScenario()
+    release()
+
+    projection.revertRejected(WORKFLOW_ID, [
+      fromPartial<Op>({
+        op: 'connect',
+        op_id: 'rejected-grow',
+        link_id: 999,
+        to_node: note.id,
+        to_slot: null,
+        grow: { name: 'image_2', type: 'IMAGE' }
+      })
+    ])
+
+    expect(note.inputs[0].link).toBe(local.id)
+  })
+
   it('forgets held links on a lineage reset', () => {
-    const { projection, release } = heldScenario()
+    const { projection, note, release } = heldScenario()
     projection.replaceOnNextFrame(WORKFLOW_ID)
     release()
 
-    expect(projection.replayHeldLinks(WORKFLOW_ID)).toBeNull()
+    expect(projection.replayHeldLinks(WORKFLOW_ID, heldInput(note))).toBeNull()
   })
 })
