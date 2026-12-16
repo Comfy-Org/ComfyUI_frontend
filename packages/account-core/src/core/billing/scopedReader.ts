@@ -140,7 +140,7 @@ export function createScopedReader<
 
   let snapshot: TSnapshot | undefined
   let inFlight: InFlightRead<TSnapshot> | undefined
-  const unsettled = new Set<PendingRead>()
+  const unsettled = new Set<InFlightRead<TSnapshot>>()
   const lifetime = { disposed: false }
   const scopeTracker = createBillingScopeTracker(scopeSource, () => {
     snapshot = undefined
@@ -208,15 +208,27 @@ export function createScopedReader<
       : undefined
   }
 
+  function retire(context: BillingScopeContext, resolvedRoute: string): void {
+    for (const attempt of unsettled) {
+      if (
+        matchesScopedRead(attempt, context) &&
+        attempt.route === resolvedRoute
+      ) {
+        attempt.pending.replaced = true
+      }
+    }
+  }
+
   function joinOrReplace(
     context: BillingScopeContext,
     resolvedRoute: string,
     forceRefresh: boolean
   ): Promise<BillingResult<TSnapshot>> | undefined {
     const previous = inFlightFor(context, resolvedRoute)
-    if (previous === undefined) return undefined
-    if (!forceRefresh && !previous.pending.fenced) return previous.promise
-    previous.pending.replaced = true
+    if (previous !== undefined && !forceRefresh && !previous.pending.fenced) {
+      return previous.promise
+    }
+    if (forceRefresh || previous !== undefined) retire(context, resolvedRoute)
     return undefined
   }
 
@@ -226,7 +238,6 @@ export function createScopedReader<
     resolvedRoute: string
   ): Promise<BillingResult<TSnapshot>> {
     const pending: PendingRead = { fenced: false, replaced: false }
-    unsettled.add(pending)
     const attempt: InFlightRead<TSnapshot> = {
       context,
       route: resolvedRoute,
@@ -235,8 +246,9 @@ export function createScopedReader<
     }
 
     inFlight = attempt
+    unsettled.add(attempt)
     const release = () => {
-      unsettled.delete(pending)
+      unsettled.delete(attempt)
       if (inFlight === attempt) inFlight = undefined
     }
     attempt.promise.then(release, release)
@@ -271,7 +283,7 @@ export function createScopedReader<
       snapshot = next
     },
     fenceInFlight: () => {
-      for (const pending of unsettled) pending.fenced = true
+      for (const attempt of unsettled) attempt.pending.fenced = true
     },
     dispose: () => {
       lifetime.disposed = true

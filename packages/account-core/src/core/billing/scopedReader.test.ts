@@ -580,7 +580,9 @@ describe('a forced refresh', () => {
 
       const older = reader.read()
       const refreshed = reader.read({ forceRefresh: true })
-      for (const release of releases) release()
+      expect(releases).toHaveLength(2)
+      releases[0]()
+      releases[1]()
 
       expect(await older).toMatchObject({
         status: 'error',
@@ -636,6 +638,52 @@ describe('a forced refresh', () => {
       expect(reader.getSnapshot()).toBe(refreshedResult.value)
     }
   )
+
+  it('retires an older read of its events page that another page displaced', async () => {
+    const { scopeSource } = fakeSession()
+    const { transport, releases } = heldTransport([httpOk(EVENTS_PAGE)])
+    const reader = createBillingEventsReader({ transport, scopeSource })
+
+    const olderFirstPage = reader.read({ page: 1 })
+    const secondPage = reader.read({ page: 2 })
+    const refreshed = reader.read({ page: 1, forceRefresh: true })
+    expect(releases).toHaveLength(3)
+    releases[1]()
+    await secondPage
+    releases[2]()
+    const refreshedResult = await refreshed
+    releases[0]()
+    expect(await olderFirstPage).toMatchObject({ status: 'ok' })
+
+    assert(refreshedResult.status === 'ok')
+    expect(reader.getSnapshot()).toBe(refreshedResult.value)
+  })
+
+  it('keeps its events page when a displaced older read of that page is denied later', async () => {
+    const { scopeSource } = fakeSession()
+    const { transport, releases } = heldTransport([
+      httpStatus(403),
+      httpOk(EVENTS_PAGE)
+    ])
+    const reader = createBillingEventsReader({ transport, scopeSource })
+
+    const olderFirstPage = reader.read({ page: 1 })
+    const secondPage = reader.read({ page: 2 })
+    const refreshed = reader.read({ page: 1, forceRefresh: true })
+    expect(releases).toHaveLength(3)
+    releases[1]()
+    await secondPage
+    releases[2]()
+    const refreshedResult = await refreshed
+    releases[0]()
+    expect(await olderFirstPage).toMatchObject({
+      status: 'error',
+      code: 'ACCESS_DENIED'
+    })
+
+    assert(refreshedResult.status === 'ok')
+    expect(reader.getSnapshot()).toBe(refreshedResult.value)
+  })
 
   it('shares its request with a read that arrives while it is in flight', async () => {
     const { scopeSource } = fakeSession()

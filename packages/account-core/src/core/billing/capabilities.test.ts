@@ -837,7 +837,9 @@ describe('createCapabilitiesReader', () => {
       const older = reader.read()
       reader.invalidate(43)
       const after = reader.read()
-      for (const release of releases) release()
+      expect(releases).toHaveLength(2)
+      releases[0]()
+      releases[1]()
 
       expect(await after).toMatchObject({
         status: 'ok',
@@ -869,7 +871,10 @@ describe('createCapabilitiesReader', () => {
       const forced = reader.read({ forceRefresh: true })
       reader.invalidate(43)
       const after = reader.read()
-      for (const release of releases) release()
+      expect(releases).toHaveLength(3)
+      releases[0]()
+      releases[1]()
+      releases[2]()
 
       expect(await older).toMatchObject({
         status: 'ok',
