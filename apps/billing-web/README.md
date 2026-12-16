@@ -25,6 +25,31 @@ The billing backend remains owned by the Cloud repository. The existing
 frontend Pinia, workspace API, and dialog orchestration are not copied into
 this app.
 
+### Subscription tax
+
+Full-page and embedded checkout read `automatic_tax` from the initial subscription preview.
+When enabled, both saved and new cards require a completed Stripe billing
+address. Only `/billing/preview-subscribe` receives the address. An edit hides
+the old totals and disables Pay until the latest preview supplies `tax_cents`
+and a quote ID and version. A zero tax amount is a completed result. Subscribe
+sends the accepted quote ID and version and asks the customer to review any
+replacement price before paying again.
+
+## Manual credit top-ups
+
+The Cloud quote's `hosted_checkout_required` field selects Stripe Checkout
+when the buyer must review tax. The quote reports a credit amount and expiry,
+but the saved-card API cannot bind payment to a confirmed tax-inclusive total.
+The page shows the pre-tax amount. Stripe displays tax and the final total
+before confirmation. An absent or false field keeps ordinary payment selection.
+If payment returns `HOSTED_CHECKOUT_REQUIRED`, the page asks the buyer to
+continue to Stripe and waits for another click.
+
+A fresh Cloud purchase uses only `/api/billing/topup/checkout/purchase`.
+An unsupported server stops payment. Carried balance recovery uses the original
+purchase and failed operation IDs. Purchase links with auto top-up enrollment
+stay unavailable on the tax path until they can preserve consent.
+
 ## Authentication
 
 Every route but `/sign-in` requires an authenticated workspace session; the

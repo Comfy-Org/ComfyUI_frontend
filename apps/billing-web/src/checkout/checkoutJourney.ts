@@ -70,6 +70,8 @@ export function previewFailureOfPageEvent(
   event: CheckoutPageEvent
 ): PreviewFailedPhase | undefined {
   switch (event.type) {
+    case 'requoteStopped':
+      return previewFailureOfPageEvent(event.stop)
     case 'refused':
       return {
         phase: 'preview_failed',

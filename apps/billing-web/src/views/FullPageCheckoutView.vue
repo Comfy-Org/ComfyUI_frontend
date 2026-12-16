@@ -13,6 +13,7 @@ import { isLocked, submitPhaseOf } from '@/checkout/checkoutPage'
 import { endingOf } from '@/checkout/endingScreen'
 import { operationPlanLabel, operationPlanOf } from '@/checkout/operationPlan'
 import type { EndingPlan } from '@/components/fullPage/EndingPlanCard.vue'
+import CheckoutTaxAlert from '@/components/CheckoutTaxAlert.vue'
 import CheckoutEnding from '@/components/fullPage/CheckoutEnding.vue'
 import type { CheckoutCharge } from '@/components/fullPage/CheckoutPaymentColumn.vue'
 import CheckoutPaymentColumn from '@/components/fullPage/CheckoutPaymentColumn.vue'
@@ -36,6 +37,11 @@ const {
   page,
   preview,
   canPay,
+  changeBillingAddress,
+  requoteTaxAddress,
+  taxQuoteFailed,
+  taxQuoteReady,
+  requiresBillingAddress,
   returnLink,
   viewPlansLink,
   openedByScript,
@@ -93,13 +99,14 @@ const ledgerContext = computed<LedgerContext>(() => ({
 const ledger = computed(() => {
   const quoted = quote.value
   if (!quoted) return undefined
-  return buildSummaryLedger(quoted, ledgerContext.value)
+  return buildSummaryLedger(quoted, ledgerContext.value, taxQuoteReady.value)
 })
 
 const charge = computed<CheckoutCharge | undefined>(() => {
   const quoted = quote.value
   if (!quoted) return undefined
   return {
+    quoteId: requiresBillingAddress.value ? quoted.quote_id : undefined,
     amountCents: quoted.amount_due_cents ?? quoted.cost_today_cents,
     currency: quoted.currency ?? 'usd',
     paymentMethodConfigurationId: quoted.payment_method_configuration_id ?? ''
@@ -224,11 +231,13 @@ function viewPlans() {
         :charge
         :publishable-key="stripeKey ?? ''"
         :can-pay="canPay"
+        :requires-billing-address
         :reopening
         :purchase
         :keep-subscription="keepSubscription"
         :saved-methods="savedMethods"
         @phase="onPaymentPhase"
+        @billing-address-change="changeBillingAddress"
         @pay="pay"
         @retry-element="retryElement"
         @retry-saved="retrySaved"
@@ -238,7 +247,11 @@ function viewPlans() {
         @consent-missing="payWithoutConsent"
         @cancel="cancelPayment"
         @continue-verification="continueVerification"
-      />
+      >
+        <template v-if="taxQuoteFailed" #before>
+          <CheckoutTaxAlert @retry="requoteTaxAddress" />
+        </template>
+      </CheckoutPaymentColumn>
     </div>
   </main>
 </template>

@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { isLocked } from '@/checkout/checkoutPage'
 import { endingOf } from '@/checkout/endingScreen'
 import { buildTopupLedger } from '@/checkout/topupLedger'
-import AutoTopUpCheckoutColumn from '@/components/fullPage/AutoTopUpCheckoutColumn.vue'
+import HostedTopupCheckoutColumn from '@/components/fullPage/HostedTopupCheckoutColumn.vue'
 import AutoTopUpConsentCard from '@/components/fullPage/AutoTopUpConsentCard.vue'
 import CheckoutEnding from '@/components/fullPage/CheckoutEnding.vue'
 import type { CheckoutCharge } from '@/components/fullPage/CheckoutPaymentColumn.vue'
@@ -27,6 +27,7 @@ const {
   paysOnce,
   autoTopUpConsent,
   autoTopUpPaysHosted,
+  hostedTax,
   savedMethods,
   canPay,
   returnLink,
@@ -64,11 +65,14 @@ const ledger = computed(() => {
   const quoted = quote.value
   const shown = page.value.kind === 'capture' || page.value.kind === 'waiting'
   if (!quoted || !shown) return undefined
-  return buildTopupLedger(quoted, {
+  const summary = buildTopupLedger(quoted, {
     workspace: session.value?.workspace.name,
     t,
     locale: locale.value
   })
+  if (!hostedTax.value) return summary
+  const pending = t('checkout.fullPage.taxAtCheckout')
+  return { ...summary, tax: pending, total: pending }
 })
 
 const ending = computed(() => endingOf(page.value))
@@ -92,9 +96,9 @@ const paymentPage = computed(() => {
     ? current
     : undefined
 })
-const autoTopUpPage = computed(() =>
+const hostedPage = computed(() =>
   !recoveryColumn.value &&
-  autoTopUpPaysHosted.value &&
+  (hostedTax.value || (autoTopUpPaysHosted.value && autoTopUpConsent.value)) &&
   page.value.kind === 'capture'
     ? page.value
     : undefined
@@ -148,9 +152,10 @@ function openBillingSettings() {
         :outcome="carriedBalanceCheckoutError"
         @pay="payCarriedBalanceCheckout"
       />
-      <AutoTopUpCheckoutColumn
-        v-if="autoTopUpConsent && autoTopUpPage"
-        :page="autoTopUpPage"
+      <HostedTopupCheckoutColumn
+        v-if="hostedPage"
+        :page="hostedPage"
+        :hosted-tax
         :consent="autoTopUpConsent"
         :can-pay="canPay"
         @pay="pay(undefined)"

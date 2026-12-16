@@ -1032,6 +1032,25 @@ describe('CheckoutView', () => {
     )
   })
 
+  it('keeps a recovered tax checkout on the address form until it can reprice', async () => {
+    const fake = await renderCheckout(CHECKOUT_PATH, {
+      preview: { status: 'ok', value: cardQuote({ automatic_tax: true }) },
+      recover: {
+        status: 'ok',
+        value: serverPhasePendingOperation('awaiting_payment_method')
+      }
+    })
+    expect(
+      await screen.findByRole('button', { name: 'Pay and subscribe' })
+    ).toBeDisabled()
+    expect(formProps.mounted).toBe(true)
+    expect(
+      screen.queryByRole('button', { name: 'Complete your payment' })
+    ).not.toBeInTheDocument()
+    reportConfirm('ctoken_old')
+    expect(fake.subscribe).not.toHaveBeenCalled()
+  })
+
   it('picks up a checkout parked on a payment method and offers to complete it, as the app does', async () => {
     const fake = await renderCheckout(CHECKOUT_PATH, {
       recover: {

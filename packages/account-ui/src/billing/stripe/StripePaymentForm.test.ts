@@ -78,6 +78,7 @@ function renderForm(
   amountCents = 66500,
   paymentMethodConfigurationId = 'pmc_test',
   props: {
+    quoteId?: string
     canSubmit?: boolean
     verificationPending?: boolean
     locked?: boolean
@@ -617,7 +618,7 @@ describe('StripePaymentForm', () => {
     stripeMocks.submit.mockResolvedValue({
       error: { message: 'Payment details are incomplete' }
     })
-    const { emitted } = renderForm()
+    const { emitted, rerender } = renderForm()
 
     await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalledTimes(1))
     await user.click(
@@ -630,6 +631,58 @@ describe('StripePaymentForm', () => {
       await screen.findByText('Payment details are incomplete')
     ).toBeTruthy()
     expect(stripeMocks.createConfirmationToken).not.toHaveBeenCalled()
+    expect(emitted().confirm).toBeUndefined()
+
+    await rerender({ addressOnly: true })
+    expect(screen.queryByText('Payment details are incomplete')).toBeNull()
+    expect(stripeMocks.addressMount).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports only complete address details and clears an incomplete edit', async () => {
+    const { emitted } = renderForm()
+    await waitFor(() => expect(stripeMocks.addressMount).toHaveBeenCalledOnce())
+    const address = {
+      line1: '123 Market Street',
+      city: 'San Francisco',
+      state: 'CA',
+      postal_code: '94105',
+      country: 'US'
+    }
+    fireAddressElementEvent('change', {
+      complete: true,
+      value: { address, name: 'Test Buyer' }
+    })
+    fireAddressElementEvent('change', { complete: false, value: { address } })
+    expect(emitted().billingAddressChange).toEqual([[address], [undefined]])
+  })
+
+  it('drops a token minted for a replaced tax quote', async () => {
+    let resolveToken: (value: unknown) => void = () => {}
+    stripeMocks.createConfirmationToken.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveToken = resolve
+      })
+    )
+    const { emitted, rerender } = renderForm(2173, 'pmc_test', {
+      quoteId: 'old'
+    })
+    await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalledOnce())
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Pay and subscribe' })
+    )
+    await waitFor(() =>
+      expect(stripeMocks.createConfirmationToken).toHaveBeenCalledOnce()
+    )
+    await rerender({ quoteId: 'new' })
+    resolveToken({
+      confirmationToken: {
+        id: 'ctoken_old',
+        payment_method_preview: { type: 'card' }
+      }
+    })
+    await waitFor(() =>
+      expect(emitted().submittingChange).toEqual([[true], [false]])
+    )
     expect(emitted().confirm).toBeUndefined()
   })
 

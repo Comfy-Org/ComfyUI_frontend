@@ -1,5 +1,11 @@
 import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
 
+export interface CheckoutTax {
+  readonly label: string
+  readonly subtotal: string
+  readonly pending?: string
+}
+
 export type CheckoutBillingCycle = 'monthly' | 'yearly'
 
 /**

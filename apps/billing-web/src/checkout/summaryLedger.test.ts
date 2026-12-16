@@ -51,6 +51,49 @@ const JUNE_28_2027 = '2027-06-28T00:00:00.000Z'
 const PRICED_AT = '2026-07-10T09:30:00.000Z'
 
 describe('buildSummaryLedger', () => {
+  it('withholds a zero charge and the previous renewal while a new address is pending', () => {
+    const quote = previewOf({
+      transition_type: 'new_subscription',
+      automatic_tax: true,
+      tax_cents: 0,
+      amount_due_cents: 0,
+      renewal_amount_cents: 2173,
+      renewal_at: JULY_28
+    })
+    const pending = buildSummaryLedger(
+      quote,
+      { workspace: undefined, tierName: (tier) => tier, t, locale: 'en' },
+      false
+    )
+    expect(pending.total).toBe('Pending tax calculation')
+    expect(pending.tax).toBe('Pending tax calculation')
+    expect(pending.trailing).toEqual([])
+    expect(ledgerOf(quote).trailing).toContainEqual(
+      expect.stringContaining("You won't be charged today.")
+    )
+  })
+
+  it('keeps an unnamed plan discount separate from promotional credit and zero tax', () => {
+    const summary = ledgerOf({
+      transition_type: 'new_subscription',
+      automatic_tax: true,
+      tax_cents: 0,
+      subtotal_cents: 2000,
+      amount_due_cents: 1400,
+      discounts: [
+        { kind: 'plan', code: 'annual', amount_off_cents: 400 },
+        { kind: 'promotion', code: 'SALE', amount_off_cents: 200 }
+      ]
+    })
+    expect(summary.discounts.map((discount) => discount.label)).toEqual([
+      'Plan discount',
+      'Promo code'
+    ])
+    expect(summary.subtotal).toBe('$20.00')
+    expect(summary.tax).toBe('$0.00')
+    expect(summary.total).toBe('$14.00')
+  })
+
   it.for<{
     name: string
     quote: Partial<SubscriptionPreview>

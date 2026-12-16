@@ -1,3 +1,9 @@
+import type { StripeAddressElementChangeEvent } from '@stripe/stripe-js'
+
+export type BillingAddressChange =
+  | StripeAddressElementChangeEvent['value']['address']
+  | undefined
+
 /**
  * What the payment form reports as it mounts, validates and tokenizes. The
  * host owns the telemetry sink and whatever journey context it stamps on

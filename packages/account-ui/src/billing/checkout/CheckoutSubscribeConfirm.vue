@@ -24,6 +24,7 @@
           :locale
           :preview-data
           :billing-cycle
+          :tax
           :compact="usePaymentElement"
         />
         <CheckoutPromotionCode
@@ -45,7 +46,10 @@
     </div>
 
     <div :class="layout.footer">
+      <slot name="before-payment" />
       <CheckoutSubscribeActions
+        :collect-address="Boolean(tax)"
+        :address-locked="Boolean(tax) && (isLoading || isApplyingPromotionCode)"
         :pay-action
         :copy
         :plan-name="plan.name"
@@ -64,6 +68,7 @@
         @add-credit-card="emit('addCreditCard')"
         @confirm-payment="(token, type) => emit('confirmPayment', token, type)"
         @submitting-change="stripeSubmissionPending = $event"
+        @billing-address-change="emit('billingAddressChange', $event)"
         @payment-phase="emit('paymentPhase', $event)"
       />
     </div>
@@ -87,7 +92,10 @@ import type {
 } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
 
-import type { StripePaymentPhase } from '#/billing/stripe/stripePaymentPhase'
+import type {
+  BillingAddressChange,
+  StripePaymentPhase
+} from '#/billing/stripe/stripePaymentPhase'
 import CheckoutButton from './CheckoutButton.vue'
 import CheckoutPromotionCode from './CheckoutPromotionCode.vue'
 import CheckoutSavedMethods from './CheckoutSavedMethods.vue'
@@ -95,7 +103,11 @@ import CheckoutSubscribeActions from './CheckoutSubscribeActions.vue'
 import CheckoutSubscribeSummary from './CheckoutSubscribeSummary.vue'
 import CheckoutTitle from './CheckoutTitle.vue'
 import type { CheckoutCopy } from './checkoutCopy'
-import type { CheckoutBillingCycle, CheckoutPlan } from './checkoutQuote'
+import type {
+  CheckoutBillingCycle,
+  CheckoutPlan,
+  CheckoutTax
+} from './checkoutQuote'
 import type { CheckoutPayAction } from './checkoutRecovery'
 import {
   isVerificationOffered,
@@ -104,6 +116,7 @@ import {
 
 const {
   plan,
+  tax,
   copy,
   locale,
   publishableKey,
@@ -124,6 +137,7 @@ const {
   summaryReplaced = false
 } = defineProps<{
   plan: CheckoutPlan
+  tax?: CheckoutTax
   copy: CheckoutCopy
   locale: string
   publishableKey: string
@@ -150,6 +164,7 @@ const {
 }>()
 
 const emit = defineEmits<{
+  billingAddressChange: [address: BillingAddressChange]
   addCreditCard: []
   confirmPayment: [confirmationToken: string, paymentMethodType: string]
   back: []
@@ -238,7 +253,7 @@ const interactionLocked = computed(
 )
 const payAction = computed<CheckoutPayAction>(() => {
   if (parkedCheckoutRecovery) return 'parked'
-  if (captureMode.value) return quoteReady.value ? 'form' : 'pay'
+  if (captureMode.value) return tax || quoteReady.value ? 'form' : 'pay'
   return savedMethods?.length ? 'pay' : 'subscribe'
 })
 

@@ -2195,10 +2195,9 @@ export type AutoTopUpSetup = {
 }
 
 /**
- * A billing address for a company Stripe customer. city and postal_code
- * are optional because some countries (e.g. Hong Kong, the UAE, Panama)
- * have no postal code and are not collected for them; Stripe validates
- * what a given country actually requires.
+ * A Stripe billing address. US subscription tax previews require city,
+ * state and postal_code in addition to line1 and country. Stripe validates
+ * the address requirements for other countries.
  *
  */
 export type BillingAddress = {
@@ -9823,6 +9822,7 @@ export type PreviewPlanInfo = {
  * Request body for previewing the cost of a plan subscription change.
  */
 export type PreviewSubscribeRequest = {
+  billing_address?: BillingAddress
   /**
    * Client-minted identifier for one checkout attempt, generated when
    * the customer starts checkout and sent on every request and
@@ -9860,6 +9860,10 @@ export type PreviewSubscribeResponse = {
    */
   allowed: boolean
   amount_due_cents?: number
+  /**
+   * The first invoice requires a quote with automatic tax before payment.
+   */
+  automatic_tax?: boolean
   /**
    * Credit from the customer's existing account balance applied to
    * today's charge (the invoice's starting balance, capped at the
@@ -10030,6 +10034,10 @@ export type PreviewSubscribeResponse = {
    *
    */
   subtotal_cents?: number
+  /**
+   * First invoice tax in cents. Absent while waiting for a billing address.
+   */
+  tax_cents?: number
   /**
    * Type of subscription transition
    */
@@ -11833,6 +11841,10 @@ export type TopupQuoteResponse = {
    *
    */
   expires_at: string
+  /**
+   * True when a new manual purchase must use hosted Checkout to confirm the final total including tax. Omitted or false permits the ordinary payment selection. This is not authorization. A purchase ID must stay bound on the hosted route.
+   */
+  hosted_checkout_required?: boolean
   /**
    * Environment-configured Stripe payment method configuration for
    * one-time credit top-up checkout. Omitted when not configured.
@@ -19372,6 +19384,76 @@ export type CreateTopupCheckoutResponses = {
 
 export type CreateTopupCheckoutResponse2 =
   CreateTopupCheckoutResponses[keyof CreateTopupCheckoutResponses]
+
+export type PurchaseTopupCheckoutData = {
+  body: CreateTopupCheckoutRequest & {
+    /**
+     * Ignored. Billing derives the Stripe key from the purchase.
+     */
+    idempotency_key?: string
+    /**
+     * The open purchase. Its amount must match and it must have no payment attempts or auto top-up enrollment.
+     */
+    purchase_id: string
+  }
+  path?: never
+  query?: never
+  url: '/api/billing/topup/checkout/purchase'
+}
+
+export type PurchaseTopupCheckoutErrors = {
+  /**
+   * Bad request (invalid amount or return URL)
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Forbidden. Buying credits is an owner action: the route is
+   * registered on the workspace-owner group, so a workspace member
+   * is rejected by middleware before the handler runs. Email
+   * verification is enforced on the same group.
+   * `TOPUP_PURCHASES_PAUSED` means credit purchases are paused; no
+   * session was created.
+   *
+   */
+  403: ErrorResponse
+  /**
+   * Not found (feature flag disabled for this caller)
+   */
+  404: ErrorResponse
+  /**
+   * Checkout cannot proceed. `TOPUP_CHECKOUT_BUSY` means retry shortly; `TOPUP_CHECKOUT_NOT_PAYABLE` requires a new purchase key.
+   */
+  409: ErrorResponse
+  /**
+   * `TOPUP_RATE_LIMITED`: the workspace made too many top-ups in a short time; no session was created. A later purchase is admitted again.
+   */
+  429: ErrorResponse
+  /**
+   * Internal server error
+   */
+  500: ErrorResponse
+  /**
+   * Temporary checkout or cleanup failure. `TOPUP_CHECKOUT_UNAVAILABLE`; retry with the same purchase and return URL.
+   */
+  503: ErrorResponse
+}
+
+export type PurchaseTopupCheckoutError =
+  PurchaseTopupCheckoutErrors[keyof PurchaseTopupCheckoutErrors]
+
+export type PurchaseTopupCheckoutResponses = {
+  /**
+   * Checkout session created
+   */
+  200: CreateTopupCheckoutResponse
+}
+
+export type PurchaseTopupCheckoutResponse =
+  PurchaseTopupCheckoutResponses[keyof PurchaseTopupCheckoutResponses]
 
 export type RecoverTopupCheckoutData = {
   body: CreateTopupCheckoutRequest & {

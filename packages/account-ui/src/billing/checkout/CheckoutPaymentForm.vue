@@ -1,6 +1,9 @@
 <template>
   <StripePaymentForm
     :publishable-key
+    :quote-id
+    :address-only
+    :locked
     :amount-cents
     :currency
     :copy
@@ -11,6 +14,7 @@
     :theme-key
     @confirm="(token, methodType) => emit('confirm', token, methodType)"
     @submitting-change="emit('submittingChange', $event)"
+    @billing-address-change="emit('billingAddressChange', $event)"
     @phase="emit('phase', $event)"
   >
     <template #submit="{ disabled, loading, verificationPending: pending }">
@@ -35,6 +39,7 @@
  */
 import StripePaymentForm from '#/billing/stripe/StripePaymentForm.vue'
 import type {
+  BillingAddressChange,
   StripePaymentCopy,
   StripePaymentPhase
 } from '#/billing/stripe/stripePaymentPhase'
@@ -42,6 +47,9 @@ import CheckoutButton from './CheckoutButton.vue'
 
 const {
   publishableKey,
+  quoteId,
+  addressOnly = false,
+  locked = false,
   amountCents,
   currency,
   copy,
@@ -53,6 +61,9 @@ const {
   themeKey
 } = defineProps<{
   publishableKey: string
+  quoteId?: string
+  addressOnly?: boolean
+  locked?: boolean
   amountCents: number
   currency: string
   copy: StripePaymentCopy
@@ -67,6 +78,7 @@ const {
 }>()
 
 const emit = defineEmits<{
+  billingAddressChange: [address: BillingAddressChange]
   confirm: [confirmationToken: string, paymentMethodType: string]
   submittingChange: [submitting: boolean]
   phase: [phase: StripePaymentPhase]

@@ -1424,10 +1424,9 @@ export const zAutoTopUpSetup = z.object({
 })
 
 /**
- * A billing address for a company Stripe customer. city and postal_code
- * are optional because some countries (e.g. Hong Kong, the UAE, Panama)
- * have no postal code and are not collected for them; Stripe validates
- * what a given country actually requires.
+ * A Stripe billing address. US subscription tax previews require city,
+ * state and postal_code in addition to line1 and country. Stripe validates
+ * the address requirements for other countries.
  *
  */
 export const zBillingAddress = z.object({
@@ -5130,6 +5129,7 @@ export const zPlatformPassthroughBody = z.record(z.string(), z.unknown())
  * Request body for previewing the cost of a plan subscription change.
  */
 export const zPreviewSubscribeRequest = z.object({
+  billing_address: zBillingAddress.optional(),
   checkout_attempt_id: z.string().optional(),
   plan_slug: z.string(),
   promotion_code: z.string().optional(),
@@ -6334,6 +6334,7 @@ export const zPreviewSubscribeResponse = z.object({
       error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
     })
     .optional(),
+  automatic_tax: z.boolean().optional(),
   balance_applied_cents: z.coerce
     .bigint()
     .min(BigInt('-9223372036854775808'), {
@@ -6438,6 +6439,15 @@ export const zPreviewSubscribeResponse = z.object({
   requires_reactivation_charge_confirmation: z.boolean().optional(),
   requires_reactivation_confirmation: z.boolean().optional(),
   subtotal_cents: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .optional(),
+  tax_cents: z.coerce
     .bigint()
     .min(BigInt('-9223372036854775808'), {
       error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
@@ -7104,6 +7114,7 @@ export const zTopupQuoteResponse = z.object({
       error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
     }),
   expires_at: z.iso.datetime(),
+  hosted_checkout_required: z.boolean().optional(),
   payment_method_configuration_id: z.string().optional(),
   runs_paused_after: z.boolean().optional()
 })
@@ -9090,6 +9101,18 @@ export const zCreateTopupCheckoutBody = zCreateTopupCheckoutRequest
  * Checkout session created
  */
 export const zCreateTopupCheckoutResponse2 = zCreateTopupCheckoutResponse
+
+export const zPurchaseTopupCheckoutBody = zCreateTopupCheckoutRequest.and(
+  z.object({
+    idempotency_key: z.string().optional(),
+    purchase_id: z.string().min(1)
+  })
+)
+
+/**
+ * Checkout session created
+ */
+export const zPurchaseTopupCheckoutResponse = zCreateTopupCheckoutResponse
 
 export const zRecoverTopupCheckoutBody = zCreateTopupCheckoutRequest.and(
   z.object({
