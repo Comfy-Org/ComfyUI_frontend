@@ -235,7 +235,7 @@ export class CanvasHelper {
     await nextFrame(this.page)
   }
 
-  /** Set the zoom and pan so the graph-space point sits at the canvas centre. */
+  /** Set the zoom and pan so the graph-space point sits at the canvas center. */
   async centerOn(scale: number, center: Position): Promise<void> {
     await this.page.evaluate(
       ([nextScale, { x, y }]) => {
