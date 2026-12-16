@@ -142,6 +142,16 @@ export class AgentCrdtProjection {
           })
         }
         return held ?? false
+      },
+      holdsLocalLink: (nodeId, inputName) => {
+        const held = deps.holdsLocalLink?.(nodeId, inputName) ?? false
+        if (held) {
+          recordDevEvent('local_link_write_held', {
+            node_id: nodeId,
+            name: inputName
+          })
+        }
+        return held
       }
     })
   }

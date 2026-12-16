@@ -36,6 +36,11 @@ export interface AgentPanelOpMinterInputs {
   showWaitingEdits?(tabPaths: readonly string[]): void
 }
 
+type PageOpMinterHandle = Pick<
+  DocOpMinter,
+  'deliverHeldRestores' | 'defersLinkIntent'
+>
+
 const NO_WAITING_EDITS: ReadonlySet<string> = new Set()
 
 interface PageOpMinter {
@@ -61,12 +66,14 @@ const liveMinters = new Set<PageOpMinter>()
 export function retainDocOpMinterForPage(
   transport: AgentDocFrameTransport,
   inputs: AgentPanelOpMinterInputs
-): { deliverHeldRestores(): void } {
+): PageOpMinterHandle {
   const existing = minters.get(transport)
   if (existing !== undefined) {
     existing.inputs = inputs
     return {
-      deliverHeldRestores: () => existing.minter?.deliverHeldRestores()
+      deliverHeldRestores: () => existing.minter?.deliverHeldRestores(),
+      defersLinkIntent: (nodeId, inputName) =>
+        existing.minter?.defersLinkIntent(nodeId, inputName) ?? false
     }
   }
   const owner: PageOpMinter = {
@@ -171,7 +178,11 @@ export function retainDocOpMinterForPage(
       { immediate: true }
     )
   })
-  return { deliverHeldRestores: () => attached.deliverHeldRestores() }
+  return {
+    deliverHeldRestores: () => attached.deliverHeldRestores(),
+    defersLinkIntent: (nodeId, inputName) =>
+      attached.defersLinkIntent(nodeId, inputName)
+  }
 }
 
 function releaseWithoutPropagating(

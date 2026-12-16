@@ -145,6 +145,12 @@ export interface LiveGraphApplierDeps {
    * register is not rewound under the edit.
    */
   holdsLocalWrite?(nodeId: string, widget: string, docValue: unknown): boolean
+  /**
+   * True while a local link edit on this input has not reached the document
+   * yet; a document link into the input is then left unapplied so the edit
+   * the user sees is not replaced before it is sent.
+   */
+  holdsLocalLink?(nodeId: string, inputName: string): boolean
 }
 
 export interface ApplyResult {
@@ -2626,7 +2632,8 @@ export class LiveGraphApplier {
     }
     for (const link of retry) {
       this.try(context, () => {
-        if (this.connectLink(graph, doc, link) !== 'connected') {
+        const outcome = this.connectLink(graph, doc, link)
+        if (outcome !== 'connected' && outcome !== 'held') {
           this.reportOnce(
             `link:${link.id}`,
             `Link ${link.id} (node ${link.origin} slot ${link.originSlot} -> node ${link.target} slot ${link.targetSlot}) could not be connected on the live graph`,
@@ -2642,21 +2649,34 @@ export class LiveGraphApplier {
     graph: LGraph,
     doc: Y.Doc,
     link: DocLink
-  ): 'connected' | 'present' | 'unresolved' | 'refused' | 'missing-node' {
+  ):
+    | 'connected'
+    | 'present'
+    | 'held'
+    | 'unresolved'
+    | 'refused'
+    | 'missing-node' {
     const origin = graph.getNodeById(toNodeId(link.origin))
     const target = graph.getNodeById(toNodeId(link.target))
     if (!origin || !target) return 'missing-node'
 
+    const targetName = readDocSlotName(
+      doc,
+      link.target,
+      'inputs',
+      link.targetSlot
+    )
+    if (
+      targetName !== undefined &&
+      this.deps.holdsLocalLink?.(String(target.id), targetName)
+    )
+      return 'held'
     const originSlot = liveOutputSlot(
       origin,
       readDocSlotName(doc, link.origin, 'outputs', link.originSlot),
       link.originSlot
     )
-    const targetSlot = resolveLiveInputSlot(
-      target,
-      readDocSlotName(doc, link.target, 'inputs', link.targetSlot),
-      link.targetSlot
-    )
+    const targetSlot = resolveLiveInputSlot(target, targetName, link.targetSlot)
     if (originSlot < 0 || targetSlot < 0) {
       graph.removeLink(link.id)
       return 'unresolved'

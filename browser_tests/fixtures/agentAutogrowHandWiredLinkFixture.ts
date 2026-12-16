@@ -393,6 +393,7 @@ export {
   IMAGE_2_NAME,
   IMAGE_3_NAME,
   SEED_LINK_ID,
+  SOURCE_A_ID,
   SOURCE_AGENT_ID,
   SOURCE_HAND_ID,
   sendSecondTurnAndReconnectFirstSlot

@@ -1,15 +1,84 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { expect } from '@playwright/test'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { AutogrowHandWiredLinkContext } from '@e2e/fixtures/agentAutogrowHandWiredLinkFixture'
 import {
   autogrowHandWiredLinkTest as test,
   GPT_NODE_ID,
   IMAGE_2_NAME,
+  SOURCE_A_ID,
   SOURCE_AGENT_ID,
   SOURCE_HAND_ID
 } from '@e2e/fixtures/agentAutogrowHandWiredLinkFixture'
 
 // https://linear.app/comfyorg/issue/FRONT-5261
+//
+// The hand-wired image_2 grow is acknowledged, but its document update waits
+// in the relay. An edit to image_2 meanwhile waits for the document to learn
+// the grown slot. A catch-up after the 30s stale probe teaches it, and must
+// not put source 3 back before that edit is sent.
+const STALE_PROBE_CROSSING_MS = 35000
+const connected = /lg-slot--connected/
+
+function slots({ vueNodes, gptNodeId }: AutogrowHandWiredLinkContext) {
+  return {
+    original: vueNodes.getOutputSlotRow(String(SOURCE_HAND_ID), 0),
+    replacement: vueNodes.getOutputSlotRow(String(SOURCE_AGENT_ID), 0),
+    image2: vueNodes.getInputSlotRow(gptNodeId, 2),
+    image3: vueNodes.getInputSlotRow(gptNodeId, 3)
+  }
+}
+
+async function replaceImage2(ctx: AutogrowHandWiredLinkContext) {
+  await ctx.page.evaluate(
+    ({ source, target, name }) => {
+      const graph = window.app!.graph
+      const node = graph.getNodeById(target)!
+      graph.getNodeById(source)!.connect(
+        0,
+        node,
+        node.inputs.findIndex((slot) => slot.name === name)
+      )
+    },
+    {
+      source: toNodeId(SOURCE_AGENT_ID),
+      target: toNodeId(GPT_NODE_ID),
+      name: IMAGE_2_NAME
+    }
+  )
+}
+
+async function disconnectImage2(ctx: AutogrowHandWiredLinkContext) {
+  await ctx.page.evaluate(
+    ({ target, name }) => {
+      const node = window.app!.graph.getNodeById(target)!
+      node.disconnectInput(node.inputs.findIndex((slot) => slot.name === name))
+    },
+    { target: toNodeId(GPT_NODE_ID), name: IMAGE_2_NAME }
+  )
+}
+
+async function crossStaleProbe(
+  ctx: AutogrowHandWiredLinkContext,
+  delayed: boolean
+) {
+  if (!delayed) return
+  await delay(STALE_PROBE_CROSSING_MS)
+  expect(ctx.hostSocket.subscribeCount()).toBeGreaterThan(1)
+  ctx.releaseUpdates()
+}
+
+async function exportAndReopen(ctx: AutogrowHandWiredLinkContext) {
+  const { page, vueNodes, topbar } = ctx
+  const download = page.waitForEvent('download')
+  await topbar.exportWorkflow('replacement')
+  const path = test.info().outputPath('replacement.json')
+  await (await download).saveAs(path)
+  await topbar.newWorkflowButton.click()
+  await expect(vueNodes.nodes).toHaveCount(0)
+  await page.locator('#comfy-file-input').setInputFiles(path)
+}
+
 for (const delayed of [false, true]) {
   test.describe(`${delayed ? 'Delayed' : 'Immediate'} image echo`, () => {
     test.use({ holdImageUpdates: delayed })
@@ -19,59 +88,86 @@ for (const delayed of [false, true]) {
       'keeps the replacement on image_2 after export and reopen',
       { tag: ['@cloud', '@agent', '@vue-nodes'] },
       async ({ autogrowHandWiredLink: ctx }) => {
-        const { page, vueNodes, topbar, gptNodeId } = ctx
-        const original = vueNodes.getOutputSlotRow(String(SOURCE_HAND_ID), 0)
-        const replacement = vueNodes.getOutputSlotRow(
-          String(SOURCE_AGENT_ID),
-          0
-        )
-        const input = vueNodes.getInputSlotRow(gptNodeId, 2)
-        const connected = /lg-slot--connected/
+        const { original, replacement, image2, image3 } = slots(ctx)
         await expect(original).toHaveClass(connected)
-        await page.evaluate(
-          ({ source, target, name }) => {
-            const graph = window.app!.graph
-            const node = graph.getNodeById(target)!
-            graph.getNodeById(source)!.connect(
-              0,
-              node,
-              node.inputs.findIndex((slot) => slot.name === name)
-            )
-          },
-          {
-            source: toNodeId(SOURCE_AGENT_ID),
-            target: toNodeId(GPT_NODE_ID),
-            name: IMAGE_2_NAME
-          }
-        )
+        await replaceImage2(ctx)
         await expect(replacement).toHaveClass(connected)
         await expect(original).not.toHaveClass(connected)
 
-        // Model a delayed relay across the 30s stale probe. Subscribe replies
-        // still flow normally while incremental updates wait in delivery order.
-        if (delayed) {
-          await delay(35000)
-          ctx.releaseUpdates()
-        }
+        await crossStaleProbe(ctx, delayed)
         async function checkCanvas() {
-          await expect(input).toContainText('image_2')
-          await expect(input).toHaveClass(connected)
-          await expect(vueNodes.getInputSlotRow(gptNodeId, 3)).not.toHaveClass(
-            connected
-          )
+          await expect(image2).toContainText('image_2')
+          await expect(image2).toHaveClass(connected)
+          await expect(image3).not.toHaveClass(connected)
           await expect.soft(replacement).toHaveClass(connected)
           await expect.soft(original).not.toHaveClass(connected)
         }
         await checkCanvas()
-        const download = page.waitForEvent('download')
-        await topbar.exportWorkflow('replacement')
-        const path = test.info().outputPath('replacement.json')
-        await (await download).saveAs(path)
-        await topbar.newWorkflowButton.click()
-        await expect(vueNodes.nodes).toHaveCount(0)
-        await page.locator('#comfy-file-input').setInputFiles(path)
+        await exportAndReopen(ctx)
+        await checkCanvas()
+      }
+    )
+
+    test(
+      'keeps image_2 disconnected after export and reopen',
+      { tag: ['@cloud', '@agent', '@vue-nodes'] },
+      async ({ autogrowHandWiredLink: ctx }) => {
+        const { original, replacement } = slots(ctx)
+        await expect(original).toHaveClass(connected)
+        await disconnectImage2(ctx)
+        await expect(original).not.toHaveClass(connected)
+
+        await crossStaleProbe(ctx, delayed)
+        async function checkCanvas() {
+          await expect(original).not.toHaveClass(connected)
+          await expect(replacement).not.toHaveClass(connected)
+          await expect(
+            ctx.vueNodes.getOutputSlotRow(String(SOURCE_A_ID), 0)
+          ).toHaveClass(connected)
+        }
+        await checkCanvas()
+        await exportAndReopen(ctx)
         await checkCanvas()
       }
     )
   })
 }
+
+test.describe('Delayed image echo', () => {
+  test.use({ holdImageUpdates: true })
+  test.describe.configure({ timeout: 90000 })
+
+  test(
+    'applies a later agent edit to image_2 after the replacement is sent',
+    { tag: ['@cloud', '@agent', '@vue-nodes'] },
+    async ({ autogrowHandWiredLink: ctx }) => {
+      const { replacement, image2 } = slots(ctx)
+      await replaceImage2(ctx)
+      await expect(replacement).toHaveClass(connected)
+      await crossStaleProbe(ctx, true)
+      await expect(replacement).toHaveClass(connected)
+
+      ctx.hostSocket.send(
+        ctx.host.apply([
+          {
+            op: 'connect',
+            link_id: 9005,
+            from_node: SOURCE_A_ID,
+            from_slot: 0,
+            to_node: GPT_NODE_ID,
+            to_slot: 1,
+            link_type: 'IMAGE'
+          }
+        ])
+      )
+      await expect(replacement).not.toHaveClass(connected)
+      await expect(image2).toHaveClass(connected)
+      await expect
+        .poll(() => ctx.readImageInputs())
+        .toContainEqual({
+          name: IMAGE_2_NAME,
+          originNodeId: String(SOURCE_A_ID)
+        })
+    }
+  )
+})

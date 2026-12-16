@@ -170,6 +170,12 @@ type PromotedWriteRefusal =
 export interface DocOpMinter {
   /** Sends held undo/redo restore operations once the document can receive them; drops them if the binding moved. */
   deliverHeldRestores(): void
+  /**
+   * True while a local connect or disconnect on this input waits for the
+   * bound document to learn the grown slot. The live graph already shows
+   * that edit, so a remote frame must not rewrite the input before it mints.
+   */
+  defersLinkIntent(nodeId: NodeId | string, inputName: string): boolean
   detach(): void
 }
 
@@ -1868,8 +1874,27 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return graph.rootGraph.id
   })
 
+  function defersLinkIntent(
+    nodeId: NodeId | string,
+    inputName: string
+  ): boolean {
+    const rootGraphId =
+      deps.boundRootGraphId() ?? deps.getGraph()?.rootGraph.id ?? null
+    for (const state of pendingGrownSlots.values()) {
+      if (
+        state.deferred.length > 0 &&
+        state.rootGraphId === rootGraphId &&
+        String(state.nodeId) === String(nodeId) &&
+        state.inputName === inputName
+      )
+        return true
+    }
+    return false
+  }
+
   return {
     deliverHeldRestores,
+    defersLinkIntent,
     detach() {
       detached = true
       pending = []

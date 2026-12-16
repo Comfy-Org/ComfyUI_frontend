@@ -80,7 +80,10 @@ function setup({
     })
   )
   const deliverHeldRestores = vi.fn()
-  vi.mocked(retainDocOpMinterForPage).mockReturnValue({ deliverHeldRestores })
+  vi.mocked(retainDocOpMinterForPage).mockReturnValue({
+    deliverHeldRestores,
+    defersLinkIntent: () => false
+  })
   const lineage = new Map<string, { workflowId: string; lineageSeq: number }>()
   vi.mocked(workflowService.readWorkflowDraftLineage).mockImplementation(
     (path) => lineage.get(path) ?? null

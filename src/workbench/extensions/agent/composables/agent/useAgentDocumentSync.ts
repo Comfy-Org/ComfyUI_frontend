@@ -144,7 +144,9 @@ export function useAgentDocumentSync({
     applierDeps: {
       getCanvas: () => useApp().canvas,
       withRemoteActor: renderer.withRemoteActor,
-      viewportBounds: renderer.viewportBounds
+      viewportBounds: renderer.viewportBounds,
+      holdsLocalLink: (nodeId, inputName) =>
+        docOpMinter.defersLinkIntent(nodeId, inputName)
     },
     canvasFor,
     knownLineageFor(workflowId) {
