@@ -9997,6 +9997,28 @@ describe('ComfyApp', () => {
     })
   })
 
+  describe('setup', () => {
+    it('registers its canvas with the canvas store before extensions run', async () => {
+      useCanvasStore().canvas = null
+      const setupApp = new ComfyApp()
+      const canvasEl = createTestCanvasElement({ cssSize: [800, 600] })
+      onTestFinished(() => setupApp.canvas.unbindEvents())
+      let storeCanvasDuringInit: LGraphCanvas | null | undefined
+      const stop = new Error('stop after init')
+      mockExtensionService.invokeExtensionsAsync.mockImplementation(
+        async (method: string) => {
+          if (method !== 'init') return
+          storeCanvasDuringInit = useCanvasStore().canvas
+          throw stop
+        }
+      )
+
+      await expect(setupApp.setup(canvasEl)).rejects.toBe(stop)
+
+      expect(storeCanvasDuringInit).toBe(setupApp.canvas)
+    })
+  })
+
   describe('canvas keybindings', () => {
     const origProcessKey = LGraphCanvas.prototype.processKey
 

@@ -13,6 +13,7 @@ import {
   measureViewportFromElement
 } from '@/renderer/core/canvas/canvasViewport'
 import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 
 import {
@@ -1157,6 +1158,9 @@ export class ComfyApp implements IComfyApp {
     this.rootGraphInternal = graph
     const interactionMode = createCanvasInteractionMode()
     this.canvas = new LGraphCanvas(canvasEl, graph, { interactionMode })
+    // Register now, not after setup returns: extension init/setup, graph
+    // loads and the resize-driven camera restore below all reach the store.
+    useCanvasStore().canvas = this.canvas
     useCommandStore().setInteractionMode(interactionMode)
     this.canvas.state = reactive(this.canvas.state)
 
