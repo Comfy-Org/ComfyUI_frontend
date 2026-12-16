@@ -26,7 +26,9 @@ export function createEdit(
       ok: false,
       failedIndex: ops.length,
       reason: 'invalid_edit',
-      message
+      message,
+      stage: 'check',
+      createdNodes: {}
     }
     reportFailure(cause)
     return failure

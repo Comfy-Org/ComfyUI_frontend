@@ -2,9 +2,9 @@ import { useApp } from '@/scripts/appInstance'
 import type {
   Bounds,
   ComfyGroups,
-  ComfyNodes,
-  ComfySlots,
-  ComfyWidgets,
+  ComfyNodeReads,
+  ComfySlotReads,
+  ComfyWidgetReads,
   NodeId,
   SlotSide
 } from '@/platform/extApi/types'
@@ -20,6 +20,7 @@ import {
   widgetIdOf
 } from './identities'
 import { groupRecord, nodeRecord } from './records'
+import { editRefusal } from './runningAs'
 import { deepFreeze, savedCopier, savedRecord } from './savedCopy'
 
 const copyOfSaved = savedCopier()
@@ -52,7 +53,7 @@ function widgetOf(id: unknown) {
 }
 
 /** `comfy.nodes`: reads of one node by its `NodeId`, each a frozen snapshot built at the call. */
-export const nodeReads: ComfyNodes = Object.freeze({
+export const nodeReads: ComfyNodeReads = Object.freeze({
   get(id: NodeId | undefined) {
     const found = resolveNode(id)
     return found && nodeRecord(found.graph, found.node)
@@ -90,6 +91,7 @@ export const nodeReads: ComfyNodes = Object.freeze({
   },
   getScreenRect: screenRect,
   centerOn(id: unknown) {
+    if (editRefusal('nodes.centerOn')) return false
     const node = liveNode(id)
     const canvas = useApp().canvasOrUndefined
     if (!node || !canvas || canvas.graph !== node.graph) return false
@@ -99,7 +101,7 @@ export const nodeReads: ComfyNodes = Object.freeze({
 })
 
 /** `comfy.widgets`: reads of one widget by its `WidgetId`. */
-export const widgetReads: ComfyWidgets = Object.freeze({
+export const widgetReads: ComfyWidgetReads = Object.freeze({
   find(nodeId: unknown, name: unknown) {
     const node = liveNode(nodeId)
     const id = node && idOf(node)
@@ -119,7 +121,7 @@ function isSide(side: unknown): side is SlotSide {
 }
 
 /** `comfy.slots`: finds one slot's `SlotId`. */
-export const slotReads: ComfySlots = Object.freeze({
+export const slotReads: ComfySlotReads = Object.freeze({
   find(nodeId: unknown, side: unknown, name: unknown, occurrence?: unknown) {
     const found = resolveNode(nodeId)
     const record = found && nodeRecord(found.graph, found.node)

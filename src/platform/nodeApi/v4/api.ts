@@ -11,6 +11,13 @@ import { STABLE } from '@/platform/extApi/types'
 import type { Comfy } from '@/platform/extApi/types'
 import type { NodeApiRuntime } from '@/platform/nodeApi/runtime'
 import {
+  batch,
+  linkEdits,
+  nodeEdits,
+  slotEdits,
+  widgetEdits
+} from '@/platform/nodeApi/shared/edits'
+import {
   groupReads,
   nodeReads,
   slotReads,
@@ -34,10 +41,11 @@ export function createApi(runtime: NodeApiRuntime): Comfy {
     defineComponent,
     abortPrompt,
     documents: Object.freeze({}),
-    nodes: nodeReads,
-    widgets: widgetReads,
-    slots: slotReads,
-    links: Object.freeze({}),
-    groups: groupReads
+    nodes: Object.freeze({ ...nodeReads, ...nodeEdits }),
+    widgets: Object.freeze({ ...widgetReads, ...widgetEdits }),
+    slots: Object.freeze({ ...slotReads, ...slotEdits }),
+    links: linkEdits,
+    groups: groupReads,
+    batch
   })
 }

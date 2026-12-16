@@ -1714,6 +1714,31 @@ describe('ChangeTracker', () => {
         expect(tracker.activeState).toEqual(final)
       })
 
+      it('makes one undo entry for a runTransaction, a nested one joining it, and closes it when the function throws', () => {
+        const tracker = createTracker(createState(1))
+
+        tracker.runTransaction(() => {
+          mockCanvasState(createState(2))
+          tracker.runTransaction(() => mockCanvasState(createState(3)))
+          expect(tracker.undoQueue).toHaveLength(0)
+        })
+        const last = createState(4)
+        expect(() =>
+          tracker.runTransaction(() => {
+            mockCanvasState(last)
+            throw new Error('pack')
+          })
+        ).toThrow('pack')
+
+        expect(tracker.undoQueue).toHaveLength(2)
+        expect(tracker.activeState).toEqual(last)
+        expect(tracker.changeCount).toBe(0)
+      })
+
+      it('returns the value of the function a runTransaction runs', () => {
+        expect(createTracker(createState(1)).runTransaction(() => 7)).toBe(7)
+      })
+
       it('still captures a transaction after an unmatched afterChange', () => {
         const tracker = createTracker(createState(1))
         const final = createState(2)

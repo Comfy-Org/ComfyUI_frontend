@@ -16,6 +16,9 @@ import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { nodeEdits } from '@/platform/nodeApi/shared/edits'
+import type { DispatchResult } from '@/platform/extApi/types'
+import { idOf } from '@/platform/nodeApi/shared/identities'
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { ComfyApiHost } from '@/platform/nodeApi/v4/comfyApi'
 import type {
@@ -361,6 +364,30 @@ describe('connection, property and pointer hooks', () => {
           message: 'canConnect only answers; it cannot edit.'
         }),
         expect.objectContaining({ tags: { event: 'canConnect' } })
+      )
+    })
+
+    it('reports an edit a hook makes through comfy.nodes under the pack that added the hook', () => {
+      const edited: DispatchResult[] = []
+      extend((builder) =>
+        builder.canConnect(() => {
+          const asked = graph.nodes.find(({ type }) => type === TYPE)
+          const askedId = asked && idOf(asked)
+          assert(askedId)
+          edited.push(nodeEdits.setTitle(askedId, 'Asked'))
+          return true
+        })
+      )
+      const target = probe({ inputs: ['in'] })
+
+      expect(source().connect(0, target, 0)).not.toBeNull()
+      expect(edited).toMatchObject([{ ok: false, reason: 'edit_not_allowed' }])
+      expect(reportError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message:
+            'test-pack: nodes.setTitle cannot edit inside a question callback.'
+        }),
+        expect.objectContaining({ errorType: 'node_api_edit_not_allowed' })
       )
     })
 

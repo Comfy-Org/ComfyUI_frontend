@@ -2,6 +2,7 @@ import type { ExtensionRuntime } from '@/platform/extApi/runtime'
 import type { ComfyExtensionContext } from '@/platform/extApi/types'
 
 import type { PackLookup } from './packIdentity'
+import { provideDocumentReaders } from './shared/edits'
 import { invalidArgumentText } from './shared/invalidArgument'
 import { reportWarning } from './shared/reportWarning'
 
@@ -17,6 +18,7 @@ export function createNodeApiRuntime(
   extensions: ExtensionRuntime
 ): NodeApiRuntime {
   const refusals = new Map<string, ComfyExtensionContext>()
+  provideDocumentReaders((uid) => extensions.getDocumentReader(uid))
 
   function refusal(message: string): ComfyExtensionContext {
     const known = refusals.get(message)

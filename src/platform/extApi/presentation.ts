@@ -1,4 +1,5 @@
 import { toFrozenSavable } from './schema'
+import { runningAs } from '@/platform/nodeApi/shared/runningAs'
 import type {
   AppChromeEnv,
   AppChromePresentation,
@@ -480,7 +481,10 @@ export function createPresentationRegistry(
 
     for (const rule of matching) {
       try {
-        const res = rule.evaluate(node)
+        const res = runningAs(
+          { kind: 'presentation', packId: rule.packId },
+          () => rule.evaluate(node)
+        )
         if (res) mergePresentationInto(res, widgets, constraints, slots)
       } catch (error) {
         reportFailure(rule.packId, `present.forNode:${rule.targetType}`, error)

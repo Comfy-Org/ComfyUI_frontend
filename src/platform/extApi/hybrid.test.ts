@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ExtApiHost, HostDocumentBackend } from './host'
@@ -564,6 +565,7 @@ function createHybridTestHost() {
     defs: {
       get: (type) => defs.get(type),
       has: (type) => defs.has(type),
+      isNodeType: (type) => defs.has(type),
       all: () => [...defs.values()],
       isTypeCompatible: (a, b) => a === b || a === '*' || b === '*',
       refresh: async () => true,
@@ -937,12 +939,15 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
       output: { layers: ['bg'], compositor_state_stale: true }
     })
     await Promise.resolve()
-    expect(runtime.auditedEdits).toEqual([
-      {
-        packId: 'core-comp',
-        docUid: state.docUid,
-        reason: 'compositor:reset-stale-state'
-      }
+    expect(
+      vi
+        .mocked(reportError)
+        .mock.calls.filter(
+          ([, options]) => options.errorType === 'ext_api_requested_edit'
+        )
+        .map(([, options]) => options.tags)
+    ).toEqual([
+      { pack_id: 'core-comp', reason: 'compositor:reset-stale-state' }
     ])
     expect(widgetValueIn(doc, 'n:comp' as NodeId, 'compositor_state')).toBe('')
 

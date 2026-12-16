@@ -121,6 +121,7 @@ function createMinimalHost(graph = new LGraph()): ExtApiHost {
     defs: {
       get: () => undefined,
       has: () => false,
+      isNodeType: () => false,
       all: () => [],
       isTypeCompatible: () => true,
       refresh: async () => true,

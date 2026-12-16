@@ -1,6 +1,7 @@
 import type {
   CommitEvent,
   ComponentTarget,
+  DispatchFailureReason,
   DocumentInfo,
   DocumentLifecyclePhase,
   DocumentUid,
@@ -70,11 +71,18 @@ export interface HostDocumentBackend {
   ):
     | { readonly ok: true; readonly nodeId: NodeId }
     | { readonly ok: false; readonly message: string; readonly cause?: unknown }
+  /** Applies one checked operation; the reason it could not, if it could not. */
   applyOp(
     op: Exclude<GraphOp, { op: 'addNode' }>,
     resolvedNodes: ReadonlyMap<string, NodeId>
-  ): void
+  ): ApplyRefusal | undefined
   onCommit(listener: (event: CommitEvent) => void): Unsubscribe
+}
+
+/** Why the host left an operation unapplied at its turn. */
+export interface ApplyRefusal {
+  readonly reason: DispatchFailureReason
+  readonly message: string
 }
 
 export interface ExtApiHost {
@@ -95,6 +103,8 @@ export interface ExtApiHost {
   defs: {
     get(type: string): NodeDefInfo | undefined
     has(type: string): boolean
+    /** True if LiteGraph can make a node of `type`, a frontend-only type included. */
+    isNodeType(type: string): boolean
     all(): readonly NodeDefInfo[]
     isTypeCompatible(outputType: string, inputType: string): boolean
     refresh(): Promise<boolean>

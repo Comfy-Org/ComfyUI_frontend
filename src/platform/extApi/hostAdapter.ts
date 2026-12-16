@@ -1,3 +1,4 @@
+import { isEqual } from 'es-toolkit'
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
@@ -60,7 +61,7 @@ import {
 } from '@/utils/graphTraversalUtil'
 
 import { backendHasNodeApiFeature, backendNodeApiVersion } from './backendFlags'
-import type { ExtApiHost, HostDocumentBackend } from './host'
+import type { ApplyRefusal, ExtApiHost, HostDocumentBackend } from './host'
 import {
   dispatchExtNodeDoubleClick,
   evaluateExtConnectionRules,
@@ -188,7 +189,7 @@ type OpApplierMap = {
   [K in Exclude<GraphOp['op'], 'addNode'>]: (
     ctx: ApplyOpContext,
     op: Extract<GraphOp, { readonly op: K }>
-  ) => void
+  ) => ApplyRefusal | undefined
 }
 
 function resolveOpNodeId(ctx: ApplyOpContext, id: string): NodeId {
@@ -225,12 +226,14 @@ const HOST_OP_APPLIERS: OpApplierMap = {
   removeNode(ctx, op) {
     const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
     if (found) found.graph.remove(found.node)
+    return undefined
   },
   setNodeFields(ctx, op) {
     const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
-    if (!found) return
+    if (!found) return undefined
     applyNodeFields(found.node, op)
     applyNodeColors(found.node, op)
+    return undefined
   },
   moveNodes(ctx, op) {
     for (const move of op.moves) {
@@ -240,7 +243,7 @@ const HOST_OP_APPLIERS: OpApplierMap = {
       )
       if (found) found.node.pos = [move.position.x, move.position.y]
     }
-    return {}
+    return undefined
   },
   resizeNodes(ctx, op) {
     for (const resize of op.resizes) {
@@ -250,11 +253,11 @@ const HOST_OP_APPLIERS: OpApplierMap = {
       )
       if (found) found.node.setSize([resize.size.width, resize.size.height])
     }
-    return {}
+    return undefined
   },
   setWidgetValues(ctx, op) {
     const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
-    if (!found) return {}
+    if (!found) return undefined
     for (const [name, value] of Object.entries(op.values)) {
       const widgetId = createWidgetId(found.graph.id, found.node.id, name)
       if (ctx.widgetValueStore.setValue(widgetId, value)) continue
@@ -264,37 +267,37 @@ const HOST_OP_APPLIERS: OpApplierMap = {
         widget.callback?.(widget.value)
       }
     }
-    return {}
+    return undefined
   },
   addInput(ctx, op) {
     const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
     if (found) found.node.addInput(op.name, op.type)
-    return {}
+    return undefined
   },
   removeInput(ctx, op) {
     const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
-    if (!found) return {}
+    if (!found) return undefined
     const resolved = resolveSlotRef(
       buildSlotRecordList(found.node.inputs),
       op.slot
     )
     if (resolved.ok) found.node.removeInput(resolved.slot.index)
-    return {}
+    return undefined
   },
   addOutput(ctx, op) {
     const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
     if (found) found.node.addOutput(op.name, op.type)
-    return {}
+    return undefined
   },
   removeOutput(ctx, op) {
     const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
-    if (!found) return {}
+    if (!found) return undefined
     const resolved = resolveSlotRef(
       buildSlotRecordList(found.node.outputs),
       op.slot
     )
     if (resolved.ok) found.node.removeOutput(resolved.slot.index)
-    return {}
+    return undefined
   },
   connect(ctx, op) {
     const src = findNodeInRoot(
@@ -305,7 +308,7 @@ const HOST_OP_APPLIERS: OpApplierMap = {
       ctx.rootGraph,
       resolveOpNodeId(ctx, op.target.nodeId)
     )
-    if (!src || !dst) return {}
+    if (!src || !dst) return notFound('A node of the link')
     const srcSlot = resolveSlotRef(
       buildSlotRecordList(src.node.outputs),
       op.source.slot
@@ -314,35 +317,39 @@ const HOST_OP_APPLIERS: OpApplierMap = {
       buildSlotRecordList(dst.node.inputs),
       op.target.slot
     )
-    if (srcSlot.ok && dstSlot.ok) {
-      src.node.connect(srcSlot.slot.index, dst.node, dstSlot.slot.index)
-    }
-    return {}
+    if (!srcSlot.ok) return srcSlot
+    if (!dstSlot.ok) return dstSlot
+    return connectSlots(
+      src.node,
+      srcSlot.slot.index,
+      dst.node,
+      dstSlot.slot.index
+    )
   },
   disconnect(ctx, op) {
     if (op.linkId !== undefined) {
       const parsedLinkId = parseLinkId(op.linkId)
-      if (parsedLinkId === undefined) return {}
+      if (parsedLinkId === undefined) return undefined
       for (const graph of allGraphsInRoot(ctx.rootGraph)) {
         if (graph.links.has(parsedLinkId)) {
           graph.removeLink(parsedLinkId)
           break
         }
       }
-      return {}
+      return undefined
     }
-    if (!op.target) return {}
+    if (!op.target) return undefined
     const dst = findNodeInRoot(
       ctx.rootGraph,
       resolveOpNodeId(ctx, op.target.nodeId)
     )
-    if (!dst) return {}
+    if (!dst) return undefined
     const dstSlot = resolveSlotRef(
       buildSlotRecordList(dst.node.inputs),
       op.target.slot
     )
     if (dstSlot.ok) dst.node.disconnectInput(dstSlot.slot.index)
-    return {}
+    return undefined
   },
   addGroup(ctx, op) {
     const targetGraph =
@@ -352,41 +359,105 @@ const HOST_OP_APPLIERS: OpApplierMap = {
     group.size = [op.bounds.width, op.bounds.height]
     if (op.color) group.color = op.color
     targetGraph.add(group)
-    return {}
+    return undefined
   },
   removeGroup(ctx, op) {
     const found = findGroupInRoot(ctx.rootGraph, op.groupId)
     if (found) found.graph.remove(found.group)
-    return {}
+    return undefined
   },
   setGroupBounds(ctx, op) {
     const found = findGroupInRoot(ctx.rootGraph, op.groupId)
-    if (!found) return {}
+    if (!found) return undefined
     found.group.pos = [op.bounds.x, op.bounds.y]
     found.group.size = [op.bounds.width, op.bounds.height]
     if (op.title !== undefined) found.group.title = op.title
     if (op.color !== undefined) found.group.color = op.color ?? ''
-    return {}
+    return undefined
   },
-  setComponent: () => ({}),
+  setComponent: () => undefined,
   deleteLegacyProperty(ctx, op) {
     const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
-    if (!found) return
+    if (!found) return undefined
     if (op.key in found.node.properties) {
       delete found.node.properties[op.key]
     }
     deleteLegacyExtensionEntry(found.node, op.key)
+    return undefined
+  },
+  setProperty(ctx, op) {
+    const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
+    if (!found) return notFound(`Node "${op.nodeId}"`)
+    found.node.setProperty(op.name, op.value)
+    return isEqual(found.node.properties[op.name], op.value)
+      ? undefined
+      : {
+          reason: 'property_vetoed',
+          message: `The node kept another value for property "${op.name}"`
+        }
+  },
+  removeWidget(ctx, op) {
+    const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
+    const widget = found?.node.widgets?.find(({ name }) => name === op.name)
+    if (!found || !widget) return notFound(`Widget "${op.name}"`)
+    found.node.removeWidget(widget)
+    return undefined
+  },
+  setWidgetOptions(ctx, op) {
+    const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
+    const widget = found?.node.widgets?.find(({ name }) => name === op.name)
+    if (!widget) return notFound(`Widget "${op.name}"`)
+    const { label, ...options } = op.patch
+    if ('label' in op.patch) {
+      widget.label = typeof label === 'string' ? label : undefined
+    }
+    Object.assign(widget.options, options)
+    return undefined
+  },
+  patchSlot(ctx, op) {
+    const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
+    const slots =
+      found && (op.side === 'input' ? found.node.inputs : found.node.outputs)
+    if (!slots) return notFound(`Node "${op.nodeId}"`)
+    const resolved = resolveSlotRef(buildSlotRecordList(slots), op.slot)
+    if (!resolved.ok) return resolved
+    const slot = slots[resolved.slot.index]
+    if (op.patch.name !== undefined) slot.name = op.patch.name
+    if (op.patch.label !== undefined) slot.label = op.patch.label ?? undefined
+    if (op.patch.type !== undefined) slot.type = op.patch.type
+    return undefined
   }
+}
+
+function notFound(what: string): ApplyRefusal {
+  return { reason: 'entity_not_found', message: `${what} is gone` }
+}
+
+function connectSlots(
+  output: LGraphNode,
+  outputIndex: number,
+  input: LGraphNode,
+  inputIndex: number
+): ApplyRefusal | undefined {
+  if (output.connect(outputIndex, input, inputIndex)) return undefined
+  const outputType = output.outputs[outputIndex].type
+  const inputType = input.inputs[inputIndex].type
+  return LiteGraph.isValidConnection(outputType, inputType)
+    ? { reason: 'connection_vetoed', message: 'The nodes refused the link' }
+    : {
+        reason: 'incompatible_connection',
+        message: `Output type "${String(outputType)}" does not fit input type "${String(inputType)}"`
+      }
 }
 
 function applyHostGraphOp(
   ctx: ApplyOpContext,
   op: Exclude<GraphOp, { op: 'addNode' }>
-): void {
+): ApplyRefusal | undefined {
   const applier = HOST_OP_APPLIERS[op.op] as (
     context: ApplyOpContext,
     operation: Exclude<GraphOp, { op: 'addNode' }>
-  ) => void
+  ) => ApplyRefusal | undefined
   return applier(ctx, op)
 }
 
@@ -614,11 +685,9 @@ function createHostDocumentBackend(
       if (!tracker) return fn()
       const coalesceKey = options?.coalesceKey
       const coalesceUndoLength = resolveCoalesceUndoLength(tracker, coalesceKey)
-      tracker.beforeChange()
       try {
-        return fn()
+        return tracker.runTransaction(fn)
       } finally {
-        tracker.afterChange()
         finalizeCoalesceUndo(tracker, coalesceKey, coalesceUndoLength)
       }
     },
@@ -637,6 +706,7 @@ function createHostDocumentBackend(
             message: `Could not create node type "${op.type}"`
           }
         }
+        if (op.title !== undefined) node.title = op.title
         if (op.position) node.pos = [op.position.x, op.position.y]
         if (targetGraph.add(node) !== node) {
           return { ok: false, message: `Could not add node type "${op.type}"` }
@@ -657,11 +727,12 @@ function createHostDocumentBackend(
 
     applyOp(op, resolvedNodes) {
       const root = rootOf()
-      if (root)
-        applyHostGraphOp(
-          { rootGraph: root, widgetValueStore, resolvedNodes },
-          op
-        )
+      return root
+        ? applyHostGraphOp(
+            { rootGraph: root, widgetValueStore, resolvedNodes },
+            op
+          )
+        : { reason: 'document_closed', message: 'The document is closed' }
     },
 
     onCommit(listener: (event: CommitEvent) => void) {
@@ -901,6 +972,9 @@ export function createComfyExtApiHost(): ExtApiHost {
       },
       has(type) {
         return useNodeDefStore().getNodeDefByName(type) !== undefined
+      },
+      isNodeType(type) {
+        return Object.hasOwn(LiteGraph.registered_node_types, type)
       },
       all() {
         return useNodeDefStore().nodeDefs.map(toNodeDefInfo)

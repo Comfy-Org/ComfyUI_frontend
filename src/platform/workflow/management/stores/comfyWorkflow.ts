@@ -99,6 +99,7 @@ export interface WorkflowChangeTracker {
   undoRedo(e: KeyboardEvent, selectOnly?: boolean): Promise<true | undefined>
   beforeChange(): void
   afterChange(): void
+  runTransaction<T>(fn: () => T): T
 }
 
 export interface ChangeTrackerConstructor {
