@@ -3286,7 +3286,8 @@ describe('useAgentCrdtFollower', () => {
 
     expect(projectionState.revertRejected).toHaveBeenCalledExactlyOnceWith(
       'wf-1',
-      [ops[2]]
+      [ops[2]],
+      expect.any(Function)
     )
     unmount()
   })
@@ -3313,7 +3314,8 @@ describe('useAgentCrdtFollower', () => {
 
     expect(projectionState.revertRejected).toHaveBeenCalledExactlyOnceWith(
       'wf-1',
-      [ops[1]]
+      [ops[1]],
+      expect.any(Function)
     )
     expect(projectionState.applyCollected).not.toHaveBeenCalled()
     expect(useTelemetry()?.trackAgentGraphProjection).toHaveBeenLastCalledWith({
@@ -3399,7 +3401,8 @@ describe('useAgentCrdtFollower', () => {
 
       expect(projectionState.revertRejected).toHaveBeenCalledExactlyOnceWith(
         'wf-1',
-        [ops[0]]
+        [ops[0]],
+        expect.any(Function)
       )
       unmount()
     }
@@ -3427,7 +3430,8 @@ describe('useAgentCrdtFollower', () => {
 
     expect(projectionState.revertRejected).toHaveBeenCalledExactlyOnceWith(
       'wf-1',
-      [ops[0], ops[1]]
+      [ops[0], ops[1]],
+      expect.any(Function)
     )
     unmount()
   })
@@ -3463,7 +3467,8 @@ describe('useAgentCrdtFollower', () => {
 
     expect(projectionState.revertRejected).toHaveBeenCalledExactlyOnceWith(
       'wf-1',
-      [ops[0]]
+      [ops[0]],
+      expect.any(Function)
     )
     unmount()
   })

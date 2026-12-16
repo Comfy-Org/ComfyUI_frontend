@@ -37,7 +37,7 @@ import {
   LGraphNode,
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LLink } from '@/lib/litegraph/src/litegraph'
 import { containsCenter } from '@/lib/litegraph/src/measure'
 import { topologicalSortSubgraphs } from '@/lib/litegraph/src/subgraph/subgraphDeduplication'
 import type {
@@ -146,6 +146,19 @@ export interface LiveGraphApplierDeps {
    * register is not rewound under the edit.
    */
   holdsLocalWrite?(nodeId: string, widget: string, docValue: unknown): boolean
+  /**
+   * True while a local link edit on this input has not reached the document
+   * yet; a document link into the input is then left unapplied so the edit
+   * the user sees is not replaced before it is sent.
+   */
+  holdsLocalLink?(input: HeldLinkInput): boolean
+}
+
+export interface HeldLinkInput {
+  graphId: string
+  nodeId: string
+  inputName: string
+  linkId: number
 }
 
 export interface ApplyResult {
@@ -200,7 +213,7 @@ type DocNode = {
   | { widgets?: never; widgetRecord: Record<string, unknown> }
 )
 
-interface DocLink {
+export interface DocLink {
   id: LinkId
   origin: string
   originSlot: number
@@ -621,7 +634,8 @@ function readDocNode(
     : { ...node, widgetRecord }
 }
 
-function readDocLink(doc: Y.Doc, key: string): DocLink | null {
+/** The document link stored under `key`, or null when absent or malformed. */
+export function readDocLink(doc: Y.Doc, key: string): DocLink | null {
   const raw = linksMap(doc).get(key)
   const tuple = raw instanceof Y.Array ? raw.toArray() : raw
   const id = parseLinkId(key)
@@ -688,6 +702,20 @@ export function docLinksIncident(doc: Y.Doc, nodeId: string): DocLink[] {
       links.push(link)
   })
   return links
+}
+
+function liveTargetInput(
+  target: LGraphNode,
+  documentNames: readonly (string | undefined)[] | null,
+  documentSlot: number
+): { slot: number; name: string | undefined } {
+  const slot = resolveLiveInputSlot(target, documentNames, documentSlot)
+  return {
+    slot,
+    name:
+      documentNames?.[documentSlot] ??
+      (slot >= 0 ? target.inputs[slot].name : undefined)
+  }
 }
 
 function serializableWidgets(node: LGraphNode): IBaseWidget[] {
@@ -1333,8 +1361,8 @@ export class LiveGraphApplier {
       this.try(context, () => graph.remove(node))
     }
     const docLinks = linksMap(doc)
-    for (const id of graph.links.keys()) {
-      if (docLinks.has(String(id))) continue
+    for (const [id, link] of graph.links) {
+      if (docLinks.has(String(id)) || this.holdsLiveLink(graph, link)) continue
       this.try(context, () => graph.removeLink(id))
     }
     const docGroups = readDocGroups(doc.getMap<unknown>('meta').get('groups'))
@@ -1344,6 +1372,43 @@ export class LiveGraphApplier {
     for (const group of absentGroups) {
       this.try(context, () => graph.remove(group))
     }
+  }
+
+  private holdsDocLink(
+    graph: LGraph,
+    target: LGraphNode,
+    inputName: string | undefined,
+    linkId: number
+  ): boolean {
+    if (
+      inputName === undefined ||
+      !this.deps.holdsLocalLink?.({
+        graphId: graph.id,
+        nodeId: String(target.id),
+        inputName,
+        linkId
+      })
+    )
+      return false
+    if (linkId > graph.state.lastLinkId)
+      graph.state.lastLinkId = toLinkId(linkId)
+    return true
+  }
+
+  private holdsLiveLink(graph: LGraph, link: LLink): boolean {
+    const inputName = graph.getNodeById(link.target_id)?.inputs[
+      link.target_slot
+    ]?.name
+    return (
+      inputName !== undefined &&
+      (this.deps.holdsLocalLink?.({
+        graphId: graph.id,
+        nodeId: String(link.target_id),
+        inputName,
+        linkId: link.id
+      }) ??
+        false)
+    )
   }
 
   private write<T>(graph: LGraph, context: RemoteApplyContext, fn: () => T): T {
@@ -2645,7 +2710,8 @@ export class LiveGraphApplier {
     }
     for (const link of retry) {
       this.try(context, () => {
-        if (this.connectLink(graph, doc, link) !== 'connected') {
+        const outcome = this.connectLink(graph, doc, link)
+        if (outcome !== 'connected' && outcome !== 'held') {
           this.reportOnce(
             `link:${link.id}`,
             `Link ${link.id} (node ${link.origin} slot ${link.originSlot} -> node ${link.target} slot ${link.targetSlot}) could not be connected on the live graph`,
@@ -2661,20 +2727,27 @@ export class LiveGraphApplier {
     graph: LGraph,
     doc: Y.Doc,
     link: DocLink
-  ): 'connected' | 'present' | 'unresolved' | 'refused' | 'missing-node' {
+  ):
+    | 'connected'
+    | 'present'
+    | 'held'
+    | 'unresolved'
+    | 'refused'
+    | 'missing-node' {
     const origin = graph.getNodeById(toNodeId(link.origin))
     const target = graph.getNodeById(toNodeId(link.target))
     if (!origin || !target) return 'missing-node'
 
+    const { slot: targetSlot, name: targetName } = liveTargetInput(
+      target,
+      readDocSlotNames(doc, link.target, 'inputs'),
+      link.targetSlot
+    )
+    if (this.holdsDocLink(graph, target, targetName, link.id)) return 'held'
     const originSlot = liveOutputSlot(
       origin,
       readDocSlotNames(doc, link.origin, 'outputs'),
       link.originSlot
-    )
-    const targetSlot = resolveLiveInputSlot(
-      target,
-      readDocSlotNames(doc, link.target, 'inputs'),
-      link.targetSlot
     )
     if (originSlot < 0 || targetSlot < 0) {
       graph.removeLink(link.id)
