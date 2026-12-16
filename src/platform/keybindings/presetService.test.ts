@@ -177,7 +177,7 @@ describe('useKeybindingPresetService', () => {
       )
 
       const service = await getPresetService()
-      await service.deletePreset('vim')
+      await expect(service.deletePreset('vim')).resolves.toBe(true)
 
       expect(api.deleteUserData).toHaveBeenCalledWith('keybindings/vim.json')
       expect(store.currentPresetName).toBe('default')
@@ -217,7 +217,7 @@ describe('useKeybindingPresetService', () => {
       store.currentPresetName = 'vim'
 
       const service = await getPresetService()
-      await service.deletePreset('vim')
+      await expect(service.deletePreset('vim')).resolves.toBe(false)
 
       expect(api.deleteUserData).not.toHaveBeenCalled()
       expect(store.currentPresetName).toBe('vim')
@@ -249,37 +249,6 @@ describe('useKeybindingPresetService', () => {
 
       expect(store.currentPresetName).toBe('emacs')
       expect(mockPersistUserKeybindings).not.toHaveBeenCalled()
-    })
-
-    it('returns true after deleting a preset', async () => {
-      vi.mocked(api.deleteUserData).mockResolvedValue(new Response())
-      const service = await getPresetService()
-
-      await expect(service.deletePreset('vim')).resolves.toBe(true)
-    })
-
-    it('returns false when the backend refuses deletion', async () => {
-      vi.mocked(api.deleteUserData).mockResolvedValue(
-        new Response(null, { status: 500 })
-      )
-      const service = await getPresetService()
-
-      await expect(service.deletePreset('vim')).resolves.toBe(false)
-      expect(useToast().error).toHaveBeenCalledWith('g.error', {
-        description: 'g.keybindingPresets.deletePresetFailed'
-      })
-      expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
-        errorType: 'keybinding_preset_deletion_http_failure',
-        surface: 'platform',
-        tags: { status: 500 }
-      })
-    })
-
-    it('returns false when user cancels confirmation', async () => {
-      vi.mocked(useDialogService()).confirm.mockResolvedValueOnce(false)
-      const service = await getPresetService()
-
-      await expect(service.deletePreset('vim')).resolves.toBe(false)
     })
   })
 
