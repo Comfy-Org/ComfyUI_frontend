@@ -1074,9 +1074,9 @@ describe('node warnings', () => {
     })
   })
 
-  it('closes the overlay once only warnings remain on its root', async () => {
+  it('closes the viewed root overlay once only warnings remain', async () => {
     const { graph, id } = createRoot()
-    executionErrorStore.diagnosticsFor(graph)
+    useCanvasStore().currentGraph = graph
     executionErrorStore.recordNodeWarning('job-1', '1', 'Falling back to CPU')
     executionErrorStore.showNodeWarningsOfJob(id, 'job-1')
     executionErrorStore.recordPromptError(id, {

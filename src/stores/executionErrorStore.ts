@@ -483,6 +483,20 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return rootGraph ? diagnosticsFor(rootGraph) : null
   })
 
+  watch(
+    () => {
+      const viewed = viewedDiagnostics.value
+      return viewed?.hasAnyError && !viewed.hasNonWarningIssue
+        ? viewed.rootGraphId
+        : null
+    },
+    (warningsOnlyRoot) => {
+      if (warningsOnlyRoot)
+        errorOverlayStore.dismissErrorOverlay(warningsOnlyRoot)
+    },
+    { immediate: true }
+  )
+
   function surfaceNodeErrors(
     rootGraphId: RootGraphId,
     nodeErrors: Record<string, NodeError>,
@@ -725,14 +739,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
         promptErrorFor,
         nodeWarningsFor
       })
-      watch(
-        () => projected.hasAnyError && !projected.hasNonWarningIssue,
-        (onlyWarnings) => {
-          if (onlyWarnings)
-            errorOverlayStore.dismissErrorOverlay(projected.rootGraphId)
-        },
-        { immediate: true }
-      )
       return projected
     })!
     const entry = { scope, diagnostics }
