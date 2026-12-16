@@ -124,13 +124,15 @@ describe('fetchDroppedFile', () => {
     const response = new Response(new Blob(['x']), {
       headers: { 'content-length': '100' }
     })
+    const cancel = vi.spyOn(response.body!, 'cancel')
     const blob = vi.spyOn(response, 'blob')
     vi.mocked(fetch).mockResolvedValue(response)
     const file = await fetchDroppedFile(
       { name: 'big.png', uri: '/api/view?filename=big.png' },
       { maxBytes: 10 }
     )
-    expect(file).toBeUndefined()
+    expect(file).toEqual({ exceedsLimit: 10 })
+    expect(cancel).toHaveBeenCalledOnce()
     expect(blob).not.toHaveBeenCalled()
   })
 

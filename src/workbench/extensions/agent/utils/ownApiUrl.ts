@@ -1,10 +1,6 @@
 import { api } from '@/scripts/api'
 
-/**
- * Returns `url` only when it points at this app's own API (same origin, under
- * the API base path). Drag payloads are written by whatever page started the
- * drag, so anything else must not be fetched or rendered by the composer.
- */
+/** Returns a URL within this app's API base path. */
 export function ownApiUrl(url: string | undefined): string | undefined {
   if (!url) return undefined
   try {

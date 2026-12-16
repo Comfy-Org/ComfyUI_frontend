@@ -3838,8 +3838,9 @@ describe('AgentPanelRoot attach flow', () => {
     const forgedUrl = 'https://evil.example/payload.png'
     const store = useAgentComposerStore()
     const target = screen.getByRole('textbox')
-    const info = (extra: object) =>
-      JSON.stringify({ filename: 'forged.png', type: 'input', ...extra })
+    function info(extra: object) {
+      return JSON.stringify({ filename: 'forged.png', type: 'input', ...extra })
+    }
 
     dispatchDrag(target, 'drop', {
       types: ['application/x-comfy-asset-info', 'text/uri-list'],

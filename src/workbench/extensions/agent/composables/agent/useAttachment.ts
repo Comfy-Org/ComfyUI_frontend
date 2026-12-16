@@ -5,6 +5,7 @@ import { delay, withTimeout } from 'es-toolkit/promise'
 
 import { i18n } from '@/i18n'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import type { OversizedDrop } from '@/utils/eventUtils'
 import { hasAudioType, hasImageType, hasVideoType } from '@/utils/eventUtils'
 import { formatSize, getMediaTypeFromFilename } from '@/utils/formatUtil'
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
@@ -58,6 +59,10 @@ type FileStaging =
       file: File
       outcome: 'staged' | 'skipped' | Exclude<Admission, 'admitted'>
     }
+
+type DeferredFileResolver = (
+  signal: AbortSignal
+) => Promise<File | OversizedDrop | undefined>
 
 type DeferredFileResult =
   | UploadFileResult
@@ -316,13 +321,17 @@ export function useAttachment(options: UseAttachmentOptions) {
     const maxBytes = options.maxBytes?.(file) ?? MAX_ATTACHMENT_BYTES
     if (file.size <= maxBytes) return false
 
+    reportOversizedFile(file.name, maxBytes)
+    return true
+  }
+
+  function reportOversizedFile(name: string, maxBytes: number): void {
     options.onError?.(
       i18n.global.t('agent.attachmentTooLarge', {
-        name: file.name,
+        name,
         limit: formatSize(maxBytes)
       })
     )
-    return true
   }
 
   function uploadFailureCause(cause: unknown): string {
@@ -583,7 +592,7 @@ export function useAttachment(options: UseAttachmentOptions) {
   async function uploadDeferredFile(
     id: string,
     name: string,
-    resolve: (signal: AbortSignal) => Promise<File | undefined>,
+    resolve: DeferredFileResolver,
     scope: string
   ): Promise<DeferredFileResult> {
     const controller = new AbortController()
@@ -604,6 +613,11 @@ export function useAttachment(options: UseAttachmentOptions) {
       if (!file) {
         options.remove(id)
         return 'fetch_failed'
+      }
+      if ('exceedsLimit' in file) {
+        options.remove(id)
+        reportOversizedFile(name, file.exceedsLimit)
+        return 'failed'
       }
       if (!isAgentAttachable(file)) {
         options.update(id, {
@@ -640,7 +654,7 @@ export function useAttachment(options: UseAttachmentOptions) {
 
   async function addDeferredFile(
     name: string,
-    resolve: (signal: AbortSignal) => Promise<File | undefined>,
+    resolve: DeferredFileResolver,
     sourceKey?: string
   ): Promise<DeferredFileResult> {
     const scope = currentDraftScope()
