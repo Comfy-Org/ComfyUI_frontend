@@ -1383,11 +1383,11 @@ export class ComfyApp implements IComfyApp {
 
   private async reportGraphLoadFailure(
     error: unknown,
-    options: { notifyExtensions?: boolean } = {}
+    options: { notifyExtensions?: boolean; userMessage?: string } = {}
   ): Promise<Error> {
-    const { notifyExtensions = true } = options
+    const { notifyExtensions = true, userMessage } = options
     const failure = markGraphLoadFailurePresented(error)
-    useDialogService().showErrorDialog(failure, {
+    useDialogService().showErrorDialog(userMessage ?? failure, {
       title: t('errorDialog.loadWorkflowTitle'),
       reportType: 'loadWorkflowError'
     })
@@ -1541,7 +1541,10 @@ export class ComfyApp implements IComfyApp {
         )
         if (migration.kind === 'refused') {
           try {
-            await this.reportGraphLoadFailure(new Error(migration.reason))
+            await this.reportGraphLoadFailure(
+              new Error('Legacy group migration refused'),
+              { userMessage: migration.reason }
+            )
           } finally {
             endGraphLoad(graph)
           }

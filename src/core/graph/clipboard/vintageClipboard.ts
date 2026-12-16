@@ -32,7 +32,7 @@ function topLeftPosition(
 }
 
 const vintageClipboard = z.object({
-  nodes: z.array(zComfyNode),
+  nodes: z.array(zComfyNode.partial().required({ type: true })),
   links: z.array(
     z
       .tuple([
@@ -48,7 +48,7 @@ const vintageClipboard = z.object({
 })
 
 function createOrdinaryTemplate(
-  nodes: NonNullable<ClipboardItems['nodes']>,
+  nodes: z.infer<typeof vintageClipboard>['nodes'],
   links: z.infer<typeof vintageClipboard>['links'],
   graph: LGraph,
   position: Readonly<Vector2>
@@ -65,7 +65,29 @@ function createOrdinaryTemplate(
       targetGraph: graph
     })
     if (!node) return
-    node.configure(info)
+    const ordinary = zClipboardItems.safeParse({
+      nodes: [
+        {
+          id: node.id,
+          pos: node.pos,
+          size: node.size,
+          flags: node.flags,
+          order: node.order,
+          mode: node.mode,
+          ...info
+        }
+      ]
+    })
+    if (!ordinary.success) {
+      reportError(ordinary.error, {
+        surface: 'graph',
+        errorType: 'failure_parsing_node_template'
+      })
+      return
+    }
+    const saved = ordinary.data.nodes?.[0]
+    if (!saved) return
+    node.configure(saved)
     node.pos = [
       node.pos[0] + position[0] - topLeft[0],
       node.pos[1] + position[1] - topLeft[1]
@@ -119,33 +141,48 @@ export function deserializeAndCreate(data: string, canvas: LGraphCanvas): void {
   const { nodes, links, groupNodes, extra } = parsed.data
   if (
     !nodes.some(
-      ({ type }) => type.startsWith('workflow>') || type.startsWith('workflow/')
+      ({ type }) =>
+        type.startsWith('workflow>') ||
+        (type.startsWith('workflow/') &&
+          !Object.hasOwn(LiteGraph.registered_node_types, type))
     )
   ) {
-    const ordinary = zClipboardItems.safeParse({ nodes })
-    if (!ordinary.success) {
-      reportError(ordinary.error, {
-        surface: 'graph',
-        errorType: 'failure_parsing_node_template'
-      })
-      return
-    }
     canvas.emitBeforeChange()
     try {
       canvas.graph.beforeChange()
       canvas.selectNodes(
-        createOrdinaryTemplate(
-          ordinary.data.nodes ?? [],
-          links,
-          canvas.graph,
-          canvas.graph_mouse
-        )
+        createOrdinaryTemplate(nodes, links, canvas.graph, canvas.graph_mouse)
       )
       canvas.graph.afterChange()
     } finally {
       canvas.emitAfterChange()
     }
     return
+  }
+  const legacyNodes = z.array(zComfyNode).safeParse(nodes)
+  if (!legacyNodes.success) {
+    reportError(legacyNodes.error, {
+      surface: 'graph',
+      errorType: 'failure_parsing_node_template'
+    })
+    return
+  }
+  const targets = new Set<string>()
+  for (const [origin, originSlot, target, targetSlot] of links) {
+    const targetKey = `${target}:${targetSlot}`
+    if (
+      origin === null ||
+      !legacyNodes.data[origin]?.outputs?.[originSlot] ||
+      !legacyNodes.data[target]?.inputs?.[targetSlot] ||
+      targets.has(targetKey)
+    ) {
+      reportError(new Error('Invalid vintage relative link'), {
+        surface: 'graph',
+        errorType: 'failure_parsing_node_template'
+      })
+      return
+    }
+    targets.add(targetKey)
   }
   const workflow: ComfyWorkflowJSON = {
     version: 1,
@@ -155,7 +192,7 @@ export function deserializeAndCreate(data: string, canvas: LGraphCanvas): void {
       lastGroupId: 0,
       lastRerouteId: 0
     },
-    nodes: nodes.map((node, id) => ({
+    nodes: legacyNodes.data.map((node, id) => ({
       ...node,
       id,
       inputs: node.inputs?.map((input) => ({ ...input, link: null })),
@@ -163,7 +200,7 @@ export function deserializeAndCreate(data: string, canvas: LGraphCanvas): void {
     })),
     links: links.flatMap(([origin, originSlot, target, targetSlot], index) => {
       if (origin === null) return []
-      const type = nodes[origin]?.outputs?.[originSlot]?.type
+      const type = legacyNodes.data[origin]?.outputs?.[originSlot]?.type
       return [
         {
           id: index + 1,
@@ -176,8 +213,7 @@ export function deserializeAndCreate(data: string, canvas: LGraphCanvas): void {
       ]
     }),
     extra: {
-      groupNodes:
-        groupNodes ?? extra?.groupNodes ?? canvas.graph.extra.groupNodes
+      groupNodes: groupNodes ?? extra?.groupNodes
     }
   }
   for (const link of workflow.links ?? []) {

@@ -66,14 +66,14 @@ function node(type: string, id = 1): ComfyNode {
 }
 
 function fixture() {
-  const member = {
+  const member: ComfyNode & Required<Pick<ComfyNode, 'inputs' | 'outputs'>> = {
     ...node('Pair'),
     widgets_values: ['template A', 'template B'],
     inputs: [{ name: 'in', type: 'IMAGE', link: null }],
     outputs: [{ name: 'out', type: 'IMAGE', links: [] }],
     custom: { preserved: true }
   }
-  const instance = {
+  const instance: ComfyNode = {
     ...node('workflow>Pair'),
     widgets_values: ['edited A', 'edited B'],
     inputs: [{ name: 'renamed in', type: 'IMAGE', link: 11 }],
@@ -159,6 +159,212 @@ function expectMigratedValues(host: LGraphNode | undefined) {
 }
 
 describe('serialized legacy migration', () => {
+  it.for([
+    {
+      named: true,
+      positional: ['stale B', 'stale A'],
+      expected: { first: 'named A', second: 'named B' }
+    },
+    {
+      named: true,
+      positional: undefined,
+      expected: { first: 'named A', second: 'named B' }
+    },
+    {
+      named: false,
+      positional: ['positional A', 'positional B'],
+      expected: { first: 'positional A', second: 'positional B' }
+    }
+  ])(
+    'restores saved widget registers with named restoration $named and positional $positional',
+    ({ named, positional, expected }) => {
+      const { workflow, defs, instance, member } = fixture()
+      const previous = LiteGraph.namedValuesRestore
+      onTestFinished(() => {
+        LiteGraph.namedValuesRestore = previous
+      })
+      LiteGraph.namedValuesRestore = named
+      Object.assign(instance, {
+        widgets_values: positional,
+        widgets_values_named: { first: 'named A', second: 'named B' }
+      })
+      Object.assign(member, {
+        widgets_values: positional,
+        widgets_values_named: { first: 'template A', second: 'template B' }
+      })
+      expect(
+        subgraphs(converted(workflow, defs))[0].nodes[0].widgets_values_named
+      ).toEqual(expected)
+    }
+  )
+
+  it('removes pre-1.16 forceInput dummy values in members and hosts', () => {
+    const { workflow, instance, member } = fixture()
+    const defs = {
+      Pair: schema('Pair', {
+        forced: ['INT', { forceInput: true }],
+        steps: ['INT', {}]
+      })
+    }
+    member.inputs = [{ name: 'forced', type: 'INT', link: null }]
+    member.outputs = []
+    member.widgets_values = [0, 20]
+    instance.inputs = [{ name: 'forced', type: 'INT', link: null }]
+    instance.outputs = []
+    instance.widgets_values = [37, 0]
+    expect(
+      subgraphs(converted(workflow, defs))[0].nodes[0].widgets_values_named
+    ).toEqual({ steps: 37 })
+  })
+
+  it('preserves reordered same-type boundary inputs by their saved names', () => {
+    const { workflow, instance, member } = fixture()
+    const defs = {
+      Pair: schema('Pair', { positive: ['IMAGE', {}], negative: ['IMAGE', {}] })
+    }
+    member.inputs = [
+      { name: 'positive', type: 'IMAGE', link: null },
+      { name: 'negative', type: 'IMAGE', link: null }
+    ]
+    member.outputs = []
+    member.widgets_values = []
+    instance.inputs = [
+      { name: 'negative', type: 'IMAGE', link: 11 },
+      { name: 'positive', type: 'IMAGE', link: 12 }
+    ]
+    instance.outputs = []
+    instance.widgets_values = []
+    const definition = subgraphs(converted(workflow, defs))[0]
+    expect(definition.inputs?.map(({ name }) => name)).toEqual([
+      'negative',
+      'positive'
+    ])
+    expect(definition.links).toEqual([
+      expect.objectContaining({ origin_slot: 1, target_slot: 0 }),
+      expect.objectContaining({ origin_slot: 0, target_slot: 1 })
+    ])
+  })
+
+  it.for([
+    ['positive'],
+    ['positive', 'positive'],
+    ['positive', 'renamed negative']
+  ])('refuses ambiguous saved boundary inputs %j', (names) => {
+    const { workflow, instance, member } = fixture()
+    const defs = {
+      Pair: schema('Pair', { positive: ['IMAGE', {}], negative: ['IMAGE', {}] })
+    }
+    member.inputs = ['positive', 'negative'].map((name) => ({
+      name,
+      type: 'IMAGE',
+      link: null
+    }))
+    member.widgets_values = []
+    instance.inputs = names.map((name) => ({ name, type: 'IMAGE', link: null }))
+    instance.widgets_values = []
+    const before = structuredClone(workflow)
+
+    expect(migrateLegacyGroups(workflow, defs)).toMatchObject({
+      kind: 'refused'
+    })
+    expect(workflow).toEqual(before)
+  })
+
+  it('completes omitted member outputs before validating internal links', () => {
+    const { workflow, defs, member, group, instance } = fixture()
+    Reflect.deleteProperty(member, 'outputs')
+    instance.inputs = []
+    group.links = [[0, 0, 0, 0, 1, 'IMAGE']]
+    const result = subgraphs(converted(workflow, defs))[0]
+    expect(result.links).toContainEqual(
+      expect.objectContaining({
+        origin_id: result.nodes[0].id,
+        target_id: result.nodes[0].id,
+        origin_slot: 0,
+        target_slot: 0
+      })
+    )
+  })
+
+  it('refuses a foreign subgraph member even when another workflow registered its schema', () => {
+    const { workflow, defs, member } = fixture()
+    member.type = '11111111-1111-4111-8111-111111111111'
+    const before = structuredClone(workflow)
+    expect(
+      migrateLegacyGroups(workflow, {
+        ...defs,
+        [member.type]: schema(
+          member.type,
+          { first: ['STRING', {}], second: ['STRING', {}], in: ['IMAGE', {}] },
+          ['IMAGE']
+        )
+      })
+    ).toMatchObject({ kind: 'refused' })
+    expect(workflow).toEqual(before)
+  })
+
+  it('allocates distinct safe member and link IDs after the largest safe ID', () => {
+    const { workflow, defs, group, instance } = fixture()
+    instance.widgets_values = ['A', 'B', 'C', 'D']
+    instance.inputs = [
+      { name: 'in', type: 'IMAGE', link: null },
+      { name: 'Pair in', type: 'IMAGE', link: null }
+    ]
+    group.nodes.push(structuredClone(group.nodes[0]))
+    const definition = subgraphs(
+      converted(
+        {
+          ...workflow,
+          nodes: [...workflow.nodes, node('Pair', Number.MAX_SAFE_INTEGER)],
+          links: [[Number.MAX_SAFE_INTEGER, 9, 0, 8, 0, 'IMAGE']]
+        },
+        defs
+      )
+    )[0]
+    expect(definition.nodes.map(({ id }) => id)).toEqual([2, 3])
+    expect(definition.links?.map(({ id }) => id)).toEqual([1, 2, 3, 4])
+  })
+
+  it('leaves registered slash-category extension nodes unchanged', () => {
+    expect(
+      migrateLegacyGroups(
+        { nodes: [{ type: 'workflow/Export' }] },
+        { 'workflow/Export': schema('workflow/Export') }
+      )
+    ).toEqual({ kind: 'unchanged' })
+  })
+
+  it('preserves named member values for widgets driven by an internal link', () => {
+    const { workflow, defs, member, instance, group } = fixture()
+    const previous = LiteGraph.namedValuesRestore
+    onTestFinished(() => {
+      LiteGraph.namedValuesRestore = previous
+    })
+    LiteGraph.namedValuesRestore = true
+    Object.assign(member, {
+      inputs: [
+        ...member.inputs,
+        { name: 'first', type: 'STRING', link: 1, widget: { name: 'first' } }
+      ],
+      widgets_values_named: { first: 'named member A', second: 'template B' }
+    })
+    group.links = [[0, 0, 0, 1, 1, 'STRING']]
+    instance.widgets_values = ['edited B']
+    const result = subgraphs(converted(workflow, defs))[0]
+    expect(result.nodes[0].widgets_values_named).toEqual({
+      first: 'named member A',
+      second: 'edited B'
+    })
+  })
+
+  it('places IO nodes outside the saved member bounds', () => {
+    const { workflow, defs, member } = fixture()
+    member.pos = [-300, 450]
+    const definition = subgraphs(converted(workflow, defs))[0]
+    expect(definition.inputNode.bounding).toEqual([-425, 475, 75, 100])
+    expect(definition.outputNode.bounding).toEqual([-50, 475, 75, 100])
+  })
+
   it('migrates saved LoadAudio widget values using registered widget types', () => {
     const { workflow, member, instance } = fixture()
     const saved = JSON.parse(

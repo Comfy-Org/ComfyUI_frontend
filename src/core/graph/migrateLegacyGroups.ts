@@ -1,9 +1,15 @@
 import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
 import { isComboInputSpec, zComfyNodeDef } from '@comfyorg/object-info-parser'
 import { transformNodeDefV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import type {
+  ReadOnlyRect,
+  RectTuple
+} from '@comfyorg/shared-frontend-utils/geometry'
 import { z } from 'zod'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { Alignment } from '@comfyorg/graph-model/globalEnums'
 import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
+import { isWidgetValue } from '@comfyorg/graph-model/widgets'
 import type {
   ComfyNode,
   ComfyWorkflowJSON
@@ -18,6 +24,13 @@ import {
   isLegacyWidgetSpec
 } from '@/extensions/core/groupNode'
 import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
+import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { findNextAvailableId } from '@/lib/litegraph/src/idAllocation'
+import {
+  alignOutsideContainer,
+  createBounds
+} from '@/lib/litegraph/src/measure'
+import { migrateWidgetsValues } from '@/utils/litegraphUtil'
 import { createUuidv4 } from '@/utils/uuid'
 import { getOrderedInputSpecs } from '@/workbench/utils/nodeDefOrderingUtil'
 
@@ -156,16 +169,39 @@ function memberLayout(
       kind: 'refused',
       reason: 'Duplicate widget names require positional occurrence identity'
     }
-  if (
-    member.widgets_values &&
-    (!Array.isArray(member.widgets_values) ||
-      member.widgets_values.length !== names.length)
-  )
+  const values = savedWidgetValues(member, layout, schema)
+  if (member.widgets_values && values.length !== names.length)
     return {
       kind: 'refused',
       reason: `Widget payload disagrees with schema: ${member.type}`
     }
+  member.widgets_values = values
   return layout
+}
+
+function savedWidgetValues(
+  node: ComfyNode,
+  layout: Layout[],
+  schema: ComfyNodeDef
+): TWidgetValue[] {
+  const names = layout.flatMap((item) => item.names)
+  const named = z
+    .record(z.string(), z.custom<TWidgetValue>(isWidgetValue))
+    .safeParse(
+      node.widgets_values_named ??
+        (!Array.isArray(node.widgets_values) ? node.widgets_values : undefined)
+    )
+  if (LiteGraph.namedValuesRestore && named.success)
+    return names.map((name) => named.data[name])
+  const inputs = getOrderedInputSpecs(
+    schema,
+    transformNodeDefV1ToV2(schema).inputs
+  )
+  return migrateWidgetsValues(
+    Object.fromEntries(inputs.map((input) => [input.name, input])),
+    names.map((name) => ({ name })),
+    Array.isArray(node.widgets_values) ? node.widgets_values : []
+  )
 }
 
 function planGroup(
@@ -176,6 +212,8 @@ function planGroup(
   const data = structuredClone(definition)
   for (const member of data.nodes)
     completeMemberOutputs(member, defs[member.type])
+  const invalidLink = validateMemberLinks(name, data)
+  if (invalidLink) return invalidLink
   const config = new GroupNodeConfig(name, data, defs)
   config.build()
   const layouts: Layout[][] = []
@@ -198,7 +236,7 @@ export function migrateLegacyGroups(
   | { kind: 'unchanged' }
   | { kind: 'converted'; workflow: ComfyWorkflowJSON }
   | Failure {
-  const inspection = inspectLegacyGroups(original)
+  const inspection = inspectLegacyGroups(original, nodeDefs)
   if (!inspection.legacy) return { kind: 'unchanged' }
   if (inspection.cyclic)
     return { kind: 'refused', reason: 'Cyclic subgraph definitions' }
@@ -220,7 +258,7 @@ export function migrateLegacyGroups(
   if ('kind' in containers) return containers
   const plans = preparePlans(containers, parsedGroups.data, nodeDefs)
   if ('kind' in plans) return plans
-  return migrateContainers(workflow, containers, plans)
+  return migrateContainers(workflow, containers, plans, nodeDefs)
 }
 
 function collectContainers(workflow: ComfyWorkflowJSON): Container[] | Failure {
@@ -272,9 +310,18 @@ function preparePlans(
   const defs: Partial<Record<string, ComfyNodeDef>> = {}
   const plans = new Map<string, Plan>()
   const visiting = new Set<string>()
+  const ownedSubgraphs = new Set(
+    containers
+      .slice(1)
+      .flatMap((container) =>
+        'id' in container && typeof container.id === 'string'
+          ? [container.id]
+          : []
+      )
+  )
 
   function prepareSchema(member: ComfyNode): Failure | undefined {
-    const nestedName = groupName(member.type)
+    const nestedName = groupName(member.type, nodeDefs)
     if (nestedName !== undefined) {
       const nested = prepare(nestedName)
       if ('kind' in nested) return nested
@@ -282,6 +329,14 @@ function preparePlans(
       return
     }
     if (member.type === 'PrimitiveNode') return
+    if (
+      z.string().uuid().safeParse(member.type).success &&
+      !ownedSubgraphs.has(member.type)
+    )
+      return {
+        kind: 'refused',
+        reason: 'Member subgraph definition is not owned by this workflow'
+      }
     const parsed = zComfyNodeDef.safeParse(nodeDefs[member.type])
     if (!parsed.success)
       return {
@@ -302,8 +357,6 @@ function preparePlans(
       const failure = prepareSchema(member)
       if (failure) return failure
     }
-    const invalidLink = validateMemberLinks(name, group)
-    if (invalidLink) return invalidLink
     const plan = planGroup(name, group, defs)
     if ('kind' in plan) return plan
     plans.set(name, plan)
@@ -311,7 +364,7 @@ function preparePlans(
     return plan
   }
   for (const node of containers.flatMap((container) => container.nodes)) {
-    const name = groupName(node.type)
+    const name = groupName(node.type, nodeDefs)
     if (name === undefined) continue
     const plan = prepare(name)
     if ('kind' in plan) return plan
@@ -422,16 +475,39 @@ function connectInputs(
         outerSlot
       }))
   )
+  const inputNames = Object.entries<InputSpec>(
+    plan.config.nodeDef.input.required
+  )
+    .filter(([, spec]) => !isLegacyWidgetSpec(spec) || spec[1]?.defaultInput)
+    .map(([name]) => name)
+  const savedInputs = instance.inputs ?? []
+  if (
+    savedInputs.length &&
+    (savedInputs.length !== mappings.length ||
+      new Set(savedInputs.map(({ name }) => name)).size !== mappings.length)
+  )
+    return {
+      kind: 'refused',
+      reason: 'Saved group inputs disagree with the definition'
+    }
+  const boundarySlots = inputNames.map((name, index) =>
+    savedInputs.length > 1
+      ? savedInputs.findIndex((input) => input.name === name)
+      : index
+  )
   for (const { member, name, outerSlot } of mappings) {
     const innerSlot =
       member.inputs?.findIndex((slot) => slot.name === name) ?? -1
     const slot = member.inputs?.[innerSlot]
     if (!slot || typeof outerSlot !== 'number')
       return { kind: 'refused', reason: `Missing serialized input: ${name}` }
-    const ids = [link(-10, outerSlot, member, innerSlot, slot.type)]
-    inputs[outerSlot] = {
+    const boundarySlot = boundarySlots[outerSlot]
+    if (boundarySlot < 0 || inputs[boundarySlot])
+      return { kind: 'refused', reason: `Unmapped saved input: ${name}` }
+    const ids = [link(-10, boundarySlot, member, innerSlot, slot.type)]
+    inputs[boundarySlot] = {
       id: createUuidv4(),
-      name: instance.inputs?.[outerSlot]?.name ?? name,
+      name: savedInputs[boundarySlot]?.name ?? name,
       type: String(slot.type),
       linkIds: ids
     }
@@ -479,8 +555,17 @@ function convertNodes(
 function migrateContainers(
   workflow: ComfyWorkflowJSON,
   containers: Container[],
-  plans: Map<string, Plan>
+  plans: Map<string, Plan>,
+  nodeDefs: Partial<Record<string, ComfyNodeDef>>
 ): { kind: 'converted'; workflow: ComfyWorkflowJSON } | Failure {
+  const usedNodes = new Set(
+    containers.flatMap(({ nodes }) => nodes.map(({ id }) => Number(id)))
+  )
+  const usedLinks = new Set(
+    containers.flatMap(({ links }) =>
+      (links ?? []).map((link) => (Array.isArray(link) ? link[0] : link.id))
+    )
+  )
   let nextNode = Math.max(
     0,
     ...containers
@@ -502,7 +587,7 @@ function migrateContainers(
     instance: ComfyNode,
     parentLinks: NonNullable<Container['links']>
   ): ConvertedNode | Failure {
-    const name = groupName(instance.type)
+    const name = groupName(instance.type, nodeDefs)
     if (name === undefined) return { kind: 'node', node: instance }
     const plan = plans.get(name)
     if (!plan) return { kind: 'refused', reason: `Unprepared group: ${name}` }
@@ -551,10 +636,18 @@ function migrateContainers(
       (n, item) => n + item.names.length,
       0
     )
-    const values = instance.widgets_values ?? []
-    if (!Array.isArray(values) || values.length !== expected)
+    const values = savedWidgetValues(
+      instance,
+      plan.outerLayout,
+      plan.config.nodeDef
+    )
+    if (values.length !== expected)
       return { kind: 'refused', reason: `Ambiguous outer widgets: ${name}` }
-    const members = instantiateMembers(plan, values, () => ++nextNode)
+    const members = instantiateMembers(plan, values, () => {
+      nextNode = findNextAvailableId(usedNodes, nextNode + 1)
+      usedNodes.add(nextNode)
+      return nextNode
+    })
     if ('kind' in members) return members
     const links: NonNullable<z.infer<typeof zComfyWorkflow1>['links']> = []
     function link(
@@ -564,7 +657,9 @@ function migrateContainers(
       targetSlot: number,
       type: string | number | string[]
     ) {
-      const id = ++nextLink
+      const id = findNextAvailableId(usedLinks, nextLink + 1)
+      nextLink = id
+      usedLinks.add(id)
       const source: Pick<ComfyNode, 'id' | 'outputs'> =
         typeof origin === 'number' ? { id: origin } : origin
       const destination: Pick<ComfyNode, 'id' | 'inputs'> =
@@ -594,6 +689,16 @@ function migrateContainers(
     )
     if (invalidNested) return invalidNested
     const id = createUuidv4()
+    const bounds: ReadOnlyRect = createBounds(
+      members.map(({ pos, size }) => ({
+        boundingRect: [pos[0], pos[1], size[0], size[1]] satisfies RectTuple
+      })),
+      0
+    ) ?? [0, 0, 0, 0]
+    const inputBounds: RectTuple = [0, 0, 75, 100]
+    const outputBounds: RectTuple = [0, 0, 75, 100]
+    alignOutsideContainer(inputBounds, Alignment.MidLeft, bounds, [50, 0])
+    alignOutsideContainer(outputBounds, Alignment.MidRight, bounds, [50, 0])
     definitions.push({
       id,
       name,
@@ -612,8 +717,14 @@ function migrateContainers(
       outputs,
       widgets: [],
       groups: [],
-      inputNode: { id: -10, bounding: [0, 0, 75, 100] },
-      outputNode: { id: -20, bounding: [700, 0, 75, 100] }
+      inputNode: {
+        id: -10,
+        bounding: inputBounds
+      },
+      outputNode: {
+        id: -20,
+        bounding: outputBounds
+      }
     })
     return {
       kind: 'node',
@@ -673,14 +784,21 @@ function updateWorkflowIds(
   }
 }
 
-function groupName(type: string): string | undefined {
-  return type.startsWith('workflow>') || type.startsWith('workflow/')
+function groupName(
+  type: string,
+  nodeDefs: Partial<Record<string, ComfyNodeDef>> = {}
+): string | undefined {
+  return type.startsWith('workflow>') ||
+    (type.startsWith('workflow/') &&
+      !nodeDefs[type] &&
+      !Object.hasOwn(LiteGraph.registered_node_types, type))
     ? type.slice(9)
     : undefined
 }
 
 function inspectLegacyGroups(
   value: unknown,
+  nodeDefs: Partial<Record<string, ComfyNodeDef>>,
   ancestors = new WeakSet<object>()
 ): { legacy: boolean; cyclic: boolean } {
   if (typeof value !== 'object' || value === null)
@@ -689,7 +807,7 @@ function inspectLegacyGroups(
   const container = z.record(z.string(), z.unknown()).safeParse(value)
   if (!container.success) return { legacy: false, cyclic: false }
   ancestors.add(value)
-  let legacy = containsLegacyNode(container.data.nodes)
+  let legacy = containsLegacyNode(container.data.nodes, nodeDefs)
   let cyclic = false
   const definitions = z
     .object({ subgraphs: z.array(z.unknown()) })
@@ -697,7 +815,7 @@ function inspectLegacyGroups(
   for (const definition of definitions.success
     ? definitions.data.subgraphs
     : []) {
-    const result = inspectLegacyGroups(definition, ancestors)
+    const result = inspectLegacyGroups(definition, nodeDefs, ancestors)
     legacy ||= result.legacy
     cyclic ||= result.cyclic
   }
@@ -705,13 +823,18 @@ function inspectLegacyGroups(
   return { legacy, cyclic }
 }
 
-function containsLegacyNode(value: unknown): boolean {
+function containsLegacyNode(
+  value: unknown,
+  nodeDefs: Partial<Record<string, ComfyNodeDef>>
+): boolean {
   const nodes = z.array(z.unknown()).safeParse(value)
   return (
     nodes.success &&
     nodes.data.some((node) => {
       const parsed = z.object({ type: z.string() }).safeParse(node)
-      return parsed.success && groupName(parsed.data.type) !== undefined
+      return (
+        parsed.success && groupName(parsed.data.type, nodeDefs) !== undefined
+      )
     })
   )
 }

@@ -75,6 +75,51 @@ it('exposes saved template properties to ordinary nodes when added', () => {
   expect(propertiesOnAdded).toEqual([{ savedSetting: 'restored' }])
 })
 
+it.for([
+  {
+    name: 'minimal',
+    serialize: () => ({ type: definition.name, pos: [10, 20] })
+  },
+  {
+    name: 'without properties',
+    serialize: (member: ISerialisedNode) => ({
+      ...member,
+      properties: undefined
+    })
+  }
+])(
+  'pastes an ordinary vintage node with $name serialization',
+  ({ serialize }) => {
+    const { graph, canvas, member } = setup()
+
+    deserializeAndCreate(
+      JSON.stringify({ nodes: [serialize(member)], links: [] }),
+      canvas
+    )
+
+    expect(graph.nodes.map(({ type }) => type)).toEqual([definition.name])
+    expect([...canvas.selectedItems]).toEqual(graph.nodes)
+    expect(reportError).not.toHaveBeenCalled()
+  }
+)
+
+it('pastes a registered workflow/Export extension without legacy conversion', () => {
+  const { graph, canvas, member } = setup()
+  class ExportNode extends LGraphNode {}
+  LiteGraph.registerNodeType('workflow/Export', ExportNode)
+
+  deserializeAndCreate(
+    JSON.stringify({
+      nodes: [{ ...member, type: 'workflow/Export' }],
+      links: []
+    }),
+    canvas
+  )
+
+  expect(graph.nodes.map(({ type }) => type)).toEqual(['workflow/Export'])
+  expect(reportError).not.toHaveBeenCalled()
+})
+
 it('preserves relative link indices after an unknown template node', () => {
   const { graph, canvas, member } = setup()
 
@@ -331,6 +376,70 @@ it('preserves the destination when a vintage group lacks its definition', () => 
   expect(graph.serialize()).toEqual(before)
   expect([...canvas.selectedItems]).toEqual([retained])
   expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+    surface: 'graph',
+    errorType: 'failure_pasting_legacy_group'
+  })
+})
+
+it.for([
+  { name: 'missing origin', links: [[99, 0, 0, 0]] },
+  { name: 'missing target', links: [[0, 0, 99, 0]] },
+  { name: 'negative origin', links: [[-1, 0, 0, 0]] },
+  { name: 'negative target', links: [[0, 0, -1, 0]] },
+  { name: 'missing output', links: [[0, 1, 0, 0]] },
+  { name: 'missing input', links: [[0, 0, 0, 1]] },
+  {
+    name: 'duplicate target',
+    links: [
+      [0, 0, 0, 0],
+      [0, 0, 0, 0]
+    ]
+  }
+])('refuses legacy relative links with $name before mutation', ({ links }) => {
+  const { graph, canvas, member, attached } = setup()
+  const retained = new LGraphNode('Retained')
+  graph.add(retained)
+  canvas.selectItems([retained])
+  const before = graph.serialize()
+
+  deserializeAndCreate(
+    JSON.stringify({
+      nodes: [{ ...member, type: 'workflow>Socket group', widgets_values: [] }],
+      links,
+      groupNodes: { 'Socket group': { nodes: [member], links: [] } }
+    }),
+    canvas
+  )
+
+  expect(graph.serialize()).toEqual(before)
+  expect([...canvas.selectedItems]).toEqual([retained])
+  expect(attached).toEqual([])
+  expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+    surface: 'graph',
+    errorType: 'failure_parsing_node_template'
+  })
+})
+
+it('refuses a source group without definitions despite a matching destination definition', () => {
+  const { graph, canvas, member, attached } = setup()
+  graph.extra.groupNodes = { Process: { nodes: [member], links: [] } }
+  const retained = new LGraphNode('Retained')
+  graph.add(retained)
+  canvas.selectItems([retained])
+  const before = graph.serialize()
+
+  deserializeAndCreate(
+    JSON.stringify({
+      nodes: [{ ...member, type: 'workflow/Process', widgets_values: [] }],
+      links: []
+    }),
+    canvas
+  )
+
+  expect(graph.serialize()).toEqual(before)
+  expect([...canvas.selectedItems]).toEqual([retained])
+  expect(attached).toEqual([])
+  expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
     surface: 'graph',
     errorType: 'failure_pasting_legacy_group'
   })

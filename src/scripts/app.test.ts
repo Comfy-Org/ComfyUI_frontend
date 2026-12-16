@@ -509,6 +509,42 @@ describe('ComfyApp', () => {
   })
 
   describe('loadGraphData', () => {
+    it('keeps user-authored migration refusal details in the UI only', async () => {
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
+      const data = zComfyWorkflow.parse({
+        ...createWorkflowGraphData(),
+        nodes: [
+          {
+            ...new LGraphNode('Private client project').serialize(),
+            type: 'workflow>Private client project'
+          }
+        ],
+        extra: { groupNodes: {} }
+      })
+
+      expect(await app.loadGraphData(data, true, false, null)).toBe(false)
+
+      expect(console.error).toHaveBeenCalledExactlyOnceWith(
+        new Error('Legacy group migration refused')
+      )
+      expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
+        'onGraphLoadError',
+        new Error('Legacy group migration refused')
+      )
+      expect(showDialog).toHaveBeenCalledWith(
+        expect.objectContaining({
+          key: 'global-error',
+          props: expect.objectContaining({
+            error: expect.objectContaining({
+              exceptionMessage:
+                'Missing or cyclic group: Private client project'
+            })
+          })
+        })
+      )
+    })
+
     it('retains the current graph when a legacy group cannot be migrated', async () => {
       const graph = new LGraph()
       const retained = new LGraphNode('Keep this node')

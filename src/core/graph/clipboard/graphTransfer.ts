@@ -152,7 +152,8 @@ export function insertItems(
     [clipboardItems, ...(clipboardItems.subgraphs ?? [])].some(({ nodes }) =>
       nodes?.some(
         ({ type }) =>
-          type.startsWith('workflow>') || type.startsWith('workflow/')
+          type.startsWith('workflow>') ||
+          (type.startsWith('workflow/') && !LiteGraph.getNodeType(type))
       )
     )
   ) {
