@@ -1361,7 +1361,7 @@ describe('ProjectFormDialogContent custom build', () => {
     expect(order).toEqual(['switch', 'open'])
   })
 
-  it('tells the user to add the build from Deploy when the switch does not land', async () => {
+  it('says the build was not added when the switch does not land', async () => {
     vi.mocked(useProjectSwitchStore().switchToOutcome).mockResolvedValue(
       'stayed'
     )
@@ -1376,13 +1376,13 @@ describe('ProjectFormDialogContent custom build', () => {
 
     await waitFor(() =>
       expect(useToast().toasts).toContainEqual(
-        expect.objectContaining({ title: 'projects.create.buildFromDeploy' })
+        expect.objectContaining({ title: 'projects.create.buildNotAdded' })
       )
     )
     expect(usePlatformFrameStore().open).not.toHaveBeenCalled()
   })
 
-  it('tells the user to add the build from Deploy when the frame cannot open', async () => {
+  it('says the build was not added when the frame cannot open', async () => {
     vi.mocked(usePlatformFrameStore().open).mockReturnValue(false)
     const { user } = renderForm()
 
@@ -1395,9 +1395,52 @@ describe('ProjectFormDialogContent custom build', () => {
 
     await waitFor(() =>
       expect(useToast().toasts).toContainEqual(
-        expect.objectContaining({ title: 'projects.create.buildFromDeploy' })
+        expect.objectContaining({ title: 'projects.create.buildNotAdded' })
       )
     )
+  })
+
+  it('adds no build hint when the switch failure was already reported', async () => {
+    vi.mocked(useProjectSwitchStore().switchToOutcome).mockResolvedValue(
+      'failed'
+    )
+    const { user } = renderForm()
+
+    await user.click(
+      screen.getByRole('button', { name: 'projects.form.customBuildAdd' })
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(useToast().toasts).toContainEqual(
+        expect.objectContaining({ title: 'projects.create.switchFailed' })
+      )
+    )
+    expect(useToast().toasts).not.toContainEqual(
+      expect.objectContaining({ title: 'projects.create.buildNotAdded' })
+    )
+    expect(usePlatformFrameStore().open).not.toHaveBeenCalled()
+  })
+
+  it('opens no frame once the build flow became unavailable after the pick', async () => {
+    const { user } = renderForm()
+
+    await user.click(
+      screen.getByRole('button', { name: 'projects.form.customBuildAdd' })
+    )
+    vi.mocked(usePlatformFrameStore().isAvailable).mockReturnValue(false)
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(useToast().toasts).toContainEqual(
+        expect.objectContaining({ title: 'projects.create.buildNotAdded' })
+      )
+    )
+    expect(usePlatformFrameStore().open).not.toHaveBeenCalled()
   })
 
   it('opens nothing when the form is closed while the project is being created', async () => {

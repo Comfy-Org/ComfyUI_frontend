@@ -2,6 +2,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
+import { createI18n } from 'vue-i18n'
 
 import ProjectCustomBuildField from '@/platform/workspace/projects/ProjectCustomBuildField.vue'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
@@ -18,11 +19,19 @@ const Host = defineComponent({
   </div>`
 })
 
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  messages: { en: {} },
+  missingWarn: false,
+  fallbackWarn: false
+})
+
 function renderField(props: { disabled?: boolean } = {}) {
   const user = userEvent.setup()
   render(Host, {
     props,
-    global: { mocks: { $t: (key: string) => key } }
+    global: { plugins: [i18n] }
   })
   return user
 }

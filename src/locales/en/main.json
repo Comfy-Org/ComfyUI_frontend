@@ -4575,7 +4575,7 @@
       "submit": "Create project",
       "created": "Project created",
       "switchFailed": "Your project is ready, but we couldn't switch to it. Pick it from the project menu at the top.",
-      "buildFromDeploy": "Project created. Add a custom build from Deploy."
+      "buildNotAdded": "Project created, but the custom build couldn't be added."
     },
     "edit": {
       "title": "Edit project",

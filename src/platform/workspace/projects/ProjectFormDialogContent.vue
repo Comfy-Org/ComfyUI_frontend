@@ -445,10 +445,12 @@ async function submit() {
 
 async function continueIntoCreated(projectId: string) {
   const outcome = await switchIntoCreated(projectId)
-  if (!addBuild.value) return
+  if (!addBuild.value || outcome === 'failed') return
   const opened =
-    outcome === 'switched' && frames.open({ step: 'new', projectId }, 'set_up')
-  if (!opened) toast.info(t('projects.create.buildFromDeploy'))
+    outcome === 'switched' &&
+    frames.isAvailable() &&
+    frames.open({ step: 'new', projectId }, 'set_up')
+  if (!opened) toast.info(t('projects.create.buildNotAdded'))
 }
 
 async function switchIntoCreated(
