@@ -176,6 +176,8 @@ interface FetchApiOptions extends RequestInit {
   onAuthCredential?: (credential: AuthCredential) => void
   /** Send once, for callers that already retry on their own backoff. */
   skipStatusRetry?: boolean
+  /** Address the Default project: send no selected-project header or scope. */
+  omitProject?: boolean
 }
 
 /**
@@ -770,11 +772,15 @@ export class ComfyApi extends EventTarget {
       onAuthScheme,
       onAuthCredential,
       skipStatusRetry,
+      omitProject,
       ...requestOptions
     } = options ?? {}
     const retryPolicy = skipStatusRetry ? NO_RETRY_POLICY : undefined
     const headers = copyHeaders(requestOptions.headers)
-    const project = this.ports.isCloud ? this.ports.projectScope?.() : undefined
+    const project =
+      this.ports.isCloud && !omitProject
+        ? this.ports.projectScope?.()
+        : undefined
     let unifiedRetryOn401 = false
     let sendOnWebSession: WebSessionSend | undefined
 

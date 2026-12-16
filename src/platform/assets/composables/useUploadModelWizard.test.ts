@@ -106,14 +106,18 @@ describe('useUploadModelWizard', () => {
 
     const upload = wizard.uploadModel()
     await vi.waitFor(() => {
-      expect(assetService.uploadAssetFromBase64).toHaveBeenCalledOnce()
+      expect(assetService.uploadAssetFromBase64).toHaveBeenCalledWith(
+        expect.objectContaining({ tags: ['preview'], inDefaultProject: true })
+      )
     })
     wizard.resetWizard()
     finishPreview()
 
     await expect(upload).resolves.toBeNull()
     expect(assetService.uploadAssetAsync).not.toHaveBeenCalled()
-    expect(assetService.deleteAsset).toHaveBeenCalledWith('preview-id')
+    expect(assetService.deleteAsset).toHaveBeenCalledWith('preview-id', {
+      inDefaultProject: true
+    })
     expect(wizard.currentStep.value).toBe(1)
     expect(wizard.isUploading.value).toBe(false)
   })

@@ -839,9 +839,13 @@ function createAssetService() {
     )
   }
 
-  async function deleteAsset(id: AssetId): Promise<void> {
+  async function deleteAsset(
+    id: AssetId,
+    options?: { inDefaultProject?: boolean }
+  ): Promise<void> {
     const res = await api.fetchApi(`${ASSETS_ENDPOINT}/${id}`, {
-      method: 'DELETE'
+      method: 'DELETE',
+      omitProject: options?.inDefaultProject
     })
 
     if (!res.ok && res.status !== 404) {
@@ -981,6 +985,7 @@ function createAssetService() {
    * @param params.name - Display name (determines extension)
    * @param params.tags - Optional freeform tags
    * @param params.user_metadata - Optional custom metadata object
+   * @param params.inDefaultProject - Create the asset in the Default project instead of the selected one
    * @returns Promise<AssetItem & { created_new: boolean }> - Asset object with created_new flag
    * @throws Error if upload fails
    */
@@ -989,6 +994,7 @@ function createAssetService() {
     name: string
     tags?: string[]
     user_metadata?: Record<string, unknown>
+    inDefaultProject?: boolean
   }): Promise<AssetItem & { created_new: boolean }> {
     // Validate that data is a data URL
     if (!params.data || !params.data.startsWith('data:')) {
@@ -1014,7 +1020,8 @@ function createAssetService() {
 
     const res = await api.fetchApi(ASSETS_ENDPOINT, {
       method: 'POST',
-      body: formData
+      body: formData,
+      omitProject: params.inDefaultProject
     })
 
     if (!res.ok) {

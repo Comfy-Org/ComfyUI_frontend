@@ -225,7 +225,9 @@ export function useUploadModelWizard(
       const previewAsset = await assetService.uploadAssetFromBase64({
         data: wizardData.value.previewImage,
         name: `${baseFilename}_preview.${extension}`,
-        tags: ['preview']
+        tags: ['preview'],
+        // URL downloads land in the Default project, which validates preview_id.
+        inDefaultProject: true
       })
       return {
         id: previewAsset.id,
@@ -399,7 +401,9 @@ export function useUploadModelWizard(
       if (isStaleUpload(generation)) {
         if (preview?.createdNew) {
           try {
-            await assetService.deleteAsset(preview.id)
+            await assetService.deleteAsset(preview.id, {
+              inDefaultProject: true
+            })
           } catch (error) {
             console.error('Failed to clean up stale preview image:', error)
           }
