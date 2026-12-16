@@ -141,6 +141,21 @@ describe('ConfirmationDialogContent', () => {
     expect(closeSpy).toHaveBeenCalledOnce()
   })
 
+  it('keeps Cancel as a dismissal for a read-only dirtyClose dialog', async () => {
+    const onConfirm = vi.fn()
+    const { user } = renderComponent({
+      type: 'dirtyClose',
+      hideConfirm: true,
+      onConfirm
+    })
+    const closeSpy = vi.spyOn(useDialogStore(), 'closeDialog')
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(onConfirm).not.toHaveBeenCalled()
+    expect(closeSpy).toHaveBeenCalledOnce()
+  })
+
   it('keeps Cancel as a dismissal for default dialogs', async () => {
     const onConfirm = vi.fn()
     const { user } = renderComponent({ type: 'default', onConfirm })

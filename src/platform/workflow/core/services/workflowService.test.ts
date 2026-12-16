@@ -198,7 +198,6 @@ vi.mock(import('@/platform/workspace/projects/useProjectPermissions'), {
   spy: true
 })
 
-/** Make the project role read-only for workflows; returns a fresh service. */
 function useReadOnlyWorkflowService() {
   vi.mocked(useProjectPermissions).mockReturnValue(
     fromAny({ canWriteWorkflow: () => false })
@@ -4784,6 +4783,14 @@ describe('useWorkflowService', () => {
       const closed = await service.closeWorkflow(workflow)
 
       expect(closed).toBe(false)
+      expect(reportErrorMock).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ code: 'permission_denied' }),
+        expect.objectContaining({
+          surface: 'workspace',
+          errorType: 'workflow_close_save_permission_denied',
+          level: 'warning'
+        })
+      )
       expect(useToast().error).toHaveBeenCalledWith(
         t('workflowService.savePermissionDeniedTitle'),
         { description: t('workflowService.savePermissionDenied') }
