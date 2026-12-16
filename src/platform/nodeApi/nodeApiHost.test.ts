@@ -69,7 +69,6 @@ describe('the node API host', () => {
 
     expect(join).not.toHaveBeenCalled()
     expect(heard).toEqual([])
-    expect(host.workflowLoaded()).toBe(false)
     expect(host.frontendExecution.omittedInputs(fromAny({}))).toEqual([])
     await expect(
       host.importWorkflowFile(new File(['bytes'], 'a.bin'))
@@ -152,7 +151,6 @@ describe('the node API host', () => {
     { call: 'startHistoryRestore', args: ['graph'] },
     { call: 'beforeHistoryRestore', args: ['graph', { nodes: [] }] },
     { call: 'afterHistoryRestore', args: ['graph'] },
-    { call: 'workflowLoaded', args: [] },
     { call: 'deliverPreview', args: ['root', '3', 'blob'] }
   ] as const)(
     'hands $call to the joined runtime with its arguments',
@@ -235,15 +233,6 @@ describe("the app's node API host", () => {
     expect(
       comfy.registerPack({ url: moduleUrl(TEST_PACK.segment) }).pack
     ).toEqual({ id: TEST_PACK.id, version: '2.0.0' })
-  })
-
-  it('tells V4 a workflow loaded', async () => {
-    const comfy = await joinedV4Handles()
-    const heard = vi.fn()
-    comfy.onWorkflowLoaded(heard)
-
-    expect(useNodeApiHost().workflowLoaded()).toBe(true)
-    expect(heard).toHaveBeenCalledOnce()
   })
 
   it("reads a file with V4's importers", async () => {

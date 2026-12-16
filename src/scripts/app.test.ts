@@ -3477,6 +3477,58 @@ describe('ComfyApp', () => {
         expect(resolveNode(id)?.node).not.toBe(added)
       })
 
+      it('lists a node an undo removes as removed and its redo as added under the same id, and no node an undo rebuilds unchanged', async () => {
+        const { tabB, graphB } = await twoLiveTabs()
+        const tracker = tabB.changeTracker
+        assert(tracker)
+        useComfyApiStore().host.providePacks([TEST_PACK])
+        const ctx = (await servedApi()).registerPack({
+          url: moduleUrl(TEST_PACK.segment)
+        })
+        const doc = ctx.documents.active()
+        assert(doc)
+        const heard: unknown[] = []
+        onTestFinished(
+          doc.onCommit(
+            ({ source, addedNodeIds, changedNodeIds, removedNodeIds }) =>
+              heard.push({
+                source,
+                addedNodeIds,
+                changedNodeIds,
+                removedNodeIds
+              })
+          )
+        )
+        const added = new LGraphNode('Added')
+        graphB.add(added)
+        tracker.captureCanvasState()
+        const id = nodeIdOf(added)
+
+        await tracker.undo()
+        await tracker.redo()
+
+        expect(heard).toEqual([
+          {
+            source: 'local',
+            addedNodeIds: [id],
+            changedNodeIds: [],
+            removedNodeIds: []
+          },
+          {
+            source: 'undo',
+            addedNodeIds: [],
+            changedNodeIds: [],
+            removedNodeIds: [id]
+          },
+          {
+            source: 'redo',
+            addedNodeIds: [id],
+            changedNodeIds: [],
+            removedNodeIds: []
+          }
+        ])
+      })
+
       it('keeps the id of a node an undo rebuilds in a tab not on screen', async () => {
         const { workflowService, tabA, tabB, graphB } = await twoLiveTabs()
         const tracker = tabB.changeTracker
@@ -3585,8 +3637,85 @@ describe('ComfyApp', () => {
         heard.length = 0
 
         tabA.graph.add(new LGraphNode('Added'))
+        tabA.changeTracker.captureCanvasState()
 
         expect(heard).toEqual([documentUid(tabA)])
+      })
+
+      it('delivers only the change on the second pass of an actual load', async () => {
+        const { workflowStore } = await realWorkflowService()
+        useComfyApiStore().host.providePacks([TEST_PACK])
+        const ctx = (await servedApi()).registerPack({
+          url: moduleUrl(TEST_PACK.segment)
+        })
+        const heard: unknown[] = []
+        onTestFinished(
+          ctx.documents.onLifecycle(({ phase, doc }) => {
+            if (phase !== 'open') return
+            ctx.documents.get(doc.uid)?.onCommit((event) => {
+              heard.push([
+                event.source,
+                event.pass,
+                event.reloaded,
+                event.addedNodeIds,
+                event.changedNodeIds
+              ])
+              if (event.pass === 1) {
+                event.doc.dispatch([
+                  {
+                    op: 'setNodeFields',
+                    nodeId: event.addedNodeIds[0],
+                    title: 'Loaded title'
+                  }
+                ])
+              }
+            })
+          })
+        )
+        await app.loadApiJson(probe, 'tab-a')
+        const loaded = workflowStore.activeWorkflow
+        assert(loaded?.graph && loaded.changeTracker)
+        const node = loaded.graph.getNodeById(toNodeId(1))
+        const id = nodeIdOf(node)
+        expect(node?.title).toBe('Loaded title')
+        expect(loaded.changeTracker.undoQueue).toEqual([])
+        expect(loaded.isModified).toBe(false)
+        expect(heard).toEqual([
+          ['load', 1, true, [id], []],
+          ['load', 2, undefined, [], [id]]
+        ])
+      })
+
+      it('gives an onCommit attached when a document opens the load commit, listing every node as added', async () => {
+        const { workflowStore } = await realWorkflowService()
+        useComfyApiStore().host.providePacks([TEST_PACK])
+        const ctx = (await servedApi()).registerPack({
+          url: moduleUrl(TEST_PACK.segment)
+        })
+        const heard: unknown[] = []
+        ctx.documents.onLifecycle(({ phase, doc }) => {
+          if (phase !== 'open') return
+          ctx.documents
+            .get(doc.uid)
+            ?.onCommit(({ source, pass, reloaded, addedNodeIds }) =>
+              heard.push({ source, pass, reloaded, addedNodeIds })
+            )
+        })
+
+        await app.loadApiJson(probe, 'tab-a')
+        const loaded = workflowStore.activeWorkflow
+        assert(loaded?.graph && loaded.changeTracker)
+
+        expect(heard).toEqual([
+          {
+            source: 'load',
+            pass: 1,
+            reloaded: true,
+            addedNodeIds: [nodeIdOf(loaded.graph.getNodeById(toNodeId(1)))]
+          }
+        ])
+        expect(loaded.changeTracker.undoQueue).toEqual([])
+        expect(loaded.isModified).toBe(false)
       })
 
       it('resolves each open tab through ctx.documents by its uid, and lists both', async () => {
@@ -3732,7 +3861,7 @@ describe('ComfyApp', () => {
       })
     })
 
-    it('tells onWorkflowLoaded listeners about the tab a switch shows from its live graph, after its afterLoadGraph hooks', async () => {
+    it('tells no onWorkflowLoaded listener about a switch to a live tab, which loads nothing', async () => {
       const { comfy, workflowService, tabA } = await twoLiveTabs()
       const heard: string[] = []
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
@@ -3749,11 +3878,7 @@ describe('ComfyApp', () => {
 
       await workflowService.openWorkflow(tabA)
 
-      expect(heard).toEqual([
-        'beforeLoadGraph',
-        'afterLoadGraph',
-        'loaded tab-a'
-      ])
+      expect(heard).toEqual(['beforeLoadGraph', 'afterLoadGraph'])
     })
 
     it('records what a legacy afterLoadGraph hook changes on a switch to a live tab as an undo step, and keeps that tab’s saved baseline', async () => {
@@ -3921,6 +4046,7 @@ describe('ComfyApp', () => {
         workflow.changeTracker = tracker
         workflow.adoptGraph(app.rootGraph)
         useWorkflowStore().activeWorkflow = workflow
+        Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
         vi.mocked(useWorkflowStore().getWorkflowByPath).mockReturnValue(
           workflow
         )
@@ -4444,27 +4570,27 @@ describe('ComfyApp', () => {
         },
         { format: 'an A1111 image', load: () => importA1111ImageWithProbe() }
       ])(
-        'makes an edit a pack makes when told $format loaded the first undo step, marking the workflow modified',
+        'keeps an edit a pack makes when told $format loaded in the loaded state, as part of the load, with no undo step and no modified mark',
         async ({ load }) => {
           const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
           await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
           const { tracker, workflow } = historyOfTheOpenWorkflow()
-          const unsubscribe = comfy.onWorkflowLoaded(() =>
+          const sources = new Set<string>()
+          const unsubscribe = comfy.onWorkflowLoaded(() => {
+            const stop = onGraphIntent(({ source }) => sources.add(source))
             comfy.graph.node('1')?.setTitle('Set when loaded')
-          )
+            stop()
+          })
           await load()
           unsubscribe()
 
-          expect(tracker.undoQueue).toHaveLength(1)
-          expect(workflow.isModified).toBe(true)
+          expect(sources).toEqual(new Set(['load']))
+          expect(tracker.undoQueue).toHaveLength(0)
+          expect(workflow.isModified).toBe(false)
           comfy.graph.node('1')?.setTitle('Edited by the user')
           await tracker.undo()
 
           expect(app.rootGraph.getNodeById(toNodeId(1))?.title).toBe(
-            'Set when loaded'
-          )
-          await tracker.undo()
-          expect(app.rootGraph.getNodeById(toNodeId(1))?.title).not.toBe(
             'Set when loaded'
           )
           expect(workflow.isModified).toBe(false)
@@ -5614,29 +5740,12 @@ describe('ComfyApp', () => {
         load: () => app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
       },
       {
-        format: 'an undo or redo',
-        load: () =>
-          app.loadGraphData(
-            workflowWithFixedIdAndOneNode(),
-            false,
-            false,
-            null,
-            {
-              restoreHistory: true
-            }
-          )
-      },
-      {
         format: 'API JSON',
-        load: () =>
-          app.loadApiJson(
-            { '1': { class_type: 'HandleProbe', inputs: {} } },
-            'probe.json'
-          )
+        load: () => app.loadApiJson(probe, 'probe.json')
       },
       { format: 'an A1111 image', load: importA1111ImageWithProbe }
     ])('tells packs once that $format loaded', async ({ load }) => {
-      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      const { comfy } = await realWorkflowService()
       const loaded = vi.fn()
       onTestFinished(comfy.onWorkflowLoaded(loaded))
 
@@ -5646,10 +5755,10 @@ describe('ComfyApp', () => {
     })
 
     it('does not tell packs a workflow loaded when the load fails', async () => {
-      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      const { comfy } = await realWorkflowService()
       const loaded = vi.fn()
       onTestFinished(comfy.onWorkflowLoaded(loaded))
-      vi.spyOn(app.rootGraph, 'configure').mockImplementationOnce(() => {
+      vi.spyOn(LGraph.prototype, 'configure').mockImplementationOnce(() => {
         throw new Error('broken workflow')
       })
 
@@ -5663,29 +5772,21 @@ describe('ComfyApp', () => {
       expect(loaded).toHaveBeenCalledOnce()
     })
 
-    it('keeps the document id through undo and redo', async () => {
-      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
-      useWorkflowStore().activeWorkflow = markLoaded(
-        new ComfyWorkflow({ path: 'workflows/open.json', modified: 0, size: 0 })
-      )
-      const before = comfy.workflow.documentId()
-      const seen: (string | undefined)[] = []
-      onTestFinished(
-        comfy.onWorkflowLoaded((document) => seen.push(document?.id))
-      )
+    it('tells packs once for each undo and redo, with the document the load gave', async () => {
+      const { comfy, workflowStore } = await realWorkflowService()
+      await app.loadApiJson(probe, 'probe.json')
+      const tracker = workflowStore.activeWorkflow?.changeTracker
+      assert(tracker)
+      const loadedDocument = comfy.workflow.current()
+      comfy.graph.node('1')?.setTitle('Edited')
+      const seen: unknown[] = []
+      onTestFinished(comfy.onWorkflowLoaded((document) => seen.push(document)))
 
-      await app.loadGraphData(
-        workflowWithFixedIdAndOneNode(),
-        false,
-        false,
-        null,
-        {
-          restoreHistory: true
-        }
-      )
+      await tracker.undo()
+      await tracker.redo()
 
-      expect(before).toBeDefined()
-      expect(seen).toEqual([before])
+      expect(loadedDocument).toBeDefined()
+      expect(seen).toEqual([loadedDocument, loadedDocument])
     })
 
     it('opens a workflow a pack hands it through the real loader', async () => {

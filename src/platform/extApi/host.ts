@@ -1,5 +1,5 @@
 import type {
-  CommitEvent,
+  DocumentCommitEvent,
   ComponentTarget,
   DispatchFailureReason,
   DocumentInfo,
@@ -76,8 +76,11 @@ export interface HostDocumentBackend {
     op: Exclude<GraphOp, { op: 'addNode' }>,
     resolvedNodes: ReadonlyMap<string, NodeId>
   ): ApplyRefusal | undefined
-  onCommit(listener: (event: CommitEvent) => void): Unsubscribe
+  onCommit(listener: (event: HostCommitEvent) => void): Unsubscribe
 }
+
+/** A commit as the host delivers it, before a pack's reader is attached. */
+export type HostCommitEvent = Omit<DocumentCommitEvent, 'doc'>
 
 /** Why the host left an operation unapplied at its turn. */
 export interface ApplyRefusal {
@@ -99,6 +102,8 @@ export interface ExtApiHost {
         readonly doc: DocumentInfo
       }) => void
     ): Unsubscribe
+    /** Each commit of every open document. */
+    onCommit(listener: (event: HostCommitEvent) => void): Unsubscribe
   }
   defs: {
     get(type: string): NodeDefInfo | undefined

@@ -64,6 +64,8 @@ import { api } from '@/scripts/api'
 import { ChangeTracker, RESTORE_SETTLING_MS } from '@/scripts/changeTracker'
 import { onGraphRestored } from '@/scripts/graphRestore'
 import type { GraphRestore } from '@/scripts/graphRestore'
+import { onGraphCommit } from '@/core/graph/graphCommit'
+import type { GraphCommit } from '@/core/graph/graphCommit'
 import {
   bindCanvasTracker,
   invalidateCanvasTracker
@@ -1763,6 +1765,201 @@ describe('ChangeTracker', () => {
 
         expect(tracker.undoQueue).toHaveLength(ChangeTracker.MAX_HISTORY)
       })
+    })
+  })
+
+  describe('commits', () => {
+    function recordCommits(
+      during?: (commit: GraphCommit) => void
+    ): GraphCommit[] {
+      const commits: GraphCommit[] = []
+      onTestFinished(
+        onGraphCommit((commit) => {
+          commits.push(commit)
+          during?.(commit)
+        })
+      )
+      return commits
+    }
+
+    function summary(commits: readonly GraphCommit[]) {
+      return commits.map(({ source, version }) => ({ source, version }))
+    }
+
+    it('commits a captured change once, as local, with the state before and after it and the next version', () => {
+      const initial = createState(1)
+      const tracker = createTracker(initial)
+      const commits = recordCommits()
+      const changed = createState(2)
+      mockCanvasState(changed)
+
+      tracker.captureCanvasState()
+      tracker.captureCanvasState()
+
+      expect(commits).toEqual([
+        {
+          workflow: tracker.workflow,
+          previous: initial,
+          next: changed,
+          source: 'local',
+          version: 2
+        }
+      ])
+    })
+
+    it('gives the first commit the saved form of the state the tracker started with', () => {
+      const initial = createState(1)
+      initial.nodes[0].color = undefined
+      const tracker = createTracker(initial)
+      const commits = recordCommits()
+      mockCanvasState(createState(2))
+
+      tracker.captureCanvasState()
+
+      expect(commits[0].previous).toStrictEqual(
+        JSON.parse(JSON.stringify(initial))
+      )
+    })
+
+    it('commits nothing for a capture that finds the state unchanged', () => {
+      const initial = createState(1)
+      const tracker = createTracker(initial)
+      const commits = recordCommits()
+      mockCanvasState(structuredClone(initial))
+
+      tracker.captureCanvasState()
+
+      expect(commits).toEqual([])
+    })
+
+    it('commits a write that only the squash finds as local, raising the version', async () => {
+      const initial = createState(1)
+      const changed = structuredClone(initial)
+      changed.nodes[0].widgets_values = [2]
+      const squashed = structuredClone(changed)
+      squashed.nodes[0].widgets_values = [3]
+      const tracker = createTracker(initial)
+      const commits = recordCommits()
+      mockCanvasState(changed)
+
+      tracker.captureCanvasState()
+      mockCanvasState(squashed)
+      await vi.advanceTimersByTimeAsync(50)
+
+      expect(summary(commits)).toEqual([
+        { source: 'local', version: 2 },
+        { source: 'local', version: 3 }
+      ])
+      expect(commits[1]).toMatchObject({ previous: changed, next: squashed })
+    })
+
+    it('commits an undo as undo and its redo as redo, once each', async () => {
+      const initial = createState(1)
+      const tracker = createTracker(initial)
+      const changed = createState(2)
+      mockCanvasState(changed)
+      tracker.captureCanvasState()
+      const commits = recordCommits()
+
+      await tracker.undo()
+      await tracker.redo()
+
+      expect(summary(commits)).toEqual([
+        { source: 'undo', version: 3 },
+        { source: 'redo', version: 4 }
+      ])
+      expect(commits[0]).toMatchObject({ previous: changed, next: initial })
+      expect(commits[1]).toMatchObject({ previous: initial, next: changed })
+    })
+
+    it('takes a change made while an undo is committed into the restored state, keeping redo', async () => {
+      const initial = createState(1)
+      const tracker = createTracker(initial)
+      mockCanvasState(createState(2))
+      tracker.captureCanvasState()
+      const reacted = structuredClone(initial)
+      reacted.nodes[0].title = 'Set in the update'
+      const commits = recordCommits((commit) => {
+        if (commit.source !== 'undo') return
+        mockCanvasState(reacted)
+        tracker.captureCanvasState()
+      })
+
+      await tracker.undo()
+
+      expect(summary(commits)).toEqual([
+        { source: 'undo', version: 3 },
+        { source: 'undo', version: 4 }
+      ])
+      expect(tracker.activeState).toEqual(reacted)
+      expect(tracker.undoQueue).toEqual([])
+      expect(tracker.redoQueue).toHaveLength(1)
+    })
+
+    it('joins a change made while a local commit is delivered to the step that commit recorded', () => {
+      const initial = createState(1)
+      const tracker = createTracker(initial)
+      const changed = createState(2)
+      const reacted = structuredClone(changed)
+      reacted.nodes[0].title = 'Set in the update'
+      const commits = recordCommits((commit) => {
+        if (commit.version !== 2) return
+        mockCanvasState(reacted)
+        tracker.captureCanvasState()
+      })
+      mockCanvasState(changed)
+
+      tracker.captureCanvasState()
+
+      expect(summary(commits)).toEqual([
+        { source: 'local', version: 2 },
+        { source: 'local', version: 3 }
+      ])
+      expect(tracker.undoQueue).toEqual([initial])
+      expect(tracker.activeState).toEqual(reacted)
+    })
+
+    it('commits a load as load, recording no step and keeping the modified mark', () => {
+      const initial = createState(1)
+      const tracker = createTracker(initial)
+      const commits = recordCommits()
+
+      tracker.commitLoad()
+
+      expect(commits).toEqual([
+        {
+          workflow: tracker.workflow,
+          previous: initial,
+          next: initial,
+          source: 'load',
+          version: 2
+        }
+      ])
+      expect(tracker.undoQueue).toEqual([])
+      expect(tracker.workflow.isModified).toBe(false)
+    })
+
+    it('takes a change made while a load is committed into the loaded state, with no step and no modified mark', () => {
+      const initial = createState(1)
+      const tracker = createTracker(initial)
+      const reacted = structuredClone(initial)
+      reacted.nodes[0].title = 'Set in the update'
+      const commits = recordCommits((commit) => {
+        if (commit.source !== 'load') return
+        mockCanvasState(reacted)
+        tracker.captureCanvasState()
+      })
+
+      tracker.commitLoad()
+
+      expect(summary(commits)).toEqual([
+        { source: 'load', version: 2 },
+        { source: 'load', version: 3 }
+      ])
+      expect(tracker.activeState).toEqual(reacted)
+      expect(tracker.initialState).toEqual(reacted)
+      expect(tracker.undoQueue).toEqual([])
+      expect(tracker.workflow.isModified).toBe(false)
     })
   })
 

@@ -147,7 +147,6 @@ export function createNodeApiHost(join: () => Promise<JoinedRuntime>) {
       endRestore(graph)
       joined?.afterHistoryRestore(graph)
     },
-    workflowLoaded: () => joined?.workflowLoaded() ?? false,
     deliverPreview(rootGraph, executionId, blob) {
       joined?.deliverPreview(rootGraph, executionId, blob)
     },

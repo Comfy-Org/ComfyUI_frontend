@@ -1,16 +1,20 @@
+import { applying, recordApplied } from '@/platform/nodeApi/shared/commits'
 import { PACK_PROPERTIES } from '@/platform/nodeApi/shared/packProperties'
-import { editRefusal } from '@/platform/nodeApi/shared/runningAs'
+import {
+  editRefusal,
+  runningUpdate,
+  viewRefusal
+} from '@/platform/nodeApi/shared/runningAs'
 
 import type { ComponentsRegistry } from './components'
 import { createEdit } from './edits'
-import type { ExtApiHost, HostDocumentBackend } from './host'
+import type { ExtApiHost, HostCommitEvent, HostDocumentBackend } from './host'
 import type { ExtensionRegistries } from './registries'
 import { isSavableJsonValue } from './schema'
 import { resolveSlotRef } from './slotRef'
 import type { SlotShape } from './slotRef'
 import type {
   Bounds,
-  CommitEvent,
   ComponentRef,
   ComponentTarget,
   DispatchFailureReason,
@@ -23,7 +27,6 @@ import type {
   GraphOp,
   GraphScopeId,
   JsonValue,
-  LocalCommitEvent,
   NodeId,
   NodeRecord,
   PackId,
@@ -32,9 +35,6 @@ import type {
   Unsubscribe,
   WidgetId
 } from './types'
-
-/** Host re-entry cap for reactive `onLocalCommit` mutators (Overlap Rule 4). */
-const MAX_LOCAL_COMMIT_PASSES = 4
 
 interface PendingNodeInfo {
   readonly type: string
@@ -880,6 +880,7 @@ function caughtAtTurn(
 function applyOps(turn: TurnContext, ops: readonly GraphOp[]): DispatchResult {
   for (const [index, op] of ops.entries()) {
     const failure = caughtAtTurn(turn, op, index)
+    if (!failure) recordApplied(turn.preflight.backend.info.uid, op)
     if (failure) {
       return fail(
         index,
@@ -890,6 +891,25 @@ function applyOps(turn: TurnContext, ops: readonly GraphOp[]): DispatchResult {
     }
   }
   return { ok: true, createdNodes: Object.fromEntries(turn.resolvedNodes) }
+}
+
+function deliverCommit(
+  host: ExtApiHost,
+  packId: PackId,
+  area: string,
+  event: HostCommitEvent,
+  deliver: () => void
+): void {
+  try {
+    const returned: unknown = runningUpdate(event.source, packId, deliver)
+    if (returned instanceof Promise) {
+      returned.catch((error: unknown) =>
+        host.reportFailure(packId, area, error)
+      )
+    }
+  } catch (error) {
+    host.reportFailure(packId, area, error)
+  }
 }
 
 function createDocumentReader(
@@ -973,7 +993,7 @@ function createDocumentReader(
     ): T | undefined {
       return components.readComponent(backend, ref, targetId)
     },
-    select: (nodeIds) => !editRefusal('select') && backend.select(nodeIds),
+    select: (nodeIds) => !viewRefusal('select') && backend.select(nodeIds),
     snapshot: () => backend.snapshot(),
 
     edit(build, options) {
@@ -1007,19 +1027,27 @@ function createDocumentReader(
         planned.push(parsed)
       }
       const turn = turnOf(preflight)
-      const result = backend.runUndoStep(() => applyOps(turn, planned), options)
+      const result = applying(backend.info.uid, () =>
+        backend.runUndoStep(() => applyOps(turn, planned), options)
+      )
       return reportOnce(host, pack, result, turn.cause)
     },
 
-    onCommit(listener: (event: CommitEvent) => void): Unsubscribe {
+    onCommit(listener) {
+      if (typeof listener !== 'function') {
+        host.reportFailure(
+          packId,
+          'documents.onCommit',
+          new TypeError('A commit listener must be a function')
+        )
+        return () => {}
+      }
       return bindScopedUnsubscribe(signal, () =>
-        backend.onCommit((event) => {
-          try {
-            listener(event)
-          } catch (error) {
-            host.reportFailure(packId, 'documents.onCommit', error)
-          }
-        })
+        backend.onCommit((event) =>
+          deliverCommit(host, packId, 'documents.onCommit', event, () =>
+            listener({ ...event, doc: reader })
+          )
+        )
       )
     }
   }
@@ -1054,76 +1082,24 @@ export function createDocumentsService(
     open: (workflow) => host.documents.open(workflow),
     registerImporter: (importer) =>
       registries.registerImporter(packId, importer, signal),
-    onLocalCommit(listener: (event: LocalCommitEvent) => void): Unsubscribe {
-      const passDepth = new Map<DocumentUid, number>()
-      const docUnsubs = new Map<DocumentUid, Unsubscribe>()
-
-      const attach = (backend: HostDocumentBackend | undefined) => {
-        if (!backend || docUnsubs.has(backend.info.uid)) return
-        const uid = backend.info.uid
-        const docReader = createDocumentReader(
-          backend,
-          host,
-          components,
-          registries,
-          pack
+    onLocalCommit(listener) {
+      if (typeof listener !== 'function') {
+        host.reportFailure(
+          packId,
+          'documents.onLocalCommit',
+          new TypeError('A commit listener must be a function')
         )
-        const unsub = backend.onCommit((event) => {
-          // Ben H1: strictly ignore 'undo', 'redo', 'remote', and 'load' commits!
-          if (event.source !== 'local') return
-          const pass = (passDepth.get(uid) ?? 0) + 1
-          // Overlap Rule 4: cap re-entrant follow-up commits at 4 passes
-          if (pass > MAX_LOCAL_COMMIT_PASSES) {
-            host.reportFailure(
-              packId,
-              'documents.onLocalCommit.reentryCap',
-              new Error(
-                `Exceeded ${MAX_LOCAL_COMMIT_PASSES}-pass local commit re-entry cap`
-              )
-            )
-            return
-          }
-          passDepth.set(uid, pass)
-          try {
-            listener({
-              ...event,
-              source: 'local',
-              doc: docReader,
-              pass
-            })
-          } catch (error) {
-            host.reportFailure(packId, 'documents.onLocalCommit', error)
-          } finally {
-            const nextDepth = (passDepth.get(uid) ?? 1) - 1
-            if (nextDepth <= 0) passDepth.delete(uid)
-            else passDepth.set(uid, nextDepth)
-          }
+        return () => {}
+      }
+      return bindScopedUnsubscribe(signal, () =>
+        host.documents.onCommit((event) => {
+          const doc = wrap(host.documents.get(event.documentUid))
+          if (event.source !== 'local' || !doc) return
+          deliverCommit(host, packId, 'documents.onLocalCommit', event, () =>
+            listener({ ...event, source: 'local', doc })
+          )
         })
-        docUnsubs.set(uid, unsub)
-      }
-
-      attach(host.documents.active())
-      for (const info of host.documents.all()) {
-        attach(host.documents.get(info.uid))
-      }
-
-      const stopLifecycle = host.documents.onLifecycle((event) => {
-        if (event.phase === 'open' || event.phase === 'activate') {
-          attach(host.documents.get(event.doc.uid))
-        } else if (event.phase === 'close') {
-          const stop = docUnsubs.get(event.doc.uid)
-          if (stop) {
-            docUnsubs.delete(event.doc.uid)
-            stop()
-          }
-        }
-      })
-
-      return bindScopedUnsubscribe(signal, () => () => {
-        stopLifecycle()
-        for (const stop of docUnsubs.values()) stop()
-        docUnsubs.clear()
-      })
+      )
     },
     onLifecycle(
       listener: (event: {

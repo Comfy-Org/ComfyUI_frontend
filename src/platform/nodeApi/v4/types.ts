@@ -70,8 +70,8 @@ export interface ComfyHandles {
     listener: (node: NodeHandle | undefined) => void
   ): Unsubscribe
   /**
-   * Fires after every workflow load, undo and redo, with the open document. After a load, a listener's edit is the
-   * first undo step; after an undo or redo, it is part of the restored state and keeps redo.
+   * Fires after every workflow load, undo and redo, with its document. A listener's edit is part of the loaded or
+   * restored state: no undo step, no modified mark after a load, and redo is kept after an undo or redo.
    */
   onWorkflowLoaded(
     listener: (document: DocumentHandle | undefined) => void

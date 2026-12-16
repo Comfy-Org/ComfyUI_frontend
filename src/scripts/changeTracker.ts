@@ -46,6 +46,9 @@ import { isModalOpen } from '@/utils/modalUtil'
 import { mergeNodeOutput } from '@/utils/nodeOutputUtil'
 
 import { api } from './api'
+import { emitGraphCommit } from '@/core/graph/graphCommit'
+import type { GraphCommitSource } from '@/core/graph/graphCommit'
+import { isApplyingRemoteChange } from '@/lib/litegraph/src/graphIntents'
 import { emitGraphRestored } from './graphRestore'
 import {
   collectNodeHistoryWidgets,
@@ -438,6 +441,9 @@ export class ChangeTracker implements WorkflowChangeTracker {
   private configuredInRestore?: ComfyWorkflowJSON
   private readonly statesAcrossALoad = new WeakSet<ComfyWorkflowJSON>()
   private preview?: { interrupt: () => void; rollback: () => void }
+  private version = 1
+  private committed: ComfyWorkflowJSON
+  private delivering?: GraphCommitSource
 
   /** Whether a workflow load is configuring this tracker's graph. */
   get isLoadingGraph(): boolean {
@@ -462,6 +468,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     public initialState: ComfyWorkflowJSON
   ) {
     this.activeState = initialState
+    this.committed = clone(initialState)
   }
 
   /** Saves the current state, or the state a load gave, as the initial state.
@@ -530,14 +537,14 @@ export class ChangeTracker implements WorkflowChangeTracker {
       this.activeState,
       this.initialState
     )
-    this.activeState = clone(graph.serialize() as ComfyWorkflowJSON)
+    this.commitState(clone(graph.serialize() as ComfyWorkflowJSON))
     if (this._restoringState) return
     if (loadedWasSaved) this.initialState = clone(this.activeState)
     else this.updateModifiedFlag()
   }
 
   private adopt(state?: ComfyWorkflowJSON) {
-    if (state) this.activeState = clone(state)
+    if (state) this.commitState(clone(state))
     if (this._restoringState) return
 
     this.initialState = clone(this.activeState)
@@ -702,13 +709,19 @@ export class ChangeTracker implements WorkflowChangeTracker {
 
     const currentState = clone(graph.serialize()) as ComfyWorkflowJSON
     if (!ChangeTracker.graphEqual(this.activeState, currentState)) {
-      if (this.settlingRestore) {
+      const remote = isApplyingRemoteChange()
+      if (
+        !remote &&
+        (this.settlingRestore ||
+          (this.delivering && this.delivering !== 'local'))
+      ) {
         this.takeIntoRestoredState(currentState)
         return
       }
       const previousState = this.activeState
       const nodeHistoryWidgets = collectNodeHistoryWidgets(graph)
       if (
+        !this.delivering &&
         !differsOnlyInNodeHistoryWidgets(
           previousState,
           currentState,
@@ -722,17 +735,51 @@ export class ChangeTracker implements WorkflowChangeTracker {
         this.redoQueue.length = 0
       }
 
-      this.activeState = currentState
+      this.commitState(currentState)
       this.updateModified(previousState)
       forgetRemovedNodeHistories(graph, nodeHistoryWidgets)
       void this.squashState()
+      this.commit(remote ? 'remote' : (this.delivering ?? 'local'))
     }
   }
   private takeIntoRestoredState(state: ComfyWorkflowJSON) {
     if (ChangeTracker.graphEqual(this.activeState, this.initialState))
       this.initialState = clone(state)
-    this.activeState = state
+    this.commitState(state)
     this.updateModified()
+    this.commit(this.delivering ?? 'local')
+  }
+
+  private commitState(next: ComfyWorkflowJSON) {
+    this.activeState = next
+  }
+
+  private commit(source: GraphCommitSource) {
+    const previous = this.committed
+    this.committed = this.activeState
+    this.version++
+    const outer = this.delivering
+    this.delivering = source
+    try {
+      emitGraphCommit({
+        workflow: this.workflow,
+        previous,
+        next: this.activeState,
+        source,
+        version: this.version
+      })
+    } finally {
+      this.delivering = outer
+    }
+  }
+
+  /**
+   * The load's own commit, after the tracker took the loaded graph: no undo step, and the modified mark stays.
+   *
+   * @internal Not part of the public extension API.
+   */
+  commitLoad() {
+    this.commit('load')
   }
 
   squashState = useDebounceFn(() => {
@@ -752,8 +799,9 @@ export class ChangeTracker implements WorkflowChangeTracker {
     if (ChangeTracker.graphEqual(this.activeState, currentState)) return
 
     const previousState = this.activeState
-    this.activeState = currentState
+    this.commitState(currentState)
     this.updateModified(previousState)
+    this.commit('local')
   }, 50)
 
   /**
@@ -848,7 +896,13 @@ export class ChangeTracker implements WorkflowChangeTracker {
             targetState,
             restoresHistory,
             restoresSavedState,
-            issuedIds
+            issuedIds,
+            direction:
+              source === this.redoQueue
+                ? 'redo'
+                : source === this.undoQueue
+                  ? 'undo'
+                  : 'local'
           })
         }
       }
@@ -871,6 +925,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
       restoresHistory: boolean
       restoresSavedState: boolean
       issuedIds: LGraphState | null
+      direction: GraphCommitSource
     }
   ) {
     const userActed = this.userActedInRestore
@@ -894,13 +949,18 @@ export class ChangeTracker implements WorkflowChangeTracker {
     if (step.restoresSavedState) this.initialState = clone(this.activeState)
     if (!userActed) this.beginSettling()
     keepIssuedIds(this.workflow.graph, step.issuedIds)
-    this.finishRestore(previousState, configured ?? this.activeState)
+    this.finishRestore(
+      previousState,
+      configured ?? this.activeState,
+      step.direction
+    )
     if (userActed) this.captureCanvasState()
   }
 
   private finishRestore(
     previousState: ComfyWorkflowJSON,
-    restoredState: ComfyWorkflowJSON
+    restoredState: ComfyWorkflowJSON,
+    direction: GraphCommitSource
   ) {
     const { workflow } = this
     const { graph } = workflow
@@ -913,6 +973,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
         previous: previousState,
         next: restoredState
       })
+    this.commit(direction)
   }
 
   private restoresHistory(fromOwnHistory: boolean, state: ComfyWorkflowJSON) {

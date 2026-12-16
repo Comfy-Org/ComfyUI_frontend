@@ -7,6 +7,7 @@ import type { LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   DocumentUid,
   GroupId,
+  LinkId,
   NodeId,
   SlotId,
   SlotRef,
@@ -67,7 +68,10 @@ const byNode = new WeakMap<LGraphNode, NodeEntry>()
 const listened = new WeakSet<LGraph>()
 const members = new Map<string, { entry: NodeEntry; member: NodeMember }>()
 const groups = new Map<string, GroupEntry>()
-const retired = createListeners<[readonly NodeId[]]>('nodes.retire')
+const retired =
+  createListeners<
+    [ReadonlyMap<NodeId, string>, DocumentUid, 'load' | 'release']
+  >('nodes.retire')
 let openDocuments: () => readonly OpenDocument[] = () => []
 
 function mint(letter: string): string {
@@ -313,14 +317,18 @@ export function isKnownId(id: unknown): id is NodeId {
   return typeof id === 'string' && byId.has(id)
 }
 
-/** Calls `listener` with the ids each load or close retires; returns its removal. */
+/** Calls `listener` with the ids each load or close retires, each with its node type, and their document; returns its removal. */
 export function onRetire(
-  listener: (ids: readonly NodeId[]) => void
+  listener: (
+    nodes: ReadonlyMap<NodeId, string>,
+    doc: DocumentUid,
+    reason: 'load' | 'release'
+  ) => void
 ): () => void {
   return retired.add(listener)
 }
 
-function retire(doc: DocumentEntry): void {
+function retire(doc: DocumentEntry, reason: 'load' | 'release'): void {
   const entries = [...doc.saved.values()].flat()
   for (const entry of entries) {
     byId.delete(entry.id)
@@ -332,20 +340,26 @@ function retire(doc: DocumentEntry): void {
   doc.groups.clear()
   doc.held = false
   doc.restoring = undefined
-  if (entries.length) retired.notify(entries.map(({ id }) => id))
+  if (entries.length || reason === 'release') {
+    retired.notify(
+      new Map(entries.map(({ id, type }) => [id, type])),
+      doc.uid,
+      reason
+    )
+  }
 }
 
 /** A load replaces `root`'s contents: every id of its workflow retires, and its `DocumentUid` stays. */
 export function retireDocument(root: LGraph): void {
   const doc = byRoot.get(root)
-  if (doc) retire(doc)
+  if (doc) retire(doc, 'load')
 }
 
 /** The workflow let `root` go: every id of it retires, and the graph names no workflow. */
 export function releaseRoot(root: LGraph): void {
   const doc = byRoot.get(root)
   if (!doc) return
-  retire(doc)
+  retire(doc, 'release')
   byRoot.delete(root)
   if (doc.root === root) doc.root = undefined
 }
@@ -384,6 +398,24 @@ export function endRestore(root: LGraph): void {
   }
   doc.restoring = undefined
   doc.held = false
+}
+
+/** The `NodeId` and type of the node saved as `savedId` in the graph `graphId` of `root`: the live node's, else the one last there. */
+export function savedNodeId(
+  root: LGraph,
+  graphId: string,
+  savedId: string
+): { readonly id: NodeId; readonly type: string } | undefined {
+  const node = graphIn(root, graphId)?.getNodeById(toNodeId(savedId))
+  const live = node && idOf(node)
+  if (node && live) return { id: live, type: node.type }
+  const entry = byRoot.get(root)?.saved.get(savedKey(graphId, savedId))?.at(-1)
+  return entry && { id: entry.id, type: entry.type }
+}
+
+/** The `LinkId` of the link saved as `id`. */
+export function linkIdOf(id: number | string): LinkId {
+  return String(id) as LinkId
 }
 
 /** The saved node ids of `state`, by graph id, root and subgraphs. */

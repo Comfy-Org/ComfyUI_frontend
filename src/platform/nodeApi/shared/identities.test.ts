@@ -226,7 +226,7 @@ describe('the identity table', () => {
     const deleted = added(root)
     root.remove(deleted.node)
     const told: (readonly string[])[] = []
-    const stop = onRetire((ids) => told.push(ids))
+    const stop = onRetire((nodes) => told.push([...nodes.keys()]))
 
     retireDocument(root)
     const second = added(root)

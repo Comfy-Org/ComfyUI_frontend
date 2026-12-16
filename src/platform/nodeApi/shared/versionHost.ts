@@ -46,8 +46,6 @@ export interface VersionHost {
   beforeHistoryRestore(graph: LGraph, state: RestoredState): void
   /** When the configure of an undo or redo into `graph` ends, even if it failed or was cancelled. */
   afterHistoryRestore(graph: LGraph): void
-  /** Tells packs a workflow finished loading, or an undo or redo restored one; true if a pack listens. */
-  workflowLoaded(): boolean
   /** Gives a preview the server sent for the node with `executionId` to packs. */
   deliverPreview(rootGraph: LGraph, executionId: string, blob: Blob): void
   /** What `queuePrompt` tells the queue. */

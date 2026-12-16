@@ -100,6 +100,7 @@ export interface WorkflowChangeTracker {
   beforeChange(): void
   afterChange(): void
   runTransaction<T>(fn: () => T): T
+  commitLoad(): void
 }
 
 export interface ChangeTrackerConstructor {

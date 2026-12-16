@@ -108,7 +108,11 @@ export interface DocumentsService {
    * Fires only on local edits, never on undo, redo, remote or load.
    * Re-entrant follow-up commits are capped at 4 passes.
    */
-  onLocalCommit(listener: (event: LocalCommitEvent) => void): Unsubscribe
+  onLocalCommit(
+    listener: (
+      event: DocumentCommitEvent & { readonly source: 'local' }
+    ) => void
+  ): Unsubscribe
   /** Per ADR-GRAPH-DOCUMENT-0026 D3; undo/redo and reloads never fire these. */
   onLifecycle(
     listener: (event: {
@@ -219,8 +223,8 @@ export interface DocumentReader {
     ops: readonly GraphOp[],
     options?: { readonly coalesceKey?: string }
   ): DispatchResult
-  /** Post-commit stream running after commit. */
-  onCommit(listener: (event: CommitEvent) => void): Unsubscribe
+  /** Each commit of this document, its load's included; a pass's edits join the change's undo step, and an undo or redo update may not edit the saved document. */
+  onCommit(listener: (event: DocumentCommitEvent) => void): Unsubscribe
 }
 
 export interface NodeDraft {
@@ -455,17 +459,34 @@ export type GraphEditResult =
 
 export type CommitSource = 'local' | 'remote' | 'load' | 'undo' | 'redo'
 
-export interface CommitEvent {
-  readonly documentUid: DocumentUid
-  readonly source: CommitSource
-  readonly ops: readonly GraphOp[]
-  readonly changedNodeIds?: readonly NodeId[]
-  readonly changedLinks?: readonly LinkId[]
-  readonly reloaded?: boolean
+/** A widget value a change wrote: the value before the change and after it. */
+export interface WidgetChange {
+  readonly nodeId: NodeId
+  readonly widgetId: WidgetId
+  readonly name: string
+  readonly value: JsonValue | undefined
+  readonly previous: JsonValue | undefined
 }
 
-export interface LocalCommitEvent extends CommitEvent {
-  readonly source: 'local'
+/** One change of a document's saved state; the node lists are disjoint, and a node added and removed in one change is in none. */
+export interface CommitEvent {
+  readonly documentUid: DocumentUid
+  /** Rises by one with each commit of the document. */
+  readonly version: number
+  readonly source: CommitSource
+  readonly ops: readonly GraphOp[]
+  readonly addedNodeIds: readonly NodeId[]
+  readonly changedNodeIds: readonly NodeId[]
+  readonly removedNodeIds: readonly NodeId[]
+  /** The widget writes of a local change, one entry per widget; `[]` for a load, an undo or a redo. */
+  readonly changedWidgets: readonly WidgetChange[]
+  readonly changedLinks: readonly LinkId[]
+  /** Only on a load's own commit. */
+  readonly reloaded?: true
+}
+
+/** A commit delivered to a listener: `pass` 1 with the change, then one pass for each change the passes before it made, at most 4. */
+export interface DocumentCommitEvent extends CommitEvent {
   readonly doc: DocumentReader
   readonly pass: number
 }
@@ -1365,7 +1386,7 @@ export interface EphemeralPresentWriter {
     token: ComponentToken<T, 'node', false>,
     value: T | undefined
   ): boolean
-  /** Explicit audited escape hatch (e.g., stale-state reset in ImageCompositor). */
+  /** Runs `build` on a microtask as its own undo step and records why; refused, running nothing, inside an undo or redo update. */
   requestEdit(
     docUid: DocumentUid,
     reason: string,
@@ -1562,7 +1583,20 @@ export interface Comfy {
 /** Calls about one document, named by its `DocumentUid`; none in this preview. */
 export interface ComfyDocuments {}
 /** Calls about one node, named by its `NodeId`, from any module. */
-export interface ComfyNodes extends ComfyNodeReads, ComfyNodeEdits {}
+export interface ComfyNodes extends ComfyNodeReads, ComfyNodeEdits {
+  /** Runs `fn` for each id whose node type is in `nodeTypes`; an id a commit lists as removed keeps its type while that update runs, and is skipped after. A throw is reported once per pack and call site, and the next id runs. */
+  forEach(
+    ids: readonly NodeId[],
+    nodeTypes: string | readonly string[],
+    fn: (id: NodeId) => void
+  ): void
+  /** Runs `fn` for each widget change on a node whose type is in `nodeTypes`, as for ids. */
+  forEach(
+    changes: readonly WidgetChange[],
+    nodeTypes: string | readonly string[],
+    fn: (change: WidgetChange) => void
+  ): void
+}
 /** Reads of one node; each a frozen snapshot built at the call, `undefined` for an absent, retired or bad id. */
 export interface ComfyNodeReads {
   get(id: NodeId | undefined): NodeRecord | undefined

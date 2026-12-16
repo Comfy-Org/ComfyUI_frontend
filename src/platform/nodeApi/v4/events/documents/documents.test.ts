@@ -1,5 +1,6 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { markRaw, nextTick } from 'vue'
-import { assert, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import {
@@ -8,8 +9,15 @@ import {
 } from '@/platform/workflow/management/stores/workflowStore'
 import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 
+import type { HostCommitEvent } from '@/platform/extApi/host'
+import type { CommitSource } from '@/platform/extApi/types'
+import { onCommits } from '@/platform/nodeApi/shared/commits'
+import { documentUid } from '@/platform/nodeApi/shared/identities'
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { DocumentHandle } from '@/platform/nodeApi/v4/types'
+
+const commitListeners = new Set<(event: HostCommitEvent) => void>()
+vi.mock(import('@/platform/nodeApi/shared/commits'), { spy: true })
 
 function isLoaded(workflow: ComfyWorkflow): workflow is LoadedComfyWorkflow {
   return workflow.changeTracker !== null
@@ -38,6 +46,12 @@ function openSaved(name: string): LoadedComfyWorkflow {
   store.attachWorkflow(workflow)
   store.openWorkflowsInBackground({ right: [workflow.path] })
   return load(workflow)
+}
+
+function commit(workflow: LoadedComfyWorkflow, source: CommitSource, pass = 1) {
+  for (const listener of commitListeners) {
+    listener(fromPartial({ documentUid: documentUid(workflow), source, pass }))
+  }
 }
 
 function show(workflow: LoadedComfyWorkflow) {
@@ -111,37 +125,55 @@ describe('the open document', () => {
 })
 
 describe('onWorkflowLoaded', () => {
-  it('passes the open document each time the host says a workflow loaded', () => {
-    const { comfy, host } = api()
-    show(openTemporary('Loaded'))
-    const loaded: (DocumentHandle | undefined)[] = []
-    comfy.onWorkflowLoaded((document) => loaded.push(document))
-
-    host.workflowLoaded()
-    host.workflowLoaded()
-
-    expect(loaded).toEqual([comfy.workflow.current(), comfy.workflow.current()])
+  beforeEach(() => {
+    vi.mocked(onCommits).mockImplementation((_doc, listener) => {
+      commitListeners.add(listener)
+      return () => commitListeners.delete(listener)
+    })
   })
 
-  it('passes undefined when no workflow is open', () => {
-    const { comfy, host } = api()
-    const listener = vi.fn()
-    comfy.onWorkflowLoaded(listener)
+  it('passes the document of pass 1 of each load, undo and redo commit', () => {
+    const { comfy } = api()
+    const loaded = openTemporary('Loaded')
+    const other = openTemporary('Other')
+    show(other)
+    const heard: (DocumentHandle | undefined)[] = []
+    comfy.onWorkflowLoaded((document) => heard.push(document))
 
-    host.workflowLoaded()
+    commit(loaded, 'load')
+    commit(loaded, 'undo')
+    commit(other, 'redo')
+    commit(loaded, 'load', 2)
+    commit(loaded, 'local')
+    commit(loaded, 'remote')
 
-    expect(listener).toHaveBeenCalledExactlyOnceWith(undefined)
+    show(loaded)
+    const handle = comfy.workflow.current()
+    show(other)
+    expect(heard).toEqual([handle, handle, comfy.workflow.current()])
+  })
+
+  it('follows commits only while a listener is registered', () => {
+    const { comfy } = api()
+    const before = commitListeners.size
+    const stop = comfy.onWorkflowLoaded(() => {})
+    const following = commitListeners.size
+
+    stop()
+
+    expect([following, commitListeners.size]).toEqual([before + 1, before])
   })
 
   it('removes only the registration a disposer came from', () => {
-    const { comfy, host } = api()
+    const { comfy } = api()
+    const workflow = openTemporary('Loaded')
     const listener = vi.fn()
     const stop = comfy.onWorkflowLoaded(listener)
     comfy.onWorkflowLoaded(listener)
 
     stop()
     stop()
-    host.workflowLoaded()
+    commit(workflow, 'load')
 
     expect(listener).toHaveBeenCalledOnce()
   })
