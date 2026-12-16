@@ -329,7 +329,7 @@ function connectGetter(
   presentAsGetter(graph, output, link.id, label)
 }
 
-/** Hides the link from `output` as a getter labelled `label` and names the output with it. */
+/** Hides the link from `output` as a getter labeled `label` and names the output with it. */
 export function presentAsGetter(
   graph: LGraph,
   output: SlotRef,
