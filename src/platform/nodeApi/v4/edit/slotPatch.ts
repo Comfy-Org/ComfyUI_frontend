@@ -2,13 +2,13 @@ import type { RenderShape } from '@comfyorg/graph-model/globalEnums'
 
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
+import type { SlotSide } from '@/platform/extApi/types'
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import { checkedFields, isStoreKey } from '@/platform/nodeApi/v4/checkedFields'
 import type {
   InputSlotPatch,
   SlotOptions,
-  SlotPatch,
-  SlotSide
+  SlotPatch
 } from '@/platform/nodeApi/v4/types'
 import { checkedChoice, checkedString } from './checkedArguments'
 import type { LiveSlot } from './liveSlot'

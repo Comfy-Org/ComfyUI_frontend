@@ -1,9 +1,10 @@
 import type { LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 
+import type { SlotSide } from '@/platform/extApi/types'
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import type { LiveNode, NodeHandles } from '@/platform/nodeApi/v4/nodeHandle'
-import type { LinkInfo, SlotSide } from '@/platform/nodeApi/v4/types'
+import type { LinkInfo } from '@/platform/nodeApi/v4/types'
 import type { EditRunner } from './editRunner'
 import { linkInfoOf } from './linkInfo'
 import type { LiveSlot, SlotHandles } from './liveSlot'

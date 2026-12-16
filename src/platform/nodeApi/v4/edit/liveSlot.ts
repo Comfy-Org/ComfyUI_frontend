@@ -6,10 +6,10 @@ import type {
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
+import type { SlotSide } from '@/platform/extApi/types'
 import type {
   InputSlotHandle,
-  OutputSlotHandle,
-  SlotSide
+  OutputSlotHandle
 } from '@/platform/nodeApi/v4/types'
 
 export interface SlotPlace {

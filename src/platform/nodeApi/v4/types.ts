@@ -3,6 +3,7 @@ import type {
   NodeMode,
   Point,
   Size,
+  SlotSide,
   Unsubscribe
 } from '@/platform/extApi/types'
 
@@ -342,8 +343,6 @@ export interface GroupHandle {
   /** Pans the view so the group is in its middle; `false` if it is gone or not on screen. */
   centerOn(): boolean
 }
-
-export type SlotSide = 'input' | 'output'
 
 /** A slot id, else a slot name, else a position on the node. */
 export type SlotHandleRef = string | { readonly index: number }
