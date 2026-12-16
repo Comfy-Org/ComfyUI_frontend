@@ -5265,7 +5265,6 @@
   },
   "projects": {
     "assetOpenError": "Impossible d’ouvrir cet élément",
-    "assetsVisibilityNotice": "Les administrateurs peuvent voir les fichiers importés et générés dans ce projet.",
     "copy": {
       "copied": "Copié dans {project}",
       "copiedDescription": "{name} se trouve maintenant dans {project}. L’original n’a pas été modifié.",
