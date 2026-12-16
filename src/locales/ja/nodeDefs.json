@@ -8604,6 +8604,14 @@
         "name": "images",
         "tooltip": "任意の参照画像。最大14枚。"
       },
+      "input_detail": {
+        "name": "入力の詳細度",
+        "tooltip": "モデルが各入力画像から読み取る詳細度。結果が変わることはほとんどありませんが、高いレベルではわずかにコストが増えます。'auto' は Google のデフォルト（高）を使用します。マスク使用時は、画像 1 は常にデフォルトを使用します。"
+      },
+      "mask": {
+        "name": "マスク",
+        "tooltip": "影を含め、画像 1 で変更したい部分を白で塗り、その変更のみを説明してください。50%を超えるグレーは白として扱われるため、柔らかいエッジは効果がなく、編集はエッジをわずかに越えてなじむ場合があります。出力は画像 1 のサイズを維持し、必要に応じて 512 x 512 ～ 2048 x 2048 の範囲にリサイズされます。解像度は無視されます。"
+      },
       "prompt": {
         "name": "prompt",
         "tooltip": "生成する画像または適用する編集内容を説明するテキストプロンプト。"
@@ -8624,7 +8632,7 @@
       },
       "system_prompt": {
         "name": "system_prompt",
-        "tooltip": "AIの動作を規定する基本指示。"
+        "tooltip": "AI の挙動を規定する基本指示。マスク使用時には送信されません: Google のマスク編集ではシステムプロンプトを受け付けません。"
       },
       "thinking_level": {
         "name": "thinking_level"
@@ -8681,6 +8689,26 @@
       "1": {
         "name": "画像",
         "tooltip": "最終デザインをGoogleが独自にレンダリングしたものです。"
+      }
+    }
+  },
+  "GeminiNanoBanana3Upscale": {
+    "description": "Gemini Nano Banana 3 で画像をアップスケールします。モデルは細部を描き直すため、小さなテキストやテクスチャが変わることがあります。",
+    "display_name": "Gemini Nano Banana 3 アップスケール",
+    "inputs": {
+      "image": {
+        "name": "画像",
+        "tooltip": "バッチ内の各画像は個別にアップスケールされ、個別に課金されます。"
+      },
+      "resolution": {
+        "name": "解像度",
+        "tooltip": "2K: 約 4 MP まで、2 倍。4K: 約 2 MP までの入力では 4 倍、それ以外では 2 倍で、約 16.7 MP まで。8K: 4 倍。約 2 MP より大きい入力、または長辺が 4096 px の入力が必要です。すでに上限に達している入力は上限サイズで返され、入力より小さくなる場合があります。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "画像",
+        "tooltip": "同じサイズの画像は 1 つのバッチとして出力されます。サイズが異なる場合、各画像は個別に出力され、後続ノードは画像ごとに 1 回実行されます。"
       }
     }
   },
@@ -10406,6 +10434,270 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DImageToModelNode": {
+    "description": "Hi3D v3.0 を使用して、1 枚の画像から 3D モデルを生成します。",
+    "display_name": "Hi3D: 画像からモデルへ",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "image": {
+        "name": "画像"
+      },
+      "model": {
+        "name": "モデル",
+        "tooltip": "Flash は最速で、面数を自動選択します。"
+      },
+      "model_format": {
+        "name": "形式"
+      },
+      "model_remove_background": {
+        "name": "背景を削除"
+      },
+      "model_seed": {
+        "name": "シード"
+      },
+      "model_texture": {
+        "name": "テクスチャ"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "3D モデル",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DImageToReliefNode": {
+    "description": "Hi3D を使用して、画像を印刷可能なレリーフメッシュに変換します。サイズの単位はミリメートルです。",
+    "display_name": "Hi3D: 画像からレリーフへ",
+    "inputs": {
+      "background": {
+        "name": "背景",
+        "tooltip": "削除ではレリーフを被写体の輪郭に沿って切り抜き、保持ではベースプレート上に作成します。"
+      },
+      "background_strength": {
+        "name": "強度"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "format": {
+        "name": "形式"
+      },
+      "height_mm": {
+        "name": "高さ_mm",
+        "tooltip": "レリーフの高さ。"
+      },
+      "image": {
+        "name": "画像"
+      },
+      "model": {
+        "name": "モデル"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。シードに関わらず結果は非決定的です。"
+      },
+      "style": {
+        "name": "スタイル"
+      },
+      "width_mm": {
+        "name": "幅_mm",
+        "tooltip": "透明な余白を含む、画像全体の幅。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMultiViewToModelNode": {
+    "description": "Hi3D v3.0 で、正面ビューと任意の背面、左面、右面ビューから3Dモデルを生成します。",
+    "display_name": "Hi3D：マルチビューからモデル",
+    "inputs": {
+      "back": {
+        "name": "背面"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "front": {
+        "name": "前面"
+      },
+      "left": {
+        "name": "左"
+      },
+      "model": {
+        "name": "モデル"
+      },
+      "model_face_count": {
+        "name": "face_count"
+      },
+      "model_format": {
+        "name": "形式"
+      },
+      "model_remove_background": {
+        "name": "remove_background"
+      },
+      "model_seed": {
+        "name": "シード"
+      },
+      "model_texture": {
+        "name": "テクスチャ"
+      },
+      "right": {
+        "name": "右"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMulticolorModelNode": {
+    "description": "Hi3D を使用して、テクスチャ付きモデルを少数のフラットカラーに減色し、複数マテリアルでの3Dプリントに対応させます。",
+    "display_name": "Hi3D：マルチカラーモデル",
+    "inputs": {
+      "colors": {
+        "name": "色",
+        "tooltip": "0 を指定すると、必要な数だけ色を使用します。"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "format": {
+        "name": "形式",
+        "tooltip": "3MF はスライサーで開けます。プレビューはありません。"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "テクスチャ付きGLBモデル。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。結果はシードにかかわらず非決定的です。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DSplitModelNode": {
+    "description": "Hi3D でモデルを印刷可能なパーツに分割します。各パーツはGLB内の個別のメッシュになります。",
+    "display_name": "Hi3D：モデルを分割",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "mode": {
+        "name": "モード"
+      },
+      "mode_joint": {
+        "name": "ジョイント"
+      },
+      "mode_merge_joints": {
+        "name": "merge_joints"
+      },
+      "mode_template": {
+        "name": "テンプレート"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "200 MBまでのGLB、STL、またはOBJモデル。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。結果はシードにかかわらず非決定的です。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelMultiViewNode": {
+    "description": "Hi3Dを使用して、正面ビューと任意の背面・左面・右面ビューを基に既存のGLBモデルへテクスチャを適用します。ジオメトリは維持されます。",
+    "display_name": "Hi3D：テクスチャモデル（マルチビュー）",
+    "inputs": {
+      "back": {
+        "name": "背面"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "front": {
+        "name": "正面"
+      },
+      "left": {
+        "name": "左"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "テクスチャの有無を問わない任意のGLBモデル。"
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "メタリック・ラフネスマップを追加します。"
+      },
+      "right": {
+        "name": "右"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。シードにかかわらず、結果は非決定的です。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelNode": {
+    "description": "Hi3Dを使用して、1枚の参照画像を基に既存のGLBモデルへテクスチャを適用します。ジオメトリは維持されます。",
+    "display_name": "Hi3D: テクスチャモデル",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "image": {
+        "name": "画像"
+      },
+      "model": {
+        "name": "モデル",
+        "tooltip": "Flashでは4096 px、Qualityでは8192 pxのテクスチャを作成します。"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "テクスチャの有無を問わない任意のGLBモデル。"
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "メタリック・ラフネスマップを追加します。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。シードにかかわらず、結果は非決定的です。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -15541,11 +15833,15 @@
     }
   },
   "LtxApiVideoAlphaGen": {
-    "description": "入力動画にフレーム単位で一致するグレースケールのアルファマット（白が前景）を抽出します。Get Video Components と Image To Mask を使用して、これをマスクに変換します。音声は保持されません。",
+    "description": "入力動画にフレームごとに一致するグレースケールのアルファマット（白は前景）を抽出します。任意のマスクで、マット化する被写体を選択できます。Get Video ComponentsとImage To Maskを使用して、マットをマスクに変換します。音声は保持されません。",
     "display_name": "LTX Video AlphaGen",
     "inputs": {
       "control_after_generate": {
         "name": "生成後の制御"
+      },
+      "mask_count": {
+        "name": "mask_count",
+        "tooltip": "送信する被写体マスクの数。0の場合、LTXはメインの被写体をマット化します。フレーム0のマスクから始めて、クリップ全体にさらにマスクを配置すると、動きの速い被写体を追跡し続けられます。"
       },
       "seed": {
         "name": "シード",
@@ -15553,7 +15849,7 @@
       },
       "video": {
         "name": "動画",
-        "tooltip": "最大10秒、縦横いずれの向きでも最大3840x2160。"
+        "tooltip": "向きを問わず最大3840x2160、短辺は480以上です。1080pでは最大3072フレーム、1440pでは2800フレーム、4Kでは720フレームです。"
       }
     },
     "outputs": {
@@ -15581,6 +15877,40 @@
       "video": {
         "name": "動画",
         "tooltip": "ラフコンポジットです。要素がすでに映像上に配置された動画を指定します。20～60 fps、最大20秒、縦横いずれの向きでも最小448x256、最大3840x2176。1080pでは最大761フレーム、1440pでは417フレーム、4Kでは185フレームです。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoLayoutToRender": {
+    "description": "クレイレンダーやビューポートのプレイブラストなどの3Dレイアウトを、参照画像のルックでレンダリングします。レイアウトによりカメラ、動き、タイミングが設定され、ルック画像が最初のフレームになります。サイズ、フレームレート、フレーム数、音声は維持されます。",
+    "display_name": "LTX Video レイアウトからレンダー",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "keyframes": {
+        "name": "キーフレーム",
+        "tooltip": "クリップに固定する、レンダリング済みレイアウトフレームの追加数。"
+      },
+      "look": {
+        "name": "ルック",
+        "tooltip": "最終的なルックでレンダリングされたレイアウトの最初のフレーム。たとえば画像編集モデルを使用します。動画に合わせて中央で切り抜かれます。別のシーンを示すルックは、レイアウトの内容を置き換えます。"
+      },
+      "prompt": {
+        "name": "プロンプト",
+        "tooltip": "レンダーを説明します。ルック画像が結果を主導するため、レイアウトと一致していればデフォルトのままで機能します。ここで名前を挙げたオブジェクトは、レイアウトに存在しなくても表示されることがあります。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "ノードを再実行するかどうかを決定するシードです。実際の結果はシードにかかわらず非決定的です。"
+      },
+      "video": {
+        "name": "動画",
+        "tooltip": "レイアウト。20～60 fps、最大385フレーム、長辺は1920以下、短辺は512以上です。"
       }
     },
     "outputs": {
@@ -24410,6 +24740,43 @@
       }
     }
   },
+  "RecastProNode": {
+    "description": "動画内の1人または2人の人物または動物を、動画の動き、カメラ、カット、音声を維持したまま、あなたの写真に写っている人物または動物に置き換えます。",
+    "display_name": "Recast Pro",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "keep_original_outfit": {
+        "name": "元の衣装を維持",
+        "tooltip": "オン：新しい人物は常に置き換える人物の服を着用します。オフ：プロンプトで写真の衣装を指定しない限り、同様に元の服を着用します。"
+      },
+      "prompt": {
+        "name": "プロンプト",
+        "tooltip": "任意：誰を誰に置き換えるかを指定します。写真は@Image1、@Image2、...として参照します。例：「左の男性を@Image1に、女性を@Image2に置き換える。」すべての写真を指定するか、まったく指定しないでください。人物または動物は最大2人（2体）です。"
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "新しい人物または動物1人（1体）、または新しい2人（2体）の写真を1～10枚。最低256x256で、アスペクト比は0.4～2.5です。プロンプトを使用しない場合、すべての写真には同じ対象が写っている必要があります。"
+      },
+      "resolution": {
+        "name": "解像度"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。結果はシードにかかわらず非決定的です。"
+      },
+      "video": {
+        "name": "動画",
+        "tooltip": "長さ5～45秒、最低256x256の元動画。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "RecordAudio": {
     "display_name": "録音",
     "inputs": {
@@ -29411,7 +29778,7 @@
       },
       "generate_type": {
         "name": "生成タイプ",
-        "tooltip": "Geometry は、テクスチャなしのメッシュを GLB のみで返します。"
+        "tooltip": "GeometryはテクスチャなしのメッシュをGLBとしてのみ返し、OBJ出力にも同じものが含まれます。"
       },
       "generate_type_bake_lighting": {
         "name": "ライティングをベイク"
@@ -29479,7 +29846,7 @@
       },
       "generate_type": {
         "name": "生成タイプ",
-        "tooltip": "ジオメトリは、テクスチャなしのメッシュをGLB形式のみで返します。"
+        "tooltip": "GeometryはテクスチャなしのメッシュをGLBとしてのみ返し、OBJ出力にも同じものが含まれます。"
       },
       "generate_type_bake_lighting": {
         "name": "ライティングをベイク"
@@ -30289,7 +30656,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "チェックポイントのマルチトークン予測ヘッドを使用した投機的デコーディング。MTP の重みがない場合は効果がありません。auto は観測されたトークン一致と実行コストに合わせてドラフトの深さと幅を調整します。2-5 は一定のドラフト深さに固定します。tree モードは幅と深さの両方を固定します。サンプリングされた出力は正しい分布を維持しますが、同じシードでも非 MTP 出力とは異なります。"
+        "tooltip": "投機的デコーディング。利用可能な場合、autoは適応型のネイティブMTPを使用します。dflash8とdflash16は、バンドルされたDFlashの検証幅を固定します。dflash autoは両者の間で適応します。offは通常の生成を使用します。サンプリングされた出力は、同じシードでも通常の生成とは異なります。"
       },
       "prompt": {
         "name": "プロンプト"
@@ -30367,7 +30734,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "チェックポイントのマルチトークン予測ヘッドを使用した投機的デコーディング。MTP の重みがない場合は効果がありません。auto は観測されたトークン一致と実行コストに合わせてドラフトの深さと幅を調整します。2-5 は一定のドラフト深さに固定します。tree モードは幅と深さの両方を固定します。サンプリングされた出力は正しい分布を維持しますが、同じシードでも非 MTP 出力とは異なります。"
+        "tooltip": "投機的デコーディング。利用可能な場合、autoは適応型のネイティブMTPを使用します。dflash8とdflash16は、バンドルされたDFlashの検証幅を固定します。dflash autoは両者の間で適応します。offは通常の生成を使用します。サンプリングされた出力は、同じシードでも通常の生成とは異なります。"
       },
       "prompt": {
         "name": "プロンプト"
@@ -30445,7 +30812,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "checkpoint のmulti-token-predictionヘッドによる投機的デコードです。MTPの重みがない場合は効果がありません。auto は、観測されたトークン一致と実行コストに応じてドラフトの深さと幅を調整します。2～5は一定のドラフト深さに固定します。tree モードは幅と深さの両方を固定します。サンプリング出力は正しい分布を維持しますが、同じシードでも非MTP出力とは異なります。"
+        "tooltip": "投機的デコーディング。利用可能な場合、autoは適応型のネイティブMTPを使用します。dflash8とdflash16は、バンドルされたDFlashの検証幅を固定します。dflash autoは両者の間で適応します。offは通常の生成を使用します。サンプリングされた出力は、同じシードでも通常の生成とは異なります。"
       },
       "prompt": {
         "name": "プロンプト"
@@ -31287,7 +31654,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "クアッドメッシュ出力。TripoはクアッドメッシュをFBXとして提供するため、結果はFBX出力に届き、GLB出力は空のままです。"
+        "tooltip": "Quadメッシュ出力。TripoはQuadメッシュをFBXとして提供します。"
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31327,11 +31694,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "quadが有効な場合は空です。"
+        "tooltip": "Tripoが返したままのモデルです。quadが有効な場合はFBX、それ以外の場合はGLBです。GLBとFBXには同じファイルが格納されます。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "quadが有効な場合にのみ出力されます。"
+        "tooltip": "Tripoが返したままのモデルです。quadが有効な場合はFBX、それ以外の場合はGLBです。GLBとFBXには同じファイルが格納されます。"
       }
     }
   },
@@ -31368,7 +31735,7 @@
       },
       "quad": {
         "name": "四角形",
-        "tooltip": "四角形メッシュを出力します。Tripo は四角形メッシュを FBX として提供するため、結果は FBX 出力に届き、GLB 出力は空のままです。"
+        "tooltip": "Quadメッシュ出力。TripoはQuadメッシュをFBXとして提供します。"
       },
       "smart_low_poly": {
         "name": "スマート低ポリゴン",
@@ -31400,11 +31767,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "四角形が有効な場合は空です。"
+        "tooltip": "Tripoが返したままのモデルです。quadが有効な場合はFBX、それ以外の場合はGLBです。GLBとFBXには同じファイルが格納されます。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "四角形が有効な場合にのみ出力されます。"
+        "tooltip": "Tripoが返したままのモデルです。quadが有効な場合はFBX、それ以外の場合はGLBです。GLBとFBXには同じファイルが格納されます。"
       }
     }
   },
@@ -31524,7 +31891,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "クアッドメッシュ出力。TripoはクアッドメッシュをFBXとして提供するため、結果はFBX出力に届き、GLB出力は空のままです。"
+        "tooltip": "Quadメッシュ出力。TripoはQuadメッシュをFBXとして提供します。"
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31560,11 +31927,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "quad が有効な場合は空です。"
+        "tooltip": "Tripoが返したままのモデルです。quadが有効な場合はFBX、それ以外の場合はGLBです。GLBとFBXには同じファイルが格納されます。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "quad が有効な場合にのみ設定されます。"
+        "tooltip": "Tripoが返したままのモデルです。quadが有効な場合はFBX、それ以外の場合はGLBです。GLBとFBXには同じファイルが格納されます。"
       }
     }
   },
@@ -31786,11 +32153,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "quad が有効な場合は空です。"
+        "tooltip": "Tripoが返したままのモデルです。quadが有効な場合はFBX、それ以外の場合はGLBです。GLBとFBXには同じファイルが格納されます。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "quad が有効な場合にのみ設定されます。"
+        "tooltip": "Tripoが返したままのモデルです。quadが有効な場合はFBX、それ以外の場合はGLBです。GLBとFBXには同じファイルが格納されます。"
       }
     }
   },
@@ -31846,11 +32213,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "クアッドが有効な場合は空です。"
+        "tooltip": "Tripoが返したままのモデルです。quadが有効な場合はFBX、それ以外の場合はGLBです。GLBとFBXには同じファイルが格納されます。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "クアッドが有効な場合にのみ出力されます。"
+        "tooltip": "Tripoが返したままのモデルです。quadが有効な場合はFBX、それ以外の場合はGLBです。GLBとFBXには同じファイルが格納されます。"
       }
     }
   },
@@ -31909,11 +32276,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "クアッドが有効な場合は空です。"
+        "tooltip": "Tripoが返したままのモデルです。quadが有効な場合はFBX、それ以外の場合はGLBです。GLBとFBXには同じファイルが格納されます。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "クアッドが有効な場合にのみ出力されます。"
+        "tooltip": "Tripoが返したままのモデルです。quadが有効な場合はFBX、それ以外の場合はGLBです。GLBとFBXには同じファイルが格納されます。"
       }
     }
   },
@@ -31951,11 +32318,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "out_format が glb の場合に設定されます。"
+        "tooltip": "out_format形式のモデルです。GLBとFBXには同じファイルが格納されます。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "out_format が fbx の場合に設定されます。"
+        "tooltip": "out_format形式のモデルです。GLBとFBXには同じファイルが格納されます。"
       }
     }
   },
@@ -31980,7 +32347,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "クアッドメッシュを出力します。Tripo はクアッドメッシュを FBX として提供するため、結果は FBX 出力に送られ、GLB 出力は空のままになります。"
+        "tooltip": "Quadメッシュ出力。TripoはQuadメッシュをFBXとして提供します。"
       }
     },
     "outputs": {
@@ -31994,11 +32361,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "quad が有効な場合は空です。"
+        "tooltip": "Tripo が返した形式のモデルです。quad が有効な場合は FBX、それ以外は GLB です。GLB と FBX には同じファイルが含まれています。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "quad が有効な場合にのみ設定されます。"
+        "tooltip": "Tripo が返した形式のモデルです。quad が有効な場合は FBX、それ以外は GLB です。GLB と FBX には同じファイルが含まれています。"
       }
     }
   },
@@ -32055,11 +32422,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "out_format がglbの場合に設定されます。"
+        "tooltip": "out_format で指定された形式のモデルです。GLB と FBX には同じファイルが含まれています。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "out_format がfbxの場合に設定されます。"
+        "tooltip": "out_format で指定された形式のモデルです。GLB と FBX には同じファイルが含まれています。"
       }
     }
   },
@@ -32151,11 +32518,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "ソースモデルがFBXの場合は空です。"
+        "tooltip": "元のモデルと同じ形式のモデルです。quad mesh などの FBX ソースの場合は FBX、それ以外は GLB です。GLB と FBX には同じファイルが含まれています。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "ソースモデルがFBXの場合にのみ出力されます。例: 四角形メッシュ。"
+        "tooltip": "元のモデルと同じ形式のモデルです。quad mesh などの FBX ソースの場合は FBX、それ以外は GLB です。GLB と FBX には同じファイルが含まれています。"
       },
       "3": {
         "name": "UVアトラス",
@@ -32294,7 +32661,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "四角形メッシュを出力します。Tripoは四角形メッシュをFBXとして提供するため、結果はFBX出力に届き、GLB出力は空のままです。"
+        "tooltip": "quad mesh を出力します。Tripo は quad mesh を FBX として提供します。"
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -32331,11 +32698,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "quadが有効な場合は空です。"
+        "tooltip": "Tripo が返した形式のモデルです。quad が有効な場合は FBX、それ以外は GLB です。GLB と FBX には同じファイルが含まれています。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "quadが有効な場合のみ設定されます。"
+        "tooltip": "Tripo が返した形式のモデルです。quad が有効な場合は FBX、それ以外は GLB です。GLB と FBX には同じファイルが含まれています。"
       }
     }
   },
@@ -32375,7 +32742,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "四角形メッシュを出力します。Tripoは四角形メッシュをFBXとして提供するため、結果はFBX出力に入り、GLB出力は空のままです。"
+        "tooltip": "quad mesh を出力します。Tripo は quad mesh を FBX として提供します。"
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -32404,11 +32771,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "quadが有効な場合は空です。"
+        "tooltip": "Tripo が返した形式のモデルです。quad が有効な場合は FBX、それ以外は GLB です。GLB と FBX には同じファイルが含まれています。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "quadが有効な場合にのみ値が設定されます。"
+        "tooltip": "Tripo が返した形式のモデルです。quad が有効な場合は FBX、それ以外は GLB です。GLB と FBX には同じファイルが含まれています。"
       }
     }
   },
@@ -32467,11 +32834,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "ソースがクアッドメッシュまたは FBX インポートの場合は空です。"
+        "tooltip": "Tripo が返した形式のモデルです。quad mesh および FBX インポートの場合は FBX、それ以外は GLB です。GLB と FBX には同じファイルが含まれています。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Tripo はクアッドメッシュおよび FBX インポートに対して FBX を返します。それ以外は空です。"
+        "tooltip": "Tripo が返した形式のモデルです。quad mesh および FBX インポートの場合は FBX、それ以外は GLB です。GLB と FBX には同じファイルが含まれています。"
       }
     }
   },
@@ -32522,11 +32889,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "ソースが四角形メッシュまたはFBXインポートの場合は空です。"
+        "tooltip": "Tripo が返した形式のモデルです。quad mesh および FBX インポートの場合は FBX、それ以外は GLB です。GLB と FBX には同じファイルが含まれています。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Tripoは四角形メッシュおよびFBXインポートに対してFBXを返します。それ以外の場合は空です。"
+        "tooltip": "Tripo が返した形式のモデルです。quad mesh および FBX インポートの場合は FBX、それ以外は GLB です。GLB と FBX には同じファイルが含まれています。"
       }
     }
   },
@@ -33415,6 +33782,35 @@
       },
       "model_target_language": {
         "name": "対象言語"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "VeedFabric2Node": {
+    "description": "静止画と音声トラックから、VEED Fabric 2.0 を使用して、リップシンクした話す動画を作成します。最大 5 分の長尺動画向けで、動画の長さは音声と同じです。",
+    "display_name": "VEED Fabric 2.0",
+    "inputs": {
+      "audio": {
+        "name": "音声",
+        "tooltip": "リップシンクする音声。1～300 秒。動画の長さを設定します。"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "image": {
+        "name": "画像",
+        "tooltip": "顔がはっきり見える画像。動画のアスペクト比は 16:9、9:16、1:1、または 3:2 か 2:3 に近い比率で、画像はこれらのうち最も近いものに合わせて切り抜かれます。"
+      },
+      "resolution": {
+        "name": "解像度"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。シードにかかわらず、結果は非決定的です。"
       }
     },
     "outputs": {
