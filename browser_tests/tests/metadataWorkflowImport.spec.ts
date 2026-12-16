@@ -90,6 +90,42 @@ test.describe(
       ).toHaveLength(1)
     })
 
+    test('reports an unreadable JPEG XL and can open the next file', async ({
+      comfyPage,
+      page
+    }) => {
+      await page.evaluate(() => {
+        const originalSlice = File.prototype.slice
+        File.prototype.slice = function (...args: Parameters<File['slice']>) {
+          const slice = originalSlice.apply(this, args)
+          if (this.name === 'unreadable.jxl') {
+            slice.arrayBuffer = async () => {
+              throw new DOMException('read failed', 'NotReadableError')
+            }
+          }
+          return slice
+        }
+      })
+      await comfyPage.workflowUploadInput.setInputFiles({
+        name: 'unreadable.jxl',
+        mimeType: 'image/jxl',
+        buffer: Buffer.alloc(12)
+      })
+      await expect(
+        comfyPage.toast.withText('Unable to read unreadable.jxl')
+      ).toBeVisible()
+      await comfyPage.expectNodeCount(0)
+
+      await comfyPage.workflowUploadInput.setInputFiles(
+        metadataFixturePath('with_metadata.jxl')
+      )
+      await comfyPage.expectNodeCount(1)
+      expect(
+        await comfyPage.nodeOps.getNodeRefsByType('KSampler')
+      ).toHaveLength(1)
+      expect(await page.pageErrors()).toEqual([])
+    })
+
     for (const { fileName, parser } of NAN_FIXTURES) {
       test(`loads Python JSON prompt with NaN/Infinity from ${fileName} (${parser})`, async ({
         comfyPage

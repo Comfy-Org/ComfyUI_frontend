@@ -5,29 +5,33 @@ const EXIF_BOX_TYPE = 0x45786966
 const MAX_BOXES = 1024
 const MAX_EXIF_BYTES = 64 * 1024 * 1024
 
-async function readExifBox(file: File, start: number, end: number) {
-  if (end - start < 12) return
-  const offset = new DataView(await file.slice(start, start + 4).arrayBuffer())
-  const tiffStart = start + 4 + offset.getUint32(0)
-  const tiffLength = end - tiffStart
-  if (tiffLength < 8 || tiffLength > MAX_EXIF_BYTES) return
+export class JxlReadError extends Error {
+  constructor(cause: unknown) {
+    super('Could not read JPEG XL file', { cause })
+  }
+}
 
-  const tiff = await file.slice(tiffStart, end).arrayBuffer()
-  const fields = readExifText(new Uint8Array(tiff))
-  const workflow = fields.workflow || fields.Workflow
-  const prompt = fields.prompt || fields.Prompt
-  if (workflow || prompt) return { workflow, prompt }
+async function readSlice(file: File, start: number, end: number) {
+  try {
+    return new DataView(await file.slice(start, end).arrayBuffer())
+  } catch (cause) {
+    return new JxlReadError(cause)
+  }
 }
 
 async function readBoxHeader(file: File, start: number) {
-  const header = new DataView(await file.slice(start, start + 16).arrayBuffer())
+  const header = await readSlice(file, start, start + 8)
+  if (header instanceof JxlReadError) return header
   const shortSize = header.getUint32(0)
-  const headerSize = shortSize === 1 ? 16 : 8
-  if (header.byteLength < headerSize) return
-  const size =
-    shortSize === 1
-      ? Number(header.getBigUint64(8))
-      : shortSize || file.size - start
+  let headerSize = 8
+  let size = shortSize || file.size - start
+  if (shortSize === 1) {
+    headerSize = 16
+    if (file.size - start < headerSize) return
+    const extendedSize = await readSlice(file, start + 8, start + headerSize)
+    if (extendedSize instanceof JxlReadError) return extendedSize
+    size = Number(extendedSize.getBigUint64(0))
+  }
   if (
     !Number.isSafeInteger(size) ||
     size < headerSize ||
@@ -42,20 +46,53 @@ async function readBoxHeader(file: File, start: number) {
   }
 }
 
-export async function getFromJxlFile(file: File) {
-  const signature = new Uint8Array(
-    await file.slice(0, JXL_SIGNATURE.length).arrayBuffer()
+async function readTiff(
+  file: File,
+  payload: number,
+  end: number,
+  remaining: number
+) {
+  if (end - payload < 12) return
+  const offset = await readSlice(file, payload, payload + 4)
+  if (offset instanceof JxlReadError) return offset
+  const start = payload + 4 + offset.getUint32(0)
+  const length = end - start
+  if (length < 8 || length > remaining) return
+  return readSlice(file, start, end)
+}
+
+function extractWorkflow(tiff: DataView) {
+  const fields = readExifText(new Uint8Array(tiff.buffer))
+  const workflow = fields.workflow || fields.Workflow
+  const prompt = fields.prompt || fields.Prompt
+  if (workflow || prompt) return { workflow, prompt }
+}
+
+function hasJxlSignature(signature: DataView) {
+  return (
+    signature.byteLength === JXL_SIGNATURE.length &&
+    JXL_SIGNATURE.every((byte, index) => byte === signature.getUint8(index))
   )
-  if (!JXL_SIGNATURE.every((byte, index) => byte === signature[index])) return
+}
+
+export async function getFromJxlFile(file: File) {
+  const signature = await readSlice(file, 0, JXL_SIGNATURE.length)
+  if (signature instanceof JxlReadError) return signature
+  if (!hasJxlSignature(signature)) return
 
   let start = JXL_SIGNATURE.length
+  let remainingExifBytes = MAX_EXIF_BYTES
   for (let i = 0; i < MAX_BOXES && start + 8 <= file.size; i++) {
     const box = await readBoxHeader(file, start)
-    if (!box) return
-    if (box.type === EXIF_BOX_TYPE) {
-      const metadata = await readExifBox(file, box.payload, box.end)
-      if (metadata) return metadata
-    }
+    if (box instanceof JxlReadError || !box) return box
     start = box.end
+    if (box.type !== EXIF_BOX_TYPE) continue
+
+    const tiff = await readTiff(file, box.payload, box.end, remainingExifBytes)
+    if (tiff instanceof JxlReadError) return tiff
+    if (!tiff) continue
+    remainingExifBytes -= tiff.byteLength
+    const metadata = extractWorkflow(tiff)
+    if (metadata) return metadata
   }
 }

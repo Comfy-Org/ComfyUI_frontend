@@ -3,6 +3,7 @@ import { getFromWebmFile } from '@/scripts/metadata/ebml'
 import { getFromFlacFile } from '@/scripts/metadata/flac'
 import { getGltfBinaryMetadata } from '@/scripts/metadata/gltf'
 import { getFromIsobmffFile } from '@/scripts/metadata/isobmff'
+import type { JxlReadError } from '@/scripts/metadata/jxl'
 import { getFromJxlFile } from '@/scripts/metadata/jxl'
 import { getDataFromJSON } from '@/scripts/metadata/json'
 import { getFromLatentFile } from '@/scripts/metadata/latent'
@@ -15,7 +16,9 @@ import type { ComfyMetadata } from '@/types/metadataTypes'
 
 export async function getWorkflowDataFromFile(
   file: File
-): Promise<ComfyMetadata | Record<string, string | object> | undefined> {
+): Promise<
+  ComfyMetadata | Record<string, string | object> | JxlReadError | undefined
+> {
   if (file.type === 'image/png') {
     return await getFromPngFile(file)
   }

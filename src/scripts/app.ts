@@ -231,6 +231,7 @@ import {
   hasVideoType,
   isMediaFile
 } from '@/utils/eventUtils'
+import { JxlReadError } from '@/scripts/metadata/jxl'
 import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
 import { SUPPORTED_MESH_EXTENSIONS } from '@comfyorg/viewport3d/load3d/constants'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
@@ -2026,6 +2027,12 @@ export class ComfyApp implements IComfyApp {
     workflowData: Awaited<ReturnType<typeof getWorkflowDataFromFile>>,
     fromGraphLoadHook: boolean
   ) {
+    if (workflowData instanceof JxlReadError) {
+      useToast().warning(
+        t('toastMessages.fileReadError', { fileName: file.name })
+      )
+      return
+    }
     const uriOnlyDrop = openSource === 'file_drop' && isUriOnlyDrop(file)
     const extension = uriOnlyDrop
       ? /\.(?:json|png|avif|webp|jxl|mp3|ogg|opus|flac|webm|mkv|mp4|mov|m4v|svg|glb|latent|safetensors)$/i
