@@ -277,3 +277,102 @@ test.describe('Delayed image echo with an agent edit during the wait', () => {
     }
   )
 })
+
+/** Every op the page has sent to the host, in order, as `op:node_id`. */
+function sentDocOps(ctx: AutogrowHandWiredLinkContext): string[] {
+  return ctx.hostSocket
+    .clientDocFrames()
+    .filter((frame) => frame.type === 'doc_ops')
+    .flatMap((frame) => frame.ops)
+}
+
+async function readActiveGraph(ctx: AutogrowHandWiredLinkContext) {
+  return ctx.page.evaluate(() => {
+    const graph = window.app!.graph.serialize()
+    return { nodes: graph.nodes.length, links: graph.links.length }
+  })
+}
+
+/**
+ * A workflow switch while a replacement on a newly grown input is waiting for
+ * the host to confirm the grow drops that replacement: it is never sent. The
+ * tab restores A with the replacement drawn, so A's canvas must come back to
+ * the host's link when the follower catches up on return, with no further
+ * host operation. Distinct from the rejected case (sent, refused) and the
+ * accepted case (sent, applied) above.
+ */
+test.describe('Delayed image echo, workflow switch before release', () => {
+  test.use({ holdImageUpdates: true })
+  test.describe.configure({ timeout: 90000 })
+
+  test(
+    'shows the host link on image_2 after a switch drops the waiting replacement',
+    { tag: ['@cloud', '@agent', '@vue-nodes'] },
+    async ({ autogrowHandWiredLink: ctx }) => {
+      const { topbar, vueNodes } = ctx
+      const { original, replacement, image2, image3 } = slots(ctx)
+      await expect
+        .poll(() => hostImage2Sources(ctx))
+        .toEqual([String(SOURCE_HAND_ID)])
+      const opsBefore = sentDocOps(ctx)
+
+      await test.step('the user replaces image_2 while its grow is unconfirmed', async () => {
+        await replaceImage2(ctx)
+        await expect(replacement).toHaveClass(connected)
+        await expect(original).not.toHaveClass(connected)
+      })
+
+      await test.step('the user switches to a new workflow B before the host echo', async () => {
+        await topbar.newWorkflowButton.click()
+        await expect(topbar.tabs).toHaveCount(2)
+        await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
+        await expect(vueNodes.nodes).toHaveCount(0)
+        ctx.releaseUpdates()
+        await expect
+          .poll(() => readActiveGraph(ctx))
+          .toEqual({ nodes: 0, links: 0 })
+      })
+
+      await test.step("B never received A's link", async () => {
+        await expect(vueNodes.nodes).toHaveCount(0)
+        expect(await readActiveGraph(ctx)).toEqual({ nodes: 0, links: 0 })
+      })
+
+      await test.step('the user returns to A', async () => {
+        await topbar.getTab(0).click()
+        await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
+        await expect(vueNodes.getNodeLocator(ctx.gptNodeId)).toBeVisible()
+      })
+
+      await test.step('the replacement was dropped, not sent', async () => {
+        await expect
+          .poll(() => hostImage2Sources(ctx), { timeout: 20_000 })
+          .toEqual([String(SOURCE_HAND_ID)])
+        expect(sentDocOps(ctx)).toEqual(opsBefore)
+      })
+
+      async function checkCanvas() {
+        await expect(image2).toContainText('image_2')
+        await expect(image2).toHaveClass(connected)
+        await expect(image3).not.toHaveClass(connected)
+        await expect(original).toHaveClass(connected)
+        await expect(replacement).not.toHaveClass(connected)
+        await expect
+          .poll(() => ctx.readImageInputs())
+          .toContainEqual({
+            name: IMAGE_2_NAME,
+            originNodeId: String(SOURCE_HAND_ID)
+          })
+      }
+
+      await test.step('A shows the host link on image_2', checkCanvas)
+
+      await test.step('A keeps it after export and reopen', async () => {
+        await exportAndReopen(ctx)
+        await checkCanvas()
+        expect(hostImage2Sources(ctx)).toEqual([String(SOURCE_HAND_ID)])
+        expect(sentDocOps(ctx)).toEqual(opsBefore)
+      })
+    }
+  )
+})
