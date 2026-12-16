@@ -1,6 +1,7 @@
 import type {
   BillingRecoverOptions,
-  TopupPurchaseResult
+  TopupPurchaseResult,
+  TopupPurchaseState
 } from '@comfyorg/account-core/billing'
 import { matchesServerCode } from '@comfyorg/account-core/billing'
 
@@ -25,6 +26,27 @@ export type PurchaseRecovery =
   | { readonly kind: 'ended'; readonly code: EndedPurchaseCode }
   | { readonly kind: 'unreadable'; readonly event: CheckoutPageEvent }
 
+function purchaseStop(
+  { status, billingOpId, purchaseId }: TopupPurchaseState,
+  requiresNewPurchase: boolean
+): Exclude<PurchaseRecovery, { kind: 'follow' }> | undefined {
+  switch (status) {
+    case 'reconciliation_needed':
+      return { kind: 'support', reference: billingOpId ?? purchaseId }
+    case 'paid':
+      return billingOpId === undefined ? { kind: 'paid' } : undefined
+    case 'processing':
+      return billingOpId === undefined || requiresNewPurchase
+        ? { kind: 'processing' }
+        : undefined
+  }
+  if (requiresNewPurchase) return { kind: 'restart' }
+  if (status === 'superseded')
+    return { kind: 'ended', code: 'PURCHASE_SUPERSEDED' }
+  if (status === 'expired') return { kind: 'ended', code: 'PURCHASE_EXPIRED' }
+  return undefined
+}
+
 export function purchaseRecovery(
   read: TopupPurchaseResult,
   requiresNewPurchase = false
@@ -36,19 +58,9 @@ export function purchaseRecovery(
           kind: 'unreadable',
           event: { type: 'recheckFailed', code: read.code }
         }
-  const { status, billingOpId, purchaseId } = read.value
-  if (status === 'reconciliation_needed')
-    return { kind: 'support', reference: billingOpId ?? purchaseId }
-  if (billingOpId === undefined && status === 'paid') return { kind: 'paid' }
-  if (
-    status === 'processing' &&
-    (billingOpId === undefined || requiresNewPurchase)
-  )
-    return { kind: 'processing' }
-  if (requiresNewPurchase && status !== 'paid') return { kind: 'restart' }
-  if (status === 'superseded')
-    return { kind: 'ended', code: 'PURCHASE_SUPERSEDED' }
-  if (status === 'expired') return { kind: 'ended', code: 'PURCHASE_EXPIRED' }
+  const stop = purchaseStop(read.value, requiresNewPurchase)
+  if (stop) return stop
+  const { status, billingOpId } = read.value
   return {
     kind: 'follow',
     ...(status === 'paid' ? { paid: true } : {}),

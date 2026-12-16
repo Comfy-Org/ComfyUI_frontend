@@ -129,6 +129,18 @@ function endedUnpaidUnderItsKey(result: TopupResult): boolean {
   )
 }
 
+function confirmsPayment(
+  recovered: RecoveredOperation,
+  id: string | undefined
+): boolean {
+  return (
+    recovered.status === 'ok' &&
+    recovered.value?.phase === 'succeeded' &&
+    recovered.value.kind === 'topup' &&
+    recovered.value.id === id
+  )
+}
+
 function failedAttempt(recovered: RecoveredOperation): boolean {
   return recovered.status === 'ok' && recovered.value?.phase === 'failed'
 }
@@ -364,18 +376,20 @@ export function useFullPageTopup() {
       ...recovery.options
     })
     if (mine !== generation) return undefined
-    if (
-      recovery.paid &&
-      (recovered.status !== 'ok' ||
-        recovered.value?.phase !== 'succeeded' ||
-        recovered.value.kind !== 'topup' ||
-        recovered.value.id !== purchaseOperationId)
-    ) {
+    if (recovery.paid && !confirmsPayment(recovered, purchaseOperationId)) {
       stopPurchase({ kind: 'paid' })
       return undefined
     }
+    applyRecoveredOperation(recovered, recovery.options)
+    return recovered
+  }
+
+  function applyRecoveredOperation(
+    recovered: RecoveredOperation,
+    options: Pick<BillingRecoverOptions, 'operation'>
+  ) {
     if (purchaseId !== undefined && failedAttempt(recovered)) held = undefined
-    if (recovered.status === 'ok' && recovery.options.operation !== undefined)
+    if (recovered.status === 'ok' && options.operation !== undefined)
       recordCarriedBalance(recovered.value)
     dispatch(reconciledEvent(recovered, 'topup'))
     if (
@@ -387,7 +401,6 @@ export function useFullPageTopup() {
         kind: 'refused',
         server: { code: PURCHASE_NOT_PAYABLE_HERE }
       }
-    return recovered
   }
 
   function reconcile(): Promise<RecoveredOperation | undefined> {
@@ -623,6 +636,14 @@ export function useFullPageTopup() {
     dispatch({ type: 'payFailed', outcome })
   }
 
+  function hostedPurchaseBinding(
+    carriedBalance?: CarriedBalanceCheckoutBinding
+  ) {
+    if (carriedBalance !== undefined) return { carriedBalance }
+    if (hostedTax.value && purchaseId !== undefined) return { purchaseId }
+    return {}
+  }
+
   async function requestHostedCheckout(
     mine: number,
     amount: number,
@@ -632,12 +653,7 @@ export function useFullPageTopup() {
     const result = await topup.createHostedTopupCheckout({
       amountCents: amount,
       returnUrl: new URL(TOPUP_RETURN_PATH, window.location.origin).href,
-      ...(hostedTax.value &&
-      purchaseId !== undefined &&
-      carriedBalance === undefined
-        ? { purchaseId }
-        : {}),
-      ...(carriedBalance === undefined ? {} : { carriedBalance }),
+      ...hostedPurchaseBinding(carriedBalance),
       ...(choice === undefined ? {} : { autoTopUp: topupAutoTopUpOf(choice) })
     })
     if (mine !== payGeneration) return
