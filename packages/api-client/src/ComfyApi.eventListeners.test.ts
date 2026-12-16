@@ -125,9 +125,10 @@ describe('ComfyApi b_preview deprecation', () => {
     api.addEventListener('b_preview', second)
     new ComfyApi(ports).addEventListener('b_preview', () => {})
     expect(console.warn).toHaveBeenCalledOnce()
-    expect(String(vi.mocked(console.warn).mock.calls[0][0])).toContain(
-      'b_preview_with_metadata'
-    )
+    const warning = String(vi.mocked(console.warn).mock.calls[0][0])
+    expect(warning).toContain('b_preview_with_metadata')
+    expect(warning).toContain("Keep 'b_preview' for legacy-only producers")
+    expect(warning).toContain('deduplicate by Blob identity')
 
     const blob = new Blob(['x'], { type: 'image/png' })
     api.dispatchCustomEvent('b_preview', blob)

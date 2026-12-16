@@ -235,8 +235,9 @@ interface BackendApiCalls {
   logs: LogsWsMessage
   /**
    * Binary preview/progress data
-   * @deprecated Use `b_preview_with_metadata`, which carries the node and job
-   * ids needed to route the preview.
+   * @deprecated Prefer `b_preview_with_metadata` for node and job IDs. Keep
+   * `b_preview` for legacy-only producers. When listening to both events,
+   * deduplicate by Blob identity because metadata frames emit both.
    */
   b_preview: Blob
   /** Binary preview with metadata (node_id, job_id) */
@@ -978,7 +979,7 @@ export class ComfyApi extends EventTarget {
     if (type === 'b_preview' && !deprecationWarned.bPreviewListener) {
       deprecationWarned.bPreviewListener = true
       console.warn(
-        "The 'b_preview' api event is deprecated and will be removed in a future release. Listen to 'b_preview_with_metadata' instead (detail.blob is the image)."
+        "The 'b_preview' api event is deprecated and will be removed in a future release. Prefer 'b_preview_with_metadata' (detail.blob is the image). Keep 'b_preview' for legacy-only producers. If listening to both events, deduplicate by Blob identity."
       )
     }
     super.addEventListener(
