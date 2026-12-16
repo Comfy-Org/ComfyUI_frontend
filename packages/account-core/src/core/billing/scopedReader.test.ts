@@ -540,6 +540,27 @@ describe('what a settled read does to the published snapshot', () => {
     }
   )
 
+  it('keeps a newer read of an events page when a displaced older read of that page lands later', async () => {
+    const { scopeSource } = fakeSession()
+    const { transport, releases } = heldTransport([httpOk(EVENTS_PAGE)])
+    const reader = createBillingEventsReader({ transport, scopeSource })
+
+    const olderFirstPage = reader.read({ page: 1 })
+    const secondPage = reader.read({ page: 2 })
+    expect(releases).toHaveLength(2)
+    releases[1]()
+    await secondPage
+    const newerFirstPage = reader.read({ page: 1 })
+    expect(releases).toHaveLength(3)
+    releases[2]()
+    const newerResult = await newerFirstPage
+    releases[0]()
+    expect(await olderFirstPage).toMatchObject({ status: 'ok' })
+
+    assert(newerResult.status === 'ok')
+    expect(reader.getSnapshot()).toBe(newerResult.value)
+  })
+
   it.for([
     [401, 'ACCESS_DENIED'],
     [403, 'ACCESS_DENIED'],
@@ -695,6 +716,71 @@ describe('a forced refresh', () => {
 
       assert(olderResult.status === 'ok')
       expect(reader.getSnapshot()).toBe(olderResult.value)
+    }
+  )
+
+  it.for(CASES)(
+    'keeps a read that follows its failure when the read it replaced lands later, for $name',
+    async (readerCase) => {
+      const { scopeSource } = fakeSession()
+      const { transport, releases } = heldTransport([
+        httpOk(readerCase.body),
+        httpStatus(500),
+        httpOk(readerCase.body)
+      ])
+      const reader = readerCase.create({ transport, scopeSource })
+
+      const older = reader.read()
+      const refreshed = reader.read({ forceRefresh: true })
+      expect(releases).toHaveLength(2)
+      releases[1]()
+      expect(await refreshed).toMatchObject({
+        status: 'error',
+        code: 'REQUEST_FAILED'
+      })
+      const retried = reader.read()
+      expect(releases).toHaveLength(3)
+      releases[2]()
+      const retriedResult = await retried
+      releases[0]()
+      expect(await older).toMatchObject({ status: 'ok' })
+
+      assert(retriedResult.status === 'ok')
+      expect(reader.getSnapshot()).toBe(retriedResult.value)
+    }
+  )
+
+  it.for(CASES)(
+    'keeps a read that follows its failure when the read it replaced is denied later, for $name',
+    async (readerCase) => {
+      const { scopeSource } = fakeSession()
+      const { transport, releases } = heldTransport([
+        httpStatus(403),
+        httpStatus(500),
+        httpOk(readerCase.body)
+      ])
+      const reader = readerCase.create({ transport, scopeSource })
+
+      const older = reader.read()
+      const refreshed = reader.read({ forceRefresh: true })
+      expect(releases).toHaveLength(2)
+      releases[1]()
+      expect(await refreshed).toMatchObject({
+        status: 'error',
+        code: 'REQUEST_FAILED'
+      })
+      const retried = reader.read()
+      expect(releases).toHaveLength(3)
+      releases[2]()
+      const retriedResult = await retried
+      releases[0]()
+      expect(await older).toMatchObject({
+        status: 'error',
+        code: 'ACCESS_DENIED'
+      })
+
+      assert(retriedResult.status === 'ok')
+      expect(reader.getSnapshot()).toBe(retriedResult.value)
     }
   )
 

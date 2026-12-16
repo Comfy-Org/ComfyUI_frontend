@@ -251,17 +251,14 @@ export function createScopedReader<
   function issue(
     context: BillingScopeContext,
     options: TOptions | undefined,
-    resolvedRoute: string,
-    forceRefresh: boolean
+    resolvedRoute: string
   ): Promise<BillingResult<TSnapshot>> {
     const pending: PendingRead = {
       fenced: false,
       decided: false,
       successors: []
     }
-    if (forceRefresh || inFlightFor(context, resolvedRoute) !== undefined) {
-      retire(context, resolvedRoute, pending)
-    }
+    retire(context, resolvedRoute, pending)
     const attempt: InFlightRead<TSnapshot> = {
       context,
       route: resolvedRoute,
@@ -296,7 +293,7 @@ export function createScopedReader<
     const resolvedRoute = resolveRoute(options)
     const shared =
       join(context, resolvedRoute, forceRefresh) ??
-      issue(context, options, resolvedRoute, forceRefresh)
+      issue(context, options, resolvedRoute)
     return releaseOnAbort(shared, options?.signal)
   }
 
