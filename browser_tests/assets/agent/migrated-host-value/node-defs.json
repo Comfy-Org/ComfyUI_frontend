@@ -158,8 +158,6 @@
     "output": ["IMAGE"],
     "output_is_list": [false],
     "output_name": ["IMAGE"],
-    "output_tooltips": [null],
-    "output_matchtypes": null,
     "name": "ImageScaleToTotalPixels",
     "display_name": "Scale Image to Total Pixels",
     "description": "",
@@ -170,9 +168,6 @@
     "experimental": false,
     "dev_only": false,
     "api_node": false,
-    "price_badge": null,
-    "search_aliases": null,
-    "essentials_category": null,
     "has_intermediate_output": false
   },
   "LoadImage": {
@@ -269,8 +264,6 @@
     "output": ["BOOLEAN"],
     "output_is_list": [false],
     "output_name": ["BOOLEAN"],
-    "output_tooltips": [null],
-    "output_matchtypes": null,
     "name": "PrimitiveBoolean",
     "display_name": "Boolean",
     "description": "",
@@ -281,9 +274,6 @@
     "experimental": false,
     "dev_only": false,
     "api_node": false,
-    "price_badge": null,
-    "search_aliases": null,
-    "essentials_category": null,
     "has_intermediate_output": false
   },
   "RandomNoise": {
@@ -307,10 +297,8 @@
     "output": ["NOISE"],
     "output_is_list": [false],
     "output_name": ["NOISE"],
-    "output_tooltips": [null],
-    "output_matchtypes": null,
     "name": "RandomNoise",
-    "display_name": null,
+    "display_name": "RandomNoise",
     "description": "",
     "python_module": "comfy_extras.nodes_custom_sampler",
     "category": "model/sampling/noise",
@@ -319,9 +307,6 @@
     "experimental": false,
     "dev_only": false,
     "api_node": false,
-    "price_badge": null,
-    "search_aliases": null,
-    "essentials_category": null,
     "has_intermediate_output": false
   },
   "UNETLoader": {

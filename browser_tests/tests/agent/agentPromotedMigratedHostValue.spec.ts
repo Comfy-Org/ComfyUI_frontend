@@ -1,7 +1,4 @@
-import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
-
-import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -13,6 +10,7 @@ import {
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
+  attachedHostWorkflow,
   migratedHostAgentText,
   migratedHostAgentWrite,
   migratedHostCatalog,
@@ -21,6 +19,13 @@ import {
   migratedHostNodeDefs,
   migratedHostWorkflow
 } from '@e2e/fixtures/data/agent/agentMigratedHostValue'
+import {
+  documentCounts,
+  documentText,
+  livePromotedNames,
+  savedHostValues,
+  promptAndAttach
+} from '@e2e/fixtures/helpers/agentMigratedHostValue'
 import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
 import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowPersistence'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
@@ -34,100 +39,6 @@ const REOPENED_THREAD_ID = 'f5168152-0000-4000-8000-000000000005'
 const DRIFT = /agent_crdt_promoted_widget_order_drift/
 const INBOUND_MISMATCH =
   /agent_graph_host_widgets_mismatch|opaque widget values for/
-
-/** The workflow the person already has open before the Agent inserts. */
-const ATTACHED_WORKFLOW: WorkflowJSON = {
-  nodes: [
-    {
-      id: 1,
-      type: 'LoadImage',
-      pos: [0, 0],
-      size: [240, 320],
-      inputs: [],
-      outputs: [
-        { name: 'IMAGE', type: 'IMAGE', links: [] },
-        { name: 'MASK', type: 'MASK', links: [] }
-      ],
-      widgets_values: ['synthetic-left.png', 'image']
-    }
-  ],
-  links: []
-}
-
-interface Counts {
-  stored: number | null
-  declared: number | null
-}
-
-function documentHost(host: HostDoc) {
-  const projected = host.projection() as unknown as {
-    nodes: { type: string; widgets_values?: unknown }[]
-    definitions?: { subgraphs?: { id: string; inputs: unknown[] }[] }
-  }
-  const definitions = projected.definitions?.subgraphs ?? []
-  const node = projected.nodes.find(({ type }) =>
-    definitions.some(({ id }) => id === type)
-  )
-  const definition = definitions.find(({ id }) => id === node?.type)
-  return { node, definition }
-}
-
-function documentCounts(host: HostDoc): Counts {
-  const { node, definition } = documentHost(host)
-  return {
-    stored: Array.isArray(node?.widgets_values)
-      ? node.widgets_values.length
-      : null,
-    declared: definition?.inputs.length ?? null
-  }
-}
-
-function documentText(host: HostDoc): unknown {
-  const { node } = documentHost(host)
-  return Array.isArray(node?.widgets_values)
-    ? node.widgets_values[0]
-    : undefined
-}
-
-function livePromotedNames(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const host = window.app!.graph.nodes.find((node) => node.isSubgraphNode())
-    return (host?.inputs ?? [])
-      .filter((input) => input.widgetId || input.widget)
-      .map((input) => input.name)
-  })
-}
-
-function savedHostValues(content: string | undefined): unknown[] | undefined {
-  if (content === undefined) return undefined
-  const saved = JSON.parse(content) as {
-    nodes: { type: string; widgets_values?: unknown[] }[]
-    definitions?: { subgraphs?: { id: string }[] }
-  }
-  const ids = new Set((saved.definitions?.subgraphs ?? []).map(({ id }) => id))
-  return saved.nodes.find(({ type }) => ids.has(type))?.widgets_values
-}
-
-async function promptAndAttach(
-  page: Page,
-  hostSocket: AgentFollowerHostSocket,
-  prompt: string,
-  messageId: string,
-  threadId: string
-) {
-  const before = hostSocket.subscribeCount()
-  const panel = new AgentPanel(page)
-  await panel.open()
-  await panel.sendMessage(prompt)
-  await expect(panel.userMessageBubbles.last()).toHaveText(prompt)
-  await expect(panel.sendingSpinner).toHaveCount(0)
-  await expect.poll(() => hostSocket.subscribeCount()).toBeGreaterThan(before)
-  hostSocket.send({
-    type: 'agent_message_done',
-    data: { message_id: messageId, thread_id: threadId }
-  })
-  await panel.expectTurnSettled()
-}
 
 test.describe(
   'FRONT-5168: editing a promoted control after the Agent migrates a legacy proxy entry',
@@ -147,7 +58,7 @@ test.describe(
         test.setTimeout(120_000)
         const host = new HostDoc(
           WORKFLOW_ID,
-          arrival === 'complete' ? migratedHostWorkflow : ATTACHED_WORKFLOW,
+          arrival === 'complete' ? migratedHostWorkflow : attachedHostWorkflow,
           migratedHostCatalog
         )
         const hostSocket = new AgentFollowerHostSocket(
@@ -178,7 +89,7 @@ test.describe(
         await mockAgentSavedWorkflowSidebarFile(page, WORKFLOW_ID, saved)
         await loadSeedIntoActiveTab(
           page,
-          arrival === 'complete' ? migratedHostWorkflow : ATTACHED_WORKFLOW
+          arrival === 'complete' ? migratedHostWorkflow : attachedHostWorkflow
         )
         await promptAndAttach(
           page,
@@ -255,7 +166,8 @@ test.describe(
 
         await test.step('the edit is visible and stored in the document and the saved file', async () => {
           await expect.soft(text).toHaveValue(migratedHostEditedText)
-          await expect.soft
+          const softExpect = expect.configure({ soft: true })
+          await softExpect
             .poll(() => documentText(host))
             .toBe(migratedHostEditedText)
           expect
