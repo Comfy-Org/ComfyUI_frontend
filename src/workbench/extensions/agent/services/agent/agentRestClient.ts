@@ -93,6 +93,12 @@ const POST_MESSAGE_TIMEOUT_MS = 60_000
  * still raises fetchApi's own telemetry.
  */
 const ANSWER_ASK_TIMEOUT_MS = 15_000
+// Upload files up to this size from bytes read into memory first. Safari and
+// iOS browsers have sent a picked photo's multipart body cut short (server:
+// "multipart: NextPart: EOF") when the request streamed the File itself, and a
+// retry of the same File failed the same way. Larger files keep streaming so a
+// big video does not have to fit in memory twice.
+const BUFFERED_UPLOAD_MAX_BYTES = 25 * 1024 * 1024
 
 /**
  * The agent client's operation vocabulary, used as the telemetry identity of a
@@ -1546,8 +1552,12 @@ export function createAgentRestClient() {
     filename: string,
     signal?: AbortSignal
   ): Promise<UploadImageResponse> {
+    const body =
+      image.size <= BUFFERED_UPLOAD_MAX_BYTES
+        ? new File([await image.arrayBuffer()], filename, { type: image.type })
+        : image
     const form = new FormData()
-    form.append('image', image, filename)
+    form.append('image', body, filename)
     return request(
       'upload_image',
       '/upload/image',
