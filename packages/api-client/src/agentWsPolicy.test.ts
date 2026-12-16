@@ -8,12 +8,19 @@ import {
 
 describe(withAgentStatus, () => {
   it('replaces only the agent feature', () => {
-    const features = { api_version: '1.0.0', agent: { state: 'starting' } }
+    const features = {
+      api_version: '1.0.0',
+      agent: { state: 'failed', reason: 'startup failed' }
+    }
 
-    expect(withAgentStatus(features, { state: 'ready', reason: null })).toEqual(
-      { api_version: '1.0.0', agent: { state: 'ready', reason: null } }
-    )
-    expect(features.agent).toEqual({ state: 'starting' })
+    expect(withAgentStatus(features, { state: 'ready' })).toEqual({
+      api_version: '1.0.0',
+      agent: { state: 'ready' }
+    })
+    expect(features.agent).toEqual({
+      state: 'failed',
+      reason: 'startup failed'
+    })
   })
 })
 
