@@ -985,3 +985,16 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
     }
   )
 })
+
+describe('canShareWorkflow', () => {
+  it.for([
+    ['hides', 'a named project', 'proj-studio', false],
+    ['offers', 'the default project', 'proj-default', true],
+    ['offers', 'Projects unavailable', null, true]
+  ] as const)('%s Share in %s', async ([, , projectId, expected]) => {
+    if (projectId) await loadAndSelect(listProjectsByRole.owner, projectId)
+    const { canShareWorkflow } = useProjectPermissions()
+
+    expect(canShareWorkflow()).toBe(expected)
+  })
+})
