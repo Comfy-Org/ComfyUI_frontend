@@ -242,6 +242,8 @@ interface IMouseOverData {
   overWidget?: IBaseWidget
 }
 
+let invalidNodeModeReported = false
+
 function isNodeMode(value: unknown): value is LGraphEventMode {
   return typeof value === 'number' && Number.isInteger(value)
 }
@@ -259,10 +261,11 @@ function constructorNameOf(value: unknown): string | undefined {
 }
 
 function reportInvalidNodeMode(node: LGraphNode, value: unknown): void {
+  if (invalidNodeModeReported) return
+  invalidNodeModeReported = true
   reportError(new Error('Ignored a non-numeric node mode write'), {
     surface: 'graph',
     errorType: 'invalid_node_mode',
-    oncePerPage: 'invalid_node_mode',
     sentryMode: 'once_per_page',
     tags: { outcome: 'ignored' },
     context: {
