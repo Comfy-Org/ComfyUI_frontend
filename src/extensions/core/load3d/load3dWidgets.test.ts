@@ -120,6 +120,24 @@ describe('load3dWidgets LOAD_3D', () => {
     }
   )
 
+  it.for([
+    { type: 'LOAD_3D', minHeight: 280 },
+    { type: 'PREVIEW_3D', minHeight: 280 },
+    { type: 'LOAD_3D_ADVANCED', minHeight: 280 },
+    { type: 'CAMERA_INFO_STATE', minHeight: 300 },
+    { type: 'CAMERA_ANGLE_VIEW', minHeight: 300 }
+  ])(
+    'keeps the $type viewport row at least $minHeight px tall',
+    ({ type, minHeight }) => {
+      const node = makeNode('Preview3DAdvanced', [])
+
+      load3dWidgets[type](node, 'view', [type, {}], app)
+
+      const viewport = node.widgets?.at(-1)
+      expect(viewport?.computeLayoutSize?.(node).minHeight).toBe(minHeight)
+    }
+  )
+
   it('uploads the chosen model to input/3d, selects it and loads it into the viewer', async () => {
     const node = makeNode('Load3D', ['model_file'])
     const load3d = { loadModel: vi.fn().mockResolvedValue('loaded') }
