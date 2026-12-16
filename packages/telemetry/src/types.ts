@@ -2850,8 +2850,7 @@ export const TelemetryEvents = {
   AGENT_MESSAGE_SENT: 'app:agent_message_sent',
   EXPERIMENT_EXPOSURE: '$experiment_exposure',
   AGENT_STARTER_PROMPT_CLICKED: 'app:agent_starter_prompt_clicked',
-  AGENT_STARTER_PROMPT_PERSONALIZATION:
-    'app:agent_starter_prompt_personalization',
+  AGENT_STARTER_PROMPT_PERSONALIZATION: 'app:agent_starter_prompt_personalized',
   AGENT_FREE_USE_NOTICE: 'app:agent_free_use_notice',
   AGENT_FREE_USE_EXPOSURE: 'app:agent_free_use_exposure',
   AGENT_CREDIT_USAGE_EXPOSURE: 'app:agent_credit_usage_exposure',

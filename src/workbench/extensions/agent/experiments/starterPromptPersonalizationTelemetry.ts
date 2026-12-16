@@ -5,7 +5,7 @@ import type { StarterPromptSelection } from '@/workbench/extensions/agent/experi
 import type { StarterPromptStrategyResolution } from '@/workbench/extensions/agent/experiments/starterPromptPersonalizationFlag'
 
 /**
- * One `app:agent_starter_prompt_personalization` payload per rendered set.
+ * One `app:agent_starter_prompt_personalized` payload per rendered set.
  *
  * Keeps no `$feature/` property: this experiment is inactive, so every
  * resolution is either the unassigned baseline or an employee QA override, and

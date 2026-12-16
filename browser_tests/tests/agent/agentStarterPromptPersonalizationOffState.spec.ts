@@ -22,7 +22,6 @@ test.describe(
       agentBilling.setFundingState('funded')
       await page.reload()
       await agentPanel.open()
-      await agentPanel.selectWorkflow()
 
       await test.step('Agent panel renders with static baseline prompts', async () => {
         // Verify the panel is open and shows suggested prompts
@@ -74,7 +73,6 @@ test.describe(
       agentBilling.setFundingState('funded')
       await page.reload()
       await agentPanel.open()
-      await agentPanel.selectWorkflow()
 
       await test.step('starter prompts still render with no workflow attached', async () => {
         // Canvas is empty; profile may be unavailable
@@ -86,7 +84,8 @@ test.describe(
       await test.step('attaching a workflow does not change prompt set when flag is off', async () => {
         // In production, attaching a workflow would normally trigger canvas signal update
         // But with the feature flag off, personalization is disabled, so prompts remain static
-        const suggestedPromptsAfter = agentPanel.root.getByTestId('suggested-prompt')
+        const suggestedPromptsAfter =
+          agentPanel.root.getByTestId('suggested-prompt')
         await expect(suggestedPromptsAfter.first()).toBeVisible()
       })
     })
