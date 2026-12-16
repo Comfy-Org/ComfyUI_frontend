@@ -167,11 +167,23 @@ const emit = defineEmits<{
 }>()
 
 let isUnmounted = false
+let hiddenPaymentFailure:
+  | Extract<StripePaymentPhase, { phase: 'payment_element_failed' }>
+  | undefined
 
 function reportPhase(phase: StripePaymentPhase): void {
   // A callback or awaited continuation can fire after unmount; the host's
   // journey may then belong to a later checkout, so never report for it.
   if (isUnmounted) return
+  if (
+    addressOnly &&
+    phase.phase === 'payment_element_failed' &&
+    phase.element === 'payment' &&
+    phase.element_phase !== 'init'
+  ) {
+    hiddenPaymentFailure = phase
+    return
+  }
   emit('phase', phase)
 }
 
@@ -200,7 +212,12 @@ function editAddress() {
 watch(
   () => addressOnly,
   (saved) => {
-    if (!saved) editAddress()
+    if (saved) return
+    editAddress()
+    if (hiddenPaymentFailure) {
+      reportPhase(hiddenPaymentFailure)
+      hiddenPaymentFailure = undefined
+    }
   }
 )
 
@@ -254,6 +271,8 @@ function mountPaymentElement(
   })
   paymentElement.mount(target)
   paymentElement.on('ready', () => {
+    if (hiddenPaymentFailure?.element_phase === 'mount')
+      hiddenPaymentFailure = undefined
     reportPhase({ phase: 'payment_element_ready', element: 'payment' })
   })
   paymentElement.on('loaderror', (event) => {
@@ -319,11 +338,29 @@ function intentOptions() {
       }
 }
 
+function canReviewAddress(
+  address: NonNullable<SubscriptionPreview['billing_address_prefill']>
+) {
+  const country = address.country.trim().toUpperCase()
+  if (!address.line1.trim() || !/^[A-Z]{2}$/.test(country)) return false
+  if (country !== 'US') return true
+  return Boolean(
+    address.city?.trim() &&
+    address.state?.trim() &&
+    /^\d{5}(-\d{4})?$/.test(address.postal_code?.trim() ?? '')
+  )
+}
+
 let initialAddress: SubscriptionPreview['billing_address_prefill']
 
 onBeforeMount(() => {
   initialAddress = billingAddressPrefill
-  if (addressOnly && initialAddress && copy.addressReview)
+  if (
+    addressOnly &&
+    initialAddress &&
+    copy.addressReview &&
+    canReviewAddress(initialAddress)
+  )
     review.value = { address: initialAddress, copy: copy.addressReview }
 })
 
@@ -372,7 +409,7 @@ watch([() => amountCents, () => currency], ([amount, nextCurrency]) => {
     .update({ amount, currency: nextCurrency.toLowerCase() })
     .catch(() => {
       if (isUnmounted) return
-      configurationError.value = copy.genericError
+      if (!addressOnly) configurationError.value = copy.genericError
       reportPhase({
         phase: 'payment_element_failed',
         element: 'payment',

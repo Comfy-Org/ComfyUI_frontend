@@ -371,6 +371,11 @@
           "body": "Your payment went through and you should receive your credits or subscription soon. You won't be charged again.",
           "codeLabel": "If nothing has changed after 24 hours, contact support with this code:"
         },
+        "credit_support": {
+          "title": "Payment received",
+          "body": "Contact support to finish adding your credits. Don’t pay again.",
+          "codeLabel": "Include this reference when you contact support"
+        },
         "unconfirmed": {
           "title": "We couldn't confirm your payment",
           "body": "Your payment may or may not have gone through. Don't pay again yet, you could be charged twice.",

@@ -9,6 +9,7 @@ import type {
   BillingOperationState,
   SubscriptionPreview
 } from '@comfyorg/account-core/billing'
+import { readBillingErrorCode } from '@comfyorg/account-core/billing'
 import type { AccountCredential } from '@comfyorg/account-core/session'
 import { BILLING_CLIENT_KEY } from '@comfyorg/account-ui/billing'
 import { parseBillingEntry } from '@comfyorg/billing-contract'
@@ -111,6 +112,7 @@ const formProps = vi.hoisted(() => ({
   value: {} as Record<string, unknown>,
   mounted: false
 }))
+let reportAddress: (postalCode: string) => void
 let reportConfirm: (
   confirmationToken: string,
   methodType?: string
@@ -126,10 +128,18 @@ const PaymentFormStub = defineComponent({
     isLoading: { type: Boolean, default: false },
     canSubmit: { type: Boolean, default: true }
   },
-  emits: ['confirm'],
+  emits: ['confirm', 'billingAddressChange'],
   setup(props, { emit }) {
     formProps.value = props
     formProps.mounted = true
+    reportAddress = (postalCode) =>
+      emit('billingAddressChange', {
+        country: 'US',
+        line1: '10 Main St',
+        city: 'San Francisco',
+        state: 'CA',
+        postal_code: postalCode
+      })
     reportConfirm = (token, methodType) => emit('confirm', token, methodType)
     return () =>
       h(
@@ -709,6 +719,103 @@ describe('CheckoutView', () => {
         expect.objectContaining({ promotion_code: 'SPRING', quote_version: 4 })
       )
     )
+  })
+
+  async function renderPromotedCheckout() {
+    const fake = await renderCheckout(CHECKOUT_PATH, {
+      preview: {
+        status: 'ok',
+        value: cardQuote({ automatic_tax: true, promotion_code: 'SPRING' })
+      }
+    })
+    await screen.findByRole('button', { name: 'Pay and subscribe' })
+    return fake
+  }
+
+  type PromotedCheckout = Awaited<ReturnType<typeof renderPromotedCheckout>>
+
+  function expirePromo(fake: PromotedCheckout) {
+    fake.previewSubscribe
+      .mockResolvedValueOnce({
+        status: 'error',
+        code: 'REQUEST_FAILED',
+        httpStatus: 400,
+        serverCode: readBillingErrorCode({
+          code: 'PROMOTION_CODE_INVALID',
+          message: 'refused'
+        })
+      })
+      .mockResolvedValueOnce({
+        status: 'ok',
+        value: cardQuote({
+          automatic_tax: true,
+          quote_id: 'replacement',
+          tax_cents: 173,
+          amount_due_cents: 2973
+        })
+      })
+  }
+
+  async function expectFreshConfirmation(
+    fake: PromotedCheckout,
+    rejectedQuote: number,
+    attempts: number
+  ) {
+    expect(await screen.findByText(/SPRING code expired/)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Promo code' })).toHaveValue('')
+    expect(fake.previewSubscribe).toHaveBeenNthCalledWith(
+      rejectedQuote,
+      expect.objectContaining({
+        promotionCode: 'SPRING',
+        billingAddress: expect.objectContaining({ postal_code: '94105' })
+      }),
+      expect.anything()
+    )
+    expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
+      {
+        planSlug: 'creator_monthly',
+        billingAddress: expect.objectContaining({ postal_code: '94105' })
+      },
+      expect.anything()
+    )
+    expect(formProps.value.amountCents).toBe(2973)
+    expect(formProps.value.canSubmit).toBe(true)
+    expect(fake.subscribe).toHaveBeenCalledTimes(attempts)
+    reportConfirm('ctoken_1')
+    await waitFor(() =>
+      expect(fake.subscribe).toHaveBeenCalledWith(
+        expect.objectContaining({ quote_id: 'replacement' })
+      )
+    )
+    expect(fake.subscribe.mock.lastCall?.[0].promotion_code).toBeUndefined()
+  }
+
+  it('removes an expired promotion on address edit and waits for Pay', async () => {
+    const fake = await renderPromotedCheckout()
+    expirePromo(fake)
+    reportAddress('94105')
+    await expectFreshConfirmation(fake, 2, 0)
+  })
+
+  it('requires a new Pay click if a stale quote loses its promotion', async () => {
+    const fake = await renderPromotedCheckout()
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: cardQuote({
+        automatic_tax: true,
+        promotion_code: 'SPRING',
+        tax_cents: 0
+      })
+    })
+    fake.subscribe.mockResolvedValueOnce({
+      status: 'error',
+      code: 'QUOTE_STALE'
+    })
+    reportAddress('94105')
+    await waitFor(() => expect(formProps.value.canSubmit).toBe(true))
+    expirePromo(fake)
+    reportConfirm('ctoken_stale')
+    await expectFreshConfirmation(fake, 3, 1)
   })
 
   it('charges at the instant the quote was priced, not at the instant it arrives', async () => {

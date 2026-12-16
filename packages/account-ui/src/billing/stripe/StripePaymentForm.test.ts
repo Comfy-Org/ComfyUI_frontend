@@ -11,6 +11,8 @@ import {
 } from 'vitest'
 import { h } from 'vue'
 
+import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
+
 import type {
   StripePaymentCopy,
   StripePaymentPhase
@@ -90,7 +92,7 @@ function renderForm(
   props: {
     quoteId?: string
     addressOnly?: boolean
-    billingAddressPrefill?: typeof suggestedAddress
+    billingAddressPrefill?: SubscriptionPreview['billing_address_prefill']
     canSubmit?: boolean
     verificationPending?: boolean
     locked?: boolean
@@ -648,6 +650,78 @@ describe('StripePaymentForm', () => {
     await rerender({ addressOnly: true })
     expect(screen.queryByText('Payment details are incomplete')).toBeNull()
     expect(stripeMocks.addressMount).toHaveBeenCalledTimes(1)
+  })
+
+  it.for([
+    { country: 'US', line1: '5 River Road' },
+    { ...suggestedAddress, city: ' ' },
+    { ...suggestedAddress, state: '' },
+    { ...suggestedAddress, postal_code: '9720' },
+    { country: 'GB', line1: ' ' }
+  ])(
+    'opens the editor for an incomplete suggested address %o',
+    async (address) => {
+      const { emitted } = renderForm(3500, 'pmc_test', {
+        addressOnly: true,
+        billingAddressPrefill: address
+      })
+      await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalledOnce())
+      expect(
+        screen.queryByRole('button', { name: 'Use this address' })
+      ).toBeNull()
+      expect(stripeMocks.create).toHaveBeenCalledWith('address', {
+        mode: 'billing',
+        defaultValues: { address }
+      })
+      expect(emitted().billingAddressChange).toBeUndefined()
+    }
+  )
+
+  it('allows review when only the fields required outside the US are present', () => {
+    renderForm(3500, 'pmc_test', {
+      addressOnly: true,
+      billingAddressPrefill: { country: 'GB', line1: '5 River Road' }
+    })
+    expect(
+      screen.getByRole('button', { name: 'Use this address' })
+    ).toBeTruthy()
+  })
+
+  it('defers a hidden payment load failure until the buyer switches to card entry', async () => {
+    const { emitted, rerender } = renderForm(3500, 'pmc_test', {
+      addressOnly: true,
+      billingAddressPrefill: suggestedAddress
+    })
+    await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalledOnce())
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Use this address' })
+    )
+    fireStripeElementEvent('loaderror', {
+      error: { code: 'payment_unavailable' }
+    })
+    expect(phaseEvents).toEqual([])
+    expect(emitted().billingAddressChange).toEqual([[suggestedAddress]])
+    await rerender({ addressOnly: false })
+    expect(phaseEvents).toMatchObject([
+      {
+        phase: 'payment_element_failed',
+        element: 'payment',
+        error_code: 'payment_unavailable'
+      }
+    ])
+  })
+
+  it('does not report a recovered hidden load failure on switching to a new card', async () => {
+    const { rerender } = renderForm(3500, 'pmc_test', { addressOnly: true })
+    await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalledOnce())
+    fireStripeElementEvent('loaderror', {
+      error: { code: 'payment_unavailable' }
+    })
+    fireStripeElementEvent('ready')
+    await rerender({ addressOnly: false })
+    expect(phaseEvents).toEqual([
+      { phase: 'payment_element_ready', element: 'payment' }
+    ])
   })
 
   it('keeps the suggestion out of the quote until confirmed and clears it on edit', async () => {

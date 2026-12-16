@@ -27,17 +27,20 @@ this app.
 
 ### Subscription tax
 
-Full-page and embedded checkout read `automatic_tax` from the initial subscription preview.
-When enabled, both saved and new cards require a completed Stripe billing
-address. An optional `billing_address_prefill` comes from the Stripe Customer
-or its default payment method. Saved-card buyers confirm it or open the prefilled
-Stripe Address Element to edit it. New cards open the editor directly. A missing
-suggestion leaves the form blank. Only `/billing/preview-subscribe` receives
-the selected address. An edit hides
-the old totals and disables Pay until the latest preview supplies `tax_cents`
-and a quote ID and version. A zero tax amount is a completed result. Subscribe
-sends the accepted quote ID and version and asks the customer to review any
-replacement price before paying again.
+Full-page and embedded checkout require a billing address for saved and new
+cards when the preview returns `transition_type: new_subscription` and
+`automatic_tax: true`. Upgrades keep the existing payment flow.
+
+The optional `billing_address_prefill` comes from the Stripe Customer first,
+then its default payment method. Saved-card buyers can confirm a complete
+address or edit it in the Stripe Address Element. New cards and incomplete
+addresses open the editor directly. With no suggestion, the form starts blank.
+
+Only `/billing/preview-subscribe` receives the selected address. Editing it
+hides the old totals and disables Pay until the latest preview supplies
+`tax_cents`, a quote ID and a version. Zero tax is a completed result.
+Subscribe sends the accepted quote ID and version. If the price changes,
+the buyer must review the replacement before paying again.
 
 ## Manual credit top-ups
 
@@ -49,10 +52,16 @@ before confirmation. An absent or false field keeps ordinary payment selection.
 If payment returns `HOSTED_CHECKOUT_REQUIRED`, the page asks the buyer to
 continue to Stripe and waits for another click.
 
-A fresh Cloud purchase uses only `/api/billing/topup/checkout/purchase`.
-An unsupported server stops payment. Carried balance recovery uses the original
-purchase and failed operation IDs. Purchase links with auto top-up enrollment
-stay unavailable on the tax path until they can preserve consent.
+For a fresh Cloud purchase, direct payment sends the purchase ID to
+`/api/billing/topup/interactive`. Tax-required hosted checkout sends that ID
+to `/api/billing/topup/checkout/purchase`. If the server lacks the hosted
+route, payment stops. Checkout never drops the purchase ID to fall back to
+an unbound payment.
+
+Carried balance recovery requires both the original purchase ID and the failed
+operation ID. An earlier direct attempt without a carried balance offer cannot
+use the fresh hosted route. Purchase links with auto top-up enrollment stay
+unavailable on the tax path until they can preserve consent.
 
 ## Authentication
 

@@ -48,7 +48,7 @@
     <div :class="layout.footer">
       <slot name="before-payment" />
       <CheckoutSubscribeActions
-        :collect-address="Boolean(tax)"
+        :collect-address
         :address-locked="Boolean(tax) && (isLoading || isApplyingPromotionCode)"
         :pay-action
         :copy
@@ -226,10 +226,12 @@ const amountDueCents = computed(() => previewData?.amount_due_cents ?? 0)
 // currency. Mounting before the quote arrives permanently latches the
 // "payment options are unavailable" error, because nothing re-initializes
 // the element when the props later fill in.
+const hasCurrency = computed(() => Boolean(previewData?.currency?.trim()))
+const collectAddress = computed(() => Boolean(tax) && hasCurrency.value)
 const quoteReady = computed(
   () =>
     amountDueCents.value > 0 &&
-    Boolean(previewData?.currency) &&
+    hasCurrency.value &&
     Boolean(previewData?.quote_id) &&
     previewData?.quote_version !== undefined
 )
@@ -253,13 +255,15 @@ const interactionLocked = computed(
 )
 const payAction = computed<CheckoutPayAction>(() => {
   if (parkedCheckoutRecovery) return 'parked'
-  if (captureMode.value) return tax || quoteReady.value ? 'form' : 'pay'
+  if (captureMode.value)
+    return collectAddress.value || quoteReady.value ? 'form' : 'pay'
   return savedMethods?.length ? 'pay' : 'subscribe'
 })
 
 const payDisabled = computed(
   () =>
     interactionLocked.value ||
+    (Boolean(tax) && !hasCurrency.value) ||
     !quoteIsUsable.value ||
     verificationRecoveryActive.value
 )

@@ -15,9 +15,12 @@ type EndedPurchaseCode =
 export type PurchaseRecovery =
   | {
       readonly kind: 'follow'
+      readonly paid?: true
       readonly options: Pick<BillingRecoverOptions, 'operation'>
     }
   | { readonly kind: 'processing' }
+  | { readonly kind: 'paid' }
+  | { readonly kind: 'support'; readonly reference: string }
   | { readonly kind: 'ended'; readonly code: EndedPurchaseCode }
   | { readonly kind: 'unreadable'; readonly event: CheckoutPageEvent }
 
@@ -29,19 +32,18 @@ export function purchaseRecovery(read: TopupPurchaseResult): PurchaseRecovery {
           kind: 'unreadable',
           event: { type: 'recheckFailed', code: read.code }
         }
-  const { status, billingOpId } = read.value
-  if (
-    billingOpId === undefined &&
-    status !== 'open' &&
-    status !== 'superseded' &&
-    status !== 'expired'
-  )
+  const { status, billingOpId, purchaseId } = read.value
+  if (status === 'reconciliation_needed')
+    return { kind: 'support', reference: billingOpId ?? purchaseId }
+  if (billingOpId === undefined && status === 'paid') return { kind: 'paid' }
+  if (billingOpId === undefined && status === 'processing')
     return { kind: 'processing' }
   if (status === 'superseded')
     return { kind: 'ended', code: 'PURCHASE_SUPERSEDED' }
   if (status === 'expired') return { kind: 'ended', code: 'PURCHASE_EXPIRED' }
   return {
     kind: 'follow',
+    ...(status === 'paid' ? { paid: true } : {}),
     options:
       billingOpId === undefined
         ? {}

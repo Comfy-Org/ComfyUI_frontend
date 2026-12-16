@@ -41,6 +41,7 @@ import {
   buildReturnUrl
 } from '@comfyorg/billing-contract'
 
+import { promoRejectionOf } from '@/checkout/promoEntry'
 import { supportLinkWithCode } from '@/checkout/payVerdict'
 import { createNamedSignup } from '@/checkout/namedSignup'
 import { withinCancellationDeadline } from '@/checkout/cancellationDeadline'
@@ -871,15 +872,42 @@ const canRefreshAddress = computed(
     !(loading.value && taxFailed.value)
 )
 
+async function refreshAppliedPromo(
+  code: string | undefined,
+  request: (code?: string) => ReturnType<typeof quotePlan>
+) {
+  const address = taxQuote.address.value
+  const isCurrent = () => !disposed && taxQuote.address.value === address
+  const priced = await request(code)
+  if (!isCurrent()) return
+  if (
+    !code ||
+    priced?.status !== 'error' ||
+    promoRejectionOf(priced) !== 'invalid'
+  )
+    return priced
+  const replacement = await request()
+  if (!isCurrent()) return
+  if (replacement?.status === 'ok')
+    submitFailure.value = t('checkout.fullPage.outcome.promo_expired.body', {
+      code
+    })
+  return replacement
+}
+
 async function requoteAddress() {
   const plan = planSlug.value
   if (!plan || !canRefreshAddress.value) return
-  const refreshed = await quote({
-    planSlug: plan,
-    teamCreditStopId: teamCreditStopId.value,
-    promotionCode: preview.value?.promotion_code
-  })
-  if (refreshed.status === 'ok' && needsTaxRefresh.value) {
+  const refreshed = await refreshAppliedPromo(
+    preview.value?.promotion_code,
+    (promotionCode) =>
+      quote({
+        planSlug: plan,
+        teamCreditStopId: teamCreditStopId.value,
+        ...(promotionCode ? { promotionCode } : {})
+      })
+  )
+  if (refreshed?.status === 'ok' && needsTaxRefresh.value) {
     quoteIsCurrent.value = true
     needsTaxRefresh.value = false
   }
@@ -968,15 +996,15 @@ async function refreshAfterRefusal(
   promotionCode?: string
 ) {
   quoteIsCurrent.value = false
-  const requoted = await quotePlan(
-    planSlug.value,
-    teamCreditStopId.value,
-    requiresAddress.value ? promotionCode : undefined
+  const requoted = await refreshAppliedPromo(
+    requiresAddress.value ? promotionCode : undefined,
+    (code) => quotePlan(planSlug.value, teamCreditStopId.value, code)
   )
-  if (requoted?.status !== 'ok') {
+  if (!requoted) return
+  if (requoted.status !== 'ok') {
     needsTaxRefresh.value = requiresAddress.value
     submitFailure.value = coded('failure', 'QUOTE_REFRESH_FAILED')
-  } else if (reason === 'QUOTE_STALE')
+  } else if (reason === 'QUOTE_STALE' && !submitFailure.value)
     submitFailure.value = coded('failure', 'QUOTE_STALE')
 }
 

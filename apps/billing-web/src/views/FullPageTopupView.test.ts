@@ -1392,7 +1392,13 @@ const PURCHASE_PATH = `${TOPUP_PATH}&purchase=tpp_1`
 const AUTO_TOP_UP_PATH = `${TOPUP_PATH}&auto_top_up_threshold_credits=1055&auto_top_up_target_credits=11605`
 
 const purchaseRead = (
-  status: 'open' | 'processing' | 'paid' | 'superseded' | 'expired',
+  status:
+    | 'open'
+    | 'processing'
+    | 'paid'
+    | 'reconciliation_needed'
+    | 'superseded'
+    | 'expired',
   billingOpId?: string
 ): TopupPurchaseResult => ({
   status: 'ok',
@@ -1489,6 +1495,170 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
       expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
     }
   )
+
+  function renderFailedDirectAttempt(initial: TopupPurchaseResult) {
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {})
+    const { fake, purchase } = renderPurchase(initial, {
+      topupQuote: HOSTED_QUOTE
+    })
+    fake.recover.mockImplementation(async (options) => ({
+      status: 'ok',
+      value:
+        options?.operation?.id === carriedBalance.id
+          ? { ...carriedBalance, hostedCheckoutAmountCents: undefined }
+          : undefined
+    }))
+    const hosted = vi.spyOn(fake.client.topup, 'createHostedTopupCheckout')
+    return { fake, purchase, hosted, assign }
+  }
+
+  async function expectNewPurchaseLink({
+    fake,
+    hosted,
+    assign
+  }: ReturnType<typeof renderFailedDirectAttempt>) {
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Add credits' })
+    )
+
+    expect(assign).toHaveBeenCalledExactlyOnceWith(
+      'https://testplatform.comfy.org/settings/billing?workspace=ws-team'
+    )
+    expect(hosted).not.toHaveBeenCalled()
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+    expect(fake.createTopupCheckout).not.toHaveBeenCalled()
+  }
+
+  it('offers a new purchase in the billed workspace after a direct payment failure', async () => {
+    const view = renderFailedDirectAttempt(
+      purchaseRead('open', carriedBalance.id)
+    )
+    await expectNewPurchaseLink(view)
+  })
+
+  it('stops the Stripe handoff when another tab has attempted direct payment', async () => {
+    const view = renderFailedDirectAttempt(purchaseRead('open'))
+    const { purchase } = view
+    const checkout = await screen.findByRole('button', {
+      name: 'Continue to Stripe Checkout'
+    })
+    purchase.read = purchaseRead('open', carriedBalance.id)
+    await userEvent.click(checkout)
+    await expectNewPurchaseLink(view)
+  })
+
+  it.for([
+    { status: 'paid', heading: 'Already completed', code: undefined },
+    {
+      status: 'expired',
+      heading: 'Checkout not available',
+      code: 'PURCHASE_EXPIRED'
+    },
+    {
+      status: 'superseded',
+      heading: 'Checkout not available',
+      code: 'PURCHASE_SUPERSEDED'
+    },
+    {
+      status: 'reconciliation_needed',
+      heading: 'Payment received',
+      code: 'tpp_1'
+    }
+  ] as const)(
+    'ends polling when a hosted purchase becomes $status without an operation',
+    async ({ status, heading, code }) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const { fake, purchase, readTopupPurchase } = renderPurchase(
+        purchaseRead('processing'),
+        {
+          topupQuote: HOSTED_QUOTE
+        }
+      )
+      const hosted = vi.spyOn(fake.client.topup, 'createHostedTopupCheckout')
+      await screen.findByRole('heading', {
+        name: "We couldn't confirm your payment"
+      })
+      purchase.read = purchaseRead(status)
+      await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+
+      expect(screen.getByRole('heading', { name: heading })).toBeVisible()
+      expect(
+        screen.queryByTestId('checkout-ending-code')?.textContent.trim()
+      ).toBe(code)
+      expect(
+        screen.queryByRole('button', { name: 'Continue to Stripe Checkout' })
+      ).toBeNull()
+      await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+      expect(readTopupPurchase).toHaveBeenCalledTimes(2)
+      expect(fake.quoteTopup).toHaveBeenCalledOnce()
+      expect(fake.recover).not.toHaveBeenCalled()
+      expect(hosted).not.toHaveBeenCalled()
+      expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+    }
+  )
+
+  it.for([
+    { operation: undefined, reference: 'tpp_1' },
+    { operation: 'op_failed_grant', reference: 'op_failed_grant' }
+  ])(
+    'directs a payment awaiting reconciliation to support with $reference and no new payment',
+    async ({ operation, reference }) => {
+      const { fake } = renderPurchase(
+        purchaseRead('reconciliation_needed', operation),
+        {
+          topupQuote: HOSTED_QUOTE
+        }
+      )
+      const support = await screen.findByRole('link', {
+        name: 'Contact support'
+      })
+      expect(screen.getByText(/contact support.*credits/i)).toBeVisible()
+      expect(support).toHaveAttribute(
+        'href',
+        expect.stringContaining(reference)
+      )
+      expect(
+        screen.queryByRole('button', {
+          name: /add credits|pay|continue|try again/i
+        })
+      ).toBeNull()
+      expect(fake.recover).not.toHaveBeenCalled()
+    }
+  )
+
+  it('refuses an expired purchase found during the final Stripe handoff check', async () => {
+    const { fake, purchase } = renderPurchase(purchaseRead('open'), {
+      topupQuote: HOSTED_QUOTE
+    })
+    const hosted = vi.spyOn(fake.client.topup, 'createHostedTopupCheckout')
+    const checkout = await screen.findByRole('button', {
+      name: 'Continue to Stripe Checkout'
+    })
+    purchase.read = purchaseRead('expired')
+    await userEvent.click(checkout)
+
+    expect(await screen.findByTestId('checkout-ending-code')).toHaveTextContent(
+      'PURCHASE_EXPIRED'
+    )
+    expect(checkout).not.toBeInTheDocument()
+    expect(hosted).not.toHaveBeenCalled()
+  })
+
+  it('honors a paid purchase when its receipt cannot be recovered', async () => {
+    const { fake } = renderPurchase(purchaseRead('paid', 'op_topup'), {
+      topupQuote: HOSTED_QUOTE,
+      recover: { status: 'error', code: 'REQUEST_FAILED' }
+    })
+    await screen.findByRole('heading', { name: 'Already completed' })
+    expect(
+      screen.queryByRole('button', {
+        name: /add credits|pay|continue|try again/i
+      })
+    ).toBeNull()
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+  })
 
   it('requires a new confirmation if a stale quote omitted the hosted requirement', async () => {
     const { fake } = renderPurchase(purchaseRead('open'))

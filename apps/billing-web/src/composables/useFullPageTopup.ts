@@ -306,10 +306,13 @@ export function useFullPageTopup() {
   }
 
   function endPurchase(code: string) {
+    if (page.value.kind === 'terminal') return
     purchaseOperationId = undefined
     carriedBalanceOffer.value = undefined
-    if (page.value.kind === 'resolving')
-      return dispatch({ type: 'notAllowed', server: { code } })
+    if (page.value.kind !== 'capture' || hostedTax.value) {
+      page.value = { kind: 'refused', server: { code } }
+      return
+    }
     dispatch({ type: 'reconciled', operation: undefined, follows: 'topup' })
     dispatch({ type: 'payFailed', outcome: { kind: 'processing_error', code } })
   }
@@ -320,6 +323,18 @@ export function useFullPageTopup() {
     if (recovery.kind === 'ended') return endPurchase(recovery.code)
     if (recovery.kind === 'unreadable') return dispatch(recovery.event)
     carriedBalanceOffer.value = undefined
+    if (recovery.kind === 'paid') {
+      page.value = { kind: 'terminal', attribution: 'settled' }
+      return
+    }
+    if (recovery.kind === 'support') {
+      page.value = {
+        kind: 'unconfirmed',
+        needsSupport: true,
+        topupSupportReference: recovery.reference
+      }
+      return
+    }
     page.value = { kind: 'unconfirmed' }
   }
 
@@ -338,10 +353,29 @@ export function useFullPageTopup() {
       ...recovery.options
     })
     if (mine !== generation) return undefined
+    if (
+      recovery.paid &&
+      (recovered.status !== 'ok' ||
+        recovered.value?.phase !== 'succeeded' ||
+        recovered.value.kind !== 'topup' ||
+        recovered.value.id !== purchaseOperationId)
+    ) {
+      stopPurchase({ kind: 'paid' })
+      return undefined
+    }
     if (purchaseId !== undefined && failedAttempt(recovered)) held = undefined
     if (recovered.status === 'ok' && recovery.options.operation !== undefined)
       recordCarriedBalance(recovered.value)
     dispatch(reconciledEvent(recovered, 'topup'))
+    if (
+      page.value.kind === 'capture' &&
+      hostedTax.value &&
+      !purchaseHasPaymentPath()
+    )
+      page.value = {
+        kind: 'refused',
+        server: { code: PURCHASE_NOT_PAYABLE_HERE }
+      }
     return recovered
   }
 
@@ -714,6 +748,9 @@ export function useFullPageTopup() {
     if (purchaseId !== undefined) {
       const read = await topup.readTopupPurchase(purchaseId)
       if (mine !== payGeneration) return
+      const recovery = purchaseRecovery(read)
+      if (recovery.kind !== 'follow' && recovery.kind !== 'unreadable')
+        return stopPurchase(recovery)
       if (read.status !== 'ok') return follow(refusalVerdict(read))
       if (
         read.value.status !== 'open' ||

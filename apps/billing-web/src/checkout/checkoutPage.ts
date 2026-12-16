@@ -196,6 +196,7 @@ export type CheckoutPage =
   | {
       readonly kind: 'unconfirmed'
       readonly operationId?: string
+      readonly topupSupportReference?: string
       readonly sibling?: true
       readonly needsSupport?: true
     }
