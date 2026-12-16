@@ -17,6 +17,7 @@ const FIXTURES: readonly MetadataFixture[] = [
   { fileName: 'with_metadata.png', parser: 'png' },
   { fileName: 'with_metadata.avif', parser: 'avif' },
   { fileName: 'with_metadata.webp', parser: 'webp' },
+  { fileName: 'with_metadata.jxl', parser: 'jxl' },
   { fileName: 'with_metadata_exif_prefix.webp', parser: 'webp (exif prefix)' },
   { fileName: 'with_metadata.flac', parser: 'flac' },
   { fileName: 'with_metadata.mp3', parser: 'mp3' },
@@ -71,6 +72,23 @@ test.describe(
         })
       })
     }
+
+    test('opens a JPEG XL workflow with the workflow file input', async ({
+      comfyPage
+    }) => {
+      await expect(comfyPage.workflowUploadInput).toHaveAttribute(
+        'accept',
+        /(?:^|,)\.jxl(?:,|$)/
+      )
+      await comfyPage.workflowUploadInput.setInputFiles(
+        metadataFixturePath('with_metadata.jxl')
+      )
+
+      await comfyPage.expectNodeCount(1)
+      expect(
+        await comfyPage.nodeOps.getNodeRefsByType('KSampler')
+      ).toHaveLength(1)
+    })
 
     for (const { fileName, parser } of NAN_FIXTURES) {
       test(`loads Python JSON prompt with NaN/Infinity from ${fileName} (${parser})`, async ({

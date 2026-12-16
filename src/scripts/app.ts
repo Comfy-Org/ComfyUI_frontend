@@ -2028,7 +2028,7 @@ export class ComfyApp implements IComfyApp {
   ) {
     const uriOnlyDrop = openSource === 'file_drop' && isUriOnlyDrop(file)
     const extension = uriOnlyDrop
-      ? /\.(?:json|png|avif|webp|mp3|ogg|opus|flac|webm|mkv|mp4|mov|m4v|svg|glb|latent|safetensors)$/i
+      ? /\.(?:json|png|avif|webp|jxl|mp3|ogg|opus|flac|webm|mkv|mp4|mov|m4v|svg|glb|latent|safetensors)$/i
       : /\.\w+$/
     const fileName = file.name.replace(extension, '')
     const { workflow, prompt, parameters, templates } = workflowData ?? {}

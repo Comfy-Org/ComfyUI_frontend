@@ -3,6 +3,7 @@ import { getFromWebmFile } from '@/scripts/metadata/ebml'
 import { getFromFlacFile } from '@/scripts/metadata/flac'
 import { getGltfBinaryMetadata } from '@/scripts/metadata/gltf'
 import { getFromIsobmffFile } from '@/scripts/metadata/isobmff'
+import { getFromJxlFile } from '@/scripts/metadata/jxl'
 import { getDataFromJSON } from '@/scripts/metadata/json'
 import { getFromLatentFile } from '@/scripts/metadata/latent'
 import { getMp3Metadata } from '@/scripts/metadata/mp3'
@@ -20,6 +21,13 @@ export async function getWorkflowDataFromFile(
   }
   if (file.type === 'image/avif') {
     return await getFromAvifFile(file)
+  }
+  if (
+    file.type === 'image/jxl' ||
+    ((!file.type || file.type === 'application/octet-stream') &&
+      /\.jxl$/i.test(file.name))
+  ) {
+    return await getFromJxlFile(file)
   }
   if (file.type === 'image/webp') {
     const pngInfo = await getFromWebpFile(file)
