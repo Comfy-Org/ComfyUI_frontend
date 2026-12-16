@@ -56,13 +56,29 @@ async function disconnectImage2(ctx: AutogrowHandWiredLinkContext) {
 
 async function crossStaleProbe(
   ctx: AutogrowHandWiredLinkContext,
-  delayed: boolean
+  delayed: boolean,
+  expectedSource: number | null
 ) {
   if (!delayed) return
   await expect
     .poll(() => ctx.hostSocket.subscribeCount(), { timeout: 60000 })
     .toBeGreaterThan(1)
   ctx.releaseUpdates()
+  await expect
+    .poll(
+      () => {
+        const links = Object.values(ctx.host.graph().links)
+        return links.flatMap((link) =>
+          Array.isArray(link) &&
+          String(link[3]) === String(GPT_NODE_ID) &&
+          link[4] === 1
+            ? [String(link[1])]
+            : []
+        )
+      },
+      { timeout: 20_000 }
+    )
+    .toEqual(expectedSource === null ? [] : [String(expectedSource)])
 }
 
 async function exportAndReopen(ctx: AutogrowHandWiredLinkContext) {
@@ -91,7 +107,7 @@ for (const delayed of [false, true]) {
         await expect(replacement).toHaveClass(connected)
         await expect(original).not.toHaveClass(connected)
 
-        await crossStaleProbe(ctx, delayed)
+        await crossStaleProbe(ctx, delayed, SOURCE_AGENT_ID)
         async function checkCanvas() {
           await expect(image2).toContainText('image_2')
           await expect(image2).toHaveClass(connected)
@@ -114,7 +130,7 @@ for (const delayed of [false, true]) {
         await disconnectImage2(ctx)
         await expect(original).not.toHaveClass(connected)
 
-        await crossStaleProbe(ctx, delayed)
+        await crossStaleProbe(ctx, delayed, null)
         async function checkCanvas() {
           await expect(original).not.toHaveClass(connected)
           await expect(replacement).not.toHaveClass(connected)
@@ -141,7 +157,7 @@ test.describe('Delayed image echo', () => {
       const { replacement, image2 } = slots(ctx)
       await replaceImage2(ctx)
       await expect(replacement).toHaveClass(connected)
-      await crossStaleProbe(ctx, true)
+      await crossStaleProbe(ctx, true, SOURCE_AGENT_ID)
       await expect(replacement).toHaveClass(connected)
 
       ctx.hostSocket.send(
