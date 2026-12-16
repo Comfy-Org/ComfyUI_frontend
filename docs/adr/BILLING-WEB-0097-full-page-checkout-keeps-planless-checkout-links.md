@@ -23,8 +23,9 @@ instead of bouncing the customer to another app.
 - the tab is already signed in when the link is routed, and
 - that customer's checkout UI variant is `full_page`.
 
-Everyone else is still sent synchronously to plan selection in the host
-app, as rule 3 says. `/v1/pricing` always goes to the host. Plan selection
+Everyone else is still sent to plan selection in the host app, as rule 3
+says: a signed-out tab at once, a signed-in tab once its checkout UI variant
+resolves to something other than `full_page`. `/v1/pricing` always goes to the host. Plan selection
 still belongs to host apps (rule 2), and removing the full-page variant
 returns planless links to the original rule 3.
 
@@ -34,13 +35,14 @@ returns planless links to the original rule 3.
   billing-web without being told why the link they followed did not work.
 - **Keep every planless link and decide after sign-in.** Rejected: a
   signed-out visitor has no customer flag to read yet, so the link would
-  wait on sign-in before anyone knows whether billing-web can complete it.
+  wait on sign-in before anyone knows whether billing-web explains the link
+  or sends it to the host.
   A link that needs a plan chosen goes where one is picked before any
   session is asked for.
 
 ## Consequences
 
-- A kept planless link ends on the full-page checkout's invalid-link
+- A kept planless link ends on the full-page checkout's plan-unavailable
   screen; it never completes checkout until the page gains plan selection.
 - A planless link behaves differently by customer, so support and tests
   must name the variant when they describe what the link does.
