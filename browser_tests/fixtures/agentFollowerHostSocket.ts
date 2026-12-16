@@ -154,6 +154,7 @@ export class AgentFollowerHostSocket {
   private comfyConnections = 0
   private connections = 0
   private unansweredHumanBatches = 0
+  private rejectedHumanBatches = 0
   private readonly subscribes = new Map<string, number>()
   private subscribeAnswer = (
     stateVector: string,
@@ -368,6 +369,15 @@ export class AgentFollowerHostSocket {
       this.unansweredHumanBatches -= 1
       return
     }
+    if (
+      this.rejectedHumanBatches > 0 &&
+      this.wouldAcceptHumanOps(frame, workflowId) &&
+      frame.opsResult.ok
+    ) {
+      this.rejectedHumanBatches -= 1
+      this.send(this.rejectedBatchResult(workflowId, frame.opsResult.ops))
+      return
+    }
     if (this.humanOpsHost === 'apply') {
       this.judgeHumanOps(workflowId, frame.opsResult, frame.tab)
       return
@@ -466,6 +476,33 @@ export class AgentFollowerHostSocket {
   /** Records the next `count` well-formed human batches as lost in transit. */
   leaveHumanBatchesUnanswered(count = 1): void {
     this.unansweredHumanBatches += count
+  }
+
+  /** Refuses the next `count` well-formed human batches without applying them. */
+  rejectHumanBatches(count = 1): void {
+    this.rejectedHumanBatches += count
+  }
+
+  private rejectedBatchResult(
+    workflowId: string,
+    ops: WireOpEnvelope[]
+  ): HostFrame {
+    return {
+      type: 'doc_ops_result',
+      data: {
+        v: DOC_PROTOCOL_VERSION,
+        workflow_id: workflowId,
+        ok: false,
+        applied: [],
+        skipped: [],
+        failed: {
+          index: 0,
+          op_id: ops[0]?.op_id ?? '',
+          code: 'conflict',
+          message: 'the fake host refused this batch'
+        }
+      }
+    }
   }
 
   private wouldAcceptHumanOps(

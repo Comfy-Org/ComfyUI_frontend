@@ -11,6 +11,7 @@ import {
   mockWorkflowPersistence
 } from '@e2e/fixtures/agentPanelFixture'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
@@ -205,15 +206,16 @@ async function setUpFixture(page: Page, holdUpdates: boolean) {
   const host = new HostDoc(WORKFLOW_ID, seed, catalog)
   const queued: (() => void)[] = []
   let holding = holdUpdates
+  const deliverUpdate = (frame: HostFrame) => {
+    if (holding) queued.push(() => hostSocket.send(frame))
+    else hostSocket.send(frame)
+  }
   const hostSocket = new AgentFollowerHostSocket(
     page,
     WORKFLOW_ID,
     host,
     'apply',
-    (frame) => {
-      if (holding) queued.push(() => hostSocket.send(frame))
-      else hostSocket.send(frame)
-    }
+    deliverUpdate
   )
   await hostSocket.install()
   await page.route('**/api/agent/threads?*', (route) =>
@@ -323,6 +325,7 @@ async function setUpFixture(page: Page, holdUpdates: boolean) {
     gptNodeId,
     host,
     hostSocket,
+    deliverUpdate,
     releaseUpdates() {
       holding = false
       for (const send of queued.splice(0)) send()

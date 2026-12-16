@@ -54,6 +54,22 @@ async function disconnectImage2(ctx: AutogrowHandWiredLinkContext) {
   await nextFrame(ctx.page)
 }
 
+function hostImage2Sources(ctx: AutogrowHandWiredLinkContext): string[] {
+  return Object.values(ctx.host.graph().links).flatMap((link) =>
+    Array.isArray(link) &&
+    String(link[3]) === String(GPT_NODE_ID) &&
+    link[4] === 1
+      ? [String(link[1])]
+      : []
+  )
+}
+
+function docOpsBatches(ctx: AutogrowHandWiredLinkContext): number {
+  return ctx.hostSocket
+    .clientDocFrames()
+    .filter((frame) => frame.type === 'doc_ops').length
+}
+
 async function crossStaleProbe(
   ctx: AutogrowHandWiredLinkContext,
   delayed: boolean,
@@ -65,19 +81,7 @@ async function crossStaleProbe(
     .toBeGreaterThan(1)
   ctx.releaseUpdates()
   await expect
-    .poll(
-      () => {
-        const links = Object.values(ctx.host.graph().links)
-        return links.flatMap((link) =>
-          Array.isArray(link) &&
-          String(link[3]) === String(GPT_NODE_ID) &&
-          link[4] === 1
-            ? [String(link[1])]
-            : []
-        )
-      },
-      { timeout: 20_000 }
-    )
+    .poll(() => hostImage2Sources(ctx), { timeout: 20_000 })
     .toEqual(expectedSource === null ? [] : [String(expectedSource)])
 }
 
@@ -112,8 +116,8 @@ for (const delayed of [false, true]) {
           await expect(image2).toContainText('image_2')
           await expect(image2).toHaveClass(connected)
           await expect(image3).not.toHaveClass(connected)
-          await expect.soft(replacement).toHaveClass(connected)
-          await expect.soft(original).not.toHaveClass(connected)
+          await expect(replacement).toHaveClass(connected)
+          await expect(original).not.toHaveClass(connected)
         }
         await checkCanvas()
         await exportAndReopen(ctx)
@@ -181,6 +185,95 @@ test.describe('Delayed image echo', () => {
           name: IMAGE_2_NAME,
           originNodeId: String(SOURCE_A_ID)
         })
+    }
+  )
+})
+
+for (const delayed of [false, true]) {
+  test.describe(`${delayed ? 'Delayed' : 'Immediate'} image echo, rejected replacement`, () => {
+    test.use({ holdImageUpdates: delayed })
+    test.describe.configure({ timeout: 90000 })
+
+    test(
+      'shows the document link on image_2 after the host rejects the replacement',
+      { tag: ['@cloud', '@agent', '@vue-nodes'] },
+      async ({ autogrowHandWiredLink: ctx }) => {
+        const { original, replacement, image2 } = slots(ctx)
+        const batchesBefore = docOpsBatches(ctx)
+        ctx.hostSocket.rejectHumanBatches(1)
+        await replaceImage2(ctx)
+
+        if (delayed) {
+          await expect(replacement).toHaveClass(connected)
+          await expect
+            .poll(() => ctx.hostSocket.subscribeCount(), { timeout: 60000 })
+            .toBeGreaterThan(1)
+          ctx.releaseUpdates()
+        }
+        await expect
+          .poll(() => docOpsBatches(ctx), { timeout: 20_000 })
+          .toBeGreaterThan(batchesBefore)
+        expect(hostImage2Sources(ctx)).toEqual([String(SOURCE_HAND_ID)])
+
+        async function checkCanvas() {
+          await expect(image2).toHaveClass(connected)
+          await expect(original).toHaveClass(connected)
+          await expect(replacement).not.toHaveClass(connected)
+          await expect
+            .poll(() => ctx.readImageInputs())
+            .toContainEqual({
+              name: IMAGE_2_NAME,
+              originNodeId: String(SOURCE_HAND_ID)
+            })
+        }
+        await checkCanvas()
+        await exportAndReopen(ctx)
+        await checkCanvas()
+      }
+    )
+  })
+}
+
+test.describe('Delayed image echo with an agent edit during the wait', () => {
+  test.use({ holdImageUpdates: true })
+  test.describe.configure({ timeout: 90000 })
+
+  test(
+    'keeps image_2 matching the host when an agent link arrives before a waiting disconnect',
+    { tag: ['@cloud', '@agent', '@vue-nodes'] },
+    async ({ autogrowHandWiredLink: ctx }) => {
+      const { original, image2 } = slots(ctx)
+      await disconnectImage2(ctx)
+      await expect(original).not.toHaveClass(connected)
+
+      ctx.deliverUpdate(
+        ctx.host.apply([
+          {
+            op: 'connect',
+            link_id: 9005,
+            from_node: SOURCE_A_ID,
+            from_slot: 0,
+            to_node: GPT_NODE_ID,
+            to_slot: 1,
+            link_type: 'IMAGE'
+          }
+        ])
+      )
+      await crossStaleProbe(ctx, true, null)
+
+      async function checkCanvas() {
+        await expect(image2).not.toHaveClass(connected)
+        await expect(original).not.toHaveClass(connected)
+        await expect
+          .poll(() => ctx.readImageInputs())
+          .not.toContainEqual({
+            name: IMAGE_2_NAME,
+            originNodeId: String(SOURCE_A_ID)
+          })
+      }
+      await checkCanvas()
+      await exportAndReopen(ctx)
+      await checkCanvas()
     }
   )
 })
