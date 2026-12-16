@@ -126,8 +126,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       draftPayloadStorage() === 'localStorage' &&
       readPayload(scope, key)?.migrationPath === path
     deletePayload(scope, key)
-    // Ordinary discards leave the shared index to orphan cleanup. A recovery
-    // copy could be adopted again before its asynchronous delete completes.
     if (!recovered) return
     const latest = readIndex(scope)
     if (latest?.entries[key]?.path !== path || readPayload(scope, key)) return

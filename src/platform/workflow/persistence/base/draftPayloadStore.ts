@@ -847,12 +847,9 @@ function planLegacyEntry({
   if (!stored && mirror.get(sourceId)?.migrationPath !== entry.path)
     return 'skipped'
 
-  // With no destination index, preserve legacy ownership even when a
-  // checkpoint changes the order of two paths with the same hash.
   const slot = hasIndex
     ? claimSlot(entries, entry)
     : { key: draftKey, isNew: true }
-  // A failed publication can leave an unindexed copy in a reused hash slot.
   const owner = mirror.get(`${scope}:${slot.key}`)?.migrationPath
   if (owner !== undefined && owner !== entry.path) return 'conflict'
   if (!hasIndex) entries[draftKey] = entry
@@ -1038,7 +1035,6 @@ function indexesUnchanged({
 function recoverableMoves(scope: string, moves: LegacyMove[]): LegacyMove[] {
   const prefix = localDraftPayloadPrefix(scope)
   if (!prefix) return []
-  // A remapped slot cannot be recovered from the legacy key alone.
   return moves.filter(
     (move) =>
       move.id === `${scope}:${move.key.slice(prefix.length)}` &&
@@ -1471,7 +1467,6 @@ async function refreshLegacySnapshot(
   opened: DraftPayloadBackend,
   startedEpoch: string | null
 ): Promise<boolean> {
-  // A preceding lock holder may have freed the last local copy since loadAll.
   if (
     safeLocalStorage
       .keys()
