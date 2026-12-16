@@ -237,7 +237,12 @@ interface BackendApiCalls {
   execution_cached: ExecutionCachedWsMessage
   prompt_outputs_skipped: PromptOutputsSkippedData
   logs: LogsWsMessage
-  /** Binary preview/progress data */
+  /**
+   * Binary preview/progress data
+   * @deprecated Prefer `b_preview_with_metadata` for node and job IDs. Keep
+   * `b_preview` for legacy-only producers. When listening to both events,
+   * deduplicate by Blob identity because metadata frames emit both.
+   */
   b_preview: Blob
   /** Binary preview with metadata (node_id, job_id) */
   b_preview_with_metadata: {
@@ -379,7 +384,7 @@ interface LegacyAuthStore {
   getAuthToken(): Promise<string | undefined>
 }
 
-const deprecationWarned = { getAuthStore: false }
+const deprecationWarned = { getAuthStore: false, bPreviewListener: false }
 
 interface WebSessionOn {
   requests: WebSessionRequests
@@ -979,6 +984,12 @@ export class ComfyApi extends EventTarget {
     callback: ((event: ApiEvents[TEvent]) => void) | EventListenerObject | null,
     options?: AddEventListenerOptions | boolean
   ) {
+    if (type === 'b_preview' && !deprecationWarned.bPreviewListener) {
+      deprecationWarned.bPreviewListener = true
+      console.warn(
+        "The 'b_preview' api event is deprecated and will be removed in a future release. Prefer 'b_preview_with_metadata' (detail.blob is the image). Keep 'b_preview' for legacy-only producers. If listening to both events, deduplicate by Blob identity."
+      )
+    }
     super.addEventListener(
       type,
       this.wrapListener(callback as EventListenerOrEventListenerObject | null),

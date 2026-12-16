@@ -217,6 +217,7 @@ import { truncateText } from './utils/textUtils'
 import { BaseWidget } from './widgets/BaseWidget'
 import { toConcreteWidget } from './widgets/widgetMap'
 import type { WidgetTypeMap } from './widgets/widgetMap'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 // #region Types
 
@@ -239,6 +240,40 @@ interface IMouseOverData {
   inputId?: number
   outputId?: number
   overWidget?: IBaseWidget
+}
+
+let invalidNodeModeReported = false
+
+function isNodeMode(value: unknown): value is LGraphEventMode {
+  return typeof value === 'number' && Number.isInteger(value)
+}
+
+function constructorNameOf(value: unknown): string | undefined {
+  if (value === null || typeof value !== 'object') return undefined
+  try {
+    const ctor: unknown = Reflect.get(value, 'constructor')
+    if (typeof ctor !== 'function') return undefined
+    const name: unknown = Reflect.get(ctor, 'name')
+    return typeof name === 'string' ? name : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function reportInvalidNodeMode(node: LGraphNode, value: unknown): void {
+  if (invalidNodeModeReported) return
+  invalidNodeModeReported = true
+  reportError(new Error('Ignored a non-numeric node mode write'), {
+    surface: 'graph',
+    errorType: 'invalid_node_mode',
+    sentryMode: 'once_per_page',
+    tags: { outcome: 'ignored' },
+    context: {
+      nodeType: node.type,
+      valueType: typeof value,
+      valueConstructor: constructorNameOf(value)
+    }
+  })
 }
 
 function legacyValue<T>(value: T): T | undefined {
@@ -629,6 +664,10 @@ export class LGraphNode
   }
 
   set mode(value: LGraphEventMode) {
+    if (!isNodeMode(value)) {
+      reportInvalidNodeMode(this, value)
+      return
+    }
     if (setTrackedNodeState(this, 'mode', value))
       emitNodeFieldWrite(this, { field: 'mode', value })
   }
@@ -2415,22 +2454,10 @@ export class LGraphNode
     return { ...info, type }
   }
 
-  /**
-   * Defines a widget inside the node, it will be rendered on top of the node, you can control lots of properties
-   * @param type the widget type
-   * @param name the text to show on the widget
-   * @param value the default value
-   * @param callback function to call when it changes (optionally, it can be the name of the property to modify)
-   * @param options the object that contains special properties of this widget
-   * @returns the created widget object
-   */
-  addWidget<
-    Type extends TWidgetType,
-    TValue extends WidgetTypeMap[Type]['value']
-  >(
+  addWidget<Type extends TWidgetType>(
     type: Type,
     name: string,
-    value: TValue,
+    value: WidgetTypeMap[Type]['value'],
     callback: IBaseWidget['callback'] | string | null,
     options?: IWidgetOptions | string
   ): WidgetTypeMap[Type] | IBaseWidget {
@@ -2441,11 +2468,9 @@ export class LGraphNode
       callback = null
     }
 
-    // options can be the property name
     options ||= {}
     if (typeof options === 'string') options = { property: options }
 
-    // callback can be the property name
     if (callback && typeof callback === 'string') {
       options.property = callback
       callback = null

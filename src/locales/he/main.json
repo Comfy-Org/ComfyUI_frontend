@@ -5265,7 +5265,6 @@
   },
   "projects": {
     "assetOpenError": "לא ניתן לפתוח פריט זה",
-    "assetsVisibilityNotice": "מנהלים יכולים לראות קבצים שהועלו ונוצרו בפרויקט זה.",
     "copy": {
       "copied": "הועתק אל {project}",
       "copiedDescription": "{name} נמצא כעת ב-{project}. המקור לא השתנה.",

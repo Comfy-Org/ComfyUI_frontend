@@ -4567,7 +4567,7 @@
   },
   "projects": {
     "newProject": "New project",
-    "assetsVisibilityNotice": "Admins can see uploaded and generated files in this project.",
+    "assetsVisibilityNotice": "Everyone with access to this project can see media uploaded or generated here.",
     "assetOpenError": "Couldn't open this item",
     "notFound": {
       "itemTitle": "Item not found",
@@ -4608,7 +4608,7 @@
       "searchPlaceholder": "Invite by email",
       "searchLabel": "Search workspace members",
       "invite": "Invite",
-      "ownersSeeOutputs": "Workspace owners can see members' outputs.",
+      "ownersSeeOutputs": "Workspace owners can see project assets.",
       "owner": "Owner",
       "noMatches": "No matching members",
       "remove": "Remove {name}",

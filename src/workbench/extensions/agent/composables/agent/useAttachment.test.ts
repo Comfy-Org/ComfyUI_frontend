@@ -1225,6 +1225,11 @@ describe('useAttachment', () => {
       expectedCause: 'network'
     },
     {
+      label: 'a picked file the browser can no longer read',
+      cause: new DOMException('unreadable', 'NotReadableError'),
+      expectedCause: 'file_unreadable'
+    },
+    {
       label: 'an upload error with a timeout-like message',
       cause: new Error('Timed out after an upstream timeout'),
       expectedCause: 'unknown'

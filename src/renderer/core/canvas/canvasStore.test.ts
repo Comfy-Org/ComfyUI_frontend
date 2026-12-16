@@ -16,6 +16,7 @@ import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { selectableKeyOf } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { viewedRootGraph } from '@/platform/workflow/management/viewedRootGraph'
+import { app } from '@/scripts/app'
 import { useSelectionStore } from '@/core/selection/selectionStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import {
@@ -44,6 +45,32 @@ describe('useCanvasStore', () => {
 
   beforeEach(() => {
     store = useCanvasStore()
+  })
+
+  describe('getCanvas', () => {
+    function setAppCanvas(canvas: LGraphCanvas) {
+      const previous = app.canvasOrUndefined
+      app.canvas = canvas
+      onTestFinished(() => {
+        if (previous) app.canvas = previous
+      })
+    }
+
+    it("returns the app's canvas before GraphCanvas registers it", () => {
+      const appCanvas = createMockCanvas()
+      setAppCanvas(appCanvas)
+      store.canvas = null
+
+      expect(store.getCanvas()).toBe(appCanvas)
+    })
+
+    it('prefers the registered canvas', () => {
+      const registered = createMockCanvas()
+      setAppCanvas(createMockCanvas())
+      store.canvas = registered
+
+      expect(store.getCanvas()).toBe(registered)
+    })
   })
 
   describe('appScalePercentage', () => {
