@@ -1,4 +1,4 @@
-import { shallowRef } from 'vue'
+import { shallowReactive } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import _ from 'es-toolkit/compat'
 
@@ -430,22 +430,24 @@ export class ChangeTracker implements WorkflowChangeTracker {
   undoQueue: ComfyWorkflowJSON[] = []
   redoQueue: ComfyWorkflowJSON[] = []
   changeCount: number = 0
-  private readonly currentChange = shallowRef<{ includesRemote: boolean }>()
-  private readonly restoring = shallowRef(false)
+  private readonly activity = shallowReactive<{
+    change?: { includesRemote: boolean }
+    restoring: boolean
+  }>({ restoring: false })
 
   get transaction() {
-    return this.currentChange.value
+    return this.activity.change
   }
 
   /**
    * Whether the redo/undo restoring is in progress.
    */
   get _restoringState() {
-    return this.restoring.value
+    return this.activity.restoring
   }
 
   set _restoringState(value: boolean) {
-    this.restoring.value = value
+    this.activity.restoring = value
   }
 
   private restoreChain?: Promise<void>
@@ -1029,7 +1031,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
   }
 
   beforeChange() {
-    if (!this.changeCount) this.currentChange.value = { includesRemote: false }
+    if (!this.changeCount) this.activity.change = { includesRemote: false }
     this.changeCount++
   }
 
@@ -1043,7 +1045,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     try {
       this.captureCanvasState()
     } finally {
-      this.currentChange.value = undefined
+      this.activity.change = undefined
     }
   }
 
