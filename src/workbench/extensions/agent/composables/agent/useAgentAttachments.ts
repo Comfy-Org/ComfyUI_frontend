@@ -22,6 +22,7 @@ import {
   isValidAgentAttachment
 } from '@/workbench/extensions/agent/utils/attachableFiles'
 import type { AgentAttachVerdict } from '@/workbench/extensions/agent/utils/attachableFiles'
+import { ownApiUrl } from '@/workbench/extensions/agent/utils/ownApiUrl'
 
 import {
   MAX_ATTACHMENT_BYTES,
@@ -146,8 +147,8 @@ export function useAgentAttachments({
       name: asset.name,
       ref,
       sourceKey,
-      previewUrl: asset.previewUrl,
-      mediaUrl: asset.mediaUrl,
+      previewUrl: ownApiUrl(asset.previewUrl),
+      mediaUrl: ownApiUrl(asset.mediaUrl),
       mediaKind: asset.kind
     })
     if (!added) notifyDuplicateAttachments([asset.name])
@@ -164,7 +165,12 @@ export function useAgentAttachments({
         warnAttachment(t('agent.assetNotAttachable'))
         return false
       }
-      return await stageDroppedAsset(asset)
+      const uri = ownApiUrl(asset.uri)
+      if (asset.uri && !uri && !asset.ref) {
+        warnAttachment(t('agent.assetNotAttachable'))
+        return false
+      }
+      return await stageDroppedAsset({ ...asset, uri })
     } catch (error) {
       reportError(error, {
         surface: 'agent',
@@ -191,7 +197,12 @@ export function useAgentAttachments({
 
     const result = await attachment.addDeferredFile(
       asset.name,
-      (signal) => fetchDroppedFile(asset, { signal, nameFromSource: true }),
+      (signal) =>
+        fetchDroppedFile(asset, {
+          signal,
+          nameFromSource: true,
+          maxBytes: flags.maxUploadSize ?? MAX_ATTACHMENT_BYTES
+        }),
       sourceKey
     )
     if (result === 'fetch_failed')
