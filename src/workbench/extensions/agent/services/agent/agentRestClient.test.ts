@@ -491,6 +491,27 @@ describe('agentRestClient route + method', () => {
     expect(listing.complete).toBe(true)
   })
 
+  it('listCloudWorkflows narrows the listing to a name when given one', async () => {
+    respond(
+      jsonResponse(200, {
+        data: [{ id: 'wf-1', name: 'Portrait & Co' }],
+        pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+      })
+    )
+
+    const listing = await makeClient().listCloudWorkflows({
+      name: 'Portrait & Co'
+    })
+
+    expect(vi.mocked(api.fetchApi).mock.calls[0][0]).toBe(
+      '/workflows?name=Portrait%20%26%20Co&limit=100'
+    )
+    expect(listing).toEqual({
+      entries: [{ id: 'wf-1', name: 'Portrait & Co' }],
+      complete: true
+    })
+  })
+
   describe('listCloudWorkflows offset paging (Cloud sends no cursor)', () => {
     const offsetPage = (
       offset: number,
@@ -1456,9 +1477,72 @@ describe('uploadImage multipart', () => {
     expect(init.method).toBe('POST')
     expect(init.body).toBeInstanceOf(FormData)
     expect(init.signal).toBe(controller.signal)
-    expect(appendSpy).toHaveBeenCalledWith('image', blob, 'x.png')
+    const [field, sent, name] = appendSpy.mock.calls.at(-1)!
+    expect([field, name]).toEqual(['image', 'x.png'])
+    expect(sent).toBeInstanceOf(Blob)
+    expect(sent.type).toBe('image/png')
+    expect(await sent.text()).toBe('bytes')
     expect(contentType(init)).toBeUndefined()
     appendSpy.mockRestore()
+  })
+
+  it('sends bytes read up front, not the picked file, so the body cannot be cut short while streaming', async () => {
+    respond(jsonResponse(200, { name: 'x.heic', subfolder: '', type: 'input' }))
+    const appendSpy = vi.spyOn(FormData.prototype, 'append')
+    const file = new File(['photo-bytes'], 'x.heic', { type: 'image/heic' })
+    const readSpy = vi.spyOn(file, 'arrayBuffer')
+
+    await makeClient().uploadImage(file, 'x.heic')
+
+    expect(readSpy).toHaveBeenCalledOnce()
+    const sent = appendSpy.mock.calls.at(-1)![1]
+    expect(sent).not.toBe(file)
+    expect(sent.type).toBe('image/heic')
+    expect(await sent.text()).toBe('photo-bytes')
+    appendSpy.mockRestore()
+  })
+
+  it('sends nothing when the upload is cancelled while the file is read', async () => {
+    const file = new File(['x'], 'a.jpg', { type: 'image/jpeg' })
+    const controller = new AbortController()
+    const read = file.arrayBuffer.bind(file)
+    vi.spyOn(file, 'arrayBuffer').mockImplementation(async () => {
+      controller.abort()
+      return read()
+    })
+    const callsBefore = vi.mocked(api.fetchApi).mock.calls.length
+
+    await expect(
+      makeClient().uploadImage(file, 'a.jpg', controller.signal)
+    ).rejects.toMatchObject({ name: 'AbortError' })
+    expect(vi.mocked(api.fetchApi).mock.calls.length).toBe(callsBefore)
+  })
+
+  it('streams a file above the in-memory cap as is', async () => {
+    respond(jsonResponse(200, { name: 'v.mp4', subfolder: '', type: 'input' }))
+    const appendSpy = vi.spyOn(FormData.prototype, 'append')
+    const big = new Blob(['x'], { type: 'video/mp4' })
+    Object.defineProperty(big, 'size', { value: 25 * 1024 * 1024 + 1 })
+    const readSpy = vi.spyOn(big, 'arrayBuffer')
+
+    await makeClient().uploadImage(big, 'v.mp4')
+
+    expect(readSpy).not.toHaveBeenCalled()
+    expect(appendSpy).toHaveBeenCalledWith('image', big, 'v.mp4')
+    appendSpy.mockRestore()
+  })
+
+  it('fails before sending when the picked file cannot be read', async () => {
+    const file = new File(['x'], 'gone.jpg', { type: 'image/jpeg' })
+    vi.spyOn(file, 'arrayBuffer').mockRejectedValue(
+      new DOMException('unreadable', 'NotReadableError')
+    )
+    const callsBefore = vi.mocked(api.fetchApi).mock.calls.length
+
+    await expect(makeClient().uploadImage(file, 'gone.jpg')).rejects.toThrow(
+      'unreadable'
+    )
+    expect(vi.mocked(api.fetchApi).mock.calls.length).toBe(callsBefore)
   })
 })
 
@@ -2331,6 +2415,42 @@ describe('error mapping', () => {
     expect(error).toBeInstanceOf(AgentResponseUnreadableError)
     expect(error).not.toBeInstanceOf(AgentApiError)
     expect((error as Error).message).toBe('Unreadable agent response body')
+  })
+
+  it.for([
+    { contentType: 'Text/HTML; charset=utf-8', htmlBody: true },
+    { contentType: 'application/json; sample=text/html', htmlBody: false },
+    { contentType: 'application/json', htmlBody: false }
+  ])(
+    'marks an unreadable 2xx send ack as an HTML page only when it is served as $contentType',
+    async ({ contentType, htmlBody }) => {
+      respond(
+        new Response('<html><head><title>Blocked</title></head></html>', {
+          status: 200,
+          headers: { 'Content-Type': contentType }
+        })
+      )
+
+      const error = await makeClient()
+        .postMessage('new', { content: 'hi' })
+        .catch((e: unknown) => e)
+
+      expect(error).toBeInstanceOf(AgentResponseUnreadableError)
+      expect((error as AgentResponseUnreadableError).htmlBody).toBe(htmlBody)
+    }
+  )
+
+  it('keeps unreadable transcript HTML in the ordinary read failure path', async () => {
+    respond(
+      new Response('<html><title>Blocked</title></html>', {
+        headers: { 'Content-Type': 'text/html' }
+      })
+    )
+
+    await expect(makeClient().getMessages('t1')).rejects.toMatchObject({
+      name: 'AgentResponseUnreadableError',
+      htmlBody: false
+    })
   })
 
   it.for([

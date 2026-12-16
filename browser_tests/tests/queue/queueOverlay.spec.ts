@@ -207,7 +207,7 @@ test.describe('Queue overlay', () => {
       )
       .toBe(true)
 
-    await comfyPage.page.mouse.move(0, 0)
+    await comfyPage.page.mouse.move(-1, -1)
     await comfyPage.page.mouse.move(
       rowBox.x + rowBox.width / 2,
       rowBox.y + rowBox.height / 2,

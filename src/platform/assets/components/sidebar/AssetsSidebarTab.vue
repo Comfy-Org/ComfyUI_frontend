@@ -147,7 +147,7 @@
 
 <script setup lang="ts">
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { unrefElement, useAsyncState } from '@vueuse/core'
+import { unrefElement, useAsyncState, useElementVisibility } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
@@ -218,6 +218,7 @@ import { isCloud } from '@/platform/distribution/types'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtractionUtil'
 import { openHdrViewer } from '@/services/hdrViewerService'
+import { useProjectOutputsRefresh } from '@/platform/assets/composables/useProjectOutputsRefresh'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
@@ -563,6 +564,16 @@ const assetDetails = useAssetDetails(
 const refreshAssets = async () => {
   await currentAssets.value.invalidate()
 }
+
+const panelVisible = useElementVisibility(panelRef)
+useProjectOutputsRefresh(
+  () =>
+    isNonDefaultProject.value &&
+    flags.assetsEnabled &&
+    activeTab.value === 'output' &&
+    panelVisible.value,
+  () => assetsStore.flatOutputAssets
+)
 
 watch(
   activeTab,

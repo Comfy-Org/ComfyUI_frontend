@@ -262,10 +262,10 @@ describe('serialize output detaches live state that hooks hand back', () => {
       o.properties = this.properties
     }
 
-    const serialised = node.serialize()
+    const serialized = node.serialize()
 
-    expect(serialised.properties).toEqual({ elapsed: '00:01:000' })
-    expect(() => structuredClone(serialised)).not.toThrow()
+    expect(serialized.properties).toEqual({ elapsed: '00:01:000' })
+    expect(() => structuredClone(serialized)).not.toThrow()
   })
 
   it('keeps the whole graph serialization cloneable with such a hook', () => {
@@ -283,10 +283,10 @@ describe('serialize output detaches live state that hooks hand back', () => {
       o.properties = this.properties
     }
 
-    const serialised = node.serialize()
+    const serialized = node.serialize()
     node.properties.elapsed = '00:02:000'
 
-    expect(serialised.properties).toEqual({ elapsed: '00:01:000' })
+    expect(serialized.properties).toEqual({ elapsed: '00:01:000' })
   })
 
   it('copies a canonical graph field a graph onSerialize hook replaced with a proxy', () => {
@@ -295,10 +295,10 @@ describe('serialize output detaches live state that hooks hand back', () => {
       data.extra = reactive({ note: 'live' })
     }
 
-    const serialised = graph.serialize()
+    const serialized = graph.serialize()
 
-    expect(serialised.extra).toMatchObject({ note: 'live' })
-    expect(() => structuredClone(serialised)).not.toThrow()
+    expect(serialized.extra).toMatchObject({ note: 'live' })
+    expect(() => structuredClone(serialized)).not.toThrow()
   })
 
   it('detaches a live nested value a hook writes into an untouched canonical field', () => {
@@ -308,10 +308,10 @@ describe('serialize output detaches live state that hooks hand back', () => {
       o.properties!.cfg = this.properties.cfg
     }
 
-    const serialised = node.serialize()
+    const serialized = node.serialize()
 
-    expect(serialised.properties).toMatchObject({ cfg: { mode: 'a' } })
-    expect(() => structuredClone(serialised)).not.toThrow()
+    expect(serialized.properties).toMatchObject({ cfg: { mode: 'a' } })
+    expect(() => structuredClone(serialized)).not.toThrow()
   })
 
   it('keeps a canonical field the hook left untouched at full fidelity', () => {
@@ -328,10 +328,10 @@ describe('serialize output detaches live state that hooks hand back', () => {
       data.extra!.live = reactive({ note: 'live' })
     }
 
-    const serialised = graph.serialize()
+    const serialized = graph.serialize()
 
-    expect(serialised.extra?.live).toEqual({ note: 'live' })
-    expect(() => structuredClone(serialised)).not.toThrow()
+    expect(serialized.extra?.live).toEqual({ note: 'live' })
+    expect(() => structuredClone(serialized)).not.toThrow()
   })
 
   it('keeps pos and size as arrays when a hook hands back the live views', () => {
@@ -343,11 +343,11 @@ describe('serialize output detaches live state that hooks hand back', () => {
       o.size = this.size
     }
 
-    const serialised = node.serialize()
+    const serialized = node.serialize()
 
-    expect(serialised.pos).toStrictEqual([10, 20])
-    expect(serialised.size).toStrictEqual([180, 75])
-    expect(() => structuredClone(serialised)).not.toThrow()
+    expect(serialized.pos).toStrictEqual([10, 20])
+    expect(serialized.size).toStrictEqual([180, 75])
+    expect(() => structuredClone(serialized)).not.toThrow()
   })
 
   it('keeps a nested live geometry view as an array', () => {
@@ -356,10 +356,10 @@ describe('serialize output detaches live state that hooks hand back', () => {
       o.properties = { savedSize: this.size }
     }
 
-    const serialised = node.serialize()
+    const serialized = node.serialize()
 
-    expect(serialised.properties?.savedSize).toStrictEqual([...node.size])
-    expect(() => structuredClone(serialised)).not.toThrow()
+    expect(serialized.properties?.savedSize).toStrictEqual([...node.size])
+    expect(() => structuredClone(serialized)).not.toThrow()
   })
 
   it('detaches a live geometry view written into a canonical field in place', () => {
@@ -369,10 +369,10 @@ describe('serialize output detaches live state that hooks hand back', () => {
       o.properties!.savedSize = this.size
     }
 
-    const serialised = node.serialize()
+    const serialized = node.serialize()
 
-    expect(serialised.properties?.savedSize).toStrictEqual([...node.size])
-    expect(() => structuredClone(serialised)).not.toThrow()
+    expect(serialized.properties?.savedSize).toStrictEqual([...node.size])
+    expect(() => structuredClone(serialized)).not.toThrow()
   })
 
   it('keeps the saved shape of a typed array detached alongside a proxy', () => {
@@ -381,10 +381,10 @@ describe('serialize output detaches live state that hooks hand back', () => {
       o.properties = { live: this.properties, typed: new Uint8Array([2, 3]) }
     }
 
-    const serialised = node.serialize()
+    const serialized = node.serialize()
 
-    expect(serialised.properties?.typed).toStrictEqual({ 0: 2, 1: 3 })
-    expect(() => structuredClone(serialised)).not.toThrow()
+    expect(serialized.properties?.typed).toStrictEqual({ 0: 2, 1: 3 })
+    expect(() => structuredClone(serialized)).not.toThrow()
   })
 
   it('keeps a canonical field that cannot be detached so saving fails', () => {
@@ -396,10 +396,10 @@ describe('serialize output detaches live state that hooks hand back', () => {
     }
     const warn = vi.mocked(console.warn)
 
-    const serialised = node.serialize()
+    const serialized = node.serialize()
 
-    expect(serialised.properties).toBe(cyclic)
-    expect(() => JSON.stringify(serialised)).toThrow()
+    expect(serialized.properties).toBe(cyclic)
+    expect(() => JSON.stringify(serialized)).toThrow()
     expect(warn).toHaveBeenCalledOnce()
   })
 
@@ -415,10 +415,10 @@ describe('serialize output detaches live state that hooks hand back', () => {
     }
     const warn = vi.mocked(console.warn)
 
-    const serialised = node.serialize()
+    const serialized = node.serialize()
 
-    expect(serialised.properties).toHaveProperty('elapsed', '00:01:000')
-    expect(() => JSON.stringify(serialised)).toThrow('accessor failed')
+    expect(serialized.properties).toHaveProperty('elapsed', '00:01:000')
+    expect(() => JSON.stringify(serialized)).toThrow('accessor failed')
     expect(warn).toHaveBeenCalledOnce()
   })
 
@@ -435,10 +435,10 @@ describe('serialize output detaches live state that hooks hand back', () => {
       o.properties = { custom: new PersistedValue(), when: new Date(0) }
     }
 
-    const serialised = node.serialize()
+    const serialized = node.serialize()
 
-    expect(serialised.properties?.when).toStrictEqual(new Date(0))
-    expect(JSON.parse(JSON.stringify(serialised)).properties.custom).toEqual({
+    expect(serialized.properties?.when).toStrictEqual(new Date(0))
+    expect(JSON.parse(JSON.stringify(serialized)).properties.custom).toEqual({
       saved: 'value'
     })
   })
@@ -449,9 +449,9 @@ describe('serialize output detaches live state that hooks hand back', () => {
     const widget = node.addWidget('text', 'box', '', null)
     widget.value = reactive({ x: 1, y: [2, 3] })
 
-    const serialised = node.serialize()
+    const serialized = node.serialize()
 
-    expect(serialised.widgets_values).toEqual([{ x: 1, y: [2, 3] }])
-    expect(() => structuredClone(serialised)).not.toThrow()
+    expect(serialized.widgets_values).toEqual([{ x: 1, y: [2, 3] }])
+    expect(() => structuredClone(serialized)).not.toThrow()
   })
 })

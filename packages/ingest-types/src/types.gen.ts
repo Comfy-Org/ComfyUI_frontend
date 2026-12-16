@@ -4979,6 +4979,26 @@ export type CccCreatorsPage = {
 }
 
 /**
+ * What the content editor reads to open one record, from one snapshot.
+ */
+export type CccEditorRecord = {
+  draft: Cccjson
+  /**
+   * The getCCCRevisionItem body at state.live_rev; null when the record has no Live version.
+   */
+  live: Cccjson | null
+  /**
+   * The getCCCDraftItem body of each media record the Draft head refers to, ordered by uid.
+   */
+  media: Array<Cccjson>
+  /**
+   * The listCCCAdminItems row for the record; null when the list has no row for it.
+   */
+  page: CccPageRow | null
+  state: CccCatalogState
+}
+
+/**
  * One immutable save: the flat CCCJSON read plus the status of the catalog revision that holds it and its save time.
  */
 export type CccHistoryItem = Cccjson & {
@@ -5005,7 +5025,7 @@ export type CccHistoryPage = {
 }
 
 /**
- * Flat type-versioned CCC JSON. Domain schemas (/api/v1/catalog/schemas/{type}/{version}) constrain authored fields. The readOnly properties are server metadata returned by reads; a save may send them back unchanged and they are ignored, never applied. expected_draft_rev and expected_revision_uid are the save concurrency tokens. A create needs expected_draft_rev equal to the current Draft. A write to an existing resource (save, archive, restore, media delete) is refused with 409 when expected_revision_uid is not its current head or expected_draft_rev is newer than the current Draft; an older expected_draft_rev, for example from before a publication of other resources, is accepted.
+ * Flat type-versioned CCC JSON. Domain schemas (/api/v1/catalog/schemas/{type}/{version}) constrain authored fields. The readOnly properties are server metadata returned by reads; a save may send them back unchanged and they are ignored, never applied. expected_draft_rev and expected_revision_uid are the save concurrency tokens. A create accepts any expected_draft_rev up to the current Draft, because a create cannot overwrite anything; its Draft-number check refuses only a newer one, with 409. Other refusals still apply, such as a reused Idempotency-Key with a different body. A write to an existing resource (save, archive, restore, media delete) is refused with 409 when expected_revision_uid is not its current head or expected_draft_rev is newer than the current Draft; an older expected_draft_rev, for example from before a publication of other resources, is accepted.
  */
 export type Cccjson = {
   /**
@@ -5210,6 +5230,29 @@ export type CccPageRow = {
 }
 
 /**
+ * Page counts of the admin quick views. Read the counts; do not rebuild them from /pages rows.
+ */
+export type CccPageViewCounts = {
+  /**
+   * Pages with no card picture (missing=cover), plus pages with a card picture whose title or slug looks like a test page: test, testing, untitled, asdf or tmp as a whole word, with no ASCII letter or digit beside it, in any letter case. For those test pages q is a case-insensitive substring of title and slug only, not of name or uid. A page is counted once.
+   */
+  attention: number
+  /**
+   * Pages with no Live version (state=draft) whose preserved original creator is the caller (created_by=<caller>). Not the pages the caller saved last.
+   */
+  my_drafts: number
+  /**
+   * Pages whose Draft head lists hub and neither template surface (surface=hub&template=false), enabled or not. Not only pages the Hub shows.
+   */
+  showcases: number
+  state: CccPagesState
+  /**
+   * Pages whose Draft head lists cloud_templates or local_templates (surface=cloud_templates&surface=local_templates), enabled or not.
+   */
+  templates: number
+}
+
+/**
  * One page of the staff page list.
  */
 export type CccPagesPage = {
@@ -5236,6 +5279,18 @@ export type CccPagesState = {
   live_rev: number
   next_rev: number
   previous_live_rev: number | null
+}
+
+export type CccPendingCounts = {
+  /**
+   * Of those pages, the ones whose pending save the caller made last (saved_by_uid), not the credited author.
+   */
+  mine: number
+  /**
+   * Pending pages the unfiltered staging read lists. Media files are not counted.
+   */
+  pages: number
+  state: CccCatalogState
 }
 
 /**
@@ -5460,6 +5515,27 @@ export type CccStaffPermissions = {
   version: number
 }
 
+/**
+ * One Drafts screen row. kind page holds a pending page and every pending file it uses; kind orphans holds pending files that no pending page uses.
+ */
+export type CccStagingGroup = {
+  files: Array<CccStagingRow>
+  kind: 'page' | 'orphans'
+  /**
+   * orphans only: the first page in the files' uses that is not deleted. Absent when no such page exists. It is not a pending page.
+   */
+  owner?: {
+    title?: string
+    uid?: string
+  }
+  page?: CccStagingRow
+  /**
+   * page only: the files of this group that another pending page also uses, anywhere in the complete pending set, whatever the filters, who or page. Discarding the page discards the page and its files minus these. Empty when none; absent on orphans groups.
+   */
+  shared_file_uids?: Array<string>
+  [key: string]: unknown
+}
+
 export type CccStagingMediaUse = {
   /**
    * True when the pinned version is not the newest file version.
@@ -5539,11 +5615,47 @@ export type CccStagingResource = {
  * Staging read. Page and selection rows are sparse; detail and the legacy read return full content.
  */
 export type CccStagingReview = {
+  /**
+   * groups and groups_selection only: the All and Mine tab numbers. They count pending page rows (every type except media) of the complete pending set, whatever the filters and who. They are not the number of groups shown; that is page.total.
+   */
+  counts?: {
+    /**
+     * Pending page rows the caller saved.
+     */
+    mine: number
+    /**
+     * Pending page rows.
+     */
+    pages: number
+  }
+  /**
+   * groups and groups_selection only: the Drafts screen rows in display order. Rows have the page representation's sparse shape; groups_selection rows carry no preview.
+   */
+  groups?: Array<CccStagingGroup>
   items?: Array<CccStagingRow>
-  representation?: 'page' | 'selection' | 'detail'
+  /**
+   * groups and groups_selection only: the complete unfiltered pending set, for discard-changes with filter {}. count is every pending row, pages and files; selection_digest equals what the unfiltered selection read returns in the same state. They do not describe the filtered groups.
+   */
+  pending?: {
+    count: number
+    selection_digest: string
+  }
+  representation?:
+    | 'page'
+    | 'selection'
+    | 'detail'
+    | 'groups'
+    | 'groups_selection'
+  /**
+   * Digest of the matching rows. Absent on groups and groups_selection; use pending.selection_digest for discard-changes.
+   */
   selection_digest?: string
   state?: CccCatalogState
   unresolved_count?: number
+  /**
+   * groups and groups_selection only: the who the groups were kept by.
+   */
+  who?: 'everyone' | 'mine'
   [key: string]: unknown
 }
 
@@ -5781,6 +5893,92 @@ export type CancelSubscriptionResponse = {
 }
 
 /**
+ * A selected page that left the pending list after the review, with the save that holds its Draft head now. Only `uid` is set when its head could not be read. `saved_by_uid` and `saved_at` always name that save. `reason` says why the page left the list.
+ */
+export type CatalogChangedRecord = {
+  current_revision_uid?: string
+  /**
+   * Absent when not known.
+   */
+  is_deleted?: boolean
+  /**
+   * Set only when reason is published. When the page was published.
+   */
+  published_at?: string
+  /**
+   * Set only when reason is published. The account that published the page.
+   */
+  published_by_uid?: string
+  /**
+   * `published` means a publish made the reviewed save Live; it writes no new save, so `saved_by_uid` and `saved_at` still name the reviewed save, and `published_by_uid` and `published_at` name the publish. `discarded` means a discard put the Live value back; `saved_by_uid` is the person who discarded it. `deleted` means the Draft head deletes the page. `saved` means another save made the page equal to Live. Absent when it could not be read.
+   */
+  reason?: 'saved' | 'published' | 'discarded' | 'deleted'
+  /**
+   * When the Draft head was saved.
+   */
+  saved_at?: string
+  /**
+   * The account that saved the Draft head.
+   */
+  saved_by_uid?: string
+  uid: string
+}
+
+/**
+ * A refused catalog request. `code` says why.
+ */
+export type CatalogCodeAnswer = {
+  code: 'CONFLICT' | 'IDEMPOTENCY_KEY_EXPIRED' | 'IDEMPOTENCY_KEY_REUSED'
+  /**
+   * What happened and what to do, for a person to read.
+   */
+  message: string
+}
+
+/**
+ * A refused catalog change. `code` says why. The other fields belong to one code each.
+ */
+export type CatalogConflictAnswer = {
+  /**
+   * SELECTION_CHANGED. Selected pages that left the pending list, at most 50, and fewer when the body would pass 16 KiB.
+   */
+  changed?: Array<CatalogChangedRecord>
+  code:
+    | 'CONFLICT'
+    | 'IDEMPOTENCY_KEY_EXPIRED'
+    | 'RECORD_CHANGED'
+    | 'SELECTION_CHANGED'
+  /**
+   * RECORD_CHANGED. The revision that holds the record now.
+   */
+  current_revision_uid?: string
+  /**
+   * RECORD_CHANGED. True when that save deleted the record.
+   */
+  is_deleted?: boolean
+  /**
+   * What happened and what to do, for a person to read.
+   */
+  message: string
+  /**
+   * SELECTION_CHANGED. Pages that left the pending list and are not in `changed`.
+   */
+  omitted?: number
+  /**
+   * RECORD_CHANGED. When that revision was saved. Absent when it could not be read.
+   */
+  saved_at?: string
+  /**
+   * RECORD_CHANGED. The account that saved that revision.
+   */
+  saved_by_uid?: string
+  /**
+   * RECORD_CHANGED. The record that was refused.
+   */
+  uid?: string
+}
+
+/**
  * Display data for one governable partner provider.
  */
 export type CatalogProvider = {
@@ -5796,6 +5994,25 @@ export type CatalogProvider = {
    * Permanent policy identifier (e.g. "kling", "openai"). Not client-derivable (merged vendors such as OpenAI+Sora).
    */
   provider_id: string
+}
+
+/**
+ * A catalog busy or fault answer. Send the request again only when `retryable` is true.
+ */
+export type CatalogRetryAnswer = {
+  code: 'CATALOG_BUSY' | 'CATALOG_ERROR'
+  /**
+   * What happened and what to do, for a person to read.
+   */
+  message: string
+  /**
+   * The Retry-After header value. Set only when `retryable` is true.
+   */
+  retry_after_seconds?: number
+  /**
+   * True only for `CATALOG_BUSY`.
+   */
+  retryable: boolean
 }
 
 /**
@@ -12544,6 +12761,25 @@ export type AssetCreatedWritable = AssetWritable & {
    * Whether this was a new asset creation (true) or returned existing (false)
    */
   created_new: boolean
+}
+
+/**
+ * What the content editor reads to open one record, from one snapshot.
+ */
+export type CccEditorRecordWritable = {
+  /**
+   * The getCCCRevisionItem body at state.live_rev; null when the record has no Live version.
+   */
+  live: unknown
+  /**
+   * The getCCCDraftItem body of each media record the Draft head refers to, ordered by uid.
+   */
+  media: Array<unknown>
+  /**
+   * The listCCCAdminItems row for the record; null when the list has no row for it.
+   */
+  page: CccPageRow | null
+  state: CccCatalogState
 }
 
 /**
@@ -24921,9 +25157,13 @@ export type GetCccActivityErrors = {
    */
   403: ForbiddenError
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type GetCccActivityError =
@@ -24960,9 +25200,13 @@ export type GetCccAuthoringContextErrors = {
    */
   403: ForbiddenError
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type GetCccAuthoringContextError =
@@ -25147,13 +25391,42 @@ export type BatchCccItemsErrors = {
    */
   404: unknown
   /**
-   * Stale Draft/edit token or idempotency mismatch
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
-   * Dedicated catalog unavailable
+   * More than 100 items or 2 MiB of body. Nothing was saved.
    */
-  503: unknown
+  413: {
+    /**
+     * Body size sent, in bytes: the whole body when it was read, or the Content-Length header when that was over max_bytes. Absent when bytes_read is set.
+     */
+    bytes?: number
+    /**
+     * Set only for a body with no Content-Length that went over max_bytes: the bytes read before the server stopped reading. The body was at least this size.
+     */
+    bytes_read?: number
+    code: 'BATCH_TOO_LARGE'
+    /**
+     * Items the batch sent. Absent when the body was over max_bytes, because it was not read to the end.
+     */
+    items?: number
+    max_bytes: number
+    max_items: number
+    message: string
+  }
+  /**
+   * `code` `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was already used for a different request. Nothing was changed. Use a new key for a new request.
+   */
+  422: CatalogCodeAnswer
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type BatchCccItemsError = BatchCccItemsErrors[keyof BatchCccItemsErrors]
@@ -25193,17 +25466,21 @@ export type DiscardCccChangesErrors = {
    */
   403: ForbiddenError
   /**
-   * Stale state/selection/exact version or idempotency mismatch; no partial discard
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
-   * Invalid confirmed selection or remaining Draft dependency/pin conflict; no partial discard
+   * Invalid confirmed selection or remaining Draft dependency/pin conflict; no partial discard; or `code` `IDEMPOTENCY_KEY_REUSED` when this Idempotency-Key was already used for a different request (nothing was changed; use a new key for a new request).
    */
   422: Cccjson
   /**
-   * Catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type DiscardCccChangesError =
@@ -25244,9 +25521,13 @@ export type GetCccFinalReviewErrors = {
    */
   422: unknown
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type GetCccFinalReviewError =
@@ -25283,17 +25564,21 @@ export type ReviewCccCheckedPublicationErrors = {
    */
   403: ForbiddenError
   /**
-   * Stale reviewed state or selected item no longer pending
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
    * Invalid explicit selection or candidate dependencies; bounded field_errors include the affected resource_uid when known
    */
   422: Cccjson
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type ReviewCccCheckedPublicationError =
@@ -25330,17 +25615,21 @@ export type ReviewCccCheckedReceiptErrors = {
    */
   403: ForbiddenError
   /**
-   * Stale reviewed state or selected item no longer pending
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
    * Invalid explicit selection or candidate dependencies; bounded field_errors include affected resource_uid
    */
   422: Cccjson
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type ReviewCccCheckedReceiptError =
@@ -25380,13 +25669,21 @@ export type CreateCccItemErrors = {
    */
   403: ForbiddenError
   /**
-   * Stale Draft/edit token or idempotency payload mismatch
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
-   * Dedicated catalog unavailable
+   * `code` `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was already used for a different request. Nothing was changed. Use a new key for a new request.
    */
-  503: unknown
+  422: CatalogCodeAnswer
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type CreateCccItemError = CreateCccItemErrors[keyof CreateCccItemErrors]
@@ -25434,13 +25731,21 @@ export type DeleteCccItemErrors = {
    */
   404: unknown
   /**
-   * Stale Draft/edit token or idempotency mismatch
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
-   * Dedicated catalog unavailable
+   * `code` `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was already used for a different request. Nothing was changed. Use a new key for a new request.
    */
-  503: unknown
+  422: CatalogCodeAnswer
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type DeleteCccItemError = DeleteCccItemErrors[keyof DeleteCccItemErrors]
@@ -25482,9 +25787,13 @@ export type GetCccDraftItemErrors = {
    */
   404: unknown
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type GetCccDraftItemError =
@@ -25530,13 +25839,21 @@ export type ReplaceCccItemErrors = {
    */
   404: unknown
   /**
-   * Stale Draft/edit token or idempotency payload mismatch
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
-   * Dedicated catalog unavailable
+   * `code` `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was already used for a different request. Nothing was changed. Use a new key for a new request.
    */
-  503: unknown
+  422: CatalogCodeAnswer
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type ReplaceCccItemError =
@@ -25551,6 +25868,55 @@ export type ReplaceCccItemResponses = {
 
 export type ReplaceCccItemResponse =
   ReplaceCccItemResponses[keyof ReplaceCccItemResponses]
+
+export type GetCccEditorRecordData = {
+  body?: never
+  path: {
+    uid: string
+  }
+  query?: never
+  url: '/api/v1/catalog/draft/items/{uid}/editor'
+}
+
+export type GetCccEditorRecordErrors = {
+  /**
+   * Invalid UID or unsupported query parameters; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * Resource missing or outside canonical owner scope
+   */
+  404: unknown
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
+}
+
+export type GetCccEditorRecordError =
+  GetCccEditorRecordErrors[keyof GetCccEditorRecordErrors]
+
+export type GetCccEditorRecordResponses = {
+  /**
+   * Draft, Live, list row and referenced media of one record from one snapshot
+   */
+  200: CccEditorRecord
+}
+
+export type GetCccEditorRecordResponse =
+  GetCccEditorRecordResponses[keyof GetCccEditorRecordResponses]
 
 export type RestoreCccItemVersionData = {
   body: {
@@ -25586,13 +25952,21 @@ export type RestoreCccItemVersionErrors = {
    */
   404: unknown
   /**
-   * Stale Draft/edit token or idempotency mismatch
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
-   * Dedicated catalog unavailable
+   * `code` `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was already used for a different request. Nothing was changed. Use a new key for a new request.
    */
-  503: unknown
+  422: CatalogCodeAnswer
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type RestoreCccItemVersionError =
@@ -25650,21 +26024,25 @@ export type UploadCccMediaErrors = {
    */
   404: unknown
   /**
-   * Stale Draft or reused retry key with different input
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
    * Request body exceeds bounded upload envelope
    */
   413: unknown
   /**
-   * Invalid fields or unsupported/unsafe bytes
+   * Invalid fields or unsupported/unsafe bytes; or `code` `IDEMPOTENCY_KEY_REUSED` when this Idempotency-Key was already used for a different request (nothing was changed; use a new key for a new request).
    */
   422: Cccjson
   /**
-   * Private storage or dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type UploadCccMediaError =
@@ -25710,17 +26088,21 @@ export type DeleteCccMediaErrors = {
    */
   404: unknown
   /**
-   * Stale Draft/edit token or retry mismatch
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
-   * Invalid exact edit tokens or non-Media target
+   * Invalid exact edit tokens or non-Media target; or `code` `IDEMPOTENCY_KEY_REUSED` when this Idempotency-Key was already used for a different request (nothing was changed; use a new key for a new request).
    */
   422: Cccjson
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type DeleteCccMediaError =
@@ -25776,21 +26158,25 @@ export type ReplaceCccMediaFileErrors = {
    */
   404: unknown
   /**
-   * Stale Draft/edit token or retry mismatch
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
    * Request body exceeds bounded upload envelope
    */
   413: unknown
   /**
-   * Invalid fields or unsupported/unsafe bytes
+   * Invalid fields or unsupported/unsafe bytes; or `code` `IDEMPOTENCY_KEY_REUSED` when this Idempotency-Key was already used for a different request (nothing was changed; use a new key for a new request).
    */
   422: Cccjson
   /**
-   * Private storage or dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type ReplaceCccMediaFileError =
@@ -25831,9 +26217,13 @@ export type RequestCccUploadUrlErrors = {
    */
   422: Cccjson
   /**
-   * Direct-upload storage or catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type RequestCccUploadUrlError =
@@ -25873,17 +26263,21 @@ export type PublishCccDraftErrors = {
    */
   403: ForbiddenError
   /**
-   * Stale reviewed state or decisions or conflicting retry; nothing published
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
-   * Invalid review, unfinished decisions or reference/dependency validation failed; nothing published. Bounded field_errors include the affected resource_uid when known. code large_removal_unconfirmed means the publish would take more than half, and at least 5, of the Live records off a template surface (cloud_templates or local_templates) and confirm_large_removal was not true: removals lists each such surface with its Live count and the count removed (a delete, a disable, staff-only, a later schedule or leaving the surface). Sending the same selection again with confirm_large_removal true publishes it, and the publish audit row stores the confirmation and the counts.
+   * Invalid review, unfinished decisions or reference/dependency validation failed; nothing published. Bounded field_errors include the affected resource_uid when known. code large_removal_unconfirmed means the publish would take more than half, and at least 5, of the Live records off a template surface (cloud_templates or local_templates) and confirm_large_removal was not true: removals lists each such surface with its Live count and the count removed (a delete, a disable, staff-only, a later schedule or leaving the surface). Sending the same selection again with confirm_large_removal true publishes it, and the publish audit row stores the confirmation and the counts; or `code` `IDEMPOTENCY_KEY_REUSED` when this Idempotency-Key was already used for a different request (nothing was changed; use a new key for a new request).
    */
   422: Cccjson
   /**
-   * Catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type PublishCccDraftError =
@@ -25891,7 +26285,7 @@ export type PublishCccDraftError =
 
 export type PublishCccDraftResponses = {
   /**
-   * New Live, previous Live and fresh Draft state after atomic commit
+   * New Live, previous Live and Draft state after atomic commit. The Draft is a new one, or the same one when Live advanced below it.
    */
   200: Cccjson
 }
@@ -25899,11 +26293,112 @@ export type PublishCccDraftResponses = {
 export type PublishCccDraftResponse =
   PublishCccDraftResponses[keyof PublishCccDraftResponses]
 
+export type CreateCccPublishJobData = {
+  body: Cccjson
+  headers: {
+    'Idempotency-Key': string
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/catalog/draft/publish-jobs'
+}
+
+export type CreateCccPublishJobErrors = {
+  /**
+   * Unsupported query parameters; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * Invalid review numbers or pins, a file that is not one of its page's own media files, or code IDEMPOTENCY_KEY_REUSED; no job was stored.
+   */
+  422: Cccjson
+  /**
+   * Three answers. `code` `PUBLISH_JOBS_PAUSED`, with the message "Publishing is paused for maintenance. Try again later." and Retry-After: publish jobs are paused for maintenance (CATALOG_PUBLISH_JOBS_PAUSED) and no job was stored. A resend of a job already stored with the same Idempotency-Key and body still answers 202 with that job, and the job read still answers. `code` `CATALOG_BUSY` (`retryable` true), with Retry-After and X-Comfy-Catalog-Busy: the heavy lane stayed full, a lock wait ran out or the store ran out of time (see CatalogBusy). Wait the Retry-After seconds, then send the same request again with the same Idempotency-Key, which stores the job at most once. An empty body: the catalog is not available in this environment, or ingest lost its connection to catalog-api during the request. In the second case the job can already be stored, so send the same request again with the same Idempotency-Key, and do not report that the catalog is off.
+   */
+  503: Cccjson
+}
+
+export type CreateCccPublishJobError =
+  CreateCccPublishJobErrors[keyof CreateCccPublishJobErrors]
+
+export type CreateCccPublishJobResponses = {
+  /**
+   * The job is stored. A new job is queued; a retry with the same Idempotency-Key and body returns the job's current state. Poll GET /api/v1/catalog/draft/publish-jobs/{job_id}.
+   */
+  202: Cccjson
+}
+
+export type CreateCccPublishJobResponse =
+  CreateCccPublishJobResponses[keyof CreateCccPublishJobResponses]
+
+export type GetCccPublishJobData = {
+  body?: never
+  path: {
+    job_id: string
+  }
+  query?: never
+  url: '/api/v1/catalog/draft/publish-jobs/{job_id}'
+}
+
+export type GetCccPublishJobErrors = {
+  /**
+   * Invalid job ID or unsupported query parameters; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * No such job
+   */
+  404: unknown
+  /**
+   * Catalog unavailable
+   */
+  503: unknown
+}
+
+export type GetCccPublishJobError =
+  GetCccPublishJobErrors[keyof GetCccPublishJobErrors]
+
+export type GetCccPublishJobResponses = {
+  /**
+   * The job's state, counts and decided pages
+   */
+  200: Cccjson
+}
+
+export type GetCccPublishJobResponse =
+  GetCccPublishJobResponses[keyof GetCccPublishJobResponses]
+
 export type GetCccStagingData = {
   body?: never
   path?: never
   query?: {
-    representation?: 'page' | 'selection' | 'detail' | 'publication'
+    representation?:
+      | 'page'
+      | 'selection'
+      | 'detail'
+      | 'publication'
+      | 'groups'
+      | 'groups_selection'
+    /**
+     * groups, groups_selection and detail with a groups cursor only. mine keeps the groups the caller saved; it does not change counts.
+     */
+    who?: 'everyone' | 'mine'
     limit?: number
     cursor?: string
     sort?: 'name' | 'latest'
@@ -25937,13 +26432,17 @@ export type GetCccStagingErrors = {
    */
   403: ForbiddenError
   /**
-   * The frozen page, selection or detail belongs to a stale Draft generation
+   * `code` `CONFLICT` on a read. The list page, cursor, frozen selection or detail belongs to an older Draft, or the cursor expired. Nothing was changed. Read the list again from the first page.
    */
-  409: unknown
+  409: CatalogCodeAnswer
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type GetCccStagingError = GetCccStagingErrors[keyof GetCccStagingErrors]
@@ -25982,17 +26481,21 @@ export type StageCccChangesErrors = {
    */
   403: ForbiddenError
   /**
-   * Stale review, changed matching count or conflicting retry
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: unknown
+  409: CatalogConflictAnswer
   /**
-   * Invalid status/filter/tokens/count or missing unfiltered confirmation
+   * Nothing was changed. An empty body with no Content-Type means an invalid status, filter, review, count or selection, or a missing confirmation for an unfiltered action; fix the request. A JSON body with `code` `IDEMPOTENCY_KEY_REUSED` means this Idempotency-Key was already used for a different request; use a new key for a new request.
    */
-  422: unknown
+  422: CatalogCodeAnswer
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type StageCccChangesError =
@@ -26007,6 +26510,49 @@ export type StageCccChangesResponses = {
 
 export type StageCccChangesResponse =
   StageCccChangesResponses[keyof StageCccChangesResponses]
+
+export type GetCccPendingCountsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/catalog/draft/staging/counts'
+}
+
+export type GetCccPendingCountsErrors = {
+  /**
+   * Unsupported query parameters; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
+}
+
+export type GetCccPendingCountsError =
+  GetCccPendingCountsErrors[keyof GetCccPendingCountsErrors]
+
+export type GetCccPendingCountsResponses = {
+  /**
+   * Pending page counts at the returned catalog state
+   */
+  200: CccPendingCounts
+}
+
+export type GetCccPendingCountsResponse =
+  GetCccPendingCountsResponses[keyof GetCccPendingCountsResponses]
 
 export type ListContentCatalogItemsData = {
   body?: never
@@ -26139,9 +26685,13 @@ export type GetCccItemHistoryErrors = {
    */
   404: unknown
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type GetCccItemHistoryError =
@@ -26410,13 +26960,17 @@ export type ListCccAdminItemsErrors = {
    */
   403: ForbiddenError
   /**
-   * The cursor belongs to a stale Draft snapshot
+   * A save since the cursor was made, unless the cursor continues by key; or a keyset cursor while a raw write keeps a head beyond the Draft. The body is `code` `CONFLICT` and asks for the first page. Nothing was changed. Read the list again from the first page.
    */
-  409: unknown
+  409: CatalogCodeAnswer
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type ListCccAdminItemsError =
@@ -26431,6 +26985,54 @@ export type ListCccAdminItemsResponses = {
 
 export type ListCccAdminItemsResponse =
   ListCccAdminItemsResponses[keyof ListCccAdminItemsResponses]
+
+export type GetCccPageViewCountsData = {
+  body?: never
+  path?: never
+  query?: {
+    /**
+     * Search text, as q on /pages.
+     */
+    q?: string
+  }
+  url: '/api/v1/catalog/pages/view-counts'
+}
+
+export type GetCccPageViewCountsErrors = {
+  /**
+   * Unknown or repeated parameter, or q longer than 300 characters; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
+   */
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
+}
+
+export type GetCccPageViewCountsError =
+  GetCccPageViewCountsErrors[keyof GetCccPageViewCountsErrors]
+
+export type GetCccPageViewCountsResponses = {
+  /**
+   * The quick-view counts at the returned catalog state; private no-store
+   */
+  200: CccPageViewCounts
+}
+
+export type GetCccPageViewCountsResponse =
+  GetCccPageViewCountsResponses[keyof GetCccPageViewCountsResponses]
 
 export type ListCccStaffPermissionsData = {
   body?: never
@@ -26751,9 +27353,13 @@ export type ListCccProvidersErrors = {
    */
   403: ForbiddenError
   /**
-   * Catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type ListCccProvidersError =
@@ -26795,21 +27401,25 @@ export type CreateCccProviderErrors = {
    */
   403: ForbiddenError
   /**
-   * Idempotency key reused with a different body
+   * The request was refused because something changed after the client read it, and nothing was changed. `code` `RECORD_CHANGED` (a save, delete, restore or file write on an old revision) names the save that holds the record now: `uid`, `current_revision_uid`, `saved_by_uid`, `saved_at` and `is_deleted`. `saved_at` is absent when the save time could not be read. Read the record again, then send the change with a new Idempotency-Key. `code` `SELECTION_CHANGED` (a review receipt, final review or publish) means selected pages changed after the review. `changed` names at most 50 pages that left the pending list, and fewer when the body would pass 16 KiB; `omitted` counts the others. A page carries only its `uid` when its head could not be read; `is_deleted` is then absent, because it is not known. Without `changed`, the selection does not match the reviewed one (its `expected_selection_digest`): a selected page was saved again, or the selected UIDs differ from the review, and the request cannot tell which page. Review the selection again. `code` `CONFLICT`: the record or the catalog changed after the client read it; read it again, then send the change again with a new Idempotency-Key. `code` `IDEMPOTENCY_KEY_EXPIRED`: this Idempotency-Key is older than 30 days and its saved result is gone. The first request may have saved its change, so read the record to check before you send a new change with a new key.
    */
-  409: ErrorResponse
+  409: CatalogConflictAnswer
   /**
    * application/json required
    */
   415: unknown
   /**
-   * Name cannot be stored (blank, over 100 characters, or control characters). Outer spaces are trimmed first
+   * Name cannot be stored (blank, over 100 characters, or control characters). Outer spaces are trimmed first; or `code` `IDEMPOTENCY_KEY_REUSED` when this Idempotency-Key was already used for a different request (nothing was changed; use a new key for a new request).
    */
   422: ErrorResponse
   /**
-   * Catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type CreateCccProviderError =
@@ -26863,9 +27473,13 @@ export type GetCccProviderErrors = {
    */
   422: ErrorResponse
   /**
-   * Catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type GetCccProviderError =
@@ -26924,7 +27538,7 @@ export type ReplaceCccProviderLogoErrors = {
    */
   404: ErrorResponse
   /**
-   * expected_version is stale, media_version is not the file's Draft head, the idempotency key was reused with a different body, or a large template removal is pending (code PENDING_LARGE_REMOVAL), which a publisher must publish first
+   * `code` `CONFLICT` when expected_version is stale, media_version is not the file's Draft head, a large template removal is pending (code PENDING_LARGE_REMOVAL), which a publisher must publish first. `code` `IDEMPOTENCY_KEY_EXPIRED` when the Idempotency-Key is older than 30 days and its result is gone; the first request may have saved its change, so read the provider to check.
    */
   409: ErrorResponse
   /**
@@ -26932,13 +27546,17 @@ export type ReplaceCccProviderLogoErrors = {
    */
   415: unknown
   /**
-   * A provider name the catalog cannot store, not a Media file of this catalog, a file that is not an image, or a file that does not pass publication checks
+   * A provider name the catalog cannot store, not a Media file of this catalog, a file that is not an image, or a file that does not pass publication checks; or `code` `IDEMPOTENCY_KEY_REUSED` when this Idempotency-Key was already used for a different request (nothing was changed; use a new key for a new request).
    */
   422: Cccjson
   /**
-   * Catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type ReplaceCccProviderLogoError =
@@ -27018,9 +27636,13 @@ export type GetCccRevisionItemErrors = {
    */
   404: unknown
   /**
-   * Dedicated catalog unavailable
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type GetCccRevisionItemError =
@@ -27336,9 +27958,13 @@ export type GetCccStateErrors = {
    */
   403: ForbiddenError
   /**
-   * Dedicated catalog unavailable; no legacy fallback
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type GetCccStateError = GetCccStateErrors[keyof GetCccStateErrors]
@@ -27377,9 +28003,13 @@ export type GetCccSiteTagsErrors = {
    */
   403: ForbiddenError
   /**
-   * Catalog unavailable or tag budget exceeded
+   * A catalog fault that a resend does not fix. `code` is `CATALOG_ERROR` and `retryable` is false. The change can be saved or not. Read the record to see which before you send the change again.
    */
-  503: unknown
+  500: CatalogRetryAnswer
+  /**
+   * The catalog could not do the request now. Read `code` before you send it again. Only `code` `CATALOG_BUSY` (with `retryable` true) is an answer to send again: a lane stayed full, a lock or statement wait ran out, or the request ran out of time. Wait the Retry-After seconds, then send the same request again. A change sends it with the same Idempotency-Key, which saves it at most once. The message tells which case it is. "Nothing was changed" means the request stopped before it changed anything. "Ran out of time" means the outcome is not known. "The change was saved" means a stage, discard, provider create or provider logo change was saved and only the read of its result failed; the resend with the same key returns the saved result. A read is not asked for a key. Two other 503 answers have no retry fields. `code` `SERVICE_UNAVAILABLE` (a JSON body with no `retryable` and no Retry-After) means the sign-in identity check could not finish; nothing was done. An empty body means that the catalog, or the file storage an upload needs, is not available in this environment, or that ingest lost its connection to catalog-api during the request. In the second case a change can be saved or not, so read the record before you send it again, or send it again with the same Idempotency-Key.
+   */
+  503: CatalogRetryAnswer
 }
 
 export type GetCccSiteTagsError =

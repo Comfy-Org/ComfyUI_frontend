@@ -22,8 +22,9 @@ import {
 } from '@e2e/fixtures/helpers/agentAttachmentRehydration'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 
-const THREAD_KEY = StorageKeys.agentThread('personal')
+const THREAD_KEY = StorageKeys.agentThread(agentStorageScope())
 
 /** PM-1643 / PM-717 item 3: persisted attachment presentation after reload. */
 test.describe.configure({ timeout: 120_000 })
@@ -59,7 +60,7 @@ test(
     const preview = reopened.getByTestId('reply-image-preview')
     await expect(preview).toHaveCount(1, { timeout: 10_000 })
     await expect(preview).toHaveJSProperty('naturalWidth', 64)
-    // figcaption is the compact grey tile the grid falls back to, and nothing
+    // figcaption is the compact gray tile the grid falls back to, and nothing
     // else in the panel renders one.
     await expect(reopened.locator('figcaption')).toHaveCount(0)
     await testInfo.attach('extensionless-ref-after-reload.png', {
@@ -256,8 +257,12 @@ test(
         .getByRole('button', { name: enMessages.agent.showChatHistory })
         .click()
 
+    const recentHistory = panel.getByRole('region', {
+      name: enMessages.agent.historyRecent
+    })
+
     await openHistory()
-    await panel
+    await recentHistory
       .getByRole('button', { name: 'Other thread', exact: true })
       .click()
     await expect(
@@ -265,7 +270,7 @@ test(
     ).toBeVisible()
 
     await openHistory()
-    await panel
+    await recentHistory
       .getByRole('button', { name: 'Attachment thread', exact: true })
       .click()
 

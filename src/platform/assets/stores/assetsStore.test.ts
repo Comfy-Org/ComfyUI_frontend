@@ -610,13 +610,13 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const olderLora = createMockAsset('older-lora', ['models', 'loras'])
       const newLora = createMockAsset('new-lora', ['models', 'loras'])
 
-      let resolveCancelledPage!: (page: AssetResponse) => void
-      const cancelledPage = new Promise<AssetResponse>((resolve) => {
-        resolveCancelledPage = resolve
+      let resolveCanceledPage!: (page: AssetResponse) => void
+      const canceledPage = new Promise<AssetResponse>((resolve) => {
+        resolveCanceledPage = resolve
       })
       vi.mocked(assetService.getAssetsPageByTag)
         .mockResolvedValueOnce(makePage([olderLora]))
-        .mockReturnValueOnce(cancelledPage)
+        .mockReturnValueOnce(canceledPage)
         .mockResolvedValue(makePage([olderLora, newLora]))
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValue(
         makePage([olderLora, newLora])
@@ -627,7 +627,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         'older-lora'
       ])
 
-      const cancelledRequest = store.updateModelsForTag('models')
+      const canceledRequest = store.updateModelsForTag('models')
       completeLoraDownload()
       await vi.waitFor(() =>
         expect(store.getAssets('tag:models').map((a) => a.id)).toContain(
@@ -635,8 +635,8 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         )
       )
 
-      resolveCancelledPage(makePage([olderLora]))
-      await cancelledRequest
+      resolveCanceledPage(makePage([olderLora]))
+      await canceledRequest
       await settleMicrotasks()
 
       expect(store.getAssets('tag:models').map((a) => a.id)).toEqual([
@@ -1781,6 +1781,46 @@ describe('assetsStore - Deletion State and Input Mapping', () => {
 
       store.setAssetDeleting('asset-A', false)
       expect(store.isAssetDeleting('asset-A')).toBe(false)
+    })
+  })
+})
+
+describe('assetsStore - Image Compare input copies', () => {
+  it('leaves the temp copies out of the output and All asset lists', async () => {
+    vi.mocked(useFeatureFlags().flags).assetsEnabled = true
+    vi.mocked(api.fetchApi).mockImplementation(async () => {
+      const assets: AssetItem[] = [
+        ['ComfyUI_00001_.png', 'temp'],
+        ['comfy.compare.a_temp_abcde_00001_.png', 'temp'],
+        ['comfy.compare.b_temp_abcde_00001_.png', 'temp'],
+        ['rgthree.compare._temp_fghij_00001_.png', 'temp'],
+        ['comfy.compare.saved_00001_.png', 'output']
+      ].map(([name, tag]) => ({
+        id: name,
+        name,
+        tags: [tag],
+        created_at: '2026-10-01T12:00:00Z',
+        updated_at: '2026-10-01T12:00:00Z',
+        is_immutable: false
+      }))
+      return new Response(
+        JSON.stringify({ assets, total: assets.length, has_more: false })
+      )
+    })
+    const store = useAssetsStore()
+    await vi.waitFor(() =>
+      expect([
+        toValue(store.flatOutputAssets.isLoading),
+        toValue(store.allAssets.isLoading)
+      ]).toEqual([false, false])
+    )
+
+    expect({
+      outputs: toValue(store.flatOutputAssets.items).map(({ name }) => name),
+      all: toValue(store.allAssets.items).map(({ name }) => name)
+    }).toEqual({
+      outputs: ['ComfyUI_00001_.png', 'comfy.compare.saved_00001_.png'],
+      all: ['ComfyUI_00001_.png', 'comfy.compare.saved_00001_.png']
     })
   })
 })

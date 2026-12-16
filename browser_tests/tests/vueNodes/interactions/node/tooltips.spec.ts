@@ -157,7 +157,7 @@ test.describe('tooltips', { tag: '@vue-nodes' }, async () => {
 
     await test.step('remove the hovered target without moving the pointer', async () => {
       await node.select()
-      await comfyPage.page.mouse.move(0, 0)
+      await comfyPage.page.mouse.move(-1, -1)
       await node.title.hover()
       await expect(tooltip).toBeVisible()
       await comfyPage.page.keyboard.press('Delete')

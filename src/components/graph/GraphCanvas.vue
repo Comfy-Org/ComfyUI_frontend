@@ -71,12 +71,38 @@
         "
         class="workflow-tabs-container pointer-events-auto relative flex h-(--workflow-tabs-height) w-full items-center border-b border-border/50 bg-background shadow-md"
       >
+        <div
+          v-if="menuInTopbarCorner"
+          data-testid="topbar-comfy-menu-corner"
+          :inert="canvasStore.isPickingNodes"
+          :aria-hidden="canvasStore.isPickingNodes"
+          :class="
+            cn(
+              'flex h-full w-(--sidebar-width) shrink-0 border-r border-border/50 transition-[max-width,opacity] duration-300 ease-in-out [--sidebar-item-height:100%]',
+              isSmallSidebar
+                ? '[--sidebar-width:var(--sidebar-small-connected-width)]'
+                : '[--sidebar-width:var(--sidebar-default-connected-width)]',
+              canvasStore.isPickingNodes &&
+                'pointer-events-none overflow-hidden border-r-0 opacity-0'
+            )
+          "
+          :style="{
+            maxWidth: canvasStore.isPickingNodes
+              ? '0px'
+              : 'var(--sidebar-width)'
+          }"
+        >
+          <ComfyMenuButton tooltip-side="bottom" />
+        </div>
         <ProjectSwitcher :show-divider="workflowTabsPosition === 'Topbar'" />
         <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'" />
       </div>
     </template>
     <template #side-toolbar>
-      <SideToolbar v-if="showUI && !isBuilderMode && !linearMode" />
+      <SideToolbar
+        v-if="showSideToolbar"
+        :hide-menu-button="menuInTopbarCorner"
+      />
     </template>
     <template v-if="betaMenuEnabled" #side-bar-panel>
       <div
@@ -133,7 +159,7 @@ let activeStartup: symbol | undefined
 </script>
 
 <script setup lang="ts">
-import { until, useEventListener } from '@vueuse/core'
+import { until, useEventListener, whenever } from '@vueuse/core'
 import {
   computed,
   defineAsyncComponent,
@@ -179,6 +205,7 @@ import PromptPanel from '@/renderer/extensions/textEditor/promptPanel/PromptPane
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useAgentDockMount'
 import NodeSearchboxPopover from '@/components/searchbox/NodeSearchBoxPopover.vue'
+import ComfyMenuButton from '@/components/sidebar/ComfyMenuButton.vue'
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
 import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
 import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
@@ -225,6 +252,10 @@ import { useWorkflowPersistenceV2 as useWorkflowPersistence } from '@/platform/w
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
+import { getSlotLinkCanvasMenu } from '@/composables/graph/slotLinkMenu'
+import { setSlotMenuSource } from '@/lib/litegraph/src/canvas/slotMenuSource'
+import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
 import { arrangeForLegacyRender } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { notifyLayoutChanges } from '@/renderer/core/canvas/litegraph/notifyLayoutChanges'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
@@ -370,13 +401,28 @@ const showTopbarRow = computed(
     workflowTabsPosition.value === 'Topbar' ||
     (projectsStore.available && Boolean(projectsStore.selectedProject))
 )
+const showSideToolbar = computed(
+  () => showUI.value && !isBuilderMode.value && !linearMode.value
+)
+const isSmallSidebar = computed(
+  () => settingStore.get('Comfy.Sidebar.Size') === 'small'
+)
+const menuInTopbarCorner = computed(
+  () =>
+    showSideToolbar.value &&
+    showTopbarRow.value &&
+    settingStore.get('Comfy.Sidebar.Location') === 'left' &&
+    settingStore.get('Comfy.Sidebar.Style') === 'connected'
+)
 const canvasMenuEnabled = computed(() =>
   settingStore.get('Comfy.Graph.CanvasMenu')
 )
 const tooltipEnabled = computed(() => settingStore.get('Comfy.EnableTooltips'))
+const nameFieldStore = useNameFieldStore()
 const selectionToolboxEnabled = computed(
   () =>
-    settingStore.get('Comfy.Canvas.SelectionToolbox') &&
+    (settingStore.get('Comfy.Canvas.SelectionToolbox') ||
+      !!nameFieldStore.target) &&
     !canvasStore.isPickingNodes
 )
 const activeSidebarTab = computed(() => {
@@ -684,6 +730,16 @@ watch(
     await useCommandStore().execute('Comfy.RefreshNodeDefinitions')
     await useWorkflowService().reloadCurrentWorkflow()
   }
+)
+const { goToSocketLinkDestination } = useLinkDestinationNavigation()
+whenever(
+  () => canvasStore.canvas,
+  (canvas) => {
+    setSlotMenuSource(canvas, (graph, target) =>
+      getSlotLinkCanvasMenu(canvas, graph, target, goToSocketLinkDestination)
+    )
+  },
+  { immediate: true }
 )
 useEventListener(
   () => canvasStore.canvas?.canvas,

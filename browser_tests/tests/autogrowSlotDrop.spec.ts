@@ -5,7 +5,7 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
  * `BatchImagesNode` is an autogrow ("multi-grow") node: connecting its last
  * image input appends a new empty one. Autogrow nodes in the wild stack several
  * differently typed groups, so a drop aimed at the image group easily lands on a
- * neighbouring slot of another type.
+ * neighboring slot of another type.
  */
 test.describe('Autogrow slot drop', () => {
   test.beforeEach(async ({ comfyPage }) => {

@@ -276,13 +276,13 @@ describe('useJobMenu', () => {
     { cancelled: false, resolved: [] }
   ])(
     'settles pending Run timing only when Cancel is confirmed ($cancelled)',
-    async ({ cancelled, resolved }) => {
+    async ({ cancelled: canceled, resolved }) => {
       const emit = vi.fn()
       const attempt = runImageOutput.start('local', emit)
       attempt.beginSubmission(['save-image'])
       attempt.accept('job-1')
       onTestFinished(() => runImageOutput.observeFailure('job-1', 'cancelled'))
-      vi.mocked(api.cancelJob).mockResolvedValueOnce({ cancelled })
+      vi.mocked(api.cancelJob).mockResolvedValueOnce({ cancelled: canceled })
       const { cancelJob } = mountJobMenu()
       setCurrentItem(createJobItem({ state: 'pending' }))
 
