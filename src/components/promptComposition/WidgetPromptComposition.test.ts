@@ -59,6 +59,38 @@ describe('prompt composition references', () => {
 })
 
 describe('prompt composition variables', () => {
+  it('edits only the selected variable and keeps unused variables reachable', async () => {
+    const { value } = renderWidget(
+      JSON.stringify({
+        text: '[[who]]',
+        variables: [
+          { id: 'who', label: 'Who', value: 'knight' },
+          { id: 'where', label: 'Where', value: 'forest' }
+        ]
+      })
+    )
+    const user = userEvent.setup()
+    expect(screen.queryAllByRole('textbox', { name: 'Label' })).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Who' }))
+    await user.clear(screen.getByRole('textbox', { name: 'Who value' }))
+    await user.type(screen.getByRole('textbox', { name: 'Who value' }), 'witch')
+    await user.click(screen.getByRole('button', { name: 'Where' }))
+    expect(screen.queryByRole('textbox', { name: 'Who value' })).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Where value' })).toHaveValue(
+      'forest'
+    )
+    await user.click(screen.getByRole('button', { name: 'Who' }))
+    expect(screen.getByRole('textbox', { name: 'Who value' })).toHaveValue(
+      'witch'
+    )
+    await user.click(screen.getByRole('button', { name: 'Who' }))
+    expect(screen.queryAllByRole('textbox', { name: 'Label' })).toHaveLength(0)
+    expect(JSON.parse(value.value).variables).toEqual([
+      { id: 'who', label: 'Who', value: 'witch' },
+      { id: 'where', label: 'Where', value: 'forest' }
+    ])
+  })
+
   it('numbers each added variable in its label and reference', async () => {
     renderWidget('{"text":"","variables":[]}')
     const user = userEvent.setup()
@@ -85,6 +117,7 @@ describe('prompt composition saved library', () => {
       })
     )
     const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'red hat' }))
     await user.click(screen.getByRole('button', { name: 'red hat actions' }))
     await user.click(screen.getByRole('menuitem', { name: 'Save to library' }))
     await waitFor(() =>
@@ -112,6 +145,7 @@ describe('prompt composition saved library', () => {
       })
     )
     const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'hat' }))
     await user.click(screen.getByRole('button', { name: 'hat actions' }))
     const item = await screen.findByRole('menuitem', {
       name: 'Use saved value'

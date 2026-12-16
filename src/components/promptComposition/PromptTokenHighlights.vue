@@ -2,7 +2,7 @@
 import { computed, useTemplateRef, watch } from 'vue'
 
 import type { PromptToken } from './promptReferenceFormats'
-import { promptTokenColor } from './promptEditorUi'
+import { promptTokenColor, promptTokenIssueColor } from './promptEditorUi'
 
 const { text, tokens, scrollTop, savedIds } = defineProps<{
   text: string
@@ -34,9 +34,11 @@ watch(
 function tokenStyle(token: PromptToken) {
   const color = promptTokenColor(token, savedIds)
   return {
-    color: `color-mix(in srgb, ${color} 70%, var(--foreground))`,
+    color,
     backgroundColor: `color-mix(in srgb, ${color} 18%, transparent)`,
-    textDecoration: token.issue ? `underline wavy ${color}` : undefined
+    textDecoration: token.issue
+      ? `underline wavy ${promptTokenIssueColor(token)}`
+      : undefined
   }
 }
 

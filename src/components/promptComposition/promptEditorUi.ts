@@ -33,20 +33,20 @@ const promptTokenColors: Record<PromptTokenKind, string> = {
   section: 'var(--foreground)'
 }
 
-const savedVariableColor = 'var(--color-plum-300)'
+export const savedVariableColor =
+  'color-mix(in srgb, var(--color-plum-300) 60%, var(--foreground))'
 
 /** The highlight color of a token; saved library copies stand apart from other local text. */
 export function promptTokenColor(
-  token: PromptToken,
+  token: Pick<PromptToken, 'kind' | 'variableId'>,
   savedIds: ReadonlySet<string>
 ) {
-  if (token.issue) return promptTokenIssueColor(token)
   return token.variableId && savedIds.has(token.variableId)
     ? savedVariableColor
-    : promptTokenColors[token.kind]
+    : `color-mix(in srgb, ${promptTokenColors[token.kind]} 60%, var(--foreground))`
 }
 
-function promptTokenIssueColor(token: PromptToken) {
+export function promptTokenIssueColor(token: PromptToken) {
   if (!token.issue) return undefined
   return token.issue === 'openTag' ? 'var(--warning)' : 'var(--destructive)'
 }

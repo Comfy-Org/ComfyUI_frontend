@@ -1,4 +1,4 @@
-import { flip, offset, shift, useFloating } from '@floating-ui/vue'
+import { flip, offset, shift, size, useFloating } from '@floating-ui/vue'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import type { Ref } from 'vue'
 import { computed, ref, shallowRef, watch } from 'vue'
@@ -175,7 +175,10 @@ export function useTextareaAutocomplete({
   providers: () => readonly (TextCompletionProvider & { key: string })[]
   widget: () => TextCompletionContext['widget']
 }) {
-  const anchor = shallowRef<{ getBoundingClientRect: () => DOMRect }>()
+  const anchor = shallowRef<{
+    getBoundingClientRect: () => DOMRect
+    contextElement: HTMLElement
+  }>()
   const query = shallowRef<{
     value: string
     start: number
@@ -185,6 +188,7 @@ export function useTextareaAutocomplete({
       label: string
       insert: string
       detail?: string
+      color?: string
       caret?: number
       selectionEnd?: number
       onAccept?: () => void
@@ -199,7 +203,17 @@ export function useTextareaAutocomplete({
   const { floatingStyles, update } = useFloating(anchor, floating, {
     strategy: 'fixed',
     placement: 'bottom-start',
-    middleware: [offset(6), flip(), shift({ padding: 12 })]
+    middleware: [
+      offset(6),
+      flip(),
+      shift({ padding: 12 }),
+      size({
+        padding: 12,
+        apply({ availableHeight, elements }) {
+          elements.floating.style.maxHeight = `${Math.max(0, availableHeight)}px`
+        }
+      })
+    ]
   })
 
   function close() {
@@ -241,7 +255,10 @@ export function useTextareaAutocomplete({
       return
     }
     const rectangle = caretRectangle(input)
-    anchor.value = { getBoundingClientRect: () => rectangle }
+    anchor.value = {
+      getBoundingClientRect: () => rectangle,
+      contextElement: input
+    }
     query.value = { value, start, end, matches: found }
     const selected = value.slice(start, end)
     active.value = Math.max(
@@ -348,7 +365,16 @@ export function useTextareaAutocomplete({
   })
   useEventListener(element, 'scroll', close)
   useEventListener(element, 'blur', close)
-  useEventListener(document, 'wheel', close, { capture: true, passive: true })
+  useEventListener(
+    document,
+    'wheel',
+    (event) => {
+      if (floating.value && event.composedPath().includes(floating.value))
+        return
+      close()
+    },
+    { capture: true, passive: true }
+  )
   useResizeObserver(element, close)
   useEventListener(window, 'resize', close)
   useEventListener(element, 'compositionstart', () => {

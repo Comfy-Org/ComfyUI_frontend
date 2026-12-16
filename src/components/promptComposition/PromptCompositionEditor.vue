@@ -44,7 +44,9 @@ import type { PromptTokenKind } from './promptReferenceFormats'
 import {
   promptHistoryAction,
   promptTextareaClass,
-  promptTokenNote
+  promptTokenColor,
+  promptTokenNote,
+  savedVariableColor
 } from './promptEditorUi'
 import {
   promptReferenceFormats,
@@ -82,6 +84,7 @@ const hoveredToken = ref<{
 }>()
 const scrollTop = ref(0)
 const previewOpen = ref(false)
+const selectedId = ref<string>()
 const selection = ref({ start: 0, end: 0 })
 const preview = computed(() =>
   previewPromptSamples(draft.value.text, draft.value.variables, wiredInputs)
@@ -116,7 +119,11 @@ function withKindDetail<T extends { kind: PromptTokenKind }>({
   kind,
   ...suggestion
 }: T) {
-  return { ...suggestion, detail: t(`promptComposition.tokenKind.${kind}`) }
+  return {
+    ...suggestion,
+    detail: t(`promptComposition.tokenKind.${kind}`),
+    color: promptTokenColor({ kind }, savedIds.value)
+  }
 }
 
 const completions = computed(() => {
@@ -163,6 +170,7 @@ const completions = computed(() => {
             label: entry.name,
             insert: `[[${adoptLibraryEntry(draft.value, entry).variableId}]]`,
             detail: t('promptComposition.library.kind'),
+            color: savedVariableColor,
             onAccept: () => adoptAfterInsert(entry)
           }))
     },
@@ -191,7 +199,11 @@ const completions = computed(() => {
           .map(({ id, label, detail }) => ({
             label: label || id,
             insert: `[[${id}]]`,
-            detail
+            detail,
+            color: promptTokenColor(
+              { kind: 'variable', variableId: id },
+              savedIds.value
+            )
           }))
     }
   ]
@@ -270,6 +282,11 @@ async function addVariable() {
       }
     ]
   }
+  await selectVariable(variableId)
+}
+
+async function selectVariable(variableId: string) {
+  selectedId.value = variableId
   await nextTick()
   variableEditor.value?.focusVariable(variableId)
 }
@@ -353,8 +370,7 @@ async function createVariable(variableId: string) {
       { id: variableId, label: variableId, value: '' }
     ]
   }
-  await nextTick()
-  variableEditor.value?.focusVariable(variableId)
+  await selectVariable(variableId)
 }
 
 function setReferenceFormat(value: string | number | undefined) {
@@ -476,39 +492,34 @@ function onHistoryKey(event: KeyboardEvent) {
       :read-only="readOnly"
       :library="libraryStore.entries"
       :saved-ids="savedIds"
-      @activate="variableEditor?.focusVariable($event)"
+      :selected-id="selectedId"
+      @activate="
+        selectedId === $event
+          ? (selectedId = undefined)
+          : selectVariable($event)
+      "
       @create="createVariable"
       @add="addVariable"
       @adopt="adopt"
       @rename="renameSaved"
       @remove="deleteSaved"
-    />
-    <PromptLocalVariables
-      ref="variableEditor"
-      :model-value="draft.variables"
-      :read-only="readOnly"
-      :referenced-ids="referencedIds"
-      :library="libraryStore.entries"
-      @update:model-value="draft = { ...draft, variables: $event }"
-      @insert="insert"
-      @remove="removeVariable"
-      @save="saveToLibrary"
-    />
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <AppSingleSelect
-        :model-value="format?.id ?? 'none'"
-        :options="formatOptions"
-        :disabled="readOnly"
-        size="md"
-        :accessible-label="t('promptComposition.referenceFormat')"
-        class="w-48"
-        @update:model-value="setReferenceFormat"
-      >
-        <template #icon>
-          <i class="icon-[lucide--at-sign] size-3.5" aria-hidden="true" />
-        </template>
-      </AppSingleSelect>
-      <div class="flex items-center gap-1">
+    >
+      <template #format>
+        <AppSingleSelect
+          :model-value="format?.id ?? 'none'"
+          :options="formatOptions"
+          :disabled="readOnly"
+          size="md"
+          :accessible-label="t('promptComposition.referenceFormat')"
+          class="w-40"
+          @update:model-value="setReferenceFormat"
+        >
+          <template #icon>
+            <i class="icon-[lucide--at-sign] size-3.5" aria-hidden="true" />
+          </template>
+        </AppSingleSelect>
+      </template>
+      <template #actions>
         <Button
           variant="textonly"
           size="md"
@@ -528,8 +539,23 @@ function onHistoryKey(event: KeyboardEvent) {
           />
         </Button>
         <slot name="actions" />
-      </div>
-    </div>
+      </template>
+    </PromptReferences>
+    <PromptLocalVariables
+      ref="variableEditor"
+      :model-value="draft.variables"
+      :read-only="readOnly"
+      :referenced-ids="referencedIds"
+      :selected-id="selectedId"
+      :color="
+        promptTokenColor({ kind: 'variable', variableId: selectedId }, savedIds)
+      "
+      :library="libraryStore.entries"
+      @update:model-value="draft = { ...draft, variables: $event }"
+      @insert="insert"
+      @remove="removeVariable"
+      @save="saveToLibrary"
+    />
     <PromptSampleOutput v-if="previewOpen" :id="`${id}-preview`" :preview />
   </div>
 </template>

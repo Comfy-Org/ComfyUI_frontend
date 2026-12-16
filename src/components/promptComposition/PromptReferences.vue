@@ -14,7 +14,12 @@ import type {
   PromptVariableSample,
   WiredInput
 } from './promptComposition'
-import { promptTokenColor, promptTokenNote } from './promptEditorUi'
+import {
+  promptTokenColor,
+  promptTokenIssueColor,
+  promptTokenNote,
+  savedVariableColor
+} from './promptEditorUi'
 import type { PromptToken, PromptTokenKind } from './promptReferenceFormats'
 
 const {
@@ -24,6 +29,7 @@ const {
   formatLabel,
   readOnly = false,
   library = [],
+  selectedId,
   savedIds = new Set()
 } = defineProps<{
   tokens: readonly PromptToken[]
@@ -32,6 +38,7 @@ const {
   formatLabel?: string
   readOnly?: boolean
   library?: readonly PromptLibraryEntry[]
+  selectedId?: string
   savedIds?: ReadonlySet<string>
 }>()
 const emit = defineEmits<{
@@ -65,17 +72,17 @@ function create(reference: { variableId?: string }) {
 function toReference(token: PromptToken) {
   const variable = variables.find(({ id }) => id === token.variableId)
   const wired = wiredInputs.find(({ id }) => id === token.variableId)
+  const activatable = !!variable && !token.issue
+  const selected = !!variable && variable.id === selectedId
   return {
     ...token,
     label: variable?.label ?? wired?.label ?? token.text,
     issue: token.issue && promptTokenNote(token, formatLabel),
-    marker: token.issue
-      ? 'icon-[lucide--circle-alert] size-3.5'
-      : 'size-2 shrink-0 rounded-full',
-    markerStyle: token.issue
-      ? { color: promptTokenColor(token, savedIds) }
-      : { backgroundColor: promptTokenColor(token, savedIds) },
-    activatable: !!variable && !token.issue,
+    color: promptTokenColor(token, savedIds),
+    issueColor: promptTokenIssueColor(token),
+    activatable,
+    selected,
+    pressed: activatable ? selected : undefined,
     creatable: token.issue === 'missingVariable'
   }
 }
@@ -85,6 +92,7 @@ const libraryItems = computed<MenuItem[]>(() =>
     ? library.map((entry) => ({
         key: entry.name,
         label: entry.name,
+        swatch: savedVariableColor,
         description: entry.value.split('\n')[0],
         items: [
           {
@@ -111,7 +119,16 @@ const libraryItems = computed<MenuItem[]>(() =>
 const references = computed(() =>
   sortBy(
     uniqBy(
-      tokens.filter(({ kind }) => kind !== 'section'),
+      [
+        ...tokens.filter(({ kind }) => kind !== 'section'),
+        ...variables.map(({ id }): PromptToken => ({
+          from: 0,
+          to: 0,
+          text: `[[${id}]]`,
+          kind: 'variable',
+          variableId: id
+        }))
+      ],
       (token) => token.text
     ).map(toReference),
     [(reference) => kindOrder.indexOf(reference.kind)]
@@ -120,74 +137,88 @@ const references = computed(() =>
 </script>
 
 <template>
-  <div
-    v-if="references.length || !readOnly"
-    class="flex flex-wrap items-center gap-2"
-    :aria-label="t('promptComposition.references')"
-  >
-    <template v-for="reference in references" :key="reference.text">
-      <TextTooltip :text="reference.issue ?? ''">
-        <Tag
-          :label="reference.label"
-          shape="rounded"
-          :interactive="reference.activatable"
-          @click="activate(reference)"
-        >
-          <template #icon>
+  <div class="flex flex-wrap items-center gap-2">
+    <div
+      v-if="references.length || !readOnly"
+      class="flex flex-wrap items-center gap-2"
+      :aria-label="t('promptComposition.references')"
+    >
+      <template v-for="reference in references" :key="reference.text">
+        <TextTooltip :text="reference.issue ?? ''">
+          <Tag
+            :label="reference.label"
+            shape="rounded"
+            :interactive="reference.activatable"
+            :aria-pressed="reference.pressed"
+            :data-selected="reference.selected"
+            :style="{ color: reference.color }"
+            @click="activate(reference)"
+          >
+            <template #icon>
+              <i
+                class="size-2 shrink-0 rounded-full bg-current"
+                aria-hidden="true"
+              />
+            </template>
             <i
-              :class="reference.marker"
-              :style="reference.markerStyle"
+              v-if="reference.issue"
+              class="icon-[lucide--circle-alert] size-3.5"
+              :style="{ color: reference.issueColor }"
               aria-hidden="true"
             />
-          </template>
-          <span v-if="reference.issue" class="sr-only">{{
-            reference.issue
-          }}</span>
-        </Tag>
-      </TextTooltip>
-      <Button
-        v-if="reference.creatable"
-        variant="textonly"
-        size="sm"
-        :disabled="readOnly"
-        :aria-label="
-          t('promptComposition.createVariable', { name: reference.variableId })
-        "
-        @click="create(reference)"
-        >{{ t('promptComposition.create') }}</Button
-      >
-    </template>
-    <Tag
-      v-if="!readOnly"
-      label=""
-      shape="rounded"
-      interactive
-      class="size-6 gap-0 px-0"
-      :aria-label="t('promptComposition.addVariable')"
-      @click="emit('add')"
-    >
-      <template #icon>
-        <i class="icon-[lucide--plus] size-3.5" aria-hidden="true" />
-      </template>
-    </Tag>
-    <Menu
-      v-if="!readOnly"
-      :items="libraryItems"
-      :label="t('promptComposition.library.title')"
-    >
-      <template #trigger>
-        <Tag
-          label=""
-          shape="rounded"
-          interactive
-          class="size-6 gap-0 px-0"
-          :aria-label="t('promptComposition.library.title')"
+            <span class="sr-only">{{ reference.issue }}</span>
+          </Tag>
+        </TextTooltip>
+        <Button
+          v-if="reference.creatable"
+          variant="textonly"
+          size="sm"
+          :disabled="readOnly"
+          :aria-label="
+            t('promptComposition.createVariable', {
+              name: reference.variableId
+            })
+          "
+          @click="create(reference)"
+          >{{ t('promptComposition.create') }}</Button
         >
-          <template #icon>
-            <i class="icon-[lucide--bookmark] size-3.5" aria-hidden="true" />
-          </template>
-        </Tag>
       </template>
-    </Menu>
+      <Tag
+        v-if="!readOnly"
+        label=""
+        shape="rounded"
+        interactive
+        class="size-6 gap-0 px-0"
+        :aria-label="t('promptComposition.addVariable')"
+        @click="emit('add')"
+      >
+        <template #icon>
+          <i class="icon-[lucide--plus] size-3.5" aria-hidden="true" />
+        </template>
+      </Tag>
+    </div>
+    <div class="ml-auto flex flex-wrap items-center gap-2">
+      <slot name="format" />
+      <Menu
+        v-if="!readOnly"
+        :items="libraryItems"
+        :label="t('promptComposition.library.title')"
+      >
+        <template #trigger>
+          <Tag
+            label=""
+            shape="rounded"
+            interactive
+            class="size-6 gap-0 px-0"
+            :aria-label="t('promptComposition.library.title')"
+          >
+            <template #icon>
+              <i class="icon-[lucide--bookmark] size-3.5" aria-hidden="true" />
+            </template>
+          </Tag>
+        </template>
+      </Menu>
+      <slot name="actions" />
+    </div>
   </div>
 </template>

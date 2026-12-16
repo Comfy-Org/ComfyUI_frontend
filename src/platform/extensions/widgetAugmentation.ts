@@ -30,6 +30,7 @@ type TextSuggestion =
       label: string
       insert: string
       detail?: string
+      color?: string
       caret?: number
       selectionEnd?: number
       onAccept?: () => void

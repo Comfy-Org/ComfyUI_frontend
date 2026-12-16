@@ -24,10 +24,14 @@ const variables = defineModel<PromptVariableSample[]>({ required: true })
 const {
   readOnly = false,
   referencedIds,
+  selectedId,
+  color,
   library = []
 } = defineProps<{
   readOnly?: boolean
   referencedIds: string[]
+  selectedId?: string
+  color: string
   library?: readonly PromptLibraryEntry[]
 }>()
 const emit = defineEmits<{
@@ -37,6 +41,9 @@ const emit = defineEmits<{
 }>()
 const { t } = useI18n()
 const id = useId()
+const selectedVariables = computed(() =>
+  variables.value.filter(({ id }) => id === selectedId)
+)
 const batchOptions = computed(() =>
   (['single', 'hold', 'cycle', 'random'] as const).map((value) => ({
     name: t(`promptComposition.batch.${value}`),
@@ -118,22 +125,28 @@ defineExpose({ focusVariable })
 
 <template>
   <section
-    v-if="variables.length"
+    v-if="selectedVariables.length"
     :aria-label="t('promptComposition.variables')"
     class="space-y-2"
   >
     <Card
-      v-for="variable in variables"
+      v-for="variable in selectedVariables"
       :key="variable.id"
       surface="secondary"
       class="min-w-0 space-y-2 p-2"
     >
       <div class="flex min-w-0 items-center gap-2">
+        <i
+          class="size-2 shrink-0 rounded-full"
+          :style="{ backgroundColor: color }"
+          aria-hidden="true"
+        />
         <Input
           :model-value="variable.label"
           :readonly="readOnly"
           :aria-label="t('promptComposition.variableLabel')"
           class="h-8 flex-1 rounded-md border-(length:--node-widget-border-width) border-solid border-node-border bg-input px-3 focus-visible:ring"
+          :style="{ color }"
           @update:model-value="updateVariable(variable.id, 'label', $event)"
         />
         <AppSingleSelect
