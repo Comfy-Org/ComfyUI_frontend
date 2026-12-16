@@ -57,7 +57,9 @@ import { isAbortError } from '@/utils/typeGuardUtil'
 
 const IMAGE_COMPARE_COPY_PREFIXES = ['comfy.compare.', 'rgthree.compare.']
 
-function withoutImageCompareCopies(assets: readonly AssetItem[]): AssetItem[] {
+export function withoutImageCompareCopies(
+  assets: readonly AssetItem[]
+): AssetItem[] {
   return assets.filter(
     (asset) =>
       !asset.tags.includes('temp') ||

@@ -7,27 +7,29 @@ import {
   useProjectOutputsRefresh
 } from '@/platform/assets/composables/useProjectOutputsRefresh'
 import { api } from '@/scripts/api'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type { PagedList } from '@/utils/pagedList'
 
 vi.mock(import('@/scripts/api'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const fetchApiMock = vi.mocked(api.fetchApi)
 
-function asset(id: string): AssetItem {
+function asset(id: string, name = `${id}.png`, tags = ['output']): AssetItem {
   return {
     id,
-    name: `${id}.png`,
-    loader_path: `${id}.png`,
-    tags: ['output'],
+    name,
+    loader_path: name,
+    tags,
     created_at: '2026-12-15T00:00:00Z',
     updated_at: '2026-12-15T00:00:00Z'
   }
 }
 
-function newest(...ids: string[]): Response {
+function newest(...assets: (string | AssetItem)[]): Response {
   const body: AssetResponse = {
-    assets: ids.map(asset),
-    total: ids.length,
+    assets: assets.map((a) => (typeof a === 'string' ? asset(a) : a)),
+    total: assets.length,
     has_more: false
   }
   return new Response(JSON.stringify(body), {
@@ -39,7 +41,7 @@ function outputList(ids: string[]) {
   return {
     hasMore: ref(false),
     isLoading: ref(false),
-    items: ref(ids.map(asset)),
+    items: ref(ids.map((id) => asset(id))),
     invalidate: vi.fn(async () => undefined),
     loadMore: vi.fn(async () => false),
     loadNew: vi.fn(async () => undefined)
@@ -58,6 +60,7 @@ describe('useProjectOutputsRefresh', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     fetchApiMock.mockReset()
+    vi.mocked(reportError).mockReset()
     setVisibility('visible')
   })
 
@@ -73,19 +76,19 @@ describe('useProjectOutputsRefresh', () => {
 
   it('loads new outputs when the newest one is not listed yet', async () => {
     const list = outputList(['a'])
-    fetchApiMock.mockResolvedValue(newest('b'))
+    fetchApiMock.mockImplementation(async () => newest('b'))
     const scope = start(() => true, list)
 
     await tick()
     expect(fetchApiMock).toHaveBeenCalledTimes(1)
-    expect(fetchApiMock.mock.calls[0][0]).toContain('limit=1')
+    expect(fetchApiMock.mock.calls[0][0]).toContain('limit=10')
     expect(list.loadNew).toHaveBeenCalledTimes(1)
     scope.stop()
   })
 
   it('leaves the list alone while the newest output is already listed', async () => {
     const list = outputList(['a'])
-    fetchApiMock.mockResolvedValue(newest('a'))
+    fetchApiMock.mockImplementation(async () => newest('a'))
     const scope = start(() => true, list)
 
     await tick()
@@ -93,12 +96,13 @@ describe('useProjectOutputsRefresh', () => {
     expect(fetchApiMock).toHaveBeenCalledTimes(2)
     expect(list.loadNew).not.toHaveBeenCalled()
     expect(list.invalidate).not.toHaveBeenCalled()
+    expect(reportError).not.toHaveBeenCalled()
     scope.stop()
   })
 
   it('reloads an empty list from the start instead of walking back to a known id', async () => {
     const list = outputList([])
-    fetchApiMock.mockResolvedValue(newest('a'))
+    fetchApiMock.mockImplementation(async () => newest('a'))
     const scope = start(() => true, list)
 
     await tick()
@@ -107,17 +111,30 @@ describe('useProjectOutputsRefresh', () => {
     scope.stop()
   })
 
-  it('ignores a failed check and tries again on the next tick', async () => {
+  it('compares against the newest output the list would show, skipping compare copies', async () => {
     const list = outputList(['a'])
-    fetchApiMock.mockRejectedValueOnce(new Error('offline'))
-    fetchApiMock.mockResolvedValueOnce(new Response('', { status: 503 }))
-    fetchApiMock.mockResolvedValueOnce(newest('b'))
+    fetchApiMock.mockImplementation(async () =>
+      newest(asset('c', 'comfy.compare.c.png', ['temp']), 'a')
+    )
     const scope = start(() => true, list)
 
     await tick()
     await tick()
     expect(list.loadNew).not.toHaveBeenCalled()
-    expect(console.warn).toHaveBeenCalledTimes(1)
+    scope.stop()
+  })
+
+  it('reports a failed check and tries again on the next tick', async () => {
+    const list = outputList(['a'])
+    fetchApiMock.mockRejectedValueOnce(new Error('offline'))
+    fetchApiMock.mockResolvedValueOnce(new Response('', { status: 503 }))
+    fetchApiMock.mockImplementation(async () => newest('b'))
+    const scope = start(() => true, list)
+
+    await tick()
+    await tick()
+    expect(list.loadNew).not.toHaveBeenCalled()
+    expect(reportError).toHaveBeenCalledTimes(2)
     await tick()
     expect(list.loadNew).toHaveBeenCalledTimes(1)
     scope.stop()
@@ -141,7 +158,7 @@ describe('useProjectOutputsRefresh', () => {
   it('does not check while inactive, and stops when it turns inactive', async () => {
     const active = ref(false)
     const list = outputList(['a'])
-    fetchApiMock.mockResolvedValue(newest('b'))
+    fetchApiMock.mockImplementation(async () => newest('b'))
     const scope = start(() => active.value, list)
 
     await tick()
@@ -161,7 +178,7 @@ describe('useProjectOutputsRefresh', () => {
 
   it('pauses while the page is hidden and checks once it is shown again', async () => {
     const list = outputList(['a'])
-    fetchApiMock.mockResolvedValue(newest('a'))
+    fetchApiMock.mockImplementation(async () => newest('a'))
     const scope = start(() => true, list)
 
     setVisibility('hidden')
