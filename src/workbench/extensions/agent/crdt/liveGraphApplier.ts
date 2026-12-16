@@ -70,6 +70,7 @@ import { withLiveAgentTurnWrites } from './agentRemoteProvenance'
 import {
   allSubgraphDefinitions,
   declaredInputNames,
+  readDocPromotedWidgets,
   readSubgraphDefinitions,
   readSubgraphInteriorTypes,
   readSubgraphInteriorWidgets
@@ -2379,7 +2380,8 @@ export class LiveGraphApplier {
     widgets: DocNode['widgets'],
     mode: ApplyMode
   ): void {
-    const promoted = promotedInputs(node)
+    const promoted =
+      this.docOrderedPromotedInputs(node, widgets) ?? promotedInputs(node)
     if (Array.isArray(widgets) && widgets.length !== promoted.length) {
       this.reportHostWidgetDrift(node, widgets.length, promoted.length, mode)
       return
@@ -2392,6 +2394,26 @@ export class LiveGraphApplier {
       this.noteHostLayoutRebuild(node, widgets, keysAtEntry, mode)
       this.applyHostWidget(node, name, value)
     }
+  }
+
+  private docOrderedPromotedInputs(
+    node: LGraphNode,
+    widgets: DocNode['widgets']
+  ): INodeInputSlot[] | null {
+    if (!Array.isArray(widgets)) return null
+    const live = promotedInputs(node)
+    if (live.length !== widgets.length) return null
+    const doc = this.frameDocs.at(-1)
+    if (!doc || !node.graph?.isRootGraph) return null
+    if (nodesMap(doc).get(String(node.id))?.get('type') !== node.type)
+      return null
+    const names = readDocPromotedWidgets(doc, String(node.id))?.promotedNames
+    if (!names || names.length !== live.length) return null
+    const byName = new Map(live.map((input) => [input.name, input]))
+    if (byName.size !== live.length || new Set(names).size !== names.length)
+      return null
+    const ordered = names.flatMap((name) => byName.get(name) ?? [])
+    return ordered.length === live.length ? ordered : null
   }
 
   private refusesRebuiltHostArray(
