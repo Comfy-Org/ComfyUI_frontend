@@ -1,12 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/scripts/api'
 
 describe('api.getEmbeddings', () => {
-  beforeEach(() => {
-    vi.stubGlobal('fetch', vi.fn())
-  })
-
   it('returns the parsed embeddings', async () => {
     vi.mocked(global.fetch).mockResolvedValue(
       new Response(JSON.stringify(['embedding-a', 'embedding-b']), {
@@ -18,6 +14,14 @@ describe('api.getEmbeddings', () => {
       'embedding-a',
       'embedding-b'
     ])
+  })
+
+  it('resolves an empty list when the backend has no embeddings route (404)', async () => {
+    vi.mocked(global.fetch).mockResolvedValue(
+      new Response(JSON.stringify({ error: 'Not Found' }), { status: 404 })
+    )
+
+    await expect(api.getEmbeddings()).resolves.toEqual([])
   })
 
   it('rejects a non-OK response with the route and status', async () => {

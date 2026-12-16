@@ -2,8 +2,15 @@ import { useAsyncState } from '@vueuse/core'
 import { defineStore } from 'pinia'
 
 import { isCloud, isDesktop } from '@/platform/distribution/types'
-import type { SystemStats } from '@/schemas/apiSchema'
+import type { SystemStats } from '@comfyorg/api-client/types'
 import { api } from '@/scripts/api'
+
+function isNetworkTimeout(err: unknown): boolean {
+  return (
+    err instanceof DOMException &&
+    (err.name === 'TimeoutError' || err.name === 'AbortError')
+  )
+}
 
 export const useSystemStatsStore = defineStore('systemStats', () => {
   const fetchSystemStatsData = async () => {
@@ -25,7 +32,12 @@ export const useSystemStatsStore = defineStore('systemStats', () => {
     fetchSystemStatsData,
     null, // initial value
     {
-      immediate: true
+      immediate: true,
+      onError: (err) => {
+        if (!isNetworkTimeout(err) && 'reportError' in globalThis) {
+          globalThis.reportError(err)
+        }
+      }
     }
   )
 
@@ -34,7 +46,7 @@ export const useSystemStatsStore = defineStore('systemStats', () => {
       return 'cloud'
     }
 
-    if (!systemStats.value?.system?.os) {
+    if (!systemStats.value?.system.os) {
       return 'other'
     }
 

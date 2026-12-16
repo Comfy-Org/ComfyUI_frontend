@@ -1,6 +1,9 @@
+import type {
+  Size2D as Viewport,
+  ReadOnlyRect
+} from '@comfyorg/shared-frontend-utils/geometry'
 import { delay } from 'es-toolkit'
 
-import type { ReadOnlyRect } from '@/lib/litegraph/src/interfaces'
 import {
   CARD_GLIDE_MS,
   CARD_WIDTH,
@@ -8,20 +11,15 @@ import {
   topSafeInset
 } from '@/platform/onboarding/coachmarkLayout'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { NodeId } from '@/types/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 const FOCUS_DURATION_MS = 450
 /** Never magnify past this: the aim is a node that reads, not one that dominates. */
 export const MAX_FOCUS_SCALE = 0.65
 const CARD_COLUMN = CARD_WIDTH + CURSOR_GAP * 2
 
-interface Viewport {
-  width: number
-  height: number
-}
-
 /**
- * Fill fraction that frames `bounds` beside the card. The fit centres the node
+ * Fill fraction that frames `bounds` beside the card. The fit centers the node
  * and so splits the free space evenly, hence room for a card column on each
  * side, and for the top bar on each end — the canvas runs the full height of
  * the window, underneath that bar, so a node fitted to the whole of it hides
@@ -77,12 +75,12 @@ function alreadyFramed(
   ds: { offset: ArrayLike<number>; scale: number },
   viewport: Viewport
 ): boolean {
-  const centreX = (bounds[0] + bounds[2] / 2 + ds.offset[0]) * ds.scale
-  const centreY = (bounds[1] + bounds[3] / 2 + ds.offset[1]) * ds.scale
+  const centerX = (bounds[0] + bounds[2] / 2 + ds.offset[0]) * ds.scale
+  const centerY = (bounds[1] + bounds[3] / 2 + ds.offset[1]) * ds.scale
   return (
     Math.abs(ds.scale - framedScale(bounds, viewport)) <= SETTLED_SCALE &&
-    Math.abs(centreX - viewport.width / 2) < SETTLED_PX &&
-    Math.abs(centreY - viewport.height / 2) < SETTLED_PX
+    Math.abs(centerX - viewport.width / 2) < SETTLED_PX &&
+    Math.abs(centerY - viewport.height / 2) < SETTLED_PX
   )
 }
 

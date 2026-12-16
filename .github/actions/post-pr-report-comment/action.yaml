@@ -18,18 +18,57 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Read report
-      id: report
-      uses: juliangruber/read-file-action@b549046febe0fe86f8cb4f93c24e284433f9ab58 # v1.1.7
-      with:
-        path: ${{ inputs.report-file }}
-
+    # This was two third-party actions until one of them, actions-cool/maintain-one-comment,
+    # was blocked by GitHub for a terms-of-service violation on 2026-09-24
+    # (`gh api repos/actions-cool/maintain-one-comment` answers 403 with
+    # `block.reason: tos`). A blocked repository cannot be resolved at all, so
+    # the job failed in "Getting action download info" with `Repository access
+    # blocked` before running anything, and every Playwright-video publish has
+    # failed that way since. A pinned SHA does not help: the block is on the
+    # repository, not the ref.
+    #
+    # Doing it with `gh api` removes the dependency rather than swapping in
+    # another one, which also drops juliangruber/read-file-action: passing a
+    # markdown file through a step output means escaping report content through
+    # the expression parser, and reading the file where it is used avoids that.
     - name: Create or update PR comment
-      uses: actions-cool/maintain-one-comment@4b2dbf086015f892dcb5e8c1106f5fccd6c1476b # v3.2.0
-      with:
-        token: ${{ inputs.token }}
-        number: ${{ inputs.pr-number }}
-        body: |
-          ${{ steps.report.outputs.content }}
-          ${{ inputs.comment-marker }}
-        body-include: ${{ inputs.comment-marker }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        GH_REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+        REPORT_FILE: ${{ inputs.report-file }}
+        COMMENT_MARKER: ${{ inputs.comment-marker }}
+      run: |
+        set -euo pipefail
+        if [[ ! -f "$REPORT_FILE" ]]; then
+          echo "::error::report file not found: $REPORT_FILE"
+          exit 1
+        fi
+        body="$(cat "$REPORT_FILE")"
+        body+=$'\n'"$COMMENT_MARKER"
+
+        # Find this report's own comment by its marker so repeated runs edit one
+        # comment instead of leaving one per run. --slurp keeps --paginate's
+        # per-page arrays parseable as a single value; a PR with more than one
+        # page of comments would otherwise silently match nothing and every run
+        # would post again.
+        existing="$(
+          gh api --paginate --slurp "repos/$GH_REPO/issues/$PR_NUMBER/comments" |
+            jq -r --arg marker "$COMMENT_MARKER" \
+              '[.[][] | select(.body | contains($marker))] | first | .id // empty'
+        )"
+
+        # Build the payload with jq rather than -f, so a report containing
+        # backticks, quotes or newlines cannot break the request.
+        payload="$(jq -n --arg body "$body" '{body: $body}')"
+
+        if [[ -n "$existing" ]]; then
+          gh api --method PATCH "repos/$GH_REPO/issues/comments/$existing" \
+            --input - <<<"$payload" >/dev/null
+          echo "updated comment $existing"
+        else
+          gh api --method POST "repos/$GH_REPO/issues/$PR_NUMBER/comments" \
+            --input - <<<"$payload" >/dev/null
+          echo "created comment"
+        fi

@@ -1,6 +1,4 @@
 // TODO: Fix these tests after migration
-import { createTestingPinia } from '@pinia/testing'
-import { setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -15,15 +13,14 @@ import type {
   CanvasPointerEvent,
   NodeInputSlot
 } from '@/lib/litegraph/src/litegraph'
-import { LinkDirection } from '@/lib/litegraph/src/types/globalEnums'
-import { toLinkId } from '@/types/linkId'
-import { toNodeId } from '@/types/nodeId'
+import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
+import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
-import { createTestSubgraph } from '../subgraph/__fixtures__/subgraphHelpers'
-import {
-  createMockCanvasPointerEvent,
-  createMockNodeInputSlot
-} from '@/utils/__tests__/litegraphTestUtils'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { createMockNodeInputSlot } from '@/utils/__tests__/litegraphTestUtils'
+import { createMockCanvasPointerEvent } from '@/utils/__tests__/canvasTestUtils'
 
 type MockPointerEvent = CanvasPointerEvent
 type MockRenderLink = ToOutputRenderLink
@@ -33,7 +30,6 @@ describe('LinkConnector SubgraphInput connection validation', () => {
   const mockSetConnectingLinks = vi.fn()
 
   beforeEach(() => {
-    setActivePinia(createTestingPinia({ stubActions: false }))
     connector = new LinkConnector(mockSetConnectingLinks)
   })
   describe('Link disconnection validation', () => {
@@ -254,9 +250,6 @@ describe('LinkConnector SubgraphInput connection validation', () => {
       const movingLink = new MovingOutputLink(subgraph, link)
 
       // Mock console.warn to verify it's called
-      const consoleWarnSpy = vi
-        .spyOn(console, 'warn')
-        .mockImplementation(() => {})
 
       // Add the link to the connector
       connector.renderLinks.push(movingLink)
@@ -276,15 +269,13 @@ describe('LinkConnector SubgraphInput connection validation', () => {
       connector.dropOnIoNode(subgraph.inputNode, mockEvent)
 
       // Verify that the invalid connection was skipped
-      expect(consoleWarnSpy).toHaveBeenCalledWith(
+      expect(console.warn).toHaveBeenCalledWith(
         'Invalid connection type',
         'string',
         '->',
         'number'
       )
       expect(connectSpy).not.toHaveBeenCalled()
-
-      consoleWarnSpy.mockRestore()
     })
 
     it('should allow valid connections when dropping on SubgraphInputNode', () => {
@@ -334,6 +325,58 @@ describe('LinkConnector SubgraphInput connection validation', () => {
         subgraph.inputs[0],
         connector.events
       )
+    })
+  })
+
+  describe('dropping moved output links on the empty subgraph input', () => {
+    it('connects every same-type link to the one widgetless input it creates', () => {
+      const subgraph = createTestSubgraph({
+        inputs: [{ name: 'seed', type: 'STRING' }]
+      })
+      const widgetNode = new LGraphNode('WidgetNode')
+      const widgetSlot = widgetNode.addInput('text', 'STRING')
+      widgetSlot.widget = {
+        name: widgetNode.addWidget('text', 'text', '', () => {}).name
+      }
+      subgraph.add(widgetNode)
+      subgraph.inputs[0].connect(widgetSlot, widgetNode)
+
+      const source = new LGraphNode('Source')
+      source.addOutput('image', 'IMAGE')
+      subgraph.add(source)
+      const targets = ['A', 'B'].map((title) => {
+        const node = new LGraphNode(title)
+        node.addInput('image', 'IMAGE')
+        subgraph.add(node)
+        source.connect(0, node, 0)
+        return node
+      })
+
+      connector.moveOutputLink(subgraph, source, source.outputs[0])
+      vi.spyOn(subgraph.inputNode, 'getSlotInPosition').mockReturnValue(
+        subgraph.inputNode.emptySlot
+      )
+      connector.dropOnIoNode(
+        subgraph.inputNode,
+        createMockCanvasPointerEvent(0, 0)
+      )
+
+      const imageIndex = subgraph.inputs.findIndex(
+        (input) => input.name === 'image'
+      )
+      expect(subgraph.inputs.map((input) => input.name)).toEqual([
+        'image',
+        'seed'
+      ])
+      expect(
+        targets.map((node) => {
+          const link = subgraph.getLink(node.inputs[0].link)
+          return [link?.origin_id, link?.origin_slot]
+        })
+      ).toEqual([
+        [SUBGRAPH_INPUT_ID, imageIndex],
+        [SUBGRAPH_INPUT_ID, imageIndex]
+      ])
     })
   })
 

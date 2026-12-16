@@ -1,5 +1,3 @@
-import { createTestingPinia } from '@pinia/testing'
-import { setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { registerNodeState } from '@/core/graph/nodeShell/nodeShellState'
@@ -14,12 +12,12 @@ import type {
   ISerialisedGraph,
   ISerialisedNode,
   SerialisableGraph
-} from '@/lib/litegraph/src/types/serialisation'
-import { toLinkId } from '@/types/linkId'
-import { toNodeId } from '@/types/nodeId'
+} from '@comfyorg/graph-model/serialisation'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 /**
- * Pins the remint→remap contract for serialized link endpoints (ADR-0008,
+ * Pins the remint→remap contract for serialized link endpoints (ADR-ECS-0008,
  * "Collision recovery lives at the remint site").
  *
  * When `LGraph.configure` adds a payload node whose id collides with a live
@@ -43,7 +41,7 @@ class DummyNode extends LGraphNode {
   }
 }
 
-function serialisedNode(
+function serializedNode(
   id: number,
   title: string,
   order: number,
@@ -103,8 +101,8 @@ function mergePayload(): SerialisableGraph {
   return baseGraph({
     state: { lastNodeId: 3, lastLinkId: 201, lastGroupId: 0, lastRerouteId: 0 },
     nodes: [
-      serialisedNode(1, 'newcomer', 0, { outputLinks: [200], inputLink: 201 }),
-      serialisedNode(3, 'merge-sink', 1, {
+      serializedNode(1, 'newcomer', 0, { outputLinks: [200], inputLink: 201 }),
+      serializedNode(3, 'merge-sink', 1, {
         inputLink: 200,
         outputLinks: [201]
       })
@@ -131,7 +129,6 @@ function mergePayload(): SerialisableGraph {
 }
 
 beforeEach(() => {
-  setActivePinia(createTestingPinia({ stubActions: false }))
   LiteGraph.registerNodeType('dummy', DummyNode)
 })
 
@@ -179,11 +176,11 @@ describe('LGraph.configure remint link remap', () => {
         last_node_id: 4,
         last_link_id: 201,
         nodes: [
-          serialisedNode(1, 'legacy-newcomer', 0, {
+          serializedNode(1, 'legacy-newcomer', 0, {
             outputLinks: [200],
             inputLink: 201
           }),
-          serialisedNode(4, 'legacy-sink', 1, {
+          serializedNode(4, 'legacy-sink', 1, {
             inputLink: 200,
             outputLinks: [201]
           })
@@ -218,7 +215,7 @@ describe('LGraph.configure remint link remap', () => {
         lastGroupId: 0,
         lastRerouteId: 0
       },
-      nodes: [serialisedNode(1, 'newcomer', 0)],
+      nodes: [serializedNode(1, 'newcomer', 0)],
       floatingLinks: [
         {
           id: 400,
@@ -292,7 +289,7 @@ describe('LGraph.configure remint link remap', () => {
           lastGroupId: 0,
           lastRerouteId: 0
         },
-        nodes: [serialisedNode(-1, 'unassigned-newcomer', 0)],
+        nodes: [serializedNode(-1, 'unassigned-newcomer', 0)],
         floatingLinks: [
           {
             id: 400,
@@ -322,9 +319,9 @@ describe('LGraph.configure remint link remap', () => {
         lastRerouteId: 0
       },
       nodes: [
-        serialisedNode(1, 'first-remint', 0, { inputLink: 500 }),
-        serialisedNode(3, 'second-remint', 1, { inputLink: 501 }),
-        serialisedNode(9, 'origin', 2, { outputLinks: [500, 501] })
+        serializedNode(1, 'first-remint', 0, { inputLink: 500 }),
+        serializedNode(3, 'second-remint', 1, { inputLink: 501 }),
+        serializedNode(9, 'origin', 2, { outputLinks: [500, 501] })
       ],
       links: [
         {
@@ -372,9 +369,9 @@ describe('LGraph.configure remint link remap', () => {
         lastRerouteId: 0
       },
       nodes: [
-        serialisedNode(5, 'first-claimant', 0, { outputLinks: [300] }),
-        serialisedNode(5, 'second-claimant', 1),
-        serialisedNode(6, 'sink', 2, { inputLink: 300 })
+        serializedNode(5, 'first-claimant', 0, { outputLinks: [300] }),
+        serializedNode(5, 'second-claimant', 1),
+        serializedNode(6, 'sink', 2, { inputLink: 300 })
       ],
       links: [
         {

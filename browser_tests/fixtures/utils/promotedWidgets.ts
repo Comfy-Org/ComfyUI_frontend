@@ -1,16 +1,16 @@
 import type { NodeProperty } from '@/lib/litegraph/src/LGraphNode'
-import type { NodeId } from '@/types/nodeId'
-import { toNodeId } from '@/types/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { parsePreviewExposures } from '@/core/schemas/previewExposureSchema'
 import type { PreviewExposure } from '@/core/schemas/previewExposureSchema'
 
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 
 export type PromotedWidgetEntry = [string, string]
 
 export async function setPromotedHostWidgetValue(
-  comfyPage: ComfyPage,
+  comfyPage: ComfyPageCore,
   hostNodeId: number | NodeId,
   widgetName: string,
   value: string,
@@ -48,12 +48,7 @@ export async function setPromotedHostWidgetValue(
 
       widget.value = value
       widget.callback?.(value)
-      hostNode.onWidgetChanged?.(
-        widget.name ?? widgetName,
-        value,
-        oldValue,
-        widget
-      )
+      hostNode.onWidgetChanged?.(widget.name, value, oldValue, widget)
       return widget.value
     },
     { nodeId, widgetName, value, useSetValue }
@@ -94,16 +89,16 @@ function isNodeProperty(value: unknown): value is NodeProperty {
  * deleted widget-object contract.
  */
 export async function getPromotedWidgets(
-  comfyPage: ComfyPage,
+  comfyPage: ComfyPageCore,
   nodeId: string
 ): Promise<PromotedWidgetEntry[]> {
   const localNodeId = toNodeId(nodeId)
   const { widgetSources, previewExposures } = await comfyPage.page.evaluate(
     (id) => {
       const node = window.app!.canvas.graph!.getNodeById(id)
-      const previewExposures = node?.serialize()?.properties?.previewExposures
-      if (!node?.isSubgraphNode?.())
-        return { widgetSources: [], previewExposures }
+      if (!node) return { widgetSources: [], previewExposures: undefined }
+      const previewExposures = node.serialize().properties?.previewExposures
+      if (!node.isSubgraphNode()) return { widgetSources: [], previewExposures }
 
       const { subgraph } = node
       const resolveSource = (
@@ -122,7 +117,7 @@ export async function getPromotedWidgets(
             (entry) => entry.link === linkId
           )
           if (!targetInput) continue
-          if (inputNode.isSubgraphNode?.()) {
+          if (inputNode.isSubgraphNode()) {
             return {
               sourceNodeId: String(inputNode.id),
               sourceWidgetName: targetInput.name
@@ -138,7 +133,7 @@ export async function getPromotedWidgets(
         return undefined
       }
 
-      const widgetSources = (node.inputs ?? []).flatMap((input) => {
+      const widgetSources = node.inputs.flatMap((input) => {
         if (!input.widgetId) return []
         const source = resolveSource(input.name)
         return source ? [source] : []
@@ -158,7 +153,7 @@ export async function getPromotedWidgets(
 }
 
 export async function getPromotedWidgetNames(
-  comfyPage: ComfyPage,
+  comfyPage: ComfyPageCore,
   nodeId: string
 ): Promise<string[]> {
   const promotedWidgets = await getPromotedWidgets(comfyPage, nodeId)
@@ -166,7 +161,7 @@ export async function getPromotedWidgetNames(
 }
 
 export async function getPromotedWidgetCount(
-  comfyPage: ComfyPage,
+  comfyPage: ComfyPageCore,
   nodeId: string
 ): Promise<number> {
   const promotedWidgets = await getPromotedWidgets(comfyPage, nodeId)
@@ -178,7 +173,7 @@ function isPseudoPreviewEntry(entry: PromotedWidgetEntry): boolean {
 }
 
 export async function getPseudoPreviewWidgets(
-  comfyPage: ComfyPage,
+  comfyPage: ComfyPageCore,
   nodeId: string
 ): Promise<PromotedWidgetEntry[]> {
   const widgets = await getPromotedWidgets(comfyPage, nodeId)
@@ -186,7 +181,7 @@ export async function getPseudoPreviewWidgets(
 }
 
 export async function getPromotedWidgetCountByName(
-  comfyPage: ComfyPage,
+  comfyPage: ComfyPageCore,
   nodeId: string,
   widgetName: string
 ): Promise<number> {
@@ -195,7 +190,7 @@ export async function getPromotedWidgetCountByName(
 }
 
 export async function getAllHostPromotedWidgets(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPageCore
 ): Promise<{ hostNodeId: string; promotedWidgets: PromotedWidgetEntry[] }[]> {
   const hostNodeIds = await comfyPage.page.evaluate(() => {
     const graph = window.app!.canvas.graph!

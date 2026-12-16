@@ -4,8 +4,6 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 
 test.describe('Node library sidebar V2', () => {
   test.beforeEach(async ({ comfyPage }) => {
-    await comfyPage.settings.setSetting('Comfy.NodeLibrary.NewDesign', true)
-
     const tab = comfyPage.menu.nodeLibraryTabV2
     await tab.open()
   })
@@ -25,12 +23,27 @@ test.describe('Node library sidebar V2', () => {
     await expect(tab.getNode('KSampler (Advanced)')).toBeVisible()
   })
 
+  test('Clicking a folder focuses it for keyboard navigation', async ({
+    comfyPage
+  }) => {
+    const tab = comfyPage.menu.nodeLibraryTabV2
+
+    await tab.expandFolder('model')
+    await expect(tab.getFolder('model')).toBeFocused()
+
+    await comfyPage.page.keyboard.press('ArrowLeft')
+    await expect(tab.getFolder('model')).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    )
+  })
+
   test('Search filters nodes in All tab', async ({ comfyPage }) => {
     const tab = comfyPage.menu.nodeLibraryTabV2
 
     await expect(tab.getNode('KSampler (Advanced)')).toBeHidden()
 
-    await tab.searchInput.fill('KSampler')
+    await tab.searchInput.fill('KSampler (Advanced)')
     await expect(tab.getNode('KSampler (Advanced)')).toBeVisible()
     await expect(tab.getNode('CLIPLoader')).toBeHidden()
   })
@@ -62,27 +75,43 @@ test.describe('Node library sidebar V2', () => {
       targetPosition
     })
 
-    await expect
-      .poll(() => comfyPage.nodeOps.getGraphNodesCount())
-      .toBe(initialCount + 1)
+    await comfyPage.expectNodeCount(initialCount + 1)
   })
 
   test('Right-click node shows context menu with bookmark option', async ({
     comfyPage
   }) => {
     const tab = comfyPage.menu.nodeLibraryTabV2
+    const menu = comfyPage.contextMenu
 
     await tab.expandFolder('model')
     await tab.expandFolder('sampling')
     const node = tab.getNode('KSampler (Advanced)')
     await expect(node).toBeVisible()
 
-    await node.click({ button: 'right' })
+    await menu.openFor(node)
+    await menu.hoverItem('Bookmark Node', 'content')
 
-    const contextMenu = comfyPage.page.getByRole('menuitem', {
-      name: /Bookmark Node/
+    const hoverStyle = await menu.getItemStyle('Bookmark Node')
+    const expectedBackground = await menu.resolveBackgroundToken('--accent')
+    expect.soft(hoverStyle).toEqual({
+      backgroundColor: expectedBackground,
+      borderRadius: '6px',
+      paddingBottom: '6px',
+      paddingLeft: '12px',
+      paddingRight: '12px',
+      paddingTop: '6px'
     })
-    await expect(contextMenu).toBeVisible()
+
+    await menu.focusItemWithKeyboard('Bookmark Node')
+    expect.soft(await menu.getItemStyle('Bookmark Node')).toEqual(hoverStyle)
+
+    await menu.clickMenuItemExact('Bookmark Node')
+    await expect(tab.getNodes('KSampler (Advanced)')).toHaveCount(2)
+
+    await menu.openFor(tab.getNode('KSampler (Advanced)').first())
+    await menu.clickMenuItemExact('Unbookmark Node')
+    await expect(tab.getNodes('KSampler (Advanced)')).toHaveCount(1)
   })
 
   test('Search clear restores folder view', async ({ comfyPage }) => {
@@ -90,7 +119,7 @@ test.describe('Node library sidebar V2', () => {
 
     await expect(tab.getFolder('model')).toBeVisible()
 
-    await tab.searchInput.fill('KSampler')
+    await tab.searchInput.fill('KSampler (Advanced)')
     await expect(tab.getNode('KSampler (Advanced)')).toBeVisible()
 
     await tab.searchInput.clear()
@@ -137,9 +166,88 @@ test.describe('Node library sidebar V2', () => {
     await tab.getNode('KSampler (Advanced)').click()
     await comfyPage.canvas.click({ position: target })
 
-    await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(1)
+    await comfyPage.expectNodeCount(1)
     await expect
       .poll(() => comfyPage.nodeOps.getSelectedGraphNodesCount())
       .toBe(1)
+  })
+
+  test.describe('Bookmarks', () => {
+    test.use({ initialSettings: { 'Comfy.NodeLibrary.Bookmarks.V2': [] } })
+
+    test('Bookmark button is not clipped by the scroll container', async ({
+      comfyPage
+    }) => {
+      const tab = comfyPage.menu.nodeLibraryTabV2
+
+      await tab.searchInput.fill('e')
+      await tab.searchInput.press('Enter')
+      const entry = tab.getBookmarkableNodes().first()
+      await expect(entry).toBeVisible()
+      await entry.hover()
+
+      const bookmarkButton = tab.getBookmarkButton(entry)
+      await expect(bookmarkButton).toBeVisible()
+
+      const scrollContainer = entry.locator(
+        'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " scrollbar-gutter-stable ")]'
+      )
+      await expect
+        .poll(() =>
+          scrollContainer.evaluate(
+            (element) => element.scrollHeight > element.clientHeight
+          )
+        )
+        .toBe(true)
+
+      await expect
+        .poll(async () => {
+          const buttonBox = await bookmarkButton.boundingBox()
+          const containerRect = await scrollContainer.evaluate((element) => ({
+            left: element.getBoundingClientRect().left,
+            clientWidth: element.clientWidth
+          }))
+          if (!buttonBox) return false
+          const contentRight = containerRect.left + containerRect.clientWidth
+          return buttonBox.x + buttonBox.width <= contentRight
+        })
+        .toBe(true)
+    })
+
+    test('Bookmark button click toggles bookmark state', async ({
+      comfyPage
+    }) => {
+      const tab = comfyPage.menu.nodeLibraryTabV2
+
+      await tab.searchInput.fill('KSampler')
+      const entry = tab.getNode('KSampler (Advanced)')
+      await expect(entry).toBeVisible()
+      await expect(tab.getBookmarkedNode('KSampler (Advanced)')).toBeHidden()
+
+      await entry.hover()
+      await tab.getBookmarkButton(entry).click()
+
+      await expect(tab.getBookmarkedNode('KSampler (Advanced)')).toBeVisible()
+    })
+
+    test('Bookmark button is clickable after search populates many results', async ({
+      comfyPage
+    }) => {
+      const tab = comfyPage.menu.nodeLibraryTabV2
+
+      await tab.searchInput.fill('e')
+      await tab.searchInput.press('Enter')
+
+      const firstResult = tab
+        .getBookmarkableNodes(tab.getSection('Comfy Nodes'))
+        .first()
+      await expect(firstResult).toBeVisible()
+      await expect(tab.bookmarksSection.getByRole('treeitem')).toHaveCount(0)
+
+      await firstResult.hover()
+      await tab.getBookmarkButton(firstResult).click()
+
+      await expect(tab.bookmarksSection.getByRole('treeitem')).toHaveCount(1)
+    })
   })
 })

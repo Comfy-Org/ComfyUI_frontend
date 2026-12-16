@@ -1,12 +1,15 @@
 import { watch, watchEffect } from 'vue'
 
+import { setAllHiddenLinksRevealed } from '@/lib/litegraph/src/canvas/linkRevealState'
+import { clearLinkSelection } from '@/lib/litegraph/src/canvas/linkSelection'
 import {
   CanvasPointer,
   LGraphNode,
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
+import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
 import { useSettingStore } from '@/platform/settings/settingStore'
-// eslint-disable-next-line import-x/no-restricted-paths
+// oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 /**
@@ -19,11 +22,12 @@ export const useLitegraphSettings = () => {
   watch(
     [
       () => settingStore.get('Comfy.Graph.CanvasInfo'),
-      () => canvasStore.canvas
+      () => canvasStore.canvas,
+      () => canvasStore.isPickingNodes
     ],
-    ([canvasInfoEnabled, canvas]) => {
+    ([canvasInfoEnabled, canvas, picking]) => {
       if (canvas) {
-        canvas.show_info = canvasInfoEnabled
+        canvas.show_info = canvasInfoEnabled && !picking
         canvas.draw(false, true)
       }
     },
@@ -68,13 +72,33 @@ export const useLitegraphSettings = () => {
     )
   })
 
+  watchEffect(() => {
+    LiteGraph.prefer_link_reroutes = settingStore.get(
+      'LiteGraph.Reroute.PreferLinkReroutes'
+    )
+  })
+
   watch(
     [() => settingStore.get('Comfy.LinkRenderMode'), () => canvasStore.canvas],
     ([linkRenderMode, canvas]) => {
       if (canvas) {
         canvas.links_render_mode = linkRenderMode
+        if (linkRenderMode === LinkRenderType.HIDDEN_LINK)
+          clearLinkSelection(canvas)
         canvas.setDirty(false, true)
       }
+    },
+    { immediate: true }
+  )
+
+  watch(
+    [
+      () => settingStore.get('Comfy.Canvas.RevealHiddenLinks'),
+      () => canvasStore.canvas
+    ],
+    ([revealed, canvas]) => {
+      setAllHiddenLinksRevealed(revealed)
+      canvas?.setDirty(false, true)
     },
     { immediate: true }
   )
@@ -132,10 +156,6 @@ export const useLitegraphSettings = () => {
   })
 
   watchEffect(() => {
-    CanvasPointer.bufferTime = settingStore.get('Comfy.Pointer.ClickBufferTime')
-  })
-
-  watchEffect(() => {
     CanvasPointer.maxClickDrift = settingStore.get('Comfy.Pointer.ClickDrift')
   })
 
@@ -186,6 +206,11 @@ export const useLitegraphSettings = () => {
   watchEffect(() => {
     LiteGraph.saveViewportWithGraph = settingStore.get(
       'Comfy.EnableWorkflowViewRestore'
+    )
+  })
+  watchEffect(() => {
+    LiteGraph.trimNumericTrailingZeros = settingStore.get(
+      'Comfy.TrimFloatTrailingZeros'
     )
   })
   watchEffect(() => {

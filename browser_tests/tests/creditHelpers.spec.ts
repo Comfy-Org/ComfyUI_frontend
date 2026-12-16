@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
-import type { ComfyNodeDef } from '@/schemas/nodeDefSchema'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
 function buildMockApiNode(
   name: string,
@@ -72,19 +72,13 @@ testWithMockedObjectInfo.describe(
   'Credit helper pricing badges',
   { tag: '@node' },
   () => {
-    testWithMockedObjectInfo.use({ locale: 'en-US' })
-
-    testWithMockedObjectInfo.beforeEach(async ({ comfyPage }) => {
-      await comfyPage.settings.setSetting('Comfy.UseNewMenu', 'Disabled')
-      await comfyPage.settings.setSetting('Comfy.NodeSearchBoxImpl', 'default')
-      await comfyPage.settings.setSetting(
-        'Comfy.LinkRelease.Action',
-        'search box'
-      )
-      await comfyPage.settings.setSetting(
-        'Comfy.LinkRelease.ActionShift',
-        'search box'
-      )
+    testWithMockedObjectInfo.use({
+      locale: 'en-US',
+      initialSettings: {
+        'Comfy.UseNewMenu': 'Disabled',
+        'Comfy.LinkRelease.Action': 'search box',
+        'Comfy.LinkRelease.ActionShift': 'search box'
+      }
     })
 
     testWithMockedObjectInfo(
@@ -107,9 +101,9 @@ testWithMockedObjectInfo.describe(
     )
 
     testWithMockedObjectInfo(
-      'shows pricing badge in VueNodes node header',
+      'shows pricing badge in VueNodes floating badges',
+      { tag: '@vue-nodes' },
       async ({ comfyPage }) => {
-        await comfyPage.settings.setSetting('Comfy.VueNodes.Enabled', true)
         await comfyPage.settings.setSetting(
           'Comfy.NodeBadge.ShowApiPricing',
           true
@@ -119,23 +113,17 @@ testWithMockedObjectInfo.describe(
 
         const nodeId = await comfyPage.page.evaluate(() => {
           const node = window.LiteGraph!.createNode('TestCreditApiNodeUsd')
-          window.app!.graph.add(node!)
+          window.app!.graph.add(node)
           return node!.id
         })
 
-        await comfyPage.vueNodes.waitForNodes(1)
+        const badges = comfyPage.vueNodes
+          .getNodeLocator(String(nodeId))
+          .getByTestId('node-badges')
+        await expect(badges).toBeVisible()
 
-        const header = comfyPage.page.locator(
-          `[data-testid="node-header-${nodeId}"]`
-        )
-        await expect(header).toBeVisible()
-
-        // CreditBadge uses icon-[lucide--coins] for the credits icon
-        const creditsBadge = header.locator('i[class*="lucide--coins"]')
-        await expect(creditsBadge).toBeVisible()
-
-        // Verify the badge text contains expected credit amount (10.6 credits for $0.05)
-        const badgeContainer = header.getByTestId('credit-badge-required')
+        const badgeContainer = badges.getByTestId('node-badge-group-credits')
+        await expect(badgeContainer).toBeVisible()
         await expect
           .poll(async () => (await badgeContainer.textContent())?.trim() ?? '')
           .toContain('10.6')
@@ -143,9 +131,9 @@ testWithMockedObjectInfo.describe(
     )
 
     testWithMockedObjectInfo(
-      'shows range pricing in VueNodes node header',
+      'shows range pricing in VueNodes floating badges',
+      { tag: '@vue-nodes' },
       async ({ comfyPage }) => {
-        await comfyPage.settings.setSetting('Comfy.VueNodes.Enabled', true)
         await comfyPage.settings.setSetting(
           'Comfy.NodeBadge.ShowApiPricing',
           true
@@ -155,19 +143,16 @@ testWithMockedObjectInfo.describe(
 
         const nodeId = await comfyPage.page.evaluate(() => {
           const node = window.LiteGraph!.createNode('TestCreditApiNodeRange')
-          window.app!.graph.add(node!)
+          window.app!.graph.add(node)
           return node!.id
         })
 
-        await comfyPage.vueNodes.waitForNodes(1)
+        const badges = comfyPage.vueNodes
+          .getNodeLocator(String(nodeId))
+          .getByTestId('node-badges')
+        await expect(badges).toBeVisible()
 
-        const header = comfyPage.page.locator(
-          `[data-testid="node-header-${nodeId}"]`
-        )
-        await expect(header).toBeVisible()
-
-        // Verify range format (2.1-21.1 credits for $0.01-$0.10)
-        const badgeContainer = header.getByTestId('credit-badge-required')
+        const badgeContainer = badges.getByTestId('node-badge-group-credits')
         await expect
           .poll(async () => (await badgeContainer.textContent())?.trim() ?? '')
           .toContain('2.1-21.1')
@@ -175,9 +160,9 @@ testWithMockedObjectInfo.describe(
     )
 
     testWithMockedObjectInfo(
-      'shows list pricing in VueNodes node header',
+      'shows list pricing in VueNodes floating badges',
+      { tag: '@vue-nodes' },
       async ({ comfyPage }) => {
-        await comfyPage.settings.setSetting('Comfy.VueNodes.Enabled', true)
         await comfyPage.settings.setSetting(
           'Comfy.NodeBadge.ShowApiPricing',
           true
@@ -187,23 +172,69 @@ testWithMockedObjectInfo.describe(
 
         const nodeId = await comfyPage.page.evaluate(() => {
           const node = window.LiteGraph!.createNode('TestCreditApiNodeList')
-          window.app!.graph.add(node!)
+          window.app!.graph.add(node)
           return node!.id
         })
 
-        await comfyPage.vueNodes.waitForNodes(1)
+        const badges = comfyPage.vueNodes
+          .getNodeLocator(String(nodeId))
+          .getByTestId('node-badges')
+        await expect(badges).toBeVisible()
 
-        const header = comfyPage.page.locator(
-          `[data-testid="node-header-${nodeId}"]`
-        )
-        await expect(header).toBeVisible()
-
-        // Verify list format (4.2/10.6 credits for [$0.02, $0.05])
-        const badgeContainer = header.getByTestId('credit-badge-required')
+        const badgeContainer = badges.getByTestId('node-badge-group-credits')
         await expect
           .poll(async () => (await badgeContainer.textContent())?.trim() ?? '')
           .toContain('4.2/10.6')
       }
     )
+
+    testWithMockedObjectInfo.describe('with API pricing badges shown', () => {
+      testWithMockedObjectInfo.use({
+        initialSettings: {
+          'Comfy.UseNewMenu': 'Disabled',
+          'Comfy.LinkRelease.Action': 'search box',
+          'Comfy.LinkRelease.ActionShift': 'search box',
+          'Comfy.NodeBadge.ShowApiPricing': true
+        }
+      })
+
+      testWithMockedObjectInfo.beforeEach(async ({ comfyPage }) => {
+        await comfyPage.workflow.loadWorkflow(
+          'nodes/single_credit_api_node_usd'
+        )
+      })
+
+      testWithMockedObjectInfo(
+        'hides and restores the pricing badge on an existing node when the setting is toggled',
+        {
+          tag: '@vue-nodes',
+          annotation: {
+            type: 'source',
+            description:
+              'https://github.com/Comfy-Org/ComfyUI_frontend/pull/17551'
+          }
+        },
+        async ({ comfyPage }) => {
+          const { header, priceBadge: badge } =
+            await comfyPage.vueNodes.getFixtureByTitle(
+              'Test Credit API Node USD'
+            )
+          await expect(header).toBeVisible()
+          await expect(badge).toBeVisible()
+
+          await comfyPage.settings.setSetting(
+            'Comfy.NodeBadge.ShowApiPricing',
+            false
+          )
+          await expect(badge).toBeHidden()
+
+          await comfyPage.settings.setSetting(
+            'Comfy.NodeBadge.ShowApiPricing',
+            true
+          )
+          await expect(badge).toBeVisible()
+        }
+      )
+    })
   }
 )

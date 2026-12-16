@@ -1,0 +1,19 @@
+# Description: Fails if any tracked file references a docs/adr/*.md path that does not exist
+name: 'CI: ADR Link Validation'
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  adr-links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check docs/adr references resolve
+        run: ./tools/ci/src/cicd/check-adr-links.sh

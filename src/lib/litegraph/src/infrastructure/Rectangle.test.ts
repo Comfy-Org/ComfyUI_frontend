@@ -2,7 +2,10 @@
 import { test as baseTest, describe, expect, vi } from 'vitest'
 
 import { Rectangle } from '@/lib/litegraph/src/litegraph'
-import type { Point, Size } from '@/lib/litegraph/src/litegraph'
+import type {
+  PointTuple as Point,
+  SizeTuple as Size
+} from '@comfyorg/shared-frontend-utils/geometry'
 
 // TODO: If there's a common test context, use it here
 // For now, we'll define a simple context for Rectangle tests
@@ -243,11 +246,11 @@ describe('Rectangle', () => {
 
   describe('geometric operations', () => {
     test('should return the centre point', () => {
-      const rect = new Rectangle(10, 20, 30, 40) // centreX = 10 + 15 = 25, centreY = 20 + 20 = 40
-      const centre = rect.getCentre()
-      expect(centre[0]).toBe(25)
-      expect(centre[1]).toBe(40)
-      expect(centre).not.toBe(rect.pos) // Should be a new Point
+      const rect = new Rectangle(10, 20, 30, 40) // centerX = 10 + 15 = 25, centerY = 20 + 20 = 40
+      const center = rect.getCentre()
+      expect(center[0]).toBe(25)
+      expect(center[1]).toBe(40)
+      expect(center).not.toBe(rect.pos) // Should be a new Point
     })
 
     test('should return the area', () => {
@@ -363,7 +366,7 @@ describe('Rectangle', () => {
 
         let testExpected = expectedOrOuter as boolean
         if (typeof expectedOrOuter !== 'boolean') {
-          testOuter = expectedOrOuter as Rectangle
+          testOuter = expectedOrOuter
           testExpected = expectedIfThreeArgs as boolean
         }
         expect(testOuter.containsRect(inner)).toBe(testExpected)

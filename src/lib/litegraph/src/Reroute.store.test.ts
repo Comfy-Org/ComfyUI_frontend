@@ -1,14 +1,4 @@
-import { createTestingPinia } from '@pinia/testing'
-import { setActivePinia } from 'pinia'
-import {
-  assert,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  onTestFinished,
-  vi
-} from 'vitest'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed } from 'vue'
 
 import {
@@ -18,12 +8,12 @@ import {
   Reroute
 } from '@/lib/litegraph/src/litegraph'
 import { enableSubgraphNodeCreation } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { SerialisableGraph } from '@/lib/litegraph/src/types/serialisation'
+import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
 import { useRerouteStore } from '@/stores/rerouteStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import { toRerouteId } from '@/types/rerouteId'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import { createUuidv4 } from '@/utils/uuid'
 
 import { duplicateSubgraphNodeIds } from './__fixtures__/duplicateSubgraphNodeIds'
@@ -41,7 +31,27 @@ function connectedGraph() {
 }
 
 describe('Reroute ↔ rerouteStore integration', () => {
-  beforeEach(() => setActivePinia(createTestingPinia({ stubActions: false })))
+  it('extends a floating output chain without replacing its link', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('source')
+    const output = node.addOutput('out', 'INT')
+    graph.add(node)
+    const first = node.connectFloatingReroute([17, 31], output)
+    assert.exists(first)
+    const [link] = graph.floatingLinks.values()
+    assert.exists(link)
+
+    const tip = node.connectFloatingReroute([53, 79], output, first.id)
+
+    assert.exists(tip)
+    expect([...graph.floatingLinks.values()]).toEqual([link])
+    expect(link.origin_id).toBe(node.id)
+    expect(link.parentId).toBe(tip.id)
+    expect(tip.parentId).toBe(first.id)
+    expect(first.floating).toBeUndefined()
+    expect(tip.floating).toEqual({ slotType: 'output' })
+    expect([...tip.floatingLinkIds]).toEqual([link.id])
+  })
 
   it('createReroute registers the chain, removeReroute unregisters it', () => {
     const { graph, link } = connectedGraph()
@@ -60,7 +70,6 @@ describe('Reroute ↔ rerouteStore integration', () => {
   it('does not add a reroute when its id is already registered', () => {
     const graph = new LGraph()
     const incumbent = new Reroute(toRerouteId(1), graph, [0, 0])
-    vi.spyOn(console, 'error').mockImplementation(() => {})
     useRerouteStore().registerReroute(graphScopeOf(graph), incumbent._chain)
     layoutStore.applyOperation({
       type: 'createReroute',
@@ -364,8 +373,6 @@ describe('Reroute ↔ rerouteStore integration', () => {
 })
 
 describe('Reroute position lives only in layoutStore', () => {
-  beforeEach(() => setActivePinia(createTestingPinia({ stubActions: false })))
-
   it('registers geometry after graph ownership', () => {
     const { graph, link } = connectedGraph()
 
@@ -424,7 +431,7 @@ describe('Reroute position lives only in layoutStore', () => {
     const pos = reroute.pos
 
     // Move it in the store only. A mirrored copy on the class could not see
-    // this without a synchronisation step.
+    // this without a synchronization step.
     layoutStore.applyOperation({
       type: 'moveReroute',
       graphId: graph.rootGraph.id,
@@ -438,6 +445,32 @@ describe('Reroute position lives only in layoutStore', () => {
     expect(reroute.pos).toBe(pos)
     expect([...pos]).toEqual([300, 400])
     expect(reroute.boundingRect[0]).toBe(300 - Reroute.radius)
+  })
+
+  it('keeps both coordinates written one at a time inside a layout transaction', () => {
+    const { graph, link } = connectedGraph()
+    const reroute = graph.createReroute([10, 20], link)
+    assert(reroute)
+
+    layoutStore.transact(() => {
+      reroute.pos[0] = 80
+      reroute.pos[1] = 90
+    })
+
+    expect([...reroute.pos]).toEqual([80, 90])
+  })
+
+  it('builds each move on the previous one inside a layout transaction', () => {
+    const { graph, link } = connectedGraph()
+    const reroute = graph.createReroute([10, 20], link)
+    assert(reroute)
+
+    layoutStore.transact(() => {
+      reroute.move(5, 0)
+      reroute.move(5, 0)
+    })
+
+    expect([...reroute.pos]).toEqual([20, 20])
   })
 
   it('keeps canonical position after removal', () => {

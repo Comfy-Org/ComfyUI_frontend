@@ -1,10 +1,12 @@
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
+
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type {
   INodeInputSlot,
-  INodeOutputSlot,
-  Point
-} from '@/lib/litegraph/src/interfaces'
+  INodeOutputSlot
+} from '@comfyorg/graph-model/slots'
 import { isInRectangle } from '@/lib/litegraph/src/measure'
+import { isHiddenAutogrowGroupInput } from '@/lib/litegraph/src/node/autogrowGroupInput'
 
 export function getNodeInputOnPos(
   node: LGraphNode,
@@ -12,15 +14,13 @@ export function getNodeInputOnPos(
   y: number
 ): { index: number; input: INodeInputSlot; pos: Point } | undefined {
   const { inputs } = node
-  if (!inputs) return
 
   for (const [index, input] of inputs.entries()) {
+    if (isHiddenAutogrowGroupInput(node, input)) continue
     const pos = node.getInputPos(index)
 
-    // TODO: Find a cheap way to measure text, and do it on node label change instead of here
-    // Input icon width + text approximation
     const nameLength =
-      input.label?.length ?? input.localized_name?.length ?? input.name?.length
+      input.label?.length ?? input.localized_name?.length ?? input.name.length
     const width = 20 + (nameLength || 3) * 7
 
     if (isInRectangle(x, y, pos[0] - 10, pos[1] - 10, width, 20)) {
@@ -35,7 +35,6 @@ export function getNodeOutputOnPos(
   y: number
 ): { index: number; output: INodeOutputSlot; pos: Point } | undefined {
   const { outputs } = node
-  if (!outputs) return
 
   for (const [index, output] of outputs.entries()) {
     const pos = node.getOutputPos(index)

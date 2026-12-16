@@ -64,7 +64,16 @@ interface SyftDisabledClient {
 }
 
 interface Window {
-  __CONFIG__: {
+  __SHARE_SNAPSHOT__?: {
+    status: 'loading' | 'shown' | 'done'
+    shareId?: string
+    graphLoaded?: boolean
+    admission?: Promise<Response>
+    view?: { scale: number; offset: [number, number] }
+    viewport?: [number, number]
+    release?: () => void
+  }
+  __CONFIG__?: {
     gtm_container_id?: string
     ga_measurement_id?: string
     mixpanel_token?: string

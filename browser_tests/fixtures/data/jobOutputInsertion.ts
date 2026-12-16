@@ -1,7 +1,7 @@
 import type { Asset } from '@comfyorg/ingest-types'
 
 import { createRouteMockJob } from '@e2e/fixtures/jobsRouteFixture'
-import type { RawJobListItem } from '@/platform/remote/comfyui/jobs/jobTypes'
+import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 
 interface JobOutputInsertionCase {
   asset: Asset
@@ -22,6 +22,7 @@ export const jobOutputInsertionCases: readonly JobOutputInsertionCase[] = [
       hash: imageOutputFilename,
       mime_type: 'image/png',
       tags: ['output'],
+      can_modify: true,
       created_at: createdAt,
       updated_at: createdAt
     },
@@ -29,7 +30,8 @@ export const jobOutputInsertionCases: readonly JobOutputInsertionCase[] = [
       id: 'job-queue-image',
       preview_output: {
         filename: imageOutputFilename,
-        subfolder: 'images',
+        subfolder: '',
+        type: 'output',
         nodeId: '1',
         mediaType: 'images'
       }
@@ -44,6 +46,7 @@ export const jobOutputInsertionCases: readonly JobOutputInsertionCase[] = [
       hash: videoOutputFilename,
       mime_type: 'video/mp4',
       tags: ['output'],
+      can_modify: true,
       created_at: createdAt,
       updated_at: createdAt
     },

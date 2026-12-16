@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import type { DefineLocaleMessage } from 'vue-i18n'
 
 import type * as I18nModule from './i18n'
 
@@ -11,6 +13,7 @@ let mergeCustomNodesI18n: typeof I18nModule.mergeCustomNodesI18n
 let resolveSupportedLocale: typeof I18nModule.resolveSupportedLocale
 let setActiveLocale: typeof I18nModule.setActiveLocale
 let te: typeof I18nModule.te
+let syncDocumentLanguage: typeof I18nModule.syncDocumentLanguage
 
 async function importI18nModule() {
   const i18nModule = await import('./i18n')
@@ -23,15 +26,16 @@ async function importI18nModule() {
   resolveSupportedLocale = i18nModule.resolveSupportedLocale
   setActiveLocale = i18nModule.setActiveLocale
   te = i18nModule.te
+  syncDocumentLanguage = i18nModule.syncDocumentLanguage
 }
 
 // Mock the JSON imports before importing i18n module
-vi.mock('./locales/en/main.json', () => ({
+vi.mock<unknown>(import('./locales/en/main.json'), () => ({
   default: { welcome: 'Welcome', enOnly: 'English only' }
 }))
 // vue-i18n merges mutate the message tree built from this object, and mocked
 // modules survive vi.resetModules(), so restore it before each test.
-const enNodeDefsMock = vi.hoisted(() => ({}) as Record<string, unknown>)
+const enNodeDefsMock = vi.hoisted<Record<string, unknown>>(() => ({}))
 
 function restoreEnNodeDefsMock() {
   for (const key of Object.keys(enNodeDefsMock)) {
@@ -54,19 +58,21 @@ function restoreEnNodeDefsMock() {
   })
 }
 
-vi.mock('./locales/en/nodeDefs.json', () => ({
+vi.mock<unknown>(import('./locales/en/nodeDefs.json'), () => ({
   default: enNodeDefsMock
 }))
-vi.mock('./locales/en/commands.json', () => ({
+vi.mock<unknown>(import('./locales/en/commands.json'), () => ({
   default: { save: 'Save' }
 }))
-vi.mock('./locales/en/settings.json', () => ({
+vi.mock<unknown>(import('./locales/en/settings.json'), () => ({
   default: { theme: 'Theme' }
 }))
 
 // Mock lazy-loaded locales
-vi.mock('./locales/zh/main.json', () => ({ default: { welcome: '欢迎' } }))
-vi.mock('./locales/zh/nodeDefs.json', () => ({
+vi.mock<unknown>(import('./locales/zh/main.json'), () => ({
+  default: { welcome: '欢迎' }
+}))
+vi.mock<unknown>(import('./locales/zh/nodeDefs.json'), () => ({
   default: {
     testNode: '测试节点',
     KSampler: {
@@ -74,8 +80,12 @@ vi.mock('./locales/zh/nodeDefs.json', () => ({
     }
   }
 }))
-vi.mock('./locales/zh/commands.json', () => ({ default: { save: '保存' } }))
-vi.mock('./locales/zh/settings.json', () => ({ default: { theme: '主题' } }))
+vi.mock<unknown>(import('./locales/zh/commands.json'), () => ({
+  default: { save: '保存' }
+}))
+vi.mock<unknown>(import('./locales/zh/settings.json'), () => ({
+  default: { theme: '主题' }
+}))
 
 describe('i18n', () => {
   beforeEach(async () => {
@@ -86,7 +96,6 @@ describe('i18n', () => {
 
   describe('mergeCustomNodesI18n', () => {
     it('should immediately merge data for already loaded locales (en)', async () => {
-      // English is pre-loaded, so merge should work immediately
       mergeCustomNodesI18n({
         en: {
           customNode: {
@@ -95,16 +104,11 @@ describe('i18n', () => {
         }
       })
 
-      // Verify the custom node data was merged
-      const messages = i18n.global.getLocaleMessage('en') as Record<
-        string,
-        unknown
-      >
+      const messages = i18n.global.getLocaleMessage<DefineLocaleMessage>('en')
       expect(messages.customNode).toEqual({ title: 'Custom Node Title' })
     })
 
     it('should store data for not-yet-loaded locales', async () => {
-      // Chinese is not pre-loaded, data should be stored but not merged yet
       mergeCustomNodesI18n({
         zh: {
           customNode: {
@@ -113,19 +117,11 @@ describe('i18n', () => {
         }
       })
 
-      // zh locale should not exist yet (not loaded)
-      const zhMessages = i18n.global.getLocaleMessage('zh') as Record<
-        string,
-        unknown
-      >
-      // Either empty or doesn't have our custom data merged directly
-      // (since zh wasn't loaded yet, mergeLocaleMessage on non-existent locale
-      // may create an empty locale or do nothing useful)
+      const zhMessages = i18n.global.getLocaleMessage<DefineLocaleMessage>('zh')
       expect(zhMessages.customNode).toBeUndefined()
     })
 
     it('should merge stored data when locale is lazily loaded', async () => {
-      // First, store custom nodes i18n data (before locale is loaded)
       mergeCustomNodesI18n({
         zh: {
           customNode: {
@@ -136,18 +132,12 @@ describe('i18n', () => {
 
       await loadLocale('zh')
 
-      // Verify both the base locale data and custom node data are present
-      const zhMessages = i18n.global.getLocaleMessage('zh') as Record<
-        string,
-        unknown
-      >
+      const zhMessages = i18n.global.getLocaleMessage<DefineLocaleMessage>('zh')
       expect(zhMessages.welcome).toBe('欢迎')
       expect(zhMessages.customNode).toEqual({ title: '自定义节点标题' })
     })
 
     it('should preserve custom node data when locale is loaded after merge', async () => {
-      // Simulate the real scenario:
-      // 1. Custom nodes i18n is loaded first
       mergeCustomNodesI18n({
         zh: {
           customNode: {
@@ -159,18 +149,12 @@ describe('i18n', () => {
         }
       })
 
-      // 2. Then locale is lazily loaded (this would previously overwrite custom data)
       await loadLocale('zh')
 
-      // 3. Verify custom node data is still present
-      const zhMessages = i18n.global.getLocaleMessage('zh') as Record<
-        string,
-        unknown
-      >
+      const zhMessages = i18n.global.getLocaleMessage<DefineLocaleMessage>('zh')
       expect(zhMessages.customNode).toEqual({ title: '自定义节点标题' })
       expect(zhMessages.settingsCategories).toEqual({ Hotkeys: '快捷键' })
 
-      // 4. Also verify base locale data is present
       expect(zhMessages.welcome).toBe('欢迎')
       expect(zhMessages.nodeDefs).toEqual(
         expect.objectContaining({ testNode: '测试节点' })
@@ -178,7 +162,6 @@ describe('i18n', () => {
     })
 
     it('should handle multiple locales in custom nodes i18n data', async () => {
-      // Merge data for multiple locales
       mergeCustomNodesI18n({
         en: {
           customPlugin: { name: 'Easy Use' }
@@ -188,23 +171,15 @@ describe('i18n', () => {
         }
       })
 
-      // English should be merged immediately (pre-loaded)
-      const enMessages = i18n.global.getLocaleMessage('en') as Record<
-        string,
-        unknown
-      >
+      const enMessages = i18n.global.getLocaleMessage<DefineLocaleMessage>('en')
       expect(enMessages.customPlugin).toEqual({ name: 'Easy Use' })
 
       await loadLocale('zh')
-      const zhMessages = i18n.global.getLocaleMessage('zh') as Record<
-        string,
-        unknown
-      >
+      const zhMessages = i18n.global.getLocaleMessage<DefineLocaleMessage>('zh')
       expect(zhMessages.customPlugin).toEqual({ name: '简单使用' })
     })
 
     it('should handle calling mergeCustomNodesI18n multiple times', async () => {
-      // Use fresh module instance to ensure clean state
       vi.resetModules()
       await importI18nModule()
 
@@ -218,13 +193,8 @@ describe('i18n', () => {
 
       await loadLocale('zh')
 
-      const zhMessages = i18n.global.getLocaleMessage('zh') as Record<
-        string,
-        unknown
-      >
-      // Only the second call's data should be present
+      const zhMessages = i18n.global.getLocaleMessage<DefineLocaleMessage>('zh')
       expect(zhMessages.plugin2).toEqual({ name: '插件2' })
-      // First call's data is overwritten
       expect(zhMessages.plugin1).toBeUndefined()
     })
   })
@@ -510,11 +480,6 @@ describe('i18n', () => {
   })
 
   describe('loadLocale', () => {
-    it('should not reload already loaded locale', async () => {
-      await loadLocale('zh')
-      await loadLocale('zh')
-    })
-
     it('should load shipped BCP-47 variants', async () => {
       await loadLocale('zh-TW')
       expect(i18n.global.getLocaleMessage('zh-TW')).toEqual(
@@ -549,6 +514,29 @@ describe('i18n', () => {
       // First preference unsupported, second shipped — should land on French.
       expect(await setActiveLocale(['de-DE', 'fr-CA', 'en'])).toBe('fr')
     })
+
+    it('keeps the document language on the active locale', async () => {
+      const root = document.createElement('html')
+      root.lang = 'en'
+      await setActiveLocale('zh')
+      const stop = syncDocumentLanguage(root)
+
+      try {
+        expect(root.lang).toBe('zh')
+
+        await setActiveLocale('pt-BR')
+        await nextTick()
+        expect(root.lang).toBe('pt-BR')
+      } finally {
+        stop()
+      }
+    })
+  })
+
+  it('reads the browser locale on first use rather than at import', () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['zh-CN'])
+
+    expect(i18n.global.locale.value).toBe('zh')
   })
 
   describe('te', () => {

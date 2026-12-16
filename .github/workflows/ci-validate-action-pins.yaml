@@ -2,8 +2,8 @@ name: Validate Action SHA Pins
 
 on:
   # pull_request builds against the base at event time, so a stale base can merge
-  # green; merge_group rebuilds against main's tip and push catches queue bypasses.
-  merge_group:
+  # green; push re-validates the merged tip. Not a required check, so a
+  # merge_group run could never block a candidate and only cost a runner.
   push:
     branches:
       - main
@@ -24,7 +24,7 @@ jobs:
   validate-pins:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: suzuki-shunsuke/pinact-action@3d49c6412901042473ffa78becddab1aea46bbea # v1.3.1
         with:

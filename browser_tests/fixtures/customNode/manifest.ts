@@ -10,7 +10,7 @@ const VALID_TIERS = ['load', 'run', 'connectivity'] as const
 export type CustomNodeTier = (typeof VALID_TIERS)[number]
 
 // Which pack list to test. The local gate tests the CLOUD pack list against a
-// LOCAL backend, so this must NOT also select backend behaviour: Cloud's
+// LOCAL backend, so this must NOT also select backend behavior: Cloud's
 // coreDisabledNodes describe Cloud, and applying them here would expect nodes
 // to be absent that this backend serves.
 const VALID_MANIFESTS = ['core', 'cloud'] as const
@@ -94,7 +94,7 @@ export const AUTOGROW_CASES = [
   {
     pack: 'ComfyUI-Impact-Pack',
     extensionName: 'Comfy.Impack',
-    extensionPathPack: 'comfyui-impact-pack',
+    customNodePathPack: 'comfyui-impact-pack',
     consumerType: 'ImpactMakeImageList',
     producerType: 'EmptyImage',
     producerSlot: 'IMAGE'
@@ -120,7 +120,7 @@ export const FRONTEND_ASSET_EXCLUSIONS: Record<
   }
 }
 
-function extensionPathPack(value: string): string | undefined {
+function customNodePathPack(value: string): string | undefined {
   try {
     const segments = new URL(value, 'http://comfy.invalid').pathname
       .split('/')
@@ -142,18 +142,18 @@ function extensionPathPack(value: string): string | undefined {
 }
 
 export function servesFrontendAssetsForPack(
-  servedExtensionPaths: readonly string[],
+  servedCustomNodePaths: readonly string[],
   pack: string
 ): boolean {
-  return servedExtensionPaths.some(
-    (value) => extensionPathPack(value)?.toLowerCase() === pack.toLowerCase()
+  return servedCustomNodePaths.some(
+    (value) => customNodePathPack(value)?.toLowerCase() === pack.toLowerCase()
   )
 }
 
 export function staleAutogrowApplicabilityIssues(
   entry: { pack: string; expectedExtensions: readonly string[] },
   registeredExtensions: readonly string[],
-  servedExtensionPaths: readonly string[]
+  servedCustomNodePaths: readonly string[]
 ): string[] {
   return AUTOGROW_CASES.flatMap((autogrowCase) => {
     if (
@@ -163,8 +163,8 @@ export function staleAutogrowApplicabilityIssues(
       return []
 
     const served = servesFrontendAssetsForPack(
-      servedExtensionPaths,
-      autogrowCase.extensionPathPack
+      servedCustomNodePaths,
+      autogrowCase.customNodePathPack
     )
     return [
       ...(served
@@ -350,7 +350,7 @@ export function assertCoreEntry(entry: CoreManifestEntry, index: number): void {
   const missing = sharedIssues(entry)
   // CI clones from repo, so an empty value must fail here, not mid-clone.
   if (!isNonEmptyString(entry.repo)) missing.push('repo')
-  if (!/^[0-9a-f]{40}$/.test(entry.pin ?? ''))
+  if (!/^[0-9a-f]{40}$/.test(entry.pin))
     missing.push('pin (full 40-char commit SHA required)')
   missing.push(...calibrationIssues(entry))
   if (!Array.isArray(entry.requiresModels)) missing.push('requiresModels')
@@ -422,7 +422,7 @@ interface LocalExpectation {
   reason: string
 }
 
-function loadLocalExpectations(): Record<string, LocalExpectation> {
+function loadLocalExpectations(): Partial<Record<string, LocalExpectation>> {
   if (customNodesBackend() !== 'local' || customNodesManifest() !== 'cloud')
     return {}
   const path = dataPath('cloud/localExpectations.json')
@@ -498,8 +498,7 @@ export function staleLocalExpectations(): string[] {
   return loadFullManifest()
     .filter(
       (entry) =>
-        local[entry.pack] !== undefined &&
-        local[entry.pack].expectedNodeCount === entry.expectedNodeCount
+        local[entry.pack]?.expectedNodeCount === entry.expectedNodeCount
     )
     .map((entry) => entry.pack)
 }
@@ -544,7 +543,7 @@ export function shardOf<T>(
   const shard = manifestShard()
   if (!shard) return [...entries]
   const bins: T[][] = Array.from({ length: shard.total }, () => [])
-  const load = new Array<number>(shard.total).fill(0)
+  const load = Array.from({ length: shard.total }, () => 0)
   const ordered = [...entries]
     .map((entry, index) => ({ entry, index }))
     .sort((a, b) => weightOf(b.entry) - weightOf(a.entry) || a.index - b.index)
@@ -879,7 +878,7 @@ export function loadManifest(): (CoreManifestEntry | CloudManifestEntry)[] {
   // filtered list instead made shard composition depend on the exclusion
   // ledgers: moving four packs out of quarantine moved 26 of 81 packs to a
   // different shard. All packs in a shard share one Python environment, so a
-  // pack's neighbours decide which of its optional imports resolve and how
+  // pack's neighbors decide which of its optional imports resolve and how
   // many node classes it registers - WanVideoWrapper measured 141, 142 and 146
   // across three runs without its own pin changing. Composition now moves only
   // when the manifest does.
@@ -916,4 +915,20 @@ export function loadApplicableAutogrowCases() {
       ? [{ autogrowCase, manifestEntry }]
       : []
   })
+}
+
+function sliceHasPack(...names: string[]): boolean {
+  const wanted = new Set(names.map((name) => name.toLowerCase()))
+  return loadManifest().some(({ pack }) => wanted.has(pack.toLowerCase()))
+}
+
+export function sliceHasVideoHelperSuite(): boolean {
+  return sliceHasPack('ComfyUI-VideoHelperSuite')
+}
+
+export function sliceHasPromptCombinator(): boolean {
+  return (
+    customNodesManifest() === 'cloud' &&
+    sliceHasPack('ComfyUI-Prompt-Combinator')
+  )
 }

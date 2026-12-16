@@ -1,30 +1,39 @@
+import type {
+  LGraph,
+  LGraphNode,
+  LLink,
+  SerializedLLinkArray
+} from '@comfyorg/graph-model/entityRegistry'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@/types/graphScopeId'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { EndpointUpdate } from '@/stores/linkStore'
-import { toLinkId } from '@/types/linkId'
-import { toNodeId } from '@/types/nodeId'
-import type { NodeId } from '@/types/nodeId'
+import { parseLinkId, toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import cloneDeep from 'es-toolkit/compat/cloneDeep'
-import type { LGraph } from './LGraph'
-import type { LinkId, LLink, SerialisedLLinkArray } from './LLink'
+
+import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type {
   ExportedSubgraph,
   ISerialisedGraph,
   ISerialisedNode,
   SerialisableGraph,
   SerialisableLLink
-} from './types/serialisation'
-import { NodeSlotType } from './types/globalEnums'
+} from '@comfyorg/graph-model/serialisation'
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 
 type ConfiguredGraph = (ISerialisedGraph | SerialisableGraph) &
   Partial<Pick<ExportedSubgraph, 'inputs' | 'outputs' | 'reroutes'>>
 
-type ConfiguredLink = SerialisedLLinkArray | SerialisableLLink
+type ConfiguredLink = SerializedLLinkArray | SerialisableLLink
 
-function linkFields(link: ConfiguredLink) {
+export function normalizeConfiguredLink(
+  link: ConfiguredLink
+): SerialisableLLink {
   if (!Array.isArray(link)) return link
-  const [id, origin_id, origin_slot, target_id, target_slot] = link
-  return { id, origin_id, origin_slot, target_id, target_slot }
+  const [id, origin_id, origin_slot, target_id, target_slot, type] = link
+  return { id, origin_id, origin_slot, target_id, target_slot, type }
 }
 
 export function remapLinkReferences(
@@ -53,6 +62,18 @@ export function remapLinkReferences(
   for (const extension of data.extra?.linkExtensions ?? []) {
     extension.id = toLinkId(remap(extension.id))
   }
+
+  const presentation = data.extra?.linkPresentation
+  if (!presentation) return
+
+  for (const [key, value] of Object.entries(presentation)) {
+    const linkId = parseLinkId(key)
+    if (linkId === undefined) continue
+    const remappedKey = String(remap(linkId))
+    if (remappedKey === key) continue
+    presentation[remappedKey] ??= value
+    delete presentation[key]
+  }
 }
 
 export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
@@ -71,7 +92,7 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
   const survivorByDuplicateId = new Map<number, number>()
   const links: ConfiguredLink[] = []
   for (const link of data.links) {
-    const fields = linkFields(link)
+    const fields = normalizeConfiguredLink(link)
     const key = `${toNodeId(fields.target_id)}:${fields.target_slot}`
     const survivorIndex = survivorIndexByTarget.get(key)
     if (survivorIndex === undefined) {
@@ -79,7 +100,7 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
       links.push(link)
       continue
     }
-    const survivor = linkFields(links[survivorIndex])
+    const survivor = normalizeConfiguredLink(links[survivorIndex])
     const isExactDuplicate =
       toNodeId(survivor.origin_id) === toNodeId(fields.origin_id) &&
       survivor.origin_slot === fields.origin_slot
@@ -101,11 +122,17 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
       survivorByDuplicateId.set(fields.id, survivor.id)
     }
     if (!isExactDuplicate) {
+      const targetNodeId = toNodeId(fields.target_id)
       console.warn('Dropping competing link to an occupied input', {
         droppedLinkId,
         survivorLinkId,
-        targetNodeId: toNodeId(fields.target_id),
+        targetNodeId,
         targetSlot: fields.target_slot
+      })
+      useTelemetry()?.trackLinkDedupDrop({
+        droppedLinkId,
+        survivorLinkId,
+        target: `${targetNodeId}:${fields.target_slot}`
       })
     }
   }
@@ -113,6 +140,27 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
 
   const normalized = Object.assign({}, data, { links })
   const cloned = cloneDeep(normalized)
+  const presentation = cloned.extra?.linkPresentation
+  if (presentation) {
+    const survivorById = new Map(
+      links.map((link) => {
+        const fields = normalizeConfiguredLink(link)
+        return [fields.id, fields]
+      })
+    )
+    for (const link of data.links) {
+      const fields = normalizeConfiguredLink(link)
+      const survivorId = survivorByDuplicateId.get(fields.id)
+      if (survivorId === undefined || survivorId === fields.id) continue
+      const survivor = survivorById.get(survivorId)
+      if (
+        survivor &&
+        (toNodeId(fields.origin_id) !== toNodeId(survivor.origin_id) ||
+          fields.origin_slot !== survivor.origin_slot)
+      )
+        delete presentation[fields.id]
+    }
+  }
   remapLinkReferences(cloned, survivorByDuplicateId)
   return cloned
 }
@@ -123,7 +171,7 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
  * the destination graph's link map, which may hold unrelated links with the
  * same numeric ids.
  */
-export function detachSerialisedLinks(
+export function detachSerializedLinks(
   nodeData: ISerialisedNode
 ): Map<string, LinkId> {
   const linkByInputName = new Map<string, LinkId>()
@@ -134,6 +182,45 @@ export function detachSerialisedLinks(
   }
   for (const output of nodeData.outputs ?? []) output.links = []
   return linkByInputName
+}
+
+function groupNameOf(inputName: string): string | undefined {
+  const separator = inputName ? inputName.lastIndexOf('.') : -1
+  return separator < 1 ? undefined : inputName.slice(0, separator)
+}
+
+function isGroupWidgetChildInput(node: LGraphNode, inputName: string): boolean {
+  const groupName = groupNameOf(inputName)
+  if (groupName === undefined) return false
+
+  return node.widgets?.some((widget) => widget.name === groupName) ?? false
+}
+
+function isAutogrowGroupInput(node: LGraphNode, inputName: string): boolean {
+  const groupName = groupNameOf(inputName)
+  if (groupName === undefined) return false
+
+  const autogrowGroups = node.comfyDynamic?.autogrow
+  return (
+    autogrowGroups !== undefined && Object.hasOwn(autogrowGroups, groupName)
+  )
+}
+
+/** Realigns group-widget child links before their widget values are restored. */
+export function realignGroupWidgetChildLinks(
+  node: LGraphNode,
+  nodeData: Pick<ISerialisedNode, 'id' | 'inputs'>
+): void {
+  const { graph } = node
+  if (!graph) return
+
+  const inputs = nodeData.inputs?.filter(
+    (input) => !isAutogrowGroupInput(node, input.name)
+  )
+  if (!inputs?.some((input) => isGroupWidgetChildInput(node, input.name)))
+    return
+
+  realignInputLinkSlots(graph, [[node.id, { id: nodeData.id, inputs }]])
 }
 
 /**

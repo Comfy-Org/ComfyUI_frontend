@@ -36,6 +36,11 @@ export class FollowerSchemaError extends Error {
   }
 }
 
+/** True when the doc declares the schema version this build reads. */
+export function hasReadableSchema(doc: Y.Doc): boolean {
+  return readSchemaVersion(doc) === SCHEMA_VERSION
+}
+
 /**
  * Fail closed unless the merged doc declares exactly the schema version this
  * build was written against.
@@ -59,7 +64,11 @@ export function assertReadableSchema(doc: Y.Doc): void {
   try {
     // Route through the repo's central invariant channel: console.error in
     // every environment, Sentry reporter in production.
-    assert(false, message)
+    assert(
+      false,
+      'CRDT follower: doc meta.schema_version is not the layout this build reads — refusing to project it (fail-closed, keep-alive invariant KA-11)',
+      { found }
+    )
   } catch {
     // Swallowed on purpose. `assert` throws only under DEV, so it is NOT a
     // fail-closed mechanism by itself — outside DEV it returns normally and

@@ -1,57 +1,88 @@
+import type { LGraph, LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import { moveRerouteLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { isSelectedIn, setSelectedIn } from '@/core/selection/selectionStore'
+import { toSelectableKey } from '@/core/selection/selectionState'
 import { EMPTY_MEMBERSHIP, useRerouteStore } from '@/stores/rerouteStore'
 import type { RerouteMembership } from '@/stores/rerouteStore'
-import { UNASSIGNED_NODE_ID } from '@/types/nodeId'
-import type { NodeId } from '@/types/nodeId'
-import { graphScopeOf, toOwningGraphId } from '@/types/graphScopeId'
-import type { GraphScope } from '@/types/graphScopeId'
-import { zeroUuid } from '@/utils/uuid'
-import type { FloatingRerouteSlot, RerouteChain } from '@/types/rerouteChain'
-import type { RerouteId } from '@/types/rerouteId'
+import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  graphScopeOf,
+  toOwningGraphId
+} from '@comfyorg/graph-model/graphScopeId'
+import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import type {
+  FloatingRerouteSlot,
+  RerouteChain
+} from '@comfyorg/graph-model/rerouteChain'
+import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { UUID } from '@/utils/uuid'
-import type { Point as LayoutPoint } from '@/renderer/core/layout/types'
+import type {
+  Point2D as LayoutPoint,
+  PointTuple as Point,
+  ReadOnlyRect
+} from '@comfyorg/shared-frontend-utils/geometry'
+
+function isPointLike(value: unknown): value is ArrayLike<number> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'length' in value &&
+    typeof value.length === 'number' &&
+    value.length >= 2
+  )
+}
+
+function hasPointLength(value: unknown): boolean {
+  return Array.isArray(value) && value.length === 2
+}
 
 import { LGraphBadge } from './LGraphBadge'
-import type { LGraph } from './LGraph'
-import type { LGraphNode } from './LGraphNode'
+
 import { LLink } from './LLink'
-import type { LinkId } from './LLink'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { createMutationView } from './infrastructure/createMutationView'
 import type {
   CanvasColour,
-  INodeInputSlot,
-  INodeOutputSlot,
-  LinkNetwork,
   LinkSegment,
-  Point,
-  Positionable,
-  ReadOnlyRect,
+  Positionable
+} from '@comfyorg/graph-model/interfaces'
+import type {
+  INodeInputSlot,
+  INodeOutputSlot
+} from '@comfyorg/graph-model/slots'
+import type {
+  LinkNetwork,
   ReadonlyLinkNetwork
-} from './interfaces'
-import { LiteGraph } from './litegraph'
+} from '@comfyorg/graph-model/linkNetwork'
+import { litegraph } from './litegraphInstance'
 import { distance, isPointInRect } from './measure'
-import type { Serialisable, SerialisableReroute } from './types/serialisation'
+import type {
+  Serializable,
+  SerialisableReroute
+} from '@comfyorg/graph-model/serialisation'
 
-export type { FloatingRerouteSlot } from '@/types/rerouteChain'
-export type { RerouteId } from '@/types/rerouteId'
+export type { FloatingRerouteSlot } from '@comfyorg/graph-model/rerouteChain'
+export type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 
 /**
- * Represents an additional point on the graph that a link path will travel through.  Used for visual organisation only.
+ * Represents an additional point on the graph that a link path will travel through.  Used for visual organization only.
  *
  * Requires no disposal or clean up.
  * Stores only primitive values (IDs) to reference other items in its network,
  * and a `WeakRef` to a {@link LinkNetwork} to resolve them.
  */
 export class Reroute
-  implements Positionable, LinkSegment, Serialisable<SerialisableReroute>
+  implements Positionable, LinkSegment, Serializable<SerialisableReroute>
 {
   static radius: number = 10
   /** Maximum distance from reroutes to their bezier curve control points. */
   static maxSplineOffset: number = 80
   static drawIdBadge: boolean = false
   static slotRadius: number = 5
-  /** Distance from reroute centre to slot centre. */
+  /** Distance from reroute center to slot center. */
   static get slotOffset(): number {
     const gap = Reroute.slotRadius * 0.33
     return Reroute.radius + gap + Reroute.slotRadius
@@ -121,7 +152,7 @@ export class Reroute
   }
 
   set pos(value: Point) {
-    if (!(value?.length >= 2))
+    if (!isPointLike(value))
       throw new TypeError(
         'Reroute.pos is an x,y point, and expects an indexable with at least two values.'
       )
@@ -142,7 +173,7 @@ export class Reroute
   }
 
   private commitPosition(): void {
-    if (this.position.length !== 2) {
+    if (!hasPointLength(this.position)) {
       this.syncPosition()
       return
     }
@@ -151,7 +182,7 @@ export class Reroute
 
   private get storedPosition(): Readonly<LayoutPoint> {
     return (
-      layoutStore.getRerouteLayout(this.rootGraphId, this.id)?.position ?? {
+      layoutStore.readReroutePosition(this.rootGraphId, this.id) ?? {
         x: this.position[0],
         y: this.position[1]
       }
@@ -183,7 +214,17 @@ export class Reroute
   }
 
   /** @inheritdoc */
-  selected?: boolean
+  get selected(): boolean {
+    return isSelectedIn(this._graphScope, toSelectableKey('reroute', this.id))
+  }
+
+  set selected(value: boolean | undefined) {
+    setSelectedIn(
+      this._graphScope,
+      toSelectableKey('reroute', this.id),
+      !!value
+    )
+  }
 
   private get membership(): RerouteMembership {
     return this._graphScope
@@ -221,10 +262,10 @@ export class Reroute
   /** @inheritdoc */
   _dragging?: boolean
 
-  /** Colour of the first link that rendered this reroute */
+  /** Color of the first link that rendered this reroute */
   _colour?: CanvasColour
 
-  /** Colour of the first link that rendered this reroute */
+  /** Color of the first link that rendered this reroute */
   get colour(): CanvasColour {
     return this._colour ?? '#18184d'
   }
@@ -275,7 +316,7 @@ export class Reroute
   }
 
   /**
-   * Initialises a new link reroute object.
+   * Initializes a new link reroute object.
    * @param id Unique identifier for this reroute
    * @param network The network of links this reroute belongs to.  Internally converted to a WeakRef.
    * @param pos Position in graph coordinates
@@ -448,7 +489,7 @@ export class Reroute
   snapToGrid(snapTo: number): boolean {
     if (!snapTo) return false
 
-    const offsetY = LiteGraph.NODE_SLOT_HEIGHT * 0.7
+    const offsetY = litegraph().NODE_SLOT_HEIGHT * 0.7
     const { x, y } = this.storedPosition
     const snappedX = snapTo * Math.round(x / snapTo)
     const snappedY = snapTo * Math.round((y - offsetY) / snapTo) + offsetY
@@ -462,7 +503,7 @@ export class Reroute
     const network = this.network.deref()
     if (!network) return
 
-    for (const linkId of [...this.floatingLinkIds]) {
+    for (const linkId of Array.from(this.floatingLinkIds)) {
       const floatingLink = network.floatingLinks.get(linkId)
       if (floatingLink) network.removeFloatingLink(floatingLink)
     }
@@ -601,11 +642,11 @@ export class Reroute
     this.outputSlot.draw(ctx)
   }
 
-  drawHighlight(ctx: CanvasRenderingContext2D, colour: CanvasColour): void {
+  drawHighlight(ctx: CanvasRenderingContext2D, color: CanvasColour): void {
     const { pos } = this
 
     const { strokeStyle, lineWidth } = ctx
-    ctx.strokeStyle = colour
+    ctx.strokeStyle = color
     ctx.lineWidth = 1
 
     ctx.beginPath()
@@ -644,7 +685,7 @@ export class Reroute
       this.hideSlots()
     }
 
-    return input.dirty || output.dirty
+    return output.dirty
   }
 
   /** Prevents rendering of the input and output slots. */
@@ -688,7 +729,7 @@ class RerouteSlot {
   private readonly reroute: Reroute
 
   private readonly offsetMultiplier: 1 | -1
-  /** Centre point of this slot. */
+  /** Center point of this slot. */
   get pos(): Point {
     const [x, y] = this.reroute.pos
     return [x + Reroute.slotOffset * this.offsetMultiplier, y]
@@ -874,4 +915,10 @@ export function unregisterAllRerouteChains(
   graph: Pick<LGraph, 'reroutes'>
 ): void {
   for (const reroute of graph.reroutes.values()) unregisterRerouteChain(reroute)
+}
+
+type RegisteredReroute = Reroute
+
+declare module '@comfyorg/graph-model/entityRegistry' {
+  interface Reroute extends RegisteredReroute {}
 }

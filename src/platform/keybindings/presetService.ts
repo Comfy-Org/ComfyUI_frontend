@@ -2,22 +2,29 @@ import { toRaw } from 'vue'
 import { fromZodError } from 'zod-validation-error'
 
 import { downloadBlob } from '@/base/common/downloadUtil'
-import UnsavedChangesContent from '@/components/dialog/content/setting/keybinding/UnsavedChangesContent.vue'
-import UnsavedChangesHeader from '@/components/dialog/content/setting/keybinding/UnsavedChangesHeader.vue'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { t } from '@/i18n'
+import UnsavedChangesContent from '@/platform/keybindings/components/UnsavedChangesContent.vue'
+import UnsavedChangesHeader from '@/platform/keybindings/components/UnsavedChangesHeader.vue'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useToastStore } from '@/platform/updates/common/toastStore'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { api } from '@/scripts/api'
 import { uploadFile } from '@/scripts/utils'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
 
-import { KeybindingImpl } from './keybinding'
+import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
 import { useKeybindingService } from './keybindingService'
-import { useKeybindingStore } from './keybindingStore'
-import type { KeybindingPreset } from './types'
-import { zKeybindingPreset } from './types'
+import {
+  findSavedChoiceConflicts,
+  useKeybindingStore
+} from '@comfyorg/keybindings/keybindingStore'
+import type {
+  KeybindingConflict,
+  KeymapChange
+} from '@comfyorg/keybindings/keybindingStore'
+import type { KeybindingPreset } from '@comfyorg/keybindings/types'
+import { zKeybindingPreset } from '@comfyorg/keybindings/types'
 
 const PRESETS_DIR = 'keybindings'
 
@@ -41,10 +48,8 @@ function buildPresetFromStore(
   name: string,
   keybindingStore: ReturnType<typeof useKeybindingStore>
 ): KeybindingPreset {
-  const newBindings = Object.values(toRaw(keybindingStore.getUserKeybindings()))
-  const unsetBindings = Object.values(
-    toRaw(keybindingStore.getUserUnsetKeybindings())
-  )
+  const newBindings = toRaw(keybindingStore.getUserKeybindingValues())
+  const unsetBindings = toRaw(keybindingStore.getUserUnsetKeybindingValues())
   return { name, newBindings, unsetBindings }
 }
 
@@ -54,7 +59,7 @@ export function useKeybindingPresetService() {
   const settingStore = useSettingStore()
   const dialogService = useDialogService()
   const dialogStore = useDialogStore()
-  const toast = useToastStore()
+  const toast = useToast()
   const { wrapWithErrorHandlingAsync } = useErrorHandling()
 
   async function switchToDefaultPreset({ resetBindings = true } = {}) {
@@ -113,22 +118,28 @@ export function useKeybindingPresetService() {
     return { ...result.data, name }
   }
 
-  function applyPreset(preset: KeybindingPreset) {
-    keybindingStore.resetAllKeybindings()
-    for (const binding of preset.unsetBindings) {
-      keybindingStore.unsetKeybinding(new KeybindingImpl(binding))
-    }
-    for (const binding of preset.newBindings) {
-      keybindingStore.addUserKeybinding(new KeybindingImpl(binding))
-    }
-    // Snapshot savedPresetData from the store's actual state after applying,
-    // because addUserKeybinding may auto-unset conflicting defaults beyond
-    // what the raw preset specifies.
+  function applyPreset(preset: KeybindingPreset): KeymapChange {
+    const applied = keybindingStore.applySavedChoices({
+      newBindings: preset.newBindings.map((b) => new KeybindingImpl(b)),
+      unsetBindings: preset.unsetBindings.map((b) => new KeybindingImpl(b))
+    })
+    if (!applied.ok) return applied
+
     keybindingStore.savedPresetData = buildPresetFromStore(
       preset.name,
       keybindingStore
     )
     keybindingStore.currentPresetName = preset.name
+    return applied
+  }
+
+  function notifyPresetConflict(name: string, conflict: KeybindingConflict) {
+    toast.error(
+      t('g.keybindingPresets.presetConflict', {
+        name,
+        key: conflict.incoming.combo.toString()
+      })
+    )
   }
 
   async function savePreset(name: string) {
@@ -141,10 +152,8 @@ export function useKeybindingPresetService() {
     keybindingStore.currentPresetName = name
     await keybindingService.persistUserKeybindings()
     await settingStore.set('Comfy.Keybinding.CurrentPreset', name)
-    toast.add({
-      severity: 'success',
-      summary: t('g.keybindingPresets.presetSaved', { name }),
-      life: 3000
+    toast.success(t('g.keybindingPresets.presetSaved', { name }), {
+      duration: 3000
     })
   }
 
@@ -165,10 +174,8 @@ export function useKeybindingPresetService() {
       await switchToDefaultPreset()
     }
 
-    toast.add({
-      severity: 'info',
-      summary: t('g.keybindingPresets.presetDeleted', { name }),
-      life: 3000
+    toast.info(t('g.keybindingPresets.presetDeleted', { name }), {
+      duration: 3000
     })
   }
 
@@ -204,21 +211,23 @@ export function useKeybindingPresetService() {
     }
     const preset = result.data
 
-    // Save the imported preset file to storage
+    const conflict = findSavedChoiceConflicts(
+      preset.newBindings.map((b) => new KeybindingImpl(b))
+    ).at(0)
+    if (conflict) {
+      notifyPresetConflict(preset.name, conflict)
+      return
+    }
+
     await api.storeUserData(
       presetFilePath(preset.name),
       JSON.stringify(preset),
       { overwrite: true, stringify: false }
     )
 
-    // Switch to the imported preset (handles dirty check)
     await switchPreset(preset.name)
 
-    toast.add({
-      severity: 'success',
-      summary: t('g.keybindingPresets.presetImported'),
-      life: 3000
-    })
+    toast.success(t('g.keybindingPresets.presetImported'), { duration: 3000 })
   }
 
   async function promptAndSaveNewPreset(): Promise<boolean> {
@@ -270,7 +279,11 @@ export function useKeybindingPresetService() {
     }
 
     const preset = await loadPreset(targetName)
-    applyPreset(preset)
+    const applied = applyPreset(preset)
+    if (!applied.ok) {
+      notifyPresetConflict(targetName, applied.conflict)
+      return
+    }
     await keybindingService.persistUserKeybindings()
     await settingStore.set('Comfy.Keybinding.CurrentPreset', targetName)
   }

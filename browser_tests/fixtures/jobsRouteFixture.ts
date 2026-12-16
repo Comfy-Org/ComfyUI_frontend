@@ -1,4 +1,4 @@
-import { test as base } from '@playwright/test'
+import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
 import type { Page } from '@playwright/test'
 import type { z } from 'zod'
 import {
@@ -6,17 +6,17 @@ import {
   zQueueManageRequest,
   zQueueManageResponse
 } from '@comfyorg/ingest-types/zod'
+import type {
+  HistoryManageRequest,
+  QueueManageRequest
+} from '@comfyorg/ingest-types'
 
 import type {
-  JobDetail,
+  JobDetailInput,
   JobStatus,
   RawJobListItem,
-  zJobsListResponse
-} from '@/platform/remote/comfyui/jobs/jobTypes'
-
-type JobsListResponse = z.infer<typeof zJobsListResponse>
-type HistoryManageRequest = z.infer<typeof zHistoryManageRequest>
-type QueueManageRequest = z.infer<typeof zQueueManageRequest>
+  JobsListResponse
+} from '@comfyorg/api-client/jobs/jobTypes'
 
 const terminalJobStatuses = [
   'completed',
@@ -187,7 +187,7 @@ export class JobsRouteMocker {
     return await this.mockPostManageRoute('history', zHistoryManageRequest, {})
   }
 
-  async mockJobDetail(jobId: string, detail: JobDetail): Promise<void> {
+  async mockJobDetail(jobId: string, detail: JobDetailInput): Promise<void> {
     await this.page.route(
       (url) => url.pathname.endsWith(`/api/jobs/${encodeURIComponent(jobId)}`),
       async (requestRoute) => {

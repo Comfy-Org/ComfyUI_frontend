@@ -1,25 +1,21 @@
 import * as fc from 'fast-check'
 import type { Command } from 'fast-check'
 
-import { createTestingPinia } from '@pinia/testing'
-import { setActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { MAX_DRAFTS } from '../base/draftTypes'
+import { api } from '@/scripts/api'
+import { useApp } from '@/scripts/appInstance'
+
 import { useWorkflowDraftStoreV2 } from './workflowDraftStoreV2'
 
-vi.mock('@/scripts/api', () => ({
-  api: {
-    clientId: 'test-client',
-    initialClientId: 'test-client'
-  }
-}))
+vi.mock(import('@/scripts/api'))
 
-vi.mock('@/scripts/app', () => ({
-  app: {
-    loadGraphData: vi.fn().mockResolvedValue(undefined)
-  }
-}))
+beforeEach(() => {
+  api.clientId = 'test-client'
+  api.initialClientId = 'test-client'
+})
+
+vi.mock(import('@/scripts/app'))
 
 // ── Model & Real ────────────────────────────────────────────────────
 
@@ -63,7 +59,6 @@ function assertIndexPayloadConsistency() {
   }
 
   expect(new Set(index.order).size).toBe(index.order.length)
-  expect(index.order.length).toBeLessThanOrEqual(MAX_DRAFTS)
 }
 
 function assertModelMatchesReal(
@@ -90,8 +85,7 @@ function assertModelMatchesReal(
   const index = JSON.parse(indexJson!)
   expect(Object.keys(index.entries)).toHaveLength(model.drafts.size)
 
-  // Reverse check: every real store entry exists in the model
-  for (const entry of Object.values(index.entries) as { path: string }[]) {
+  for (const entry of Object.values<{ path: string }>(index.entries)) {
     expect(
       model.drafts.has(entry.path),
       `Real store has extra entry ${entry.path} not in model`
@@ -127,11 +121,6 @@ class SaveDraftCommand implements Command<PersistenceModel, PersistenceReal> {
     })
     model.lruOrder = model.lruOrder.filter((p) => p !== this.path)
     model.lruOrder.push(this.path)
-
-    while (model.lruOrder.length > MAX_DRAFTS) {
-      const evicted = model.lruOrder.shift()!
-      model.drafts.delete(evicted)
-    }
 
     assertIndexPayloadConsistency()
     assertModelMatchesReal(model, real)
@@ -226,36 +215,13 @@ class MoveDraftCommand implements Command<PersistenceModel, PersistenceReal> {
   }
 }
 
-class GetMostRecentPathCommand implements Command<
-  PersistenceModel,
-  PersistenceReal
-> {
-  check() {
-    return true
-  }
-
-  run(model: PersistenceModel, real: PersistenceReal) {
-    const result = real.draftStore.getMostRecentPath()
-    const expected =
-      model.lruOrder.length > 0
-        ? model.lruOrder[model.lruOrder.length - 1]
-        : null
-    expect(result).toBe(expected)
-  }
-
-  toString() {
-    return 'GetMostRecentPath()'
-  }
-}
-
 class ResetCommand implements Command<PersistenceModel, PersistenceReal> {
   check() {
     return true
   }
 
   run(model: PersistenceModel, real: PersistenceReal) {
-    // Simulate page reload: new Pinia + new store, but storage persists
-    setActivePinia(createTestingPinia({ stubActions: false }))
+    real.draftStore.$dispose()
     real.draftStore = useWorkflowDraftStoreV2()
 
     for (const [path, expected] of model.drafts) {
@@ -301,7 +267,6 @@ class StoreResetCommand implements Command<PersistenceModel, PersistenceReal> {
 // ── Test Suite ──────────────────────────────────────────────────────
 
 describe('workflowDraftStoreV2 FSM', () => {
-  // 33+ unique paths to exceed MAX_DRAFTS (32) and exercise LRU eviction
   const pathPool = fc.constantFrom(
     ...Array.from({ length: 35 }, (_, i) => `workflows/${i}.json`)
   )
@@ -330,7 +295,6 @@ describe('workflowDraftStoreV2 FSM', () => {
     fc
       .tuple(pathPool, pathPool, namePool)
       .map(([old, nw, name]) => new MoveDraftCommand(old, nw, name)),
-    fc.constant(new GetMostRecentPathCommand()),
     fc.constant(new ResetCommand()),
     fc.constant(new StoreResetCommand())
   ]
@@ -338,23 +302,47 @@ describe('workflowDraftStoreV2 FSM', () => {
   it(
     'maintains all invariants across random command sequences',
     { timeout: 30_000 },
-    () => {
-      fc.assert(
-        fc.property(fc.commands(allCommands, { size: 'medium' }), (cmds) => {
-          // Clear storage between each fast-check run
-          localStorage.clear()
-          sessionStorage.clear()
-          setActivePinia(createTestingPinia({ stubActions: false }))
+    async () => {
+      await fc.assert(
+        fc.asyncProperty(
+          fc.commands(allCommands, { size: 'medium' }),
+          async (cmds) => {
+            localStorage.clear()
+            sessionStorage.clear()
+            useWorkflowDraftStoreV2().$dispose()
+            vi.mocked(useApp().loadGraphData).mockClear()
 
-          const model: PersistenceModel = {
-            drafts: new Map(),
-            lruOrder: []
+            const model: PersistenceModel = {
+              drafts: new Map(),
+              lruOrder: []
+            }
+            const real: PersistenceReal = {
+              draftStore: useWorkflowDraftStoreV2()
+            }
+            fc.modelRun(() => ({ model, real }), cmds)
+
+            const latestPath = model.lruOrder.at(-1)
+            const latestDraft = latestPath
+              ? model.drafts.get(latestPath)
+              : undefined
+            const restored = await real.draftStore.loadPersistedWorkflow({
+              fallbackToLatestDraft: true
+            })
+
+            expect(restored).toBe(latestDraft !== undefined)
+            if (latestDraft) {
+              expect(useApp().loadGraphData).toHaveBeenCalledExactlyOnceWith(
+                JSON.parse(latestDraft.data),
+                true,
+                true,
+                latestDraft.name,
+                { opening: 'reopened' }
+              )
+            } else {
+              expect(useApp().loadGraphData).not.toHaveBeenCalled()
+            }
           }
-          const real: PersistenceReal = {
-            draftStore: useWorkflowDraftStoreV2()
-          }
-          fc.modelRun(() => ({ model, real }), cmds)
-        }),
+        ),
         { numRuns: 200 }
       )
     }

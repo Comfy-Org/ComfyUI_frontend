@@ -24,7 +24,7 @@ describe('output helpers', () => {
 
   beforeEach(() => {
     lines = []
-    vi.spyOn(console, 'log').mockImplementation((value?: unknown) => {
+    vi.mocked(console.log).mockImplementation((value?: unknown) => {
       lines.push(String(value ?? ''))
     })
   })
@@ -39,7 +39,7 @@ describe('output helpers', () => {
     expect(lines[2]).toContain('Checkpoints')
 
     // Asserted by marker rather than by leading character: picocolors emits
-    // escapes only when the run has colour, so the first character differs
+    // escapes only when the run has color, so the first character differs
     // between a local terminal and CI.
     expect(lines[0]).toContain('✅')
     expect(lines[1]).toContain('❌')
@@ -75,7 +75,7 @@ describe('alert', () => {
 
   beforeEach(() => {
     lines = []
-    vi.spyOn(console, 'log').mockImplementation((value?: unknown) => {
+    vi.mocked(console.log).mockImplementation((value?: unknown) => {
       lines.push(String(value ?? ''))
     })
   })

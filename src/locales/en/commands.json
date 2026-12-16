@@ -47,11 +47,20 @@
   "Comfy_Canvas_CopySelected": {
     "label": "Copy"
   },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "Canvas Cycle Link Visibility"
+  },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "Delete Selected Items"
   },
+  "Comfy_Canvas_DeleteSelectedLinks": {
+    "label": "Delete Selected Links"
+  },
   "Comfy_Canvas_FitView": {
     "label": "Fit view to selected nodes"
+  },
+  "Comfy_Canvas_HideSelectedLinks": {
+    "label": "Hide Selected Links"
   },
   "Comfy_Canvas_Lock": {
     "label": "Lock Canvas"
@@ -83,6 +92,12 @@
   "Comfy_Canvas_SelectAll": {
     "label": "Select All"
   },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "Convert Outputs of Selected Nodes to Named Links"
+  },
+  "Comfy_Canvas_ShowSelectedLinks": {
+    "label": "Show Selected Links"
+  },
   "Comfy_Canvas_ToggleLinkVisibility": {
     "label": "Canvas Toggle Link Visibility"
   },
@@ -100,6 +115,9 @@
   },
   "Comfy_Canvas_ToggleSelectedNodes_Collapse": {
     "label": "Collapse/Expand Selected Nodes"
+  },
+  "Comfy_Canvas_ToggleSelectedNodes_Links": {
+    "label": "Hide/Show Links on Selected Nodes"
   },
   "Comfy_Canvas_ToggleSelectedNodes_Mute": {
     "label": "Mute/Unmute Selected Nodes"
@@ -136,6 +154,9 @@
   },
   "Comfy_ExportWorkflowAPI": {
     "label": "Export Workflow (API Format)"
+  },
+  "Comfy_ExportWorkflowImage": {
+    "label": "Export Workflow Image"
   },
   "Comfy_Graph_ConvertToSubgraph": {
     "label": "Convert Selection to Subgraph"
@@ -230,6 +251,12 @@
   "Comfy_NewBlankWorkflow": {
     "label": "New Blank Workflow"
   },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "Focus start screen search"
+  },
+  "Comfy_Onboarding_Replay": {
+    "label": "Replay Onboarding"
+  },
   "Comfy_OpenClipspace": {
     "label": "Clipspace"
   },
@@ -277,9 +304,6 @@
   },
   "Comfy_Subgraph_SetSearchAliases": {
     "label": "Set Subgraph Search Aliases"
-  },
-  "Comfy_ToggleAssetAPI": {
-    "label": "Experimental: Enable AssetAPI"
   },
   "Comfy_ToggleCanvasInfo": {
     "label": "Canvas Performance"

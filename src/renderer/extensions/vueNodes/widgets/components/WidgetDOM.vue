@@ -1,28 +1,28 @@
 <script setup lang="ts">
 import { whenever } from '@vueuse/core'
-import { onMounted, ref } from 'vue'
+import { onMounted, onUpdated, ref, watch } from 'vue'
 
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { DOMWidget } from '@/scripts/domWidget'
+import type { DOMWidget } from '@/types/domWidget'
 import { isDOMWidget } from '@/scripts/domWidget'
 import { resolveWidgetFromHostNode } from '@/renderer/extensions/vueNodes/widgets/utils/resolvePromotedWidget'
-import type { NodeId } from '@/types/nodeId'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import { useWidgetHostNode } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetHostNode'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetName } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
-// Button widgets don't have a v-model value, they trigger actions
-const props = defineProps<{
-  widget: SimplifiedWidget<undefined>
+const { widgetId, nodeId } = defineProps<{
+  widgetId: WidgetId
   nodeId: NodeId
 }>()
 
 const domEl = ref<HTMLElement>()
 
+const owner = useWidgetHostNode(() => nodeId)
 const canvasStore = useCanvasStore()
-const { canvas } = canvasStore
 
 function findDOMWidget(): DOMWidget<HTMLElement, object | string> | undefined {
-  const hostNode = canvas?.graph?.getNodeById(props.nodeId) ?? undefined
-  const resolved = resolveWidgetFromHostNode(hostNode, props.widget.name)
+  const resolved = resolveWidgetFromHostNode(owner.value, widgetName(widgetId))
   if (resolved && isDOMWidget(resolved.widget)) return resolved.widget
 
   return undefined
@@ -40,7 +40,9 @@ onMounted(() => {
   mountWidgetElement()
 })
 
+onUpdated(mountWidgetElement)
 whenever(() => !canvasStore.linearMode, mountWidgetElement)
+watch(owner, mountWidgetElement, { flush: 'post' })
 </script>
 <template>
   <div

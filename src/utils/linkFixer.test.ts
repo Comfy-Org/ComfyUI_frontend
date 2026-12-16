@@ -1,40 +1,38 @@
-import { createTestingPinia } from '@pinia/testing'
-import { setActivePinia } from 'pinia'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
 import { NodeOutputSlot } from '@/lib/litegraph/src/node/NodeOutputSlot'
 import { useLinkStore } from '@/stores/linkStore'
-import type { SerialisedLLinkArray } from '@/lib/litegraph/src/LLink'
+import type { SerializedLLinkArray } from '@/lib/litegraph/src/LLink'
 import type {
   ISerialisedGraph,
   ISerialisedNode
-} from '@/lib/litegraph/src/types/serialisation'
+} from '@comfyorg/graph-model/serialisation'
 
-import { graphScopeOf } from '@/types/graphScopeId'
-import { toLinkId } from '@/types/linkId'
-import { toNodeId } from '@/types/nodeId'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { fixBadLinks } from './linkFixer'
 
-type SerialisedInput = NonNullable<ISerialisedNode['inputs']>[number]
-type SerialisedOutput = NonNullable<ISerialisedNode['outputs']>[number]
+type SerializedInput = NonNullable<ISerialisedNode['inputs']>[number]
+type SerializedOutput = NonNullable<ISerialisedNode['outputs']>[number]
 
-function createInput(link: number | null): SerialisedInput {
+function createInput(link: number | null): SerializedInput {
   return {
     name: 'input',
     type: '*',
     link
-  } satisfies Partial<SerialisedInput> as SerialisedInput
+  } satisfies Partial<SerializedInput>
 }
 
-function createOutput(links: number[]): SerialisedOutput {
+function createOutput(links: number[]): SerializedOutput {
   return {
     name: 'output',
     type: '*',
     links
-  } satisfies Partial<SerialisedOutput> as SerialisedOutput
+  } satisfies Partial<SerializedOutput>
 }
 
 function createNode({
@@ -43,8 +41,8 @@ function createNode({
   outputs = []
 }: {
   id: number
-  inputs?: SerialisedInput[]
-  outputs?: SerialisedOutput[]
+  inputs?: SerializedInput[]
+  outputs?: SerializedOutput[]
 }): ISerialisedNode {
   return {
     id,
@@ -64,14 +62,19 @@ function createGraph({
   links
 }: {
   nodes: ISerialisedNode[]
-  links: SerialisedLLinkArray[]
-}): ISerialisedGraph {
+  links: (SerializedLLinkArray | null)[]
+}): Omit<ISerialisedGraph, 'links'> & {
+  links: (SerializedLLinkArray | null)[]
+} {
   return {
     id: 'b4e984f1-b421-4d24-b8b4-ff895793af13',
     revision: 0,
     version: 0.4,
     last_node_id: Math.max(...nodes.map((node) => Number(node.id)), 0),
-    last_link_id: Math.max(...links.map((link) => link[0]), 0),
+    last_link_id: Math.max(
+      ...links.flatMap((link) => (link ? [link[0]] : [])),
+      0
+    ),
     nodes,
     links,
     groups: []
@@ -267,6 +270,15 @@ describe('fixBadLinks', () => {
     expect(graph.links).toEqual([])
   })
 
+  it('removes null links in fix mode', () => {
+    const graph = createGraph({ nodes: [], links: [null] })
+
+    const result = fixBadLinks(graph, { fix: true })
+
+    expect(result.hasBadLinks).toBe(false)
+    expect(graph.links).toEqual([])
+  })
+
   it('deletes stale links from live graph link maps', () => {
     const linkId = toLinkId(1)
     const originNode = fromAny<LGraphNode, unknown>({
@@ -299,7 +311,7 @@ describe('fixBadLinks', () => {
       deleted: 1
     })
     expect(links.has(linkId)).toBe(false)
-    expect(originNode.outputs?.[0]?.links).toEqual([])
+    expect(originNode.outputs[0].links).toEqual([])
   })
 
   it('suppresses logger calls in silent mode while still applying fixes', () => {
@@ -326,8 +338,6 @@ describe('fixBadLinks', () => {
 })
 
 describe('fixBadLinks ↔ linkStore integration', () => {
-  beforeEach(() => setActivePinia(createTestingPinia({ stubActions: false })))
-
   it('treats a store-registered link as consistent without repairs', () => {
     const graph = new LGraph()
     const a = new LGraphNode('A')

@@ -1,48 +1,62 @@
+import type {
+  SubgraphInput,
+  SubgraphOutput,
+  LGraph,
+  LGraphNode,
+  Reroute
+} from '@comfyorg/graph-model/entityRegistry'
 import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID
 } from '@/lib/litegraph/src/constants'
-import type { SubgraphInput } from '@/lib/litegraph/src/subgraph/SubgraphInput'
-import type { SubgraphOutput } from '@/lib/litegraph/src/subgraph/SubgraphOutput'
+
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf, toOwningGraphId } from '@/types/graphScopeId'
-import type { GraphScope } from '@/types/graphScopeId'
-import { zeroUuid } from '@/utils/uuid'
-import { toLinkId } from '@/types/linkId'
-import { UNASSIGNED_NODE_ID, toNodeId, serializeNodeId } from '@/types/nodeId'
-import { toRerouteId } from '@/types/rerouteId'
+import {
+  graphScopeOf,
+  toOwningGraphId
+} from '@comfyorg/graph-model/graphScopeId'
+import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import {
+  UNASSIGNED_NODE_ID,
+  toNodeId,
+  serializeNodeId
+} from '@comfyorg/graph-model/nodeId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 
 import type { EndpointPatch } from '@/stores/linkStore'
-import type { LinkId } from '@/types/linkId'
-import type { LinkTopology } from '@/types/linkTopology'
-import type { RerouteId } from '@/types/rerouteId'
-import type { LGraph } from './LGraph'
-import type { LGraphNode } from './LGraphNode'
-import type { NodeId, SerializedNodeId } from '@/types/nodeId'
-import type { Reroute } from './Reroute'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
+import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
+
+import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+
 import type {
   CanvasColour,
-  INodeInputSlot,
-  INodeOutputSlot,
   ISlotType,
+  LinkSegment
+} from '@comfyorg/graph-model/interfaces'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+import type {
+  INodeInputSlot,
+  INodeOutputSlot
+} from '@comfyorg/graph-model/slots'
+import type {
   LinkNetwork,
-  LinkSegment,
-  Point,
   ReadonlyLinkNetwork
-} from './interfaces'
-import type { Serialisable, SerialisableLLink } from './types/serialisation'
+} from '@comfyorg/graph-model/linkNetwork'
+import type {
+  Serializable,
+  SerialisableLLink
+} from '@comfyorg/graph-model/serialisation'
+import type { SerializedLLinkArray } from '@comfyorg/graph-model/serialisedLinkTuple'
 import { toRaw } from 'vue'
 
-export type { LinkId } from '@/types/linkId'
-export type SerialisedLLinkArray = [
-  id: number,
-  origin_id: SerializedNodeId,
-  origin_slot: number,
-  target_id: SerializedNodeId,
-  target_slot: number,
-  type: ISlotType
-]
+export type { LinkId } from '@comfyorg/graph-model/linkId'
+export type { SerializedLLinkArray } from '@comfyorg/graph-model/serialisedLinkTuple'
 
 const linkByTopology = new WeakMap<LinkTopology, LLink>()
 
@@ -50,6 +64,11 @@ let topologyFacadeDescriptors: PropertyDescriptorMap | undefined
 
 export function resolveLinkTopology(topology: LinkTopology): LLink | undefined {
   return linkByTopology.get(toRaw(topology))
+}
+
+/** Returns a plain, serialization-safe copy of a link type. */
+export function serializableLinkType(type: ISlotType): ISlotType {
+  return Array.isArray(type) ? structuredClone(toRaw(type)) : type
 }
 
 function defineEnumerableTopologyFacade(link: LLink): void {
@@ -124,7 +143,7 @@ type BasicReadonlyNetwork = Pick<
 >
 
 // this is the class in charge of storing link information
-export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
+export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
   static _drawDebug = false
 
   /**
@@ -220,7 +239,7 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
 
   data?: number | string | boolean | { toToolTip?(): string }
   _data?: unknown
-  /** Centre point of the link, calculated during render only - can be inaccurate */
+  /** Center point of the link, calculated during render only - can be inaccurate */
   _pos: Point
   /** @todo Clean up - never implemented in comfy. */
   _last_time?: number
@@ -233,7 +252,7 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
   _dragging?: boolean
 
   private _color?: CanvasColour | null
-  /** Custom colour for this link only */
+  /** Custom color for this link only */
   public get color(): CanvasColour | null | undefined {
     return this._color
   }
@@ -289,7 +308,7 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
   }
 
   /** @deprecated Use {@link LLink.create} */
-  static createFromArray(data: SerialisedLLinkArray): LLink {
+  static createFromArray(data: SerializedLLinkArray): LLink {
     return new LLink(
       toLinkId(data[0]),
       data[5],
@@ -302,7 +321,7 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
 
   /**
    * LLink static factory: creates a new LLink from the provided data.
-   * @param data Serialised LLink data to create the link from
+   * @param data Serialized LLink data to create the link from
    * @returns A new LLink
    */
   static create(data: SerialisableLLink): LLink {
@@ -470,7 +489,7 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
     }
   }
 
-  configure(o: LLink | SerialisedLLinkArray) {
+  configure(o: LLink | SerializedLLinkArray) {
     if (Array.isArray(o)) {
       this.id = toLinkId(o[0])
       this.updateEndpoints({
@@ -590,17 +609,17 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
   }
 
   /**
-   * @deprecated Prefer {@link LLink.asSerialisable} (returns an object, not an array)
+   * @deprecated Prefer {@link LLink.asSerializable} (returns an object, not an array)
    * @returns An array representing this LLink
    */
-  serialize(): SerialisedLLinkArray {
+  serialize(): SerializedLLinkArray {
     return [
       this.id,
       serializeNodeId(this.origin_id),
       this.origin_slot,
       serializeNodeId(this.target_id),
       this.target_slot,
-      this.type
+      serializableLinkType(this.type)
     ]
   }
 
@@ -611,7 +630,7 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
       origin_slot: this.origin_slot,
       target_id: serializeNodeId(this.target_id),
       target_slot: this.target_slot,
-      type: this.type
+      type: serializableLinkType(this.type)
     }
     if (this.parentId !== undefined) copy.parentId = this.parentId
     return copy
@@ -682,6 +701,9 @@ export function replaceLinkTopology(
   )
   if (!registered) return false
   if (incumbent) {
+    if (incumbent._graphScope) {
+      useLinkPresentationStore().take(incumbent._graphScope, incumbent.id)
+    }
     linkByTopology.delete(toRaw(incumbent._state))
     incumbent._graphScope = undefined
   }
@@ -707,7 +729,9 @@ function adoptLinkTopology(
  */
 export function unregisterLinkTopology(link: LLink): void {
   if (!link._graphScope) return
-  useLinkStore().deleteLink(link._graphScope, link._state)
+  if (useLinkStore().deleteLink(link._graphScope, link._state)) {
+    useLinkPresentationStore().take(link._graphScope, link.id)
+  }
   linkByTopology.delete(toRaw(link._state))
   link._graphScope = undefined
 }
@@ -727,4 +751,16 @@ export function unregisterAllLinkTopologies(
   ]) {
     unregisterLinkTopology(link)
   }
+}
+
+type RegisteredLLink = LLink
+type RegisteredSerializedLLinkArray = SerializedLLinkArray
+type RegisteredResolvedConnection = ResolvedConnection
+
+declare module '@comfyorg/graph-model/entityRegistry' {
+  interface LitegraphEntityRegistry {
+    SerializedLLinkArray: RegisteredSerializedLLinkArray
+    ResolvedConnection: RegisteredResolvedConnection
+  }
+  interface LLink extends RegisteredLLink {}
 }

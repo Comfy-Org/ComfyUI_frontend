@@ -2,12 +2,13 @@ import { defineStore } from 'pinia'
 import { computed } from 'vue'
 
 import { useExternalLink } from '@/composables/useExternalLink'
+import { productLink } from '@/platform/links/productLink'
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 import type { AboutPageBadge } from '@/types/comfy'
 import { electronAPI } from '@/utils/envUtil'
 import { formatCommitHash } from '@/utils/formatUtil'
 
-import { useExtensionStore } from './extensionStore'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSystemStatsStore } from './systemStatsStore'
 
 export const useAboutPanelStore = defineStore('aboutPanel', () => {
@@ -16,15 +17,13 @@ export const useAboutPanelStore = defineStore('aboutPanel', () => {
   const systemStatsStore = useSystemStatsStore()
   const { staticUrls } = useExternalLink()
   const coreVersion = computed(
-    () => systemStatsStore?.systemStats?.system?.comfyui_version ?? ''
+    () => systemStatsStore.systemStats?.system.comfyui_version ?? ''
   )
   const templatesVersion = computed(
-    () =>
-      systemStatsStore?.systemStats?.system?.installed_templates_version ?? ''
+    () => systemStatsStore.systemStats?.system.installed_templates_version ?? ''
   )
   const requiredTemplatesVersion = computed(
-    () =>
-      systemStatsStore?.systemStats?.system?.required_templates_version ?? ''
+    () => systemStatsStore.systemStats?.system.required_templates_version ?? ''
   )
   const isTemplatesOutdated = computed(
     () =>
@@ -34,28 +33,28 @@ export const useAboutPanelStore = defineStore('aboutPanel', () => {
   )
 
   const coreBadges = computed<AboutPageBadge[]>(() => [
-    // In electron, the ComfyUI is packaged without the git repo,
-    // so the python server's API doesn't have the version info.
     {
       label: `ComfyUI ${
         isDesktop
           ? 'v' + electronAPI().getComfyUIVersion()
           : formatCommitHash(coreVersion.value)
       }`,
-      url: isCloud ? staticUrls.comfyOrg : staticUrls.github,
-      icon: isCloud ? 'pi pi-cloud' : 'pi pi-github'
+      url: isCloud
+        ? productLink('https://comfy.org/', 'about_panel')
+        : staticUrls.github,
+      icon: isCloud ? 'icon-[lucide--cloud]' : 'icon-[lucide--github]'
     },
     {
       label: `ComfyUI_frontend v${frontendVersion}`,
       url: staticUrls.githubFrontend,
-      icon: 'pi pi-github'
+      icon: 'icon-[lucide--github]'
     },
     ...(templatesVersion.value
       ? [
           {
             label: `Templates v${templatesVersion.value}`,
             url: 'https://pypi.org/project/comfyui-workflow-templates/',
-            icon: 'pi pi-book',
+            icon: 'icon-[lucide--book]',
             ...(isTemplatesOutdated.value
               ? { severity: 'danger' as const }
               : {})
@@ -67,12 +66,18 @@ export const useAboutPanelStore = defineStore('aboutPanel', () => {
       url: staticUrls.discord,
       icon: 'pi pi-discord'
     },
-    { label: 'ComfyOrg', url: staticUrls.comfyOrg, icon: 'pi pi-globe' }
+    {
+      label: 'ComfyOrg',
+      url: productLink('https://comfy.org/', 'about_panel'),
+      icon: 'icon-[lucide--globe]'
+    }
   ])
 
   const allBadges = computed<AboutPageBadge[]>(() => [
     ...coreBadges.value,
-    ...extensionStore.extensions.flatMap((e) => e.aboutPageBadges ?? [])
+    ...extensionStore.extensions
+      .filter((e) => extensionStore.contributes(e.name))
+      .flatMap((e) => e.aboutPageBadges ?? [])
   ])
 
   return {

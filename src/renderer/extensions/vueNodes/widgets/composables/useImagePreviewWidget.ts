@@ -1,16 +1,13 @@
 import { BaseWidget, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { CanvasPointer, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type {
-  IBaseWidget,
-  IWidgetOptions
-} from '@/lib/litegraph/src/types/widgets'
+import type { IBaseWidget, IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import type { DrawWidgetOptions } from '@/lib/litegraph/src/widgets/BaseWidget'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { InputSpec } from '@/schemas/nodeDef/nodeDefSchemaV2'
-import { app } from '@/scripts/app'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { useApp } from '@/scripts/appInstance'
 import { calculateImageGrid } from '@/scripts/ui/imagePreview'
-import type { ComfyWidgetConstructorV2 } from '@/scripts/widgets'
+import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 import { is_all_same_aspect_ratio } from '@/utils/imageUtil'
 
 /**
@@ -82,17 +79,15 @@ const renderPreview = (
   imgs: HTMLImageElement[],
   width: number
 ) => {
-  if (!node.size) return
-
   if (node.isUploading) {
     renderUploadSpinner(ctx, node, shiftY, computedHeight)
     return
   }
 
-  const canvas = useCanvasStore().getCanvas()
-  const mouse = canvas.graph_mouse
+  const canvas = useCanvasStore().canvas
+  const mouse = canvas?.graph_mouse
 
-  if (!canvas.pointer_is_down && node.pointerDown) {
+  if (canvas && mouse && !canvas.pointer_is_down && node.pointerDown) {
     if (
       mouse[0] === node.pointerDown.pos[0] &&
       mouse[1] === node.pointerDown.pos[1]
@@ -163,7 +158,7 @@ const renderPreview = (
       const col = i % cols
       const x = col * cellWidth + shiftX
       const y = row * cellHeight + shiftY
-      if (!anyHovered) {
+      if (!anyHovered && canvas && mouse) {
         anyHovered = LiteGraph.isInsideRectangle(
           mouse[0],
           mouse[1],
@@ -246,7 +241,7 @@ const renderPreview = (
     return
   }
   // Draw individual
-  const img = imgs[imageIndex]
+  const img = imgs.at(imageIndex)
   if (!img) return
   let w = img.naturalWidth
   let h = img.naturalHeight
@@ -288,18 +283,20 @@ const renderPreview = (
     sz: number,
     text: string
   ): boolean => {
-    const hovered = LiteGraph.isInsideRectangle(
-      mouse[0],
-      mouse[1],
-      x + node.pos[0],
-      y + node.pos[1],
-      sz,
-      sz
-    )
+    const hovered =
+      mouse !== undefined &&
+      LiteGraph.isInsideRectangle(
+        mouse[0],
+        mouse[1],
+        x + node.pos[0],
+        y + node.pos[1],
+        sz,
+        sz
+      )
     let fill = '#333'
     let textFill = '#fff'
     let isClicking = false
-    if (hovered) {
+    if (hovered && canvas) {
       canvas.canvas.style.cursor = 'pointer'
       if (canvas.pointer_is_down) {
         fill = '#1e90ff'
@@ -330,14 +327,17 @@ const renderPreview = (
   if (!(numImages > 1)) return
 
   const imageNum = (node.imageIndex ?? 0) + 1
-  if (drawButton(dw - 40, dh + shiftY - 40, 30, `${imageNum}/${numImages}`)) {
+  if (
+    drawButton(dw - 40, dh + shiftY - 40, 30, `${imageNum}/${numImages}`) &&
+    mouse
+  ) {
     const i = imageNum >= numImages ? 0 : imageNum
     if (!node.pointerDown || node.pointerDown.index !== i) {
       node.pointerDown = { index: i, pos: [...mouse] }
     }
   }
 
-  if (drawButton(dw - 40, shiftY + 10, 30, `x`)) {
+  if (drawButton(dw - 40, shiftY + 10, 30, `x`) && mouse) {
     if (!node.pointerDown || node.pointerDown.index !== null) {
       node.pointerDown = { index: null, pos: [...mouse] }
     }
@@ -379,19 +379,9 @@ class ImagePreviewWidget extends BaseWidget {
     )
   }
 
-  override createCopyForNode(node: LGraphNode): this {
-    const copy = new ImagePreviewWidget(
-      node,
-      this.name,
-      this.options as IWidgetOptions<string | object>
-    ) as this
-    copy.value = this.value
-    return copy
-  }
-
   override onPointerDown(pointer: CanvasPointer, node: LGraphNode): boolean {
     pointer.onDragStart = () => {
-      const { canvas } = app
+      const { canvas } = useApp()
       const { graph } = canvas
       canvas.emitBeforeChange()
       graph?.beforeChange()
@@ -407,7 +397,7 @@ class ImagePreviewWidget extends BaseWidget {
     }
 
     pointer.onDragEnd = (e) => {
-      const { canvas } = app
+      const { canvas } = useApp()
       if (e.shiftKey || LiteGraph.alwaysSnapToGrid)
         canvas.graph?.snapToGrid(canvas.selectedItems)
 
@@ -435,7 +425,7 @@ export const useImagePreviewWidget = () => {
     return node.addCustomWidget(
       new ImagePreviewWidget(node, inputSpec.name, {
         serialize: false,
-        canvasOnly: true
+        surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' }
       })
     )
   }

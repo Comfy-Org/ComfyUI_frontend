@@ -2,17 +2,12 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useOutputStacks } from '@/platform/assets/composables/useOutputStacks'
+import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
 
-const mocks = vi.hoisted(() => ({
-  resolveOutputAssetItems: vi.fn()
-}))
-
-vi.mock('@/platform/assets/utils/outputAssetUtil', () => ({
-  resolveOutputAssetItems: mocks.resolveOutputAssetItems
-}))
+vi.mock(import('@/platform/assets/adapters/outputAssetResolver'))
 
 type Deferred<T> = {
   promise: Promise<T>
@@ -59,14 +54,14 @@ describe('useOutputStacks', () => {
       user_metadata: undefined
     })
 
-    vi.mocked(mocks.resolveOutputAssetItems).mockResolvedValue([childA, childB])
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([childA, childB])
 
     const { assetItems, isStackExpanded, selectableAssets, toggleStack } =
       useOutputStacks({ assets: ref([parent]) })
 
     await toggleStack(parent)
 
-    expect(mocks.resolveOutputAssetItems).toHaveBeenCalledWith(
+    expect(resolveOutputAssetItems).toHaveBeenCalledWith(
       expect.objectContaining({ jobId: 'job-1' }),
       {
         createdAt: parent.created_at,
@@ -102,7 +97,7 @@ describe('useOutputStacks', () => {
       user_metadata: undefined
     })
 
-    vi.mocked(mocks.resolveOutputAssetItems).mockResolvedValue([child])
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([child])
 
     const { assetItems, isStackExpanded, toggleStack } = useOutputStacks({
       assets: ref([parent])
@@ -128,7 +123,7 @@ describe('useOutputStacks', () => {
 
     await toggleStack(asset)
 
-    expect(mocks.resolveOutputAssetItems).not.toHaveBeenCalled()
+    expect(resolveOutputAssetItems).not.toHaveBeenCalled()
     expect(isStackExpanded(asset)).toBe(false)
     expect(assetItems.value).toHaveLength(1)
     expect(assetItems.value[0].asset).toMatchObject(asset)
@@ -137,7 +132,7 @@ describe('useOutputStacks', () => {
   it('does not expand when no children are resolved', async () => {
     const parent = createAsset({ id: 'parent', name: 'parent.png' })
 
-    vi.mocked(mocks.resolveOutputAssetItems).mockResolvedValue([])
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([])
 
     const { assetItems, isStackExpanded, toggleStack } = useOutputStacks({
       assets: ref([parent])
@@ -151,9 +146,8 @@ describe('useOutputStacks', () => {
 
   it('does not expand when resolving children throws', async () => {
     const parent = createAsset({ id: 'parent', name: 'parent.png' })
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    vi.mocked(mocks.resolveOutputAssetItems).mockRejectedValue(
+    vi.mocked(resolveOutputAssetItems).mockRejectedValue(
       new Error('resolve failed')
     )
 
@@ -165,8 +159,6 @@ describe('useOutputStacks', () => {
 
     expect(isStackExpanded(parent)).toBe(false)
     expect(assetItems.value.map((item) => item.asset.id)).toEqual([parent.id])
-
-    errorSpy.mockRestore()
   })
 
   it('guards against duplicate loads while a stack is resolving', async () => {
@@ -178,7 +170,7 @@ describe('useOutputStacks', () => {
     })
     const deferred = createDeferred<AssetItem[]>()
 
-    vi.mocked(mocks.resolveOutputAssetItems).mockReturnValue(deferred.promise)
+    vi.mocked(resolveOutputAssetItems).mockReturnValue(deferred.promise)
 
     const { assetItems, toggleStack } = useOutputStacks({
       assets: ref([parent])
@@ -187,7 +179,7 @@ describe('useOutputStacks', () => {
     const firstToggle = toggleStack(parent)
     const secondToggle = toggleStack(parent)
 
-    expect(mocks.resolveOutputAssetItems).toHaveBeenCalledTimes(1)
+    expect(resolveOutputAssetItems).toHaveBeenCalledTimes(1)
 
     deferred.resolve([child])
 
@@ -198,5 +190,88 @@ describe('useOutputStacks', () => {
       parent.id,
       child.id
     ])
+  })
+
+  it('applies current parent can_modify to cached children without re-resolving when parent refreshes', async () => {
+    const parent = createAsset({
+      id: 'parent-1',
+      name: 'parent.png',
+      can_modify: false
+    })
+    const child = createAsset({
+      id: 'child-1',
+      name: 'child.png',
+      user_metadata: undefined
+    })
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([child])
+
+    const assets = ref([parent])
+    const { assetItems, toggleStack } = useOutputStacks({ assets })
+
+    await toggleStack(parent)
+
+    expect(assetItems.value[1].asset.can_modify).toBe(false)
+    expect(resolveOutputAssetItems).toHaveBeenCalledTimes(1)
+
+    assets.value = [{ ...parent, can_modify: true }]
+
+    expect(assetItems.value[1].asset.can_modify).toBe(true)
+    expect(resolveOutputAssetItems).toHaveBeenCalledTimes(1)
+  })
+
+  it('uses parent latest can_modify when parent changes during in-flight stack resolution', async () => {
+    const parent = createAsset({
+      id: 'parent-2',
+      name: 'parent.png',
+      can_modify: false
+    })
+    const child = createAsset({
+      id: 'child-2',
+      name: 'child.png',
+      user_metadata: undefined
+    })
+    const deferred = createDeferred<AssetItem[]>()
+    vi.mocked(resolveOutputAssetItems).mockReturnValue(deferred.promise)
+
+    const assets = ref([parent])
+    const { assetItems, toggleStack } = useOutputStacks({ assets })
+
+    const expanding = toggleStack(parent)
+    assets.value = [{ ...parent, can_modify: true }]
+    deferred.resolve([child])
+    await expanding
+
+    expect(assetItems.value[1].asset.can_modify).toBe(true)
+  })
+
+  it('preserves an explicit child can_modify over the parent value', async () => {
+    const parent = createAsset({
+      id: 'parent-3',
+      name: 'parent.png',
+      can_modify: true
+    })
+    const deniedChild = createAsset({
+      id: 'child-explicit-false',
+      name: 'child-denied.png',
+      can_modify: false,
+      user_metadata: undefined
+    })
+    const inheritedChild = createAsset({
+      id: 'child-absent',
+      name: 'child-inherited.png',
+      user_metadata: undefined
+    })
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+      deniedChild,
+      inheritedChild
+    ])
+
+    const assets = ref([parent])
+    const { assetItems, toggleStack } = useOutputStacks({ assets })
+
+    await toggleStack(parent)
+
+    expect(assetItems.value[1].asset.can_modify).toBe(false)
+    expect(assetItems.value[2].asset.can_modify).toBe(true)
   })
 })

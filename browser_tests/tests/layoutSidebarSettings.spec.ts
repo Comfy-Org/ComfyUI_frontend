@@ -24,9 +24,7 @@ test.describe('Layout & sidebar settings', { tag: ['@settings'] }, () => {
     // `isConnected` overrides the Style setting when the toolbar overflows;
     // small (48px) items keep content under the default viewport so Style
     // actually drives rendering.
-    test.beforeEach(async ({ comfyPage }) => {
-      await comfyPage.settings.setSetting('Comfy.Sidebar.Size', 'small')
-    })
+    test.use({ initialSettings: { 'Comfy.Sidebar.Size': 'small' } })
 
     test('"connected" applies connected-sidebar class', async ({
       comfyPage
@@ -94,34 +92,89 @@ test.describe('Layout & sidebar settings', { tag: ['@settings'] }, () => {
     })
   })
 
+  test.describe('Comfy menu placement', () => {
+    test.describe('connected sidebar on the left', () => {
+      test.use({
+        initialSettings: {
+          'Comfy.Sidebar.Size': 'small',
+          'Comfy.Sidebar.Location': 'left',
+          'Comfy.Sidebar.Style': 'connected',
+          'Comfy.Workflow.WorkflowTabsPosition': 'Topbar'
+        }
+      })
+
+      test('sits in the top-left corner, as wide as the sidebar', async ({
+        comfyPage
+      }) => {
+        const topbar = comfyPage.page.getByTestId('topbar-workflow-tabs')
+        const corner = topbar.getByTestId('topbar-comfy-menu-corner')
+        await expect(corner.getByTestId('comfy-menu-button')).toBeVisible()
+        await expect(
+          comfyPage.menu.sideToolbar.getByTestId('comfy-menu-button')
+        ).toHaveCount(0)
+
+        await expect
+          .poll(async () => {
+            const cornerBox = await corner.boundingBox()
+            const sidebarBox = await comfyPage.menu.sideToolbar.boundingBox()
+            return {
+              x: cornerBox?.x,
+              y: cornerBox?.y,
+              sameWidth: cornerBox?.width === sidebarBox?.width
+            }
+          })
+          .toEqual({ x: 0, y: 0, sameWidth: true })
+      })
+    })
+
+    test.describe('floating sidebar', () => {
+      test.use({
+        initialSettings: {
+          'Comfy.Sidebar.Size': 'small',
+          'Comfy.Sidebar.Location': 'left',
+          'Comfy.Sidebar.Style': 'floating',
+          'Comfy.Workflow.WorkflowTabsPosition': 'Topbar'
+        }
+      })
+
+      test('stays at the top of the sidebar', async ({ comfyPage }) => {
+        await expect(
+          comfyPage.menu.sideToolbar.getByTestId('comfy-menu-button')
+        ).toBeVisible()
+        await expect(
+          comfyPage.page.getByTestId('topbar-comfy-menu-corner')
+        ).toHaveCount(0)
+      })
+    })
+  })
+
   test.describe('Comfy.TreeExplorer.ItemPadding', () => {
-    // The setting writes a CSS var consumed by .p-tree-node-content,
-    // which only renders in the legacy PrimeVue Tree.
-    test.beforeEach(async ({ comfyPage }) => {
-      await comfyPage.settings.setSetting('Comfy.NodeLibrary.NewDesign', false)
-      await comfyPage.menu.nodeLibraryTab.open()
+    test.describe('legacy node library', () => {
+      test.use({ initialSettings: { 'Comfy.NodeLibrary.NewDesign': false } })
+
+      test('applies the padding to tree rows', async ({ comfyPage }) => {
+        await comfyPage.settings.setSetting('Comfy.TreeExplorer.ItemPadding', 4)
+        await comfyPage.menu.nodeLibraryTab.open()
+        const row = comfyPage.menu.nodeLibraryTab.nodeLibraryTree
+          .getByRole('treeitem')
+          .first()
+        await expect(row).toHaveCSS('padding-top', '4px')
+        await expect(row).toHaveCSS('padding-bottom', '4px')
+      })
     })
 
-    test('low padding (0px) is applied to tree node content', async ({
-      comfyPage
-    }) => {
-      await comfyPage.settings.setSetting('Comfy.TreeExplorer.ItemPadding', 0)
-      await expect(
-        comfyPage.menu.nodeLibraryTab.nodeLibraryTree
-          .locator('.p-tree-node-content')
-          .first()
-      ).toHaveCSS('padding', '0px')
-    })
+    test.describe('new node library', () => {
+      test.use({ initialSettings: { 'Comfy.NodeLibrary.NewDesign': true } })
 
-    test('high padding (8px) is applied to tree node content', async ({
-      comfyPage
-    }) => {
-      await comfyPage.settings.setSetting('Comfy.TreeExplorer.ItemPadding', 8)
-      await expect(
-        comfyPage.menu.nodeLibraryTab.nodeLibraryTree
-          .locator('.p-tree-node-content')
+      test('applies the padding to tree rows', async ({ comfyPage }) => {
+        await comfyPage.settings.setSetting('Comfy.TreeExplorer.ItemPadding', 4)
+        await comfyPage.menu.nodeLibraryTabV2.open()
+        const row = comfyPage.menu.nodeLibraryTabV2.sidebarContent
+          .getByRole('treeitem')
           .first()
-      ).toHaveCSS('padding', '8px')
+        await expect(row).toHaveCSS('padding-top', '4px')
+        await expect(row).toHaveCSS('padding-bottom', '4px')
+      })
     })
   })
 })

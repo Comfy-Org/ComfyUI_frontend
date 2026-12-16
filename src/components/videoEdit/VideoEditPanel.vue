@@ -1,24 +1,19 @@
 <template>
   <div class="flex flex-col gap-2" @pointerdown.stop>
     <div
-      v-if="!videoUrl"
+      v-if="!hasSource"
       data-testid="video-edit-empty"
-      class="flex min-h-24 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-node-stroke bg-node-component-surface p-4 text-center"
+      class="flex min-h-24 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-node-border bg-node p-4 text-center text-muted-foreground"
     >
-      <i class="icon-[lucide--film] size-6 text-muted-foreground" />
-      <p class="m-0 text-sm text-muted-foreground">
+      <i class="icon-[lucide--film] size-6" />
+      <p class="m-0 text-sm">
         {{ t('videoEdit.noVideoSource') }}
       </p>
     </div>
     <div
       v-else
       data-testid="video-preview-container"
-      :class="
-        cn(
-          'overflow-hidden rounded-lg bg-node-component-surface',
-          hasCrop && 'p-1.5'
-        )
-      "
+      :class="cn('overflow-hidden rounded-lg bg-node', hasCrop && 'p-1.5')"
     >
       <div class="relative w-full" :style="videoAspectRatioStyle">
         <video
@@ -34,6 +29,7 @@
           @loadedmetadata="handleVideoMetadata"
           @timeupdate="handleVideoTimeUpdate"
           @ended="isPlaying = false"
+          @error="emit('loadError')"
         />
         <VideoCropOverlay
           v-if="hasCrop && !loading && width > 0 && height > 0"
@@ -41,10 +37,11 @@
           :source-width="width"
           :source-height="height"
           :locked-ratio="lockedRatio"
+          @edit-end="emit('editEnd')"
         />
         <div
           v-if="loading"
-          class="absolute inset-0 flex flex-col items-center justify-center gap-0 bg-node-component-surface"
+          class="absolute inset-0 flex flex-col items-center justify-center gap-0 bg-node"
           data-testid="video-preview-loading"
           :aria-busy="true"
           :aria-label="t('videoEdit.loadingVideo')"
@@ -56,12 +53,12 @@
         </div>
         <div
           v-else-if="error"
-          class="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-node-component-surface"
+          class="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-node text-muted-foreground"
           data-testid="video-preview-error"
           role="alert"
         >
-          <i class="icon-[lucide--video-off] size-6 text-muted-foreground" />
-          <p class="m-0 text-sm text-muted-foreground">
+          <i class="icon-[lucide--video-off] size-6" />
+          <p class="m-0 text-sm">
             {{
               error === 'canvas-unavailable'
                 ? t('videoEdit.canvasUnavailable')
@@ -71,7 +68,7 @@
           <button
             type="button"
             data-testid="video-preview-retry"
-            class="mt-1 cursor-pointer rounded-md border-none bg-component-node-widget-background px-3 py-1 text-sm text-base-foreground hover:bg-component-node-widget-background-hovered"
+            class="mt-1 cursor-pointer rounded-md border-none bg-input px-3 py-1 text-sm text-foreground hover:bg-muted"
             @click="emit('retry')"
           >
             {{ t('videoEdit.retry') }}
@@ -81,37 +78,26 @@
     </div>
 
     <div
-      v-if="videoUrl"
+      v-if="hasSource && error !== 'load-failed'"
       data-testid="video-playback-controls"
       class="flex h-8 items-center gap-2 px-1"
     >
-      <button
-        type="button"
+      <Button
+        variant="textonly"
+        size="icon-sm"
         data-testid="playback-toggle"
-        :class="
-          cn(
-            'flex size-6 shrink-0 items-center justify-center rounded-md border-none bg-transparent text-component-node-foreground',
-            loading
-              ? 'cursor-default opacity-50'
-              : 'cursor-pointer hover:bg-component-node-widget-background-hovered'
-          )
-        "
+        class="size-6 shrink-0"
         :disabled="loading"
         :aria-label="isPlaying ? t('videoEdit.pause') : t('videoEdit.play')"
         @click="isPlaying = !isPlaying"
       >
         <i
-          :class="
-            cn(
-              isPlaying ? 'icon-[lucide--pause]' : 'icon-[lucide--play]',
-              'size-4'
-            )
-          "
+          :class="isPlaying ? 'icon-[lucide--pause]' : 'icon-[lucide--play]'"
         />
-      </button>
+      </Button>
       <span
         data-testid="playback-timecode"
-        class="shrink-0 text-component-node-foreground-secondary tabular-nums"
+        class="shrink-0 text-muted-foreground tabular-nums"
       >
         {{ timecodeLabel }}
       </span>
@@ -125,35 +111,35 @@
         :aria-label="t('videoEdit.seekVideo')"
         @update:model-value="handleSliderSeek"
       />
-      <button
-        type="button"
+      <Button
+        variant="muted-textonly"
+        size="icon-sm"
         data-testid="playback-fullscreen"
-        class="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-none bg-transparent text-component-node-foreground-secondary hover:bg-component-node-widget-background-hovered"
+        class="size-6 shrink-0"
         :aria-label="t('videoEdit.fullscreen')"
         @click="enterFullscreen"
       >
-        <i class="icon-[lucide--maximize] size-4" />
-      </button>
-      <button
-        type="button"
+        <i class="icon-[lucide--maximize]" />
+      </Button>
+      <Button
+        variant="muted-textonly"
+        size="icon-sm"
         data-testid="playback-mute"
-        class="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-none bg-transparent text-component-node-foreground-secondary hover:bg-component-node-widget-background-hovered"
+        class="size-6 shrink-0"
         :aria-label="isMuted ? t('videoEdit.unmute') : t('videoEdit.mute')"
         @click="isMuted = !isMuted"
       >
         <i
           :class="
-            cn(
-              isMuted ? 'icon-[lucide--volume-x]' : 'icon-[lucide--volume-2]',
-              'size-4'
-            )
+            isMuted ? 'icon-[lucide--volume-x]' : 'icon-[lucide--volume-2]'
           "
         />
-      </button>
+      </Button>
+      <slot name="history" />
     </div>
 
     <div
-      v-if="videoUrl"
+      v-if="hasSource && error !== 'load-failed'"
       class="grid grid-cols-[minmax(80px,min-content)_minmax(125px,1fr)] gap-1"
     >
       <VideoFilmstripTrim
@@ -169,24 +155,65 @@
         "
         :loading="loading"
         @scrub="handleScrub"
+        @edit-end="emit('editEnd')"
       />
 
-      <WidgetInputNumberInput
+      <ScrubableNumberInput
         v-if="hasTrim"
         v-model="startFrame"
-        root-class="col-span-full grid grid-cols-subgrid items-center"
-        :widget="startFrameWidget"
-      />
+        class="col-span-full cursor-ew-resize touch-pan-y"
+        :min="0"
+        :max="Math.max(endFrame - 1, 0)"
+        :disabled="!hasSource || loading"
+        :parse-value="evaluateInput"
+        :input-attrs="{
+          id: startFrameInputId,
+          role: 'spinbutton',
+          'aria-valuenow': startFrame,
+          'aria-valuemin': 0,
+          'aria-valuemax': Math.max(endFrame - 1, 0)
+        }"
+        @update:model-value="emit('editEnd', 'trim:start')"
+        @pointerdown.stop
+        @pointermove.stop
+        @pointerup.stop
+      >
+        <template #label>
+          <label :for="startFrameInputId" :class="trimLabelClass">
+            {{ t('videoEdit.startFrame') }}
+          </label>
+        </template>
+      </ScrubableNumberInput>
 
-      <WidgetInputNumberInput
+      <ScrubableNumberInput
         v-if="hasTrim"
         v-model="endFrame"
-        root-class="col-span-full grid grid-cols-subgrid items-center"
-        :widget="endFrameWidget"
-      />
+        class="col-span-full cursor-ew-resize touch-pan-y"
+        :min="Math.min(startFrame + 1, effectiveTotalFrames - 1)"
+        :max="Math.max(effectiveTotalFrames - 1, 0)"
+        :disabled="!hasSource || loading"
+        :parse-value="evaluateInput"
+        :input-attrs="{
+          id: endFrameInputId,
+          role: 'spinbutton',
+          'aria-valuenow': endFrame,
+          'aria-valuemin': Math.min(startFrame + 1, effectiveTotalFrames - 1),
+          'aria-valuemax': Math.max(effectiveTotalFrames - 1, 0)
+        }"
+        @update:model-value="emit('editEnd', 'trim:end')"
+        @pointerdown.stop
+        @pointermove.stop
+        @pointerup.stop
+      >
+        <template #label>
+          <label :for="endFrameInputId" :class="trimLabelClass">
+            {{ t('videoEdit.endFrame') }}
+          </label>
+        </template>
+      </ScrubableNumberInput>
 
       <div v-if="hasCrop" class="col-span-full flex items-center gap-2">
-        <label :for="ratioSelectId" class="text-xs text-muted-foreground">
+        <label :for="ratioSelectId">
           {{ t('imageCrop.ratio') }}
         </label>
         <Select v-model="selectedRatio" :disabled="!canLockRatio">
@@ -226,20 +253,21 @@
         v-model="cropBounds"
         class="col-span-full"
         :disabled="loading || width <= 0"
+        @edit-end="(field) => emit('editEnd', `crop:${field}`)"
       />
 
       <div
-        class="col-span-full mt-2 grid grid-cols-subgrid gap-y-0.5 border-t border-node-stroke py-2"
+        class="col-span-full mt-2 grid grid-cols-subgrid gap-y-0.5 border-t border-node-border py-2"
       >
         <div
           v-for="row in metadataRows"
           :key="row.label"
           class="col-span-full grid grid-cols-subgrid py-0.5"
         >
-          <span class="truncate text-node-component-slot-text">
+          <span class="truncate">
             {{ row.label }}
           </span>
-          <span class="text-right text-component-node-foreground">
+          <span class="text-right text-foreground">
             {{ row.value }}
           </span>
         </div>
@@ -249,6 +277,8 @@
 </template>
 
 <script setup lang="ts">
+import type { Size2D, Bounds } from '@comfyorg/shared-frontend-utils/geometry'
+
 import { useEventListener } from '@vueuse/core'
 import { computed, ref, toRef, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -257,13 +287,13 @@ import { clamp } from 'es-toolkit'
 
 import WidgetBoundingBox from '@/components/boundingbox/WidgetBoundingBox.vue'
 import Loader from '@/components/loader/Loader.vue'
-import Button from '@/components/ui/button/Button.vue'
-import Select from '@/components/ui/select/Select.vue'
-import SelectContent from '@/components/ui/select/SelectContent.vue'
-import SelectItem from '@/components/ui/select/SelectItem.vue'
-import SelectTrigger from '@/components/ui/select/SelectTrigger.vue'
-import SelectValue from '@/components/ui/select/SelectValue.vue'
-import Slider from '@/components/ui/slider/Slider.vue'
+import Button from '@comfyorg/design-system/button/Button'
+import Select from '@comfyorg/design-system/select/Select'
+import SelectContent from '@comfyorg/design-system/select/SelectContent'
+import SelectItem from '@comfyorg/design-system/select/SelectItem'
+import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
+import SelectValue from '@comfyorg/design-system/select/SelectValue'
+import Slider from '@comfyorg/design-system/slider/Slider'
 import VideoCropOverlay from '@/components/videoEdit/VideoCropOverlay.vue'
 import VideoFilmstripTrim from '@/components/videoEdit/VideoFilmstripTrim.vue'
 import { useCropRatioLock } from '@/composables/video/useCropRatioLock'
@@ -271,16 +301,16 @@ import { useTrimPlayback } from '@/composables/video/useTrimPlayback'
 import { useVideoEditFormats } from '@/composables/video/useVideoEditFormats'
 import { DEFAULT_VIDEO_FPS } from '@/composables/video/useVideoFilmstrip'
 import type { FilmstripError } from '@/composables/video/useVideoFilmstrip'
-import type { VideoEditFeature } from '@/lib/litegraph/src/types/widgets'
-import type { Bounds } from '@/renderer/core/layout/types'
-import WidgetInputNumberInput from '@/renderer/extensions/vueNodes/widgets/components/WidgetInputNumberInput.vue'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import type { VideoEditFeature } from '@comfyorg/graph-model/widgets'
+import ScrubableNumberInput from '@/components/common/ScrubableNumberInput.vue'
+import { evaluateInput } from '@/lib/litegraph/src/utils/widget'
 import { frameToTime, timeToFrame } from '@/utils/videoFrameUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   features,
   videoUrl,
+  hasSource = false,
   thumbnail,
   totalFrames,
   duration,
@@ -290,22 +320,25 @@ const {
   height,
   loading = false,
   error = null
-} = defineProps<{
-  features: VideoEditFeature[]
-  videoUrl?: string
-  thumbnail: string
-  totalFrames: number
-  duration: number
-  fps: number
-  fileSize?: number
-  width: number
-  height: number
-  loading?: boolean
-  error?: FilmstripError | null
-}>()
+} = defineProps<
+  Size2D & {
+    features: VideoEditFeature[]
+    videoUrl?: string
+    hasSource?: boolean
+    thumbnail: string
+    totalFrames: number
+    duration: number
+    fps: number
+    fileSize?: number
+    loading?: boolean
+    error?: FilmstripError | null
+  }
+>()
 
 const emit = defineEmits<{
   retry: []
+  loadError: []
+  editEnd: [mergeKey?: string]
 }>()
 
 const startFrame = defineModel<number>('startFrame', { default: 0 })
@@ -319,7 +352,7 @@ const { t } = useI18n()
 const { formatDuration, formatFileSize, formatTimecode } = useVideoEditFormats()
 
 const videoRef = useTemplateRef<HTMLVideoElement>('videoRef')
-const videoIntrinsicSize = ref<{ width: number; height: number } | null>(null)
+const videoIntrinsicSize = ref<Size2D | null>(null)
 const isMuted = ref(false)
 const isFullscreen = ref(false)
 
@@ -370,42 +403,15 @@ function handleVideoTimeUpdate() {
 const { lockedRatio, ratioKeys, selectedRatio, isLockEnabled, canLockRatio } =
   useCropRatioLock(cropBounds, {
     sourceWidth: toRef(() => width),
-    sourceHeight: toRef(() => height)
+    sourceHeight: toRef(() => height),
+    onEditEnd: () => emit('editEnd')
   })
 
-const startFrameWidget = computed(
-  (): SimplifiedWidget<number> => ({
-    name: 'start_frame',
-    label: t('videoEdit.startFrame'),
-    type: 'number',
-    value: startFrame.value,
-    options: {
-      min: 0,
-      max: Math.max(endFrame.value - 1, 0),
-      step: 1,
-      step2: 1,
-      precision: 0,
-      disabled: !videoUrl || loading
-    }
-  })
-)
+const startFrameInputId = useId()
+const endFrameInputId = useId()
 
-const endFrameWidget = computed(
-  (): SimplifiedWidget<number> => ({
-    name: 'end_frame',
-    label: t('videoEdit.endFrame'),
-    type: 'number',
-    value: endFrame.value,
-    options: {
-      min: Math.min(startFrame.value + 1, effectiveTotalFrames.value - 1),
-      max: Math.max(effectiveTotalFrames.value - 1, 0),
-      step: 1,
-      step2: 1,
-      precision: 0,
-      disabled: !videoUrl || loading
-    }
-  })
-)
+const trimLabelClass =
+  'min-w-0 flex-1 content-center-safe truncate pl-2 text-node-foreground select-none triangle-icons:pl-0 triangle-icons:text-muted-foreground'
 
 const videoAspectRatioStyle = computed(() => {
   const intrinsic = videoIntrinsicSize.value

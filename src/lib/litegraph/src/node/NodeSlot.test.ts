@@ -3,21 +3,20 @@ import { computed, nextTick, toRaw, watch } from 'vue'
 
 import type {
   INodeInputSlot,
-  INodeOutputSlot,
-  IWidget
+  INodeOutputSlot
 } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphNode,
-  inputAsSerialisable,
-  outputAsSerialisable
+  inputAsSerializable,
+  outputAsSerializable
 } from '@/lib/litegraph/src/litegraph'
-import type { ReadOnlyRect } from '@/lib/litegraph/src/interfaces'
+import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import { NodeInputSlot } from '@/lib/litegraph/src/node/NodeInputSlot'
 
 const boundingRect: ReadOnlyRect = [0, 0, 10, 10]
 
 describe('NodeSlot', () => {
-  describe('inputAsSerialisable', () => {
+  describe('inputAsSerializable', () => {
     it('removes _data from serialized slot', () => {
       const slot: INodeOutputSlot = {
         _data: 'test data',
@@ -27,11 +26,7 @@ describe('NodeSlot', () => {
         boundingRect
       }
       const node = new LGraphNode('test')
-      const serialized = outputAsSerialisable(
-        slot as INodeOutputSlot & { widget?: IWidget },
-        node,
-        0
-      )
+      const serialized = outputAsSerializable(slot, node, 0)
       expect(serialized).not.toHaveProperty('_data')
     })
 
@@ -47,7 +42,7 @@ describe('NodeSlot', () => {
         boundingRect
       }
 
-      const serialized = inputAsSerialisable(widgetInputSlot, node, 0)
+      const serialized = inputAsSerializable(widgetInputSlot, node, 0)
       expect(serialized).not.toHaveProperty('pos')
     })
 
@@ -60,7 +55,7 @@ describe('NodeSlot', () => {
         link: null,
         boundingRect
       }
-      const serialized = inputAsSerialisable(normalSlot, node, 0)
+      const serialized = inputAsSerializable(normalSlot, node, 0)
       expect(serialized).toHaveProperty('pos')
     })
 
@@ -78,7 +73,7 @@ describe('NodeSlot', () => {
         }
       }
 
-      const serialized = inputAsSerialisable(widgetInputSlot, node, 0)
+      const serialized = inputAsSerializable(widgetInputSlot, node, 0)
       expect(serialized.widget).toEqual({ name: 'test-widget' })
       expect(serialized.widget).not.toHaveProperty('type')
       expect(serialized.widget).not.toHaveProperty('value')

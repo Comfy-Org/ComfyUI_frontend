@@ -1,3 +1,4 @@
+import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
 import * as THREE from 'three'
 import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader'
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader'
@@ -17,11 +18,12 @@ import {
   computeChannelHistograms,
   computeImageStats
 } from '@/renderer/hdr/hdrStats'
-import { WebGLViewport } from '@/renderer/three/WebGLViewport'
+import { WebGLViewport } from '@comfyorg/viewport3d/three/WebGLViewport'
 import { getImageFilenameFromUrl } from '@/utils/hdrFormatUtil'
 
 const MIN_ZOOM = 0.05
 const MAX_ZOOM = 64
+const CHECKER_CSS_PX = 8
 
 export type ChannelMode = 'rgb' | 'r' | 'g' | 'b' | 'a' | 'luminance'
 
@@ -43,9 +45,7 @@ const CHANNEL_INDEX: Record<ChannelMode, number> = {
   luminance: 5
 }
 
-interface PixelReadout {
-  x: number
-  y: number
+interface PixelReadout extends Point2D {
   r: number
   g: number
   b: number
@@ -81,7 +81,7 @@ function loadHdrTexture(
     createLoader(url).load(
       url,
       (texture, texData) => {
-        const chromaticities = (texData as ExrTexData)?.header?.chromaticities
+        const chromaticities = (texData as ExrTexData).header?.chromaticities
         resolve({
           texture,
           gamut: detectGamutFromChromaticities(chromaticities)
@@ -97,6 +97,7 @@ export function useHdrViewer() {
   const exposureStops = ref(0)
   const dither = ref(true)
   const clipWarnings = ref(false)
+  const checkerboard = ref(true)
   const gamut = ref<GamutName>('sRGB')
   const channel = ref<ChannelMode>('rgb')
   const loading = ref(true)
@@ -105,6 +106,8 @@ export function useHdrViewer() {
   const stats = ref<ImageStats | null>(null)
   const histograms = shallowRef<ChannelHistograms | null>(null)
   const pixel = ref<PixelReadout | null>(null)
+  const fitted = ref(true)
+  const pixelScale = ref<number | null>(null)
 
   const histogram = computed<Uint32Array | null>(() => {
     const channelHistograms = histograms.value
@@ -172,14 +175,51 @@ export function useHdrViewer() {
     camera.updateProjectionMatrix()
   }
 
+  function syncPixelScale() {
+    if (!camera || !imageHeight) return
+    pixelScale.value = (containerSize().height * camera.zoom) / imageHeight
+  }
+
+  function fitZoom() {
+    const { width, height } = containerSize()
+    return Math.min(1, width / height / imageAspect)
+  }
+
+  function setCameraZoom(zoom: number) {
+    if (!camera) return
+    const floor = Math.min(MIN_ZOOM, fitZoom())
+    camera.zoom = THREE.MathUtils.clamp(zoom, floor, MAX_ZOOM)
+    camera.updateProjectionMatrix()
+    syncPixelScale()
+    requestRender()
+  }
+
   function fitView() {
     if (!camera) return
-    const { width, height } = containerSize()
-    const containerAspect = width / height
-    camera.zoom = Math.min(1, containerAspect / imageAspect)
     camera.position.set(0, 0, 1)
-    camera.updateProjectionMatrix()
-    requestRender()
+    fitted.value = true
+    setCameraZoom(fitZoom())
+  }
+
+  function leaveFit(zoom: number) {
+    if (!camera) return
+    const before = camera.zoom
+    setCameraZoom(zoom)
+    if (camera.zoom !== before) fitted.value = false
+  }
+
+  function zoomForPixelScale(scale: number) {
+    return (scale * imageHeight) / containerSize().height
+  }
+
+  function zoomBy(factor: number) {
+    if (camera) leaveFit(camera.zoom * factor)
+  }
+
+  function zoomToPixelScale(scale: number) {
+    if (!imageHeight) return
+    fitted.value = false
+    setCameraZoom(zoomForPixelScale(scale))
   }
 
   function applyUniforms() {
@@ -187,6 +227,7 @@ export function useHdrViewer() {
     material.uniforms.uGain.value = Math.pow(2, exposureStops.value)
     material.uniforms.uDither.value = dither.value
     material.uniforms.uClipWarnings.value = clipWarnings.value
+    material.uniforms.uCheckerboard.value = checkerboard.value
     material.uniforms.uChannel.value = CHANNEL_INDEX[channel.value]
     const m = gamutToSrgbMatrix(gamut.value)
     ;(material.uniforms.uGamutToSRGB.value as THREE.Matrix3).set(
@@ -225,7 +266,9 @@ export function useHdrViewer() {
         uChannel: { value: 0 },
         uDither: { value: true },
         uClipWarnings: { value: false },
-        uClipRange: { value: new THREE.Vector2(0, 1) }
+        uClipRange: { value: new THREE.Vector2(0, 1) },
+        uCheckerboard: { value: true },
+        uCheckerSize: { value: CHECKER_CSS_PX * renderer.getPixelRatio() }
       }
     })
 
@@ -234,10 +277,14 @@ export function useHdrViewer() {
   }
 
   function resize() {
-    if (!renderer) return
+    const el = containerRef.value
+    if (!renderer || !el?.clientWidth || !el.clientHeight) return
     const { width, height } = containerSize()
     renderer.setSize(width, height, false)
     updateProjection()
+    if (fitted.value) fitView()
+    else if (pixelScale.value !== null)
+      setCameraZoom(zoomForPixelScale(pixelScale.value))
     requestRender()
   }
 
@@ -315,23 +362,17 @@ export function useHdrViewer() {
   function onWheel(event: WheelEvent) {
     if (!camera) return
     event.preventDefault()
-    const factor = Math.exp(-event.deltaY * 0.001)
-    const nextZoom = THREE.MathUtils.clamp(
-      camera.zoom * factor,
-      MIN_ZOOM,
-      MAX_ZOOM
-    )
-    camera.zoom = nextZoom
-    camera.updateProjectionMatrix()
-    requestRender()
+    zoomBy(Math.exp(-event.deltaY * 0.001))
   }
 
-  let dragStart: { x: number; y: number; camX: number; camY: number } | null =
-    null
+  let dragStart:
+    | (Point2D & { camX: number; camY: number; pointerId: number })
+    | null = null
 
   function onPointerDown(event: PointerEvent) {
-    if (!camera) return
+    if (!camera || dragStart) return
     dragStart = {
+      pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
       camX: camera.position.x,
@@ -339,23 +380,35 @@ export function useHdrViewer() {
     }
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerUp)
   }
 
   function onPointerMove(event: PointerEvent) {
-    if (!camera || !dragStart) return
+    if (!camera || event.pointerId !== dragStart?.pointerId) return
+    if (event.buttons === 0) {
+      endDrag()
+      return
+    }
     const { height } = containerSize()
     const worldPerPixel = 1 / (height * camera.zoom)
     camera.position.x =
       dragStart.camX - (event.clientX - dragStart.x) * worldPerPixel
     camera.position.y =
       dragStart.camY + (event.clientY - dragStart.y) * worldPerPixel
+    if (event.clientX !== dragStart.x || event.clientY !== dragStart.y)
+      fitted.value = false
     requestRender()
   }
 
-  function onPointerUp() {
+  function onPointerUp(event: PointerEvent) {
+    if (event.pointerId === dragStart?.pointerId) endDrag()
+  }
+
+  function endDrag() {
     dragStart = null
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerup', onPointerUp)
+    window.removeEventListener('pointercancel', onPointerUp)
   }
 
   function onHoverMove(event: PointerEvent) {
@@ -364,7 +417,7 @@ export function useHdrViewer() {
     pointerNdc.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
     pointerNdc.y = -(((event.clientY - rect.top) / rect.height) * 2 - 1)
     raycaster.setFromCamera(pointerNdc, camera)
-    const hit = raycaster.intersectObject(mesh)[0]
+    const hit = raycaster.intersectObject(mesh).at(0)
     if (!hit?.uv) {
       pixel.value = null
       return
@@ -397,6 +450,7 @@ export function useHdrViewer() {
   function dispose() {
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerup', onPointerUp)
+    window.removeEventListener('pointercancel', onPointerUp)
 
     if (renderer) {
       renderer.domElement.removeEventListener('wheel', onWheel)
@@ -419,7 +473,10 @@ export function useHdrViewer() {
     readSample = null
   }
 
-  watch([exposureStops, dither, clipWarnings, gamut, channel], applyUniforms)
+  watch(
+    [exposureStops, dither, clipWarnings, checkerboard, gamut, channel],
+    applyUniforms
+  )
 
   onUnmounted(dispose)
 
@@ -427,6 +484,7 @@ export function useHdrViewer() {
     exposureStops,
     dither,
     clipWarnings,
+    checkerboard,
     gamut,
     channel,
     loading,
@@ -435,9 +493,13 @@ export function useHdrViewer() {
     stats,
     histogram,
     pixel,
+    fitted,
+    pixelScale,
     mount,
     dispose,
     fitView,
+    zoomBy,
+    zoomToPixelScale,
     normalizeExposure
   }
 }

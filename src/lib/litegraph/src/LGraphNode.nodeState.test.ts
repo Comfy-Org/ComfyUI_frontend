@@ -1,12 +1,10 @@
-import { createTestingPinia } from '@pinia/testing'
-import { setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
 import { useNodeDataStore } from '@/stores/nodeDataStore'
-import { toNodeId } from '@/types/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
-import type { NodeState } from '@/types/nodeState'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
 
 import { LGraphNode } from './litegraph'
 import type { Subgraph } from './litegraph'
@@ -15,10 +13,6 @@ import { NodeOutputSlot } from './node/NodeOutputSlot'
 import { createTestSubgraph } from './subgraph/__fixtures__/subgraphHelpers'
 
 describe('LGraphNode node-data adoption', () => {
-  beforeEach(() => {
-    setActivePinia(createTestingPinia({ stubActions: false }))
-  })
-
   function addNodeToSubgraph() {
     const subgraph = createTestSubgraph()
     const node = new LGraphNode('Node')
@@ -84,12 +78,12 @@ describe('LGraphNode node-data adoption', () => {
     const { subgraph, node } = addNodeToSubgraph()
     const properties = node.properties
     node.onPropertyChanged = vi.fn()
-    const serialised = {
+    const serialized = {
       ...node.serialize(),
       properties: { nested: { value: 1 } }
     }
 
-    node.configure(serialised)
+    node.configure(serialized)
     const roundTrip = node.serialize()
 
     expect(node.properties).toBe(properties)
@@ -97,7 +91,7 @@ describe('LGraphNode node-data adoption', () => {
     expect(node.onPropertyChanged).toHaveBeenCalledWith('nested', {
       value: 1
     })
-    expect(roundTrip.properties).toEqual(serialised.properties)
+    expect(roundTrip.properties).toEqual(serialized.properties)
     expect(roundTrip.properties).not.toBe(node.properties)
   })
 
@@ -178,16 +172,16 @@ describe('LGraphNode node-data adoption', () => {
       }
     }
 
-    const serialised = node.serialize()
-    expect(serialised.inputs?.[0].label).toBe('Translated prompt')
-    expect(serialised.outputs?.[0].label).toBe('Translated result')
+    const serialized = node.serialize()
+    expect(serialized.inputs?.[0].label).toBe('Translated prompt')
+    expect(serialized.outputs?.[0].label).toBe('Translated result')
 
     const restored = new LGraphNode('Node')
     const restoredInput = restored.addInput('prompt', 'STRING')
     restoredInput.widget = { name: 'prompt' }
     restored.addOutput('result', 'STRING')
     restored.addWidget('text', 'prompt', '', () => undefined)
-    restored.configure(serialised)
+    restored.configure(serialized)
     expect(restored.widgets?.[0].label).toBe('Translated prompt')
   })
   it('keeps registered identity when configure carries stale values', () => {
@@ -210,7 +204,6 @@ describe('LGraphNode node-data adoption', () => {
     const { node } = addNodeToSubgraph()
     const registeredState = node._state
     const registeredId = node.id
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
     node.id = node.id
     node.id = toNodeId(9999)
@@ -220,9 +213,9 @@ describe('LGraphNode node-data adoption', () => {
     expect(node.id).toBe(registeredId)
     expect(node.type).toBe('replacement')
     expect(registeredState.type).toBe('replacement')
-    expect(warn).toHaveBeenCalledWith(
+    expect(console.warn).toHaveBeenCalledWith(
       'LiteGraph: changing a node type after construction is deprecated'
     )
-    expect(warn).toHaveBeenCalledTimes(2)
+    expect(console.warn).toHaveBeenCalledTimes(2)
   })
 })

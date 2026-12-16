@@ -1,7 +1,21 @@
-import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
+
 import { parseSlotTypes } from '@/lib/litegraph/src/strings'
 
-import type { ISlotType, Positionable } from '../interfaces'
+import type { ISlotType, Positionable } from '@comfyorg/graph-model/interfaces'
+
+let isGraphNode: (item: Positionable) => item is LGraphNode
+
+export function legacyArrayItem<T>(
+  items: readonly T[],
+  index: number
+): T | undefined {
+  return items[index]
+}
+
+export function provideGraphNodeGuard(guard: typeof isGraphNode): void {
+  isGraphNode = guard
+}
 
 /**
  * Creates a flat set of all positionable items by recursively iterating through all child items.
@@ -14,9 +28,7 @@ export function getAllNestedItems(
   items: ReadonlySet<Positionable>
 ): Set<Positionable> {
   const allItems = new Set<Positionable>()
-  if (items) {
-    for (const item of items) addRecursively(item, allItems)
-  }
+  for (const item of items) addRecursively(item, allItems)
   return allItems
 
   function addRecursively(
@@ -32,7 +44,7 @@ export function getAllNestedItems(
 }
 
 /**
- * Resolves which items a drag gesture should move, honouring the
+ * Resolves which items a drag gesture should move, honoring the
  * "move group without its contents" modifier.
  *
  * Holding Ctrl (Windows/Linux) or Meta/Cmd (macOS) moves the selected items
@@ -59,7 +71,7 @@ export function findFirstNode(
   items: Iterable<Positionable>
 ): LGraphNode | undefined {
   for (const item of items) {
-    if (item instanceof LGraphNode) return item
+    if (isGraphNode(item)) return item
   }
 }
 
@@ -84,7 +96,7 @@ export function findFreeSlotOfType<T extends { type: ISlotType }>(
   type: ISlotType,
   hasNoLinks: (slot: T, index: number) => boolean
 ) {
-  if (!slots?.length) return
+  if (!slots.length) return
 
   let occupiedSlot: FreeSlotResult<T>
   let wildSlot: FreeSlotResult<T>

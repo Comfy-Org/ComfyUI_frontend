@@ -5,17 +5,17 @@ import type {
   LGraph,
   LLink,
   Reroute,
-  Subgraph,
-  SubgraphNode
+  Subgraph
 } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphNode as LGraphNodeClass,
-  LiteGraph
+  LiteGraph,
+  SubgraphNode
 } from '@/lib/litegraph/src/litegraph'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { UNASSIGNED_NODE_ID } from '@/types/nodeId'
-import { widgetId } from '@/types/widgetId'
+import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import {
   createTestRootGraph,
@@ -24,12 +24,7 @@ import {
   resetSubgraphFixtureState
 } from './__fixtures__/subgraphHelpers'
 
-vi.mock('@/renderer/core/canvas/canvasStore', () => ({
-  useCanvasStore: () => ({})
-}))
-vi.mock('@/services/litegraphService', () => ({
-  useLitegraphService: () => ({ updatePreviews: () => ({}) })
-}))
+vi.mock(import('@/services/litegraphService'))
 
 const PROMOTED_INPUT = 'value'
 const EXTERNAL_INPUT = 'signal'
@@ -97,7 +92,7 @@ function promotedId(node: SubgraphNode) {
 function convertPromotedWidgetNode(rootGraph: LGraph): SubgraphNode {
   const producer = createTestNode(rootGraph, [], ['number'])
 
-  if (!LiteGraph.registered_node_types[CONVERTIBLE_NODE_TYPE]) {
+  if (!(CONVERTIBLE_NODE_TYPE in LiteGraph.registered_node_types)) {
     class ConvertibleNode extends LGraphNodeClass {
       constructor() {
         super('Convertible')
@@ -124,6 +119,7 @@ interface DuplicatedSubgraphScenario {
   instances: [SubgraphNode, SubgraphNode]
   links: [LLink, LLink]
   reroutes: [Reroute, Reroute]
+  seedValues: [number, number]
 }
 
 function buildScenario(): DuplicatedSubgraphScenario {
@@ -131,8 +127,9 @@ function buildScenario(): DuplicatedSubgraphScenario {
   registerTestSubgraphNodeTypes(rootGraph)
   const definition = createSharedDefinition(rootGraph)
 
-  const original = instantiate(definition, rootGraph, 111)
-  const copy = instantiate(definition, rootGraph, 222)
+  const seedValues: [number, number] = [111, 222]
+  const original = instantiate(definition, rootGraph, seedValues[0])
+  const copy = instantiate(definition, rootGraph, seedValues[1])
 
   const producer = new LGraphNodeClass('Producer')
   producer.addOutput('out', 'number')
@@ -158,7 +155,8 @@ function buildScenario(): DuplicatedSubgraphScenario {
     producer,
     instances: [original, copy],
     links: [originalLink, copyLink],
-    reroutes: [originalReroute, copyReroute]
+    reroutes: [originalReroute, copyReroute],
+    seedValues
   }
 }
 
@@ -172,16 +170,12 @@ function expectSurvivorUndamaged(
   const survivor = scenario.instances[survivorIndex]
   const survivorLink = scenario.links[survivorIndex]
   const survivorReroute = scenario.reroutes[survivorIndex]
-  const survivorValue = promotedValueOf(survivor)
-  const survivorWidgetId = survivor.inputs.find(
-    (input) => input.name === PROMOTED_INPUT
-  )?.widgetId
+  const survivorValue = scenario.seedValues[survivorIndex]
+  const survivorWidgetId = promotedId(survivor)
 
   rootGraph.remove(removed)
 
-  expect(survivorWidgetId).not.toBe(
-    removed.inputs.find((input) => input.name === PROMOTED_INPUT)?.widgetId
-  )
+  expect(survivorWidgetId).not.toBe(promotedId(removed))
   expect(promotedValueOf(survivor)).toBe(survivorValue)
 
   const liveLink = rootGraph.links.get(survivorLink.id)
@@ -194,6 +188,23 @@ function expectSurvivorUndamaged(
 
   expect(rootGraph.subgraphs.get(definition.id)).toBe(definition)
 
+  const serializedSurvivor = survivor.serialize()
+  useWidgetValueStore().clearNode(rootGraph.id, survivor.id)
+  const roundTrippedSurvivor = new SubgraphNode(
+    rootGraph,
+    definition,
+    serializedSurvivor
+  )
+  roundTrippedSurvivor.configure(serializedSurvivor)
+
+  expect(promotedValueOf(roundTrippedSurvivor)).toBe(survivorValue)
+  const roundTrippedWidgetId = promotedId(roundTrippedSurvivor)
+  if (!roundTrippedWidgetId)
+    throw new Error('expected a round-tripped promoted widget id')
+  expect(useWidgetValueStore().setValue(roundTrippedWidgetId, 333)).toBe(true)
+  expect(promotedValueOf(roundTrippedSurvivor)).toBe(333)
+  expect(roundTrippedSurvivor.serialize().widgets_values).toEqual([333])
+
   rootGraph.remove(survivor)
   expect(rootGraph.subgraphs.has(definition.id)).toBe(false)
 }
@@ -203,11 +214,11 @@ describe('duplicated subgraph deleted in both orders (I4)', () => {
     resetSubgraphFixtureState()
   })
 
-  it('deleting the original leaves the copy addressing its own state', () => {
+  it('deleting the original leaves the copy undamaged and its edited value surviving a serialize round-trip', () => {
     expectSurvivorUndamaged(buildScenario(), 0)
   })
 
-  it('deleting the copy leaves the original addressing its own state', () => {
+  it('deleting the copy leaves the original undamaged and its edited value surviving a serialize round-trip', () => {
     expectSurvivorUndamaged(buildScenario(), 1)
   })
 
@@ -243,6 +254,33 @@ describe('duplicated subgraph deleted in both orders (I4)', () => {
     expect(useWidgetValueStore().setValue(id, 999)).toBe(true)
     expect(promotedValueOf(first)).toBe(999)
     expect(promotedValueOf(second)).toBe(before)
+  })
+
+  it('does not leak a discarded clipboard clone value into a later unrelated instance (#16250)', () => {
+    const rootGraph = createTestRootGraph()
+    registerTestSubgraphNodeTypes(rootGraph)
+    const definition = createSharedDefinition(rootGraph)
+
+    const original = instantiate(definition, rootGraph, 111)
+
+    // Simulate the clipboard's clone-and-discard: construct a clone (which
+    // runs constructor-time widget resolution while its id is still
+    // UNASSIGNED_NODE_ID), then drop it without ever calling graph.add().
+    const clone = original.clone()
+    expect(clone).not.toBeNull()
+
+    expect(
+      useWidgetValueStore().getWidget(
+        widgetId(rootGraph.id, UNASSIGNED_NODE_ID, PROMOTED_INPUT)
+      )
+    ).toBeUndefined()
+
+    // A later, unrelated instance with the same promoted input name/type
+    // must not inherit anything left behind by the discarded clone.
+    const unrelated = instantiate(definition, rootGraph, 555)
+
+    expect(promotedValueOf(unrelated)).toBe(555)
+    expect(promotedId(unrelated)).not.toBe(promotedId(original))
   })
 
   it('keeps the shared definition only while a nested instance references it', () => {

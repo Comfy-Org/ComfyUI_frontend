@@ -2,15 +2,9 @@ import type { Response } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { WorkflowOverrides } from '@e2e/fixtures/helpers/WorkflowHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
-import { PropertiesPanelHelper } from '@e2e/tests/propertiesPanel/PropertiesPanelHelper'
-
-export async function enableErrorsOverlay(comfyPage: ComfyPage) {
-  await comfyPage.settings.setSetting(
-    'Comfy.RightSidePanel.ShowErrorsTab',
-    true
-  )
-}
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 
 /** Dismiss the error overlay (the floating dialog with the dismiss button). */
 export async function dismissErrorOverlay(comfyPage: ComfyPage): Promise<void> {
@@ -22,9 +16,10 @@ export async function dismissErrorOverlay(comfyPage: ComfyPage): Promise<void> {
 
 export async function loadWorkflowAndOpenErrorsTab(
   comfyPage: ComfyPage,
-  workflow: string
+  workflow: string,
+  overrides?: WorkflowOverrides
 ) {
-  await comfyPage.workflow.loadWorkflow(workflow)
+  await comfyPage.workflow.loadWorkflow(workflow, overrides)
 
   const errorOverlay = comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
   await expect(errorOverlay).toBeVisible()
@@ -33,8 +28,22 @@ export async function loadWorkflowAndOpenErrorsTab(
   await expect(errorOverlay).toBeHidden()
 }
 
+/** Queue a workflow that fails at runtime and open its Errors tab. */
+export async function queueWorkflowAndOpenExecutionErrors(
+  comfyPage: ComfyPage,
+  workflow = 'nodes/execution_error'
+) {
+  await comfyPage.workflow.loadWorkflow(workflow)
+  await comfyPage.command.executeCommand('Comfy.QueuePrompt')
+
+  const errorOverlay = comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+  await expect(errorOverlay).toBeVisible()
+  await errorOverlay.getByTestId(TestIds.dialogs.errorOverlaySeeErrors).click()
+  await expect(errorOverlay).toBeHidden()
+}
+
 export async function openErrorsTab(comfyPage: ComfyPage) {
-  const panel = new PropertiesPanelHelper(comfyPage.page)
+  const panel = new PropertiesPanel(comfyPage.page)
   await panel.open(comfyPage.actionbar.propertiesButton)
 
   const errorsTab = comfyPage.page.getByTestId(
@@ -46,18 +55,20 @@ export async function openErrorsTab(comfyPage: ComfyPage) {
 
 export async function expectNoErrorUiAfterVerification(
   comfyPage: ComfyPage,
-  panel: PropertiesPanelHelper,
-  verificationResponse: Promise<Response>,
+  panel: PropertiesPanel,
+  verificationResponse?: Promise<Response>,
   observationMs = 2_000
 ): Promise<void> {
   const overlay = comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
-  const readiness = await Promise.race([
-    verificationResponse.then(() => 'verification' as const),
-    overlay.waitFor({ state: 'visible' }).then(() => 'error-ui' as const),
-    panel.errorsTab
-      .waitFor({ state: 'visible' })
-      .then(() => 'error-ui' as const)
-  ])
+  const readiness =
+    verificationResponse &&
+    (await Promise.race([
+      verificationResponse.then(() => 'verification' as const),
+      overlay.waitFor({ state: 'visible' }).then(() => 'error-ui' as const),
+      panel.errorsTab
+        .waitFor({ state: 'visible' })
+        .then(() => 'error-ui' as const)
+    ]))
   let sawErrorUi = readiness === 'error-ui'
   const startedAt = Date.now()
 
