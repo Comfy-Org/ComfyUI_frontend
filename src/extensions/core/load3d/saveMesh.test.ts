@@ -2,7 +2,6 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 
-import type { useLoad3d } from '@/extensions/core/load3d/composables/useLoad3d'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
 import type { ComfyExtension } from '@/types/comfy'
@@ -21,11 +20,8 @@ vi.mock(import('@/extensions/core/load3d/services/load3dService'), () => ({
 }))
 
 vi.mock(import('@/extensions/core/load3d/composables/useLoad3d'), () => ({
-  useLoad3d: () =>
-    fromPartial<ReturnType<typeof useLoad3d>>({
-      waitForLoad3d: waitForLoad3dMock,
-      onLoad3dReady: onLoad3dReadyMock
-    })
+  waitForLoad3d: (_node, callback) => waitForLoad3dMock(callback),
+  onLoad3dReady: (_node, callback) => onLoad3dReadyMock(callback)
 }))
 
 vi.mock(import('@/extensions/core/load3d/Load3DConfiguration'), () => ({
@@ -34,10 +30,6 @@ vi.mock(import('@/extensions/core/load3d/Load3DConfiguration'), () => ({
       configureForSaveMesh = configureForSaveMeshMock
     }
   )
-}))
-
-vi.mock(import('@/extensions/core/load3d/exportMenuHelper'), () => ({
-  createExportMenuItems: vi.fn(() => [])
 }))
 
 vi.mock(import('@/extensions/core/load3d/components/Load3D.vue'), () => ({

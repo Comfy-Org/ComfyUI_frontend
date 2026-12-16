@@ -2,6 +2,8 @@ import { expect } from '@playwright/test'
 import type { Locator } from '@playwright/test'
 import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
 
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+
 import { TitleEditor } from '@e2e/fixtures/components/TitleEditor'
 import { TestIds } from '@e2e/fixtures/selectors'
 
@@ -20,6 +22,8 @@ export class VueNodeFixture {
   public readonly imageGrid: Locator
   public readonly content: Locator
   public readonly priceBadge: Locator
+  public readonly stateOutline: Locator
+  public readonly executionOutline: Locator
   public readonly resize: { bottomRight: Locator }
 
   constructor(private readonly locator: Locator) {
@@ -36,6 +40,10 @@ export class VueNodeFixture {
     this.imageGrid = locator.getByTestId(TestIds.node.imageGrid)
     this.content = locator.locator('.lg-node-content')
     this.priceBadge = locator.getByTestId('node-badge-group-credits')
+    this.stateOutline = locator.getByTestId('node-state-outline-overlay')
+    this.executionOutline = this.stateOutline.and(
+      locator.page().locator('.border-primary')
+    )
     const bottomRight = locator.getByRole('button', { name: 'bottom-right' })
     this.resize = { bottomRight }
   }
@@ -54,12 +62,25 @@ export class VueNodeFixture {
     await this.header.click()
   }
 
+  async expectNoRootOutline(): Promise<void> {
+    await expect(this.root).toHaveCSS('outline-style', 'none')
+  }
+
+  async expectFocusOutline(visible: boolean): Promise<void> {
+    await expect(this.stateOutline).toHaveCSS(
+      'outline-style',
+      visible ? 'auto' : 'none'
+    )
+  }
+
   async waitForImageLoaded(filename: string): Promise<void> {
     const image = this.imagePreview.getByTestId('main-image')
     await expect
       .poll(() =>
         image.evaluate((img: HTMLImageElement) => ({
-          filename: new URL(img.src).searchParams.get('filename'),
+          filename: new URL(img.src, document.baseURI).searchParams.get(
+            'filename'
+          ),
           loaded: img.complete && img.naturalWidth > 0
         }))
       )
@@ -95,19 +116,87 @@ export class VueNodeFixture {
     const filteredLocator =
       typeof nameOrLocator === 'string'
         ? slotLocators
-            .filter({ hasText: nameOrLocator })
+            .filter({
+              has: this.root.page().getByText(nameOrLocator, { exact: true })
+            })
             .or(
               this.root
                 .locator('.lg-slot')
                 .and(this.root.getByLabel(nameOrLocator, { exact: true }))
             )
         : slotLocators.filter({ has: nameOrLocator })
-    return filteredLocator.getByTestId('slot-dot').locator('..')
+    return filteredLocator.getByTestId('slot-connection-dot')
+  }
+
+  /** Container of a widget row's input slot, which hides the slot until it is revealed. */
+  getWidgetSlotContainer(widgetName: string): Locator {
+    return this.root
+      .locator(`[data-widget-name="${widgetName}"]`)
+      .locator('[data-part="row-slot"]')
   }
 
   /** Locator for the resize handle at the given corner, scoped to this node. */
   getResizeHandle(corner: CompassCorners): Locator {
     return this.root.locator(`[data-corner="${corner}"]`)
+  }
+
+  /** Locator for the widget row whose control is labeled `name`. */
+  widgetRow(name: string): Locator {
+    return this.root.getByTestId('node-widget').filter({
+      has: this.locator.page().getByLabel(name, { exact: true })
+    })
+  }
+
+  /** Pixels between the height of widget `name`'s textarea and exactly `lines` lines of its text. */
+  textareaLineFitError(name: string, lines: number): Promise<number> {
+    return this.widgetRow(name)
+      .getByRole('textbox')
+      .evaluate((textarea, lines) => {
+        const style = getComputedStyle(textarea)
+        const padding =
+          Number.parseFloat(style.paddingTop) +
+          Number.parseFloat(style.paddingBottom)
+        return Math.abs(
+          textarea.clientHeight -
+            padding -
+            lines * Number.parseFloat(style.lineHeight)
+        )
+      }, lines)
+  }
+
+  /** Client-pixel distance between each rendered slot dot's center and the link endpoint `getInputPos`/`getOutputPos` gives it, read in one task. */
+  async slotEndpointDeviations(): Promise<Record<string, number>> {
+    const nodeId = toNodeId(
+      (await this.root.getAttribute('data-node-id')) ?? ''
+    )
+    return this.root.evaluate((nodeElement, nodeId) => {
+      const canvas = window.app!.canvas
+      const node = window.app!.graph.getNodeById(nodeId)!
+      const canvasRect = canvas.canvas.getBoundingClientRect()
+      const deviations: Record<string, number> = {}
+      for (const dot of nodeElement.querySelectorAll<HTMLElement>(
+        '[data-slot-key]'
+      )) {
+        const key = dot.dataset.slotKey!
+        const match = /-(in|out)-(\d+)$/.exec(key)
+        const rect = dot.getBoundingClientRect()
+        if (!match || rect.width === 0) continue
+        const index = Number(match[2])
+        const [x, y] = canvas.ds.convertOffsetToCanvas(
+          match[1] === 'in' ? node.getInputPos(index) : node.getOutputPos(index)
+        )
+        deviations[key] = Math.hypot(
+          x + canvasRect.left - (rect.left + rect.width / 2),
+          y + canvasRect.top - (rect.top + rect.height / 2)
+        )
+      }
+      return deviations
+    }, nodeId)
+  }
+
+  /** Locator for the bottom-edge resize handle inside `region`, or this node's only one. */
+  growableRegionHandle(region: Locator = this.root): Locator {
+    return region.getByTestId('growable-region-handle')
   }
 
   /**
@@ -121,18 +210,30 @@ export class VueNodeFixture {
     deltaX: number,
     deltaY: number
   ): Promise<void> {
-    const handle = this.getResizeHandle(corner)
-    await handle.hover()
+    await this.dragHandle(
+      this.getResizeHandle(corner),
+      deltaX,
+      deltaY,
+      corner === 'NW' ? { x: 1, y: 1 } : undefined
+    )
+  }
+
+  /** Drag `handle` by (deltaX, deltaY) viewport pixels. */
+  async dragHandle(
+    handle: Locator,
+    deltaX: number,
+    deltaY: number,
+    position?: { x: number; y: number }
+  ): Promise<void> {
+    await handle.hover({ position })
     const box = await handle.boundingBox()
     if (!box) {
-      throw new Error(
-        `Resize handle for corner "${corner}" has no bounding box`
-      )
+      throw new Error('Resize handle has no bounding box')
     }
 
     const page = this.locator.page()
-    const startX = box.x + box.width / 2
-    const startY = box.y + box.height / 2
+    const startX = box.x + (position?.x ?? box.width / 2)
+    const startY = box.y + (position?.y ?? box.height / 2)
     await page.mouse.move(startX, startY)
     await page.mouse.down()
     await page.mouse.move(startX + deltaX, startY + deltaY, {

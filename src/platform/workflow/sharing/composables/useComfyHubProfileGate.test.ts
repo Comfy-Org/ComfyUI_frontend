@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import type { ComfyHubProfile } from '@/platform/workflow/sharing/schemas/shareSchemas'
 
@@ -22,7 +22,7 @@ vi.mock<unknown>(
   })
 )
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@/composables/useErrorHandling'))
 

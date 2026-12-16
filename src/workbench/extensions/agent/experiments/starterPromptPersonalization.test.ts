@@ -62,6 +62,22 @@ describe('starter prompt personalization', () => {
     ).toEqual(expected)
   })
 
+  it('reports no personalization when resolved copy equals baseline', () => {
+    const selection = selectStarterPrompts({
+      strategy: 'profile',
+      profile: { experience: 'some' },
+      canvasPresence: 'empty'
+    })
+    expect(selection.prompts).toEqual(
+      selectStarterPrompts({
+        strategy: 'static',
+        profile: null,
+        canvasPresence: 'empty'
+      }).prompts
+    )
+    expect(selection.personalizationApplied).toBe(false)
+  })
+
   it('uses focus only for the discover slot', () => {
     const selection = selectStarterPrompts({
       strategy: 'profile',

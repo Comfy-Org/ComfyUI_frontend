@@ -188,13 +188,15 @@ export function selectStarterPrompts(input: {
       ] as const)
     : profilePrompts
   const prompts = translatePrompts(promptKeys)
+  const baselinePrompts = translatePrompts(STATIC_KEYS)
 
   return Object.freeze({
     prompts,
     strategy: input.strategy,
     catalogVersion: 'v2.0-en-draft',
-    personalizationApplied: promptKeys.some(
-      (prompt, index) => prompt !== STATIC_KEYS[index]
+    // Compare resolved copy, not keys: distinct keys can resolve to the same English string.
+    personalizationApplied: prompts.some(
+      (prompt, index) => prompt !== baselinePrompts[index]
     ),
     profileSource: profile ? 'survey' : 'unavailable',
     canvasPresence: input.canvasPresence,

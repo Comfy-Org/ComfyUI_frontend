@@ -64,6 +64,7 @@ export function createMockLGraphNode(
     title: 'Test Node',
     mode: LGraphEventMode.ALWAYS,
     flags: {},
+    title_buttons: [],
     ...nodeOverrides
   })
 }
@@ -95,22 +96,6 @@ export function createMockLGraphGroup(
     ...overrides
   }
   return partial as LGraphGroup
-}
-
-/**
- * Creates a mock SubgraphNode with sub-nodes
- */
-export function createMockSubgraphNode(
-  subNodes: LGraphNode[],
-  overrides: Partial<LGraphNode> | Record<string, unknown> = {}
-): LGraphNode {
-  const baseNode = createMockLGraphNode(overrides)
-  return Object.assign(baseNode, {
-    isSubgraphNode: () => true,
-    subgraph: {
-      nodes: subNodes
-    }
-  })
 }
 
 /**
@@ -266,6 +251,9 @@ export function createMockLoadedWorkflow(
 ): LoadedComfyWorkflow {
   return fromPartial<LoadedComfyWorkflow>({
     changeTracker: createMockChangeTracker(),
+    graph: null,
+    adoptGraph: vi.fn(),
+    releaseGraph: vi.fn(),
     ...overrides
   })
 }

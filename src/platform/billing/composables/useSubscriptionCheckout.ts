@@ -21,10 +21,10 @@ import { isCloud } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import { categorizeBillingApiError } from '@/platform/telemetry/utils/billingFailureCategory'
-import { createBillingPortalReporter } from '@/platform/telemetry/utils/billingPortalTelemetry'
+import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
+import { createBillingPortalReporter } from '@/platform/billing/utils/billingPortalTelemetry'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import type {
   Plan,
@@ -301,7 +301,7 @@ export function useSubscriptionCheckout(
     () => selectedTeamCheckout.value?.stop ?? null
   )
   const isTeamCheckout = computed(() => selectedTeamCheckout.value !== null)
-  function isSubscriptionCancelled(): boolean {
+  function isSubscriptionCanceled(): boolean {
     return subscription.value?.isCancelled ?? false
   }
 
@@ -312,7 +312,7 @@ export function useSubscriptionCheckout(
     preview: PreviewSubscribeResponse | null | undefined
   ): boolean {
     return (
-      preview?.requires_reactivation_confirmation ?? isSubscriptionCancelled()
+      preview?.requires_reactivation_confirmation ?? isSubscriptionCanceled()
     )
   }
 
@@ -346,7 +346,7 @@ export function useSubscriptionCheckout(
   }
 
   function requiresReactivationConfirmation(): boolean {
-    return isSubscriptionCancelled() || reactivationRequired.value
+    return isSubscriptionCanceled() || reactivationRequired.value
   }
 
   function withCurrentPromotion(
@@ -359,7 +359,7 @@ export function useSubscriptionCheckout(
     }
   }
 
-  // A cancelled subscription needs confirm_reactivation, and the only place
+  // A canceled subscription needs confirm_reactivation, and the only place
   // that can honestly collect it is the reactivation banner. Paths with no
   // banner (add-payment preview, a preview-less team-new fallback) always
   // call in with confirmReactivation=false, so block here instead of sending
@@ -391,7 +391,7 @@ export function useSubscriptionCheckout(
     preview: PreviewSubscribeResponse | null | undefined,
     checkoutType: SubscriptionCheckoutType
   ): preview is PreviewSubscribeResponse & { allowed: true } {
-    if (isSubscriptionCancelled()) return isReactivationCapablePreview(preview)
+    if (isSubscriptionCanceled()) return isReactivationCapablePreview(preview)
     return checkoutType === 'change'
       ? isExistingPlanPreview(preview)
       : Boolean(preview?.allowed)
@@ -710,7 +710,7 @@ export function useSubscriptionCheckout(
     if (
       freshPreview?.allowed &&
       freshPreview.transition_type === 'new_subscription' &&
-      !isSubscriptionCancelled() &&
+      !isSubscriptionCanceled() &&
       !previewRequiresReactivation(freshPreview)
     ) {
       // No installed quote means no amount the user has already seen; drop the
@@ -1481,8 +1481,6 @@ export function useSubscriptionCheckout(
     }
   }
 
-  // The SDK rail's subscribe resolves only once the operation settles, which a
-  // checkout parked on the customer does not do until they act on it.
   function releaseSubmitOnceParked(mutationToken: number): () => void {
     if (!subscriptionRail) return () => {}
     const stop = watch(
@@ -1490,6 +1488,8 @@ export function useSubscriptionCheckout(
       (operation) => {
         if (!operation) return
         stop()
+        if (checkoutMutationOwner !== mutationToken) return
+        activeCheckoutOperationId.value = operation.opId
         releaseSubmit(mutationToken)
       }
     )

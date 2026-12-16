@@ -8,11 +8,12 @@ import {
   isLoad3dSceneDirty,
   markLoad3dSceneDirty,
   nodeToLoad3dMap,
+  onLoad3dReady,
   setLoad3dOutputCache,
-  useLoad3d
+  waitForLoad3d
 } from '@/extensions/core/load3d/composables/useLoad3d'
 import type { Load3dCachedOutput } from '@/extensions/core/load3d/composables/useLoad3d'
-import { createExportMenuItems } from '@/extensions/core/load3d/exportMenuHelper'
+import { createNodeExportMenuItems } from '@/extensions/core/load3d/exportMenuHelper'
 import type {
   CameraConfig,
   CameraState,
@@ -46,7 +47,8 @@ const MAX_STALE_CAPTURE_RETRIES = 2
 type Load3dPreviewOutput = NodeOutputWith<{
   result?: [string?, CameraState?, string?, Matrix?, Matrix?]
 }>
-import { ComfyApp, app } from '@/scripts/app'
+import { ComfyApp } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
 import { useDialogStore } from '@/stores/dialogStore'
 import type { ComfyExtension } from '@/types/comfy'
@@ -61,7 +63,7 @@ export const load3dExtension: ComfyExtension = {
       icon: 'icon-[lucide--pencil]',
       label: 'Open 3D Viewer (Beta) for Selected Node',
       function: () => {
-        const selectedNodes = selectedCanvasNodes(app.canvas)
+        const selectedNodes = selectedCanvasNodes(useApp().canvas)
         if (selectedNodes.length !== 1) return
 
         const [selectedNode] = selectedNodes
@@ -88,15 +90,9 @@ export const load3dExtension: ComfyExtension = {
     }
   ],
   getNodeMenuItems(node: LGraphNode): (IContextMenuValue | null)[] {
-    // Only show menu items for Load3D nodes
     if (node.constructor.comfyClass !== 'Load3D') return []
 
-    const load3d = useLoad3dService().getLoad3d(node)
-    if (!load3d) return []
-
-    if (load3d.isSplatModel()) return []
-
-    return createExportMenuItems(load3d)
+    return createNodeExportMenuItems(node)
   },
 
   async nodeCreated(node: LGraphNode) {
@@ -108,7 +104,7 @@ export const load3dExtension: ComfyExtension = {
 
     await nextTick()
 
-    useLoad3d(node).onLoad3dReady((load3d) => {
+    onLoad3dReady(node, (load3d) => {
       const modelWidget = node.widgets?.find((w) => w.name === 'model_file')
       const width = findNumericWidget(node.widgets, 'width')
       const height = findNumericWidget(node.widgets, 'height')
@@ -130,7 +126,7 @@ export const load3dExtension: ComfyExtension = {
       })
     })
 
-    useLoad3d(node).waitForLoad3d(() => {
+    waitForLoad3d(node, () => {
       const modelWidget = node.widgets?.find((w) => w.name === 'model_file')
       const width = node.widgets?.find((w) => w.name === 'width')
       const height = node.widgets?.find((w) => w.name === 'height')
@@ -152,8 +148,6 @@ export const load3dExtension: ComfyExtension = {
 
             const sceneRevision = getLoad3dSceneRevision(node)
 
-            // A model swap (user or agent) may still be loading. Capture the
-            // scene the queue will actually run, not the one being replaced.
             await currentLoad3d.whenLoadIdle()
 
             const { camera_info, model_3d_info } = snapshotLoad3dState(
@@ -235,14 +229,10 @@ function applyPreview3DOutput(
 
   const normalizedPath = filePath.replaceAll('\\', '/')
 
-  // Always re-apply, even when the file path matches: the same model file
-  // can arrive with a new camera state, background image, or matrices, and
-  // a path-only guard would silently drop those updates and diverge from
-  // the active `node.onExecuted` path which always reapplies.
   modelWidget.value = normalizedPath
   node.properties['Last Time Model File'] = normalizedPath
 
-  useLoad3d(node).waitForLoad3d((load3d) => {
+  waitForLoad3d(node, (load3d) => {
     const config = new Load3DConfiguration(load3d, node.properties)
     config.configure({
       loadFolder: 'output',
@@ -278,11 +268,13 @@ export const preview3DExtension: ComfyExtension = {
   onNodeOutputsUpdated(
     nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>
   ) {
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return
     for (const [locatorId, output] of Object.entries(nodeOutputs)) {
       const result = (output as Load3dPreviewOutput).result
       if (!result?.[0]) continue
 
-      const node = getNodeByLocatorId(app.rootGraph, locatorId)
+      const node = getNodeByLocatorId(rootGraph, locatorId)
       if (!node || node.constructor.comfyClass !== 'Preview3D') continue
 
       applyPreview3DOutput(node, result)
@@ -290,15 +282,9 @@ export const preview3DExtension: ComfyExtension = {
   },
 
   getNodeMenuItems(node: LGraphNode): (IContextMenuValue | null)[] {
-    // Only show menu items for Preview3D nodes
     if (node.constructor.comfyClass !== 'Preview3D') return []
 
-    const load3d = useLoad3dService().getLoad3d(node)
-    if (!load3d) return []
-
-    if (load3d.isSplatModel()) return []
-
-    return createExportMenuItems(load3d)
+    return createNodeExportMenuItems(node)
   },
 
   async nodeCreated(node: LGraphNode) {
@@ -312,7 +298,7 @@ export const preview3DExtension: ComfyExtension = {
 
     const onExecuted = node.onExecuted
 
-    useLoad3d(node).onLoad3dReady((load3d) => {
+    onLoad3dReady(node, (load3d) => {
       const modelWidget = node.widgets?.find((w) => w.name === 'model_file')
       if (!modelWidget) return
 
@@ -335,7 +321,7 @@ export const preview3DExtension: ComfyExtension = {
       })
     })
 
-    useLoad3d(node).waitForLoad3d((load3d) => {
+    waitForLoad3d(node, (load3d) => {
       const config = new Load3DConfiguration(load3d, node.properties)
 
       const modelWidget = node.widgets?.find((w) => w.name === 'model_file')
@@ -376,11 +362,6 @@ export const preview3DExtension: ComfyExtension = {
           if (bgImagePath) void load3d.setBackgroundImage(bgImagePath)
 
           if (filePath && extrinsics && intrinsics) {
-            // configure(settings) above triggered loadModel for this
-            // execution; capture its generation so that if a newer
-            // execution queues another load before whenLoadIdle resolves,
-            // we don't apply this execution's matrices on top of that
-            // newer model.
             const targetGeneration = load3d.currentLoadGeneration
             void load3d
               .whenLoadIdle()
@@ -448,14 +429,16 @@ function createPreview3DAdvancedExtension(
     onNodeOutputsUpdated(
       nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>
     ) {
+      const rootGraph = useApp().rootGraphOrUndefined
+      if (!rootGraph) return
       for (const [locatorId, output] of Object.entries(nodeOutputs)) {
         const reported = readModel3DOutput(output)
         if (!reported) continue
 
-        const node = getNodeByLocatorId(app.rootGraph, locatorId)
+        const node = getNodeByLocatorId(rootGraph, locatorId)
         if (!node || node.constructor.comfyClass !== comfyClass) continue
 
-        useLoad3d(node).waitForLoad3d((load3d) => {
+        waitForLoad3d(node, (load3d) => {
           applyPreview3DAdvancedResult(
             node,
             load3d,
@@ -470,12 +453,7 @@ function createPreview3DAdvancedExtension(
     getNodeMenuItems(node: LGraphNode): (IContextMenuValue | null)[] {
       if (node.constructor.comfyClass !== comfyClass) return []
 
-      const load3d = useLoad3dService().getLoad3d(node)
-      if (!load3d) return []
-
-      if (load3d.isSplatModel()) return []
-
-      return createExportMenuItems(load3d)
+      return createNodeExportMenuItems(node)
     },
 
     async nodeCreated(node: LGraphNode) {
@@ -488,9 +466,30 @@ function createPreview3DAdvancedExtension(
       await nextTick()
 
       const onExecuted = node.onExecuted
-      const { onLoad3dReady, waitForLoad3d } = useLoad3d(node)
 
-      onLoad3dReady((load3d) => {
+      node.onExecuted = function (output: NodeExecutionOutput) {
+        onExecuted?.call(this, output)
+
+        const reported = readModel3DOutput(output)
+        if (!reported) {
+          const msg = t('toastMessages.unableToGetModelFilePath')
+          console.error(msg)
+          useToast().warning(msg)
+          return
+        }
+
+        waitForLoad3d(node, (load3d) => {
+          applyPreview3DAdvancedResult(
+            node,
+            nodeToLoad3dMap.get(node) ?? load3d,
+            reported,
+            loadFolder,
+            comfyClass
+          )
+        })
+      }
+
+      onLoad3dReady(node, (load3d) => {
         const lastTimeModelFile = node.properties['Last Time Model File']
         if (!lastTimeModelFile) return
 
@@ -527,7 +526,7 @@ function createPreview3DAdvancedExtension(
           })
       })
 
-      waitForLoad3d((load3d) => {
+      waitForLoad3d(node, (load3d) => {
         const sceneWidget = node.widgets?.find(
           (w) => w.name === 'viewport_state'
         )
@@ -578,26 +577,6 @@ function createPreview3DAdvancedExtension(
             recording: '',
             model_3d_info
           }
-        }
-
-        node.onExecuted = function (output: NodeExecutionOutput) {
-          onExecuted?.call(this, output)
-
-          const reported = readModel3DOutput(output)
-          if (!reported) {
-            const msg = t('toastMessages.unableToGetModelFilePath')
-            console.error(msg)
-            useToast().warning(msg)
-            return
-          }
-
-          applyPreview3DAdvancedResult(
-            node,
-            resolveLoad3d(),
-            reported,
-            loadFolder,
-            comfyClass
-          )
         }
       })
     }

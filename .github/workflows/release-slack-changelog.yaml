@@ -56,7 +56,7 @@ jobs:
       # Same reason release-enforce-latest.yaml pins main. The job reads the
       # release over the API and needs no release-branch content.
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
 
@@ -101,7 +101,7 @@ jobs:
             echo "::warning::SLACK_FRONTEND_CHANNEL_ID is unset — skipping the Slack post."
             exit 0
           fi
-          pnpm exec tsx scripts/cicd/release-slack-changelog.ts
+          pnpm exec tsx tools/ci/src/cicd/release-slack-changelog.ts
 
       # Renders what was (or would have been) posted, so a run with the channel
       # variable still unset shows the message rather than only saying it
@@ -114,7 +114,7 @@ jobs:
           DRY_RUN: 'true'
         run: |
           set -uo pipefail
-          pnpm exec tsx scripts/cicd/release-slack-changelog.ts > preview.txt 2>&1 || true
+          pnpm exec tsx tools/ci/src/cicd/release-slack-changelog.ts > preview.txt 2>&1 || true
           {
             echo '## Release Slack changelog'
             echo ''

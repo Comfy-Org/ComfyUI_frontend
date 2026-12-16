@@ -13,6 +13,7 @@
  * view package that has both — not to a framework-free core.
  */
 import {
+  zAutoTopUpMemberView,
   zBillingCapabilities,
   zBillingCapabilitiesResponse,
   zBillingCapabilityRolloutDefaults,
@@ -27,6 +28,7 @@ import type { CapabilityDenials } from './capabilityDenials'
 import { decodeCapabilityDenials } from './capabilityDenials'
 import { createScopedReader } from './scopedReader'
 import type { ValidatedBillingResponse } from './sharedRead'
+import { wireCents } from './wireCents'
 
 export const CAPABILITIES_ROUTE = '/billing/capabilities'
 
@@ -60,11 +62,36 @@ export type CapabilityRolloutDefaults = z.infer<
 const CapabilitiesBodySchema = z.object({
   auto_top_up_enabled:
     zBillingCapabilitiesResponse.shape.auto_top_up_enabled.optional(),
+  auto_top_up_member_view: zAutoTopUpMemberView
+    .extend({
+      target_credits: wireCents.nullable(),
+      threshold_credits: wireCents.nullable()
+    })
+    .optional()
+    .catch(undefined),
   auto_top_up_setup: zBillingCapabilitiesResponse.shape.auto_top_up_setup,
+  billing_notice_audience:
+    zBillingCapabilitiesResponse.shape.billing_notice_audience
+      .optional()
+      .catch(undefined),
+  billing_web_checkout_ui:
+    zBillingCapabilitiesResponse.shape.billing_web_checkout_ui
+      .optional()
+      .catch(undefined),
+  billing_web_topup_hosted_methods:
+    zBillingCapabilitiesResponse.shape.billing_web_topup_hosted_methods
+      .optional()
+      .catch(undefined),
+  cancel_takes_effect_immediately:
+    zBillingCapabilitiesResponse.shape.cancel_takes_effect_immediately,
   capabilities: zBillingCapabilities,
+  ending_notice_starts_at:
+    zBillingCapabilitiesResponse.shape.ending_notice_starts_at,
   expires_at: z.string(),
   has_parked_billing_operation:
     zBillingCapabilitiesResponse.shape.has_parked_billing_operation,
+  has_resumable_held_jobs:
+    zBillingCapabilitiesResponse.shape.has_resumable_held_jobs,
   payment_recovery_available:
     zBillingCapabilitiesResponse.shape.payment_recovery_available,
   plan_kind: zBillingCapabilitiesResponse.shape.plan_kind,
@@ -88,10 +115,21 @@ export interface CapabilitiesSnapshot {
    * As received. Absent when the server omits it: unknown, not a refusal.
    */
   readonly autoTopUpEnabled?: boolean
+  /** As received. Absent when the server omits or hides it. */
+  readonly autoTopUpMemberView?: CapabilitiesBody['auto_top_up_member_view']
   readonly autoTopUpSetup?: z.infer<
     typeof zBillingCapabilitiesResponse.shape.auto_top_up_setup
   >
+  /** As received. Absent when the server omits it or sends an unknown variant. */
+  readonly billingNoticeAudience?: CapabilitiesBody['billing_notice_audience']
+  /** As received. Absent when the server omits it or sends an unknown variant. */
+  readonly billingWebCheckoutUi?: CapabilitiesBody['billing_web_checkout_ui']
+  readonly billingWebTopupHostedMethods?: boolean
+  /** As received. Absent when the server omits it: unknown, never false. */
+  readonly cancelTakesEffectImmediately?: boolean
+  readonly endingNoticeStartsAt?: string
   readonly hasParkedBillingOperation?: boolean
+  readonly hasResumableHeldJobs?: boolean
   readonly paymentRecoveryAvailable?: boolean
   readonly planKind?: z.infer<
     typeof zBillingCapabilitiesResponse.shape.plan_kind
@@ -199,10 +237,17 @@ export function createCapabilitiesReader(
       status: 'ok',
       value: {
         autoTopUpEnabled: data.auto_top_up_enabled,
+        autoTopUpMemberView: data.auto_top_up_member_view,
         autoTopUpSetup: data.auto_top_up_setup,
+        billingNoticeAudience: data.billing_notice_audience,
+        billingWebCheckoutUi: data.billing_web_checkout_ui,
+        billingWebTopupHostedMethods: data.billing_web_topup_hosted_methods,
+        cancelTakesEffectImmediately: data.cancel_takes_effect_immediately,
         capabilities: data.capabilities,
         denials,
+        endingNoticeStartsAt: data.ending_notice_starts_at,
         hasParkedBillingOperation: data.has_parked_billing_operation,
+        hasResumableHeldJobs: data.has_resumable_held_jobs,
         paymentRecoveryAvailable: data.payment_recovery_available,
         planKind: data.plan_kind,
         rolloutDefaultsApplied: data.rollout_defaults_applied,
@@ -226,11 +271,6 @@ export function createCapabilitiesReader(
     cached: (snapshot, scope, readOptions) =>
       freshSnapshot(snapshot, scope, readOptions?.forceRefresh === true, now()),
     project: projectCapabilities,
-    // A mutation committed while this read was in flight, and the revision the
-    // read returns cannot rule out having missed it: the server mints that
-    // number when it serializes, not when it read. The value is still the best
-    // available, so it is published — as already stale, so the next read
-    // refetches instead of serving it.
     publish: snapshotAfterInvalidation
   })
 

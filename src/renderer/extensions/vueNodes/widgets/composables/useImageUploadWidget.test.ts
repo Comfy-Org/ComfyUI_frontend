@@ -1,15 +1,24 @@
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
 import { useImageUploadWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useImageUploadWidget'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { IComboWidget } from '@comfyorg/graph-model/widgets'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import { useToast } from '@/components/ui/toast/toastStore'
 import type { InputSpec } from '@comfyorg/object-info-parser'
 import type { useNodeImageUpload } from '@/composables/node/useNodeImageUpload'
+import { isWidgetVisibleOnSurface } from '@/types/widgetVisibility'
 
 type CapturedImageUploadOptions = Parameters<typeof useNodeImageUpload>[1]
 
@@ -115,6 +124,63 @@ describe('useImageUploadWidget', () => {
     vi.stubGlobal('requestAnimationFrame', vi.fn())
   })
 
+  it('creates the upload button without an input socket', () => {
+    const { node } = createUploadNode()
+
+    construct(node)
+
+    const uploadWidget = node.widgets?.find((w) => w.name === 'upload')
+    expect(uploadWidget?.options.socketless).toBe(true)
+  })
+
+  it.for([
+    { target: 'combo', options: { values: [] }, shownOffCanvas: false },
+    { target: 'text', options: {}, shownOffCanvas: true }
+  ] as const)(
+    'with a $target target, shows the upload button off the canvas: $shownOffCanvas',
+    ({ target, options, shownOffCanvas }) => {
+      const node = new LGraphNode('UploadTarget', 'UploadTarget')
+      node.addWidget(target, 'image', '', () => undefined, options)
+
+      construct(node)
+
+      const visibility = node.widgets?.find(
+        (w) => w.name === 'upload'
+      )?.visibility
+      assert(visibility)
+      const view = { showAdvanced: false }
+      expect(isWidgetVisibleOnSurface(visibility, 'vueNode', view)).toBe(
+        shownOffCanvas
+      )
+      expect(isWidgetVisibleOnSurface(visibility, 'panel', view)).toBe(
+        shownOffCanvas
+      )
+      expect(isWidgetVisibleOnSurface(visibility, 'canvas', view)).toBe(true)
+    }
+  )
+
+  it('writes the uploaded file into a text target without listing it', () => {
+    const node = new LGraphNode('UploadTarget', 'UploadTarget')
+    const target = node.addWidget('text', 'image', '', () => undefined, {
+      values: ['suggested.png']
+    })
+
+    construct(node)
+    mocks.capturedUploadOptions?.onUploadComplete(['uploaded.png'])
+
+    expect(target.value).toBe('uploaded.png')
+    expect(target.options.values).toEqual(['suggested.png'])
+  })
+
+  it('lists the uploaded file in a combo target', () => {
+    const { fileComboWidget, node } = createUploadNode()
+
+    construct(node)
+    mocks.capturedUploadOptions?.onUploadComplete(['uploaded.png'])
+
+    expect(fileComboWidget.options.values).toContain('uploaded.png')
+  })
+
   it('emits onWidgetChanged after upload changes the combo widget value', () => {
     const { fileComboWidget, node, onWidgetChanged } = createUploadNode()
 
@@ -178,6 +244,18 @@ describe('useImageUploadWidget', () => {
     expect(useToast().warning).not.toHaveBeenCalled()
   })
 
+  it('claims an extensionless video the browser gave no MIME type', () => {
+    const { node } = createUploadNode()
+    constructVideo(node)
+
+    expect(
+      mocks.capturedUploadOptions?.onReject?.([new File([], 'extensionless')])
+    ).toBe(true)
+    expect(useToast().warning).toHaveBeenCalledWith(
+      'g.videoFilenameExtensionRequired'
+    )
+  })
+
   it('previews the combo value once the initial frame runs', () => {
     const { node } = createUploadNode('beach.jpg')
     const frame = vi.fn()
@@ -195,20 +273,42 @@ describe('useImageUploadWidget', () => {
     )
   })
 
-  it('loads the new preview when the file combo changes', () => {
-    const { fileComboWidget, node } = createUploadNode()
-    construct(node)
-    fileComboWidget.value = 'beach.jpg'
+  it.for([
+    {
+      name: 'classic image',
+      vue: false,
+      build: construct,
+      previewCalls: [[{ block: false }]]
+    },
+    { name: 'Vue image', vue: true, build: construct, previewCalls: [] },
+    {
+      name: 'Vue video',
+      vue: true,
+      build: constructVideo,
+      previewCalls: [[{ block: false }]]
+    }
+  ])(
+    'updates outputs and schedules the required legacy preview for $name when the combo changes',
+    ({ vue, build, previewCalls }) => {
+      const previousMode = LiteGraph.vueNodesMode
+      onTestFinished(() => {
+        LiteGraph.vueNodesMode = previousMode
+      })
+      LiteGraph.vueNodesMode = vue
+      const { fileComboWidget, node } = createUploadNode()
+      build(node)
+      fileComboWidget.value = 'beach.jpg'
 
-    fileComboWidget.callback?.('beach.jpg')
+      fileComboWidget.callback?.('beach.jpg')
 
-    expect(useNodeOutputStore().setNodeOutputs).toHaveBeenCalledWith(
-      node,
-      'beach.jpg',
-      { isAnimated: false }
-    )
-    expect(mocks.showPreview).toHaveBeenCalledWith({ block: false })
-  })
+      expect(useNodeOutputStore().setNodeOutputs).toHaveBeenCalledWith(
+        node,
+        'beach.jpg',
+        { isAnimated: false }
+      )
+      expect(mocks.showPreview.mock.calls).toEqual(previewCalls)
+    }
+  )
 
   it('does not preview a combo whose value is still unset', () => {
     const { fileComboWidget, node } = createUploadNode()

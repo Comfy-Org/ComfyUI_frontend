@@ -1,10 +1,17 @@
 ---
-# Dispatches a frontend-preview-cleanup event to the cloud repo when a
-# frontend PR with a preview label is closed or has its preview label
-# removed. The cloud repo handles the actual environment teardown.
+# Tells Comfy-Org/cloud to tear down what a frontend PR left behind. Two
+# independent fire-and-forget dispatches; the cloud repo does the deleting and
+# shows its status in its own Actions tab.
 #
-# This is fire-and-forget — it does NOT wait for the cloud workflow to
-# complete. Status is visible in the cloud repo's Actions tab.
+# - frontend-static-preview-cleanup: the static preview prefix
+#   versions/preview-<PR>-*/ in the test bucket, on close or merge of any
+#   same-repo PR not opened or closed by Dependabot (Dependabot PRs get no
+#   static preview, and its runs get no repo secrets). The cloud reconcile
+#   cron removes whatever this misses, including PRs closed by GITHUB_TOKEN
+#   workflows, which emit no `closed` event.
+#
+# The PR number is the only payload field. It is checked to be a positive
+# integer and the JSON is built with jq, never by interpolating into a string.
 
 name: Cloud Frontend Preview Cleanup Dispatch
 
@@ -15,26 +22,92 @@ on:
 permissions: {}
 
 jobs:
+  auth-scope:
+    if: >-
+      github.event.action == 'unlabeled' &&
+      contains(fromJSON('["preview","preview-cpu","preview-gpu"]'), github.event.label.name) &&
+      github.base_ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    outputs:
+      required: ${{ steps.auth.outputs.required }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Detect preview auth changes
+        id: auth
+        shell: bash
+        run: |
+          required=$(git diff --no-renames --name-only -z HEAD^1 HEAD | bash .github/scripts/preview-auth-scope.sh HEAD^1 HEAD)
+          echo "required=$required" >> "$GITHUB_OUTPUT"
+
   dispatch:
-    # Only dispatch when:
-    # - PR closed AND had a preview label
-    # - Preview label specifically removed
-    if: >
+    needs: auth-scope
+    if: >-
+      !cancelled() &&
       github.repository == 'Comfy-Org/ComfyUI_frontend' &&
       github.event.pull_request.head.repo.fork == false &&
-      ((github.event.action == 'closed' &&
-        (contains(github.event.pull_request.labels.*.name, 'preview') ||
-         contains(github.event.pull_request.labels.*.name, 'preview-cpu') ||
-         contains(github.event.pull_request.labels.*.name, 'preview-gpu'))) ||
+      (github.event.action == 'closed' ||
        (github.event.action == 'unlabeled' &&
-        contains(fromJSON('["preview","preview-cpu","preview-gpu"]'), github.event.label.name)))
+        contains(fromJSON('["preview","preview-cpu","preview-gpu"]'), github.event.label.name) &&
+        !contains(github.event.pull_request.labels.*.name, 'preview') &&
+        !contains(github.event.pull_request.labels.*.name, 'preview-cpu') &&
+        !contains(github.event.pull_request.labels.*.name, 'preview-gpu') &&
+        (needs.auth-scope.result == 'skipped' || needs.auth-scope.outputs.required == 'false')))
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
+      - name: Build payload
+        id: payload
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$PR_NUMBER" =~ ^[1-9][0-9]{0,8}$ ]]; then
+            echo "::error title=Invalid PR number::expected a positive integer"
+            exit 1
+          fi
+          echo "json=$(jq -cn --arg pr "$PR_NUMBER" '{pr_number: $pr}')" >> "$GITHUB_OUTPUT"
+
       - name: Dispatch to cloud repo
         uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4.0.1
         with:
           token: ${{ secrets.CLOUD_DISPATCH_TOKEN }}
           repository: Comfy-Org/cloud
           event-type: frontend-preview-cleanup
-          client-payload: >-
-            {"pr_number": "${{ github.event.pull_request.number }}"}
+          client-payload: ${{ steps.payload.outputs.json }}
+
+  static-preview:
+    if: >
+      github.repository == 'Comfy-Org/ComfyUI_frontend' &&
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      github.event.sender.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Build payload
+        id: payload
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$PR_NUMBER" =~ ^[1-9][0-9]{0,8}$ ]]; then
+            echo "::error title=Invalid PR number::expected a positive integer"
+            exit 1
+          fi
+          echo "json=$(jq -cn --arg pr "$PR_NUMBER" '{pr_number: $pr}')" >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch to cloud repo
+        uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4.0.1
+        with:
+          token: ${{ secrets.CLOUD_DISPATCH_TOKEN }}
+          repository: Comfy-Org/cloud
+          event-type: frontend-static-preview-cleanup
+          client-payload: ${{ steps.payload.outputs.json }}

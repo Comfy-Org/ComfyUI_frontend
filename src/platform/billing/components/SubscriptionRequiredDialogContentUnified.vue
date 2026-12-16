@@ -50,6 +50,7 @@
          confirm step and back. -->
     <UnifiedPricingTable
       v-show="checkoutStep === 'pricing'"
+      :visible="checkoutStep === 'pricing'"
       class="xl:flex-1"
       :initial-plan-mode="initialPlanMode"
       :is-loading="isLoadingPreview || isResubscribing"
@@ -71,7 +72,6 @@
         :team-plan="isTeamPreview ? selectedTeamStop : null"
         :is-loading="isPreviewLoading"
         :action-url="activeCheckoutActionUrl"
-        :force-reactivation="reactivationRequired"
         :authentication-state
         :payment-cancelable
         :canceling-payment="isCancelingPayment"
@@ -165,7 +165,6 @@ const {
   outstandingPaymentRefusals,
   isResubscribing,
   previewData,
-  reactivationRequired,
   selectedTierKey,
   selectedTeamStop,
   selectedBillingCycle,

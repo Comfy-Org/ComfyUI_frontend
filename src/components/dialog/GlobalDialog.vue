@@ -16,9 +16,13 @@
           "
           :surface="item.dialogComponentProps.headless ? 'none' : 'card'"
           :maximized="!!item.dialogComponentProps.maximized"
+          :grows-down="!!item.dialogComponentProps.growsDown"
           :data-dialog-key="item.key"
           @escape-key-down="
             (e) => onRekaEscapeKeyDown(item.dialogComponentProps, e)
+          "
+          @close-auto-focus="
+            (e) => onRekaCloseAutoFocus(item.dialogComponentProps, e)
           "
           @pointer-down-outside="
             (e) => onRekaPointerDownOutside(item.dialogComponentProps, e)
@@ -98,6 +102,10 @@
 
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
+import { provide } from 'vue'
+
+import { LocalAgentPanelPortKey } from '@/platform/openOnCloud/localAgentPanelPort'
+import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
 
 import Dialog from '@comfyorg/design-system/dialog/Dialog'
 import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
@@ -109,13 +117,18 @@ import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import {
+  onRekaCloseAutoFocus,
   onRekaEscapeKeyDown,
   onRekaPointerDownOutside
 } from '@/components/dialog/dialogDismissGuards'
+import { trackInputModality } from '@/components/dialog/inputModality'
 import type { DialogInstance } from '@/stores/dialogStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
+provide(LocalAgentPanelPortKey, useOpenAgentPanel('cloud_button'))
+
 const dialogStore = useDialogStore()
+trackInputModality()
 
 function onRekaOpenChange(key: string, open: boolean) {
   if (!open) dialogStore.closeDialog({ key })

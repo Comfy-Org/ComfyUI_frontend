@@ -54,9 +54,14 @@ export const toTurnId = (value: string): TurnId => zTurnId.parse(value)
 
 export const zAgentTurnAccepted = zGeneratedAgentTurnAccepted
   .extend({
-    workflow_id: z.string().optional()
+    workflow_id: z.string().optional(),
+    model_selection: z
+      .record(z.string(), z.unknown())
+      .nullish()
+      .catch(undefined)
   })
   .passthrough()
+export type AgentTurnReceipt = z.infer<typeof zAgentTurnAccepted>
 export type AgentTurnAccepted = GeneratedAgentTurnAccepted & {
   workflow_id?: string
 }
@@ -110,6 +115,10 @@ const zSkillName = z
   .transform((skill) => Array.from(skill).slice(0, SKILL_NAME_MAX).join(''))
   .nullish()
 
+const zDownloadName = zGeneratedAgentToolCallData.shape.download
+  .refine((name) => name === undefined || !/\p{Cc}/u.test(name))
+  .catch(undefined)
+
 /**
  * One entry of a persisted assistant row's `content.tool_calls` (see
  * `agentTranscript.ts`'s `parseToolCallEntry`), the reload-path counterpart
@@ -143,17 +152,19 @@ export const zPersistedToolCallSummary = zToolCallSummary.extend({
   duration_ms: z
     .custom<number>((val) => typeof val === 'number' && !Number.isNaN(val))
     .nullish(),
-  skill: zSkillName
+  skill: zSkillName,
+  compare_pairs: zToolCallSummary.shape.compare_pairs.catch(undefined)
 })
 export type PersistedToolCallSummary = z.infer<typeof zPersistedToolCallSummary>
 
 /**
  * One persisted `content.thinking` entry: a model round's thinking text,
- * anchored to that round's first tool call when it made one.
+ * anchored to that round's first tool call, `truncated` where it was cut.
  */
 export const zPersistedThinkingEntry = zAgentThinkingEntry
-  .pick({ text: true })
+  .pick({ text: true, truncated: true })
   .extend({ tool_call_id: z.string().nullish() })
+export type PersistedThinkingEntry = z.infer<typeof zPersistedThinkingEntry>
 
 /**
  * The message-parse boundary's `content.tool_calls` field is deliberately
@@ -233,6 +244,19 @@ export const zDisownedWorkflowError = z.object({
 })
 
 /**
+ * The 403 body the local agent server returns when the request's credential
+ * no longer owns the agent process - the signed-in account changed and
+ * nobody has handed ownership to the new one yet
+ * (`services/agent/local/internal/server/authority.go`, `bindOwner`).
+ * `POST /agent/owner`, carrying the new credential as auth and the previous
+ * owner's in the body, moves ownership so the refused request can be
+ * retried (BE-25360).
+ */
+export const zCredentialNotOwnerError = z.object({
+  code: z.literal('credential_not_owner')
+})
+
+/**
  * The 409 body the agent service returns when the thread already has a turn in
  * progress (`rejectTurnInProgress` in `services/agent/server/agent_handler.go`).
  * `type` is the discriminator — a 409 from the cancel or answer endpoints
@@ -242,7 +266,7 @@ export const zDisownedWorkflowError = z.object({
  * Both ids are optional on the wire: the server resolves them best-effort and
  * documents that a lookup failure "still yields the 409, just without the id".
  * A conflict with no ids is still a conflict, so the discriminator alone has to
- * be enough to recognise one.
+ * be enough to recognize one.
  */
 export const zTurnInProgressError = z
   .object({
@@ -256,14 +280,22 @@ const zAgentThinkingData = z
   .object({
     delta: z.string(),
     message_id: z.string(),
-    thread_id: z.string()
+    thread_id: z.string(),
+    tool_call_id: z.string().optional().catch(undefined)
   })
   .passthrough()
 
 const zAgentToolCallData = zGeneratedAgentToolCallData
   .extend({
     skill: zSkillName,
+    download: zDownloadName,
+    download_bytes:
+      zGeneratedAgentToolCallData.shape.download_bytes.catch(undefined),
+    download_total_bytes:
+      zGeneratedAgentToolCallData.shape.download_total_bytes.catch(undefined),
     args: z.never().optional(),
+    compare_pairs:
+      zGeneratedAgentToolCallData.shape.compare_pairs.catch(undefined),
     workflow_id: zGeneratedAgentToolCallData.shape.workflow_id.catch(undefined),
     op_ids: zGeneratedAgentToolCallData.shape.op_ids.catch(undefined),
     doc_seq: zGeneratedAgentToolCallData.shape.doc_seq.catch(undefined),
@@ -299,6 +331,15 @@ const zAgentMessageDeltaData = z
 const zAgentMessageDraftData = z
   .object({
     text: z.string(),
+    message_id: z.string(),
+    thread_id: z.string()
+  })
+  .passthrough()
+
+const zAgentToolCallDraftData = z
+  .object({
+    tool_call_id: z.string(),
+    tool_name: z.string(),
     message_id: z.string(),
     thread_id: z.string()
   })
@@ -363,6 +404,11 @@ const zAgentThinkingDraftEvent = z.object({
   data: zAgentMessageDraftData
 })
 
+const zAgentToolCallDraftEvent = z.object({
+  type: z.literal('agent_tool_call_draft'),
+  data: zAgentToolCallDraftData
+})
+
 const zAgentMessageDoneEvent = z.object({
   type: z.literal('agent_message_done'),
   data: zAgentMessageDoneData
@@ -394,17 +440,36 @@ const zAgentExtensionChangedEvent = z.object({
     .passthrough()
 })
 
+const zAgentTurnStatusData = z
+  .object({
+    phase: z.enum(['wait', 'pause', 'fail']),
+    reason: z.string(),
+    position: z.number().int().min(0),
+    wait_seconds: z.number().int().min(0),
+    limit: z.number().int().positive().optional(),
+    thread_id: z.string(),
+    message_id: z.string()
+  })
+  .passthrough()
+
+const zAgentTurnStatusEvent = z.object({
+  type: z.literal('agent_turn_status'),
+  data: zAgentTurnStatusData
+})
+
 export const zAgentWsEvent = z.discriminatedUnion('type', [
   zAgentThinkingEvent,
   zAgentToolCallEvent,
   zAgentMessageDeltaEvent,
   zAgentMessageDraftEvent,
   zAgentThinkingDraftEvent,
+  zAgentToolCallDraftEvent,
   zAgentMessageDoneEvent,
   zAgentActiveTabEvent,
   zAgentAskEvent,
   zAgentAskResolvedEvent,
-  zAgentExtensionChangedEvent
+  zAgentExtensionChangedEvent,
+  zAgentTurnStatusEvent
 ])
 export type AgentWsEvent = z.infer<typeof zAgentWsEvent>
 
@@ -425,9 +490,3 @@ export function parseAgentWsEvent(
 export const zAgentIdentity = zGeneratedAgentIdentity.extend({
   user_id: z.string().min(1)
 })
-
-/** The server's `agent` feature, pushed again on every change. */
-export interface AgentServerFeature {
-  state: 'starting' | 'ready' | 'failed'
-  reason?: string | null
-}

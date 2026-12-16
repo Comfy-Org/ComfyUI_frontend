@@ -1,10 +1,9 @@
 import type { CapabilityDenialReason } from '#/core/billing/capabilityDenials'
-import type { BillingSurface } from './billingTelemetryEvent'
 import type {
   BillingTelemetryErrorCode,
   BillingTelemetryFailureCategory
 } from './stages'
-import type { PaymentIntentSource } from './vocabulary'
+import type { BillingSurface, PaymentIntentSource } from './vocabulary'
 
 /**
  * Checkout-journey lifecycle events for the embedded-checkout rollout.
@@ -115,6 +114,7 @@ type CheckoutJourneyPromo = {
   result: CheckoutPromoResult
   /** Whether the entry link carried the code; the code itself is never reported. */
   prefilled: boolean
+  auto_applied?: boolean
 }
 type CheckoutJourneyPayBlocked = {
   phase: 'pay_blocked'
@@ -277,8 +277,18 @@ function getChoicePayload(event: CheckoutJourneyPhaseEvent) {
     ...('method_kind' in event &&
       event.method_kind !== undefined && { method_kind: event.method_kind }),
     ...('result' in event && { result: event.result }),
-    ...('prefilled' in event && { prefilled: event.prefilled }),
+    ...getPromoPayload(event),
     ...('reason' in event && { reason: event.reason })
+  }
+}
+
+function getPromoPayload(event: CheckoutJourneyPhaseEvent) {
+  if (event.phase !== 'promo') return {}
+  return {
+    prefilled: event.prefilled,
+    ...(event.auto_applied !== undefined && {
+      auto_applied: event.auto_applied
+    })
   }
 }
 

@@ -82,7 +82,7 @@ import { useElementSize } from '@vueuse/core'
 import {
   computed,
   onMounted,
-  onUnmounted,
+  onBeforeUnmount,
   ref,
   useTemplateRef,
   watch
@@ -113,12 +113,17 @@ import type {
 } from '@comfyorg/viewport3d/cameraAngle/types'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
-import { app } from '@/scripts/app'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import { widgetNodeLocatorId } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { useApp } from '@/scripts/appInstance'
+import type { ComponentWidget } from '@/types/domWidget'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
-const { widget } = defineProps<{
-  widget: SimplifiedWidget
+const { widget, widgetId, nodeId } = defineProps<{
+  widget?: ComponentWidget<string | object>
+  widgetId?: WidgetId
+  nodeId?: NodeId
 }>()
 
 const node = useLiveGraphNode(resolveOwnerNode)
@@ -146,6 +151,7 @@ const {
   previewVisible,
   prompt
 } = useCameraAngle(node, {
+  renderedNodeId: () => nodeId,
   faceLabels: () => ({
     back: t('cameraAngle.faces.back'),
     left: t('cameraAngle.faces.left'),
@@ -225,8 +231,9 @@ function selectPreset(field: CameraAngleField, key: unknown) {
 }
 
 function resolveOwnerNode(): LGraphNode | null {
-  const locatorId = widget.nodeLocatorId
-  const graph = app.rootGraphOrUndefined
+  if (widget?.node) return widget.node
+  const locatorId = widgetId && widgetNodeLocatorId(widgetId)
+  const graph = useApp().rootGraphOrUndefined
   return locatorId && graph ? getNodeByLocatorId(graph, locatorId) : null
 }
 
@@ -243,7 +250,7 @@ onMounted(() => {
   )
 })
 
-onUnmounted(() => {
+onBeforeUnmount(() => {
   cleanup()
 })
 </script>

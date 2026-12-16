@@ -6,57 +6,75 @@
     v-else
     :class="
       cn(
-        'lg-node-header w-full min-w-0 py-1 pr-2 pl-1 text-xs',
+        'lg-node-header flex h-(--node-header-height) w-full min-w-0 flex-col justify-center py-1 pr-2 pl-1 text-(length:--node-title-font-size) leading-4 group-data-collapsed/node:pr-7',
         headerShapeClass
       )
     "
     :data-testid="`node-header-${nodeData?.id || ''}`"
     @dblclick="handleDoubleClick"
   >
-    <div class="flex min-w-0 items-center justify-between gap-1">
-      <!-- Collapse/Expand Button -->
-      <div class="relative mr-auto flex min-w-0 items-center gap-1">
-        <div class="flex shrink-0 items-center px-0.5">
-          <Button
-            size="icon-sm"
-            variant="textonly"
-            class="text-inherit hover:bg-transparent"
-            data-testid="node-collapse-button"
-            @click.stop="handleCollapse"
-            @dblclick.stop
-          >
-            <i
-              :class="
-                cn(
-                  'icon-[lucide--chevron-down] transition-transform',
-                  collapsed && '-rotate-90'
-                )
-              "
+    <div
+      class="flex min-w-0 items-center justify-between gap-1"
+      data-part="node-header-row"
+    >
+      <div
+        class="relative mr-auto flex min-w-0 items-center gap-1"
+        data-part="node-header-lead"
+      >
+        <Button
+          size="icon-sm"
+          variant="inherit"
+          class="z-40 mx-0.5 shrink-0"
+          data-testid="node-collapse-button"
+          data-part="node-collapse-button"
+          :aria-label="$t(collapsed ? 'g.expand' : 'g.collapse')"
+          :aria-expanded="!collapsed"
+          @pointerdown.stop="handleCollapsePointerDown"
+          @click.stop="handleCollapse"
+          @dblclick.stop
+        >
+          <i
+            :class="
+              cn(
+                'icon-[lucide--chevron-down] transition-transform',
+                collapsed && '-rotate-90'
+              )
+            "
+            data-part="node-collapse-chevron"
+          />
+          <span
+            :class="
+              cn(
+                'hidden size-2.5 rounded-full bg-node-border transition-colors',
+                collapsed && 'bg-node-foreground'
+              )
+            "
+            data-part="node-collapse-dot"
+          />
+        </Button>
+        <div
+          :data-node-tooltip="nodeDescription"
+          class="flex min-w-0 flex-1 items-center gap-2"
+          data-part="node-title"
+          data-testid="node-title"
+        >
+          <div class="flex-1 truncate" data-node-tooltip-heading>
+            <EditableText
+              :model-value="displayTitle"
+              :is-editing="isEditing"
+              :input-attrs="{ 'data-testid': 'node-title-input' }"
+              @edit="handleTitleEdit"
+              @cancel="handleTitleCancel"
             />
-          </Button>
+          </div>
         </div>
-        <Tooltip :disabled="!tooltipText">
-          <TooltipTrigger as-child>
-            <div
-              class="flex min-w-0 flex-1 items-center gap-2"
-              data-testid="node-title"
-            >
-              <div class="flex-1 truncate">
-                <EditableText
-                  :model-value="displayTitle"
-                  :is-editing="isEditing"
-                  :input-attrs="{ 'data-testid': 'node-title-input' }"
-                  @edit="handleTitleEdit"
-                  @cancel="handleTitleCancel"
-                />
-              </div>
-            </div>
-          </TooltipTrigger>
-          <TooltipContent>{{ tooltipText }}</TooltipContent>
-        </Tooltip>
       </div>
 
-      <NodeBadge v-if="statusBadge" v-bind="statusBadge" />
+      <NodeBadge
+        v-if="statusBadge"
+        v-bind="statusBadge"
+        data-part="node-status-badge"
+      />
       <i
         v-if="isPinned"
         class="icon-[comfy--pin]"
@@ -70,6 +88,10 @@
         "
         class="icon-[lucide--triangle-alert]"
       />
+      <NodeTitleButtons
+        :buttons="titleButtons"
+        @click="emit('titleButtonClick', $event)"
+      />
     </div>
   </div>
 </template>
@@ -79,14 +101,13 @@ import { computed, onErrorCaptured, ref } from 'vue'
 
 import EditableText from '@comfyorg/design-system/common/EditableText'
 import Button from '@comfyorg/design-system/button/Button'
-import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
-import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
-import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { st } from '@/i18n'
+import type { LGraphButton } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode, RenderShape } from '@/lib/litegraph/src/litegraph'
 import NodeBadge from '@/renderer/extensions/vueNodes/components/NodeBadge.vue'
+import NodeTitleButtons from '@/renderer/extensions/vueNodes/components/NodeTitleButtons.vue'
 import { useNodeTooltips } from '@/renderer/extensions/vueNodes/composables/useNodeTooltips'
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -97,14 +118,21 @@ interface NodeHeaderProps {
   nodeData?: NodeState
   collapsed?: boolean
   showMissingWarning?: boolean
+  titleButtons?: LGraphButton[]
 }
 
-const { nodeData, collapsed, showMissingWarning } =
-  defineProps<NodeHeaderProps>()
+const {
+  nodeData,
+  collapsed,
+  showMissingWarning,
+  titleButtons = []
+} = defineProps<NodeHeaderProps>()
 
 const emit = defineEmits<{
   collapse: []
+  resize: [event: PointerEvent, onDrag: () => void]
   'update:title': [newTitle: string]
+  titleButtonClick: [button: LGraphButton]
 }>()
 
 // Error boundary implementation
@@ -120,9 +148,9 @@ onErrorCaptured((error) => {
 // Editing state
 const isEditing = ref(false)
 
-const { getNodeDescription } = useNodeTooltips(nodeData?.type || '')
+const { getNodeDescription } = useNodeTooltips(() => nodeData?.type || '')
 
-const tooltipText = computed(() =>
+const nodeDescription = computed(() =>
   isEditing.value ? '' : getNodeDescription.value
 )
 
@@ -157,24 +185,32 @@ const headerShapeClass = computed(() => {
       case RenderShape.BOX:
         return 'rounded-none'
       case RenderShape.CARD:
-        return 'rounded-tl-xl rounded-br-xl rounded-tr-none rounded-bl-none'
+        return 'rounded-tl-(--node-radius) rounded-br-(--node-radius) rounded-tr-none rounded-bl-none'
       default:
-        return 'rounded-xl'
+        return 'rounded-(--node-radius)'
     }
   }
   switch (nodeData?.shape) {
     case RenderShape.BOX:
       return 'rounded-t-none'
     case RenderShape.CARD:
-      return 'rounded-tl-xl rounded-tr-none'
+      return 'rounded-tl-(--node-radius) rounded-tr-none'
     default:
-      return 'rounded-t-xl'
+      return 'rounded-t-(--node-radius)'
   }
 })
 
-// Event handlers
-const handleCollapse = () => {
-  emit('collapse')
+let collapseDragged = false
+
+const handleCollapsePointerDown = (event: PointerEvent) => {
+  collapseDragged = false
+  emit('resize', event, () => {
+    collapseDragged = true
+  })
+}
+
+const handleCollapse = (event: MouseEvent) => {
+  if (event.detail === 0 || !collapseDragged) emit('collapse')
 }
 
 const handleDoubleClick = () => {

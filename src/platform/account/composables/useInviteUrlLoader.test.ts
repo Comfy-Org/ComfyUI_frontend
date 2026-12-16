@@ -3,7 +3,7 @@ import type { User } from 'firebase/auth'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
@@ -187,15 +187,46 @@ describe('useInviteUrlLoader', () => {
       ])
     })
 
+    it('keeps the restored invite when an older acceptance settles after Back', async () => {
+      mockRouteQuery.value = { invite: 'original' }
+      let finishAccept!: () => void
+      const pendingAcceptance = new Promise<{
+        workspaceId: string
+        workspaceName: string
+      }>((resolve) => {
+        finishAccept = () =>
+          resolve({ workspaceId: 'ws-123', workspaceName: 'Test Workspace' })
+      })
+      vi.mocked(useTeamWorkspaceStore().acceptInvite).mockReturnValueOnce(
+        pendingAcceptance
+      )
+      const isCurrent = vi.fn(() => true)
+
+      const loading = useInviteUrlLoader().loadInviteFromUrl(isCurrent)
+      await vi.waitFor(() =>
+        expect(useTeamWorkspaceStore().acceptInvite).toHaveBeenCalledWith(
+          'original'
+        )
+      )
+      mockRouteQuery.value = { invite: 'restored' }
+      isCurrent.mockReturnValue(false)
+      finishAccept()
+      await loading
+
+      expect(mockRouteQuery.value).toEqual({ invite: 'restored' })
+      expect(useToast().toasts).toEqual([])
+    })
+
     it.for([
       {
         name: 'dismisses the toast once the switch succeeds',
-        switchWorkspace: () => Promise.resolve(),
+        switchWorkspace: () => Promise.resolve(true),
         toasts: []
       },
       {
         name: 'keeps the toast and reports a failed switch',
-        switchWorkspace: () => Promise.reject(new Error('switch failed')),
+        switchWorkspace: (): Promise<boolean> =>
+          Promise.reject(new Error('switch failed')),
         toasts: [
           expect.objectContaining({
             kind: 'success',
@@ -224,7 +255,8 @@ describe('useInviteUrlLoader', () => {
       await action.onClick()
 
       expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
-        'ws-123'
+        'ws-123',
+        undefined
       )
       expect(useToast().toasts).toEqual(toasts)
     })
@@ -275,44 +307,47 @@ describe('useInviteUrlLoader', () => {
 
     it.for([
       {
-        name: 'a directory-managed refusal with sso_enabled on shows the directory message',
+        name: 'shows the directory message',
         sso: true,
         code: 'membership_managed_by_directory',
         wrongAccountDialogs: 0,
         toasts: [DIRECTORY_TOAST]
       },
       {
-        name: 'a directory-managed refusal with sso_enabled off opens the wrong-account dialog',
+        name: 'opens the wrong-account dialog',
         sso: false,
         code: 'membership_managed_by_directory',
         wrongAccountDialogs: 1,
         toasts: []
       },
       {
-        name: 'another 403 with sso_enabled on opens the wrong-account dialog',
+        name: 'opens the wrong-account dialog',
         sso: true,
         code: 'ACCESS_DENIED',
         wrongAccountDialogs: 1,
         toasts: []
       }
-    ])('$name', async ({ sso, code, wrongAccountDialogs, toasts }) => {
-      vi.mocked(useFeatureFlags().flags).ssoEnabled = sso
-      mockRouteQuery.value = { invite: 'scim-token' }
-      vi.mocked(useTeamWorkspaceStore().acceptInvite).mockRejectedValue(
-        new WorkspaceApiError('Forbidden', 403, code)
-      )
+    ])(
+      'a $code refusal with sso_enabled $sso $name',
+      async ({ sso, code, wrongAccountDialogs, toasts }) => {
+        vi.mocked(useFeatureFlags().flags).ssoEnabled = sso
+        mockRouteQuery.value = { invite: 'scim-token' }
+        vi.mocked(useTeamWorkspaceStore().acceptInvite).mockRejectedValue(
+          new WorkspaceApiError('Forbidden', 403, code)
+        )
 
-      const { loadInviteFromUrl } = useInviteUrlLoader()
-      await loadInviteFromUrl()
+        const { loadInviteFromUrl } = useInviteUrlLoader()
+        await loadInviteFromUrl()
 
-      expect(
-        useWorkspaceDialogs().showInviteWrongAccountDialog
-      ).toHaveBeenCalledTimes(wrongAccountDialogs)
-      expect(useToast().toasts).toEqual(toasts)
-      expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
-        'invite'
-      )
-    })
+        expect(
+          useWorkspaceDialogs().showInviteWrongAccountDialog
+        ).toHaveBeenCalledTimes(wrongAccountDialogs)
+        expect(useToast().toasts).toEqual(toasts)
+        expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
+          'invite'
+        )
+      }
+    )
 
     it('keeps the toast for a 404 without a parsed API code', async () => {
       mockRouteQuery.value = { invite: 'waf-blocked' }

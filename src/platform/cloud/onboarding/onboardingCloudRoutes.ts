@@ -1,5 +1,6 @@
-import type { RouteRecordRaw } from 'vue-router'
+import type { LocationQuery, RouteRecordRaw } from 'vue-router'
 
+import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 import { getOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
 
 // `oauth_request_id` capture lives in the global router.beforeEach guard
@@ -13,21 +14,30 @@ import { getOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
 // reflects. The post-login resume path mints that cookie via
 // `createSessionOrThrow` (see useOAuthPostLoginRedirect); the already-signed-in
 // path must do the same. Without it the consent fetch is unauthenticated, the
-// backend 302s it to login, and the consent view fails with
-// "OAuth request failed. Please restart from the client app."
-export async function oauthConsentRedirect() {
+// backend answers 401 `login_required`, and the consent view can only offer
+// "Sign in again".
+export async function oauthConsentRedirect(query: LocationQuery = {}) {
   const oauthRequestId = getOAuthRequestId()
-  if (!oauthRequestId) return { name: 'cloud-user-check' }
+  if (!oauthRequestId) {
+    const destination = getSafePreviousFullPath(query)
+    if (
+      destination &&
+      new URL(destination, location.origin).pathname === '/cloud/user-check'
+    )
+      return destination
+    return {
+      name: 'cloud-user-check',
+      ...(destination && {
+        query: { previousFullPath: encodeURIComponent(destination) }
+      })
+    }
+  }
 
   try {
     const { useSessionCookie } =
       await import('@/platform/auth/session/useSessionCookie')
     await useSessionCookie().createSessionOrThrow()
   } catch (error) {
-    // Best effort: if the cookie can't be minted (e.g. an expired Firebase
-    // token), still land on the consent view so it can surface the failure and
-    // prompt the user to restart from the client app, rather than silently
-    // dropping the OAuth flow.
     console.warn(
       'Failed to establish Cloud session cookie before OAuth consent:',
       error
@@ -50,6 +60,12 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
     meta: { defersDesktopLoginRedemption: true },
     children: [
       {
+        path: 'workspace-account',
+        name: 'cloud-workspace-account',
+        component: () =>
+          import('@/platform/cloud/onboarding/CloudWorkspaceAccountView.vue')
+      },
+      {
         path: 'login',
         name: 'cloud-login',
         component: () =>
@@ -58,11 +74,11 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
         beforeEnter: async (to) => {
           if (!to.query.switchAccount) {
             const { useCurrentUser } =
-              await import('@/composables/auth/useCurrentUser')
+              await import('@/platform/auth/composables/useCurrentUser')
             const { isLoggedIn } = useCurrentUser()
 
             if (isLoggedIn.value) {
-              return oauthConsentRedirect()
+              return oauthConsentRedirect(to.query)
             }
           }
         }
@@ -76,11 +92,11 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
         beforeEnter: async (to) => {
           if (!to.query.switchAccount) {
             const { useCurrentUser } =
-              await import('@/composables/auth/useCurrentUser')
+              await import('@/platform/auth/composables/useCurrentUser')
             const { isLoggedIn } = useCurrentUser()
 
             if (isLoggedIn.value) {
-              return oauthConsentRedirect()
+              return oauthConsentRedirect(to.query)
             }
           }
         }
@@ -106,10 +122,27 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
         meta: { requiresAuth: true, hideHero: true }
       },
       {
+        path: 'desktop-login',
+        name: 'cloud-desktop-login',
+        component: () =>
+          import('@/platform/cloud/onboarding/CloudDesktopLoginView.vue'),
+        meta: {
+          requiresAuth: true,
+          hideHero: true,
+          defersDesktopLoginRedemption: false
+        }
+      },
+      {
         path: 'sorry-contact-support',
         name: 'cloud-sorry-contact-support',
         component: () =>
           import('@/platform/cloud/onboarding/CloudSorryContactSupportView.vue')
+      },
+      {
+        path: 'account-deleted',
+        name: 'cloud-account-deleted',
+        component: () =>
+          import('@/platform/account/deletion/CloudAccountDeletedView.vue')
       },
       {
         path: 'auth-timeout',

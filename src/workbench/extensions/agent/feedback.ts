@@ -1,4 +1,4 @@
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import type { FeedbackSource } from '@/platform/support/config'
 import { openFeedbackDialog as openGeneralFeedbackDialog } from '@/platform/support/feedbackDialog'
 
@@ -34,7 +34,11 @@ export function openFeedbackDialog(source: FeedbackSource) {
       client: agentClientSessionId(),
       consent: consentState(Boolean(resolvedUserInfo.value?.id)),
       held: heldSendGate ?? 'none',
-      composer: useAgentComposerStore().submission?.phase ?? 'idle'
+      composer: useAgentComposerStore().gateHold
+        ? 'pending'
+        : useAgentConversationStore().hasSendingPendingSend
+          ? 'pending'
+          : 'idle'
     }
   })
 }

@@ -186,6 +186,85 @@ describe('sentryBeforeSend', () => {
     })
   })
 
+  it('tags a third-party script below an unidentifiable top frame', () => {
+    const event = {
+      type: undefined,
+      exception: {
+        values: [
+          {
+            value: '_etmc is not defined',
+            stacktrace: {
+              frames: [
+                { abs_path: 'https://www.googletagmanager.com/gtm.js' },
+                { filename: '<anonymous>' }
+              ]
+            }
+          }
+        ]
+      }
+    } satisfies ErrorEvent
+
+    expect(sentryBeforeSend(event, {})).toMatchObject({
+      tags: { error_origin: 'third_party' }
+    })
+  })
+
+  function eventWithFrames(
+    value: string,
+    frames: { abs_path?: string; filename?: string; function?: string }[]
+  ): ErrorEvent {
+    return {
+      type: undefined,
+      exception: { values: [{ value, stacktrace: { frames } }] }
+    }
+  }
+
+  const APP_CHUNK = 'https://cloud.comfy.org/assets/main-BoyDzBo-.js'
+  const GTM = 'https://www.googletagmanager.com/gtm.js'
+
+  it('tags a vendor tag script inserted through the insertBefore patch', () => {
+    const event = eventWithFrames('ym is not defined', [
+      { abs_path: GTM, function: 'TS' },
+      { abs_path: APP_CHUNK, function: 'e.insertBefore' },
+      { abs_path: '<anonymous>' }
+    ])
+
+    expect(sentryBeforeSend(event, {})).toMatchObject({
+      tags: { error_origin: 'third_party' }
+    })
+  })
+
+  it.for([
+    {
+      case: 'the app inserts through the patch',
+      frames: [
+        { abs_path: APP_CHUNK, function: 'mountWidget' },
+        { abs_path: APP_CHUNK, function: 'e.insertBefore' }
+      ]
+    },
+    {
+      case: 'the patch is the only located frame',
+      frames: [
+        { abs_path: APP_CHUNK, function: 'e.insertBefore' },
+        { abs_path: '<anonymous>' }
+      ]
+    },
+    {
+      case: 'a vendor script calls a non-insert app frame',
+      frames: [
+        { abs_path: GTM, function: 'TS' },
+        { abs_path: APP_CHUNK, function: 'handleTagEvent' }
+      ]
+    }
+  ])('keeps the error first-party when $case', ({ frames }) => {
+    const result = sentryBeforeSend(
+      eventWithFrames('x is undefined', frames),
+      {}
+    )
+    expect(result).not.toBeNull()
+    expect(result?.tags?.error_origin).toBeUndefined()
+  })
+
   it('keeps a first-party top frame actionable when an extension appears below it', () => {
     const event = {
       type: undefined,
@@ -196,7 +275,9 @@ describe('sentryBeforeSend', () => {
             stacktrace: {
               frames: [
                 { filename: '/extensions/comfyui-foo/main.js' },
-                { filename: 'https://cloud.comfy.org/assets/app.js' }
+                { filename: 'https://cloud.comfy.org/assets/app.js' },
+                { filename: 'native' },
+                { filename: '<anonymous>' }
               ]
             }
           }
@@ -233,7 +314,7 @@ describe('sentryBeforeSend', () => {
     expect(result?.tags?.extension).toBeUndefined()
   })
 
-  it.for(['<anonymous>', '[native code]', '   '])(
+  it.for(['<anonymous>', '[native code]', 'native', '   '])(
     'leaves origin untagged for an unidentifiable top frame %s',
     (path) => {
       const event = {

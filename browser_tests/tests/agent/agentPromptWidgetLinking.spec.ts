@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/agentConversation'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 // Three stories of qa/user-story-test-matrix.md (in-app-agent-program), all
@@ -11,7 +11,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 //      -- regr-34 (PM-313, PM-949, PRs 16922 ...), slack-26. Pin: 18105,
 //      a draft WIP harness. Frozen area, so black-box only.
 //   51 "A text widget disappears when I connect an input to it"
-//      -- slack-27, linear-6. Expected: grey out. Actual: gone. Pin 18110.
+//      -- slack-27, linear-6. Expected: gray out. Actual: gone. Pin 18110.
 //      On a plain node the canvas replaces the control with the input slot
 //      row when a person wires it (subgraphPromotedWidgetExternalLink.spec),
 //      so an agent wire must land on that same row, not remove it.
@@ -27,7 +27,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 // ecsWidgets.spec.ts covers connect/disconnect on the legacy canvas by
 // reading `connectionSuppressed` and `computedDisabled` off the widget.
 // Story 51's symptom is that the row is not drawn at all, on Vue nodes, which
-// those internals cannot distinguish from a correctly greyed one.
+// those internals cannot distinguish from a correctly grayed one.
 
 const CASE = 'agent-rec-text-only-answer'
 

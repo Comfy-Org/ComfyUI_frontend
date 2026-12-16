@@ -4,7 +4,7 @@ import type {
 } from '@/platform/workflow/persistence/base/draftTypes'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
-export const nativeLoraDraftReady = ({
+export const nativeLoraDraftReady = async ({
   path,
   draftKey,
   expected,
@@ -51,10 +51,34 @@ export const nativeLoraDraftReady = ({
       subject === undefined
         ? pointer.workspaceId
         : `${encodeURIComponent(subject)}:${pointer.workspaceId}`
-    const draftStorageKey = `Comfy.Workflow.Draft.v2:${draftScope}:${draftKey}`
-    const payload: DraftPayloadV2 | null = JSON.parse(
-      localStorage.getItem(draftStorageKey)!
-    )
+    const draftId = `${draftScope}:${draftKey}`
+    const readIndexedDb = async (): Promise<DraftPayloadV2 | null> => {
+      if (typeof indexedDB === 'undefined') return null
+      const db = await new Promise<IDBDatabase | null>((resolve) => {
+        const request = indexedDB.open('comfy-workflow-drafts')
+        request.onupgradeneeded = () => request.transaction?.abort()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => resolve(null)
+      })
+      if (!db) return null
+      try {
+        if (!db.objectStoreNames.contains('payloads')) return null
+        return await new Promise<DraftPayloadV2 | null>((resolve, reject) => {
+          const request = db
+            .transaction('payloads', 'readonly')
+            .objectStore('payloads')
+            .get(draftId)
+          request.onsuccess = () => resolve(request.result ?? null)
+          request.onerror = () => reject(request.error)
+        })
+      } finally {
+        db.close()
+      }
+    }
+    const payload: DraftPayloadV2 | null =
+      JSON.parse(
+        localStorage.getItem(`Comfy.Workflow.Draft.v2:${draftId}`) ?? 'null'
+      ) ?? (await readIndexedDb())
     if (typeof payload?.data !== 'string') return false
     const persisted: ComfyWorkflowJSON | null = JSON.parse(payload.data)
     if (!persisted || !Array.isArray(persisted.nodes)) return false

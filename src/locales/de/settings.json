@@ -59,6 +59,28 @@
     "name": "Auswahlwerkzeugleiste anzeigen",
     "tooltip": "Zeigt eine schwebende Werkzeugleiste an, wenn Nodes ausgewählt sind, und ermöglicht schnellen Zugriff auf häufige Aktionen."
   },
+  "Comfy_Canvas_SmartGuides_Enabled": {
+    "name": "Beim Ziehen und Ändern der Größe an nahegelegenen Nodes, Gruppen und Verbindungen ausrichten",
+    "tooltip": "Zeigt Hilfslinien an und richtet an ausgerichteten Kanten, gleichmäßigen Abständen und geraden Verbindungen aus. Halten Sie stattdessen Umschalt gedrückt, um am Raster auszurichten."
+  },
+  "Comfy_Canvas_SmartGuides_Gap": {
+    "name": "Abstand beim Ausrichten neben einem anderen Node"
+  },
+  "Comfy_Canvas_SmartGuides_SnapDistance": {
+    "name": "Ausrichtungsabstand (Bildschirmpixel)"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToEdges": {
+    "name": "An den Kanten anderer Nodes und Gruppen ausrichten"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToSpacing": {
+    "name": "An gleichmäßigen Abständen zwischen Nodes ausrichten"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToWires": {
+    "name": "So ausrichten, dass Verbindungen gerade werden"
+  },
+  "Comfy_Cloud_AskBeforeCompatibilityCheck": {
+    "name": "Vor dem Senden von Node- und Modellnamen zur Überprüfung der Comfy-Cloud-Kompatibilität fragen"
+  },
   "Comfy_ConfirmClear": {
     "name": "Bestätigung beim Leeren des Workflows anfordern"
   },
@@ -69,8 +91,8 @@
     "name": "Optionen für den Entwicklermodus aktivieren (API-Speichern usw.)"
   },
   "Comfy_DisableFloatRounding": {
-    "name": "Standardrundung von Float-Widgets deaktivieren.",
-    "tooltip": "(Neuladen der Seite erforderlich) Die Rundung kann nicht deaktiviert werden, wenn sie vom Node im Backend festgelegt wird."
+    "name": "Standardmäßige Rundung von Float-Widgets deaktivieren (veraltet)",
+    "tooltip": "Veraltet: Hat keine Wirkung mehr. Float-Widgets übernehmen ihre Dezimalstellen und Rundung vom Node."
   },
   "Comfy_DisableSliders": {
     "name": "Slider für Node-Widgets deaktivieren"
@@ -84,9 +106,22 @@
   "Comfy_EnableWorkflowViewRestore": {
     "name": "Canvas-Position und Zoomstufe in Workflows speichern und wiederherstellen"
   },
+  "Comfy_ErrorSystem_AutoReplaceMissingModels": {
+    "name": "Fehlende Modelle automatisch ersetzen",
+    "options": {
+      "Alternative quantization": "Alternative Quantisierung",
+      "Exact name": "Exakter Name",
+      "Never": "Niemals"
+    },
+    "tooltip": "Wenn ein Workflow auf ein Modell verweist, das nicht gefunden wird, und genau ein verfügbares Modell übereinstimmt, wird dieses verwendet und die Änderung in einer Benachrichtigung aufgeführt. „Exakter Name“ entspricht demselben Dateinamen, der in einen Unterordner verschoben wurde oder aus einem Unterordner heraus. „Alternative Quantisierung“ entspricht außerdem demselben Modell mit einer anderen Quantisierung."
+  },
   "Comfy_ErrorSystem_ShowMissingModels": {
     "name": "Fehlende Modelle im Probleme-Tab anzeigen",
     "tooltip": "Wenn deaktiviert, werden nicht gefundene Modelldateien nicht im Probleme-Tab aufgeführt und ihre Nodes nicht hervorgehoben."
+  },
+  "Comfy_ErrorSystem_ShowMissingNodes": {
+    "name": "Fehlende Nodes im Probleme-Tab anzeigen",
+    "tooltip": "Wenn diese Option deaktiviert ist, werden fehlende Node-Pakete nicht im Probleme-Tab aufgeführt und ihre Nodes nicht hervorgehoben. Der Workflow kann dennoch erst ausgeführt werden, wenn sie installiert sind."
   },
   "Comfy_Execution_PreviewMethod": {
     "name": "Methode für Live-Vorschau",
@@ -100,8 +135,8 @@
     "tooltip": "Methode für die Live-Vorschau während der Bildgenerierung. „default“ verwendet die CLI-Einstellung des Servers."
   },
   "Comfy_FloatRoundingPrecision": {
-    "name": "Dezimalstellen für Rundung des Float-Widgets [0 = automatisch].",
-    "tooltip": "(Neuladen der Seite erforderlich)"
+    "name": "Überschreibung der Dezimalstellen für Float-Widgets (veraltet)",
+    "tooltip": "Veraltet: Hat keine Wirkung mehr. Float-Widgets übernehmen ihre Dezimalstellen und Rundung vom Node."
   },
   "Comfy_Graph_AutoPanSpeed": {
     "name": "Geschwindigkeit für automatisches Verschieben",
@@ -317,6 +352,10 @@
   "Comfy_Node_DoubleClickTitleToEdit": {
     "name": "Node-Titel per Doppelklick bearbeiten"
   },
+  "Comfy_Node_DownscaleImagePreviews": {
+    "name": "Große Bildvorschauen verkleinern",
+    "tooltip": "In Nodes 2.0 werden große Bilder auf Nodes als Kopie mit maximal 1024 px an der längsten Seite angezeigt, damit viele große Vorschauen reaktionsschnell bleiben. Deaktivieren Sie dies, um immer das Original anzuzeigen."
+  },
   "Comfy_Node_MiddleClickRerouteNode": {
     "name": "Mittelklick erstellt einen neuen Reroute-Node"
   },
@@ -407,6 +446,10 @@
   "Comfy_TreeExplorer_ItemPadding": {
     "name": "Innenabstand von Elementen im Baum-Explorer"
   },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "Nachgestellte Nullen in Float-Widgets ausblenden",
+    "tooltip": "Zeigt 1.50 als 1.5 und 2.00 als 2 an."
+  },
   "Comfy_UI_TabBarLayout": {
     "name": "Layout der Tab-Leiste",
     "options": {
@@ -426,9 +469,26 @@
   "Comfy_Validation_Workflows": {
     "name": "Workflows validieren"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "Groß-/Kleinschreibungsunabhängige Sortierung",
+    "tooltip": "Nur Nodes 2.0. Sortiert Dateilisten, beispielsweise Modelle, alphabetisch unabhängig von der Groß-/Kleinschreibung, auch für die Steuerung nach der Generierung. Listen, die der Server in einer absichtlich festgelegten Reihenfolge sendet, behalten diese Reihenfolge bei."
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "Modernes Node-Design (Nodes 2.0)",
     "tooltip": "Modern: DOM-basiertes Rendering mit verbesserter Interaktivität, nativen Browserfunktionen und aktualisiertem visuellen Design. Klassisch: Herkömmliches Canvas-Rendering."
+  },
+  "Comfy_VueNodes_HideSafeModelExtensions": {
+    "name": "Erweiterungen .safetensors und .sft ausblenden",
+    "tooltip": "Nur Nodes 2.0. Blenden Sie diese Erweiterungen in geschlossenen Modell-Widgets aus. Andere Erweiterungen bleiben sichtbar; Dropdown-Optionen und gespeicherte Werte behalten vollständige Dateinamen."
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "Enthaltenen Pfad für verschachtelte Werte anzeigen",
+    "options": {
+      "Always": "Immer",
+      "Never": "Nie",
+      "When Locked": "Bei Sperrung"
+    },
+    "tooltip": "Nur Nodes 2.0. Zeigt den Ordnerpfad vor dem Dateinamen in geschlossenen Modell-Widgets an. „Bei Sperrung“ zeigt ihn nur an, während das Widget an einen Ordner gesperrt ist. Während der Sperrung zeigen Werte innerhalb des gesperrten Ordners den relativen Pfad dazu an; andere Werte zeigen den vollständigen Pfad an."
   },
   "Comfy_WidgetControlMode": {
     "name": "Widget-Steuerungsmodus",
@@ -455,6 +515,15 @@
   "Comfy_Workflow_ConfirmDelete": {
     "name": "Bestätigung beim Löschen von Workflows anzeigen"
   },
+  "Comfy_Workflow_DefaultGraph": {
+    "name": "Geladener Graph, wenn kein Workflow geöffnet ist",
+    "options": {
+      "Default": "Standard",
+      "Empty": "Leer",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
+    }
+  },
   "Comfy_Workflow_NamedValuesRestore": {
     "name": "Widget-Werte anhand des Namens wiederherstellen"
   },
@@ -464,10 +533,6 @@
   "Comfy_Workflow_ShowMissingMediaWarning": {
     "name": "Fehlende Medien im Probleme-Tab anzeigen",
     "tooltip": "Wenn deaktiviert, werden nicht gefundene Eingabebilder, Videos und Audiodateien nicht im Probleme-Tab aufgeführt und ihre Nodes nicht hervorgehoben."
-  },
-  "Comfy_Workflow_ShowMissingNodesWarning": {
-    "name": "Fehlende Nodes im Probleme-Tab anzeigen",
-    "tooltip": "Wenn deaktiviert, werden fehlende Node-Pakete nicht im Probleme-Tab aufgeführt und ihre Nodes nicht hervorgehoben. Der Workflow kann weiterhin nicht ausgeführt werden, bis sie installiert sind."
   },
   "Comfy_Workflow_SortNodeIdOnSave": {
     "name": "Node-IDs beim Speichern des Workflows sortieren"
@@ -504,9 +569,13 @@
   "LiteGraph_Node_TooltipDelay": {
     "name": "Tooltip-Verzögerung"
   },
+  "LiteGraph_Reroute_PreferLinkReroutes": {
+    "name": "Link-Umleitungen statt Reroute-Nodes verwenden",
+    "tooltip": "Wandelt unterstützte Reroute-Nodes beim Laden eines Workflows in Link-Umleitungen um, blendet den Reroute-Node in der Node-Suche aus und lässt Reroute-Shortcuts Link-Umleitungen erstellen."
+  },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "Spline-Versatz für Reroute",
-    "tooltip": "Der Versatz des Bezier-Kontrollpunkts vom Mittelpunkt der Reroute"
+    "tooltip": "Der Versatz des Bézier-Kontrollpunkts vom Mittelpunkt der Umleitung"
   },
   "pysssss_SnapToGrid": {
     "name": "Immer am Raster ausrichten",

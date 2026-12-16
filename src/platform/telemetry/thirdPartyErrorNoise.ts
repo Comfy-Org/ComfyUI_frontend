@@ -4,6 +4,7 @@ import { isThirdPartyErrorNoise } from '@comfyorg/shared-frontend-utils/telemetr
 
 import { isAbortError } from '@/utils/typeGuardUtil'
 
+import type { TelemetryErrorOrigin } from './errorOrigin'
 import { classifyTelemetryErrorOrigin } from './errorOrigin'
 
 function messageFrom(value: unknown): string | undefined {
@@ -42,8 +43,56 @@ function exceptionTypeFrom(value: unknown): unknown {
   }
 }
 
+const VENDOR_SCRIPT_PATHS = [
+  /\/assets\/in-app-plugin-[\w-]+\.js(?:[?#]|$)/,
+  /^https?:\/\/www\.googletagmanager\.com\/gtm\.js(?:[?#]|$)/
+]
+
+const STORAGE_ACCESS_DENIED =
+  /^Failed to read the '(?:local|session)Storage' property from 'Window'/
+
+function stringField(value: object, key: string): string | undefined {
+  const field: unknown = Reflect.get(value, key)
+  return typeof field === 'string' ? field : undefined
+}
+
+function framePathsFrom(exception: object): string[] {
+  const stacktrace: unknown = Reflect.get(exception, 'stacktrace')
+  if (typeof stacktrace !== 'object' || stacktrace === null) return []
+  const frames: unknown = Reflect.get(stacktrace, 'frames')
+  if (!Array.isArray(frames)) return []
+  return frames.flatMap((frame: unknown) => {
+    if (typeof frame !== 'object' || frame === null) return []
+    const path = (
+      stringField(frame, 'abs_path') ?? stringField(frame, 'filename')
+    )?.trim()
+    return path && path !== '<anonymous>' && path !== '[native code]'
+      ? [path]
+      : []
+  })
+}
+
+const isVendorScript = (path: string) =>
+  VENDOR_SCRIPT_PATHS.some((pattern) => pattern.test(path))
+
+function isVendorStorageError(exception: unknown): boolean {
+  if (typeof exception !== 'object' || exception === null) return false
+  const paths = framePathsFrom(exception)
+  if (paths.length === 0) return false
+  const type = stringField(exception, 'type')
+  if (type === 'QuotaExceededError') return paths.every(isVendorScript)
+  const message = stringField(exception, 'value')
+  return (
+    type === 'SecurityError' &&
+    message !== undefined &&
+    STORAGE_ACCESS_DENIED.test(message) &&
+    paths.some(isVendorScript)
+  )
+}
+
 /**
- * Drops a browser-extension messaging failure that the app never emits, and
+ * Drops a browser-extension messaging failure that the app never emits,
+ * storage failures thrown by vendor scripts (see `isVendorStorageError`), and
  * events whose thrown error is an AbortError. That also drops timeouts
  * implemented as a bare `controller.abort()`; the noise reduction is worth it.
  * Chained causes are ignored so a first-party error wrapping one is kept.
@@ -58,6 +107,7 @@ export function sentryThirdPartyErrorFilter(
       exceptionTypeFrom(event.exception?.values?.at(-1)) === 'AbortError'
     )
       return null
+    if (isVendorStorageError(event.exception?.values?.at(-1))) return null
     if (
       isThirdPartyErrorNoise(messageFrom(hint.originalException)) ||
       isThirdPartyErrorNoise(event.message)
@@ -74,19 +124,31 @@ export function sentryThirdPartyErrorFilter(
   }
 }
 
+const DOM_INSERT_PASS_THROUGH = /(?:^|\.)insertBefore$/
+
 export function tagSentryNonFirstPartyOrigin(event: ErrorEvent): ErrorEvent {
   try {
-    const frame = event.exception?.values?.at(-1)?.stacktrace?.frames?.at(-1)
-    const path = frame?.abs_path ?? frame?.filename
-    if (
-      !path ||
-      path.trim() === '' ||
-      path === '<anonymous>' ||
-      path === '[native code]'
-    )
-      return event
+    const frames = event.exception?.values?.at(-1)?.stacktrace?.frames ?? []
+    let origin: TelemetryErrorOrigin | undefined
+    for (let index = frames.length - 1; index >= 0; index--) {
+      const frame = frames[index]
+      const normalized = (frame.abs_path ?? frame.filename)?.trim()
+      if (
+        !normalized ||
+        normalized === '<anonymous>' ||
+        normalized === '[native code]' ||
+        normalized === 'native'
+      )
+        continue
+      origin = classifyTelemetryErrorOrigin(normalized)
+      if (
+        origin.origin !== 'first_party' ||
+        !DOM_INSERT_PASS_THROUGH.test(frame.function ?? '')
+      )
+        break
+    }
+    if (!origin) return event
 
-    const origin = classifyTelemetryErrorOrigin(path)
     if (origin.origin === 'first_party') return event
 
     return {
