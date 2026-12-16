@@ -2101,6 +2101,48 @@ describe('FullPageTopupView with auto top-up from the link', () => {
     form.mounts = 0
   })
 
+  it('shows the monthly limit before continuing a recovered auto top-up at Stripe', async () => {
+    taxPreview.mockReturnValue(true)
+    const operation: FailedBillingOperation = {
+      ...topupInFlight({}),
+      phase: 'failed',
+      declineReason: 'generic',
+      retryable: false,
+      hostedCheckoutAmountCents: 2500
+    }
+    const { fake, createHostedTopupCheckout } = renderAutoTopUp(
+      `${AUTO_TOP_UP_PATH}&purchase=tpp_1&auto_top_up_monthly_budget_cents=5000`,
+      { status: 'ok', value: [{ ...VISA, is_default: true }] },
+      PAYS_ONCE,
+      purchaseRead('open', operation.id)
+    )
+    fake.recover.mockResolvedValue({ status: 'ok', value: operation })
+    createHostedTopupCheckout.mockResolvedValue({
+      status: 'error',
+      code: 'CONFLICT'
+    })
+    const next = await screen.findByRole('button', {
+      name: 'Continue to Stripe Checkout'
+    })
+    expect(
+      screen.getByTestId('checkout-auto-top-up-consent')
+    ).toHaveTextContent('$50')
+    await userEvent.click(next)
+    expect(createHostedTopupCheckout).toHaveBeenCalledExactlyOnceWith({
+      amountCents: 2500,
+      returnUrl: `${window.location.origin}/return/topup`,
+      carriedBalance: {
+        purchaseId: 'tpp_1',
+        expectedBillingOpId: operation.id
+      },
+      autoTopUp: {
+        threshold_credits: 1055,
+        target_credits: 11605,
+        monthly_budget_cents: 5000
+      }
+    })
+  })
+
   it('keeps the auto top-up limit when Stripe collects tax', async () => {
     taxPreview.mockReturnValue(true)
     vi.spyOn(window.location, 'assign').mockImplementation(() => {})

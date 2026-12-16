@@ -182,13 +182,19 @@ vi.mock<unknown>(import('@comfyorg/account-ui/billing/stripe'), async () => {
     StripePaymentForm: {
       name: 'StripePaymentForm',
       props: {
+        addressOnly: Boolean,
         canSubmit: { type: Boolean, default: true },
         isLoading: { type: Boolean, default: false },
         locked: { type: Boolean, default: false }
       },
       emits: ['confirm', 'phase', 'submittingChange', 'billingAddressChange'],
       setup(
-        props: { canSubmit: boolean; isLoading: boolean; locked: boolean },
+        props: {
+          addressOnly: boolean
+          canSubmit: boolean
+          isLoading: boolean
+          locked: boolean
+        },
         {
           emit,
           slots
@@ -203,10 +209,12 @@ vi.mock<unknown>(import('@comfyorg/account-ui/billing/stripe'), async () => {
         return () =>
           h(
             'div',
-            slots.submit?.({
-              disabled: !props.canSubmit,
-              loading: props.isLoading
-            })
+            props.addressOnly
+              ? undefined
+              : slots.submit?.({
+                  disabled: !props.canSubmit,
+                  loading: props.isLoading
+                })
           )
       }
     }
@@ -482,6 +490,46 @@ describe('FullPageCheckoutView', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(payButton()).toBeEnabled())
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('requires the replacement address form to confirm a new quote on Saved', async () => {
+    const fake = await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) },
+      paymentMethods: { status: 'ok', value: [MASTERCARD] }
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    await userEvent.click(tab('Saved'))
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({ automatic_tax: true, tax_cents: 173, quote_id: 'old' })
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    reportPhase({
+      phase: 'payment_element_failed',
+      element: 'payment',
+      element_phase: 'update'
+    })
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Try again' })
+    )
+    await waitFor(() => expect(form.mounts).toBe(2))
+    reportPhase({ phase: 'payment_element_ready', element: 'address' })
+    expect(payButton()).toBeDisabled()
+    expect(fake.subscribe).not.toHaveBeenCalled()
+
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({ automatic_tax: true, tax_cents: 173, quote_id: 'new' })
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    await userEvent.click(payButton())
+    await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())
+    expect(fake.subscribe.mock.calls[0][0]).toMatchObject({
+      saved_payment_method_id: 'pm_mastercard',
+      quote_id: 'new'
+    })
   })
 
   it('offers to restore the billing-address form from the Saved tab', async () => {

@@ -876,8 +876,10 @@ export function useFullPageCheckout() {
     journey.track(phase)
     if (phase.phase === 'payment_element_ready' && phase.element === 'payment')
       dispatch({ type: 'elementReady' })
-    else if (phase.phase === 'payment_element_failed')
+    else if (phase.phase === 'payment_element_failed') {
+      taxQuote.clearAddress()
       dispatch({ type: 'elementFailed' })
+    }
   }
 
   /**

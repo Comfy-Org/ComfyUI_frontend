@@ -105,16 +105,15 @@ export function useCheckoutTaxQuote(scope: () => string) {
     void scheduleQuote(refresh)
   }
 
-  watch(
-    scope,
-    () => {
-      address.value = undefined
-      quotedAddress.value = undefined
-      failed.value = false
-      generation++
-    },
-    { flush: 'sync' }
-  )
+  function clearAddress() {
+    generation++
+    address.value = undefined
+    quotedAddress.value = undefined
+    failed.value = false
+    scheduleQuote.cancel()
+  }
+
+  watch(scope, clearAddress, { flush: 'sync' })
   tryOnScopeDispose(() => {
     disposed = true
     generation++
@@ -129,6 +128,7 @@ export function useCheckoutTaxQuote(scope: () => string) {
     address: computed(() => address.value),
     requiresAddress,
     needsRefresh,
+    clearAddress,
     change
   }
 }
