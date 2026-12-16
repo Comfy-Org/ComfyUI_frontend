@@ -3,10 +3,6 @@ import { SplitterGroup, SplitterPanel, SplitterResizeHandle } from 'reka-ui'
 import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 
-// Guards patches/reka-ui@2.11.0.patch: reka-ui's resize-handle registry compares
-// stacking order between the pointerup target and each handle, and asserts the
-// two share a DOM ancestor. When the target was removed from the DOM before
-// pointerup, that assert threw "Assertion failed!" from a window listener.
 const Layout = defineComponent({
   setup: () => () =>
     h(SplitterGroup, { direction: 'horizontal' }, () => [
