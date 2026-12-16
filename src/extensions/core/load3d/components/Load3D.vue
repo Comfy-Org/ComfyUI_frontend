@@ -61,7 +61,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, toRaw, watchEffect } from 'vue'
+import { computed, toRaw, watch } from 'vue'
 
 import Load3DMenuBar from '@/extensions/core/load3d/components/Load3DMenuBar.vue'
 import Load3DScene from '@/extensions/core/load3d/components/Load3DScene.vue'
@@ -144,12 +144,13 @@ const {
   cleanup
 } = useLoad3d(node)
 
-watchEffect(() => {
-  if (node.value)
-    setAnimationStripShown(toRaw(node.value), {
-      shown: animations.value.length > 0
-    })
-})
+watch(
+  [node, () => animations.value.length > 0],
+  ([liveNode, shown]) => {
+    if (liveNode) setAnimationStripShown(toRaw(liveNode), { shown })
+  },
+  { immediate: true }
+)
 
 const enable3DViewer = computed(() =>
   useSettingStore().get('Comfy.Load3D.3DViewerEnable')
