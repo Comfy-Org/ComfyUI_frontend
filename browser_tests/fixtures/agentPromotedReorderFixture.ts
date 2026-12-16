@@ -15,6 +15,7 @@ import { agentSubgraphNodeDefs } from '@e2e/fixtures/data/agent/agentSubgraphFol
 import { TestIds } from '@e2e/fixtures/selectors'
 import { dragByIndex } from '@e2e/fixtures/utils/dragAndDrop'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
+import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 
 interface PromotedInputs {
@@ -71,6 +72,7 @@ export const promotedReorderTest = agentTest.extend<{
           0,
           1
         )
+        await nextFrame(page)
       },
       sendRemoteValues
     })
