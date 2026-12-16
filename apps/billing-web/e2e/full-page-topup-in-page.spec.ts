@@ -420,3 +420,56 @@ test('a $25 top-up blocked by a 26-cent invoice carry offers Stripe Checkout at 
   expect(hosted[1]?.body).toEqual(hosted[0]?.body)
   expect(interactiveTopups(cloud)).toHaveLength(1)
 })
+
+test('a Pay Cloud ended unpaid under its key says nothing was charged, and the same card pays again under a new key', async ({
+  page,
+  cloud,
+  signIn
+}) => {
+  cloud.scenario.unifiedBillingSettings = true
+  let answered = 0
+  cloud.reply('POST', '/billing/topup/interactive', () => {
+    answered += 1
+    if (answered === 1)
+      return {
+        status: 409,
+        body: {
+          code: 'PREVIOUS_OPERATION_FAILED',
+          message: 'previous top-up failed; use a new idempotency key to retry'
+        }
+      }
+    cloud.scenario.operations.op_topup = succeededOperation('op_topup')
+    return {
+      body: {
+        amount_cents: 2500,
+        billing_op_id: 'op_topup',
+        status: 'pending',
+        topup_id: 'op_topup'
+      }
+    }
+  })
+  await signIn(entryPath('top-up', { amount_cents: '2500' }))
+
+  await payWithMastercard(page)
+
+  await expect(page.getByRole('alert')).toContainText(
+    'Your payment didn’t go through, so nothing was charged. Please try again.'
+  )
+  const pay = page.getByRole('button', { name: 'Pay', exact: true })
+  await expect(pay).toBeEnabled()
+  await pay.click()
+
+  await expect.poll(() => interactiveTopups(cloud)).toHaveLength(2)
+  const [first, retry] = cloud.requests
+    .filter((request) => request.path === '/billing/topup/interactive')
+    .map((request) => request.body)
+  expect(retry).toMatchObject({ saved_payment_method_id: 'pm_e2e_mastercard' })
+  expect(idempotencyKeyOf(retry)).toBeTruthy()
+  expect(idempotencyKeyOf(retry)).not.toBe(idempotencyKeyOf(first))
+})
+
+function idempotencyKeyOf(body: unknown): string | undefined {
+  return typeof body === 'object' && body !== null && 'idempotency_key' in body
+    ? String(body.idempotency_key)
+    : undefined
+}

@@ -9,8 +9,10 @@ import {
 } from 'vitest'
 import type { WatchHandle } from 'vue'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useAboutPanelStore } from '@/stores/aboutPanelStore'
 import { useActionBarButtonStore } from '@/stores/actionBarButtonStore'
@@ -32,6 +34,31 @@ import { isGraphLoadHookOrigin, useExtensionService } from './extensionService'
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('firebase/auth'))
+
+it('keeps a core shortcut and registers the rest of a late extension without an error', async () => {
+  const shortcuts = useKeybindingService()
+  shortcuts.registerCoreKeybindings()
+  const run = vi.fn()
+  useExtensionService().registerExtension({
+    name: 'Test.Pack',
+    commands: [{ id: 'Test.Pack.Run', function: run }],
+    keybindings: [
+      { commandId: 'Test.Pack.Run', combo: { key: 'b', ctrl: true } },
+      { commandId: 'Test.Pack.Run', combo: { key: '8', ctrl: true } }
+    ]
+  })
+
+  expect(useToast().toasts).toEqual([])
+  expect(
+    useKeybindingStore().getKeybindingByCommandId(
+      'Comfy.Canvas.ToggleSelectedNodes.Bypass'
+    )?.combo.key
+  ).toBe('b')
+  await shortcuts.keybindHandler(
+    new KeyboardEvent('keydown', { key: '8', ctrlKey: true })
+  )
+  expect(run).toHaveBeenCalledOnce()
+})
 
 describe('extension setting initialization', () => {
   type ValidationSetting = Parameters<

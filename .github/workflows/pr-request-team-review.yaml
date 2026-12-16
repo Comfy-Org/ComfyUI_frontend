@@ -5,11 +5,12 @@ on:
   pull_request_target:
     types: [opened, reopened]
 
-permissions:
-  pull-requests: write
+permissions: {}
 
 jobs:
   request-review:
+    permissions:
+      pull-requests: write
     if: >-
       !contains(fromJson('["OWNER","MEMBER","COLLABORATOR"]'),
                 github.event.pull_request.author_association)

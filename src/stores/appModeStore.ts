@@ -275,7 +275,7 @@ export const useAppModeStore = defineStore('appMode', () => {
   function autoEnableVueNodes(inSelect: boolean) {
     if (!inSelect) return
     if (!settingStore.get('Comfy.VueNodes.Enabled')) {
-      void settingStore.set('Comfy.VueNodes.Enabled', true)
+      settingStore.setInBackground('Comfy.VueNodes.Enabled', true)
 
       if (!settingStore.get('Comfy.AppBuilder.VueNodeSwitchDismissed')) {
         showVueNodeSwitchPopup.value = true

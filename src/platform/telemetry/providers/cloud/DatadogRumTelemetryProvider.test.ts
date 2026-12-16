@@ -355,6 +355,17 @@ describe('DatadogRumTelemetryProvider', () => {
     )
   })
 
+  it('records job frames no workflow can place as RUM actions', () => {
+    new DatadogRumTelemetryProvider().trackUnroutableJobFrame({
+      predates_load: false
+    })
+
+    expect(addAction).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.JOB_FRAME_UNROUTED,
+      { predates_load: false }
+    )
+  })
+
   it('records fetch timeouts as RUM actions', () => {
     new DatadogRumTelemetryProvider().trackFetchTimeout({
       route: '/userdata/:resource',

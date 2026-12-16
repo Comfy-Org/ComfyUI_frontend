@@ -34,6 +34,11 @@ describe('platformFrameUrl', () => {
       params: { step: 'new' }
     },
     {
+      label: 'a new deployment in a project',
+      request: { step: 'new', projectId: 'p-1' },
+      params: { step: 'new', project: 'p-1' }
+    },
+    {
       label: 'an update of a deployment',
       request: { step: 'update', deploymentId: 'dep-1' },
       params: { step: 'update', deployment: 'dep-1' }

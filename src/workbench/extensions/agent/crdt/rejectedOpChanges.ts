@@ -3,21 +3,60 @@ import type { Op } from '@comfyorg/comfy-multi-player'
 import type * as Y from 'yjs'
 
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
-import { docLinksIncident } from './liveGraphApplier'
+import { docLinksIncident, readDocLink } from './liveGraphApplier'
+
+/**
+ * True when a newer local link edit, still waiting on the host, addresses
+ * document input `slot` of node `nodeId`.
+ */
+export type OwnsLinkInput = (nodeId: string, slot: number) => boolean
+
+const NO_OWNED_INPUTS: OwnsLinkInput = () => false
+
+function docLinksIntoAddressedInput(
+  doc: Y.Doc,
+  op: Extract<Op, { op: 'connect' | 'disconnect' }>
+): string[] {
+  const target = String(op.to_node)
+  const slot = op.to_slot
+  if (typeof slot !== 'number') return []
+  return docLinksIncident(doc, target)
+    .filter((link) => link.target === target && link.targetSlot === slot)
+    .map((link) => String(link.id))
+}
+
+/** Drops document links into an input a newer local link edit owns. */
+export function withoutOwnedInputs(
+  doc: Y.Doc,
+  links: Iterable<string>,
+  ownsInput: OwnsLinkInput
+): Set<string> {
+  return new Set(
+    [...links].filter((key) => {
+      const link = readDocLink(doc, key)
+      return link === null || !ownsInput(link.target, link.targetSlot)
+    })
+  )
+}
 
 /**
  * The live-graph changes that put a host-rejected human batch back the way
  * the document has it. Each op names exactly the node, widget, link, or field
  * register it claimed; replaying those registers from the document undoes the
- * live edit without touching anything else. A node the document lacks is
- * removed live along with its links; one it holds is restored with the
- * document links incident to it. Interior (`path`) writes are skipped: a
- * rejected op never reached the document, so the live interior already
- * holds the document value and there is nothing to undo here.
+ * live edit without touching anything else. A link op with a numeric slot
+ * also replays the document links into that input, since the live edit may
+ * have replaced one of them; a grow names no document slot, so it replays
+ * only its own link. A document link into an input that a newer local edit
+ * owns is left alone. A node the document lacks is removed live along with
+ * its links; one it holds is restored with the document links incident to it.
+ * Interior (`path`) writes are skipped: a rejected op never reached the
+ * document, so the live interior already holds the document value and there
+ * is nothing to undo here.
  */
 export function changesForRejectedOps(
   doc: Y.Doc,
-  ops: readonly Op[]
+  ops: readonly Op[],
+  ownsInput: OwnsLinkInput = NO_OWNED_INPUTS
 ): FrameChanges {
   const nodes = new Map<string, NodeChange>()
   const widgets = new Map<string, Set<string>>()
@@ -59,10 +98,34 @@ export function changesForRejectedOps(
       case 'connect':
       case 'disconnect':
         links.add(String(op.link_id))
+        for (const id of docLinksIntoAddressedInput(doc, op)) links.add(id)
         break
       default:
         break
     }
   }
-  return { nodes, widgets, resyncNodes, links }
+  return {
+    nodes,
+    widgets,
+    resyncNodes,
+    links: withoutOwnedInputs(doc, links, ownsInput)
+  }
+}
+
+/** The `node:slot` document inputs the batch's link ops address. */
+export function addressedLinkInputs(ops: readonly Op[]): Set<string> {
+  const inputs = new Set<string>()
+  for (const op of ops) {
+    if ('path' in op && op.path != null) continue
+    if (
+      (op.op === 'connect' || op.op === 'disconnect') &&
+      typeof op.to_slot === 'number'
+    )
+      inputs.add(linkInputKey(String(op.to_node), op.to_slot))
+  }
+  return inputs
+}
+
+export function linkInputKey(nodeId: string, slot: number): string {
+  return `${nodeId}:${slot}`
 }

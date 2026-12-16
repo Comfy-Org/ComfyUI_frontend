@@ -159,7 +159,7 @@ test.describe(
     })
 
     // Recovery re-reads the persisted row on every poll, so an ask the socket
-    // did deliver has to be recognised as already on screen rather than
+    // did deliver has to be recognized as already on screen rather than
     // restored again.
     test('does not redraw an approval the socket already delivered', async ({
       turnLock,

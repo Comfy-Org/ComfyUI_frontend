@@ -266,8 +266,8 @@ describe('LGraphNode widget ordering', () => {
       node.addWidget('videoedit', 'video_edit', saved, null, {})
       node.serialize_widgets = true
 
-      const serialised = node.serialize()
-      expect(serialised.widgets_values_named!.video_edit).toStrictEqual(saved)
+      const serialized = node.serialize()
+      expect(serialized.widgets_values_named!.video_edit).toStrictEqual(saved)
 
       const live = node.widgets![0].value as typeof saved
       live.trim.start_time = 99
@@ -275,7 +275,7 @@ describe('LGraphNode widget ordering', () => {
 
       const restored = new LGraphNode('TestNode2')
       restored.addWidget('videoedit', 'video_edit', {}, null, {})
-      restored.configure(serialised)
+      restored.configure(serialized)
 
       expect(restored.widgets![0].value).toStrictEqual({
         trim: { start_time: 1.5, duration: 4 },

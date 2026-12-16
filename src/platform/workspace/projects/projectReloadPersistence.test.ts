@@ -39,7 +39,7 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectSelectionEffects } from '@/platform/workspace/projects/useProjectSelectionEffects'
 import { showProjectDeploymentPickDialog } from '@/platform/workspace/showProjectDeploymentDialogs'
 import {
-  DEPLOYMENT_SWITCH_CANCELLED,
+  DEPLOYMENT_SWITCH_CANCELED,
   useDeploymentPickStore
 } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -687,7 +687,7 @@ describe('project selection persistence across deployment-switch reload', () => 
     rejectDelete(
       new WorkspaceApiError('Not permitted', 422, 'deployment_not_permitted')
     )
-    expect(await picking).toBe(DEPLOYMENT_SWITCH_CANCELLED)
+    expect(await picking).toBe(DEPLOYMENT_SWITCH_CANCELED)
 
     expect(store.sharedCloudAllowed).toBe(true)
     expect(store.noPickReason).toBeNull()
@@ -776,7 +776,7 @@ describe('project selection persistence across deployment-switch reload', () => 
     const getsBefore = getSpy.mock.calls.length
 
     resolveDefaultPut()
-    expect(await settingDefault).toBe(DEPLOYMENT_SWITCH_CANCELLED)
+    expect(await settingDefault).toBe(DEPLOYMENT_SWITCH_CANCELED)
     expect(store.defaultDeploymentId).toBeNull()
     expect(getSpy.mock.calls.length).toBe(getsBefore)
   })
@@ -955,7 +955,7 @@ describe('project selection persistence across deployment-switch reload', () => 
     expect(secondToken).not.toBe(firstToken)
 
     rejectFirstA(new Error('network'))
-    expect(await firstA).toBe(DEPLOYMENT_SWITCH_CANCELLED)
+    expect(await firstA).toBe(DEPLOYMENT_SWITCH_CANCELED)
     expect(peekDeploymentSwitchProject()?.token).toBe(secondToken)
 
     resolveSecondA()
