@@ -859,6 +859,41 @@ describe('realignGroupWidgetChildLinks (FE-258)', () => {
     }
   )
 
+  it('defers an autogrow-held child slot to the graph-level pass quietly', () => {
+    const { graph, source, target } = groupWidgetSetup(
+      [
+        'resize_type.width',
+        'resize_type',
+        'resize_type.multiplier',
+        'images.image0'
+      ],
+      'resize_type'
+    )
+    Object.assign(target, { comfyDynamic: { autogrow: { images: {} } } })
+    const child = source.connect(0, target, 3)!
+    const autogrow = source.connect(0, target, 2)!
+    const info = {
+      id: target.id,
+      inputs: serializedInputs(target, {
+        'resize_type.multiplier': child.id,
+        'images.image0': autogrow.id
+      })
+    }
+
+    realignGroupWidgetChildLinks(target, info)
+
+    expect(child.target_slot).toBe(3)
+    expect(console.error).not.toHaveBeenCalled()
+
+    realignInputLinkSlots(graph, [[target.id, info]])
+
+    expect({
+      child: child.target_slot,
+      autogrow: autogrow.target_slot
+    }).toEqual({ child: 2, autogrow: 3 })
+    expect(console.error).not.toHaveBeenCalled()
+  })
+
   it('leaves a node that has no group widget child input', () => {
     const { source, target } = groupWidgetSetup(
       ['first', 'second', 'resize_type'],

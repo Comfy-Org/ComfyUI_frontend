@@ -220,7 +220,11 @@ export function realignGroupWidgetChildLinks(
   if (!inputs?.some((input) => isGroupWidgetChildInput(node, input.name)))
     return
 
-  realignInputLinkSlots(graph, [[node.id, { id: nodeData.id, inputs }]])
+  // Autogrow links are left out here, so one may still hold a child's slot.
+  // The graph-level pass after configure moves both and reports real failures.
+  realignInputLinkSlots(graph, [[node.id, { id: nodeData.id, inputs }]], {
+    reportRejected: false
+  })
 }
 
 /**
@@ -231,10 +235,14 @@ export function realignGroupWidgetChildLinks(
  * @param graph The graph whose links to realign
  * @param nodesData The final node id paired with the serialized data that
  * configured it
+ * @param options.reportRejected Log a rejected move (default true)
  */
 export function realignInputLinkSlots(
   graph: LGraph,
-  nodesData: Iterable<readonly [NodeId, Pick<ISerialisedNode, 'id' | 'inputs'>]>
+  nodesData: Iterable<
+    readonly [NodeId, Pick<ISerialisedNode, 'id' | 'inputs'>]
+  >,
+  { reportRejected = true }: { reportRejected?: boolean } = {}
 ): void {
   for (const [nodeId, nodeData] of nodesData) {
     const node = graph.getNodeById(nodeId)
@@ -290,7 +298,8 @@ export function realignInputLinkSlots(
         removals.map((link) => link._state)
       )
       if (!result.ok) {
-        console.error('Failed to realign input link slots', result.error)
+        if (reportRejected)
+          console.error('Failed to realign input link slots', result.error)
         const participantIds = new Set([
           ...moved.map(({ link }) => link.id),
           ...removals.map((link) => link.id)
