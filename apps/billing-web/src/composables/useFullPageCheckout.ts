@@ -86,6 +86,7 @@ import { acceptsPromoCode } from '@/checkout/summaryLedger'
 import { useBilledWorkspace } from '@/composables/useBilledWorkspace'
 import { useCheckoutExit } from '@/composables/useCheckoutExit'
 import {
+  hasRequiredTax,
   needsTaxAddress,
   useCheckoutTaxQuote
 } from '@/composables/useCheckoutTaxQuote'
@@ -194,11 +195,16 @@ function quotedStop(
   quoted: SubscriptionPreview,
   arrival: BillingEntry
 ):
-  | Extract<CheckoutPageEvent, { type: 'notAllowed' | 'planUnavailable' }>
+  | Extract<
+      CheckoutPageEvent,
+      { type: 'notAllowed' | 'planUnavailable' | 'unavailable' }
+    >
   | undefined {
   if (!quoted.allowed) return { type: 'notAllowed' }
   if (quoted.new_plan.tier === 'TEAM' && arrival.teamCreditStopId === undefined)
     return { type: 'planUnavailable', reason: 'team_stop_missing' }
+  if (!hasRequiredTax(quoted) && !needsTaxAddress(quoted))
+    return { type: 'unavailable', code: 'TAX_QUOTE_INCOMPLETE' }
   return undefined
 }
 

@@ -23,6 +23,10 @@ export function needsTaxAddress(
   )
 }
 
+export function hasRequiredTax(preview: SubscriptionPreview): boolean {
+  return preview.automatic_tax !== true || preview.tax_cents !== undefined
+}
+
 function quoteAddress(value: StripeBillingAddress): BillingAddress {
   return {
     line1: value.line1,
@@ -50,14 +54,15 @@ export function useCheckoutTaxQuote(scope: () => string) {
       address.value !== undefined &&
       (!ready.value || failed.value)
   )
-  const ready = computed(
-    () =>
+  const ready = computed(() => {
+    const preview = subscription.preview.value
+    if (!preview?.automatic_tax) return true
+    if (!hasRequiredTax(preview) || subscription.loading.value) return false
+    return (
       !requiresAddress.value ||
-      (address.value !== undefined &&
-        address.value === quotedAddress.value &&
-        subscription.preview.value?.tax_cents !== undefined &&
-        !subscription.loading.value)
-  )
+      (address.value !== undefined && address.value === quotedAddress.value)
+    )
+  })
 
   async function quote(input: PreviewSubscribeInput) {
     const billingAddress = address.value
@@ -78,10 +83,9 @@ export function useCheckoutTaxQuote(scope: () => string) {
       return result
     }
 
-    const hasRequiredTax =
-      !needsTaxAddress(result.value) || result.value.tax_cents !== undefined
-    quotedAddress.value = hasRequiredTax ? billingAddress : undefined
-    failed.value = billingAddress !== undefined && !hasRequiredTax
+    const complete = hasRequiredTax(result.value)
+    quotedAddress.value = complete ? billingAddress : undefined
+    failed.value = billingAddress !== undefined && !complete
     return result
   }
 

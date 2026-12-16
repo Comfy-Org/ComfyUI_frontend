@@ -503,10 +503,39 @@ describe('FullPageCheckoutView', () => {
     expect(tab('Saved')).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('keeps the on-file payment path when an automatic-tax upgrade has no payment configuration', async () => {
+  it('blocks an on-file upgrade with missing tax until a retry returns a tax amount', async () => {
     const upgrade = previewOf({
       transition_type: 'upgrade',
       automatic_tax: true
+    })
+    const fake = await renderCheckout({
+      preview: { status: 'ok', value: upgrade },
+      paymentMethods: { status: 'ok', value: [MASTERCARD] }
+    })
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
+      'TAX_QUOTE_INCOMPLETE'
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Confirm upgrade' })
+    ).not.toBeInTheDocument()
+    expect(fake.subscribe).not.toHaveBeenCalled()
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: { ...upgrade, tax_cents: 200 }
+    })
+    await userEvent.click(retry)
+    expect(
+      await screen.findByRole('button', { name: 'Confirm upgrade' })
+    ).toBeEnabled()
+    expect(form.mounts).toBe(0)
+  })
+
+  it('keeps the on-file payment path when an automatic-tax upgrade quotes zero tax', async () => {
+    const upgrade = previewOf({
+      transition_type: 'upgrade',
+      automatic_tax: true,
+      tax_cents: 0
     })
     const fake = await renderCheckout({
       preview: { status: 'ok', value: upgrade },
