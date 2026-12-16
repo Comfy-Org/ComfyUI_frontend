@@ -10,7 +10,9 @@ import { webSocketFixture } from '@e2e/fixtures/ws'
 
 const wstest = mergeTests(test, webSocketFixture)
 
-test.describe('Preview as Text node', () => {
+test.describe('Live text preview', () => {
+  test.use({ initialSettings: { 'Comfy.EnableTooltips': true } })
+
   test(
     'previews supported formatting and explains when a run is needed',
     { tag: '@vue-nodes' },
@@ -28,6 +30,10 @@ test.describe('Preview as Text node', () => {
         'Run the workflow to preview this input.',
         { exact: false }
       )
+      const output = comfyPage.vueNodes
+        .getNodeByTitle('Format Text')
+        .getByText('STRING', { exact: true })
+      const tooltip = comfyPage.page.getByRole('tooltip')
 
       await test.step('Preview a named value and escaped braces', async () => {
         await expect(preview).toHaveValue('Hello {world}, Comfy!')
@@ -38,16 +44,24 @@ test.describe('Preview as Text node', () => {
         await template.fill('{a:>5}')
         await expect(reason).toContainText('without format specifiers')
         await expect(preview).toHaveValue('')
+        await output.hover()
+        await expect(tooltip).toContainText('without format specifiers')
       })
 
       await test.step('Return to a supported template', async () => {
         await template.fill('Hello again')
         await expect(preview).toHaveValue('Hello again')
         await expect(reason).toBeHidden()
+        await template.hover()
+        await output.hover()
+        await expect(tooltip).toBeVisible()
+        await expect(tooltip).not.toContainText('without format specifiers')
       })
     }
   )
+})
 
+test.describe('Preview as Text node', () => {
   test('does not include preview widget values in the API prompt', async ({
     comfyPage
   }) => {
