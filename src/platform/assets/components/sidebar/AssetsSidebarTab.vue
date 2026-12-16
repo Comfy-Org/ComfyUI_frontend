@@ -147,7 +147,7 @@
 
 <script setup lang="ts">
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { unrefElement, useAsyncState } from '@vueuse/core'
+import { unrefElement, useAsyncState, useElementVisibility } from '@vueuse/core'
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   computed,
@@ -560,9 +560,14 @@ const refreshAssets = async () => {
   await currentAssets.value.invalidate()
 }
 
+const panelVisible = useElementVisibility(panelRef)
 useProjectOutputsRefresh(
-  () => isNonDefaultProject.value && activeTab.value === 'output',
-  () => assetsStore.outputAssets.loadNew()
+  () =>
+    isNonDefaultProject.value &&
+    flags.assetsEnabled &&
+    activeTab.value === 'output' &&
+    panelVisible.value,
+  () => assetsStore.flatOutputAssets
 )
 
 watch(
