@@ -26,10 +26,8 @@ test.describe('Live text preview', () => {
         'Preview as Text',
         'preview_text'
       )
-      const reason = comfyPage.page.getByText(
-        'Run the workflow to preview this input.',
-        { exact: false }
-      )
+      const runInstruction = 'Run the workflow to preview this input.'
+      const reason = comfyPage.page.getByText(runInstruction, { exact: false })
       const output = comfyPage.vueNodes
         .getNodeByTitle('Format Text')
         .getByText('STRING', { exact: true })
@@ -42,15 +40,20 @@ test.describe('Live text preview', () => {
 
       await test.step('Use a Python format specifier', async () => {
         await template.fill('{a:>5}')
-        await expect(reason).toContainText('without format specifiers')
         await expect(preview).toHaveValue('')
+        await expect(reason).toBeHidden()
+        await preview.hover()
+        await expect(tooltip).toContainText(runInstruction)
+        await expect(tooltip).toContainText('without format specifiers')
         await output.hover()
         await expect(tooltip).toContainText('without format specifiers')
+        await expect(tooltip).not.toContainText(runInstruction)
       })
 
       await test.step('Return to a supported template', async () => {
         await template.fill('Hello again')
         await expect(preview).toHaveValue('Hello again')
+        await preview.hover()
         await expect(reason).toBeHidden()
         await template.hover()
         await output.hover()
