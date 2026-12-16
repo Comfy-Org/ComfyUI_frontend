@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
@@ -18,13 +19,87 @@ import {
   workflowId,
   workflow,
   base,
-  restored,
+  objectTypes,
   note,
-  values,
-  pairedDefinitions,
   scenarios
 } from '@e2e/fixtures/data/agent/miniMaxMissing'
-for (const { shape, attached, missing } of scenarios) {
+
+type SavedFile = ReturnType<typeof zComfyWorkflow.parse>
+
+async function controls(page: Page, keys: string[]) {
+  const entries = await Promise.all(
+    keys.map(async (key) => {
+      const matches = await widget(page, key).evaluateAll((elements) =>
+        elements.map((element) => (element as HTMLInputElement).value)
+      )
+      return [key, matches]
+    })
+  )
+  return Object.fromEntries(entries)
+}
+
+function savedPair(file: SavedFile) {
+  const node = file.nodes.find((n) => n.id === 1)
+  return [
+    node?.widgets_values,
+    node && Object.hasOwn(node, 'widgets_values_named')
+      ? node.widgets_values_named
+      : false
+  ]
+}
+
+async function expectPlaceholder(page: Page) {
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const node = window.app!.graph.nodes.find((n) => String(n.id) === '1')
+        return (
+          node?.has_errors === true &&
+          !node.isVirtualNode &&
+          !!node.last_serialization
+        )
+      })
+    )
+    .toBe(true)
+}
+
+for (const {
+  shape,
+  attached,
+  initial,
+  definitions,
+  before,
+  after,
+  expected
+} of scenarios) {
+  const missing = initial === base
+  const keys = Object.keys(after)
+  const checkSeed = shape === 'object' ? async () => {} : expectPlaceholder
+  const fieldName = missing ? 'widgets_values' : 'widgets_values_named'
+  const readValues =
+    shape === 'object'
+      ? (file: SavedFile) =>
+          objectTypes.map(
+            (type) => file.nodes.find((n) => n.type === type)?.[fieldName]
+          )
+      : savedPair
+  const attach = attached
+    ? (page: Page, socket: AgentFollowerHostSocket) => turn(page, socket, false)
+    : async () => {}
+
+  const catalog = { types: { [note]: { widget_order: ['memo'] } } }
+  const restoreHost = attached
+    ? () => {}
+    : (socket: AgentFollowerHostSocket, persisted: SavedFile) =>
+        socket.addWorkflow(
+          workflowId,
+          new HostDoc(
+            workflowId,
+            { nodes: persisted.nodes, links: persisted.links },
+            catalog
+          )
+        )
+
   test(
     `${shape} ${missing ? 'missing' : 'available'} ${attached ? 'attached' : 'detached'}`,
     {
@@ -36,18 +111,8 @@ for (const { shape, attached, missing } of scenarios) {
     },
     async ({ page, agentFlagEnabled }) => {
       test.setTimeout(90000)
-      const definitions = shape === 'object' ? restored : pairedDefinitions
-      const controls =
-        shape === 'object'
-          ? values
-          : [
-              { key: 'a', value: '17' },
-              { key: 'b', value: '42' }
-            ]
       const seed = workflow(shape)
-      const catalog = {
-        types: { [note]: { widget_order: ['memo'] } }
-      }
+
       const host = new HostDoc(workflowId, structuredClone(seed), catalog)
       const socket = new AgentFollowerHostSocket(
         page,
@@ -57,32 +122,17 @@ for (const { shape, attached, missing } of scenarios) {
       )
       await socket.install()
       await bootAgentApp(page, agentFlagEnabled, {
-        objectInfo: missing ? base : restored
+        objectInfo: initial
       })
       const saved = await mockSavedWorkflowPersistence(page, workflowId)
       await mockAgentSavedWorkflowSidebarFile(page, workflowId, saved)
       await loadSeedIntoActiveTab(page, seed)
       const field = (name: string) => widget(page, name)
       await expect(field('memo')).toBeVisible()
-      if (shape !== 'object')
-        expect(
-          await page.evaluate(() => {
-            const n = window.app!.graph.nodes.find(
-              (node) => String(node.id) === '1'
-            )
-            return (
-              n?.has_errors === true &&
-              !n.isVirtualNode &&
-              !!n.last_serialization
-            )
-          })
-        ).toBe(true)
+      await checkSeed(page)
       const topbar = new Topbar(page)
       const name = 'Motion test'
-      for (const { key, value } of controls) {
-        if (missing) await expect(field(key)).toHaveCount(0)
-        else await expect(field(key)).toHaveValue(value)
-      }
+      await expect.poll(() => controls(page, keys)).toEqual(before)
       await topbar.saveWorkflowAs(name)
       async function checkFile(memo: string) {
         await expect.poll(() => saved.savedContent()).toContain(memo)
@@ -92,27 +142,11 @@ for (const { shape, attached, missing } of scenarios) {
         expect(file.nodes.find((n) => n.type === note)?.widgets_values).toEqual(
           [memo]
         )
-        if (shape !== 'object') {
-          const node = file.nodes.find((n) => n.id === 1)
-          expect(node?.widgets_values).toEqual([17, 42])
-          if (shape === 'named')
-            expect(node?.widgets_values_named).toEqual({ a: 17, b: 42 })
-          else expect(node).not.toHaveProperty('widgets_values_named')
-          return file
-        }
-        for (const { type, key, value } of values) {
-          const node = file.nodes.find((n) => n.type === type)
-          expect
-            .soft(
-              missing ? node?.widgets_values : node?.widgets_values_named,
-              type + ' ' + memo
-            )
-            .toEqual({ [key]: value })
-        }
+        expect(readValues(file)).toEqual(expected)
         return file
       }
       await checkFile('original')
-      if (attached) await turn(page, socket, false)
+      await attach(page, socket)
       await field('memo').fill('edited')
       await field('memo').blur()
       await page.keyboard.press('ControlOrMeta+s')
@@ -120,28 +154,17 @@ for (const { shape, attached, missing } of scenarios) {
       await page.route('**/api/object_info', (route) =>
         route.fulfill({ json: definitions })
       )
-      if (!attached) {
-        socket.addWorkflow(
-          workflowId,
-          new HostDoc(
-            workflowId,
-            { nodes: persisted.nodes, links: persisted.links },
-            catalog
-          )
-        )
-      }
+      restoreHost(socket, persisted)
       const beforeReload = socket.subscribeCount()
       const gets = saved.servedContentGets()
       await page.reload({ waitUntil: 'domcontentloaded' })
       await topbar.getWorkflowTab(name).click()
       await expect.poll(saved.servedContentGets).toBeGreaterThan(gets)
       await expect(field('memo')).toHaveValue('edited')
-      for (const { key, value } of controls)
-        await expect.soft(field(key)).toHaveValue(value)
+      await expect.poll(() => controls(page, keys)).toEqual(after)
       await turn(page, socket, true, beforeReload)
       await expect(field('memo')).toHaveValue('edited')
-      for (const { key, value } of controls)
-        await expect(field(key)).toHaveValue(value)
+      await expect.poll(() => controls(page, keys)).toEqual(after)
     }
   )
 }

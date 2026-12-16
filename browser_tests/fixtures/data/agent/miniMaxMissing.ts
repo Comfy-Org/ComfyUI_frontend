@@ -7,10 +7,6 @@ export const workflowId = 'a7476100-0000-4000-8000-000000000001'
 const context = 'MiniMaxH3MotionContext'
 const trim = 'MiniMaxH3MotionContextTrim'
 export const note = 'UnrelatedNote'
-export const values = [
-  { type: context, key: 'motion', value: 'pan left' },
-  { type: trim, key: 'segment', value: 'last four frames' }
-]
 function definition(name: string, key: string): ComfyNodeDef {
   return {
     name,
@@ -26,13 +22,13 @@ function definition(name: string, key: string): ComfyNodeDef {
   }
 }
 export const base = { [note]: definition(note, 'memo') }
-export const restored = {
+const restored = {
   ...base,
   [context]: definition(context, 'motion'),
   [trim]: definition(trim, 'segment')
 }
 
-export const pairedDefinitions = {
+const pairedDefinitions = {
   ...base,
   [context]: {
     ...definition(context, 'a'),
@@ -45,14 +41,49 @@ export const pairedDefinitions = {
     input_order: { required: ['a', 'b'] }
   } satisfies ComfyNodeDef
 }
+const objectControls = { motion: ['pan left'], segment: ['last four frames'] }
+const pairedControls = { a: ['17'], b: ['42'] }
+const missingObject = {
+  shape: 'object',
+  initial: base,
+  definitions: restored,
+  before: { motion: [], segment: [] },
+  after: objectControls,
+  expected: [{ motion: 'pan left' }, { segment: 'last four frames' }]
+} as const
+const missingArray = {
+  shape: 'array',
+  initial: base,
+  definitions: pairedDefinitions,
+  before: { a: [], b: [] },
+  after: pairedControls,
+  expected: [[17, 42], false]
+} as const
 export const scenarios = [
-  { shape: 'object', attached: true, missing: true },
-  { shape: 'object', attached: false, missing: true },
-  { shape: 'object', attached: true, missing: false },
-  ...(['array', 'named'] as const).flatMap((shape) =>
-    [true, false].map((attached) => ({ shape, attached, missing: true }))
-  )
+  { ...missingObject, attached: true },
+  { ...missingObject, attached: false },
+  {
+    ...missingObject,
+    initial: restored,
+    before: objectControls,
+    attached: true
+  },
+  { ...missingArray, attached: true },
+  { ...missingArray, attached: false },
+  {
+    ...missingArray,
+    shape: 'named',
+    expected: [[17, 42], { a: 17, b: 42 }],
+    attached: true
+  },
+  {
+    ...missingArray,
+    shape: 'named',
+    expected: [[17, 42], { a: 17, b: 42 }],
+    attached: false
+  }
 ] as const
+export const objectTypes = [context, trim]
 export function workflow(shape: string): WorkflowJSON {
   const seed = structuredClone(
     shape === 'object' ? objects : positional
