@@ -90,8 +90,8 @@ export interface ScopedReader<TSnapshot, TOptions extends ScopedReadOptions> {
   /** Replaces what `getSnapshot` publishes; `undefined` drops it. */
   readonly setSnapshot: (snapshot: TSnapshot | undefined) => void
   /**
-   * Keeps later reads from joining the request in flight, whose answer
-   * `publish` judges unless a later read replaces it first.
+   * Marks every request still pending as fenced for `publish`, and keeps later
+   * reads from joining the one in flight.
    */
   readonly fenceInFlight: () => void
   readonly dispose: () => void
@@ -140,6 +140,7 @@ export function createScopedReader<
 
   let snapshot: TSnapshot | undefined
   let inFlight: InFlightRead<TSnapshot> | undefined
+  const unsettled = new Set<PendingRead>()
   const lifetime = { disposed: false }
   const scopeTracker = createBillingScopeTracker(scopeSource, () => {
     snapshot = undefined
@@ -225,6 +226,7 @@ export function createScopedReader<
     resolvedRoute: string
   ): Promise<BillingResult<TSnapshot>> {
     const pending: PendingRead = { fenced: false, replaced: false }
+    unsettled.add(pending)
     const attempt: InFlightRead<TSnapshot> = {
       context,
       route: resolvedRoute,
@@ -234,6 +236,7 @@ export function createScopedReader<
 
     inFlight = attempt
     const release = () => {
+      unsettled.delete(pending)
       if (inFlight === attempt) inFlight = undefined
     }
     attempt.promise.then(release, release)
@@ -268,7 +271,7 @@ export function createScopedReader<
       snapshot = next
     },
     fenceInFlight: () => {
-      if (inFlight !== undefined) inFlight.pending.fenced = true
+      for (const pending of unsettled) pending.fenced = true
     },
     dispose: () => {
       lifetime.disposed = true
