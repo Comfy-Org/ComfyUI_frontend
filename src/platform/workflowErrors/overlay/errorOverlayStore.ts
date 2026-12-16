@@ -6,7 +6,7 @@ import { useDialogService } from '@/services/dialogService'
 import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
-/** Which root graphs have an open error overlay; it shows only while its root is on screen. Callers open it only for the root on screen. */
+/** Open error overlays, by root graph. Each is visible only on its graph. */
 export const useErrorOverlayStore = defineStore('errorOverlay', () => {
   const openRootGraphIds = shallowReactive(new Set<RootGraphId>())
 

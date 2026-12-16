@@ -387,7 +387,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     }
   }
 
-  const resourceCandidatesOfRootsWithNodeErrors = computed(
+  watch(
     () =>
       new Map(
         [...runErrorsByRoot.value]
@@ -396,20 +396,19 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
             rootGraphId,
             currentResourceCandidates(rootGraphId)
           ])
-      )
-  )
-
-  watch(resourceCandidatesOfRootsWithNodeErrors, (next, previous) => {
-    for (const [rootGraphId, candidates] of next) {
-      const before = previous.get(rootGraphId)
-      if (
-        before?.models === candidates.models &&
-        before?.media === candidates.media
-      )
-        continue
-      reconcileAbsorbedErrors(rootGraphId, candidates, before)
+      ),
+    (next, previous) => {
+      for (const [rootGraphId, candidates] of next) {
+        const before = previous.get(rootGraphId)
+        if (
+          before?.models === candidates.models &&
+          before?.media === candidates.media
+        )
+          continue
+        reconcileAbsorbedErrors(rootGraphId, candidates, before)
+      }
     }
-  })
+  )
 
   /** Replaces the root graph's node errors; empty or null means the run produced none. */
   function recordNodeErrors(
