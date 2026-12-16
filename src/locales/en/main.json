@@ -4608,7 +4608,7 @@
       "searchPlaceholder": "Invite by email",
       "searchLabel": "Search workspace members",
       "invite": "Invite",
-      "ownersSeeOutputs": "Workspace owners can see members' outputs.",
+      "ownersSeeOutputs": "Workspace owners can see project assets.",
       "owner": "Owner",
       "noMatches": "No matching members",
       "remove": "Remove {name}",
