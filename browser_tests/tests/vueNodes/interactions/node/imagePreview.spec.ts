@@ -342,6 +342,53 @@ test.describe(
       })
     })
 
+    test('Preview Image follows an If/Else Switch driven by Contains Text', async ({
+      comfyPage
+    }) => {
+      await comfyPage.workflow.loadWorkflow(
+        'widgets/preview_image_through_text_switch'
+      )
+      const loadedImage = comfyPage.vueNodes.getNodeLocator('1').locator('img')
+      const preview = comfyPage.vueNodes.getNodeLocator('3').locator('img')
+      const substring = comfyPage.vueNodes
+        .getNodeLocator('5')
+        .getByRole('textbox', { name: 'substring' })
+      const text = comfyPage.vueNodes.getNodeLocator('5').getByRole('textbox', {
+        name: 'string',
+        exact: true
+      })
+
+      const expectInverted = () =>
+        expect
+          .poll(
+            async () =>
+              isInverted(
+                await imagePixel(loadedImage, 0.5, 0.5),
+                await imagePixel(preview, 0.5, 0.5)
+              ),
+            { message: 'the Switch passes on Invert Image Colors' }
+          )
+          .toBe(true)
+
+      await test.step('Open the workflow and see the inverted image', async () => {
+        await expectInverted()
+      })
+
+      await test.step('Search for dog and see the original image', async () => {
+        await substring.fill('dog')
+        await expect
+          .poll(() => imagePixel(preview, 0.5, 0.5), {
+            message: 'the Switch passes on Load Image'
+          })
+          .toEqual(await imagePixel(loadedImage, 0.5, 0.5))
+      })
+
+      await test.step('Add dog to the text and see the inverted image again', async () => {
+        await text.fill('a cat and a dog on a mat')
+        await expectInverted()
+      })
+    })
+
     test('Preview Image shows an unrun rotation of the loaded image', async ({
       comfyPage
     }) => {

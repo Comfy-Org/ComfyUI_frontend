@@ -1,5 +1,8 @@
 <template>
-  <div class="widget-text-preview group relative w-full">
+  <div
+    class="widget-text-preview group relative w-full"
+    :data-node-tooltip="blockedPreviewTooltip"
+  >
     <div
       class="invisible absolute top-1.5 right-1.5 z-10 flex gap-1 group-focus-within:visible group-hover:visible"
     >
@@ -32,11 +35,11 @@
       v-if="showMarkdown"
       class="text-sm"
       :aria-label="previewName"
-      :markdown="modelValue"
+      :markdown="displayText"
     />
     <Textarea
       v-else
-      :model-value="modelValue"
+      :model-value="displayText"
       readonly
       :aria-label="previewName"
       :class="
@@ -61,6 +64,9 @@ import { useI18n } from 'vue-i18n'
 import Button from '@comfyorg/design-system/button/Button'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
+import { widgetInputPreview } from '@/composables/widgetInputSource'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { previewBlockMessages } from '@/renderer/extensions/vueNodes/previewBlockMessages'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
@@ -100,7 +106,32 @@ const previewName = computed(() => widgetName(widgetId))
 
 const modelValue = defineModel<string>({ default: '' })
 
+const livePreview = computed(() => {
+  if (nodeId === undefined) return undefined
+  const node = resolveNode(nodeId)
+  return node?.comfyClass === 'PreviewAny'
+    ? widgetInputPreview(node, 'source', nodeId)
+    : undefined
+})
+
+const displayText = computed(() => {
+  if (livePreview.value?.kind !== 'value') return modelValue.value
+  const { value } = livePreview.value
+  if (typeof value === 'string') return value
+  if (typeof value === 'boolean') return value ? 'True' : 'False'
+  return modelValue.value
+})
+
 const { t } = useI18n()
+const settings = useSettingStore()
+const blockedPreviewTooltip = computed(() => {
+  const preview = livePreview.value
+  if (preview?.kind !== 'requiresRun' || !settings.get('Comfy.EnableTooltips'))
+    return undefined
+  return t('g.textPreviewRequiresRun', {
+    reason: t(previewBlockMessages[preview.reason])
+  })
+})
 const { copyToClipboard } = useCopyToClipboard()
 const canvasStore = useCanvasStore()
 const widgetValueStore = useWidgetValueStore()
@@ -143,7 +174,7 @@ const downloadUrl = computed(() => {
 })
 
 function handleCopy() {
-  void copyToClipboard(modelValue.value)
+  void copyToClipboard(displayText.value)
 }
 
 function handleDownload() {

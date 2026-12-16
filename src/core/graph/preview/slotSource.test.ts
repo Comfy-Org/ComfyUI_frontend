@@ -349,6 +349,37 @@ describe('outputPreview', () => {
     return source && imageUrlsOf(outputPreview(source))
   }
 
+  it('keeps the upstream block reason on the affected output until its input changes', () => {
+    const graph = createTestRootGraph()
+    const format = new LGraphNode('StringFormat')
+    format.type = 'StringFormat'
+    format.addOutput('STRING', 'STRING')
+    graph.add(format)
+    const length = new LGraphNode('StringLength')
+    length.type = 'StringLength'
+    length.addInput('string', 'STRING')
+    length.addOutput('length', 'INT')
+    graph.add(length)
+    format.connect(0, length, 0)
+    const store = useWidgetValueStore()
+    const template = widgetId(graph.id, format.id, 'f_string')
+    store.registerWidget(template, {
+      type: 'text',
+      value: '{a:>5}',
+      options: {}
+    })
+    const output = { node: length, hosts: [], name: 'length' }
+
+    expect(outputPreview(output)).toEqual({
+      kind: 'requiresRun',
+      reason: 'formatSyntax'
+    })
+    expect(outputPreview({ ...output, name: 'unregistered' })).toBeUndefined()
+
+    store.setValue(template, 'Comfy!')
+    expect(outputPreview(output)).toEqual({ kind: 'value', value: 6 })
+  })
+
   it('derives an unexecuted registered filter from its upstream image', () => {
     const { source, filter, consumer } = filterChain('ImageInvert')
     stubExecutedImages(new Map([[source, ['/view?filename=cat.png']]]))

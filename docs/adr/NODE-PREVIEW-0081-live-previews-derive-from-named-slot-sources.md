@@ -216,14 +216,24 @@ A `value` preview is a widget value carried along a link. Only nodes whose
 output is their widget's value register one: the primitive float, int,
 boolean, string, multiline string, and bounding box nodes, the legacy
 Primitive node, the curve editor, the custom combo's choice and its index
-among the options, and the colour-to-RGB node. An output with no registration
-publishes no value. A virtual node with no inputs, such as the legacy Primitive node,
+among the options, and the colour-to-RGB node. Text and logic nodes compute
+one with Python's semantics: Concatenate, Replace, Substring, Trim, Convert
+Case, Length, Contains, Compare, And, Or, and Not, where And and Or read only
+their linked inputs, and the If/Else Switch passes on its selected input's
+preview of any kind. Format Text previews named string and Boolean substitutions
+and escaped braces. The regular expression nodes preview literal patterns;
+case-insensitive matching is limited to ASCII. Unsupported features and text
+expansions beyond the preview budget require a run. Math Expression has no
+registration. An output with no registration publishes no value. A virtual node with no inputs, such as the legacy Primitive node,
 is the source of its own outputs. A consumer reads the value an input receives with
 `inputValue(input)`: its source's `value` preview when linked, else the widget
 of the outermost host input the input is promoted to, else its own widget.
 
-`outputPreview` is cached per output slot the same way. A consumer reads
-`outputPreview(sourceOf(input))`. Image crop, painter, bounding boxes, image
+`outputPreview` is cached per output slot the same way. A preview function can
+return a typed reason when it cannot match execution. A dependent output can
+carry that reason forward, and changes to the inputs re-evaluate it. These
+reasons are derived, so they are not persisted with run results. A consumer
+reads `outputPreview(sourceOf(input))`. Image crop, painter, bounding boxes, image
 compare, Preview Image, and the camera angle subject image read through this
 path, and `resolveInputSourceNode` is deleted. The GLSL preview reads its
 uniforms with `inputValue` and renders each image input's preview on a canvas

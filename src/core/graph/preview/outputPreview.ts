@@ -6,7 +6,10 @@ import {
 import type { InstanceSlot } from '@/core/graph/preview/slotSource'
 import { previewFunctionFor } from '@/core/graph/preview/previewRegistry'
 import { createPromotedHostWidgetIdLookup } from '@/core/graph/subgraph/promotionUtils'
-import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
+import type {
+  PreviewBlock,
+  PreviewValue
+} from '@/core/graph/preview/previewRegistry'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -63,18 +66,43 @@ function executedPreview(output: InstanceSlot): PreviewValue | undefined {
 
 function derive(output: InstanceSlot): PreviewValue | undefined {
   const { node, hosts } = output
+  let upstream: PreviewBlock | undefined
+  function sourcePreview(source: InstanceSlot): PreviewValue | undefined {
+    const preview = outputPreview(source)
+    if (preview?.kind !== 'requiresRun') return preview
+    upstream ??= preview
+  }
   const derived = previewFunctionFor(
     node.type,
     output.name
   )?.({
     input(name) {
       const source = sourceOf({ node, hosts, name })
-      return source && outputPreview(source)
+      return source && sourcePreview(source)
     },
-    widget: (name) => inputValue({ node, hosts, name }),
-    widgetPreview: (name) => widgetPreview(output, name)
+    widget(name, unlinkedDefault) {
+      const input = { node, hosts, name }
+      const source = sourceOf(input)
+      if (!source) {
+        const widgetInput = widgetInputOf(input)
+        return (
+          widgetInput &&
+          (widgetValue(widgetInput, widgetInput.name) ?? unlinkedDefault)
+        )
+      }
+      const preview = sourcePreview(source)
+      return preview?.kind === 'value' ? preview.value : undefined
+    },
+    widgetPreview: (name) => widgetPreview(output, name),
+    linkedInputs: (group) =>
+      node.inputs
+        .map((input) => input.name)
+        .filter(
+          (name) =>
+            name.startsWith(`${group}.`) && sourceOf({ node, hosts, name })
+        )
   })
-  return derived ?? executedPreview(output)
+  return derived ?? executedPreview(output) ?? upstream
 }
 
 /** An output slot's preview: what its preview function derives from its inputs, else its executed result. */
@@ -87,6 +115,10 @@ export function inputValue(input: InstanceSlot): unknown {
     const preview = outputPreview(source)
     return preview?.kind === 'value' ? preview.value : undefined
   }
+  return unlinkedWidgetValue(input)
+}
+
+function unlinkedWidgetValue(input: InstanceSlot): unknown {
   const widgetInput = widgetInputOf(input)
   return widgetInput && widgetValue(widgetInput, widgetInput.name)
 }
