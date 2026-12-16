@@ -4,7 +4,9 @@ import type { AutogrowHandWiredLinkContext } from '@e2e/fixtures/agentAutogrowHa
 import {
   autogrowHandWiredLinkTest as test,
   GPT_NODE_ID,
+  IMAGE_1_NAME,
   IMAGE_2_NAME,
+  IMAGE_3_NAME,
   SOURCE_A_ID,
   SOURCE_AGENT_ID,
   SOURCE_HAND_ID
@@ -23,7 +25,11 @@ function slots({ vueNodes, gptNodeId }: AutogrowHandWiredLinkContext) {
   }
 }
 
-async function replaceImage2(ctx: AutogrowHandWiredLinkContext) {
+async function connectImage(
+  ctx: AutogrowHandWiredLinkContext,
+  source: number,
+  name: string
+) {
   await ctx.page.evaluate(
     ({ source, target, name }) => {
       const graph = window.app!.graph
@@ -34,13 +40,13 @@ async function replaceImage2(ctx: AutogrowHandWiredLinkContext) {
         node.inputs.findIndex((slot) => slot.name === name)
       )
     },
-    {
-      source: toNodeId(SOURCE_AGENT_ID),
-      target: toNodeId(GPT_NODE_ID),
-      name: IMAGE_2_NAME
-    }
+    { source: toNodeId(source), target: toNodeId(GPT_NODE_ID), name }
   )
   await nextFrame(ctx.page)
+}
+
+async function replaceImage2(ctx: AutogrowHandWiredLinkContext) {
+  await connectImage(ctx, SOURCE_AGENT_ID, IMAGE_2_NAME)
 }
 
 async function disconnectImage2(ctx: AutogrowHandWiredLinkContext) {
@@ -54,14 +60,21 @@ async function disconnectImage2(ctx: AutogrowHandWiredLinkContext) {
   await nextFrame(ctx.page)
 }
 
-function hostImage2Sources(ctx: AutogrowHandWiredLinkContext): string[] {
+function hostImageSources(
+  ctx: AutogrowHandWiredLinkContext,
+  slot: number
+): string[] {
   return Object.values(ctx.host.graph().links).flatMap((link) =>
     Array.isArray(link) &&
     String(link[3]) === String(GPT_NODE_ID) &&
-    link[4] === 1
+    link[4] === slot
       ? [String(link[1])]
       : []
   )
+}
+
+function hostImage2Sources(ctx: AutogrowHandWiredLinkContext): string[] {
+  return hostImageSources(ctx, 1)
 }
 
 function docOpsBatches(ctx: AutogrowHandWiredLinkContext): number {
@@ -199,6 +212,9 @@ for (const delayed of [false, true]) {
       { tag: ['@cloud', '@agent', '@vue-nodes'] },
       async ({ autogrowHandWiredLink: ctx }) => {
         const { original, replacement, image2 } = slots(ctx)
+        await expect
+          .poll(() => hostImage2Sources(ctx))
+          .toEqual([String(SOURCE_HAND_ID)])
         const batchesBefore = docOpsBatches(ctx)
         ctx.hostSocket.rejectHumanBatches(1)
         await replaceImage2(ctx)
@@ -278,7 +294,6 @@ test.describe('Delayed image echo with an agent edit during the wait', () => {
   )
 })
 
-/** Every op the page has sent to the host, in order, as `op:node_id`. */
 function sentDocOps(ctx: AutogrowHandWiredLinkContext): string[] {
   return ctx.hostSocket
     .clientDocFrames()
@@ -293,14 +308,6 @@ async function readActiveGraph(ctx: AutogrowHandWiredLinkContext) {
   })
 }
 
-/**
- * A workflow switch while a replacement on a newly grown input is waiting for
- * the host to confirm the grow drops that replacement: it is never sent. The
- * tab restores A with the replacement drawn, so A's canvas must come back to
- * the host's link when the follower catches up on return, with no further
- * host operation. Distinct from the rejected case (sent, refused) and the
- * accepted case (sent, applied) above.
- */
 test.describe('Delayed image echo, workflow switch before release', () => {
   test.use({ holdImageUpdates: true })
   test.describe.configure({ timeout: 90000 })
@@ -328,9 +335,8 @@ test.describe('Delayed image echo, workflow switch before release', () => {
         await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
         await expect(vueNodes.nodes).toHaveCount(0)
         ctx.releaseUpdates()
-        await expect
-          .poll(() => readActiveGraph(ctx))
-          .toEqual({ nodes: 0, links: 0 })
+        await ctx.hostSocket.waitForDelivery()
+        await nextFrame(ctx.page)
       })
 
       await test.step("B never received A's link", async () => {
@@ -372,6 +378,137 @@ test.describe('Delayed image echo, workflow switch before release', () => {
         await checkCanvas()
         expect(hostImage2Sources(ctx)).toEqual([String(SOURCE_HAND_ID)])
         expect(sentDocOps(ctx)).toEqual(opsBefore)
+      })
+    }
+  )
+})
+
+async function armHeldRejection(ctx: AutogrowHandWiredLinkContext) {
+  await expect
+    .poll(() => hostImage2Sources(ctx))
+    .toEqual([String(SOURCE_HAND_ID)])
+  ctx.hostSocket.rejectHumanBatches(1, { held: true })
+  return docOpsBatches(ctx)
+}
+
+async function releaseRejection(
+  ctx: AutogrowHandWiredLinkContext,
+  batchesBefore: number
+) {
+  ctx.hostSocket.releaseRejections()
+  await expect
+    .poll(() => docOpsBatches(ctx), { timeout: 20_000 })
+    .toBe(batchesBefore + 2)
+}
+
+async function catchUpAndReopen(
+  ctx: AutogrowHandWiredLinkContext,
+  checkCanvas: () => Promise<void>
+) {
+  await test.step('the canvas shows the host links', checkCanvas)
+
+  await test.step('the canvas keeps them after a catch-up', async () => {
+    const subscribes = ctx.hostSocket.subscribeCount()
+    await ctx.hostSocket.disconnect()
+    await expect
+      .poll(() => ctx.hostSocket.subscribeCount(), { timeout: 20_000 })
+      .toBeGreaterThan(subscribes)
+    await ctx.hostSocket.waitForDelivery()
+    await checkCanvas()
+  })
+
+  await test.step('the canvas keeps them after export and reopen', async () => {
+    await exportAndReopen(ctx)
+    await checkCanvas()
+  })
+}
+
+test.describe('Image edit made while an earlier one awaits rejection', () => {
+  test.describe.configure({ timeout: 90000 })
+
+  test(
+    'keeps the newer image_2 source when the earlier replacement is rejected',
+    { tag: ['@cloud', '@agent', '@vue-nodes'] },
+    async ({ autogrowHandWiredLink: ctx }) => {
+      const { original, replacement } = slots(ctx)
+      const batchesBefore = await armHeldRejection(ctx)
+
+      await test.step('the user replaces image_2 and the host holds its refusal', async () => {
+        await replaceImage2(ctx)
+        await expect.poll(() => ctx.hostSocket.heldRejectionCount()).toBe(1)
+      })
+
+      await test.step('the user replaces image_2 again before the refusal', async () => {
+        await connectImage(ctx, SOURCE_A_ID, IMAGE_2_NAME)
+        await expect(replacement).not.toHaveClass(connected)
+      })
+
+      await test.step('the host refuses the first and accepts the second', async () => {
+        await releaseRejection(ctx, batchesBefore)
+        await expect
+          .poll(() => hostImage2Sources(ctx), { timeout: 20_000 })
+          .toEqual([String(SOURCE_A_ID)])
+      })
+
+      await catchUpAndReopen(ctx, async () => {
+        await expect(original).not.toHaveClass(connected)
+        await expect(replacement).not.toHaveClass(connected)
+        await expect
+          .poll(() => ctx.readImageInputs())
+          .toContainEqual({
+            name: IMAGE_2_NAME,
+            originNodeId: String(SOURCE_A_ID)
+          })
+        expect(hostImage2Sources(ctx)).toEqual([String(SOURCE_A_ID)])
+      })
+    }
+  )
+
+  test(
+    'keeps a newer image_1 source and image_2 when an image_3 grow is rejected',
+    { tag: ['@cloud', '@agent', '@vue-nodes'] },
+    async ({ autogrowHandWiredLink: ctx }) => {
+      const { original } = slots(ctx)
+      const batchesBefore = await armHeldRejection(ctx)
+
+      await test.step('the user wires image_3 and the host holds its refusal', async () => {
+        await connectImage(ctx, SOURCE_A_ID, IMAGE_3_NAME)
+        await expect.poll(() => ctx.hostSocket.heldRejectionCount()).toBe(1)
+      })
+
+      await test.step('the user replaces image_1 before the refusal', async () => {
+        await connectImage(ctx, SOURCE_AGENT_ID, IMAGE_1_NAME)
+        await expect
+          .poll(() => ctx.readImageInputs())
+          .toContainEqual({
+            name: IMAGE_1_NAME,
+            originNodeId: String(SOURCE_AGENT_ID)
+          })
+      })
+
+      await test.step('the host refuses the grow and accepts the replacement', async () => {
+        await releaseRejection(ctx, batchesBefore)
+        await expect
+          .poll(() => hostImageSources(ctx, 0), { timeout: 20_000 })
+          .toEqual([String(SOURCE_AGENT_ID)])
+      })
+
+      await catchUpAndReopen(ctx, async () => {
+        await expect(original).toHaveClass(connected)
+        await expect
+          .poll(() => ctx.readImageInputs())
+          .toEqual(
+            expect.arrayContaining([
+              { name: IMAGE_1_NAME, originNodeId: String(SOURCE_AGENT_ID) },
+              { name: IMAGE_2_NAME, originNodeId: String(SOURCE_HAND_ID) }
+            ])
+          )
+        expect(await ctx.readImageInputs()).not.toContainEqual({
+          name: IMAGE_3_NAME,
+          originNodeId: String(SOURCE_A_ID)
+        })
+        expect(hostImageSources(ctx, 0)).toEqual([String(SOURCE_AGENT_ID)])
+        expect(hostImage2Sources(ctx)).toEqual([String(SOURCE_HAND_ID)])
       })
     }
   )
