@@ -83,6 +83,72 @@ describe('third-party error noise', () => {
     }
   )
 
+  const GIST_CHUNK = 'https://cloud.comfy.org/assets/in-app-plugin-B56kOVqM.js'
+  const GTM = 'https://www.googletagmanager.com/gtm.js'
+  const APP_CHUNK = 'https://cloud.comfy.org/assets/main-Bsi-2sT8.js'
+  const STORAGE_DENIED =
+    "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+
+  function eventWith(type: string, value: string, paths: string[]): ErrorEvent {
+    return {
+      type: undefined,
+      exception: {
+        values: [
+          {
+            type,
+            value,
+            stacktrace: { frames: paths.map((filename) => ({ filename })) }
+          }
+        ]
+      }
+    }
+  }
+
+  it.for([
+    {
+      case: 'a Customer.io in-app SDK quota error',
+      event: eventWith('QuotaExceededError', 'The quota has been exceeded.', [
+        GIST_CHUNK,
+        '<anonymous>',
+        GIST_CHUNK
+      ])
+    },
+    {
+      case: 'a Tag Manager storage error forwarded by the insertBefore patch',
+      event: eventWith('SecurityError', STORAGE_DENIED, [GTM, GTM, APP_CHUNK])
+    }
+  ])('drops $case from Sentry', ({ event }) => {
+    expect(sentryThirdPartyErrorFilter(event, {})).toBeNull()
+  })
+
+  it.for([
+    {
+      case: 'a first-party storage error',
+      event: eventWith('SecurityError', STORAGE_DENIED, [APP_CHUNK])
+    },
+    {
+      case: 'a first-party quota error that calls into a vendor script',
+      event: eventWith('QuotaExceededError', 'The quota has been exceeded.', [
+        APP_CHUNK,
+        GIST_CHUNK
+      ])
+    },
+    {
+      case: 'a non-storage error thrown only by Tag Manager',
+      event: eventWith('TypeError', '_etmc is not defined', [GTM])
+    },
+    {
+      case: 'a non-storage error thrown through Tag Manager',
+      event: eventWith('TypeError', 'x is undefined', [GTM, APP_CHUNK])
+    },
+    {
+      case: 'an error with only anonymous frames',
+      event: eventWith('TypeError', 'x is undefined', ['<anonymous>'])
+    }
+  ])('keeps $case', ({ event }) => {
+    expect(sentryThirdPartyErrorFilter(event, {})).toBe(event)
+  })
+
   it('keeps a first-party error that wraps an AbortError cause', () => {
     const event = {
       type: undefined,

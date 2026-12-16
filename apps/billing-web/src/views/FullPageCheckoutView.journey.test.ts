@@ -16,7 +16,7 @@ import { parseBillingEntry } from '@comfyorg/billing-contract'
 
 import {
   awaitPlanChangeCardChoice,
-  awaitPromoAutoApply
+  awaitServedPromotion
 } from '@/config/checkoutUi'
 import { recordBillingEntry } from '@/entry/billingEntry'
 import { createBillingI18n } from '@/i18n'
@@ -193,7 +193,7 @@ const vueErrors: unknown[] = []
 
 beforeEach(() => {
   vi.mocked(awaitPlanChangeCardChoice).mockResolvedValue(false)
-  vi.mocked(awaitPromoAutoApply).mockResolvedValue(false)
+  vi.mocked(awaitServedPromotion).mockResolvedValue(null)
   vueErrors.length = 0
 })
 
@@ -721,9 +721,12 @@ describe('the full-page checkout promo journey', () => {
     }
   )
 
-  describe('with billing_web_promo_auto_apply on', () => {
+  describe('with an auto-applying promotion served', () => {
     beforeEach(() => {
-      vi.mocked(awaitPromoAutoApply).mockResolvedValue(true)
+      vi.mocked(awaitServedPromotion).mockResolvedValue({
+        promotionCode: 'BLACKFRIDAY26',
+        autoApply: true
+      })
     })
 
     function quotesCampaign(fake: FakeBillingClient) {

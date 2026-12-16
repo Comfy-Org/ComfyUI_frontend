@@ -16,6 +16,7 @@
       </GraphCanvas>
     </div>
     <LinearView v-if="linearMode" />
+    <SignedOutPreviewBanner v-if="isGuestPreview && !linearMode" />
     <template v-if="isBuilderMode">
       <BuilderToolbar />
       <BuilderMenu />
@@ -24,7 +25,7 @@
   </div>
 
   <AppToaster />
-  <ToastDock>
+  <ToastDock v-show="!platformFrame.isShown">
     <ModelImportProgressDialog />
     <AssetExportProgressDialog />
     <ManagerProgressToast />
@@ -60,6 +61,7 @@ import ToastDock from '@comfyorg/design-system/toast/ToastDock'
 import AppToaster from '@/components/common/AppToaster.vue'
 import TourOverlay from '@/platform/onboarding/TourOverlay.vue'
 import PlatformFrameHost from '@/platform/workspace/platformFrame/PlatformFrameHost.vue'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import FirstRunTour from '@/renderer/extensions/firstRunTour/FirstRunTour.vue'
 import { registerCoreBottomPanelTabs } from '@/composables/bottomPanelTabs/registerCoreBottomPanelTabs'
 import { useProgressTextPreviews } from '@/composables/node/useProgressTextPreviews'
@@ -107,8 +109,10 @@ import { setupAutoQueueHandler } from '@/platform/queue/runtime/autoQueueService
 import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import { useAppMode } from '@/composables/useAppMode'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import SignedOutPreviewBanner from '@/platform/cloud/signedOutPreview/SignedOutPreviewBanner.vue'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useMenuItemStore } from '@/stores/menuItemStore'
 import { useModelStore } from '@/stores/modelStore'
@@ -138,11 +142,16 @@ useBrowserTabTitle()
 useDesktopCloudNotification()
 useSafeExtensionBootNotice()
 if (isCloud) {
-  const { markFor } = useDeploymentCompatibility()
+  const { markFor, failedCheckNodeTypes, retryPending } =
+    useDeploymentCompatibility()
+  const check = {
+    markFor,
+    failedCheckNodeTypes: () => failedCheckNodeTypes.value,
+    retryPending: () => retryPending.value
+  }
   onBeforeUnmount(
     setMissingNodesNotice(
-      (nodeTypes, opening) =>
-        void noticeMissingNodes(nodeTypes, markFor, opening)
+      (nodeTypes, opening) => void noticeMissingNodes(nodeTypes, check, opening)
     )
   )
 }
@@ -153,10 +162,12 @@ const themeStore = useThemeStore()
 const queueStore = useQueueStore()
 const assetsStore = useAssetsStore()
 const versionCompatibilityStore = useVersionCompatibilityStore()
+const platformFrame = usePlatformFrameStore()
 const legacyMenuContainerRef = ref<HTMLDivElement | null>(null)
 const graphReady = ref(false)
 const { isBuilderMode, mode, isAppMode } = useAppMode()
 const { linearMode } = storeToRefs(useCanvasStore())
+const isGuestPreview = computed(() => isSignedOutPreview())
 const templateInputDownloadStore = useTemplateInputDownloadStore()
 const templateInputGraphSync = startTemplateInputDownloadGraphSync({
   getReferencedInputNames: () =>

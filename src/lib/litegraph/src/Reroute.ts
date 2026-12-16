@@ -60,7 +60,7 @@ import type {
 import { litegraph } from './litegraphInstance'
 import { distance, isPointInRect } from './measure'
 import type {
-  Serialisable,
+  Serializable,
   SerialisableReroute
 } from '@comfyorg/graph-model/serialisation'
 
@@ -68,21 +68,21 @@ export type { FloatingRerouteSlot } from '@comfyorg/graph-model/rerouteChain'
 export type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 
 /**
- * Represents an additional point on the graph that a link path will travel through.  Used for visual organisation only.
+ * Represents an additional point on the graph that a link path will travel through.  Used for visual organization only.
  *
  * Requires no disposal or clean up.
  * Stores only primitive values (IDs) to reference other items in its network,
  * and a `WeakRef` to a {@link LinkNetwork} to resolve them.
  */
 export class Reroute
-  implements Positionable, LinkSegment, Serialisable<SerialisableReroute>
+  implements Positionable, LinkSegment, Serializable<SerialisableReroute>
 {
   static radius: number = 10
   /** Maximum distance from reroutes to their bezier curve control points. */
   static maxSplineOffset: number = 80
   static drawIdBadge: boolean = false
   static slotRadius: number = 5
-  /** Distance from reroute centre to slot centre. */
+  /** Distance from reroute center to slot center. */
   static get slotOffset(): number {
     const gap = Reroute.slotRadius * 0.33
     return Reroute.radius + gap + Reroute.slotRadius
@@ -182,7 +182,7 @@ export class Reroute
 
   private get storedPosition(): Readonly<LayoutPoint> {
     return (
-      layoutStore.getRerouteLayout(this.rootGraphId, this.id)?.position ?? {
+      layoutStore.readReroutePosition(this.rootGraphId, this.id) ?? {
         x: this.position[0],
         y: this.position[1]
       }
@@ -262,10 +262,10 @@ export class Reroute
   /** @inheritdoc */
   _dragging?: boolean
 
-  /** Colour of the first link that rendered this reroute */
+  /** Color of the first link that rendered this reroute */
   _colour?: CanvasColour
 
-  /** Colour of the first link that rendered this reroute */
+  /** Color of the first link that rendered this reroute */
   get colour(): CanvasColour {
     return this._colour ?? '#18184d'
   }
@@ -316,7 +316,7 @@ export class Reroute
   }
 
   /**
-   * Initialises a new link reroute object.
+   * Initializes a new link reroute object.
    * @param id Unique identifier for this reroute
    * @param network The network of links this reroute belongs to.  Internally converted to a WeakRef.
    * @param pos Position in graph coordinates
@@ -642,11 +642,11 @@ export class Reroute
     this.outputSlot.draw(ctx)
   }
 
-  drawHighlight(ctx: CanvasRenderingContext2D, colour: CanvasColour): void {
+  drawHighlight(ctx: CanvasRenderingContext2D, color: CanvasColour): void {
     const { pos } = this
 
     const { strokeStyle, lineWidth } = ctx
-    ctx.strokeStyle = colour
+    ctx.strokeStyle = color
     ctx.lineWidth = 1
 
     ctx.beginPath()
@@ -729,7 +729,7 @@ class RerouteSlot {
   private readonly reroute: Reroute
 
   private readonly offsetMultiplier: 1 | -1
-  /** Centre point of this slot. */
+  /** Center point of this slot. */
   get pos(): Point {
     const [x, y] = this.reroute.pos
     return [x + Reroute.slotOffset * this.offsetMultiplier, y]

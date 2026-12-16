@@ -159,6 +159,26 @@ describe('assetsStore - OSS history pagination', () => {
     ).toEqual([0, 200])
   })
 
+  it('lists input files added since load after invalidating everything', async () => {
+    const inputFiles = ['example.png']
+    vi.mocked(fetch).mockImplementation(
+      async () => new Response(JSON.stringify(inputFiles))
+    )
+    vi.mocked(api.getHistory).mockResolvedValue([])
+    const store = useAssetsStore()
+    await vi.waitFor(() =>
+      expect(toValue(store.inputAssets.items)).toHaveLength(1)
+    )
+
+    inputFiles.push('uploaded-elsewhere.png')
+    await store.invalidateAll()
+
+    expect(toValue(store.inputAssets.items).map(({ name }) => name)).toEqual([
+      'example.png',
+      'uploaded-elsewhere.png'
+    ])
+  })
+
   it('stops looking when history has no more pages', async () => {
     vi.mocked(api.getHistory).mockResolvedValueOnce([])
     const store = useAssetsStore()
@@ -570,13 +590,13 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const olderLora = createMockAsset('older-lora', ['models', 'loras'])
       const newLora = createMockAsset('new-lora', ['models', 'loras'])
 
-      let resolveCancelledPage!: (page: AssetResponse) => void
-      const cancelledPage = new Promise<AssetResponse>((resolve) => {
-        resolveCancelledPage = resolve
+      let resolveCanceledPage!: (page: AssetResponse) => void
+      const canceledPage = new Promise<AssetResponse>((resolve) => {
+        resolveCanceledPage = resolve
       })
       vi.mocked(assetService.getAssetsPageByTag)
         .mockResolvedValueOnce(makePage([olderLora]))
-        .mockReturnValueOnce(cancelledPage)
+        .mockReturnValueOnce(canceledPage)
         .mockResolvedValue(makePage([olderLora, newLora]))
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValue(
         makePage([olderLora, newLora])
@@ -587,7 +607,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         'older-lora'
       ])
 
-      const cancelledRequest = store.updateModelsForTag('models')
+      const canceledRequest = store.updateModelsForTag('models')
       completeLoraDownload()
       await vi.waitFor(() =>
         expect(store.getAssets('tag:models').map((a) => a.id)).toContain(
@@ -595,8 +615,8 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         )
       )
 
-      resolveCancelledPage(makePage([olderLora]))
-      await cancelledRequest
+      resolveCanceledPage(makePage([olderLora]))
+      await canceledRequest
       await settleMicrotasks()
 
       expect(store.getAssets('tag:models').map((a) => a.id)).toEqual([
@@ -1049,6 +1069,46 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
       expect(store.getAssets('tag:checkpoints')).toEqual([])
       expect(store.getAssets('tag:models')).toEqual([])
+    })
+
+    it('keeps unrelated loaded caches and refetches only the invalidated ones', async () => {
+      const store = useAssetsStore()
+      const checkpoint = createMockAsset('checkpoint-1', [
+        'models',
+        'checkpoints'
+      ])
+      const refreshedCheckpoint = createMockAsset('checkpoint-2', [
+        'models',
+        'checkpoints'
+      ])
+      const lora = createMockAsset('lora-1', ['models', 'loras'])
+
+      vi.mocked(assetService.getAssetsPageForNodeType)
+        .mockResolvedValueOnce(makePage([checkpoint]))
+        .mockResolvedValueOnce(makePage([refreshedCheckpoint]))
+      vi.mocked(assetService.getAssetsPageByTag)
+        .mockResolvedValueOnce(makePage([checkpoint, lora]))
+        .mockResolvedValueOnce(makePage([lora]))
+
+      await store.updateModelsForNodeType('CheckpointLoaderSimple')
+      await store.updateModelsForTag('models')
+      await store.updateModelsForTag('loras')
+
+      store.invalidateModelsForCategory('checkpoints')
+
+      expect(store.getAssets('CheckpointLoaderSimple')).toEqual([])
+      expect(store.getAssets('tag:models')).toEqual([])
+      expect(store.hasCategory('checkpoints')).toBe(false)
+      expect(store.hasCategory('loras')).toBe(true)
+      expect(store.getAssets('tag:loras')).toEqual([lora])
+
+      await store.updateModelsForNodeType('CheckpointLoaderSimple')
+
+      expect(store.getAssets('CheckpointLoaderSimple')).toEqual([
+        refreshedCheckpoint
+      ])
+      expect(assetService.getAssetsPageForNodeType).toHaveBeenCalledTimes(2)
+      expect(assetService.getAssetsPageByTag).toHaveBeenCalledTimes(2)
     })
 
     it('should handle unknown categories gracefully', () => {
@@ -1701,6 +1761,46 @@ describe('assetsStore - Deletion State and Input Mapping', () => {
 
       store.setAssetDeleting('asset-A', false)
       expect(store.isAssetDeleting('asset-A')).toBe(false)
+    })
+  })
+})
+
+describe('assetsStore - Image Compare input copies', () => {
+  it('leaves the temp copies out of the output and All asset lists', async () => {
+    vi.mocked(useFeatureFlags().flags).assetsEnabled = true
+    vi.mocked(api.fetchApi).mockImplementation(async () => {
+      const assets: AssetItem[] = [
+        ['ComfyUI_00001_.png', 'temp'],
+        ['comfy.compare.a_temp_abcde_00001_.png', 'temp'],
+        ['comfy.compare.b_temp_abcde_00001_.png', 'temp'],
+        ['rgthree.compare._temp_fghij_00001_.png', 'temp'],
+        ['comfy.compare.saved_00001_.png', 'output']
+      ].map(([name, tag]) => ({
+        id: name,
+        name,
+        tags: [tag],
+        created_at: '2026-10-01T12:00:00Z',
+        updated_at: '2026-10-01T12:00:00Z',
+        is_immutable: false
+      }))
+      return new Response(
+        JSON.stringify({ assets, total: assets.length, has_more: false })
+      )
+    })
+    const store = useAssetsStore()
+    await vi.waitFor(() =>
+      expect([
+        toValue(store.flatOutputAssets.isLoading),
+        toValue(store.allAssets.isLoading)
+      ]).toEqual([false, false])
+    )
+
+    expect({
+      outputs: toValue(store.flatOutputAssets.items).map(({ name }) => name),
+      all: toValue(store.allAssets.items).map(({ name }) => name)
+    }).toEqual({
+      outputs: ['ComfyUI_00001_.png', 'comfy.compare.saved_00001_.png'],
+      all: ['ComfyUI_00001_.png', 'comfy.compare.saved_00001_.png']
     })
   })
 })

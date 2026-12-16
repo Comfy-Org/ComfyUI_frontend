@@ -86,6 +86,7 @@ const STATUS_ICON_CLASSES: Partial<Record<TabPopoverStatusKind, string>> = {
 
 const STATUS_DOT_CLASSES: Partial<Record<TabPopoverStatusKind, string>> = {
   waiting: 'bg-warning',
+  'edit-waiting': 'bg-warning',
   'agent-replied': 'bg-primary',
   unsaved: 'bg-muted-foreground'
 }

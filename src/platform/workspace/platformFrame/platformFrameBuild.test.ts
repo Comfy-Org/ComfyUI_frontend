@@ -8,6 +8,7 @@ import {
   forgetBuild,
   isInFlight,
   keepBuild,
+  keepStartOf,
   readKeptBuild,
   startFollowing
 } from './platformFrameBuild'
@@ -67,6 +68,27 @@ describe('startFollowing', () => {
       previousReleaseId: null,
       previousVersion: null
     })
+  })
+})
+
+describe('keepStartOf', () => {
+  const earlier = {
+    ...following(),
+    startedAt: NOW - 5 * 60_000,
+    adopted: true as const
+  }
+
+  it('keeps when the build started and that it was adopted when the frame starts the same release again', () => {
+    expect(keepStartOf(earlier, following())).toMatchObject({
+      startedAt: NOW - 5 * 60_000,
+      adopted: true
+    })
+  })
+
+  it('starts fresh for another release', () => {
+    expect(keepStartOf({ ...earlier, releaseId: 'r-9' }, following())).toEqual(
+      following()
+    )
   })
 })
 
@@ -226,62 +248,56 @@ describe('buildRowProgress', () => {
 
   it.for([
     {
-      when: 'two of five steps took four minutes',
-      build: at('building', { step: 3, of: 5, at: NOW }),
+      when: 'four minutes into a typical twelve minute build',
+      build: at('building', { step: 3, of: 5 }),
       now: NOW,
-      expected: { percent: 40, minutesLeft: 6, deploying: false }
+      expected: { percent: 40, minutesLeft: 8, deploying: false }
     },
     {
-      when: 'two minutes pass inside the third step',
-      build: at('building', { step: 3, of: 5, at: NOW }),
+      when: 'early steps finish fast, as the slow image step starts',
+      build: at('building', { step: 5, of: 7 }),
+      now: NOW,
+      expected: { percent: 57, minutesLeft: 8, deploying: false }
+    },
+    {
+      when: 'two more minutes pass',
+      build: at('building', { step: 3, of: 5 }),
       now: NOW + 2 * MINUTE,
-      expected: { percent: 40, minutesLeft: 4, deploying: false }
-    },
-    {
-      when: 'the last step is running',
-      build: at('building', { step: 5, of: 5, at: NOW }),
-      now: NOW,
-      expected: { percent: 80, minutesLeft: 1, deploying: false }
-    },
-    {
-      when: 'the first step is running',
-      build: at('building', { step: 1, of: 5, at: NOW }),
-      now: NOW,
-      expected: { percent: 0, minutesLeft: null, deploying: false }
+      expected: { percent: 40, minutesLeft: 6, deploying: false }
     },
     {
       when: 'no step has reported yet',
       build: at('building', null),
       now: NOW,
-      expected: { percent: 0, minutesLeft: null, deploying: false }
+      expected: { percent: 0, minutesLeft: 8, deploying: false }
     },
     {
       when: 'the step count is zero',
-      build: at('building', { step: 3, of: 0, at: NOW }),
+      build: at('building', { step: 3, of: 0 }),
       now: NOW,
-      expected: { percent: 0, minutesLeft: null, deploying: false }
+      expected: { percent: 0, minutesLeft: 8, deploying: false }
     },
     {
       when: 'the step is negative',
-      build: at('building', { step: -2, of: 5, at: NOW }),
+      build: at('building', { step: -2, of: 5 }),
       now: NOW,
-      expected: { percent: 0, minutesLeft: null, deploying: false }
+      expected: { percent: 0, minutesLeft: 8, deploying: false }
     },
     {
       when: 'the step runs past the total, still building',
-      build: at('building', { step: 7, of: 5, at: NOW }),
+      build: at('building', { step: 7, of: 5 }),
       now: NOW,
-      expected: { percent: 100, minutesLeft: null, deploying: false }
+      expected: { percent: 100, minutesLeft: 8, deploying: false }
     },
     {
-      when: 'the step has no report time',
-      build: at('building', { step: 3, of: 5 }),
+      when: 'the editor adopted the build from the deployment list',
+      build: { ...at('building', { step: 3, of: 5 }), adopted: true as const },
       now: NOW,
       expected: { percent: 40, minutesLeft: null, deploying: false }
     },
     {
-      when: 'the steps take longer than the estimate',
-      build: at('building', { step: 3, of: 5, at: NOW }),
+      when: 'the build runs past the typical time',
+      build: at('building', { step: 3, of: 5 }),
       now: NOW + 20 * MINUTE,
       expected: { percent: 40, minutesLeft: null, deploying: false }
     },
@@ -298,7 +314,7 @@ describe('buildRowProgress', () => {
     }
   )
 
-  it('stamps when each step reports', () => {
+  it('records the step each report gives', () => {
     const build = advanceBuild(following(), {
       type: 'build-progress',
       releaseId: 'r-2',
@@ -306,23 +322,6 @@ describe('buildRowProgress', () => {
       of: 5,
       label: 'Installing nodes'
     })
-    expect(build.progress).toEqual({ step: 2, of: 5, at: NOW })
-  })
-
-  it('keeps the first stamp when the same step reports again', () => {
-    const progress = {
-      type: 'build-progress',
-      releaseId: 'r-2',
-      step: 2,
-      of: 5,
-      label: 'Installing nodes'
-    } as const
-    const first = advanceBuild(following(), progress)
-    vi.setSystemTime(NOW + MINUTE)
-
-    expect(advanceBuild(first, progress).progress?.at).toBe(NOW)
-    expect(advanceBuild(first, { ...progress, step: 3 }).progress?.at).toBe(
-      NOW + MINUTE
-    )
+    expect(build.progress).toEqual({ step: 2, of: 5 })
   })
 })

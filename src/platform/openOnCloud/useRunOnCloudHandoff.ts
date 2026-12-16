@@ -17,7 +17,7 @@ import { useWorkflowService } from '@/platform/workflow/core/services/workflowSe
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
-import { useUserStore } from '@/stores/userStore'
+import { useUserStore } from '@/platform/localUsers/userStore'
 
 function reportSaveFirstBlock(
   action: RunOnCloudHandoffAction,

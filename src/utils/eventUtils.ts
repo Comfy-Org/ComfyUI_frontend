@@ -23,6 +23,19 @@ function decodedBasename(pathname: string): string {
   }
 }
 
+export function fileNameFromUri(uri: string): string {
+  try {
+    const url = new URL(uri, 'http://localhost')
+    const name =
+      url.searchParams.get('filename') ||
+      decodedBasename(url.pathname) ||
+      url.hostname
+    return name.replace(/[/\\]/g, '_') || 'download'
+  } catch {
+    return 'download'
+  }
+}
+
 function sourceFileName(
   { name, ref }: DroppedFile,
   uri: string,
@@ -41,22 +54,55 @@ function sourceFileName(
 interface FetchDroppedFileOptions {
   signal?: AbortSignal
   nameFromSource?: boolean
+  inferJsonType?: boolean
 }
 
+export interface OversizedDrop {
+  exceedsLimit: number
+}
+
+export function fetchDroppedFile(
+  asset: DroppedFile,
+  options?: FetchDroppedFileOptions & { maxBytes?: never }
+): Promise<File | undefined>
+export function fetchDroppedFile(
+  asset: DroppedFile,
+  options: FetchDroppedFileOptions & { maxBytes: number }
+): Promise<File | OversizedDrop | undefined>
 export async function fetchDroppedFile(
   asset: DroppedFile,
-  { signal, nameFromSource = false }: FetchDroppedFileOptions = {}
-): Promise<File | undefined> {
+  {
+    signal,
+    nameFromSource = false,
+    inferJsonType = false,
+    maxBytes
+  }: FetchDroppedFileOptions & { maxBytes?: number } = {}
+): Promise<File | OversizedDrop | undefined> {
   const { name, uri } = asset
   if (!uri) return undefined
   try {
     const response = await fetch(uri, { signal })
     if (!response.ok) return undefined
+    const declared = Number(response.headers.get('content-length'))
+    if (maxBytes !== undefined && declared > maxBytes) {
+      await response.body?.cancel().catch(() => undefined)
+      return { exceedsLimit: maxBytes }
+    }
     const blob = await response.blob()
     const fileName = nameFromSource
       ? sourceFileName(asset, uri, response.url)
       : name
-    return new File([blob], fileName, { type: blob.type })
+    let type = blob.type
+    if (inferJsonType && (!type || type === 'application/octet-stream')) {
+      const source = new URL(response.url || uri, 'http://localhost')
+      if (
+        source.searchParams.get('source')?.endsWith('.json') ||
+        uri.endsWith('.json')
+      ) {
+        type = 'application/json'
+      }
+    }
+    return new File([blob], fileName, { type })
   } catch {
     return undefined
   }

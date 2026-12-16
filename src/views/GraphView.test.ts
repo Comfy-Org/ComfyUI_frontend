@@ -9,6 +9,7 @@ import { setupAutoQueueHandler } from '@/platform/queue/runtime/autoQueueService
 import { useServerReconnectLifecycle } from '@/composables/useServerReconnectLifecycle'
 import type * as DistributionTypes from '@/platform/distribution/types'
 import { useVersionCompatibilityStore } from '@/platform/updates/common/versionCompatibilityStore'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { showMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import { noticeMissingNodes } from '@/platform/workspace/noticeMissingNodes'
@@ -573,7 +574,11 @@ describe('GraphView - missing nodes notice', () => {
 
     expect(noticeMissingNodes).toHaveBeenCalledWith(
       nodeTypes,
-      expect.any(Function),
+      {
+        markFor: expect.any(Function),
+        failedCheckNodeTypes: expect.any(Function),
+        retryPending: expect.any(Function)
+      },
       'brought_in'
     )
   })
@@ -586,7 +591,11 @@ describe('GraphView - missing nodes notice', () => {
 
     expect(noticeMissingNodes).toHaveBeenCalledWith(
       nodeTypes,
-      expect.any(Function),
+      {
+        markFor: expect.any(Function),
+        failedCheckNodeTypes: expect.any(Function),
+        retryPending: expect.any(Function)
+      },
       'reopened'
     )
   })
@@ -594,6 +603,7 @@ describe('GraphView - missing nodes notice', () => {
   it('shows only the error overlay on a local build', () => {
     render(GraphView, { global: { plugins: [i18n] } })
 
+    useMissingNodesErrorStore().surfaceMissingNodes(nodeTypes)
     showMissingNodesNotice(nodeTypes)
 
     expect(noticeMissingNodes).not.toHaveBeenCalled()

@@ -279,7 +279,7 @@ import PendingInvitesList from '@/platform/workspace/components/dialogs/settings
 import { ENTERPRISE_URL } from '@/platform/billing/subscription/constants/tierPricing'
 import { useMembersPanel } from '@/platform/account/composables/useMembersPanel'
 import { cn } from '@comfyorg/tailwind-utils'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { buildSupportFormUrl } from '@/utils/supportFormUrl'
 
 const TEAM_PLAN_REQUEST_URL =

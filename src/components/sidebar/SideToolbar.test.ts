@@ -7,12 +7,12 @@ import { createI18n } from 'vue-i18n'
 
 import { useTelemetry } from '@comfyorg/telemetry'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useUserStore } from '@/stores/userStore'
+import { useUserStore } from '@/platform/localUsers/userStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import type { SidebarTabExtension } from '@/types/extensionTypes'
 
@@ -47,7 +47,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/composables/useFeatureFlags'))
 
 const i18n = createI18n({
@@ -179,6 +179,28 @@ describe('SideToolbar', () => {
     Object.assign(useUserStore(), { isMultiUserServer: true })
     renderToolbar()
     expect(screen.getByTestId('logout')).toBeInTheDocument()
+  })
+
+  it('rechecks overflow when the Comfy menu moves into the sidebar', async () => {
+    let containerHeight = 10_000
+    const clientHeight = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockImplementation(() => containerHeight)
+    onTestFinished(() => clientHeight.mockRestore())
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const { rerender } = renderToolbar({ hideMenuButton: true })
+    const toolbar = screen.getByTestId('side-toolbar')
+    await vi.runAllTimersAsync()
+    expect(toolbar).not.toHaveClass('overflowing-sidebar')
+
+    containerHeight = 0
+    await rerender({ hideMenuButton: false })
+    await vi.runAllTimersAsync()
+
+    expect(toolbar).toHaveClass('overflowing-sidebar')
   })
 
   describe('profile button', () => {

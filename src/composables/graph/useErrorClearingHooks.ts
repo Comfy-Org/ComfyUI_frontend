@@ -27,6 +27,8 @@ import {
   scanNodeModelCandidates,
   verifyAssetSupportedCandidates
 } from '@/platform/workflowErrors/missingModel/missingModelScan'
+import { commitRewrittenValues } from '@/platform/workflowErrors/missingModel/commitRewrittenValues'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { cloudReleaseModelOptions } from '@/platform/workflowErrors/missingModel/releaseModelOptions'
 import {
@@ -232,6 +234,7 @@ function scanSingleNodeModelsAndTypes(
     (nodeType) => useModelToNodeStore().getCategoryForNodeType(nodeType),
     cloudReleaseModelOptions()
   )
+  commitRewrittenValues(useWorkflowStore().activeWorkflow, modelCandidates)
   const confirmedModels = modelCandidates.filter((c) => c.isMissing === true)
   if (confirmedModels.length) {
     useMissingModelStore().addMissingModels(confirmedModels)
@@ -351,14 +354,11 @@ async function verifyAndAddPendingModels(
       useApp().rootGraphOrUndefined !== rootGraphAtScan
     )
       return
-    const verified = pending.filter(
-      (candidate) =>
-        hasSameNodeOwner(
-          rootGraphAtScan,
-          candidate,
-          ownersAtScan.get(candidate)
-        ) && isModelCandidateStillMissingAndActive(candidate)
+    const owned = pending.filter((candidate) =>
+      hasSameNodeOwner(rootGraphAtScan, candidate, ownersAtScan.get(candidate))
     )
+    const verified = owned.filter(isModelCandidateStillMissingAndActive)
+    commitRewrittenValues(useWorkflowStore().activeWorkflow, owned)
     if (verified.length) useMissingModelStore().addMissingModels(verified)
   } catch (error: unknown) {
     console.warn('[useErrorClearingHooks] model verification failed:', error)
@@ -533,28 +533,28 @@ function scanAncestorSubgraphHosts(execId: string): void {
   }
 }
 
-/** Remove all missing asset errors for a node and, if it's a subgraph
- *  container, for all interior nodes (prefix match on execution ID). */
 function removeNodeErrors(node: LGraphNode, execId: string): void {
   const modelStore = useMissingModelStore()
   const mediaStore = useMissingMediaStore()
   const nodesStore = useMissingNodesErrorStore()
+  const hadMissingNodes = nodesStore.missingNodesError !== null
+  const executionErrorStore = useExecutionErrorStore()
 
   modelStore.removeMissingModelsByNodeId(execId)
   modelStore.removeMissingModelsBySourceScope(execId)
   mediaStore.removeMissingMediaByNodeId(execId)
   nodesStore.removeMissingNodesByNodeId(execId)
   useDeprecatedNodesStore().removeByNodeId(execId)
+  executionErrorStore.removeNodeWarnings(execId)
 
-  // For subgraph containers, also remove errors from interior nodes.
-  // The trailing colon in the prefix is load-bearing: it prevents sibling
-  // IDs sharing a numeric prefix (e.g. "705" vs "70") from being matched.
   if (node.isSubgraphNode()) {
     const prefix = `${execId}:`
     modelStore.removeMissingModelsByPrefix(prefix)
     mediaStore.removeMissingMediaByPrefix(prefix)
     nodesStore.removeMissingNodesByPrefix(prefix)
   }
+  if (hadMissingNodes)
+    executionErrorStore.retireResolvedMissingNodePromptError()
 }
 
 function dropOutOfScopeMissingMedia(): void {

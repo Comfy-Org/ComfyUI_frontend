@@ -69,6 +69,7 @@
           <span
             v-else
             class="min-w-0 truncate text-xs/relaxed font-normal"
+            :title="group.isResolving ? undefined : packDisplayName"
             :class="isUnknownPack ? 'text-warning' : 'text-foreground'"
           >
             <span v-if="group.isResolving" class="text-muted-foreground italic">

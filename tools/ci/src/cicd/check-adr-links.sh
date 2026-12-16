@@ -10,7 +10,9 @@ set -euo pipefail
 repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root"
 
-if refs=$(git grep -nE 'docs/adr/[A-Za-z0-9._/-]+\.md' -- .); then
+adr_fixture_sources=':(exclude)tools/ci/src/cicd/check-adr-*.test.ts'
+
+if refs=$(git grep -nE 'docs/adr/[A-Za-z0-9._/-]+\.md' -- . "$adr_fixture_sources"); then
   :
 else
   grep_status=$?

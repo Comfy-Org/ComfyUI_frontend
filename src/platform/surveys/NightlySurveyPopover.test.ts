@@ -24,6 +24,8 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   }
 }))
 
+vi.mock(import('@/platform/messaging/onboardingTourSlot'), { spy: true })
+
 describe('NightlySurveyPopover', () => {
   const defaultConfig = {
     featureId: 'test-feature',
@@ -55,6 +57,12 @@ describe('NightlySurveyPopover', () => {
     config = defaultConfig,
     eventHandlers: Record<string, ReturnType<typeof vi.fn>> = {}
   ) {
+    const slot = await import('@/platform/messaging/onboardingTourSlot')
+    const { createTabLocalLocks } =
+      await import('@/platform/messaging/pushedSlot')
+    vi.mocked(slot.defaultSlotLocks).mockImplementation(() =>
+      createTabLocalLocks()
+    )
     const { default: NightlySurveyPopover } =
       await import('./NightlySurveyPopover.vue')
     return render(NightlySurveyPopover, {
@@ -112,6 +120,39 @@ describe('NightlySurveyPopover', () => {
       expect(
         screen.queryByTestId('nightly-survey-popover')
       ).not.toBeInTheDocument()
+    })
+
+    it('does not show when a survey already used the tester allowance today', async () => {
+      setFeatureUsage('test-feature', 5)
+      const { localDay } =
+        await import('@/platform/messaging/onboardingTourSlot')
+      localStorage.setItem(
+        'Comfy.Messaging.DailyBudget',
+        JSON.stringify({ day: localDay(), testerMessageId: 'survey:other' })
+      )
+      const onShown = vi.fn()
+
+      await renderComponent(defaultConfig, { onShown })
+      await vi.advanceTimersByTimeAsync(1000)
+      await nextTick()
+
+      expect(
+        screen.queryByTestId('nightly-survey-popover')
+      ).not.toBeInTheDocument()
+      expect(onShown).not.toHaveBeenCalled()
+    })
+
+    it('spends the tester allowance when it shows', async () => {
+      setFeatureUsage('test-feature', 5)
+
+      await renderComponent()
+      await vi.advanceTimersByTimeAsync(100)
+      await nextTick()
+
+      expect(screen.getByTestId('nightly-survey-popover')).toBeInTheDocument()
+      expect(
+        JSON.parse(localStorage.getItem('Comfy.Messaging.DailyBudget') ?? '{}')
+      ).toMatchObject({ testerMessageId: 'survey:test-feature' })
     })
 
     it('does not show on cloud', async () => {

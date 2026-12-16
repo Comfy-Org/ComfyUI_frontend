@@ -1,8 +1,17 @@
-import { OPAQUE_WIDGETS_KEY, nodesMap } from '@comfyorg/comfy-multi-player'
+import {
+  LEGACY_NODE_INCARNATION,
+  NODE_INCARNATION_KEY,
+  OPAQUE_WIDGETS_KEY,
+  linksMap,
+  nodesMap
+} from '@comfyorg/comfy-multi-player'
 import * as Y from 'yjs'
 
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
-import { zSparseSubgraphDefinition } from '@comfyorg/graph-model/workflowSchema'
+import {
+  zComfyLink,
+  zSparseSubgraphDefinition
+} from '@comfyorg/graph-model/workflowSchema'
 
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 
@@ -146,6 +155,40 @@ function projectDefinitionLinks(
   )
 }
 
+function objectFormLink(link: unknown): unknown {
+  const tuple = zComfyLink.safeParse(link)
+  if (!tuple.success) return link
+  const [id, origin_id, origin_slot, target_id, target_slot, type] = tuple.data
+  return { id, origin_id, origin_slot, target_id, target_slot, type }
+}
+
+function withObjectFormLinks(definition: unknown): unknown {
+  if (
+    typeof definition !== 'object' ||
+    definition === null ||
+    Array.isArray(definition)
+  ) {
+    return definition
+  }
+  const result: Record<string, unknown> = { ...definition }
+  if (Array.isArray(result.links))
+    result.links = result.links.map(objectFormLink)
+  const nested = result.definitions
+  if (
+    typeof nested === 'object' &&
+    nested !== null &&
+    !Array.isArray(nested) &&
+    Array.isArray(Reflect.get(nested, 'subgraphs'))
+  ) {
+    const subgraphs: unknown[] = Reflect.get(nested, 'subgraphs')
+    result.definitions = {
+      ...nested,
+      subgraphs: subgraphs.map(withObjectFormLinks)
+    }
+  }
+  return result
+}
+
 function projectDefinitionEntry(
   source: Y.Map<unknown>,
   key: string,
@@ -172,12 +215,14 @@ function projectSubgraphDefinition(
   source: Y.Map<unknown>,
   excludedDefinitionIds: ReadonlySet<string>
 ): ExportedSubgraph {
-  const definition = Object.fromEntries(
-    [...source.entries()].flatMap(([key, value]) =>
-      projectDefinitionEntry(source, key, value, excludedDefinitionIds)
+  const definition = withObjectFormLinks(
+    Object.fromEntries(
+      [...source.entries()].flatMap(([key, value]) =>
+        projectDefinitionEntry(source, key, value, excludedDefinitionIds)
+      )
     )
   )
-  return definition as unknown as ExportedSubgraph
+  return definition as ExportedSubgraph
 }
 
 function isExcludedDefinition(
@@ -360,6 +405,183 @@ export function allSubgraphDefinitions(
   ]
 }
 
+/**
+ * Whether the applier accepts an op on interior node `interiorNodeId` (and
+ * links `interiorLinkIds`) routed through root host `hostId` into the
+ * sole-instance definition `definitionId`.
+ */
+export function docRoutesInteriorThroughHost(
+  doc: Y.Doc,
+  hostId: string,
+  definitionId: string,
+  interiorNodeId: string,
+  interiorLinkIds: readonly string[] = []
+): boolean {
+  const nodes = nodesMap(doc)
+  if (!isLegacyInstanceOf(nodes.get(hostId), definitionId)) return false
+  const definition = definitionsMap(doc)?.get(definitionId)
+  if (!(definition instanceof Y.Map)) return false
+  const interiorTypes = readSubgraphInteriorTypes(doc)
+  if (!isUniqueInteriorId(nodes, interiorTypes, definitionId, interiorNodeId))
+    return false
+  if (!areUniqueInteriorLinkIds(doc, definitionId, interiorLinkIds))
+    return false
+  return (
+    definitionInstanceCount(nodes, interiorTypes, definitionId, definition) ===
+    1
+  )
+}
+
+/** An interior node addressed through a root host of its definition. */
+export interface InteriorNodeRoute {
+  hostId: string
+  definitionId: string
+  interiorNodeId: string
+}
+
+/** Whether the applier accepts a new interior node's `add_node` routed through `hostId`. */
+export function docAddsInteriorThroughHost(
+  doc: Y.Doc,
+  { hostId, definitionId, interiorNodeId }: InteriorNodeRoute
+): boolean {
+  if (!docAdmitsInteriorHost(doc, hostId, definitionId)) return false
+  if (nodesMap(doc).has(interiorNodeId)) return false
+  for (const types of readSubgraphInteriorTypes(doc).values())
+    if (types.has(interiorNodeId)) return false
+  return true
+}
+
+/** Whether `hostId` is the document's sole, legacy-incarnation instance of `definitionId`. */
+export function docAdmitsInteriorHost(
+  doc: Y.Doc,
+  hostId: string,
+  definitionId: string
+): boolean {
+  const nodes = nodesMap(doc)
+  if (!isLegacyInstanceOf(nodes.get(hostId), definitionId)) return false
+  const definition = definitionsMap(doc)?.get(definitionId)
+  if (!(definition instanceof Y.Map)) return false
+  const interiorTypes = readSubgraphInteriorTypes(doc)
+  if (!interiorTypes.has(definitionId)) return false
+  return (
+    definitionInstanceCount(nodes, interiorTypes, definitionId, definition) ===
+    1
+  )
+}
+
+export function docHoldsInteriorNode(
+  doc: Y.Doc,
+  definitionId: string,
+  interiorNodeId: string
+): boolean {
+  return (
+    readSubgraphInteriorTypes(doc).get(definitionId)?.has(interiorNodeId) ??
+    false
+  )
+}
+
+/** The document's input slot names for an interior node, or null when it holds no such node. */
+export function readInteriorInputNames(
+  doc: Y.Doc,
+  definitionId: string,
+  interiorNodeId: string
+): readonly (string | undefined)[] | null {
+  return (
+    readAllInteriors(doc, (node) => {
+      const inputs = plain(node.get('inputs'))
+      if (!Array.isArray(inputs)) return null
+      return inputs.map((input: unknown) => {
+        const name =
+          typeof input === 'object' && input !== null && 'name' in input
+            ? input.name
+            : undefined
+        return typeof name === 'string' ? name : undefined
+      })
+    })
+      .get(definitionId)
+      ?.get(interiorNodeId) ?? null
+  )
+}
+
+function isLegacyInstanceOf(host: unknown, definitionId: string): boolean {
+  if (!(host instanceof Y.Map)) return false
+  if (plain(host.get('type')) !== definitionId) return false
+  const incarnation = plain(host.get(NODE_INCARNATION_KEY))
+  return (
+    typeof incarnation !== 'string' ||
+    incarnation.length === 0 ||
+    incarnation === LEGACY_NODE_INCARNATION
+  )
+}
+
+function collectDefinitionLinkIds(
+  source: Y.Map<unknown>,
+  into: Map<string, Set<string>>
+): void {
+  const id = plain(source.get('id'))
+  const links = source.get('links')
+  if (typeof id === 'string')
+    into.set(id, new Set(links instanceof Y.Map ? links.keys() : []))
+  const nested = source.get('definitions')
+  const subgraphs = nested instanceof Y.Map ? nested.get('subgraphs') : null
+  if (subgraphs instanceof Y.Map)
+    subgraphs.forEach((value) => {
+      if (value instanceof Y.Map) collectDefinitionLinkIds(value, into)
+    })
+}
+
+function areUniqueInteriorLinkIds(
+  doc: Y.Doc,
+  definitionId: string,
+  linkIds: readonly string[]
+): boolean {
+  if (linkIds.length === 0) return true
+  const byDefinition = new Map<string, Set<string>>()
+  definitionsMap(doc)?.forEach((value) => {
+    if (value instanceof Y.Map) collectDefinitionLinkIds(value, byDefinition)
+  })
+  const rootLinks = linksMap(doc)
+  return linkIds.every(
+    (linkId) =>
+      !rootLinks.has(linkId) &&
+      [...byDefinition].every(
+        ([otherId, ids]) => otherId === definitionId || !ids.has(linkId)
+      )
+  )
+}
+
+function isUniqueInteriorId(
+  nodes: ReturnType<typeof nodesMap>,
+  interiorTypes: ReadonlyMap<string, ReadonlyMap<string, unknown>>,
+  definitionId: string,
+  interiorNodeId: string
+): boolean {
+  if (!interiorTypes.get(definitionId)?.has(interiorNodeId)) return false
+  if (nodes.has(interiorNodeId)) return false
+  for (const [otherId, types] of interiorTypes)
+    if (otherId !== definitionId && types.has(interiorNodeId)) return false
+  return true
+}
+
+function definitionInstanceCount(
+  nodes: ReturnType<typeof nodesMap>,
+  interiorTypes: ReadonlyMap<string, ReadonlyMap<string, unknown>>,
+  definitionId: string,
+  definition: Y.Map<unknown>
+): number {
+  const name = plain(definition.get('name'))
+  const aliases = new Set<unknown>([definitionId])
+  if (typeof name === 'string' && name.length > 0) aliases.add(name)
+  let instances = 0
+  nodes.forEach((node: unknown) => {
+    if (!(node instanceof Y.Map)) instances = Number.POSITIVE_INFINITY
+    else if (aliases.has(plain(node.get('type')))) instances++
+  })
+  for (const types of interiorTypes.values())
+    for (const type of types.values()) if (aliases.has(type)) instances++
+  return instances
+}
+
 export function readSubgraphDefinitionIds(doc: Y.Doc): string[] {
   const ids: string[] = []
   const root = definitionsMap(doc)
@@ -378,8 +600,9 @@ interface MalformedSubgraphDefinition {
 /**
  * The document's top-level subgraph definitions in the `ExportedSubgraph`
  * shape `LGraph.createSubgraphs()` consumes, interior nodes and links in mint
- * order. A definition failing `zSparseSubgraphDefinition` is returned as
- * malformed instead. Excluded IDs are skipped before their bodies are copied.
+ * order, tuple-form links as objects. A definition failing
+ * `zSparseSubgraphDefinition` is returned as malformed instead. Excluded IDs
+ * are skipped before their bodies are copied.
  */
 export function readSubgraphDefinitions(
   doc: Y.Doc,
@@ -502,7 +725,8 @@ function promotedInputNames(
   })
 }
 
-function declaredInputNames(doc: Y.Doc, definitionId: string): string[] {
+/** Input names the document's own copy of a subgraph definition declares. */
+export function declaredInputNames(doc: Y.Doc, definitionId: string): string[] {
   const definition = definitionsMap(doc)?.get(definitionId)
   if (!(definition instanceof Y.Map)) return []
   return namedInputs(definition.get('inputs'))?.map(([name]) => name) ?? []

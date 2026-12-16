@@ -73,6 +73,9 @@
       "path": "src/lib/litegraph/src/utils/namedValuesShadowDiffTelemetry.ts"
     },
     {
+      "path": "src/lib/litegraph/src/utils/numericWidget.ts"
+    },
+    {
       "path": "src/lib/litegraph/src/utils/restoredWidgetValue.ts"
     },
     {
@@ -123,6 +126,10 @@
         "src/lib/litegraph/src/widgets/NumericWidgetRendering.test.ts",
         "src/lib/litegraph/src/widgets/widgetMap.test.ts"
       ]
+    },
+    {
+      "name": "Numeric widgets derive precision, step, rounding, and display text from one rule set",
+      "checks": ["src/lib/litegraph/src/utils/numericWidget.test.ts"]
     },
     {
       "name": "node.widgets stays a consistent view over stored widget values",

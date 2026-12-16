@@ -396,7 +396,7 @@ test.describe('Publish dialog - layout', () => {
         await comfyPage.canvas.evaluate((el) => {
           el.style.visibility = 'hidden'
         })
-        await comfyPage.page.mouse.move(0, 0)
+        await comfyPage.page.mouse.move(-1, -1)
 
         await expectElementScreenshot(
           publishDialog.root,

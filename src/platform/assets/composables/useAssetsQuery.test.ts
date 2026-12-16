@@ -497,4 +497,21 @@ describe('useAssetsQuery capped totals', () => {
     expect(toValue(list.hasMore)).toBe(true)
     expect(requestedAfterCursors()).toEqual(['page-2'])
   })
+
+  it('stays silent and avoids backoff on AbortError', async () => {
+    fetchApiMock.mockRejectedValueOnce(
+      new DOMException('The selected project changed', 'AbortError')
+    )
+    const scope = effectScope()
+    const list = scope.run(() =>
+      useAssetsQuery({ name_contains: 'project-switch-abort' })
+    )!
+    onTestFinished(() => scope.stop())
+
+    await vi.waitFor(() => expect(fetchApiMock).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(toValue(list.isLoading)).toBe(false))
+
+    expect(console.error).not.toHaveBeenCalled()
+    expect(toValue(list.hasMore)).toBe(true)
+  })
 })

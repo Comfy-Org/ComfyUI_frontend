@@ -3,6 +3,7 @@ import { expect } from '@playwright/test'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { createLargePng } from '@e2e/fixtures/data/largePng'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { uploadInputImage } from '@e2e/fixtures/utils/uploadInputImage'
 
 const GRID_NODE_COUNT = 12
 
@@ -22,21 +23,7 @@ export const GRID_LOGGED_FIELDS = [
 
 export async function uploadGridImages(comfyPage: ComfyPage, size: number) {
   for (const [i, name] of GRID_IMAGE_NAMES.entries()) {
-    const response = await comfyPage.page.request.post(
-      `${comfyPage.url}/api/upload/image`,
-      {
-        multipart: {
-          image: {
-            name,
-            mimeType: 'image/png',
-            buffer: createLargePng(size, size, i + 1)
-          },
-          overwrite: 'true',
-          type: 'input'
-        }
-      }
-    )
-    expect(response.ok()).toBe(true)
+    await uploadInputImage(comfyPage, name, createLargePng(size, size, i + 1))
   }
 }
 

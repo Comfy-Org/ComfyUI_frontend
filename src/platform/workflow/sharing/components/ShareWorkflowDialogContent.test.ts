@@ -153,6 +153,7 @@ describe('ShareWorkflowDialogContent', () => {
       }
     ]
     mockPublishWorkflow.mockResolvedValue({
+      ok: true,
       shareId: 'test-123',
       shareUrl: 'https://comfy.org/shared/test-123',
       publishedAt: new Date('2026-01-15')
@@ -463,6 +464,29 @@ describe('ShareWorkflowDialogContent', () => {
       expect(useToast().error).toHaveBeenCalledWith(
         'Failed to load publish status'
       )
+    })
+
+    it('shows error toast and stays unshared on project_content_not_publishable refusal', async () => {
+      mockGetShareableAssets.mockResolvedValue([])
+
+      const { container } = renderComponent()
+      await flushPromises()
+
+      mockPublishWorkflow.mockResolvedValue({
+        ok: false,
+        reason: 'project_content_not_publishable',
+        message: 'Content in a project cannot be published.'
+      })
+
+      await userEvent.click(
+        screen.getByRole('button', { name: /Create link/i })
+      )
+      await flushPromises()
+
+      expect(container.textContent).not.toContain('Anyone with this link...')
+      expect(useToast().error).toHaveBeenCalledWith('Error', {
+        description: 'Content in a project cannot be published.'
+      })
     })
 
     it('shows error toast when publishWorkflow rejects', async () => {

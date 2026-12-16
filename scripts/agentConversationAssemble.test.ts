@@ -12,7 +12,7 @@ import type {
 import { assembleConversation, zRowsDump } from './agentConversationAssemble'
 import { HostDoc } from '../browser_tests/fixtures/agentConversationHostDoc'
 import type { GraphOperation } from '../src/workbench/extensions/agent/crdt/graphOperations'
-import { OP_ENVELOPE_KEYS } from '../browser_tests/fixtures/data/agent/agentConversation'
+import { OP_ENVELOPE_KEYS } from '../browser_tests/fixtures/data/agent/recordedGraphOperation'
 
 const THREAD = 'thread-1'
 const MESSAGE = 'message-1'
@@ -210,7 +210,7 @@ const input = (
 }
 
 describe('assembleConversation', () => {
-  const cancelledTurn = (
+  const canceledTurn = (
     cancel_ack: RawCapture['turns'][number]['cancel_ack'],
     cancel_sent_at_ms = Number.MAX_SAFE_INTEGER
   ) =>
@@ -221,11 +221,11 @@ describe('assembleConversation', () => {
   it('refuses a cancelled turn whose cancel the backend rejected', () => {
     expect(() =>
       assembleConversation(
-        input({ raw: cancelledTurn({ status: 500, body: null }) })
+        input({ raw: canceledTurn({ status: 500, body: null }) })
       )
     ).toThrow('cancel was not accepted')
     expect(() =>
-      assembleConversation(input({ raw: cancelledTurn(null) }))
+      assembleConversation(input({ raw: canceledTurn(null) }))
     ).toThrow('cancel was not accepted')
   })
 
@@ -233,7 +233,7 @@ describe('assembleConversation', () => {
     expect(() =>
       assembleConversation(
         input({
-          raw: cancelledTurn({ status: 202, body: {} }, 1_699_999_999_000)
+          raw: canceledTurn({ status: 202, body: {} }, 1_699_999_999_000)
         })
       )
     ).toThrow(/cancel_after/)
@@ -243,7 +243,7 @@ describe('assembleConversation', () => {
     expect(() =>
       assembleConversation(
         input({
-          raw: cancelledTurn({ status: 202, body: {} }, 1_700_000_000_300)
+          raw: canceledTurn({ status: 202, body: {} }, 1_700_000_000_300)
         })
       )
     ).toThrow('cancel_after must precede the final agent_message_done entry')
@@ -252,7 +252,7 @@ describe('assembleConversation', () => {
   it('keeps a cancel that landed just before agent_message_done', () => {
     const { conversation } = assembleConversation(
       input({
-        raw: cancelledTurn({ status: 202, body: {} }, 1_700_000_000_299)
+        raw: canceledTurn({ status: 202, body: {} }, 1_700_000_000_299)
       })
     )
     expect(conversation.turns[0].cancel_after).toBe(3)
@@ -275,7 +275,7 @@ describe('assembleConversation', () => {
       assembleConversation(
         input({
           raw: {
-            ...cancelledTurn({ status: 202, body: {} }, 1_700_000_000_350),
+            ...canceledTurn({ status: 202, body: {} }, 1_700_000_000_350),
             frames: twoDone
           }
         })
@@ -288,7 +288,7 @@ describe('assembleConversation', () => {
       assembleConversation(
         input({
           raw: {
-            ...cancelledTurn({ status: 202, body: {} }, 1_700_000_000_200),
+            ...canceledTurn({ status: 202, body: {} }, 1_700_000_000_200),
             frames: frames().map(({ type, data }) => ({ type, data }))
           }
         })
@@ -933,7 +933,7 @@ describe('assembleConversation', () => {
   it('maps a mid-stream cancel to the response entry after the inserted ops', () => {
     const { conversation } = assembleConversation(
       input({
-        raw: cancelledTurn({ status: 202, body: {} }, 1_700_000_000_200)
+        raw: canceledTurn({ status: 202, body: {} }, 1_700_000_000_200)
       })
     )
     expect(

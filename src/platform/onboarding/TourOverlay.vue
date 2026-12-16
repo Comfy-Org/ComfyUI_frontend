@@ -31,9 +31,27 @@
 </template>
 
 <script setup lang="ts">
+import { onScopeDispose } from 'vue'
+
+import {
+  defaultTourSlotDeps,
+  holdPushedSlotDuringTours
+} from '@/platform/messaging/onboardingTourSlot'
+
 import CoachmarkLanding from './CoachmarkLanding.vue'
 import TourSpotlight from './TourSpotlight.vue'
 import { useOnboardingTourStore } from './onboardingTourStore'
 
 const tour = useOnboardingTourStore()
+
+onScopeDispose(
+  holdPushedSlotDuringTours(
+    {
+      activeTour: () => tour.activeTour,
+      stepSettled: () => tour.stepSettled,
+      lastEnding: () => tour.lastEnding
+    },
+    defaultTourSlotDeps()
+  )
+)
 </script>

@@ -9,6 +9,7 @@ import { useAssetDownload } from '@/platform/assets/composables/useAssetDownload
 
 import { resolveReplyAssetDownload } from '@/workbench/extensions/agent/utils/resolveReplyAssetDownload'
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
+import { reportReplyMediaLoadFailure } from '@/workbench/extensions/agent/utils/reportReplyMediaLoadFailure'
 
 const { asset, title } = defineProps<{ asset: ReplyAsset; title: string }>()
 
@@ -32,6 +33,15 @@ const {
   waveform: false
 })
 
+function reportLoadError(event: Event): void {
+  if (event.currentTarget instanceof HTMLAudioElement) {
+    reportReplyMediaLoadFailure(
+      'audio',
+      event.currentTarget.currentSrc || asset.url
+    )
+  }
+}
+
 function onScrub(value: number[] | undefined): void {
   if (value?.length) seekToRatio(value[0] / 100)
 }
@@ -51,6 +61,7 @@ async function download(): Promise<void> {
       class="hidden"
       :src="asset.url"
       preload="metadata"
+      @error="reportLoadError"
     />
     <Button
       type="button"

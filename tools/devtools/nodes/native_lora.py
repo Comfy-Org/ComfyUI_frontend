@@ -42,6 +42,7 @@ class NativeLoraTestSource:
         clip.cond_stage_model.proj.weight = torch.nn.Parameter(torch.ones(1, 1))
         clip.patcher = ModelPatcher(clip.cond_stage_model, load_device=device, offload_device=device)
         clip.tokenizer = None
+        clip.tokenizer_metadata = {}
         clip.layer_idx = None
         clip.tokenizer_options = {}
         clip.use_clip_schedule = False

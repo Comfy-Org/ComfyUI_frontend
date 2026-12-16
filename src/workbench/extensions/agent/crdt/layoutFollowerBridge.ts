@@ -26,6 +26,7 @@ import { FollowerDoc } from './followerDoc'
 /** A document update after the follower bridge has classified its provenance. */
 export interface ClassifiedDocUpdate extends DocUpdate {
   catchUp: boolean
+  beforeSubscribeAck?: boolean
 }
 
 export function isLiveAgentUpdate(
@@ -63,7 +64,7 @@ function trySend(send: () => boolean): boolean {
  * semantic update into layoutStore: semantic and layout state remain separate
  * Y.Docs.
  *
- * Subscription is modelled as INTENT reconciled against transport REALITY, and
+ * Subscription is modeled as INTENT reconciled against transport REALITY, and
  * teardown is failure-tolerant; see the two id fields and {@link destroy}.
  */
 export class LayoutFollowerBridge extends EventTarget {
@@ -360,6 +361,7 @@ export class LayoutFollowerBridge extends EventTarget {
 
     const classifiedUpdate: ClassifiedDocUpdate = {
       ...update,
+      beforeSubscribeAck: this.ackSeq === null,
       catchUp: isCatchUp
     }
     if (!this.isReadableUpdate(classifiedUpdate)) return

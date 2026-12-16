@@ -1,3 +1,5 @@
+import { t } from '@/i18n'
+import { errorResponseFromBody } from '@/platform/remote/comfyui/errors'
 import type { ComfyHubProfile } from '@/platform/workflow/sharing/schemas/shareSchemas'
 import {
   zHubAssetUploadUrlResponse,
@@ -49,15 +51,11 @@ async function parseErrorMessage(
   fallbackMessage: string
 ): Promise<string> {
   const body = await response.json().catch(() => null)
-  if (!body || typeof body !== 'object') {
-    return fallbackMessage
+  const error = errorResponseFromBody(body, fallbackMessage)
+  if (error.code === 'project_content_not_publishable') {
+    return t('projects.errors.contentNotPublishable')
   }
-
-  if ('message' in body && typeof body.message === 'string') {
-    return body.message
-  }
-
-  return fallbackMessage
+  return error.message
 }
 
 async function parseRequiredJson<T>(
@@ -77,6 +75,13 @@ async function parseRequiredJson<T>(
 
   return parsed.data
 }
+
+export type ComfyHubPublishOutcome =
+  | {
+      ok: true
+      data: ReturnType<typeof zHubWorkflowPublishResponse.parse>
+    }
+  | { ok: false; reason: 'project_content_not_publishable'; message: string }
 
 export function useComfyHubService() {
   async function requestAssetUploadUrl(input: {
@@ -175,7 +180,9 @@ export function useComfyHubService() {
     )
   }
 
-  async function publishWorkflow(input: PublishWorkflowInput) {
+  async function publishWorkflow(
+    input: PublishWorkflowInput
+  ): Promise<ComfyHubPublishOutcome> {
     const body = {
       username: input.username,
       name: input.name,
@@ -202,16 +209,24 @@ export function useComfyHubService() {
     })
 
     if (!response.ok) {
-      throw new Error(
-        await parseErrorMessage(response, 'Failed to publish workflow')
-      )
+      const payload = await response.json().catch(() => null)
+      const error = errorResponseFromBody(payload, 'Failed to publish workflow')
+      if (error.code === 'project_content_not_publishable') {
+        return {
+          ok: false,
+          reason: 'project_content_not_publishable',
+          message: t('projects.errors.contentNotPublishable')
+        }
+      }
+      throw new Error(error.message)
     }
 
-    return parseRequiredJson(
+    const data = await parseRequiredJson(
       response,
       zHubWorkflowPublishResponse,
       'Invalid publish response from server'
     )
+    return { ok: true, data }
   }
 
   async function fetchTagLabels(): Promise<string[]> {

@@ -467,7 +467,7 @@ describe('doc_reset — a lineage break drops the doc and resubscribes from zero
       lineage_seq: 43
     })
 
-    // The lineage break is honoured even though the resubscribe cannot leave.
+    // The lineage break is honored even though the resubscribe cannot leave.
     expect(bridge.follower.updatesApplied).toBe(0)
     expect(bridge.subscribedWorkflowId).toBeNull()
     expect(bridge.hasPendingSubscribe).toBe(true)
@@ -712,7 +712,11 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
       'doc_update',
       docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 6)
     )
-    expect(projected).toHaveLength(3)
+    expect(projected).toMatchObject([
+      { beforeSubscribeAck: true, catchUp: false },
+      { beforeSubscribeAck: false, catchUp: true },
+      { beforeSubscribeAck: false, catchUp: false }
+    ])
     expect(bridge.lastSequence).toBe(6)
     expect(transport.framesOfType('doc_subscribe')).toHaveLength(1)
   })
@@ -1712,7 +1716,7 @@ describe('FEB-5 — switching workflows is a lineage break, never a fold', () =>
     transport.open = false
     bridge.subscribe('wf-2')
 
-    // The lineage break is honoured even though the subscribe cannot leave,
+    // The lineage break is honored even though the subscribe cannot leave,
     // and consumers are told to rebind — the old doc is destroyed.
     expect(bridge.follower.updatesApplied).toBe(0)
     expect(replaced).toEqual([{ workflowId: 'wf-2' }])

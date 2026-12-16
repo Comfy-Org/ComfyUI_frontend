@@ -34,6 +34,10 @@ function measuredRect(node: LGraphNode) {
   return node.boundingRect
 }
 
+export function isResizable(node: LGraphNode): boolean {
+  return !node.flags.collapsed && node.resizable !== false
+}
+
 /** The node's visual bounds, title band included, measured first if it has never been drawn. */
 export function nodeBox(node: LGraphNode): VisualBox {
   const [x, y, width, height] = measuredRect(node)

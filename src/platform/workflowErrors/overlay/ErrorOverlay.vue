@@ -41,7 +41,12 @@
         >
           <span class="size-5 shrink-0" aria-hidden="true" />
           <p
-            class="m-0 line-clamp-3 min-w-0 flex-1 text-sm/snug wrap-break-word whitespace-pre-wrap text-muted-foreground"
+            :class="
+              cn(
+                'm-0 min-w-0 flex-1 text-sm/snug wrap-break-word whitespace-pre-wrap text-muted-foreground',
+                !overlayUnclamped && 'line-clamp-3'
+              )
+            "
           >
             {{ message }}
           </p>
@@ -123,6 +128,7 @@ const {
   isVisible,
   overlayMessage,
   overlayTitle,
+  overlayUnclamped,
   overlayGroupKeys,
   askAgentContext
 } = useErrorOverlayState()

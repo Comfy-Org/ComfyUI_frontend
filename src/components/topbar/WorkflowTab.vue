@@ -230,6 +230,7 @@ const statusSignals = computed(() => {
     awaitingApproval: tabActivity.awaitingApprovalPaths.has(path),
     agentWorking: tabActivity.editingPaths.has(path),
     agentReplied: tabActivity.unseenModifiedPaths.has(path),
+    editWaiting: tabActivity.waitingEditPaths.has(path),
     workflowStatus: workflowStatus.value,
     unsaved: shouldShowUnsavedIndicator.value
   }

@@ -10,12 +10,14 @@ import type {
   BillingServerCode
 } from '@comfyorg/account-core/billing'
 import {
+  isPreviousOperationFailed,
   isPurchaseRefusal,
   matchesServerCode,
   projectPaymentStep,
   unwrapServerCode
 } from '@comfyorg/account-core/billing'
 
+import { signupNeedsPaymentSupport } from '@/checkout/checkoutPage'
 import type {
   CheckoutPageEvent,
   InlineOutcome,
@@ -41,7 +43,13 @@ export type PayVerdict =
       readonly because: 'quote_expired' | 'reactivation_required'
     }
 
-export function payVerdictOf(result: SubscriptionCommandResult): PayVerdict {
+type SignupPayVerdict =
+  | PayVerdict
+  | { readonly kind: 'needsSupport'; readonly operation: BillingOperationState }
+
+export function payVerdictOf(
+  result: SubscriptionCommandResult
+): SignupPayVerdict {
   if (result.status === 'error') {
     if (
       'serverCode' in result &&
@@ -59,6 +67,8 @@ export function payVerdictOf(result: SubscriptionCommandResult): PayVerdict {
   }
   const { operation } = result.value
   if (operation === undefined) return { kind: 'settled' }
+  if (signupNeedsPaymentSupport(operation))
+    return { kind: 'needsSupport', operation }
   if (
     operation.phase === 'timed_out' ||
     operation.phase === 'reconciliation_needed'
@@ -75,7 +85,10 @@ function refusalCodeOf(result: {
   readonly serverCode?: BillingServerCode
   readonly denial?: string
 }): string {
-  if (result.serverCode !== undefined && isPurchaseRefusal(result))
+  if (
+    result.serverCode !== undefined &&
+    (isPurchaseRefusal(result) || isPreviousOperationFailed(result))
+  )
     return unwrapServerCode(result.serverCode)
   if (result.code === 'ACCESS_DENIED' && result.denial === PAUSED_DENIAL)
     return PAUSED_CODE
@@ -89,7 +102,10 @@ export function refusalVerdict(result: {
   readonly details?: BillingFailure['details']
   readonly denial?: string
 }): PayVerdict {
-  if (result.code === 'OPERATION_ALREADY_PENDING' || result.code === 'CONFLICT')
+  if (
+    !isPreviousOperationFailed(result) &&
+    (result.code === 'OPERATION_ALREADY_PENDING' || result.code === 'CONFLICT')
+  )
     return { kind: 'outcome', outcome: { kind: 'reconciling' } }
   return {
     kind: 'outcome',
@@ -150,6 +166,12 @@ export function operationOutcomeOf(
   return {
     kind: 'declined',
     operationId,
+    ...(operation.kind === 'subscription' &&
+    operation.phase === 'failed' &&
+    operation.retryable &&
+    operation.recoveryAction === 'replace_payment_method'
+      ? { replacePaymentMethod: true as const }
+      : {}),
     ...(projection.reasonKey === undefined
       ? {}
       : { reason: projection.reasonKey })

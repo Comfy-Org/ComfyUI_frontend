@@ -2,7 +2,6 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { useLoad3d } from '@/extensions/core/load3d/composables/useLoad3d'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { app } from '@/scripts/app'
 import type { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
@@ -41,11 +40,8 @@ vi.mock(import('@/extensions/core/load3d/services/load3dService'), () => ({
 }))
 
 vi.mock(import('@/extensions/core/load3d/composables/useLoad3d'), () => ({
-  useLoad3d: () =>
-    fromPartial<ReturnType<typeof useLoad3d>>({
-      waitForLoad3d: waitForLoad3dMock,
-      onLoad3dReady: onLoad3dReadyMock
-    }),
+  waitForLoad3d: (_node, callback) => waitForLoad3dMock(callback),
+  onLoad3dReady: (_node, callback) => onLoad3dReadyMock(callback),
   nodeToLoad3dMap: nodeToLoad3dMapMock
 }))
 
@@ -75,6 +71,8 @@ function makeLoad3dMock(): Load3d {
     getCurrentCameraType: vi.fn(() => 'perspective'),
     getCameraState: vi.fn(() => ({ position: { x: 0, y: 0, z: 0 } })),
     getModelInfo: vi.fn(() => null),
+    getAppliedAnimation: vi.fn(() => null),
+    getLightInfo: vi.fn(() => ({ lights: [] })),
     cameraManager: { perspectiveCamera: { fov: 75 } },
     currentLoadGeneration: 0
   })

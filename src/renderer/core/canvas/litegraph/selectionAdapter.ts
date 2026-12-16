@@ -274,6 +274,15 @@ export function selectedCanvasNodes(canvas: LGraphCanvas): LGraphNode[] {
   return [...canvas.selectedItems].filter((item) => item instanceof LGraphNode)
 }
 
+/** The nodes a node menu action applies to: the selection when it holds several nodes, else the menu's node. */
+export function menuActionNodes(
+  canvas: LGraphCanvas,
+  node: LGraphNode
+): LGraphNode[] {
+  const selected = selectedCanvasNodes(canvas)
+  return selected.length > 1 ? selected : [node]
+}
+
 export function clearCanvasSelection(
   canvas: LGraphCanvas,
   keepSelected?: Positionable

@@ -18,6 +18,7 @@ import type { KeepSubscriptionCopy } from '@/checkout/keepSubscription'
 import type { PlanPurchase } from '@/checkout/summaryLedger'
 import { isLocked, railView, submitPhaseOf } from '@/checkout/checkoutPage'
 import type { PayContext } from '@/components/fullPage/CheckoutPayAction.vue'
+import CheckoutReplacementAction from '@/components/fullPage/CheckoutReplacementAction.vue'
 import CheckoutPayAction from '@/components/fullPage/CheckoutPayAction.vue'
 import MethodOnFile from '@/components/fullPage/MethodOnFile.vue'
 import PaymentFormError from '@/components/fullPage/PaymentFormError.vue'
@@ -137,6 +138,18 @@ watch(formMounted, (mounted) => {
   if (!mounted) tokenizing.value = false
 })
 
+const offerReplacement = computed(() => {
+  const capture = tabbed.value
+  const outcome = payContext.value.outcome
+  return (
+    purchase === 'subscribe' &&
+    capture?.tab === 'saved' &&
+    capture.element !== 'failed' &&
+    outcome?.kind === 'declined' &&
+    outcome.replacePaymentMethod === true
+  )
+})
+
 const outcomeBesideColumn = computed(() =>
   tabbed.value?.tab === 'saved' || elementLive.value
     ? undefined
@@ -216,6 +229,11 @@ const copy = computed<StripePaymentCopy>(() => ({
       </form>
       <div v-else class="flex flex-col gap-3">
         <h3 :class="SECTION_LABEL">{{ t('checkout.paymentMethod') }}</h3>
+        <CheckoutReplacementAction
+          :available="offerReplacement"
+          :disabled="tabsLocked"
+          @replace="emit('selectTab', 'new')"
+        />
         <PaymentTabsRail
           v-if="tabbed"
           :rail="tabbed"
