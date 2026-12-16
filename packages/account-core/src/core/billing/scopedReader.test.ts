@@ -639,6 +639,65 @@ describe('a forced refresh', () => {
     }
   )
 
+  it.for(CASES)(
+    'clears the snapshot when the read it replaced is denied after it failed, for $name',
+    async (readerCase) => {
+      const { scopeSource } = fakeSession()
+      const { transport, releases } = heldTransport([
+        httpOk(readerCase.body),
+        httpStatus(403),
+        httpStatus(500)
+      ])
+      const reader = readerCase.create({ transport, scopeSource })
+      const seeded = reader.read()
+      expect(releases).toHaveLength(1)
+      releases[0]()
+      expect(await seeded).toMatchObject({ status: 'ok' })
+
+      const older = reader.read({ forceRefresh: true })
+      const refreshed = reader.read({ forceRefresh: true })
+      expect(releases).toHaveLength(3)
+      releases[2]()
+      expect(await refreshed).toMatchObject({
+        status: 'error',
+        code: 'REQUEST_FAILED'
+      })
+      releases[1]()
+
+      expect(await older).toMatchObject({
+        status: 'error',
+        code: 'ACCESS_DENIED'
+      })
+      expect(reader.getSnapshot()).toBeUndefined()
+    }
+  )
+
+  it.for(CASES)(
+    'publishes the answer of the read it replaced when it failed itself, for $name',
+    async (readerCase) => {
+      const { scopeSource } = fakeSession()
+      const { transport, releases } = heldTransport([
+        httpOk(readerCase.body),
+        httpStatus(500)
+      ])
+      const reader = readerCase.create({ transport, scopeSource })
+
+      const older = reader.read()
+      const refreshed = reader.read({ forceRefresh: true })
+      expect(releases).toHaveLength(2)
+      releases[1]()
+      expect(await refreshed).toMatchObject({
+        status: 'error',
+        code: 'REQUEST_FAILED'
+      })
+      releases[0]()
+      const olderResult = await older
+
+      assert(olderResult.status === 'ok')
+      expect(reader.getSnapshot()).toBe(olderResult.value)
+    }
+  )
+
   it('retires an older read of its events page that another page displaced', async () => {
     const { scopeSource } = fakeSession()
     const { transport, releases } = heldTransport([httpOk(EVENTS_PAGE)])

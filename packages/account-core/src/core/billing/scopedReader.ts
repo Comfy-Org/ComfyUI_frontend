@@ -99,7 +99,12 @@ export interface ScopedReader<TSnapshot, TOptions extends ScopedReadOptions> {
 
 interface PendingRead {
   fenced: boolean
-  replaced: boolean
+  decided: boolean
+  readonly successors: PendingRead[]
+}
+
+function overruled(pending: PendingRead): boolean {
+  return pending.successors.some((successor) => successor.decided)
 }
 
 interface InFlightRead<TSnapshot> {
@@ -173,7 +178,10 @@ export function createScopedReader<
     pending: PendingRead
   ): BillingResult<TSnapshot> {
     const published = publish(value, pending.fenced)
-    if (published !== undefined && !pending.replaced) snapshot = published
+    if (published !== undefined && !overruled(pending)) {
+      snapshot = published
+      pending.decided = true
+    }
     return { status: 'ok', value: published ?? value }
   }
 
@@ -190,8 +198,13 @@ export function createScopedReader<
 
     if (result.status !== 'ok') {
       const deniedNow =
-        result.code === 'ACCESS_DENIED' && !pending.fenced && !pending.replaced
-      if (deniedNow) snapshot = undefined
+        result.code === 'ACCESS_DENIED' &&
+        !pending.fenced &&
+        !overruled(pending)
+      if (deniedNow) {
+        snapshot = undefined
+        pending.decided = true
+      }
       return result
     }
 
@@ -208,36 +221,47 @@ export function createScopedReader<
       : undefined
   }
 
-  function retire(context: BillingScopeContext, resolvedRoute: string): void {
+  function retire(
+    context: BillingScopeContext,
+    resolvedRoute: string,
+    successor: PendingRead
+  ): void {
     for (const attempt of unsettled) {
       if (
         matchesScopedRead(attempt, context) &&
         attempt.route === resolvedRoute
       ) {
-        attempt.pending.replaced = true
+        attempt.pending.successors.push(successor)
       }
     }
   }
 
-  function joinOrReplace(
+  function join(
     context: BillingScopeContext,
     resolvedRoute: string,
     forceRefresh: boolean
   ): Promise<BillingResult<TSnapshot>> | undefined {
+    if (forceRefresh) return undefined
     const previous = inFlightFor(context, resolvedRoute)
-    if (previous !== undefined && !forceRefresh && !previous.pending.fenced) {
-      return previous.promise
-    }
-    if (forceRefresh || previous !== undefined) retire(context, resolvedRoute)
-    return undefined
+    return previous !== undefined && !previous.pending.fenced
+      ? previous.promise
+      : undefined
   }
 
   function issue(
     context: BillingScopeContext,
     options: TOptions | undefined,
-    resolvedRoute: string
+    resolvedRoute: string,
+    forceRefresh: boolean
   ): Promise<BillingResult<TSnapshot>> {
-    const pending: PendingRead = { fenced: false, replaced: false }
+    const pending: PendingRead = {
+      fenced: false,
+      decided: false,
+      successors: []
+    }
+    if (forceRefresh || inFlightFor(context, resolvedRoute) !== undefined) {
+      retire(context, resolvedRoute, pending)
+    }
     const attempt: InFlightRead<TSnapshot> = {
       context,
       route: resolvedRoute,
@@ -271,8 +295,8 @@ export function createScopedReader<
 
     const resolvedRoute = resolveRoute(options)
     const shared =
-      joinOrReplace(context, resolvedRoute, forceRefresh) ??
-      issue(context, options, resolvedRoute)
+      join(context, resolvedRoute, forceRefresh) ??
+      issue(context, options, resolvedRoute, forceRefresh)
     return releaseOnAbort(shared, options?.signal)
   }
 
