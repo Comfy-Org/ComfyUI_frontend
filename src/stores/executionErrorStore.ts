@@ -904,6 +904,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     media: MissingMediaCandidate[],
     options?: { silent?: boolean }
   ) {
+    if (options?.silent && !isErrorOverlayOpen.value) dismissErrorOverlay()
     missingMediaStore.setMissingMedia(media)
     if (
       !options?.silent &&

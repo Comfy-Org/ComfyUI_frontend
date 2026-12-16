@@ -688,36 +688,57 @@ describe('surfaceMissingModels — silent option', () => {
     expect(store.isErrorOverlayOpen).toBe(false)
   })
 
-  it('keeps a silent scan in Issues after the overlay becomes warning-only', () => {
-    const store = useExecutionErrorStore()
-    store.recordNodeWarning('job', '2', 'Using fallback')
-    store.showNodeWarningsOfJob('job', store.captureRunErrorKey())
-    store.recordNodeErrors({
-      '1': nodeError([validationError('required_input_missing', 'input')])
-    })
-    store.showErrorOverlay()
-    expect(store.isErrorOverlayOpen).toBe(true)
+  it.for(['model', 'media'] as const)(
+    'keeps a silent %s scan in Issues after the overlay becomes warning-only',
+    (kind) => {
+      const store = useExecutionErrorStore()
+      store.recordNodeWarning('job', '2', 'Using fallback')
+      store.showNodeWarningsOfJob('job', store.captureRunErrorKey())
+      store.recordNodeErrors({
+        '1': nodeError([validationError('required_input_missing', 'input')])
+      })
+      store.showErrorOverlay()
+      expect(store.isErrorOverlayOpen).toBe(true)
 
-    store.clearSimpleNodeErrors(createNodeExecutionId([toNodeId(1)]))
-    expect(store.isErrorOverlayOpen).toBe(false)
+      store.clearSimpleNodeErrors(createNodeExecutionId([toNodeId(1)]))
+      expect(store.isErrorOverlayOpen).toBe(false)
 
-    store.surfaceMissingModels(
-      [
-        {
-          name: 'model.safetensors',
-          nodeId: toNodeId('1'),
-          nodeType: 'Loader',
-          widgetName: 'ckpt',
-          isMissing: true,
-          isAssetSupported: false
-        }
-      ],
-      { silent: true }
-    )
+      const scan = {
+        model: () =>
+          store.surfaceMissingModels(
+            [
+              {
+                name: 'model.safetensors',
+                nodeId: toNodeId('1'),
+                nodeType: 'Loader',
+                widgetName: 'ckpt',
+                isMissing: true,
+                isAssetSupported: false
+              }
+            ],
+            { silent: true }
+          ),
+        media: () =>
+          store.surfaceMissingMedia(
+            [
+              {
+                nodeId: '2',
+                nodeType: 'LoadImage',
+                widgetName: 'image',
+                mediaType: 'image',
+                name: 'missing.png',
+                isMissing: true
+              }
+            ],
+            { silent: true }
+          )
+      }
+      scan[kind]()
 
-    expect(store.hasNonWarningIssue).toBe(true)
-    expect(store.isErrorOverlayOpen).toBe(false)
-  })
+      expect(store.hasNonWarningIssue).toBe(true)
+      expect(store.isErrorOverlayOpen).toBe(false)
+    }
+  )
 })
 
 describe('per-kind visibility', () => {
