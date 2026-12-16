@@ -669,15 +669,6 @@ export function readDocSlotNames(
   })
 }
 
-function readDocSlotName(
-  doc: Y.Doc,
-  nodeId: string,
-  kind: 'inputs' | 'outputs',
-  slot: number
-): string | undefined {
-  return readDocSlotNames(doc, nodeId, kind)?.[slot]
-}
-
 /** The document's value for a node's named widget, or undefined when it holds none. */
 export function readDocWidgetValue(
   doc: Y.Doc,
@@ -2649,12 +2640,12 @@ export class LiveGraphApplier {
 
     const originSlot = liveOutputSlot(
       origin,
-      readDocSlotName(doc, link.origin, 'outputs', link.originSlot),
+      readDocSlotNames(doc, link.origin, 'outputs'),
       link.originSlot
     )
     const targetSlot = resolveLiveInputSlot(
       target,
-      readDocSlotName(doc, link.target, 'inputs', link.targetSlot),
+      readDocSlotNames(doc, link.target, 'inputs'),
       link.targetSlot
     )
     if (originSlot < 0 || targetSlot < 0) {
