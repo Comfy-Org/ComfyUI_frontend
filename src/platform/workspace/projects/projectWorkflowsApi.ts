@@ -17,6 +17,7 @@ import {
 } from '@/platform/remote/ingest/ingestApi'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
+import { projectChangedAbort } from '@/platform/remote/ingest/selectedProject'
 import { trackProjectActionRefusedFromError } from '@/platform/workspace/projects/projectsTelemetry'
 
 const PAGE_LIMIT = 100
@@ -65,10 +66,9 @@ export function formatProjectWorkflowError(error: unknown): unknown {
 function handleWorkflowError(err: unknown, operation: string): Promise<never> {
   if (axios.isCancel(err)) {
     return Promise.reject(
-      new DOMException(
-        err.message || 'The selected project changed',
-        'AbortError'
-      )
+      err.message
+        ? new DOMException(err.message, 'AbortError')
+        : projectChangedAbort()
     )
   }
   try {

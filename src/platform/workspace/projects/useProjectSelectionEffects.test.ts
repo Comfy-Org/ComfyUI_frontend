@@ -14,6 +14,7 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectSelectionEffects } from '@/platform/workspace/projects/useProjectSelectionEffects'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
+import { useExecutionStore } from '@/stores/executionStore'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 
@@ -51,6 +52,29 @@ describe('useProjectSelectionEffects', () => {
     expect(useWorkflowStore().syncWorkflows).toHaveBeenCalledOnce()
     expect(useAssetsStore().invalidateAll).toHaveBeenCalledOnce()
     expect(useQueueStore().update).toHaveBeenCalledOnce()
+  })
+
+  it("drops the previous project's run progress on switch and follows the new project's run", async () => {
+    const executionStore = useExecutionStore()
+    executionStore.bindExecutionEvents()
+    const startRun = (jobId: string) =>
+      api.dispatchCustomEvent('execution_start', {
+        prompt_id: jobId,
+        timestamp: 0
+      })
+    startRun('old-project-job')
+    expect(executionStore.activeJobId).toBe('old-project-job')
+
+    useProjectsStore().select('proj-studio')
+    await nextTick()
+
+    expect(executionStore.isIdle).toBe(true)
+    expect(executionStore.queuedJobs).toEqual({})
+
+    startRun('new-project-job')
+
+    expect(executionStore.activeJobId).toBe('new-project-job')
+    executionStore.unbindExecutionEvents()
   })
 
   it('does not reload project lists when the workspace itself switches', async () => {

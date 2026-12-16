@@ -11,6 +11,7 @@ import {
 } from '@/platform/workspace/projects/reconcileProjectDeployment'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
+import { useExecutionStore } from '@/stores/executionStore'
 
 /** Loads projects and reacts to project selection changes by reloading lists and reconnecting `/ws`. */
 export function useProjectSelectionEffects(): void {
@@ -30,6 +31,7 @@ export function useProjectSelectionEffects(): void {
     ([workspaceId, projectId], [previousWorkspaceId, previousProjectId]) => {
       if (!workspaceId || workspaceId !== previousWorkspaceId) return
       if (projectId === previousProjectId) return
+      useExecutionStore().forgetAllJobs()
       void api.reconnectSocket()
       void useWorkflowStore().syncWorkflows()
       void useAssetsStore().invalidateAll()
