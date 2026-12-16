@@ -229,7 +229,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  taxPreview.mockReturnValue(false)
   sessionStorage.clear()
   stripeKey.read = () => Promise.resolve('pk_test_example')
 })
@@ -1433,6 +1432,52 @@ function renderPurchase(
 describe('FullPageTopupView paying a Cloud purchase', () => {
   beforeEach(() => {
     form.mounts = 0
+  })
+
+  it('refuses a purchase-bound link before opening an unbound tax checkout', async () => {
+    taxPreview.mockReturnValue(true)
+    const { fake } = renderPurchase(purchaseRead('open'))
+    const hosted = vi.spyOn(fake.client.topup, 'createHostedTopupCheckout')
+
+    expect(
+      await screen.findByRole('heading', { name: 'Checkout not available' })
+    ).toBeVisible()
+    expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
+      'PURCHASE_NOT_PAYABLE_HERE'
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Continue to Stripe Checkout' })
+    ).not.toBeInTheDocument()
+    expect(hosted).not.toHaveBeenCalled()
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+    expect(fake.createTopupCheckout).not.toHaveBeenCalled()
+  })
+
+  it('keeps tax checkout bound to the recovered purchase and its failed attempt', async () => {
+    taxPreview.mockReturnValue(true)
+    const operation: FailedBillingOperation = {
+      ...topupInFlight({}),
+      phase: 'failed',
+      declineReason: 'generic',
+      retryable: false,
+      hostedCheckoutAmountCents: 2500
+    }
+    const { fake } = renderPurchase(purchaseRead('open', operation.id), {
+      recover: { status: 'ok', value: operation }
+    })
+    const hosted = vi
+      .spyOn(fake.client.topup, 'createHostedTopupCheckout')
+      .mockResolvedValue({ status: 'error', code: 'CONFLICT' })
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Continue to Stripe Checkout' })
+    )
+    expect(hosted).toHaveBeenCalledExactlyOnceWith({
+      amountCents: 2500,
+      returnUrl: `${window.location.origin}/return/topup`,
+      carriedBalance: { purchaseId: 'tpp_1', expectedBillingOpId: operation.id }
+    })
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
   })
 
   it('pays through the purchase the link names', async () => {

@@ -40,6 +40,14 @@ it('opens preview billing settings when checkout offers View plans', async () =>
   )
 })
 
+it('opens the preview Team picker without an unpaired pricing stop', async () => {
+  vi.stubGlobal('location', { hostname: PREVIEW_HOST })
+  const { platformPlansUrl } = await import('@/checkout/platformLinks')
+  expect(platformPlansUrl({ teamCreditStopId: 'team_700' }, 'ws-team')).toBe(
+    `${PREVIEW_CLOUD}/?settings=plan-credits&pricing=team&workspace=ws-team`
+  )
+})
+
 it('keeps the shared test Platform billing destination', async () => {
   vi.stubGlobal('location', { hostname: 'testbilling.comfy.org' })
   const { buildBillingWebReturnUrl } = await import('@/entry/returnUrl')

@@ -159,8 +159,11 @@ function eyebrowOf(action: string, { t, workspace }: LedgerContext) {
     : t(`${S}.scoped`, { action, workspace })
 }
 
-/** The quote's facts and formatters every family reads from. */
-function readQuote(quote: SubscriptionPreview, context: LedgerContext) {
+function readQuote(
+  quote: SubscriptionPreview,
+  context: LedgerContext,
+  taxQuoteReady: boolean
+) {
   const { t, tierName, locale } = context
   const currency = quote.currency ?? 'usd'
   const next = quote.new_plan
@@ -180,6 +183,7 @@ function readQuote(quote: SubscriptionPreview, context: LedgerContext) {
 
   return {
     quote,
+    taxPending: quote.automatic_tax === true && !taxQuoteReady,
     t,
     tierName,
     next,
@@ -458,9 +462,8 @@ function chargeNowTrailing(r: QuoteReading): string[] {
   ]
 }
 
-/** A $0 total still collects a method, so the summary says what it will pay. */
 function zeroDueLine(r: QuoteReading): string[] {
-  if (r.dueCents !== 0) return []
+  if (r.taxPending || r.dueCents !== 0) return []
   const amount = r.money(r.recurringCents)
   const renewsAt = r.quote.renewal_at
   return [
@@ -548,11 +551,11 @@ export function buildSummaryLedger(
   context: LedgerContext,
   taxQuoteReady = true
 ): SummaryLedger {
-  const reading = readQuote(quote, context)
+  const reading = readQuote(quote, context, taxQuoteReady)
   const ledger = familyLedger(reading)
   const summary = { ...ledger, ...discountSlots(reading, ledger.items.length) }
   if (!quote.automatic_tax) return summary
-  if (taxQuoteReady)
+  if (!reading.taxPending)
     return quote.tax_cents === undefined
       ? summary
       : { ...summary, tax: reading.money(quote.tax_cents) }

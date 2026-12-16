@@ -36,14 +36,19 @@ function planOf(
 
 function ledgerOf(
   quote: Partial<SubscriptionPreview>,
-  workspace: string | null = 'Comfy Studios'
+  workspace: string | null = 'Comfy Studios',
+  taxQuoteReady = true
 ): SummaryLedger {
-  return buildSummaryLedger(previewOf({ currency: 'usd', ...quote }), {
-    workspace: workspace ?? undefined,
-    tierName: (tier) => t(`hosted.tier.${tier}`),
-    t,
-    locale: 'en'
-  })
+  return buildSummaryLedger(
+    previewOf({ currency: 'usd', ...quote }),
+    {
+      workspace: workspace ?? undefined,
+      tierName: (tier) => t(`hosted.tier.${tier}`),
+      t,
+      locale: 'en'
+    },
+    taxQuoteReady
+  )
 }
 
 const JULY_28 = '2026-07-28T00:00:00.000Z'
@@ -51,6 +56,24 @@ const JUNE_28_2027 = '2027-06-28T00:00:00.000Z'
 const PRICED_AT = '2026-07-10T09:30:00.000Z'
 
 describe('buildSummaryLedger', () => {
+  it('keeps renewal terms but withholds the zero-charge promise while tax is pending', () => {
+    const quote = {
+      automatic_tax: true,
+      tax_cents: 0,
+      amount_due_cents: 0,
+      renewal_at: JULY_28,
+      renewal_amount_cents: 2000
+    }
+    const pending = ledgerOf(quote, null, false)
+    expect(pending.total).toBe('Pending tax calculation')
+    expect(pending.trailing).toEqual([
+      'Renews at $20.00 on July\u00A028,\u00A02026'
+    ])
+    expect(ledgerOf(quote).trailing).toContainEqual(
+      expect.stringContaining("You won't be charged today.")
+    )
+  })
+
   it.for<{
     name: string
     quote: Partial<SubscriptionPreview>

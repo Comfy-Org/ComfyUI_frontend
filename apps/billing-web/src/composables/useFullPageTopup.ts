@@ -369,10 +369,6 @@ export function useFullPageTopup() {
       }
     if (quoted.status !== 'ok')
       return { type: 'unavailable', code: quoted.code }
-    if (hostedTax && (purchaseId === undefined || autoTopUp === undefined))
-      return { type: 'quoted', reactivation: false, method: 'on_file' }
-    if (!paysOnce.value && purchaseId !== undefined)
-      return { type: 'notAllowed', server: { code: PURCHASE_NOT_PAYABLE_HERE } }
     if (!paysOnce.value)
       return { type: 'quoted', reactivation: false, method: 'on_file' }
     const [cards, stripeKey] = await Promise.all([saved, stripeKeyRead])
@@ -398,6 +394,17 @@ export function useFullPageTopup() {
     const event = capabilityStop(allowed) ?? (await quoteEvent(quoted, saved))
     await latest
     refuseMismatchedRecovery()
+    const boundRecovery = hostedTax && carriedBalanceOffer.value !== undefined
+    if (
+      event.type === 'quoted' &&
+      event.method === 'on_file' &&
+      purchaseId !== undefined &&
+      !boundRecovery
+    )
+      return dispatch({
+        type: 'notAllowed',
+        server: { code: PURCHASE_NOT_PAYABLE_HERE }
+      })
     dispatch(revisited(page.value) ? { type: 'notAllowed' } : event)
   }
 
@@ -603,20 +610,16 @@ export function useFullPageTopup() {
 
   async function pay(choice: PayChoice) {
     if (!canPay.value || amountCents === undefined) return
-    if (hostedTax) {
-      if (purchaseId !== undefined && autoTopUp !== undefined)
-        return refusePay(PURCHASE_NOT_PAYABLE_HERE)
-      return startHostedCheckout(amountCents)
-    }
     const hosted = autoTopUpPayGoesHosted.value ? autoTopUp : undefined
     if (
       refusesUnboundPay(
         purchaseId !== undefined,
         paysOnce.value,
-        hosted !== undefined
+        hostedTax || hosted !== undefined
       )
     )
       return refusePay(PURCHASE_NOT_PAYABLE_HERE)
+    if (hostedTax) return startHostedCheckout(amountCents)
     if (hosted !== undefined) return payOnHostedCheckout(amountCents, hosted)
     return payDirect(choice, amountCents)
   }

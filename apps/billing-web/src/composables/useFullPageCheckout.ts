@@ -190,14 +190,12 @@ function capabilityStop(
   }
 }
 
-/**
- * A quote the page cannot capture: one the server refuses, or a team plan
- * named without its stop.
- */
 function quotedStop(
   quoted: SubscriptionPreview,
-  arrival: PlannedEntry
-): CheckoutPageEvent | undefined {
+  arrival: BillingEntry
+):
+  | Extract<CheckoutPageEvent, { type: 'notAllowed' | 'planUnavailable' }>
+  | undefined {
   if (!quoted.allowed) return { type: 'notAllowed' }
   if (quoted.new_plan.tier === 'TEAM' && arrival.teamCreditStopId === undefined)
     return { type: 'planUnavailable', reason: 'team_stop_missing' }
@@ -439,6 +437,25 @@ export function useFullPageCheckout() {
     return !disposed && !isLocked(page.value) && !promo.busy.value
   }
 
+  function applyRequote(
+    quoted: SubscriptionPreview,
+    arrival: BillingEntry,
+    expiredPromo?: string,
+    because?: Extract<PayVerdict, { kind: 'requote' }>['because']
+  ) {
+    if (expiredPromo !== undefined) promo.expire()
+    const stop = quotedStop(quoted, arrival)
+    if (stop !== undefined) return dispatch({ type: 'requoteStopped', stop })
+    dispatch({
+      type: 'requoted',
+      reactivation: consentAsked(
+        because === 'reactivation_required' || asksReactivation(quoted)
+      ),
+      priceUpdated: because === 'quote_expired',
+      ...(expiredPromo === undefined ? {} : { expiredPromo })
+    })
+  }
+
   async function requoteTaxAddress() {
     const arrival = entry.value
     const address = taxQuote.address.value
@@ -464,13 +481,7 @@ export function useFullPageCheckout() {
         isCurrent
       )
       if (!isCurrent() || requoted.status !== 'ok') return
-      if (expiredPromo !== undefined) promo.expire()
-      dispatch({
-        type: 'requoted',
-        reactivation: consentAsked(asksReactivation(requoted.value)),
-        priceUpdated: false,
-        ...(expiredPromo === undefined ? {} : { expiredPromo })
-      })
+      applyRequote(requoted.value, arrival, expiredPromo)
     } finally {
       if (addressRefresh === address) addressRefresh = undefined
     }
@@ -524,12 +535,7 @@ export function useFullPageCheckout() {
         { ...arrival, plan: arrival.plan },
         promotionCode
       )
-      if (quoted.status === 'ok')
-        dispatch({
-          type: 'requoted',
-          reactivation: consentAsked(asksReactivation(quoted.value)),
-          priceUpdated: false
-        })
+      if (quoted.status === 'ok') applyRequote(quoted.value, arrival)
       return quoted
     }
   })
@@ -1009,7 +1015,6 @@ export function useFullPageCheckout() {
     }
   }
 
-  /** A refused quote is never paid again, so a failed re-quote leaves capture. */
   async function requote(
     because: Extract<PayVerdict, { kind: 'requote' }>['because'],
     arrival: BillingEntry & { plan: string }
@@ -1019,15 +1024,7 @@ export function useFullPageCheckout() {
       dispatch({ type: 'requoteFailed', code: requoted.code })
       return
     }
-    if (expiredPromo !== undefined) promo.expire()
-    dispatch({
-      type: 'requoted',
-      reactivation: consentAsked(
-        because === 'reactivation_required' || asksReactivation(requoted.value)
-      ),
-      priceUpdated: because === 'quote_expired',
-      ...(expiredPromo === undefined ? {} : { expiredPromo })
-    })
+    applyRequote(requoted.value, arrival, expiredPromo, because)
   }
 
   /** Pay stays live over an unticked consent; the click marks it invalid and sends nothing. */

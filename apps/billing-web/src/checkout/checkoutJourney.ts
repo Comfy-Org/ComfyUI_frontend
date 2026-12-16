@@ -65,11 +65,12 @@ const QUOTE_REFUSED: PreviewFailedPhase = {
   error_code: 'quote_not_allowed'
 }
 
-/** What the full-page checkout's own refusals and failed reads say about a preview. */
 export function previewFailureOfPageEvent(
   event: CheckoutPageEvent
 ): PreviewFailedPhase | undefined {
   switch (event.type) {
+    case 'requoteStopped':
+      return previewFailureOfPageEvent(event.stop)
     case 'refused':
       return {
         phase: 'preview_failed',

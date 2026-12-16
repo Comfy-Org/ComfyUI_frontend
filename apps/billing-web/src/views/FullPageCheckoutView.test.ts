@@ -332,6 +332,26 @@ describe('FullPageCheckoutView', () => {
     expect(payButton()).toBeEnabled()
   })
 
+  it('leaves payment capture when the address quote refuses checkout', async () => {
+    const fake = await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) }
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({ automatic_tax: true, allowed: false, tax_cents: 0 })
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+
+    expect(
+      await screen.findByRole('heading', { name: 'Checkout not available' })
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: 'Pay' })
+    ).not.toBeInTheDocument()
+    expect(fake.subscribe).not.toHaveBeenCalled()
+  })
+
   it('keeps an unchanged tax quote when a promotion is refused', async () => {
     const fake = await renderCheckout({
       preview: { status: 'ok', value: previewOf({ automatic_tax: true }) }

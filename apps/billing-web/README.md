@@ -355,6 +355,12 @@ top-ups use the same server-side mapping. The purchase source and where
 credits are spent do not change the code. Compare the quote, finalized
 invoice and credited balance for each category.
 
+A link containing `purchase` can open Stripe in this preview only for a
+carried-balance recovery with the matching amount and original billing
+operation. The request must include both identifiers. An open purchase
+without that recovery offer stops at `PURCHASE_NOT_PAYABLE_HERE`. For a
+fresh hosted checkout test, use a top-up entry without a purchase ID.
+
 The Vercel project is `billing-web` under the `comfyui` team, so every
 deployment answers on `billing-web-<hash>-comfyui.vercel.app` and every branch
 on `billing-web-git-<branch>-comfyui.vercel.app`; CI also aliases each pull
