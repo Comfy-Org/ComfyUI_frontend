@@ -1,93 +1,111 @@
-import { expect } from '@playwright/test'
+import { expect, mergeTests } from '@playwright/test'
+
+import { hostTelemetryFixture } from '@e2e/fixtures/hostTelemetryFixture'
+import { webSocketFixture } from '@e2e/fixtures/ws'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
-import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
+import {
+  MESSAGE_DELTA_EVENT,
+  MESSAGE_DONE_EVENT,
+  addNodeBesideAgentPanel,
+  agentTest
+} from '@e2e/tests/agent/agentPanelMocks'
+
+const test = mergeTests(agentTest, hostTelemetryFixture, webSocketFixture)
+const baseline = enMessages.agent.suggestedPrompts.treatment.cloud
 
 test.describe(
   'Agent starter prompt personalization off-state',
   { tag: ['@cloud', '@flag-off', '@ui'] },
   () => {
     test.use({
-      initialFeatureFlags: {
-        // Feature flag explicitly off or absent; either way the control (static baseline) renders
+      connectWebSocketToServer: false,
+      initialFeatureFlags: { enable_telemetry: true }
+    })
+
+    test('[HARNESS-V2-OFF-01] sends a static prompt without a personalization assignment and resets on new chat', async ({
+      agentPanel,
+      acceptedTurns,
+      getAgentSocket,
+      hostTelemetryWithoutBuildStamp
+    }) => {
+      await agentPanel.open()
+      const socket = await getAgentSocket()
+      const prompt = baseline[0]
+      const chip = agentPanel.root.getByRole('button', {
+        name: prompt,
+        exact: true
+      })
+      await chip.click()
+      await expect(agentPanel.composer).toHaveText(prompt)
+      expect(acceptedTurns).toHaveLength(0)
+      await agentPanel.sendButton.click()
+      await agentPanel.expectUserMessages([prompt])
+
+      for (const eventName of [
+        'app:agent_starter_prompt_clicked',
+        'app:agent_message_sent'
+      ]) {
+        await expect
+          .poll(
+            () =>
+              hostTelemetryWithoutBuildStamp.find(
+                ({ event }) => event === eventName
+              )?.properties
+          )
+          .toBeDefined()
+        const captured = hostTelemetryWithoutBuildStamp.find(
+          ({ event }) => event === eventName
+        )
+        expect(captured?.properties).not.toHaveProperty(
+          '$feature/agent-starter-prompt-personalization'
+        )
       }
+      expect(
+        hostTelemetryWithoutBuildStamp.some(
+          ({ event }) => event === 'app:agent_starter_prompt_exposure'
+        )
+      ).toBe(false)
+
+      async function completeTurn(index: number) {
+        await expect.poll(() => acceptedTurns.length).toBe(index + 1)
+        for (const event of [MESSAGE_DELTA_EVENT, MESSAGE_DONE_EVENT]) {
+          if (event === MESSAGE_DONE_EVENT)
+            await expect(agentPanel.stopButton).toBeVisible()
+          socket.send(
+            JSON.stringify({
+              ...event,
+              data: {
+                ...event.data,
+                message_id: acceptedTurns[index].message_id
+              }
+            })
+          )
+        }
+        await agentPanel.expectTurnSettled()
+      }
+
+      await completeTurn(0)
+      const followUp = 'Show me another example'
+      await agentPanel.sendMessage(followUp)
+      await agentPanel.expectUserMessages([prompt, followUp])
+      await completeTurn(1)
+      await agentPanel.newChatButton.click()
+      await expect(chip).toBeVisible()
+      await agentPanel.expectUserMessages([])
     })
 
-    test('[HARNESS-V2-OFF-01] shows static baseline prompts and collects no feature exposure when flag is off', async ({
+    test('[HARNESS-V2-OFF-02] keeps the static choices when an empty canvas gains a node', async ({
       agentPanel,
-      agentBilling,
-      page
+      comfyPage
     }) => {
-      agentBilling.setFundingState('funded')
-      await page.reload()
+      await comfyPage.nodeOps.clearGraph()
+      await comfyPage.nextFrame()
       await agentPanel.open()
-
-      await test.step('Agent panel renders with static baseline prompts', async () => {
-        // Verify the panel is open and shows suggested prompts
-        const suggestedPrompts = agentPanel.root.getByTestId('suggested-prompt')
-        await expect(suggestedPrompts.first()).toBeVisible()
-
-        // When the flag is off, telemetry should fire but without feature signal
-        // The panel should render the exact same prompts as the control baseline
-      })
-
-      await test.step('user can select and send a starter prompt', async () => {
-        const firstPrompt = agentPanel.root
-          .getByTestId('suggested-prompt')
-          .first()
-        await firstPrompt.click()
-
-        // Verify the message was sent
-        const userMessages = agentPanel.root.getByTestId('user-message-bubble')
-        await expect(userMessages).toHaveCount(1)
-
-        // Verify the telemetry fired (checked via the Agent debug panel in QA)
-        // The event should carry no $feature/ properties while inactive
-      })
-
-      await test.step('subsequent messages work normally', async () => {
-        await agentPanel.sendMessage('Show me another example')
-        const userMessages = agentPanel.root.getByTestId('user-message-bubble')
-        await expect(userMessages).toHaveCount(2)
-      })
-
-      await test.step('new chat resets the prompt panel', async () => {
-        await agentPanel.root
-          .getByRole('button', { name: enMessages.agent.newChat })
-          .click()
-        const userMessages = agentPanel.root.getByTestId('user-message-bubble')
-        await expect(userMessages).toHaveCount(0)
-
-        // Prompts are shown again in the new empty thread
-        const suggestedPrompts = agentPanel.root.getByTestId('suggested-prompt')
-        await expect(suggestedPrompts.first()).toBeVisible()
-      })
-    })
-
-    test('[HARNESS-V2-OFF-02] falls back to static baseline when profile or canvas signals are unavailable', async ({
-      agentPanel,
-      agentBilling,
-      page
-    }) => {
-      agentBilling.setFundingState('funded')
-      await page.reload()
-      await agentPanel.open()
-
-      await test.step('starter prompts still render with no workflow attached', async () => {
-        // Canvas is empty; profile may be unavailable
-        // Should degrade to static baseline without error
-        const suggestedPrompts = agentPanel.root.getByTestId('suggested-prompt')
-        await expect(suggestedPrompts.first()).toBeVisible()
-      })
-
-      await test.step('attaching a workflow does not change prompt set when flag is off', async () => {
-        // In production, attaching a workflow would normally trigger canvas signal update
-        // But with the feature flag off, personalization is disabled, so prompts remain static
-        const suggestedPromptsAfter =
-          agentPanel.root.getByTestId('suggested-prompt')
-        await expect(suggestedPromptsAfter.first()).toBeVisible()
-      })
+      await expect(agentPanel.suggestedPrompts).toHaveText(baseline)
+      await addNodeBesideAgentPanel(comfyPage, 'Note')
+      await expect(agentPanel.suggestedPrompts).toHaveText(baseline)
     })
   }
 )
