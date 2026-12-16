@@ -33,7 +33,6 @@ export function workflowToClipboardItems(
   })
 }
 
-/** Optional node fields that older saved workflows write as `null`. */
 const LEGACY_NULLABLE_NODE_KEYS = [
   'inputs',
   'outputs',
@@ -42,12 +41,6 @@ const LEGACY_NULLABLE_NODE_KEYS = [
   'bgcolor'
 ] as const
 
-/**
- * Older saved workflows carry `null` where the schema expects an omitted
- * optional field (most often `slot_index` on node slots). Loading such a
- * workflow tolerates it, so inserting it must too: drop the `null`s from the
- * cloned graph before the strict clipboard parse.
- */
 function dropLegacyNulls<T extends readonly unknown[]>(nodes: T): T {
   for (const node of nodes) {
     if (!isRecord(node)) continue
