@@ -66,6 +66,7 @@ const COPY: StripePaymentCopy = {
   paymentMethod: 'Payment method',
   methodChoice: 'Choose a payment method',
   billingAddress: 'Billing address',
+  addressReview: { confirm: 'Use this address', edit: 'Edit address' },
   alipayRenewalNote: 'Alipay renewal note',
   unavailable: 'Stripe is unavailable',
   genericError: 'Error'
@@ -74,11 +75,22 @@ const COPY: StripePaymentCopy = {
 /** What the host would send to its telemetry sink. */
 let phaseEvents: StripePaymentPhase[] = []
 
+const suggestedAddress = {
+  line1: '5 River Road',
+  line2: 'Unit 4',
+  city: 'Portland',
+  state: 'OR',
+  postal_code: '97201',
+  country: 'US'
+}
+
 function renderForm(
   amountCents = 66500,
   paymentMethodConfigurationId = 'pmc_test',
   props: {
     quoteId?: string
+    addressOnly?: boolean
+    billingAddressPrefill?: typeof suggestedAddress
     canSubmit?: boolean
     verificationPending?: boolean
     locked?: boolean
@@ -636,6 +648,97 @@ describe('StripePaymentForm', () => {
     await rerender({ addressOnly: true })
     expect(screen.queryByText('Payment details are incomplete')).toBeNull()
     expect(stripeMocks.addressMount).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the suggestion out of the quote until confirmed and clears it on edit', async () => {
+    const user = userEvent.setup()
+    const { emitted, rerender } = renderForm(3500, 'pmc_test', {
+      addressOnly: true,
+      billingAddressPrefill: suggestedAddress
+    })
+    await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalledOnce())
+    expect(screen.getByText('Unit 4')).toBeTruthy()
+    expect(screen.getByText('Portland OR 97201')).toBeTruthy()
+    expect(stripeMocks.addressMount).not.toHaveBeenCalled()
+    expect(emitted().billingAddressChange).toBeUndefined()
+    await user.click(screen.getByRole('button', { name: 'Use this address' }))
+    expect(emitted().billingAddressChange).toEqual([[suggestedAddress]])
+    expect(stripeMocks.createConfirmationToken).not.toHaveBeenCalled()
+    await rerender({ quoteId: 'rated', billingAddressPrefill: undefined })
+    expect(
+      screen.queryByRole('button', { name: 'Use this address' })
+    ).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Edit address' }))
+    expect(emitted().billingAddressChange).toEqual([
+      [suggestedAddress],
+      [undefined]
+    ])
+    expect(stripeMocks.create).toHaveBeenCalledWith('address', {
+      mode: 'billing',
+      defaultValues: { address: suggestedAddress }
+    })
+    const edited = { ...suggestedAddress, line1: '2 Elm Street' }
+    fireAddressElementEvent('change', {
+      complete: true,
+      value: { address: edited }
+    })
+    await rerender({
+      quoteId: 'edited',
+      billingAddressPrefill: suggestedAddress
+    })
+    expect(stripeMocks.addressMount).toHaveBeenCalledOnce()
+    expect(emitted().billingAddressChange).toEqual([
+      [suggestedAddress],
+      [undefined],
+      [edited]
+    ])
+    expect(screen.queryByText('Unit 4')).toBeNull()
+  })
+
+  it('switching to a new card opens a prefilled editor and invalidates the saved quote', async () => {
+    const user = userEvent.setup()
+    const { emitted, rerender } = renderForm(3500, 'pmc_test', {
+      addressOnly: true,
+      billingAddressPrefill: suggestedAddress
+    })
+    await user.click(screen.getByRole('button', { name: 'Use this address' }))
+    await rerender({ addressOnly: false, billingAddressPrefill: undefined })
+    expect(emitted().billingAddressChange).toEqual([
+      [suggestedAddress],
+      [undefined]
+    ])
+    expect(stripeMocks.create).toHaveBeenCalledWith('address', {
+      mode: 'billing',
+      defaultValues: { address: suggestedAddress }
+    })
+    await rerender({ addressOnly: true })
+    expect(stripeMocks.addressMount).toHaveBeenCalledOnce()
+    expect(
+      screen.queryByRole('button', { name: 'Use this address' })
+    ).toBeNull()
+  })
+
+  it('opens the editor directly for a new card with an address and for a saved card without one', async () => {
+    const first = renderForm(3500, 'pmc_test', {
+      billingAddressPrefill: suggestedAddress
+    })
+    await waitFor(() => expect(stripeMocks.addressMount).toHaveBeenCalledOnce())
+    expect(stripeMocks.create).toHaveBeenCalledWith('address', {
+      mode: 'billing',
+      defaultValues: { address: suggestedAddress }
+    })
+    expect(first.emitted().billingAddressChange).toBeUndefined()
+    first.unmount()
+    renderForm(3500, 'pmc_test', { addressOnly: true })
+    await waitFor(() =>
+      expect(stripeMocks.addressMount).toHaveBeenCalledTimes(2)
+    )
+    expect(stripeMocks.create).toHaveBeenLastCalledWith('address', {
+      mode: 'billing'
+    })
+    expect(
+      screen.queryByRole('button', { name: 'Use this address' })
+    ).toBeNull()
   })
 
   it('reports only complete address details and clears an incomplete edit', async () => {

@@ -3,7 +3,10 @@ import type { StripeAddressElementChangeEvent } from '@stripe/stripe-js'
 import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { SavedPaymentMethod } from '@comfyorg/account-core/billing'
+import type {
+  SavedPaymentMethod,
+  SubscriptionPreview
+} from '@comfyorg/account-core/billing'
 import type {
   StripePaymentCopy,
   StripePaymentPhase
@@ -28,6 +31,7 @@ import type { PayChoice } from '@/composables/useFullPageCheckout'
 
 export interface CheckoutCharge {
   readonly quoteId?: string
+  readonly billingAddressPrefill?: SubscriptionPreview['billing_address_prefill']
   readonly amountCents: number
   readonly currency: string
   readonly paymentMethodConfigurationId: string
@@ -183,6 +187,10 @@ const copy = computed<StripePaymentCopy>(() => ({
   paymentMethod: t('checkout.paymentMethod'),
   methodChoice: t('checkout.methodChoice'),
   billingAddress: t('checkout.billingAddress'),
+  addressReview: {
+    confirm: t('checkout.confirmAddress'),
+    edit: t('checkout.editAddress')
+  },
   alipayRenewalNote: t('checkout.alipayRenewalNote'),
   unavailable: t('checkout.unavailable'),
   genericError: t('checkout.genericError')
@@ -292,6 +300,7 @@ const copy = computed<StripePaymentCopy>(() => ({
           v-show="formVisible"
           :address-only
           :quote-id="charge.quoteId"
+          :billing-address-prefill="charge.billingAddressPrefill"
           :publishable-key
           :amount-cents="charge.amountCents"
           :currency="charge.currency"

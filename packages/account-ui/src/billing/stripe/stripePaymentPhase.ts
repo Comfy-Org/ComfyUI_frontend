@@ -36,6 +36,7 @@ export interface StripePaymentCopy {
   readonly paymentMethod: string
   readonly methodChoice: string
   readonly billingAddress: string
+  readonly addressReview?: { confirm: string; edit: string }
   readonly alipayRenewalNote: string
   /** Shown when the key or the method configuration is missing or unusable. */
   readonly unavailable: string

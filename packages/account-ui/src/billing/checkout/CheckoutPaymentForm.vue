@@ -3,6 +3,7 @@
     :publishable-key
     :quote-id
     :address-only
+    :billing-address-prefill
     :locked
     :amount-cents
     :currency
@@ -37,6 +38,8 @@
  * The payment form with the checkout's pay button: the card entry both the
  * cloud app and billing-web show when no saved method stands in for it.
  */
+import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
+
 import StripePaymentForm from '#/billing/stripe/StripePaymentForm.vue'
 import type {
   BillingAddressChange,
@@ -48,6 +51,7 @@ import CheckoutButton from './CheckoutButton.vue'
 const {
   publishableKey,
   quoteId,
+  billingAddressPrefill,
   addressOnly = false,
   locked = false,
   amountCents,
@@ -62,6 +66,7 @@ const {
 } = defineProps<{
   publishableKey: string
   quoteId?: string
+  billingAddressPrefill?: SubscriptionPreview['billing_address_prefill']
   addressOnly?: boolean
   locked?: boolean
   amountCents: number

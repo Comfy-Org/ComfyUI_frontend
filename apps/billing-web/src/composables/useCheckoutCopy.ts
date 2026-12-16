@@ -123,6 +123,10 @@ export function useCheckoutCopy() {
       paymentMethod: preview('paymentMethod'),
       methodChoice: preview('stripeMethodChoice'),
       billingAddress: preview('billingAddress'),
+      addressReview: {
+        confirm: t('checkout.confirmAddress'),
+        edit: t('checkout.editAddress')
+      },
       alipayRenewalNote: preview('alipayRenewalNote'),
       unavailable: preview('stripeUnavailable'),
       genericError: t('checkout.genericError')

@@ -6344,6 +6344,7 @@ export const zPreviewSubscribeResponse = z.object({
       error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
     })
     .optional(),
+  billing_address_prefill: zBillingAddress.optional(),
   cancel_at: z.iso.datetime().optional(),
   cost_next_period_cents: z.coerce
     .bigint()

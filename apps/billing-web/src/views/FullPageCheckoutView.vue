@@ -107,6 +107,9 @@ const charge = computed<CheckoutCharge | undefined>(() => {
   if (!quoted) return undefined
   return {
     quoteId: requiresBillingAddress.value ? quoted.quote_id : undefined,
+    billingAddressPrefill: requiresBillingAddress.value
+      ? quoted.billing_address_prefill
+      : undefined,
     amountCents: quoted.amount_due_cents ?? quoted.cost_today_cents,
     currency: quoted.currency ?? 'usd',
     paymentMethodConfigurationId: quoted.payment_method_configuration_id ?? ''

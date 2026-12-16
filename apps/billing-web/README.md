@@ -29,7 +29,11 @@ this app.
 
 Full-page and embedded checkout read `automatic_tax` from the initial subscription preview.
 When enabled, both saved and new cards require a completed Stripe billing
-address. Only `/billing/preview-subscribe` receives the address. An edit hides
+address. An optional `billing_address_prefill` comes from the Stripe Customer
+or its default payment method. Saved-card buyers confirm it or open the prefilled
+Stripe Address Element to edit it. New cards open the editor directly. A missing
+suggestion leaves the form blank. Only `/billing/preview-subscribe` receives
+the selected address. An edit hides
 the old totals and disables Pay until the latest preview supplies `tax_cents`
 and a quote ID and version. A zero tax amount is a completed result. Subscribe
 sends the accepted quote ID and version and asks the customer to review any

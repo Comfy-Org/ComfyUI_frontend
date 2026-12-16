@@ -5,7 +5,7 @@
       class="flex items-start justify-between gap-4"
     >
       <div>
-        <h3 :id="headingId" class="m-0 text-base font-semibold text-foreground">
+        <h3 class="m-0 text-base font-semibold text-foreground">
           {{ copy.paymentMethod }}
         </h3>
         <p class="m-0 mt-1 max-w-md text-sm text-muted-foreground">
@@ -23,8 +23,7 @@
          below hold their positions regardless of which method is expanded. -->
     <div
       role="group"
-      :aria-labelledby="pageLayout ? undefined : headingId"
-      :aria-label="pageLayout ? copy.paymentMethod : undefined"
+      :aria-label="addressOnly ? copy.billingAddress : copy.paymentMethod"
       :inert="locked"
       class="flex flex-col gap-6 xl:min-h-0 xl:flex-1 xl:overflow-x-hidden xl:overflow-y-auto xl:pr-1"
     >
@@ -40,7 +39,14 @@
         >
           {{ copy.billingAddress }}
         </h4>
-        <div ref="addressElementTarget" />
+        <BillingAddressReview
+          v-if="review"
+          :address="review.address"
+          :copy="review.copy"
+          @confirm="emit('billingAddressChange', $event)"
+          @edit="editAddress"
+        />
+        <div v-else ref="addressElementTarget" />
       </div>
       <div
         v-if="!addressOnly && selectedMethodType === 'alipay'"
@@ -83,10 +89,19 @@ import type {
   StripePaymentElement
 } from '@stripe/stripe-js'
 import { loadStripe } from '@stripe/stripe-js/pure'
-import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import {
+  computed,
+  onBeforeMount,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch
+} from 'vue'
 
+import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
 
+import BillingAddressReview from './BillingAddressReview.vue'
 import type {
   StripePaymentCopy,
   StripePaymentPhase,
@@ -96,6 +111,7 @@ import type {
 const {
   publishableKey,
   quoteId,
+  billingAddressPrefill,
   amountCents,
   currency,
   copy,
@@ -112,6 +128,7 @@ const {
 } = defineProps<{
   publishableKey: string
   quoteId?: string
+  billingAddressPrefill?: SubscriptionPreview['billing_address_prefill']
   amountCents: number
   currency: string
   copy: StripePaymentCopy
@@ -149,8 +166,6 @@ const emit = defineEmits<{
   phase: [phase: StripePaymentPhase]
 }>()
 
-const headingId = useId()
-
 let isUnmounted = false
 
 function reportPhase(phase: StripePaymentPhase): void {
@@ -170,6 +185,24 @@ const selectedMethodType = ref('')
 let stripe: Stripe | null = null
 let paymentElement: StripePaymentElement | undefined
 let addressElement: StripeAddressElement | undefined
+
+const review = ref<{
+  address: NonNullable<SubscriptionPreview['billing_address_prefill']>
+  copy: NonNullable<StripePaymentCopy['addressReview']>
+}>()
+
+function editAddress() {
+  if (!review.value) return
+  review.value = undefined
+  emit('billingAddressChange', undefined)
+}
+
+watch(
+  () => addressOnly,
+  (saved) => {
+    if (!saved) editAddress()
+  }
+)
 
 const submitDisabled = computed(
   () =>
@@ -248,7 +281,10 @@ function mountAddressElement(
   elements: StripeElements,
   target: HTMLDivElement
 ): void {
-  addressElement = elements.create('address', { mode: 'billing' })
+  addressElement = elements.create('address', {
+    mode: 'billing',
+    ...(initialAddress ? { defaultValues: { address: initialAddress } } : {})
+  })
   addressElement.on('change', ({ complete, value }) => {
     if (!isUnmounted)
       emit('billingAddressChange', complete ? value.address : undefined)
@@ -283,6 +319,14 @@ function intentOptions() {
       }
 }
 
+let initialAddress: SubscriptionPreview['billing_address_prefill']
+
+onBeforeMount(() => {
+  initialAddress = billingAddressPrefill
+  if (addressOnly && initialAddress && copy.addressReview)
+    review.value = { address: initialAddress, copy: copy.addressReview }
+})
+
 onMounted(async () => {
   if (!publishableKey || !paymentMethodConfigurationId) {
     failElementInit()
@@ -310,10 +354,16 @@ onMounted(async () => {
     return
   }
   mountPaymentElement(stripeElements.value, paymentElementTarget.value)
-  if (addressElementTarget.value) {
-    mountAddressElement(stripeElements.value, addressElementTarget.value)
-  }
 })
+
+watch(
+  [stripeElements, addressElementTarget],
+  ([elements, target]) => {
+    if (elements && target && !addressElement)
+      mountAddressElement(elements, target)
+  },
+  { flush: 'post' }
+)
 
 watch([() => amountCents, () => currency], ([amount, nextCurrency]) => {
   if (!stripeElements.value) return

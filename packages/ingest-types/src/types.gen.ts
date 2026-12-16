@@ -9874,6 +9874,7 @@ export type PreviewSubscribeResponse = {
    *
    */
   balance_applied_cents?: number
+  billing_address_prefill?: BillingAddress
   /**
    * The date the current subscription is set to end because a
    * cancellation is scheduled. Present only when a cancellation is
@@ -19437,7 +19438,7 @@ export type PurchaseTopupCheckoutErrors = {
    */
   500: ErrorResponse
   /**
-   * Temporary checkout or cleanup failure. `TOPUP_CHECKOUT_UNAVAILABLE`; retry with the same purchase and return URL.
+   * Temporary checkout or cleanup failure. `TOPUP_CHECKOUT_UNAVAILABLE`; retry with the same purchase, return URL and expected operation if supplied.
    */
   503: ErrorResponse
 }
@@ -19511,7 +19512,7 @@ export type RecoverTopupCheckoutErrors = {
    */
   500: ErrorResponse
   /**
-   * Temporary checkout or cleanup failure. `TOPUP_CHECKOUT_UNAVAILABLE`; retry with the same purchase and expected operation.
+   * Temporary checkout or cleanup failure. `TOPUP_CHECKOUT_UNAVAILABLE`; retry with the same purchase, return URL and expected operation if supplied.
    */
   503: ErrorResponse
 }

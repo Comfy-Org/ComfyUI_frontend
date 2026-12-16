@@ -27,7 +27,7 @@ const FAKE_STRIPE_JS = `
   }
   // A spec sets window.__e2eStripeLoadErrors before load to make that many
   // payment elements report loaderror instead of ready.
-  function fakeElement(kind) {
+  function fakeElement(kind, options) {
     const failing = kind === 'payment' && (window.__e2eStripeLoadErrors ?? 0) > 0
     if (failing) window.__e2eStripeLoadErrors -= 1
     let onAddressChange
@@ -42,8 +42,9 @@ const FAKE_STRIPE_JS = `
           onAddressChange({ complete: !!address, value: { address } })
         })
         target.append(input)
-        if (window.__e2eStripeSavedAddress) {
-          input.value = window.__e2eStripeSavedAddress
+        const prefill = options?.defaultValues?.address
+        if (prefill?.postal_code) {
+          input.value = prefill.postal_code
           input.dispatchEvent(new Event('input'))
         }
       },
@@ -62,7 +63,7 @@ const FAKE_STRIPE_JS = `
   }
   function fakeElements() {
     return {
-      create: (kind) => fakeElement(kind),
+      create: (kind, options) => fakeElement(kind, options),
       update: () => Promise.resolve(),
       submit: () => Promise.resolve({})
     }

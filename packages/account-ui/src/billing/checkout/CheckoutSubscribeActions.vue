@@ -37,6 +37,9 @@
     :key="paymentFormKey"
     :quote-id="collectAddress ? formQuote.quote_id : undefined"
     :address-only="payAction === 'pay'"
+    :billing-address-prefill="
+      collectAddress ? formQuote.billing_address_prefill : undefined
+    "
     :locked="addressLocked"
     :publishable-key
     :amount-cents="formQuote.amount_due_cents ?? 0"

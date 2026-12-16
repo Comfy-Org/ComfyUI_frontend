@@ -1,9 +1,46 @@
+import type { Locator, Page } from '@playwright/test'
+
 import { zPreviewSubscribeRequest } from '@comfyorg/ingest-types/zod'
 
 import { installFakeStripe } from './fixtures/stripe'
 import { entryPath, expect, test } from './fixtures/test'
 
 const plan = 'standard-monthly'
+
+const savedAddress = {
+  line1: '123 Market St',
+  city: 'San Francisco',
+  state: 'CA',
+  postal_code: '94105',
+  country: 'US'
+}
+
+function addressForCheckout(saved: boolean, embedded: boolean) {
+  return saved || embedded ? savedAddress : undefined
+}
+
+async function enterAddress(
+  page: Page,
+  saved: boolean,
+  embedded: boolean,
+  summary: Locator,
+  pay: Locator,
+  postalCode: Locator
+) {
+  if (saved) {
+    await expect(page.getByText('123 Market St')).toBeVisible()
+    await expect(postalCode).toBeHidden()
+    await expect(pay).toBeDisabled()
+    await expect(summary).toContainText('Pending tax calculation')
+    await page.getByRole('button', { name: 'Use this address' }).click()
+  } else if (embedded) {
+    await expect(postalCode).toHaveValue('94105')
+  } else {
+    await expect(pay).toBeDisabled()
+    await expect(summary).toContainText('Pending tax calculation')
+    await postalCode.fill('94105')
+  }
+}
 
 for (const variant of ['full_page', 'embedded']) {
   for (const saved of [true, false]) {
@@ -17,9 +54,8 @@ for (const variant of ['full_page', 'embedded']) {
           await page.setViewportSize({ width: 390, height: 1120 })
           cloud.scenario.paymentMethods = []
         }
-        await page.addInitScript((prefill) => {
+        await page.addInitScript(() => {
           Object.assign(window, {
-            __e2eStripeSavedAddress: prefill ? '94105' : undefined,
             __e2eStripeAddresses: {
               '00000': {
                 line1: 'Unknown St',
@@ -44,7 +80,7 @@ for (const variant of ['full_page', 'embedded']) {
               }
             }
           })
-        }, saved)
+        })
         cloud.scenario.checkoutUi = variant
         const renewal = new Date(cloud.scenario.preview.effective_at)
         renewal.setUTCMonth(renewal.getUTCMonth() + 1)
@@ -92,10 +128,17 @@ for (const variant of ['full_page', 'embedded']) {
             }
           })
         }
+        const prefill = addressForCheckout(saved, embedded)
         cloud.reply('POST', '/billing/preview-subscribe', ({ body }) => {
           const request = zPreviewSubscribeRequest.parse(body)
           const address = request.billing_address
-          if (!address) return { body: cloud.scenario.preview }
+          if (!address)
+            return {
+              body: {
+                ...cloud.scenario.preview,
+                billing_address_prefill: prefill
+              }
+            }
           if (address.postal_code === '00000')
             return {
               status: 400,
@@ -138,13 +181,7 @@ for (const variant of ['full_page', 'embedded']) {
         const postalCode = page.getByRole('textbox', {
           name: 'Billing postal code'
         })
-        await expect(postalCode).toBeVisible()
-        if (saved) await expect(postalCode).toHaveValue('94105')
-        else {
-          await expect(pay).toBeDisabled()
-          await expect(summary).toContainText('Pending tax calculation')
-          await postalCode.fill('94105')
-        }
+        await enterAddress(page, saved, embedded, summary, pay, postalCode)
         await expect(summary).toContainText('Tax$1.73')
         await expect(summary).toContainText('Total due today$21.73')
         await expect(pay).toBeEnabled()
@@ -153,6 +190,10 @@ for (const variant of ['full_page', 'embedded']) {
           path: testInfo.outputPath(name + '-taxed.png'),
           fullPage: true
         })
+        if (saved) {
+          await page.getByRole('button', { name: 'Edit address' }).click()
+          await expect(postalCode).toHaveValue('94105')
+        }
         await postalCode.clear()
         await expect(pay).toBeDisabled()
         await expect(summary).not.toContainText('$21.73')

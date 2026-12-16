@@ -181,6 +181,8 @@
     "paymentMethod": "Payment method",
     "payAndSubscribe": "Pay and subscribe",
     "methodChoice": "Choose how you would like to pay.",
+    "confirmAddress": "Use this address",
+    "editAddress": "Edit address",
     "billingAddress": "Billing address",
     "alipayRenewalNote": "Alipay renews this plan automatically each period until you cancel.",
     "unavailable": "The payment form isn't available right now. Please try again later.",
