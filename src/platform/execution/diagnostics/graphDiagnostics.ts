@@ -92,11 +92,10 @@ function executionIdInViewedHost(
   rootGraph: LGraph,
   node: LGraphNode
 ): NodeExecutionId | null {
-  if (node.graph !== rootGraph) {
-    const { activeSubgraph, currentHost } = useSubgraphNavigationStore()
+  if (node.graph && node.graph !== rootGraph) {
+    const { currentHost } = useSubgraphNavigationStore()
     const hostId =
-      node.graph === activeSubgraph &&
-      currentHost &&
+      currentHost?.type === node.graph.id &&
       executionIdFromState(rootGraph, currentHost)
     if (hostId) return appendNodeExecutionId(hostId, node.id)
   }
