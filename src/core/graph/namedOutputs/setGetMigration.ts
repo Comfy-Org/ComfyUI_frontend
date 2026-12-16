@@ -215,29 +215,76 @@ function promotionInstances(
   )
 }
 
-function blockAncestorPairs(
+function ancestorGraphs(
   subgraph: LGraph,
-  name: string,
   graphs: LGraph[],
-  pairs: Map<LGraph, SetGetPair[]>,
-  family: SetGetFamily,
-  blocked: Set<SetGetPair>,
-  visited = new Set<LGraph>()
+  visited = new Set<LGraph>([subgraph])
 ) {
-  if (visited.has(subgraph)) return
-  visited.add(subgraph)
-  const instances = promotionInstances(graphs, subgraph, pairs, name)
-  const parents = instances.length
-    ? new Set(instances.map(({ graph }) => graph))
-    : [subgraph.rootGraph]
-  for (const parent of parents) {
-    const pair = pairs.get(parent)?.find((pair) => pair.name === name)
-    if (pair) blocked.add(pair)
-    else if (
-      !parent.isRootGraph &&
-      !namesOf(parent, family.set).some((setter) => setGetName(setter) === name)
+  if (subgraph.isRootGraph) return visited
+  const parents = graphs.filter((graph) =>
+    graph.nodes.some(
+      (node) => node.isSubgraphNode() && node.subgraph === subgraph
     )
-      blockAncestorPairs(parent, name, graphs, pairs, family, blocked, visited)
+  )
+  if (!parents.length) parents.push(subgraph.rootGraph)
+  for (const parent of parents) {
+    if (visited.has(parent)) continue
+    visited.add(parent)
+    ancestorGraphs(parent, graphs, visited)
+  }
+  return visited
+}
+
+function scopedSetterGraphs(
+  subgraph: Subgraph,
+  graphs: LGraph[],
+  name: string
+) {
+  return [...ancestorGraphs(subgraph, graphs)].flatMap((graph) =>
+    graph.nodes
+      .filter((node) => node.type === 'SetNode' && setGetName(node) === name)
+      .map(() => graph)
+  )
+}
+
+function planPromotion(
+  subgraph: Subgraph,
+  name: string,
+  getters: LGraphNode[],
+  candidates: ReturnType<typeof promotionInstances>
+): Promotion | undefined {
+  const instances = candidates.flatMap(({ graph, node, pair }) =>
+    pair ? [{ graph, node, pair }] : []
+  )
+  const pair = instances.at(0)?.pair
+  if (
+    !pair ||
+    instances.length !== candidates.length ||
+    instances.some((instance) => instance.pair !== pair) ||
+    !getters.every((getter) => canReplace(subgraph, getter))
+  )
+    return
+  const targets = getters.flatMap((getter) => consumers(subgraph, getter))
+  if (!targets.every((target) => typesConnect(pair.source, target))) return
+  return {
+    subgraph,
+    name,
+    type: String(pair.source.node.outputs[pair.source.slot]?.type),
+    getters,
+    targets,
+    instances
+  }
+}
+
+function blockSetterPairs(
+  scopes: LGraph[],
+  name: string,
+  pairs: Map<LGraph, SetGetPair[]>,
+  blocked: Set<SetGetPair>
+) {
+  for (const graph of scopes) {
+    const pair = pairs.get(graph)?.find((pair) => pair.name === name)
+    if (pair) blocked.add(pair)
   }
 }
 
@@ -253,30 +300,18 @@ function planPromotions(
   for (const subgraph of subgraphs) {
     const orphans = orphanGetters(subgraph, family)
     for (const name of new Set(orphans.map(setGetName))) {
-      const getters = orphans.filter((getter) => setGetName(getter) === name)
-      const instances = promotionInstances(graphs, subgraph, pairs, name)
-      const fed = instances.flatMap(({ graph, node, pair }) =>
-        pair ? [{ graph, node, pair }] : []
-      )
-      const targets = getters.flatMap((getter) => consumers(subgraph, getter))
-      const promotable =
-        fed.length > 0 &&
-        fed.length === instances.length &&
-        fed.every(({ pair }) => pair === fed[0].pair) &&
-        getters.every((getter) => canReplace(subgraph, getter)) &&
-        targets.every((target) => typesConnect(fed[0].pair.source, target))
-      if (promotable)
-        promotions.push({
-          subgraph,
-          name,
-          type: String(
-            fed[0].pair.source.node.outputs[fed[0].pair.source.slot]?.type
-          ),
-          getters,
-          targets,
-          instances: fed
-        })
-      else blockAncestorPairs(subgraph, name, graphs, pairs, family, blocked)
+      const scopes = scopedSetterGraphs(subgraph, graphs, name)
+      const promotion =
+        scopes.length === 1
+          ? planPromotion(
+              subgraph,
+              name,
+              orphans.filter((getter) => setGetName(getter) === name),
+              promotionInstances(graphs, subgraph, pairs, name)
+            )
+          : undefined
+      if (promotion) promotions.push(promotion)
+      else blockSetterPairs(scopes, name, pairs, blocked)
     }
   }
   return { promotions, blocked }

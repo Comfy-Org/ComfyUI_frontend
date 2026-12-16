@@ -38,21 +38,15 @@ export const test = comfyPageFixture.extend<{
           }
 
           class LegacyGetter extends LegacyNamedNode {
-            private findSetterViaFirstParent() {
+            private settersInScope() {
               const graph = this.graph
-              if (!graph) return
+              if (!graph) return []
               const root = graph.rootGraph
               const graphs = [root, ...root.subgraphs.values()]
               const visited = new Set<typeof graph>()
               for (let current = graph; !visited.has(current);) {
                 visited.add(current)
-                const setter = current.nodes.find(
-                  (node) =>
-                    node.type === set &&
-                    node.widgets?.[0]?.value === this.widgets?.[0]?.value
-                )
-                if (setter) return setter
-                if (current === root) return
+                if (current === root || get !== 'GetNode') break
                 current =
                   graphs.find((candidate) =>
                     candidate.nodes.some(
@@ -61,18 +55,27 @@ export const test = comfyPageFixture.extend<{
                     )
                   ) ?? root
               }
+              return [...visited].flatMap((scope) =>
+                scope.nodes.filter(
+                  (node) =>
+                    node.type === set &&
+                    node.widgets?.[0]?.value === this.widgets?.[0]?.value
+                )
+              )
             }
 
             override getInputLink(slot: number) {
-              const setter = this.findSetterViaFirstParent()
+              const setter = this.settersInScope().at(0)
               return setter && setter.graph === this.graph
                 ? setter.getInputLink(slot)
                 : null
             }
 
             override resolveVirtualOutput(slot: number) {
-              const setter = this.findSetterViaFirstParent()
-              if (!setter || setter.graph === this.graph) return
+              const setters = this.settersInScope()
+              const setter = setters.at(0)
+              if (!setter || setters.length > 1 || setter.graph === this.graph)
+                return
               const link = setter.getInputLink(slot)
               const node = link && setter.graph?.getNodeById(link.origin_id)
               if (link && node) return { node, slot: link.origin_slot }

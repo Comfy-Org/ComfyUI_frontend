@@ -206,12 +206,27 @@ for (const { renderer, tag } of [
   )
 }
 
-for (const { scenario, workflow, inputs, unconnected } of [
+for (const {
+  scenario,
+  workflow,
+  inputs,
+  unconnected,
+  checkIndependentLink,
+  retainedSetter
+} of [
   {
     scenario: 'a muted Get in a Set/Get chain',
     workflow: 'set_get_muted_chain',
     inputs: { '9': { inputs: { clip: ['1', 1] } } },
-    unconnected: '6'
+    unconnected: '6',
+    checkIndependentLink: true
+  },
+  {
+    scenario: 'duplicate ancestor setters',
+    workflow: 'set_get_ambiguous_ancestor',
+    inputs: { '10:24:32': { inputs: { text: ['1', 0] } } },
+    unconnected: '10:24:32',
+    retainedSetter: 'Root CLIP setter'
   },
   {
     scenario: 'nested input slot shift',
@@ -232,9 +247,10 @@ for (const { scenario, workflow, inputs, unconnected } of [
   test(
     `preserves prompt sources through Repair with ${scenario}`,
     {
-      tag: unconnected
-        ? ['@canvas', '@vue-nodes']
-        : ['@canvas', '@subgraph', '@vue-nodes']
+      tag:
+        workflow === 'set_get_muted_chain'
+          ? ['@canvas', '@vue-nodes']
+          : ['@canvas', '@subgraph', '@vue-nodes']
     },
     async ({ comfyPage, runAndCapturePrompt, namedOutputs }) => {
       const { canvasOps, contextMenu } = comfyPage
@@ -262,8 +278,13 @@ for (const { scenario, workflow, inputs, unconnected } of [
       await test.step('Run again with the same prompt sources', async () => {
         const prompt = await runAndCapturePrompt()
         expect(prompt).toMatchObject(inputs)
-        if (unconnected) {
+        if (unconnected)
           expect(prompt[unconnected].inputs).not.toHaveProperty('clip')
+        if (retainedSetter)
+          await expect(
+            comfyPage.vueNodes.getNodeByTitle(retainedSetter)
+          ).toBeVisible()
+        if (checkIndependentLink) {
           await expect
             .poll(() => namedOutputs.getLinkInto(toNodeId(9), 'clip'))
             .toEqual({
