@@ -4,7 +4,7 @@
  * A reader's own test file keeps what only that reader does: its route, its
  * decoder, its projection, and the cache or invalidation it owns.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import type { SessionSnapshot } from '#/core/session'
 import type {
@@ -20,6 +20,7 @@ import { createCreditsReader } from './credits'
 import { createBillingEventsReader } from './events'
 import { createPaymentMethodsReader } from './paymentMethods'
 import { createPlansReader } from './plans'
+import type { ScopedReadOptions } from './scopedReader'
 import { createBillingStatusReader } from './status'
 import {
   authenticated,
@@ -206,7 +207,9 @@ function capabilitiesBody(overrides: Record<string, unknown> = {}) {
 }
 
 interface ReaderUnderTest {
-  readonly read: () => Promise<BillingResult<unknown>>
+  readonly read: (
+    options?: ScopedReadOptions
+  ) => Promise<BillingResult<unknown>>
   /** A read that reaches the transport even for a reader that paces itself. */
   readonly refetch: () => Promise<BillingResult<unknown>>
   readonly getSnapshot: () => unknown
@@ -230,13 +233,13 @@ interface ReaderCase {
 }
 
 function alwaysRequests(reader: {
-  read: () => Promise<BillingResult<unknown>>
+  read: (options?: ScopedReadOptions) => Promise<BillingResult<unknown>>
   getSnapshot: () => unknown
   dispose: () => void
 }): ReaderUnderTest {
   return {
     read: reader.read,
-    refetch: reader.read,
+    refetch: () => reader.read(),
     getSnapshot: reader.getSnapshot,
     dispose: reader.dispose
   }
@@ -293,7 +296,7 @@ const CASES: readonly ReaderCase[] = [
     create: (options) => {
       const reader = createCapabilitiesReader(options)
       return {
-        read: () => reader.read(),
+        read: reader.read,
         refetch: () => reader.read({ forceRefresh: true }),
         getSnapshot: reader.getSnapshot,
         dispose: reader.dispose
@@ -551,6 +554,75 @@ describe('what a settled read does to the published snapshot', () => {
     const result = await createCreditsReader({ transport, scopeSource }).read()
 
     expect(result).toEqual({ status: 'error', code, httpStatus: status })
+  })
+})
+
+function heldTransport(answers: readonly BillingResult<BillingHttpResponse>[]) {
+  const releases: Array<() => void> = []
+  const transport: BillingTransport = vi.fn(async () => {
+    const answer = answers[Math.min(releases.length, answers.length - 1)]
+    await new Promise<void>((resolve) => releases.push(resolve))
+    return answer
+  })
+  return { transport, releases }
+}
+
+describe('a forced refresh', () => {
+  it.for(CASES)(
+    'answers from its own request rather than one already in flight, for $name',
+    async (readerCase) => {
+      const { scopeSource } = fakeSession()
+      const { transport, releases } = heldTransport([
+        httpStatus(500),
+        httpOk(readerCase.body)
+      ])
+      const reader = readerCase.create({ transport, scopeSource })
+
+      const older = reader.read()
+      const refreshed = reader.read({ forceRefresh: true })
+      for (const release of releases) release()
+
+      expect(await older).toMatchObject({
+        status: 'error',
+        code: 'REQUEST_FAILED'
+      })
+      expect(await refreshed).toMatchObject({ status: 'ok' })
+      expect(transport).toHaveBeenCalledTimes(2)
+    }
+  )
+
+  it.for(CASES)(
+    'keeps what it published when the read it replaced lands later, for $name',
+    async (readerCase) => {
+      const { scopeSource } = fakeSession()
+      const { transport, releases } = heldTransport([httpOk(readerCase.body)])
+      const reader = readerCase.create({ transport, scopeSource })
+
+      const older = reader.read()
+      const refreshed = reader.read({ forceRefresh: true })
+      expect(releases).toHaveLength(2)
+      releases[1]()
+      const refreshedResult = await refreshed
+      releases[0]()
+      expect(await older).toMatchObject({ status: 'ok' })
+
+      assert(refreshedResult.status === 'ok')
+      expect(reader.getSnapshot()).toBe(refreshedResult.value)
+    }
+  )
+
+  it('shares its request with a read that arrives while it is in flight', async () => {
+    const { scopeSource } = fakeSession()
+    const { transport, calls } = fakeTransport([httpOk(CATALOG)])
+    const reader = createPlansReader({ transport, scopeSource })
+
+    const [refreshed, joined] = await Promise.all([
+      reader.read({ forceRefresh: true }),
+      reader.read()
+    ])
+
+    expect(calls).toHaveLength(1)
+    expect(joined).toEqual(refreshed)
   })
 })
 

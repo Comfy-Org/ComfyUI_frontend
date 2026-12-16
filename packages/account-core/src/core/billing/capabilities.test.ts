@@ -823,6 +823,33 @@ describe('createCapabilitiesReader', () => {
       expect(transport).toHaveBeenCalledTimes(2)
     })
 
+    it('answers a read that follows an invalidation from a new request', async () => {
+      const { scopeSource } = fakeSession()
+      const answers = [capabilitiesBody(), capabilitiesBody({ revision: 43 })]
+      const releases: Array<() => void> = []
+      const transport: BillingTransport = vi.fn(async () => {
+        const answer = answers[releases.length]
+        await new Promise<void>((resolve) => releases.push(resolve))
+        return httpOk(answer)
+      })
+      const reader = createCapabilitiesReader({ transport, scopeSource })
+
+      const older = reader.read()
+      reader.invalidate(43)
+      const after = reader.read()
+      for (const release of releases) release()
+
+      expect(await after).toMatchObject({
+        status: 'ok',
+        value: { revision: 43 }
+      })
+      expect(await older).toMatchObject({
+        status: 'ok',
+        value: { revision: 42 }
+      })
+      expect(reader.getSnapshot()?.revision).toBe(43)
+    })
+
     it('publishes a read invalidated in flight as already stale', async () => {
       const { scopeSource } = fakeSession()
       let release = () => {}
