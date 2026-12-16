@@ -1,4 +1,3 @@
-import { setTimeout as delay } from 'node:timers/promises'
 import { expect } from '@playwright/test'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { AutogrowHandWiredLinkContext } from '@e2e/fixtures/agentAutogrowHandWiredLinkFixture'
@@ -11,13 +10,8 @@ import {
   SOURCE_HAND_ID
 } from '@e2e/fixtures/agentAutogrowHandWiredLinkFixture'
 
-// https://linear.app/comfyorg/issue/FRONT-5261
-//
-// The hand-wired image_2 grow is acknowledged, but its document update waits
-// in the relay. An edit to image_2 meanwhile waits for the document to learn
-// the grown slot. A catch-up after the 30s stale probe teaches it, and must
-// not put source 3 back before that edit is sent.
-const STALE_PROBE_CROSSING_MS = 35000
+import { nextFrame } from '@e2e/fixtures/utils/timing'
+
 const connected = /lg-slot--connected/
 
 function slots({ vueNodes, gptNodeId }: AutogrowHandWiredLinkContext) {
@@ -46,6 +40,7 @@ async function replaceImage2(ctx: AutogrowHandWiredLinkContext) {
       name: IMAGE_2_NAME
     }
   )
+  await nextFrame(ctx.page)
 }
 
 async function disconnectImage2(ctx: AutogrowHandWiredLinkContext) {
@@ -56,6 +51,7 @@ async function disconnectImage2(ctx: AutogrowHandWiredLinkContext) {
     },
     { target: toNodeId(GPT_NODE_ID), name: IMAGE_2_NAME }
   )
+  await nextFrame(ctx.page)
 }
 
 async function crossStaleProbe(
@@ -63,8 +59,9 @@ async function crossStaleProbe(
   delayed: boolean
 ) {
   if (!delayed) return
-  await delay(STALE_PROBE_CROSSING_MS)
-  expect(ctx.hostSocket.subscribeCount()).toBeGreaterThan(1)
+  await expect
+    .poll(() => ctx.hostSocket.subscribeCount(), { timeout: 60000 })
+    .toBeGreaterThan(1)
   ctx.releaseUpdates()
 }
 

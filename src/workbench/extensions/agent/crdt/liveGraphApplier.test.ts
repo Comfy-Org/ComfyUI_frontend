@@ -91,6 +91,14 @@ class TestRangedWidgets extends LGraphNode {
   }
 }
 
+class TestTwinOutputs extends LGraphNode {
+  constructor() {
+    super('Test Twin Outputs')
+    this.addOutput('IMAGE', 'IMAGE')
+    this.addOutput('IMAGE', 'IMAGE')
+  }
+}
+
 class TestSink extends LGraphNode {
   constructor() {
     super('Test Sink')
@@ -462,6 +470,7 @@ const CATALOG: WidgetCatalog = {
     TestRepeatedWidgetName: { widget_order: ['dup', 'dup'] },
     TestRangedWidgets: { widget_order: ['cfg', 'sampler'] },
     TestSink: { widget_order: [] },
+    TestTwinOutputs: { widget_order: [] },
     TestNotInstalledNamed: { widget_order: ['steps', 'cfg'] }
   }
 }
@@ -547,6 +556,7 @@ beforeEach(() => {
   LiteGraph.registerNodeType('TestRepeatedWidgetName', TestRepeatedWidgetName)
   LiteGraph.registerNodeType('TestRangedWidgets', TestRangedWidgets)
   LiteGraph.registerNodeType('TestSink', TestSink)
+  LiteGraph.registerNodeType('TestTwinOutputs', TestTwinOutputs)
   LiteGraph.registerNodeType('TestThrowingConfigure', TestThrowingConfigure)
 
   const dynamicCombo = transformInputSpecV1ToV2(
@@ -4058,6 +4068,37 @@ describe('LiveGraphApplier', () => {
     )
   })
 
+  describe('a link from the second of two same-named outputs', () => {
+    const twinNode = {
+      id: 1,
+      type: 'TestTwinOutputs',
+      pos: [0, 0],
+      size: [210, 100],
+      outputs: [
+        { name: 'IMAGE', type: 'IMAGE', links: [7] },
+        { name: 'IMAGE', type: 'IMAGE', links: [] }
+      ]
+    }
+
+    it.for([
+      { originSlot: 0, empty: 1 },
+      { originSlot: 1, empty: 0 }
+    ])(
+      'connects from output $originSlot, not the first match by name',
+      ({ originSlot, empty }) => {
+        const { graph, applyCollected } = setup({
+          nodes: [twinNode, sinkNode(2)],
+          links: [[7, 1, originSlot, 2, 0, 'IMAGE']]
+        })
+        applyCollected()
+        const origin = graph.getNodeById(toNodeId(1))
+        assert.exists(origin)
+        expect(origin.outputs[originSlot].links).toEqual([toLinkId(7)])
+        expect(origin.outputs[empty].links ?? []).toEqual([])
+      }
+    )
+  })
+
   describe('a document link whose id a subgraph link already holds', () => {
     const FOUR_NODES = [sourceNode(1), sinkNode(2), sourceNode(3), sinkNode(4)]
 
@@ -4176,7 +4217,6 @@ describe('LiveGraphApplier', () => {
     })
   })
 
-  // https://linear.app/comfyorg/issue/FRONT-5261
   it('leaves an input alone while a local link edit on it waits to be sent', () => {
     let waiting = true
     const { graph, doc, applyCollected, applyEdit } = setup(

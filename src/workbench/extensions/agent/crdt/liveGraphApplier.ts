@@ -675,15 +675,6 @@ export function readDocSlotNames(
   })
 }
 
-function readDocSlotName(
-  doc: Y.Doc,
-  nodeId: string,
-  kind: 'inputs' | 'outputs',
-  slot: number
-): string | undefined {
-  return readDocSlotNames(doc, nodeId, kind)?.[slot]
-}
-
 /** The document's value for a node's named widget, or undefined when it holds none. */
 export function readDocWidgetValue(
   doc: Y.Doc,
@@ -2660,12 +2651,8 @@ export class LiveGraphApplier {
     const target = graph.getNodeById(toNodeId(link.target))
     if (!origin || !target) return 'missing-node'
 
-    const targetName = readDocSlotName(
-      doc,
-      link.target,
-      'inputs',
-      link.targetSlot
-    )
+    const targetNames = readDocSlotNames(doc, link.target, 'inputs')
+    const targetName = targetNames?.[link.targetSlot]
     if (
       targetName !== undefined &&
       this.deps.holdsLocalLink?.(String(target.id), targetName)
@@ -2673,10 +2660,14 @@ export class LiveGraphApplier {
       return 'held'
     const originSlot = liveOutputSlot(
       origin,
-      readDocSlotName(doc, link.origin, 'outputs', link.originSlot),
+      readDocSlotNames(doc, link.origin, 'outputs'),
       link.originSlot
     )
-    const targetSlot = resolveLiveInputSlot(target, targetName, link.targetSlot)
+    const targetSlot = resolveLiveInputSlot(
+      target,
+      targetNames,
+      link.targetSlot
+    )
     if (originSlot < 0 || targetSlot < 0) {
       graph.removeLink(link.id)
       return 'unresolved'
