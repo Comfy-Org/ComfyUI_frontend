@@ -55,6 +55,8 @@ interface FetchDroppedFileOptions {
   signal?: AbortSignal
   nameFromSource?: boolean
   inferJsonType?: boolean
+  /** Skip the body when `Content-Length` already exceeds this many bytes. */
+  maxBytes?: number
 }
 
 export async function fetchDroppedFile(
@@ -62,7 +64,8 @@ export async function fetchDroppedFile(
   {
     signal,
     nameFromSource = false,
-    inferJsonType = false
+    inferJsonType = false,
+    maxBytes
   }: FetchDroppedFileOptions = {}
 ): Promise<File | undefined> {
   const { name, uri } = asset
@@ -70,6 +73,11 @@ export async function fetchDroppedFile(
   try {
     const response = await fetch(uri, { signal })
     if (!response.ok) return undefined
+    const declared = Number(response.headers.get('content-length'))
+    if (maxBytes !== undefined && declared > maxBytes) {
+      await response.body?.cancel()
+      return undefined
+    }
     const blob = await response.blob()
     const fileName = nameFromSource
       ? sourceFileName(asset, uri, response.url)

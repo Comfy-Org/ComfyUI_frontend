@@ -120,6 +120,20 @@ describe('fetchDroppedFile', () => {
     expect(file?.name).toBe(want)
   })
 
+  it('skips the body when Content-Length exceeds maxBytes', async () => {
+    const response = new Response(new Blob(['x']), {
+      headers: { 'content-length': '100' }
+    })
+    const blob = vi.spyOn(response, 'blob')
+    vi.mocked(fetch).mockResolvedValue(response)
+    const file = await fetchDroppedFile(
+      { name: 'big.png', uri: '/api/view?filename=big.png' },
+      { maxBytes: 10 }
+    )
+    expect(file).toBeUndefined()
+    expect(blob).not.toHaveBeenCalled()
+  })
+
   it('still prefers an explicit filename parameter over everything', async () => {
     stubFetch('https://storage/bucket/deadbeef.png?filename=real%20name.png')
     const file = await fetchDroppedFile(
