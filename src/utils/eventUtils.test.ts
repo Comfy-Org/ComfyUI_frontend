@@ -79,6 +79,30 @@ describe('withHdrImageType', () => {
 })
 
 describe('getDroppedFiles', () => {
+  it.for(['', 'application/octet-stream', 'image/jxl'])(
+    'routes JPEG XL with type "%s" through the image path for Alt-drop',
+    (type) => {
+      const transfer = new DataTransfer()
+      transfer.items.add(
+        new File(['data'], 'sample.JXL', { type, lastModified: 123 })
+      )
+
+      const [file] = getDroppedFiles(transfer)
+      expect(file.type).toBe('image/jxl')
+      expect(file.lastModified).toBe(123)
+      expect(isMediaFile(file)).toBe(true)
+    }
+  )
+
+  it('preserves a conflicting MIME type on a .jxl drop', () => {
+    const transfer = new DataTransfer()
+    transfer.items.add(
+      new File([], 'renamed.jxl', { type: 'application/json' })
+    )
+    const [file] = getDroppedFiles(transfer)
+    expect(isMediaFile(file)).toBe(false)
+  })
+
   it('returns an untyped .exr drop as an image', () => {
     const dataTransfer = new DataTransfer()
     dataTransfer.items.add(new File(['data'], 'sky.exr'))
@@ -90,6 +114,16 @@ describe('getDroppedFiles', () => {
 })
 
 describe('fetchDroppedFile', () => {
+  it('infers JPEG XL for URI drops with a generic MIME type', async () => {
+    const uri = 'https://example.com/output.jxl'
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(new Blob(['data'], { type: 'application/octet-stream' }))
+    )
+    expect((await fetchDroppedFile({ name: 'output.jxl', uri }))?.type).toBe(
+      'image/jxl'
+    )
+  })
+
   function stubFetch(resolvedUrl: string) {
     const response = new Response(new Blob(['x'], { type: 'image/png' }))
     Object.defineProperty(response, 'url', { value: resolvedUrl })

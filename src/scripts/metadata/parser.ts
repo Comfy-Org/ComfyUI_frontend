@@ -14,6 +14,8 @@ import { getSvgMetadata } from '@/scripts/metadata/svg'
 import { getFromWebpFile } from '@/scripts/metadata/webp'
 import type { ComfyMetadata } from '@/types/metadataTypes'
 
+import { isJxlFile } from '@/utils/mediaUploadUtil'
+
 export async function getWorkflowDataFromFile(
   file: File
 ): Promise<
@@ -25,11 +27,7 @@ export async function getWorkflowDataFromFile(
   if (file.type === 'image/avif') {
     return await getFromAvifFile(file)
   }
-  if (
-    file.type === 'image/jxl' ||
-    ((!file.type || file.type === 'application/octet-stream') &&
-      /\.jxl$/i.test(file.name))
-  ) {
+  if (isJxlFile(file)) {
     return await getFromJxlFile(file)
   }
   if (file.type === 'image/webp') {

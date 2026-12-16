@@ -2028,6 +2028,10 @@ export class ComfyApp implements IComfyApp {
     fromGraphLoadHook: boolean
   ) {
     if (workflowData instanceof JxlReadError) {
+      reportError(workflowData, {
+        errorType: 'error_reading_jxl_metadata',
+        surface: 'graph'
+      })
       useToast().warning(
         t('toastMessages.fileReadError', { fileName: file.name })
       )

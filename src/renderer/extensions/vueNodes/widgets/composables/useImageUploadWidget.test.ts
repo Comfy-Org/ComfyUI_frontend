@@ -204,6 +204,15 @@ describe('useImageUploadWidget', () => {
     )
   })
 
+  it('allows JPEG XL files even when the picker omits the MIME type', () => {
+    const { node } = createUploadNode()
+    construct(node)
+    expect(mocks.capturedUploadOptions?.accept?.split(',')).toContain('.jxl')
+    expect(
+      mocks.capturedUploadOptions?.fileFilter?.(new File([], 'photo.JXL'))
+    ).toBe(true)
+  })
+
   it('gives video upload widgets a filter for uploadable videos', () => {
     const { node } = createUploadNode()
     constructVideo(node)

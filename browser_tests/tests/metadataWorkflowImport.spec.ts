@@ -90,6 +90,23 @@ test.describe(
       ).toHaveLength(1)
     })
 
+    for (const fileType of ['', 'application/octet-stream']) {
+      test(`Alt-drop loads JPEG XL as an image with MIME ${fileType || 'unset'}`, async ({
+        comfyPage
+      }) => {
+        await comfyPage.dragDrop.dragAndDropExternalResource({
+          filePath: metadataFixturePath('with_metadata.jxl'),
+          fileType,
+          altKey: true,
+          waitForUpload: true
+        })
+        await comfyPage.expectNodeCount(1)
+        expect(
+          await comfyPage.nodeOps.getNodeRefsByType('LoadImage')
+        ).toHaveLength(1)
+      })
+    }
+
     test('reports an unreadable JPEG XL and can open the next file', async ({
       comfyPage,
       page
