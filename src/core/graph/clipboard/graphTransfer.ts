@@ -136,6 +136,21 @@ export function serializeItems(
   return serializable
 }
 
+function containsLegacyGroups(clipboardItems: ClipboardItems): boolean {
+  const subgraphs = new Set(clipboardItems.subgraphs ?? [])
+  for (const subgraph of subgraphs) {
+    for (const nested of subgraph.definitions?.subgraphs ?? [])
+      subgraphs.add(nested)
+  }
+  return [clipboardItems, ...subgraphs].some(({ nodes }) =>
+    nodes?.some(
+      ({ type }) =>
+        type.startsWith('workflow>') ||
+        (type.startsWith('workflow/') && !LiteGraph.getNodeType(type))
+    )
+  )
+}
+
 export function insertItems(
   canvas: LGraphCanvas,
 
@@ -148,15 +163,7 @@ export function insertItems(
 
   const { graph } = canvas
   if (!graph) throw new NullGraphError()
-  if (
-    [clipboardItems, ...(clipboardItems.subgraphs ?? [])].some(({ nodes }) =>
-      nodes?.some(
-        ({ type }) =>
-          type.startsWith('workflow>') ||
-          (type.startsWith('workflow/') && !LiteGraph.getNodeType(type))
-      )
-    )
-  ) {
+  if (containsLegacyGroups(clipboardItems)) {
     reportError(
       new Error('Legacy group definitions are required before pasting'),
       {

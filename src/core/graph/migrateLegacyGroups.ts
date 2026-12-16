@@ -204,12 +204,28 @@ function savedWidgetValues(
   )
 }
 
+function normalizeNestedGroupInputs(
+  data: Definition,
+  defs: Partial<Record<string, ComfyNodeDef>>,
+  plans: Map<string, Plan>
+) {
+  for (const [index, member] of data.nodes.entries()) {
+    const nested = plans.get(groupName(member.type, defs) ?? '')
+    if (!nested) continue
+    const slots = removeUnlinkedGroupWidgetInputs(member, nested)
+    for (const link of data.links)
+      if (link[2] === index) link[3] = slots[link[3]] ?? -1
+  }
+}
+
 function planGroup(
   name: string,
   definition: Definition,
-  defs: Partial<Record<string, ComfyNodeDef>>
+  defs: Partial<Record<string, ComfyNodeDef>>,
+  plans: Map<string, Plan>
 ): Plan | Failure {
   const data = structuredClone(definition)
+  normalizeNestedGroupInputs(data, defs, plans)
   for (const member of data.nodes)
     completeMemberOutputs(member, defs[member.type])
   const invalidLink = validateMemberLinks(name, data)
@@ -357,7 +373,7 @@ function preparePlans(
       const failure = prepareSchema(member)
       if (failure) return failure
     }
-    const plan = planGroup(name, group, defs)
+    const plan = planGroup(name, group, defs, plans)
     if ('kind' in plan) return plan
     plans.set(name, plan)
     visiting.delete(name)
@@ -401,18 +417,19 @@ function storeMemberWidgets(
   values: TWidgetValue[]
 ) {
   member.widgets_values = values
+  if (member.type === 'PrimitiveNode' || groupName(member.type) !== undefined) {
+    delete member.widgets_values_named
+    return
+  }
   member.widgets_values_named = Object.fromEntries(
     layout.flatMap((item) =>
       item.names.map((name, index) => [name, values[item.offset + index]])
     )
   )
-  if (member.type === 'PrimitiveNode') delete member.widgets_values_named
-  else if (groupName(member.type) === undefined) {
-    delete member.widgets_values
-    member.properties = {
-      ...member.properties,
-      legacyGroupWidgetNames: layout.flatMap((item) => item.names)
-    }
+  delete member.widgets_values
+  member.properties = {
+    ...member.properties,
+    legacyGroupWidgetNames: layout.flatMap((item) => item.names)
   }
 }
 
@@ -460,13 +477,11 @@ function connectMembers(
   }
 }
 
-function connectInputs(
+function prepareInputMappings(
   plan: Plan,
   members: ComfyNode[],
-  instance: ComfyNode,
-  link: LinkWriter
-): Port[] | Failure {
-  const inputs: Port[] = []
+  savedInputs: NonNullable<ComfyNode['inputs']>
+) {
   const mappings = Object.entries(plan.config.oldToNewInputMap).flatMap(
     ([index, mapping]) =>
       Object.entries(mapping ?? {}).map(([name, outerSlot]) => ({
@@ -480,37 +495,114 @@ function connectInputs(
   )
     .filter(([, spec]) => !isLegacyWidgetSpec(spec) || spec[1]?.defaultInput)
     .map(([name]) => name)
-  const savedInputs = instance.inputs ?? []
+  for (const input of savedInputs.filter(
+    (input) =>
+      input.link != null &&
+      input.widget &&
+      Object.hasOwn(plan.config.newToOldWidgetMap, input.name)
+  )) {
+    const widget = plan.config.newToOldWidgetMap[input.name]
+    const index = widget.node.index ?? -1
+    if (
+      Object.hasOwn(plan.config.oldToNewInputMap[index] ?? {}, widget.inputName)
+    )
+      continue
+    const member = members[index]
+    const slots = (member.inputs ??= [])
+    if (!slots.some(({ name }) => name === widget.inputName))
+      slots.push({
+        ...input,
+        name: widget.inputName,
+        widget: { name: widget.inputName },
+        link: null
+      })
+    mappings.push({
+      member,
+      name: widget.inputName,
+      outerSlot: inputNames.length
+    })
+    inputNames.push(input.name)
+  }
+  return { mappings, inputNames }
+}
+
+function alignInputBoundarySlots(
+  inputNames: string[],
+  savedInputs: NonNullable<ComfyNode['inputs']>,
+  count: number
+): number[] | Failure {
   if (
     savedInputs.length &&
-    (savedInputs.length !== mappings.length ||
-      new Set(savedInputs.map(({ name }) => name)).size !== mappings.length)
+    (savedInputs.length !== count ||
+      new Set(savedInputs.map(({ name }) => name)).size !== count)
   )
     return {
       kind: 'refused',
       reason: 'Saved group inputs disagree with the definition'
     }
-  const boundarySlots = inputNames.map((name, index) =>
+  return inputNames.map((name, index) =>
     savedInputs.length > 1
       ? savedInputs.findIndex((input) => input.name === name)
       : index
   )
+}
+
+function connectInput(
+  { member, name }: ReturnType<typeof prepareInputMappings>['mappings'][number],
+  boundarySlot: number,
+  savedName: string | undefined,
+  link: LinkWriter
+): Port | Failure {
+  const innerSlot =
+    member.type === 'Reroute'
+      ? 0
+      : (member.inputs?.findIndex((slot) => slot.name === name) ?? -1)
+  const slot = member.inputs?.[innerSlot]
+  if (!slot)
+    return { kind: 'refused', reason: `Missing serialized input: ${name}` }
+  return {
+    id: createUuidv4(),
+    name: savedName ?? name,
+    type: String(slot.type),
+    linkIds: [link(-10, boundarySlot, member, innerSlot, slot.type)]
+  }
+}
+
+function connectInputs(
+  plan: Plan,
+  members: ComfyNode[],
+  instance: ComfyNode,
+  link: LinkWriter
+): Port[] | Failure {
+  const inputs: Port[] = []
+  const savedInputs = instance.inputs ?? []
+  const { mappings, inputNames } = prepareInputMappings(
+    plan,
+    members,
+    savedInputs
+  )
+  const boundarySlots = alignInputBoundarySlots(
+    inputNames,
+    savedInputs,
+    mappings.length
+  )
+  if ('kind' in boundarySlots) return boundarySlots
   for (const { member, name, outerSlot } of mappings) {
-    const innerSlot =
-      member.inputs?.findIndex((slot) => slot.name === name) ?? -1
-    const slot = member.inputs?.[innerSlot]
-    if (!slot || typeof outerSlot !== 'number')
-      return { kind: 'refused', reason: `Missing serialized input: ${name}` }
-    const boundarySlot = boundarySlots[outerSlot]
+    const boundarySlot =
+      boundarySlots[outerSlot] < 0 && member.type === 'Reroute'
+        ? savedInputs.findIndex((_, index) => !boundarySlots.includes(index))
+        : boundarySlots[outerSlot]
     if (boundarySlot < 0 || inputs[boundarySlot])
       return { kind: 'refused', reason: `Unmapped saved input: ${name}` }
-    const ids = [link(-10, boundarySlot, member, innerSlot, slot.type)]
-    inputs[boundarySlot] = {
-      id: createUuidv4(),
-      name: savedInputs[boundarySlot]?.name ?? name,
-      type: String(slot.type),
-      linkIds: ids
-    }
+    boundarySlots[outerSlot] = boundarySlot
+    const port = connectInput(
+      { member, name, outerSlot },
+      boundarySlot,
+      savedInputs[boundarySlot]?.name,
+      link
+    )
+    if ('kind' in port) return port
+    inputs[boundarySlot] = port
   }
   return inputs
 }
@@ -552,11 +644,7 @@ function convertNodes(
   }
 }
 
-function removeUnlinkedGroupWidgetInputs(
-  instance: ComfyNode,
-  plan: Plan,
-  parentLinks: NonNullable<Container['links']>
-) {
+function removeUnlinkedGroupWidgetInputs(instance: ComfyNode, plan: Plan) {
   const saved = instance.inputs ?? []
   const retained = saved.filter((input) => {
     const widget = plan.config.newToOldWidgetMap[input.name]
@@ -570,16 +658,59 @@ function removeUnlinkedGroupWidgetInputs(
       )
     )
   })
-  if (retained.length === saved.length) return
+  instance.inputs = retained
+  return saved.map((input) => retained.indexOf(input))
+}
+
+function remapGroupInputLinks(
+  instance: ComfyNode,
+  slots: number[],
+  parentLinks: NonNullable<Container['links']>
+) {
   for (const link of parentLinks) {
     const targetId = Array.isArray(link) ? link[3] : link.target_id
     if (toNodeId(targetId) !== toNodeId(instance.id)) continue
     const slot = Array.isArray(link) ? link[4] : link.target_slot
-    const targetSlot = retained.indexOf(saved[slot])
+    const targetSlot = slots[slot] ?? slot
     if (Array.isArray(link)) link[4] = targetSlot
     else link.target_slot = targetSlot
   }
-  instance.inputs = retained
+}
+
+function validateParentLinks(
+  instance: ComfyNode,
+  name: string,
+  plan: Plan,
+  parentLinks: NonNullable<Container['links']>
+): Failure | undefined {
+  for (const link of parentLinks) {
+    const { origin_id, origin_slot, target_id, target_slot } = Array.isArray(
+      link
+    )
+      ? {
+          origin_id: link[1],
+          origin_slot: link[2],
+          target_id: link[3],
+          target_slot: link[4]
+        }
+      : link
+    if (
+      toNodeId(origin_id) === toNodeId(instance.id) &&
+      !plan.config.newToOldOutputMap[origin_slot]
+    )
+      return {
+        kind: 'refused',
+        reason: `Unmapped parent output: ${name}:${origin_slot}`
+      }
+    if (
+      toNodeId(target_id) === toNodeId(instance.id) &&
+      !instance.inputs?.[target_slot]
+    )
+      return {
+        kind: 'refused',
+        reason: `Unmapped parent input: ${name}:${target_slot}`
+      }
+  }
 }
 
 function migrateContainers(
@@ -621,41 +752,13 @@ function migrateContainers(
     if (name === undefined) return { kind: 'node', node: instance }
     const plan = plans.get(name)
     if (!plan) return { kind: 'refused', reason: `Unprepared group: ${name}` }
-    removeUnlinkedGroupWidgetInputs(instance, plan, parentLinks)
-    const inputSlots = new Set(
-      Object.values(plan.config.oldToNewInputMap).flatMap((mapping) =>
-        Object.values(mapping ?? {})
-      )
+    const slots = removeUnlinkedGroupWidgetInputs(instance, plan)
+    remapGroupInputLinks(instance, slots, parentLinks)
+    const converted = convertGroup(instance, name, plan)
+    if (converted.kind === 'refused') return converted
+    return (
+      validateParentLinks(converted.node, name, plan, parentLinks) ?? converted
     )
-    for (const link of parentLinks) {
-      const { origin_id, origin_slot, target_id, target_slot } = Array.isArray(
-        link
-      )
-        ? {
-            origin_id: link[1],
-            origin_slot: link[2],
-            target_id: link[3],
-            target_slot: link[4]
-          }
-        : link
-      if (
-        toNodeId(origin_id) === toNodeId(instance.id) &&
-        !plan.config.newToOldOutputMap[origin_slot]
-      )
-        return {
-          kind: 'refused',
-          reason: `Unmapped parent output: ${name}:${origin_slot}`
-        }
-      if (
-        toNodeId(target_id) === toNodeId(instance.id) &&
-        !inputSlots.has(target_slot)
-      )
-        return {
-          kind: 'refused',
-          reason: `Unmapped parent input: ${name}:${target_slot}`
-        }
-    }
-    return convertGroup(instance, name, plan)
   }
 
   function convertGroup(

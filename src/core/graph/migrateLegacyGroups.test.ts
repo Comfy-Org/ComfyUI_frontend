@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { z } from 'zod'
 import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
 import type {
   ComfyNode,
@@ -13,6 +14,7 @@ import {
   widgetInputsExtension
 } from '@/extensions/core/widgetInputs'
 import { GroupNodeConfig } from '@/extensions/core/groupNode'
+import { rerouteNodeExtension } from '@/extensions/core/rerouteNode'
 import {
   LGraph,
   LGraphCanvas,
@@ -366,12 +368,12 @@ describe('serialized legacy migration', () => {
 
   it.for([
     {
-      name: 'connected widget socket',
+      name: 'unknown connected widget socket',
       input: {
-        name: 'first',
+        name: 'unknown',
         type: 'STRING',
         link: 13,
-        widget: { name: 'first' }
+        widget: { name: 'unknown' }
       },
       links: []
     },
@@ -402,7 +404,9 @@ describe('serialized legacy migration', () => {
     }
   ])('refuses an unmapped $name', ({ input, links }) => {
     const { workflow, defs, instance } = fixture()
-    instance.inputs?.push(input)
+    assert(instance.inputs)
+    instance.inputs[0].name = 'in'
+    instance.inputs.push(input)
     const saved = { ...workflow, links }
     const before = structuredClone(saved)
     expect(migrateLegacyGroups(saved, defs)).toMatchObject({ kind: 'refused' })
@@ -890,74 +894,92 @@ describe('serialized legacy migration', () => {
     expect(workflow).toEqual(before)
   })
 
-  it('disambiguates repeated outer controls by position in the real slash-prefixed fixture', () => {
-    const raw: unknown = JSON.parse(
-      readFileSync(
-        'browser_tests/assets/groupnodes/legacy_group_node.json',
-        'utf8'
+  it.for(['workflow/hello', 'workflow>Outer'])(
+    'disambiguates repeated controls by position in %s',
+    (type) => {
+      const raw: unknown = JSON.parse(
+        readFileSync(
+          'browser_tests/assets/groupnodes/legacy_group_node.json',
+          'utf8'
+        )
       )
-    )
-    const workflow = zComfyWorkflow.parse(raw)
-    const instance = workflow.nodes[0]
-    assert(Array.isArray(instance.widgets_values))
-    instance.widgets_values[1] = 123
-    instance.widgets_values[2] = 'increment'
-    instance.widgets_values[10] = 456
-    instance.widgets_values[11] = 'decrement'
-    const shared = {
-      model: ['MODEL', {}],
-      positive: ['CONDITIONING', {}],
-      negative: ['CONDITIONING', {}],
-      latent_image: ['LATENT', {}]
-    } satisfies NonNullable<ComfyNodeDef['input']>['required']
-    const sampler = {
-      steps: ['INT', {}],
-      cfg: ['FLOAT', {}],
-      sampler_name: [['euler'], {}],
-      scheduler: [['normal'], {}]
-    } satisfies NonNullable<ComfyNodeDef['input']>['required']
-    const defs = {
-      KSamplerAdvanced: schema(
-        'KSamplerAdvanced',
-        {
-          ...shared,
-          add_noise: [['enable', 'disable'], {}],
-          noise_seed: ['INT', {}],
-          ...sampler,
-          start_at_step: ['INT', {}],
-          end_at_step: ['INT', {}],
-          return_with_leftover_noise: [['enable', 'disable'], {}]
-        },
-        ['LATENT']
-      ),
-      KSampler: schema(
-        'KSampler',
-        { ...shared, seed: ['INT', {}], ...sampler, denoise: ['FLOAT', {}] },
-        ['LATENT']
-      )
+      const workflow = zComfyWorkflow.parse(raw)
+      const instance = workflow.nodes[0]
+      assert(Array.isArray(instance.widgets_values))
+      instance.widgets_values[1] = 123
+      instance.widgets_values[2] = 'increment'
+      instance.widgets_values[10] = 456
+      instance.widgets_values[11] = 'decrement'
+      workflow.extra = {
+        ...workflow.extra,
+        groupNodes: {
+          ...z
+            .record(z.string(), z.unknown())
+            .parse(workflow.extra?.groupNodes),
+          Outer: { nodes: [structuredClone(instance)], links: [] }
+        }
+      }
+      instance.type = type
+      const previous = LiteGraph.namedValuesRestore
+      onTestFinished(() => {
+        LiteGraph.namedValuesRestore = previous
+      })
+      LiteGraph.namedValuesRestore = true
+      const shared = {
+        model: ['MODEL', {}],
+        positive: ['CONDITIONING', {}],
+        negative: ['CONDITIONING', {}],
+        latent_image: ['LATENT', {}]
+      } satisfies NonNullable<ComfyNodeDef['input']>['required']
+      const sampler = {
+        steps: ['INT', {}],
+        cfg: ['FLOAT', {}],
+        sampler_name: [['euler'], {}],
+        scheduler: [['normal'], {}]
+      } satisfies NonNullable<ComfyNodeDef['input']>['required']
+      const defs = {
+        KSamplerAdvanced: schema(
+          'KSamplerAdvanced',
+          {
+            ...shared,
+            add_noise: [['enable', 'disable'], {}],
+            noise_seed: ['INT', {}],
+            ...sampler,
+            start_at_step: ['INT', {}],
+            end_at_step: ['INT', {}],
+            return_with_leftover_noise: [['enable', 'disable'], {}]
+          },
+          ['LATENT']
+        ),
+        KSampler: schema(
+          'KSampler',
+          { ...shared, seed: ['INT', {}], ...sampler, denoise: ['FLOAT', {}] },
+          ['LATENT']
+        )
+      }
+      const before = structuredClone(workflow)
+      const result = converted(workflow, defs)
+      const definition = subgraphs(result)[0]
+      expect(definition.name).toBe('hello')
+      expect(definition.nodes[0].widgets_values_named).toMatchObject({
+        noise_seed: 123,
+        control_after_generate: 'increment'
+      })
+      expect(definition.nodes[1].widgets_values_named).toMatchObject({
+        seed: 456,
+        control_after_generate: 'decrement'
+      })
+      expect(workflow).toEqual(before)
+      const ambiguous = structuredClone(defs)
+      assert(ambiguous.KSampler.input?.required)
+      ambiguous.KSampler.input.required.control_after_generate = ['STRING', {}]
+      expect(migrateLegacyGroups(workflow, ambiguous)).toMatchObject({
+        kind: 'refused',
+        reason: 'Duplicate widget names require positional occurrence identity'
+      })
+      expect(workflow).toEqual(before)
     }
-    const before = structuredClone(workflow)
-    const result = converted(workflow, defs)
-    const definition = subgraphs(result)[0]
-    expect(definition.name).toBe('hello')
-    expect(definition.nodes[0].widgets_values_named).toMatchObject({
-      noise_seed: 123,
-      control_after_generate: 'increment'
-    })
-    expect(definition.nodes[1].widgets_values_named).toMatchObject({
-      seed: 456,
-      control_after_generate: 'decrement'
-    })
-    expect(workflow).toEqual(before)
-    const ambiguous = structuredClone(defs)
-    assert(ambiguous.KSampler.input?.required)
-    ambiguous.KSampler.input.required.control_after_generate = ['STRING', {}]
-    expect(migrateLegacyGroups(workflow, ambiguous)).toMatchObject({
-      kind: 'refused',
-      reason: 'Duplicate widget names require positional occurrence identity'
-    })
-    expect(workflow).toEqual(before)
-  })
+  )
 
   it('keeps numeric Primitive controls positional for deferred restoration and preserves internal endpoints', () => {
     const primitive = {
@@ -1106,6 +1128,162 @@ describe('serialized legacy migration', () => {
       first: 'edited A',
       second: 'edited B'
     })
+  })
+
+  it('migrates nested unlinked plain-widget sockets before creating boundary links', async () => {
+    const { workflow, defs, instance, group } = fixture()
+    useWidgetStore().registerCustomWidgets(ComfyWidgets)
+    await useLitegraphService().registerNodeDef('Pair', defs.Pair)
+    const config = new GroupNodeConfig(
+      'Pair',
+      { nodes: group.nodes, links: [] },
+      defs
+    )
+    await useLitegraphService().registerNodeDef(instance.type, config.build())
+    const host = LiteGraph.createNode(instance.type)
+    assert(host)
+    workflow.extra.groupNodes.Outer = {
+      nodes: [{ ...instance, inputs: host.serialize().inputs }],
+      links: []
+    }
+    instance.type = 'workflow>Outer'
+    instance.inputs = [{ name: 'in', type: 'IMAGE', link: null }]
+    const result = converted(workflow, defs)
+    const leaf = subgraphs(result).find(({ name }) => name === 'Pair')
+    expect(leaf?.inputs).toEqual([
+      expect.objectContaining({ name: 'in', type: 'IMAGE' })
+    ])
+    expect(leaf?.nodes[0].widgets_values_named).toEqual({
+      first: 'edited A',
+      second: 'edited B'
+    })
+  })
+
+  it.for(['', 'IMAGE'])(
+    'preserves a Reroute boundary beside another input with schema name "%s"',
+    async (inputName) => {
+      const { workflow, defs, instance, group } = fixture()
+      useWidgetStore().registerCustomWidgets(ComfyWidgets)
+      await useLitegraphService().registerNodeDef('Pair', defs.Pair)
+      await rerouteNodeExtension.registerCustomNodes?.(app)
+      group.nodes.unshift({
+        ...node('Reroute', 2),
+        inputs: [{ name: '', type: '*', link: null }],
+        outputs: [{ name: '', type: 'IMAGE', links: [] }]
+      })
+      instance.inputs = [
+        { name: 'IMAGE', type: 'IMAGE', link: null },
+        { name: 'in', type: 'IMAGE', link: null }
+      ]
+      const migrated = converted(workflow, {
+        ...defs,
+        Reroute: schema('Reroute', { [inputName]: ['*', {}] }, ['*'])
+      })
+      const result = subgraphs(migrated)[0]
+      expect(result.inputs?.map(({ name }) => name)).toEqual(['IMAGE', 'in'])
+      expect(result.links).toContainEqual(
+        expect.objectContaining({
+          origin_id: -10,
+          origin_slot: 0,
+          target_id: result.nodes[0].id,
+          target_slot: 0
+        })
+      )
+      const clipboard = workflowToClipboardItems(migrated)
+      assert(clipboard)
+      const loaded = receivingGraph()
+      loaded.configure({
+        ...loaded.serialize(),
+        version: 1,
+        state: {
+          lastNodeId: 99,
+          lastLinkId: 100,
+          lastGroupId: 0,
+          lastRerouteId: 0
+        },
+        nodes: clipboard.nodes ?? [],
+        links: clipboard.links ?? [],
+        definitions: { subgraphs: clipboard.subgraphs ?? [] }
+      })
+      const host = loaded.nodes[0]
+      assert.instanceOf(host, SubgraphNode)
+      const reroute = host.subgraph.nodes.find(({ type }) => type === 'Reroute')
+      assert(reroute)
+      expect(reroute.getInputLink(0)?.origin_id).toBe('-10')
+    }
+  )
+
+  it('loads an external Primitive connection to a plain widget on the group host', async () => {
+    const { workflow, defs, instance } = fixture()
+    useWidgetStore().registerCustomWidgets(ComfyWidgets)
+    await useLitegraphService().registerNodeDef('Pair', defs.Pair)
+    const constructor = LiteGraph.registered_node_types.Pair
+    assert(constructor)
+    await widgetInputsExtension.beforeRegisterNodeDef?.(
+      constructor,
+      defs.Pair,
+      app
+    )
+    LiteGraph.registerNodeType('PrimitiveNode', PrimitiveNode)
+    instance.inputs = [
+      { name: 'first', type: 'STRING', link: 13, widget: { name: 'first' } },
+      { name: 'in', type: 'IMAGE', link: null }
+    ]
+    const result = converted(
+      {
+        ...workflow,
+        nodes: [
+          instance,
+          {
+            ...node('PrimitiveNode', 9),
+            widgets_values: ['external text'],
+            outputs: [{ name: 'STRING', type: 'STRING', links: [13] }]
+          }
+        ],
+        links: [[13, 9, 0, 1, 0, 'STRING']]
+      },
+      defs
+    )
+    const clipboard = workflowToClipboardItems(result)
+    assert(clipboard)
+    const loaded = receivingGraph()
+    loaded.configure({
+      ...loaded.serialize(),
+      version: 1,
+      state: {
+        lastNodeId: 99,
+        lastLinkId: 100,
+        lastGroupId: 0,
+        lastRerouteId: 0
+      },
+      nodes: clipboard.nodes ?? [],
+      links: clipboard.links ?? [],
+      definitions: { subgraphs: clipboard.subgraphs ?? [] }
+    })
+    const host = loaded.nodes[0]
+    assert.instanceOf(host, SubgraphNode)
+    expect(host.inputs.find(({ name }) => name === 'first')).toMatchObject({
+      name: 'first',
+      link: 13
+    })
+    const definition = subgraphs(result)[0]
+    expect(definition.links).toContainEqual(
+      expect.objectContaining({
+        origin_id: -10,
+        origin_slot: 0,
+        target_id: definition.nodes[0].id,
+        target_slot: 1
+      })
+    )
+    expect(widgetValues(host.subgraph.nodes[0])).toEqual({
+      first: 'edited A',
+      second: 'edited B'
+    })
+    const primitive = loaded.nodes.find(({ type }) => type === 'PrimitiveNode')
+    assert.instanceOf(primitive, PrimitiveNode)
+    primitive.applyToGraph()
+    expect(widgetValues(host)).toEqual({ first: 'external text' })
+    expect(host.serialize().widgets_values).toEqual(['external text'])
   })
 
   it.for([

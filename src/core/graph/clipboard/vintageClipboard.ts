@@ -123,8 +123,8 @@ export function deserializeAndCreate(data: string, canvas: LGraphCanvas): void {
   let decoded: unknown
   try {
     decoded = JSON.parse(data)
-  } catch (cause) {
-    reportError(cause, {
+  } catch {
+    reportError(new Error('Invalid node template JSON'), {
       surface: 'graph',
       errorType: 'failure_parsing_node_template'
     })
@@ -159,7 +159,11 @@ export function deserializeAndCreate(data: string, canvas: LGraphCanvas): void {
     }
     return
   }
-  const legacyNodes = z.array(zComfyNode).safeParse(nodes)
+  const legacyNodes = z
+    .array(
+      zComfyNode.extend({ properties: zComfyNode.shape.properties.default({}) })
+    )
+    .safeParse(nodes)
   if (!legacyNodes.success) {
     reportError(legacyNodes.error, {
       surface: 'graph',
@@ -171,8 +175,7 @@ export function deserializeAndCreate(data: string, canvas: LGraphCanvas): void {
   for (const [origin, originSlot, target, targetSlot] of links) {
     const targetKey = `${target}:${targetSlot}`
     if (
-      origin === null ||
-      !legacyNodes.data[origin]?.outputs?.[originSlot] ||
+      (origin !== null && !legacyNodes.data[origin]?.outputs?.[originSlot]) ||
       !legacyNodes.data[target]?.inputs?.[targetSlot] ||
       targets.has(targetKey)
     ) {

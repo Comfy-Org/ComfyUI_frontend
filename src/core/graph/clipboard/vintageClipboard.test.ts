@@ -36,12 +36,17 @@ const definition: ComfyNodeDef = {
 
 function setup() {
   const attached: LGraphNode[] = []
+  const configured: LGraphNode[] = []
   const propertiesOnAdded: LGraphNode['properties'][] = []
   class Socket extends LGraphNode {
     constructor() {
       super('Socket')
       this.addInput('input', 'IMAGE')
       this.addOutput('IMAGE', 'IMAGE')
+    }
+
+    override onConfigure() {
+      configured.push(this)
     }
 
     override onAdded() {
@@ -58,7 +63,7 @@ function setup() {
   const canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
   onTestFinished(() => canvas.unbindEvents())
   const member = new Socket().serialize()
-  return { graph, canvas, member, attached, propertiesOnAdded }
+  return { graph, canvas, member, attached, configured, propertiesOnAdded }
 }
 
 it('exposes saved template properties to ordinary nodes when added', () => {
@@ -314,6 +319,57 @@ it('migrates a relative-index template before normal paste without temporary att
   expect([...canvas.selectedItems]).toEqual(graph.nodes)
 })
 
+it('skips unselected external sources when pasting a legacy group', () => {
+  const { graph, canvas, member } = setup()
+
+  deserializeAndCreate(
+    JSON.stringify({
+      nodes: [
+        { ...member, type: 'workflow>Socket group', widgets_values: [] },
+        { ...member, title: 'Sink' }
+      ],
+      links: [
+        [null, 0, 0, 0],
+        [0, 0, 1, 0]
+      ],
+      groupNodes: { 'Socket group': { nodes: [member], links: [] } }
+    }),
+    canvas
+  )
+
+  expect(graph.nodes).toHaveLength(2)
+  expect(
+    [...graph.links.values()].map(({ origin_id, target_id }) => [
+      graph.getNodeById(origin_id)?.isSubgraphNode(),
+      graph.getNodeById(target_id)?.title
+    ])
+  ).toEqual([[true, 'Sink']])
+  expect(reportError).not.toHaveBeenCalled()
+})
+
+it('pastes ordinary nodes without properties alongside a legacy group', () => {
+  const { graph, canvas, member } = setup()
+
+  deserializeAndCreate(
+    JSON.stringify({
+      nodes: [
+        { ...member, properties: undefined, title: 'Source' },
+        { ...member, type: 'workflow>Socket group', widgets_values: [] }
+      ],
+      links: [[0, 0, 1, 0]],
+      groupNodes: { 'Socket group': { nodes: [member], links: [] } }
+    }),
+    canvas
+  )
+
+  expect(graph.nodes).toHaveLength(2)
+  expect(graph.links.size).toBe(1)
+  expect(
+    graph.nodes.find(({ title }) => title === 'Source')?.properties
+  ).toEqual({})
+  expect(reportError).not.toHaveBeenCalled()
+})
+
 it('preserves tuple target slots when original link IDs are reversed', () => {
   const { graph, canvas, member } = setup()
 
@@ -388,6 +444,7 @@ it.for([
   { name: 'negative target', links: [[0, 0, -1, 0]] },
   { name: 'missing output', links: [[0, 1, 0, 0]] },
   { name: 'missing input', links: [[0, 0, 0, 1]] },
+  { name: 'external source with missing target', links: [[null, 0, 99, 0]] },
   {
     name: 'duplicate target',
     links: [
@@ -421,7 +478,7 @@ it.for([
 })
 
 it('refuses a source group without definitions despite a matching destination definition', () => {
-  const { graph, canvas, member, attached } = setup()
+  const { graph, canvas, member, attached, configured } = setup()
   graph.extra.groupNodes = { Process: { nodes: [member], links: [] } }
   const retained = new LGraphNode('Retained')
   graph.add(retained)
@@ -430,7 +487,10 @@ it('refuses a source group without definitions despite a matching destination de
 
   deserializeAndCreate(
     JSON.stringify({
-      nodes: [{ ...member, type: 'workflow/Process', widgets_values: [] }],
+      nodes: [
+        { ...member, properties: undefined },
+        { ...member, type: 'workflow/Process', widgets_values: [] }
+      ],
       links: []
     }),
     canvas
@@ -439,10 +499,28 @@ it('refuses a source group without definitions despite a matching destination de
   expect(graph.serialize()).toEqual(before)
   expect([...canvas.selectedItems]).toEqual([retained])
   expect(attached).toEqual([])
+  expect(configured).toEqual([])
   expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
     surface: 'graph',
     errorType: 'failure_pasting_legacy_group'
   })
+})
+
+it('reports invalid JSON without template content or the raw parse cause', () => {
+  const { graph, canvas } = setup()
+  const before = graph.serialize()
+
+  deserializeAndCreate('{"private-template-marker": secret}', canvas)
+
+  expect(graph.serialize()).toEqual(before)
+  expect(reportError).toHaveBeenCalledExactlyOnceWith(
+    new Error('Invalid node template JSON'),
+    { surface: 'graph', errorType: 'failure_parsing_node_template' }
+  )
+  const reported = vi.mocked(reportError).mock.calls[0][0]
+  assert.instanceOf(reported, Error)
+  expect(reported.cause).toBeUndefined()
+  expect(reported.stack).not.toContain('private-template-marker')
 })
 
 it.for(['{', '{"nodes":[],"links":[["invalid",0,0,0]]}'])(
