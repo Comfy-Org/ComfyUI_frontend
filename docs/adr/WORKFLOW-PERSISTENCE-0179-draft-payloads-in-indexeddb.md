@@ -147,10 +147,13 @@ synchronously whether recovery is certain.
      replaced it) keeps a v3 index that lists only those drafts, with their
      IndexedDB copies; its other drafts go back to the legacy layout, so a
      draft deleted in the fallback session stays deleted after reload. Every
-     other published v3 index is removed, then all freed keys of drafts going
-     back are put back all-or-none. If any is refused, the keys put back are
-     removed again and those scopes' full v3 indexes are published again into
-     the space just released, keeping their IndexedDB copies. Copies are
+     other scope returns to its previous index or removes the new index if
+     it had none. Rollback then restores the remaining freed keys all-or-none.
+     If localStorage refuses a write, rollback removes the keys it just restored.
+     Each affected scope publishes a v3 index listing only the slots it already
+     kept plus the slots it could not restore. This keeps a pruned draft visible
+     when its sibling cannot be restored, without bringing back drafts deleted
+     during fallback. The listed drafts keep their IndexedDB copies. Copies are
      undone only for drafts that returned to the legacy layout, so every draft
      stays listed by a durable index. Any later page load can make room the same
      way, including for a scope whose narrowed v3 index rollback kept, so its
