@@ -24,7 +24,7 @@ function matchesLink(
     settings.threshold_credits === choice.thresholdCredits &&
     settings.target_credits === choice.targetCredits &&
     settings.target_credits > settings.threshold_credits &&
-    settings.monthly_budget_cents === choice.monthlyBudgetCents
+    (settings.monthly_budget_cents ?? undefined) === choice.monthlyBudgetCents
   )
 }
 

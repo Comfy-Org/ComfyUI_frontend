@@ -1538,32 +1538,44 @@ describe('FullPageTopupView confirming hosted enrollment', () => {
     expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
   })
 
-  it('uses the frozen default cap and explains card saving without adding an owner budget', async () => {
-    vi.spyOn(window.location, 'assign').mockImplementation(() => {})
-    const reader = autoTopUpReader()
-    const { createHostedTopupCheckout } = renderAutoTopUp(
-      noLimitPath,
-      undefined,
-      HOSTED_QUOTE,
-      offer({
-        autoTopUp: { threshold_credits: 1055, target_credits: 5275 },
-        effectiveMonthlyBudgetCents: 7500,
-        autoTopUpSaveCard: true
-      }),
-      reader
-    )
-    const checkbox = await confirm()
-    expect(checkbox).toHaveAccessibleDescription(
-      /save the card you pay with as your default.*\$75.00, including tax/
-    )
-    await userEvent.click(checkbox)
-    await userEvent.click(checkout())
-    expect(reader.read).not.toHaveBeenCalled()
-    expect(createHostedTopupCheckout.mock.calls[0][0].autoTopUp).toStrictEqual({
-      threshold_credits: 1055,
-      target_credits: 5275
-    })
-  })
+  it.for([
+    { name: 'absent', budget: {} },
+    { name: 'null', budget: { monthly_budget_cents: null } }
+  ])(
+    'uses the frozen default cap when the owner budget is $name',
+    async ({ budget }) => {
+      vi.spyOn(window.location, 'assign').mockImplementation(() => {})
+      const reader = autoTopUpReader()
+      const { createHostedTopupCheckout } = renderAutoTopUp(
+        noLimitPath,
+        undefined,
+        HOSTED_QUOTE,
+        offer({
+          autoTopUp: {
+            threshold_credits: 1055,
+            target_credits: 5275,
+            ...budget
+          },
+          effectiveMonthlyBudgetCents: 7500,
+          autoTopUpSaveCard: true
+        }),
+        reader
+      )
+      const checkbox = await confirm()
+      expect(checkbox).toHaveAccessibleDescription(
+        /save the card you pay with as your default.*\$75.00, including tax/
+      )
+      await userEvent.click(checkbox)
+      await userEvent.click(checkout())
+      expect(reader.read).not.toHaveBeenCalled()
+      expect(
+        createHostedTopupCheckout.mock.calls[0][0].autoTopUp
+      ).toStrictEqual({
+        threshold_credits: 1055,
+        target_credits: 5275
+      })
+    }
+  )
 
   it.for([
     { name: 'missing gate', changes: { autoTopUpConsentToken: undefined } },
@@ -1625,6 +1637,84 @@ describe('FullPageTopupView confirming hosted enrollment', () => {
       expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
     }
   )
+
+  it('keeps checking activation after a slow read and reports a delayed failure', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const pending = offer({ status: 'paid', autoTopUpActivation: 'pending' })
+    const { readTopupPurchase, purchase } = renderPurchase(
+      pending,
+      { topupQuote: HOSTED_QUOTE },
+      path
+    )
+    await screen.findByText(/Turning on auto top-up/)
+    let finish!: (result: TopupPurchaseResult) => void
+    readTopupPurchase.mockReturnValueOnce(
+      new Promise<TopupPurchaseResult>((resolve) => {
+        finish = resolve
+      })
+    )
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_BUDGET.defaultMs)
+    purchase.read = offer({ status: 'paid', autoTopUpActivation: 'failed' })
+    finish(pending)
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+    expect(
+      screen.getByText(/credits were added.*auto top-up couldn't be turned on/)
+    ).toBeVisible()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
+  it('stops showing pending activation when the paid purchase omits the status', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { readTopupPurchase, purchase } = renderPurchase(
+      offer({ status: 'paid', autoTopUpActivation: 'pending' }),
+      { topupQuote: HOSTED_QUOTE },
+      path
+    )
+    await screen.findByText(/Turning on auto top-up/)
+    purchase.read = offer({ status: 'paid' })
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+    expect(screen.queryByTestId('checkout-ending-auto-top-up')).toBeNull()
+    expect(
+      screen.getByRole('heading', { name: 'Already completed' })
+    ).toBeVisible()
+    const reads = readTopupPurchase.mock.calls.length
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+    expect(readTopupPurchase).toHaveBeenCalledTimes(reads)
+  })
+
+  it('keeps a failed enrollment visible as the paid operation receipt catches up', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { purchase, fake } = renderPurchase(
+      offer({
+        status: 'paid',
+        billingOpId: 'op_topup',
+        autoTopUpActivation: 'pending'
+      }),
+      {
+        topupQuote: HOSTED_QUOTE,
+        recover: { status: 'error', code: 'REQUEST_FAILED' }
+      },
+      path
+    )
+    await screen.findByText(/Turning on auto top-up/)
+    purchase.read = offer({
+      status: 'paid',
+      billingOpId: 'op_topup',
+      autoTopUpActivation: 'failed'
+    })
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+    expect(
+      screen.getByText(/credits were added.*auto top-up couldn't be turned on/)
+    ).toBeVisible()
+    fake.recover.mockResolvedValue({
+      status: 'ok',
+      value: settledTopup({ amountChargedCents: 2500, creditsAdded: 5275 })
+    })
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+    expect(
+      screen.getByText(/credits were added.*auto top-up couldn't be turned on/)
+    ).toBeVisible()
+  })
 
   it('holds the paid result on a failed activation reread and stops polling after the budget', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -2190,6 +2280,44 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     expect(
       screen.queryByRole('button', { name: 'Continue to Stripe Checkout' })
     ).toBeNull()
+  })
+
+  it('shows the frozen cap during carried-balance recovery without sending an owner limit', async () => {
+    const reader = autoTopUpReader()
+    const { fake } = renderPurchase(
+      {
+        status: 'ok',
+        value: {
+          status: 'open',
+          purchaseId: 'tpp_1',
+          billingOpId: carriedBalance.id,
+          amountCents: 2500,
+          effectiveMonthlyBudgetCents: 7500,
+          autoTopUp: { threshold_credits: 1055, target_credits: 11605 }
+        }
+      },
+      {
+        topupQuote: HOSTED_QUOTE,
+        recover: { status: 'ok', value: carriedBalance }
+      },
+      `${AUTO_TOP_UP_PATH}&purchase=tpp_1`,
+      reader
+    )
+    const hosted = vi
+      .spyOn(fake.client.topup, 'createHostedTopupCheckout')
+      .mockResolvedValue(hostedRefusal('TOPUP_CHECKOUT_NOT_PAYABLE'))
+    const checkout = await screen.findByRole('button', {
+      name: 'Continue to Stripe Checkout'
+    })
+    expect(
+      screen.getByTestId('checkout-auto-top-up-consent')
+    ).toHaveTextContent('$75.00 a month')
+    expect(reader.read).not.toHaveBeenCalled()
+    await userEvent.click(checkout)
+    expect(hosted.mock.calls[0][0].autoTopUp).toStrictEqual({
+      threshold_credits: 1055,
+      target_credits: 11605
+    })
   })
 
   it.for([

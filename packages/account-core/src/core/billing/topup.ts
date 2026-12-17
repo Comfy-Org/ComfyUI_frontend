@@ -492,7 +492,7 @@ const PurchaseSettings = zTopupAutoTopUpSettings.extend({
 
 const EnrollmentSettings = PurchaseSettings.extend({
   threshold_credits: wireCents.positive(),
-  monthly_budget_cents: wireCents.positive().optional()
+  monthly_budget_cents: wireCents.positive().nullish()
 }).refine((settings) => settings.target_credits > settings.threshold_credits)
 
 const TopupPurchaseSchema = zTopupPurchase.extend({

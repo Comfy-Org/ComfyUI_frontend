@@ -927,35 +927,41 @@ describe('createHostedTopupCheckout', () => {
     }
   )
 
-  it('keeps consent bound to one purchase on a replay without adding a default budget', async () => {
-    const { command, answer, calls, routes } = harness()
-    const route = '/billing/topup/checkout/purchase'
-    answer('POST', route, httpOk(checkoutResponse()))
-    const input = {
-      ...purchase,
-      amountCents: 2500,
-      returnUrl: RETURN_URL,
-      autoTopUp: enrollment,
-      autoTopUpConsentToken: token
+  it.for([
+    { name: 'omitted', settings: enrollment },
+    { name: 'null', settings: { ...enrollment, monthly_budget_cents: null } }
+  ])(
+    'keeps consent bound to one purchase on replay when the owner budget is $name',
+    async ({ settings }) => {
+      const { command, answer, calls, routes } = harness()
+      const route = '/billing/topup/checkout/purchase'
+      answer('POST', route, httpOk(checkoutResponse()))
+      const input = {
+        ...purchase,
+        amountCents: 2500,
+        returnUrl: RETURN_URL,
+        autoTopUp: settings,
+        autoTopUpConsentToken: token
+      }
+      await command.createHostedTopupCheckout(input)
+      await command.createHostedTopupCheckout(input)
+      expect(routes().filter((request) => request.startsWith('POST'))).toEqual([
+        'POST ' + route,
+        'POST ' + route
+      ])
+      const body = {
+        amount_cents: 2500,
+        return_url: RETURN_URL,
+        purchase_id: 'tpp_1',
+        auto_top_up: settings,
+        auto_top_up_consent_token: token
+      }
+      expect(postedBodies(calls).map((request) => request.body)).toStrictEqual([
+        body,
+        body
+      ])
     }
-    await command.createHostedTopupCheckout(input)
-    await command.createHostedTopupCheckout(input)
-    expect(routes().filter((request) => request.startsWith('POST'))).toEqual([
-      'POST ' + route,
-      'POST ' + route
-    ])
-    const body = {
-      amount_cents: 2500,
-      return_url: RETURN_URL,
-      purchase_id: 'tpp_1',
-      auto_top_up: enrollment,
-      auto_top_up_consent_token: token
-    }
-    expect(postedBodies(calls).map((request) => request.body)).toStrictEqual([
-      body,
-      body
-    ])
-  })
+  )
 
   it('rejects an empty hosted purchase binding before network reads', async () => {
     const { command, calls } = harness()

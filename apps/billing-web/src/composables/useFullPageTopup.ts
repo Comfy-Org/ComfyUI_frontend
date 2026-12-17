@@ -234,8 +234,11 @@ export function useFullPageTopup() {
         ...autoTopUpConsentOf(autoTopUp, terms.limitCents, undefined),
         hostedCard: terms.saveCard ? 'save' : 'existing'
       }
+    const frozenLimit = purchaseState.value?.effectiveMonthlyBudgetCents
     return autoTopUpConsentOf(
-      autoTopUp,
+      frozenLimit === undefined
+        ? autoTopUp
+        : { ...autoTopUp, monthlyBudgetCents: frozenLimit },
       autoTopUpCeilingCents.value,
       savedMethodsRead.value ? savedMethods.value : undefined
     )
@@ -426,7 +429,7 @@ export function useFullPageTopup() {
   }
 
   function acceptPurchase(purchase: TopupPurchaseState | undefined) {
-    if (!purchase) return true
+    if (!purchase || purchaseState.value?.status === 'paid') return true
     if (
       purchase.status === 'open' &&
       enrollmentConfirmed.value &&
@@ -660,22 +663,24 @@ export function useFullPageTopup() {
       (processingEnrollment.value || hostedActivation.value === 'pending')
   )
   let checkingActivation = false
-  let activationBudget = OPERATION_POLL_BUDGET.defaultMs
+  let activationChecksLeft = 0
   async function checkActivation() {
-    activationBudget -= OPERATION_POLL_TIMING.parkedMs
-    if (activationBudget <= 0) activationPoll.pause()
     if (!purchaseId || checkingActivation) return
+    if (activationChecksLeft === 0) return activationPoll.pause()
+    activationChecksLeft--
     checkingActivation = true
-    const read = await topup.readTopupPurchase(purchaseId)
-    checkingActivation = false
-    if (
-      awaitingActivation.value &&
-      read.status === 'ok' &&
-      read.value.purchaseId === purchaseId &&
-      read.value.status === 'paid' &&
-      read.value.autoTopUpActivation !== undefined
-    )
-      purchaseState.value = read.value
+    try {
+      const read = await topup.readTopupPurchase(purchaseId)
+      if (
+        awaitingActivation.value &&
+        read.status === 'ok' &&
+        read.value.purchaseId === purchaseId &&
+        read.value.status === 'paid'
+      )
+        purchaseState.value = read.value
+    } finally {
+      checkingActivation = false
+    }
   }
   const activationPoll = useIntervalFn(
     () => void checkActivation(),
@@ -684,6 +689,9 @@ export function useFullPageTopup() {
   )
   watch(awaitingActivation, (pending) => {
     if (!pending) return activationPoll.pause()
+    activationChecksLeft = Math.ceil(
+      OPERATION_POLL_BUDGET.defaultMs / OPERATION_POLL_TIMING.parkedMs
+    )
     activationPoll.resume()
     if (processingEnrollment.value) void checkActivation()
   })
