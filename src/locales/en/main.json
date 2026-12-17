@@ -3222,6 +3222,7 @@
         "managed_by_organization": "Your company manages this account through single sign-on. Contact support{'@'}comfy.org to delete it.",
         "self_serve_unavailable": "Contact support{'@'}comfy.org to finish deleting your account."
       },
+      "desktopApp": "You can't delete your account from the Desktop app. Open cloud.comfy.org in your web browser, sign in, then go to Settings, Account.",
       "loadFailed": "We couldn't check whether your account can be deleted. Try again later.",
       "failed": "We couldn't delete your account",
       "deletedTitle": "Your account is being deleted",
