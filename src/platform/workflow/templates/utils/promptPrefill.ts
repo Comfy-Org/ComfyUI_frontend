@@ -71,35 +71,47 @@ function readNodeId(value: unknown): number | undefined {
     : undefined
 }
 
-function normalizeSubgraphTarget(
-  raw: unknown
-): SubgraphPromptTarget | undefined {
-  const rec = asRecord(raw)
-  if (!rec) return undefined
-  const nodeId = readNodeId(rec.nodeId ?? rec.node_id)
+function readField(
+  rec: Record<string, unknown>,
+  camel: string,
+  snake: string
+): unknown {
+  return rec[camel] ?? rec[snake]
+}
+
+function readWidgetTargetBase(rec: Record<string, unknown>) {
+  const nodeId = readNodeId(readField(rec, 'nodeId', 'node_id'))
   const widgetName = readBoundedString(
-    rec.widgetName ?? rec.widget_name,
+    readField(rec, 'widgetName', 'widget_name'),
     MAX_IDENTIFIER_LENGTH
   )
   const widgetIndex = readNonNegativeInt(
-    rec.widgetIndex ?? rec.widget_index,
+    readField(rec, 'widgetIndex', 'widget_index'),
     MAX_WIDGET_INDEX
   )
   if (nodeId === undefined || !widgetName || widgetIndex === undefined) {
     return undefined
   }
+  return { nodeId, widgetName, widgetIndex }
+}
+
+function normalizeSubgraphTarget(
+  raw: unknown
+): SubgraphPromptTarget | undefined {
+  const rec = asRecord(raw)
+  if (!rec) return undefined
+  const base = readWidgetTargetBase(rec)
+  if (!base) return undefined
   const subgraphId = readBoundedString(
-    rec.subgraphId ?? rec.subgraph_id,
+    readField(rec, 'subgraphId', 'subgraph_id'),
     MAX_IDENTIFIER_LENGTH
   )
   const nodeType = readBoundedString(
-    rec.nodeType ?? rec.node_type,
+    readField(rec, 'nodeType', 'node_type'),
     MAX_IDENTIFIER_LENGTH
   )
   return {
-    nodeId,
-    widgetName,
-    widgetIndex,
+    ...base,
     ...(subgraphId ? { subgraphId } : {}),
     ...(nodeType ? { nodeType } : {})
   }
@@ -114,29 +126,14 @@ export function normalizePromptPrefill(
   const targetRec = asRecord(rec.target)
   if (!text || !targetRec) return undefined
 
-  const nodeId = readNodeId(targetRec.nodeId ?? targetRec.node_id)
+  const base = readWidgetTargetBase(targetRec)
   const nodeType = readBoundedString(
-    targetRec.nodeType ?? targetRec.node_type,
+    readField(targetRec, 'nodeType', 'node_type'),
     MAX_IDENTIFIER_LENGTH
   )
-  const widgetName = readBoundedString(
-    targetRec.widgetName ?? targetRec.widget_name,
-    MAX_IDENTIFIER_LENGTH
-  )
-  const widgetIndex = readNonNegativeInt(
-    targetRec.widgetIndex ?? targetRec.widget_index,
-    MAX_WIDGET_INDEX
-  )
-  if (
-    nodeId === undefined ||
-    !nodeType ||
-    !widgetName ||
-    widgetIndex === undefined
-  ) {
-    return undefined
-  }
+  if (!base || !nodeType) return undefined
 
-  const rawSubgraph = targetRec.subgraphTarget ?? targetRec.subgraph_target
+  const rawSubgraph = readField(targetRec, 'subgraphTarget', 'subgraph_target')
   const subgraphTarget =
     rawSubgraph !== undefined ? normalizeSubgraphTarget(rawSubgraph) : undefined
   if (rawSubgraph !== undefined && !subgraphTarget) return undefined
@@ -144,10 +141,8 @@ export function normalizePromptPrefill(
   return {
     text,
     target: {
-      nodeId,
+      ...base,
       nodeType,
-      widgetName,
-      widgetIndex,
       ...(subgraphTarget ? { subgraphTarget } : {})
     }
   }
@@ -206,35 +201,34 @@ function setTextWidgetValue(
   node.graph?.setDirtyCanvas(true, false)
 }
 
-function applySubgraphPrefill(
+function resolveSubgraphInnerNode(
   outerNode: LGraphNode,
-  target: PromptTarget,
-  subgraphTarget: SubgraphPromptTarget,
-  text: string
-): boolean {
+  subgraphTarget: SubgraphPromptTarget
+): LGraphNode | undefined {
   if (
     typeof outerNode.isSubgraphNode !== 'function' ||
     !outerNode.isSubgraphNode()
   ) {
-    return false
+    return undefined
   }
   const subgraph = outerNode.subgraph
   if (subgraphTarget.subgraphId && subgraph.id !== subgraphTarget.subgraphId) {
-    return false
+    return undefined
   }
   const innerNode = subgraph.getNodeById(toNodeId(subgraphTarget.nodeId))
-  if (!innerNode) return false
+  if (!innerNode) return undefined
   if (subgraphTarget.nodeType && innerNode.type !== subgraphTarget.nodeType) {
-    return false
+    return undefined
   }
-  const innerWidget = resolveTextWidget(
-    innerNode,
-    subgraphTarget.widgetName,
-    subgraphTarget.widgetIndex
-  )
-  if (!innerWidget) return false
+  return innerNode
+}
 
-  setTextWidgetValue(innerWidget, text, innerNode)
+function syncPromotedOuterWidget(
+  outerNode: LGraphNode,
+  target: PromptTarget,
+  innerWidget: IBaseWidget,
+  text: string
+): void {
   const outerWidget = resolveTextWidget(
     outerNode,
     target.widgetName,
@@ -247,6 +241,25 @@ function applySubgraphPrefill(
   ) {
     setTextWidgetValue(outerWidget, text, outerNode)
   }
+}
+
+function applySubgraphPrefill(
+  outerNode: LGraphNode,
+  target: PromptTarget,
+  subgraphTarget: SubgraphPromptTarget,
+  text: string
+): boolean {
+  const innerNode = resolveSubgraphInnerNode(outerNode, subgraphTarget)
+  if (!innerNode) return false
+  const innerWidget = resolveTextWidget(
+    innerNode,
+    subgraphTarget.widgetName,
+    subgraphTarget.widgetIndex
+  )
+  if (!innerWidget) return false
+
+  setTextWidgetValue(innerWidget, text, innerNode)
+  syncPromotedOuterWidget(outerNode, target, innerWidget, text)
   return true
 }
 
