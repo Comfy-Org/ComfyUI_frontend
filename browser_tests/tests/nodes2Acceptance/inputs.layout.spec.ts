@@ -34,7 +34,7 @@ for (const renderer of RENDERERS) {
       })
 
       if (renderer.name === 'Nodes 2.0') {
-        test('single-line text and labeled toggle rows are 20 px tall', async ({
+        test('single-line text and labeled toggle rows are 20 px tall, 24 px apart', async ({
           comfyPage
         }) => {
           await showKSamplerAtZoomOne(comfyPage)
@@ -55,6 +55,7 @@ for (const renderer of RENDERERS) {
 
           expect(text.height, 'text row height').toBeCloseTo(20, 0)
           expect(toggle.height, 'labeled toggle row height').toBeCloseTo(20, 0)
+          expect(toggle.y - text.y, 'row pitch').toBeCloseTo(24, 0)
         })
 
         test('node title text is 14 px', async ({ comfyPage }) => {

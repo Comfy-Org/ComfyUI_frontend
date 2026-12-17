@@ -82,10 +82,17 @@ const INPUTS: Requirement[] = [
   },
   {
     group: 'Size and layout',
-    text: 'Single-line text, labeled toggle and upload combo rows are 20 px on a 24 px pitch',
+    text: 'Single-line text and labeled toggle rows are 20 px on a 24 px pitch',
     tests: [
-      againstConstant('single-line text and labeled toggle rows are 20 px tall')
+      againstConstant(
+        'single-line text and labeled toggle rows are 20 px tall, 24 px apart'
+      )
     ]
+  },
+  {
+    group: 'Size and layout',
+    text: 'Upload combo rows are 20 px on a 24 px pitch',
+    notTested: 'No scenario measures an upload combo row yet.'
   },
   {
     group: 'Size and layout',

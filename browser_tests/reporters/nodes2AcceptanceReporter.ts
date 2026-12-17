@@ -25,6 +25,7 @@ import {
   isAcceptanceProject,
   orderedSections,
   renderReport,
+  isAssertionFailure,
   summarizeError
 } from '@e2e/reporters/nodes2Acceptance/report'
 import {
@@ -78,7 +79,10 @@ function record(test: TestCase, result: TestResult): RecordedTest {
     renderer: rendererOf(test.tags, describe),
     status: result.status,
     error: summarizeError(result.error?.message ?? ''),
-    measurements: perfMeasurements(test, result)
+    measurements: perfMeasurements(test, result),
+    failedAtCheck: result.errors.some((error) =>
+      isAssertionFailure(error.message ?? '')
+    )
   }
 }
 

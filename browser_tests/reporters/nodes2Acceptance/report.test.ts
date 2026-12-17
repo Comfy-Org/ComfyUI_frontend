@@ -9,6 +9,7 @@ import {
   buildSection,
   orderedSections,
   renderReport,
+  isAssertionFailure,
   summarizeError,
   summarizeMeasurement,
   totals
@@ -137,6 +138,34 @@ describe('buildSection', () => {
 
     expect(row).toMatchObject({ litegraph: 'none', nodes2: 'pass' })
   })
+
+  it.for([
+    ['passes', { status: 'passed', failedAtCheck: false }, 'pass'],
+    [
+      'fails at its check',
+      { status: 'failed', error: 'Expected: 20', failedAtCheck: true },
+      'fail'
+    ],
+    [
+      'fails in setup',
+      {
+        status: 'failed',
+        error: 'Failed to setup settings: Internal Server Error',
+        failedAtCheck: false
+      },
+      'testFailed'
+    ]
+  ] as const)(
+    'judges a Nodes 2.0 result checked against a LiteGraph constant when it %s',
+    ([, run, nodes2]) => {
+      const row = rowNamed(
+        rows([recorded({ renderer: 'nodes2', ...run })]),
+        ROW_HEIGHT_REQUIREMENT
+      )
+
+      expect(row.nodes2).toBe(nodes2)
+    }
+  )
 
   it('judges a row without its compatibility-pack stand-in checks when they did not run', () => {
     const tests = [
@@ -463,6 +492,18 @@ describe('orderedSections', () => {
         section.rows.every((row) => row.nodes2 === 'notTested')
       )
     ).toBe(true)
+  })
+})
+
+describe('isAssertionFailure', () => {
+  it.for([
+    ['Error: expect(received).toBeCloseTo(expected)\n\nExpected: 20', true],
+    ['Error: row height\n\nexpect(received).toBeCloseTo(expected)', true],
+    ['\u001b[31mError: expect(locator).toBeVisible() failed\u001b[39m', true],
+    ['Error: Failed to setup settings: Internal Server Error', false],
+    ['TypeError: Cannot read properties of undefined', false]
+  ] as const)('reads %j as an assertion failure: %s', ([message, expected]) => {
+    expect(isAssertionFailure(message)).toBe(expected)
   })
 })
 
