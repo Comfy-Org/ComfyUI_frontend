@@ -7,8 +7,13 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import type { Subgraph, SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
+  LGraphCanvas,
+  LGraphNode,
+  LiteGraph
+} from '@/lib/litegraph/src/litegraph'
+import {
+  createTestRootGraph,
   createTestSubgraph,
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
@@ -77,14 +82,27 @@ async function renderInputNode(
     ]
   })
   for (const name of widgetInputs) {
-    const interior = new LGraphNode(`Interior ${name}`)
-    const slot = interior.addInput('text', 'STRING')
-    slot.widget = {
-      name: interior.addWidget('text', 'text', '', () => {}).name
-    }
+    const interior = new WidgetNode()
     graph.add(interior)
-    graph.inputs.find((input) => input.name === name)?.connect(slot, interior)
+    graph.inputs
+      .find((input) => input.name === name)
+      ?.connect(interior.inputs[0], interior)
   }
+  return mountPanel(graph, side)
+}
+
+class WidgetNode extends LGraphNode {
+  constructor() {
+    super('WidgetNode')
+    const slot = this.addInput('text', 'STRING')
+    slot.widget = { name: this.addWidget('text', 'text', '', () => {}).name }
+  }
+}
+
+async function mountPanel(
+  graph: Subgraph,
+  side: 'inputNode' | 'outputNode' = 'inputNode'
+) {
   const host = createTestSubgraphNode(graph)
   graph.rootGraph.add(host)
   vi.spyOn(app, 'rootGraph', 'get').mockReturnValue(graph.rootGraph)
@@ -271,6 +289,45 @@ describe('subgraph input node ports', () => {
       })
     }
   )
+
+  it('paints each port dot by its own slot when a pasted definition lists a widget input first', async () => {
+    stubCanvasGetContext()
+    LiteGraph.registerNodeType('test/WidgetNode', WidgetNode)
+    const source = createTestSubgraph({
+      inputs: [
+        { name: 'image', type: 'STRING' },
+        { name: 'seed', type: 'STRING' }
+      ]
+    })
+    const interior = LiteGraph.createNode('test/WidgetNode')
+    assert.exists(interior)
+    source.add(interior)
+    source.inputs[1].connect(interior.inputs[0], interior)
+    const exported = structuredClone(source.asSerialisable())
+    exported.id = crypto.randomUUID()
+    exported.inputs = [...(exported.inputs ?? [])].reverse()
+    for (const link of exported.links ?? []) {
+      if ('origin_slot' in link) link.origin_slot = 0
+    }
+
+    const pasted = createTestRootGraph().createSubgraph(exported)
+    for (const input of pasted.inputs)
+      Object.assign(input, { color_on: '#f00', color_off: '#0f0' })
+    await mountPanel(pasted)
+
+    expect(pasted.inputs.map(({ name }) => name)).toEqual(['seed', 'image'])
+    const rows = screen.getAllByTestId('subgraph-input-port')
+    expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
+      'image',
+      'seed'
+    ])
+    expect(within(rows[0]).getByTestId('slot-dot')).toHaveStyle({
+      backgroundColor: '#0f0'
+    })
+    expect(within(rows[1]).getByTestId('slot-dot')).toHaveStyle({
+      backgroundColor: '#f00'
+    })
+  })
 
   it('draws an ARROW boundary port as a circle, as the canvas IO node does', async () => {
     const { graph } = await renderInputNode()
