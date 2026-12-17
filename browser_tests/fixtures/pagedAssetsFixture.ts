@@ -48,6 +48,8 @@ export interface PagedAssets {
   furthestServed(): number
   /** Assets remain beyond the furthest page served. */
   canPageFurther(): boolean
+  /** Resolves once the Generated grid is served the page starting at `start`. */
+  nextPageAt(start: number): Promise<void>
 }
 
 export const pagedAssetsFixture = comfyPageFixture.extend<{
@@ -75,7 +77,18 @@ export const pagedAssetsFixture = comfyPageFixture.extend<{
       await use({
         furthestServed,
         canPageFurther: () =>
-          furthestServed() + PAGE_SIZE < PAGED_ASSETS_NEWEST_FIRST.length
+          furthestServed() + PAGE_SIZE < PAGED_ASSETS_NEWEST_FIRST.length,
+        nextPageAt: async (start) => {
+          const response = await page.waitForResponse((candidate) => {
+            const url = new URL(candidate.url())
+            return (
+              pattern.test(url.href) &&
+              isGeneratedGridQuery(url) &&
+              pageFor(url).start === start
+            )
+          })
+          await response.finished()
+        }
       })
 
       await page.unroute(pattern)

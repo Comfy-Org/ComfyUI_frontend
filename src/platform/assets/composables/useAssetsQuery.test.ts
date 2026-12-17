@@ -1,7 +1,10 @@
 import { effectScope, toValue, watch } from 'vue'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { useAssetsQuery } from '@/platform/assets/composables/useAssetsQuery'
+import {
+  refreshAll,
+  useAssetsQuery
+} from '@/platform/assets/composables/useAssetsQuery'
 import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
 import { api } from '@/scripts/api'
 
@@ -250,6 +253,125 @@ describe('useAssetsQuery stale invalidation', () => {
     await Promise.all([list.invalidate(['deleted']), list.invalidate()])
 
     expect(toValue(list.items).map(({ id }) => id)).toEqual(['fresh'])
+  })
+})
+
+describe('useAssetsQuery refresh in place', () => {
+  function ids(prefix: string, count: number) {
+    return Array.from({ length: count }, (_, i) => `${prefix}-${i}`)
+  }
+
+  function requestedParams() {
+    return fetchApiMock.mock.calls.map(([url]) => {
+      const { searchParams } = new URL(url, 'http://localhost')
+      return [searchParams.get('after'), searchParams.get('limit')]
+    })
+  }
+
+  async function createTwoPageList(key: string) {
+    const list = await createList(key, ids('first', 100), {
+      hasMore: true,
+      nextCursor: 'page-2'
+    })
+    fetchApiMock.mockResolvedValueOnce(
+      response(ids('second', 100), { hasMore: true, nextCursor: 'page-3' })
+    )
+    await list.loadMore()
+    fetchApiMock.mockClear()
+    return list
+  }
+
+  const listedIds = (list: {
+    items: ReturnType<typeof useAssetsQuery>['items']
+  }) => toValue(list.items).map(({ id }) => id)
+
+  it('keeps every loaded page on screen until the same range has arrived', async () => {
+    const list = await createTwoPageList('refresh-range')
+    const loaded = [...ids('first', 100), ...ids('second', 100)]
+    const refreshed = ['new', ...loaded.slice(0, 199)]
+    let respond!: (response: Response) => void
+    fetchApiMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        respond = resolve
+      })
+    )
+
+    const refreshing = refreshAll()
+    await vi.waitFor(() => expect(fetchApiMock).toHaveBeenCalledOnce())
+    expect(listedIds(list)).toEqual(loaded)
+
+    respond(response(refreshed, { hasMore: true, nextCursor: 'after-range' }))
+    await refreshing
+    expect(listedIds(list)).toEqual(refreshed)
+
+    fetchApiMock.mockResolvedValueOnce(response([loaded[199], 'older']))
+    await list.loadMore()
+    expect(listedIds(list)).toEqual(['new', ...loaded, 'older'])
+    expect(requestedParams()).toEqual([
+      [null, '200'],
+      ['after-range', '100']
+    ])
+  })
+
+  it('splits a range larger than the biggest page the server allows', async () => {
+    const list = await createList('refresh-split', ids('a', 600), {
+      hasMore: true,
+      nextCursor: 'more'
+    })
+    fetchApiMock.mockClear()
+    fetchApiMock
+      .mockResolvedValueOnce(
+        response(ids('a', 500), { hasMore: true, nextCursor: 'rest' })
+      )
+      .mockResolvedValueOnce(response(ids('b', 100)))
+
+    await refreshAll()
+
+    expect(requestedParams()).toEqual([
+      [null, '500'],
+      ['rest', '100']
+    ])
+    expect(listedIds(list)).toEqual([...ids('a', 500), ...ids('b', 100)])
+    expect(toValue(list.hasMore)).toBe(false)
+  })
+
+  it.for([
+    {
+      name: 'a rejected request',
+      failure: new Response(null, { status: 400 })
+    },
+    { name: 'a malformed response', failure: new Response('{') }
+  ])('keeps the list and its paging after $name', async ({ name, failure }) => {
+    const list = await createTwoPageList(`refresh-failure-${name}`)
+    const loaded = listedIds(list)
+    fetchApiMock.mockResolvedValueOnce(failure)
+
+    await refreshAll()
+
+    expect(listedIds(list)).toEqual(loaded)
+    expect(toValue(list.hasMore)).toBe(true)
+    fetchApiMock.mockResolvedValueOnce(response(['older']))
+    await list.loadMore()
+    expect(listedIds(list)).toEqual([...loaded, 'older'])
+    expect(requestedParams().at(-1)).toEqual(['page-3', '100'])
+  })
+
+  it('does not bring back an asset deleted while the refresh was in flight', async () => {
+    const list = await createList('refresh-deleted', ['deleted', 'kept'])
+    let respond!: (response: Response) => void
+    fetchApiMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        respond = resolve
+      })
+    )
+
+    const refreshing = refreshAll()
+    await vi.waitFor(() => expect(fetchApiMock).toHaveBeenCalledTimes(2))
+    const deleting = list.invalidate(['deleted'])
+    respond(response(['deleted', 'kept']))
+    await Promise.all([refreshing, deleting])
+
+    expect(listedIds(list)).toEqual(['kept'])
   })
 })
 

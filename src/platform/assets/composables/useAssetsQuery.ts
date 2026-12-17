@@ -16,6 +16,13 @@ interface QueryOptions {
   onError?: (reason: string, error?: unknown) => void
 }
 
+interface AssetsList extends PagedList<AssetItem> {
+  /** Fetches the loaded range again and swaps it in at once, so the list never empties. */
+  refresh: () => Promise<void>
+}
+
+const MAX_PAGE_SIZE = 500
+
 const BASE_PARAMS = {
   include_public: false,
   include_total: false,
@@ -27,7 +34,7 @@ const BASE_PARAMS = {
 function assetsQueryInternal(
   params: ListAssetsData['query'] = {},
   options: QueryOptions = {}
-): PagedList<AssetItem> {
+): AssetsList {
   const onError = options.onError ?? console.error
 
   let nextCursor: string | undefined
@@ -116,6 +123,48 @@ function assetsQueryInternal(
     })
   }
 
+  async function doRefresh(signal: AbortSignal) {
+    const hadMorePages = morePages.value
+    const pageSize = params.limit ?? BASE_PARAMS.limit
+    const loadedCount = Math.max(items.value.length, pageSize)
+    const refreshed = new Map<string, AssetItem>()
+    const walkedCursors = new Set<string | undefined>()
+    let cursor = params.after
+    let reachedEnd = false
+
+    while (!reachedEnd && refreshed.size < loadedCount) {
+      const remaining = loadedCount - refreshed.size
+      const assetResponse = await doQuery(
+        {
+          after: cursor,
+          limit: Math.min(MAX_PAGE_SIZE, Math.max(pageSize, remaining))
+        },
+        signal
+      )
+      if (!assetResponse || signal.aborted) {
+        morePages.value = hadMorePages
+        return
+      }
+      for (const asset of assetResponse.assets) refreshed.set(asset.id, asset)
+      walkedCursors.add(cursor)
+      cursor = assetResponse.next_cursor
+      reachedEnd =
+        !assetResponse.has_more ||
+        cursor === undefined ||
+        walkedCursors.has(cursor)
+    }
+
+    items.value = [...refreshed.values()]
+    nextCursor = cursor
+    seenCursors.clear()
+    for (const walked of walkedCursors) seenCursors.add(walked)
+    morePages.value = !reachedEnd
+  }
+
+  function refresh() {
+    return enqueue('refresh', doRefresh)
+  }
+
   async function applyInvalidation(stale?: string[]) {
     if (stale) {
       await preempt(() => Promise.resolve())
@@ -193,11 +242,16 @@ function assetsQueryInternal(
     isLoading,
     items,
     loadMore,
-    loadNew
+    loadNew,
+    refresh
   }
 }
 
-const sharedState: SharedPagedListState<ListAssetsData['query'], AssetItem> = {
+const sharedState: SharedPagedListState<
+  ListAssetsData['query'],
+  AssetItem,
+  AssetsList
+> = {
   cache: new Map(),
   factory: assetsQueryInternal,
   paramKeyFn: encodeParams,
@@ -227,5 +281,11 @@ export async function invalidateAll(stale?: string[]) {
 export async function loadNewAll() {
   await Promise.all(
     [...sharedState.cache.values()].map((e) => e.list.loadNew())
+  )
+}
+
+export async function refreshAll() {
+  await Promise.all(
+    [...sharedState.cache.values()].map((e) => e.list.refresh())
   )
 }
