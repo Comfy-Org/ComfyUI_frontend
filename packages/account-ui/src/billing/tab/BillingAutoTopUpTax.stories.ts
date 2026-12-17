@@ -1,10 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { fn } from 'storybook/test'
 
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 
 import BillingAutoTopUpCard from './BillingAutoTopUpCard.vue'
 import BillingBanner from './BillingBanner.vue'
-import type { BillingBannerView } from './billingBannerView'
+import type {
+  BillingBannerAction,
+  BillingBannerView
+} from './billingBannerView'
 import { autoTopUpCardCopy } from './__fixtures__/autoTopUpCopy'
 import { loaded, notConfiguredSettings } from './__fixtures__/autoTopUpSettings'
 import { billingBannerCopy } from './__fixtures__/bannerCopy'
@@ -32,29 +36,48 @@ const SKIPPED_OVER_LIMIT = loaded({
   spent_this_cycle_cents: 17828
 })
 
-const meta: Meta<typeof BillingAutoTopUpCard> = {
+type StoryArgs = InstanceType<typeof BillingAutoTopUpCard>['$props'] & {
+  onBannerAction: (action: BillingBannerAction) => void
+}
+
+const meta: Meta<StoryArgs> = {
   title: 'Account UI/Billing/Auto top-up with tax',
   component: BillingAutoTopUpCard,
+  argTypes: {
+    offView: {
+      control: 'select',
+      options: ['off', 'noPaymentMethod', 'noDefaultPaymentMethod']
+    }
+  },
   args: {
     copy: autoTopUpCardCopy,
     locale: 'en',
     offView: 'off',
     setup: null,
     limitIncludesTax: true,
-    state: loaded()
+    state: loaded(),
+    onAction: fn(),
+    onRetry: fn(),
+    onBannerAction: fn()
   },
-  render: (args, { parameters }) => ({
+  render: ({ onBannerAction, ...cardArgs }, { parameters }) => ({
     components: { BillingAutoTopUpCard, BillingBanner, TooltipProvider },
     setup: () => ({
-      args,
+      cardArgs,
+      onBannerAction,
       banner: parameters.banner as BillingBannerView | undefined,
       bannerCopy: billingBannerCopy
     }),
     template: `
       <TooltipProvider>
         <div class="flex w-full max-w-[720px] flex-col gap-4 bg-background p-6">
-          <BillingBanner v-if="banner" :view="banner" :copy="bannerCopy" />
-          <BillingAutoTopUpCard v-bind="args" />
+          <BillingBanner
+            v-if="banner"
+            :view="banner"
+            :copy="bannerCopy"
+            @action="onBannerAction"
+          />
+          <BillingAutoTopUpCard v-bind="cardArgs" />
         </div>
       </TooltipProvider>
     `
