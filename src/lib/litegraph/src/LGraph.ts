@@ -84,12 +84,8 @@ import {
   observeRerouteId,
   rerouteIdReservations
 } from './idAllocation'
-import type {
-  LGraphState,
-  NodeIdMintMode,
-  ReservedIdIndex
-} from './idAllocation'
-import { isRootGraphDocBound } from './docBoundGraphs'
+import type { LGraphState, ReservedIdIndex } from './idAllocation'
+import { idMintModeFor } from './docBoundGraphs'
 import { closeSubgraphNodeLifetime } from './subgraph/subgraphNodeLifetime'
 import {
   collectingSeveredLinks,
@@ -462,14 +458,6 @@ function walkSegment(
     id = hop.next
   }
   return { segment, complete: true }
-}
-
-function nodeIdMintModeFor(graph: {
-  rootGraph: { id: string }
-}): NodeIdMintMode {
-  return isRootGraphDocBound(graph.rootGraph.id)
-    ? 'crdt-disjoint'
-    : 'sequential'
 }
 
 function migrateSubgraphNodeProxyWidgets(
@@ -1300,7 +1288,7 @@ export class LGraph
 
     // give him an id
     if (node.id === UNASSIGNED_NODE_ID) {
-      const mintMode = nodeIdMintModeFor(this)
+      const mintMode = idMintModeFor(this)
       node.id = mintNodeId(state, mintMode, reservedNodeIds)
     } else {
       observeNodeId(state, node.id)
@@ -1316,7 +1304,7 @@ export class LGraph
     node.graph = this
 
     attachNodeToStores(this, node, () =>
-      mintNodeId(state, nodeIdMintModeFor(this), reservedNodeIds)
+      mintNodeId(state, idMintModeFor(this), reservedNodeIds)
     )
 
     this._nodes.push(node)
@@ -1754,7 +1742,11 @@ export class LGraph
 
   addFloatingLink(link: LLink): LLink | undefined {
     if (link.id === -1) {
-      link.id = mintLinkId(this.state, linkIdReservations(this.rootGraph))
+      link.id = mintLinkId(
+        this.state,
+        linkIdReservations(this.rootGraph),
+        idMintModeFor(this)
+      )
     }
 
     if (!registerLinkTopology(this, link)) return

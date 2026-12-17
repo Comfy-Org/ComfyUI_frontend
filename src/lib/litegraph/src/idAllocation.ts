@@ -162,7 +162,7 @@ export const AGENT_RESERVED_BIT = 1n << 40n
 export const CRDT_DISJOINT_FLOOR = 1n << 41n
 const CRDT_RANDOM_BIT_COUNT = 52
 
-function mintCrdtDisjointNodeId(reservedIds: ReservedIds): NodeId {
+function mintCrdtDisjointId(reservedIds: ReservedIds): number {
   const random = BigInt(Math.floor(Math.random() * 2 ** CRDT_RANDOM_BIT_COUNT))
   let id = (random & ~AGENT_RESERVED_BIT) | CRDT_DISJOINT_FLOOR
   const partitionStart = id & ~((1n << 40n) - 1n)
@@ -170,7 +170,7 @@ function mintCrdtDisjointNodeId(reservedIds: ReservedIds): NodeId {
     const lowBits = (id + 1n) & ((1n << 40n) - 1n)
     id = partitionStart | lowBits
   }
-  return toNodeId(Number(id))
+  return Number(id)
 }
 
 /**
@@ -249,7 +249,7 @@ export function mintNodeId(
   mode: NodeIdMintMode,
   reservedIds: ReservedIds
 ): NodeId {
-  if (mode === 'crdt-disjoint') return mintCrdtDisjointNodeId(reservedIds)
+  if (mode === 'crdt-disjoint') return toNodeId(mintCrdtDisjointId(reservedIds))
   const next = mintSequentialId(state.lastNodeId, reservedIds)
   const id = next < AGENT_RESERVED_BIT ? next : mintSequentialId(0, reservedIds)
   state.lastNodeId = id
@@ -267,8 +267,10 @@ export function mintGroupId(
 
 export function mintLinkId(
   state: LGraphState,
-  reservedIds: ReservedIds
+  reservedIds: ReservedIds,
+  mode: NodeIdMintMode = 'sequential'
 ): LinkId {
+  if (mode === 'crdt-disjoint') return toLinkId(mintCrdtDisjointId(reservedIds))
   const lastLinkId = Number(state.lastLinkId)
   const id = mintSequentialId(lastLinkId, reservedIds)
   state.lastLinkId = toLinkId(id)
