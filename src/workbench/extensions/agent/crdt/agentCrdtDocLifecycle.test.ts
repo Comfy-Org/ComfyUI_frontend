@@ -929,6 +929,46 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
     }
   )
 
+  it('a catalog_mismatch give-up reports the refused classes and total', () => {
+    const { lifecycle } = wire()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    const long = 'L'.repeat(175)
+
+    lifecycle.onSubscribeRefused('catalog_mismatch', {
+      refusedClasses: ['FishAudioTextToSpeech', long, 'Zeta'],
+      refusedTotal: 11
+    })
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      ...GAVE_UP_REPORT,
+      tags: {
+        ...GAVE_UP_REPORT.tags,
+        // Whole names only, within Sentry's 200-character tag limit.
+        refused_classes: `FishAudioTextToSpeech,${long}`,
+        refused_total: 11
+      },
+      context: {
+        refused_classes: ['FishAudioTextToSpeech', long, 'Zeta'],
+        refused_total: 11
+      }
+    })
+  })
+
+  it('ignores class details on a permanent refusal that is not catalog_mismatch', () => {
+    const { lifecycle } = wire()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+
+    lifecycle.onSubscribeRefused('schema_version_mismatch', {
+      refusedClasses: ['KSampler'],
+      refusedTotal: 1
+    })
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      GAVE_UP_REPORT
+    )
+  })
+
   it('unsupported gives up immediately with no retry but never notifies', () => {
     const { lifecycle, resubscribe, onGaveUp } = wire()
     lifecycle.onSubscribeSent(WORKFLOW_ID)

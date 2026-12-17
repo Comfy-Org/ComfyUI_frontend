@@ -29,6 +29,21 @@ export function isPermanentSubscribeRefusalCode(
   return PERMANENT_SUBSCRIBE_REFUSAL_CODES.has(code)
 }
 
+/**
+ * What a `catalog_mismatch` subscribe refusal says about its cause: the node
+ * classes the agent's own catalog knows (never user content), capped at
+ * {@link MAX_REFUSED_CLASSES}, plus the uncapped problem count. Telemetry only.
+ */
+export interface CatalogRefusalDetail {
+  refusedClasses?: string[]
+  refusedTotal?: number
+}
+
+/** Mirrors the doc-frame spec's `refused_classes` maxItems. */
+export const MAX_REFUSED_CLASSES = 8
+/** Mirrors the spec's per-name maxLength (UTF-16 units). */
+export const MAX_REFUSED_CLASS_LENGTH = 256
+
 /** The relay uses these codes to invalidate a subscription it already confirmed. */
 export function invalidatesConfirmedSubscribe(code: unknown): boolean {
   return code === 'resubscribe' || code === 'unsupported'
