@@ -1636,8 +1636,9 @@ function startAgentCrdtFollower(
     if (current === next) return
     const leavesLiveCanvas =
       current !== null &&
-      agentWroteLast &&
-      (current === confirmedWorkflowId || canvasMayBeStale.value)
+      (projectionFailureFor.value === current ||
+        (agentWroteLast &&
+          (current === confirmedWorkflowId || canvasMayBeStale.value)))
     confirmedWorkflowId = null
     agentWroteLast = false
     clearCanvasStaleness()
