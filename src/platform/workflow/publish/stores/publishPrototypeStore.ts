@@ -6,6 +6,7 @@ import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 
 import {
   DEFAULT_SETTINGS,
+  FAIL_AT,
   PUBLISH_PROTOTYPE_KEY,
   buildView
 } from '@/platform/workflow/publish/publishPrototype'
@@ -41,15 +42,28 @@ export const usePublishPrototypeStore = defineStore('publishPrototype', () => {
     { ...IDLE_RUN },
     { mergeDefaults: true }
   )
-  const now = useTimestamp({ interval: 250 })
+  const {
+    timestamp: now,
+    pause: pauseClock,
+    resume: resumeClock
+  } = useTimestamp({ interval: 250, controls: true })
 
-  const view = computed<BuildView>(() =>
-    buildView({
-      elapsedMs: now.value - run.value.startedAt,
+  const invites = computed(() =>
+    Array.isArray(run.value.invites) ? run.value.invites : []
+  )
+
+  const view = computed<BuildView>(() => {
+    const failedAt = FAIL_AT * settings.value.buildSeconds * 1000
+    const elapsedMs = now.value - run.value.startedAt
+    return buildView({
+      elapsedMs:
+        run.value.phase === 'failed'
+          ? Math.max(elapsedMs, failedAt)
+          : elapsedMs,
       buildSeconds: settings.value.buildSeconds,
       fails: settings.value.failBuild || run.value.phase === 'failed'
     })
-  )
+  })
 
   const phase = computed<PublishPhase>(() => {
     if (run.value.phase !== 'building') return run.value.phase
@@ -69,7 +83,15 @@ export const usePublishPrototypeStore = defineStore('publishPrototype', () => {
 
   watch(
     () => run.value.phase,
-    (current) => (current === 'building' ? resume() : pause()),
+    (current) => {
+      if (current === 'building') {
+        resume()
+        resumeClock()
+      } else {
+        pause()
+        pauseClock()
+      }
+    },
     { immediate: true }
   )
 
@@ -103,23 +125,26 @@ export const usePublishPrototypeStore = defineStore('publishPrototype', () => {
   }
 
   function sendInvites(emails: string[]) {
-    const known = new Set(run.value.invites.map((invite) => invite.email))
-    const fresh = emails
+    const known = new Set(invites.value.map((invite) => invite.email))
+    const fresh = [
+      ...new Set(emails.map((email) => email.trim().toLowerCase()))
+    ]
       .filter((email) => !known.has(email))
       .map((email) => ({ email, sentAt: Date.now() }))
-    run.value = { ...run.value, invites: [...run.value.invites, ...fresh] }
+    run.value = { ...run.value, invites: [...invites.value, ...fresh] }
   }
 
   function removeInvite(email: string) {
     run.value = {
       ...run.value,
-      invites: run.value.invites.filter((invite) => invite.email !== email)
+      invites: invites.value.filter((invite) => invite.email !== email)
     }
   }
 
   return {
     settings,
     run,
+    invites,
     view,
     phase,
     publish,

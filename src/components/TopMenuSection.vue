@@ -101,10 +101,12 @@
               </Button>
               <CloudButton
                 v-if="
-                  !isPublishPrototypeShown &&
-                  (isCloudButtonShown || hasCloudUploadRecovery)
+                  hasCloudUploadRecovery ||
+                  (!isPublishPrototypeShown && isCloudButtonShown)
                 "
-                :show-cloud-action="isCloudButtonShown"
+                :show-cloud-action="
+                  isCloudButtonShown && !isPublishPrototypeShown
+                "
               />
               <Button
                 v-if="

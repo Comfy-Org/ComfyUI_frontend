@@ -64,7 +64,7 @@
         :workspace="settings.workspaceName"
         :building="phase === 'building'"
         :free-workspace="settings.freeWorkspace"
-        :invites="store.run.invites"
+        :invites="store.invites"
         @send="store.sendInvites"
         @remove="store.removeInvite"
       />
@@ -144,7 +144,7 @@ const workspaceInitial = computed(
 )
 
 const teammateInitials = computed(() => {
-  const fromInvites = store.run.invites.map((invite) => invite.email.charAt(0))
+  const fromInvites = store.invites.map((invite) => invite.email.charAt(0))
   return [workspaceInitial.value, ...fromInvites].slice(0, 3)
 })
 
