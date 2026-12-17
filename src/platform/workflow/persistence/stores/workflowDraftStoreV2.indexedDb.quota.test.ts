@@ -27,6 +27,7 @@ vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const OTHER = 'other'
 const BIG = 'x'.repeat(4000)
+const SMALL_DRAFT_CHARS = 120
 
 function quota(): DOMException {
   return new DOMException('The quota has been exceeded.', 'QuotaExceededError')
@@ -222,6 +223,90 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     expect(useWorkflowDraftStoreV2().getDraft('workflows/a.json')?.data).toBe(
       BIG
     )
+  })
+
+  it('keeps every freed draft listed when another tab takes the space rollback needs', async () => {
+    const SMALL = 'x'.repeat(SMALL_DRAFT_CHARS)
+    seedLegacyDraft({ path: 'workflows/a.json', data: SMALL, updatedAt: 1000 })
+    seedLegacyDraft({ path: 'workflows/b.json', data: SMALL, updatedAt: 2000 })
+    seedOtherWorkspaceDraft('workflows/o.json', BIG)
+    const writeAsOtherTab = localStorage.setItem.bind(localStorage)
+    const budget = usedChars()
+    capLocalStorageAtCurrentUsage(0)
+    const { data, backend, passNextWrite, failNextWrite } =
+      createMemoryBackend()
+    let filled = false
+    const freedBeforePublish: string[] = []
+    const removeItem = localStorage.removeItem.bind(localStorage)
+    vi.spyOn(localStorage, 'removeItem').mockImplementation((key) => {
+      if (!filled && key.startsWith(V2_PAYLOAD_PREFIX))
+        freedBeforePublish.push(key)
+      removeItem(key)
+    })
+    const update = backend.update.getMockImplementation()!
+    backend.update.mockImplementation(async (...args) => {
+      if (!filled && localStorage.getItem(V3_INDEX_KEY) !== null) {
+        filled = true
+        writeAsOtherTab('other-tab', 'f'.repeat(budget - usedChars() - 9))
+      }
+      return update(...args)
+    })
+    passNextWrite()
+    passNextWrite()
+    passNextWrite()
+    passNextWrite()
+    failNextWrite()
+
+    await hydrateWith(backend)
+
+    expect(freedBeforePublish).toHaveLength(2)
+    expect(legacyEntriesWithoutPayloadOrV3Index()).toEqual([])
+    vi.restoreAllMocks()
+    await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
+    const store = useWorkflowDraftStoreV2()
+    expect(store.getDraft('workflows/a.json')?.data).toBe(SMALL)
+    expect(store.getDraft('workflows/b.json')?.data).toBe(SMALL)
+  })
+
+  it('keeps a freed draft when an older tab drops it from the legacy index mid-migration', async () => {
+    seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
+    seedOtherWorkspaceDraft('workflows/o.json', BIG)
+    const freedKey = `${V2_PAYLOAD_PREFIX}${hashPath('workflows/a.json')}`
+    capLocalStorageAtCurrentUsage()
+    const { data, backend, passNextWrite, holdNextWrite, failNextWrite } =
+      createMemoryBackend()
+    passNextWrite()
+    const move = holdNextWrite()
+    failNextWrite()
+    const hydrated = hydrateWith(backend)
+    await vi.waitFor(() => expect(move.started()).toBe(true))
+    expect(localStorage.getItem(freedKey)).toBeNull()
+    vi.mocked(localStorage.setItem).getMockImplementation()!(
+      V2_INDEX_KEY,
+      JSON.stringify({ v: 2, updatedAt: 3000, order: [], entries: {} })
+    )
+    move.release()
+    await hydrated
+
+    vi.restoreAllMocks()
+    await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
+    expect(useWorkflowDraftStoreV2().getDraft('workflows/a.json')?.data).toBe(
+      BIG
+    )
+  })
+
+  it('migrates a workspace that only fits after a later workspace makes room', async () => {
+    seedOtherWorkspaceDraft('workflows/o.json', 'o')
+    seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
+    capLocalStorageAtCurrentUsage()
+    const { data, backend } = createMemoryBackend()
+
+    await hydrateWith(backend)
+
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
+    expect(data.get(`${OTHER}:${hashPath('workflows/o.json')}`)?.data).toBe('o')
+    expect(data.get(payloadId('workflows/a.json'))?.data).toBe(BIG)
+    expect(Object.keys(legacySnapshot())).toEqual([])
   })
 
   it('never frees a draft whose slot holds a different IndexedDB record', async () => {

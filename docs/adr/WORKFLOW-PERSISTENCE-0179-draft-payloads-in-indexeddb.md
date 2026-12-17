@@ -138,11 +138,16 @@ synchronously whether recovery is certain.
      step and undo the copies.
      Between awaits a localStorage reader (this build's fallback or an older
      frontend) therefore always sees either every legacy payload or the published
-     v3 index. If a later scope fails the first migration, every v3 index it
-     published is removed first, then the freed keys are put back, then the
-     copies are undone. If localStorage refuses to put a freed key back, that
-     scope's v3 index is published again and its IndexedDB copy is kept, so the
-     draft stays listed. Local storage failures report as
+     v3 index. A scope blocked by quota is retried once after a later scope
+     freed room, so workspace order does not decide the outcome. If a scope
+     fails the first migration, rollback runs in one synchronous step: a scope
+     whose freed draft is no longer in its legacy index (an older tab pruned
+     it) keeps its v3 index and IndexedDB copies; every other published v3
+     index is removed, then all freed keys are put back all-or-none. If any is
+     refused, the keys put back are removed again and those scopes' v3 indexes
+     are published again into the space just released, keeping their IndexedDB
+     copies. Copies are undone only for scopes that returned to the legacy
+     layout, so every draft stays listed by a durable index. Local storage failures report as
      `workflow_draft_localstorage_write_failed`, with their own
      once-per-page-session budget: a session with both storage failure classes can
      emit one additional report.

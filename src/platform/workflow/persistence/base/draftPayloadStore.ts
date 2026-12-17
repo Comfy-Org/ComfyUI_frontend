@@ -796,27 +796,40 @@ function claimSlot(
   return { key, isNew: !existing }
 }
 
+interface ScopeMove extends LegacyMove {
+  draftKey: string
+}
+
+function readLegacyPayload(
+  scope: string,
+  draftKey: string,
+  entry: DraftEntryMeta | undefined
+): { key: string; raw: string; payload: DraftPayloadV2 } | null {
+  const prefix = localDraftPayloadPrefix(scope)
+  if (prefix === null || !entry) return null
+  const key = `${prefix}${draftKey}`
+  const stored = readStoredPayload(key)
+  return stored ? { key, ...stored } : null
+}
+
 function planLegacyScope(
   scope: string,
   legacy: DraftIndexV2
-): { index: DraftIndexV2; moves: LegacyMove[] } {
+): { index: DraftIndexV2; moves: ScopeMove[] } {
   const current = parseStored(StorageKeys.draftIndexV3(scope), isDraftIndexV2)
   const entries: Partial<Record<string, DraftEntryMeta>> = {
     ...current?.entries
   }
   const legacyEntries: Partial<Record<string, DraftEntryMeta>> = legacy.entries
   const added: string[] = []
-  const moves: LegacyMove[] = []
+  const moves: ScopeMove[] = []
   for (const draftKey of legacy.order) {
     const entry = legacyEntries[draftKey]
-    const prefix = localDraftPayloadPrefix(scope)
-    if (prefix === null) continue
-    const key = `${prefix}${draftKey}`
-    const stored = entry ? readStoredPayload(key) : null
+    const stored = readLegacyPayload(scope, draftKey, entry)
     if (!entry || !stored) continue
     const slot = claimSlot(entries, entry)
     if (slot.isNew) added.push(slot.key)
-    moves.push({ id: `${scope}:${slot.key}`, key, ...stored })
+    moves.push({ id: `${scope}:${slot.key}`, draftKey, ...stored })
   }
   const order = current?.order ?? []
   return {
@@ -839,8 +852,19 @@ interface MigrationStaging {
     previous: string | null
     sourceKey: string
   }[]
-  payloads: { id: string; payload: DraftPayloadV2; sourceKey: string }[]
-  freed: { indexKey: string; key: string; raw: string }[]
+  payloads: {
+    id: string
+    payload: DraftPayloadV2
+    sourceKey: string
+    indexKey: string
+  }[]
+  freed: {
+    indexKey: string
+    legacyIndexKey: string
+    draftKey: string
+    key: string
+    raw: string
+  }[]
 }
 
 function isLegacySourceKept(key: string): boolean {
@@ -851,7 +875,8 @@ async function migrateLegacyPayload(
   target: DraftPayloadBackend,
   move: LegacyMove,
   movedKeys: MovedKeys,
-  staging: MigrationStaging
+  staging: MigrationStaging,
+  indexKey: string
 ): Promise<'moved' | 'retained' | 'obsolete'> {
   try {
     const stored = await storeNewest(target, move.id, move.payload)
@@ -860,7 +885,8 @@ async function migrateLegacyPayload(
       staging.payloads.push({
         id: move.id,
         payload: move.payload,
-        sourceKey: move.key
+        sourceKey: move.key,
+        indexKey
       })
     movedKeys.set(move.key, move.raw)
     return 'moved'
@@ -884,10 +910,11 @@ async function migrateLegacyPayload(
 
 async function copyLegacyPayloads(
   target: DraftPayloadBackend,
-  moves: LegacyMove[],
-  staging: MigrationStaging
-): Promise<LegacyMove[]> {
-  const copied: LegacyMove[] = []
+  moves: ScopeMove[],
+  staging: MigrationStaging,
+  indexKey: string
+): Promise<ScopeMove[]> {
+  const copied: ScopeMove[] = []
   for (const move of moves) {
     if (!isCurrentPayload(move.payload)) continue
     try {
@@ -900,7 +927,8 @@ async function copyLegacyPayloads(
       staging.payloads.push({
         id: move.id,
         payload: move.payload,
-        sourceKey: move.key
+        sourceKey: move.key,
+        indexKey
       })
       copied.push(move)
     } catch (error) {
@@ -915,6 +943,14 @@ function isFreeable(move: LegacyMove): boolean {
   return safeLocalStorage.write(move.key, move.raw).result === 'ok'
 }
 
+function isStillListed({
+  legacyIndexKey,
+  draftKey
+}: MigrationStaging['freed'][number]): boolean {
+  const legacy = parseStored(legacyIndexKey, isDraftIndexV2)
+  return !!legacy?.entries[draftKey] && legacy.order.includes(draftKey)
+}
+
 function restoreFreed(freed: MigrationStaging['freed']): boolean {
   let restored = true
   for (const { key, raw } of freed) {
@@ -927,13 +963,31 @@ function restoreFreed(freed: MigrationStaging['freed']): boolean {
   return restored
 }
 
+function restoreAllOrNone(freed: MigrationStaging['freed']): boolean {
+  const restored: MigrationStaging['freed'] = []
+  for (const entry of freed) {
+    if (safeLocalStorage.getItem(entry.key) !== null) continue
+    const written = safeLocalStorage.write(entry.key, entry.raw)
+    if (written.result === 'ok') {
+      restored.push(entry)
+      continue
+    }
+    reportLocalStorageFailure(written.error)
+    for (const { key, raw } of restored)
+      if (safeLocalStorage.getItem(key) === raw)
+        safeLocalStorage.removeItem(key)
+    return false
+  }
+  return true
+}
+
 interface MakeRoomOptions {
   target: DraftPayloadBackend
   indexKey: string
   legacyRaw: string
   v3Key: string
   raw: string
-  moves: LegacyMove[]
+  moves: ScopeMove[]
   staging: MigrationStaging
 }
 
@@ -946,7 +1000,7 @@ async function publishAfterMakingRoom({
   moves,
   staging
 }: MakeRoomOptions): Promise<StorageWriteOutcome | null> {
-  const copied = await copyLegacyPayloads(target, moves, staging)
+  const copied = await copyLegacyPayloads(target, moves, staging, v3Key)
   if (safeLocalStorage.getItem(indexKey) !== legacyRaw) return null
   if (safeLocalStorage.getItem(v3Key) !== null) return null
   const candidates = copied
@@ -955,7 +1009,13 @@ async function publishAfterMakingRoom({
   const freed: MigrationStaging['freed'] = []
   for (const move of candidates) {
     if (!safeLocalStorage.remove(move.key).ok) continue
-    freed.push({ indexKey: v3Key, key: move.key, raw: move.raw })
+    freed.push({
+      indexKey: v3Key,
+      legacyIndexKey: indexKey,
+      draftKey: move.draftKey,
+      key: move.key,
+      raw: move.raw
+    })
     const written = safeLocalStorage.write(v3Key, raw)
     if (written.result !== 'ok') continue
     staging.freed.push(...freed)
@@ -965,30 +1025,37 @@ async function publishAfterMakingRoom({
   return null
 }
 
-async function migrateLegacyScope(
-  target: DraftPayloadBackend,
-  indexKey: string,
-  movedKeys: MovedKeys,
-  staging: MigrationStaging,
+type ScopeMigration = 'moved' | 'kept' | 'quota-blocked'
+
+interface ScopeIndexWrite {
+  target: DraftPayloadBackend
+  indexKey: string
+  legacyRaw: string
+  index: DraftIndexV2
+  moves: ScopeMove[]
+  staging: MigrationStaging
   isFirstMigration: boolean
-): Promise<boolean> {
-  const legacyRaw = safeLocalStorage.getItem(indexKey)
-  const legacy = parseStored(indexKey, isDraftIndexV2)
-  if (!legacyRaw || !legacy) return true
-  const scope = indexKey.slice(StorageKeys.prefixes.draftIndex.length)
-  const { index, moves } = planLegacyScope(scope, legacy)
-  if (moves.length > 0) {
-    const v3Key = StorageKeys.draftIndexV3(scope)
-    const previous = safeLocalStorage.getItem(v3Key)
-    const raw = JSON.stringify(index)
-    let written = safeLocalStorage.write(v3Key, raw)
-    if (
-      written.result === 'quota-exceeded' &&
-      isFirstMigration &&
-      previous === null
-    )
-      written =
-        (await publishAfterMakingRoom({
+}
+
+async function publishScopeIndex({
+  target,
+  indexKey,
+  legacyRaw,
+  index,
+  moves,
+  staging,
+  isFirstMigration
+}: ScopeIndexWrite): Promise<StorageWriteOutcome> {
+  const v3Key = StorageKeys.draftIndexV3(
+    indexKey.slice(StorageKeys.prefixes.draftIndex.length)
+  )
+  const previous = safeLocalStorage.getItem(v3Key)
+  const raw = JSON.stringify(index)
+  const written = safeLocalStorage.write(v3Key, raw)
+  const canMakeRoom = isFirstMigration && previous === null
+  const published =
+    written.result === 'quota-exceeded' && canMakeRoom
+      ? ((await publishAfterMakingRoom({
           target,
           indexKey,
           legacyRaw,
@@ -996,26 +1063,72 @@ async function migrateLegacyScope(
           raw,
           moves,
           staging
-        })) ?? written
-    if (written.result !== 'ok') {
-      reportLocalStorageFailure(written.error)
-      return false
-    }
+        })) ?? written)
+      : written
+  if (published.result === 'ok')
     staging.indexes.push({
       key: v3Key,
       written: raw,
       previous,
       sourceKey: indexKey
     })
-  }
+  return published
+}
+
+async function moveScopePayloads(
+  target: DraftPayloadBackend,
+  moves: ScopeMove[],
+  movedKeys: MovedKeys,
+  staging: MigrationStaging,
+  v3Key: string
+): Promise<boolean> {
   let moved = true
   for (const move of moves) {
-    const outcome = await migrateLegacyPayload(target, move, movedKeys, staging)
+    const outcome = await migrateLegacyPayload(
+      target,
+      move,
+      movedKeys,
+      staging,
+      v3Key
+    )
     if (outcome === 'obsolete') return false
     if (outcome === 'retained') moved = false
   }
-  if (moved) movedKeys.set(indexKey, legacyRaw)
   return moved
+}
+
+async function migrateLegacyScope(
+  target: DraftPayloadBackend,
+  indexKey: string,
+  movedKeys: MovedKeys,
+  staging: MigrationStaging,
+  isFirstMigration: boolean
+): Promise<ScopeMigration> {
+  const legacyRaw = safeLocalStorage.getItem(indexKey)
+  const legacy = parseStored(indexKey, isDraftIndexV2)
+  if (!legacyRaw || !legacy) return 'moved'
+  const scope = indexKey.slice(StorageKeys.prefixes.draftIndex.length)
+  const { index, moves } = planLegacyScope(scope, legacy)
+  if (moves.length > 0) {
+    const written = await publishScopeIndex({
+      target,
+      indexKey,
+      legacyRaw,
+      index,
+      moves,
+      staging,
+      isFirstMigration
+    })
+    if (written.result !== 'ok') {
+      reportLocalStorageFailure(written.error)
+      return written.result === 'quota-exceeded' ? 'quota-blocked' : 'kept'
+    }
+  }
+  const v3Key = StorageKeys.draftIndexV3(scope)
+  if (!(await moveScopePayloads(target, moves, movedKeys, staging, v3Key)))
+    return 'kept'
+  movedKeys.set(indexKey, legacyRaw)
+  return 'moved'
 }
 
 interface RescueCopy extends LegacyMove {
@@ -1074,29 +1187,47 @@ async function replayRescueCopies(target: DraftPayloadBackend): Promise<void> {
     await replayRescueCopy(target, id, copies)
 }
 
+async function migrateLegacyScopes(
+  target: DraftPayloadBackend,
+  legacyIndexKeys: string[],
+  movedKeys: MovedKeys,
+  staging: MigrationStaging,
+  isFirstMigration: boolean
+): Promise<boolean> {
+  const migrate = (key: string) =>
+    migrateLegacyScope(target, key, movedKeys, staging, isFirstMigration)
+  let migrated = true
+  const quotaBlocked: { key: string; freedBefore: number }[] = []
+  for (const key of legacyIndexKeys) {
+    const outcome = await migrate(key)
+    if (outcome === 'quota-blocked')
+      quotaBlocked.push({ key, freedBefore: staging.freed.length })
+    else if (outcome === 'kept') migrated = false
+  }
+  for (const { key, freedBefore } of quotaBlocked) {
+    const roomFreedSince = staging.freed.length > freedBefore
+    if (!roomFreedSince || (await migrate(key)) !== 'moved') migrated = false
+  }
+  return migrated
+}
+
 async function migrateLocalStorageDrafts(
   target: DraftPayloadBackend,
   isFirstMigration: boolean
 ): Promise<boolean> {
   const startedEpoch = epoch
-  let migrated = true
   const movedKeys: MovedKeys = new Map()
   const staging: MigrationStaging = { indexes: [], payloads: [], freed: [] }
   const legacyIndexKeys = safeLocalStorage
     .keys()
     .filter((key) => key.startsWith(StorageKeys.prefixes.draftIndex))
-  for (const key of legacyIndexKeys) {
-    if (
-      !(await migrateLegacyScope(
-        target,
-        key,
-        movedKeys,
-        staging,
-        isFirstMigration
-      ))
-    )
-      migrated = false
-  }
+  const migrated = await migrateLegacyScopes(
+    target,
+    legacyIndexKeys,
+    movedKeys,
+    staging,
+    isFirstMigration
+  )
   if (!synchronizeEpoch() || startedEpoch !== epoch) return false
   if (!migrated && isFirstMigration) {
     await undoStagedMigration(target, staging)
@@ -1109,23 +1240,56 @@ async function migrateLocalStorageDrafts(
   return migrated
 }
 
+function revertStagedIndexes(staging: MigrationStaging): {
+  reverted: MigrationStaging['indexes']
+  kept: Set<string>
+} {
+  const kept = new Set<string>()
+  const reverted: MigrationStaging['indexes'] = []
+  for (const index of staging.indexes) {
+    const { key, written, previous, sourceKey } = index
+    if (safeLocalStorage.getItem(key) !== written) continue
+    if (!isLegacySourceKept(sourceKey)) continue
+    const freed = staging.freed.filter(({ indexKey }) => indexKey === key)
+    if (!freed.every(isStillListed)) {
+      kept.add(key)
+      continue
+    }
+    if (previous === null) safeLocalStorage.removeItem(key)
+    else safeLocalStorage.write(key, previous)
+    reverted.push(index)
+  }
+  return { reverted, kept }
+}
+
+function restoreFreedOrRepublish(
+  staging: MigrationStaging,
+  reverted: MigrationStaging['indexes'],
+  kept: Set<string>
+): void {
+  const freedIndexKeys = new Set(staging.freed.map(({ indexKey }) => indexKey))
+  const freeing = reverted.filter(({ key }) => freedIndexKeys.has(key))
+  const freeingKeys = new Set(freeing.map(({ key }) => key))
+  const freed = staging.freed.filter(({ indexKey }) =>
+    freeingKeys.has(indexKey)
+  )
+  if (restoreAllOrNone(freed)) return
+  for (const { key, written } of freeing) {
+    kept.add(key)
+    const republished = safeLocalStorage.write(key, written)
+    if (republished.result !== 'ok')
+      reportLocalStorageFailure(republished.error)
+  }
+}
+
 async function undoStagedMigration(
   target: DraftPayloadBackend,
   staging: MigrationStaging
 ): Promise<void> {
-  const undone = staging.indexes.filter(
-    ({ key, written, sourceKey }) =>
-      safeLocalStorage.getItem(key) === written && isLegacySourceKept(sourceKey)
-  )
-  for (const { key, previous } of undone) {
-    if (previous === null) safeLocalStorage.removeItem(key)
-    else safeLocalStorage.write(key, previous)
-  }
-  for (const { key, written } of undone) {
-    const freed = staging.freed.filter(({ indexKey }) => indexKey === key)
-    if (!restoreFreed(freed)) safeLocalStorage.write(key, written)
-  }
-  for (const { id, payload, sourceKey } of staging.payloads) {
+  const { reverted, kept } = revertStagedIndexes(staging)
+  restoreFreedOrRepublish(staging, reverted, kept)
+  for (const { id, payload, sourceKey, indexKey } of staging.payloads) {
+    if (kept.has(indexKey)) continue
     if (!isCurrentPayload(payload)) continue
     if (!isLegacySourceKept(sourceKey)) continue
     await target
