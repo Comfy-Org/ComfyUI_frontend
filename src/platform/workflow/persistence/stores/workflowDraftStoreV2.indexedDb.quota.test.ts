@@ -440,8 +440,10 @@ describe('IndexedDB draft migration with a full localStorage', () => {
 
     useWorkflowDraftStoreV2().reset()
     vi.mocked(localStorage.setItem).mockRestore()
-    for (const key of Object.keys(localStorage))
-      if (key.includes(`:${OTHER}`)) localStorage.removeItem(key)
+    localStorage.removeItem(StorageKeys.draftIndex(OTHER))
+    localStorage.removeItem(
+      `${StorageKeys.prefixes.draftPayload}${OTHER}:${hashPath('workflows/o.json')}`
+    )
     capLocalStorageAtCurrentUsage()
     await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
     const store = useWorkflowDraftStoreV2()
