@@ -533,28 +533,28 @@ function scanAncestorSubgraphHosts(execId: string): void {
   }
 }
 
-/** Remove all missing asset errors for a node and, if it's a subgraph
- *  container, for all interior nodes (prefix match on execution ID). */
 function removeNodeErrors(node: LGraphNode, execId: string): void {
   const modelStore = useMissingModelStore()
   const mediaStore = useMissingMediaStore()
   const nodesStore = useMissingNodesErrorStore()
+  const hadMissingNodes = nodesStore.missingNodesError !== null
+  const executionErrorStore = useExecutionErrorStore()
 
   modelStore.removeMissingModelsByNodeId(execId)
   modelStore.removeMissingModelsBySourceScope(execId)
   mediaStore.removeMissingMediaByNodeId(execId)
   nodesStore.removeMissingNodesByNodeId(execId)
   useDeprecatedNodesStore().removeByNodeId(execId)
+  executionErrorStore.removeNodeWarnings(execId)
 
-  // For subgraph containers, also remove errors from interior nodes.
-  // The trailing colon in the prefix is load-bearing: it prevents sibling
-  // IDs sharing a numeric prefix (e.g. "705" vs "70") from being matched.
   if (node.isSubgraphNode()) {
     const prefix = `${execId}:`
     modelStore.removeMissingModelsByPrefix(prefix)
     mediaStore.removeMissingMediaByPrefix(prefix)
     nodesStore.removeMissingNodesByPrefix(prefix)
   }
+  if (hadMissingNodes)
+    executionErrorStore.retireResolvedMissingNodePromptError()
 }
 
 function dropOutOfScopeMissingMedia(): void {

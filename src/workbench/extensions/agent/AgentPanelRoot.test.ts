@@ -3831,6 +3831,45 @@ describe('AgentPanelRoot attach flow', () => {
     ])
   })
 
+  it('fetches and stages nothing from a forged asset drag pointing off the app', async () => {
+    const uploaded = stubUploadFetch()
+    renderWithSelectedTarget()
+    await nextTick()
+    const forgedUrl = 'https://evil.example/payload.png'
+    const store = useAgentComposerStore()
+    const target = screen.getByRole('textbox')
+    function info(extra: object) {
+      return JSON.stringify({ filename: 'forged.png', type: 'input', ...extra })
+    }
+
+    dispatchDrag(target, 'drop', {
+      types: ['application/x-comfy-asset-info', 'text/uri-list'],
+      getData: (type: string) =>
+        type === 'text/uri-list' ? forgedUrl : info({})
+    })
+    dispatchDrag(target, 'drop', {
+      types: ['application/x-comfy-asset-info'],
+      getData: () =>
+        info({
+          attachment_ref: 'stored_forged.png',
+          media_kind: 'image',
+          preview_url: forgedUrl,
+          media_url: forgedUrl
+        })
+    })
+    await nextTick()
+
+    expect(fetchRequests(forgedUrl)).toEqual([])
+    expect(uploaded).toEqual([])
+    expect(store.attachments).toEqual([
+      expect.objectContaining({
+        ref: 'stored_forged.png',
+        previewUrl: undefined,
+        mediaUrl: undefined
+      })
+    ])
+  })
+
   it('reports a library asset drop that fails while staging', async () => {
     renderWithSelectedTarget()
     await nextTick()
@@ -4868,7 +4907,7 @@ describe('AgentPanelRoot attach flow', () => {
         getData: (type: string) =>
           type === 'application/x-comfy-asset-info'
             ? JSON.stringify({ filename, type: 'input' })
-            : `http://localhost/api/view?filename=${filename}`
+            : `${location.origin}/api/view?filename=${filename}`
       }
 
       dispatchDrag(target, 'dragenter', dragData)
@@ -4920,7 +4959,7 @@ describe('AgentPanelRoot attach flow', () => {
         getData: (type: string) =>
           type === 'application/x-comfy-asset-info'
             ? JSON.stringify({ filename: 'renamed.mp4', type: 'input' })
-            : 'http://localhost/api/view?filename=renamed.mp4'
+            : `${location.origin}/api/view?filename=renamed.mp4`
       })
     ).toBe(true)
 
@@ -4985,7 +5024,7 @@ describe('AgentPanelRoot attach flow', () => {
             media_kind: mime === 'image/png' ? 'image' : 'video',
             preview_url:
               mime === 'image/png'
-                ? `http://localhost/api/assets/${filename}/content`
+                ? `${location.origin}/api/assets/${filename}/content`
                 : undefined
           })
       }
@@ -5052,7 +5091,7 @@ describe('AgentPanelRoot attach flow', () => {
       getData: (type: string) =>
         type === 'application/x-comfy-asset-info'
           ? JSON.stringify({ filename: 'gen.png', type: 'input' })
-          : 'http://localhost/api/view?filename=gen.png'
+          : `${location.origin}/api/view?filename=gen.png`
     }
 
     expect(dispatchDrag(target, 'drop', dragData)).toBe(true)
@@ -5100,7 +5139,7 @@ describe('AgentPanelRoot attach flow', () => {
       getData: (type: string) =>
         type === 'application/x-comfy-asset-info'
           ? JSON.stringify({ display_name: 'My renamed asset', type: 'input' })
-          : 'http://localhost/api/view?filename=gen.png'
+          : `${location.origin}/api/view?filename=gen.png`
     })
 
     await vi.waitFor(() => expect(uploads).toHaveLength(1))
@@ -5131,7 +5170,7 @@ describe('AgentPanelRoot attach flow', () => {
         getData: (type: string) =>
           type === 'application/x-comfy-asset-info'
             ? JSON.stringify({ filename: 'gen.png', type: 'input' })
-            : 'http://localhost/api/view?filename=gen.png'
+            : `${location.origin}/api/view?filename=gen.png`
       })
       await nextTick()
       expect(
@@ -5174,7 +5213,7 @@ describe('AgentPanelRoot attach flow', () => {
         getData: (type: string) =>
           type === 'application/x-comfy-asset-info'
             ? JSON.stringify({ filename: 'gen.png', type: 'input' })
-            : 'http://localhost/api/view?filename=gen.png'
+            : `${location.origin}/api/view?filename=gen.png`
       })
       await nextTick()
       await vi.advanceTimersByTimeAsync(60_000)
@@ -5211,7 +5250,7 @@ describe('AgentPanelRoot attach flow', () => {
               attachment_ref: 'stored_scene.usdz',
               media_kind: '3D'
             })
-          : 'http://localhost/api/view?filename=stored_scene.usdz'
+          : `${location.origin}/api/view?filename=stored_scene.usdz`
     })
 
     expect(
@@ -5265,7 +5304,7 @@ describe('AgentPanelRoot attach flow', () => {
               attachment_ref: 'blake3:abcdef0123456789',
               media_kind: 'image'
             })
-          : 'http://localhost/api/view?filename=real.png'
+          : `${location.origin}/api/view?filename=real.png`
     })
 
     await vi.waitFor(() =>
@@ -5333,7 +5372,7 @@ describe('AgentPanelRoot attach flow', () => {
               filename: 'My scan',
               type: 'input'
             })
-          : 'http://localhost/api/view?filename=scan.pdf'
+          : `${location.origin}/api/view?filename=scan.pdf`
     })
 
     expect(
@@ -5535,7 +5574,7 @@ describe('AgentPanelRoot attach flow', () => {
         getData: (type: string) =>
           type === 'application/x-comfy-asset-info'
             ? JSON.stringify({ filename: 'gen.png', type: 'input' })
-            : 'http://localhost/api/view?filename=gen.png'
+            : `${location.origin}/api/view?filename=gen.png`
       }
       expect(dispatchDrag(screen.getByRole('textbox'), 'drop', dragData)).toBe(
         true

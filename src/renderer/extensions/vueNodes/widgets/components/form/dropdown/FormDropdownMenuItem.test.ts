@@ -172,9 +172,7 @@ describe('FormDropdownMenuItem', () => {
       mockFindServerPreviewUrl.mockResolvedValue('/api/preview/resolved.png')
       renderItem({ name: '3d/model.glb' }, { assetKind: 'mesh' })
       fireIntersection(true)
-      const img = (await screen.findByAltText(
-        '3d/model.glb'
-      )) as HTMLImageElement
+      const img = await screen.findByAltText<HTMLImageElement>('3d/model.glb')
       expect(img.getAttribute('src')).toBe('/api/preview/resolved.png')
     })
 

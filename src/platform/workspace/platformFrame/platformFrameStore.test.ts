@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { i18n } from '@/i18n'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { DEPLOYMENT_LISTING_BACKSTOP_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
@@ -87,6 +88,7 @@ function query(url: string): Record<string, string> {
 beforeEach(() => {
   sessionStorage.clear()
   localStorage.clear()
+  i18n.global.locale.value = 'en'
   env.cloud = true
   env.platformBase = PLATFORM
   Object.assign(useFeatureFlags().flags, {
@@ -173,6 +175,7 @@ describe('usePlatformFrameStore', () => {
       expect(query(url)).toEqual({
         ...params,
         workspace: 'ws-1',
+        locale: 'en',
         parent: window.location.origin
       })
       expect(store.session?.platformOrigin).toBe(PLATFORM)
@@ -1469,6 +1472,22 @@ describe('following a build after the dialog closes', () => {
     expect(store.isShown).toBe(false)
   })
 
+  it("shows a hidden build in the editor's new language", () => {
+    const { store } = startBuild()
+    store.dismiss()
+    i18n.global.locale.value = 'ja'
+
+    store.open({ step: 'models', deploymentId: 'dep-1' }, 'model_library')
+
+    expect(store.isShown).toBe(true)
+    expect(store.followsBuild).toBe(true)
+    expect(query(store.session?.url ?? '')).toMatchObject({
+      step: 'follow',
+      release: 'r-2',
+      locale: 'ja'
+    })
+  })
+
   it('shows the build again when asked for the deployment that is building', () => {
     const { store } = startBuild()
     const buildFrame = store.session?.id
@@ -2077,6 +2096,7 @@ describe('following a build after the dialog closes', () => {
       release: 'r-2',
       version: '2',
       workspace: 'ws-1',
+      locale: 'en',
       parent: window.location.origin
     })
     expect(store.isHidden).toBe(true)
@@ -2997,6 +3017,7 @@ describe('following a build another editor started', () => {
       release: 'r-7',
       version: '1',
       workspace: 'ws-1',
+      locale: 'en',
       parent: window.location.origin
     })
     expect(store.isHidden).toBe(true)

@@ -50,7 +50,10 @@ import type {
   FollowerSessionLease,
   FollowerSessionRegistry
 } from './followerSessionRegistry'
-import type { RetryableDocSubscribeRefusalTelemetryCode } from './docFrameCodes'
+import type {
+  CatalogRefusalDetail,
+  RetryableDocSubscribeRefusalTelemetryCode
+} from './docFrameCodes'
 import {
   RESEED_CONFLICT,
   SOCKET_CREDENTIAL_REFUSED,
@@ -62,13 +65,20 @@ import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
 import { LayoutFollowerBridge, isLiveAgentUpdate } from './layoutFollowerBridge'
 import type { LiveGraphApplierDeps } from './liveGraphApplier'
 import {
+  docAddsInteriorThroughHost,
   docRoutesInteriorThroughHost,
+  readInteriorInputNames,
   readDocPromotedWidgets,
   readSubgraphDefinitionIds
 } from './agentSubgraphDefinitions'
+import type { InteriorNodeRoute } from './agentSubgraphDefinitions'
+import type { InteriorNodeAddress, DeferredLinkInput } from './docOpMinter'
+import { createUnechoedInteriorAdds } from './unechoedInteriorAdds'
 import { readDocSlotNames, readDocWidgetValue } from './liveGraphApplier'
 import { createOpCoalescer } from './opCoalescer'
 import { createOpSender } from './opSender'
+import { addressedLinkInputs, linkInputKey } from './rejectedOpChanges'
+import type { OwnsLinkInput } from './rejectedOpChanges'
 import type { OpSender, BatchOutcome, OpsResultView } from './opSender'
 import { createRejectedOpNotifier } from './rejectedOpNotice'
 import type { LostEdits } from './rejectedOpNotice'
@@ -158,6 +168,20 @@ interface SubscribeRefusalOutcome {
   shouldNotify: boolean
   message?: string
   code?: string
+  catalog?: CatalogRefusalDetail
+}
+
+function catalogRefusalOf(
+  detail: CatalogRefusalDetail | null
+): CatalogRefusalDetail | undefined {
+  const refusedClasses = detail?.refusedClasses
+  const refusedTotal = detail?.refusedTotal
+  if (refusedClasses === undefined && refusedTotal === undefined)
+    return undefined
+  return {
+    ...(refusedClasses !== undefined && { refusedClasses }),
+    ...(refusedTotal !== undefined && { refusedTotal })
+  }
 }
 
 // PM-1604 / BE-11437: a subscribe refusal carries a `code` that is either
@@ -172,15 +196,18 @@ interface SubscribeRefusalOutcome {
 // rides along so the presentation layer can pick accurate copy instead of
 // collapsing every permanent code to the same message.
 function handleSubscribeRefusal(
-  detail: { code?: unknown; message?: unknown } | null,
+  detail: ({ code?: unknown; message?: unknown } & CatalogRefusalDetail) | null,
   lifecycle: AgentCrdtDocLifecycle
 ): SubscribeRefusalOutcome {
   const code = typeof detail?.code === 'string' ? detail.code : undefined
-  const shouldNotify = lifecycle.onSubscribeRefused(code)
+  const catalog =
+    code === 'catalog_mismatch' ? catalogRefusalOf(detail) : undefined
+  const shouldNotify = lifecycle.onSubscribeRefused(code, catalog)
   return {
     shouldNotify,
     message: typeof detail?.message === 'string' ? detail.message : undefined,
-    code
+    code,
+    ...(catalog && { catalog })
   }
 }
 
@@ -263,7 +290,11 @@ interface AgentCrdtFollowerEvents {
    * presentation layer can choose accurate localized copy instead of a
    * single message for every permanent reason.
    */
-  onSyncError?: (message?: string, code?: string) => void
+  onSyncError?: (
+    message?: string,
+    code?: string,
+    catalog?: CatalogRefusalDetail
+  ) => void
   onSyncGaveUp?: (event: {
     reason: Extract<SubscribeGiveUpReason, 'retry_exhausted' | 'timeout'>
     refusalCode?: RetryableDocSubscribeRefusalTelemetryCode
@@ -420,8 +451,8 @@ function createOwner(
           onReset: (id) => consumer.value?.events.onReset?.(id),
           onLineageConfirmed: (event) =>
             consumer.value?.events.onLineageConfirmed?.(event),
-          onSyncError: (message, code) =>
-            consumer.value?.events.onSyncError?.(message, code),
+          onSyncError: (...args) =>
+            consumer.value?.events.onSyncError?.(...args),
           onSyncGaveUp: (event) => consumer.value?.events.onSyncGaveUp?.(event)
         }
       }
@@ -672,8 +703,17 @@ export function useAgentCrdtFollower(
         interiorNodeId,
         interiorLinkIds
       ) ?? false,
+    docAddsInteriorThroughHost: (address: InteriorNodeAddress) =>
+      follower.value?.docAddsInteriorThroughHost(address) ?? false,
+    unechoedInteriorAdd: (address: InteriorNodeAddress, take?: boolean) =>
+      follower.value?.unechoedInteriorAdd(address, take) ?? false,
+    boundDoc: () => follower.value?.boundDoc() ?? null,
+    docInteriorInputNames: (address: InteriorNodeAddress) =>
+      follower.value?.docInteriorInputNames(address) ?? null,
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       follower.value?.notifyWidgetWriteRefused(nodeId, widgetName),
+    replayHeldLinks: (input: DeferredLinkInput) =>
+      follower.value?.replayHeldLinks(input),
     subscriptionSent: () => follower.value?.subscriptionSent() ?? false,
     holdsWorkflow: (workflowId: string) =>
       follower.value?.holdsWorkflow(workflowId) ?? false,
@@ -763,6 +803,7 @@ function startAgentCrdtFollower(
     return (id !== null && getGraph()?.getNodeById(id)) || undefined
   })
   const sentAddsByDoc = new WeakMap<typeof bridge.follower.doc, Set<string>>()
+  const unechoedInteriorAdds = createUnechoedInteriorAdds()
   const sentAddsToCurrentDoc = (): Set<string> => {
     const doc = bridge.follower.doc
     const sentAdds = sentAddsByDoc.get(doc) ?? new Set<string>()
@@ -826,7 +867,11 @@ function startAgentCrdtFollower(
       getGraph() === null
     )
       return false
-    const projectionOutcome = projection.revertRejected(workflowId, rejected)
+    const projectionOutcome = projection.revertRejected(
+      workflowId,
+      rejected,
+      pendingLinkInputs(workflowId)
+    )
     if (!projectionOutcome.applied) return true
     reportMaterialized(workflowId, projectionOutcome.createdNodeIds)
     reportAgentProjection(
@@ -838,6 +883,15 @@ function startAgentCrdtFollower(
       projectionOutcome
     )
     return true
+  }
+
+  const pendingLinkInputs = (workflowId: string): OwnsLinkInput => {
+    const inputs = new Set<string>()
+    for (const group of senders.get(workflowId)?.pendingOps() ?? []) {
+      if (group.workflowId !== workflowId) continue
+      for (const key of addressedLinkInputs(group.ops)) inputs.add(key)
+    }
+    return (nodeId, slot) => inputs.has(linkInputKey(nodeId, slot))
   }
 
   const drainRejectedOps = (workflowId: string): void => {
@@ -940,6 +994,7 @@ function startAgentCrdtFollower(
   }
 
   const settleHumanOps = (outcome: BatchOutcome, workflowId: string | null) => {
+    unechoedInteriorAdds.settle(bridge.follower.doc, outcome)
     if (outcome.state === 'acknowledged') {
       trackAcknowledgedDeletes(outcome)
       recordDevEvent('human_ops_settled', outcome)
@@ -1088,7 +1143,10 @@ function startAgentCrdtFollower(
     (operations) => {
       const sender = senderFor(bridge.subscribedWorkflowId)
       admittedSenders.add(sender)
-      sender.admit(operations)
+      unechoedInteriorAdds.noteSent(
+        bridge.follower.doc,
+        sender.admit(operations)
+      )
       recordUnsynced()
     },
     () => {
@@ -1270,12 +1328,14 @@ function startAgentCrdtFollower(
   }
 
   function handleRejectedSubscription(
-    detail: {
-      workflowId?: unknown
-      ok?: unknown
-      code?: unknown
-      message?: unknown
-    } | null
+    detail:
+      | ({
+          workflowId?: unknown
+          ok?: unknown
+          code?: unknown
+          message?: unknown
+        } & CatalogRefusalDetail)
+      | null
   ): void {
     const reseeding = tryReseed()
     const refusal = reseeding
@@ -1289,8 +1349,10 @@ function startAgentCrdtFollower(
     )
       terminal.value = 'refused'
     abortRefusedSender()
-    if (refusal.shouldNotify)
-      events.onSyncError?.(refusal.message, refusal.code)
+    if (!refusal.shouldNotify) return
+    if (refusal.catalog)
+      events.onSyncError?.(refusal.message, refusal.code, refusal.catalog)
+    else events.onSyncError?.(refusal.message, refusal.code)
   }
 
   function answerRefusedSubscription(
@@ -1602,8 +1664,9 @@ function startAgentCrdtFollower(
     if (current === next) return
     const leavesLiveCanvas =
       current !== null &&
-      agentWroteLast &&
-      (current === confirmedWorkflowId || canvasMayBeStale.value)
+      (projectionFailureFor.value === current ||
+        (agentWroteLast &&
+          (current === confirmedWorkflowId || canvasMayBeStale.value)))
     confirmedWorkflowId = null
     agentWroteLast = false
     clearCanvasStaleness()
@@ -1832,8 +1895,55 @@ function startAgentCrdtFollower(
         String(interiorNodeId),
         interiorLinkIds.map(String)
       ),
+    docAddsInteriorThroughHost: (address: InteriorNodeAddress) => {
+      if (!bridge.isSubscribeBaselineIntegrated) return false
+      const route = interiorRoute(address)
+      return (
+        docAddsInteriorThroughHost(bridge.follower.doc, route) ||
+        unechoedInteriorAdds.readds(bridge.follower.doc, route)
+      )
+    },
+    boundDoc: () =>
+      bridge.subscribedWorkflowId === null
+        ? null
+        : {
+            identity: bridge.follower.doc,
+            caughtUp:
+              bridge.isSubscribeBaselineIntegrated ||
+              bridge.isPreMintBaseline ||
+              bridge.lastSchemaError !== null
+          },
+    unechoedInteriorAdd: (address: InteriorNodeAddress, take = false) => {
+      if (!bridge.isSubscribeBaselineIntegrated) return false
+      const route = interiorRoute(address)
+      return take
+        ? unechoedInteriorAdds.take(bridge.follower.doc, route)
+        : unechoedInteriorAdds.holds(bridge.follower.doc, route)
+    },
+    docInteriorInputNames: (address: InteriorNodeAddress) =>
+      bridge.isSubscribeBaselineIntegrated
+        ? readInteriorInputNames(
+            bridge.follower.doc,
+            address.definitionId,
+            String(address.interiorNodeId)
+          )
+        : null,
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       rejectedOpNotifier.notifyWidgetWriteRefused(nodeId, widgetName),
+    replayHeldLinks: (input: DeferredLinkInput) => {
+      const workflowId = subscribedWorkflowId.value
+      if (
+        !isCurrentWorkflow(workflowId) ||
+        getGraph()?.rootGraph.id !== input.rootGraphId
+      )
+        return
+      const outcome = projection.replayHeldLinks(
+        workflowId,
+        input,
+        pendingLinkInputs(workflowId)
+      )
+      if (outcome && outcome.failureCount > 0) markProjectionStale(workflowId)
+    },
     subscriptionSent: () =>
       bridge.subscribedWorkflowId !== null &&
       bridge.subscribedWorkflowId === subscribedWorkflowId.value,
@@ -1841,6 +1951,14 @@ function startAgentCrdtFollower(
     canResumeHeldWorkflow: (workflowId: string) =>
       heldSenders.has(workflowId) &&
       !hasBlockingUnsyncedHumanOps(workflowId, tabId)
+  }
+}
+
+function interiorRoute(address: InteriorNodeAddress): InteriorNodeRoute {
+  return {
+    hostId: String(address.hostId),
+    definitionId: address.definitionId,
+    interiorNodeId: String(address.interiorNodeId)
   }
 }
 
