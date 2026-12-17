@@ -334,9 +334,12 @@ describe('useWidgetValueStore', () => {
       })
     })
 
-    it.for(['number', 'string'] as const)(
-      "keeps a user's Hide when the widget re-registers as %s",
-      (nextType) => {
+    it.for([
+      { nextType: 'number', nextValue: 10 },
+      { nextType: 'string', nextValue: 'new' }
+    ] as const)(
+      "keeps a user's Hide when the widget re-registers as $nextType",
+      ({ nextType, nextValue }) => {
         const store = useWidgetValueStore()
         store.registerWidget(
           seedA,
@@ -350,7 +353,7 @@ describe('useWidgetValueStore', () => {
 
         store.registerWidget(
           seedA,
-          state(nextType, nextType === 'number' ? 10 : 'new'),
+          state(nextType, nextValue),
           {},
           visibility({ canvas: 'shown', vueNode: 'shown', panel: 'shown' })
         )
