@@ -305,8 +305,7 @@ describe('usePaymentRecoveryDialog', () => {
       vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = flag
       const invoice: RenewalInvoice = {
         amount_due: 66550,
-        currency: 'usd',
-        hosted_invoice_url: 'https://invoice.stripe.test/i'
+        currency: 'usd'
       }
       useBillingContext().renewalInvoice = computed(() =>
         served ? invoice : null
@@ -330,8 +329,7 @@ describe('usePaymentRecoveryDialog', () => {
       vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
       useBillingContext().renewalInvoice = computed(() => ({
         amount_due: 2000,
-        currency: 'usd',
-        hosted_invoice_url: 'https://invoice.stripe.test/i'
+        currency: 'usd'
       }))
 
       await usePaymentRecoveryDialog().updatePayment('status_banner', chosen)
@@ -351,8 +349,7 @@ describe('usePaymentRecoveryDialog', () => {
     vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
     useBillingContext().renewalInvoice = computed(() => ({
       amount_due: 2000,
-      currency: 'usd',
-      hosted_invoice_url: 'https://invoice.stripe.test/i'
+      currency: 'usd'
     }))
 
     usePaymentRecoveryDialog().showPaymentRecoveryDialog()
@@ -393,8 +390,7 @@ describe('usePaymentRecoveryDialog', () => {
     useBillingContext().subscription = computed(() => pausedSubscription)
     useBillingContext().renewalInvoice = computed(() => ({
       amount_due: 2000,
-      currency: 'usd',
-      hosted_invoice_url: 'https://invoice.stripe.test/i'
+      currency: 'usd'
     }))
 
     usePaymentRecoveryDialog().showPlanChangeRecoveryDialog()
@@ -422,8 +418,7 @@ describe('usePaymentRecoveryDialog', () => {
     useBillingContext().subscription = computed(() => pausedSubscription)
     useBillingContext().renewalInvoice = computed(() => ({
       amount_due: 2000,
-      currency: 'usd',
-      hosted_invoice_url: 'https://invoice.stripe.test/i'
+      currency: 'usd'
     }))
     const shown = ref(true)
     const scope = effectScope()
@@ -559,8 +554,7 @@ describe('usePaymentRecoveryDialog', () => {
       status.value
         ? {
             amount_due: 2000,
-            currency: 'usd',
-            hosted_invoice_url: 'https://invoice.stripe.test/i'
+            currency: 'usd'
           }
         : null
     )

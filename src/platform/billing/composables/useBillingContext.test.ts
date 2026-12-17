@@ -235,7 +235,6 @@ describe('useBillingContext', () => {
 
   it('forwards the renewal invoice from workspace billing', async () => {
     const invoice = {
-      hosted_invoice_url: 'https://invoice.stripe.com/i/test',
       amount_due: 5000,
       currency: 'usd'
     }
