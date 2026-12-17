@@ -2,6 +2,7 @@ import { nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
 import type * as Y from 'yjs'
 
+import { readSubgraphInteriorTypes } from './agentSubgraphDefinitions'
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
 import { docLinksIncident, readDocLink } from './liveGraphApplier'
 
@@ -49,9 +50,10 @@ export function withoutOwnedInputs(
  * only its own link. A document link into an input that a newer local edit
  * owns is left alone. A node the document lacks is removed live along with
  * its links; one it holds is restored with the document links incident to it.
- * A rejected interior `set_widget` that routes through a root host replays
- * the interior node's widget from the document, since a person's own write
- * leaves the rejected value live. Other interior (`path`) ops are skipped: a
+ * A rejected interior `set_widget` replays the interior node's widget from
+ * the document, since a person's own write leaves the rejected value live.
+ * Its route is followed host by host through nested definitions to the one
+ * that owns the node. Other interior (`path`) ops are skipped: a
  * rejected agent write echoed back leaves the live interior at the document
  * value already.
  */
@@ -125,10 +127,16 @@ function addInteriorWidget(
   interiors: Map<string, Map<string, Set<string>>>
 ): void {
   if (op.op !== 'set_widget') return
-  const [hostId, interiorId, ...nested] = op.path ?? []
-  if (hostId === undefined || interiorId === undefined || nested.length > 0)
-    return
-  const definitionId = nodesMap(doc).get(hostId)?.get('type')
+  const [hostId, ...route] = op.path ?? []
+  const interiorId = route.pop()
+  if (hostId === undefined || interiorId === undefined) return
+  let definitionId = nodesMap(doc).get(hostId)?.get('type')
+  const interiorTypes =
+    route.length > 0 ? readSubgraphInteriorTypes(doc) : undefined
+  for (const nestedHostId of route) {
+    if (typeof definitionId !== 'string') return
+    definitionId = interiorTypes?.get(definitionId)?.get(nestedHostId)
+  }
   if (typeof definitionId !== 'string') return
   const nodes = interiors.get(definitionId) ?? new Map<string, Set<string>>()
   const names = nodes.get(interiorId) ?? new Set<string>()
