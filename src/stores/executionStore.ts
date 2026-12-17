@@ -109,7 +109,6 @@ export interface QueuedJob {
    * This stays stable even if the user switches workflows or edits the canvas.
    */
   nodeLookup?: Record<string, ExecutionNodeInfo>
-  /** Iteration count of each Start Loop that reported one, by execution ID. */
   loopIterations?: Record<string, number>
   outputs?: Partial<Record<string, ExecutedWsMessage['output']>>
   /**
@@ -174,12 +173,6 @@ function findPrimaryRunningNode(
   return findRunningNode(nodes)
 }
 
-/**
- * Queue-time metadata for a node the job reports as running. A node the
- * backend created at run time (each Start Loop/End Loop iteration's copy of a
- * body node) has no queue-time entry, so its frame's display node (the body
- * node it was copied from) or real node names it.
- */
 function lookupProgressNode(
   lookup: Record<string, ExecutionNodeInfo> | undefined,
   nodeId: string,
@@ -192,14 +185,8 @@ function lookupProgressNode(
   return null
 }
 
-/** The text ComfyUI's Start Loop sends after each iteration. */
 const LOOP_ITERATION_TEXT = /^Iteration \d+ \/ (\d+)$/
 
-/**
- * How much of its body node one finished loop copy completes: 1 / iterations,
- * multiplied through any enclosing loops. Zero until every loop around the
- * copy has reported its iteration count.
- */
 function loopCopyShare(
   copy: NodeProgressState,
   states: Record<string, NodeProgressState>,
@@ -216,11 +203,6 @@ function loopCopyShare(
   return share
 }
 
-/**
- * How much of each loop body node its finished copies complete, by the body
- * node's execution ID. Markers a loop shows on its own Start Loop are skipped:
- * they are not body work.
- */
 function loopBodyProgress(
   states: Record<string, NodeProgressState>,
   iterations: Record<string, number>
@@ -571,7 +553,6 @@ export const useExecutionStore = defineStore('execution', () => {
     () => new Set(executingNodeIds.value.map(String))
   )
 
-  // For backward compatibility - returns the primary executing node info
   const executingNode = computed<ExecutionNodeInfo | null>(() => {
     const nodeId = executingNodeId.value
     if (!nodeId) return null

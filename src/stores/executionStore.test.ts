@@ -2427,8 +2427,6 @@ describe('useExecutionStore - primary running node', () => {
 })
 
 describe('useExecutionStore - Start Loop/End Loop progress', () => {
-  // Shaped like video_wan_animate2: Start Loop 672:642 copies its body node
-  // 672:597 once per iteration, under ids the backend makes up at run time.
   const opener = '672:642'
   const body = '672:597'
   let store: ReturnType<typeof useExecutionStore>
