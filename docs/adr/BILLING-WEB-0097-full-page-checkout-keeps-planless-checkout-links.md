@@ -10,8 +10,8 @@ Amends [ADR-BILLING-WEB-0038](BILLING-WEB-0038-checkout-only-hosts-own-plan-sele
 
 ## Context
 
-ADR-BILLING-WEB-0038 rule 3 sends every planless `/v1/checkout` to plan
-selection in the host app. The full-page checkout (the `full_page` checkout
+ADR-BILLING-WEB-0038 rule 3 sends every planless `/v1/checkout` back to
+the host app through `return_to`. The full-page checkout (the `full_page` checkout
 UI variant) cannot complete a planless link, because it has no in-page plan
 selection, but it can explain on billing-web why the link cannot be paid
 instead of bouncing the customer to another app.
@@ -23,9 +23,11 @@ instead of bouncing the customer to another app.
 - the tab is already signed in when the link is routed, and
 - that customer's checkout UI variant is `full_page`.
 
-Everyone else is still sent to plan selection in the host app, as rule 3
-says: a signed-out tab at once, a signed-in tab once its checkout UI variant
-resolves to something other than `full_page`. `/v1/pricing` always goes to the host. Plan selection
+Everyone else is still sent back to the host, as rule 3 says: a signed-out
+tab at once, a signed-in tab once its checkout UI variant resolves to
+something other than `full_page`. A ComfyUI link lands on Platform Plans; a
+Platform link follows its registered `return_to`, which can be the Platform
+account root or another product's page. `/v1/pricing` always goes to the host. Plan selection
 still belongs to host apps (rule 2), and removing the full-page variant
 returns planless links to the original rule 3.
 
@@ -46,6 +48,6 @@ returns planless links to the original rule 3.
   screen; it never completes checkout until the page gains plan selection.
 - A planless link behaves differently by customer, so support and tests
   must name the variant when they describe what the link does.
-- The detailed routing constraints (the unbound tab while the flag is
-  unanswered, stale answers after a newer navigation) live in
+- The detailed routing constraints (the link's workspace is not applied
+  while the flag is unanswered, stale answers after a newer navigation) live in
   `docs/architecture/domains/notes/billing.md`.
