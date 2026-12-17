@@ -49,6 +49,12 @@ describe('ComfyApi server socket policy', () => {
       api_version: '1.0.0',
       widget: { state: 'failed', reason: 'boom' }
     }
+    send('widget_status', { state: 'starting' })
+    expect(api.serverFeatureFlags.value).toEqual({
+      api_version: '1.0.0',
+      widget: { state: 'starting' }
+    })
+
     const onStatus = vi.fn()
     api.addCustomEventListener('widget_status', onStatus)
 
@@ -90,13 +96,19 @@ describe('ComfyApi server socket policy', () => {
     )
   })
 
-  it('keeps unmapped frame types out of the server features', async () => {
-    const api = new ComfyApi(ports)
+  it.for([
+    { name: 'another policy', socketPolicy: widgetPolicy },
+    { name: 'no policy', socketPolicy: undefined }
+  ])('keeps Agent frames unknown with $name', async ({ socketPolicy }) => {
+    const api = new ComfyApi({ ...ports, socketPolicy })
     await api.init()
     api.serverFeatureFlags.value = { api_version: '1.0.0' }
 
     send('agent_status', { state: 'ready' })
 
     expect(api.serverFeatureFlags.value).toEqual({ api_version: '1.0.0' })
+    expect(console.error).toHaveBeenCalledWith(
+      'Unknown message type agent_status'
+    )
   })
 })

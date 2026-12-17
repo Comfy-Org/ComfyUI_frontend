@@ -495,7 +495,6 @@ export interface ComfyApiPorts {
   readonly socketPolicy?: ServerSocketPolicy
 }
 
-/** Socket rules a server feature contributes without ComfyApi naming it. */
 export interface ServerSocketPolicy {
   /** Status frame type -> server feature its payload replaces. */
   readonly statusFeatures: Readonly<Record<string, string>>
