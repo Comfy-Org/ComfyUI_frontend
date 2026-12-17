@@ -21,6 +21,7 @@ export type FrameMessage =
   | { type: 'content-height'; height: number | null }
   | { type: 'limit-shown'; shown: boolean }
   | { type: 'dismiss' }
+  | { type: 'escape' }
   | {
       type: 'build-started'
       kind: 'new' | 'update'
@@ -217,6 +218,8 @@ export function readFrameMessage(data: unknown): FrameMessage | null {
         : null
     case 'dismiss':
       return { type: 'dismiss' }
+    case 'escape':
+      return { type: 'escape' }
     case 'build-started':
       return readBuildStarted(data)
     case 'build-progress':

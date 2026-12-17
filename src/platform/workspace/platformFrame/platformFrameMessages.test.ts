@@ -14,6 +14,7 @@ describe('readFrameMessage', () => {
     { type: 'limit-shown', shown: true },
     { type: 'limit-shown', shown: false },
     { type: 'dismiss' },
+    { type: 'escape' },
     {
       type: 'builder-state',
       sessionId: 'e4acdb3b-43b1-4671-8ce4-f6917042fad5',
