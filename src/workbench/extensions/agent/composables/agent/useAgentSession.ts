@@ -455,6 +455,8 @@ export function trackAgentError(
     diagnostics?: AgentRequestFailureDiagnostics
     syncErrorCode?: AgentWorkflowSyncErrorCode
     syncRefusalCode?: AgentSyncRefusalCode
+    refusedClasses?: string[]
+    refusedTotal?: number
     chatOpenFailureReason?: AgentChatOpenFailureReason
   } = {}
 ): void {
@@ -465,6 +467,12 @@ export function trackAgentError(
     }),
     ...(overrides.syncRefusalCode !== undefined && {
       sync_refusal_code: overrides.syncRefusalCode
+    }),
+    ...(overrides.refusedClasses !== undefined && {
+      refused_classes: overrides.refusedClasses
+    }),
+    ...(overrides.refusedTotal !== undefined && {
+      refused_total: overrides.refusedTotal
     }),
     ...(overrides.chatOpenFailureReason !== undefined && {
       chat_open_failure_reason: overrides.chatOpenFailureReason
