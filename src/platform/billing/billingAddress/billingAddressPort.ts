@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type { BillingAddressSessionFailure } from '@comfyorg/telemetry/types'
 import { z } from 'zod'
 
@@ -61,6 +62,21 @@ export function parseBillingProfileSession(
     : refused('unexpected_response')
 }
 
+const STATUS_READ_FAILURE = 'billing_address_status_read_failure'
+const SESSION_FAILURE = 'billing_address_session_failure'
+
+function reportRouteFailure(
+  errorType: string,
+  detail: string,
+  sentryMode?: 'never'
+) {
+  reportError(new Error(`Billing address route failed: ${detail}`), {
+    errorType,
+    surface: 'billing',
+    ...(sentryMode && { sentryMode })
+  })
+}
+
 async function readJson(response: Response): Promise<unknown> {
   return response.json().catch(() => null)
 }
@@ -72,9 +88,16 @@ export const httpBillingAddressPort: BillingAddressPort = {
       const response = await api.fetchApi('/billing/address-status', {
         cache: 'no-store'
       })
-      if (!response.ok) return 'unavailable'
-      return parseBillingAddressStatus(await readJson(response), workspaceId)
+      if (!response.ok) {
+        reportRouteFailure(STATUS_READ_FAILURE, `HTTP ${response.status}`)
+        return 'unavailable'
+      }
+      const body = await readJson(response)
+      if (!zAddressStatusBody.safeParse(body).success)
+        reportRouteFailure(STATUS_READ_FAILURE, 'unexpected body')
+      return parseBillingAddressStatus(body, workspaceId)
     } catch {
+      reportRouteFailure(STATUS_READ_FAILURE, 'no response', 'never')
       return 'unavailable'
     }
   },
@@ -88,11 +111,22 @@ export const httpBillingAddressPort: BillingAddressPort = {
           return_url: returnUrl
         })
       })
-      return parseBillingProfileSession(
+      const session = parseBillingProfileSession(
         response.status,
         await readJson(response)
       )
+      if (
+        session.kind === 'refused' &&
+        (session.reason === 'server_error' ||
+          session.reason === 'unexpected_response')
+      )
+        reportRouteFailure(
+          SESSION_FAILURE,
+          `${session.reason} (HTTP ${response.status})`
+        )
+      return session
     } catch {
+      reportRouteFailure(SESSION_FAILURE, 'no response', 'never')
       return refused('server_error')
     }
   }
