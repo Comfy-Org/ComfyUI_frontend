@@ -1027,11 +1027,15 @@ export const useExecutionStore = defineStore('execution', () => {
     const updates = [...pendingProgressStatesByJob]
     for (const [jobId, detail] of updates) {
       if (pendingProgressStatesByJob.get(jobId) !== detail) continue
+      let applied = false
       try {
         applyProgressState(detail)
+        applied = true
       } finally {
         if (pendingProgressStatesByJob.get(jobId) === detail)
           pendingProgressStatesByJob.delete(jobId)
+        if (!applied && pendingProgressStatesByJob.size > 0)
+          progressStateCoalescer.push(null)
       }
     }
   }, 'raf:progress_state')
