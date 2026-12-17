@@ -170,9 +170,6 @@ test.describe('Agent reply assets', { tag: '@cloud' }, () => {
     await missingFile
     const missingLookups = () => lookups.filter((name) => name === 'mesh-0.glb')
     const initialLookups = missingLookups()
-    // Cross both 2s retry delays after the 404, independent of the other tile.
-    await page.clock.runFor(5_000)
-    expect(missingLookups()).toEqual(initialLookups)
     await expect(
       agentPanel.root.getByRole('img', { name: 'mesh-1', exact: true })
     ).toBeVisible({ timeout: 15000 })
@@ -182,7 +179,13 @@ test.describe('Agent reply assets', { tag: '@cloud' }, () => {
     })
     await expect(tile).toBeVisible()
     await expect(tile.locator('[class*="lucide--box"]')).toBeVisible()
-    expect(misses).toBe(1)
+
+    await test.step('Check both retry delays after the other preview recovers', async () => {
+      await page.clock.fastForward(2_500)
+      await page.clock.fastForward(2_500)
+      expect(missingLookups()).toEqual(initialLookups)
+      expect(misses).toBe(1)
+    })
   })
 
   test('keeps the reply readable when one asset preview cannot be rendered', async ({
