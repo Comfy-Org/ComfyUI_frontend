@@ -7000,50 +7000,49 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
-  // A hydrated turn renders under its user-row turn id but is addressed on
-  // the wire by its assistant row id. If the turn settles during the
-  // late-frame wait, a fresh lookup can only find the wire id, so the
-  // outcome must keep the id its attempt was reported under.
+  const hydrateThenPark = async () => {
+    const userRow = historyRow(1, 'user', 'turn-h', 'go')
+    const assistantRow = {
+      ...historyRow(2, 'assistant', 'turn-h', '', 'row-h'),
+      content: {},
+      status: 'streaming' as const
+    }
+    const getMessages = vi
+      .fn<() => Promise<AgentMessages>>()
+      .mockResolvedValueOnce([userRow, assistantRow])
+      .mockResolvedValue([
+        userRow,
+        {
+          ...assistantRow,
+          pending_ask: { ...PARKED_ASK, message_id: 'row-h' }
+        }
+      ])
+    const events = fakeEvents()
+    localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
+    const session = useAgentSession({
+      rest: fakeRest({ getMessages }),
+      events: events.source
+    })
+    session.start()
+    events.status(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(
+      telemetry.trackAgentRunApprovalRecoveryAttempted
+    ).toHaveBeenCalledExactlyOnceWith({
+      ask_id: 'turn-1:call-1',
+      turn_id: 'turn-h',
+      cause: 'hydrate'
+    })
+    return { session, getMessages, ...events }
+  }
+
   it.for(['grace elapses', 'panel closes'] as const)(
     'keeps the attempt turn id on a restored outcome when the turn settles before the %s',
     async (ending) => {
       vi.useFakeTimers()
       try {
-        const assistantRow = (
-          pendingAsk?: NonNullable<AgentMessages[number]['pending_ask']>
-        ): AgentMessages[number] => ({
-          ...historyRow(2, 'assistant', 'turn-h', '', 'row-h'),
-          content: {},
-          status: 'streaming',
-          ...(pendingAsk === undefined ? {} : { pending_ask: pendingAsk })
-        })
-        const getMessages = vi
-          .fn<() => Promise<AgentMessages>>()
-          .mockResolvedValueOnce([
-            historyRow(1, 'user', 'turn-h', 'go'),
-            assistantRow()
-          ])
-          .mockResolvedValue([
-            historyRow(1, 'user', 'turn-h', 'go'),
-            assistantRow({ ...PARKED_ASK, message_id: 'row-h' })
-          ])
-        const { source, emit, status } = fakeEvents()
-        localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
-        const session = useAgentSession({
-          rest: fakeRest({ getMessages }),
-          events: source
-        })
-        session.start()
-        status(true)
-        await vi.advanceTimersByTimeAsync(0)
+        const { session, emit } = await hydrateThenPark()
         expect(approvalParts(session)).toHaveLength(1)
-        expect(
-          telemetry.trackAgentRunApprovalRecoveryAttempted
-        ).toHaveBeenCalledExactlyOnceWith({
-          ask_id: 'turn-1:call-1',
-          turn_id: 'turn-h',
-          cause: 'hydrate'
-        })
 
         emit(done('row-h'))
         if (ending === 'panel closes') session.stop()
@@ -7057,6 +7056,77 @@ describe('useAgentSession (v1 composition root)', () => {
           cause: 'hydrate',
           outcome: 'restored'
         })
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
+
+  it('keeps one restored outcome when a late frame follows a second redraw', async () => {
+    vi.useFakeTimers()
+    try {
+      const { session, emit } = await hydrateThenPark()
+      useAgentConversationStore().retireAsk(
+        'turn-1:call-1',
+        { status: 'retired' },
+        'th-1',
+        false
+      )
+      expect(approvalParts(session)).toHaveLength(0)
+
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(approvalParts(session)).toHaveLength(1)
+      emit(runApproval('row-h'))
+      await vi.advanceTimersByTimeAsync(31_000)
+
+      expect(
+        telemetry.trackAgentRunApprovalRecoveryOutcome
+      ).toHaveBeenCalledExactlyOnceWith({
+        ask_id: 'turn-1:call-1',
+        turn_id: 'turn-h',
+        cause: 'hydrate',
+        outcome: 'restored'
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.for([
+    {
+      name: 'the user deletes the chat',
+      remove: ({ session }: Awaited<ReturnType<typeof hydrateThenPark>>) => {
+        session.discardThread('th-1')
+      }
+    },
+    {
+      name: 'the server no longer has the chat',
+      remove: ({
+        getMessages,
+        status
+      }: Awaited<ReturnType<typeof hydrateThenPark>>) => {
+        getMessages.mockRejectedValue(new AgentApiError('gone', 404, undefined))
+        status(false)
+        status(true)
+      }
+    }
+  ])(
+    'records an abandoned outcome when $name before the delayed recovery report',
+    async ({ remove }) => {
+      vi.useFakeTimers()
+      try {
+        remove(await hydrateThenPark())
+        await vi.advanceTimersByTimeAsync(31_000)
+
+        expect(
+          telemetry.trackAgentRunApprovalRecoveryOutcome
+        ).toHaveBeenCalledExactlyOnceWith({
+          ask_id: 'turn-1:call-1',
+          turn_id: 'turn-h',
+          cause: 'hydrate',
+          outcome: 'abandoned'
+        })
+        expect(reportError).not.toHaveBeenCalled()
       } finally {
         vi.useRealTimers()
       }
