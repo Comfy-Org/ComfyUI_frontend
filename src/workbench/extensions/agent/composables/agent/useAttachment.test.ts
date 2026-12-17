@@ -967,16 +967,22 @@ describe('useAttachment', () => {
     const registry = chipRegistry()
     const { addFiles } = useAttachment({ upload, ...registry })
 
-    for (const name of ['first', 'other']) {
-      const file = new File([name], 'image.png', {
-        type: 'image/png',
-        lastModified: 0
-      })
-      vi.spyOn(file, 'arrayBuffer').mockRejectedValue(
-        new DOMException('unreadable', 'NotReadableError')
-      )
-      await addFiles([file])
-    }
+    const first = new File(['first'], 'image.png', {
+      type: 'image/png',
+      lastModified: 0
+    })
+    const other = new File(['other'], 'image.png', {
+      type: 'image/png',
+      lastModified: 0
+    })
+    vi.spyOn(first, 'arrayBuffer').mockRejectedValue(
+      new DOMException('unreadable', 'NotReadableError')
+    )
+    vi.spyOn(other, 'arrayBuffer').mockRejectedValue(
+      new DOMException('unreadable', 'NotReadableError')
+    )
+    await addFiles([first])
+    await addFiles([other])
 
     expect(upload).toHaveBeenCalledTimes(2)
     expect(registry.chips[0]?.ref).toBe('uploaded.png')

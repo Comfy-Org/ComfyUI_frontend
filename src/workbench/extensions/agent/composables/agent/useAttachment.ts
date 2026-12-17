@@ -420,8 +420,6 @@ export function useAttachment(options: UseAttachmentOptions) {
 
   async function resolveUpload(id: string, file: File): Promise<UploadResult> {
     const key = fileUploadKey(file)
-    // Hashing runs alongside upload. A failed read must not leave a rejected
-    // promise behind when the upload fails first. Skip caching without a hash.
     const contentHash = contentHashFor(file).catch(() => undefined)
     if (uploaded.has(key)) {
       const hash = await contentHash

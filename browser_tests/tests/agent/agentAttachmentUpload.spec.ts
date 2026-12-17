@@ -155,8 +155,6 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
         return errors
       })
 
-      // Delay the picker notification until the file changes on disk. Chromium
-      // then rejects the original File read with NotReadableError.
       await agentPanel.fileInput.evaluate((input) => {
         input.addEventListener(
           'change',
