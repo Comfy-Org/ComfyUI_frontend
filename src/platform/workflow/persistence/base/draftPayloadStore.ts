@@ -1337,6 +1337,7 @@ function indexListingOnly(written: string, slots: Set<string>): string | null {
 interface StagedRollback {
   restoring: MigrationStaging['indexes']
   keptIds: Set<string>
+  keptSlots: Map<string, Set<string>>
   keptIndexes: Set<string>
 }
 
@@ -1345,7 +1346,10 @@ function keepOnlyUnlisted(
   unlisted: MigrationStaging['freed'],
   rollback: StagedRollback
 ): void {
-  const slots = new Set(unlisted.map(({ id }) => slotKeyOf(id, index.key)))
+  const slots = new Set([
+    ...(rollback.keptSlots.get(index.key) ?? []),
+    ...unlisted.map(({ id }) => slotKeyOf(id, index.key))
+  ])
   const listing = indexListingOnly(index.written, slots)
   const written =
     listing === null ? null : safeLocalStorage.write(index.key, listing)
@@ -1354,6 +1358,7 @@ function keepOnlyUnlisted(
     return
   }
   for (const { id } of unlisted) rollback.keptIds.add(id)
+  rollback.keptSlots.set(index.key, slots)
   rollback.restoring.push(index)
 }
 
@@ -1361,6 +1366,7 @@ function revertStagedIndexes(staging: MigrationStaging): StagedRollback {
   const rollback: StagedRollback = {
     restoring: [],
     keptIds: new Set(),
+    keptSlots: new Map(),
     keptIndexes: new Set()
   }
   for (const index of staging.indexes) {

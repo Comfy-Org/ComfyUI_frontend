@@ -335,6 +335,52 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     )
   })
 
+  it('keeps a pruned freed draft listed when restoring its sibling is refused', async () => {
+    const SMALL = 'x'.repeat(SMALL_DRAFT_CHARS)
+    seedLegacyDraft({ path: 'workflows/a.json', data: SMALL, updatedAt: 1000 })
+    seedLegacyDraft({ path: 'workflows/b.json', data: SMALL, updatedAt: 2000 })
+    seedOtherWorkspaceDraft('workflows/o.json', BIG)
+    const keyB = `${V2_PAYLOAD_PREFIX}${hashPath('workflows/b.json')}`
+    const full = capLocalStorageAtCurrentUsage(0)
+    const { data, backend, passNextWrite, holdNextWrite, failNextWrite } =
+      createMemoryBackend()
+    passNextWrite()
+    passNextWrite()
+    passNextWrite()
+    const move = holdNextWrite()
+    failNextWrite()
+    const hydrated = hydrateWith(backend)
+    await vi.waitFor(() => expect(move.started()).toBe(true))
+    const writeAsOtherTab = vi
+      .mocked(localStorage.setItem)
+      .getMockImplementation()!
+    writeAsOtherTab(
+      V2_INDEX_KEY,
+      JSON.stringify({
+        v: 2,
+        updatedAt: 3000,
+        order: [hashPath('workflows/b.json')],
+        entries: {
+          [hashPath('workflows/b.json')]: {
+            path: 'workflows/b.json',
+            name: 'workflows/b.json',
+            isTemporary: true,
+            updatedAt: 2000
+          }
+        }
+      })
+    )
+    full.refuse = (name) => name === keyB
+    move.release()
+    await hydrated
+
+    vi.restoreAllMocks()
+    await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
+    expect(useWorkflowDraftStoreV2().getDraft('workflows/a.json')?.data).toBe(
+      SMALL
+    )
+  })
+
   it('keeps a freed draft when an older tab gives its key to a colliding workflow', async () => {
     const original = 'workflows/ewip.json'
     const replacement = 'workflows/4hbab.json'
