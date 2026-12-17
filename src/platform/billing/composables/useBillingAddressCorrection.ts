@@ -11,6 +11,7 @@ import type {
 } from '@/platform/billing/billingAddress/billingAddressCorrection'
 import type { BillingAddressPort } from '@/platform/billing/billingAddress/billingAddressPort'
 import { reserveBillingTab } from '@/platform/billing/billingTab'
+import type { BillingTab } from '@/platform/billing/billingTab'
 import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
@@ -37,6 +38,7 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
 
   let readGeneration = 0
   let launchGeneration = 0
+  let pendingTab: BillingTab | null = null
 
   function dispatch(event: BillingAddressCorrectionEvent) {
     const before = state.value
@@ -48,6 +50,17 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
   function abandonPendingWork() {
     readGeneration++
     launchGeneration++
+    pendingTab?.close()
+    pendingTab = null
+  }
+
+  function isStillOpening(workspaceId: string): boolean {
+    const current = state.value
+    return (
+      current.kind === 'required' &&
+      current.workspaceId === workspaceId &&
+      current.launch === 'opening'
+    )
   }
 
   async function refresh() {
@@ -73,12 +86,15 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
     }
     readGeneration++
     const generation = ++launchGeneration
+    pendingTab = tab
     dispatch({ type: 'launchStarted', workspaceId })
     const url = await port.createProfileSession(
       workspaceId,
       billingSettingsUrl(workspaceId)
     )
-    if (generation !== launchGeneration) {
+    if (generation !== launchGeneration) return
+    pendingTab = null
+    if (!isStillOpening(workspaceId)) {
       tab.close()
       return
     }

@@ -371,7 +371,29 @@ describe('BillingAddressCorrectionBanner', () => {
     await userEvent.click(await screen.findByRole('button', { name: ACTION }))
 
     unmount()
-    session.resolve(null)
+    expect(tab.close).toHaveBeenCalledTimes(1)
+
+    session.resolve(FIXTURE_PROFILE_SESSION_URL)
+    await nextTick()
+    await nextTick()
+
+    expect(tab.close).toHaveBeenCalledTimes(1)
+    expect(tab.navigate).not.toHaveBeenCalled()
+    expect(toastTitles()).toEqual([])
+  })
+
+  it('closes the reserved tab when a return read hides the banner before the session arrives', async () => {
+    const session = deferred<string | null>()
+    const { createProfileSession, readStatus } = fixtures('ownerInvalid')
+    createProfileSession.mockReturnValueOnce(session.promise)
+    await userEvent.click(await screen.findByRole('button', { name: ACTION }))
+
+    readStatus.mockResolvedValueOnce('not_required')
+    returnToTab()
+    await settled(readStatus, 2)
+    expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
+
+    session.resolve(FIXTURE_PROFILE_SESSION_URL)
 
     await vi.waitFor(() => expect(tab.close).toHaveBeenCalled())
     expect(tab.navigate).not.toHaveBeenCalled()
