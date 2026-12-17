@@ -1,3 +1,5 @@
+import { getFromLegacyComment } from './legacyComment'
+
 function parseExifData(exifData: Uint8Array) {
   const isLittleEndian = String.fromCharCode(...exifData.slice(0, 2)) === 'II'
 
@@ -43,6 +45,26 @@ function parseExifData(exifData: Uint8Array) {
   return ifdData
 }
 
+function readExifMetadata(data: Record<number, string | undefined>) {
+  const explicit: Record<string, string> = {}
+  const embedded: Record<string, string> = {}
+  for (const value of Object.values(data)) {
+    if (typeof value !== 'string') continue
+    const fields = Object.entries(getFromLegacyComment(value))
+    if (fields.length) {
+      for (const [key, field] of fields) embedded[key] = JSON.stringify(field)
+      continue
+    }
+    const index = value.indexOf(':')
+    explicit[value.slice(0, index)] = value.slice(index + 1)
+  }
+  for (const [key, value] of Object.entries(embedded)) {
+    const legacyKey = key === 'workflow' ? 'Workflow' : 'Prompt'
+    if (!explicit[key] && !explicit[legacyKey]) explicit[key] = value
+  }
+  return explicit
+}
+
 export function getFromWebpFile(file: File) {
   return file
     .arrayBuffer()
@@ -59,7 +81,6 @@ export function getFromWebpFile(file: File) {
       }
 
       let offset = 12
-      const txt_chunks: Record<string, string> = {}
       while (offset < webp.length) {
         const chunk_length = dataView.getUint32(offset + 4, true)
         const chunk_type = String.fromCharCode(
@@ -78,20 +99,13 @@ export function getFromWebpFile(file: File) {
           const data = parseExifData(
             webp.slice(exifOffset, exifOffset + exifLength)
           )
-          for (const key in data) {
-            const value = data[Number(key)]
-            if (typeof value === 'string') {
-              const index = value.indexOf(':')
-              txt_chunks[value.slice(0, index)] = value.slice(index + 1)
-            }
-          }
-          break
+          return readExifMetadata(data)
         }
 
         offset += 8 + chunk_length + (chunk_length % 2)
       }
 
-      return txt_chunks
+      return {}
     })
     .catch((): Record<string, string> => ({}))
 }
