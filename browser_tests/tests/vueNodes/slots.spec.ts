@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test'
 
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import {
   comfyPageFixture as test,
@@ -370,18 +369,22 @@ test('MatchType updates output color @vue-nodes', async ({ comfyPage }) => {
 test('draws an ARROW slot as a right-pointing triangle @vue-nodes', async ({
   comfyPage
 }) => {
-  await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
-  await comfyPage.page.evaluate(
-    ([nodeId, shape]) => {
-      window.app!.graph.getNodeById(nodeId)!.addOutput('arrow', 'LATENT', {
-        shape
-      })
-    },
-    [toNodeId(3), RenderShape.ARROW] as const
-  )
-  await comfyPage.nextFrame()
+  await comfyPage.workflow.loadWorkflow('nodes/single_ksampler', {
+    nodes: {
+      3: {
+        outputs: [
+          {
+            name: 'LATENT',
+            type: 'LATENT',
+            links: [],
+            shape: RenderShape.ARROW
+          }
+        ]
+      }
+    }
+  })
   const ksampler = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
-  const arrow = ksampler.getSlot('arrow').getByTestId('slot-arrow')
+  const arrow = ksampler.getSlot('LATENT').getByTestId('slot-arrow')
 
   await expect
     .poll(() =>
