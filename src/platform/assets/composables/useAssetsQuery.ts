@@ -17,7 +17,6 @@ interface QueryOptions {
 }
 
 interface AssetsList extends PagedList<AssetItem> {
-  /** Fetches the loaded range again and swaps it in at once, so the list never empties. */
   refresh: () => Promise<void>
 }
 
@@ -52,7 +51,7 @@ function assetsQueryInternal(
 
   const { enqueue, preempt, running: isLoading } = usePreemptableQueue()
   let loadMorePromise: Promise<boolean> | undefined
-  let invalidationQueue = Promise.resolve()
+  let updateQueue = Promise.resolve()
   async function doLoadMore(signal?: AbortSignal) {
     if (!hasMore.value) return
     const requestedCursor = nextCursor ?? params.after
@@ -129,7 +128,6 @@ function assetsQueryInternal(
     })
   }
 
-  /** Returns whether the refreshed range replaced the list. */
   async function doRefresh(signal: AbortSignal): Promise<boolean> {
     const hadMorePages = morePages.value
     const pageSize = params.limit ?? BASE_PARAMS.limit
@@ -149,7 +147,7 @@ function assetsQueryInternal(
         },
         signal
       )
-      if (!assetResponse || signal.aborted) {
+      if (!assetResponse) {
         morePages.value = hadMorePages
         return false
       }
@@ -170,7 +168,7 @@ function assetsQueryInternal(
     return true
   }
 
-  /** New assets can land anywhere in this order, so only the server can place them. */
+  // New assets can land anywhere in this order, so only the server can place them.
   async function refreshIfNew(signal: AbortSignal) {
     if (isByDate && morePages.value) return
     const newest = await doQuery(
@@ -181,12 +179,6 @@ function assetsQueryInternal(
     if (!newestId || newestId === newestCheckedId) return
     const isListed = items.value.some(({ id }) => id === newestId)
     if (isListed || (await doRefresh(signal))) newestCheckedId = newestId
-  }
-
-  function refresh() {
-    return enqueue('refresh', async (signal) => {
-      await doRefresh(signal)
-    })
   }
 
   async function applyInvalidation(stale?: string[]) {
@@ -206,10 +198,23 @@ function assetsQueryInternal(
     })
   }
 
-  function invalidate(stale?: string[]) {
-    const operation = invalidationQueue.then(() => applyInvalidation(stale))
-    invalidationQueue = operation
+  function enqueueUpdate(update: () => Promise<void>) {
+    const operation = updateQueue.then(update)
+    updateQueue = operation
     return operation
+  }
+
+  function invalidate(stale?: string[]) {
+    return enqueueUpdate(() => applyInvalidation(stale))
+  }
+
+  function refresh() {
+    return enqueueUpdate(async () => {
+      await until(backingOff).toBe(false)
+      await enqueue('refresh', async (signal) => {
+        await doRefresh(signal)
+      })
+    })
   }
 
   function handleFetchError(error: unknown, signal?: AbortSignal) {

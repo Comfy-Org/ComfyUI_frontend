@@ -4,7 +4,16 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 import { nextTick, ref, toValue, watch } from 'vue'
 
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
@@ -1916,6 +1925,184 @@ describe('assetsStore - assets.seed.completed', () => {
         loadNew: list.loadNew.mock.calls.length
       }))
     ).toEqual([calls, calls])
+  })
+})
+
+describe('assetsStore - scan completed with pages loaded', () => {
+  const PAGE_SIZE = 100
+  const SERVER_MAX_PAGE_SIZE = 500
+
+  function numberedIds(count: number) {
+    return Array.from({ length: count }, (_, i) => `output-${i}`)
+  }
+
+  function isOutputsRequest(url: string) {
+    const { searchParams } = new URL(url, 'http://test')
+    return searchParams.get('tags_any') === 'output,temp'
+  }
+
+  function serveOutputs(server: { ids: string[] }) {
+    vi.mocked(useFeatureFlags().flags).assetsEnabled = true
+    vi.mocked(api.fetchApi).mockImplementation(async (url) => {
+      const { searchParams } = new URL(url, 'http://test')
+      const ids = isOutputsRequest(url) ? server.ids : []
+      const limit = Number(searchParams.get('limit'))
+      if (limit > SERVER_MAX_PAGE_SIZE)
+        return new Response(null, { status: 400 })
+      const after = searchParams.get('after')
+      const start = after ? ids.indexOf(after) + 1 : 0
+      const page = ids.slice(start, start + limit)
+      const hasMore = start + limit < ids.length
+      return Response.json({
+        assets: page.map((id) => ({
+          id,
+          name: `${id}.png`,
+          tags: ['output'],
+          created_at: '2026-10-01T12:00:00Z',
+          updated_at: '2026-10-01T12:00:00Z'
+        })),
+        total: ids.length,
+        has_more: hasMore,
+        ...(hasMore && { next_cursor: page.at(-1) })
+      })
+    })
+  }
+
+  async function loadOutputs(pages: number) {
+    const { outputAssets } = useAssetsStore()
+    await vi.waitFor(() => expect(toValue(outputAssets.isLoading)).toBe(false))
+    for (let page = 1; page < pages; page++) await outputAssets.loadMore()
+    return outputAssets
+  }
+
+  async function completeScan() {
+    const handler = vi
+      .mocked(api.addEventListener)
+      .mock.calls.findLast(([type]) => type === 'assets.seed.completed')?.[1]
+    assert(typeof handler === 'function')
+    await handler(
+      new CustomEvent('assets.seed.completed', {
+        detail: {
+          phase: 'full',
+          created: 0,
+          elapsed: 0,
+          enriched: 0,
+          skipped: 0,
+          total: 0
+        }
+      })
+    )
+  }
+
+  type OutputList = ReturnType<typeof useAssetsStore>['outputAssets']
+  const listedIds = (list: OutputList) =>
+    toValue(list.items).map(({ id }) => id)
+
+  it('keeps the loaded pages on screen until the updated ones have arrived', async () => {
+    const server = { ids: numberedIds(250) }
+    serveOutputs(server)
+    const outputs = await loadOutputs(2)
+    const loaded = server.ids.slice(0, 2 * PAGE_SIZE)
+    const onScreen: string[][] = []
+    const stopWatching = watch(
+      () => listedIds(outputs),
+      (ids) => onScreen.push(ids),
+      { flush: 'sync' }
+    )
+    onTestFinished(stopWatching)
+
+    server.ids = ['new', ...server.ids]
+    await completeScan()
+
+    expect(onScreen).toEqual([['new', ...loaded.slice(0, -1)]])
+    await outputs.loadMore()
+    expect(listedIds(outputs)).toEqual(server.ids)
+  })
+
+  it('keeps more pages than the server returns in one request', async () => {
+    const server = { ids: numberedIds(800) }
+    serveOutputs(server)
+    const outputs = await loadOutputs(7)
+    server.ids = ['new', ...server.ids]
+
+    await completeScan()
+
+    expect(listedIds(outputs)).toEqual(server.ids.slice(0, 7 * PAGE_SIZE))
+  })
+
+  it.for([
+    {
+      name: 'a rejected request',
+      failure: new Response(null, { status: 400 })
+    },
+    { name: 'a malformed response', failure: new Response('{') }
+  ])('keeps the list and its paging after $name', async ({ failure }) => {
+    const server = { ids: numberedIds(250) }
+    serveOutputs(server)
+    const outputs = await loadOutputs(2)
+    const serve = vi.mocked(api.fetchApi).getMockImplementation()
+    assert(serve)
+    vi.mocked(api.fetchApi).mockImplementation(async () => failure.clone())
+
+    await completeScan()
+
+    expect(listedIds(outputs)).toEqual(server.ids.slice(0, 2 * PAGE_SIZE))
+    vi.mocked(api.fetchApi).mockImplementation(serve)
+    await outputs.loadMore()
+    expect(listedIds(outputs)).toEqual(server.ids)
+  })
+
+  function holdNextResponse() {
+    const serve = vi.mocked(api.fetchApi).getMockImplementation()
+    assert(serve)
+    let release!: () => void
+    let markServed!: () => void
+    const released = new Promise<void>((resolve) => (release = resolve))
+    const served = new Promise<void>((resolve) => (markServed = resolve))
+    vi.mocked(api.fetchApi).mockImplementation(async (url, init) => {
+      const response = await serve(url, init)
+      if (isOutputsRequest(url)) {
+        markServed()
+        await released
+      }
+      init?.signal?.throwIfAborted()
+      return response
+    })
+    return { served, release }
+  }
+
+  it('shows what a second scan found while the first one is being fetched', async () => {
+    const server = { ids: numberedIds(250) }
+    serveOutputs(server)
+    const outputs = await loadOutputs(2)
+    const { served, release } = holdNextResponse()
+
+    const firstScan = completeScan()
+    await served
+    server.ids = ['found-by-second-scan', ...server.ids]
+    const secondScan = completeScan()
+    release()
+    await Promise.all([firstScan, secondScan])
+
+    expect(listedIds(outputs)).toEqual(server.ids.slice(0, 2 * PAGE_SIZE))
+  })
+
+  it('shows what the scan found when an asset is deleted meanwhile', async () => {
+    const server = { ids: numberedIds(2 * PAGE_SIZE) }
+    serveOutputs(server)
+    const outputs = await loadOutputs(2)
+    server.ids = ['found-by-scan', ...server.ids]
+    const { served, release } = holdNextResponse()
+
+    const scanned = completeScan()
+    await served
+    server.ids = server.ids.filter((id) => id !== 'output-3')
+    const deleted = outputs.invalidate(['output-3'])
+    release()
+    await Promise.all([scanned, deleted])
+
+    expect(listedIds(outputs)).toContain('found-by-scan')
+    expect(listedIds(outputs)).not.toContain('output-3')
   })
 })
 
