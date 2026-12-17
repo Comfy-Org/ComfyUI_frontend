@@ -50,7 +50,7 @@ export function defineAbsorbingBuffer(
 }
 
 /**
- * Redefines `key` so only a value {@link accepts} recognises can replace the
+ * Redefines `key` so only a value {@link accepts} recognizes can replace the
  * current collection.
  */
 function acceptsWithoutThrowing<TAccepted>(

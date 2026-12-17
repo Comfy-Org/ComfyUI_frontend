@@ -590,13 +590,13 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const olderLora = createMockAsset('older-lora', ['models', 'loras'])
       const newLora = createMockAsset('new-lora', ['models', 'loras'])
 
-      let resolveCancelledPage!: (page: AssetResponse) => void
-      const cancelledPage = new Promise<AssetResponse>((resolve) => {
-        resolveCancelledPage = resolve
+      let resolveCanceledPage!: (page: AssetResponse) => void
+      const canceledPage = new Promise<AssetResponse>((resolve) => {
+        resolveCanceledPage = resolve
       })
       vi.mocked(assetService.getAssetsPageByTag)
         .mockResolvedValueOnce(makePage([olderLora]))
-        .mockReturnValueOnce(cancelledPage)
+        .mockReturnValueOnce(canceledPage)
         .mockResolvedValue(makePage([olderLora, newLora]))
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValue(
         makePage([olderLora, newLora])
@@ -607,7 +607,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         'older-lora'
       ])
 
-      const cancelledRequest = store.updateModelsForTag('models')
+      const canceledRequest = store.updateModelsForTag('models')
       completeLoraDownload()
       await vi.waitFor(() =>
         expect(store.getAssets('tag:models').map((a) => a.id)).toContain(
@@ -615,8 +615,8 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         )
       )
 
-      resolveCancelledPage(makePage([olderLora]))
-      await cancelledRequest
+      resolveCanceledPage(makePage([olderLora]))
+      await canceledRequest
       await settleMicrotasks()
 
       expect(store.getAssets('tag:models').map((a) => a.id)).toEqual([
@@ -1773,6 +1773,7 @@ describe('assetsStore - Image Compare input copies', () => {
         ['ComfyUI_00001_.png', 'temp'],
         ['comfy.compare.a_temp_abcde_00001_.png', 'temp'],
         ['comfy.compare.b_temp_abcde_00001_.png', 'temp'],
+        ['rgthree.compare._temp_fghij_00001_.png', 'temp'],
         ['comfy.compare.saved_00001_.png', 'output']
       ].map(([name, tag]) => ({
         id: name,

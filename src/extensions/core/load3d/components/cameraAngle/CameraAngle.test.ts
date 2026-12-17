@@ -199,6 +199,21 @@ describe('CameraAngle', () => {
     expect(api().cleanup).toHaveBeenCalledOnce()
   })
 
+  it('releases the viewport while its container is still in the document', () => {
+    const { unmount } = renderComponent()
+    const container = api().initialize.mock.lastCall?.[0]
+    const connectedAtCleanup: boolean[] = []
+    api().cleanup.mockImplementationOnce(() =>
+      connectedAtCleanup.push(
+        container instanceof HTMLElement && container.isConnected
+      )
+    )
+
+    unmount()
+
+    expect(connectedAtCleanup).toEqual([true])
+  })
+
   it('initializes the viewport for the node of a canvas DOM widget', () => {
     const node = new LGraphNode('CameraAngle')
     renderComponent({

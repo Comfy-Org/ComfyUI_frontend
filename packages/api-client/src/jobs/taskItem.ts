@@ -9,7 +9,7 @@ enum TaskItemDisplayStatus {
   Held = 'Held',
   Completed = 'Completed',
   Failed = 'Failed',
-  Cancelled = 'Cancelled'
+  Canceled = 'Cancelled'
 }
 export class TaskItemImpl {
   readonly job: JobListItem
@@ -117,7 +117,7 @@ export class TaskItemImpl {
       case 'failed':
         return TaskItemDisplayStatus.Failed
       case 'cancelled':
-        return TaskItemDisplayStatus.Cancelled
+        return TaskItemDisplayStatus.Canceled
       case 'held_budget':
         return TaskItemDisplayStatus.Held
     }

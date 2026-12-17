@@ -55,10 +55,17 @@ import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { isAbortError } from '@/utils/typeGuardUtil'
 
-function withoutImageCompareCopies(assets: readonly AssetItem[]): AssetItem[] {
+const IMAGE_COMPARE_COPY_PREFIXES = ['comfy.compare.', 'rgthree.compare.']
+
+export function withoutImageCompareCopies(
+  assets: readonly AssetItem[]
+): AssetItem[] {
   return assets.filter(
     (asset) =>
-      !asset.tags.includes('temp') || !asset.name.startsWith('comfy.compare.')
+      !asset.tags.includes('temp') ||
+      !IMAGE_COMPARE_COPY_PREFIXES.some((prefix) =>
+        asset.name.startsWith(prefix)
+      )
   )
 }
 

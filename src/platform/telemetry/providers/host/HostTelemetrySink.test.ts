@@ -832,8 +832,11 @@ describe('HostTelemetrySink', () => {
     {
       name: TelemetryEvents.AGENT_SKILL_SELECTED,
       track: (sink: HostTelemetrySink) =>
-        sink.trackAgentSkillSelected({ source: 'add_menu' }),
-      properties: { source: 'add_menu' }
+        sink.trackAgentSkillSelected({
+          source: 'add_menu',
+          skill_kind: 'user'
+        }),
+      properties: { source: 'add_menu', skill_kind: 'user' }
     },
     {
       name: TelemetryEvents.AGENT_SKILL_SAVED,
@@ -1529,7 +1532,7 @@ describe('proactive greeting host delivery', () => {
     expect(vi.mocked(reportError).mock.calls).toEqual(warnings)
   })
 
-  it('warns once and keeps the attributed send on its host route when capture throws', () => {
+  it('warns once and hands the attributed send back to page telemetry when capture throws', () => {
     const capture = vi.fn(() => {
       throw new Error('IPC unavailable for user-a, workspace-a')
     })
@@ -1551,9 +1554,11 @@ describe('proactive greeting host delivery', () => {
       proactive_greeting: context
     }
 
-    expect(trackHostProactiveGreetingMessage(message)).toBe(true)
-    new HostTelemetrySink().trackAgentMessageSent(message)
-    expect(capture).toHaveBeenCalledTimes(2)
+    expect(trackHostProactiveGreetingMessage(message)).toBe(false)
+    expect(() =>
+      new HostTelemetrySink().trackAgentMessageSent(message)
+    ).toThrow('IPC unavailable')
+    expect(capture).toHaveBeenCalledTimes(3)
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       new Error('Desktop proactive greeting bridge call failed'),
       {

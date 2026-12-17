@@ -204,8 +204,8 @@ export function useAgentSubmissionPrerequisites({
         outcome: 'dropped',
         reason: 'panel_closed'
       })
-      const cancelled = composerStore.cancelGateHold()
-      if (cancelled !== null) withdraw(cancelled)
+      const canceled = composerStore.cancelGateHold()
+      if (canceled !== null) withdraw(canceled)
     }
   }
 

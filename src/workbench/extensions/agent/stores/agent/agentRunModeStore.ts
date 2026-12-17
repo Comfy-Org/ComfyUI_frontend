@@ -153,7 +153,7 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
       // legitimately holding the gate, and firing meant rejecting the user's
       // change behind an error toast with the mode left as it was.
       //
-      // The `isSending` check is load-bearing, not an optimisation: awaiting
+      // The `isSending` check is load-bearing, not an optimization: awaiting
       // unconditionally adds a microtask, and that is enough for a
       // back-to-back second save to supersede this one before it reaches the
       // revision check below, so the first never sends its PUT.

@@ -7,7 +7,7 @@ import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionA
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useDialogService } from '@/services/dialogService'
 import type { ComfyExtension } from '@/types/comfy'
-import { deserialiseAndCreate } from '@/core/graph/clipboard/vintageClipboard'
+import { deserializeAndCreate } from '@/core/graph/clipboard/vintageClipboard'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 import { api } from '@/scripts/api'
@@ -457,7 +457,7 @@ export function createNodeTemplatesExtension(): ComfyExtension {
                 }
                 insertItems(canvas, parsed.data)
               } else {
-                deserialiseAndCreate(template.data, canvas)
+                deserializeAndCreate(template.data, canvas)
               }
             }
           }

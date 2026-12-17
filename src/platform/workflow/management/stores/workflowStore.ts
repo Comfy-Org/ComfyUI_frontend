@@ -1183,7 +1183,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
     }
   }
 
-  const deleteWorkflow = async (workflow: ComfyWorkflow) => {
+  const deleteWorkflow = async (
+    workflow: ComfyWorkflow,
+    { onFileRemoved }: { onFileRemoved?: () => void } = {}
+  ) => {
     isBusy.value = true
     try {
       const isProjectWorkflow = Boolean(
@@ -1191,6 +1194,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       )
       const draftKey = projectWorkflowDraftKey(workflow)
       await workflow.delete()
+      onFileRemoved?.()
       useWorkflowDraftStoreV2().removeDraft(draftKey)
       const unbookmarked = isProjectWorkflow
         ? true

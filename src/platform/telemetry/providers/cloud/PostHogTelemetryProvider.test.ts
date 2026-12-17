@@ -1551,8 +1551,11 @@ describe('PostHogTelemetryProvider', () => {
       {
         event: TelemetryEvents.AGENT_SKILL_SELECTED,
         track: (provider: PostHogTelemetryProvider) =>
-          provider.trackAgentSkillSelected({ source: 'slash_picker' }),
-        properties: { source: 'slash_picker' }
+          provider.trackAgentSkillSelected({
+            source: 'slash_picker',
+            skill_kind: 'built_in'
+          }),
+        properties: { source: 'slash_picker', skill_kind: 'built_in' }
       },
       {
         event: TelemetryEvents.AGENT_SKILL_SAVED,

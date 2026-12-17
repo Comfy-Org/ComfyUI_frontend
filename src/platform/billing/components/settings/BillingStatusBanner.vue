@@ -2,6 +2,7 @@
   <div v-if="banner" v-bind="$attrs" class="@container">
     <div
       role="status"
+      data-testid="billing-status-banner"
       class="flex flex-col gap-3 rounded-xl border border-border bg-background p-4 @2xl:flex-row @2xl:items-center @2xl:gap-2"
     >
       <div class="flex min-w-0 flex-1 flex-col gap-1">

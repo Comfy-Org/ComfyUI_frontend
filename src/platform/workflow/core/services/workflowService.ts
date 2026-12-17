@@ -28,6 +28,7 @@ import {
   projectWorkflowDraftKey
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { trackWorkflowDeleted } from '@/platform/workspace/projects/projectsTelemetry'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
@@ -146,6 +147,65 @@ const closingWorkflowCounts = new Map<ComfyWorkflow, number>()
 /** The registry key: raw instance, so reactive proxies and raw references agree. */
 function closingKey(workflow: ComfyWorkflow): ComfyWorkflow {
   return toRaw(workflow)
+}
+
+const runningSaves = new WeakMap<ComfyWorkflow, Promise<boolean>>()
+const queuedSaves = new WeakMap<ComfyWorkflow, Promise<boolean>>()
+type QueuedSaveTicket = { cancelled: boolean; deletions: Promise<void>[] }
+
+const queuedSaveTickets = new WeakMap<ComfyWorkflow, QueuedSaveTicket>()
+
+function serializeSave(
+  workflow: ComfyWorkflow,
+  save: () => Promise<boolean>
+): Promise<boolean> {
+  const key = toRaw(workflow)
+  const queued = queuedSaves.get(key)
+  if (queued) return queued
+
+  const running = runningSaves.get(key)
+  const ticket: QueuedSaveTicket = { cancelled: false, deletions: [] }
+  const next = running
+    ? running.then(
+        () => startQueuedSave(key, save, ticket),
+        () => startQueuedSave(key, save, ticket)
+      )
+    : save()
+  if (running) {
+    queuedSaves.set(key, next)
+    queuedSaveTickets.set(key, ticket)
+  }
+  runningSaves.set(key, next)
+
+  const release = () => {
+    if (runningSaves.get(key) === next) runningSaves.delete(key)
+  }
+  next.then(release, release)
+  return next
+}
+
+async function startQueuedSave(
+  key: ComfyWorkflow,
+  save: () => Promise<boolean>,
+  ticket: QueuedSaveTicket
+): Promise<boolean> {
+  for (const deletion of ticket.deletions) await deletion
+  queuedSaves.delete(key)
+  queuedSaveTickets.delete(key)
+  return ticket.cancelled ? false : save()
+}
+
+function holdQueuedSaveForDeletion<T>(
+  workflow: ComfyWorkflow,
+  deleteFile: (onFileRemoved: () => void) => Promise<T>
+): Promise<T> {
+  const ticket = queuedSaveTickets.get(toRaw(workflow))
+  const cancel = () => {
+    if (ticket) ticket.cancelled = true
+  }
+  const deletion = deleteFile(cancel)
+  ticket?.deletions.push(deletion.then(cancel, () => {}))
+  return deletion
 }
 
 /**
@@ -648,7 +708,10 @@ export const useWorkflowService = () => {
    * Save a workflow
    * @param workflow The workflow to save
    */
-  const saveWorkflow = async (workflow: ComfyWorkflow): Promise<boolean> => {
+  const saveWorkflow = (workflow: ComfyWorkflow): Promise<boolean> =>
+    serializeSave(workflow, () => saveWorkflowNow(workflow))
+
+  const saveWorkflowNow = async (workflow: ComfyWorkflow): Promise<boolean> => {
     if (workflow.isTemporary) {
       return await saveWorkflowAs(workflow)
     }
@@ -1067,7 +1130,7 @@ export const useWorkflowService = () => {
    * Close a workflow with confirmation if there are unsaved changes
    * @param workflow The workflow to close
    * @returns true if the workflow was closed; false if the user
-   * cancelled or the replacement/default load reported failure (the
+   * canceled or the replacement/default load reported failure (the
    * workflow then stays open with its draft intact)
    */
   const closeWorkflow = async (
@@ -1082,20 +1145,38 @@ export const useWorkflowService = () => {
     }
   ): Promise<boolean> => {
     if (workflow.isModified && options.warnIfUnsaved) {
-      const confirmed = await dialogService.confirm({
-        title: t('sideToolbar.workflowTab.dirtyCloseTitle'),
-        type: 'dirtyClose',
-        message: t('sideToolbar.workflowTab.dirtyClose'),
-        itemList: [workflow.path],
-        hint: options.hint,
-        denyLabel: t('sideToolbar.workflowTab.dirtyCloseAnyway')
-      })
-      // Cancel
-      if (confirmed === null) return false
+      const { canWriteWorkflow } = useProjectPermissions()
+      const confirmDiscardClose = () =>
+        dialogService.confirm({
+          title: t('sideToolbar.workflowTab.dirtyCloseReadOnlyTitle'),
+          type: 'discardClose',
+          message: t('sideToolbar.workflowTab.dirtyCloseReadOnly'),
+          itemList: [workflow.path],
+          hint: options.hint,
+          confirmLabel: t('sideToolbar.workflowTab.dirtyCloseAnyway')
+        })
 
-      if (confirmed) {
-        const saved = await saveWorkflow(workflow)
-        if (!saved) return false
+      if (!canWriteWorkflow(workflow)) {
+        if (!(await confirmDiscardClose())) return false
+      } else {
+        const confirmed = await dialogService.confirm({
+          title: t('sideToolbar.workflowTab.dirtyCloseTitle'),
+          type: 'dirtyClose',
+          message: t('sideToolbar.workflowTab.dirtyClose'),
+          itemList: [workflow.path],
+          hint: options.hint,
+          denyLabel: t('sideToolbar.workflowTab.dirtyCloseAnyway')
+        })
+        if (confirmed === null) return false
+
+        if (confirmed) {
+          if (!canWriteWorkflow(workflow)) {
+            if (!(await confirmDiscardClose())) return false
+          } else {
+            const saved = await saveWorkflow(workflow)
+            if (!saved) return false
+          }
+        }
       }
     }
 
@@ -1327,7 +1408,11 @@ export const useWorkflowService = () => {
       if (workflowStore.isOpen(workflow)) return false
     }
     if (!stillTarget()) return false
-    const unbookmarked = await workflowStore.deleteWorkflow(workflow)
+    const unbookmarked = await holdQueuedSaveForDeletion(
+      workflow,
+      (onFileRemoved) =>
+        workflowStore.deleteWorkflow(workflow, { onFileRemoved })
+    )
     if (projectDelete && !silent) trackWorkflowDeleted(restorable)
     if (!unbookmarked) {
       toast.warning(t('sideToolbar.workflowTab.deletedButBookmarksNotUpdated'))
@@ -1725,11 +1810,17 @@ export const useWorkflowService = () => {
     useDeprecatedNodesStore().rescan(rootGraph)
     if (nodeTypesMayStillArrive()) {
       if (rootGraph) showPlaceholdersAsWaiting(rootGraph)
-    } else if (
-      missingNodesErrorStore.surfaceMissingNodes(missingNodeTypes ?? []) &&
-      !options?.silent
-    ) {
-      showMissingNodesNotice(missingNodeTypes ?? [], opening)
+    } else {
+      const hadMissingNodes = missingNodesErrorStore.missingNodesError !== null
+      const shouldShowNotice = missingNodesErrorStore.surfaceMissingNodes(
+        missingNodeTypes ?? []
+      )
+      if (hadMissingNodes && wf === workflowStore.activeWorkflow) {
+        useExecutionErrorStore().retireResolvedMissingNodePromptError()
+      }
+      if (shouldShowNotice && !options?.silent) {
+        showMissingNodesNotice(missingNodeTypes ?? [], opening)
+      }
     }
     if (missingModelCandidates?.length) {
       useMissingModelStore().setMissingModels(missingModelCandidates)

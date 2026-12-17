@@ -74,6 +74,16 @@
       "count": 1
     }
   },
+  "packages/graph-model/src/interfaces.ts": {
+    "comfy/no-british-spelling": {
+      "count": 1
+    }
+  },
+  "packages/graph-model/src/serialisation.ts": {
+    "comfy/no-british-spelling": {
+      "count": 8
+    }
+  },
   "packages/settings-core/src/settingStore.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
@@ -477,6 +487,11 @@
   "src/platform/account/auth/WorkspaceAuthGate.vue": {
     "comfy/no-new-error-throw": {
       "count": 4
+    }
+  },
+  "src/platform/account/components/CurrentUserPopoverWorkspace.vue": {
+    "comfy/no-british-spelling": {
+      "count": 1
     }
   },
   "src/platform/assets/components/AssetBrowserModal.test.ts": {
