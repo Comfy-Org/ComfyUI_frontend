@@ -11,6 +11,8 @@ import { computed, ref, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useTelemetry } from '@comfyorg/telemetry'
+
 import {
   centsToCredits,
   formatCreditsFromCents
@@ -292,6 +294,28 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
     return null
   })
 
+  let reportedSkipId: string | undefined
+  watch(
+    () => (kind.value === 'autoTopUpSkipped' ? skippedReload.value : null),
+    (skipped) => {
+      if (!skipped || skipped.id === reportedSkipId) return
+      reportedSkipId = skipped.id
+      useTelemetry()?.trackAutoTopUpSkipShown({ reason: skipped.reason })
+    },
+    { immediate: true }
+  )
+
+  function reportSkipRecovery(
+    action: 'change_monthly_limit' | 'update_billing_address'
+  ) {
+    const skipped = skippedReload.value
+    if (!skipped) return
+    useTelemetry()?.trackAutoTopUpSkipRecoveryClicked({
+      reason: skipped.reason,
+      action
+    })
+  }
+
   reportShownWhile(
     'credit_banner',
     () => kind.value === 'outOfCredits' && pastDue.value
@@ -326,7 +350,11 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
 
   function act(action: BillingBannerAction) {
     if (view.value?.kind === 'autoTopUp') open()
-    else if (action === 'changeMonthlyLimit') limitLink.open()
+    else if (action === 'changeMonthlyLimit') {
+      reportSkipRecovery('change_monthly_limit')
+      limitLink.open()
+    } else if (action === 'updateBillingAddress')
+      reportSkipRecovery('update_billing_address')
     else if (action === 'addCredits') void showTopUpCreditsDialog()
     else if (action === 'updatePayment') void updatePayment('credit_banner')
   }

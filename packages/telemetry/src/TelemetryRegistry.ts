@@ -91,6 +91,8 @@ import type {
   PageViewMetadata,
   PageVisibilityMetadata,
   PaymentRecoveryClickedMetadata,
+  AutoTopUpSkipRecoveryClickedMetadata,
+  AutoTopUpSkipShownMetadata,
   PaymentRecoveryShownMetadata,
   ResubscribeClickMetadata,
   RunButtonProperties,
@@ -268,6 +270,18 @@ export class TelemetryRegistry implements TelemetryDispatcher {
   trackPaymentRecoveryClicked(metadata: PaymentRecoveryClickedMetadata): void {
     this.dispatch((provider) =>
       provider.trackPaymentRecoveryClicked?.(metadata)
+    )
+  }
+
+  trackAutoTopUpSkipShown(metadata: AutoTopUpSkipShownMetadata): void {
+    this.dispatch((provider) => provider.trackAutoTopUpSkipShown?.(metadata))
+  }
+
+  trackAutoTopUpSkipRecoveryClicked(
+    metadata: AutoTopUpSkipRecoveryClickedMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackAutoTopUpSkipRecoveryClicked?.(metadata)
     )
   }
 
