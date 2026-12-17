@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 import { z } from 'zod'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 
@@ -25,12 +26,15 @@ const zProposedTaxFacts = z.object({
 /** A reload billing skipped without charging, as proposed for BE-29598; amounts are US cents including tax. */
 export type AutoTopUpSkippedReload = z.infer<typeof zSkippedReload>
 
-/** The current workspace's tax-inclusive limit and last skipped reload, read from its auto top-up settings. */
+/** The current workspace's tax-inclusive limit and last skipped reload, read from its auto top-up settings while `auto_top_up_tax_notice_enabled` is on. */
 export function useAutoTopUpTaxFacts() {
+  const { flags } = useFeatureFlags()
   const { state } = useBillingAutoTopUpCard()
   const facts = computed(() =>
     zProposedTaxFacts.parse(
-      state.value.kind === 'loaded' ? state.value.settings : {}
+      flags.autoTopUpTaxNoticeEnabled && state.value.kind === 'loaded'
+        ? state.value.settings
+        : {}
     )
   )
   return {

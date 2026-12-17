@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   autoTopUpCard,
   loadedAutoTopUp
@@ -10,6 +11,7 @@ import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBilli
 import { useAutoTopUpTaxFacts } from './useAutoTopUpTaxFacts'
 
 vi.mock(import('@/platform/billing/composables/useBillingAutoTopUpCard'))
+vi.mock(import('@/composables/useFeatureFlags'))
 
 type CardState = ReturnType<typeof loadedAutoTopUp>
 
@@ -26,7 +28,13 @@ function withServed(fields: Record<string, unknown>): CardState {
   return { kind: 'loaded', settings: { ...loaded.settings, ...fields } }
 }
 
-function readFacts(initial: CardState) {
+const SERVED_WITH_TAX = {
+  monthly_budget_includes_tax: true,
+  last_skipped_reload: BLOCKED_AT_21_72
+}
+
+function readFacts(initial: CardState, { flagOn = true } = {}) {
+  vi.mocked(useFeatureFlags().flags).autoTopUpTaxNoticeEnabled = flagOn
   const state = ref<CardState>(initial)
   vi.mocked(useBillingAutoTopUpCard).mockReturnValue({
     ...autoTopUpCard(),
@@ -36,6 +44,20 @@ function readFacts(initial: CardState) {
 }
 
 describe('useAutoTopUpTaxFacts', () => {
+  it('ignores the served tax fields with auto_top_up_tax_notice_enabled off, so the card and notice stay as today', () => {
+    const { facts } = readFacts(withServed(SERVED_WITH_TAX), { flagOn: false })
+
+    expect(facts.limitIncludesTax.value).toBe(false)
+    expect(facts.skippedReload.value).toBeNull()
+  })
+
+  it('renders the served tax fields as received with auto_top_up_tax_notice_enabled on', () => {
+    const { facts } = readFacts(withServed(SERVED_WITH_TAX))
+
+    expect(facts.limitIncludesTax.value).toBe(true)
+    expect(facts.skippedReload.value).toEqual(BLOCKED_AT_21_72)
+  })
+
   it('reads no tax wording and no skipped reload from settings without the proposed fields', () => {
     const { facts } = readFacts(loadedAutoTopUp('on'))
 

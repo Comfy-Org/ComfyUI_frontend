@@ -48,6 +48,7 @@ const defaultFlags: FeatureFlags = {
   billingAutoTopUpAtCheckoutEnabled: false,
   billingSdkRailEnabled: false,
   unifiedBillingSettingsEnabled: false,
+  autoTopUpTaxNoticeEnabled: false,
   oauthConsentSwitchAccountEnabled: false,
   v1PaymentRecovery: false,
   signupTurnstileMode: 'off',

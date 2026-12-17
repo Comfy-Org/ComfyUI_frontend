@@ -378,6 +378,12 @@ export function useFeatureFlags() {
         remoteConfig().unified_billing_settings
       )
     },
+    get autoTopUpTaxNoticeEnabled() {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.AUTO_TOP_UP_TAX_NOTICE_ENABLED,
+        remoteConfig().auto_top_up_tax_notice_enabled
+      )
+    },
     get oauthConsentSwitchAccountEnabled() {
       return resolveFlag(
         ServerFeatureFlag.OAUTH_CONSENT_SWITCH_ACCOUNT_ENABLED,
@@ -499,6 +505,8 @@ export function startFeatureFlagTelemetry() {
         flags.billingAutoTopUpAtCheckoutEnabled,
       [ServerFeatureFlag.UNIFIED_BILLING_SETTINGS]:
         flags.unifiedBillingSettingsEnabled,
+      [ServerFeatureFlag.AUTO_TOP_UP_TAX_NOTICE_ENABLED]:
+        flags.autoTopUpTaxNoticeEnabled,
       [ServerFeatureFlag.OAUTH_CONSENT_SWITCH_ACCOUNT_ENABLED]:
         flags.oauthConsentSwitchAccountEnabled,
       [ServerFeatureFlag.V1_PAYMENT_RECOVERY]: flags.v1PaymentRecovery,
