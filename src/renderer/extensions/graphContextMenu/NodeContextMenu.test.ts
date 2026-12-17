@@ -7,6 +7,7 @@ import { createI18n } from 'vue-i18n'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
+  showGraphMenuItems,
   showNodeOptions,
   toggleNodeOptions
 } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
@@ -16,6 +17,7 @@ import {
   LGraphGroup,
   LGraphNode
 } from '@/lib/litegraph/src/litegraph'
+import { setBackendNodeText } from '@/i18n'
 import en from '@/locales/en/main.json'
 import fr from '@/locales/fr/main.json'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -38,13 +40,17 @@ describe('NodeContextMenu', () => {
     })
   })
 
-  it('renders French core actions in order without losing a same-label extension or protected Delete', async () => {
+  it('renders French core actions in order under the node display name without losing a same-label extension or protected Delete', async () => {
     const graph = new LGraph()
     const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
       skip_events: true,
       skip_render: true
     })
     const node = new LGraphNode('Protected node')
+    node.type = 'ProtectedNodeType'
+    setBackendNodeText([
+      { name: 'ProtectedNodeType', display_name: 'Protected Display Name' }
+    ])
     node.removable = false
     node.getExtraMenuOptions = () => [
       {
@@ -63,6 +69,7 @@ describe('NodeContextMenu', () => {
     const french = createI18n({
       legacy: false,
       locale: 'fr',
+      fallbackLocale: 'en',
       messages: { en, fr }
     })
     render(NodeContextMenu, { global: { plugins: [french] } })
@@ -72,21 +79,27 @@ describe('NodeContextMenu', () => {
     )
     await screen.findByRole('menu')
 
+    expect(screen.getByRole('menu')).toHaveTextContent(
+      /^Protected Display Name/
+    )
     expect(
       screen
         .getAllByRole('menuitem')
         .map((item) => item.getAttribute('aria-label'))
     ).toEqual([
       'Copier',
+      'Convertir en sous-graphe',
+      'Panneau des Propriétés',
       'Renommer',
+      'Ajuster à la hauteur',
+      'Réduire le nœud',
+      'Épingler',
+      'Couleur',
+      'Forme',
+      'Contourner',
+      'Copier (Clipspace)',
       'Copier',
       'Dupliquer',
-      'Épingler',
-      'Contourner',
-      'Convertir en sous-graphe',
-      'Réduire le nœud',
-      'Forme',
-      'Couleur',
       'Supprimer'
     ])
     expect(screen.getByRole('menuitem', { name: 'Supprimer' })).toHaveAttribute(
@@ -97,6 +110,41 @@ describe('NodeContextMenu', () => {
       screen.getAllByRole('menuitem', { name: 'Copier' })[0]
     )
     expect(node.title).toBe('Extension executed')
+  })
+
+  it('opens the litegraph properties panel for the right-clicked node', async () => {
+    const canvasElement = createTestCanvasElement()
+    document.body.append(canvasElement)
+    const graph = new LGraph()
+    const canvas = new LGraphCanvas(canvasElement, graph, {
+      skip_events: true,
+      skip_render: true
+    })
+    const node = new LGraphNode('Panel node')
+    graph.add(node)
+    const canvasStore = useCanvasStore()
+    canvasStore.canvas = canvas
+    canvasStore.currentGraph = graph
+    canvas.selectNode(node)
+    await nextTick()
+    render(NodeContextMenu, {
+      global: {
+        plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })]
+      }
+    })
+
+    showNodeOptions(
+      new MouseEvent('contextmenu', { clientX: 100, clientY: 120 })
+    )
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Properties Panel' })
+    )
+
+    expect(
+      screen.getByText('Panel node', { selector: '.dialog-title' })
+    ).toBeVisible()
+    canvas.closePanels()
+    canvasElement.remove()
   })
 
   it('hides every link leaving the right-clicked output slot', async () => {
@@ -220,6 +268,18 @@ describe('NodeContextMenu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
+  it('shows a litegraph menu under its title', async () => {
+    render(NodeContextMenu, { global: { plugins: [i18n] } })
+
+    showGraphMenuItems(
+      [{ label: 'Delete' }],
+      new MouseEvent('contextmenu', { clientX: 100, clientY: 120 }),
+      'LinkType'
+    )
+
+    expect(await screen.findByRole('menu')).toHaveTextContent(/^LinkType/)
+  })
+
   it('stays closed when the control that opened it is clicked again', async () => {
     renderWithControls()
     const user = userEvent.setup({ pointerEventsCheck: 0 })
@@ -321,7 +381,7 @@ describe('NodeContextMenu', () => {
       )
     })
 
-    it('keeps selection actions for a node selected with a group', async () => {
+    it('keeps selection actions and extension items for a node selected with a group', async () => {
       const store = useCanvasStore()
       const canvas = store.getCanvas()
       const group = new LGraphGroup()
@@ -336,8 +396,24 @@ describe('NodeContextMenu', () => {
         await screen.findByRole('menuitem', { name: 'contextMenu.Copy' })
       ).toBeVisible()
       expect(
-        screen.queryByRole('menuitem', { name: 'Native action' })
-      ).not.toBeInTheDocument()
+        screen.getByRole('menuitem', { name: 'Native action' })
+      ).toBeVisible()
+    })
+
+    it('keeps extension items when two nodes are selected', async () => {
+      const store = useCanvasStore()
+      const canvas = store.getCanvas()
+      const other = new LGraphNode('Other node')
+      store.currentGraph?.add(other)
+      canvas.selectedItems.add(other)
+      await nextTick()
+      renderWithControls()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'More options' })
+      )
+      expect(
+        await screen.findByRole('menuitem', { name: 'Native action' })
+      ).toBeVisible()
     })
 
     it('keeps a node-owned menu replacement authoritative', async () => {

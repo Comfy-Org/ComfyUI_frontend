@@ -1,9 +1,7 @@
 import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
 
 import { evenGap, spaceEvenly } from './arrange'
-import type { Axis, VisualBox } from './arrange'
-
-type RowEnd = 'start' | 'end'
+import type { Axis, RowEnd, VisualBox } from './arrange'
 
 function fixedEnd(index: number, gapCount: number): RowEnd {
   return index >= (gapCount - 1) / 2 ? 'start' : 'end'

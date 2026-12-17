@@ -52,7 +52,7 @@ export function useAgentExtensionNotices() {
         notified.add(extension.name)
         showNotice(extension)
       })
-      void settingStore.set('Comfy.Extension.SeenAgentExtensions', [
+      settingStore.setInBackground('Comfy.Extension.SeenAgentExtensions', [
         ...notified
       ])
     },

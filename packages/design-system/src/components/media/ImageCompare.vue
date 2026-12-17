@@ -16,7 +16,11 @@ const { maxHeight = '20rem' } = defineProps<{
 }>()
 
 const position = defineModel<number>('position', { default: 50 })
-const emit = defineEmits<{ unavailable: [] }>()
+const emit = defineEmits<{
+  unavailable: []
+  shown: []
+  dragged: []
+}>()
 const natural = ref({ width: 1, height: 1 })
 const frameStyle = computed(() => {
   const { width, height } = natural.value
@@ -38,6 +42,7 @@ const frameStyle = computed(() => {
       v-model="position"
       :label="dividerLabel"
       data-testid="compare-image-slider"
+      @dragged.once="emit('dragged')"
     >
       <CompareImageLayers
         :after-url
@@ -47,6 +52,7 @@ const frameStyle = computed(() => {
         :clip-style
         @size="natural = $event"
         @unavailable="emit('unavailable')"
+        @shown.once="emit('shown')"
       />
     </CompareDivider>
     <slot />

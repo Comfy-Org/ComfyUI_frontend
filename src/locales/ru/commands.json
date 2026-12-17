@@ -245,6 +245,9 @@
   "Comfy_NewBlankWorkflow": {
     "label": "Новый пустой рабочий процесс"
   },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "Перевести фокус на поиск на стартовом экране"
+  },
   "Comfy_Onboarding_Replay": {
     "label": "Повторить ознакомление"
   },

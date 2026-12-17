@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest'
 import type { Bounds as PlacementRect } from '@comfyorg/shared-frontend-utils/geometry'
 import {
   DISCONNECTED_GAP_PX,
+  MAX_SEPARATED_BATCH,
   PLACEMENT_GUTTER_PX,
-  placementOffset
+  placementOffset,
+  separateBatch
 } from './batchPlacement'
 
 const rect = (
@@ -13,6 +15,14 @@ const rect = (
   width = 200,
   height = 100
 ): PlacementRect => ({ x, y, width, height })
+
+function collidingRect(): PlacementRect {
+  return rect(0, 0)
+}
+
+function spacedRect(_: unknown, index: number): PlacementRect {
+  return rect(index * 1000, 0)
+}
 
 describe('placementOffset', () => {
   it.for([
@@ -193,5 +203,81 @@ describe('placementOffset', () => {
       dx: 400 + PLACEMENT_GUTTER_PX - 5000,
       dy: -5000
     })
+  })
+})
+
+describe('separateBatch', () => {
+  it('keeps a batch whose nodes are already clear exactly as planned', () => {
+    expect(separateBatch([rect(0, 0)], [rect(400, 0), rect(400, 300)])).toEqual(
+      [
+        { dx: 0, dy: 0 },
+        { dx: 0, dy: 0 }
+      ]
+    )
+  })
+
+  it('moves only the later of two batch nodes that land on each other', () => {
+    const [first, second] = separateBatch(
+      [],
+      [rect(0, 0, 400, 262), rect(0, 240, 400, 262)]
+    )
+    expect(first).toEqual({ dx: 0, dy: 0 })
+    const moved = rect(second.dx, 240 + second.dy, 400, 262)
+    expect(
+      moved.y >= 262 + PLACEMENT_GUTTER_PX ||
+        moved.x >= 400 + PLACEMENT_GUTTER_PX ||
+        moved.x + moved.width <= -PLACEMENT_GUTTER_PX ||
+        moved.y + moved.height <= -PLACEMENT_GUTTER_PX
+    ).toBe(true)
+  })
+
+  it('never moves existing content and clears it as well as earlier nodes', () => {
+    const existing = [rect(0, 0, 400, 262)]
+    const incoming = [rect(0, 200, 400, 262), rect(0, 200, 400, 262)]
+    const offsets = separateBatch(existing, incoming)
+    const placed = incoming.map((r, i) => ({
+      ...r,
+      x: r.x + offsets[i].dx,
+      y: r.y + offsets[i].dy
+    }))
+    const all = [...existing, ...placed]
+    expect(
+      all.flatMap((a, index) =>
+        all
+          .slice(index + 1)
+          .map(
+            (b) =>
+              a.x < b.x + b.width &&
+              b.x < a.x + a.width &&
+              a.y < b.y + b.height &&
+              b.y < a.y + a.height
+          )
+      )
+    ).toEqual([false, false, false])
+  })
+
+  it('moves a displaced node clear of the planned slots of later nodes', () => {
+    const offsets = separateBatch([], [rect(0, 0), rect(0, 50), rect(0, 200)])
+    expect(offsets[0]).toEqual({ dx: 0, dy: 0 })
+    expect(offsets[2]).toEqual({ dx: 0, dy: 0 })
+  })
+
+  it('separates overlapping nodes at the size cap', () => {
+    const incoming = [
+      rect(0, 0),
+      ...Array.from({ length: MAX_SEPARATED_BATCH - 1 }, spacedRect)
+    ]
+
+    expect(separateBatch([], incoming)[1]).not.toEqual({ dx: 0, dy: 0 })
+  })
+
+  it('leaves a batch above the size cap as planned', () => {
+    const incoming = Array.from(
+      { length: MAX_SEPARATED_BATCH + 1 },
+      collidingRect
+    )
+    expect(separateBatch([], incoming)).toEqual(
+      Array(MAX_SEPARATED_BATCH + 1).fill({ dx: 0, dy: 0 })
+    )
   })
 })

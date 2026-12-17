@@ -13,6 +13,7 @@ import {
   noUselessPathSegments
 } from './importPaths.ts'
 import { noAppSingletonImport } from './noAppSingletonImport.ts'
+import { noFloatingSettingWrite } from './noFloatingSettingWrite.ts'
 import { noDirectWebStorage } from './noDirectWebStorage.ts'
 import { noNewErrorThrow } from './noNewErrorThrow.ts'
 import { noReexports } from './noReexports.ts'
@@ -62,6 +63,7 @@ export default {
     'no-js-private-class-members': noJsPrivateClassMembers,
     'no-duplicate-ingest-type': noDuplicateIngestType,
     'no-es2023-array-method': noEs2023ArrayMethod,
+    'no-floating-setting-write': noFloatingSettingWrite,
     'no-import-actual': noImportActual,
     'no-misplaced-spec-files': noMisplacedSpecFiles,
     'no-mocked-in-expect': noMockedInExpect,

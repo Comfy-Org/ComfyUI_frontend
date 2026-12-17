@@ -151,7 +151,10 @@ const onDeny = () => {
 
 const handleConfirm = () => {
   if (props.type === 'overwriteBlueprint' && doNotAskAgain.value)
-    void useSettingStore().set('Comfy.Workflow.WarnBlueprintOverwrite', false)
+    useSettingStore().setInBackground(
+      'Comfy.Workflow.WarnBlueprintOverwrite',
+      false
+    )
   props.onConfirm(true)
   useDialogStore().closeDialog()
 }

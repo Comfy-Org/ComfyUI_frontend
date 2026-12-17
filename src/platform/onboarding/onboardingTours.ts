@@ -50,6 +50,20 @@ export type CoachId =
   | (typeof COACH_IDS)[keyof typeof COACH_IDS]
   | (typeof FIRST_RUN_COACH_IDS)[keyof typeof FIRST_RUN_COACH_IDS]
 
+const RUN_COACH_IDS = new Set<CoachId>([
+  COACH_IDS.appRunButton,
+  FIRST_RUN_COACH_IDS.runButton
+])
+
+/** Whether a tour step targets a Run button that requires queue write permission. */
+export function isRunCoachStep(step: CoachStep): boolean {
+  return (
+    step.kind === 'spotlight' &&
+    step.coachId !== undefined &&
+    RUN_COACH_IDS.has(step.coachId)
+  )
+}
+
 interface StepBase {
   /**
    * Derives the step's translation keys:

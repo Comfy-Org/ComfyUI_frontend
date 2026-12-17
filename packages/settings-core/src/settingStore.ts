@@ -159,6 +159,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
   const settingsById = ref<Record<string, SettingParams>>({})
   const latestWrite = new Map<keyof Settings, number>()
   const settingChanged = createEventHook<SettingChange>()
+  let backgroundWriteFailureReported = false
 
   const {
     isReady,
@@ -326,6 +327,49 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     const event = settingChangedEvent(settingsById.value[key], key, applied)
     if (event) useTelemetry()?.trackSettingChanged(event)
     return { status: 'saved' }
+  }
+
+  /**
+   * Set a setting value without awaiting the save; the first failed save on
+   * the page is reported as a warning and none escapes as a rejection.
+   */
+  function setInBackground<K extends keyof Settings>(
+    key: K,
+    value: Settings[K]
+  ): void {
+    set(key, value).then(
+      (outcome) => {
+        if (outcome.status !== 'indeterminate' || outcome.statusCode === 401)
+          return
+        reportBackgroundWriteFailure(
+          key,
+          new Error(
+            `Setting save returned ${outcome.statusCode} ${outcome.statusText}`.trimEnd()
+          ),
+          { status_code: outcome.statusCode }
+        )
+      },
+      (error: unknown) => {
+        if (isSessionEnded(error)) return
+        reportBackgroundWriteFailure(key, error)
+      }
+    )
+  }
+
+  function reportBackgroundWriteFailure(
+    key: keyof Settings,
+    error: unknown,
+    tags: Record<string, number> = {}
+  ): void {
+    if (backgroundWriteFailureReported) return
+    backgroundWriteFailureReported = true
+    reportError(error, {
+      surface: 'platform',
+      errorType: 'failure_writing_setting',
+      level: 'warning',
+      sentryMode: 'once_per_page',
+      tags: { setting: key, ...tags }
+    })
   }
 
   /**
@@ -540,6 +584,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     addSetting,
     applySettingLocally,
     set,
+    setInBackground,
     setWithOutcome,
     setMany,
     get,

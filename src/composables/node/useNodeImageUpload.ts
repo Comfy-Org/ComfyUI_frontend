@@ -12,6 +12,7 @@ import { api } from '@/scripts/api'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 import { isCloud } from '@/platform/distribution/types'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 
 const BYTES_PER_MB = 1024 * 1024
 
@@ -102,6 +103,7 @@ export const useNodeImageUpload = (
     file: File,
     timeoutMs = uploadTimeoutMs([file])
   ) => {
+    if (blockForSignUp()) return
     try {
       const path = await uploadFile(file, timeoutMs, {
         type: options.folder
@@ -122,6 +124,7 @@ export const useNodeImageUpload = (
   }
 
   const handleUploadBatch = async (files: File[]) => {
+    if (blockForSignUp()) return []
     if (node.isUploading) {
       useToast().warning(t('g.uploadAlreadyInProgress'))
       return []
@@ -194,5 +197,11 @@ export const useNodeImageUpload = (
     onSelect: handleUploadBatch
   })
 
-  return { openFileSelection, handleUpload }
+  return {
+    openFileSelection: () => {
+      if (blockForSignUp()) return
+      openFileSelection()
+    },
+    handleUpload
+  }
 }

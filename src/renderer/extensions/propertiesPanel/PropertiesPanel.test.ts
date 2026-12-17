@@ -15,7 +15,6 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -25,7 +24,7 @@ import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
-import '@/scripts/changeTracker'
+import { ChangeTracker } from '@/scripts/changeTracker'
 
 const mockApp = vi.hoisted(() => ({
   isGraphReady: true,
@@ -321,7 +320,7 @@ describe('PropertiesPanel global parameters tab', () => {
     mockApp.rootGraph = null
   })
 
-  function renderWithNoSelection(
+  async function renderWithNoSelection(
     activeWorkflowPath: string | null,
     pinia = getActivePinia()!
   ) {
@@ -346,8 +345,9 @@ describe('PropertiesPanel global parameters tab', () => {
     propertiesPanelStore.activeTab = 'parameters'
 
     const workflowStore = useWorkflowStore()
+    workflowStore.provideChangeTracker(ChangeTracker)
     workflowStore.activeWorkflow = activeWorkflowPath
-      ? ({ path: activeWorkflowPath } as LoadedComfyWorkflow)
+      ? await workflowStore.createTemporary(activeWorkflowPath).load()
       : null
 
     const rendered = render(PropertiesPanel, {
@@ -367,16 +367,15 @@ describe('PropertiesPanel global parameters tab', () => {
   }
 
   it('remounts TabGlobalParameters when the active workflow changes', async () => {
-    const { onTabGlobalParametersSetup } =
-      renderWithNoSelection('workflows/a.json')
+    const { onTabGlobalParametersSetup } = await renderWithNoSelection('a.json')
 
     const first = screen.getByTestId('tab-global-parameters')
     expect(onTabGlobalParametersSetup).toHaveBeenCalledTimes(1)
 
     const workflowStore = useWorkflowStore()
-    workflowStore.activeWorkflow = {
-      path: 'workflows/b.json'
-    } as LoadedComfyWorkflow
+    workflowStore.activeWorkflow = await workflowStore
+      .createTemporary('b.json')
+      .load()
     await nextTick()
 
     expect(onTabGlobalParametersSetup).toHaveBeenCalledTimes(2)

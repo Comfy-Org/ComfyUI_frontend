@@ -1,6 +1,8 @@
+import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import {
   extractFilesFromDragEvent,
-  getDroppedAsset
+  getDroppedAsset,
+  parseAssetInfo
 } from '@/platform/assets/integration/assetDrop'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -310,6 +312,54 @@ describe('assetDrop', () => {
       )
 
       expect(getDroppedAsset(dataTransfer)).toBeUndefined()
+    })
+  })
+
+  describe('parseAssetInfo', () => {
+    const baseItem = {
+      filename: 'render.png',
+      subfolder: 'outputs',
+      type: 'output'
+    }
+
+    function transferWith(payload: unknown): DataTransfer {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.setData(MIME_ASSET_INFO, JSON.stringify(payload))
+      return dataTransfer
+    }
+
+    it('parses a fully enriched drag payload', () => {
+      const payload = {
+        ...baseItem,
+        attachment_ref: 'ref-1',
+        media_kind: 'image',
+        preview_url: 'https://example.com/p.png'
+      }
+
+      expect(parseAssetInfo(transferWith(payload))).toEqual(payload)
+    })
+
+    it.for([
+      { name: 'attachment_ref', extra: { attachment_ref: '' } },
+      { name: 'media_kind', extra: { media_kind: 'hologram' } },
+      { name: 'preview_url', extra: { preview_url: 'not a url' } }
+    ])('rejects the whole payload when $name is malformed', ({ extra }) => {
+      expect(
+        parseAssetInfo(transferWith({ ...baseItem, ...extra }))
+      ).toBeUndefined()
+    })
+
+    it('rejects a payload whose base fields are malformed', () => {
+      expect(
+        parseAssetInfo(transferWith({ ...baseItem, type: 'bogus' }))
+      ).toBeUndefined()
+    })
+
+    it('returns undefined for an unparsable payload', () => {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.setData(MIME_ASSET_INFO, '{not json')
+
+      expect(parseAssetInfo(dataTransfer)).toBeUndefined()
     })
   })
 })

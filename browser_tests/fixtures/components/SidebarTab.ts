@@ -273,6 +273,13 @@ export class WorkflowsSidebarTab extends SidebarTab {
       .getByRole('menuitem', { name: 'Insert', exact: true })
       .click()
   }
+
+  async openSavedWorkflow(name: string) {
+    await this.open()
+    const item = this.getPersistedItem(name)
+    await item.waitFor({ state: 'visible' })
+    await item.click()
+  }
 }
 
 export class ModelLibrarySidebarTab extends SidebarTab {
@@ -589,6 +596,49 @@ export class AssetsSidebarTab extends SidebarTab {
       await this.page.keyboard.press('Escape')
     }
     await expect(this.filterButton).toHaveAttribute('aria-expanded', 'false')
+  }
+
+  /** `data-asset-id` of every card the virtual grid currently renders. */
+  async renderedAssetIds(): Promise<string[]> {
+    return this.assetCards.evaluateAll((cards) =>
+      cards.map((card) => {
+        const id = card.getAttribute('data-asset-id')
+        if (id === null) throw new Error('Asset card has no data-asset-id')
+        return id
+      })
+    )
+  }
+
+  private async assetGridScroller(
+    action: 'read' | 'pageDown' | 'top'
+  ): Promise<number> {
+    return this.page.evaluate((mode) => {
+      const card = document.querySelector(
+        '.sidebar-content-container [data-asset-id]'
+      )
+      let node = card?.parentElement ?? null
+      while (node && node.scrollHeight <= node.clientHeight) {
+        node = node.parentElement
+      }
+      if (!node) throw new Error('assets grid scroller not found')
+      if (mode === 'pageDown') node.scrollTop += node.clientHeight
+      if (mode === 'top') node.scrollTop = 0
+      return node.scrollTop
+    }, action)
+  }
+
+  async assetGridScrollTop(): Promise<number> {
+    return this.assetGridScroller('read')
+  }
+
+  /** Scrolls the asset grid down by one viewport. */
+  async scrollAssetGridDown(): Promise<number> {
+    return this.assetGridScroller('pageDown')
+  }
+
+  /** Scrolls the asset grid back to its first row. */
+  async scrollAssetGridToTop(): Promise<number> {
+    return this.assetGridScroller('top')
   }
 
   async openMediaTypeFilterMenu() {

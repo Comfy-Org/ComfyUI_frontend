@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { fromAny } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
@@ -30,12 +30,14 @@ import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutA
 import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
 import type NodeWidgets from '@/renderer/extensions/vueNodes/components/NodeWidgets.vue'
 import type { useNodeEventHandlers } from '@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'
+import { useMountedNodeSize } from '@/renderer/extensions/vueNodes/composables/useVueNodeResizeTracking'
 import { useNodeLayout } from '@/renderer/extensions/vueNodes/layout/useNodeLayout'
 import type { ResizeCallbackPayload } from '@/renderer/extensions/vueNodes/interactions/resize/useNodeResize'
 import { toSelectableKey } from '@/core/selection/selectionState'
 import { setSelectedIn } from '@/core/selection/selectionStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { app } from '@/scripts/app'
@@ -56,7 +58,8 @@ const mockData = vi.hoisted(() => ({
 const baseLgraphNodeMock = {
   hideOutputImages: false,
   isSubgraphNode: () => false,
-  computeSize: (): [number, number] => [140, 26]
+  computeSize: (): [number, number] => [140, 26],
+  title_buttons: []
 }
 const mockNodeEventHandlers = vi.hoisted(
   (): ReturnType<typeof useNodeEventHandlers> => ({
@@ -909,12 +912,19 @@ describe('LGraphNode', () => {
         nodeData: { ...mockNodeData, mode }
       })
 
-      expect(getNodeRoot(container).style.opacity).toBe(expectedOpacity)
-      expect(getNodeRoot(container).getAttribute('data-mode')).toBe(
-        expectedModeAttribute
-      )
+      const root = getNodeRoot(container)
+      expect(root.style.opacity).toBe(expectedOpacity)
+      expect(root.getAttribute('data-mode')).toBe(expectedModeAttribute)
+      expect(root).toHaveAttribute('data-translucent', 'true')
     }
   )
+
+  it('treats default node opacity as opaque despite the compositing cap', () => {
+    const { container } = renderLGraphNode({ nodeData: mockNodeData })
+    const root = getNodeRoot(container)
+    expect(root.style.opacity).toBe('0.999')
+    expect(root).not.toHaveAttribute('data-translucent')
+  })
 
   it('drops the height var while collapsed and restores the size on expand', async () => {
     const { container, rerender } = renderLGraphNode({
@@ -967,7 +977,7 @@ describe('LGraphNode', () => {
   })
 
   it('ignores widgets advanced only on another surface', () => {
-    mockData.mockLgraphNode = { isSubgraphNode: () => false }
+    mockData.mockLgraphNode = { ...baseLgraphNodeMock }
     const rootGraph: Record<string, unknown> = {
       id: 'graph-test',
       getNodeById: () => mockData.mockLgraphNode,
@@ -1162,6 +1172,54 @@ describe('LGraphNode', () => {
         // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
         container.querySelector('[role="button"][aria-label]')
       ).not.toBeNull()
+    })
+  })
+
+  describe('resize contract', () => {
+    function offeredResizeContract(nodeData: NodeState) {
+      const { container } = renderLGraphNode({ nodeData })
+      const offer = vi.mocked(useMountedNodeSize).mock.lastCall?.[3]
+      assert.exists(offer)
+      return offer(getNodeRoot(container))
+    }
+
+    it('offers a resize contract that stores a drawn size without its title band', () => {
+      const contract = offeredResizeContract(mockNodeData)
+
+      expect(contract?.requestedSize({ width: 300, height: 200 })).toEqual({
+        width: 300,
+        height: 170
+      })
+    })
+
+    it('measures its minimum height in graph units at the current zoom', () => {
+      vi.mocked(useTransformState).mockReturnValue(
+        fromPartial({ camera: { x: 0, y: 0, z: 2 } })
+      )
+      const { container } = renderLGraphNode({ nodeData: mockNodeData })
+      const root = getNodeRoot(container)
+      root.getBoundingClientRect = () => new DOMRect(0, 0, 0, 300)
+      const contract = vi.mocked(useMountedNodeSize).mock.lastCall?.[3](root)
+
+      expect(contract?.minAt(400).height).toBe(150)
+    })
+
+    it.for<{ name: string; nodeData: NodeState }>([
+      { name: 'a reroute', nodeData: mockRerouteNodeData },
+      {
+        name: 'collapsed',
+        nodeData: { ...mockNodeData, flags: { collapsed: true } }
+      },
+      {
+        name: 'pinned',
+        nodeData: { ...mockNodeData, flags: { pinned: true } }
+      },
+      {
+        name: 'declared not resizable',
+        nodeData: { ...mockNodeData, resizable: false }
+      }
+    ])('offers no resize contract while the node is $name', ({ nodeData }) => {
+      expect(offeredResizeContract(nodeData)).toBeUndefined()
     })
   })
 

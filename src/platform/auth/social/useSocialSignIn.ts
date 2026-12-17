@@ -17,7 +17,7 @@ type SocialSignIn = (
  */
 export function useSocialSignIn(options: {
   isNewUser: () => boolean | undefined
-  onSignedIn: () => void | Promise<void>
+  onSignedIn: (credential: UserCredential) => void | Promise<void>
 }) {
   const authActions = useAuthActions()
   let alive = true
@@ -48,7 +48,7 @@ export function useSocialSignIn(options: {
         keepLateResult: wanted
       }
     })
-    if (signedIn && wanted()) await options.onSignedIn()
+    if (signedIn && wanted()) await options.onSignedIn(signedIn)
   }
 
   return {

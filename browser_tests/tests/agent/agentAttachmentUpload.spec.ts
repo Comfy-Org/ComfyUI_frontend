@@ -128,6 +128,44 @@ test.describe('Agent attachment cancellation', { tag: '@cloud' }, () => {
 })
 
 test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
+  test(
+    'a failed upload shows a filename warning and preserves the draft',
+    {
+      annotation: {
+        type: 'regression',
+        description: 'https://linear.app/comfyorg/issue/FRONT-2515'
+      }
+    },
+    async ({ comfyPage, agentPanel }) => {
+      const fileName = 'failed-upload.png'
+      const draft = 'Keep this draft'
+      const serverDetail = 'Internal storage detail'
+      await comfyPage.page.route(
+        '**/api/upload/image',
+        (route) => route.fulfill({ status: 500, body: serverDetail }),
+        { times: 1 }
+      )
+
+      await agentPanel.open()
+      await agentPanel.composer.fill(draft)
+      await agentPanel.fileInput.setInputFiles({
+        name: fileName,
+        mimeType: 'image/png',
+        buffer: Buffer.from('image bytes')
+      })
+
+      await expect(
+        comfyPage.toast.withText(
+          enMessages.agent.attachmentUploadFailed.replace('{name}', fileName)
+        )
+      ).toBeVisible()
+      await expect(comfyPage.toast.withText(serverDetail)).toHaveCount(0)
+      await expect(agentPanel.attachmentChip(fileName)).toHaveCount(0)
+      await expect(agentPanel.composer).toHaveText(draft)
+      await expect(agentPanel.sendButton).toBeEnabled()
+    }
+  )
+
   test('retains an invalid video across reopening and blocks Send until removal', async ({
     comfyPage,
     agentPanel

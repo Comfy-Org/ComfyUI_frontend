@@ -651,7 +651,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     await agentPanel.sendMessage('Build a product photo workflow')
 
     await expect(agentPanel.pendingSendError).toHaveText(
-      `${enMessages.agent.sendFailed}: Unreadable agent response body`
+      enMessages.agent.sendFailedUncertain
     )
     await expect(agentPanel.composer).toHaveText('')
     await expect(agentPanel.retryPendingButton).toHaveCount(0)

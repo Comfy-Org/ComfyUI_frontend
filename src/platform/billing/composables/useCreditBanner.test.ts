@@ -94,7 +94,8 @@ function arrange(options: {
       isTeamPlan: computed(() => options.isTeamPlan ?? false),
       renewalDate: computed(() => '2026-12-15T00:00:00Z'),
       nextCreditRefillAt: computed(() => options.nextCreditRefillAt ?? null),
-      billingStatus: computed(() => 'paid' as const)
+      billingStatus: computed(() => 'paid' as const),
+      manageSubscription: vi.fn(async () => ({ ok: true as const }))
     })
   )
   useBillingCapabilities().canTopUp = computed(() => options.canTopUp ?? true)
@@ -594,6 +595,22 @@ describe('useCreditBanner', () => {
     expect(
       screen.queryByTestId('billing-banner-credit')
     ).not.toBeInTheDocument()
+  })
+
+  it('opens the billing portal from the past-due out-of-credits banner', async () => {
+    arrange({
+      topUpDenial: 'payment_past_due',
+      canTopUp: false,
+      subscription: { ...personalSubscription, hasFunds: false }
+    })
+
+    await userEvent.click(
+      within(screen.getByTestId('billing-banner-credit')).getByRole('button', {
+        name: 'Update payment'
+      })
+    )
+
+    expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
   })
 
   it('hides the out-of-credits banner that was visible without showing low credits', async () => {

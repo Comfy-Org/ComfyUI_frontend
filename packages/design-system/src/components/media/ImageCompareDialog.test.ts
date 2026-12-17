@@ -349,11 +349,43 @@ describe('ImageCompareDialog', () => {
     expect(onPosition).toHaveBeenLastCalledWith(45)
   })
 
+  it('reports the first divider drag once and ignores keyboard moves', async () => {
+    const { emitted } = renderLightbox()
+    await loadAfter()
+    const thumb = screen.getByRole('slider')
+    thumb.focus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(emitted('dragged')).toBeUndefined()
+
+    for (const clientX of [500, 600]) {
+      await pointer(thumb, 'pointerdown', { clientX, clientY: 500 })
+      await pointer(thumb, 'pointermove', {
+        clientX: clientX + 50,
+        clientY: 500
+      })
+      await pointer(thumb, 'pointerup', { clientX: clientX + 50, clientY: 500 })
+    }
+
+    expect(emitted('dragged')).toEqual([[]])
+  })
+
   it('closes on Escape', async () => {
-    const { onOpen } = renderLightbox()
+    const { onOpen, emitted } = renderLightbox()
     await screen.findByRole('dialog')
     await userEvent.keyboard('{Escape}')
     expect(onOpen).toHaveBeenCalledWith(false)
+    expect(emitted('inspected')).toEqual([[1]])
+  })
+
+  it('reports the maximum zoom on close after zooming back out', async () => {
+    const { emitted } = renderLightbox()
+    const viewport = await zoomedViewport()
+    await wheel(viewport, { deltaY: 350, clientX: 500, clientY: 500 })
+    expect(emitted('inspected')).toBeUndefined()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+
+    expect(emitted('inspected')).toEqual([[2]])
   })
 
   it('closes from the close button', async () => {

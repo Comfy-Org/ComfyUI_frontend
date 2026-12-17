@@ -1,4 +1,5 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 
 import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
@@ -281,7 +282,8 @@ function useBillingContextInternal(): BillingContext {
       } catch (err) {
         reportError(err, {
           surface: 'billing',
-          errorType: 'error_initializing_billing_context'
+          errorType: 'error_initializing_billing_context',
+          ...transientReadReporting(err)
         })
       }
       await runOwedFreshStatusRead()
@@ -297,7 +299,8 @@ function useBillingContextInternal(): BillingContext {
     } catch (err) {
       reportError(err, {
         surface: 'agent',
-        errorType: 'error_refreshing_agent_billing_status'
+        errorType: 'error_refreshing_agent_billing_status',
+        ...transientReadReporting(err)
       })
     }
   }
@@ -483,7 +486,11 @@ function useBillingContextInternal(): BillingContext {
     try {
       await read
     } catch (err) {
-      reportError(err, { surface: 'billing', errorType })
+      reportError(err, {
+        surface: 'billing',
+        errorType,
+        ...transientReadReporting(err)
+      })
     }
   }
 

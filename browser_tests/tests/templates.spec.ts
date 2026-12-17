@@ -68,9 +68,23 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
   test.describe('first-time user', () => {
     test.use({ initialSettings: { 'Comfy.TutorialCompleted': false } })
 
+    test('first launch shows the start screen with Popular templates, not the dialog', async ({
+      comfyPage
+    }) => {
+      const { newTabStart } = comfyPage
+      await comfyPage.workflow.setupWorkflowsDirectory({})
+
+      await expect(newTabStart.root).toBeVisible()
+      await expect(newTabStart.listHeading('Popular templates')).toBeVisible()
+      await expect(comfyPage.templates.content).toBeHidden()
+    })
+
     test('dialog should open Popular for first-time users', async ({
       comfyPage
     }) => {
+      await comfyPage.newTabStart.chips
+        .getByRole('button', { name: 'Templates' })
+        .click()
       await expect(comfyPage.templates.content).toBeVisible()
       await expect(
         comfyPage.page.getByRole('heading', { name: 'Popular', exact: true })
@@ -89,6 +103,9 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
       const dialog = comfyPage.templatesDialog
 
       await test.step('first open lands on Popular', async () => {
+        await comfyPage.newTabStart.chips
+          .getByRole('button', { name: 'Templates' })
+          .click()
         await expect(dialog.filterByHeading('Popular')).toBeVisible()
         await expect
           .poll(() =>
@@ -114,7 +131,10 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
           }
         })
         await comfyPage.workflow.reloadAndWaitForApp()
-        await expect(comfyPage.templates.content).toBeVisible()
+        await expect(comfyPage.newTabStart.root).toBeVisible()
+        await comfyPage.newTabStart.chips
+          .getByRole('button', { name: 'Templates' })
+          .click()
         await expect(dialog.filterByHeading('All Templates')).toBeVisible()
         await dialog.openFilters()
         await expect(dialog.sortSelect).toHaveText('Newest')

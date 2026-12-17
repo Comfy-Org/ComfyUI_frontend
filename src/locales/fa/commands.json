@@ -245,6 +245,9 @@
   "Comfy_NewBlankWorkflow": {
     "label": "ورک‌فلو جدید خالی"
   },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "تمرکز روی جست‌وجوی صفحهٔ شروع"
+  },
   "Comfy_Onboarding_Replay": {
     "label": "بازپخش راه‌اندازی اولیه"
   },

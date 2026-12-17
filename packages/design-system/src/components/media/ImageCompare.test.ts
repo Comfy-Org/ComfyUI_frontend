@@ -73,7 +73,7 @@ describe('ImageCompare', () => {
   })
 
   it('moves the divider by 5% per arrow key and jumps with Home/End', async () => {
-    const { onUpdate } = renderCompare()
+    const { onUpdate, emitted } = renderCompare()
     ;(await slider()).focus()
 
     await userEvent.keyboard('{ArrowRight}')
@@ -91,10 +91,11 @@ describe('ImageCompare', () => {
     expect(screen.getByTestId('compare-image-before').style.clipPath).toBe(
       'inset(0 0% 0 0)'
     )
+    expect(emitted('dragged')).toBeUndefined()
   })
 
   it('moves the divider on drag', async () => {
-    const { onUpdate } = renderCompare()
+    const { onUpdate, emitted } = renderCompare()
     const root = await sliderRoot()
     vi.spyOn(root, 'getBoundingClientRect').mockReturnValue(
       DOMRect.fromRect({ x: 0, y: 0, width: 200, height: 100 })
@@ -102,11 +103,19 @@ describe('ImageCompare', () => {
 
     await userEvent.pointer([
       { keys: '[MouseLeft>]', target: root, coords: { clientX: 40 } },
+      { keys: '[/MouseLeft]', target: root, coords: { clientX: 40 } }
+    ])
+    expect(emitted('dragged')).toBeUndefined()
+
+    await userEvent.pointer([
+      { keys: '[MouseLeft>]', target: root, coords: { clientX: 40 } },
+      { target: root, coords: { clientX: 100 } },
       { target: root, coords: { clientX: 150 } },
       { keys: '[/MouseLeft]', target: root, coords: { clientX: 150 } }
     ])
 
     expect(onUpdate).toHaveBeenLastCalledWith(75)
+    expect(emitted('dragged')).toEqual([[]])
   })
 
   it('does not move the divider on hover', async () => {
@@ -150,6 +159,29 @@ describe('ImageCompare', () => {
       '1600 / 900'
     )
   })
+
+  it.for([
+    ['compare-image-after', 'compare-image-before'],
+    ['compare-image-before', 'compare-image-after']
+  ])(
+    'reports shown once both images load in order %j',
+    async ([first, last]) => {
+      const { emitted } = renderCompare()
+      const firstImage = screen.getByTestId(first)
+      const lastImage = screen.getByTestId(last)
+      Object.defineProperty(firstImage, 'naturalWidth', { value: 1600 })
+      Object.defineProperty(firstImage, 'naturalHeight', { value: 900 })
+      await fireEvent.load(firstImage)
+      expect(emitted('shown')).toBeUndefined()
+
+      Object.defineProperty(lastImage, 'naturalWidth', { value: 1600 })
+      Object.defineProperty(lastImage, 'naturalHeight', { value: 900 })
+      await fireEvent.load(lastImage)
+      await fireEvent.load(firstImage)
+
+      expect(emitted('shown')).toEqual([[]])
+    }
+  )
 
   it.for(['compare-image-after', 'compare-image-before'])(
     'reports itself unavailable when %s fails to load',

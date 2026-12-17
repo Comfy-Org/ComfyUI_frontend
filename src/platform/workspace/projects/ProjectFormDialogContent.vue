@@ -1,11 +1,13 @@
 <template>
   <AppDialogPanel
-    class="max-w-125"
-    body-class="flex flex-col gap-4 text-sm"
+    class="w-150 max-w-[92vw]"
+    body-class="flex min-h-0 flex-col gap-5 overflow-y-auto text-sm"
     @close="close"
   >
     <template #title>
-      {{ project ? $t('projects.edit.title') : $t('projects.create.title') }}
+      <span class="font-semibold">
+        {{ project ? $t('projects.edit.title') : $t('projects.create.title') }}
+      </span>
     </template>
 
     <ProjectFrozenNotice v-if="isFrozen" />
@@ -18,12 +20,15 @@
       scope="workspace"
     />
     <Message v-else-if="failureMessage" :id="ERROR_ID" severity="error">
+      <template #icon>
+        <i class="icon-[lucide--circle-alert]" />
+      </template>
       {{ failureMessage }}
     </Message>
 
     <fieldset
       :disabled="saving"
-      class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0"
+      class="m-0 flex min-w-0 flex-col gap-5 border-0 p-0"
     >
       <div v-if="!project" class="flex flex-col gap-1">
         <span class="font-semibold">{{ $t('projects.form.workspace') }}</span>
@@ -62,7 +67,30 @@
 
       <div v-if="!project" class="flex flex-col gap-2">
         <span class="font-semibold">{{ $t('projects.form.members') }}</span>
+        <div
+          v-if="ownersNoteShown"
+          role="note"
+          class="flex items-center gap-2 rounded-lg border border-border/50 bg-secondary p-3"
+        >
+          <i
+            class="icon-[lucide--info] text-muted-foreground"
+            aria-hidden="true"
+          />
+          <span class="min-w-0 flex-1">
+            {{ $t('projects.members.ownersSeeOutputs') }}
+          </span>
+          <Button
+            variant="textonly"
+            size="icon"
+            :tooltip="$t('g.close')"
+            :aria-label="$t('g.close')"
+            @click="dismissOwnersNote"
+          >
+            <i class="icon-[lucide--x]" aria-hidden="true" />
+          </Button>
+        </div>
         <ProjectMembersField
+          ref="membersField"
           v-model="members"
           :disabled="saving"
           :candidates
@@ -107,6 +135,8 @@
 </template>
 
 <script setup lang="ts">
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { ProjectSwitchOutcome } from '@comfyorg/telemetry/types'
 import type {
   Project,
   ProjectCapabilities,
@@ -137,9 +167,20 @@ import ProjectLimitNotice from '@/platform/workspace/projects/ProjectLimitNotice
 import ProjectMembersField from '@/platform/workspace/projects/ProjectMembersField.vue'
 import { PROJECT_FORM_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
 import type { ProjectFailure } from '@/platform/workspace/projects/projectFailure'
+import type { ProjectOutcome } from '@/platform/workspace/projects/projectsStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
+import {
+  trackProjectActionRefused,
+  trackProjectCreated
+} from '@/platform/workspace/projects/projectsTelemetry'
+import {
+  MAX_UNTITLED_ATTEMPTS,
+  nextUntitledNumber
+} from '@/platform/workspace/projects/untitledProjectName'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'
+import { isAbortError } from '@/utils/typeGuardUtil'
 
 const NAME_MAX_LENGTH = 80
 const DESCRIPTION_MAX_LENGTH = 500
@@ -175,6 +216,7 @@ const workspaceStore = useTeamWorkspaceStore()
 const { userDisplayName, userEmail, resolvedUserInfo } = useCurrentUser()
 
 const nameInput = useTemplateRef<InstanceType<typeof Input>>('nameInput')
+const membersField = useTemplateRef('membersField')
 
 const name = ref(project?.name ?? '')
 const description = ref(project?.description ?? '')
@@ -183,6 +225,7 @@ const runOn = ref<typeof SHARED | typeof OWN>(
 )
 const members = ref<ProjectMemberInput[]>([])
 const saving = ref(false)
+const ownersNoteShown = ref(true)
 const failure = ref<ProjectFailure | null>(null)
 const departedNames = ref<string[]>([])
 let disposed = false
@@ -242,8 +285,8 @@ const canSubmit = computed(
   () =>
     !isBlocked.value &&
     !saving.value &&
-    name.value.trim() !== '' &&
-    (project === undefined || Object.keys(changes.value).length > 0)
+    (project === undefined ||
+      (name.value.trim() !== '' && Object.keys(changes.value).length > 0))
 )
 
 const runOnOptions = computed(() => [
@@ -293,6 +336,11 @@ function dropDepartedMembers(userIds: string[]) {
   void workspaceStore.fetchMembers().catch(() => [])
 }
 
+function dismissOwnersNote() {
+  ownersNoteShown.value = false
+  membersField.value?.focus()
+}
+
 function close() {
   dialogStore.closeDialog({ key: PROJECT_FORM_DIALOG_KEY })
 }
@@ -301,37 +349,108 @@ function onNameEnter(event: KeyboardEvent) {
   if (!event.isComposing && event.keyCode !== IME_KEY_CODE) void submit()
 }
 
+function createPayload(projectName: string) {
+  return {
+    name: projectName,
+    description: description.value.trim(),
+    shared_cloud_allowed: runOn.value === SHARED,
+    members: members.value.filter(
+      ({ user_id }) => user_id !== currentUserId.value
+    )
+  }
+}
+
+async function createWithUntitledFallback(): Promise<ProjectOutcome> {
+  const formatUntitled = (number: number) =>
+    t('projects.form.untitledDefault', { number })
+  const taken = new Set(projectsStore.projects.map(({ name: title }) => title))
+  let nextNumber = 1
+  let outcome: ProjectOutcome = { ok: false, failure: { kind: 'name_taken' } }
+  for (let attempt = 0; attempt < MAX_UNTITLED_ATTEMPTS; attempt++) {
+    nextNumber = nextUntitledNumber(taken, formatUntitled, nextNumber)
+    const candidateName = formatUntitled(nextNumber)
+    outcome = await projectsStore.create(createPayload(candidateName))
+    if (outcome.ok || outcome.failure.kind !== 'name_taken' || disposed) {
+      return outcome
+    }
+    taken.add(candidateName)
+    nextNumber++
+  }
+  return outcome
+}
+
+function saveProject(): Promise<ProjectOutcome> {
+  if (project) return projectsStore.update(project.id, changes.value)
+  const trimmedName = name.value.trim()
+  return trimmedName === ''
+    ? createWithUntitledFallback()
+    : projectsStore.create(createPayload(trimmedName))
+}
+
+function applyFailure(outcomeFailure: ProjectFailure) {
+  failure.value = outcomeFailure
+  if (outcomeFailure.kind === 'project_frozen') {
+    capabilities.value = FROZEN_CAPABILITIES
+  } else if (outcomeFailure.kind === 'not_workspace_member') {
+    dropDepartedMembers(outcomeFailure.userIds)
+  }
+}
+
 async function submit() {
   if (!canSubmit.value) return
   saving.value = true
   failure.value = null
-  const outcome = project
-    ? await projectsStore.update(project.id, changes.value)
-    : await projectsStore.create({
-        name: name.value.trim(),
-        description: description.value.trim(),
-        shared_cloud_allowed: runOn.value === SHARED,
-        members: members.value.filter(
-          ({ user_id }) => user_id !== currentUserId.value
-        )
-      })
+  const nameLeftDefault = name.value.trim() === ''
+  const memberCount = members.value.filter(
+    ({ user_id }) => user_id !== currentUserId.value
+  ).length
+  const outcome = await saveProject()
   saving.value = false
+  if (!project) {
+    trackProjectCreated({
+      outcome: outcome.ok ? 'succeeded' : 'failed',
+      nameLeftDefault,
+      memberCount
+    })
+  }
   if (!outcome.ok) {
-    if (disposed) return
-    failure.value = outcome.failure
-    if (outcome.failure.kind === 'project_frozen') {
-      capabilities.value = FROZEN_CAPABILITIES
+    if (
+      outcome.failure.kind === 'permission_denied' ||
+      outcome.failure.kind === 'project_frozen'
+    ) {
+      trackProjectActionRefused(outcome.failure.kind, 'project_form')
     }
-    if (outcome.failure.kind === 'not_workspace_member') {
-      dropDepartedMembers(outcome.failure.userIds)
-    }
+    if (!disposed) applyFailure(outcome.failure)
     return
   }
   onSaved?.(outcome.project)
   toast.success(
     project ? t('projects.edit.saved') : t('projects.create.created')
   )
-  if (!disposed) close()
+  const abandoned = disposed
+  if (!abandoned) close()
+  if (!project && !abandoned) await switchIntoCreated(outcome.project.id)
+}
+
+async function switchIntoCreated(projectId: string) {
+  const switchStore = useProjectSwitchStore()
+  const reachable =
+    projectsStore.available &&
+    !switchStore.isSwitching &&
+    projectsStore.projects.some(({ id }) => id === projectId)
+  const outcome = reachable
+    ? await switchStore.switchToOutcome(projectId).catch(switchFailure)
+    : 'failed'
+  if (outcome === 'failed') toast.error(t('projects.create.switchFailed'))
+}
+
+function switchFailure(cause: unknown): ProjectSwitchOutcome {
+  if (isAbortError(cause)) return 'stayed'
+  reportError(cause, {
+    errorType: 'failure_switching_to_created_project',
+    surface: 'workspace'
+  })
+  return 'failed'
 }
 
 onBeforeUnmount(() => {

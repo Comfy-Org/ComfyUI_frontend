@@ -349,37 +349,11 @@
     <div
       class="mt-auto flex min-h-14 flex-col items-center justify-center gap-2 pt-4 text-sm"
     >
-      <div
+      <SignupPaymentNotice
         v-if="showSignupPaymentNotice"
-        role="status"
-        data-testid="pricing-signup-payment-notice"
-        class="flex items-center gap-2 rounded-full bg-foreground px-3 py-1.5 text-background"
-      >
-        <i
-          class="icon-[lucide--circle-alert] bg-background"
-          aria-hidden="true"
-        />
-        <span>
-          {{ signupPaymentTitle }}
-          {{ t('subscription.signupPaymentRecovery.body') }}
-        </span>
-        <a
-          :href="CONTACT_SUPPORT_URL"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="font-inter font-bold text-background no-underline hover:opacity-80"
-        >
-          {{ t('subscription.signupPaymentRecovery.contactSupport') }}
-        </a>
-        <button
-          type="button"
-          class="cursor-pointer border-none bg-transparent p-0 font-inter text-sm font-bold text-background hover:opacity-80 disabled:cursor-default disabled:opacity-60"
-          :disabled="isOpeningPayment"
-          @click="finishPayment"
-        >
-          {{ t('subscription.signupPaymentRecovery.finishPayment') }}
-        </button>
-      </div>
+        :recovery="signupPayment"
+        :title="signupPaymentTitle"
+      />
       <div
         v-else-if="showPastDueNotice"
         role="status"
@@ -402,7 +376,7 @@
           type="button"
           class="cursor-pointer border-none bg-transparent p-0 font-inter text-sm font-bold text-background hover:opacity-80 disabled:cursor-default disabled:opacity-60"
           :disabled="isUpdatingPayment"
-          @click="updatePayment"
+          @click="updatePayment('pricing_notice')"
         >
           {{ t('subscription.paymentRecovery.ownerCta') }}
         </button>
@@ -495,6 +469,7 @@ import CreditSlider from '@/platform/billing/components/credit-slider/CreditSlid
 import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import SignupPaymentNotice from '@/platform/billing/components/SignupPaymentNotice.vue'
 import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
 import {
   ENTERPRISE_URL,
@@ -535,13 +510,15 @@ interface Props {
   /** Initial plan scope. */
   initialPlanMode?: 'personal' | 'team'
   outstandingPaymentRefusals?: number
+  visible?: boolean
 }
 
 const {
   isLoading,
   loadingTier = null,
   initialPlanMode = 'personal',
-  outstandingPaymentRefusals = 0
+  outstandingPaymentRefusals = 0,
+  visible = true
 } = defineProps<Props>()
 
 const emit = defineEmits<{
@@ -598,10 +575,6 @@ const VIDEO_TEMPLATE_URL = isCloud
 const authStore = useAuthStore()
 const questionsUrl = computed(() =>
   buildSupportUrl('question', { email: authStore.userEmail })
-)
-const CONTACT_SUPPORT_URL = productLink(
-  'https://comfy.org/contact/',
-  'pricing_table'
 )
 const PRICING_URL = productLink(
   'https://comfy.org/cloud/pricing/',
@@ -719,6 +692,7 @@ watch(
 
 const {
   updatePayment,
+  reportShownWhile,
   isUpdatingPayment,
   paymentRecoveryLock,
   refreshCapabilities
@@ -728,14 +702,14 @@ const showPastDueNotice = computed(
   () => isCloud && paymentRecoveryLock.value !== null
 )
 const isOwnerNotice = computed(() => paymentRecoveryLock.value === 'owner')
-const {
-  subscriptionPaymentRecovery,
-  recoveryPlanTier,
-  isOpeningPayment,
-  finishPayment
-} = useSubscriptionPaymentRecovery()
+const signupPayment = useSubscriptionPaymentRecovery()
+const { subscriptionPaymentRecovery, recoveryPlanTier } = signupPayment
 const showSignupPaymentNotice = computed(
   () => isCloud && subscriptionPaymentRecovery.value !== null
+)
+reportShownWhile(
+  'pricing_notice',
+  () => visible && showPastDueNotice.value && !showSignupPaymentNotice.value
 )
 const signupPaymentTitle = computed(() => {
   const tierKey = recoveryPlanTier.value && toTierKey(recoveryPlanTier.value)

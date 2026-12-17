@@ -49,8 +49,7 @@ export function useSubgraphOperations() {
         skipMissingNodes,
         onceMounted: (unpackedInto, nodeIds, correct) =>
           onceNodeSizesMounted(unpackedInto, nodeIds, () => {
-            correct()
-            void changeTracker?.squashState()
+            if (correct()) void changeTracker?.squashState()
           })
       })
       if (!unpacked) {

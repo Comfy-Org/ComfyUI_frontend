@@ -914,6 +914,21 @@ export class AgentConversationHarness {
       .toBeGreaterThanOrEqual(subscribes + 1)
   }
 
+  /**
+   * Announces several new empty workflows back-to-back, as the agent does
+   * when it moves on before the first tab has opened.
+   */
+  announceEmptyWorkflows(
+    workflows: readonly { workflowId: string; name: string }[]
+  ): void {
+    for (const { workflowId } of workflows) this.addEmptyWorkflow(workflowId)
+    for (const { workflowId, name } of workflows)
+      this.hostSocket.send({
+        type: 'agent_active_tab',
+        data: { workflow_id: workflowId, name }
+      })
+  }
+
   resumeWorkflowSubscribe(workflowId: string): void {
     this.hostSocket.resumeSubscribe(workflowId)
   }

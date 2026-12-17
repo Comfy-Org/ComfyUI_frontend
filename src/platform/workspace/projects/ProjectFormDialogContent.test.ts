@@ -1,8 +1,10 @@
 import type { Project } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { cloneDeep } from 'es-toolkit'
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent } from 'vue'
+import { computed, defineComponent, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -10,17 +12,20 @@ import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   frozenProject,
+  listProjectsByRole,
   projectRoles,
   projectAsOwner
 } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import ProjectFormDialogContent from '@/platform/workspace/projects/ProjectFormDialogContent.vue'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
+vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 
 vi.mock(
@@ -30,7 +35,15 @@ vi.mock(
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: {} },
+  messages: {
+    en: {
+      projects: {
+        form: {
+          untitledDefault: 'Untitled {number}'
+        }
+      }
+    }
+  },
   missingWarn: false,
   fallbackWarn: false
 })
@@ -72,6 +85,16 @@ function refuse(
 }
 
 beforeEach(async () => {
+  vi.mocked(projectsApi.list).mockImplementation(async () => {
+    const listing = cloneDeep(listProjectsByRole.owner)
+    return {
+      ...listing,
+      projects: [
+        ...listing.projects,
+        { ...cloneDeep(projectAsOwner), id: 'proj-created' }
+      ]
+    }
+  })
   await useProjectsStore().load()
   vi.mocked(projectsApi.list).mockClear()
   Object.assign(useCurrentUser(), {
@@ -91,34 +114,600 @@ beforeEach(async () => {
   vi.mocked(useTeamWorkspaceStore().ensureMembersLoaded).mockResolvedValue()
   vi.mocked(useTeamWorkspaceStore().fetchMembers).mockResolvedValue([])
   vi.mocked(useDialogStore().closeDialog).mockImplementation(() => {})
+  vi.mocked(useProjectSwitchStore().switchToOutcome).mockResolvedValue(
+    'switched'
+  )
 })
+
+function memberSearch() {
+  return screen.getByRole<HTMLInputElement>('combobox', {
+    name: 'projects.members.searchLabel'
+  })
+}
+
+function chipRemoveButtons() {
+  return screen.queryAllByRole('button', { name: 'projects.members.remove' })
+}
+
+function chips() {
+  return screen.queryAllByTestId('project-member-chip')
+}
+
+function chipNames() {
+  return chips().map((chip) => chip.textContent.trim())
+}
+
+function highlightedChip() {
+  return chips().find((chip) => chip.getAttribute('aria-current') === 'true')
+}
+
+function highlightedChipName() {
+  return highlightedChip()?.textContent.trim()
+}
+
+async function pickBenAndCara(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(memberSearch())
+  await user.click(await screen.findByRole('option', { name: /Ben Ortiz/ }))
+  await user.click(screen.getByRole('option', { name: /Cara Singh/ }))
+}
+
+function addedMemberEmails() {
+  return screen
+    .getAllByRole('listitem')
+    .filter((item) => item.dataset.testid !== 'project-member-chip')
+    .slice(1)
+    .map((row) => within(row).getAllByText(/@/)[0].textContent.trim())
+}
 
 async function pickMember(
   user: ReturnType<typeof userEvent.setup>,
   query: string,
   name: RegExp
 ) {
-  await user.type(
-    screen.getByRole('combobox', { name: 'projects.members.searchLabel' }),
-    query
-  )
+  await user.type(memberSearch(), query)
   await user.click(await screen.findByRole('option', { name }))
 }
 
+async function inviteMember(
+  user: ReturnType<typeof userEvent.setup>,
+  query: string,
+  name: RegExp
+) {
+  await pickMember(user, query, name)
+  await user.click(
+    screen.getByRole('button', { name: 'projects.members.invite' })
+  )
+}
+
 describe('ProjectFormDialogContent create', () => {
-  it('needs a name before it can create', async () => {
+  it('creates Untitled 1 when the name is left empty', async () => {
     const { user } = renderForm()
     const create = screen.getByRole('button', {
       name: 'projects.create.submit'
     })
 
-    expect(create).toBeDisabled()
-    await user.type(screen.getByLabelText('projects.form.name'), 'Brand')
-
     expect(create).toBeEnabled()
+    await user.click(create)
+
+    await waitFor(() =>
+      expect(projectsApi.create).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Untitled 1' })
+      )
+    )
   })
 
-  it('creates with the typed name, a picked member and own machines only', async () => {
+  it('fills the lowest free Untitled number gap', async () => {
+    vi.mocked(projectsApi.list).mockResolvedValueOnce({
+      projects: [
+        { ...projectAsOwner, id: 'p-1', name: 'Untitled 1' },
+        { ...projectAsOwner, id: 'p-3', name: 'Untitled 3' }
+      ],
+      projects_in_use: true,
+      quota: listProjectsByRole.owner.quota
+    })
+    await useProjectsStore().load()
+
+    const { user } = renderForm()
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(projectsApi.create).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Untitled 2' })
+      )
+    )
+  })
+
+  it('retries with the next Untitled number on a name conflict', async () => {
+    vi.mocked(projectsApi.create)
+      .mockRejectedValueOnce(refuse(409, 'project_name_taken'))
+      .mockResolvedValueOnce({ ...projectAsOwner, name: 'Untitled 2' })
+
+    const { user } = renderForm()
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(projectsApi.create).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ name: 'Untitled 1' })
+      )
+    )
+    expect(projectsApi.create).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ name: 'Untitled 2' })
+    )
+    expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
+      key: 'project-form'
+    })
+  })
+
+  it('stops retrying Untitled names after 20 conflicts and shows the error', async () => {
+    vi.mocked(projectsApi.create).mockRejectedValue(
+      refuse(409, 'project_name_taken')
+    )
+
+    const { user } = renderForm()
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'projects.errors.nameTaken'
+    )
+    expect(projectsApi.create).toHaveBeenCalledTimes(20)
+  })
+
+  it('switches into the new project after closing the dialog and toasting', async () => {
+    const order: string[] = []
+    vi.mocked(useDialogStore().closeDialog).mockImplementation(() => {
+      order.push('close')
+    })
+    vi.mocked(useProjectSwitchStore().switchToOutcome).mockImplementation(
+      async () => {
+        order.push('switch')
+        return 'switched'
+      }
+    )
+    const { user } = renderForm()
+
+    await user.type(screen.getByLabelText('projects.form.name'), 'Winter')
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(useProjectSwitchStore().switchToOutcome).toHaveBeenCalledOnce()
+    )
+    const created = vi.mocked(projectsApi.create).mock.results[0]
+    expect(useProjectSwitchStore().switchToOutcome).toHaveBeenCalledWith(
+      (await created.value).id
+    )
+    expect(order).toEqual(['close', 'switch'])
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ title: 'projects.create.created' })
+    ])
+  })
+
+  it('shows no extra toast when the switch stays', async () => {
+    vi.mocked(useProjectSwitchStore().switchToOutcome).mockResolvedValue(
+      'stayed'
+    )
+    const { user } = renderForm()
+
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(useProjectSwitchStore().switchToOutcome).toHaveBeenCalled()
+    )
+    expect(useToast().toasts).toHaveLength(1)
+  })
+
+  it.for<[string, () => Promise<'failed'>]>([
+    ['a failed outcome', async () => 'failed'],
+    [
+      'a thrown error',
+      async () => {
+        throw new Error('boom')
+      }
+    ]
+  ])('toasts that the project is ready on %s', async ([, impl]) => {
+    vi.mocked(useProjectSwitchStore().switchToOutcome).mockImplementation(impl)
+    const { user } = renderForm()
+
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({ title: 'projects.create.created' }),
+        expect.objectContaining({ title: 'projects.create.switchFailed' })
+      ])
+    )
+  })
+
+  it('reports an unexpected switch error but not a failed outcome', async () => {
+    const boom = new Error('boom')
+    vi.mocked(useProjectSwitchStore().switchToOutcome)
+      .mockRejectedValueOnce(boom)
+      .mockResolvedValueOnce('failed')
+    const first = renderForm()
+    await first.user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+    await waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(
+        boom,
+        expect.objectContaining({
+          errorType: 'failure_switching_to_created_project'
+        })
+      )
+    )
+    first.unmount()
+    vi.mocked(reportError).mockClear()
+
+    const second = renderForm()
+    await second.user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+    await waitFor(() =>
+      expect(useProjectSwitchStore().switchToOutcome).toHaveBeenCalledTimes(2)
+    )
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('stays quiet when the switch is aborted', async () => {
+    vi.mocked(useProjectSwitchStore().switchToOutcome).mockRejectedValue(
+      new DOMException('aborted', 'AbortError')
+    )
+    const { user } = renderForm()
+
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(useProjectSwitchStore().switchToOutcome).toHaveBeenCalled()
+    )
+    expect(useToast().toasts).toHaveLength(1)
+  })
+
+  it('toasts that the project is ready when the store does not list it', async () => {
+    vi.mocked(projectsApi.list).mockImplementation(async () =>
+      cloneDeep(listProjectsByRole.owner)
+    )
+    const { user } = renderForm()
+
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({ title: 'projects.create.created' }),
+        expect.objectContaining({ title: 'projects.create.switchFailed' })
+      ])
+    )
+    expect(useProjectSwitchStore().switchToOutcome).not.toHaveBeenCalled()
+  })
+
+  it('does not switch when create fails', async () => {
+    vi.mocked(projectsApi.create).mockRejectedValueOnce(
+      refuse(409, 'project_name_taken')
+    )
+    const { user } = renderForm()
+
+    await user.type(screen.getByLabelText('projects.form.name'), 'Taken')
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    expect(await screen.findByRole('alert')).toBeVisible()
+    expect(useProjectSwitchStore().switchToOutcome).not.toHaveBeenCalled()
+  })
+
+  it('shows the owners outputs note as a banner in the members section', () => {
+    renderForm()
+
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'projects.members.ownersSeeOutputs'
+    )
+  })
+
+  it('hides the owners note on close and moves focus to the member field', async () => {
+    const { user } = renderForm()
+
+    await user.click(within(screen.getByRole('note')).getByRole('button'))
+
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    expect(memberSearch()).toHaveFocus()
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
+
+  it('keeps the member list closed when members load after the note is closed', async () => {
+    const workspace = useTeamWorkspaceStore()
+    const loadedMembers = workspace.members
+    Object.assign(workspace, { membersLoaded: false, members: [] })
+    const { user } = renderForm()
+
+    await user.click(within(screen.getByRole('note')).getByRole('button'))
+    Object.assign(workspace, { membersLoaded: true, members: loadedMembers })
+    await nextTick()
+
+    expect(memberSearch()).toHaveFocus()
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
+
+  it('keeps a typed search closed when members load after the note is closed', async () => {
+    const workspace = useTeamWorkspaceStore()
+    const loadedMembers = workspace.members
+    Object.assign(workspace, { membersLoaded: false, members: [] })
+    const { user } = renderForm()
+    await user.type(memberSearch(), 'ben')
+
+    await user.click(within(screen.getByRole('note')).getByRole('button'))
+    Object.assign(workspace, { membersLoaded: true, members: loadedMembers })
+    await nextTick()
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+
+    await user.keyboard('{Backspace}')
+    expect(await screen.findByRole('listbox')).toBeVisible()
+  })
+
+  it('names each member option by name and email', async () => {
+    Object.assign(useTeamWorkspaceStore(), {
+      members: [
+        member('u-alice', 'Alice C', 'alice@example.com'),
+        member('u-ben', 'Ben Ortiz', 'ben@example.com'),
+        member('u-ben-2', 'Ben Ortiz', 'ben.ortiz@example.com')
+      ]
+    })
+    const { user } = renderForm()
+
+    await user.click(memberSearch())
+
+    expect(
+      await screen.findByRole('option', { name: /ben@example\.com/ })
+    ).toBeVisible()
+    expect(
+      screen.getByRole('option', { name: /ben\.ortiz@example\.com/ })
+    ).toBeVisible()
+  })
+
+  it('keeps the keyboard highlight on the member just checked', async () => {
+    const { user } = renderForm()
+    await user.click(memberSearch())
+    await screen.findByRole('option', { name: /Ben Ortiz/ })
+
+    await user.keyboard('{Enter}{ArrowDown}{Enter}')
+
+    const cara = screen.getByRole('option', { name: /Cara Singh/ })
+    expect(cara).toHaveAttribute('aria-selected', 'true')
+    await waitFor(() => expect(cara).toHaveAttribute('data-highlighted'))
+  })
+
+  it('keeps the keyboard highlight on a member checked from a search', async () => {
+    const { user } = renderForm()
+    await user.type(memberSearch(), 'Cara')
+    await screen.findByRole('option', { name: /Cara Singh/ })
+
+    await user.keyboard('{Enter}')
+    await screen.findByRole('option', { name: /Ben Ortiz/ })
+    await user.keyboard('{Enter}')
+
+    expect(screen.getByRole('option', { name: /Cara Singh/ })).toHaveAttribute(
+      'aria-selected',
+      'false'
+    )
+    expect(screen.getByRole('option', { name: /Ben Ortiz/ })).toHaveAttribute(
+      'aria-selected',
+      'false'
+    )
+  })
+
+  it('highlights the first match of a new search after a pick', async () => {
+    const { user } = renderForm()
+    await user.click(memberSearch())
+    await user.click(await screen.findByRole('option', { name: /Cara Singh/ }))
+
+    await user.keyboard('@{Enter}')
+
+    expect(screen.getByRole('option', { name: /Ben Ortiz/ })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    expect(screen.getByRole('option', { name: /Cara Singh/ })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+  })
+
+  it('opens the member list on click before anything is typed', async () => {
+    const { user } = renderForm()
+
+    await user.click(memberSearch())
+
+    expect(
+      await screen.findByRole('option', { name: /Ben Ortiz/ })
+    ).toBeVisible()
+    expect(screen.getByRole('option', { name: /Cara Singh/ })).toBeVisible()
+  })
+
+  it('toggles a check on a member and keeps the list open', async () => {
+    const { user } = renderForm()
+    await user.click(memberSearch())
+    const ben = await screen.findByRole('option', { name: /Ben Ortiz/ })
+
+    await user.click(ben)
+    expect(ben).toHaveAttribute('aria-selected', 'true')
+    expect(chipRemoveButtons()).toHaveLength(1)
+    expect(screen.getByRole('option', { name: /Cara Singh/ })).toBeVisible()
+
+    await user.click(ben)
+    expect(ben).toHaveAttribute('aria-selected', 'false')
+    expect(chipRemoveButtons()).toHaveLength(0)
+  })
+
+  it('names the chip remove button in a tooltip', async () => {
+    const { user } = renderForm()
+    await user.click(memberSearch())
+    await user.click(await screen.findByRole('option', { name: /Ben Ortiz/ }))
+
+    await user.hover(chipRemoveButtons()[0])
+
+    expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
+      'projects.members.remove'
+    )
+  })
+
+  it('moves a chip highlight with the arrow keys while focus stays in the field', async () => {
+    const { user } = renderForm()
+    await pickBenAndCara(user)
+
+    await user.keyboard('{ArrowLeft}')
+    expect(highlightedChipName()).toBe('Cara Singh')
+    await user.keyboard('{ArrowLeft}')
+    expect(highlightedChipName()).toBe('Ben Ortiz')
+    await user.keyboard('{ArrowLeft}')
+    expect(highlightedChipName()).toBe('Ben Ortiz')
+    await user.keyboard('{ArrowRight}{ArrowRight}')
+    expect(highlightedChipName()).toBeUndefined()
+    expect(memberSearch()).toHaveFocus()
+  })
+
+  it('makes the search field own the chip list and point at the named highlighted chip', async () => {
+    const { user } = renderForm()
+    await pickBenAndCara(user)
+
+    await user.keyboard('{ArrowLeft}{ArrowLeft}')
+
+    expect(highlightedChipName()).toBe('Ben Ortiz')
+    const ben = screen.getByRole('listitem', { name: 'Ben Ortiz' })
+    expect(ben).toBe(highlightedChip())
+    expect(
+      screen.getByRole('listitem', { name: 'Cara Singh' })
+    ).toBeInTheDocument()
+    expect(memberSearch()).toHaveAttribute(
+      'aria-owns',
+      screen.getByTestId('project-member-chip-list').id
+    )
+    expect(memberSearch()).toHaveAttribute('aria-activedescendant', ben.id)
+    expect(ben.id).toBeTruthy()
+
+    await user.keyboard('{ArrowRight}{ArrowRight}')
+
+    expect(highlightedChip()).toBeUndefined()
+    expect(memberSearch()).not.toHaveAttribute('aria-owns')
+    expect(memberSearch()).not.toHaveAttribute(
+      'aria-activedescendant',
+      screen.getByRole('listitem', { name: 'Ben Ortiz' }).id
+    )
+  })
+
+  it('removes the last chip when Backspace is pressed twice in an empty field', async () => {
+    const { user } = renderForm()
+    await pickBenAndCara(user)
+
+    await user.keyboard('{Backspace}')
+    expect(chipNames()).toEqual(['Ben Ortiz', 'Cara Singh'])
+    expect(highlightedChipName()).toBe('Cara Singh')
+
+    await user.keyboard('{Backspace}')
+    expect(chipNames()).toEqual(['Ben Ortiz'])
+    expect(highlightedChipName()).toBe('Ben Ortiz')
+    expect(memberSearch()).toHaveFocus()
+  })
+
+  it('removes the highlighted chip with Delete', async () => {
+    const { user } = renderForm()
+    await pickBenAndCara(user)
+
+    await user.keyboard('{ArrowLeft}{ArrowLeft}{Delete}')
+
+    expect(chipNames()).toEqual(['Cara Singh'])
+    expect(highlightedChipName()).toBe('Cara Singh')
+  })
+
+  it('leaves chips alone when the field has text', async () => {
+    const { user } = renderForm()
+    await pickBenAndCara(user)
+    await user.keyboard('da')
+
+    await user.keyboard('{Backspace}')
+
+    expect(chipNames()).toEqual(['Ben Ortiz', 'Cara Singh'])
+    expect(highlightedChipName()).toBeUndefined()
+  })
+
+  it('leaves chips alone when the caret is at the start of typed text', async () => {
+    const { user } = renderForm()
+    await pickBenAndCara(user)
+    await user.keyboard('da')
+    memberSearch().setSelectionRange(0, 0)
+
+    await user.keyboard('{Backspace}')
+    expect(chipNames()).toEqual(['Ben Ortiz', 'Cara Singh'])
+    expect(highlightedChipName()).toBeUndefined()
+
+    await user.keyboard('{ArrowLeft}')
+    expect(highlightedChipName()).toBeUndefined()
+  })
+
+  it('invites every checked member as Editor at once', async () => {
+    const { user } = renderForm()
+    await user.click(memberSearch())
+    await user.click(await screen.findByRole('option', { name: /Ben Ortiz/ }))
+    await user.click(screen.getByRole('option', { name: /Cara Singh/ }))
+    await user.click(
+      screen.getByRole('button', { name: 'projects.members.invite' })
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(projectsApi.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          members: [
+            { user_id: 'u-ben', role: projectRoles.editor },
+            { user_id: 'u-cara', role: projectRoles.editor }
+          ]
+        })
+      )
+    )
+  })
+
+  it('stages selected members as removable chips and adds them on Invite', async () => {
+    const { user } = renderForm()
+    const invite = screen.getByRole('button', {
+      name: 'projects.members.invite'
+    })
+
+    expect(invite).toBeDisabled()
+    await pickMember(user, 'ben', /Ben Ortiz/)
+    await pickMember(user, 'cara', /Cara Singh/)
+
+    expect(invite).toBeEnabled()
+    expect(addedMemberEmails()).toEqual([])
+
+    const removeButtons = screen.getAllByRole('button', {
+      name: 'projects.members.remove'
+    })
+    await user.click(removeButtons[0])
+    expect(invite).toBeEnabled()
+
+    await user.click(invite)
+
+    expect(invite).toBeDisabled()
+    expect(addedMemberEmails()).toEqual(['cara.singh@example.com'])
+  })
+
+  it('creates with the typed name, an invited member and own machines only', async () => {
     const onSaved = vi.fn()
     const { user } = renderForm({ onSaved })
 
@@ -126,7 +715,7 @@ describe('ProjectFormDialogContent create', () => {
       screen.getByLabelText('projects.form.name'),
       ' Product shots '
     )
-    await pickMember(user, 'ben', /Ben Ortiz/)
+    await inviteMember(user, 'ben', /Ben Ortiz/)
     await user.click(
       screen.getByRole('combobox', { name: 'projects.form.runOn' })
     )
@@ -142,7 +731,7 @@ describe('ProjectFormDialogContent create', () => {
         name: 'Product shots',
         description: '',
         shared_cloud_allowed: false,
-        members: [{ user_id: 'u-ben', role: projectRoles.viewer }]
+        members: [{ user_id: 'u-ben', role: projectRoles.editor }]
       })
     )
     expect(onSaved).toHaveBeenCalledWith(
@@ -196,9 +785,9 @@ describe('ProjectFormDialogContent create', () => {
     )
   })
 
-  it('removes a picked member from the list', async () => {
+  it('removes an invited member from the list', async () => {
     const { user } = renderForm()
-    await pickMember(user, 'cara', /Cara Singh/)
+    await inviteMember(user, 'cara', /Cara Singh/)
 
     expect(screen.getByText('cara.singh@example.com')).toBeVisible()
 
@@ -226,9 +815,9 @@ describe('ProjectFormDialogContent create', () => {
     )
   })
 
-  it('drops a picked member who leaves the workspace', async () => {
+  it('drops an invited member who leaves the workspace', async () => {
     const { user } = renderForm()
-    await pickMember(user, 'cara', /Cara Singh/)
+    await inviteMember(user, 'cara', /Cara Singh/)
 
     Object.assign(useTeamWorkspaceStore(), {
       members: [member('u-ben', 'Ben Ortiz', 'ben@example.com')]
@@ -312,7 +901,7 @@ describe('ProjectFormDialogContent create refusals', () => {
     )
     const { user } = renderForm()
     await user.type(screen.getByLabelText('projects.form.name'), 'Studio')
-    await pickMember(user, 'cara', /Cara Singh/)
+    await inviteMember(user, 'cara', /Cara Singh/)
     await user.click(
       screen.getByRole('button', { name: 'projects.create.submit' })
     )
@@ -368,6 +957,7 @@ describe('ProjectFormDialogContent create refusals', () => {
       ])
     )
     expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
+    expect(useProjectSwitchStore().switchToOutcome).not.toHaveBeenCalled()
   })
 
   it('locks the draft while a save is pending and unlocks it when refused', async () => {
@@ -379,7 +969,7 @@ describe('ProjectFormDialogContent create refusals', () => {
     )
     const { user } = renderForm()
     await user.type(screen.getByLabelText('projects.form.name'), 'Brand')
-    await pickMember(user, 'ben', /Ben Ortiz/)
+    await inviteMember(user, 'ben', /Ben Ortiz/)
     await user.click(
       screen.getByRole('button', { name: 'projects.create.submit' })
     )
@@ -391,9 +981,6 @@ describe('ProjectFormDialogContent create refusals', () => {
     expect(screen.getByLabelText('projects.form.description')).toBeDisabled()
     expect(
       screen.getByRole('combobox', { name: 'projects.form.runOn' })
-    ).toHaveAttribute('data-disabled')
-    expect(
-      screen.getByRole('combobox', { name: 'projects.members.inviteRole' })
     ).toHaveAttribute('data-disabled')
 
     refuseSave(refuse(409, 'name_taken'))
@@ -444,7 +1031,13 @@ describe('ProjectFormDialogContent create refusals', () => {
 
     refuseSave(refuse(409, 'name_taken'))
 
+    await user.click(
+      screen.getByRole('combobox', { name: 'projects.members.searchLabel' })
+    )
     await user.click(await screen.findByRole('option', { name: /Ben Ortiz/ }))
+    await user.click(
+      screen.getByRole('button', { name: 'projects.members.invite' })
+    )
     expect(
       screen.getByRole('combobox', { name: 'projects.members.roleFor' })
     ).toBeInTheDocument()
@@ -526,6 +1119,7 @@ describe('ProjectFormDialogContent edit', () => {
       expect.objectContaining({ name: 'Renamed' })
     )
     expect(screen.queryByText('projects.form.members')).not.toBeInTheDocument()
+    expect(useProjectSwitchStore().switchToOutcome).not.toHaveBeenCalled()
   })
 
   it('sends the machines setting when the deployments permission allows it', async () => {

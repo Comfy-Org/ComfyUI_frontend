@@ -48,7 +48,10 @@ vi.mock(
 )
 
 function fakeInstallationDeploy(state: InstallationDeployState) {
-  const installation = { state: ref(state), deploy: vi.fn(async () => {}) }
+  const installation = {
+    state: ref(state),
+    deploy: vi.fn(async (_correlationId?: string) => {})
+  }
   vi.mocked(useInstallationDeploy).mockReturnValueOnce(installation)
   return installation
 }
@@ -127,6 +130,19 @@ describe('DeployToComfyApiCard', () => {
     expect(onDone).not.toHaveBeenCalled()
   })
 
+  it('reports the agent click', async () => {
+    const { user } = renderCard()
+
+    await user.click(screen.getByTestId('deploy-to-comfy-api-agent'))
+
+    expect(
+      useTelemetry()?.trackUiButtonClicked
+    ).toHaveBeenCalledExactlyOnceWith({
+      button_id: 'deploy_to_comfy_api_agent_clicked',
+      element_group: 'deploy_to_comfy_api'
+    })
+  })
+
   it('keeps the original label when the brief did not reach the clipboard', async () => {
     vi.mocked(useAgentHandoff().copyBrief).mockResolvedValueOnce(false)
     const { user } = renderCard()
@@ -188,13 +204,32 @@ describe('DeployToComfyApiCard', () => {
 
     await user.click(screen.getByRole('button', { name: 'Deploy on Platform' }))
 
-    expect(deploy).toHaveBeenCalledOnce()
+    expect(deploy).toHaveBeenCalledExactlyOnceWith(expect.any(String))
     expect(onDone).not.toHaveBeenCalled()
     expect(
       useTelemetry()?.trackUiButtonClicked
     ).toHaveBeenCalledExactlyOnceWith({
       button_id: 'deploy_to_comfy_api_platform_clicked',
-      element_group: 'deploy_to_comfy_api'
+      element_group: 'deploy_to_comfy_api',
+      correlation_id: vi.mocked(deploy).mock.calls[0][0]
+    })
+  })
+
+  it('reports the build wizard opening with the hand-off id the upload put on its link', async () => {
+    const installation = fakeInstallationDeploy({ status: 'idle' })
+    const { user } = renderCard({ deploysInstallation: true })
+    await user.click(screen.getByRole('button', { name: 'Deploy on Platform' }))
+    const correlationId = vi.mocked(installation.deploy).mock.calls[0][0]
+    installation.state.value = { status: 'ready', url: BUILDER_URL }
+
+    await user.click(
+      await screen.findByRole('link', { name: 'Open the build wizard' })
+    )
+
+    expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenLastCalledWith({
+      button_id: 'deploy_to_comfy_api_builder_opened',
+      element_group: 'deploy_to_comfy_api',
+      correlation_id: correlationId
     })
   })
 

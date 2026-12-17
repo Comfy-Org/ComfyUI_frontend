@@ -292,6 +292,7 @@ test.describe('Cloud account switch', { tag: '@cloud' }, () => {
           name: 'account-switch.webp',
           mime_type: 'image/webp',
           tags: ['output'],
+          can_modify: true,
           preview_url: '/api/view?filename=account-switch.webp&type=output',
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()

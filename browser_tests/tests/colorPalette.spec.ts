@@ -593,14 +593,14 @@ test.describe(
 
       test.beforeEach(async ({ comfyPage }) => {
         const node = await comfyPage.nodeOps.getFirstNodeRef()
-        await node?.clickContextMenuOption('Colors')
+        await node?.clickContextMenuOption('Color')
       })
 
       test('should persist color adjustments when changing custom node colors', async ({
         comfyPage
       }) => {
         await comfyPage.page
-          .locator('.litemenu-entry.submenu span:has-text("red")')
+          .getByRole('menuitem', { name: 'Red', exact: true })
           .click()
         await comfyPage.contextMenu.waitForHidden()
         const node = await comfyPage.nodeOps.getFirstNodeRef()
@@ -616,7 +616,7 @@ test.describe(
         comfyPage
       }) => {
         await comfyPage.page
-          .locator('.litemenu-entry.submenu span:has-text("No color")')
+          .getByRole('menuitem', { name: 'No Color', exact: true })
           .click()
         await comfyPage.contextMenu.waitForHidden()
         const node = await comfyPage.nodeOps.getFirstNodeRef()

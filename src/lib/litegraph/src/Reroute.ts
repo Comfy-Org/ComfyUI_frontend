@@ -182,7 +182,7 @@ export class Reroute
 
   private get storedPosition(): Readonly<LayoutPoint> {
     return (
-      layoutStore.getRerouteLayout(this.rootGraphId, this.id)?.position ?? {
+      layoutStore.readReroutePosition(this.rootGraphId, this.id) ?? {
         x: this.position[0],
         y: this.position[1]
       }

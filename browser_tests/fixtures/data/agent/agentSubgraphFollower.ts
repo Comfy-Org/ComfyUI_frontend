@@ -10,7 +10,7 @@ export const AGENT_SUBGRAPH_WORKFLOW_ID = 'a81718a4-02ae-41e6-ae85-c33b7bb880f6'
 export const AGENT_SUBGRAPH_DRIFT_WORKFLOW_ID =
   'b92718a4-02ae-41e6-ae85-c33b7bb880f7'
 export const AGENT_SUBGRAPH_HOST_ID = 11
-const AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID = 10
+export const AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID = 10
 export const AGENT_SUBGRAPH_REUSED_HOST_ID = 5_123_456_789_012
 export const AGENT_SUBGRAPH_LINK_ID = 21
 export const AGENT_SUBGRAPH_CLIP_SOURCE_ID = 20
@@ -301,6 +301,34 @@ export function agentSubgraphInteriorFrames(): {
   return { initial, stepsEdit, textEdit }
 }
 
+export function agentSubgraphReorderedInteriorFrames(): {
+  initial: HostFrame[]
+  stepsEdit: HostFrame
+} {
+  const workflow = structuredClone(subgraphWorkflow)
+  for (const definition of workflow.definitions.subgraphs)
+    definition.nodes.reverse()
+  const host = new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, workflow, catalog)
+  host.apply(initialOps)
+  const initial = host.initialSync()
+  const stepsEdit = host.apply([
+    {
+      op: 'set_widget',
+      node_id: 11,
+      widget: 'steps',
+      value: AGENT_SUBGRAPH_INTERIOR_EDITED_STEPS,
+      path: [String(AGENT_SUBGRAPH_HOST_ID), '11'],
+      inner_widget: 'steps'
+    }
+  ])
+  return { initial, stepsEdit }
+}
+
+/** A host document seeded from the asset alone: one root host, no agent edits. */
+export function agentSubgraphHostDoc(): HostDoc {
+  return new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, subgraphWorkflow, catalog)
+}
+
 export function agentSubgraphWidgetDriftFrames(): HostFrame[] {
   const workflow = structuredClone(subgraphWorkflow)
   const host = workflow.nodes.find((node) => node.id === AGENT_SUBGRAPH_HOST_ID)
@@ -315,4 +343,46 @@ export function agentSubgraphWidgetDriftFrames(): HostFrame[] {
     workflow,
     catalog
   ).initialSync()
+}
+
+export const AGENT_STALE_ROOT_SOURCE_ID = 40
+
+/**
+ * A document saved before the user moved the prompt node into the subgraph:
+ * the interior prompt node still sits at root, next to a root node the canvas
+ * does not have yet.
+ */
+export function agentStaleRootFrames(): HostFrame[] {
+  const definition = subgraphWorkflow.definitions.subgraphs[0]
+  const interior = definition.nodes.find(
+    ({ id }) => id === AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID
+  )
+  if (!interior) throw new Error('Agent subgraph prompt fixture is missing')
+  const prompt = {
+    ...structuredClone(interior),
+    inputs: interior.inputs.map((input) => ({ ...input, link: null }))
+  }
+  const source = {
+    id: AGENT_STALE_ROOT_SOURCE_ID,
+    type: 'AgentClipSource',
+    pos: [40, 300],
+    size: [180, 80],
+    flags: {},
+    order: 0,
+    mode: 0,
+    inputs: [],
+    outputs: [{ name: 'CLIP', type: 'CLIP', links: null }],
+    properties: {}
+  }
+  const host = new HostDoc(
+    AGENT_SUBGRAPH_WORKFLOW_ID,
+    {
+      ...subgraphWorkflow,
+      nodes: [prompt, source],
+      links: [],
+      definitions: { subgraphs: [] }
+    },
+    catalog
+  )
+  return host.initialSync()
 }

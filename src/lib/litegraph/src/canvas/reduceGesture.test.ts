@@ -21,9 +21,10 @@ const far = { x: 120, y: 130 }
 
 function down(
   timeStamp: number,
-  position: GesturePoint = origin
+  position: GesturePoint = origin,
+  button = 0
 ): GestureEvent {
-  return { type: 'down', position, timeStamp, policy }
+  return { type: 'down', position, timeStamp, button, policy }
 }
 
 function up(position: GesturePoint, acceptsDoubleClick = true): GestureEvent {
@@ -61,7 +62,7 @@ describe('reduceGesture', () => {
     expect(effects).toEqual(['movePress', 'click'])
     expect(state).toEqual({
       phase: 'idle',
-      lastClick: { position: origin, timeStamp: 10 }
+      lastClick: { position: origin, timeStamp: 10, button: 0 }
     })
   })
 
@@ -160,7 +161,7 @@ describe('reduceGesture', () => {
       at: { x: 119, y: 100 },
       expected: {
         effects: ['click'],
-        lastClick: { position: { x: 119, y: 100 }, timeStamp: 300 }
+        lastClick: { position: { x: 119, y: 100 }, timeStamp: 300, button: 0 }
       }
     },
     {
@@ -175,7 +176,7 @@ describe('reduceGesture', () => {
       at: origin,
       expected: {
         effects: ['click'],
-        lastClick: { position: origin, timeStamp: 400 }
+        lastClick: { position: origin, timeStamp: 400, button: 0 }
       }
     },
     {
@@ -184,7 +185,7 @@ describe('reduceGesture', () => {
       at: origin,
       expected: {
         effects: ['click'],
-        lastClick: { position: origin, timeStamp: 100 }
+        lastClick: { position: origin, timeStamp: 100, button: 0 }
       }
     },
     {
@@ -193,7 +194,7 @@ describe('reduceGesture', () => {
       at: origin,
       expected: {
         effects: ['click'],
-        lastClick: { position: origin, timeStamp: 99 }
+        lastClick: { position: origin, timeStamp: 99, button: 0 }
       }
     }
   ])(
@@ -207,6 +208,19 @@ describe('reduceGesture', () => {
     }
   )
 
+  it('a click of another button inside the window is a click, not a double click', () => {
+    const rightClick = run([down(100, origin, 2), up(origin)]).state
+
+    const { state, effects } = run([down(200), up(origin)], rightClick)
+
+    expect(effects).toEqual(['click'])
+    expect(state.lastClick).toEqual({
+      position: origin,
+      timeStamp: 200,
+      button: 0
+    })
+  })
+
   it('a would-be double click that is not accepted is a click that records the press', () => {
     const first = run([down(100), up(origin)]).state
 
@@ -215,7 +229,7 @@ describe('reduceGesture', () => {
     expect(effects).toEqual(['click'])
     expect(state).toEqual({
       phase: 'idle',
-      lastClick: { position: origin, timeStamp: 200 }
+      lastClick: { position: origin, timeStamp: 200, button: 0 }
     })
   })
 
@@ -245,8 +259,9 @@ describe('reduceGesture', () => {
       phase: 'pressed' as const,
       origin: Object.freeze({ ...origin }),
       timeStamp: 10,
+      button: 0,
       policy: Object.freeze({ ...policy }),
-      lastClick: Object.freeze({ position: origin, timeStamp: 0 })
+      lastClick: Object.freeze({ position: origin, timeStamp: 0, button: 0 })
     })
     const event = Object.freeze({
       type: 'move' as const,

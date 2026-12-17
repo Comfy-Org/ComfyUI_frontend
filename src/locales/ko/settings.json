@@ -91,8 +91,8 @@
     "name": "개발자 모드 옵션 활성화 (API 저장 등)"
   },
   "Comfy_DisableFloatRounding": {
-    "name": "기본 부동소수점 위젯 반올림 비활성화(더 이상 사용되지 않음).",
-    "tooltip": "(페이지 새로고침 필요) 더 이상 사용되지 않으며 기본적으로 켜져 있습니다. 이를 끄면 편집한 부동소수점 값이 위젯 단계의 소수 자릿수로 반올림됩니다. 노드에서 지정한 반올림은 항상 적용됩니다."
+    "name": "기본 부동 소수점 위젯 반올림 비활성화(더 이상 사용되지 않음)",
+    "tooltip": "더 이상 사용되지 않음: 이제 아무 효과가 없습니다. 부동 소수점 위젯은 소수 자릿수와 반올림 설정을 노드에서 가져옵니다."
   },
   "Comfy_DisableSliders": {
     "name": "노드 위젯 슬라이더 비활성화"
@@ -105,6 +105,15 @@
   },
   "Comfy_EnableWorkflowViewRestore": {
     "name": "워크플로에서 캔버스 위치 및 확대/축소 수준 저장 및 복원"
+  },
+  "Comfy_ErrorSystem_AutoReplaceMissingModels": {
+    "name": "누락된 모델 자동 대체",
+    "options": {
+      "Alternative quantization": "대체 양자화",
+      "Exact name": "정확한 이름",
+      "Never": "안 함"
+    },
+    "tooltip": "워크플로에서 찾을 수 없는 모델을 참조하고 사용 가능한 모델 중 정확히 하나가 일치하는 경우, 해당 모델을 사용하고 변경 사항을 알림에 표시합니다. \"정확한 이름\"은 하위 폴더로 이동했거나 하위 폴더에서 이동된 동일한 파일 이름과 일치합니다. \"대체 양자화\"는 양자화가 다른 동일한 모델과도 일치합니다."
   },
   "Comfy_ErrorSystem_ShowMissingModels": {
     "name": "문제 탭에 누락된 모델 표시",
@@ -126,8 +135,8 @@
     "tooltip": "이미지 생성 중 라이브 미리보기 방식입니다. \"default\"는 서버 CLI 설정을 사용합니다."
   },
   "Comfy_FloatRoundingPrecision": {
-    "name": "부동 소수점 위젯 반올림 소수 자리 수 [0 = 자동]",
-    "tooltip": "(페이지 새로 고침 필요)"
+    "name": "부동 소수점 위젯 소수 자릿수 재정의(더 이상 사용되지 않음)",
+    "tooltip": "더 이상 사용되지 않음: 이제 아무 효과가 없습니다. 부동 소수점 위젯은 소수 자릿수와 반올림 설정을 노드에서 가져옵니다."
   },
   "Comfy_Graph_AutoPanSpeed": {
     "name": "자동 팬 속도",
@@ -437,6 +446,10 @@
   "Comfy_TreeExplorer_ItemPadding": {
     "name": "트리 탐색기 항목 패딩"
   },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "부동 소수점 위젯에서 후행 0 숨기기",
+    "tooltip": "1.50은 1.5로, 2.00은 2로 표시합니다."
+  },
   "Comfy_UI_TabBarLayout": {
     "name": "탭 바 레이아웃",
     "options": {
@@ -456,6 +469,10 @@
   "Comfy_Validation_Workflows": {
     "name": "워크플로 유효성 검사"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "대소문자 구분 없이 정렬",
+    "tooltip": "Nodes 2.0에서만 사용됩니다. 모델과 같은 파일 목록을 대소문자와 관계없이 알파벳순으로 정렬합니다. 생성 후 제어에도 적용됩니다. 서버가 의도된 순서로 보내는 목록은 그 순서를 유지합니다."
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "모던 노드 디자인 (Vue 노드)",
     "tooltip": "모던: 향상된 상호작용, 기본 브라우저 기능, 업데이트된 시각적 디자인을 갖춘 DOM 기반 렌더링. 클래식: 전통적인 캔버스 렌더링."
@@ -463,6 +480,15 @@
   "Comfy_VueNodes_HideSafeModelExtensions": {
     "name": " .safetensors 및 .sft 확장자 숨기기",
     "tooltip": "노드 2.0 전용입니다. 닫힌 모델 위젯에서 이러한 확장자를 숨깁니다. 다른 확장자는 계속 표시되며, 드롭다운 옵션과 저장된 값에는 전체 파일명이 유지됩니다."
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "중첩된 값의 포함 경로 표시",
+    "options": {
+      "Always": "항상",
+      "Never": "표시 안 함",
+      "When Locked": "잠겼을 때"
+    },
+    "tooltip": "Nodes 2.0에서만 사용됩니다. 닫힌 모델 위젯에서 파일명 앞에 폴더 경로를 표시합니다. \"잠겼을 때\"는 위젯이 폴더에 잠겨 있는 동안에만 표시합니다. 잠겨 있는 동안에는 잠긴 폴더 내부의 값에 해당 폴더 기준의 상대 경로가 표시되고, 다른 값에는 전체 경로가 표시됩니다."
   },
   "Comfy_WidgetControlMode": {
     "name": "위젯 제어 모드",
@@ -488,6 +514,15 @@
   },
   "Comfy_Workflow_ConfirmDelete": {
     "name": "워크플로 삭제 시 확인 표시"
+  },
+  "Comfy_Workflow_DefaultGraph": {
+    "name": "열려 있는 워크플로가 없을 때 로드할 그래프",
+    "options": {
+      "Default": "기본값",
+      "Empty": "비어 있음",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
+    }
   },
   "Comfy_Workflow_NamedValuesRestore": {
     "name": "위젯 값을 이름으로 복원"
@@ -533,6 +568,10 @@
   },
   "LiteGraph_Node_TooltipDelay": {
     "name": "툴팁 지연"
+  },
+  "LiteGraph_Reroute_PreferLinkReroutes": {
+    "name": "Reroute 노드 대신 링크 리라우트 사용",
+    "tooltip": "워크플로를 불러올 때 지원되는 Reroute 노드를 링크 리라우트로 변환하고, 노드 검색에서 Reroute 노드를 숨기며, 리라우트 단축키가 링크 리라우트를 생성하도록 합니다."
   },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "경유점 스플라인 오프셋",

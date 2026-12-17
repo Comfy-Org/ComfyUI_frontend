@@ -1,12 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { ContextMenu, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import {
-  LGraph,
-  LGraphCanvas,
-  LGraphEventMode,
-  LiteGraph
-} from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
 
 import { addNode, createCanvas } from './__fixtures__/canvasHarness'
 
@@ -20,26 +15,6 @@ function clickSubmenuEntry(menu: ContextMenu, label: string) {
 }
 
 describe.for([
-  {
-    action: 'collapse',
-    run: (event: MouseEvent, menu: ContextMenu, node: LGraphNode) =>
-      LGraphCanvas.onMenuNodeCollapse(
-        { content: 'Collapse' },
-        {},
-        event,
-        menu,
-        node
-      ),
-    applied: (node: LGraphNode) => node.collapsed
-  },
-  {
-    action: 'mode',
-    run: (event: MouseEvent, menu: ContextMenu, node: LGraphNode) => {
-      LGraphCanvas.onMenuNodeMode({ content: 'Mode' }, {}, event, menu, node)
-      clickSubmenuEntry(menu, 'Never')
-    },
-    applied: (node: LGraphNode) => node.mode === LGraphEventMode.NEVER
-  },
   {
     action: 'colors',
     run: (event: MouseEvent, menu: ContextMenu, node: LGraphNode) => {

@@ -77,7 +77,7 @@ const DoubleSubmitFormStub = defineComponent({
   }
 })
 
-async function renderView(surveyForm: object = SurveyFormStub) {
+async function renderView(surveyForm: object = SurveyFormStub, path = '/') {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -90,7 +90,7 @@ async function renderView(surveyForm: object = SurveyFormStub) {
       { path: '/other', name: 'other', component: { template: '<div />' } }
     ]
   })
-  await router.push('/')
+  await router.push(path)
   await router.isReady()
   const result = render(CloudSurveyView, {
     global: {
@@ -136,6 +136,22 @@ describe('CloudSurveyView', () => {
       role: 'artist'
     })
     expect(router.currentRoute.value.name).toBe('cloud-user-check')
+  })
+
+  it('carries the Open Cloud destination through the survey', async () => {
+    const previousFullPath = encodeURIComponent(
+      '/?workspace=target&workspace_open=1'
+    )
+    const { router } = await renderView(
+      SurveyFormStub,
+      `/?${new URLSearchParams({ previousFullPath })}`
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Submit survey' }))
+
+    expect(router.currentRoute.value).toMatchObject({
+      name: 'cloud-user-check',
+      query: { previousFullPath }
+    })
   })
 
   it('advances without conversion telemetry after a replayed survey', async () => {

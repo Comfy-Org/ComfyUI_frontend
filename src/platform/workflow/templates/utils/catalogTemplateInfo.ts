@@ -2,10 +2,18 @@ import { z } from 'zod'
 
 import { zTemplateInput } from '@comfyorg/api-client/templateSchema'
 import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
-import type { CatalogTemplatesPage } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
+import type {
+  TemplateInfo,
+  WorkflowTemplates
+} from '@comfyorg/api-client/templateTypes'
+import type {
+  CatalogTemplatesFullList,
+  CatalogTemplatesPage
+} from '@/platform/workflow/templates/repositories/catalogTemplateSource'
 
 type CatalogTemplateItem = CatalogTemplatesPage['items'][number]
+type CatalogTemplate =
+  CatalogTemplatesFullList['categories'][number]['templates'][number]
 
 interface CatalogTemplateInfo extends TemplateInfo {
   sourceModule: 'default'
@@ -26,18 +34,34 @@ function isDistribution(
   return DISTRIBUTIONS.includes(value)
 }
 
-/** A catalog answer item in the shape the Templates dialog reads. */
-export function toCatalogTemplateInfo(
-  item: CatalogTemplateItem
-): CatalogTemplateInfo {
-  const { io, includeOnDistributions, category, ...template } = item
+function toTemplateInfo(catalogTemplate: CatalogTemplate): TemplateInfo {
+  const { io, includeOnDistributions, ...template } = catalogTemplate
   const parsedIo = zTemplateIo.safeParse(io)
   return {
     ...template,
     ...(io !== undefined && parsedIo.success && { io: parsedIo.data }),
     ...(includeOnDistributions && {
       includeOnDistributions: includeOnDistributions.filter(isDistribution)
-    }),
+    })
+  }
+}
+
+export function toWorkflowTemplates(
+  list: CatalogTemplatesFullList
+): WorkflowTemplates[] {
+  return list.categories.map(({ templates, ...category }) => ({
+    ...category,
+    templates: templates.map(toTemplateInfo)
+  }))
+}
+
+/** A catalog answer item in the shape the Templates dialog reads. */
+export function toCatalogTemplateInfo(
+  item: CatalogTemplateItem
+): CatalogTemplateInfo {
+  const { category, ...template } = item
+  return {
+    ...toTemplateInfo(template),
     sourceModule: 'default',
     category: category.title,
     categoryKey: category.key,

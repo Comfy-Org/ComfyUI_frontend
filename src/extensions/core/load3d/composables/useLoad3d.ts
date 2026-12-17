@@ -38,10 +38,10 @@ import type {
 } from '@comfyorg/viewport3d/load3d/interfaces'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { keepingLoadedModel } from '@/extensions/core/load3d/load3dInstances'
@@ -270,12 +270,8 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       },
       onContextMenu: (event) => {
         const target = shownNode()
-        const menuOptions = useApp().canvas.getNodeMenuOptions(target)
-        new LiteGraph.ContextMenu(menuOptions, {
-          event,
-          title: target.type,
-          extra: target
-        })
+        useApp().canvas.selectNode(target)
+        showNodeOptions(event, { nodeId: target.id })
       }
     })
     return instance

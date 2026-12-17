@@ -33,6 +33,9 @@ describe('NodeSearchContent', () => {
     vi.mocked(useCanInstallNodePacks).mockReturnValue(computed(() => true))
     vi.useRealTimers()
     setViewport(DESKTOP_VIEWPORT)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(
+      DESKTOP_VIEWPORT.height
+    )
     const settings = useSettingStore()
     settings.settingValues['Comfy.NodeLibrary.Bookmarks.V2'] = []
     settings.settingValues['Comfy.NodeLibrary.BookmarksCustomization'] = {}

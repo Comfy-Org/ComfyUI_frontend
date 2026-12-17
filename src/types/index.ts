@@ -268,7 +268,9 @@ declare global {
     __comfyDesktop2Remote?: boolean
 
     __comfyDesktop2?: ComfyDesktop2Bridge & {
-      Auth?: DesktopHostAuthBridge
+      Auth?: DesktopHostAuthBridge & {
+        getCloudLaunchAccount?: () => Promise<string | null>
+      }
       getInstallId?: () => string
       listModelDownloads?: () => Promise<ComfyDownloadProgress[]>
       /** Desktop flashes the taskbar or bounces the dock while this is `true` and its window is unfocused. Absent on Desktop builds predating it. */

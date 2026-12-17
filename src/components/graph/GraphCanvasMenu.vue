@@ -1,6 +1,11 @@
 <template>
   <div class="isolate">
-    <div v-if="hasActivePopup" class="fixed inset-0" @click="hideModal"></div>
+    <div
+      v-if="hasActivePopup"
+      class="fixed inset-0"
+      data-preview-passthrough
+      @click="hideModal"
+    ></div>
 
     <div class="pointer-events-none absolute inset-x-0 bottom-0 flex">
       <div
@@ -18,6 +23,7 @@
           variant="textonly"
           :aria-label="fitViewLabel"
           class="size-8 p-0"
+          data-testid="fit-view-button"
           @click="() => commandStore.execute('Comfy.Canvas.FitView')"
         >
           <i class="icon-[lucide--focus]" aria-hidden="true" />

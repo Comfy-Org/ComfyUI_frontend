@@ -201,6 +201,21 @@ describe('how a site boots', () => {
 })
 
 describe('network errors', () => {
+  it('clears a mismatched remembered login after verification recovers', async () => {
+    const login = fakeRememberedLogin('user-2')
+    login.currentUserId.mockRejectedValueOnce(new Error('identity unavailable'))
+    const { identity } = bootIdentity({
+      state: { kind: 'live', user: SESSION_USER },
+      login
+    })
+
+    expect(summarize(await nextRest(identity))).toBe('signed_in:user-1')
+    expect(login.signOutLocally).not.toHaveBeenCalled()
+
+    await identity.refresh()
+    expect(login.signOutLocally).toHaveBeenCalledOnce()
+  })
+
   it('retries with doubling backoff until the session answers', async () => {
     const login = fakeRememberedLogin('user-1')
     const { endpoint, scheduler, identity } = bootIdentity({
