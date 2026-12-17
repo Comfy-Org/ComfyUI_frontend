@@ -433,6 +433,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
   private readonly activity = shallowReactive<{
     change?: { includesRemote: boolean }
     restoring: boolean
+    preview?: { interrupt: () => void; rollback: () => void }
   }>({ restoring: false })
 
   get transaction() {
@@ -457,7 +458,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
   private userActedInRestore = false
   private configuredInRestore?: ComfyWorkflowJSON
   private readonly statesAcrossALoad = new WeakSet<ComfyWorkflowJSON>()
-  private preview?: { interrupt: () => void; rollback: () => void }
+
   private version = 1
   private committed: ComfyWorkflowJSON
   private delivering?: GraphCommitSource
@@ -606,7 +607,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
       reportInactiveTrackerCall('deactivate', this.workflow.path)
       return
     }
-    this.preview?.interrupt()
+    this.activity.preview?.interrupt()
     if (!this._restoringState && canCaptureCanvas(this)) {
       this.captureCanvasState()
     }
@@ -622,7 +623,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
    */
   prepareForSave() {
     if (isActiveTracker(this) && canCaptureCanvas(this)) {
-      this.preview?.interrupt()
+      this.activity.preview?.interrupt()
       this.captureCanvasState()
     }
   }
@@ -706,7 +707,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     const isInsideChangeTransaction = this.changeCount > 0
     if (
       !graph ||
-      this.preview ||
+      this.activity.preview ||
       isInsideChangeTransaction ||
       isUndoRedoing ||
       this.isLoadingGraph ||
@@ -811,7 +812,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     if (
       !graph ||
       !isActiveTracker(this) ||
-      this.preview ||
+      this.activity.preview ||
       this.changeCount > 0 ||
       this.isLoadingGraph ||
       isChangeCaptureSuppressed() ||
@@ -858,17 +859,17 @@ export class ChangeTracker implements WorkflowChangeTracker {
   }
 
   get hasPreview() {
-    return this.preview !== undefined
+    return this.activity.preview !== undefined
   }
 
   beginPreview(interrupt: () => void, rollback = interrupt): () => void {
-    this.preview?.interrupt()
+    this.activity.preview?.interrupt()
     this.captureCanvasState()
     const preview = { interrupt, rollback }
-    this.preview = preview
+    this.activity.preview = preview
     return () => {
-      if (this.preview !== preview) return
-      this.preview = undefined
+      if (this.activity.preview !== preview) return
+      this.activity.preview = undefined
       if (isActiveTracker(this)) this.captureCanvasState()
     }
   }
@@ -879,7 +880,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     const restore = async () => {
       if (this._restoringState) return
       this.endSettling()
-      this.preview?.rollback()
+      this.activity.preview?.rollback()
       const prevState = source.pop()
       if (prevState) {
         const restoresHistory = this.restoresHistory(fromOwnHistory, prevState)
@@ -1084,7 +1085,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
       const tracker = getCurrentChangeTracker()
       const selectOnly = isSelectOnly(useApp().canvas)
       if (!selectOnly && tracker instanceof ChangeTracker) {
-        tracker.preview?.rollback()
+        tracker.activity.preview?.rollback()
       }
       requestAnimationFrame(async () => {
         if (tracker && tracker === getCurrentChangeTracker()) {

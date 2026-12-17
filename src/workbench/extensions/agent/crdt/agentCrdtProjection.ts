@@ -34,6 +34,7 @@ export function graphForProjection(
     !graph ||
     isGraphLoading(graph) ||
     tracker?.transaction ||
+    tracker?.hasPreview ||
     tracker?._restoringState
   )
     return null

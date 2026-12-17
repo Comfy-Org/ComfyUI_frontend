@@ -18,7 +18,7 @@ vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/scripts/api'))
 
-it.for(['direct', 'nested', 'collected'])(
+it.for(['direct', 'nested', 'collected', 'preview'])(
   'keeps a %s agent frame out of local listeners and refuses replies',
   async (mode) => {
     const real = await setupRealGraph()
@@ -109,9 +109,12 @@ it.for(['direct', 'nested', 'collected'])(
       },
       { types: { ModelNode: { widget_order: ['steps'] } } }
     )
-    if (mode === 'collected') {
+    const deferred = mode === 'collected' || mode === 'preview'
+    if (deferred) {
       const follower = new FollowerDoc()
-      const available = () => graphForProjection(graph, real.tracker)
+      function available() {
+        return graphForProjection(graph, real.tracker)
+      }
       const projection = new AgentCrdtProjection(available, {
         getCanvas: () => canvas
       })
@@ -126,7 +129,9 @@ it.for(['direct', 'nested', 'collected'])(
           if (next) ready(projection.applyCollected('tab'))
         })
       )
-      real.tracker.beforeChange()
+      const endPreview =
+        mode === 'preview' ? real.tracker.beginPreview(vi.fn()) : undefined
+      if (!endPreview) real.tracker.beforeChange()
       liveNode(real.sourceId).pos = [400, 250]
       await nextTick()
       const update = Y.encodeStateAsUpdate(doc)
@@ -141,7 +146,10 @@ it.for(['direct', 'nested', 'collected'])(
       expect(result.applied).toBe(false)
       expect(ready).not.toHaveBeenCalled()
       expect(real.tracker.undoQueue).toHaveLength(0)
-      real.tracker.afterChange()
+      if (endPreview) endPreview()
+      else real.tracker.afterChange()
+      expect(enqueue).not.toHaveBeenCalled()
+      expect(attempts).toEqual([])
       expect(sources).toEqual(['local'])
       expect(real.tracker.undoQueue).toHaveLength(1)
       await nextTick()
@@ -163,7 +171,7 @@ it.for(['direct', 'nested', 'collected'])(
       expect(result.createdNodeIds.map(String)).toEqual(['42'])
       expect(sources).toEqual([])
     }
-    expect(real.tracker.undoQueue).toHaveLength(mode === 'collected' ? 2 : 1)
+    expect(real.tracker.undoQueue).toHaveLength(deferred ? 2 : 1)
     await Promise.resolve()
     expect({
       attempts,
@@ -172,7 +180,7 @@ it.for(['direct', 'nested', 'collected'])(
       queued: enqueue.mock.calls
     }).toEqual({
       attempts: ['unsupported_in_shared_doc'],
-      sources: mode === 'collected' ? ['local', 'remote'] : ['remote'],
+      sources: deferred ? ['local', 'remote'] : ['remote'],
       reactions: [],
       queued: []
     })
