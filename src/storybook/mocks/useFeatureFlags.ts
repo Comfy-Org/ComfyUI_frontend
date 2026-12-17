@@ -7,7 +7,6 @@
 export function useFeatureFlags() {
   return {
     flags: {
-      billingAddressCorrectionEnabled: true,
       billingControlEnabled: true,
       hostedBillingDestination: 'stripe',
       hostedBillingWebEnabled: false,

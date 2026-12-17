@@ -12,7 +12,6 @@ import type {
  */
 export function useTeamWorkspaceStore() {
   return {
-    activeWorkspaceId: 'ws-studio',
     members: [] as WorkspaceMember[],
     pendingInvites: [] as WorkspacePendingInvite[],
     createInvite: async (email: string): Promise<WorkspacePendingInvite> => ({

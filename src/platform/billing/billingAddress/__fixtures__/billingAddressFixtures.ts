@@ -9,7 +9,6 @@ export const FIXTURE_WORKSPACE_ID = 'ws-studio'
 export const FIXTURE_PROFILE_SESSION_URL =
   'https://billing.stripe.com/p/session/test_fixture'
 
-/** Proposed `GET /billing/address-status` bodies, one per FRONT-5322 fixture case; `null` is a failed read. */
 const billingAddressStatusFixtures = {
   ownerInvalid: {
     workspace_id: FIXTURE_WORKSPACE_ID,
