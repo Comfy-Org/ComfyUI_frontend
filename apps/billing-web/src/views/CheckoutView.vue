@@ -936,20 +936,20 @@ function onPaymentPhase(phase: StripePaymentPhase) {
   changeBillingAddress(undefined)
 }
 
+function refreshPlanQuote(promotionCode?: string) {
+  return refreshAppliedPromo(promotionCode, (code) =>
+    quotePlan(planSlug.value, teamCreditStopId.value, code)
+  )
+}
+
 async function retryTaxForm() {
   if (paying.value || applyingPromotionCode.value || loading.value) return
   if (taxFormFailed.value) {
     taxFormFailed.value = false
     return
   }
-  const plan = planSlug.value
-  if (!plan) return
   changeBillingAddress(undefined)
-  await quote({
-    planSlug: plan,
-    teamCreditStopId: teamCreditStopId.value,
-    promotionCode: preview.value?.promotion_code
-  })
+  await refreshPlanQuote(preview.value?.promotion_code)
 }
 
 watch([paying, applyingPromotionCode], () => {
@@ -1035,9 +1035,8 @@ async function refreshAfterRefusal(
 ) {
   quoteIsCurrent.value = false
   needsTaxRefresh.value = requiresAddress.value
-  const requoted = await refreshAppliedPromo(
-    requiresAddress.value ? promotionCode : undefined,
-    (code) => quotePlan(planSlug.value, teamCreditStopId.value, code)
+  const requoted = await refreshPlanQuote(
+    requiresAddress.value ? promotionCode : undefined
   )
   if (!requoted) return
   if (requoted.status !== 'ok')
@@ -1195,9 +1194,7 @@ useEventListener(window, 'pagehide', () => {
               <CheckoutTaxAlert
                 :visible="canRetryTransitionTax"
                 :message="t('checkout.fullPage.summary.taxAddressRequired')"
-                @retry="
-                  quotePlan(planSlug, teamCreditStopId, preview.promotion_code)
-                "
+                @retry="refreshPlanQuote(preview.promotion_code)"
               />
             </template>
           </CheckoutTransitionConfirm>
