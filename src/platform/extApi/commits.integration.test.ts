@@ -600,3 +600,20 @@ it('keeps pack operations until a surrounding canvas action commits', async () =
     [{ op: 'setProperty', nodeId: real.sourceId, name: 'mood', value: 'bold' }]
   ])
 })
+
+it('reports the applied title even if a pack reuses its operation before the batch ends', async () => {
+  const real = await setupRealGraph()
+  const events = heardBy(real, 'reuse')
+  const op = {
+    op: 'setNodeFields' as const,
+    nodeId: real.sourceId,
+    title: 'Warm'
+  }
+  const api = createApi({ registerPack: vi.fn() })
+  api.batch(() => {
+    expect(real.document.dispatch([op]).ok).toBe(true)
+    op.title = 'Cold'
+  })
+  expect(liveNode(real.sourceId).title).toBe('Warm')
+  expect(events[0]?.ops[0]).toMatchObject({ title: 'Warm' })
+})

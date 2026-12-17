@@ -30,6 +30,7 @@ import {
   resolveMember,
   resolveNode
 } from './identities'
+import { snapshotEditInput } from '@/platform/extApi/graphOpInput'
 import { isSavableJsonValue } from '@/platform/extApi/schema'
 
 import { invalidArgumentText } from './invalidArgument'
@@ -184,13 +185,20 @@ function slotTarget(member: string, id: unknown): SlotTarget | Refusal {
     : refusal('entity_not_found', `${member}: slot "${String(id)}" is gone.`)
 }
 
-function gated<Args extends unknown[], Value>(
+function gated<Value>(
   member: string,
-  run: (...args: Args) => DispatchResult<Value>
-): (...args: Args) => DispatchResult<Value> {
+  run: (...args: unknown[]) => DispatchResult<Value>
+): (...args: unknown[]) => DispatchResult<Value> {
   return (...args) => {
     const locked = editRefusal(member)
-    return locked ? refusal(locked.reason, locked.message) : run(...args)
+    if (locked) return refusal(locked.reason, locked.message)
+    let values: unknown[]
+    try {
+      values = args.map(snapshotEditInput)
+    } catch {
+      return refusal('invalid_edit', `${member} could not read its arguments.`)
+    }
+    return run(...values)
   }
 }
 
@@ -256,7 +264,14 @@ function addNode(type: unknown, init?: unknown): DispatchResult<NodeId> {
   if (!reader)
     return refusal('document_closed', 'nodes.add: no document is open.')
   const result = reader.dispatch([
-    { op: 'addNode', type, ...init, tempId: NEW_NODE }
+    {
+      op: 'addNode',
+      type,
+      graphId: init?.graphId,
+      title: init?.title,
+      position: init?.position,
+      tempId: NEW_NODE
+    }
   ])
   const { [NEW_NODE]: value, ...createdNodes } = result.createdNodes
   return result.ok

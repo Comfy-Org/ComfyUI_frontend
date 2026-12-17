@@ -82,6 +82,7 @@ ComfyNodes.deleteLegacyProperty: (id: NodeId_2, key: string) => DispatchResult<n
 ComfyNodes.find: (doc: DocumentUid | undefined, savedId: string, graphId?: GraphScopeId | undefined) => NodeId_2 | undefined
 ComfyNodes.findByExecutionId: (executionId: string, doc?: DocumentUid | undefined) => NodeId_2 | undefined
 ComfyNodes.fitHeight: (id: NodeId_2) => DispatchResult<never>
+ComfyNodes.forEach: { (ids: readonly NodeId_2[], nodeTypes: string | readonly string[], fn: (id: NodeId_2) => void): void; (changes: readonly WidgetChange[], nodeTypes: string | readonly string[], fn: (change: WidgetChange) => void): void; }
 ComfyNodes.get: (id: NodeId_2 | undefined) => NodeRecord | undefined
 ComfyNodes.getProperties: (id: NodeId_2 | undefined) => Readonly<Record<string, JsonValue>> | undefined
 ComfyNodes.getProperty: (id: NodeId_2 | undefined, name: string) => JsonValue | undefined
@@ -113,12 +114,6 @@ CommandToken.label: string
 CommandToken.scope?: "canvas" | "global" | undefined
 CommandsService.register: { (cmd: { readonly id: string; readonly label: string; readonly keybinding?: string | undefined; readonly scope?: "canvas" | "global" | undefined; run(): void | Promise<void>; }): Unsubscribe; (token: CommandToken, run: () => void | Promise<void>): Unsubscribe; }
 CommandsService.run: (id: string | CommandToken) => Promise<boolean>
-CommitEvent.changedLinks?: readonly LinkId_2[] | undefined
-CommitEvent.changedNodeIds?: readonly NodeId_2[] | undefined
-CommitEvent.documentUid: DocumentUid
-CommitEvent.ops: readonly GraphOp[]
-CommitEvent.reloaded?: boolean | undefined
-CommitEvent.source: CommitSource
 CompletionItem.detail?: string | undefined
 CompletionItem.insertText: string
 CompletionItem.label: string
@@ -172,6 +167,18 @@ DefinitionsService.onRefreshed: (listener: () => void) => Unsubscribe
 DefinitionsService.refresh: () => Promise<boolean>
 DefinitionsService.setSerializeWidgets: (nodeTypes: string | readonly string[], serialize: boolean) => Unsubscribe
 DefinitionsService.setTypeColor: (slotType: string, color: string) => Unsubscribe
+DocumentCommitEvent.addedNodeIds: readonly NodeId_2[]
+DocumentCommitEvent.changedLinks: readonly LinkId_2[]
+DocumentCommitEvent.changedNodeIds: readonly NodeId_2[]
+DocumentCommitEvent.changedWidgets: readonly WidgetChange[]
+DocumentCommitEvent.doc: DocumentReader
+DocumentCommitEvent.documentUid: DocumentUid
+DocumentCommitEvent.ops: readonly GraphOp[]
+DocumentCommitEvent.pass: number
+DocumentCommitEvent.reloaded?: true | undefined
+DocumentCommitEvent.removedNodeIds: readonly NodeId_2[]
+DocumentCommitEvent.source: CommitSource
+DocumentCommitEvent.version: number
 DocumentInfo.name: string | undefined
 DocumentInfo.path: string | undefined
 DocumentInfo.rootGraphId: GraphScopeId
@@ -185,7 +192,7 @@ DocumentReader.getLinks: (filter?: { readonly graphId?: GraphScopeId | undefined
 DocumentReader.getSelection: () => readonly NodeId_2[]
 DocumentReader.info: DocumentInfo
 DocumentReader.measureNodesBounds: (nodeIds: readonly NodeId_2[], options?: { readonly padding?: number | undefined; } | undefined) => Bounds | undefined
-DocumentReader.onCommit: (listener: (event: CommitEvent) => void) => Unsubscribe
+DocumentReader.onCommit: (listener: (event: DocumentCommitEvent) => void) => Unsubscribe
 DocumentReader.queryNodes: (query?: NodeQuery | undefined) => readonly NodeRecord[]
 DocumentReader.select: (nodeIds: readonly NodeId_2[]) => boolean
 DocumentReader.snapshot: () => Readonly<Record<string, JsonValue>>
@@ -195,7 +202,7 @@ DocumentsService.all: () => readonly DocumentInfo[]
 DocumentsService.createEdit: (build: (tx: EditBuilder) => void) => GraphEditResult
 DocumentsService.get: (uid: DocumentUid) => DocumentReader | undefined
 DocumentsService.onLifecycle: (listener: (event: { readonly phase: DocumentLifecyclePhase; readonly doc: DocumentInfo; }) => void) => Unsubscribe
-DocumentsService.onLocalCommit: (listener: (event: LocalCommitEvent) => void) => Unsubscribe
+DocumentsService.onLocalCommit: (listener: (event: DocumentCommitEvent & { readonly source: "local"; }) => void) => Unsubscribe
 DocumentsService.open: (workflow: Readonly<Record<string, JsonValue>>) => Promise<DocumentUid | undefined>
 DocumentsService.registerImporter: (importer: WorkflowImporter) => Unsubscribe
 EditBuilder.addGroup: (group: Omit<{ readonly op: "addGroup"; readonly graphId?: GraphScopeId | undefined; readonly title: string; readonly bounds: Bounds; readonly color?: string | undefined; }, "op">) => EditBuilder
@@ -253,14 +260,6 @@ LinkRecord.isFloating: boolean
 LinkRecord.source: { readonly nodeId: NodeId_2; readonly slot: SlotRef; }
 LinkRecord.target: { readonly nodeId: NodeId_2; readonly slot: SlotRef; }
 LinkRecord.type: string
-LocalCommitEvent.changedLinks?: readonly LinkId_2[] | undefined
-LocalCommitEvent.changedNodeIds?: readonly NodeId_2[] | undefined
-LocalCommitEvent.doc: DocumentReader
-LocalCommitEvent.documentUid: DocumentUid
-LocalCommitEvent.ops: readonly GraphOp[]
-LocalCommitEvent.pass: number
-LocalCommitEvent.reloaded?: boolean | undefined
-LocalCommitEvent.source: "local"
 MenuContext.doc: DocumentReader
 MenuContext.ephemeral?: EphemeralPresentWriter | undefined
 MenuContext.groupId?: GroupId | undefined
@@ -511,6 +510,11 @@ WidgetBinding.options: Readonly<Record<string, JsonValue>>
 WidgetBinding.setValue: (value: JsonValue, options?: { readonly coalesceKey?: string | undefined; } | undefined) => boolean
 WidgetBinding.theme: ThemeTokens
 WidgetBinding.widgetId: WidgetId
+WidgetChange.name: string
+WidgetChange.nodeId: NodeId_2
+WidgetChange.previous: JsonValue | undefined
+WidgetChange.value: JsonValue | undefined
+WidgetChange.widgetId: WidgetId
 WidgetInteractionSpec.captureDrag?: boolean | undefined
 WidgetInteractionSpec.captureWheel?: boolean | undefined
 WidgetNormalizeEvent.doc: DocumentReader

@@ -10,7 +10,7 @@ import type { ComponentsRegistry } from './components'
 import { createEdit } from './edits'
 import type { ExtApiHost, HostCommitEvent, HostDocumentBackend } from './host'
 import type { ExtensionRegistries } from './registries'
-import { isSavableJsonValue } from './schema'
+import { readOperations } from './graphOpInput'
 import { resolveSlotRef } from './slotRef'
 import type { SlotShape } from './slotRef'
 import type {
@@ -74,6 +74,7 @@ interface PreflightContext {
   readonly resolvedNodes: ReadonlyMap<string, NodeId>
   readonly slotsChanged: Set<string>
   readonly checkedAtTurn: Set<number>
+  readonly removedWidgets: Map<string, Set<string>>
   readonly removedNodes: Set<string>
   readonly removedGroups: Set<string>
   readonly validatedComponents: Map<number, ValidatedComponentWrite>
@@ -338,7 +339,7 @@ function parseSetComponent(
     persist: validation.persist,
     target: validation.target
   })
-  return op
+  return { ...op, value: validation.parsed }
 }
 
 function validateSetComponent(
@@ -487,15 +488,30 @@ function validateSetProperty(
 
 function validateWidgetEdit(
   ctx: PreflightContext,
-  op: Extract<GraphOp, { readonly op: 'removeWidget' | 'setWidgetOptions' }>
+  op: Extract<
+    GraphOp,
+    { readonly op: 'removeWidget' | 'setWidgetOptions' | 'setWidgetValues' }
+  >
 ): PreflightFailure | undefined {
   const check = requireEditableNode(ctx, op.nodeId, op.op)
   if (!check.ok) return check.failure
-  return ctx.backend
-    .getNode(liveNodeId(ctx, op.nodeId))
-    ?.widgets.some(({ name }) => name === op.name)
-    ? undefined
-    : { reason: 'entity_not_found', message: `Widget "${op.name}" not found` }
+  const widgets = ctx.backend.getNode(liveNodeId(ctx, op.nodeId))?.widgets
+  const removed = ctx.removedWidgets.get(op.nodeId)
+  const names = op.op === 'setWidgetValues' ? Object.keys(op.values) : [op.name]
+  for (const name of names) {
+    if (
+      removed?.has(name) ||
+      !widgets?.some((widget) => widget.name === name)
+    ) {
+      return {
+        reason: 'entity_not_found',
+        message: `Widget "${name}" not found`
+      }
+    }
+  }
+  if (op.op === 'removeWidget') {
+    ctx.removedWidgets.set(op.nodeId, (removed ?? new Set()).add(op.name))
+  }
 }
 
 type OpValidatorMap = {
@@ -522,10 +538,7 @@ const OP_VALIDATORS: OpValidatorMap = {
       op.resizes.map((r) => r.nodeId),
       'resizeNodes'
     ),
-  setWidgetValues: (ctx, op) => {
-    const check = requireEditableNode(ctx, op.nodeId, 'setWidgetValues')
-    return check.ok ? undefined : check.failure
-  },
+  setWidgetValues: validateWidgetEdit,
   addInput: (ctx, op) => validateAddSlot(ctx, op, 'input'),
   removeInput: (ctx, op) => validateSlotEdit(ctx, op, 'input'),
   addOutput: (ctx, op) => validateAddSlot(ctx, op, 'output'),
@@ -543,43 +556,12 @@ const OP_VALIDATORS: OpValidatorMap = {
   setComponent: (ctx, op, index) => validateSetComponent(ctx, op, index),
   deleteLegacyProperty: (ctx, op) => validateDeleteLegacyProperty(ctx, op),
   setProperty: (ctx, op) => validateSetProperty(ctx, op),
-  removeWidget: (ctx, op) => validateWidgetEdit(ctx, op),
-  setWidgetOptions: (ctx, op) => validateWidgetEdit(ctx, op)
+  removeWidget: validateWidgetEdit,
+  setWidgetOptions: validateWidgetEdit
 }
 
 function invalid(message: string): PreflightFailure {
   return { reason: 'invalid_edit', message }
-}
-
-function parseSetProperty(
-  op: Extract<GraphOp, { readonly op: 'setProperty' }>
-): GraphOp | PreflightFailure {
-  if (!isPropertyKey(op.name) || PACK_PROPERTIES.has(op.name)) {
-    return invalid(`Property "${op.name}" cannot be set by a pack`)
-  }
-  return isSavableJsonValue(op.value)
-    ? { ...op, value: structuredClone(op.value) }
-    : invalid(`Property "${op.name}" must be savable JSON`)
-}
-
-function parseWidgetValues(
-  op: Extract<GraphOp, { readonly op: 'setWidgetValues' }>
-): GraphOp | PreflightFailure {
-  const unsavable = Object.entries(op.values).find(
-    ([, value]) => !isSavableJsonValue(value)
-  )
-  return unsavable
-    ? invalid(`Widget "${unsavable[0]}" value must be savable JSON`)
-    : { ...op, values: structuredClone(op.values) }
-}
-
-function parseWidgetOptions(
-  op: Extract<GraphOp, { readonly op: 'setWidgetOptions' }>
-): GraphOp | PreflightFailure {
-  return isSavableJsonValue(op.patch) &&
-    Object.keys(op.patch).every(isPropertyKey)
-    ? { ...op, patch: structuredClone(op.patch) }
-    : invalid('Widget options must be savable JSON under plain keys')
 }
 
 function parseOp(
@@ -589,11 +571,13 @@ function parseOp(
 ): GraphOp | PreflightFailure {
   switch (op.op) {
     case 'setProperty':
-      return parseSetProperty(op)
-    case 'setWidgetValues':
-      return parseWidgetValues(op)
+      return isPropertyKey(op.name) && !PACK_PROPERTIES.has(op.name)
+        ? op
+        : invalid(`Property "${op.name}" cannot be set by a pack`)
     case 'setWidgetOptions':
-      return parseWidgetOptions(op)
+      return Object.keys(op.patch).every(isPropertyKey)
+        ? op
+        : invalid('Widget options must have plain keys')
     case 'deleteLegacyProperty':
       return isPropertyKey(op.key)
         ? op
@@ -704,6 +688,7 @@ function createPreflightContext(
     resolvedNodes: new Map(),
     slotsChanged: new Set(),
     checkedAtTurn: new Set(),
+    removedWidgets: new Map(),
     removedNodes: new Set(),
     removedGroups: new Set(),
     validatedComponents: new Map()
@@ -760,6 +745,7 @@ function turnOf(preflight: PreflightContext): TurnContext {
     ...preflight,
     resolvedNodes,
     pendingNodes: new Map(),
+    removedWidgets: new Map(),
     removedNodes: new Set(),
     removedGroups: new Set()
   }
@@ -1017,8 +1003,15 @@ function createDocumentReader(
         registries,
         reader
       )
+      const inputs = readOperations(ops)
+      if ('failedIndex' in inputs)
+        return reportOnce(
+          host,
+          pack,
+          fail(inputs.failedIndex, invalid('Malformed graph operation'))
+        )
       const planned: GraphOp[] = []
-      for (const [index, op] of ops.entries()) {
+      for (const [index, op] of inputs.entries()) {
         const parsed = parseOp(preflight, op, index)
         if ('reason' in parsed)
           return reportOnce(host, pack, fail(index, parsed))
