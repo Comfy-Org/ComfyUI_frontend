@@ -17,6 +17,28 @@ function renderTrace(parts: ActivityPart[]) {
 }
 
 describe('ActivityTrace', () => {
+  it('keeps a truncated partial-edit status available as a title', () => {
+    renderTrace([
+      {
+        type: 'tool',
+        callId: 'call-partial',
+        name: 'run_script',
+        state: 'done',
+        ok: false,
+        partialEdit: {
+          appliedCount: 1,
+          remainingCount: 1,
+          recovery: 'pending'
+        }
+      }
+    ])
+
+    const label = screen.getByText(
+      'Run script — Applied 1 change; 1 was not applied — refreshing canvas…'
+    )
+    expect(label.title).toBe(label.textContent)
+  })
+
   it('BE-24672: says the reasoning was shortened where the stored thinking stops being whole', () => {
     renderTrace([
       { type: 'thinking', text: 'Round one.', state: 'done' },

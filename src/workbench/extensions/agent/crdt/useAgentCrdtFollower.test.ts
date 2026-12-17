@@ -261,14 +261,13 @@ function mountFollower(
         enqueueHumanOperations,
         retrySubscription,
         refreshSubscription
-      } =
-        useAgentCrdtFollower(workflowId, {
-          transport,
-          isTargetActive,
-          getGraph,
-          events,
-          canvasFor
-        })
+      } = useAgentCrdtFollower(workflowId, {
+        transport,
+        isTargetActive,
+        getGraph,
+        events,
+        canvasFor
+      })
       exposedStatus = () => status.value as AgentCrdtStatus
       enqueue = enqueueHumanOperations
       retry = retrySubscription
@@ -657,6 +656,48 @@ describe('useAgentCrdtFollower', () => {
         lineageSeq: 7,
         refreshAttemptId: 'refresh-a'
       })
+      unmount()
+    })
+
+    it('serializes parallel refresh owners through distinct baselines', async () => {
+      const onBaselineReady = vi.fn()
+      const { refresh, unmount } = mountFollower('wf-1', true, () => null, {
+        onBaselineReady
+      })
+      bridge().isSubscribeBaselineIntegrated = true
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 41
+      })
+      onBaselineReady.mockClear()
+      bridge().resubscribe.mockClear()
+
+      refresh('refresh-a')
+      dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+      refresh('refresh-b')
+      expect(bridge().resubscribe).toHaveBeenCalledTimes(1)
+
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 41
+      })
+      expect(onBaselineReady).toHaveBeenLastCalledWith(
+        expect.objectContaining({ refreshAttemptId: 'refresh-a' })
+      )
+
+      await Promise.resolve()
+      expect(bridge().resubscribe).toHaveBeenCalledTimes(2)
+      dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 41
+      })
+      expect(onBaselineReady).toHaveBeenLastCalledWith(
+        expect.objectContaining({ refreshAttemptId: 'refresh-b' })
+      )
       unmount()
     })
 

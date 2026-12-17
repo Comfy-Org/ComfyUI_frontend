@@ -296,6 +296,26 @@ const zAgentEditOutcome = z
     requires_canvas_refresh: z.literal(true)
   })
   .strict()
+  .superRefine((outcome, context) => {
+    if (outcome.applied_count >= outcome.staged_count)
+      context.addIssue({
+        code: 'custom',
+        path: ['applied_count'],
+        message: 'applied_count must be less than staged_count'
+      })
+    if (outcome.failed_index >= outcome.staged_count)
+      context.addIssue({
+        code: 'custom',
+        path: ['failed_index'],
+        message: 'failed_index must be less than staged_count'
+      })
+    if (outcome.remaining_count !== outcome.staged_count - outcome.failed_index)
+      context.addIssue({
+        code: 'custom',
+        path: ['remaining_count'],
+        message: 'remaining_count must start at failed_index'
+      })
+  })
 
 const zAgentToolCallData = zGeneratedAgentToolCallData
   .extend({

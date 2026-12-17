@@ -36,9 +36,16 @@ test.describe(
       await agent.expectTurnReportedFinished()
       await agent.openWorkSummary()
       const row = agent.toolRow('Run script')
-      await expect(row).toContainText(
-        'Applied 1 change; 1 was not applied — refreshing canvas…'
-      )
+      const pendingStatus =
+        'Run script — Applied 1 change; 1 was not applied — refreshing canvas…'
+      const pendingLabel = row.locator('span.truncate')
+      await expect(pendingLabel).toHaveText(pendingStatus)
+      expect(
+        await pendingLabel.evaluate(
+          (element) => element.scrollWidth > element.clientWidth
+        )
+      ).toBe(true)
+      await expect(pendingLabel).toHaveAttribute('title', pendingStatus)
       await expect
         .poll(
           () =>

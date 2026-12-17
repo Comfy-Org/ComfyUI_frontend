@@ -16,7 +16,11 @@ import {
 import { normalizeAgentTranscript } from './agentTranscript'
 
 import { STALE_AFTER_MS } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
-import type { AgentChatEvent, CanvasSyncEvidence } from './agentEventTransport'
+import type {
+  AgentChatEvent,
+  CanvasRefreshRequest,
+  CanvasSyncEvidence
+} from './agentEventTransport'
 import { createAgentEventTransport } from './agentEventTransport'
 import type {
   AssistantMessage,
@@ -2707,7 +2711,9 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
 describe('agentEventTransport partial edit recovery', () => {
   function createPartialTransport(
     message: AssistantMessage,
-    requestCanvasRefresh = vi.fn(() => true)
+    requestCanvasRefresh = vi.fn<(request: CanvasRefreshRequest) => boolean>(
+      () => true
+    )
   ) {
     return {
       requestCanvasRefresh,
@@ -2739,11 +2745,16 @@ describe('agentEventTransport partial edit recovery', () => {
         recovery: 'pending'
       }
     })
-    expect(requestCanvasRefresh).toHaveBeenCalledExactlyOnceWith({
-      workflowId: 'wf-a',
-      seq: 8,
-      lineageSeq: 3
-    })
+    expect(requestCanvasRefresh).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        workflowId: 'wf-a',
+        seq: 8,
+        lineageSeq: 3,
+        refreshAttemptId: expect.any(String)
+      })
+    )
+    const refreshAttemptId =
+      requestCanvasRefresh.mock.calls[0][0].refreshAttemptId
 
     transport.notifyCanvasCaughtUp({
       workflowId: 'wf-a',
@@ -2760,7 +2771,8 @@ describe('agentEventTransport partial edit recovery', () => {
       isLive: false,
       seq: 8,
       lineageSeq: 3,
-      baselineReady: true
+      baselineReady: true,
+      refreshAttemptId
     })
     transport.notifyCanvasCaughtUp({
       workflowId: 'wf-a',
@@ -2786,7 +2798,8 @@ describe('agentEventTransport partial edit recovery', () => {
       isLive: false,
       seq: 8,
       lineageSeq: 3,
-      baselineReady: true
+      baselineReady: true,
+      refreshAttemptId
     })
     expect(toolParts(message)[0].partialEdit?.recovery).toBe('pending')
 
@@ -2805,7 +2818,8 @@ describe('agentEventTransport partial edit recovery', () => {
       isLive: false,
       seq: 8,
       lineageSeq: 3,
-      baselineReady: true
+      baselineReady: true,
+      refreshAttemptId
     })
     expect(toolParts(message)[0]).toMatchObject({
       ok: false,
@@ -2826,9 +2840,7 @@ describe('agentEventTransport partial edit recovery', () => {
     })
     transport.ingest(partialRunScript())
 
-    const request = requestCanvasRefresh.mock.calls[0][0] as {
-      refreshAttemptId?: string
-    }
+    const request = requestCanvasRefresh.mock.calls[0][0]
     expect(request.refreshAttemptId).toEqual(expect.any(String))
 
     transport.notifyCanvasCaughtUp({
@@ -2849,7 +2861,7 @@ describe('agentEventTransport partial edit recovery', () => {
       lineageSeq: 3,
       baselineReady: true,
       refreshAttemptId: request.refreshAttemptId
-    } as CanvasSyncEvidence & { refreshAttemptId: string })
+    })
     expect(toolParts(message)[0].partialEdit?.recovery).toBe('ready')
   })
 
@@ -2866,13 +2878,16 @@ describe('agentEventTransport partial edit recovery', () => {
     transport.ingest(partialRunScript('call-a'))
 
     expect(requestCanvasRefresh).toHaveBeenCalledTimes(2)
+    const callARefreshAttemptId =
+      requestCanvasRefresh.mock.calls[0][0].refreshAttemptId
     transport.notifyCanvasCaughtUp({
       workflowId: 'wf-a',
       opIds: ['op-call-a'],
       isLive: false,
       seq: 8,
       lineageSeq: 3,
-      baselineReady: true
+      baselineReady: true,
+      refreshAttemptId: callARefreshAttemptId
     })
 
     expect(

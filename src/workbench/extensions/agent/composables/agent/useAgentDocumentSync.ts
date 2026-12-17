@@ -108,14 +108,15 @@ export function useAgentDocumentSync({
           lineageSeq
         })
       },
-      onBaselineReady({ workflowId, seq, lineageSeq }) {
+      onBaselineReady({ workflowId, seq, lineageSeq, refreshAttemptId }) {
         conversationStore.notifyCanvasCaughtUp({
           workflowId,
           opIds: [],
           isLive: false,
           seq,
           lineageSeq,
-          baselineReady: true
+          baselineReady: true,
+          refreshAttemptId
         })
       },
       onMaterialized({ workflowId, nodeIds }) {
@@ -219,7 +220,7 @@ export function useAgentDocumentSync({
   conversationStore.setCanvasSyncGate(
     canvasConfirmationState,
     () => crdtStatus.value.outcomes.appliedLive,
-    (workflowId) => {
+    ({ workflowId, refreshAttemptId }) => {
       const bound = boundWorkflowId.value
       if (
         bound === null ||
@@ -228,7 +229,7 @@ export function useAgentDocumentSync({
         !crdtStatus.value.enabled
       )
         return false
-      refreshSubscription()
+      refreshSubscription(refreshAttemptId)
       return true
     }
   )

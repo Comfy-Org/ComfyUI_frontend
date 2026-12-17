@@ -274,6 +274,7 @@ interface AgentCrdtFollowerEvents {
     workflowId: string
     seq: number
     lineageSeq: number
+    refreshAttemptId?: string
   }) => void
   onMaterialized?: (event: {
     workflowId: string
@@ -692,7 +693,8 @@ export function useAgentCrdtFollower(
     noteUnboundLocalIntent: (target?: string) =>
       follower.value?.noteUnboundLocalIntent(target),
     retrySubscription: () => follower.value?.retrySubscription(),
-    refreshSubscription: () => follower.value?.refreshSubscription(),
+    refreshSubscription: (refreshAttemptId?: string) =>
+      follower.value?.refreshSubscription(refreshAttemptId),
     docInputNames: (nodeId: NodeId) =>
       follower.value?.docInputNames(nodeId) ?? null,
     docWidgetValue: (nodeId: NodeId, widgetName: string) =>
@@ -802,6 +804,71 @@ function startAgentCrdtFollower(
     },
     () => transport.reconnect()
   )
+  type RefreshAttempt = { id: string; workflowId: string }
+  const refreshQueue: RefreshAttempt[] = []
+  let refreshAwaitingSend: RefreshAttempt | null = null
+  let refreshInFlight: RefreshAttempt | null = null
+  let refreshAttemptTimer: ReturnType<typeof setTimeout> | null = null
+  let refreshDisposed = false
+
+  function clearRefreshAttemptTimer(): void {
+    if (refreshAttemptTimer === null) return
+    clearTimeout(refreshAttemptTimer)
+    refreshAttemptTimer = null
+  }
+
+  function startNextRefreshAttempt(): void {
+    if (
+      refreshDisposed ||
+      refreshAwaitingSend !== null ||
+      refreshInFlight !== null
+    )
+      return
+    const next = refreshQueue.shift()
+    if (next === undefined) return
+    if (
+      next.workflowId !== subscribedWorkflowId.value ||
+      !isTargetActive.value
+    ) {
+      startNextRefreshAttempt()
+      return
+    }
+    refreshAwaitingSend = next
+    refreshAttemptTimer = setTimeout(() => {
+      refreshAttemptTimer = null
+      refreshAwaitingSend = null
+      refreshInFlight = null
+      startNextRefreshAttempt()
+    }, STALE_AFTER_MS)
+    lifecycle.refresh()
+  }
+
+  function enqueueRefreshAttempt(id: string): void {
+    const workflowId = subscribedWorkflowId.value
+    if (workflowId === null) return
+    refreshQueue.push({ id, workflowId })
+    startNextRefreshAttempt()
+  }
+
+  function claimRefreshAttempt(workflowId: string): void {
+    if (refreshAwaitingSend?.workflowId !== workflowId) return
+    refreshInFlight = refreshAwaitingSend
+    refreshAwaitingSend = null
+  }
+
+  function completeRefreshAttempt(workflowId: string): void {
+    if (refreshInFlight?.workflowId !== workflowId) return
+    refreshInFlight = null
+    clearRefreshAttemptTimer()
+    queueMicrotask(startNextRefreshAttempt)
+  }
+
+  function resetRefreshAttempts(): void {
+    refreshQueue.length = 0
+    refreshAwaitingSend = null
+    refreshInFlight = null
+    clearRefreshAttemptTimer()
+  }
   const tabId = createUuidv4()
   const ownActor = (): string => `human:${userId() ?? 'anonymous'}:${tabId}`
   // Doc node ids whose human delete the host has applied but whose effect
@@ -870,11 +937,17 @@ function startAgentCrdtFollower(
     markDocumentCaughtUp(workflowId)
     const lineageSeq = bridge.currentLineageSeq
     if (lineageSeq === null) return
+    const refreshAttemptId =
+      refreshInFlight?.workflowId === workflowId
+        ? refreshInFlight.id
+        : undefined
     events.onBaselineReady?.({
       workflowId,
       seq: bridge.lastSequence,
-      lineageSeq
+      lineageSeq,
+      refreshAttemptId
     })
+    completeRefreshAttempt(workflowId)
   }
 
   const applyRejectedOps = (
@@ -1650,6 +1723,7 @@ function startAgentCrdtFollower(
     if (!(event instanceof CustomEvent)) return
     const detail = event.detail as { workflowId?: unknown } | null
     if (typeof detail?.workflowId !== 'string') return
+    claimRefreshAttempt(detail.workflowId)
     lifecycle.onSubscribeSent(detail.workflowId)
   }
   function onSocketStatus(live: boolean): void {
@@ -1699,6 +1773,7 @@ function startAgentCrdtFollower(
   const rebindProjection = (next: string | null): void => {
     const current = subscribedWorkflowId.value
     if (current === next) return
+    resetRefreshAttempts()
     const leavesLiveCanvas =
       current !== null &&
       (projectionFailureFor.value === current ||
@@ -1823,6 +1898,8 @@ function startAgentCrdtFollower(
   )
 
   onScopeDispose(() => {
+    refreshDisposed = true
+    resetRefreshAttempts()
     // Teardown must be total. Anything that survives would apply every later
     // update twice after a remount.
     runFollowerTeardown([
@@ -1888,9 +1965,10 @@ function startAgentCrdtFollower(
       connected.value = false
       terminal.value = null
     },
-    refreshSubscription: () => {
+    refreshSubscription: (refreshAttemptId?: string) => {
       if (!isTargetActive.value) return
-      lifecycle.refresh()
+      if (refreshAttemptId === undefined) lifecycle.refresh()
+      else enqueueRefreshAttempt(refreshAttemptId)
     },
     enqueueHumanOperations: (operations: GraphOperation[]) => {
       const sentAdds = sentAddsToCurrentDoc()

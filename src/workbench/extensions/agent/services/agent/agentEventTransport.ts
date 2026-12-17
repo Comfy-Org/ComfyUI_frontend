@@ -1,6 +1,7 @@
 import { isEqual } from 'es-toolkit'
 
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import { createUuidv4 } from '@/utils/uuid'
 
 import { STALE_AFTER_MS } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
 import type {
@@ -117,12 +118,14 @@ export interface CanvasSyncEvidence {
   seq?: number
   lineageSeq?: number
   baselineReady?: boolean
+  refreshAttemptId?: string
 }
 
 export interface CanvasRefreshRequest {
   workflowId: string
   seq: number
   lineageSeq: number
+  refreshAttemptId: string
 }
 
 const MAX_OBSERVED_CANVAS_WORKFLOWS = 8
@@ -142,7 +145,10 @@ interface CanvasCorrelation {
 interface CanvasRecoveryBarrier extends CanvasCorrelation {
   seq: number
   lineageSeq: number
+  refreshAttemptId: string
 }
+
+type CanvasRecoveryTarget = Omit<CanvasRecoveryBarrier, 'refreshAttemptId'>
 
 export interface TurnWaitEpisodeSeed {
   episode: number
@@ -338,11 +344,12 @@ export function createAgentEventTransport(
 
   function recoveryBarrierFrom(
     data: AgentToolCallEvent['data']
-  ): CanvasRecoveryBarrier | undefined {
+  ): CanvasRecoveryTarget | undefined {
     const correlation = correlationFrom(data)
     if (
       data.status !== 'error' ||
       data.tool_name !== 'run_script' ||
+      data.error_code !== 'edits_partial' ||
       data.edit_outcome?.state !== 'partial' ||
       correlation === undefined ||
       data.doc_seq === undefined ||
@@ -372,6 +379,7 @@ export function createAgentEventTransport(
       evidence?.baselineReady === true &&
       canonicalAgentWorkflowId(evidence.workflowId) === barrier.workflowId &&
       evidence.lineageSeq === barrier.lineageSeq &&
+      evidence.refreshAttemptId === barrier.refreshAttemptId &&
       evidence.seq !== undefined &&
       evidence.seq >= barrier.seq &&
       recoveryCorrelationObserved(barrier)
@@ -462,8 +470,12 @@ export function createAgentEventTransport(
   function startPartialEditRecovery(
     part: ToolPart,
     outcome: NonNullable<AgentToolCallEvent['data']['edit_outcome']>,
-    barrier: CanvasRecoveryBarrier
+    barrier: CanvasRecoveryTarget
   ): void {
+    const ownedBarrier = {
+      ...barrier,
+      refreshAttemptId: createUuidv4()
+    }
     part.partialEdit = {
       appliedCount: outcome.applied_count,
       remainingCount: outcome.remaining_count,
@@ -472,17 +484,18 @@ export function createAgentEventTransport(
     part.state = 'done'
     if (
       !requestCanvasRefresh({
-        workflowId: barrier.workflowId,
-        seq: barrier.seq,
-        lineageSeq: barrier.lineageSeq
+        workflowId: ownedBarrier.workflowId,
+        seq: ownedBarrier.seq,
+        lineageSeq: ownedBarrier.lineageSeq,
+        refreshAttemptId: ownedBarrier.refreshAttemptId
       })
     ) {
       part.partialEdit.recovery = 'unavailable'
       return
     }
     pendingCanvasSync.set(part, {
-      correlation: barrier,
-      recoveryBarrier: barrier,
+      correlation: ownedBarrier,
+      recoveryBarrier: ownedBarrier,
       timer: setTimeout(() => {
         settlePartialEditRecovery(part, 'unavailable')
         emit(snapshotMessage(message))

@@ -147,7 +147,7 @@ function toolLabelClass(row: Extract<ActivityRow, { kind: 'tool' }>): string {
 function titleOf(
   row: Extract<ActivityRow, { kind: 'tool' }>
 ): string | undefined {
-  return row.download ? labelOf(row) : undefined
+  return row.download || row.partialEdit ? labelOf(row) : undefined
 }
 
 function rowSignature(row: ActivityRow): string {
