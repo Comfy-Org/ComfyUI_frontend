@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { registerDocBoundRootGraphProbe } from '@/lib/litegraph/src/docBoundGraphs'
 
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import { pointerEvent } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
@@ -741,3 +742,34 @@ describe('SubgraphIO - Definition-keyed layout', () => {
     expect(layoutStore.contentSizeOf(id, inputNode.id)).toBeUndefined()
   })
 })
+
+subgraphTest(
+  'bound subgraph edges preserve the sequential link counter',
+  ({ subgraphWithNode }) => {
+    const { subgraph } = subgraphWithNode
+    subgraph.addInput('source', 'number')
+    subgraph.addOutput('result', 'number')
+    const node = new LGraphNode('inner')
+    node.addInput('in', 'number')
+    node.addOutput('out', 'number')
+    subgraph.add(node)
+    const before = subgraph.state.lastLinkId
+    const unbind = registerDocBoundRootGraphProbe(() => subgraph.rootGraph.id)
+    try {
+      const inbound = subgraph.inputNode.connectSlots(
+        subgraph.inputNode.slots.at(-1)!,
+        node,
+        node.inputs[0],
+        undefined
+      )
+      const outbound = subgraph.outputNode.slots
+        .at(-1)!
+        .connect(node.outputs[0], node)
+      expect(inbound.id).toBeGreaterThanOrEqual(2 ** 41)
+      expect(outbound?.id).toBeGreaterThanOrEqual(2 ** 41)
+      expect(subgraph.state.lastLinkId).toBe(before)
+    } finally {
+      unbind()
+    }
+  }
+)
