@@ -23,7 +23,8 @@ import {
   useInfiniteScroll,
   usePointer,
   useScroll,
-  watchDebounced
+  watchDebounced,
+  whenever
 } from '@vueuse/core'
 import { clamp } from 'es-toolkit/compat'
 import { computed, ref, shallowRef, watch } from 'vue'
@@ -192,11 +193,5 @@ watch(
   },
   { flush: 'post' }
 )
-watch(
-  () => (metrics.value ? revealKey.value : undefined),
-  (target) => {
-    if (target !== undefined) revealItem()
-  },
-  { flush: 'post' }
-)
+whenever(() => metrics.value && revealKey.value, revealItem, { flush: 'post' })
 </script>
