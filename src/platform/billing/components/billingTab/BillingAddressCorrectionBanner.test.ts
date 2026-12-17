@@ -206,6 +206,67 @@ describe('BillingAddressCorrectionBanner', () => {
     expect(tab.navigate).toHaveBeenCalledWith(FIXTURE_PROFILE_SESSION_URL)
   })
 
+  it.for<{
+    refusal: string
+    afterRefusal: BillingAddressStatusFixture
+    bannerShown: boolean
+  }>([
+    {
+      refusal: '403 forbidden',
+      afterRefusal: 'member',
+      bannerShown: false
+    },
+    {
+      refusal: '409 workspace mismatch or no longer eligible',
+      afterRefusal: 'valid',
+      bannerShown: false
+    },
+    {
+      refusal: '409 while the correction is still required',
+      afterRefusal: 'ownerInvalid',
+      bannerShown: true
+    }
+  ])(
+    'reports a $refusal session refusal and re-reads the address status',
+    async ({ refusal, afterRefusal, bannerShown }) => {
+      const { readStatus } = renderBanner(
+        fixtureBillingAddressPort(['ownerInvalid', afterRefusal], {
+          error: refusal
+        })
+      )
+      await userEvent.click(await screen.findByRole('button', { name: ACTION }))
+
+      await settled(readStatus, 2)
+      expect(tab.close).toHaveBeenCalled()
+      expect(tab.navigate).not.toHaveBeenCalled()
+      expect(toastTitles()).toContain('Error')
+      expect(toastTitles()).not.toContain(UPDATED)
+      expect(screen.queryByText(TITLE) !== null).toBe(bannerShown)
+    }
+  )
+
+  describe('after an email link whose workspace switch was refused', () => {
+    it('shows nothing for an answer about the linked workspace and opens no session', async () => {
+      const { readStatus, createProfileSession } = fixtures('wrongWorkspace')
+
+      await settled(readStatus, 1)
+      expect(readStatus).toHaveBeenCalledWith(FIXTURE_WORKSPACE_ID)
+      expect(screen.queryByRole('button', { name: ACTION })).toBeNull()
+      expect(createProfileSession).not.toHaveBeenCalled()
+    })
+
+    it('starts a correction only for the workspace that stayed active', async () => {
+      const { createProfileSession } = fixtures('ownerInvalid')
+      await userEvent.click(await screen.findByRole('button', { name: ACTION }))
+
+      expect(createProfileSession).toHaveBeenCalledOnce()
+      expect(createProfileSession).toHaveBeenCalledWith(
+        FIXTURE_WORKSPACE_ID,
+        `${window.location.origin}/?settings=plan-credits&workspace=${FIXTURE_WORKSPACE_ID}`
+      )
+    })
+  })
+
   it('requests a new session on every click instead of reusing an expired link', async () => {
     const { createProfileSession } = fixtures('ownerInvalid')
     await userEvent.click(await screen.findByRole('button', { name: ACTION }))
