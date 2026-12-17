@@ -11,7 +11,7 @@ export type ButtonVariant = (typeof BUTTON_VARIANTS)[number]
 export type ProgressStyle = (typeof PROGRESS_STYLES)[number]
 export type PopoverStyle = (typeof POPOVER_STYLES)[number]
 export type ButtonIcon = (typeof BUTTON_ICONS)[number]
-export type Handoff = (typeof HANDOFFS)[number]
+type Handoff = (typeof HANDOFFS)[number]
 
 export const ICON_CLASS: Record<ButtonIcon, string> = {
   users: 'icon-[lucide--users]',
