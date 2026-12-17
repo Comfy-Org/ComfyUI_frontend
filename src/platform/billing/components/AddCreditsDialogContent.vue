@@ -318,10 +318,15 @@ const ports: AddCreditsPorts = {
     const quoted = await quoteTopup(amountCents, signal)
     if (quoted === null) return { status: 'error' }
     quotedPayment = { amountCents, configured: quoted.paymentConfigured }
-    const { credits, balanceAfter } = quoted
-    return balanceAfter === undefined
-      ? { status: 'ok', credits }
-      : { status: 'ok', credits, balanceAfter }
+    const { credits, balanceAfter, hostedCheckoutRequired } = quoted
+    return {
+      status: 'ok',
+      credits,
+      ...(balanceAfter === undefined ? {} : { balanceAfter }),
+      ...(hostedCheckoutRequired === undefined
+        ? {}
+        : { hostedCheckoutRequired })
+    }
   },
   get activatesAutoTopUp() {
     return autoTopUpChoice.activatesAtCheckout()

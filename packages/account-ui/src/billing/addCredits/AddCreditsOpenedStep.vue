@@ -11,7 +11,39 @@
         <dt class="text-muted-foreground">{{ translate('opened.credits') }}</dt>
         <dd class="m-0 tabular-nums">{{ credits }}</dd>
       </div>
-      <div class="flex justify-between">
+      <template v-if="taxAtCheckout">
+        <div class="flex justify-between">
+          <dt class="text-muted-foreground">
+            {{ translate('opened.subtotal') }}
+          </dt>
+          <dd class="m-0 tabular-nums">{{ format.money(amountCents) }}</dd>
+        </div>
+        <div class="flex items-center justify-between">
+          <dt class="flex items-center gap-1 text-muted-foreground">
+            {{ translate('opened.estimatedTax') }}
+            <TooltipProvider>
+              <BillingInfoTip
+                :text="translate('opened.taxTip')"
+                :label="translate('opened.estimatedTax')"
+              />
+            </TooltipProvider>
+          </dt>
+          <dd class="m-0">{{ translate('opened.taxShownOnStripe') }}</dd>
+        </div>
+        <div class="flex justify-between">
+          <dt class="text-muted-foreground">
+            {{ translate('opened.totalDue') }}
+          </dt>
+          <dd class="m-0 tabular-nums">
+            {{
+              translate('opened.totalPlusTax', {
+                amount: format.money(amountCents)
+              })
+            }}
+          </dd>
+        </div>
+      </template>
+      <div v-else class="flex justify-between">
         <dt class="text-muted-foreground">{{ translate('opened.amount') }}</dt>
         <dd class="m-0 tabular-nums">{{ format.money(amountCents) }}</dd>
       </div>
@@ -61,8 +93,10 @@ import type {
   AddCreditsTranslate
 } from '@comfyorg/account-core/billing'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { cn } from '@comfyorg/tailwind-utils'
 
+import BillingInfoTip from '#/billing/tab/BillingInfoTip.vue'
 import AddCreditsNotice from './AddCreditsNotice.vue'
 import type { AddCreditsFormat, AddCreditsUi } from './addCreditsPresentation'
 import { footerBarClass, noticeCopyFor } from './addCreditsPresentation'
@@ -70,6 +104,7 @@ import { footerBarClass, noticeCopyFor } from './addCreditsPresentation'
 const {
   amountCents,
   credits,
+  taxAtCheckout,
   refusal,
   canReopen,
   supportUrl,
@@ -79,6 +114,7 @@ const {
 } = defineProps<{
   amountCents: number
   credits: string
+  taxAtCheckout: boolean
   refusal: AddCreditsRefusal | undefined
   canReopen: boolean
   supportUrl: string
