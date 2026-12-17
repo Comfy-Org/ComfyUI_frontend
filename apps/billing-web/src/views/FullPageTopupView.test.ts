@@ -253,7 +253,7 @@ describe('FullPageTopupView', () => {
     expect(summary).toHaveTextContent('5,275 credits')
     expect(summary).toHaveTextContent('Credits$25.00')
     expect(summary).toHaveTextContent('TaxShown at checkout')
-    expect(summary).toHaveTextContent('Total due todayShown at checkout')
+    expect(summary).toHaveTextContent('Total due today$25.00 + tax')
     expect(
       screen.queryByRole('button', { name: 'Pay' })
     ).not.toBeInTheDocument()
@@ -1997,9 +1997,9 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
       name: 'Continue to Stripe Checkout'
     })
     expect(hosted).not.toHaveBeenCalled()
-    expect(
-      screen.getByRole('region', { name: 'Order summary' })
-    ).toHaveTextContent('TaxShown at checkout')
+    const summary = screen.getByRole('region', { name: 'Order summary' })
+    expect(summary).toHaveTextContent('TaxShown at checkout')
+    expect(summary).toHaveTextContent('Total due today$25.00 + tax')
 
     await userEvent.click(checkout)
     expect(hosted).toHaveBeenCalledExactlyOnceWith({

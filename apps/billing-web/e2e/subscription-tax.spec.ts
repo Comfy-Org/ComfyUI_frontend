@@ -19,6 +19,23 @@ function addressForCheckout(saved: boolean, embedded: boolean) {
   return saved || embedded ? savedAddress : undefined
 }
 
+async function holdTaxQuote(page: Page) {
+  let release: () => void = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/billing/preview-subscribe', async (route) => {
+    const request = route.request()
+    if (
+      request.method() === 'POST' &&
+      zPreviewSubscribeRequest.parse(request.postDataJSON()).billing_address
+    )
+      await gate
+    await route.fallback()
+  })
+  return release
+}
+
 async function enterAddress(
   page: Page,
   saved: boolean,
@@ -30,9 +47,12 @@ async function enterAddress(
   if (saved) {
     await expect(page.getByText('123 Market St')).toBeVisible()
     await expect(postalCode).toBeHidden()
-    await expect(pay).toBeDisabled()
-    await expect(summary).toContainText('Pending tax calculation')
-    await page.getByRole('button', { name: 'Use this address' }).click()
+    await expect(
+      page.getByRole('button', { name: 'Update', exact: true })
+    ).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Use this address' })
+    ).toHaveCount(0)
   } else if (embedded) {
     await expect(postalCode).toHaveValue('94105')
   } else {
@@ -173,6 +193,7 @@ for (const variant of ['full_page', 'embedded']) {
             }
           }
         })
+        const releaseQuote = await holdTaxQuote(page)
         await signIn(entryPath('checkout', { plan }))
         const summary = embedded
           ? page.getByRole('main')
@@ -181,9 +202,19 @@ for (const variant of ['full_page', 'embedded']) {
         const postalCode = page.getByRole('textbox', {
           name: 'Billing postal code'
         })
-        await enterAddress(page, saved, embedded, summary, pay, postalCode)
+        try {
+          await enterAddress(page, saved, embedded, summary, pay, postalCode)
+          await expect(pay).toBeDisabled()
+          await expect(summary).toContainText('Pending tax calculation')
+        } finally {
+          releaseQuote()
+        }
         await expect(summary).toContainText('Tax$1.73')
         await expect(summary).toContainText('Total due today$21.73')
+        await expect(summary).toContainText(/\$20\s*USD\s*\/ mo/)
+        expect(
+          cloud.requests.filter((r) => r.path === '/billing/subscribe')
+        ).toHaveLength(0)
         await expect(pay).toBeEnabled()
         await pay.scrollIntoViewIfNeeded()
         await page.screenshot({
@@ -191,7 +222,9 @@ for (const variant of ['full_page', 'embedded']) {
           fullPage: true
         })
         if (saved) {
-          await page.getByRole('button', { name: 'Edit address' }).click()
+          await page
+            .getByRole('button', { name: 'Update', exact: true })
+            .click()
           await expect(postalCode).toHaveValue('94105')
         }
         await postalCode.clear()

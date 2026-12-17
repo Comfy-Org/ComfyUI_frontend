@@ -163,7 +163,7 @@ test('a busy Stripe checkout retries the same purchase until Cloud requires a ne
   page,
   cloud,
   signIn
-}) => {
+}, testInfo) => {
   cloud.scenario.unifiedBillingSettings = true
   cloud.scenario.topupQuote = {
     ...cloud.scenario.topupQuote,
@@ -186,6 +186,14 @@ test('a busy Stripe checkout retries the same purchase until Cloud requires a ne
 
   const checkout = page.getByRole('button', {
     name: 'Continue to Stripe Checkout'
+  })
+  await expect(
+    page.getByRole('region', { name: 'Order summary' })
+  ).toContainText('Total due today$25.00 + tax')
+  await expect(checkout).toBeEnabled()
+  await page.screenshot({
+    path: testInfo.outputPath('hosted-topup.png'),
+    fullPage: true
   })
   await checkout.click()
   await expect.poll(() => attempts).toBe(1)
@@ -245,7 +253,7 @@ test('taxed carried-balance recovery shows the monthly limit and sends the same 
   )
   const summary = page.getByRole('region', { name: 'Order summary' })
   await expect(summary).toContainText('TaxShown at checkout')
-  await expect(summary).toContainText('Total due todayShown at checkout')
+  await expect(summary).toContainText('Total due today$25.00 + tax')
   await page
     .getByRole('button', { name: 'Continue to Stripe Checkout' })
     .click()

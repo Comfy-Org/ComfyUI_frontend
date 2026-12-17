@@ -552,8 +552,17 @@ export function buildSummaryLedger(
 ): SummaryLedger {
   const reading = readQuote(quote, context)
   const ledger = familyLedger(reading)
-  const summary = { ...ledger, ...discountSlots(reading, ledger.items.length) }
-  if (!reading.automaticTax) return summary
+  const discounts = discountSlots(reading, ledger.items.length)
+  if (!reading.automaticTax) return { ...ledger, ...discounts }
+  const summary = {
+    ...ledger,
+    ...discounts,
+    headline: {
+      amount: reading.headlineMoney(reading.next.seat_summary.total_cost_cents),
+      currency: reading.currency,
+      rate: reading.t(reading.byNew.rate, {})
+    }
+  }
   if (taxQuoteReady && quote.tax_cents !== undefined)
     return { ...summary, tax: reading.money(quote.tax_cents) }
 
@@ -561,10 +570,6 @@ export function buildSummaryLedger(
   const { balance: _balance, ...pendingSummary } = summary
   return {
     ...pendingSummary,
-    headline:
-      ledger.family === 'charge_now' || ledger.family === 'prorated_change'
-        ? { amount: pending, currency: '' }
-        : ledger.headline,
     tax: pending,
     total: pending,
     trailing: []

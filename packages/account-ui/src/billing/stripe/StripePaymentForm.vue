@@ -41,9 +41,9 @@
         </h4>
         <BillingAddressReview
           v-if="review"
+          :page-layout
           :address="review.address"
-          :copy="review.copy"
-          @confirm="emit('billingAddressChange', $event)"
+          :update-label="review.updateLabel"
           @edit="editAddress"
         />
         <div v-else ref="addressElementTarget" />
@@ -203,7 +203,7 @@ let addressElement: StripeAddressElement | undefined
 
 const review = ref<{
   address: NonNullable<SubscriptionPreview['billing_address_prefill']>
-  copy: NonNullable<StripePaymentCopy['addressReview']>
+  updateLabel: string
 }>()
 
 function editAddress() {
@@ -370,17 +370,31 @@ onBeforeMount(() => {
   if (
     addressOnly &&
     initialAddress &&
-    copy.addressReview &&
+    copy.updateAddress &&
     canReviewAddress(initialAddress)
   )
-    review.value = { address: initialAddress, copy: copy.addressReview }
+    review.value = { address: initialAddress, updateLabel: copy.updateAddress }
 })
+
+function requestSavedAddressQuote() {
+  if (!review.value) return
+  const { address } = review.value
+  emit('billingAddressChange', {
+    line1: address.line1,
+    line2: address.line2 ?? null,
+    city: address.city ?? '',
+    state: address.state ?? '',
+    postal_code: address.postal_code ?? '',
+    country: address.country
+  })
+}
 
 onMounted(async () => {
   if (!publishableKey || !paymentMethodConfigurationId) {
     failElementInit()
     return
   }
+  requestSavedAddressQuote()
   try {
     stripe = await loadStripe(publishableKey)
   } catch {

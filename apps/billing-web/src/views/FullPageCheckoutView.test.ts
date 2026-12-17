@@ -305,7 +305,7 @@ describe('FullPageCheckoutView', () => {
     })
     form.emit('billingAddressChange', address)
     expect(await screen.findByText('$1.73')).toBeInTheDocument()
-    expect(screen.getAllByText('$21.73')).toHaveLength(2)
+    expect(screen.getByText('$21.73')).toBeInTheDocument()
     expect(payButton()).toBeEnabled()
     expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
       expect.objectContaining({ billingAddress: address }),
@@ -339,7 +339,7 @@ describe('FullPageCheckoutView', () => {
       })
     })
     expect(await screen.findByText('$1.80')).toBeInTheDocument()
-    expect(screen.getAllByText('$21.80')).toHaveLength(2)
+    expect(screen.getByText('$21.80')).toBeInTheDocument()
     expect(payButton()).toBeEnabled()
     form.emit('confirm', 'ctoken_1')
     await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())

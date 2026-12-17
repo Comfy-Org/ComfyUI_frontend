@@ -67,6 +67,11 @@ describe('buildSummaryLedger', () => {
     )
     expect(pending.total).toBe('Pending tax calculation')
     expect(pending.tax).toBe('Pending tax calculation')
+    expect(pending.headline).toEqual({
+      amount: '$28',
+      currency: 'USD',
+      rate: '/ mo'
+    })
     expect(pending.trailing).toEqual([])
     expect(ledgerOf(quote).trailing).toContainEqual(
       expect.stringContaining("You won't be charged today.")
@@ -86,6 +91,7 @@ describe('buildSummaryLedger', () => {
       item: '$420.00',
       monthly: '$28',
       deduction: '−$84.00',
+      headline: '$336',
       taxAmount: '$24.00',
       total: '$304.00'
     },
@@ -102,6 +108,7 @@ describe('buildSummaryLedger', () => {
       item: '$8,400.00',
       monthly: '$630',
       deduction: '−$840.00',
+      headline: '$7,560',
       taxAmount: '$601.92',
       total: '$8,105.92'
     }
@@ -129,6 +136,11 @@ describe('buildSummaryLedger', () => {
       expect(summary.items).toMatchObject([
         { amount: example.item, comparedRate: { amount: example.monthly } }
       ])
+      expect(summary.headline).toEqual({
+        amount: example.headline,
+        currency: 'USD',
+        rate: '/ yr'
+      })
       expect(summary.subtotal).toBe(example.item)
       expect(summary.discounts.map((row) => row.amount)).toEqual([
         example.deduction,
@@ -139,6 +151,32 @@ describe('buildSummaryLedger', () => {
       expect(summary.total).toBe(example.total)
     }
   )
+
+  it('shows the plan price for all seats before tax, promo and account credit', () => {
+    const summary = ledgerOf({
+      new_plan: planOf('TEAM', 'MONTHLY', 3500, {
+        seat_summary: {
+          seat_count: 2,
+          total_cost_cents: 7000,
+          total_credits_cents: 14000
+        }
+      }),
+      automatic_tax: true,
+      subtotal_cents: 7000,
+      discounts: [{ kind: 'promotion', code: 'SAVE', amount_off_cents: 1000 }],
+      tax_cents: 518,
+      balance_applied_cents: 2000,
+      amount_due_cents: 4518,
+      renewal_amount_cents: 7604
+    })
+    expect(summary.headline).toEqual({
+      amount: '$70',
+      currency: 'USD',
+      rate: '/ mo'
+    })
+    expect(summary.tax).toBe('$5.18')
+    expect(summary.total).toBe('$45.18')
+  })
 
   it('keeps an unnamed plan discount separate from promotional credit and zero tax', () => {
     const summary = ledgerOf({

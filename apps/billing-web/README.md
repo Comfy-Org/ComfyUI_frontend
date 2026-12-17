@@ -37,21 +37,23 @@ checkout shows support code `TAX_ADDRESS_FORM_UNAVAILABLE` and reports
 `billing.checkout.preview_failed` event.
 
 The optional `billing_address_prefill` comes from the Stripe Customer first,
-then its default payment method. Saved-card buyers can confirm a complete
-address or edit it in the Stripe Address Element. New cards and incomplete
-addresses open the editor directly. Suggested addresses need a city and postal
-code for one-click confirmation, plus a region in the US, Canada or Australia.
+then its default payment method. For a saved card, a complete address appears
+read-only and requests a quote automatically. **Update** opens the prefilled
+Stripe Address Element. New cards and incomplete addresses open the editor
+directly. Automatic quotes require a city and postal code, plus a region in
+the US, Canada or Australia.
 The editor handles addresses without postal codes. With no suggestion, the
 form starts blank.
 
 Address collection can start before the first binding quote, including for a
 zero-dollar preview. Embedded checkout waits for the amount, currency and
-Stripe configuration. Retry restores a failed form and requires a fresh address
-confirmation. A promotion submitted during an edit is priced at the latest
+Stripe configuration. Retry restores a failed form and requires a fresh quote.
+A promotion submitted during an edit is priced at the latest
 address. A response that turns off automatic tax clears the address step.
 
-Only `/billing/preview-subscribe` receives the selected address. Editing it
-hides the old totals and disables Pay until the latest preview supplies
+The headline shows the plan price before tax, including all seats. Only
+`/billing/preview-subscribe` receives the selected address. Editing hides
+the previous tax and total and disables Pay until the latest preview supplies
 `tax_cents`, a quote ID and a version. Zero tax is a completed result.
 Subscribe sends the accepted quote ID and version. If the price changes,
 the buyer must review the replacement before paying again. A replacement
@@ -63,8 +65,9 @@ while Pay was in progress.
 The Cloud quote's `hosted_checkout_required` field selects Stripe Checkout
 when the buyer must review tax. The quote reports a credit amount and expiry,
 but the saved-card API cannot bind payment to a confirmed tax-inclusive total.
-The page shows the pre-tax amount. Stripe displays tax and the final total
-before confirmation. An absent or false field keeps ordinary payment selection.
+The page shows the selected amount plus tax (for example, **$20.00 + tax**).
+Stripe displays the exact tax and final total before confirmation.
+An absent or false field keeps ordinary payment selection.
 If payment returns `HOSTED_CHECKOUT_REQUIRED`, the page asks the buyer to
 continue to Stripe and waits for another click.
 
