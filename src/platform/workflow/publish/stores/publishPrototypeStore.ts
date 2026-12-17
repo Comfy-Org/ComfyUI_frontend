@@ -1,6 +1,6 @@
 import { useIntervalFn, useTimestamp } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 
@@ -35,19 +35,11 @@ const IDLE_RUN: PublishRun = {
 }
 
 export const usePublishPrototypeStore = defineStore('publishPrototype', () => {
-  const settings = useSafeLocalStorage<PublishPrototypeSettings>(
-    `${PUBLISH_PROTOTYPE_KEY}.settings`,
-    { ...DEFAULT_SETTINGS },
-    { mergeDefaults: true }
-  )
+  const settings = ref<PublishPrototypeSettings>({ ...DEFAULT_SETTINGS })
   const run = useSafeLocalStorage<PublishRun>(
     `${PUBLISH_PROTOTYPE_KEY}.run`,
     { ...IDLE_RUN },
     { mergeDefaults: true }
-  )
-  const overlayOpen = useSafeLocalStorage(
-    `${PUBLISH_PROTOTYPE_KEY}.overlay`,
-    true
   )
   const now = useTimestamp({ interval: 250 })
 
@@ -110,10 +102,6 @@ export const usePublishPrototypeStore = defineStore('publishPrototype', () => {
     run.value = { ...IDLE_RUN }
   }
 
-  function resetSettings() {
-    settings.value = { ...DEFAULT_SETTINGS }
-  }
-
   function sendInvites(emails: string[]) {
     const known = new Set(run.value.invites.map((invite) => invite.email))
     const fresh = emails
@@ -132,13 +120,11 @@ export const usePublishPrototypeStore = defineStore('publishPrototype', () => {
   return {
     settings,
     run,
-    overlayOpen,
     view,
     phase,
     publish,
     jumpTo,
     reset,
-    resetSettings,
     sendInvites,
     removeInvite
   }

@@ -6,13 +6,12 @@ export const PROGRESS_STYLES = ['bar', 'ring', 'percent', 'spinner'] as const
 export const POPOVER_STYLES = ['steps', 'compact'] as const
 export const BUTTON_ICONS = ['users', 'cloudUpload', 'share', 'send'] as const
 export const HANDOFFS = ['review', 'oneClick', 'platform'] as const
-export const BUILD_SECONDS = [15, 45, 120] as const
 
 export type ButtonVariant = (typeof BUTTON_VARIANTS)[number]
 export type ProgressStyle = (typeof PROGRESS_STYLES)[number]
 export type PopoverStyle = (typeof POPOVER_STYLES)[number]
 export type ButtonIcon = (typeof BUTTON_ICONS)[number]
-type Handoff = (typeof HANDOFFS)[number]
+export type Handoff = (typeof HANDOFFS)[number]
 
 export const ICON_CLASS: Record<ButtonIcon, string> = {
   users: 'icon-[lucide--users]',
@@ -156,4 +155,12 @@ export function resolvePrototypeGate({
     return { enabled: stored === '1', persist: null }
   }
   return { enabled: isDev, persist: null }
+}
+
+export function oneOf<T extends string>(
+  allowed: readonly T[],
+  value: string,
+  fallback: T
+): T {
+  return allowed.find((option) => option === value) ?? fallback
 }

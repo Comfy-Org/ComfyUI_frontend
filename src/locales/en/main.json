@@ -7958,55 +7958,39 @@
     "upgrade": "Upgrade",
     "overlay": {
       "title": "Publish prototype",
-      "open": "Publish prototype controls",
-      "close": "Hide controls",
-      "variant": "Button",
       "variants": {
         "white": "White",
         "quiet": "Quiet",
         "avatar": "Avatar",
         "icon": "Icon"
       },
-      "progress": "Progress",
       "progressStyles": {
         "bar": "Bar",
         "ring": "Ring",
         "percent": "Percent",
         "spinner": "Spinner"
       },
-      "popover": "Popover",
       "popoverStyles": {
         "steps": "Steps",
         "compact": "Compact"
       },
-      "icon": "Icon",
       "icons": {
         "users": "People",
         "cloudUpload": "Cloud",
         "share": "Share",
         "send": "Send"
       },
-      "handoff": "Click opens",
       "handoffs": {
         "review": "Review",
         "oneClick": "One click",
         "platform": "Rocket"
       },
-      "state": "State",
       "states": {
         "idle": "Publish",
         "building": "Getting ready",
         "ready": "Invite",
         "failed": "Failed"
-      },
-      "buildSeconds": "Build length",
-      "seconds": "{seconds}s",
-      "workspaceName": "Workspace",
-      "freeWorkspace": "Free workspace",
-      "failBuild": "Fail the build",
-      "labels": "Labels",
-      "resetRun": "Reset run",
-      "resetAll": "Reset all"
+      }
     }
   }
 }

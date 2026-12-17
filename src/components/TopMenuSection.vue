@@ -165,7 +165,7 @@
             <PartnerNodesRunCaption v-if="isActionbarDocked" />
           </div>
         </div>
-        <PublishPrototypeOverlay v-if="isPublishPrototypeShown" />
+        <PublishPrototypeDials v-if="isPublishPrototypeShown" />
         <ErrorOverlay
           v-if="!isActionBarsHidden"
           @view-errors="viewErrorsInGraph"
@@ -242,7 +242,7 @@ import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/p
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { isCloud } from '@/platform/distribution/types'
 import CloudButton from '@/components/CloudButton.vue'
-import PublishPrototypeOverlay from '@/platform/workflow/publish/components/PublishPrototypeOverlay.vue'
+import PublishPrototypeDials from '@/platform/workflow/publish/components/PublishPrototypeDials.vue'
 import PublishToWorkspaceButton from '@/platform/workflow/publish/components/PublishToWorkspaceButton.vue'
 import { usePublishPrototypeGate } from '@/platform/workflow/publish/usePublishPrototypeGate'
 import { canHandOffToCloud } from '@/platform/openOnCloud/localHandoffProtocol'
