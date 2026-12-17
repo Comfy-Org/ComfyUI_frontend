@@ -1292,6 +1292,30 @@ describe('useWorkflowPersistenceV2', () => {
     }
   )
 
+  it('skips a cyclic graph without throwing and keeps the last good draft', async () => {
+    const workflowStore = useWorkflowStore()
+    const workflow = await workflowStore.createTemporary('Draft.json').load()
+    workflowStore.activeWorkflow = workflow
+    mountWorkflowPersistence()
+    await nextTick()
+
+    const goodEdit = { ...blankGraph, extra: { marker: 'good' } }
+    mocks.state.currentGraph = goodEdit
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
+
+    const node: Record<string, unknown> = { id: 1 }
+    const cyclic = { ...blankGraph, nodes: [node] }
+    node.mode = { 0: { graph: cyclic } }
+    mocks.state.currentGraph = cyclic
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await expect(vi.runAllTimersAsync()).resolves.not.toThrow()
+
+    expect(useWorkflowDraftStoreV2().getDraft(workflow.path)?.data).toBe(
+      JSON.stringify(goodEdit)
+    )
+  })
+
   it('keeps the last saved edit after an index write fails during a newer edit', async () => {
     const workflowStore = useWorkflowStore()
     const workflow = await workflowStore.createTemporary('Draft.json').load()

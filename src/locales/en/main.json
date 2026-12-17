@@ -3222,6 +3222,7 @@
         "managed_by_organization": "Your company manages this account through single sign-on. Contact support{'@'}comfy.org to delete it.",
         "self_serve_unavailable": "Contact support{'@'}comfy.org to finish deleting your account."
       },
+      "desktopApp": "You can't delete your account from the Desktop app. Open cloud.comfy.org in your web browser, sign in, then go to Settings, Account.",
       "loadFailed": "We couldn't check whether your account can be deleted. Try again later.",
       "failed": "We couldn't delete your account",
       "deletedTitle": "Your account is being deleted",
@@ -4567,7 +4568,7 @@
   },
   "projects": {
     "newProject": "New project",
-    "assetsVisibilityNotice": "Admins can see uploaded and generated files in this project.",
+    "assetsVisibilityNotice": "Everyone with access to this project can see media uploaded or generated here.",
     "assetOpenError": "Couldn't open this item",
     "notFound": {
       "itemTitle": "Item not found",
@@ -4608,7 +4609,7 @@
       "searchPlaceholder": "Invite by email",
       "searchLabel": "Search workspace members",
       "invite": "Invite",
-      "ownersSeeOutputs": "Workspace owners can see members' outputs.",
+      "ownersSeeOutputs": "Workspace owners can see project assets.",
       "owner": "Owner",
       "noMatches": "No matching members",
       "remove": "Remove {name}",
@@ -7471,6 +7472,7 @@
     "attachmentTooLarge": "{name} is larger than {limit}",
     "attachmentTypeNotAccepted": "{name} is not a file type the agent accepts | {name} are not file types the agent accepts",
     "attachmentUnsupportedType": "{name} isn’t a file type the agent accepts. Remove it and try another file.",
+    "attachmentUnreadable": "{name} could not be read. Save it to your device, then attach it again.",
     "attachmentUploadFailed": "{name} could not be uploaded",
     "attachmentsAlreadyAdded": "{name} is already in the asset tray | Skipped {count} duplicate assets",
     "mention": "Mention a node",

@@ -100,9 +100,12 @@ describe('IndexedDB draft migration and fallback', () => {
       }
     )
 
-    await hydrateWith(createMemoryBackend().backend)
+    const { data, backend } = createMemoryBackend()
+
+    await hydrateWith(backend)
 
     expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
+    expect(data.size).toBe(0)
     expect(useWorkflowDraftStoreV2().getDraft('workflows/d.json')?.data).toBe(
       '{"d":1}'
     )

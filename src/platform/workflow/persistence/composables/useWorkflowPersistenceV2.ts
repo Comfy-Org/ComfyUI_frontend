@@ -56,6 +56,7 @@ import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftS
 import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
+import { stringifyWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
 import {
   pendingOrphanPaths,
   preservePendingDraftKeys,
@@ -185,7 +186,11 @@ export function useWorkflowPersistenceV2() {
     const graph = activeWorkflow.changeTracker.hasPreview
       ? activeWorkflow.activeState
       : useApp().rootGraph.serialize()
-    const workflowJson = JSON.stringify(graph)
+    const workflowJson = stringifyWorkflowState(
+      graph,
+      'persist_current_workflow'
+    )
+    if (workflowJson === undefined) return
 
     if (workflowJson === lastSavedJsonByPath.value[cacheKey]) return
 

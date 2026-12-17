@@ -115,7 +115,7 @@ function outputAsset(id: string, name: string, projectId: string): Asset {
 }
 
 const ASSETS_VISIBILITY_NOTICE =
-  'Admins can see uploaded and generated files in this project.'
+  'Everyone with access to this project can see media uploaded or generated here.'
 
 const TRANSPARENT_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
