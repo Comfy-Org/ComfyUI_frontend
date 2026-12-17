@@ -617,8 +617,49 @@ describe('AssetsSidebarTab asset details modal', () => {
     expect(screen.getByTestId('lightbox-url')).toBeEmptyDOMElement()
   })
 
-  it('loads no further page from the modal when the list is not sorted newest first', async () => {
+  it('asks the server for the selected order and pages through it from the modal', async () => {
     enableFlags('assets', 'asset_management')
+    const oldest = { ...folderAsset, id: 'oldest', name: 'oldest.png' }
+    const fetchApi = vi.spyOn(api, 'fetchApi')
+    fetchApi.mockImplementation(async (url) => {
+      const { searchParams } = new URL(url, 'http://localhost')
+      const isOldestFirst = searchParams.get('order') === 'asc'
+      const isFirstPage = !searchParams.has('after')
+      return new Response(
+        JSON.stringify({
+          assets: isOldestFirst && isFirstPage ? [oldest] : [],
+          total: 2,
+          has_more: isOldestFirst && isFirstPage,
+          ...(isOldestFirst && isFirstPage && { next_cursor: 'page-2' })
+        })
+      )
+    })
+    renderTab({ sortable: true })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Oldest first' }))
+    await vi.waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Zoom' })).toBeVisible()
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'oldest.png'
+    )
+    await vi.waitFor(() =>
+      expect(
+        fetchApi.mock.calls
+          .map(([url]) => new URL(url, 'http://localhost'))
+          .filter(({ searchParams }) => searchParams.get('after') === 'page-2')
+          .map(({ searchParams }) => [
+            searchParams.get('sort'),
+            searchParams.get('order')
+          ])
+      ).toEqual([['created_at', 'asc']])
+    )
+  })
+
+  it('loads no further page from the modal when the browser sorts the loaded assets', async () => {
+    enableFlags('asset_management')
     const { outputAssets } = useAssetsStore()
     outputAssets.hasMore = true
     outputAssets.items = [

@@ -114,26 +114,34 @@ function flatAssetToResultItem(asset: AssetItem): AugmentedResultItem {
  * Group flat per-file output assets into one asset per job, mirroring the
  * grouped shape produced from the history API: the group id is the job id and
  * user_metadata carries outputCount/allOutputs. Assets without output job
- * metadata pass through ungrouped.
+ * metadata pass through ungrouped. Each group takes the place of its first
+ * asset, so the order of `flatAssets` is kept.
  */
-export function unflattenOutputAssets(
+export function groupOutputAssetsByJob(
   flatAssets: readonly AssetItem[]
 ): AssetItem[] {
   const assetsByJob = new Map<string, AssetItem[]>()
-  const ungrouped: AssetItem[] = []
+  const entries: (AssetItem | [string, AssetItem[]])[] = []
 
   for (const asset of flatAssets) {
     const { job_id } = asset
     if (!job_id) {
-      ungrouped.push(asset)
+      entries.push(asset)
       continue
     }
     const group = assetsByJob.get(job_id)
-    if (group) group.push(asset)
-    else assetsByJob.set(job_id, [asset])
+    if (group) {
+      group.push(asset)
+      continue
+    }
+    const newGroup = [asset]
+    assetsByJob.set(job_id, newGroup)
+    entries.push([job_id, newGroup])
   }
 
-  const grouped = [...assetsByJob.entries()].map(([job_id, assets]) => {
+  return entries.map((entry) => {
+    if (!Array.isArray(entry)) return entry
+    const [job_id, assets] = entry
     const ordered = [...assets].sort(byCreatedAtAsc)
     const representative =
       findLast([...ordered].sort(byIsTemp), (asset) =>
@@ -153,8 +161,13 @@ export function unflattenOutputAssets(
       }
     }
   })
+}
 
-  return [...grouped, ...ungrouped].sort(byCreatedAtDesc)
+/** Groups output assets by job, newest first. */
+export function unflattenOutputAssets(
+  flatAssets: readonly AssetItem[]
+): AssetItem[] {
+  return groupOutputAssetsByJob(flatAssets).sort(byCreatedAtDesc)
 }
 
 /**

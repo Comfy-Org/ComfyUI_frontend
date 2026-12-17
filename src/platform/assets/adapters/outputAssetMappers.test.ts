@@ -5,6 +5,7 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { api } from '@/scripts/api'
 
 import {
+  groupOutputAssetsByJob,
   mapInputFileToAssetItem,
   unflattenOutputAssets
 } from '@/platform/assets/adapters/outputAssetMappers'
@@ -70,6 +71,29 @@ describe('mapInputFileToAssetItem', () => {
 
     expect(asset.preview_url).toBe('/api/view?filename=clip.mp4&type=output')
     expect(asset.tags).toEqual(['output'])
+  })
+})
+
+describe('groupOutputAssetsByJob', () => {
+  it('places each job where its first asset is listed', () => {
+    const assets = [
+      { id: 'a', job_id: 'job-1', created_at: '2026-01-03T00:00:00Z' },
+      { id: 'b', created_at: '2026-01-01T00:00:00Z' },
+      { id: 'c', job_id: 'job-2', created_at: '2026-01-04T00:00:00Z' },
+      { id: 'd', job_id: 'job-1', created_at: '2026-01-02T00:00:00Z' }
+    ].map((asset): AssetItem => ({
+      ...asset,
+      name: `${asset.id}.png`,
+      size: 1,
+      tags: ['output'],
+      updated_at: asset.created_at
+    }))
+
+    expect(groupOutputAssetsByJob(assets).map(({ id }) => id)).toEqual([
+      'job-1',
+      'b',
+      'job-2'
+    ])
   })
 })
 

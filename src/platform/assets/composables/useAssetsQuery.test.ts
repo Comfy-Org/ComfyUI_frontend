@@ -375,6 +375,86 @@ describe('useAssetsQuery refresh in place', () => {
   })
 })
 
+describe('useAssetsQuery loadNew in other orders', () => {
+  async function createSortedList(
+    sort: 'created_at' | 'name',
+    initialIds: string[],
+    options: { hasMore?: boolean; nextCursor?: string } = {}
+  ) {
+    fetchApiMock.mockResolvedValueOnce(response(initialIds, options))
+    const scope = effectScope()
+    const list = scope.run(() => useAssetsQuery({ sort, order: 'asc' }))!
+    onTestFinished(() => scope.stop())
+    await vi.waitFor(() => expect(toValue(list.isLoading)).toBe(false))
+    fetchApiMock.mockClear()
+    return list
+  }
+
+  const listedIds = (list: Awaited<ReturnType<typeof createSortedList>>) =>
+    toValue(list.items).map(({ id }) => id)
+
+  it('leaves oldest first alone while later pages are still to be loaded', async () => {
+    const list = await createSortedList('created_at', ['oldest'], {
+      hasMore: true,
+      nextCursor: 'page-2'
+    })
+
+    await list.loadNew()
+
+    expect(fetchApiMock).not.toHaveBeenCalled()
+    expect(listedIds(list)).toEqual(['oldest'])
+  })
+
+  it('adds a new asset at the end of a fully loaded oldest first list', async () => {
+    const list = await createSortedList('created_at', ['oldest', 'older'])
+    fetchApiMock
+      .mockResolvedValueOnce(response(['new']))
+      .mockResolvedValueOnce(response(['oldest', 'older', 'new']))
+
+    await list.loadNew()
+
+    expect(listedIds(list)).toEqual(['oldest', 'older', 'new'])
+  })
+
+  it('puts a new asset where the server sorts it by name', async () => {
+    const list = await createSortedList('name', ['a', 'c'], {
+      hasMore: true,
+      nextCursor: 'after-c'
+    })
+    fetchApiMock
+      .mockResolvedValueOnce(response(['b']))
+      .mockResolvedValueOnce(
+        response(['a', 'b', 'c'], { hasMore: true, nextCursor: 'after-c' })
+      )
+
+    await list.loadNew()
+
+    expect(listedIds(list)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('refreshes once for a new asset that sorts beyond the loaded range', async () => {
+    const list = await createSortedList('name', ['a', 'b'], {
+      hasMore: true,
+      nextCursor: 'after-b'
+    })
+    const loadedRange = () =>
+      response(['a', 'b'], { hasMore: true, nextCursor: 'after-b' })
+    fetchApiMock
+      .mockResolvedValueOnce(response(['z']))
+      .mockResolvedValueOnce(loadedRange())
+      .mockResolvedValueOnce(response(['z']))
+
+    await list.loadNew()
+    await list.loadNew()
+
+    expect(
+      fetchApiMock.mock.calls.map(([url]) =>
+        new URL(url, 'http://localhost').searchParams.get('limit')
+      )
+    ).toEqual(['1', '100', '1'])
+  })
+})
+
 describe('useAssetsQuery joined pagination', () => {
   it('reports shared progress to a caller joining a completed page task', async () => {
     const list = await createList('joined-progress', ['newest'], {
