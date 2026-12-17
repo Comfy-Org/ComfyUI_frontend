@@ -24,6 +24,7 @@ import {
   documentInputIndex,
   documentInputSlot
 } from '@/core/graph/widgets/documentSlots'
+import { isAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID
@@ -1167,7 +1168,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (!('path' in routed) || !owner?.graph) return false
     if (hostsOfDefinition(owner.graph).length < 2) return false
     reportUnrepresentableInterior(owner.graph, 'set_widget', event.nodeId)
-    deps.onWidgetWriteRefused(event.nodeId, event.name)
+    if (!isAutomaticWidgetWrite())
+      deps.onWidgetWriteRefused(event.nodeId, event.name)
     return true
   }
 
