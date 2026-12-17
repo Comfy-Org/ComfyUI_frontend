@@ -4191,6 +4191,19 @@ describe('ComfyApp', () => {
         expect(errorDialogOpen()).toBe(false)
       })
 
+      it('stops quietly when the switch surfaces as a plain AbortError', async () => {
+        selectProject('project-a')
+        prepareEmptyPromptQueue()
+        vi.spyOn(api, 'queuePrompt').mockImplementationOnce(() => {
+          setSelectedProjectId('project-b')
+          return Promise.reject(new DOMException('Aborted', 'AbortError'))
+        })
+
+        await expect(app.queuePrompt(0, 3)).resolves.toBe(false)
+
+        expect(errorDialogOpen()).toBe(false)
+      })
+
       it('does not submit the rest of a batch into the newly selected project', async () => {
         selectProject('project-a')
         prepareEmptyPromptQueue()

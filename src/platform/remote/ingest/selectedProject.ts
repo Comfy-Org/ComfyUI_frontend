@@ -12,12 +12,12 @@ export function projectChangedAbort(): DOMException {
   return new DOMException(PROJECT_CHANGED, 'AbortError')
 }
 
+export function isAbortError(error: unknown): error is DOMException {
+  return error instanceof DOMException && error.name === 'AbortError'
+}
+
 export function isProjectChangedAbort(error: unknown): boolean {
-  return (
-    error instanceof DOMException &&
-    error.name === 'AbortError' &&
-    error.message === PROJECT_CHANGED
-  )
+  return isAbortError(error) && error.message === PROJECT_CHANGED
 }
 
 const selected = shallowRef<string | undefined>()

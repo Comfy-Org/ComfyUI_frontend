@@ -65,6 +65,7 @@ import {
 } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import {
   currentProjectId,
+  isAbortError,
   isProjectChangedAbort
 } from '@/platform/remote/ingest/selectedProject'
 import { rescanAndSurfaceMissingNodes } from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
@@ -673,7 +674,10 @@ export class QueueSubmission {
                 : 'unknown'
             activeSubmission?.settle(outcome)
             activeSubmission = undefined
-            if (isProjectChangedAbort(error)) {
+            if (
+              isProjectChangedAbort(error) ||
+              (isAbortError(error) && projectChanged())
+            ) {
               queueResultOverride = false
               break
             }
