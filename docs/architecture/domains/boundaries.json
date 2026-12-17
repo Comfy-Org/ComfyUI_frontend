@@ -417,6 +417,7 @@
           "src/workbench/extensions/agent/crdt/opSender.ts",
           "src/workbench/extensions/agent/crdt/opSender.test.ts",
           "src/workbench/extensions/agent/crdt/rejectedOpChanges.ts",
+          "src/workbench/extensions/agent/crdt/rejectedOpChanges.test.ts",
           "src/workbench/extensions/agent/crdt/rejectedOpNotice.ts",
           "src/workbench/extensions/agent/crdt/schemaGuard.ts",
           "src/workbench/extensions/agent/crdt/schemaGuard.test.ts",
