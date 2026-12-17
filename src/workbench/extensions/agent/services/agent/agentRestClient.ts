@@ -41,7 +41,8 @@ import { takePendingPreviousCredential } from './agentOwnerHandoff'
 import {
   agentRequestFailureFingerprint,
   describeAgentRequestFailure,
-  rememberAgentRequestFailure
+  rememberAgentRequestFailure,
+  rememberSendAckTiming
 } from './agentRequestFailure'
 import type { AgentRequestFailureDiagnostics } from './agentRequestFailure'
 import {
@@ -1169,12 +1170,17 @@ export function createAgentRestClient() {
     route: string,
     init: Parameters<typeof api.fetchApi>[1],
     schema: z.ZodType<T>,
-    treatBodyFailureAsUnreadable = false
+    treatBodyFailureAsUnreadable = false,
+    /** Annotates the failure before it is thrown; must not replace it. */
+    onFailure?: (cause: unknown) => void
   ): Promise<T> {
     const result = await requestResult(operation, route, init, schema, {
       treatBodyFailureAsUnreadable
     })
-    if (!result.ok) throw rememberAgentRequestFailure(result.cause, route)
+    if (!result.ok) {
+      onFailure?.(result.cause)
+      throw rememberAgentRequestFailure(result.cause, route)
+    }
     return result.value
   }
 
@@ -1288,6 +1294,7 @@ export function createAgentRestClient() {
       client_version: CLIENT_VERSION
     })
     const controller = new AbortController()
+    const startedAt = Date.now()
     const timeoutId = setTimeout(
       () =>
         controller.abort(
@@ -1301,7 +1308,13 @@ export function createAgentRestClient() {
         `/agent/threads/${encodeURIComponent(threadId)}/messages`,
         { ...jsonInit('POST', body), signal: controller.signal },
         zAgentTurnAccepted,
-        true
+        true,
+        (cause) =>
+          // The controller is ours alone, so an aborted signal is our deadline.
+          rememberSendAckTiming(cause, {
+            timedOut: controller.signal.aborted,
+            elapsedMs: Date.now() - startedAt
+          })
       )
     } finally {
       clearTimeout(timeoutId)
