@@ -30,7 +30,7 @@ type ConfiguredLink = SerializedLLinkArray | SerializableLLink
 
 export function normalizeConfiguredLink(
   link: ConfiguredLink
-): SerialisableLLink {
+): SerializableLLink {
   if (!Array.isArray(link)) return link
   const [id, origin_id, origin_slot, target_id, target_slot, type] = link
   return { id, origin_id, origin_slot, target_id, target_slot, type }
