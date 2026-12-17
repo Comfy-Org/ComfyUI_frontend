@@ -324,6 +324,28 @@ describe('widgetEntity', () => {
     expect(graph._version).toBeGreaterThan(versionBefore)
   })
 
+  it('keeps a text edit going when the widget callback throws while typing, and reports the failure', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const node = new LGraphNode('Prompt')
+    node.addWidget('text', 'prompt', 'a', () => {
+      throw new Error('pack callback failed')
+    })
+    graph.add(node)
+    const id = widgetId(graph.id, node.id, 'prompt')
+
+    beginWidgetValueEdit(id)
+
+    expect(() => setWidgetValue(id, 'ab')).not.toThrow()
+    expect(widgetValue(id)).toBe('ab')
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'pack callback failed' }),
+      expect.objectContaining({
+        context: expect.objectContaining({ hook: 'callback' })
+      })
+    )
+  })
+
   it('calls only the callback when the value written is unchanged', () => {
     const graph = new LGraph()
     vi.mocked(app).rootGraph = graph

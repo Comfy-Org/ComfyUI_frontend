@@ -800,19 +800,30 @@ describe('BaseWidget.setValue', () => {
     expect(node.graph!._version).toBeGreaterThan(versionBefore)
   })
 
-  it('lets a failing extension hook throw out of setValue before the rest of the change, so its caller can roll back', () => {
-    const widget = createTestWidget(node)
-    widget.callback = () => {
-      throw new Error('pack hook failed')
-    }
-    node.onWidgetChanged = vi.fn()
-    const versionBefore = node.graph!._version
+  it.for(['onPropertyChanged', 'callback', 'onWidgetChanged'] as const)(
+    'lets a failing %s throw out of setValue before the rest of the change, so its caller can roll back',
+    (failing) => {
+      node.properties.bound = 42
+      const widget = createTestWidget(node, {
+        options: { min: 0, max: 100, property: 'bound' }
+      })
+      const calls: string[] = []
+      const hook = (name: typeof failing) => () => {
+        calls.push(name)
+        if (name === failing) throw new Error('pack hook failed')
+        return true
+      }
+      node.onPropertyChanged = vi.fn(hook('onPropertyChanged'))
+      widget.callback = vi.fn(hook('callback'))
+      node.onWidgetChanged = vi.fn(hook('onWidgetChanged'))
+      const versionBefore = node.graph!._version
 
-    expect(() => widget.setValue(7, { node })).toThrow('pack hook failed')
-    expect(node.onWidgetChanged).not.toHaveBeenCalled()
-    expect(node.graph!._version).toBe(versionBefore)
-    expect(reportError).not.toHaveBeenCalled()
-  })
+      expect(() => widget.setValue(7, { node })).toThrow('pack hook failed')
+      expect(calls.at(-1)).toBe(failing)
+      expect(node.graph!._version).toBe(versionBefore)
+      expect(reportError).not.toHaveBeenCalled()
+    }
+  )
 
   it('reports each failing extension hook and still runs the rest of the change, when the hooks are contained', () => {
     node.properties.bound = 42
