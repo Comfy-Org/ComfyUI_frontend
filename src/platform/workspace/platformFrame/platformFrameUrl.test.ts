@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { i18n } from '@/i18n'
+
 import {
   platformFrameOrigin,
   platformFrameUrl,
@@ -19,6 +21,7 @@ function paramsOf(href: string): Record<string, string> {
 
 beforeEach(() => {
   base.url = 'https://platform.comfy.org'
+  i18n.global.locale.value = 'en'
 })
 
 describe('platformFrameUrl', () => {
@@ -62,9 +65,20 @@ describe('platformFrameUrl', () => {
     expect(paramsOf(platformFrameUrl(request, 'ws-1'))).toEqual({
       ...params,
       workspace: 'ws-1',
+      locale: 'en',
       parent: window.location.origin
     })
   })
+
+  it.for(['ja', 'pt-BR'] as const)(
+    "asks for the frame in the editor's own language, %s",
+    (locale) => {
+      i18n.global.locale.value = locale
+      expect(paramsOf(platformFrameUrl({ step: 'new' }, 'ws-1')).locale).toBe(
+        locale
+      )
+    }
+  )
 
   it('opens the embed page on the Platform base, without a doubled slash', () => {
     base.url = 'https://stagingplatform.comfy.org/'
@@ -76,6 +90,7 @@ describe('platformFrameUrl', () => {
   it('leaves out the workspace when the editor has none', () => {
     expect(paramsOf(platformFrameUrl({ step: 'new' }, null))).toEqual({
       step: 'new',
+      locale: 'en',
       parent: window.location.origin
     })
   })
