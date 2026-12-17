@@ -1063,11 +1063,25 @@ describe('ComfyApp', () => {
 
       expect(mockWorkflowService.beforeLoadNewGraph).not.toHaveBeenCalled()
 
-      Reflect.get(app, 'startupNodeTypesRegistered').value = true
+      Reflect.get(app, 'startupNodeTypesSettled').value = true
 
       await expect(load).resolves.toBe(true)
       expect(loadError).not.toHaveBeenCalled()
       expect(app.rootGraph).toBe(graph)
+    })
+
+    it('drops a load held for setup() when a later load was requested meanwhile', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+
+      const early = app.loadGraphData(createWorkflowGraphData())
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      const later = app.loadGraphData(createWorkflowGraphData())
+      await expect(later).resolves.toBe(true)
+
+      Reflect.get(app, 'startupNodeTypesSettled').value = true
+
+      await expect(early).resolves.toBe(false)
+      expect(mockWorkflowService.beforeLoadNewGraph).toHaveBeenCalledOnce()
     })
 
     it('reports the load outcome explicitly: true on success', async () => {

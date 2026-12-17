@@ -451,7 +451,8 @@ export class ComfyApp implements IComfyApp {
   nodePreviewImages: Partial<Record<string, string[]>>
 
   private readonly rootGraphRef = shallowRef<LGraph | undefined>(undefined)
-  private readonly startupNodeTypesRegistered = shallowRef(false)
+  private readonly startupNodeTypesSettled = shallowRef(false)
+  private graphLoadRequestCount = 0
 
   private get rootGraphInternal(): LGraph | undefined {
     return this.rootGraphRef.value
@@ -1223,8 +1224,11 @@ export class ComfyApp implements IComfyApp {
       useExtensionService().invokeExtensionsAsync('init')
     )
 
-    await this.registerNodes()
-    this.startupNodeTypesRegistered.value = true
+    try {
+      await this.registerNodes()
+    } finally {
+      this.startupNodeTypesSettled.value = true
+    }
 
     this.addDropHandler()
 
@@ -1420,7 +1424,9 @@ export class ComfyApp implements IComfyApp {
     options: LoadGraphDataOptions & GraphActivationOptions = {}
   ): Promise<LoadedComfyWorkflow | boolean | undefined> {
     return useMissingModelStore().whileWorkflowLoads(async () => {
-      if (!this.isGraphReady) await this.untilStartupNodeTypesRegistered()
+      const request = ++this.graphLoadRequestCount
+      if (!this.isGraphReady && (await this.isSupersededAfterStartup(request)))
+        return false
       const { loaded, surfaceWarnings } = await this.enqueueGraphLoad(() =>
         this.loadGraphDataNow(graphData, clean, restore_view, workflow, options)
       )
@@ -1442,8 +1448,9 @@ export class ComfyApp implements IComfyApp {
     }
   }
 
-  private async untilStartupNodeTypesRegistered(): Promise<void> {
-    await until(this.startupNodeTypesRegistered).toBe(true)
+  private async isSupersededAfterStartup(request: number): Promise<boolean> {
+    await until(this.startupNodeTypesSettled).toBe(true)
+    return request !== this.graphLoadRequestCount
   }
 
   private async loadGraphDataNow(
