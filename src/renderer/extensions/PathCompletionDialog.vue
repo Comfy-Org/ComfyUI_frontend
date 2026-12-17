@@ -18,16 +18,16 @@ import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import type {
+  AugmentedWidget,
   PathCompletion,
   PathSuggestion,
-  PathSuggestions,
-  WidgetAugmentationTarget
+  PathSuggestions
 } from '@/platform/extensions/widgetAugmentation'
 import { useTextareaEdit } from '@/renderer/extensions/textEditor/useTextareaEdit'
 
 const { provider, widget, initialValue, label, maxlength } = defineProps<{
   provider: PathCompletion
-  widget: WidgetAugmentationTarget
+  widget: AugmentedWidget
   initialValue: string
   label: string
   maxlength?: number

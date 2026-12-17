@@ -82,7 +82,7 @@
     <TextareaAugmentations
       :element="textareaElement"
       :enabled="!isReadOnly"
-      :target="{ nodeType, widgetName: widgetName(widgetId) }"
+      :target="augmentedWidget"
       :value="text"
       teleported
     />
@@ -109,6 +109,7 @@ import {
   widgetLabel,
   widgetLinkedUpstream,
   widgetName,
+  widgetNodeLocatorId,
   widgetOptions
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { textareaMinHeight } from '@/renderer/extensions/vueNodes/widgets/textareaFloor'
@@ -141,6 +142,11 @@ const {
 }>()
 
 const options = computed(() => widgetOptions(widgetId))
+const augmentedWidget = computed(() => ({
+  nodeType,
+  widgetName: widgetName(widgetId),
+  nodeLocator: widgetNodeLocatorId(widgetId)
+}))
 const borderStyle = useWidgetBorderStyle(() => widgetId)
 
 const textAreaRef = useTemplateRef('textAreaRef')
@@ -237,7 +243,7 @@ function openTextEditor() {
     readText: () => text.value,
     widgetLabel: displayName.value,
     nodeTitle,
-    augmentationTarget: { nodeType, widgetName: widgetName(widgetId) },
+    augmentationTarget: augmentedWidget.value,
     readOnly: () => isReadOnly.value,
     isInExperiment: canOpenPromptPanel.value,
     onEdit: (text) => (modelValue.value = text),

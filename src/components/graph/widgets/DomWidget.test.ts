@@ -12,6 +12,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { BaseDOMWidget } from '@/types/domWidget'
 import type { DomWidgetState } from '@/stores/domWidgetStore'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 import DomWidget from './DomWidget.vue'
@@ -342,6 +343,45 @@ describe('native DOM widget interaction lifecycle', () => {
 
     expect(screen.queryByRole('listbox')).toBeNull()
     expect(textarea).toHaveAttribute('aria-autocomplete', 'none')
+  })
+
+  it('tells a text action the locator of a node inside a subgraph', async () => {
+    const user = userEvent.setup()
+    const transform = vi.fn((value: string) => value)
+    const subgraph = createTestSubgraph()
+    const widgetState = createWidgetState(false)
+    Object.assign(widgetState.widget.node, {
+      type: 'TestNode',
+      graph: subgraph
+    })
+    useExtensionStore().registerExtension({
+      name: 'test.NativeWidgetAction',
+      widgetAugmentations: [
+        {
+          id: 'speak',
+          kind: 'text-action',
+          target: { nodeType: 'TestNode', widgetName: 'test_widget' },
+          label: 'Speak text',
+          transform
+        }
+      ]
+    })
+    Object.assign(widgetState.widget, {
+      element: document.createElement('textarea'),
+      type: 'customtext',
+      value: 'a fox'
+    })
+    render(DomWidget, { props: { widgetState }, global: { plugins: [i18n] } })
+
+    await user.click(await screen.findByRole('button', { name: 'Speak text' }))
+
+    expect(transform).toHaveBeenCalledExactlyOnceWith(expect.any(String), {
+      widget: {
+        nodeType: 'TestNode',
+        widgetName: 'test_widget',
+        nodeLocator: `${subgraph.id}:1`
+      }
+    })
   })
 
   function renderWithUnmountableElement(widgetState: DomWidgetState) {

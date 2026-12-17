@@ -35,14 +35,18 @@
 </template>
 
 <script setup lang="ts">
+import { isEqual, uniqWith } from 'es-toolkit'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWidgetAugmentations } from '@/platform/extensions/useWidgetAugmentations'
-import type { WidgetAugmentationTarget } from '@/platform/extensions/widgetAugmentation'
+import type { AugmentedWidget } from '@/platform/extensions/widgetAugmentation'
 import TextareaAutocomplete from '@/renderer/extensions/textEditor/components/TextareaAutocomplete.vue'
+import { textCompletions } from '@/renderer/extensions/textEditor/textCompletion'
+import type { TextareaCompletion } from '@/renderer/extensions/textEditor/textCompletion'
+import type { CompletionTrigger } from '@/renderer/extensions/textEditor/useTextareaAutocomplete'
 import { useTextareaEdit } from '@/renderer/extensions/textEditor/useTextareaEdit'
 
 const {
@@ -54,14 +58,13 @@ const {
 } = defineProps<{
   element: () => HTMLTextAreaElement | undefined
   enabled: boolean
-  target?: WidgetAugmentationTarget
+  target?: AugmentedWidget
   value: string
   teleported?: boolean
 }>()
 
-const { registrations, contributions, evaluate } = useWidgetAugmentations(
-  () => target
-)
+const { widget, registrations, contributions, evaluate } =
+  useWidgetAugmentations(() => target)
 const edit = useTextareaEdit(element, () => enabled)
 const { t } = useI18n()
 const toast = useToast()
@@ -93,9 +96,12 @@ const actions = computed(() =>
 
 function apply(action: (typeof actions.value)[number]) {
   const previous = edit.snapshot()
-  if (!previous) return
+  const widgetTarget = widget.value
+  if (!previous || !widgetTarget) return
   const text = evaluate(action, () =>
-    requireText(action.augmentation.transform(previous.value))
+    requireText(
+      action.augmentation.transform(previous.value, { widget: widgetTarget })
+    )
   )
   if (text === undefined || text === previous.value) return
   const result = edit.replace(
@@ -113,23 +119,23 @@ function apply(action: (typeof actions.value)[number]) {
     )
 }
 
-function suggest(query: string): string[] {
+function suggest(
+  text: string,
+  caret: number,
+  trigger: CompletionTrigger
+): TextareaCompletion[] {
+  const widgetTarget = widget.value
+  if (!widgetTarget) return []
   const suggestions = contributions.value.flatMap((item) => {
     const augmentation = item.augmentation
     if (augmentation.kind !== 'text-completion') return []
+    if (trigger === 'click' && !augmentation.openOnClick) return []
     return (
-      evaluate(item, () => {
-        const result: unknown = augmentation.suggest(query)
-        return Array.isArray(result) &&
-          result.every((entry) => typeof entry === 'string')
-          ? { ok: true as const, value: result.slice(0, 8) }
-          : {
-              ok: false as const,
-              cause: new TypeError('Widget completion must return string[]')
-            }
-      }) ?? []
+      evaluate(item, () =>
+        textCompletions(augmentation, { text, caret, widget: widgetTarget })
+      ) ?? []
     )
   })
-  return [...new Set(suggestions)].slice(0, 8)
+  return uniqWith(suggestions, isEqual).slice(0, 8)
 }
 </script>

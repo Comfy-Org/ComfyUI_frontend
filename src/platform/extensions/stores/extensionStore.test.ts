@@ -96,10 +96,26 @@ describe('extensionStore', () => {
       )
     })
 
+    function completionWith(option: object) {
+      return {
+        id: 'invalid-completion-option',
+        kind: 'text-completion',
+        target: { nodeType: 'TestNode', widgetName: 'prompt' },
+        suggest: () => [],
+        ...option
+      }
+    }
+
     it.for([
       null,
       { id: 'missing-target', kind: 'hint', text: () => 'broken' },
-      { id: 'missing-callback', kind: 'hint', target: {} }
+      { id: 'missing-callback', kind: 'hint', target: {} },
+      completionWith({ delimiters: 1 }),
+      completionWith({ delimiters: '' }),
+      completionWith({ minQueryLength: 0 }),
+      completionWith({ minQueryLength: 0, openOnClick: false }),
+      completionWith({ minQueryLength: 1.5 }),
+      completionWith({ openOnClick: 'yes' })
     ])('isolates malformed JavaScript augmentations: %j', (invalid) => {
       const store = useExtensionStore()
       const setup = vi.fn()
@@ -129,6 +145,24 @@ describe('extensionStore', () => {
           context: { extension: 'test.invalid' }
         })
       )
+    })
+
+    it('accepts a zero minQueryLength on a provider that opens on click', () => {
+      const store = useExtensionStore()
+      store.registerExtension({
+        name: 'test.click-completion',
+        widgetAugmentations: [
+          {
+            ...completionWith({ minQueryLength: 0, openOnClick: true }),
+            kind: 'text-completion'
+          }
+        ]
+      })
+
+      expect(
+        store.getWidgetAugmentations(store.extensions[0]).map((item) => item.id)
+      ).toEqual(['invalid-completion-option'])
+      expect(reportError).not.toHaveBeenCalled()
     })
 
     it('warns when registering a disabled extension but still installs it', () => {

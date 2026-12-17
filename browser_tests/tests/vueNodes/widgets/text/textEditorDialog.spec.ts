@@ -91,7 +91,10 @@ test.describe(
                 id: 'tags',
                 kind: 'text-completion',
                 target: { nodeType: 'CLIPTextEncode', widgetName: 'text' },
-                suggest: () => ['blue eyes', 'blue hair']
+                suggest: () => [
+                  'blue eyes',
+                  { label: 'blue hair', insert: 'blue_hair' }
+                ]
               }
             ]
           })
@@ -117,7 +120,7 @@ test.describe(
           dialog.root.getByRole('option', { selected: true })
         ).toHaveText('blue hair')
         await dialog.editor.press('Enter')
-        await expect(dialog.editor).toHaveValue('blue hair')
+        await expect(dialog.editor).toHaveValue('blue_hair')
         await expect(dialog.editor).toBeFocused()
         await expect(dialog.root.getByRole('listbox')).toBeHidden()
       })
@@ -126,9 +129,9 @@ test.describe(
         await dialog.editor.press('ControlOrMeta+z')
         await expect(dialog.editor).toHaveValue('blue')
         await dialog.editor.press('ControlOrMeta+Shift+z')
-        await expect(dialog.editor).toHaveValue('blue hair')
+        await expect(dialog.editor).toHaveValue('blue_hair')
         await dialog.close()
-        await expect(widget).toHaveValue('blue hair')
+        await expect(widget).toHaveValue('blue_hair')
       })
     })
 

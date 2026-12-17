@@ -3,6 +3,7 @@ import { useEventListener, useResizeObserver } from '@vueuse/core'
 import type { Ref } from 'vue'
 import { computed, ref, shallowRef, watch } from 'vue'
 
+import type { TextareaCompletion } from '@/renderer/extensions/textEditor/textCompletion'
 import { useTextareaEdit } from '@/renderer/extensions/textEditor/useTextareaEdit'
 
 function caretRectangle(element: HTMLTextAreaElement): DOMRect {
@@ -60,6 +61,8 @@ function caretRectangle(element: HTMLTextAreaElement): DOMRect {
   }
 }
 
+export type CompletionTrigger = 'input' | 'click'
+
 export function useTextareaAutocomplete({
   element,
   floating,
@@ -69,14 +72,18 @@ export function useTextareaAutocomplete({
   element: () => HTMLTextAreaElement | undefined
   floating: Readonly<Ref<HTMLElement | null>>
   enabled: () => boolean
-  suggest: (query: string) => string[]
+  suggest: (
+    text: string,
+    caret: number,
+    trigger: CompletionTrigger
+  ) => TextareaCompletion[]
 }) {
   const anchor = shallowRef<{ getBoundingClientRect: () => DOMRect }>()
   const query = shallowRef<{
     value: string
-    from: number
     to: number
-    matches: string[]
+    matches: TextareaCompletion[]
+    trigger: CompletionTrigger
   }>()
   const active = ref(0)
   let composing = false
@@ -92,7 +99,7 @@ export function useTextareaAutocomplete({
     query.value = undefined
   }
 
-  function sync() {
+  function sync(trigger: CompletionTrigger = 'input') {
     const input = element()
     const current = edit.snapshot()
     if (
@@ -105,33 +112,26 @@ export function useTextareaAutocomplete({
       return
     }
     const to = input.selectionStart
-    const token = input.value.slice(0, to).match(/[^,;\n]+$/)?.[0] ?? ''
-    const search = token.trimStart()
-    const found = search.length < 2 ? [] : suggest(search)
+    const found = suggest(input.value, to, trigger)
     if (!found.length) {
       close()
       return
     }
     const rectangle = caretRectangle(input)
     anchor.value = { getBoundingClientRect: () => rectangle }
-    query.value = {
-      value: input.value,
-      from: to - search.length,
-      to,
-      matches: found
-    }
+    query.value = { value: input.value, to, matches: found, trigger }
     active.value = 0
     update()
   }
 
   function accept(index: number) {
     const current = query.value
-    const text = current?.matches[index]
-    if (!current || !text) return
+    const match = current?.matches[index]
+    if (!current || !match) return
     edit.replace(
       { value: current.value, start: current.to, end: current.to },
-      { from: current.from, to: current.to },
-      text
+      { from: match.from, to: current.to },
+      match.insert
     )
     close()
   }
@@ -155,8 +155,14 @@ export function useTextareaAutocomplete({
     }
   }
 
-  useEventListener(element, 'input', sync)
-  useEventListener(element, 'click', sync)
+  function followCaret() {
+    if (query.value) sync(query.value.trigger)
+  }
+
+  useEventListener(element, 'input', () => sync())
+  useEventListener(element, 'click', () =>
+    sync(query.value?.trigger ?? 'click')
+  )
   useEventListener(element, 'select', () => {
     const input = element()
     if (
@@ -167,7 +173,8 @@ export function useTextareaAutocomplete({
       close()
   })
   useEventListener(element, 'keyup', (event) => {
-    if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) sync()
+    if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key))
+      followCaret()
   })
   useEventListener(element, 'scroll', close)
   useEventListener(element, 'blur', close)
