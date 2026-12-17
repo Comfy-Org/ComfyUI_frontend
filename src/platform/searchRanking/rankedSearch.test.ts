@@ -6,7 +6,7 @@ import {
   compareRankScores,
   defaultRankWeights,
   rankScore
-} from '@/utils/rankedSearch'
+} from '@/platform/searchRanking/rankedSearch'
 
 interface FilterItem {
   options: string[]

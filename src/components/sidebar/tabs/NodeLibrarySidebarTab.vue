@@ -310,7 +310,7 @@ import type {
   SortingStrategyId
 } from '@/types/nodeOrganizationTypes'
 import type { TreeExplorerNode, TreeNode } from '@/types/treeExplorerTypes'
-import type { OptionFilterWithValue } from '@/utils/rankedSearch'
+import type { OptionFilterWithValue } from '@/platform/searchRanking/rankedSearch'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import NodeBookmarkTreeExplorer from './nodeLibrary/NodeBookmarkTreeExplorer.vue'

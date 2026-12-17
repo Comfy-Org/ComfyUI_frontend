@@ -4,7 +4,7 @@ import {
   explainCoreNodeCases,
   rankCoreNodeCases,
   searchCoreNodes
-} from '@/services/nodeSearchRanking'
+} from '@/platform/searchRanking/nodeRankingCases'
 
 describe('node search ranking for common queries over the core nodes', () => {
   it('lists the preferred node first for every case in nodeSearchRankingCases.json', () => {

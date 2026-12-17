@@ -1,4 +1,4 @@
-import { createTermMatcher } from '@/base/common/termSearch'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import { computed, reactive, ref, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { isString } from 'es-toolkit'

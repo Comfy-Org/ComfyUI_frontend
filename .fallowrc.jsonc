@@ -52,7 +52,7 @@
         "packages/ingest-types/openapi-ts.config.ts",
         "scripts/**/*.{js,ts}",
         "tools/ci/src/**/*.ts",
-        "tools/search-ranking/tune.ts",
+        "tools/search-ranking/src/**/*.ts",
         "vitest.*.config.mts"
       ],
       "entryPointRole": "support"

@@ -6,9 +6,9 @@ import { z } from 'zod'
 import {
   explainCoreNodeCases,
   rankCoreNodeCases
-} from '../../src/services/nodeSearchRanking'
-import type { RankWeights } from '../../src/utils/rankedSearch'
-import { defaultRankWeights } from '../../src/utils/rankedSearch'
+} from '../../../src/platform/searchRanking/nodeRankingCases'
+import type { RankWeights } from '../../../src/platform/searchRanking/rankedSearch'
+import { defaultRankWeights } from '../../../src/platform/searchRanking/rankedSearch'
 
 type CaseResults = ReturnType<typeof rankCoreNodeCases>
 

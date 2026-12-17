@@ -1,6 +1,6 @@
 import { isString, memoize } from 'es-toolkit'
 
-import { createTermMatchSearch } from '@/base/common/termSearch'
+import { createTermMatchSearch } from '@/platform/searchRanking/termSearch'
 
 type RankScore = number[]
 

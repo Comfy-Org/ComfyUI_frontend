@@ -1,5 +1,8 @@
-import { createNodeRankedSearch } from '@/services/nodeSearchService'
-import type { RankedResult, RankWeights } from '@/utils/rankedSearch'
+import { createNodeRankedSearch } from '@/platform/searchRanking/nodeRankedSearch'
+import type {
+  RankedResult,
+  RankWeights
+} from '@/platform/searchRanking/rankedSearch'
 
 import coreNodes from './__fixtures__/coreNodeSearchRanking.json' with { type: 'json' }
 import rankingCases from './__fixtures__/nodeSearchRankingCases.json' with { type: 'json' }

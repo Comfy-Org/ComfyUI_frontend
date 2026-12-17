@@ -1,30 +1,11 @@
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
-import type { OptionFilterWithValue, RankWeights } from '@/utils/rankedSearch'
-import { OptionFilter, RankedSearch } from '@/utils/rankedSearch'
-
-type SearchableNode = Pick<
-  ComfyNodeDefImpl,
-  'name' | 'display_name' | 'search_aliases'
->
-
-/** Ranks nodes for a query by match quality, breaking ties by how often each node is used. */
-export function createNodeRankedSearch<T extends SearchableNode>(
-  data: T[],
-  frequencies: () => Record<string, number>,
-  weights?: RankWeights
-): RankedSearch<T> {
-  return new RankedSearch(data, {
-    keys: ['name', 'display_name', 'search_aliases'],
-    advancedScoring: true,
-    approximate: true,
-    weights,
-    tieBreaker: () => {
-      const lookup = frequencies()
-      return (node) => -(lookup[node.name] ?? 0)
-    }
-  })
-}
+import { createNodeRankedSearch } from '@/platform/searchRanking/nodeRankedSearch'
+import type {
+  OptionFilterWithValue,
+  RankedSearch
+} from '@/platform/searchRanking/rankedSearch'
+import { OptionFilter } from '@/platform/searchRanking/rankedSearch'
 
 export class NodeSearchService {
   public readonly nodeSearch: RankedSearch<ComfyNodeDefImpl>
