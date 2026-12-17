@@ -30,7 +30,14 @@ import {
   SUBGRAPH_OUTPUT_ID
 } from '@/lib/litegraph/src/constants'
 import { registerDocBoundRootGraphProbe } from '@/lib/litegraph/src/docBoundGraphs'
-import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
+import {
+  getNodeWidgetValue,
+  setNodeWidgetValue
+} from '@/core/graph/widgets/nodeWidgetValues'
+import {
+  onGraphIntent,
+  withGraphIntentSource
+} from '@/lib/litegraph/src/graphIntents'
 import type {
   GraphIntentEvent,
   NodeFieldWrite
@@ -1168,8 +1175,26 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (!('path' in routed) || !owner?.graph) return false
     if (hostsOfDefinition(owner.graph).length < 2) return false
     reportUnrepresentableInterior(owner.graph, 'set_widget', event.nodeId)
-    if (!isAutomaticWidgetWrite())
+    if (!isAutomaticWidgetWrite()) {
+      const graph = owner.graph
+      const { name, value, previous } = event
+      // The intent fires inside the setter, before Vue queues its render.
+      // Restore in the next task so the textbox observes the change.
+      // An announcement without an earlier value has nothing to restore.
+      if (previous !== undefined && isWidgetValue(previous)) {
+        setTimeout(() => {
+          if (
+            owner.graph !== graph ||
+            !Object.is(getNodeWidgetValue(owner, name), value)
+          )
+            return
+          withGraphIntentSource('agent-remote', () =>
+            setNodeWidgetValue(owner, name, previous)
+          )
+        })
+      }
       deps.onWidgetWriteRefused(event.nodeId, event.name)
+    }
     return true
   }
 
