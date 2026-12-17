@@ -95,8 +95,6 @@ export async function requestAccountDeletion(
     }
     const data: unknown = err.response?.data
     const { code, message } = errorResponseFromBody(data, err.message)
-    // Ingest answers 401 when it rejects the Firebase ID token itself, which a
-    // fresh sign-in replaces.
     if (code === RECENT_SIGN_IN_REQUIRED || err.response?.status === 401) {
       return { status: 'recent_sign_in_required' }
     }
@@ -108,7 +106,6 @@ export async function requestAccountDeletion(
     reportError(new Error('Account deletion request failed'), {
       surface: 'auth',
       errorType: 'account_deletion_request_failed',
-      // Not `code`: Sentry's default scrubber filters that key.
       context: { status: err.response?.status, reason: code }
     })
     return { status: 'failed', message }

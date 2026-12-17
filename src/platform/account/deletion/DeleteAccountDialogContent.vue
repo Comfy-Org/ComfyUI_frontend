@@ -144,14 +144,16 @@ const canSubmit = computed(
   () => state.value.kind === 'ready' && emailMatches.value && !submitting.value
 )
 
+function isDesktopCloudView(): boolean {
+  return window.__comfyDesktop2 !== undefined
+}
+
 function blockerText(blocker: AccountDeletionBlocker): string {
   return t(BLOCKER_KEYS[blocker])
 }
 
 onMounted(async () => {
-  // Ingest refuses Desktop's Cloud view: its sign-in time is the session
-  // hand-off, so a fresh sign-in there can never satisfy the deletion check.
-  if (window.__comfyDesktop2 !== undefined) {
+  if (isDesktopCloudView()) {
     state.value = { kind: 'desktop' }
     return
   }
