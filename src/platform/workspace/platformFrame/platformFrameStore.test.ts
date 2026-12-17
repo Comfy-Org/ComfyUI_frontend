@@ -173,6 +173,7 @@ describe('usePlatformFrameStore', () => {
       expect(query(url)).toEqual({
         ...params,
         workspace: 'ws-1',
+        locale: 'en',
         parent: window.location.origin
       })
       expect(store.session?.platformOrigin).toBe(PLATFORM)
@@ -2077,6 +2078,7 @@ describe('following a build after the dialog closes', () => {
       release: 'r-2',
       version: '2',
       workspace: 'ws-1',
+      locale: 'en',
       parent: window.location.origin
     })
     expect(store.isHidden).toBe(true)
@@ -2997,6 +2999,7 @@ describe('following a build another editor started', () => {
       release: 'r-7',
       version: '1',
       workspace: 'ws-1',
+      locale: 'en',
       parent: window.location.origin
     })
     expect(store.isHidden).toBe(true)
