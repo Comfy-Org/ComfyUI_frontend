@@ -87,6 +87,7 @@ export function useAgentDocumentSync({
     status: crdtStatus,
     debugSnapshot: crdtDebugSnapshot,
     retrySubscription,
+    refreshSubscription,
     canResumeHeldWorkflow
   } = useAgentCrdtFollower(boundWorkflowId, {
     transport,
@@ -98,8 +99,24 @@ export function useAgentDocumentSync({
         ? (useApp().rootGraphOrUndefined ?? null)
         : null,
     events: {
-      onAppliedUpdate({ workflowId, opIds, isLive }) {
-        conversationStore.notifyCanvasCaughtUp({ workflowId, opIds, isLive })
+      onAppliedUpdate({ workflowId, opIds, isLive, seq, lineageSeq }) {
+        conversationStore.notifyCanvasCaughtUp({
+          workflowId,
+          opIds,
+          isLive,
+          seq,
+          lineageSeq
+        })
+      },
+      onBaselineReady({ workflowId, seq, lineageSeq }) {
+        conversationStore.notifyCanvasCaughtUp({
+          workflowId,
+          opIds: [],
+          isLive: false,
+          seq,
+          lineageSeq,
+          baselineReady: true
+        })
       },
       onMaterialized({ workflowId, nodeIds }) {
         const rootGraph = useApp().rootGraphOrUndefined
@@ -199,7 +216,19 @@ export function useAgentDocumentSync({
   }
   conversationStore.setCanvasSyncGate(
     canvasConfirmationState,
-    () => crdtStatus.value.outcomes.appliedLive
+    () => crdtStatus.value.outcomes.appliedLive,
+    (workflowId) => {
+      const bound = boundWorkflowId.value
+      if (
+        bound === null ||
+        !areAgentWorkflowIdsEquivalent(bound, workflowId) ||
+        !isBoundWorkflowActive.value ||
+        !crdtStatus.value.enabled
+      )
+        return false
+      refreshSubscription()
+      return true
+    }
   )
   let gateInstalled = true
   function releaseCanvasSyncGate(): void {

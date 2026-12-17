@@ -140,6 +140,78 @@ describe('agentApiSchema contract subtleties', () => {
     })
   })
 
+  it('keeps canonical bounded partial edit metadata', () => {
+    const parsed = zAgentWsEvent.parse({
+      type: 'agent_tool_call',
+      data: {
+        tool_call_id: 'call-1',
+        tool_name: 'run_script',
+        status: 'error',
+        edit_outcome: {
+          state: 'partial',
+          staged_count: 256,
+          applied_count: 255,
+          remaining_count: 1,
+          failed_index: 255,
+          failure_code: 'invalid_slot_2',
+          requires_canvas_refresh: true
+        },
+        message_id: 'm1',
+        thread_id: 't1'
+      }
+    })
+
+    expect(parsed).toMatchObject({
+      data: {
+        edit_outcome: {
+          state: 'partial',
+          staged_count: 256,
+          applied_count: 255,
+          remaining_count: 1,
+          failed_index: 255,
+          failure_code: 'invalid_slot_2',
+          requires_canvas_refresh: true
+        }
+      }
+    })
+  })
+
+  it.for([
+    ['over-bound count', { staged_count: 257 }],
+    ['zero accepted prefix', { applied_count: 0 }],
+    ['unbounded failure code', { failure_code: 'Invalid slot' }],
+    ['no required refresh', { requires_canvas_refresh: false }],
+    ['unexpected field', { retry_script: true }]
+  ])(
+    'drops %s partial metadata without dropping its terminal frame',
+    (_, patch) => {
+      const parsed = zAgentWsEvent.parse({
+        type: 'agent_tool_call',
+        data: {
+          tool_call_id: 'call-1',
+          tool_name: 'run_script',
+          status: 'error',
+          edit_outcome: {
+            state: 'partial',
+            staged_count: 2,
+            applied_count: 1,
+            remaining_count: 1,
+            failed_index: 1,
+            failure_code: 'invalid_slot',
+            requires_canvas_refresh: true,
+            ...patch
+          },
+          message_id: 'm1',
+          thread_id: 't1'
+        }
+      })
+
+      assert(parsed.type === 'agent_tool_call')
+      expect(parsed.data.status).toBe('error')
+      expect(parsed.data.edit_outcome).toBeUndefined()
+    }
+  )
+
   it('drops malformed advisory correlation without dropping the terminal tool frame', () => {
     const parsed = zAgentWsEvent.parse({
       type: 'agent_tool_call',

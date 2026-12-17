@@ -285,6 +285,18 @@ const zAgentThinkingData = z
   })
   .passthrough()
 
+const zAgentEditOutcome = z
+  .object({
+    state: z.literal('partial'),
+    staged_count: z.number().int().min(2).max(256),
+    applied_count: z.number().int().min(1).max(255),
+    remaining_count: z.number().int().min(1).max(255),
+    failed_index: z.number().int().min(0).max(255),
+    failure_code: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+    requires_canvas_refresh: z.literal(true)
+  })
+  .strict()
+
 const zAgentToolCallData = zGeneratedAgentToolCallData
   .extend({
     skill: zSkillName,
@@ -301,6 +313,7 @@ const zAgentToolCallData = zGeneratedAgentToolCallData
     doc_seq: zGeneratedAgentToolCallData.shape.doc_seq.catch(undefined),
     doc_lineage_seq:
       zGeneratedAgentToolCallData.shape.doc_lineage_seq.catch(undefined),
+    edit_outcome: zAgentEditOutcome.optional().catch(undefined),
     job_id: z
       .string()
       .min(1)

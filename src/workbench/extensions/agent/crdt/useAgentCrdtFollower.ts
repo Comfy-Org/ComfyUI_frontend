@@ -96,6 +96,7 @@ export { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS }
 interface ProjectionFrameId {
   opIds?: readonly string[]
   seq: number
+  lineageSeq?: number
   isLive?: boolean
 }
 
@@ -246,6 +247,13 @@ interface AgentCrdtFollowerEvents {
     workflowId: string
     opIds: readonly string[]
     isLive: boolean
+    seq: number
+    lineageSeq?: number
+  }) => void
+  onBaselineReady?: (event: {
+    workflowId: string
+    seq: number
+    lineageSeq: number
   }) => void
   onMaterialized?: (event: {
     workflowId: string
@@ -286,7 +294,9 @@ function notifyAppliedUpdate(
   events.onAppliedUpdate?.({
     workflowId: update.workflowId,
     opIds: update.opIds ?? [],
-    isLive: !update.catchUp
+    isLive: !update.catchUp,
+    seq: update.seq,
+    lineageSeq: update.lineageSeq
   })
 }
 
@@ -422,6 +432,8 @@ function createOwner(
         events: {
           onAppliedUpdate: (event) =>
             consumer.value?.events.onAppliedUpdate?.(event),
+          onBaselineReady: (event) =>
+            consumer.value?.events.onBaselineReady?.(event),
           onMaterialized: (event) =>
             consumer.value?.events.onMaterialized?.(event),
           onReset: (id) => consumer.value?.events.onReset?.(id),
@@ -656,6 +668,7 @@ export function useAgentCrdtFollower(
     noteUnboundLocalIntent: (target?: string) =>
       follower.value?.noteUnboundLocalIntent(target),
     retrySubscription: () => follower.value?.retrySubscription(),
+    refreshSubscription: () => follower.value?.refreshSubscription(),
     docInputNames: (nodeId: NodeId) =>
       follower.value?.docInputNames(nodeId) ?? null,
     docWidgetValue: (nodeId: NodeId, widgetName: string) =>
@@ -828,8 +841,16 @@ function startAgentCrdtFollower(
 
   function settleCaughtUpCanvas(): void {
     clearCanvasStaleness()
-    if (subscribedWorkflowId.value !== null)
-      markDocumentCaughtUp(subscribedWorkflowId.value)
+    const workflowId = subscribedWorkflowId.value
+    if (workflowId === null) return
+    markDocumentCaughtUp(workflowId)
+    const lineageSeq = bridge.currentLineageSeq
+    if (lineageSeq === null) return
+    events.onBaselineReady?.({
+      workflowId,
+      seq: bridge.lastSequence,
+      lineageSeq
+    })
   }
 
   const applyRejectedOps = (
@@ -1151,6 +1172,7 @@ function startAgentCrdtFollower(
     const frame = {
       opIds: update.opIds,
       seq: update.seq,
+      lineageSeq: update.lineageSeq,
       isLive: !update.catchUp
     }
     if (frames) frames.push(frame)
@@ -1174,7 +1196,9 @@ function startAgentCrdtFollower(
       events.onAppliedUpdate?.({
         workflowId,
         opIds: frame.opIds ?? [],
-        isLive: frame.isLive ?? true
+        isLive: frame.isLive ?? true,
+        seq: frame.seq,
+        lineageSeq: frame.lineageSeq
       })
     }
   }
@@ -1228,7 +1252,14 @@ function startAgentCrdtFollower(
     if (!outcome.applied) return
     const settlesCatchUp = catchUpAwaitingProjectionFor === workflowId
     settleCollectedProjection(workflowId, outcome, pendingFrames)
-    if (settlesCatchUp) clearSyncStaleness()
+    if (settlesCatchUp) {
+      if (
+        outcome.failureCount === 0 &&
+        !projection.hasPendingFailure(workflowId)
+      )
+        settleCaughtUpCanvas()
+      else clearSyncStaleness()
+    }
     reportMaterialized(workflowId, outcome.createdNodeIds)
     reportPendingFrames(workflowId, 'applied_deferred', outcome)
   }
@@ -1408,8 +1439,14 @@ function startAgentCrdtFollower(
       clearProjectionStaleness(update.workflowId)
     }
     if (!update.catchUp) return
-    if (outcome.applied) clearSyncStaleness()
-    else catchUpAwaitingProjectionFor = update.workflowId
+    if (outcome.applied) {
+      clearSyncStaleness()
+      if (
+        projectionAppliedCleanly(outcome) &&
+        !projection.hasPendingFailure(update.workflowId)
+      )
+        settleCaughtUpCanvas()
+    } else catchUpAwaitingProjectionFor = update.workflowId
     activeSender()?.retryTransport()
   }
   const onUpdate: EventListener = (event) => {

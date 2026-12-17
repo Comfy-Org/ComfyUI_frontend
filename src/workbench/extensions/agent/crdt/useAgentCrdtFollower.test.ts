@@ -69,6 +69,7 @@ const bridgeState = (() => {
     canReseed = vi.fn(() => false)
     subscribedWorkflowId: string | null = 'wf-1'
     lastSequence = 41
+    currentLineageSeq: number | null = 7
     isSubscribeBaselineIntegrated = false
     isCatchingUp = false
     follower = {
@@ -582,6 +583,62 @@ describe('useAgentCrdtFollower', () => {
       spendRetryBudget(code)
       refuse(code)
     }
+
+    it('reports baseline readiness only after an integrated clean projection', () => {
+      const onBaselineReady = vi.fn()
+      const { unmount, status } = mountFollower('wf-1', true, () => null, {
+        onBaselineReady
+      })
+
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 41
+      })
+      expect(status().connected).toBe(true)
+      expect(onBaselineReady).not.toHaveBeenCalled()
+
+      bridge().isSubscribeBaselineIntegrated = true
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 41
+      })
+      expect(onBaselineReady).toHaveBeenCalledExactlyOnceWith({
+        workflowId: 'wf-1',
+        seq: 41,
+        lineageSeq: 7
+      })
+      unmount()
+    })
+
+    it('does not report a gap as ready until matching-lineage catch-up projects cleanly', () => {
+      const onBaselineReady = vi.fn()
+      const { unmount } = mountFollower('wf-1', true, () => null, {
+        onBaselineReady
+      })
+      dispatchFrame('doc_gap', {
+        workflowId: 'wf-1',
+        expected: 8,
+        received: 10
+      })
+      expect(onBaselineReady).not.toHaveBeenCalled()
+
+      bridge().lastSequence = 10
+      bridge().currentLineageSeq = 8
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 10,
+        lineageSeq: 8,
+        catchUp: true
+      })
+      expect(onBaselineReady).toHaveBeenCalledExactlyOnceWith({
+        workflowId: 'wf-1',
+        seq: 10,
+        lineageSeq: 8
+      })
+      unmount()
+    })
 
     it('stays non-terminal while a refused subscribe still has a retry behind it', () => {
       const { unmount, status } = mountFollower('wf-1')
@@ -2193,12 +2250,16 @@ describe('useAgentCrdtFollower', () => {
     expect(onAppliedUpdate).toHaveBeenNthCalledWith(1, {
       workflowId: 'wf-1',
       opIds: ['op-1', 'op-2'],
-      isLive: true
+      isLive: true,
+      seq: 7,
+      lineageSeq: undefined
     })
     expect(onAppliedUpdate).toHaveBeenNthCalledWith(2, {
       workflowId: 'wf-1',
       opIds: ['op-catch-up'],
-      isLive: false
+      isLive: false,
+      seq: 8,
+      lineageSeq: undefined
     })
     unmount()
   })
@@ -2730,8 +2791,20 @@ describe('useAgentCrdtFollower', () => {
         name: 'reports deferred op evidence once a later live frame applies it cleanly',
         failureCount: 0,
         expected: [
-          { workflowId: 'wf-1', opIds: ['op-b'], isLive: true },
-          { workflowId: 'wf-1', opIds: ['op-a'], isLive: true }
+          {
+            workflowId: 'wf-1',
+            opIds: ['op-b'],
+            isLive: true,
+            seq: 10,
+            lineageSeq: undefined
+          },
+          {
+            workflowId: 'wf-1',
+            opIds: ['op-a'],
+            isLive: true,
+            seq: 9,
+            lineageSeq: undefined
+          }
         ]
       },
       {

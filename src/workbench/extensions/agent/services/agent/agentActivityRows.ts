@@ -17,6 +17,7 @@ interface ToolRow {
   runApprovalBlocked?: boolean
   count: number
   canvasConfirmed?: boolean
+  partialEdit?: ToolPart['partialEdit']
 }
 
 interface ThinkingRow {
@@ -37,10 +38,18 @@ function matchingToolStep(
     previous.name !== part.name ||
     (part.name === 'load_skill' && previous.skill !== part.skill) ||
     previous.download !== part.download ||
-    previous.runApprovalBlocked !== part.runApprovalBlocked
+    previous.runApprovalBlocked !== part.runApprovalBlocked ||
+    partialEditMustRemainSeparate(previous, part)
   )
     return undefined
   return previous
+}
+
+function partialEditMustRemainSeparate(
+  previous: ToolRow,
+  part: ToolPart
+): boolean {
+  return previous.partialEdit !== undefined || part.partialEdit !== undefined
 }
 
 function foldCanvasConfirmed(
@@ -92,6 +101,7 @@ export function foldActivity(parts: readonly ActivityPart[]): ActivityRow[] {
         ok: part.ok,
         runApprovalBlocked: part.runApprovalBlocked,
         canvasConfirmed: part.canvasConfirmed,
+        partialEdit: part.partialEdit,
         count: 1
       })
     }

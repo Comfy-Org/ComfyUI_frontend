@@ -613,6 +613,7 @@ export const useAgentConversationStore = defineStore(
     let canvasSyncGate: (workflowId?: string) => CanvasConfirmation = () =>
       'none'
     let canvasSyncOutcomeCount: () => number = () => 0
+    let requestCanvasRefresh: (workflowId: string) => boolean = () => false
     // PM-1575: settled turns (agent_message_done already applied) whose
     // transport is still holding at least one tool-call part back pending
     // canvas catch-up. clearActive() drops the `transport` slot the moment a
@@ -1864,7 +1865,9 @@ export const useAgentConversationStore = defineStore(
         (workflowId) => canvasSyncGate(workflowId),
         () => canvasSyncOutcomeCount(),
         reportUndeliverableAskData,
-        input.canvasBaseline?.outcomeAtStart
+        input.canvasBaseline?.outcomeAtStart,
+        undefined,
+        ({ workflowId }) => requestCanvasRefresh(workflowId)
       )
       for (const evidence of input.canvasBaseline?.evidence ?? [])
         transport.notifyCanvasCaughtUp(evidence)
@@ -1899,7 +1902,9 @@ export const useAgentConversationStore = defineStore(
         (workflowId) => canvasSyncGate(workflowId),
         () => canvasSyncOutcomeCount(),
         reportUndeliverableAskData,
-        canvasBaseline?.outcomeAtStart
+        canvasBaseline?.outcomeAtStart,
+        undefined,
+        ({ workflowId }) => requestCanvasRefresh(workflowId)
       )
       for (const evidence of canvasBaseline?.evidence ?? [])
         transport.notifyCanvasCaughtUp(evidence)
@@ -2128,10 +2133,12 @@ export const useAgentConversationStore = defineStore(
 
     function setCanvasSyncGate(
       gate: (workflowId?: string) => CanvasConfirmation,
-      outcomeCount: () => number = () => 0
+      outcomeCount: () => number = () => 0,
+      refresh: (workflowId: string) => boolean = () => false
     ): void {
       canvasSyncGate = gate
       canvasSyncOutcomeCount = outcomeCount
+      requestCanvasRefresh = refresh
     }
 
     function recordPendingSendCanvasEvidence(
@@ -3039,7 +3046,8 @@ export const useAgentConversationStore = defineStore(
             () => canvasSyncOutcomeCount(),
             reportUndeliverableAskData,
             undefined,
-            waitEpisodeSeedFor(pending.messageId)
+            waitEpisodeSeedFor(pending.messageId),
+            ({ workflowId }) => requestCanvasRefresh(workflowId)
           ),
           tab:
             replacedSlot !== null && replacedSlot.turnId === pending.messageId

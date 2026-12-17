@@ -7,6 +7,7 @@ import type {
   AgentTurnAccepted,
   AgentWsEvent
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import { parseAgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
@@ -170,6 +171,46 @@ export class AgentRemoteApplyHarness {
         message_id: MESSAGE_ID
       }
     })
+  }
+
+  reportPartialToolCall(callId: string, acceptedUpdate: HostFrame): void {
+    const { seq, lineage_seq: lineageSeq, op_ids: opIds } = acceptedUpdate.data
+    if (
+      typeof seq !== 'number' ||
+      typeof lineageSeq !== 'number' ||
+      !Array.isArray(opIds) ||
+      !opIds.every((opId) => typeof opId === 'string') ||
+      opIds.length === 0
+    )
+      throw new Error('accepted update has no bounded document correlation')
+    const event = parseAgentWsEvent({
+      type: 'agent_tool_call',
+      data: {
+        tool_call_id: callId,
+        tool_name: 'run_script',
+        status: 'error',
+        duration_ms: 120,
+        error_code: 'edits_partial',
+        workflow_id: WORKFLOW_ID,
+        op_ids: opIds,
+        doc_seq: seq,
+        doc_lineage_seq: lineageSeq,
+        edit_outcome: {
+          state: 'partial',
+          staged_count: 2,
+          applied_count: 1,
+          remaining_count: 1,
+          failed_index: 1,
+          failure_code: 'invalid_slot',
+          requires_canvas_refresh: true
+        },
+        thread_id: THREAD_ID,
+        message_id: MESSAGE_ID
+      }
+    })
+    if (!event.success)
+      throw new Error(`partial tool event is invalid: ${event.error.message}`)
+    this.hostSocket.send(event.data)
   }
 
   /**

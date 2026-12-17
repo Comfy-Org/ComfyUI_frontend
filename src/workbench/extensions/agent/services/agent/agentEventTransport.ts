@@ -114,6 +114,15 @@ export interface CanvasSyncEvidence {
   workflowId: string
   opIds: readonly string[]
   isLive: boolean
+  seq?: number
+  lineageSeq?: number
+  baselineReady?: boolean
+}
+
+export interface CanvasRefreshRequest {
+  workflowId: string
+  seq: number
+  lineageSeq: number
 }
 
 const MAX_OBSERVED_CANVAS_WORKFLOWS = 8
@@ -122,11 +131,17 @@ const MAX_OBSERVED_CANVAS_OPS_PER_WORKFLOW = 512
 interface PendingCanvasSync {
   timer: ReturnType<typeof setTimeout>
   correlation?: CanvasCorrelation
+  recoveryBarrier?: CanvasRecoveryBarrier
 }
 
 interface CanvasCorrelation {
   workflowId: string
   opIds: ReadonlySet<string>
+}
+
+interface CanvasRecoveryBarrier extends CanvasCorrelation {
+  seq: number
+  lineageSeq: number
 }
 
 export interface TurnWaitEpisodeSeed {
@@ -208,7 +223,8 @@ export function createAgentEventTransport(
     context?: UndeliverableAskContext
   ) => void = createUndeliverableAskReporter().report,
   initialCanvasSyncOutcomeCount?: number,
-  initialWaitEpisode?: TurnWaitEpisodeSeed
+  initialWaitEpisode?: TurnWaitEpisodeSeed,
+  requestCanvasRefresh: (request: CanvasRefreshRequest) => boolean = () => false
 ): AgentEventTransport {
   let openText: TextPart | null = null
   let draft: TextPart | null = null
@@ -226,6 +242,7 @@ export function createAgentEventTransport(
   let lastTabTargetKey: string | undefined
   const pendingCanvasSync = new Map<ToolPart, PendingCanvasSync>()
   const observedCanvasOps = new Map<string, Set<string>>()
+  const observedRecoveryOps = new Map<string, Set<string>>()
   const canvasSyncOutcomeAtStart =
     initialCanvasSyncOutcomeCount ?? getCanvasSyncOutcomeCount()
   const canvasSyncBaseline = new Map<ToolPart, number>()
@@ -251,10 +268,21 @@ export function createAgentEventTransport(
     part.canvasConfirmed = canvasConfirmed
   }
 
+  function settlePartialEditRecovery(
+    part: ToolPart,
+    recovery: 'ready' | 'unavailable'
+  ): void {
+    clearPendingCanvasSyncTimer(part)
+    if (part.partialEdit) part.partialEdit.recovery = recovery
+  }
+
   function flushPendingCanvasSync(): void {
     if (pendingCanvasSync.size === 0) return
-    for (const part of pendingCanvasSync.keys())
-      settlePendingCanvasSync(part, { canvasConfirmed: false })
+    for (const [part, pending] of pendingCanvasSync) {
+      if (pending.recoveryBarrier)
+        settlePartialEditRecovery(part, 'unavailable')
+      else settlePendingCanvasSync(part, { canvasConfirmed: false })
+    }
     emit(snapshotMessage(message))
   }
 
@@ -276,16 +304,31 @@ export function createAgentEventTransport(
     )
   }
 
-  function rememberCanvasEvidence(evidence: CanvasSyncEvidence): void {
-    const workflowId = canonicalAgentWorkflowId(evidence.workflowId)
-    let observed = observedCanvasOps.get(workflowId)
+  function recoveryCorrelationObserved(
+    barrier: CanvasRecoveryBarrier
+  ): boolean {
+    const observed = observedRecoveryOps.get(
+      `${barrier.workflowId}\u0000${barrier.lineageSeq}`
+    )
+    return (
+      observed !== undefined &&
+      [...barrier.opIds].every((opId) => observed.has(opId))
+    )
+  }
+
+  function rememberOps(
+    collection: Map<string, Set<string>>,
+    key: string,
+    opIds: readonly string[]
+  ): void {
+    let observed = collection.get(key)
     if (observed === undefined) {
-      if (observedCanvasOps.size === MAX_OBSERVED_CANVAS_WORKFLOWS)
-        observedCanvasOps.delete(observedCanvasOps.keys().next().value!)
+      if (collection.size === MAX_OBSERVED_CANVAS_WORKFLOWS)
+        collection.delete(collection.keys().next().value!)
       observed = new Set()
-      observedCanvasOps.set(workflowId, observed)
+      collection.set(key, observed)
     }
-    for (const opId of evidence.opIds) {
+    for (const opId of opIds) {
       observed.delete(opId)
       observed.add(opId)
       if (observed.size > MAX_OBSERVED_CANVAS_OPS_PER_WORKFLOW)
@@ -293,10 +336,54 @@ export function createAgentEventTransport(
     }
   }
 
+  function recoveryBarrierFrom(
+    data: AgentToolCallEvent['data']
+  ): CanvasRecoveryBarrier | undefined {
+    const correlation = correlationFrom(data)
+    if (
+      data.status !== 'error' ||
+      data.tool_name !== 'run_script' ||
+      data.edit_outcome?.state !== 'partial' ||
+      correlation === undefined ||
+      data.doc_seq === undefined ||
+      data.doc_lineage_seq === undefined
+    )
+      return undefined
+    return {
+      ...correlation,
+      seq: data.doc_seq,
+      lineageSeq: data.doc_lineage_seq
+    }
+  }
+
+  function rememberCanvasEvidence(evidence: CanvasSyncEvidence): void {
+    const workflowId = canonicalAgentWorkflowId(evidence.workflowId)
+    rememberOps(observedCanvasOps, workflowId, evidence.opIds)
+    if (evidence.lineageSeq === undefined) return
+    const recoveryKey = `${workflowId}\u0000${evidence.lineageSeq}`
+    rememberOps(observedRecoveryOps, recoveryKey, evidence.opIds)
+  }
+
+  function recoveryBarrierSatisfied(
+    barrier: CanvasRecoveryBarrier,
+    evidence: CanvasSyncEvidence | undefined
+  ): boolean {
+    return (
+      evidence?.baselineReady === true &&
+      canonicalAgentWorkflowId(evidence.workflowId) === barrier.workflowId &&
+      evidence.lineageSeq === barrier.lineageSeq &&
+      evidence.seq !== undefined &&
+      evidence.seq >= barrier.seq &&
+      recoveryCorrelationObserved(barrier)
+    )
+  }
+
   function shouldSettlePendingCanvasSync(
     pending: PendingCanvasSync,
     evidence: CanvasSyncEvidence | undefined
   ): boolean {
+    if (pending.recoveryBarrier !== undefined)
+      return recoveryBarrierSatisfied(pending.recoveryBarrier, evidence)
     if (pending.correlation === undefined)
       return evidence === undefined || evidence.isLive
     return evidence !== undefined && correlationObserved(pending.correlation)
@@ -308,9 +395,11 @@ export function createAgentEventTransport(
     let changed = false
     for (const [part, pending] of pendingCanvasSync) {
       if (shouldSettlePendingCanvasSync(pending, evidence)) {
-        settlePendingCanvasSync(part, {
-          canvasConfirmed: observedCanvasOutcome(pending.correlation)
-        })
+        if (pending.recoveryBarrier) settlePartialEditRecovery(part, 'ready')
+        else
+          settlePendingCanvasSync(part, {
+            canvasConfirmed: observedCanvasOutcome(pending.correlation)
+          })
         changed = true
       }
     }
@@ -370,6 +459,67 @@ export function createAgentEventTransport(
     )
   }
 
+  function startPartialEditRecovery(
+    part: ToolPart,
+    outcome: NonNullable<AgentToolCallEvent['data']['edit_outcome']>,
+    barrier: CanvasRecoveryBarrier
+  ): void {
+    part.partialEdit = {
+      appliedCount: outcome.applied_count,
+      remainingCount: outcome.remaining_count,
+      recovery: 'pending'
+    }
+    part.state = 'done'
+    if (
+      !requestCanvasRefresh({
+        workflowId: barrier.workflowId,
+        seq: barrier.seq,
+        lineageSeq: barrier.lineageSeq
+      })
+    ) {
+      part.partialEdit.recovery = 'unavailable'
+      return
+    }
+    pendingCanvasSync.set(part, {
+      correlation: barrier,
+      recoveryBarrier: barrier,
+      timer: setTimeout(() => {
+        settlePartialEditRecovery(part, 'unavailable')
+        emit(snapshotMessage(message))
+      }, STALE_AFTER_MS)
+    })
+  }
+
+  function settleOrdinaryToolCall(
+    part: ToolPart,
+    status: 'success' | 'error',
+    correlation: CanvasCorrelation | undefined,
+    baseline: number | undefined
+  ): void {
+    const confirmation = canvasConfirmationFor(part, status, correlation)
+    if (confirmation === 'none') {
+      part.state = 'done'
+      return
+    }
+    if (confirmation === 'unavailable') {
+      settlePendingCanvasSync(part, { canvasConfirmed: false })
+      return
+    }
+    if (canvasWasObserved(correlation, baseline)) {
+      settlePendingCanvasSync(part, {
+        canvasConfirmed: observedCanvasOutcome(correlation)
+      })
+      return
+    }
+    pendingCanvasSync.set(part, {
+      correlation,
+      timer: setTimeout(() => {
+        settlePendingCanvasSync(part, { canvasConfirmed: false })
+        emit(snapshotMessage(message))
+      }, STALE_AFTER_MS)
+    })
+  }
+
   function resolveToolCallState(
     part: ToolPart,
     status: 'success' | 'error',
@@ -388,28 +538,12 @@ export function createAgentEventTransport(
     const baseline = canvasSyncBaseline.get(part)
     canvasSyncBaseline.delete(part)
     const correlation = correlationFrom(data)
-    const confirmation = canvasConfirmationFor(part, status, correlation)
-    if (confirmation === 'none') {
-      part.state = 'done'
+    const recoveryBarrier = recoveryBarrierFrom(data)
+    if (recoveryBarrier !== undefined && data.edit_outcome !== undefined) {
+      startPartialEditRecovery(part, data.edit_outcome, recoveryBarrier)
       return true
     }
-    if (confirmation === 'unavailable') {
-      settlePendingCanvasSync(part, { canvasConfirmed: false })
-      return true
-    }
-    if (canvasWasObserved(correlation, baseline)) {
-      settlePendingCanvasSync(part, {
-        canvasConfirmed: observedCanvasOutcome(correlation)
-      })
-      return true
-    }
-    pendingCanvasSync.set(part, {
-      correlation,
-      timer: setTimeout(() => {
-        settlePendingCanvasSync(part, { canvasConfirmed: false })
-        emit(snapshotMessage(message))
-      }, STALE_AFTER_MS)
-    })
+    settleOrdinaryToolCall(part, status, correlation, baseline)
     return true
   }
 

@@ -21,6 +21,12 @@ import { RENDERED_ASK_KINDS } from '@/workbench/extensions/agent/schemas/agentAp
 
 export type PartState = 'streaming' | 'done'
 
+interface PartialEditOutcome {
+  appliedCount: number
+  remainingCount: number
+  recovery: 'pending' | 'ready' | 'unavailable'
+}
+
 export interface TextPart {
   type: 'text'
   text: string
@@ -47,6 +53,7 @@ export interface ToolPart {
   startedAtMs?: number
   /** Whether a successful canvas write was observed on the bound canvas. */
   canvasConfirmed?: boolean
+  partialEdit?: PartialEditOutcome
 }
 
 export function isUnconfirmedCanvasWrite(

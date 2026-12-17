@@ -135,6 +135,36 @@ function toolCall(
   }
 }
 
+function partialRunScript(
+  callId = 'call-partial',
+  overrides: Record<string, unknown> = {}
+): AgentChatEvent {
+  return zAgentWsEvent.parse({
+    type: 'agent_tool_call',
+    data: {
+      tool_call_id: callId,
+      tool_name: 'run_script',
+      status: 'error',
+      workflow_id: 'wf-a',
+      op_ids: [`op-${callId}`],
+      doc_seq: 8,
+      doc_lineage_seq: 3,
+      edit_outcome: {
+        state: 'partial',
+        staged_count: 2,
+        applied_count: 1,
+        remaining_count: 1,
+        failed_index: 1,
+        failure_code: 'invalid_slot',
+        requires_canvas_refresh: true
+      },
+      ...overrides,
+      message_id: 'm',
+      thread_id: 't'
+    }
+  })
+}
+
 function delta(text: string): AgentChatEvent {
   return {
     type: 'agent_message_delta',
@@ -2670,6 +2700,182 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     expect(toolParts(message)[0]).toMatchObject({ state: 'streaming' })
     expect(toolParts(message)[0].ok).toBeUndefined()
     expect(emit).toHaveBeenCalledTimes(callsAfterDispose)
+  })
+})
+
+describe('agentEventTransport partial edit recovery', () => {
+  function createPartialTransport(
+    message: AssistantMessage,
+    requestCanvasRefresh = vi.fn(() => true)
+  ) {
+    return {
+      requestCanvasRefresh,
+      transport: createAgentEventTransport(
+        message,
+        vi.fn(),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        requestCanvasRefresh
+      )
+    }
+  }
+
+  it('keeps terminal failure separate from accepted effects until a matching clean baseline', () => {
+    const message = createAssistantMessage(T)
+    const { requestCanvasRefresh, transport } = createPartialTransport(message)
+
+    transport.ingest(partialRunScript())
+
+    expect(toolParts(message)[0]).toMatchObject({
+      ok: false,
+      state: 'done',
+      partialEdit: {
+        appliedCount: 1,
+        remainingCount: 1,
+        recovery: 'pending'
+      }
+    })
+    expect(requestCanvasRefresh).toHaveBeenCalledExactlyOnceWith({
+      workflowId: 'wf-a',
+      seq: 8,
+      lineageSeq: 3
+    })
+
+    transport.notifyCanvasCaughtUp({
+      workflowId: 'wf-a',
+      opIds: ['op-call-partial'],
+      isLive: true,
+      seq: 8,
+      lineageSeq: 4
+    })
+    expect(toolParts(message)[0].partialEdit?.recovery).toBe('pending')
+
+    transport.notifyCanvasCaughtUp({
+      workflowId: 'wf-b',
+      opIds: ['op-call-partial'],
+      isLive: false,
+      seq: 8,
+      lineageSeq: 3,
+      baselineReady: true
+    })
+    transport.notifyCanvasCaughtUp({
+      workflowId: 'wf-a',
+      opIds: [],
+      isLive: false,
+      seq: 7,
+      lineageSeq: 3,
+      baselineReady: true
+    })
+    transport.notifyCanvasCaughtUp({
+      workflowId: 'wf-a',
+      opIds: [],
+      isLive: false,
+      seq: 8,
+      lineageSeq: 4,
+      baselineReady: true
+    })
+    expect(toolParts(message)[0].partialEdit?.recovery).toBe('pending')
+
+    transport.notifyCanvasCaughtUp({
+      workflowId: 'wf-a',
+      opIds: [],
+      isLive: false,
+      seq: 8,
+      lineageSeq: 3,
+      baselineReady: true
+    })
+    expect(toolParts(message)[0].partialEdit?.recovery).toBe('pending')
+
+    transport.notifyCanvasCaughtUp({
+      workflowId: 'wf-a',
+      opIds: ['op-call-partial'],
+      isLive: true,
+      seq: 8,
+      lineageSeq: 3
+    })
+    expect(toolParts(message)[0].partialEdit?.recovery).toBe('pending')
+
+    transport.notifyCanvasCaughtUp({
+      workflowId: 'wf-a',
+      opIds: [],
+      isLive: false,
+      seq: 8,
+      lineageSeq: 3,
+      baselineReady: true
+    })
+    expect(toolParts(message)[0]).toMatchObject({
+      ok: false,
+      partialEdit: { recovery: 'ready' }
+    })
+  })
+
+  it('isolates parallel calls and ignores duplicate terminal delivery', () => {
+    const message = createAssistantMessage(T)
+    const { requestCanvasRefresh, transport } = createPartialTransport(message)
+    transport.ingest(partialRunScript('call-a'))
+    transport.ingest(
+      partialRunScript('call-b', {
+        op_ids: ['op-call-b'],
+        doc_seq: 9
+      })
+    )
+    transport.ingest(partialRunScript('call-a'))
+
+    expect(requestCanvasRefresh).toHaveBeenCalledTimes(2)
+    transport.notifyCanvasCaughtUp({
+      workflowId: 'wf-a',
+      opIds: ['op-call-a'],
+      isLive: false,
+      seq: 8,
+      lineageSeq: 3,
+      baselineReady: true
+    })
+
+    expect(
+      toolParts(message).map((part) => part.partialEdit?.recovery)
+    ).toEqual(['ready', 'pending'])
+  })
+
+  it('degrades malformed metadata and unavailable refresh without changing ordinary failures', () => {
+    const message = createAssistantMessage(T)
+    const requestCanvasRefresh = vi.fn(() => false)
+    const { transport } = createPartialTransport(message, requestCanvasRefresh)
+    transport.ingest(partialRunScript())
+    transport.ingest(
+      partialRunScript('call-malformed', {
+        edit_outcome: {
+          state: 'partial',
+          staged_count: 257,
+          applied_count: 1,
+          remaining_count: 1,
+          failed_index: 1,
+          failure_code: 'invalid_slot',
+          requires_canvas_refresh: true
+        }
+      })
+    )
+    transport.ingest(toolCall('run_script', 'error', 'call-ordinary'))
+    transport.notifyCanvasCaughtUp({
+      workflowId: 'wf-a',
+      opIds: ['op-call-partial', 'op-call-malformed'],
+      isLive: false,
+      seq: 20,
+      lineageSeq: 3,
+      baselineReady: true
+    })
+
+    expect(toolParts(message)[0]).toMatchObject({
+      ok: false,
+      partialEdit: { recovery: 'unavailable' }
+    })
+    expect(toolParts(message)[1]).toMatchObject({ ok: false, state: 'done' })
+    expect(toolParts(message)[1].partialEdit).toBeUndefined()
+    expect(toolParts(message)[2]).toMatchObject({ ok: false, state: 'done' })
+    expect(toolParts(message)[2].partialEdit).toBeUndefined()
+    expect(requestCanvasRefresh).toHaveBeenCalledTimes(1)
   })
 })
 

@@ -98,7 +98,33 @@ function settledToolLabel(row: Extract<ActivityRow, { kind: 'tool' }>): string {
   })
 }
 
-function labelOf(row: Extract<ActivityRow, { kind: 'tool' }>): string {
+type ToolRow = Extract<ActivityRow, { kind: 'tool' }>
+
+function partialEditLabel(row: ToolRow): string | undefined {
+  const partial = row.partialEdit
+  if (!partial) return undefined
+  const named = {
+    tool: toolLabel(row.name, row.state, t),
+    appliedCount: partial.appliedCount,
+    remainingCount: partial.remainingCount
+  }
+  const plural = partial.remainingCount
+  if (partial.recovery === 'pending')
+    return partial.appliedCount === 1
+      ? t('agent.toolPartialEditsPendingOne', named, plural)
+      : t('agent.toolPartialEditsPendingMany', named, plural)
+  if (partial.recovery === 'ready')
+    return partial.appliedCount === 1
+      ? t('agent.toolPartialEditsReadyOne', named, plural)
+      : t('agent.toolPartialEditsReadyMany', named, plural)
+  return partial.appliedCount === 1
+    ? t('agent.toolPartialEditsUnavailableOne', named, plural)
+    : t('agent.toolPartialEditsUnavailableMany', named, plural)
+}
+
+function labelOf(row: ToolRow): string {
+  const partialLabel = partialEditLabel(row)
+  if (partialLabel !== undefined) return partialLabel
   if (row.runApprovalBlocked) return t('agent.toolRunApprovalBlocked')
   if (isUnconfirmedCanvasWrite(row))
     return t('agent.toolNotConfirmedOnCanvas', {
@@ -137,6 +163,9 @@ function rowSignature(row: ActivityRow): string {
         row.ok,
         row.runApprovalBlocked,
         row.canvasConfirmed,
+        row.partialEdit?.appliedCount,
+        row.partialEdit?.remainingCount,
+        row.partialEdit?.recovery,
         row.count
       ])
     : `think:${row.state}:${row.truncated === true}:${row.text}`

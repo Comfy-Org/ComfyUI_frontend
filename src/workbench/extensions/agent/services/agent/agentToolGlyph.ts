@@ -71,9 +71,10 @@ export function toolLabel(
 export function toolGlyph(
   name: string,
   state: PartState,
-  outcome: Pick<ToolPart, 'ok' | 'canvasConfirmed'> = {}
+  outcome: Pick<ToolPart, 'ok' | 'canvasConfirmed' | 'partialEdit'> = {}
 ): string {
   if (state === 'streaming') return 'animate-spin icon-[lucide--loader-circle]'
+  if (outcome.partialEdit) return 'icon-[lucide--circle-alert]'
   if (outcome.ok === false) return 'icon-[lucide--circle-x]'
   if (isUnconfirmedCanvasWrite(outcome)) return 'icon-[lucide--triangle-alert]'
   return knownTool(name)?.icon ?? 'icon-[lucide--wrench]'
