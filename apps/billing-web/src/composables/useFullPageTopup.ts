@@ -1,4 +1,4 @@
-import { useIntervalFn } from '@vueuse/core'
+import { useIntervalFn, useTimeoutFn } from '@vueuse/core'
 import {
   computed,
   onScopeDispose,
@@ -261,10 +261,16 @@ export function useFullPageTopup() {
   const paidRecovery = shallowRef<FollowedPurchase>()
   let purchaseOperationId: string | undefined
   let requiresNewPurchase = false
+  let purchaseOnly = purchaseId !== undefined
+  const receiptLookup = useTimeoutFn(
+    () => void reconcile(),
+    OPERATION_POLL_TIMING.parkedMs,
+    { immediate: false }
+  )
 
   function tracksOperation(operation: BillingOperationState) {
     return (
-      (!requiresNewPurchase && !paidRecovery.value) ||
+      (!requiresNewPurchase && !purchaseOnly) ||
       (operation.kind === 'topup' && operation.id === purchaseOperationId)
     )
   }
@@ -363,9 +369,10 @@ export function useFullPageTopup() {
   }
 
   function recoverPayment(recovery: FollowedPurchase) {
+    purchaseOnly = recovery.status !== undefined
     if (purchaseId !== undefined)
       purchaseOperationId = recovery.options.operation?.id
-    if (recovery.paid) paidRecovery.value = recovery
+    if (recovery.status === 'paid') paidRecovery.value = recovery
     return lifecycle.recover({ includeSettled: true, ...recovery.options })
   }
 
@@ -373,10 +380,10 @@ export function useFullPageTopup() {
     recovery: Exclude<PurchaseRecovery, { kind: 'follow' }>
   ) {
     if (page.value.kind === 'terminal') return
+    purchaseOnly = true
+    purchaseOperationId = paidRecovery.value?.options.operation?.id
     if (recovery.kind === 'ended') return endPurchase(recovery.code)
     if (recovery.kind === 'unreadable') return dispatch(recovery.event)
-    if (requiresNewPurchase && !paidRecovery.value)
-      purchaseOperationId = undefined
     carriedBalanceOffer.value = undefined
     if (recovery.kind === 'restart') {
       page.value = {
@@ -387,6 +394,7 @@ export function useFullPageTopup() {
     }
     if (recovery.kind === 'paid') {
       page.value = { kind: 'terminal', attribution: 'settled' }
+      if (!paidRecovery.value) receiptLookup.start()
       return
     }
     if (recovery.kind === 'support') {
@@ -408,9 +416,18 @@ export function useFullPageTopup() {
       stopPurchase(recovery)
       return undefined
     }
+    if (
+      purchaseOnly &&
+      page.value.kind === 'terminal' &&
+      recovery.status !== 'paid'
+    )
+      return undefined
     const recovered = await recoverPayment(recovery)
     if (mine !== generation) return undefined
-    if (recovery.paid && !confirmsPayment(recovered, purchaseOperationId)) {
+    if (
+      recovery.status === 'paid' &&
+      !confirmsPayment(recovered, purchaseOperationId)
+    ) {
       stopPurchase({ kind: 'paid' })
       return undefined
     }

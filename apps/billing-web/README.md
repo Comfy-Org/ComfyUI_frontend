@@ -85,7 +85,10 @@ WeChat Pay or Alipay request sends no purchase ID. If Cloud refuses it and
 the original purchase is still open, the buyer can still pay by card.
 If a paid purchase names an operation and the receipt is temporarily
 unavailable, keep payment closed and recheck that operation for the receipt
-and auto top-up status.
+and auto top-up status. While a purchase has no operation ID, ignore other
+workspace receipts. Poll a processing purchase by its ID. For an already paid
+purchase with no operation ID, check the same purchase once more for the
+receipt and keep payment closed even if the receipt remains unavailable.
 
 For a link without an owner-selected limit, label the current workspace
 maximum explicitly and leave the buyer’s own limit unset in the request.
