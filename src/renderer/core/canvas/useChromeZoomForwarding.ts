@@ -5,12 +5,10 @@ import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteracti
 import { isRendered } from '@/utils/modalUtil'
 
 const OVERLAY_SELECTOR = [
-  '[role="dialog"]',
   '[role="alertdialog"]',
-  '[role="menu"]',
+  '[role="dialog"]',
   '[role="listbox"]',
-  '.p-dialog',
-  '.p-popover',
+  '[role="menu"]',
   '[data-reka-popper-content-wrapper]',
   '[data-slot="dialog-overlay"]',
   '.comfy-modal',
@@ -18,15 +16,11 @@ const OVERLAY_SELECTOR = [
   '.litecontextmenu'
 ].join(',')
 
-const isInsideOverlay = (target: EventTarget | null) =>
-  (target instanceof Element && !!target.closest(OVERLAY_SELECTOR)) ||
-  Array.from(document.querySelectorAll('[aria-modal="true"]')).some(isRendered)
+function isInsideOverlay(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(OVERLAY_SELECTOR) !== null
+}
 
-/**
- * Forwards ctrl-wheel (trackpad pinch) made over the editor chrome to the
- * graph canvas instead of letting the browser zoom the page. Overlays,
- * open modals, app mode and already-handled gestures are left alone.
- */
+/** Forwards unhandled chrome pinch gestures to the graph outside overlays and app mode. */
 export function useChromeZoomForwarding() {
   const canvasStore = useCanvasStore()
   const { forwardEventToCanvas } = useCanvasInteractions()
@@ -38,6 +32,11 @@ export function useChromeZoomForwarding() {
     const canvasEl = canvasStore.canvas?.canvas
     if (!canvasEl || event.target === canvasEl) return
     if (isInsideOverlay(event.target)) return
+
+    const hasOpenModal = Array.from(
+      document.querySelectorAll('[aria-modal="true"]')
+    ).some(isRendered)
+    if (hasOpenModal) return
 
     forwardEventToCanvas(event)
   }

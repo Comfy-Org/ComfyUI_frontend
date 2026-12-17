@@ -93,7 +93,7 @@ describe('useChromeZoomForwarding', () => {
   it.for([
     '<div role="dialog"><input /></div>',
     '<div role="menu"><input /></div>',
-    '<div class="p-popover"><input /></div>',
+    '<div data-reka-popper-content-wrapper><input /></div>',
     '<div class="comfy-modal"><input /></div>',
     '<div class="litegraph litecontextmenu"><input /></div>',
     '<div class="litegraph litesearchbox graphdialog rounded"><input /></div>',
