@@ -85,7 +85,10 @@ export function markSharedGraphLoaded() {
 
 export function removeShareSnapshot(fadeMs = 0) {
   const served = window.__SHARE_SNAPSHOT__
-  if (served) served.status = 'done'
+  if (served) {
+    served.status = 'done'
+    served.release?.()
+  }
   const host = document.getElementById(HOST_ID)
   if (!host) return
   host.removeAttribute('id')

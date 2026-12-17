@@ -139,7 +139,7 @@ function retryMount(): void {
   mountAttempt.value++
 }
 
-/** Set by the parent that lays out both this panel and its left neighbour. */
+/** Set by the parent that lays out both this panel and its left neighbor. */
 const { hasOpaqueNeighbor = false } = defineProps<{
   hasOpaqueNeighbor?: boolean
 }>()

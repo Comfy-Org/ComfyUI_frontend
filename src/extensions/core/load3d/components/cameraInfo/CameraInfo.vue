@@ -70,7 +70,7 @@ import { useElementSize } from '@vueuse/core'
 import {
   computed,
   onMounted,
-  onUnmounted,
+  onBeforeUnmount,
   ref,
   useTemplateRef,
   watch
@@ -212,7 +212,7 @@ onMounted(() => {
   )
 })
 
-onUnmounted(() => {
+onBeforeUnmount(() => {
   cleanup()
 })
 </script>

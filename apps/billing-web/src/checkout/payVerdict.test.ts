@@ -132,6 +132,14 @@ describe('payVerdictOf', () => {
       expected: reconciling
     },
     {
+      name: 'an operation the server already ended unpaid under this key',
+      result: refusedWith('CONFLICT', 'PREVIOUS_OPERATION_FAILED'),
+      expected: {
+        kind: 'outcome',
+        outcome: { kind: 'processing_error', code: 'PREVIOUS_OPERATION_FAILED' }
+      }
+    },
+    {
       name: 'an expired proration quote',
       result: refusedWith('CONFLICT', 'PRORATION_QUOTE_EXPIRED'),
       expected: { kind: 'requote', because: 'quote_expired' }
@@ -423,6 +431,22 @@ describe('topupVerdictOf', () => {
       verdict: {
         kind: 'outcome',
         outcome: { kind: 'processing_error', code: 'NO_PAYMENT_METHOD' }
+      }
+    },
+    {
+      name: 'an attempt the server already ended unpaid under this key',
+      result: {
+        status: 'error',
+        code: 'CONFLICT',
+        httpStatus: 409,
+        serverCode: readBillingErrorCode({
+          code: 'PREVIOUS_OPERATION_FAILED',
+          message: 'refused'
+        })
+      },
+      verdict: {
+        kind: 'outcome',
+        outcome: { kind: 'processing_error', code: 'PREVIOUS_OPERATION_FAILED' }
       }
     },
     {

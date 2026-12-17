@@ -27,7 +27,7 @@ describe('cloud build dispatch payload', () => {
       branch: 'main',
       labels: [],
       expected: {
-        should_dispatch: true,
+        should_dispatch: 'true',
         json: {
           ref: 'abc123',
           branch: 'main',
@@ -37,13 +37,24 @@ describe('cloud build dispatch payload', () => {
         }
       }
     },
-    { branch: 'core/1.59', labels: [], expected: { should_dispatch: false } },
-    { branch: 'feature/fix', labels: [], expected: { should_dispatch: false } },
+    {
+      branch: 'core/1.59',
+      labels: [],
+      expected: { should_dispatch: 'false' }
+    },
+    {
+      branch: 'feature/fix',
+      labels: [],
+      expected: { should_dispatch: 'false' }
+    },
     {
       branch: 'feature/fix',
       labels: ['preview'],
       expected: {
-        should_dispatch: true,
+        sender_check: 'required',
+        pr_number: '42',
+        pr_head_repo: 'Comfy-Org/ComfyUI_frontend',
+        should_dispatch: 'true',
         json: {
           ref: 'abc123',
           branch: 'feature/fix',
@@ -57,7 +68,10 @@ describe('cloud build dispatch payload', () => {
       branch: 'feature/fix',
       labels: ['preview-cpu', 'preview-gpu'],
       expected: {
-        should_dispatch: true,
+        sender_check: 'required',
+        pr_number: '42',
+        pr_head_repo: 'Comfy-Org/ComfyUI_frontend',
+        should_dispatch: 'true',
         json: {
           ref: 'abc123',
           branch: 'feature/fix',
@@ -89,7 +103,11 @@ describe('cloud build dispatch payload', () => {
         GITHUB_OUTPUT: output,
         ASSET_CACHE_BUST: 'cache-salt',
         FAKE_PRS: JSON.stringify([
-          { number: 42, labels: scenario.labels.map((name) => ({ name })) }
+          {
+            number: 42,
+            head: { repo: { full_name: 'Comfy-Org/ComfyUI_frontend' } },
+            labels: scenario.labels.map((name) => ({ name }))
+          }
         ])
       }
     })
@@ -102,10 +120,9 @@ describe('cloud build dispatch payload', () => {
         .split('\n')
         .map((line) => {
           const separator = line.indexOf('=')
-          return [
-            line.slice(0, separator),
-            JSON.parse(line.slice(separator + 1))
-          ]
+          const key = line.slice(0, separator)
+          const value = line.slice(separator + 1)
+          return [key, key === 'json' ? JSON.parse(value) : value]
         })
     )
     expect(outputs).toEqual(scenario.expected)

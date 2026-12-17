@@ -114,11 +114,16 @@ describe('TabErrors.vue', () => {
               'Resolve errors before running the workflow',
             setupRequired: 'Setup required',
             finishSetupBeforeRun: 'Finish setup before running the workflow',
-            severityCountsStatus: '{errors} blocking, {setup} setup required',
+            warningsDetected: 'Warning detected | Warnings detected',
+            warningsFromRun: 'Nodes reported warnings during the run',
+            severityBlockingCount: '{count} blocking',
+            severitySetupCount: '{count} setup required',
+            severityWarningCount: '{count} warning | {count} warnings',
             errorsFilter: '{count} Error | {count} Errors',
             errorsFilterActive:
               '{count} Error detected | {count} Errors detected',
             setupFilter: '{count} Setup required',
+            warningsFilter: '{count} Warning | {count} Warnings',
             setupSummary: '{count} item | {count} items',
             setupNodeSummary:
               '{nodes} node — {count} item | {nodes} node — {count} items',
@@ -129,6 +134,7 @@ describe('TabErrors.vue', () => {
             blockedLastRun: 'Blocked last run',
             severityErrorLabel: 'Blocking errors',
             severitySetupLabel: 'Setup required',
+            severityWarningLabel: 'Warnings',
             expand: 'Expand',
             collapse: 'Collapse',
             errorHelp: 'Error help',
@@ -211,6 +217,22 @@ describe('TabErrors.vue', () => {
       }
     })
     return { user }
+  }
+
+  const localOnlyMissingModel = {
+    nodeId: '1',
+    nodeType: 'CheckpointLoaderSimple',
+    widgetName: 'ckpt_name',
+    name: 'local-only.safetensors',
+    directory: 'checkpoints',
+    isMissing: true,
+    isAssetSupported: true
+  } satisfies MissingModelCandidate
+
+  function seedNodeWarning(pinia: Pinia, nodeId = '1') {
+    const store = useExecutionErrorStore(pinia)
+    store.recordNodeWarning('job-1', nodeId, 'Falling back to CPU')
+    store.showNodeWarningsOfJob('job-1', store.captureRunErrorKey())
   }
 
   it('renders "no issues" state when store is empty', () => {
@@ -597,18 +619,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('shows missing model Refresh in the section header when no model is downloadable', async () => {
-    const missingModel = {
-      nodeId: '1',
-      nodeType: 'CheckpointLoaderSimple',
-      widgetName: 'ckpt_name',
-      name: 'local-only.safetensors',
-      directory: 'checkpoints',
-      isMissing: true,
-      isAssetSupported: true
-    } satisfies MissingModelCandidate
-
     const { user } = renderComponent((pinia) => {
-      useMissingModelStore(pinia).setMissingModels([missingModel])
+      useMissingModelStore(pinia).setMissingModels([localOnlyMissingModel])
     })
 
     expect(screen.getByText('Missing Models')).toBeInTheDocument()
@@ -710,18 +722,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('renders missing model display message below the section title', () => {
-    const missingModel = {
-      nodeId: '1',
-      nodeType: 'CheckpointLoaderSimple',
-      widgetName: 'ckpt_name',
-      name: 'local-only.safetensors',
-      directory: 'checkpoints',
-      isMissing: true,
-      isAssetSupported: true
-    } satisfies MissingModelCandidate
-
     renderComponent((pinia) => {
-      useMissingModelStore(pinia).setMissingModels([missingModel])
+      useMissingModelStore(pinia).setMissingModels([localOnlyMissingModel])
     })
 
     expect(screen.getByText('Missing Models')).toBeInTheDocument()
@@ -731,18 +733,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('keeps an absorbed missing model card amber and labels the failed run', () => {
-    const missingModel = {
-      nodeId: '1',
-      nodeType: 'CheckpointLoaderSimple',
-      widgetName: 'ckpt_name',
-      name: 'local-only.safetensors',
-      directory: 'checkpoints',
-      isMissing: true,
-      isAssetSupported: true
-    } satisfies MissingModelCandidate
-
     renderComponent((pinia) => {
-      useMissingModelStore(pinia).setMissingModels([missingModel])
+      useMissingModelStore(pinia).setMissingModels([localOnlyMissingModel])
       useExecutionErrorStore(pinia).recordNodeErrors({
         '1': nodeError(
           [
@@ -1521,6 +1513,80 @@ describe('TabErrors.vue', () => {
     expect(screen.getByTestId('missing-model-header-refresh')).toBeVisible()
     expect(screen.getByTestId('missing-model-actions')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Download all/ })).toBeVisible()
+  })
+
+  it('describes node warnings alone as warnings, not setup', () => {
+    renderComponent((pinia) => seedNodeWarning(pinia))
+
+    const hero = screen.getByTestId('errors-summary-hero')
+    expect(within(hero).getByText('Warning detected')).toBeInTheDocument()
+    expect(
+      within(hero).getByText('Nodes reported warnings during the run')
+    ).toBeInTheDocument()
+    expect(within(hero).queryByText('Setup required')).not.toBeInTheDocument()
+  })
+
+  it('keeps setup copy when warnings sit beside missing resources', () => {
+    renderComponent((pinia) => {
+      seedNodeWarning(pinia)
+      useMissingModelStore(pinia).setMissingModels([
+        { ...localOnlyMissingModel, nodeId: '2' }
+      ])
+    })
+
+    const hero = screen.getByTestId('errors-summary-hero')
+    expect(within(hero).getByText('Setup required')).toBeInTheDocument()
+    expect(
+      screen.getByTestId('errors-summary-filter-missing')
+    ).toHaveTextContent('1 Setup required')
+    expect(
+      screen.getByTestId('errors-summary-filter-warning')
+    ).toHaveTextContent('1 Warning')
+    expect(
+      within(hero).getByText('1 setup required, 1 warning')
+    ).toBeInTheDocument()
+  })
+
+  it('releases the error filter when a new warning arrives', async () => {
+    let pinia!: Pinia
+    renderComponent((p) => {
+      pinia = p
+      seedNodeWarning(p, '1')
+      useExecutionErrorStore(p).recordPromptError({
+        type: 'prompt_no_outputs',
+        message: 'No outputs',
+        details: ''
+      })
+    })
+    const errorChip = screen.getByTestId('errors-summary-filter-error')
+    await userEvent.setup().click(errorChip)
+    expect(errorChip).toHaveAttribute('aria-pressed', 'true')
+
+    seedNodeWarning(pinia, '2')
+    await nextTick()
+
+    expect(errorChip).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('labels node warnings beside errors as warnings', () => {
+    renderComponent((pinia) => {
+      seedNodeWarning(pinia, '1')
+      seedNodeWarning(pinia, '2')
+      useExecutionErrorStore(pinia).recordPromptError({
+        type: 'prompt_no_outputs',
+        message: 'No outputs',
+        details: ''
+      })
+    })
+
+    expect(
+      screen.getByTestId('errors-summary-filter-warning')
+    ).toHaveTextContent('2 Warnings')
+    expect(
+      within(screen.getByTestId('errors-summary-hero')).getByText(
+        '1 blocking, 2 warnings'
+      )
+    ).toBeInTheDocument()
   })
 
   it('opens a closed runtime error log when view details is requested', async () => {

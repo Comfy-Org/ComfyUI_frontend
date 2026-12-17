@@ -1009,6 +1009,7 @@ describe('deployment model options at startup', () => {
               pickSource: pickedDeploymentId ? 'browser' : null,
               defaultDeploymentId: null,
               gonePickedDeploymentId: null,
+              pickRequired: false,
               goneDefaultDeploymentId: null,
               buildsVisible: true
             }
@@ -2413,5 +2414,74 @@ describe('GraphCanvas project switcher placement', () => {
     expect(
       screen.queryByTestId('project-switcher-stub')
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('GraphCanvas Comfy menu placement', () => {
+  const placementStubs = {
+    LiteGraphCanvasSplitterOverlay: {
+      template:
+        '<div><slot name="workflow-tabs" /><slot name="side-toolbar" /></div>'
+    },
+    SideToolbar: {
+      props: ['hideMenuButton'],
+      template:
+        '<div data-testid="side-toolbar-stub" :data-hide-menu-button="String(hideMenuButton)" />'
+    }
+  }
+
+  async function mountWithLayout({
+    location = 'left',
+    style = 'connected',
+    tabs = 'Topbar',
+    pickingNodes = false
+  }: {
+    location?: 'left' | 'right'
+    style?: 'connected' | 'floating'
+    tabs?: 'Topbar' | 'Sidebar'
+    pickingNodes?: boolean
+  } = {}) {
+    const settings = useSettingStore().settingValues
+    settings['Comfy.Sidebar.Location'] = location
+    settings['Comfy.Sidebar.Style'] = style
+    settings['Comfy.Workflow.WorkflowTabsPosition'] = tabs
+    useCanvasStore().isPickingNodes = pickingNodes
+    await mountGraphCanvas(placementStubs)
+  }
+
+  it('puts the menu in the top-left corner above a connected sidebar on the left', async () => {
+    await mountWithLayout()
+
+    expect(screen.getByTestId('topbar-workflow-tabs')).toContainElement(
+      screen.getByTestId('topbar-comfy-menu-corner')
+    )
+    expect(screen.getByTestId('side-toolbar-stub')).toHaveAttribute(
+      'data-hide-menu-button',
+      'true'
+    )
+  })
+
+  it.for([
+    { layout: 'a floating sidebar', style: 'floating' as const },
+    { layout: 'a sidebar on the right', location: 'right' as const },
+    { layout: 'workflow tabs in the sidebar', tabs: 'Sidebar' as const }
+  ])('keeps the menu in the sidebar with $layout', async (layout) => {
+    await mountWithLayout(layout)
+
+    expect(
+      screen.queryByTestId('topbar-comfy-menu-corner')
+    ).not.toBeInTheDocument()
+    expect(screen.getByTestId('side-toolbar-stub')).toHaveAttribute(
+      'data-hide-menu-button',
+      'false'
+    )
+  })
+
+  it('hides the corner menu and ignores it while nodes are being picked', async () => {
+    await mountWithLayout({ pickingNodes: true })
+
+    const corner = screen.getByTestId('topbar-comfy-menu-corner')
+    expect(corner).toHaveAttribute('inert')
+    expect(corner).toHaveAttribute('aria-hidden', 'true')
   })
 })

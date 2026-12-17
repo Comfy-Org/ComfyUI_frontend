@@ -13,12 +13,12 @@ import {
 const {
   options,
   idPrefix,
-  labelledBy,
+  labeledBy,
   disabled = false
 } = defineProps<{
   options: AgentAskOption[]
   idPrefix: string
-  labelledBy: string
+  labeledBy: string
   disabled?: boolean
 }>()
 
@@ -33,7 +33,7 @@ function choose(value: unknown): void {
   <RadioGroup
     :model-value="modelValue"
     :disabled
-    :aria-labelledby="labelledBy"
+    :aria-labelledby="labeledBy"
     class="flex-col gap-0.5 text-sm/5"
     @update:model-value="choose"
   >

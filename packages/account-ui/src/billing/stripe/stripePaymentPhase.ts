@@ -1,5 +1,5 @@
 /**
- * What the payment form reports as it mounts, validates and tokenises. The
+ * What the payment form reports as it mounts, validates and tokenizes. The
  * host owns the telemetry sink and whatever journey context it stamps on
  * these; the form only says what happened.
  */

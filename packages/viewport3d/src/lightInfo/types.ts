@@ -15,6 +15,17 @@ export interface LightInfoEntry {
   castShadow?: boolean
 }
 
+export interface LightEnvironment {
+  color: string
+  groundColor?: string
+  intensity: number
+}
+
+export interface LightInfoSet {
+  lights: LightInfoEntry[]
+  environment?: LightEnvironment
+}
+
 export const LIGHT_TYPES: readonly LightInfoType[] = [
   'directional',
   'point',

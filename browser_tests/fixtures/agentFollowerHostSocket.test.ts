@@ -28,6 +28,7 @@ function fakeRoutedPage(): {
     }
   })
   const page = fromPartial<Page>({
+    addInitScript: async () => undefined,
     routeWebSocket: async (
       url: string | RegExp,
       handler: (route: WebSocketRoute) => unknown

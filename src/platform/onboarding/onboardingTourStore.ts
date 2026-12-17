@@ -553,7 +553,7 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
   function markTourSeen(entryPath: EntryPath) {
     const seen = settingStore.get(TOUR_SEEN_SETTING)
     if (seen.includes(entryPath)) return
-    void settingStore.set(TOUR_SEEN_SETTING, [...seen, entryPath])
+    settingStore.setInBackground(TOUR_SEEN_SETTING, [...seen, entryPath])
   }
 
   function commitTour(entryPath: EntryPath): boolean {

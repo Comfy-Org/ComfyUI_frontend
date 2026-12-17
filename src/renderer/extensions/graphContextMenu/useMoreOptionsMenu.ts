@@ -4,13 +4,14 @@ import { useI18n } from 'vue-i18n'
 
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 
+import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
 import {
-  getSlotLinksToHide,
-  hideLinks
-} from '@/lib/litegraph/src/canvas/linkVisibility'
+  canHoldOutputName,
+  convertOutputsToNamedLinks
+} from '@/core/graph/namedOutputs/namedOutputs'
 import { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, LGraphGroup } from '@/lib/litegraph/src/litegraph'
-import { slotLinkIds } from '@/lib/litegraph/src/node/slotLinks'
+import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
@@ -31,7 +32,6 @@ import {
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 import { isLGraphGroup } from '@/utils/litegraphUtil'
@@ -169,35 +169,21 @@ export function useMoreOptionsMenu() {
     optionsVersion.value++
   }
 
-  function slotLinksToHide(context: NodeOptionsContext | undefined) {
+  function getSlotLinkSection(
+    context: NodeOptionsContext | undefined
+  ): MenuOption[] {
     const slot = context?.slot
     const graph = canvasStore.currentGraph
-    if (!slot || graph?.id !== slot.graphId) return
+    const canvas = canvasStore.canvas
+    if (!slot || !canvas || graph?.id !== slot.graphId) return []
     const node = graph.getNodeById(context.nodeId)
-    if (!node) return
-    const scope = graphScopeOf(graph)
-    const toHide = getSlotLinksToHide(
-      scope,
-      slot.direction,
-      slotLinkIds(graph, node.id, slot.direction, slot.index)
+    if (!node) return []
+    return getSlotLinkOptions(
+      canvas,
+      graph,
+      { node, slot: slot.index, direction: slot.direction },
+      { goTo: useLinkDestinationNavigation().goToSocketLinkDestination }
     )
-    return toHide && { ...toHide, scope }
-  }
-
-  function getHideSlotLinksOption(
-    context: NodeOptionsContext | undefined
-  ): MenuOption | undefined {
-    const toHide = slotLinksToHide(context)
-    if (!toHide) return
-    return {
-      id: 'hideSlotLinks',
-      label: toHide.label,
-      action: () => {
-        const current = slotLinksToHide(context)
-        const canvas = canvasStore.canvas
-        if (current && canvas) hideLinks(canvas, current.scope, current.linkIds)
-      }
-    }
   }
 
   const menuOptions = computed((): MenuOption[] => {
@@ -256,6 +242,26 @@ export function useMoreOptionsMenu() {
         hasMultipleSelection: hasMultipleNodes.value
       })
     )
+    const { canvas } = canvasStore
+    const graph = canvasStore.currentGraph
+    if (
+      !groupContext &&
+      canvas &&
+      graph &&
+      selectedNodes.value.some(
+        (selected) =>
+          canHoldOutputName(selected) &&
+          selected.outputs.some((output) => output.links?.length)
+      )
+    ) {
+      options.push({
+        id: 'convertToNamedLinks',
+        label: t('contextMenu.Convert to Named Links'),
+        icon: 'icon-[lucide--tag]',
+        action: () =>
+          convertOutputsToNamedLinks(canvas, graph, selectedNodes.value)
+      })
+    }
     if (hasMultipleNodes.value) {
       options.push(...getMultipleNodesOptions())
       options.push(...getAlignmentOptions(node))
@@ -352,8 +358,7 @@ export function useMoreOptionsMenu() {
       options.push(...widgetOptions)
     }
 
-    const hideSlotLinks = getHideSlotLinksOption(invocationContext.value)
-    if (hideSlotLinks) options.push(hideSlotLinks)
+    options.push(...getSlotLinkSection(invocationContext.value))
 
     options.push(
       getDeleteOption(

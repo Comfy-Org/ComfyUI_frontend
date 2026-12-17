@@ -69,7 +69,7 @@ watch(open, (isOpen) => {
         @manage="emit('manage')"
       >
         <template #prepend>
-          <MenuItem @select.prevent="open = false">
+          <MenuItem class="cursor-pointer" @select.prevent="open = false">
             <i aria-hidden="true" class="icon-[lucide--chevron-left]" />
             <span>{{ t('g.back') }}</span>
           </MenuItem>
