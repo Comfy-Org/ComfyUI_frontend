@@ -171,7 +171,6 @@ interface SubscribeRefusalOutcome {
   catalog?: CatalogRefusalDetail
 }
 
-/** The catalog detail of a refusal, or undefined when the frame named none. */
 function catalogRefusalOf(
   detail: CatalogRefusalDetail | null
 ): CatalogRefusalDetail | undefined {
@@ -1351,7 +1350,6 @@ function startAgentCrdtFollower(
       terminal.value = 'refused'
     abortRefusedSender()
     if (!refusal.shouldNotify) return
-    // Only a catalog refusal with a class list carries the third argument.
     if (refusal.catalog)
       events.onSyncError?.(refusal.message, refusal.code, refusal.catalog)
     else events.onSyncError?.(refusal.message, refusal.code)

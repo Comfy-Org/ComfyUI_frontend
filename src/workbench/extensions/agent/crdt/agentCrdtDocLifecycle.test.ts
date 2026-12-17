@@ -932,10 +932,11 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
   it('a catalog_mismatch give-up reports the refused classes and total', () => {
     const { lifecycle } = wire()
     lifecycle.onSubscribeSent(WORKFLOW_ID)
-    const long = 'L'.repeat(175)
+    const long = 'L'.repeat(190)
+    const classes = ['FishAudioTextToSpeech', long, 'Zeta']
 
     lifecycle.onSubscribeRefused('catalog_mismatch', {
-      refusedClasses: ['FishAudioTextToSpeech', long, 'Zeta'],
+      refusedClasses: classes,
       refusedTotal: 11
     })
 
@@ -943,14 +944,10 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
       ...GAVE_UP_REPORT,
       tags: {
         ...GAVE_UP_REPORT.tags,
-        // Whole names only, within Sentry's 200-character tag limit.
-        refused_classes: `FishAudioTextToSpeech,${long}`,
+        refused_classes: 'FishAudioTextToSpeech,Zeta',
         refused_total: 11
       },
-      context: {
-        refused_classes: ['FishAudioTextToSpeech', long, 'Zeta'],
-        refused_total: 11
-      }
+      context: { refused_class_list: classes }
     })
   })
 

@@ -58,14 +58,8 @@ const DOC_ID_REFRESH_INTERVAL_MS = DOC_ID_TTL_MS / 2
 const SUBSCRIBE_RETRY_BASE_MS = 500
 const SUBSCRIBE_RETRY_MAX_ATTEMPTS = 6
 
-/** Sentry caps a tag value at 200 characters. */
 const MAX_TAG_VALUE_LENGTH = 200
 
-/**
- * Tags for a `catalog_mismatch` give-up. Desktop's exception sink forwards
- * tags only, so the class names ride in one comma-joined tag; whole names are
- * dropped from the end to fit, and `refused_total` keeps the full count.
- */
 function catalogRefusalTags(
   catalog: CatalogRefusalDetail | undefined
 ): Record<string, string | number | undefined> {
@@ -73,8 +67,7 @@ function catalogRefusalTags(
   let joined = ''
   for (const name of catalog.refusedClasses ?? []) {
     const next = joined === '' ? name : `${joined},${name}`
-    if (next.length > MAX_TAG_VALUE_LENGTH) break
-    joined = next
+    if (next.length <= MAX_TAG_VALUE_LENGTH) joined = next
   }
   return {
     ...(joined !== '' && { refused_classes: joined }),
@@ -513,8 +506,7 @@ export class AgentCrdtDocLifecycle {
       },
       ...(catalog && {
         context: {
-          refused_classes: catalog.refusedClasses,
-          refused_total: catalog.refusedTotal
+          refused_class_list: catalog.refusedClasses
         }
       })
     })

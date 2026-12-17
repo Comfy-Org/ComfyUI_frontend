@@ -366,10 +366,6 @@ function isRefusedClassName(value: unknown): value is string {
   )
 }
 
-/**
- * Telemetry-only detail of a `catalog_mismatch` refusal. A malformed field is
- * dropped rather than failing the frame: the refusal itself still stands.
- */
 function parseRefusedClasses(value: unknown): string[] | undefined {
   if (!Array.isArray(value) || value.length > MAX_REFUSED_CLASSES)
     return undefined
