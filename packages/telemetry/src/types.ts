@@ -1863,10 +1863,13 @@ export interface AgentRunApprovalRecoveryAttemptedMetadata extends Record<
   turn_id: string
   cause: AgentRunApprovalRecoveryCause
 }
+/** First result per attempt. Rates must exclude the legacy `retired` value that older clients send. */
 export type AgentRunApprovalRecoveryOutcome =
   | 'restored'
   | 'superseded'
   | 'not_found'
+  /** Redrawn, then the chat was discarded or deleted during the late-frame wait; excluded from restore rate. */
+  | 'abandoned'
 export interface AgentRunApprovalRecoveryOutcomeMetadata extends Record<
   string,
   unknown
@@ -1876,7 +1879,10 @@ export interface AgentRunApprovalRecoveryOutcomeMetadata extends Record<
   cause: AgentRunApprovalRecoveryCause
   outcome: AgentRunApprovalRecoveryOutcome
 }
-/** Recovery deliberately left an ask alone, so it never counts as an attempt. */
+/**
+ * Recovery deliberately left an ask alone, so it never counts as an attempt.
+ * Retired counts must add the legacy `retired` recovery outcome from older clients.
+ */
 export interface AgentRunApprovalRecoverySkippedMetadata extends Record<
   string,
   unknown
