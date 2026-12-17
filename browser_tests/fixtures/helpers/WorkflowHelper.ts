@@ -26,6 +26,11 @@ import type { ConfirmDialog } from '@e2e/fixtures/components/ConfirmDialog'
 import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
 import type { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
 import { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
+import type { PersistedDraftPayload } from '@e2e/fixtures/utils/draftStorage'
+import {
+  clearPersistedDraftStorage,
+  readPersistedDraftPayloads
+} from '@e2e/fixtures/utils/draftStorage'
 import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 
@@ -86,6 +91,23 @@ function workflowWithOverrides(
   }
 }
 
+function toPayload({ payload }: PersistedDraftPayload): unknown {
+  return payload
+}
+
+function parseDraftWorkflow(payload: unknown): ComfyWorkflowJSON {
+  if (
+    typeof payload !== 'object' ||
+    payload === null ||
+    !('data' in payload) ||
+    typeof payload.data !== 'string'
+  ) {
+    throw new Error('Draft payload has no workflow JSON')
+  }
+  const workflow: unknown = JSON.parse(payload.data)
+  return zComfyWorkflow.or(zComfyWorkflow1).parse(workflow)
+}
+
 export class WorkflowHelper {
   constructor(private readonly comfyPage: ComfyPageHost) {}
 
@@ -139,46 +161,30 @@ export class WorkflowHelper {
   }
 
   async waitForDraftPersisted() {
-    await this.comfyPage.page.waitForFunction(() =>
-      Object.keys(localStorage).some((key) =>
-        key.startsWith('Comfy.Workflow.Draft.v2:')
-      )
-    )
+    await expect
+      .poll(async () => (await this.readDraftPayloads()).length)
+      .toBeGreaterThan(0)
+  }
+
+  async readDraftPayloads(): Promise<unknown[]> {
+    const drafts = await readPersistedDraftPayloads(this.comfyPage.page)
+    return drafts.map(toPayload)
   }
 
   async getDraftWorkflows(): Promise<ComfyWorkflowJSON[]> {
-    const workflows = await this.comfyPage.page.evaluate(() => {
-      const workflows: unknown[] = []
-      for (const key of Object.keys(localStorage)) {
-        if (!key.startsWith('Comfy.Workflow.Draft.v2:')) continue
-        const rawPayload = localStorage.getItem(key)
-        if (rawPayload === null) continue
-
-        const payload: unknown = JSON.parse(rawPayload)
-        if (
-          typeof payload !== 'object' ||
-          payload === null ||
-          !('data' in payload) ||
-          typeof payload.data !== 'string'
-        ) {
-          throw new Error('Draft payload has no workflow JSON')
-        }
-        const workflow: unknown = JSON.parse(payload.data)
-        workflows.push(workflow)
-      }
-      return workflows
-    })
-    return workflows.map((workflow) =>
-      zComfyWorkflow.or(zComfyWorkflow1).parse(workflow)
-    )
+    const payloads = await this.readDraftPayloads()
+    return payloads.map(parseDraftWorkflow)
   }
 
-  /** Waits for V2 draft index recency, not payload content freshness. */
   async waitForDraftIndexUpdatedSince(updatedSince: number) {
     await this.comfyPage.page.waitForFunction((indexUpdatedSince) => {
       for (let i = 0; i < window.localStorage.length; i++) {
         const key = window.localStorage.key(i)
-        if (!key?.startsWith('Comfy.Workflow.DraftIndex.v2:')) continue
+        if (
+          !key?.startsWith('Comfy.Workflow.DraftIndex.v2:') &&
+          !key?.startsWith('Comfy.Workflow.DraftIndex.v3:')
+        )
+          continue
 
         const json = window.localStorage.getItem(key)
         if (!json) continue
@@ -202,14 +208,7 @@ export class WorkflowHelper {
 
   /** Drops every persisted workflow draft and its index entry. */
   async clearPersistedDrafts() {
-    await this.comfyPage.page.evaluate(() => {
-      const draftKeys = Object.keys(localStorage).filter(
-        (key) =>
-          key.startsWith('Comfy.Workflow.Draft.v2:') ||
-          key.startsWith('Comfy.Workflow.DraftIndex.v2:')
-      )
-      for (const key of draftKeys) localStorage.removeItem(key)
-    })
+    await clearPersistedDraftStorage(this.comfyPage.page)
   }
 
   /**

@@ -371,7 +371,7 @@ export function useMembersPanel() {
     if (member.role === targetRole) return
     void showChangeMemberRoleDialog({
       memberId: member.id,
-      memberName: member.name,
+      memberName: member.name.trim() || member.email,
       targetRole
     })
   }

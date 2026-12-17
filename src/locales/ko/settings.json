@@ -575,7 +575,7 @@
   },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "경유점 스플라인 오프셋",
-    "tooltip": "경유점 중심에서 베지어 제어점까지의 오프셋"
+    "tooltip": "재경로 중심점에서 베지어 제어점까지의 오프셋"
   },
   "pysssss_SnapToGrid": {
     "name": "항상 그리드에 스냅",

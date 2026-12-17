@@ -97,11 +97,13 @@ describe('useNewUserService', () => {
       expect(service.isNewUser()).toBe(false)
     })
 
-    it('should identify existing user when V2 draft index has entries', async () => {
+    it.for([
+      'Comfy.Workflow.DraftIndex.v2:personal',
+      'Comfy.Workflow.DraftIndex.v3:personal'
+    ])('identifies an existing user from history in %s', async (key) => {
       useSettingStore().settingValues = {}
-
       localStorage.setItem(
-        'Comfy.Workflow.DraftIndex.v2:personal',
+        key,
         '{"v":2,"updatedAt":1,"order":["abc"],"entries":{"abc":{"path":"workflows/Untitled.json","name":"Untitled","isTemporary":true,"updatedAt":1}}}'
       )
 
