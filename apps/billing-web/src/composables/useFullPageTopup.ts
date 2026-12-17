@@ -1,4 +1,4 @@
-import { useIntervalFn } from '@vueuse/core'
+import { useIntervalFn, useTimeoutFn } from '@vueuse/core'
 import {
   computed,
   onScopeDispose,
@@ -292,17 +292,21 @@ export function useFullPageTopup() {
   const challengePort = createDeferredStripeChallengePort(
     awaitBillingWebStripeKey
   )
-  type FollowedPurchase = Extract<
-    Awaited<ReturnType<typeof recoveryOf>>,
-    { kind: 'follow' }
-  >
+  type CheckedPurchase = PurchaseRecovery & { purchase?: TopupPurchaseState }
+  type FollowedPurchase = Extract<CheckedPurchase, { kind: 'follow' }>
   const paidRecovery = shallowRef<FollowedPurchase>()
   let purchaseOperationId: string | undefined
   let requiresNewPurchase = false
+  let purchaseOnly = purchaseId !== undefined
+  const receiptLookup = useTimeoutFn(
+    () => void reconcile(),
+    OPERATION_POLL_TIMING.parkedMs,
+    { immediate: false }
+  )
 
   function tracksOperation(operation: BillingOperationState) {
     return (
-      (!requiresNewPurchase && !paidRecovery.value) ||
+      (!requiresNewPurchase && !purchaseOnly) ||
       (operation.kind === 'topup' && operation.id === purchaseOperationId)
     )
   }
@@ -374,9 +378,7 @@ export function useFullPageTopup() {
   let generation = 0
   let latest: Promise<void> = Promise.resolve()
 
-  async function recoveryOf(): Promise<
-    PurchaseRecovery & { purchase?: TopupPurchaseState }
-  > {
+  async function recoveryOf(): Promise<CheckedPurchase> {
     if (purchaseId === undefined)
       return {
         kind: 'follow',
@@ -404,9 +406,10 @@ export function useFullPageTopup() {
   }
 
   function recoverPayment(recovery: FollowedPurchase) {
+    purchaseOnly = recovery.status !== undefined
     if (purchaseId !== undefined)
       purchaseOperationId = recovery.options.operation?.id
-    if (recovery.paid) paidRecovery.value = recovery
+    if (recovery.status === 'paid') paidRecovery.value = recovery
     return lifecycle.recover({ includeSettled: true, ...recovery.options })
   }
 
@@ -414,10 +417,10 @@ export function useFullPageTopup() {
     recovery: Exclude<PurchaseRecovery, { kind: 'follow' }>
   ) {
     if (page.value.kind === 'terminal') return
+    purchaseOnly = true
+    purchaseOperationId = paidRecovery.value?.options.operation?.id
     if (recovery.kind === 'ended') return endPurchase(recovery.code)
     if (recovery.kind === 'unreadable') return dispatch(recovery.event)
-    if (requiresNewPurchase && !paidRecovery.value)
-      purchaseOperationId = undefined
     carriedBalanceOffer.value = undefined
     if (recovery.kind === 'restart') {
       page.value = {
@@ -428,6 +431,8 @@ export function useFullPageTopup() {
     }
     if (recovery.kind === 'paid') {
       page.value = { kind: 'terminal', attribution: 'settled' }
+      if (!paidRecovery.value && hostedActivation.value !== 'pending')
+        receiptLookup.start()
       return
     }
     if (recovery.kind === 'support') {
@@ -441,8 +446,9 @@ export function useFullPageTopup() {
     page.value = { kind: 'unconfirmed' }
   }
 
-  function acceptPurchase(purchase: TopupPurchaseState | undefined) {
-    if (!purchase || purchaseState.value?.status === 'paid') return true
+  function acceptPurchase(recovery: CheckedPurchase): CheckedPurchase {
+    const { purchase } = recovery
+    if (!purchase || purchaseState.value?.status === 'paid') return recovery
     if (
       purchase.status === 'open' &&
       enrollmentConfirmed.value &&
@@ -451,26 +457,32 @@ export function useFullPageTopup() {
         hostedEnrollmentOf(arrival, purchase)
       )
     )
-      return false
+      return { kind: 'restart' }
     purchaseState.value = purchase
-    return true
+    return recovery
   }
 
   async function reconcileOnce(): Promise<RecoveredOperation | undefined> {
     const mine = ++generation
-    const recovery = paidRecovery.value ?? (await recoveryOf())
+    const checked = paidRecovery.value ?? (await recoveryOf())
     if (mine !== generation) return undefined
-    if (!acceptPurchase(recovery.purchase)) {
-      stopPurchase({ kind: 'restart' })
-      return undefined
-    }
+    const recovery = acceptPurchase(checked)
     if (recovery.kind !== 'follow') {
       stopPurchase(recovery)
       return undefined
     }
+    if (
+      purchaseOnly &&
+      page.value.kind === 'terminal' &&
+      recovery.status !== 'paid'
+    )
+      return undefined
     const recovered = await recoverPayment(recovery)
     if (mine !== generation) return undefined
-    if (recovery.paid && !confirmsPayment(recovered, purchaseOperationId)) {
+    if (
+      recovery.status === 'paid' &&
+      !confirmsPayment(recovered, purchaseOperationId)
+    ) {
       stopPurchase({ kind: 'paid' })
       return undefined
     }
@@ -669,6 +681,23 @@ export function useFullPageTopup() {
     (awaiting) => (awaiting ? recheck.resume() : recheck.pause())
   )
 
+  function followPaidEnrollment(
+    purchase: TopupPurchaseState,
+    recovery: PurchaseRecovery
+  ) {
+    purchaseState.value = purchase
+    if (
+      page.value.kind === 'terminal' &&
+      (page.value.operation || paidRecovery.value)
+    )
+      return
+    if (recovery.kind !== 'follow') return stopPurchase(recovery)
+    paidRecovery.value = recovery
+    if (page.value.kind === 'capture')
+      dispatch({ type: 'payRejectedAsPending' })
+    return reconcile()
+  }
+
   const awaitingActivation = computed(
     () =>
       page.value.kind === 'terminal' &&
@@ -689,7 +718,7 @@ export function useFullPageTopup() {
         read.value.purchaseId === purchaseId &&
         read.value.status === 'paid'
       )
-        purchaseState.value = read.value
+        await followPaidEnrollment(read.value, purchaseRecovery(read))
     } finally {
       checkingActivation = false
     }
@@ -943,19 +972,6 @@ export function useFullPageTopup() {
     })
   }
 
-  function stopChangedPurchase(purchase: TopupPurchaseState) {
-    if (purchase.purchaseId !== purchaseId) {
-      stopPurchase({ kind: 'restart' })
-      return true
-    }
-    if (purchase.status === 'paid' && purchase.autoTopUpActivation) {
-      purchaseState.value = purchase
-      stopPurchase({ kind: 'paid' })
-      return true
-    }
-    return false
-  }
-
   function needsReconciliation(purchase: TopupPurchaseState) {
     return (
       purchase.status !== 'open' ||
@@ -975,7 +991,13 @@ export function useFullPageTopup() {
       return recovery.kind === 'ended'
         ? stopPurchase(recovery)
         : follow(refusalVerdict(read))
-    if (stopChangedPurchase(read.value)) return
+    if (read.value.purchaseId !== purchaseId)
+      return stopPurchase({ kind: 'restart' })
+    if (
+      read.value.status === 'paid' &&
+      (enrollment.value.kind === 'offered' || read.value.autoTopUpActivation)
+    )
+      return followPaidEnrollment(read.value, recovery)
     if (recovery.kind !== 'follow') return stopPurchase(recovery)
     if (needsReconciliation(read.value)) {
       dispatch({ type: 'payRejectedAsPending' })

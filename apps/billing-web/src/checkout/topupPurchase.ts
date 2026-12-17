@@ -16,7 +16,7 @@ type EndedPurchaseCode =
 export type PurchaseRecovery =
   | {
       readonly kind: 'follow'
-      readonly paid?: true
+      readonly status?: 'processing' | 'paid'
       readonly options: Pick<BillingRecoverOptions, 'operation'>
     }
   | { readonly kind: 'processing' }
@@ -60,7 +60,7 @@ export function purchaseRecovery(
   const { status, billingOpId } = read.value
   return {
     kind: 'follow',
-    ...(status === 'paid' ? { paid: true } : {}),
+    ...(status === 'paid' || status === 'processing' ? { status } : {}),
     options:
       billingOpId === undefined
         ? {}
