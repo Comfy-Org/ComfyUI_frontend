@@ -451,6 +451,7 @@ export class ComfyApp implements IComfyApp {
   nodePreviewImages: Partial<Record<string, string[]>>
 
   private readonly rootGraphRef = shallowRef<LGraph | undefined>(undefined)
+  private readonly startupNodeTypesRegistered = shallowRef(false)
 
   private get rootGraphInternal(): LGraph | undefined {
     return this.rootGraphRef.value
@@ -1223,6 +1224,7 @@ export class ComfyApp implements IComfyApp {
     )
 
     await this.registerNodes()
+    this.startupNodeTypesRegistered.value = true
 
     this.addDropHandler()
 
@@ -1418,7 +1420,7 @@ export class ComfyApp implements IComfyApp {
     options: LoadGraphDataOptions & GraphActivationOptions = {}
   ): Promise<LoadedComfyWorkflow | boolean | undefined> {
     return useMissingModelStore().whileWorkflowLoads(async () => {
-      await this.untilRootGraphCreated()
+      if (!this.isGraphReady) await this.untilStartupNodeTypesRegistered()
       const { loaded, surfaceWarnings } = await this.enqueueGraphLoad(() =>
         this.loadGraphDataNow(graphData, clean, restore_view, workflow, options)
       )
@@ -1440,8 +1442,8 @@ export class ComfyApp implements IComfyApp {
     }
   }
 
-  private async untilRootGraphCreated(): Promise<void> {
-    await until(this.rootGraphRef).toBeTruthy()
+  private async untilStartupNodeTypesRegistered(): Promise<void> {
+    await until(this.startupNodeTypesRegistered).toBe(true)
   }
 
   private async loadGraphDataNow(

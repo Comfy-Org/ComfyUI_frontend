@@ -1043,7 +1043,7 @@ describe('ComfyApp', () => {
       )
     })
 
-    it('waits for setup() to create the root graph without holding the load queue', async () => {
+    it('holds a load requested before setup() until node types are registered, without holding the load queue', async () => {
       app.canvasElRef.value = document.createElement('canvas')
       const loadError = vi.fn()
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
@@ -1059,6 +1059,11 @@ describe('ComfyApp', () => {
 
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
+      await app.enqueueGraphLoad(async () => {})
+
+      expect(mockWorkflowService.beforeLoadNewGraph).not.toHaveBeenCalled()
+
+      Reflect.get(app, 'startupNodeTypesRegistered').value = true
 
       await expect(load).resolves.toBe(true)
       expect(loadError).not.toHaveBeenCalled()
