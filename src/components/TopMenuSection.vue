@@ -209,7 +209,13 @@
 <script setup lang="ts">
 import { useMutationObserver } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useStartScreenChrome } from '@/renderer/extensions/newTabStart/startScreenShell'
@@ -244,7 +250,10 @@ import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/p
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { isCloud } from '@/platform/distribution/types'
 import CloudButton from '@/components/CloudButton.vue'
-import PublishPrototypeDials from '@/platform/workflow/publish/components/PublishPrototypeDials.vue'
+const PublishPrototypeDials = defineAsyncComponent(
+  () =>
+    import('@/platform/workflow/publish/components/PublishPrototypeDials.vue')
+)
 import PublishToWorkspaceButton from '@/platform/workflow/publish/components/PublishToWorkspaceButton.vue'
 import { usePublishPrototypeGate } from '@/platform/workflow/publish/usePublishPrototypeGate'
 import { canHandOffToCloud } from '@/platform/openOnCloud/localHandoffProtocol'
