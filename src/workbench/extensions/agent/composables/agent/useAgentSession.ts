@@ -604,12 +604,17 @@ function isAttachmentTypeRejection(error: unknown): boolean {
 
 function reportSendFailure(error: unknown, reattached?: boolean): void {
   if (isAttachmentTypeRejection(error)) return
+  // Tags only, never the fingerprint: grouping of existing issues stays put.
+  const diagnostics = describeAgentRequestFailure(error)
+  const diagnosticTags =
+    Object.keys(diagnostics).length > 0 ? diagnostics : undefined
   if (error instanceof AgentResponseUnreadableError && error.htmlBody) {
     reportError(error, {
       surface: 'agent',
       errorType: 'agent_send_html_response',
       level: 'warning',
-      fingerprint: ['agent_send_html_response']
+      fingerprint: ['agent_send_html_response'],
+      ...(diagnosticTags && { tags: diagnosticTags })
     })
     return
   }
@@ -624,12 +629,13 @@ function reportSendFailure(error: unknown, reattached?: boolean): void {
     tags:
       error instanceof AgentApiError
         ? {
+            ...diagnosticTags,
             status: error.status,
             operation: error.operation,
             retryAfterSeconds: error.retryAfterSeconds,
             reattached
           }
-        : undefined
+        : diagnosticTags
   })
 }
 

@@ -46,7 +46,10 @@ import {
   AgentResponseUnreadableError,
   createAgentRestClient
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
-import { rememberAgentRequestFailure } from '@/workbench/extensions/agent/services/agent/agentRequestFailure'
+import {
+  rememberAgentRequestFailure,
+  rememberSendAckTiming
+} from '@/workbench/extensions/agent/services/agent/agentRequestFailure'
 import type {
   AgentRestClient,
   DraftSnapshot,
@@ -11656,6 +11659,44 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       errorType: 'agent_send_message_failed',
       tags: { status: 500, operation: undefined, retryAfterSeconds: undefined }
     })
+  })
+
+  it('tags a send-ack timeout with whether the deadline fired and how long the send ran', async () => {
+    const timedOut = rememberSendAckTiming(
+      rememberAgentRequestFailure(
+        new AgentResponseUnreadableError(
+          new DOMException('The user aborted a request.', 'AbortError')
+        ),
+        '/agent/threads/new/messages'
+      ),
+      { timedOut: true, elapsedMs: 60_004 }
+    )
+    const rest = fakeRest({
+      postMessage: vi.fn(async () => {
+        throw timedOut
+      })
+    })
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    session.start()
+
+    await session.sendMessage('make me a cat')
+
+    expect(reportError).toHaveBeenCalledWith(timedOut, {
+      surface: 'agent',
+      errorType: 'agent_send_message_failed',
+      tags: {
+        request_path: '/agent/threads/{threadId}/messages',
+        request_error: 'AgentResponseUnreadableError',
+        request_timed_out: true,
+        request_elapsed_s: 60
+      }
+    })
+    expect(telemetry.trackAgentError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        request_timed_out: true,
+        request_elapsed_s: 60
+      })
+    )
   })
 
   it('treats an HTML page in place of the send ack as an uncertain send without Retry, reported as a warning', async () => {

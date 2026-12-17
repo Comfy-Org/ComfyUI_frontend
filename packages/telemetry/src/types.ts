@@ -1997,6 +1997,10 @@ export interface AgentErrorMetadata extends Record<string, unknown> {
   request_path?: AgentRequestPath
   request_status?: number
   request_error?: AgentRequestErrorName
+  /** Only on a failed send: whether the send's own 60s deadline fired. */
+  request_timed_out?: boolean
+  /** Only on a failed send: whole seconds from POST start to the failure. */
+  request_elapsed_s?: number
   /** Only on `workflow_sync_failed`: the closed-set reason sync stopped. */
   sync_error_code?: AgentWorkflowSyncErrorCode
   /** Only on a `retry_exhausted`/`timeout` `workflow_sync_failed`: the last refusal code seen. */
