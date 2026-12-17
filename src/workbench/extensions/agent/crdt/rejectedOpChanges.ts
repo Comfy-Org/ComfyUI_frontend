@@ -51,22 +51,22 @@ export function withoutOwnedInputs(
  * owns is left alone. A node the document lacks is removed live along with
  * its links; one it holds is restored with the document links incident to it.
  * A rejected interior `set_widget` replays the interior node's widget from
- * the document, since a person's own write leaves the rejected value live.
- * Its route is followed host by host through nested definitions to the one
- * that owns the node. Other interior (`path`) ops are skipped: a
- * rejected agent write echoed back leaves the live interior at the document
- * value already.
+ * the document, since a person's own write leaves the rejected value live,
+ * unless a `newer` write still waiting on the host addresses the same widget.
+ * Other interior (`path`) ops are skipped: a rejected agent write echoed back
+ * leaves the live interior at the document value already.
  */
 export function changesForRejectedOps(
   doc: Y.Doc,
   ops: readonly Op[],
-  ownsInput: OwnsLinkInput = NO_OWNED_INPUTS
+  ownsInput: OwnsLinkInput = NO_OWNED_INPUTS,
+  interior: InteriorRejection = {}
 ): FrameChanges {
   const nodes = new Map<string, NodeChange>()
   const widgets = new Map<string, Set<string>>()
   const resyncNodes = new Map<string, Set<string>>()
   const links = new Set<string>()
-  const interiors = new Map<string, Map<string, Set<string>>>()
+  const interiors = interiorChanges(doc, ops, interior)
   const docNodes = nodesMap(doc)
   const settleNode = (id: string): void => {
     if (!docNodes.has(id)) {
@@ -77,10 +77,7 @@ export function changesForRejectedOps(
     for (const link of docLinksIncident(doc, id)) links.add(String(link.id))
   }
   for (const op of ops) {
-    if ('path' in op && op.path != null) {
-      addInteriorWidget(doc, op, interiors)
-      continue
-    }
+    if ('path' in op && op.path != null) continue
     switch (op.op) {
       case 'add_node':
       case 'delete_node':
@@ -121,27 +118,110 @@ export function changesForRejectedOps(
   }
 }
 
-function addInteriorWidget(
+type InteriorTypes = ReturnType<typeof readSubgraphInteriorTypes>
+
+interface InteriorWidget {
+  definitionId: string
+  nodeId: string
+  widget: string
+}
+
+/**
+ * The document id of live interior node `liveId` in `definitionId`, or
+ * undefined when the document holds no node for it.
+ */
+export type DocInteriorId = (
+  definitionId: string,
+  liveId: string,
+  docTypes: ReadonlyMap<string, string | undefined> | undefined
+) => string | undefined
+
+const SAME_INTERIOR_ID: DocInteriorId = (_, liveId) => liveId
+
+export interface InteriorRejection {
+  /** Local ops still waiting on the host, newer than the rejected batch. */
+  newer?: readonly Op[]
+  docInteriorId?: DocInteriorId
+}
+
+function interiorChanges(
+  doc: Y.Doc,
+  ops: readonly Op[],
+  { newer = [], docInteriorId = SAME_INTERIOR_ID }: InteriorRejection
+): Map<string, Map<string, Set<string>>> {
+  const interiors = new Map<string, Map<string, Set<string>>>()
+  let interiorTypes: InteriorTypes | undefined
+  const readTypes = () => (interiorTypes ??= readSubgraphInteriorTypes(doc))
+  const resolve = (op: Op) => interiorWidget(doc, op, readTypes, docInteriorId)
+  const owned = new Set(
+    newer.flatMap((op) => {
+      const widget = resolve(op)
+      return widget ? [interiorWidgetKey(widget)] : []
+    })
+  )
+  for (const op of ops) {
+    const widget = resolve(op)
+    if (widget && !owned.has(interiorWidgetKey(widget)))
+      addInteriorWidget(widget, interiors)
+  }
+  return interiors
+}
+
+function interiorWidget(
   doc: Y.Doc,
   op: Op,
+  readTypes: () => InteriorTypes,
+  docInteriorId: DocInteriorId
+): InteriorWidget | null {
+  if (op.op !== 'set_widget' || op.path == null) return null
+  const [hostId, ...route] = op.path
+  const interiorId = route.pop()
+  if (interiorId === undefined) return null
+  const definitionId = routeDefinition(
+    nodesMap(doc).get(hostId)?.get('type'),
+    route,
+    readTypes,
+    docInteriorId
+  )
+  if (definitionId === undefined) return null
+  const types = readTypes().get(definitionId)
+  const nodeId = docInteriorId(definitionId, interiorId, types)
+  if (nodeId === undefined) return null
+  return { definitionId, nodeId, widget: op.inner_widget }
+}
+
+function routeDefinition(
+  rootType: unknown,
+  route: readonly string[],
+  readTypes: () => InteriorTypes,
+  docInteriorId: DocInteriorId
+): string | undefined {
+  let definitionId = typeof rootType === 'string' ? rootType : undefined
+  for (const liveId of route) {
+    if (definitionId === undefined) return undefined
+    const types = readTypes().get(definitionId)
+    const docId = docInteriorId(definitionId, liveId, types)
+    definitionId = docId === undefined ? undefined : types?.get(docId)
+  }
+  return definitionId
+}
+
+function interiorWidgetKey({
+  definitionId,
+  nodeId,
+  widget
+}: InteriorWidget): string {
+  return JSON.stringify([definitionId, nodeId, widget])
+}
+
+function addInteriorWidget(
+  { definitionId, nodeId, widget }: InteriorWidget,
   interiors: Map<string, Map<string, Set<string>>>
 ): void {
-  if (op.op !== 'set_widget') return
-  const [hostId, ...route] = op.path ?? []
-  const interiorId = route.pop()
-  if (hostId === undefined || interiorId === undefined) return
-  let definitionId = nodesMap(doc).get(hostId)?.get('type')
-  const interiorTypes =
-    route.length > 0 ? readSubgraphInteriorTypes(doc) : undefined
-  for (const nestedHostId of route) {
-    if (typeof definitionId !== 'string') return
-    definitionId = interiorTypes?.get(definitionId)?.get(nestedHostId)
-  }
-  if (typeof definitionId !== 'string') return
   const nodes = interiors.get(definitionId) ?? new Map<string, Set<string>>()
-  const names = nodes.get(interiorId) ?? new Set<string>()
-  names.add(op.inner_widget ?? op.widget)
-  nodes.set(interiorId, names)
+  const names = nodes.get(nodeId) ?? new Set<string>()
+  names.add(widget)
+  nodes.set(nodeId, names)
   interiors.set(definitionId, nodes)
 }
 

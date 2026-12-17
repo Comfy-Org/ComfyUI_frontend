@@ -2047,6 +2047,30 @@ export class LiveGraphApplier {
     return subgraph.getNodeById(liveId) ?? null
   }
 
+  /**
+   * The document id of live interior node `liveId` in `definitionId`, pairing
+   * the definition's interiors first if no frame has yet.
+   */
+  docInteriorId(
+    definitionId: string,
+    liveId: string,
+    docTypes: ReadonlyMap<string, string | undefined> | undefined
+  ): string | undefined {
+    const subgraph = this.deps.getGraph()?.rootGraph.subgraphs.get(definitionId)
+    if (subgraph && docTypes && !this.interiorIds.has(definitionId)) {
+      this.recordInteriorMapping(
+        definitionId,
+        [...docTypes].map(([id, type]) => ({ id, type })),
+        subgraph.nodes
+      )
+    }
+    const mapping = this.interiorIds.get(definitionId)
+    if (!mapping) return liveId
+    for (const [docId, mapped] of mapping)
+      if (String(mapped) === liveId) return docId
+    return mapping.has(liveId) ? undefined : liveId
+  }
+
   private liveInteriorId(
     definitionId: string,
     nodeId: string

@@ -387,20 +387,26 @@ export class AgentCrdtProjection {
    * Ends the local-write holds of a rejected human batch and puts the
    * registers it claimed back the way the document has them. Only those
    * registers are touched: the rejection says nothing about the rest of the
-   * live graph.
+   * live graph. An interior widget a `newer` pending op addresses is left
+   * alone.
    * @returns the apply result for the rejected operations.
    */
   revertRejected(
     workflowId: string,
     ops: readonly Op[],
-    ownsInput: OwnsLinkInput = NO_OWNED_INPUTS
+    ownsInput: OwnsLinkInput = NO_OWNED_INPUTS,
+    newer: readonly Op[] = []
   ): FrameOutcome {
     this.settleLocalWrites({ operations: ops, workflowId })
     const target = this.targets.get(workflowId)
     if (!target || ops.length === 0 || !this.getGraph())
       return { applied: false, nodes: EMPTY_DELTA }
     const doc = target.follower.doc
-    const rejected = changesForRejectedOps(doc, ops, ownsInput)
+    const rejected = changesForRejectedOps(doc, ops, ownsInput, {
+      newer,
+      docInteriorId: (definitionId, liveId, docTypes) =>
+        this.applier.docInteriorId(definitionId, liveId, docTypes)
+    })
     const addressed = addressedLinkInputs(ops)
     const held = this.takeHeldLinks(workflowId, doc, (key) => {
       const link = readDocLink(doc, key)

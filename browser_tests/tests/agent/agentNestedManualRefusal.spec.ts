@@ -8,16 +8,6 @@ import {
   agentNestedSubgraphDefinition
 } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
 
-// https://linear.app/comfyorg/issue/FRONT-5327
-//
-// A text widget two subgraphs deep: root instance -> outer definition ->
-// inner host -> inner definition -> CLIPTextEncode. While the outer
-// definition has one instance the host accepts a write there. Once a second
-// instance shares it, the host refuses the same write as
-// `shared_definition_unforked`, and the person's typed text must give way to
-// the saved text on the canvas, now and after the workflow is reopened and
-// the Agent reattaches.
-
 const CASE = 'agent-rec-text-only-answer'
 const ROOT_TEXT_NODE_ID = '6'
 const INNER_HOST_ID = 31
@@ -25,6 +15,8 @@ const INNER_TEXT_NODE_ID = 41
 const SAVED_NAME = 'Nested refusal FRONT-5327'
 const KEPT_DEEP_TEXT = 'a lighthouse kept two levels down'
 const REFUSED_DEEP_TEXT = 'refused text that must not stay'
+const NEWER_DEEP_TEXT = 'a newer edit typed before the refusal came back'
+const STOCK_DEEP_TEXT = 'a nested prompt'
 const KEPT_ROOT_TEXT = 'a harbour edited at the root'
 
 type DeepText = ReturnType<
@@ -33,11 +25,6 @@ type DeepText = ReturnType<
   >['getByRole']
 >
 
-/**
- * The shared nested definition with interior ids unique across the workflow.
- * The stock one numbers both interior nodes 1, and the canvas renumbers a
- * duplicate on load, so a route through it names a node the document lacks.
- */
 function nestedDefinition(): ReturnType<typeof agentNestedSubgraphDefinition> {
   const outer = agentNestedSubgraphDefinition()
   const inner = outer.definitions?.subgraphs?.[0]
@@ -56,7 +43,6 @@ function nestedDefinition(): ReturnType<typeof agentNestedSubgraphDefinition> {
   return outer
 }
 
-/** Waits until the canvas shows exactly the one interior node `id`. */
 async function expectSoleNode(comfyPage: ComfyPage, id: number): Promise<void> {
   await comfyPage.nextFrame()
   await expect
@@ -89,6 +75,52 @@ async function openDeepText(
 async function typeInto(text: DeepText, value: string): Promise<void> {
   await text.fill(value)
   await text.press('Tab')
+}
+
+async function soleNodeId(comfyPage: ComfyPage): Promise<string> {
+  await comfyPage.nextFrame()
+  let ids: string[] = []
+  await expect
+    .poll(async () => {
+      ids = await comfyPage.page.evaluate(() =>
+        window.app!.canvas.graph!.nodes.map((node) => String(node.id))
+      )
+      return ids.length
+    })
+    .toBe(1)
+  return ids[0]
+}
+
+async function openStockDeepText(
+  agentConversation: AgentConversationHarness,
+  comfyPage: ComfyPage,
+  instanceId: string
+): Promise<{ text: DeepText; route: string[] }> {
+  const { vueNodes } = agentConversation
+  await vueNodes.enterSubgraph(instanceId)
+  const hostId = await soleNodeId(comfyPage)
+  await vueNodes.enterSubgraph(hostId)
+  const textNodeId = await soleNodeId(comfyPage)
+  const text = vueNodes
+    .getNodeLocator(textNodeId)
+    .getByRole('textbox', { name: 'text', exact: true })
+  await expect(text).toBeVisible()
+  return { text, route: [hostId, textNodeId] }
+}
+
+async function addHeldInstance(
+  agentConversation: AgentConversationHarness,
+  position: [number, number]
+): Promise<string> {
+  const before = agentConversation.humanOpOutcomes().length
+  const id = await agentConversation.addNodeOfType(NESTED_OUTER_ID, position)
+  await expect(agentConversation.vueNodes.getNodeLocator(id)).toBeVisible()
+  await expect.poll(() => agentConversation.heldHumanOpCount()).toBe(1)
+  agentConversation.releaseHeldHumanOps()
+  await expect
+    .poll(() => outcomesSince(agentConversation, before))
+    .toEqual(['applied'])
+  return id
 }
 
 function outcomesSince(
@@ -221,9 +253,11 @@ test.describe(
 
       await test.step('save, close and reopen, then reattach the Agent', async () => {
         await topbar.saveWorkflowAs(SAVED_NAME)
-        expect(
-          JSON.stringify(await agentConversation.savedWorkflowContent())
-        ).not.toContain(REFUSED_DEEP_TEXT)
+        const saved = JSON.stringify(
+          await agentConversation.savedWorkflowContent()
+        )
+        expect(saved).toContain(KEPT_DEEP_TEXT)
+        expect(saved).not.toContain(REFUSED_DEEP_TEXT)
         await topbar.closeWorkflowTab(SAVED_NAME)
         await expect(topbar.getWorkflowTab(SAVED_NAME)).toHaveCount(0)
         const subscribes = agentConversation.subscribeCount()
@@ -255,6 +289,191 @@ test.describe(
           await comfyPage.subgraph.exitViaBreadcrumb()
         }
         await expect(page.getByText(REFUSED_DEEP_TEXT)).toHaveCount(0)
+      })
+    })
+  }
+)
+
+test.describe(
+  'Agent manual edit two subgraphs deep through renumbered interior ids',
+  {
+    tag: ['@cloud', '@agent', '@subgraph', '@widget', '@vue-nodes'],
+    annotation: {
+      type: 'issue',
+      description: 'https://linear.app/comfyorg/issue/FRONT-5327'
+    }
+  },
+  () => {
+    test.use({ conversationCase: CASE, humanOpsHost: 'apply' })
+
+    test('a refused deep edit gives way to the saved text, saved and after reopening', async ({
+      agentConversation,
+      comfyPage,
+      page
+    }) => {
+      test.setTimeout(150_000)
+      const { topbar } = agentConversation
+      const savedName = `${SAVED_NAME} renumbered`
+
+      await test.step('attach the Agent to the workflow', async () => {
+        await agentConversation.persistSavedWorkflow()
+        await agentConversation.runTurns()
+      })
+
+      const instance =
+        await test.step('the stock nested definition, interior ids colliding', async () => {
+          agentConversation.pushNestedDefinition(
+            agentNestedSubgraphDefinition()
+          )
+          await expect
+            .poll(() =>
+              page.evaluate(
+                (outerId) => window.app!.graph.subgraphs.has(outerId),
+                NESTED_OUTER_ID
+              )
+            )
+            .toBe(true)
+          const before = agentConversation.humanOpOutcomes().length
+          const id = await agentConversation.addNodeOfType(
+            NESTED_OUTER_ID,
+            [300, 600]
+          )
+          await expect
+            .poll(() => outcomesSince(agentConversation, before))
+            .toEqual(['applied'])
+          return id
+        })
+
+      await test.step('the refused deep edit gives way to the saved text', async () => {
+        const { text, route } = await openStockDeepText(
+          agentConversation,
+          comfyPage,
+          instance
+        )
+        expect(route).not.toEqual(['1', '1'])
+        await expect(text).toHaveValue(STOCK_DEEP_TEXT)
+        const before = agentConversation.humanOpOutcomes().length
+        await typeInto(text, REFUSED_DEEP_TEXT)
+        await expect
+          .poll(() => outcomesSince(agentConversation, before))
+          .toEqual(['rejected'])
+        await expect(text).toHaveValue(STOCK_DEEP_TEXT)
+        await comfyPage.subgraph.exitViaBreadcrumb()
+      })
+
+      await test.step('the saved file holds the saved text', async () => {
+        await topbar.saveWorkflowAs(savedName)
+        const saved = JSON.stringify(
+          await agentConversation.savedWorkflowContent()
+        )
+        expect(saved).toContain(STOCK_DEEP_TEXT)
+        expect(saved).not.toContain(REFUSED_DEEP_TEXT)
+      })
+
+      await test.step('after reopening the saved text is still shown', async () => {
+        await topbar.closeWorkflowTab(savedName)
+        await expect(topbar.getWorkflowTab(savedName)).toHaveCount(0)
+        await comfyPage.workflow.openPersistedWorkflow(savedName)
+        const { text } = await openStockDeepText(
+          agentConversation,
+          comfyPage,
+          instance
+        )
+        await expect(text).toHaveValue(STOCK_DEEP_TEXT)
+        await expect(page.getByText(REFUSED_DEEP_TEXT)).toHaveCount(0)
+      })
+    })
+  }
+)
+
+test.describe(
+  'Agent manual edit two subgraphs deep refused while a newer one waits',
+  {
+    tag: ['@cloud', '@agent', '@subgraph', '@widget', '@vue-nodes'],
+    annotation: {
+      type: 'issue',
+      description: 'https://linear.app/comfyorg/issue/FRONT-5327'
+    }
+  },
+  () => {
+    test.use({ conversationCase: CASE, humanOpsHost: 'hold' })
+
+    test('the older refusal leaves the newer text on the canvas and in the saved file', async ({
+      agentConversation,
+      comfyPage,
+      page
+    }) => {
+      test.setTimeout(150_000)
+      const { topbar, vueNodes } = agentConversation
+      const savedName = `${SAVED_NAME} newer`
+
+      await test.step('attach the Agent to the workflow', async () => {
+        await agentConversation.persistSavedWorkflow()
+        await agentConversation.runTurns()
+      })
+
+      const [neighbor, kept] =
+        await test.step('two instances share a nested definition', async () => {
+          agentConversation.pushNestedDefinition(nestedDefinition())
+          await expect
+            .poll(() =>
+              page.evaluate(
+                (outerId) => window.app!.graph.subgraphs.has(outerId),
+                NESTED_OUTER_ID
+              )
+            )
+            .toBe(true)
+          return [
+            await addHeldInstance(agentConversation, [300, 600]),
+            await addHeldInstance(agentConversation, [900, 600])
+          ]
+        })
+
+      const beforeEdits = agentConversation.humanOpOutcomes().length
+
+      await test.step('the older refusal does not rewind a newer edit', async () => {
+        const text = await openDeepText(agentConversation, comfyPage, kept)
+        await typeInto(text, REFUSED_DEEP_TEXT)
+        await expect.poll(() => agentConversation.heldHumanOpCount()).toBe(1)
+        await typeInto(text, NEWER_DEEP_TEXT)
+        agentConversation.releaseHeldHumanOps()
+        await expect
+          .poll(() => outcomesSince(agentConversation, beforeEdits))
+          .toEqual(['rejected'])
+        await expect(text).toHaveValue(NEWER_DEEP_TEXT)
+        await comfyPage.subgraph.exitViaBreadcrumb()
+      })
+
+      await test.step('the newer edit lands once the neighbor is gone', async () => {
+        await expect.poll(() => agentConversation.heldHumanOpCount()).toBe(1)
+        agentConversation.pushHostOps([
+          { op: 'delete_node', node_id: Number(neighbor), removed_links: [] }
+        ])
+        await expect(vueNodes.getNodeLocator(neighbor)).toHaveCount(0)
+        agentConversation.releaseHeldHumanOps()
+        await expect
+          .poll(() => outcomesSince(agentConversation, beforeEdits))
+          .toEqual(['rejected', 'applied'])
+        const text = await openDeepText(agentConversation, comfyPage, kept)
+        await expect(text).toHaveValue(NEWER_DEEP_TEXT)
+        await comfyPage.subgraph.exitViaBreadcrumb()
+      })
+
+      await test.step('the saved file holds the newer text', async () => {
+        await topbar.saveWorkflowAs(savedName)
+        const saved = JSON.stringify(
+          await agentConversation.savedWorkflowContent()
+        )
+        expect(saved).toContain(NEWER_DEEP_TEXT)
+        expect(saved).not.toContain(REFUSED_DEEP_TEXT)
+      })
+
+      await test.step('after reopening the newer text is still shown', async () => {
+        await topbar.closeWorkflowTab(savedName)
+        await expect(topbar.getWorkflowTab(savedName)).toHaveCount(0)
+        await comfyPage.workflow.openPersistedWorkflow(savedName)
+        const text = await openDeepText(agentConversation, comfyPage, kept)
+        await expect(text).toHaveValue(NEWER_DEEP_TEXT)
       })
     })
   }
