@@ -4510,6 +4510,7 @@
       "title": "Invite members to this workspace",
       "placeholder": "Enter emails separated by commas",
       "invalidEmailCount": "{count} invalid email address | {count} invalid email addresses",
+      "alreadyInvitedOrMember": "{emails} is already a member or has a pending invite. | {emails} are already members or have pending invites.",
       "failedCount": "Couldn't send {count} invite. Try again. | Couldn't send {count} invites. Try again.",
       "invitedMessage": "An invite was sent to {emails} | Invites were sent to {emails}",
       "pendingInviteSingle": "This person already has a pending invite",
