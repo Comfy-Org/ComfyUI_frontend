@@ -20,6 +20,9 @@
       scope="workspace"
     />
     <Message v-else-if="failureMessage" :id="ERROR_ID" severity="error">
+      <template #icon>
+        <i class="icon-[lucide--circle-alert]" />
+      </template>
       {{ failureMessage }}
     </Message>
 
@@ -64,10 +67,30 @@
 
       <div v-if="!project" class="flex flex-col gap-2">
         <span class="font-semibold">{{ $t('projects.form.members') }}</span>
-        <p class="m-0 text-sm text-muted-foreground">
-          {{ $t('projects.members.ownersSeeOutputs') }}
-        </p>
+        <div
+          v-if="ownersNoteShown"
+          role="note"
+          class="flex items-center gap-2 rounded-lg border border-border/50 bg-secondary p-3"
+        >
+          <i
+            class="icon-[lucide--info] text-muted-foreground"
+            aria-hidden="true"
+          />
+          <span class="min-w-0 flex-1">
+            {{ $t('projects.members.ownersSeeOutputs') }}
+          </span>
+          <Button
+            variant="textonly"
+            size="icon"
+            :tooltip="$t('g.close')"
+            :aria-label="$t('g.close')"
+            @click="dismissOwnersNote"
+          >
+            <i class="icon-[lucide--x]" aria-hidden="true" />
+          </Button>
+        </div>
         <ProjectMembersField
+          ref="membersField"
           v-model="members"
           :disabled="saving"
           :candidates
@@ -90,6 +113,13 @@
           </template>
         </SingleSelect>
       </div>
+
+      <ProjectCustomBuildField
+        v-if="!project"
+        v-model="addBuild"
+        :own-builds-only="runOn === OWN"
+        :disabled="saving"
+      />
     </fieldset>
 
     <template #footer>
@@ -112,6 +142,8 @@
 </template>
 
 <script setup lang="ts">
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { ProjectSwitchOutcome } from '@comfyorg/telemetry/types'
 import type {
   Project,
   ProjectCapabilities,
@@ -137,6 +169,7 @@ import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import ProjectCustomBuildField from '@/platform/workspace/projects/ProjectCustomBuildField.vue'
 import ProjectFrozenNotice from '@/platform/workspace/projects/ProjectFrozenNotice.vue'
 import ProjectLimitNotice from '@/platform/workspace/projects/ProjectLimitNotice.vue'
 import ProjectMembersField from '@/platform/workspace/projects/ProjectMembersField.vue'
@@ -144,6 +177,7 @@ import { PROJECT_FORM_DIALOG_KEY } from '@/platform/workspace/projects/projectDi
 import type { ProjectFailure } from '@/platform/workspace/projects/projectFailure'
 import type { ProjectOutcome } from '@/platform/workspace/projects/projectsStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import {
   trackProjectActionRefused,
   trackProjectCreated
@@ -152,8 +186,10 @@ import {
   MAX_UNTITLED_ATTEMPTS,
   nextUntitledNumber
 } from '@/platform/workspace/projects/untitledProjectName'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'
+import { isAbortError } from '@/utils/typeGuardUtil'
 
 const NAME_MAX_LENGTH = 80
 const DESCRIPTION_MAX_LENGTH = 500
@@ -186,9 +222,11 @@ const toast = useToast()
 const dialogStore = useDialogStore()
 const projectsStore = useProjectsStore()
 const workspaceStore = useTeamWorkspaceStore()
+const frames = usePlatformFrameStore()
 const { userDisplayName, userEmail, resolvedUserInfo } = useCurrentUser()
 
 const nameInput = useTemplateRef<InstanceType<typeof Input>>('nameInput')
+const membersField = useTemplateRef('membersField')
 
 const name = ref(project?.name ?? '')
 const description = ref(project?.description ?? '')
@@ -196,7 +234,9 @@ const runOn = ref<typeof SHARED | typeof OWN>(
   project?.shared_cloud_allowed === false ? OWN : SHARED
 )
 const members = ref<ProjectMemberInput[]>([])
+const addBuild = ref(false)
 const saving = ref(false)
+const ownersNoteShown = ref(true)
 const failure = ref<ProjectFailure | null>(null)
 const departedNames = ref<string[]>([])
 let disposed = false
@@ -307,6 +347,11 @@ function dropDepartedMembers(userIds: string[]) {
   void workspaceStore.fetchMembers().catch(() => [])
 }
 
+function dismissOwnersNote() {
+  ownersNoteShown.value = false
+  membersField.value?.focus()
+}
+
 function close() {
   dialogStore.closeDialog({ key: PROJECT_FORM_DIALOG_KEY })
 }
@@ -393,7 +438,43 @@ async function submit() {
   toast.success(
     project ? t('projects.edit.saved') : t('projects.create.created')
   )
-  if (!disposed) close()
+  const abandoned = disposed
+  if (!abandoned) close()
+  if (!project && !abandoned) await continueIntoCreated(outcome.project.id)
+}
+
+async function continueIntoCreated(projectId: string) {
+  const outcome = await switchIntoCreated(projectId)
+  if (!addBuild.value || outcome === 'failed') return
+  const opened =
+    outcome === 'switched' &&
+    frames.isAvailable() &&
+    frames.open({ step: 'new', projectId }, 'set_up')
+  if (!opened) toast.info(t('projects.create.buildNotAdded'))
+}
+
+async function switchIntoCreated(
+  projectId: string
+): Promise<ProjectSwitchOutcome> {
+  const switchStore = useProjectSwitchStore()
+  const reachable =
+    projectsStore.available &&
+    !switchStore.isSwitching &&
+    projectsStore.projects.some(({ id }) => id === projectId)
+  const outcome = reachable
+    ? await switchStore.switchToOutcome(projectId).catch(switchFailure)
+    : 'failed'
+  if (outcome === 'failed') toast.error(t('projects.create.switchFailed'))
+  return outcome
+}
+
+function switchFailure(cause: unknown): ProjectSwitchOutcome {
+  if (isAbortError(cause)) return 'stayed'
+  reportError(cause, {
+    errorType: 'failure_switching_to_created_project',
+    surface: 'workspace'
+  })
+  return 'failed'
 }
 
 onBeforeUnmount(() => {

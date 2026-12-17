@@ -179,7 +179,7 @@
           admission: admission
         }
         window.__SHARE_SNAPSHOT__ = served
-        var size = window.innerWidth < 768 ? 'phone' : 'desktop'
+        var size = window.innerWidth < window.innerHeight ? 'phone' : 'desktop'
         var copy = fetch(
           '/api/signed_out/shares/' + shareId + '/snapshot/' + size,
           { credentials: 'omit', priority: 'high' }
@@ -212,13 +212,39 @@
             var meta = template.content.querySelector('[data-share-snapshot]')
             if (!meta) return
             var info = JSON.parse(meta.getAttribute('data-share-snapshot'))
+            var viewport = info.viewport || []
+            var width = viewport[0] > 0 ? viewport[0] : window.innerWidth
+            var height = viewport[1] > 0 ? viewport[1] : window.innerHeight
+            var fitted = function () {
+              return (
+                'scale(' +
+                Math.min(
+                  window.innerWidth / width,
+                  window.innerHeight / height
+                ) +
+                ')'
+              )
+            }
+            var background = /^(#[0-9a-f]{3,8}|rgba?\([0-9., %]+\))$/i.test(
+              info.background
+            )
+              ? info.background
+              : '#171718'
             var host = document.createElement('div')
             host.id = 'share-snapshot'
             host.setAttribute('aria-hidden', 'true')
             host.style.cssText =
               'position:fixed;inset:0;z-index:2147483646;overflow:hidden;cursor:progress'
+            host.style.background = background
             var root = host.attachShadow({ mode: 'open' })
             meta.setAttribute('inert', '')
+            meta.style.position = 'absolute'
+            meta.style.left = '0'
+            meta.style.top = '0'
+            meta.style.width = width + 'px'
+            meta.style.height = height + 'px'
+            meta.style.transformOrigin = '0 0'
+            meta.style.transform = fitted()
             root.appendChild(template.content)
             served.view = info.view
             served.viewport = info.viewport
@@ -227,6 +253,14 @@
             )
             if (documentStyle) document.head.appendChild(documentStyle)
             document.body.appendChild(host)
+            var refit = function () {
+              meta.style.transform = fitted()
+            }
+            window.addEventListener('resize', refit)
+            served.release = function () {
+              window.removeEventListener('resize', refit)
+              served.release = undefined
+            }
             root
               .querySelectorAll('[data-share-snapshot-scroll]')
               .forEach(function (el) {
@@ -239,6 +273,7 @@
             served.status = 'shown'
             setTimeout(function () {
               served.status = 'done'
+              if (served.release) served.release()
               host.remove()
             }, 15000)
           })

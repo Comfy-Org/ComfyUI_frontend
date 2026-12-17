@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:comfyorg:schema:workflow:v1",
+  "$id": "urn:comfyorg:schema:workflow:v2",
   "title": "ComfyUI workflow",
   "type": "object",
   "required": ["version"],
@@ -16,7 +16,7 @@
           "const": 1
         }
       },
-      "$ref": "urn:comfyorg:schema:workflow:v1:workflow-1.0"
+      "$ref": "urn:comfyorg:schema:workflow:v2:workflow-1.0"
     },
     {
       "properties": {
@@ -26,7 +26,7 @@
           }
         }
       },
-      "$ref": "urn:comfyorg:schema:workflow:v1:workflow-0.4"
+      "$ref": "urn:comfyorg:schema:workflow:v2:workflow-0.4"
     }
   ],
   "x-frontendOnlyNodes": {
@@ -36,7 +36,7 @@
   },
   "$defs": {
     "workflow1": {
-      "$id": "urn:comfyorg:schema:workflow:v1:workflow-1.0",
+      "$id": "urn:comfyorg:schema:workflow:v2:workflow-1.0",
       "type": "object",
       "properties": {
         "id": {
@@ -763,6 +763,11 @@
                     "additionalProperties": {}
                   }
                 },
+                "outputNamesVersion": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
                 "reroutes": {
                   "type": "array",
                   "items": {
@@ -1003,7 +1008,7 @@
       }
     },
     "workflow04": {
-      "$id": "urn:comfyorg:schema:workflow:v1:workflow-0.4",
+      "$id": "urn:comfyorg:schema:workflow:v2:workflow-0.4",
       "type": "object",
       "properties": {
         "id": {
@@ -1681,6 +1686,11 @@
                 },
                 "additionalProperties": {}
               }
+            },
+            "outputNamesVersion": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
             },
             "reroutes": {
               "type": "array",

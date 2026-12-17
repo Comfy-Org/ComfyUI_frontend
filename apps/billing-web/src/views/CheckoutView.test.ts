@@ -155,7 +155,7 @@ function cardQuote(overrides: Partial<SubscriptionPreview> = {}) {
   })
 }
 
-/** A cancelled Standard subscriber upgrading to Creator. */
+/** A canceled Standard subscriber upgrading to Creator. */
 function upgradeQuote(overrides: Partial<SubscriptionPreview> = {}) {
   return cardQuote({
     transition_type: 'upgrade',
@@ -920,6 +920,52 @@ describe('CheckoutView', () => {
       await screen.findByText('An invite was sent to ada@example.com')
     ).toBeInTheDocument()
     expect(fake.invites.createInvite).toHaveBeenCalledWith('ada@example.com')
+  })
+
+  it('replaces a failed invite message when a retry finds the invitee already invited', async () => {
+    const fake = await renderCheckout(CHECKOUT_PATH, {
+      subscribe: {
+        status: 'ok',
+        value: { phase: 'succeeded', operation: succeededOperation('op_9') }
+      },
+      status: {
+        is_active: true,
+        has_funds: true,
+        max_seats: 20,
+        occupied_seats: 1,
+        scheduled_change: null,
+        ended_at: null,
+        team_credit_stop: null
+      }
+    })
+    vi.mocked(fake.invites.createInvite)
+      .mockResolvedValueOnce({ status: 'error', code: 'REQUEST_FAILED' })
+      .mockResolvedValueOnce({
+        status: 'error',
+        code: 'REQUEST_FAILED',
+        httpStatus: 409
+      })
+    await screen.findByRole('button', { name: 'Pay and subscribe' })
+    reportConfirm('ctoken_1')
+
+    await userEvent.type(
+      await screen.findByRole('textbox', {
+        name: 'Enter emails separated by commas'
+      }),
+      'ada@example.com,'
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Send invites' }))
+    expect(
+      await screen.findByText("Couldn't send 1 invite. Try again.")
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Send invites' }))
+
+    expect(
+      await screen.findByText(
+        'ada@example.com is already a member or has a pending invite.'
+      )
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Try again/)).not.toBeInTheDocument()
   })
 
   it('shows no invite on a single-seat success', async () => {

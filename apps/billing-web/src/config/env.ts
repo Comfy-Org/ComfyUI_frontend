@@ -6,7 +6,7 @@
  *
  * The family is derived from the hostname the app is served from, since that
  * is the one thing guaranteed to match the actual deployment. `VITE_BILLING_ENV`
- * overrides it when set to a recognised value; otherwise an unrecognised
+ * overrides it when set to a recognized value; otherwise an unrecognised
  * hostname resolves to `test`, so a misconfigured deployment can never reach
  * production Cloud by accident.
  *

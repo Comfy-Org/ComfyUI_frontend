@@ -10,6 +10,7 @@ const workflow = z
     permissions: z.record(z.string(), z.string()),
     jobs: z.object({
       close: z.object({
+        permissions: z.record(z.string(), z.string()),
         steps: z.array(
           z.object({
             uses: z.string(),
@@ -105,7 +106,8 @@ it('aborts closure when the consumer pin changes', async () => {
 })
 
 it('executes only trusted policy without persisting checkout credentials', () => {
-  expect(workflow.permissions).toEqual({
+  expect(workflow.permissions).toEqual({})
+  expect(workflow.jobs.close.permissions).toEqual({
     contents: 'read',
     'pull-requests': 'write'
   })

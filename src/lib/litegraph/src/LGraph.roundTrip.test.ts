@@ -11,12 +11,12 @@ import reroutesComplex from './__fixtures__/assets/reroutesComplex.json' with { 
 /**
  * Loading a workflow and saving it again must not lose entities.
  *
- * The existing round-trip tests compare a second serialisation to the first,
+ * The existing round-trip tests compare a second serialization to the first,
  * which proves the output is a fixed point but says nothing about whether the
  * *input* survived. These assert the property users actually depend on: open a
  * workflow, save it, and everything you had is still there.
  *
- * Serialisation deliberately normalises — schema version is rewritten and
+ * Serialization deliberately normalizes — schema version is rewritten and
  * conflicting ids are reassigned — so this compares entity sets rather than
  * bytes. It compares them whole: a count survives an entity being renumbered,
  * repointed at a different slot, or replaced outright.

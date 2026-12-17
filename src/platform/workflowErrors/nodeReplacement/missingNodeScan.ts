@@ -1,5 +1,5 @@
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { LiteGraph, SubgraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -46,6 +46,14 @@ function withCurrentReplacement(nodeType: MissingNodeType): MissingNodeType {
   return { ...nodeType, ...replacementFieldsFor(replacement) }
 }
 
+function isRegisteredFor(node: LGraphNode, type: string): boolean {
+  if (!(type in LiteGraph.registered_node_types)) return false
+  const registered = LiteGraph.registered_node_types[type]
+  return (
+    !(registered.prototype instanceof SubgraphNode) || node.isSubgraphNode()
+  )
+}
+
 /** Scan the live graph for unregistered node types and build a full MissingNodeType list. */
 function scanMissingNodes(rootGraph: LGraph): MissingNodeType[] {
   const missingNodeTypes: MissingNodeType[] = []
@@ -61,7 +69,7 @@ function scanMissingNodes(rootGraph: LGraph): MissingNodeType[] {
 
     const originalType = node.last_serialization?.type ?? node.type
 
-    if (originalType in LiteGraph.registered_node_types) continue
+    if (isRegisteredFor(node, originalType)) continue
 
     const cnrId = getCnrIdFromNode(node)
     const executionId = getExecutionIdByNode(rootGraph, node)
@@ -80,9 +88,13 @@ function scanMissingNodes(rootGraph: LGraph): MissingNodeType[] {
 /** Re-scan the graph for missing nodes and update the error store. */
 export function rescanAndSurfaceMissingNodes(rootGraph: LGraph): void {
   const types = scanMissingNodes(rootGraph)
-  if (useMissingNodesErrorStore().surfaceMissingNodes(types)) {
+  const missingNodesStore = useMissingNodesErrorStore()
+  const hadMissingNodes = missingNodesStore.missingNodesError !== null
+  if (missingNodesStore.surfaceMissingNodes(types)) {
     useExecutionErrorStore().showErrorOverlay()
   }
+  if (hadMissingNodes && !types.length)
+    useExecutionErrorStore().retireResolvedMissingNodePromptError()
 }
 
 /** Re-resolve replacements on surfaced and pending missing nodes, for replacements that loaded after the workflow. */

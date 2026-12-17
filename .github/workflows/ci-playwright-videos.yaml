@@ -111,10 +111,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_NAME: E2E tests for ${{ github.event.pull_request.number }}
         run: |
           find_run() {
-            gh run list --workflow ci-tests-e2e.yaml --event pull_request \
-              --commit "$HEAD_SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty'
+            gh api --paginate --slurp "repos/$GH_REPO/actions/workflows/ci-tests-e2e.yaml/runs?event=pull_request&head_sha=$HEAD_SHA&per_page=100" |
+              jq -r --arg name "$RUN_NAME" 'first(.[].workflow_runs[] | select(.display_title == $name) | .id) // empty'
           }
           echo "Looking for the CI: Tests E2E run on $HEAD_SHA"
           RUN_ID=$(find_run)

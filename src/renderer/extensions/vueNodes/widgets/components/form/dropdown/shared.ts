@@ -2,11 +2,7 @@ import { t } from '@/i18n'
 import type { AssetSortOption } from '@comfyorg/assets-core/filtering'
 import { sortAssets } from '@comfyorg/assets-core/filtering'
 
-import {
-  matchesSearchTerms,
-  toSearchTerms,
-  toSearchText
-} from '@/renderer/extensions/vueNodes/widgets/utils/looseSearch'
+import { createTermMatcher } from '@/base/common/termSearch'
 
 import type { FormDropdownItem, SortOption } from './types'
 
@@ -17,14 +13,9 @@ export async function defaultSearcher(
   query: string,
   items: readonly FormDropdownItem[]
 ) {
-  const terms = toSearchTerms(query)
-  if (!terms.length) return items
-  return items.filter((item) =>
-    matchesSearchTerms(terms, [
-      toSearchText(item.name),
-      toSearchText(item.label ?? '')
-    ])
-  )
+  const matches = createTermMatcher(query)
+  if (!matches) return items
+  return items.filter((item) => matches([item.name, item.label ?? '']))
 }
 
 /**

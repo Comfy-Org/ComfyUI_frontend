@@ -2,6 +2,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import type { Component, ComputedRef } from 'vue'
 import { computed, defineAsyncComponent, watch } from 'vue'
 
+import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentPanelRenderStore } from '@/workbench/extensions/agent/stores/agent/agentPanelRenderStore'
@@ -36,7 +37,8 @@ export function useAgentDockMount(): AgentDockMount {
   function reportBillingRefreshError(error: unknown): void {
     reportError(error, {
       errorType: 'error_refreshing_agent_billing_status',
-      surface: 'agent'
+      surface: 'agent',
+      ...transientReadReporting(error)
     })
   }
 
