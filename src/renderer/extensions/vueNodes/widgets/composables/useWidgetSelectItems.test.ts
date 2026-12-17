@@ -597,52 +597,39 @@ describe('useWidgetSelectItems', () => {
       ])
     })
 
-    it('surfaces the missing current value when no cloud assets', () => {
-      const assetData = assetDataFor([])
-
-      const { dropdownItems } = useWidgetSelectItems(
-        createDefaultOptions({
-          modelValue: ref('missing.safetensors'),
-          assetKind: () => 'model',
-          isAssetMode: () => true,
-          assetData
-        })
-      )
-
-      expect(pagedItems(dropdownItems.value)).toHaveLength(1)
-      expect(pagedItems(dropdownItems.value)[0].name).toBe(
-        'missing.safetensors'
-      )
-    })
-
-    it('includes missing cloud asset in dropdownItems', () => {
-      const assetData = assetDataFor([
-        createTestAsset(
-          'asset-1',
-          'existing_model.safetensors',
-          'https://x.jpg'
-        )
-      ])
-
+    it('keeps an empty model library empty for a saved filename', () => {
       const { dropdownItems, selectedSet } = useWidgetSelectItems(
         createDefaultOptions({
-          modelValue: ref('missing_model.safetensors'),
-          assetKind: () => 'model',
-          isAssetMode: () => true,
-          assetData
+          modelValue: 'missing.safetensors',
+          assetKind: 'model',
+          isAssetMode: true,
+          assetData: assetDataFor([])
         })
       )
 
-      expect(pagedItems(dropdownItems.value)).toHaveLength(2)
-      expect(pagedItems(dropdownItems.value)[0].name).toBe(
-        'missing_model.safetensors'
+      expect(pagedItems(dropdownItems.value)).toEqual([])
+      expect(selectedSet.value.size).toBe(0)
+    })
+
+    it('checks the saved model only when it appears in the library', () => {
+      const name = 'SUPIR-v0Q_fp16.safetensors'
+      const assets = ref([createTestAsset('other', 'other.safetensors', '')])
+      const { dropdownItems, selectedSet } = useWidgetSelectItems(
+        createDefaultOptions({
+          modelValue: name,
+          assetKind: 'model',
+          isAssetMode: true,
+          assetData: assetDataFor(assets.value)
+        })
       )
-      expect(pagedItems(dropdownItems.value)[0].id).toBe(
-        'missing-missing_model.safetensors'
-      )
-      expect(selectedSet.value.has('missing-missing_model.safetensors')).toBe(
-        true
-      )
+
+      expect(pagedItems(dropdownItems.value).map((item) => item.id)).toEqual([
+        'other'
+      ])
+      expect(selectedSet.value.size).toBe(0)
+
+      assets.value.push(createTestAsset('supir', name, ''))
+      expect(selectedSet.value).toEqual(new Set(['supir']))
     })
   })
 
