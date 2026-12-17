@@ -98,7 +98,7 @@ const zGraphState = z
   })
   .passthrough()
 
-const zComfyLink = z.tuple([
+export const zComfyLink = z.tuple([
   z.number(), // Link id
   zNodeId, // Node id of source node
   zSlotIndex, // Output slot# of source node

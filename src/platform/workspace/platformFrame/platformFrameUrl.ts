@@ -1,6 +1,7 @@
 import { parseUrl } from '@comfyorg/shared-frontend-utils/urlSafety'
 
 import { getComfyPlatformBaseUrl } from '@/config/comfyApi'
+import { i18n } from '@/i18n'
 
 type PlatformFrameStep =
   | 'new'
@@ -15,6 +16,7 @@ export interface PlatformFrameRequest {
   startAtNodes?: boolean
   deploymentId?: string
   handsOverWorkflow?: boolean
+  projectId?: string
   releaseId?: string
   version?: number
 }
@@ -39,6 +41,8 @@ export function platformFrameUrl(
   if (request.step === 'new' && request.startAtNodes)
     url.searchParams.set('start', 'nodes')
   if (workspaceId) url.searchParams.set('workspace', workspaceId)
+  if (request.step === 'new' && request.projectId)
+    url.searchParams.set('project', request.projectId)
   if (request.deploymentId)
     url.searchParams.set('deployment', request.deploymentId)
   if (request.step === 'follow' && request.releaseId) {
@@ -46,6 +50,7 @@ export function platformFrameUrl(
     if (request.version)
       url.searchParams.set('version', String(request.version))
   }
+  url.searchParams.set('locale', i18n.global.locale.value)
   url.searchParams.set('parent', window.location.origin)
   return url.href
 }

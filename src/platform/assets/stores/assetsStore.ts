@@ -32,7 +32,8 @@ import type {
 import {
   useAssetsQuery,
   invalidateAll as invalidateAllQueries,
-  loadNewAll
+  loadNewAll,
+  refreshAll
 } from '@/platform/assets/composables/useAssetsQuery'
 import { useJobOutputHistory } from '@/platform/assets/composables/useJobOutputHistory'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
@@ -55,10 +56,17 @@ import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { isAbortError } from '@/utils/typeGuardUtil'
 
-function withoutImageCompareCopies(assets: readonly AssetItem[]): AssetItem[] {
+const IMAGE_COMPARE_COPY_PREFIXES = ['comfy.compare.', 'rgthree.compare.']
+
+export function withoutImageCompareCopies(
+  assets: readonly AssetItem[]
+): AssetItem[] {
   return assets.filter(
     (asset) =>
-      !asset.tags.includes('temp') || !asset.name.startsWith('comfy.compare.')
+      !asset.tags.includes('temp') ||
+      !IMAGE_COMPARE_COPY_PREFIXES.some((prefix) =>
+        asset.name.startsWith(prefix)
+      )
   )
 }
 
@@ -236,7 +244,8 @@ export const useAssetsStore = defineStore('assets', () => {
     api,
     'assets.seed.completed',
     async ({ detail }: CustomEvent<AssetSeedCompletedWsMessage>) => {
-      if (detail.phase !== 'fast') return invalidateAll()
+      if (detail.phase !== 'fast')
+        return flags.assetsEnabled ? refreshAll() : invalidateAll()
       if (flags.assetsEnabled) {
         if (detail.created) await loadNewAll()
         return

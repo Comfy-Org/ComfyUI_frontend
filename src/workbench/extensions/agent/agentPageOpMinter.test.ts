@@ -122,6 +122,42 @@ describe('retainDocOpMinterForPage', () => {
     expect(minted.map((operation) => operation.op)).toEqual(['add_node'])
   })
 
+  it('keeps interior creates and links local until peers can project them', async () => {
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    const source = new TestSource()
+    const target = new TestSource()
+    target.addInput('image', 'IMAGE')
+    withGraphIntentSource('load', () => {
+      graph.add(createTestSubgraphNode(subgraph))
+      subgraph.add(source)
+      subgraph.add(target)
+    })
+    held.value = {
+      ...fakeSession(minted),
+      docAddsInteriorThroughHost: () => true,
+      docRoutesInteriorThroughHost: () => true,
+      docInteriorInputNames: () => ['image'],
+      unechoedInteriorAdd: () => false
+    }
+    retainDocOpMinterForPage(transport, panelInputs())
+
+    subgraph.add(new TestSource())
+    source.connect(0, target, 0)
+    await afterFlush()
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(
+      vi.mocked(reportError).mock.calls.map(([, options]) => options.errorType)
+    ).toEqual(
+      expect.arrayContaining([
+        'agent_crdt_unrepresentable_subgraph_node_create',
+        'agent_crdt_unrepresentable_subgraph_connect'
+      ])
+    )
+  })
+
   it('mints an interior widget write from the bound tab with its path while another tab is on the canvas', async () => {
     const boundGraph = new LGraph()
     rootGraphId = toRootGraphId(boundGraph.id)

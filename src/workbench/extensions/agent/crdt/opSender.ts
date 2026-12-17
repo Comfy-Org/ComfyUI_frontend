@@ -27,7 +27,7 @@ import type { UnboundAbortReason } from './reportLostEdit'
 
 const SEND_RETRY_LIMIT = 5
 const SEND_RETRY_INTERVAL_MS = 500
-const RESULT_TIMEOUT_MS = 10_000
+export const RESULT_TIMEOUT_MS = 10_000
 const FAILURE_REPORT_WINDOW_MS = 60_000
 const MAX_FAILURE_REPORTS_PER_WINDOW = 3
 
@@ -113,19 +113,7 @@ interface AdmissionGroup {
 
 export interface OpSender {
   enqueue(operations: GraphOperation[]): void
-  /**
-   * Mint and target-pin operations into the open admission group without
-   * starting transport delivery. Consecutive admissions for one workflow
-   * share the group until `flush()` seals it.
-   *
-   * Each op is serialized once here; a malformed op settles `undeliverable`
-   * at once and the rest of the admission is still admitted. Mint order is
-   * preserved per document, not across documents, including when a
-   * serializer or settlement listener re-enters `admit()` or `enqueue()`:
-   * the re-entrant admission lands behind the one in progress, and a flush
-   * requested meanwhile runs once every pending admission is committed.
-   */
-  admit(operations: GraphOperation[]): void
+  admit(operations: GraphOperation[]): readonly Op[]
   /** Seal the open admission group into wire batches and start delivery. */
   flush(): void
   /** Unsettled batch count for observability; 0 = drained. */
@@ -634,8 +622,8 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
   const admitting: Admission[] = []
   let flushDeferred = false
 
-  function admit(operations: GraphOperation[]): void {
-    if (operations.length === 0) return
+  function admit(operations: GraphOperation[]): readonly Op[] {
+    if (operations.length === 0) return []
     const workflowId = deps.workflowId()
     const { minted, exhausted } = mintAdmission(operations, workflowId)
     const admission: Admission = {
@@ -649,8 +637,8 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
     const nested = admitting.length > 0
     admitting.push(admission)
     if (!exhausted) Object.assign(admission, measureMintedOps(minted))
-    if (nested) return
-    commitAdmissions()
+    if (!nested) commitAdmissions()
+    return minted
   }
 
   function commitAdmissions(): void {

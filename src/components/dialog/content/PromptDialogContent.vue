@@ -1,5 +1,5 @@
 <template>
-  <div class="prompt-dialog-content flex flex-col gap-2 pt-8">
+  <div class="prompt-dialog-content flex flex-col gap-2">
     <label class="flex flex-col gap-1 text-sm text-muted-foreground">
       {{ message }}
       <Input

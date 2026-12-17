@@ -185,9 +185,9 @@ export const RUN_APPROVAL_RESOLVED_EVENT: AgentWsEvent = {
 }
 
 /**
- * The server's half of a turn, modelled on the real single-active-turn guard:
+ * The server's half of a turn, modeled on the real single-active-turn guard:
  * an assistant row goes `streaming` when a turn starts and only leaves that
- * state when the turn completes, fails, or is cancelled. Dropping the client's
+ * state when the turn completes, fails, or is canceled. Dropping the client's
  * socket does not touch it — that asymmetry is what these specs exercise.
  *
  * `transcript()` is the REST hydration input the minimize/restore specs read,
@@ -198,7 +198,7 @@ export const RUN_APPROVAL_RESOLVED_EVENT: AgentWsEvent = {
  *
  * One deliberate infidelity beyond that: the assistant row's `id` is `TURN_ID`,
  * so row id and turn id coincide where the real server mints them separately.
- * That keeps these specs on the turn-lock behaviour they exist for.
+ * That keeps these specs on the turn-lock behavior they exist for.
  */
 interface Deferred {
   promise: Promise<void>

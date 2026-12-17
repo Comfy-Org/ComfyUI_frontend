@@ -80,12 +80,18 @@ export function useBillingBannerCopy() {
     dismiss: t(`${tc}.dismiss`)
   }))
 
-  function pausedView(canManageBilling: boolean): BillingBannerView {
+  function pausedView(
+    canManageBilling: boolean,
+    payInvoiceAmount: string | null
+  ): BillingBannerView {
     const shown = pausedBannerCopy(canManageBilling)
+    const amount = shown.action ? payInvoiceAmount : null
     return {
       kind: 'paused',
       title: t(shown.titleKey),
-      body: t(shown.bodyKey),
+      body: amount
+        ? t(`${bs}.paused.invoiceBody`, { amount })
+        : t(shown.bodyKey),
       muted: shown.muted,
       action: shown.action
     }

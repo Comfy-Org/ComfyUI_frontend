@@ -9,7 +9,7 @@ import { useImage } from '@vueuse/core'
  * an unhandled error for every broken image — 404'd thumbnails, expired share
  * links, in-app browsers that re-fetch in a loop. Broken images are expected,
  * not bugs, so handle the failure here instead of letting it surface globally.
- * The returned `error` ref behaviour is unchanged.
+ * The returned `error` ref behavior is unchanged.
  *
  * `asyncStateOptions` is forwarded to `useImage`, so callers can still tune the
  * other `useAsyncState` fields; only `onError` is fixed to the quiet default.

@@ -795,7 +795,7 @@ export type RunOnCloudHandoffAction =
 
 export type LocalMcpClient = 'claude_code' | 'claude_desktop' | 'cursor'
 
-export type LocalMcpPathAction = 'copy_config' | 'open_docs'
+export type LocalMcpPathAction = 'copy_install' | 'copy_config' | 'open_docs'
 
 /**
  * Funnel for the Comfy MCP connect surface on local installs:
@@ -1594,7 +1594,7 @@ export interface AgentStarterPromptClickedMetadata extends Record<
   unknown
 > {
   prompt_id: AgentStarterPromptId
-  /** Slot position, so a reorder is visible rather than silently re-labelling. */
+  /** Slot position, so a reorder is visible rather than silently re-labeling. */
   prompt_index: number
   /** Size of the rendered set, so a set that grew or shrank is visible too. */
   prompt_count: number
@@ -1711,8 +1711,11 @@ export type AgentSkillSelectionSource =
   | 'slash_picker'
   | 'add_menu'
   | 'skills_button'
+/** Whether a picked skill is a Comfy built-in or one of the user's own skills. Never carries the skill name. */
+export type AgentSkillKind = 'built_in' | 'user'
 export interface AgentSkillSelectedMetadata extends Record<string, unknown> {
   source: AgentSkillSelectionSource
+  skill_kind: AgentSkillKind
 }
 export type AgentSkillSaveMode = 'add' | 'edit'
 export type AgentSkillSaveOutcome =
@@ -1861,10 +1864,13 @@ export interface AgentRunApprovalRecoveryAttemptedMetadata extends Record<
   turn_id: string
   cause: AgentRunApprovalRecoveryCause
 }
+/** First result per attempt. Rates must exclude the legacy `retired` value that older clients send. */
 export type AgentRunApprovalRecoveryOutcome =
   | 'restored'
   | 'superseded'
   | 'not_found'
+  /** Redrawn, then the chat was discarded or deleted during the late-frame wait; excluded from restore rate. */
+  | 'abandoned'
 export interface AgentRunApprovalRecoveryOutcomeMetadata extends Record<
   string,
   unknown
@@ -1874,7 +1880,10 @@ export interface AgentRunApprovalRecoveryOutcomeMetadata extends Record<
   cause: AgentRunApprovalRecoveryCause
   outcome: AgentRunApprovalRecoveryOutcome
 }
-/** Recovery deliberately left an ask alone, so it never counts as an attempt. */
+/**
+ * Recovery deliberately left an ask alone, so it never counts as an attempt.
+ * Retired counts must add the legacy `retired` recovery outcome from older clients.
+ */
 export interface AgentRunApprovalRecoverySkippedMetadata extends Record<
   string,
   unknown
@@ -1891,7 +1900,10 @@ export interface AgentRunModeChangedMetadata extends Record<string, unknown> {
 export type AgentThreadStartSource =
   | 'new_chat_button'
   | 'first_open'
+  /** The user picked the chat from the chat history list. */
   | 'history_select'
+  /** The panel followed a workflow tab switch and opened that workflow's chat. */
+  | 'workflow_tab_follow'
   | 'history_delete'
 export interface AgentThreadStartedMetadata extends Record<string, unknown> {
   source: AgentThreadStartSource
@@ -1986,10 +1998,18 @@ export interface AgentErrorMetadata extends Record<string, unknown> {
   request_path?: AgentRequestPath
   request_status?: number
   request_error?: AgentRequestErrorName
+  /** Only on a failed send: whether the send's own 60s deadline fired. */
+  request_timed_out?: boolean
+  /** Only on a failed send: whole seconds from POST start to the failure. */
+  request_elapsed_s?: number
   /** Only on `workflow_sync_failed`: the closed-set reason sync stopped. */
   sync_error_code?: AgentWorkflowSyncErrorCode
   /** Only on a `retry_exhausted`/`timeout` `workflow_sync_failed`: the last refusal code seen. */
   sync_refusal_code?: AgentSyncRefusalCode
+  /** Only on a `catalog_mismatch` `workflow_sync_failed`: catalog-known classes, at most 8. */
+  refused_classes?: string[]
+  /** Only on a `catalog_mismatch` `workflow_sync_failed`: uncapped problem count. */
+  refused_total?: number
   /** Only on `chat_open_failed`: the closed-set reason the chat did not open. */
   chat_open_failure_reason?: AgentChatOpenFailureReason
 }
@@ -2255,6 +2275,7 @@ export type PaymentRecoverySurface =
   | 'billing_tab_banner'
   | 'credit_banner'
   | 'pricing_notice'
+  | 'plan_change_dialog'
   | 'credits_flyout'
   | 'workspace_popover'
   | 'credits_tile'
@@ -2270,7 +2291,7 @@ export interface PaymentRecoveryShownMetadata {
 export interface PaymentRecoveryClickedMetadata {
   surface: PaymentRecoverySurface
   workspace_id: string | null
-  action: 'update_payment'
+  action: 'update_payment' | 'pay_invoice'
 }
 
 export interface BeginCheckoutMetadata

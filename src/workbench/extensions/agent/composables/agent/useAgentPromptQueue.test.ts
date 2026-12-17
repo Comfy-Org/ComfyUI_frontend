@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 const { reportError } = vi.hoisted(() => ({ reportError: vi.fn() }))
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({ reportError }))
 
+import { zAgentAdmissionError } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import { AgentApiError } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
 import type { PromptQueueItem } from '@/workbench/extensions/agent/stores/agent/promptQueueState'
@@ -111,6 +113,38 @@ describe('useAgentPromptQueue', () => {
     busy.value = false
     await settleActiveAndPump()
     expect(sent).toEqual(['one', 'three', 'two revised'])
+  })
+
+  it('keeps an admission refusal thrown by a queued send out of Sentry', async () => {
+    const { handleComposerSend, queue, composer, submitDraft } = setup()
+    const refusal = new AgentApiError(
+      "You're out of credits.",
+      402,
+      zAgentAdmissionError.parse({
+        error: {
+          message: "You're out of credits.",
+          type: 'PAYMENT_REQUIRED',
+          reason: 'no_funds'
+        }
+      })
+    )
+    submitDraft.mockImplementationOnce(() => Promise.reject(refusal))
+    composer.setText('one')
+    handleComposerSend('one', [])
+
+    await vi.waitFor(() => expect(queue.runningId).toBeNull())
+    expect(reportError).toHaveBeenCalledWith(refusal, {
+      surface: 'agent',
+      errorType: 'agent_send_admission_refused',
+      level: 'warning',
+      sentryMode: 'never',
+      tags: {
+        status: 402,
+        operation: undefined,
+        reason: 'no_funds',
+        reattached: undefined
+      }
+    })
   })
 
   it('drops the running item when its send throws', async () => {

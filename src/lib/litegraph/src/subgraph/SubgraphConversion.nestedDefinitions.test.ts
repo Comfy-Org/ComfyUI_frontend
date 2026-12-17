@@ -40,15 +40,15 @@ function captureHealth(
   rootGraph: LGraph,
   definition: Subgraph
 ): DefinitionHealth {
-  const serialised = rootGraph
+  const serialized = rootGraph
     .asSerialisable()
     .definitions?.subgraphs?.find(({ id }) => id === definition.id)
 
   return {
     nodes: definition.nodes.length,
     links: definition.links.size,
-    serialisedNodes: serialised?.nodes?.length ?? 0,
-    serialisedLinks: serialised?.links?.length ?? 0,
+    serialisedNodes: serialized?.nodes?.length ?? 0,
+    serialisedLinks: serialized?.links?.length ?? 0,
     reportedErrors: vi.mocked(reportError).mock.calls.length
   }
 }

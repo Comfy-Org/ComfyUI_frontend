@@ -505,7 +505,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
   /**
    * A Navigation Mode preset stored before the Left Mouse Click Behavior and
    * Mouse Wheel Scroll settings shipped in 1.27.4 is the only record of that
-   * choice. Materialise the overrides it implies before anything can read
+   * choice. Materialize the overrides it implies before anything can read
    * their defaults, which describe a different preset and would otherwise
    * demote the stored mode to 'custom'.
    *

@@ -2,7 +2,7 @@ import { getActivePinia } from 'pinia'
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, markRaw, nextTick } from 'vue'
+import { computed, markRaw, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import PropertiesPanel from '@/renderer/extensions/propertiesPanel/PropertiesPanel.vue'
@@ -44,6 +44,7 @@ vi.mock(
   })
 )
 
+vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 vi.mock<unknown>(import('@/scripts/app'), () => ({ app: mockApp }))
 
 vi.mock(import('@/composables/canvas/useFocusNode'), () => ({
@@ -284,6 +285,55 @@ describe('PropertiesPanel errors tab icon', () => {
 
     expect(screen.getByTestId('panel-tab-icon')).toHaveAccessibleName(
       'Blocking errors'
+    )
+  })
+
+  it('marks a node warning on the selected node as a warning', async () => {
+    const { executionId, executionErrorStore } = renderPanel('parameters')
+
+    executionErrorStore.recordNodeWarning(
+      'job-1',
+      executionId,
+      'Falling back to CPU'
+    )
+    executionErrorStore.showNodeWarningsOfJob(
+      'job-1',
+      executionErrorStore.captureRunErrorKey()
+    )
+    await nextTick()
+
+    expect(screen.getByTestId('panel-tab-icon')).toHaveAccessibleName(
+      'Warnings'
+    )
+  })
+
+  it('ignores setup items outside the selection when labelling a warning', async () => {
+    const { executionId, executionErrorStore } = renderPanel('parameters')
+
+    executionErrorStore.recordNodeWarning(
+      'job-1',
+      executionId,
+      'Falling back to CPU'
+    )
+    executionErrorStore.showNodeWarningsOfJob(
+      'job-1',
+      executionErrorStore.captureRunErrorKey()
+    )
+    useMissingModelStore().addMissingModels([
+      {
+        nodeId: '999',
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        isAssetSupported: false,
+        name: 'missing.safetensors',
+        directory: 'checkpoints',
+        isMissing: true
+      }
+    ])
+    await nextTick()
+
+    expect(screen.getByTestId('panel-tab-icon')).toHaveAccessibleName(
+      'Warnings'
     )
   })
 })

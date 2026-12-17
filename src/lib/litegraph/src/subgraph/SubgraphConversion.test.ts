@@ -228,24 +228,24 @@ describe('SubgraphConversion', () => {
       {
         name: 'node',
         addNeighbour: (graph) => {
-          const neighbour = createTestNode(graph)
-          neighbour.pos = [320, 100]
-          neighbour.size = [200, 100]
+          const neighbor = createTestNode(graph)
+          neighbor.pos = [320, 100]
+          neighbor.size = [200, 100]
         }
       },
       {
         name: 'group',
         addNeighbour: (graph) => {
-          const neighbour = new LGraphGroup('neighbour')
-          graph.add(neighbour)
-          neighbour.pos = [320, 70]
-          neighbour.size = [200, 130]
+          const neighbor = new LGraphGroup('neighbour')
+          graph.add(neighbor)
+          neighbor.pos = [320, 70]
+          neighbor.size = [200, 130]
         }
       }
     ])(
       'moves unpacked contents clear of a neighbouring $name',
-      ({ addNeighbour }) => {
-        expect(unpackWideNodeBeside(addNeighbour)).toEqual([-120, 50])
+      ({ addNeighbour: addNeighbor }) => {
+        expect(unpackWideNodeBeside(addNeighbor)).toEqual([-120, 50])
       }
     )
 
@@ -262,12 +262,12 @@ describe('SubgraphConversion', () => {
 
     it('clears a neighbour where it is now, not where it was last drawn', () => {
       const position = unpackWideNodeBeside((graph) => {
-        const neighbour = createTestNode(graph)
-        neighbour.pos = [500, 100]
-        neighbour.size = [100, 100]
-        neighbour.updateArea()
-        neighbour.pos = [-300, 100]
-        neighbour.size = [350, 100]
+        const neighbor = createTestNode(graph)
+        neighbor.pos = [500, 100]
+        neighbor.size = [100, 100]
+        neighbor.updateArea()
+        neighbor.pos = [-300, 100]
+        neighbor.size = [350, 100]
       })
 
       expect(position).toEqual([90, 50])
@@ -306,7 +306,7 @@ describe('SubgraphConversion', () => {
       }
     ])(
       'keeps contents centred when only $name reaches a neighbour',
-      ({ addContents, neighbourPos, expected }) => {
+      ({ addContents, neighbourPos: neighborPos, expected }) => {
         const subgraph = createTestSubgraph()
         addContents(subgraph)
         const subgraphNode = createTestSubgraphNode(subgraph)
@@ -314,9 +314,9 @@ describe('SubgraphConversion', () => {
         graph.add(subgraphNode)
         subgraphNode.pos = [100, 100]
         subgraphNode.size = [200, 100]
-        const neighbour = createTestNode(graph)
-        neighbour.pos = neighbourPos
-        neighbour.size = [200, 100]
+        const neighbor = createTestNode(graph)
+        neighbor.pos = neighborPos
+        neighbor.size = [200, 100]
 
         graph.unpackSubgraph(subgraphNode)
 
