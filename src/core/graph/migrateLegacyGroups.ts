@@ -212,7 +212,10 @@ function normalizeNestedGroupInputs(
   for (const [index, member] of data.nodes.entries()) {
     const nested = plans.get(groupName(member.type, defs) ?? '')
     if (!nested) continue
-    const slots = removeUnlinkedGroupWidgetInputs(member, nested)
+    const linkedSlots = data.links
+      .filter(([source, , target]) => source !== null && target === index)
+      .map(([, , , slot]) => slot)
+    const slots = removeUnlinkedGroupWidgetInputs(member, nested, linkedSlots)
     for (const link of data.links)
       if (link[2] === index) link[3] = slots[link[3]] ?? -1
   }
@@ -644,12 +647,17 @@ function convertNodes(
   }
 }
 
-function removeUnlinkedGroupWidgetInputs(instance: ComfyNode, plan: Plan) {
+function removeUnlinkedGroupWidgetInputs(
+  instance: ComfyNode,
+  plan: Plan,
+  linkedSlots: number[] = []
+) {
   const saved = instance.inputs ?? []
-  const retained = saved.filter((input) => {
+  const retained = saved.filter((input, slot) => {
     const widget = plan.config.newToOldWidgetMap[input.name]
     return (
       input.link != null ||
+      linkedSlots.includes(slot) ||
       !input.widget ||
       !Object.hasOwn(plan.config.newToOldWidgetMap, input.name) ||
       Object.hasOwn(

@@ -1130,6 +1130,71 @@ describe('serialized legacy migration', () => {
     })
   })
 
+  it('retains nested widget connections stored separately from cleared input links', () => {
+    const { workflow, defs, instance } = fixture()
+    workflow.extra.groupNodes.Outer = {
+      nodes: [
+        {
+          ...node('Source', 9),
+          outputs: [{ name: 'text', type: 'STRING', links: [] }]
+        },
+        {
+          ...node('workflow>Pair', 2),
+          widgets_values: ['nested A', 'nested B'],
+          inputs: [
+            {
+              name: 'second',
+              type: 'STRING',
+              link: null,
+              widget: { name: 'second' }
+            },
+            {
+              name: 'first',
+              type: 'STRING',
+              link: null,
+              widget: { name: 'first' }
+            },
+            { name: 'in', type: 'IMAGE', link: null }
+          ],
+          outputs: [{ name: 'out', type: 'IMAGE', links: [] }]
+        }
+      ],
+      links: [[0, 0, 1, 1, 9, 'STRING']]
+    }
+    instance.type = 'workflow>Outer'
+    instance.widgets_values = ['edited B']
+    instance.inputs = [{ name: 'in', type: 'IMAGE', link: null }]
+    const result = converted(workflow, {
+      ...defs,
+      Source: schema('Source', {}, ['STRING'])
+    })
+    const outer = subgraphs(result).find(({ name }) => name === 'Outer')
+    const inner = subgraphs(result).find(({ name }) => name === 'Pair')
+    assert(outer)
+    assert(inner)
+    expect(outer.links).toContainEqual(
+      expect.objectContaining({
+        origin_id: outer.nodes[0].id,
+        origin_slot: 0,
+        target_id: outer.nodes[1].id,
+        target_slot: 0
+      })
+    )
+    expect(inner.inputs?.[0].name).toBe('first')
+    expect(inner.links).toContainEqual(
+      expect.objectContaining({
+        origin_id: -10,
+        origin_slot: 0,
+        target_id: inner.nodes[0].id,
+        target_slot: 1
+      })
+    )
+    expect(inner.nodes[0].widgets_values_named).toEqual({
+      first: 'nested A',
+      second: 'edited B'
+    })
+  })
+
   it('migrates nested unlinked plain-widget sockets before creating boundary links', async () => {
     const { workflow, defs, instance, group } = fixture()
     useWidgetStore().registerCustomWidgets(ComfyWidgets)
