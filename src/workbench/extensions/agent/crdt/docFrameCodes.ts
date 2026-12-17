@@ -29,6 +29,15 @@ export function isPermanentSubscribeRefusalCode(
   return PERMANENT_SUBSCRIBE_REFUSAL_CODES.has(code)
 }
 
+/** Catalog-known classes behind a `catalog_mismatch` refusal, plus the uncapped count. */
+export interface CatalogRefusalDetail {
+  refusedClasses?: string[]
+  refusedTotal?: number
+}
+
+export const MAX_REFUSED_CLASSES = 8
+export const MAX_REFUSED_CLASS_LENGTH = 256
+
 /** The relay uses these codes to invalidate a subscription it already confirmed. */
 export function invalidatesConfirmedSubscribe(code: unknown): boolean {
   return code === 'resubscribe' || code === 'unsupported'
