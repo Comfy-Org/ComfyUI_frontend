@@ -71,8 +71,20 @@ Carried balance recovery requires both the original purchase ID and the failed
 operation ID. This route preserves the original auto top-up terms even when
 tax applies. If the link omits a monthly limit, wait for the workspace maximum
 and offer a retry if it cannot load. Show the limit before the buyer continues.
-The fresh hosted route still rejects a purchase with enrollment or an earlier
-direct attempt.
+
+A fresh purchase with auto top-up can continue to hosted checkout only when
+Cloud offers a consent token, a frozen monthly limit including tax and a card
+policy. Billing Web compares the original amount, threshold, target and
+optional budget with the link. The buyer must check the authorization box.
+Immediately before payment, the page reads the purchase again. A changed
+token, card policy, limit or purchase stops the handoff. Earlier direct
+attempts cannot use this route.
+
+Only the purchase checkout POST carries the token. Keep it out of URLs and
+logs. The submitted settings omit the budget when the original purchase used
+the default, even though the buyer reviews its exact dollar limit. The public
+Stripe return page remains neutral. Reopening the authenticated purchase link
+shows pending or failed activation separately from the paid credit purchase.
 
 ## Authentication
 

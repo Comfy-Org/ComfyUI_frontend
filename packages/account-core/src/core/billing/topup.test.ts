@@ -879,6 +879,84 @@ describe('createHostedTopupCheckout', () => {
     })
   })
 
+  const enrollment = { threshold_credits: 1055, target_credits: 5275 }
+  const token = 'consent-v1'
+  const purchase = { purchaseId: 'tpp_1' }
+  it.for([
+    { name: 'missing consent', input: { ...purchase, autoTopUp: enrollment } },
+    {
+      name: 'missing settings',
+      input: { ...purchase, autoTopUpConsentToken: token }
+    },
+    {
+      name: 'empty consent',
+      input: { ...purchase, autoTopUp: enrollment, autoTopUpConsentToken: ' ' }
+    },
+    {
+      name: 'absent purchase',
+      input: { autoTopUp: enrollment, autoTopUpConsentToken: token }
+    },
+    {
+      name: 'recovery',
+      input: {
+        carriedBalance: { ...purchase, expectedBillingOpId: 'op_1' },
+        autoTopUp: enrollment,
+        autoTopUpConsentToken: token
+      }
+    },
+    {
+      name: 'invalid budget',
+      input: {
+        ...purchase,
+        autoTopUp: { ...enrollment, monthly_budget_cents: 0 },
+        autoTopUpConsentToken: token
+      }
+    }
+  ])(
+    'rejects hosted enrollment with $name before network reads',
+    async ({ input }) => {
+      const { command, calls } = harness()
+      await expect(
+        command.createHostedTopupCheckout({
+          amountCents: 2500,
+          returnUrl: RETURN_URL,
+          ...input
+        })
+      ).resolves.toEqual({ status: 'error', code: 'REQUEST_FAILED' })
+      expect(calls).toHaveLength(0)
+    }
+  )
+
+  it('keeps consent bound to one purchase on a replay without adding a default budget', async () => {
+    const { command, answer, calls, routes } = harness()
+    const route = '/billing/topup/checkout/purchase'
+    answer('POST', route, httpOk(checkoutResponse()))
+    const input = {
+      ...purchase,
+      amountCents: 2500,
+      returnUrl: RETURN_URL,
+      autoTopUp: enrollment,
+      autoTopUpConsentToken: token
+    }
+    await command.createHostedTopupCheckout(input)
+    await command.createHostedTopupCheckout(input)
+    expect(routes().filter((request) => request.startsWith('POST'))).toEqual([
+      'POST ' + route,
+      'POST ' + route
+    ])
+    const body = {
+      amount_cents: 2500,
+      return_url: RETURN_URL,
+      purchase_id: 'tpp_1',
+      auto_top_up: enrollment,
+      auto_top_up_consent_token: token
+    }
+    expect(postedBodies(calls).map((request) => request.body)).toStrictEqual([
+      body,
+      body
+    ])
+  })
+
   it('rejects an empty hosted purchase binding before network reads', async () => {
     const { command, calls } = harness()
     await expect(
@@ -1040,11 +1118,21 @@ describe('server-owned top-up purchases', () => {
       })
     ).resolves.toEqual({
       status: 'ok',
-      value: { purchaseId: 'tpp_1', status: 'open', billingOpId: 'op-1' }
+      value: {
+        purchaseId: 'tpp_1',
+        amountCents: 2500,
+        status: 'open',
+        billingOpId: 'op-1'
+      }
     })
     await expect(command.readTopupPurchase('tpp_1')).resolves.toEqual({
       status: 'ok',
-      value: { purchaseId: 'tpp_1', status: 'processing', billingOpId: 'op-1' }
+      value: {
+        purchaseId: 'tpp_1',
+        amountCents: 2500,
+        status: 'processing',
+        billingOpId: 'op-1'
+      }
     })
     expect(postedBodies(calls)).toEqual([
       {

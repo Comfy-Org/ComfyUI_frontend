@@ -7071,8 +7071,22 @@ export const zTopupPurchase = z.object({
       error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
     }),
   auto_top_up: zTopupAutoTopUpSettings.optional(),
+  auto_top_up_activation: z
+    .enum(['pending', 'on', 'failed', 'not_attempted'])
+    .optional(),
+  auto_top_up_consent_token: z.string().optional(),
+  auto_top_up_save_card: z.boolean().optional(),
   billing_op_id: z.string().optional(),
   billing_op_status: z.string().optional(),
+  effective_monthly_budget_cents: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .optional(),
   expires_at: z.iso.datetime(),
   purchase_id: z.string(),
   status: z.enum([
@@ -9105,6 +9119,7 @@ export const zCreateTopupCheckoutResponse2 = zCreateTopupCheckoutResponse
 
 export const zPurchaseTopupCheckoutBody = zCreateTopupCheckoutRequest.and(
   z.object({
+    auto_top_up_consent_token: z.string().min(1).optional(),
     idempotency_key: z.string().optional(),
     purchase_id: z.string().min(1)
   })

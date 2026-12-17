@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import type { TopupPurchaseState } from '@comfyorg/account-core/billing'
 import { formatQuoteMoney } from '@comfyorg/account-ui/billing/checkout'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -84,12 +85,14 @@ const {
   workspace,
   plan,
   breakdown,
+  hostedActivation,
   closesItself = false
 } = defineProps<{
   screen: EndingScreen
   workspace: string
   plan?: EndingPlan
   breakdown?: SuccessBreakdown
+  hostedActivation?: TopupPurchaseState['autoTopUpActivation']
   closesItself?: boolean
 }>()
 
@@ -172,7 +175,8 @@ const showsCode = computed(
 )
 const autoTopUpNote = computed(() => {
   const activation =
-    'receipt' in screen ? screen.receipt?.autoTopUpActivation : undefined
+    hostedActivation ??
+    ('receipt' in screen ? screen.receipt?.autoTopUpActivation : undefined)
   return activation === 'pending' || activation === 'failed'
     ? activation
     : undefined

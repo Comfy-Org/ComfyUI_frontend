@@ -11785,6 +11785,18 @@ export type TopupPurchase = {
    */
   auto_top_up?: TopupAutoTopUpSettings
   /**
+   * Outcome of hosted enrollment, independent of the credit grant.
+   */
+  auto_top_up_activation?: 'pending' | 'on' | 'failed' | 'not_attempted'
+  /**
+   * Present only for a fresh purchase eligible for hosted enrollment. Echo only after explicit confirmation of these exact terms.
+   */
+  auto_top_up_consent_token?: string
+  /**
+   * True asks to save the paid card as the default for future reloads. False uses the existing default card.
+   */
+  auto_top_up_save_card?: boolean
+  /**
    * The latest payment attempt; read GET /api/billing/ops/{id} for its details.
    */
   billing_op_id?: string
@@ -11792,6 +11804,10 @@ export type TopupPurchase = {
    * The latest attempt's operation status.
    */
   billing_op_status?: string
+  /**
+   * Monthly limit in cents fixed at purchase creation, including tax on automatic reloads. Keep the original monthly_budget_cents omission on submit.
+   */
+  effective_monthly_budget_cents?: number
   expires_at: string
   purchase_id: string
   /**
@@ -19389,11 +19405,15 @@ export type CreateTopupCheckoutResponse2 =
 export type PurchaseTopupCheckoutData = {
   body: CreateTopupCheckoutRequest & {
     /**
+     * Required with auto_top_up on fresh purchases. Echo the purchase's token only after explicitly confirming the card, threshold, target and tax-inclusive monthly limit.
+     */
+    auto_top_up_consent_token?: string
+    /**
      * Ignored. Billing derives the Stripe key from the purchase.
      */
     idempotency_key?: string
     /**
-     * The open purchase. Its amount must match and it must have no payment attempts or auto top-up enrollment.
+     * The open purchase. Its amount and any auto top-up enrollment must match. No prior payment attempts are allowed.
      */
     purchase_id: string
   }

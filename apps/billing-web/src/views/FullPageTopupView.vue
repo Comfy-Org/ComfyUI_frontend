@@ -26,6 +26,8 @@ const {
   quote,
   paysOnce,
   autoTopUpConsent,
+  enrollmentConfirmed,
+  hostedActivation,
   autoTopUpPaysHosted,
   hostedTax,
   savedMethods,
@@ -135,6 +137,7 @@ function openBillingSettings() {
   <CheckoutEnding
     v-if="ending"
     :screen="ending"
+    :hosted-activation
     :workspace="endingWorkspace"
     :closes-itself="openedByScript"
     @close="close"
@@ -155,6 +158,7 @@ function openBillingSettings() {
       />
       <HostedTopupCheckoutColumn
         v-if="hostedPage"
+        v-model:confirmed="enrollmentConfirmed"
         :page="hostedPage"
         :hosted-tax
         :consent="autoTopUpConsent"

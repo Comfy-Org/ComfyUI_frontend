@@ -507,6 +507,10 @@
       },
       "autoTopUp": {
         "title": "Auto top-up turns on with this payment",
+        "review": "Review auto top-up",
+        "authorize": "I authorize automatic charges under these terms after this payment.",
+        "saveCard": "We’ll save the card you pay with as your default and use it for auto top-ups. The monthly limit is {max}, including tax. Turn off auto top-up anytime in Billing.",
+        "existingCard": "We’ll charge your existing default card for auto top-ups. The monthly limit is {max}, including tax. Turn off auto top-up anytime in Billing.",
         "rule": "When your balance drops below {threshold} credits, we buy enough to bring it back to {target} credits.",
         "consentDefaultCard": "Top-ups are charged to your default card, {card}, up to {max} a month. Turn this off anytime in Billing.",
         "consentNoCard": "Top-ups are charged to the card you pay with, up to {max} a month. Turn this off anytime in Billing.",

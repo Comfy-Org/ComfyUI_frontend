@@ -38,6 +38,13 @@ const CONSENT_KEYS = {
 
 const consentLine = computed(() => {
   const { monthlyLimitCents, card } = consent
+  if (consent.hostedCard && monthlyLimitCents !== undefined)
+    return t(
+      consent.hostedCard === 'save'
+        ? 'checkout.fullPage.autoTopUp.saveCard'
+        : 'checkout.fullPage.autoTopUp.existingCard',
+      { max: formatQuoteMoney(monthlyLimitCents, 'usd', locale.value) }
+    )
   const keys = CONSENT_KEYS[card.kind]
   const named =
     card.kind === 'default'
@@ -58,7 +65,11 @@ const consentLine = computed(() => {
     data-testid="checkout-auto-top-up"
   >
     <h3 class="m-0 text-base font-normal text-foreground">
-      {{ t('checkout.fullPage.autoTopUp.title') }}
+      {{
+        consent.hostedCard
+          ? t('checkout.fullPage.autoTopUp.review')
+          : t('checkout.fullPage.autoTopUp.title')
+      }}
     </h3>
     <p class="m-0 text-sm text-muted-foreground">{{ rule }}</p>
     <p
