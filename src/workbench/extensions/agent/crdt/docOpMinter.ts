@@ -1159,11 +1159,6 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return hosts
   }
 
-  /**
-   * The host rejects an interior write on a definition with several
-   * instances, and the rejection aborts the rest of its batch, so the write
-   * is refused here and reported instead of minted.
-   */
   function refusedSharedInteriorWrite(
     routed: GraphOperation,
     owner: LGraphNode | null,
@@ -1172,6 +1167,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (!('path' in routed) || !owner?.graph) return false
     if (hostsOfDefinition(owner.graph).length < 2) return false
     reportUnrepresentableInterior(owner.graph, 'set_widget', event.nodeId)
+    deps.onWidgetWriteRefused(event.nodeId, event.name)
     return true
   }
 

@@ -119,11 +119,6 @@ export function changesForRejectedOps(
   }
 }
 
-/**
- * Records the interior widget a rejected `set_widget` through a root host
- * wrote. Only the `[hostId, interiorNodeId]` route is replayed: a longer one
- * names nested hosts, whose definitions this does not resolve.
- */
 function addInteriorWidget(
   doc: Y.Doc,
   op: Op,

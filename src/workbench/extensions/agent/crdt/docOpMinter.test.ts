@@ -2334,6 +2334,7 @@ describe('attachDocOpMinter', () => {
     expect(reportedErrorTypes()).toEqual([
       'agent_crdt_unrepresentable_subgraph_set_widget'
     ])
+    expect(refusals).toEqual([[interior.id, 'steps']])
   })
 
   function seedPromotedHost(hostWidgetValues?: unknown[]) {
