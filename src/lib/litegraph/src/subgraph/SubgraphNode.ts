@@ -844,8 +844,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       interiorWidget.visibility ?? deriveWidgetVisibility(interiorWidget)
     )
     visibility.suppression.byConnection = false
-    visibility.suppression.byUser =
-      store.getWidgetVisibility(id)?.suppression.byUser ?? false
+    visibility.suppression.byUser = false
     const registered = store.registerWidget(
       id,
       {
