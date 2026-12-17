@@ -104,8 +104,12 @@ native classes.
 
 Extensions migrate as follows. Add items through the `getCanvasMenuItems` and
 `getNodeMenuItems` extension hooks instead of patching `getCanvasMenuOptions` or
-editing the rendered menu. A callback reads the pointer event from its third
-argument instead of calling `getFirstEvent()`, and returns `true` to keep the
-menu open instead of calling `close()`. An extension that changes an
+editing the rendered menu. An extension that changes or removes canvas menu
+items another extension added does it in `transformCanvasMenu`, which receives
+the canvas menu after every patch and returns the items to show; it returns the
+items it keeps, not copies, because the host tracks some items by identity. A
+callback reads the pointer event from its third argument instead of calling
+`getFirstEvent()`, and returns `true` to keep the menu open instead of calling
+`close()`. An extension that changes an
 item's label between opens returns a new item object each time, so the new
 label is translated too. Labels are plain text.

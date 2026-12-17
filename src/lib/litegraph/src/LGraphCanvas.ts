@@ -8000,7 +8000,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (!menu_info) return
 
     if (node) new LiteGraph.ContextMenu(menu_info, options)
-    else showMenu(menu_info, options)
+    else
+      showMenu(
+        graphMenuHooks.transformCanvasMenu?.(this, menu_info) ?? menu_info,
+        options
+      )
 
     const createDialog = (options: IDialogOptions) =>
       this.createDialog(

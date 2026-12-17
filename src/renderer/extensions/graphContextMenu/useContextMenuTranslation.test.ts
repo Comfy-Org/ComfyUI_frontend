@@ -8,6 +8,8 @@ import type {
   IWidget
 } from '@/lib/litegraph/src/litegraph'
 
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+
 import { resolveNodeDefText } from '@/i18n'
 import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
@@ -19,6 +21,7 @@ import {
 } from '@/lib/litegraph/src/litegraph'
 import { getNodeRepairItems } from '@/platform/graphRepair/repairMenu'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import {
   createMockCanvasRenderingContext2D,
   createTestCanvas
@@ -164,6 +167,8 @@ describe('useContextMenuTranslation', () => {
       delete graphMenuHooks.canvasMenuItems
       delete graphMenuHooks.nodeMenuItems
       delete graphMenuHooks.prepareMenu
+      delete graphMenuHooks.showMenu
+      delete graphMenuHooks.transformCanvasMenu
     })
     useContextMenuTranslation()
   }
@@ -262,5 +267,87 @@ describe('useContextMenuTranslation', () => {
     const contents = collect(canvas, node).map((item) => item?.content)
 
     expect(contents.filter((content) => content === 'Convert')).toHaveLength(1)
+  })
+
+  it('lets an extension transform the canvas menu items a later getCanvasMenuOptions patch adds, at menu open only', () => {
+    installMenuHooks()
+    const transform = vi.fn((items: (IContextMenuValue | string | null)[]) =>
+      items.map((item) =>
+        typeof item !== 'string' && item?.content === 'Workflow Image'
+          ? { ...item, content: 'Workflow Image (routed)' }
+          : item
+      )
+    )
+    const disabledTransform = vi.fn(
+      (items: (IContextMenuValue | string | null)[]) => items
+    )
+    const extensionStore = useExtensionStore()
+    extensionStore.registerExtension({
+      name: 'transformer',
+      transformCanvasMenu: transform
+    })
+    extensionStore.registerExtension({
+      name: 'disabled',
+      transformCanvasMenu: disabledTransform
+    })
+    extensionStore.loadDisabledExtensionNames(['disabled'])
+    const patched = LGraphCanvas.prototype.getCanvasMenuOptions
+    LGraphCanvas.prototype.getCanvasMenuOptions = function () {
+      return [...patched.call(this), null, { content: 'Workflow Image' }]
+    }
+    const shownLabels: (string | undefined)[][] = []
+    graphMenuHooks.showMenu = (values) => {
+      shownLabels.push(
+        values.map((item) => (typeof item === 'string' ? item : item?.content))
+      )
+      return true
+    }
+    const canvas = createTestCanvas(
+      new LGraph(),
+      createMockCanvasRenderingContext2D()
+    )
+
+    canvas.getCanvasMenuOptions()
+    expect(transform).not.toHaveBeenCalled()
+
+    canvas.processContextMenu(
+      undefined,
+      fromPartial<CanvasPointerEvent>({ canvasX: 0, canvasY: 0 })
+    )
+
+    expect(transform).toHaveBeenCalledOnce()
+    expect(disabledTransform).not.toHaveBeenCalled()
+    expect(shownLabels).toEqual([
+      expect.arrayContaining(['Workflow Image (routed)'])
+    ])
+  })
+
+  it('leaves slot menus to the node menu, without the canvas menu transform', () => {
+    installMenuHooks()
+    const transform = vi.fn(
+      (items: (IContextMenuValue | string | null)[]) => items
+    )
+    useExtensionStore().registerExtension({
+      name: 'transformer',
+      transformCanvasMenu: transform
+    })
+    const graph = new LGraph()
+    const node = new LGraphNode('Node')
+    node.addInput('in', 'INT')
+    graph.add(node)
+    const canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
+    const [x, y] = node.getInputPos(0)
+
+    canvas.processContextMenu(
+      node,
+      fromPartial<CanvasPointerEvent>({ canvasX: x, canvasY: y })
+    )
+    expect(transform).not.toHaveBeenCalled()
+
+    canvas.processContextMenu(
+      undefined,
+      fromPartial<CanvasPointerEvent>({ canvasX: 0, canvasY: 0 })
+    )
+    expect(transform).toHaveBeenCalledOnce()
   })
 })
