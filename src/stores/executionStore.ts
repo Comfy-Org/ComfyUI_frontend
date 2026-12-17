@@ -32,6 +32,7 @@ import type {
   JobId,
   NodeProgressState,
   ProgressStateWsMessage,
+  ProgressTextWsMessage,
   ProgressWsMessage
 } from '@comfyorg/api-client/executionTypes'
 import type { zPromptOutputsSkippedData } from '@comfyorg/ingest-types/zod'
@@ -108,6 +109,8 @@ export interface QueuedJob {
    * This stays stable even if the user switches workflows or edits the canvas.
    */
   nodeLookup?: Record<string, ExecutionNodeInfo>
+  /** Iteration count of each Start Loop that reported one, by execution ID. */
+  loopIterations?: Record<string, number>
   outputs?: Partial<Record<string, ExecutedWsMessage['output']>>
   /**
    * Share attribution snapshotted at queue time. Read this instead of
@@ -187,6 +190,30 @@ function lookupProgressNode(
     if (id && Object.hasOwn(lookup, id)) return lookup[id]
   }
   return null
+}
+
+/** The text ComfyUI's Start Loop sends after each iteration. */
+const LOOP_ITERATION_TEXT = /^Iteration \d+ \/ (\d+)$/
+
+/**
+ * How much of its body node one finished loop copy completes: 1 / iterations,
+ * multiplied through any enclosing loops. Zero until every loop around the
+ * copy has reported its iteration count.
+ */
+function loopCopyShare(
+  copy: NodeProgressState,
+  states: Record<string, NodeProgressState>,
+  iterations: Record<string, number>
+): number {
+  let share = 1
+  let openerId = copy.parent_node_id
+  while (openerId) {
+    const count = Object.hasOwn(iterations, openerId) ? iterations[openerId] : 0
+    if (!count) return 0
+    share /= count
+    openerId = states[openerId]?.parent_node_id
+  }
+  return share
 }
 
 function startedJobIdsByStart(jobs: Record<JobId, QueuedJob>): JobId[] {
@@ -556,22 +583,28 @@ export const useExecutionStore = defineStore('execution', () => {
       : undefined
     const states = nodeProgressStatesByJob.value[jobId] ?? {}
     const finished = (id: string) => states[id]?.state === 'finished'
-    const nodes = job?.nodeLookup ? job.nodes : {}
-    const queued = Object.keys(nodes)
+    const queued = Object.keys(job?.nodeLookup ?? {})
     if (queued.length === 0) {
       const ids = Object.keys(states)
       return ids.length === 0 ? 0 : ids.filter(finished).length / ids.length
     }
-    const queuedDone = queued.filter((id) => nodes[id] || finished(id))
-    // A Start Loop/End Loop runs each iteration as nodes created at run time.
-    // Each one counts once it finishes, so Total keeps rising through the loop.
-    const runtimeDone = Object.keys(states).filter(
-      (id) => !Object.hasOwn(nodes, id) && finished(id)
+    const done: Record<string, number> = {}
+    for (const id of queued) done[id] = job?.nodes[id] || finished(id) ? 1 : 0
+    // A Start Loop runs each iteration as copies of its body nodes, so the
+    // queued body node fills up as its copies finish. Markers the loop shows on
+    // the Start Loop itself are not body work.
+    for (const state of Object.values(states)) {
+      const { display_node_id: source, parent_node_id: opener } = state
+      if (state.state !== 'finished' || !source || !opener) continue
+      if (!Object.hasOwn(done, source)) continue
+      if (source === (states[opener]?.display_node_id ?? opener)) continue
+      done[source] += loopCopyShare(state, states, job?.loopIterations ?? {})
+    }
+    const total = Object.values(done).reduce(
+      (sum, n) => sum + Math.min(n, 1),
+      0
     )
-    return (
-      (queuedDone.length + runtimeDone.length) /
-      (queued.length + runtimeDone.length)
-    )
+    return total / queued.length
   }
 
   function executingNodeForJob(jobId: JobId): ExecutionNodeInfo | null {
@@ -605,6 +638,7 @@ export const useExecutionStore = defineStore('execution', () => {
     api.addEventListener('executed', handleExecuted)
     api.addEventListener('progress', handleProgress)
     api.addEventListener('progress_state', handleProgressState)
+    api.addEventListener('progress_text', handleProgressText)
     api.addEventListener('execution_warning', handleExecutionWarning)
     api.addEventListener('status', handleStatus)
     api.addEventListener('execution_error', handleExecutionError)
@@ -619,6 +653,7 @@ export const useExecutionStore = defineStore('execution', () => {
     api.removeEventListener('executed', handleExecuted)
     api.removeEventListener('progress', handleProgress)
     api.removeEventListener('progress_state', handleProgressState)
+    api.removeEventListener('progress_text', handleProgressText)
     api.removeEventListener('execution_warning', handleExecutionWarning)
     api.removeEventListener('status', handleStatus)
     api.removeEventListener('execution_error', handleExecutionError)
@@ -1080,6 +1115,15 @@ export const useExecutionStore = defineStore('execution', () => {
     pendingProgressByJob.delete(jobId)
     pendingProgressByJob.set(jobId, e.detail)
     progressCoalescer.push(null)
+  }
+
+  function handleProgressText(e: CustomEvent<ProgressTextWsMessage>) {
+    const { nodeId, text, prompt_id } = e.detail
+    const jobId = prompt_id || activeJobId.value
+    const iterations = Number(LOOP_ITERATION_TEXT.exec(text)?.[1])
+    if (!iterations || !jobId || !Object.hasOwn(queuedJobs.value, jobId)) return
+    const job = queuedJobs.value[jobId]
+    job.loopIterations = { ...job.loopIterations, [nodeId]: iterations }
   }
 
   function cancelPendingProgressUpdates(jobId?: JobId | null) {

@@ -2494,30 +2494,63 @@ describe('useExecutionStore - Start Loop/End Loop progress', () => {
     })
   })
 
-  it('keeps raising Total while the loop runs its iterations', () => {
-    const before = {
+  function fireIterationText(nodeId: string, position: number, total: number) {
+    api.dispatchCustomEvent('progress_text', {
+      nodeId,
+      text: `Iteration ${position} / ${total}`,
+      prompt_id: 'job-1'
+    })
+  }
+
+  it('fills the body node by one iteration at a time', () => {
+    const loop: Record<string, NodeProgressState> = {
       '672:640': frame('672:640', 'finished'),
       '672:641': frame('672:641', 'finished'),
       [opener]: frame(opener, 'running')
     }
-    fireProgressState(before)
+    fireProgressState({ ...loop })
     expect(store.executionProgress).toBeCloseTo(2 / 6)
 
     const totals: number[] = []
-    const loop: Record<string, NodeProgressState> = { ...before }
     for (let position = 0; position < 4; position++) {
       Object.assign(loop, Object.fromEntries([iteration(position)]))
-      Object.assign(loop, Object.fromEntries([bodyCopy(position, 'running')]))
-      fireProgressState({ ...loop })
       Object.assign(loop, Object.fromEntries([bodyCopy(position, 'finished')]))
+      fireIterationText(opener, position + 1, 4)
       fireProgressState({ ...loop })
       totals.push(store.executionProgress)
     }
 
-    expect(totals[0]).toBeCloseTo(4 / 8)
-    expect(totals[3]).toBeCloseTo(10 / 14)
-    for (let i = 1; i < totals.length; i++)
-      expect(totals[i]).toBeGreaterThan(totals[i - 1])
+    expect(totals).toEqual(
+      [2.25, 2.5, 2.75, 3].map((done) => expect.closeTo(done / 6))
+    )
+  })
+
+  it('leaves the body node empty until the loop reports its iterations', () => {
+    fireProgressState({
+      '672:640': frame('672:640', 'finished'),
+      [opener]: frame(opener, 'running'),
+      ...Object.fromEntries([iteration(0), bodyCopy(0, 'finished')])
+    })
+
+    expect(store.executionProgress).toBeCloseTo(1 / 6)
+  })
+
+  it('splits a nested loop copy across both iteration counts', () => {
+    const innerOpener = `${opener}.0.0.0_672:641`
+    const innerCopy = `${innerOpener}.0.0.0_${opener}.0.0.0_${body}`
+    fireIterationText(opener, 1, 2)
+    fireIterationText(innerOpener, 1, 3)
+    fireProgressState({
+      '672:640': frame('672:640', 'finished'),
+      [opener]: frame(opener, 'running'),
+      [innerOpener]: frame(innerOpener, 'running', '672:641'),
+      [innerCopy]: {
+        ...frame(innerCopy, 'finished', body),
+        parent_node_id: innerOpener
+      }
+    })
+
+    expect(store.executionProgress).toBeCloseTo((1 + 1 / 6) / 6)
   })
 
   it('names the running loop copy after the body node it copies', () => {
