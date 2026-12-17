@@ -361,8 +361,9 @@ async function measureInPage(
         const custom =
           typeof widget.draw === 'function' ||
           typeof widget.mouse === 'function'
+        const packName: unknown = widget.name
         const shownInOwner =
-          widget.name.startsWith('$$') ||
+          (typeof packName === 'string' && packName.startsWith('$$')) ||
           (node.widgets ?? []).some(
             (owner) =>
               owner !== widget && !!owner.linkedWidgets?.includes(widget)
@@ -407,13 +408,13 @@ async function measureInPage(
             clippedPixels: 0
           }
         const box = boxOf(row)
-        const centreX = box.x + box.width / 2
-        const centreY = box.y + box.height / 2
+        const centerX = box.x + box.width / 2
+        const centerY = box.y + box.height / 2
         const insideNode =
-          centreX >= rect.x &&
-          centreX <= rect.x + rect.width &&
-          centreY >= rect.y &&
-          centreY <= rect.y + rect.height
+          centerX >= rect.x &&
+          centerX <= rect.x + rect.width &&
+          centerY >= rect.y &&
+          centerY <= rect.y + rect.height
         const visible =
           row.checkVisibility({
             opacityProperty: true,
@@ -422,8 +423,8 @@ async function measureInPage(
           box.width >= 4 &&
           box.height >= 4 &&
           insideNode
-        const hit = inViewport(centreX, centreY)
-          ? document.elementFromPoint(centreX, centreY)
+        const hit = inViewport(centerX, centerY)
+          ? document.elementFromPoint(centerX, centerY)
           : undefined
         const coveredByNode = !!hit?.closest('[data-node-id]')
         const reachable =
@@ -832,11 +833,11 @@ async function nodeState(comfyPage: ComfyPage, id: NodeId): Promise<NodeState> {
     if (!node) return { node: 'removed' }
     const text = (value: unknown) => {
       try {
-        const serialisable =
+        const serializable =
           value !== undefined &&
           typeof value !== 'function' &&
           typeof value !== 'symbol'
-        return serialisable ? JSON.stringify(value) : String(value)
+        return serializable ? JSON.stringify(value) : String(value)
       } catch {
         return String(value)
       }

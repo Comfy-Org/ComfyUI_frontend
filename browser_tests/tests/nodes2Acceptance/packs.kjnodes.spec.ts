@@ -7,7 +7,7 @@ import {
   PACK_RENDERERS,
   PACK_TAGS,
   addPackNode,
-  countColour,
+  countColor,
   expectPackLoaded,
   keepMixlabOffNodeDrawHooks,
   graphToClient,
@@ -20,10 +20,10 @@ import {
   addNamedSetNode,
   pickGetConstant,
   hexToRgb,
-  editorCanvasCentre,
+  editorCanvasCenter,
   shiftClick,
   pointsStore,
-  helpButtonCentre
+  helpButtonCenter
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.kjnodes'
 
 for (const renderer of PACK_RENDERERS) {
@@ -75,7 +75,7 @@ for (const renderer of PACK_RENDERERS) {
           },
           { getId, name: SET_NAME }
         )
-        const linkColour = hexToRgb(linkHex)
+        const linkColor = hexToRgb(linkHex)
         const topLeft = await graphToClient(comfyPage, [700, 220])
         const bottomRight = await graphToClient(comfyPage, [860, 460])
         const between = {
@@ -84,7 +84,7 @@ for (const renderer of PACK_RENDERERS) {
           width: bottomRight.x - topLeft.x,
           height: bottomRight.y - topLeft.y
         }
-        const hidden = await countColour(comfyPage, between, linkColour, 12)
+        const hidden = await countColor(comfyPage, between, linkColor, 12)
 
         await comfyPage.page.evaluate((id) => {
           Reflect.set(
@@ -97,7 +97,7 @@ for (const renderer of PACK_RENDERERS) {
         await expect
           .poll(
             async () =>
-              (await countColour(comfyPage, between, linkColour, 12)) - hidden,
+              (await countColor(comfyPage, between, linkColor, 12)) - hidden,
             { message: 'virtual link pixels between Set and Get' }
           )
           .toBeGreaterThan(100)
@@ -116,7 +116,7 @@ for (const renderer of PACK_RENDERERS) {
         await expect.poll(countPoints).toBeGreaterThan(0)
         const before = await countPoints()
 
-        await shiftClick(comfyPage, await editorCanvasCentre(comfyPage, id))
+        await shiftClick(comfyPage, await editorCanvasCenter(comfyPage, id))
 
         await expect.poll(countPoints).toBe(before + 1)
         expect(
@@ -135,7 +135,7 @@ for (const renderer of PACK_RENDERERS) {
         await expect.poll(positives).toBeGreaterThan(0)
         const before = await positives()
 
-        await shiftClick(comfyPage, await editorCanvasCentre(comfyPage, id))
+        await shiftClick(comfyPage, await editorCanvasCenter(comfyPage, id))
 
         await expect.poll(positives).toBe(before + 1)
       })
@@ -150,7 +150,7 @@ for (const renderer of PACK_RENDERERS) {
           [320, 120]
         )
         const target = comfyPage.isVueNodes
-          ? await helpButtonCentre(comfyPage, id)
+          ? await helpButtonCenter(comfyPage, id)
           : await comfyPage.page
               .evaluate((nodeId) => {
                 const node = window.app!.graph.getNodeById(nodeId)!

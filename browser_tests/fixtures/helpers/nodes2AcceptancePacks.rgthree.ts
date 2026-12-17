@@ -7,7 +7,7 @@ import {
   BLUE,
   RED,
   addPackNode,
-  countColour,
+  countColor,
   dispatchExecuted,
   inputImage,
   legacyWidgetPoint,
@@ -34,7 +34,7 @@ export const BYPASS_MODE = 4
 
 export const MUTE_MODE = 2
 
-const REROUTE_LABEL_GREY = [0x88, 0x88, 0x88] as const
+const REROUTE_LABEL_GRAY = [0x88, 0x88, 0x88] as const
 
 export async function addImageComparerWithRunOutput(comfyPage: ComfyPage) {
   const id = await addPackNode(
@@ -69,11 +69,11 @@ export async function deliverComparerImages(
   })
 }
 
-export async function greyLabelPixels(comfyPage: ComfyPage, id: NodeId) {
-  return countColour(
+export async function grayLabelPixels(comfyPage: ComfyPage, id: NodeId) {
+  return countColor(
     comfyPage,
     await paddedNodeRect(comfyPage, id),
-    REROUTE_LABEL_GREY,
+    REROUTE_LABEL_GRAY,
     10
   )
 }

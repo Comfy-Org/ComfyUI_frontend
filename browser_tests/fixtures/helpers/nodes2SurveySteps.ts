@@ -194,13 +194,16 @@ export async function surveyUntilRemoved(
 ) {
   const stopCollecting = startCollecting()
   try {
-    try {
-      await survey()
-    } finally {
-      await removeNode()
-    }
-  } catch (error) {
-    errors.push(String(error))
+    const surveyed = await survey().then(
+      () => true,
+      (error: unknown) => {
+        errors.push(String(error))
+        return false
+      }
+    )
+    await removeNode().catch((error: unknown) => {
+      if (surveyed) errors.push(String(error))
+    })
   } finally {
     stopCollecting()
   }

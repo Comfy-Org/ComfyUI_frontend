@@ -93,6 +93,22 @@ test.describe(
       expect(following.map((pass) => pass.measure.rendered)).toEqual([true])
     })
 
+    test('measures a node whose widget has no name yet', async ({
+      comfyPage
+    }) => {
+      await installSurveyProbeWidget(comfyPage, { unnamed: true })
+
+      const [pass] = await surveyRenderer(
+        comfyPage,
+        'probe',
+        ['Note'],
+        'classic',
+        () => []
+      )
+
+      expect(pass.measure).toMatchObject({ rendered: true, errors: [] })
+    })
+
     test('probes quoted widget names and records page errors from the click', async ({
       comfyPage
     }) => {

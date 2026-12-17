@@ -41,7 +41,7 @@ export function hookDrawingOf(distinctPixels: number): HookDrawing {
   return {
     pixels: Math.max(distinctPixels, 500),
     distinctPixels,
-    colours: [0xf00],
+    colors: [0xf00],
     box: { x: 180, y: -24, width: 16, height: 16 },
     nodeSize: { width: 200, height: 100 }
   }

@@ -11,7 +11,7 @@ import {
   PACK_TAGS,
   UPSTREAM_PATCHES_APPLIED,
   addPackNode,
-  countColour,
+  countColor,
   expectPackLoaded,
   graphToClient,
   showEmptyGraphAtZoomOne,
@@ -88,7 +88,7 @@ for (const renderer of UPSTREAM_PATCHES_APPLIED ? PACK_RENDERERS : []) {
         const area = await curveWidgetRect(comfyPage, id)
 
         await expect
-          .poll(() => countColour(comfyPage, area, HANDLE_BLACK, 20), {
+          .poll(() => countColor(comfyPage, area, HANDLE_BLACK, 20), {
             message: 'black handle pixels inside the curve widget'
           })
           .toBeGreaterThan(WHOLE_HANDLES_PIXELS)

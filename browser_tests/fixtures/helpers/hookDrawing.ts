@@ -6,9 +6,9 @@ import type {
 
 const CHANNEL_TOLERANCE = 24
 const BASELINE_SHARE = 0.1
-const MIN_COLOUR_PIXELS = 3
+const MIN_COLOR_PIXELS = 3
 
-const colourKey = (rgba: Buffer, offset: number) =>
+const colorKey = (rgba: Buffer, offset: number) =>
   ((rgba[offset] >> 4) << 8) |
   ((rgba[offset + 1] >> 4) << 4) |
   (rgba[offset + 2] >> 4)
@@ -22,7 +22,7 @@ function differs(a: Buffer, b: Buffer, offset: number) {
   )
 }
 
-function countColours(
+function countColors(
   image: DecodedImage,
   box: ClientBox,
   include: (offset: number) => boolean = () => true
@@ -36,7 +36,7 @@ function countColours(
     for (let x = left; x < right; x++) {
       const offset = (y * image.width + x) * 4
       if (!include(offset)) continue
-      const key = colourKey(image.rgba, offset)
+      const key = colorKey(image.rgba, offset)
       counts.set(key, (counts.get(key) ?? 0) + 1)
     }
   return counts
@@ -88,33 +88,33 @@ export function hookDrawing(
     return null
   const changed = changedBox(withHooks, withoutHooks)
   if (!changed) return null
-  const drawn = countColours(withHooks, changed.box, (offset) =>
+  const drawn = countColors(withHooks, changed.box, (offset) =>
     differs(withHooks.rgba, withoutHooks.rgba, offset)
   )
-  const baseline = countColours(withoutHooks, pad(changed.box, 8))
-  const colours = [...drawn]
+  const baseline = countColors(withoutHooks, pad(changed.box, 8))
+  const colors = [...drawn]
     .filter(
       ([key, count]) =>
-        count >= MIN_COLOUR_PIXELS &&
+        count >= MIN_COLOR_PIXELS &&
         (baseline.get(key) ?? 0) <= count * BASELINE_SHARE
     )
     .map(([key]) => key)
-  const wanted = new Set(colours)
+  const wanted = new Set(colors)
   const samples: NonNullable<HookDrawing['samples']> = []
   for (let y = changed.box.y; y < changed.box.y + changed.box.height; y++)
     for (let x = changed.box.x; x < changed.box.x + changed.box.width; x++) {
       const offset = (y * withHooks.width + x) * 4
-      const colour = colourKey(withHooks.rgba, offset)
+      const color = colorKey(withHooks.rgba, offset)
       if (
-        wanted.has(colour) &&
+        wanted.has(color) &&
         differs(withHooks.rgba, withoutHooks.rgba, offset)
       )
-        samples.push({ x: x - changed.box.x, y: y - changed.box.y, colour })
+        samples.push({ x: x - changed.box.x, y: y - changed.box.y, color })
     }
   return {
     pixels: changed.pixels,
-    distinctPixels: colours.reduce((sum, key) => sum + drawn.get(key)!, 0),
-    colours,
+    distinctPixels: colors.reduce((sum, key) => sum + drawn.get(key)!, 0),
+    colors,
     samples,
     box: {
       x: changed.box.x - node.x,
@@ -167,7 +167,7 @@ export function drawingFound(
         const x = Math.round(left + sample.x + dx)
         const y = Math.round(top + sample.y + dy)
         if (x < 0 || y < 0 || x >= image.width || y >= image.height) continue
-        if (colourKey(image.rgba, (y * image.width + x) * 4) === sample.colour)
+        if (colorKey(image.rgba, (y * image.width + x) * 4) === sample.color)
           found++
       }
       best = Math.max(best, found)

@@ -221,6 +221,38 @@ describe('surveyUntilRemoved', () => {
     expect(removeNode).toHaveBeenCalledOnce()
     expect(errors).toEqual(['Error: placement failed'])
   })
+
+  it('keeps the survey error rather than a removal error that follows it', async () => {
+    const errors: string[] = []
+
+    await surveyUntilRemoved(
+      errors,
+      () => () => {},
+      async () => {
+        throw new TypeError('widget.name is undefined')
+      },
+      async () => {
+        throw new Error('removal timed out')
+      }
+    )
+
+    expect(errors).toEqual(['TypeError: widget.name is undefined'])
+  })
+
+  it('records a removal error when the survey succeeded', async () => {
+    const errors: string[] = []
+
+    await surveyUntilRemoved(
+      errors,
+      () => () => {},
+      async () => {},
+      async () => {
+        throw new Error('removal timed out')
+      }
+    )
+
+    expect(errors).toEqual(['Error: removal timed out'])
+  })
 })
 
 describe('probeTargets', () => {

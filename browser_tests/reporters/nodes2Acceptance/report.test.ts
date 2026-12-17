@@ -9,8 +9,8 @@ import {
   buildSection,
   orderedSections,
   renderReport,
-  summariseError,
-  summariseMeasurement,
+  summarizeError,
+  summarizeMeasurement,
   totals
 } from '@e2e/reporters/nodes2Acceptance/report'
 import { REQUIREMENTS } from '@e2e/reporters/nodes2Acceptance/requirements'
@@ -466,19 +466,19 @@ describe('orderedSections', () => {
   })
 })
 
-describe('summariseError', () => {
+describe('summarizeError', () => {
   it('keeps the assertion label with expected and received values', () => {
     expect(
-      summariseError(
+      summarizeError(
         'Error: row height\n\nexpect(received).toBeCloseTo(expected)\n\nExpected: 20\nReceived: 24\n'
       )
     ).toBe('row height; Expected: 20; Received: 24')
   })
 })
 
-describe('summariseMeasurement', () => {
+describe('summarizeMeasurement', () => {
   it('returns unparseable input unchanged', () => {
-    expect(summariseMeasurement('not json')).toBe('not json')
+    expect(summarizeMeasurement('not json')).toBe('not json')
   })
 })
 

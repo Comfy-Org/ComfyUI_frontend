@@ -7,7 +7,7 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import {
   MAGENTA,
-  countColour,
+  countColor,
   graphToClient,
   nodeBodyPoint
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
@@ -129,7 +129,7 @@ async function titleButtonIconPixels(comfyPage: ComfyPage, id: NodeId) {
   await comfyPage.page.evaluate((nodeId) => {
     window.app!.graph.getNodeById(nodeId)!.boxcolor = '#ff00ff'
   }, id)
-  return countColour(
+  return countColor(
     comfyPage,
     await titleButtonRect(comfyPage, id),
     MAGENTA,

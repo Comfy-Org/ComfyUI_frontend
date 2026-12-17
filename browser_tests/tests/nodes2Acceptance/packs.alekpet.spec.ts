@@ -46,14 +46,14 @@ for (const renderer of PACK_RENDERERS) {
         }) => {
           const id = await addIdeNode(comfyPage)
           expect(await nodeValue(comfyPage, id, ['toggleEnabled'])).toBe(true)
-          const toggleCentre = await comfyPage.page.evaluate((nodeId) => {
+          const toggleCenter = await comfyPage.page.evaluate((nodeId) => {
             const node = window.app!.graph.getNodeById(nodeId)!
             return [
               node.pos[0] + node.size[0] - 50 + 18,
               node.pos[1] - window.LiteGraph!.NODE_TITLE_HEIGHT + 6 + 9
             ] as const
           }, id)
-          const target = await graphToClient(comfyPage, toggleCentre)
+          const target = await graphToClient(comfyPage, toggleCenter)
           await expectPointOnCanvasOrNode(comfyPage, target, id)
 
           await comfyPage.page.mouse.click(target.x, target.y)

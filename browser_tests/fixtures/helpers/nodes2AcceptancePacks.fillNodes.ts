@@ -15,7 +15,7 @@ import { nodeLocalRect } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a1'
 
 export const BLACK: Rgb = [0, 0, 0]
 
-export const FOLDER_PANEL_GREY: Rgb = [0x2a, 0x2a, 0x2a]
+export const FOLDER_PANEL_GRAY: Rgb = [0x2a, 0x2a, 0x2a]
 
 const GRADIENT_BAR_INSET = 10
 

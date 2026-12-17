@@ -3,7 +3,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
   decodePng,
   matchingPixels,
-  nearColour
+  nearColor
 } from '@e2e/fixtures/helpers/decodedImage'
 import { randomUUID } from 'node:crypto'
 
@@ -14,7 +14,7 @@ import type {
   Rgb
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 
-export async function countColourInImage(
+export async function countColorInImage(
   comfyPage: ComfyPage,
   image: Buffer,
   rgb: Rgb,
@@ -22,7 +22,7 @@ export async function countColourInImage(
 ): Promise<number> {
   return matchingPixels(
     await decodePng(comfyPage, image),
-    nearColour(rgb, tolerance)
+    nearColor(rgb, tolerance)
   ).length
 }
 

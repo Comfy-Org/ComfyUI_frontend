@@ -10,8 +10,8 @@ import {
   addPackNode,
   expectPackLoaded,
   keepMixlabOffNodeDrawHooks,
-  colourCentre,
-  countColour,
+  colorCenter,
+  countColor,
   nodeScreenRect,
   showEmptyGraphAtZoomOne
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
@@ -47,16 +47,16 @@ for (const renderer of PACK_RENDERERS) {
         const area = await nodeScreenRect(comfyPage, id)
         await expect(async () => {
           expect(
-            await countColour(comfyPage, area, RED),
+            await countColor(comfyPage, area, RED),
             'image 1 shown'
           ).toBeGreaterThan(5_000)
           expect(
-            await countColour(comfyPage, area, BLUE),
+            await countColor(comfyPage, area, BLUE),
             'image 2 shown'
           ).toBeGreaterThan(5_000)
         }).toPass({ timeout: 10_000 })
 
-        const firstImage = await colourCentre(comfyPage, area, RED)
+        const firstImage = await colorCenter(comfyPage, area, RED)
         await comfyPage.page.mouse.click(firstImage!.x, firstImage!.y)
         await expect.poll(() => selectedImages(comfyPage, id)).toEqual([0])
 

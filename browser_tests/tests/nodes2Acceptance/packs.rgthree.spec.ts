@@ -8,9 +8,9 @@ import {
   PACK_TAGS,
   RED,
   addPackNode,
-  countColour,
+  countColor,
   expectPackLoaded,
-  expectSplitColours,
+  expectSplitColors,
   keepMixlabOffNodeDrawHooks,
   legacyWidgetPoint,
   nodeBodyPoint,
@@ -32,7 +32,7 @@ import {
   MUTE_MODE,
   addImageComparerWithRunOutput,
   deliverComparerImages,
-  greyLabelPixels,
+  grayLabelPixels,
   expectGroupToggledFromFastGroupsNode
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.rgthree'
 
@@ -56,23 +56,23 @@ for (const renderer of PACK_RENDERERS) {
         const area = await nodeScreenRect(comfyPage, id)
         await comfyPage.canvasOps.moveMouseToEmptyArea()
         await expect
-          .poll(() => countColour(comfyPage, area, RED), {
+          .poll(() => countColor(comfyPage, area, RED), {
             message: 'image A drawn'
           })
           .toBeGreaterThan(20_000)
-        expect(await countColour(comfyPage, area, BLUE), 'idle image B').toBe(0)
+        expect(await countColor(comfyPage, area, BLUE), 'idle image B').toBe(0)
 
         const hover = await nodeBodyPoint(comfyPage, id, 0.3, 0.6)
         await comfyPage.page.mouse.move(hover.x, hover.y, { steps: 4 })
 
         await expect(async () => {
-          const red = await countColour(comfyPage, area, RED)
-          const blue = await countColour(comfyPage, area, BLUE)
+          const red = await countColor(comfyPage, area, RED)
+          const blue = await countColor(comfyPage, area, BLUE)
           expect(blue, 'image B left of the pointer').toBeGreaterThan(10_000)
           expect(blue / (red + blue), 'share of image B').toBeGreaterThan(0.15)
           expect(blue / (red + blue), 'share of image B').toBeLessThan(0.45)
         }).toPass({ timeout: 10_000 })
-        await expectSplitColours(comfyPage, hover, BLUE, RED)
+        await expectSplitColors(comfyPage, hover, BLUE, RED)
       })
 
       test('Image Comparer in Click mode (comparer_mode property) shows image B while the button is held', async ({
@@ -87,7 +87,7 @@ for (const renderer of PACK_RENDERERS) {
         await deliverComparerImages(comfyPage, comfyFiles, id)
         const area = await nodeScreenRect(comfyPage, id)
         await expect
-          .poll(() => countColour(comfyPage, area, RED), {
+          .poll(() => countColor(comfyPage, area, RED), {
             message: 'image A drawn'
           })
           .toBeGreaterThan(20_000)
@@ -96,17 +96,17 @@ for (const renderer of PACK_RENDERERS) {
         await comfyPage.page.mouse.move(press.x, press.y)
         await comfyPage.page.mouse.down()
         await expect
-          .poll(() => countColour(comfyPage, area, BLUE), {
+          .poll(() => countColor(comfyPage, area, BLUE), {
             message: 'image B while held'
           })
           .toBeGreaterThan(20_000)
         await comfyPage.page.mouse.up()
         await expect
-          .poll(() => countColour(comfyPage, area, BLUE), {
+          .poll(() => countColor(comfyPage, area, BLUE), {
             message: 'image B after release'
           })
           .toBe(0)
-        expect(await countColour(comfyPage, area, RED)).toBeGreaterThan(20_000)
+        expect(await countColor(comfyPage, area, RED)).toBeGreaterThan(20_000)
       })
 
       test('Reroute moves with the pointer while Shift+Z is held', async ({
@@ -158,14 +158,14 @@ for (const renderer of PACK_RENDERERS) {
           node.title = 'HELLO'
           node.setProperty('showLabel', false)
         }, id)
-        const withoutLabel = await greyLabelPixels(comfyPage, id)
+        const withoutLabel = await grayLabelPixels(comfyPage, id)
         await comfyPage.page.evaluate((nodeId) => {
           window.app!.graph.getNodeById(nodeId)!.setProperty('showLabel', true)
         }, id)
 
         await expect
           .poll(
-            async () => (await greyLabelPixels(comfyPage, id)) - withoutLabel,
+            async () => (await grayLabelPixels(comfyPage, id)) - withoutLabel,
             {
               message: 'label pixels added by showLabel'
             }
@@ -177,15 +177,15 @@ for (const renderer of PACK_RENDERERS) {
         comfyPage
       }) => {
         const id = await addPackNode(comfyPage, RELAY, [300, 300], [360, 80])
-        const statusColour = await comfyPage.page.evaluate(() => {
+        const statusColor = await comfyPage.page.evaluate(() => {
           window.LiteGraph!.WIDGET_SECONDARY_TEXT_COLOR = '#ff00ff'
           return [255, 0, 255] as const
         })
         const area = await paddedNodeRect(comfyPage, id)
-        const defaultMapping = await countColour(
+        const defaultMapping = await countColor(
           comfyPage,
           area,
-          statusColour,
+          statusColor,
           30
         )
         await comfyPage.page.evaluate((nodeId) => {
@@ -197,10 +197,10 @@ for (const renderer of PACK_RENDERERS) {
         await expect
           .poll(
             async () =>
-              (await countColour(
+              (await countColor(
                 comfyPage,
                 await paddedNodeRect(comfyPage, id),
-                statusColour,
+                statusColor,
                 30
               )) - defaultMapping,
             { message: 'status text pixels' }

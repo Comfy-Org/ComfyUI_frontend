@@ -9,7 +9,7 @@ import type {
 
 type Rgb = readonly [number, number, number]
 
-const NODE_GREY: Rgb = [53, 53, 53]
+const NODE_GRAY: Rgb = [53, 53, 53]
 const ICON_GREEN: Rgb = [72, 255, 132]
 
 function image(
@@ -43,18 +43,18 @@ const iconAtTopRight = (node: ClientBox): ClientBox => ({
 const nodeImage = (
   node: ClientBox,
   extra: { box: ClientBox; rgb: Rgb }[] = []
-) => image(300, 160, [{ box: node, rgb: NODE_GREY }, ...extra])
+) => image(300, 160, [{ box: node, rgb: NODE_GRAY }, ...extra])
 
 const classicDrawing: HookDrawing = {
   pixels: 256,
   distinctPixels: 256,
-  colours: [0x4f8],
+  colors: [0x4f8],
   box: { x: 174, y: 4, width: 16, height: 16 },
   nodeSize: { width: 200, height: 100 },
   samples: Array.from({ length: 256 }, (_, index) => ({
     x: index % 16,
     y: Math.floor(index / 16),
-    colour: 0x4f8
+    color: 0x4f8
   }))
 }
 
@@ -80,7 +80,7 @@ describe('hookDrawing', () => {
     expect(
       hookDrawing(
         nodeImage(classicNode, [
-          { box: iconAtTopRight(classicNode), rgb: NODE_GREY }
+          { box: iconAtTopRight(classicNode), rgb: NODE_GRAY }
         ]),
         nodeImage(classicNode),
         classicNode

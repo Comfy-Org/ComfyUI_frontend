@@ -21,8 +21,8 @@ export interface WidgetMeasure {
 export interface HookDrawing {
   pixels: number
   distinctPixels: number
-  colours: number[]
-  samples?: { x: number; y: number; colour: number }[]
+  colors: number[]
+  samples?: { x: number; y: number; color: number }[]
   box: ClientBox
   nodeSize: { width: number; height: number }
 }

@@ -52,13 +52,13 @@ function readPngChunks(png: Buffer): { header: PngHeader; data: Buffer } {
     const type = png.toString('ascii', offset + 4, offset + 8)
     const chunk = png.subarray(offset + 8, offset + 8 + length)
     if (type === 'IHDR') {
-      const [bitDepth, colourType, , , interlace] = chunk.subarray(8, 13)
-      if (bitDepth !== 8 || interlace !== 0 || ![2, 6].includes(colourType))
+      const [bitDepth, colorType, , , interlace] = chunk.subarray(8, 13)
+      if (bitDepth !== 8 || interlace !== 0 || ![2, 6].includes(colorType))
         throw new Error('Only 8-bit, non-interlaced RGB or RGBA PNGs decode')
       header = {
         width: chunk.readUInt32BE(0),
         height: chunk.readUInt32BE(4),
-        channels: colourType === 6 ? 4 : 3
+        channels: colorType === 6 ? 4 : 3
       }
     }
     if (type === 'IDAT') parts.push(chunk)
@@ -136,7 +136,7 @@ export function matchingPixels(
 }
 
 /** Whether a color is within `tolerance` of `rgb` on every channel. */
-export const nearColour =
+export const nearColor =
   (rgb: readonly [number, number, number], tolerance: number): RgbTest =>
   (r, g, b) =>
     Math.abs(r - rgb[0]) <= tolerance &&

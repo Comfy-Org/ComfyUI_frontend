@@ -71,7 +71,7 @@ export function hexToRgb(hex: string): Rgb {
   ]
 }
 
-export async function editorCanvasCentre(comfyPage: ComfyPage, nodeId: NodeId) {
+export async function editorCanvasCenter(comfyPage: ComfyPage, nodeId: NodeId) {
   const target = await comfyPage.page.evaluate((id) => {
     const node = window.app!.graph.getNodeById(id)!
     const canvas = node
@@ -118,7 +118,7 @@ export async function pointsStore(
   return JSON.parse(String(raw))
 }
 
-export async function helpButtonCentre(comfyPage: ComfyPage, nodeId: NodeId) {
+export async function helpButtonCenter(comfyPage: ComfyPage, nodeId: NodeId) {
   const button = comfyPage.vueNodes
     .getNodeLocator(nodeId)
     .getByRole('button', { name: 'Show help' })

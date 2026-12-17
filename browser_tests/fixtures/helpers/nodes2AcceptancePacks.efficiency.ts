@@ -8,7 +8,7 @@ import type { ComfyFiles, ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { ClientRect } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   GREEN,
-  countColour,
+  countColor,
   uploadSolidImage
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import { TestIds } from '@e2e/fixtures/selectors'
@@ -158,7 +158,7 @@ export async function drawnPreviewBox(
   const box = comfyPage.isVueNodes
     ? await vuePreviewBox(comfyPage, nodeId, filename)
     : await classicPreviewBox(comfyPage, nodeId, filename)
-  const green = await countColour(
+  const green = await countColor(
     comfyPage,
     await visibleOnCanvas(comfyPage, box),
     GREEN

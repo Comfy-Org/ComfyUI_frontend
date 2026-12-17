@@ -9,9 +9,9 @@ import {
   PACK_TAGS,
   RED,
   addPackNode,
-  countColour,
+  countColor,
   expectPackLoaded,
-  expectSplitColours,
+  expectSplitColors,
   keepMixlabOffNodeDrawHooks,
   legacyWidgetPoint,
   nodeScreenRect,
@@ -74,12 +74,12 @@ for (const renderer of PACK_RENDERERS) {
           .toBeCloseTo(0.8, 1)
         const area = await nodeScreenRect(comfyPage, id)
         await expect(async () => {
-          const red = await countColour(comfyPage, area, RED)
-          const blue = await countColour(comfyPage, area, BLUE)
+          const red = await countColor(comfyPage, area, RED)
+          const blue = await countColor(comfyPage, area, BLUE)
           expect(red / (red + blue), 'share of image A').toBeGreaterThan(0.7)
           expect(red / (red + blue), 'share of image A').toBeLessThan(0.9)
         }).toPass({ timeout: 10_000 })
-        await expectSplitColours(comfyPage, right, RED, BLUE)
+        await expectSplitColors(comfyPage, right, RED, BLUE)
       })
 
       test('Image Compare (run output delivered by an `executed` message) redraws as a difference when Difference is clicked', async ({
@@ -106,7 +106,7 @@ for (const renderer of PACK_RENDERERS) {
         await expect
           .poll(
             async () =>
-              countColour(
+              countColor(
                 comfyPage,
                 await nodeScreenRect(comfyPage, id),
                 DIFFERENCE_OF_RED_AND_BLUE_UNDER_GREEN_TINT,
@@ -150,7 +150,7 @@ for (const renderer of PACK_RENDERERS) {
         await expect
           .poll(
             async () =>
-              countColour(comfyPage, await nodeScreenRect(comfyPage, id), RED),
+              countColor(comfyPage, await nodeScreenRect(comfyPage, id), RED),
             { message: 'source image drawn in the crop preview' }
           )
           .toBeGreaterThan(4_000)
@@ -199,7 +199,7 @@ for (const renderer of PACK_RENDERERS) {
         const row = { x: rowStart.x, y: rowStart.y - 2, width: 120, height: 26 }
         await comfyPage.canvasOps.moveMouseToEmptyArea()
         await expect
-          .poll(() => countColour(comfyPage, row, LORA_TOGGLE_ON, 10), {
+          .poll(() => countColor(comfyPage, row, LORA_TOGGLE_ON, 10), {
             message: 'enabled toggle knob'
           })
           .toBeGreaterThan(20)
@@ -218,7 +218,7 @@ for (const renderer of PACK_RENDERERS) {
           .poll(() => widgetValue(comfyPage, id, 'enabled_1'))
           .toBe(false)
         await expect
-          .poll(() => countColour(comfyPage, row, LORA_TOGGLE_ON, 10), {
+          .poll(() => countColor(comfyPage, row, LORA_TOGGLE_ON, 10), {
             message: 'row repainted with the knob off'
           })
           .toBe(0)

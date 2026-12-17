@@ -74,7 +74,7 @@ const SECTIONS: Record<string, { title: string; note: string }> = {
 export const isAcceptanceProject = (project: string) => project in SECTIONS
 
 /** The assertion label and expected/received lines of a Playwright error. */
-export function summariseError(message: string): string {
+export function summarizeError(message: string): string {
   const lines = stripVTControlCharacters(message)
     .split('\n')
     .map((line) => line.trim())
@@ -129,7 +129,7 @@ function childParts(path: string, key: string, child: unknown): string[] {
 }
 
 /** One line per Litegraph/Nodes 2.0 pair in a perf measurement annotation. */
-export function summariseMeasurement(json: string): string {
+export function summarizeMeasurement(json: string): string {
   try {
     return measurementParts(JSON.parse(json), '').join('; ')
   } catch {
@@ -229,7 +229,7 @@ function invalidResult(tested: RefRuns[]): string | undefined {
 
 function measuredResult(runs: RecordedTest[]) {
   return [...new Set(runs.flatMap((run) => run.measurements))]
-    .map(summariseMeasurement)
+    .map(summarizeMeasurement)
     .filter(Boolean)
     .join(' | ')
 }

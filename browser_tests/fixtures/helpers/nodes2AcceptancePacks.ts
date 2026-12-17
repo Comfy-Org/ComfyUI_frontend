@@ -6,7 +6,7 @@ import { createSolidPng } from '@e2e/fixtures/helpers/nodes2AcceptanceInputs'
 import {
   decodePng,
   matchingPixels,
-  nearColour
+  nearColor
 } from '@e2e/fixtures/helpers/decodedImage'
 import { randomUUID } from 'node:crypto'
 
@@ -212,7 +212,7 @@ export async function redrawCanvas(comfyPage: ComfyPage) {
   await comfyPage.nextFrame()
 }
 
-export async function countColour(
+export async function countColor(
   comfyPage: ComfyPage,
   rect: ClientRect,
   rgb: Rgb,
@@ -235,7 +235,7 @@ export async function countColour(
   })
   return matchingPixels(
     await decodePng(comfyPage, image),
-    nearColour(rgb, tolerance)
+    nearColor(rgb, tolerance)
   ).length
 }
 
@@ -245,12 +245,12 @@ const NODE_ERROR_OUTLINE_RED: Rgb = [196, 6, 6]
 export async function errorOutlinePixels(comfyPage: ComfyPage, nodeId: NodeId) {
   const node = await paddedNodeRect(comfyPage, nodeId)
   return (
-    (await countColour(comfyPage, padRect(node, 16), NODE_ERROR_OUTLINE_RED)) -
-    (await countColour(comfyPage, node, NODE_ERROR_OUTLINE_RED))
+    (await countColor(comfyPage, padRect(node, 16), NODE_ERROR_OUTLINE_RED)) -
+    (await countColor(comfyPage, node, NODE_ERROR_OUTLINE_RED))
   )
 }
 
-export async function colourCentre(
+export async function colorCenter(
   comfyPage: ComfyPage,
   rect: ClientRect,
   rgb: Rgb,
@@ -269,7 +269,7 @@ export async function colourCentre(
   })
   const matches = matchingPixels(
     await decodePng(comfyPage, image),
-    nearColour(rgb, tolerance)
+    nearColor(rgb, tolerance)
   )
   if (matches.length === 0) return null
   const sum = matches.reduce(
@@ -491,7 +491,7 @@ export async function nodeGeometry(comfyPage: ComfyPage, nodeId: NodeId) {
   }, nodeId)
 }
 
-export async function expectSplitColours(
+export async function expectSplitColors(
   comfyPage: ComfyPage,
   split: Point2D,
   left: Rgb,
@@ -500,19 +500,19 @@ export async function expectSplitColours(
   const leftSample = { x: split.x - 24, y: split.y - 5, width: 10, height: 10 }
   const rightSample = { x: split.x + 14, y: split.y - 5, width: 10, height: 10 }
   await expect(async () => {
-    expect(await countColour(comfyPage, leftSample, left)).toBeGreaterThan(80)
-    expect(await countColour(comfyPage, rightSample, right)).toBeGreaterThan(80)
-    expect(await countColour(comfyPage, leftSample, right)).toBe(0)
-    expect(await countColour(comfyPage, rightSample, left)).toBe(0)
+    expect(await countColor(comfyPage, leftSample, left)).toBeGreaterThan(80)
+    expect(await countColor(comfyPage, rightSample, right)).toBeGreaterThan(80)
+    expect(await countColor(comfyPage, leftSample, right)).toBe(0)
+    expect(await countColor(comfyPage, rightSample, left)).toBe(0)
   }).toPass({ timeout: 10_000 })
 }
 
-const isTetrisPieceColour = (r: number, g: number, b: number) =>
+const isTetrisPieceColor = (r: number, g: number, b: number) =>
   Math.max(r, g, b) > 100 && Math.max(r, g, b) - Math.min(r, g, b) > 80
 
 export async function tetrisPiecePixels(comfyPage: ComfyPage, field: Bounds) {
   await redrawCanvas(comfyPage)
   const png = await comfyPage.page.screenshot({ clip: field })
-  return matchingPixels(await decodePng(comfyPage, png), isTetrisPieceColour)
+  return matchingPixels(await decodePng(comfyPage, png), isTetrisPieceColor)
     .length
 }

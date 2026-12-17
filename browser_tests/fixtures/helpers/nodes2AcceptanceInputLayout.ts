@@ -7,7 +7,7 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import {
   center,
-  colourDistance,
+  colorDistance,
   createSolidPng,
   ksamplerBodyRect,
   readScreenPixels,
@@ -47,14 +47,14 @@ export async function classicSocketDiameter(
   const pixels = await readScreenPixels(comfyPage, rect)
   const background = pixels.rgb(0, 0)
   const fill = pixels.rgb(Math.floor(x) - rect.x, Math.floor(y) - rect.y)
-  const contrast = colourDistance(fill, background)
+  const contrast = colorDistance(fill, background)
   expect(contrast, `${input} socket is drawn`).toBeGreaterThan(60)
   let covered = 0
   for (let row = 0; row < pixels.height; row++)
     for (let column = 0; column < pixels.width; column++)
       covered += Math.min(
         1,
-        colourDistance(pixels.rgb(column, row), background) / contrast
+        colorDistance(pixels.rgb(column, row), background) / contrast
       )
   return 2 * Math.sqrt(covered / Math.PI)
 }
@@ -72,7 +72,7 @@ export async function classicWidgetInsets(comfyPage: ComfyPage, name: string) {
   const firstDrawn = (columns: number[]) => {
     const background = pixels.rgb(columns[0], 0)
     const column = columns.find(
-      (x) => colourDistance(pixels.rgb(x, 0), background) > 30
+      (x) => colorDistance(pixels.rgb(x, 0), background) > 30
     )
     if (column === undefined) throw new Error(`${name} row is not drawn`)
     return strip.x + column + 0.5
@@ -262,6 +262,6 @@ export async function stepsSocketShown(comfyPage: ComfyPage) {
   let drawn = 0
   for (let row = 0; row < pixels.height; row++)
     for (let column = 0; column < pixels.width; column++)
-      if (colourDistance(pixels.rgb(column, row), background) > 30) drawn++
+      if (colorDistance(pixels.rgb(column, row), background) > 30) drawn++
   return drawn >= 25
 }

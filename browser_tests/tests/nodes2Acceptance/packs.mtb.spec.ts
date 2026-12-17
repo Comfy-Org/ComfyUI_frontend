@@ -6,7 +6,7 @@ import {
   PACK_RENDERERS,
   PACK_TAGS,
   addPackNode,
-  countColour,
+  countColor,
   expectPackLoaded,
   keepMixlabOffNodeDrawHooks,
   nodeScreenRect,
@@ -92,7 +92,7 @@ for (const renderer of PACK_RENDERERS) {
         await expect
           .poll(
             () =>
-              countColour(comfyPage, area, EDIT_ICON_STROKE_ON_NOTE_TITLE, 25),
+              countColor(comfyPage, area, EDIT_ICON_STROKE_ON_NOTE_TITLE, 25),
             { message: 'pencil icon strokes in the title bar' }
           )
           .toBeGreaterThan(30)

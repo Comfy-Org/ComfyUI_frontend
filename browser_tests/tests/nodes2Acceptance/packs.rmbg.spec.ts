@@ -9,10 +9,10 @@ import {
   PACK_TAGS,
   RED,
   addPackNode,
-  countColour,
+  countColor,
   dispatchExecuted,
   expectPackLoaded,
-  expectSplitColours,
+  expectSplitColors,
   keepMixlabOffNodeDrawHooks,
   legacyWidgetPoint,
   nodeBodyPoint,
@@ -78,11 +78,11 @@ for (const renderer of PACK_RENDERERS) {
         await comfyPage.canvasOps.moveMouseToEmptyArea()
         await expect(async () => {
           expect(
-            await countColour(comfyPage, area, RED),
+            await countColor(comfyPage, area, RED),
             'image 1'
           ).toBeGreaterThan(5_000)
           expect(
-            await countColour(comfyPage, area, BLUE),
+            await countColor(comfyPage, area, BLUE),
             'image 2'
           ).toBeGreaterThan(5_000)
         }).toPass({ timeout: 10_000 })
@@ -95,14 +95,14 @@ for (const renderer of PACK_RENDERERS) {
             '_cmpSplitX'
           ])) as number
           expect(split, 'split follows the pointer').toBeLessThan(0.4)
-          const red = await countColour(comfyPage, area, RED)
-          const blue = await countColour(comfyPage, area, BLUE)
+          const red = await countColor(comfyPage, area, RED)
+          const blue = await countColor(comfyPage, area, BLUE)
           expect(red / (red + blue), 'share of image 1').toBeLessThan(0.4)
           expect(red, 'image 1 still shown left of the split').toBeGreaterThan(
             500
           )
         }).toPass({ timeout: 10_000 })
-        await expectSplitColours(comfyPage, hover, RED, BLUE)
+        await expectSplitColors(comfyPage, hover, RED, BLUE)
       })
 
       test('COLORCODE swatch shows its color and opens the color picker on click', async ({
@@ -121,7 +121,7 @@ for (const renderer of PACK_RENDERERS) {
         }, id)
         const area = await nodeScreenRect(comfyPage, id)
         await expect
-          .poll(() => countColour(comfyPage, area, MAGENTA, 30), {
+          .poll(() => countColor(comfyPage, area, MAGENTA, 30), {
             message: 'swatch pixels'
           })
           .toBeGreaterThan(1_500)

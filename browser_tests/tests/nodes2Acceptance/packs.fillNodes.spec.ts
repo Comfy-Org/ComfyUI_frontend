@@ -12,7 +12,7 @@ import {
   PACK_TAGS,
   RED,
   addPackNode,
-  countColour,
+  countColor,
   countLiveListeners,
   expectPackLoaded,
   keepMixlabOffNodeDrawHooks,
@@ -28,7 +28,7 @@ import {
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a1'
 import {
   BLACK,
-  FOLDER_PANEL_GREY,
+  FOLDER_PANEL_GRAY,
   expectImageAdjusterInputsHidden,
   folderRowPoint,
   folderTreeRect,
@@ -61,14 +61,12 @@ for (const renderer of PACK_RENDERERS) {
         const bar = await gradientBarRect(comfyPage, id)
 
         await expect
-          .poll(() => countColour(comfyPage, bar, RED, 60), {
+          .poll(() => countColor(comfyPage, bar, RED, 60), {
             message: 'red end of the gradient'
           })
           .toBeGreaterThan(350)
-        expect(await countColour(comfyPage, bar, GREEN, 60)).toBeGreaterThan(
-          700
-        )
-        expect(await countColour(comfyPage, bar, BLUE, 60)).toBeGreaterThan(350)
+        expect(await countColor(comfyPage, bar, GREEN, 60)).toBeGreaterThan(700)
+        expect(await countColor(comfyPage, bar, BLUE, 60)).toBeGreaterThan(350)
       })
 
       test('Gradient Image Generator adds a stop on click and drops a picked stop on release', async ({
@@ -109,17 +107,17 @@ for (const renderer of PACK_RENDERERS) {
         const field = await nodeLocalRect(comfyPage, id, [23, 53, 554, 324])
 
         await expect
-          .poll(() => countColour(comfyPage, field, BLACK, 8), {
+          .poll(() => countColor(comfyPage, field, BLACK, 8), {
             message: 'black game field'
           })
           .toBeGreaterThan(60_000)
         await expect
-          .poll(() => countColour(comfyPage, field, RED, 40), {
+          .poll(() => countColor(comfyPage, field, RED, 40), {
             message: 'red enemies'
           })
           .toBeGreaterThan(70)
         await expect
-          .poll(() => countColour(comfyPage, field, [0, 255, 0], 40), {
+          .poll(() => countColor(comfyPage, field, [0, 255, 0], 40), {
             message: 'lime ship'
           })
           .toBeGreaterThan(9)
@@ -143,14 +141,14 @@ for (const renderer of PACK_RENDERERS) {
           .toBeGreaterThan(100)
 
         await expect
-          .poll(() => countColour(comfyPage, board, BLACK, 8), {
+          .poll(() => countColor(comfyPage, board, BLACK, 8), {
             message: 'black playfield'
           })
           .toBeGreaterThan(25_000)
         await expect
           .poll(
             async () =>
-              (await countColour(comfyPage, board, [255, 255, 255], 8)) > 800,
+              (await countColor(comfyPage, board, [255, 255, 255], 8)) > 800,
             { message: 'white board border' }
           )
           .toBe(true)
@@ -189,7 +187,7 @@ for (const renderer of PACK_RENDERERS) {
           [300, 420]
         )
         expect(
-          await countColour(
+          await countColor(
             comfyPage,
             await nodeScreenRect(comfyPage, id),
             GREEN
@@ -207,11 +205,7 @@ for (const renderer of PACK_RENDERERS) {
         await expect
           .poll(
             async () =>
-              countColour(
-                comfyPage,
-                await nodeScreenRect(comfyPage, id),
-                GREEN
-              ),
+              countColor(comfyPage, await nodeScreenRect(comfyPage, id), GREEN),
             {
               message: 'the red input shown hue-shifted to green',
               timeout: 60_000
@@ -265,7 +259,7 @@ for (const renderer of PACK_RENDERERS) {
             )
 
             const pixels = async (id: NodeId, rgb: Rgb) =>
-              countColour(comfyPage, await nodeScreenRect(comfyPage, id), rgb)
+              countColor(comfyPage, await nodeScreenRect(comfyPage, id), rgb)
             await expect
               .poll(() => pixels(greenId, GREEN), {
                 message: 'the hue-shifted adjuster shows green',
@@ -358,7 +352,7 @@ for (const renderer of PACK_RENDERERS) {
         const panel = await folderTreeRect(comfyPage, id)
 
         await expect
-          .poll(() => countColour(comfyPage, panel, FOLDER_PANEL_GREY, 3), {
+          .poll(() => countColor(comfyPage, panel, FOLDER_PANEL_GRAY, 3), {
             message: 'folder tree panel drawn'
           })
           .toBeGreaterThan(9_000)

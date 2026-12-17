@@ -4,7 +4,7 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import {
   addPackNode,
-  countColour,
+  countColor,
   nodeScreenRect
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 
@@ -34,7 +34,7 @@ export async function imageTypeLabelPixels(
   nodeId: NodeId
 ) {
   const rect = await nodeScreenRect(comfyPage, nodeId)
-  return countColour(
+  return countColor(
     comfyPage,
     { x: rect.x + 30, y: rect.y, width: rect.width - 30, height: 160 },
     [100, 181, 246],

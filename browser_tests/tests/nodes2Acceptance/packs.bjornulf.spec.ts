@@ -8,10 +8,10 @@ import {
   PACK_TAGS,
   RED,
   addPackNode,
-  countColour,
+  countColor,
   dispatchExecuted,
   expectPackLoaded,
-  expectSplitColours,
+  expectSplitColors,
   keepMixlabOffNodeDrawHooks,
   inputImage,
   nodeScreenRect,
@@ -85,14 +85,14 @@ for (const renderer of PACK_RENDERERS) {
           .toBeCloseTo(sliderX, 0)
         const area = await nodeScreenRect(comfyPage, id)
         await expect(async () => {
-          const red = await countColour(comfyPage, area, RED)
-          const blue = await countColour(comfyPage, area, BLUE)
+          const red = await countColor(comfyPage, area, RED)
+          const blue = await countColor(comfyPage, area, BLUE)
           expect(red, 'image 1 left of the split').toBeGreaterThan(30_000)
           expect(blue, 'image 2 right of the split').toBeGreaterThan(8_000)
           expect(red / (red + blue), 'share of image 1').toBeGreaterThan(0.7)
           expect(red / (red + blue), 'share of image 1').toBeLessThan(0.9)
         }).toPass({ timeout: 10_000 })
-        await expectSplitColours(comfyPage, target, RED, BLUE)
+        await expectSplitColors(comfyPage, target, RED, BLUE)
       })
     }
   )

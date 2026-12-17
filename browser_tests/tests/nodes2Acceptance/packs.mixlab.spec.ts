@@ -7,7 +7,7 @@ import {
   PACK_RENDERERS,
   PACK_TAGS,
   addPackNode,
-  countColour,
+  countColor,
   expectPackLoaded,
   keepMixlabOffNodeDrawHooks,
   nodeScreenRect,
@@ -75,7 +75,7 @@ for (const renderer of PACK_RENDERERS) {
           .poll(
             async () => {
               const rect = await nodeScreenRect(comfyPage, id)
-              return countColour(
+              return countColor(
                 comfyPage,
                 { x: rect.x, y: rect.y - 30, width: rect.width, height: 34 },
                 BADGE_GREEN,

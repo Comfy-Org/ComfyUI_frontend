@@ -570,9 +570,10 @@ const PACKS: Requirement[] = [
   },
   {
     group: 'comfyui-custom-scripts',
-    text: 'Preset Text missing-preset warning',
+    text: 'Preset Text missing-preset error on the node and in the Errors panel',
     causes: ['NC-10'],
     priority: 'NICE',
+    otherRun: UPSTREAM_PATCHES_ONLY,
     tests: [
       t(
         'Preset Text missing its preset at queue time shows the node error and an Errors panel entry'

@@ -6,7 +6,7 @@ import {
   PACK_RENDERERS,
   PACK_TAGS,
   addPackNode,
-  countColour,
+  countColor,
   dispatchPackEvent,
   expectPackLoaded,
   keepMixlabOffNodeDrawHooks,
@@ -65,7 +65,7 @@ for (const renderer of PACK_RENDERERS) {
           [200, 200],
           [360, 200]
         )
-        const greenBefore = await countColour(
+        const greenBefore = await countColor(
           comfyPage,
           await areaAboveNode(comfyPage, id),
           PROGRESS_GREEN,
@@ -81,7 +81,7 @@ for (const renderer of PACK_RENDERERS) {
         await expect
           .poll(
             async () =>
-              (await countColour(
+              (await countColor(
                 comfyPage,
                 await areaAboveNode(comfyPage, id),
                 PROGRESS_GREEN,

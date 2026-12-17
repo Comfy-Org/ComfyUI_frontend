@@ -25,7 +25,7 @@ import {
   isAcceptanceProject,
   orderedSections,
   renderReport,
-  summariseError
+  summarizeError
 } from '@e2e/reporters/nodes2Acceptance/report'
 import {
   REPORT_DIR as OUTPUT_DIR,
@@ -77,7 +77,7 @@ function record(test: TestCase, result: TestResult): RecordedTest {
     title: test.title,
     renderer: rendererOf(test.tags, describe),
     status: result.status,
-    error: summariseError(result.error?.message ?? ''),
+    error: summarizeError(result.error?.message ?? ''),
     measurements: perfMeasurements(test, result)
   }
 }

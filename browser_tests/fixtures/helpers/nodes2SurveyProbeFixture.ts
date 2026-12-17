@@ -6,16 +6,21 @@ export const SURVEY_WIDGET = 'survey "quoted" widget'
 
 export async function installSurveyProbeWidget(
   comfyPage: ComfyPage,
-  { name = SURVEY_WIDGET, height = 40, throwOnClick = false } = {}
+  {
+    name = SURVEY_WIDGET,
+    height = 40,
+    throwOnClick = false,
+    unnamed = false
+  } = {}
 ) {
   await comfyPage.page.evaluate(
-    ({ name, height, throwOnClick }) => {
+    ({ name, height, throwOnClick, unnamed }) => {
       const prototype =
         window.LiteGraph!.registered_node_types['Note'].prototype
       const created = prototype.onNodeCreated
       prototype.onNodeCreated = function () {
         created?.call(this)
-        this.addCustomWidget({
+        const widget = this.addCustomWidget({
           name,
           type: 'custom',
           value: 0,
@@ -36,10 +41,11 @@ export async function installSurveyProbeWidget(
             return true
           }
         })
+        if (unnamed) Reflect.deleteProperty(widget, 'name')
         this.setSize(this.computeSize())
       }
     },
-    { name, height, throwOnClick }
+    { name, height, throwOnClick, unnamed }
   )
 }
 

@@ -302,7 +302,7 @@ export async function readScreenPixels(
   }
 }
 
-export const colourDistance = (
+export const colorDistance = (
   [r1, g1, b1]: [number, number, number],
   [r2, g2, b2]: [number, number, number]
 ) => Math.abs(r1 - r2) + Math.abs(g1 - g2) + Math.abs(b1 - b2)
@@ -333,6 +333,19 @@ export async function openKSamplerComboList(
   await expect(page.locator('.litecontextmenu')).toBeVisible()
   if (hasSearch)
     await expect(page.locator('.comfy-context-menu-filter')).toBeFocused()
+}
+
+/** Waits until the open Nodes 2.0 combo list highlights `option`, as a user sees it before pressing Enter. */
+export async function expectComboOptionHighlighted(
+  comfyPage: ComfyPage,
+  option: string
+) {
+  if (!comfyPage.isVueNodes) return
+  await expect(
+    comfyPage.page
+      .getByTestId('widget-select-default-overlay')
+      .getByRole('option', { name: option, exact: true })
+  ).toHaveAttribute('data-highlighted')
 }
 
 export async function firstSocketOffsets(comfyPage: ComfyPage) {

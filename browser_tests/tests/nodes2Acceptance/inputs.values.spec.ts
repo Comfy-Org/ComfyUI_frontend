@@ -7,6 +7,7 @@ import {
   addKSamplerWidget,
   clickEmptyCanvasAboveKSampler,
   ksamplerBodyRect,
+  expectComboOptionHighlighted,
   openKSamplerComboList,
   samplerOptions,
   saturatedPixels,
@@ -163,7 +164,9 @@ for (const renderer of RENDERERS) {
         await openKSamplerComboList(comfyPage, 'sampler_name', {
           hasSearch: true
         })
+        await expectComboOptionHighlighted(comfyPage, options.at(-1)!)
         await comfyPage.page.keyboard.press('ArrowDown')
+        await expectComboOptionHighlighted(comfyPage, options[0])
         await comfyPage.page.keyboard.press('Enter')
 
         await expect
@@ -181,7 +184,9 @@ for (const renderer of RENDERERS) {
         await openKSamplerComboList(comfyPage, 'sampler_name', {
           hasSearch: true
         })
+        await expectComboOptionHighlighted(comfyPage, options[0])
         await comfyPage.page.keyboard.press('ArrowUp')
+        await expectComboOptionHighlighted(comfyPage, options.at(-1)!)
         await comfyPage.page.keyboard.press('Enter')
 
         await expect

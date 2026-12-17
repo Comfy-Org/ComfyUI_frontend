@@ -3,7 +3,7 @@ import {
   MAGENTA,
   PACK_RENDERERS,
   PACK_TAGS,
-  countColour,
+  countColor,
   expectPackLoaded,
   keepMixlabOffNodeDrawHooks,
   nodeValue,
@@ -69,7 +69,7 @@ for (const renderer of PACK_RENDERERS) {
           20
         ])
         await expect
-          .poll(() => countColour(comfyPage, knob, MAGENTA, 30), {
+          .poll(() => countColor(comfyPage, knob, MAGENTA, 30), {
             message: 'knob drawn at 80%'
           })
           .toBeGreaterThan(40)
@@ -107,7 +107,7 @@ for (const renderer of PACK_RENDERERS) {
           20
         ])
         await expect
-          .poll(() => countColour(comfyPage, knob, MAGENTA, 30), {
+          .poll(() => countColor(comfyPage, knob, MAGENTA, 30), {
             message: 'knob drawn at the dragged point'
           })
           .toBeGreaterThan(40)
