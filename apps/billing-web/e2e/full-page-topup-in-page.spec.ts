@@ -243,6 +243,9 @@ test('taxed carried-balance recovery shows the monthly limit and sends the same 
   await expect(page.getByTestId('checkout-auto-top-up-consent')).toContainText(
     '$50.00 a month'
   )
+  const summary = page.getByRole('region', { name: 'Order summary' })
+  await expect(summary).toContainText('TaxShown at checkout')
+  await expect(summary).toContainText('Total due todayShown at checkout')
   await page
     .getByRole('button', { name: 'Continue to Stripe Checkout' })
     .click()

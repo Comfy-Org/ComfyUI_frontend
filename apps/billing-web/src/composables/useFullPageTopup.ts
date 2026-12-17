@@ -684,7 +684,7 @@ export function useFullPageTopup() {
   ) {
     if (carriedBalance !== undefined) return { carriedBalance }
     if (hostedTax.value && purchaseId !== undefined) return { purchaseId }
-    return {}
+    return undefined
   }
 
   async function requestHostedCheckout(
@@ -694,16 +694,17 @@ export function useFullPageTopup() {
     carriedBalance?: CarriedBalanceCheckoutBinding
   ) {
     if (requiresNewPurchase) return
+    const binding = hostedPurchaseBinding(carriedBalance)
     const result = await topup.createHostedTopupCheckout({
       amountCents: amount,
       returnUrl: new URL(TOPUP_RETURN_PATH, window.location.origin).href,
-      ...hostedPurchaseBinding(carriedBalance),
+      ...binding,
       ...(choice === undefined ? {} : { autoTopUp: topupAutoTopUpOf(choice) })
     })
     if (mine !== payGeneration) return
     if (result.status === 'ok') return window.location.assign(result.url)
     if (
-      purchaseId !== undefined &&
+      binding !== undefined &&
       'serverCode' in result &&
       matchesServerCode(result, 'TOPUP_CHECKOUT_NOT_PAYABLE')
     ) {

@@ -60,10 +60,12 @@ to `/api/billing/topup/checkout/purchase`. If the server lacks the hosted
 route, payment stops. Checkout never drops the purchase ID to fall back to
 an unbound payment.
 
-After `TOPUP_CHECKOUT_BUSY`, retry with the same purchase ID. After
-`TOPUP_CHECKOUT_NOT_PAYABLE`, check the purchase again before offering
-Add credits. If payment is processing, complete or needs support, show
-that outcome and keep the buyer out of a second payment.
+When checkout sends a purchase ID, retry `TOPUP_CHECKOUT_BUSY` with the same
+ID. After `TOPUP_CHECKOUT_NOT_PAYABLE`, check the purchase again before
+offering Add credits. If payment is processing, complete or needs support,
+show that outcome and keep the buyer out of a second payment. The optional
+WeChat Pay or Alipay request sends no purchase ID. If Cloud refuses it and
+the original purchase is still open, the buyer can still pay by card.
 
 Carried balance recovery requires both the original purchase ID and the failed
 operation ID. This route preserves the original auto top-up terms even when

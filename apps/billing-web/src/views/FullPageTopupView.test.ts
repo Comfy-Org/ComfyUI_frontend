@@ -1420,6 +1420,14 @@ const purchaseRefused = (
   serverCode: readBillingErrorCode({ code, message: 'refused' })
 })
 
+const hostedRefusal = (code: string) =>
+  ({
+    status: 'error',
+    code: 'CONFLICT',
+    httpStatus: 409,
+    serverCode: readBillingErrorCode({ code, message: 'refused' })
+  }) as const
+
 function renderPurchase(
   initial: TopupPurchaseResult,
   options: FakeBillingClientOptions = {},
@@ -1655,14 +1663,6 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     ).toBeNull()
     expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
   })
-
-  const hostedRefusal = (code: string) =>
-    ({
-      status: 'error',
-      code: 'CONFLICT',
-      httpStatus: 409,
-      serverCode: readBillingErrorCode({ code, message: 'refused' })
-    }) as const
 
   it.for([
     { latest: 'open', heading: 'Checkout not available' },
@@ -2693,10 +2693,12 @@ describe('FullPageTopupView with auto top-up from the link', () => {
   })
 
   it('waits for the served maximum and allows a retry when it cannot load', async () => {
+    vi.spyOn(window.location, 'assign').mockImplementation(() => {})
     const reader = autoTopUpReader()
+    const settings = await autoTopUpReader().read()
     type Answer = Awaited<ReturnType<AutoTopUpReader['read']>>
     let settle: (answer: Answer) => void = () => {}
-    vi.mocked(reader.read).mockImplementationOnce(
+    vi.mocked(reader.read).mockImplementation(
       () =>
         new Promise((resolve) => {
           settle = resolve
@@ -2719,13 +2721,24 @@ describe('FullPageTopupView with auto top-up from the link', () => {
     expect(createHostedTopupCheckout).not.toHaveBeenCalled()
     expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
     await userEvent.click(retry)
+    expect(reader.read).toHaveBeenCalledTimes(2)
     expect(
-      await screen.findByRole('button', { name: 'Continue to Stripe Checkout' })
-    ).toBeEnabled()
+      screen.queryByRole('button', { name: 'Continue to Stripe Checkout' })
+    ).toBeNull()
+    settle(settings)
+    const checkout = await screen.findByRole('button', {
+      name: 'Continue to Stripe Checkout'
+    })
+    expect(checkout).toBeEnabled()
     expect(
       screen.getByTestId('checkout-auto-top-up-consent')
     ).toHaveTextContent('$1,000.00 a month')
-    expect(reader.read).toHaveBeenCalledTimes(2)
+    await userEvent.click(checkout)
+    expect(createHostedTopupCheckout).toHaveBeenCalledOnce()
+    expect(createHostedTopupCheckout.mock.calls[0][0].autoTopUp).toStrictEqual({
+      threshold_credits: 1055,
+      target_credits: 11605
+    })
   })
 
   it('shows an above-limit hosted Pay refusal inline', async () => {
@@ -3147,6 +3160,30 @@ describe('FullPageTopupView paying with WeChat Pay or Alipay', () => {
     )
     expect(assign).not.toHaveBeenCalled()
     expect(hostedOption()).toBeEnabled()
+  })
+
+  it('keeps saved-card Pay on the original purchase after an unbound hosted refusal', async () => {
+    const { fake } = renderPurchase(purchaseRead('open'), { topup: SUCCEEDED })
+    const hosted = stubHostedCheckout(fake).mockResolvedValue(
+      hostedRefusal('TOPUP_CHECKOUT_NOT_PAYABLE')
+    )
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Pay with WeChat Pay or Alipay'
+      })
+    )
+    expect(hosted).toHaveBeenCalledExactlyOnceWith({
+      amountCents: 2500,
+      returnUrl: `${window.location.origin}/return/topup`
+    })
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    await userEvent.click(payButton())
+    expect(fake.createInteractiveTopup).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        purchaseId: 'tpp_1',
+        payment: { savedPaymentMethodId: 'pm_visa' }
+      })
+    )
   })
 
   it('opens no hosted checkout for a purchase another tab already paid, and follows that payment', async () => {
