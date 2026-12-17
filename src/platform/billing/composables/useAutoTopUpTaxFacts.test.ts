@@ -15,7 +15,10 @@ vi.mock(import('@/composables/useFeatureFlags'))
 
 type CardState = ReturnType<typeof loadedAutoTopUp>
 
+const SKIP = { id: 'skip_1', skipped_at: '2027-01-14T08:00:00Z' }
+
 const BLOCKED_AT_21_72 = {
+  ...SKIP,
   reason: 'monthly_limit',
   attempted_total_cents: 2173,
   remaining_limit_cents: 2172,
@@ -29,7 +32,7 @@ function withServed(fields: Record<string, unknown>): CardState {
 }
 
 const SERVED_WITH_TAX = {
-  monthly_budget_includes_tax: true,
+  monthly_limit_includes_tax: true,
   last_skipped_reload: BLOCKED_AT_21_72
 }
 
@@ -67,7 +70,7 @@ describe('useAutoTopUpTaxFacts', () => {
 
   it('reads the tax-inclusive limit as served', () => {
     const { facts } = readFacts(
-      withServed({ monthly_budget_includes_tax: true })
+      withServed({ monthly_limit_includes_tax: true })
     )
 
     expect(facts.limitIncludesTax.value).toBe(true)
@@ -87,17 +90,34 @@ describe('useAutoTopUpTaxFacts', () => {
     {
       case: 'a missing billing address is skipped',
       served: {
+        ...SKIP,
         reason: 'billing_address_missing',
         action: 'update_billing_address'
       },
       skipped: {
+        ...SKIP,
         reason: 'billing_address_missing',
         action: 'update_billing_address'
       }
     },
     {
+      case: 'a skip billing permits no fix for keeps a null action',
+      served: { ...BLOCKED_AT_21_72, action: null },
+      skipped: { ...BLOCKED_AT_21_72, action: null }
+    },
+    {
+      case: 'a skip without an id is ignored',
+      served: { ...BLOCKED_AT_21_72, id: undefined },
+      skipped: null
+    },
+    {
+      case: 'a skip without a time is ignored',
+      served: { ...BLOCKED_AT_21_72, skipped_at: 'yesterday' },
+      skipped: null
+    },
+    {
       case: 'an unknown reason is ignored',
-      served: { reason: 'tax_unavailable', action: null },
+      served: { ...SKIP, reason: 'tax_unavailable', action: null },
       skipped: null
     },
     {
@@ -108,7 +128,7 @@ describe('useAutoTopUpTaxFacts', () => {
   ])('$case', ({ served, skipped }) => {
     const { facts } = readFacts(
       withServed({
-        monthly_budget_includes_tax: true,
+        monthly_limit_includes_tax: true,
         last_skipped_reload: served
       })
     )
@@ -119,7 +139,7 @@ describe('useAutoTopUpTaxFacts', () => {
   it('drops the previous workspace skipped reload while the next workspace reads', () => {
     const { state, facts } = readFacts(
       withServed({
-        monthly_budget_includes_tax: true,
+        monthly_limit_includes_tax: true,
         last_skipped_reload: BLOCKED_AT_21_72
       })
     )

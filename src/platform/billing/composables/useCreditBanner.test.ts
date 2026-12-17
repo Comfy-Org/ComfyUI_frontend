@@ -37,6 +37,9 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 }))
 vi.mock(import('@/platform/billing/composables/useAutoTopUpBannerKind'))
 vi.mock(import('@/platform/billing/composables/useAutoTopUpTaxFacts'))
+vi.mock(import('@/platform/workspace/ports/workspaceIdentity'), () => ({
+  useWorkspaceIdentity: () => fromPartial({ activeWorkspaceId: 'ws-billing' })
+}))
 vi.mock(import('@/platform/billing/composables/usePlatformHandoff'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -796,12 +799,16 @@ describe('useCreditBanner', () => {
 
   describe('skipped auto top-up', () => {
     const OVER_LIMIT: AutoTopUpSkippedReload = {
+      id: 'skip_1',
+      skipped_at: '2027-01-14T08:00:00Z',
       reason: 'monthly_limit',
       attempted_total_cents: 2173,
       remaining_limit_cents: 2172,
       action: 'change_monthly_limit'
     }
     const NO_ADDRESS: AutoTopUpSkippedReload = {
+      id: 'skip_2',
+      skipped_at: '2027-01-14T08:00:00Z',
       reason: 'billing_address_missing',
       action: 'update_billing_address'
     }
@@ -831,7 +838,8 @@ describe('useCreditBanner', () => {
         title: 'Auto top-up skipped',
         body: 'This top-up would cost $21.73 with tax, which is more than the $21.72 left in your monthly limit. You weren’t charged and no credits were added.',
         action: 'Change monthly limit',
-        destination: { target: 'auto_top_up', action: 'manage' }
+        href: 'https://platform.test/profile/billing',
+        opened: [{ target: 'auto_top_up', action: 'manage' }]
       },
       {
         case: 'without a billing address',
@@ -839,11 +847,12 @@ describe('useCreditBanner', () => {
         title: 'Auto top-up needs your billing address',
         body: 'We can’t work out tax without a billing address, so we skipped this top-up. You weren’t charged and no credits were added.',
         action: 'Update billing address',
-        destination: { target: 'open_billing' }
+        href: `${window.location.origin}/?settings=plan-credits&workspace=ws-billing`,
+        opened: []
       }
     ] as const)(
       'explains a reload skipped $case and links to its fix',
-      async ({ skippedReload, title, body, action, destination }) => {
+      async ({ skippedReload, title, body, action, href, opened }) => {
         arrange({ isCloud: true, skippedReload, linkPerDestination: true })
         const banner = screen.getByTestId('billing-banner-autoTopUpSkipped')
         const link = within(banner).getByRole('link', { name: action })
@@ -853,7 +862,8 @@ describe('useCreditBanner', () => {
 
         expect(banner).toHaveTextContent(title)
         expect(banner).toHaveTextContent(body)
-        expect(openedDestinations()).toEqual([destination])
+        expect(link).toHaveAttribute('href', href)
+        expect(openedDestinations()).toEqual(opened)
       }
     )
 

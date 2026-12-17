@@ -31,10 +31,18 @@ import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatfo
 import { formatUsdCents } from '@/utils/numberUtil'
 import { platformAutoTopUpPath } from '@/platform/billing/platformAutoTopUpPath'
 import { isCloud } from '@/platform/distribution/types'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 type CreditAction = 'addCredits' | 'updatePayment' | null
 
 const bs = 'workspacePanel.billingStatus'
+
+function cloudBillingSettingsUrl(workspaceId: string): string {
+  const url = new URL('/', window.location.origin)
+  url.searchParams.set('settings', 'plan-credits')
+  url.searchParams.set('workspace', workspaceId)
+  return url.href
+}
 
 /** The Billing tab's credit or auto top-up banner, its copy and its handlers. */
 export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
@@ -69,9 +77,7 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
     target: 'auto_top_up',
     action: 'manage'
   })
-  const addressLink = usePlatformBillingLink('/profile/billing', {
-    target: 'open_billing'
-  })
+  const workspace = useWorkspaceIdentity()
 
   const kind = computed(() => {
     if (toValue(suppressed)) return null
@@ -236,6 +242,16 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
     )
   }
 
+  function addressRecovery(permitted: boolean) {
+    const workspaceId = workspace.activeWorkspaceId
+    return permitted && workspaceId
+      ? {
+          action: 'updateBillingAddress' as const,
+          href: cloudBillingSettingsUrl(workspaceId)
+        }
+      : { action: null, href: null }
+  }
+
   function skippedView(): BillingBannerView | null {
     const skipped = skippedReload.value
     if (!skipped) return null
@@ -244,8 +260,7 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
         kind: 'autoTopUpSkipped',
         title: t(`${bs}.autoTopUpSkipped.noAddress.title`),
         body: t(`${bs}.autoTopUpSkipped.noAddress.body`),
-        action: skipped.action ? 'updateBillingAddress' : null,
-        href: addressLink.href.value ?? null
+        ...addressRecovery(skipped.action !== null)
       }
     }
     return {
@@ -312,7 +327,6 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
   function act(action: BillingBannerAction) {
     if (view.value?.kind === 'autoTopUp') open()
     else if (action === 'changeMonthlyLimit') limitLink.open()
-    else if (action === 'updateBillingAddress') addressLink.open()
     else if (action === 'addCredits') void showTopUpCreditsDialog()
     else if (action === 'updatePayment') void updatePayment('credit_banner')
   }

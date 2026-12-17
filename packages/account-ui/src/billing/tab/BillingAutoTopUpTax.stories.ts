@@ -26,7 +26,7 @@ const NO_ADDRESS: BillingBannerView = {
   title: 'Auto top-up needs your billing address',
   body: 'We can’t work out tax without a billing address, so we skipped this top-up. You weren’t charged and no credits were added.',
   action: 'updateBillingAddress',
-  href: 'https://platform.test/profile/billing'
+  href: 'https://cloud.comfy.org/?settings=plan-credits&workspace=ws-1'
 }
 
 const SKIPPED_OVER_LIMIT = loaded({
