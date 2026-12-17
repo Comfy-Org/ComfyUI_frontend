@@ -302,19 +302,38 @@ function mountAddressElement(
   elements: StripeElements,
   target: HTMLDivElement
 ): void {
-  addressElement = elements.create('address', {
+  const field = elements.create('address', {
     mode: 'billing',
     ...(initialAddress ? { defaultValues: { address: initialAddress } } : {})
   })
-  addressElement.on('change', ({ complete, value }) => {
+  addressElement = field
+  let changed = false
+  const current = () => !isUnmounted && field === addressElement && !changed
+  async function readPrefill() {
+    if (!initialAddress || !current()) return
+    try {
+      const { complete, value } = await field.getValue()
+      if (current() && complete) emit('billingAddressChange', value.address)
+    } catch {
+      if (current())
+        reportPhase({
+          phase: 'payment_element_failed',
+          element: 'address',
+          element_phase: 'mount'
+        })
+    }
+  }
+  field.on('change', ({ complete, value }) => {
+    changed = true
     if (!isUnmounted)
       emit('billingAddressChange', complete ? value.address : undefined)
   })
-  addressElement.mount(target)
-  addressElement.on('ready', () => {
+  field.on('ready', () => {
     reportPhase({ phase: 'payment_element_ready', element: 'address' })
+    void readPrefill()
   })
-  addressElement.on('loaderror', (event) => {
+  field.on('loaderror', (event) => {
+    changed = true
     reportPhase({
       phase: 'payment_element_failed',
       element: 'address',
@@ -322,6 +341,7 @@ function mountAddressElement(
       ...(event.error?.code && { error_code: event.error.code })
     })
   })
+  field.mount(target)
 }
 
 function intentOptions() {
