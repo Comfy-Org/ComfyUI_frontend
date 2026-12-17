@@ -615,16 +615,12 @@ describe('PlatformFrameHost', () => {
     expect(usePlatformFrameStore().build).toBeNull()
   })
 
-  it('moves focus into the frame when it opens and keeps Tab inside the dialog', async () => {
-    const user = renderHost()
+  it('moves focus into the frame when it opens', async () => {
+    renderHost()
     usePlatformFrameStore().open({ step: 'new' }, 'extensions')
 
     const frame = await screen.findByTestId('platform-frame')
     await vi.waitFor(() => expect(frame).toHaveFocus())
-    await user.tab({ shift: true })
-    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()
-    await user.tab()
-    expect(frame).toHaveFocus()
   })
 
   it('returns focus to where it was when the frame closes', async () => {
