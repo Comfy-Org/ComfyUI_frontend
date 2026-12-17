@@ -178,7 +178,9 @@ test.describe(
         'classic',
         () => []
       )
-      await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
+      expect(
+        await comfyPage.settings.getSetting('Comfy.VueNodes.Enabled')
+      ).toBe(false)
 
       const nodes2 = await surveyRenderer(
         comfyPage,
@@ -188,7 +190,9 @@ test.describe(
         () => []
       )
 
-      await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
+      expect(
+        await comfyPage.settings.getSetting('Comfy.VueNodes.Enabled')
+      ).toBe(true)
       expect([classic[0].measure.rendered, nodes2[0].measure.rendered]).toEqual(
         [true, true]
       )

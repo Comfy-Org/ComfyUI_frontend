@@ -133,10 +133,13 @@ for (const renderer of RENDERERS) {
         comfyPage
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
-        const options = await samplerOptions(comfyPage)
-        const last = options.at(-1)!
-        await setKSamplerWidgetValue(comfyPage, 'sampler_name', last)
+        const [beforeLast, last] = (await samplerOptions(comfyPage)).slice(-2)
+        await setKSamplerWidgetValue(comfyPage, 'sampler_name', beforeLast)
 
+        await stepCombo(comfyPage, 'sampler_name', 'next')
+        await expect
+          .poll(() => widgetValue(comfyPage, 'sampler_name'))
+          .toBe(last)
         await stepCombo(comfyPage, 'sampler_name', 'next')
 
         expect(await widgetValue(comfyPage, 'sampler_name')).toBe(last)
@@ -146,9 +149,13 @@ for (const renderer of RENDERERS) {
         comfyPage
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
-        const [first] = await samplerOptions(comfyPage)
-        await setKSamplerWidgetValue(comfyPage, 'sampler_name', first)
+        const [first, second] = await samplerOptions(comfyPage)
+        await setKSamplerWidgetValue(comfyPage, 'sampler_name', second)
 
+        await stepCombo(comfyPage, 'sampler_name', 'previous')
+        await expect
+          .poll(() => widgetValue(comfyPage, 'sampler_name'))
+          .toBe(first)
         await stepCombo(comfyPage, 'sampler_name', 'previous')
 
         expect(await widgetValue(comfyPage, 'sampler_name')).toBe(first)

@@ -57,6 +57,7 @@ export const NODE_BODY = '(node body)'
 export const BODY_POINT_SKIPPED =
   'Body point is occupied by a widget; click intentionally skipped'
 const SETTLE_CAPPED = 'settle capped'
+const NODE_DRAWING = '(node drawing)'
 
 export interface ProbeTarget {
   target: string
@@ -270,7 +271,7 @@ function drawingFindings(
     return [
       {
         kind: 'comparisonUnavailable',
-        widget: '(node drawing)',
+        widget: NODE_DRAWING,
         detail: 'Spatial drawing evidence unavailable; rerun collection'
       }
     ]
@@ -298,14 +299,17 @@ export function couldDetect(
     case 'noResponse':
     case 'differentResponse':
       return (
-        probes.classic.length > 0 &&
+        probes.classic.some(
+          (outcome) => outcome.unavailable !== BODY_POINT_SKIPPED
+        ) &&
         probes.classic.every(
           (outcome) =>
-            !outcome.unavailable &&
-            (!responded(outcome) ||
-              probes.nodes2.some(
-                (other) => samePoint(other, outcome) && !other.unavailable
-              ))
+            outcome.unavailable === BODY_POINT_SKIPPED ||
+            (!outcome.unavailable &&
+              (!responded(outcome) ||
+                probes.nodes2.some(
+                  (other) => samePoint(other, outcome) && !other.unavailable
+                )))
         )
       )
     default:
@@ -332,9 +336,12 @@ function settleFindings({ classic, nodes2 }: SurveyedNode): LayoutFinding[] {
   )
 }
 
+const WHOLE_NODE_TARGETS = new Set([SETTLE_CAPPED, NODE_DRAWING])
+
 export const isWholeNodeGap = (finding: LayoutFinding) =>
   finding.kind === 'classicUnavailable' ||
-  (finding.kind === 'comparisonUnavailable' && finding.widget === SETTLE_CAPPED)
+  (finding.kind === 'comparisonUnavailable' &&
+    WHOLE_NODE_TARGETS.has(finding.widget))
 
 export const layoutFindings = (node: SurveyedNode): LayoutFinding[] => [
   ...comparisonFindings(node),

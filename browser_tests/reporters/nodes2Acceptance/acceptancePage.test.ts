@@ -303,10 +303,57 @@ describe('acceptanceItems', () => {
             'Skipped Point',
             {},
             { classic: [probe({ unavailable: BODY_POINT_SKIPPED })] }
+          ),
+          triageNode(
+            PACK,
+            {
+              ...surveyed({}, { settleCapped: ['http://pack/never-finishes'] }),
+              type: 'Still Loading'
+            },
+            []
+          ),
+          triageNode(
+            PACK,
+            {
+              ...surveyed(
+                { drawing: hookDrawingOf(400) },
+                { drawCalls: 0, drawingFound: null }
+              ),
+              type: 'Drawing Unread'
+            },
+            []
           )
         ]
       )
-    ).toEqual([['No Classic', 'NO RESULT', true]])
+    ).toEqual([
+      ['Drawing Unread', 'NO RESULT', true],
+      ['No Classic', 'NO RESULT', true],
+      ['Still Loading', 'NO RESULT', true]
+    ])
+  })
+
+  it('shows a known click breakage as fixed when the node also has a skipped body point', () => {
+    const entry = broken({ kind: 'noResponse' })
+    const clicked = probe({ changed: ['widget slider'], pixels: 300 })
+    const fixed = triageNode(
+      PACK,
+      {
+        ...surveyed(
+          {},
+          {},
+          {
+            classic: [clicked, probe({ unavailable: BODY_POINT_SKIPPED })],
+            nodes2: [clicked]
+          }
+        ),
+        type: 'Broken Node'
+      },
+      [entry]
+    )
+
+    expect(outcomes([], [fixed], [entry])).toEqual([
+      ['Broken Node', 'PASS', false]
+    ])
   })
 
   it('reports a known broken node the survey could not compare once', () => {

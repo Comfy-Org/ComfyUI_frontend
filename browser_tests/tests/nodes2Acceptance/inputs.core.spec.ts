@@ -157,26 +157,39 @@ for (const renderer of RENDERERS) {
         ).toBeLessThanOrEqual(51)
       })
 
-      test('a read-only slider ignores drags', async ({ comfyPage }) => {
+      test('a read-only slider ignores the drag that moves an editable one', async ({
+        comfyPage
+      }) => {
         await showKSamplerAtZoomOne(comfyPage)
-        await addKSamplerWidget(comfyPage, {
-          type: 'slider',
-          name: 'acceptance_slider',
-          value: 5,
-          options: { min: 0, max: 10, step2: 0.5, read_only: true }
-        })
+        for (const [name, read_only] of [
+          ['acceptance_slider', true],
+          ['acceptance_slider_editable', false]
+        ] as const)
+          await addKSamplerWidget(comfyPage, {
+            type: 'slider',
+            name,
+            value: 5,
+            options: { min: 0, max: 10, step2: 0.5, read_only }
+          })
+        async function drag(name: string) {
+          const start = comfyPage.isVueNodes
+            ? center(
+                (await comfyPage.vueNodes
+                  .getWidgetRowByLabel('KSampler', name)
+                  .first()
+                  .getByRole('slider')
+                  .boundingBox())!
+              )
+            : center(await widgetRow(comfyPage, name))
+          await dragHorizontally(comfyPage, start, 40)
+        }
 
-        const start = comfyPage.isVueNodes
-          ? center(
-              (await comfyPage.vueNodes
-                .getWidgetRowByLabel('KSampler', 'acceptance_slider')
-                .first()
-                .getByRole('slider')
-                .boundingBox())!
-            )
-          : center(await widgetRow(comfyPage, 'acceptance_slider'))
-        await dragHorizontally(comfyPage, start, 40)
+        await drag('acceptance_slider_editable')
+        await drag('acceptance_slider')
 
+        expect(
+          await widgetValue(comfyPage, 'acceptance_slider_editable')
+        ).toBeGreaterThan(5)
         expect(await widgetValue(comfyPage, 'acceptance_slider')).toBe(5)
       })
 
@@ -216,16 +229,17 @@ for (const renderer of RENDERERS) {
         expect(await callbackCount(comfyPage, 'acceptance_text')).toBe(1)
       })
 
-      test('a disabled toggle with on/off labels ignores clicks', async ({
+      test('a disabled toggle with on/off labels ignores the click that turns an enabled one on', async ({
         comfyPage
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
-        await addKSamplerWidget(comfyPage, {
-          type: 'toggle',
-          name: 'acceptance_toggle',
-          value: false,
-          options: { on: 'yes', off: 'no' }
-        })
+        for (const name of ['acceptance_toggle', 'acceptance_toggle_enabled'])
+          await addKSamplerWidget(comfyPage, {
+            type: 'toggle',
+            name,
+            value: false,
+            options: { on: 'yes', off: 'no' }
+          })
         await comfyPage.page.evaluate(() => {
           const node = window.app!.graph.nodes.find(
             (n) => n.type === 'KSampler'
@@ -235,21 +249,29 @@ for (const renderer of RENDERERS) {
           window.app!.canvas.setDirty(true, true)
         })
         await comfyPage.nextFrame()
-
-        if (comfyPage.isVueNodes) {
-          const yes = await comfyPage.vueNodes
-            .getWidgetRowByLabel('KSampler', 'acceptance_toggle')
-            .first()
-            .getByLabel('yes', { exact: true })
-            .boundingBox()
-          if (!yes) throw new Error('Toggle "yes" segment has no box')
-          await comfyPage.page.mouse.click(center(yes).x, center(yes).y)
-        } else {
-          const row = await widgetRow(comfyPage, 'acceptance_toggle')
-          await comfyPage.page.mouse.click(center(row).x, center(row).y)
+        async function clickYes(name: string) {
+          if (comfyPage.isVueNodes) {
+            const yes = await comfyPage.vueNodes
+              .getWidgetRowByLabel('KSampler', name)
+              .first()
+              .getByLabel('yes', { exact: true })
+              .boundingBox()
+            if (!yes)
+              throw new Error(`Toggle "yes" segment of ${name} has no box`)
+            await comfyPage.page.mouse.click(center(yes).x, center(yes).y)
+          } else {
+            const row = await widgetRow(comfyPage, name)
+            await comfyPage.page.mouse.click(center(row).x, center(row).y)
+          }
+          await comfyPage.nextFrame()
         }
-        await comfyPage.nextFrame()
 
+        await clickYes('acceptance_toggle_enabled')
+        await clickYes('acceptance_toggle')
+
+        expect(await widgetValue(comfyPage, 'acceptance_toggle_enabled')).toBe(
+          true
+        )
         expect(await widgetValue(comfyPage, 'acceptance_toggle')).toBe(false)
       })
 

@@ -239,8 +239,7 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behavior',
     text: 'A comma typed in English is a group separator, as main parses it since #24601',
-    priority: 'MUST',
-    ticket: 'FRONT-4449',
+    decision: ACCEPTED,
     tests: [t('typing a comma in English reads it as a group separator')]
   },
   {
@@ -253,7 +252,7 @@ const INPUTS: Requirement[] = [
     group: 'Value behavior',
     text: 'Read-only slider ignores drags',
     decision: INTENDED,
-    tests: [t('a read-only slider ignores drags')]
+    tests: [t('a read-only slider ignores the drag that moves an editable one')]
   },
   {
     group: 'Value behavior',
@@ -336,7 +335,11 @@ const INPUTS: Requirement[] = [
     group: 'Value behavior',
     text: 'Disabled toggle ignores clicks',
     priority: 'MUST',
-    tests: [t('a disabled toggle with on/off labels ignores clicks')]
+    tests: [
+      t(
+        'a disabled toggle with on/off labels ignores the click that turns an enabled one on'
+      )
+    ]
   },
   {
     group: 'Value behavior',
