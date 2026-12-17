@@ -401,16 +401,25 @@ export interface InteriorLink {
   targetSlot: number
 }
 
-function readInteriorLink(source: unknown): InteriorLink | null {
+function isSlotIndex(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+function isEndpointId(value: unknown): value is string | number {
+  return typeof value === 'string' || typeof value === 'number'
+}
+
+function readInteriorLink(key: string, source: unknown): InteriorLink | null {
   const link = objectFormLink(plain(source))
   if (typeof link !== 'object' || link === null) return null
-  const id = Number(Reflect.get(link, 'id'))
-  const origin = Reflect.get(link, 'origin_id')
-  const target = Reflect.get(link, 'target_id')
-  const originSlot = Number(Reflect.get(link, 'origin_slot'))
-  const targetSlot = Number(Reflect.get(link, 'target_slot'))
-  if (origin == null || target == null) return null
-  if (![id, originSlot, targetSlot].every(Number.isInteger)) return null
+  const id: unknown = Reflect.get(link, 'id')
+  const origin: unknown = Reflect.get(link, 'origin_id')
+  const target: unknown = Reflect.get(link, 'target_id')
+  const originSlot: unknown = Reflect.get(link, 'origin_slot')
+  const targetSlot: unknown = Reflect.get(link, 'target_slot')
+  if (!isSlotIndex(id) || String(id) !== key) return null
+  if (!isEndpointId(origin) || !isEndpointId(target)) return null
+  if (!isSlotIndex(originSlot) || !isSlotIndex(targetSlot)) return null
   return {
     id,
     origin: String(origin),
@@ -429,7 +438,7 @@ function collectInteriorLinks(
   if (typeof id === 'string' && links instanceof Y.Map) {
     const interiors = new Map<string, InteriorLink>()
     links.forEach((value, key) => {
-      const link = readInteriorLink(value)
+      const link = readInteriorLink(key, value)
       if (link) interiors.set(key, link)
     })
     into.set(id, interiors)

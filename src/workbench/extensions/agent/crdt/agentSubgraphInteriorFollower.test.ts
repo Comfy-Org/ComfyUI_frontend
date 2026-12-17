@@ -742,4 +742,24 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
 
     expect(state.instance.subgraph.nodes).toEqual([built])
   })
+
+  it('reports a peer node whose record the canvas cannot read, without building it', () => {
+    const state = startFollower()
+    deliver(
+      state,
+      {
+        ...peerAdd(50, [0, 0]),
+        node: { ...peerNode(50, [0, 0]), inputs: 'broken' }
+      } as unknown as GraphOperation,
+      1
+    )
+
+    expect(state.instance.subgraph.getNodeById(toNodeId(50))).toBeFalsy()
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Cannot read document interior node 50'
+      }),
+      expect.objectContaining({ errorType: 'agent_graph_apply_failed' })
+    )
+  })
 })

@@ -24,6 +24,10 @@ import type { INodeFlags } from '@comfyorg/graph-model/interfaces'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
 import { isValueControlWidget } from '@/core/graph/widgets/valueControl'
+import {
+  SUBGRAPH_INPUT_ID,
+  SUBGRAPH_OUTPUT_ID
+} from '@/lib/litegraph/src/constants'
 import { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import {
   nodeDefinition,
@@ -2079,6 +2083,7 @@ export class LiveGraphApplier {
   ): void {
     if (changes.interiorAdds?.size) {
       const docNodes = readSubgraphInteriorNodes(doc)
+      this.pairExistingInteriors(graph, doc, changes.interiorAdds)
       forEachInteriorAdd(graph, changes.interiorAdds, docNodes, (add) =>
         this.try(context, () =>
           this.buildInteriorNode(
@@ -2107,6 +2112,26 @@ export class LiveGraphApplier {
     }
   }
 
+  private pairExistingInteriors(
+    graph: LGraph,
+    doc: Y.Doc,
+    adds: ReadonlyMap<string, ReadonlySet<string>>
+  ): void {
+    const unpaired = [...adds.keys()].filter((id) => !this.interiorIds.has(id))
+    if (unpaired.length === 0) return
+    const docTypes = readSubgraphInteriorTypes(doc)
+    for (const definitionId of unpaired) {
+      const subgraph = graph.rootGraph.subgraphs.get(definitionId)
+      const types = docTypes.get(definitionId)
+      if (!subgraph || !types) continue
+      const added = adds.get(definitionId)
+      const existing = [...types]
+        .filter(([id]) => !added?.has(id))
+        .map(([id, type]) => ({ id, type }))
+      this.recordInteriorMapping(definitionId, existing, subgraph.nodes)
+    }
+  }
+
   private buildInteriorNode(
     subgraph: LGraph,
     definitionId: string,
@@ -2118,10 +2143,31 @@ export class LiveGraphApplier {
     if (liveId !== undefined && subgraph.getNodeById(liveId)) return
     const type = record.type
     if (typeof type !== 'string') return
-    const info = {
-      ...omit(record, ['widgets_values_named', 'widgets_values']),
-      id: toNodeId(nodeId),
+    const parsed = zDocNodeFields.safeParse({
+      ...omitDocumentBookkeeping(
+        omit(record, ['widgets_values_named', 'widgets_values'])
+      ),
+      id: nodeId,
       type
+    })
+    if (!parsed.success) {
+      this.reportOnce(
+        `interior-node:${definitionId}:${nodeId}`,
+        `Cannot read document interior node ${nodeId}`,
+        'agent_graph_apply_failed',
+        { definitionId, nodeId, nodeType: type }
+      )
+      return
+    }
+    const fields = parsed.data
+    const info = {
+      ...fields,
+      id: toNodeId(nodeId),
+      pos: fields.pos ?? [0, 0],
+      size: fields.size ?? [0, 0],
+      flags: syncedFlags(fields.flags),
+      order: fields.order ?? 0,
+      mode: fields.mode ?? 0
     } as unknown as ISerialisedNode
     const node = this.createNodeOrPlaceholder(subgraph, {
       id: nodeId,
@@ -2164,26 +2210,31 @@ export class LiveGraphApplier {
     link: InteriorLink,
     slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined
   ): void {
+    if (isInteriorIoEndpoint(link)) return
     const origin = this.liveInteriorNode(subgraph, definitionId, link.origin)
     const target = this.liveInteriorNode(subgraph, definitionId, link.target)
-    if (!origin || !target) return
-    const targetSlot = resolveLiveInputSlot(
-      target,
-      slotNames?.get(link.target)?.inputs ?? null,
-      link.targetSlot
-    )
-    const originSlot = liveOutputSlot(
-      origin,
-      slotNames?.get(link.origin)?.outputs ?? null,
-      link.originSlot
-    )
-    if (originSlot < 0 || targetSlot < 0) {
-      this.incrementFailureCount()
+    const names = (id: string) => slotNames?.get(id)
+    const targetSlot = target
+      ? resolveLiveInputSlot(
+          target,
+          names(link.target)?.inputs,
+          link.targetSlot
+        )
+      : -1
+    const originSlot = origin
+      ? liveOutputSlot(origin, names(link.origin)?.outputs, link.originSlot)
+      : -1
+    if (!origin || !target || originSlot < 0 || targetSlot < 0) {
       this.reportOnce(
-        `interior-link-unresolved:${definitionId}:${link.id}`,
-        `Live graph could not resolve document interior link ${link.id}`,
-        'agent_graph_link_refused',
-        { definitionId, linkId: link.id }
+        `interior-link:${definitionId}:${link.id}`,
+        `Cannot resolve document interior link ${link.id} on the canvas`,
+        'agent_graph_link_unresolved',
+        {
+          definitionId,
+          linkId: link.id,
+          originFound: origin !== null,
+          targetFound: target !== null
+        }
       )
       return
     }
@@ -2193,7 +2244,6 @@ export class LiveGraphApplier {
         requestedId: toLinkId(link.id)
       }) ?? origin.connect(originSlot, target, targetSlot)
     if (created) return
-    this.incrementFailureCount()
     this.reportOnce(
       `interior-link:${definitionId}:${link.id}`,
       `Live graph refused document interior link ${link.id}`,
@@ -3240,12 +3290,20 @@ function configureBuiltInterior(node: LGraphNode, info: ISerialisedNode): void {
   }
 }
 
+function isInteriorIoEndpoint(link: InteriorLink): boolean {
+  return [link.origin, link.target].some(
+    (id) =>
+      id === String(SUBGRAPH_INPUT_ID) || id === String(SUBGRAPH_OUTPUT_ID)
+  )
+}
+
 function recordPosition(
   record: Record<string, unknown>
 ): [number, number] | null {
   const pos = record.pos
   if (!Array.isArray(pos) || pos.length < 2) return null
-  return [Number(pos[0]), Number(pos[1])]
+  const [x, y] = [Number(pos[0]), Number(pos[1])]
+  return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null
 }
 
 function recordWidgets(
@@ -3254,7 +3312,10 @@ function recordWidgets(
   const named = record.widgets_values_named
   if (isPlainObject(named)) return named as Record<string, unknown>
   const positional = record.widgets_values
-  return Array.isArray(positional) ? positional : undefined
+  if (Array.isArray(positional)) return positional
+  return isPlainObject(positional)
+    ? (positional as Record<string, unknown>)
+    : undefined
 }
 
 function inputFedBy(
