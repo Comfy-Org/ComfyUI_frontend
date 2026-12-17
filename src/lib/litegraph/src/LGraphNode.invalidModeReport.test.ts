@@ -30,7 +30,7 @@ it('reports a saved mode that matches a widget option as a warning, without the 
       context: expect.objectContaining({
         valueType: 'string',
         valueShape: 'widget_option',
-        matchingWidget: 'mode',
+        matchesModeWidget: true,
         valueLength: 17
       })
     })

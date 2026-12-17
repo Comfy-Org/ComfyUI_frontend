@@ -276,7 +276,7 @@ function comboWidgetMatching(
       if (Array.isArray(values) && values.includes(value)) return widget.name
     }
   } catch {
-    // Diagnostics must never break a node load.
+    return undefined
   }
   return undefined
 }
@@ -288,10 +288,14 @@ function describeStringMode(node: LGraphNode, value: string) {
       ? 'empty'
       : NUMERIC_STRING.test(value)
         ? 'numeric'
-        : matchingWidget
+        : matchingWidget !== undefined
           ? 'widget_option'
           : 'text'
-  return { valueShape, valueLength: value.length, matchingWidget }
+  return {
+    valueShape,
+    valueLength: value.length,
+    matchesModeWidget: matchingWidget === 'mode'
+  }
 }
 
 function reportInvalidNodeMode(
@@ -321,11 +325,6 @@ function isKnownNodeMode(value: number): value is LGraphEventMode {
   return Object.values(LGraphEventMode).includes(value)
 }
 
-/**
- * Saved workflows can carry a string mode (e.g. `"4"`) from older writers.
- * Restore a digit string that names a real mode so the next save heals it;
- * drop anything else, which leaves the default mode to be saved instead.
- */
 function restoreSavedNodeMode(node: LGraphNode, value: unknown): void {
   if (isNodeMode(value)) {
     node.mode = value
