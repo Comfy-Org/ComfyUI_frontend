@@ -1,4 +1,5 @@
 import { t } from '@/i18n'
+import { asAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import { isComboWidget } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
@@ -170,8 +171,10 @@ export function addValueControlWidgets(
     })
     if (next === undefined) return
 
-    targetWidget.value = next
-    targetWidget.callback?.(next)
+    asAutomaticWidgetWrite(() => {
+      targetWidget.value = next
+      targetWidget.callback?.(next)
+    })
   }
 
   valueControl.beforeQueued = () => {
