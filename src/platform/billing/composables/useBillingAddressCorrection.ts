@@ -86,6 +86,7 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
     }
     readGeneration++
     const generation = ++launchGeneration
+    pendingTab?.close()
     pendingTab = tab
     dispatch({ type: 'launchStarted', workspaceId })
     const url = await port.createProfileSession(

@@ -382,6 +382,33 @@ describe('BillingAddressCorrectionBanner', () => {
     expect(toastTitles()).toEqual([])
   })
 
+  it('closes the first reserved tab when the banner returns and a second launch starts before the first session arrives', async () => {
+    const first = deferred<string | null>()
+    const firstTab = { navigate: vi.fn(), close: vi.fn() }
+    const { createProfileSession, readStatus } = fixtures('ownerInvalid')
+    createProfileSession.mockReturnValueOnce(first.promise)
+    tab.reserve.mockReturnValueOnce(firstTab)
+    await userEvent.click(await screen.findByRole('button', { name: ACTION }))
+
+    readStatus.mockResolvedValueOnce('not_required')
+    returnToTab()
+    await settled(readStatus, 2)
+    readStatus.mockResolvedValueOnce('correction_required')
+    returnToTab()
+    await settled(readStatus, 3)
+
+    await userEvent.click(await screen.findByRole('button', { name: ACTION }))
+    expect(firstTab.close).toHaveBeenCalledTimes(1)
+
+    first.resolve(FIXTURE_PROFILE_SESSION_URL)
+    await nextTick()
+    await nextTick()
+
+    expect(firstTab.navigate).not.toHaveBeenCalled()
+    expect(firstTab.close).toHaveBeenCalledTimes(1)
+    expect(tab.navigate).toHaveBeenCalledWith(FIXTURE_PROFILE_SESSION_URL)
+  })
+
   it('closes the reserved tab when a return read hides the banner before the session arrives', async () => {
     const session = deferred<string | null>()
     const { createProfileSession, readStatus } = fixtures('ownerInvalid')
