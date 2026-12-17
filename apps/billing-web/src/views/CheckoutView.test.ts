@@ -922,7 +922,7 @@ describe('CheckoutView', () => {
     expect(fake.invites.createInvite).toHaveBeenCalledWith('ada@example.com')
   })
 
-  it('names an invitee the workspace already has without asking for a retry', async () => {
+  it('replaces a failed invite message when a retry finds the invitee already invited', async () => {
     const fake = await renderCheckout(CHECKOUT_PATH, {
       subscribe: {
         status: 'ok',
@@ -938,11 +938,13 @@ describe('CheckoutView', () => {
         team_credit_stop: null
       }
     })
-    vi.mocked(fake.invites.createInvite).mockResolvedValue({
-      status: 'error',
-      code: 'REQUEST_FAILED',
-      httpStatus: 409
-    })
+    vi.mocked(fake.invites.createInvite)
+      .mockResolvedValueOnce({ status: 'error', code: 'REQUEST_FAILED' })
+      .mockResolvedValueOnce({
+        status: 'error',
+        code: 'REQUEST_FAILED',
+        httpStatus: 409
+      })
     await screen.findByRole('button', { name: 'Pay and subscribe' })
     reportConfirm('ctoken_1')
 
@@ -952,6 +954,10 @@ describe('CheckoutView', () => {
       }),
       'ada@example.com,'
     )
+    await userEvent.click(screen.getByRole('button', { name: 'Send invites' }))
+    expect(
+      await screen.findByText("Couldn't send 1 invite. Try again.")
+    ).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Send invites' }))
 
     expect(

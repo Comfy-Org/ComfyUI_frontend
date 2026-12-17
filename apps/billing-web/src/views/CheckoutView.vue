@@ -727,6 +727,11 @@ const toasts = computed(() => {
   return shown
 })
 
+function clearInviteMessages() {
+  inviteSkipped.value = undefined
+  inviteFailure.value = undefined
+}
+
 function closeToast(key: string) {
   if (key === 'operation')
     dismissedOperationToast.value = operationToastKey.value
@@ -967,6 +972,7 @@ useEventListener(window, 'pagehide', () => {
             :plan-replaced="recoveredPlan !== undefined"
             :invites
             @invited="readSeats"
+            @sending="clearInviteMessages"
             @invites-skipped="inviteSkipped = $event"
             @invites-failed="inviteFailure = $event"
             @close="leaveForHost('success_close')"

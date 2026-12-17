@@ -9,6 +9,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 
 import InviteMembersForm from './InviteMembersForm.vue'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import type { WorkspacePendingInvite } from '@/platform/workspace/stores/teamWorkspaceStore'
 
@@ -17,7 +18,17 @@ vi.mock(import('@comfyorg/telemetry'))
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: {} },
+  escapeParameter: true,
+  messages: {
+    en: {
+      workspacePanel: {
+        inviteMemberDialog: {
+          alreadyInvitedOrMember:
+            enMessages.workspacePanel.inviteMemberDialog.alreadyInvitedOrMember
+        }
+      }
+    }
+  },
   missingWarn: false,
   fallbackWarn: false
 })
@@ -285,21 +296,21 @@ describe('InviteMembersForm', () => {
   })
 
   it('warns without offering a retry when the server already has the invitee', async () => {
-    refuseInvites({ 'taken@x.com': inviteConflict })
+    refuseInvites({ "o'brien@x.com": inviteConflict })
     const { user, emitted } = renderForm()
 
-    await user.type(emailInput(), 'taken@x.com{Enter}')
+    await user.type(emailInput(), "o'brien@x.com{Enter}")
     await user.click(submitButton())
 
     await waitFor(() =>
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           kind: 'warning',
-          title: 'workspacePanel.inviteMemberDialog.alreadyInvitedOrMember'
+          title: "o'brien@x.com is already a member or has a pending invite."
         })
       ])
     )
-    expect(screen.queryByText('taken@x.com')).not.toBeInTheDocument()
+    expect(screen.queryByText("o'brien@x.com")).not.toBeInTheDocument()
     expect(emitted().submitted).toBeUndefined()
   })
 
@@ -332,7 +343,7 @@ describe('InviteMembersForm', () => {
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           kind: 'warning',
-          title: 'workspacePanel.inviteMemberDialog.alreadyInvitedOrMember'
+          title: 'taken@x.com is already a member or has a pending invite.'
         }),
         expect.objectContaining({
           kind: 'error',

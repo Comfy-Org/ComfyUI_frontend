@@ -287,7 +287,7 @@ async function onSubmit() {
         t(
           'workspacePanel.inviteMemberDialog.alreadyInvitedOrMember',
           { emails: conflictingEmails.join(', ') },
-          conflictingEmails.length
+          { plural: conflictingEmails.length, escapeParameter: false }
         ),
         { duration: 5000 }
       )

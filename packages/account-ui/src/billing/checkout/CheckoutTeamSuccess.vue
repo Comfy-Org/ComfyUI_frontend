@@ -122,6 +122,8 @@ const {
 
 const emit = defineEmits<{
   close: []
+  /** A batch is going out; messages about an earlier one are now stale. */
+  sending: []
   /** Some invites were sent; the seat count the host shows is now stale. */
   invited: [emails: string[]]
   /** Names the addresses the server already has, for the host's warning toast. */
@@ -205,6 +207,7 @@ async function sendInvites() {
     await pendingInvitesRequest
     if (!canSubmit.value) return
     const batch = [...newInviteEmails.value]
+    emit('sending')
     const results = await Promise.all(
       batch.map((email) => invites.createInvite(email))
     )
