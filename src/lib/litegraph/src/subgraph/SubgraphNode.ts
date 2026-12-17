@@ -829,11 +829,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     if (inputWidget) Object.setPrototypeOf(input.widget, inputWidget)
 
     if (this.id === UNASSIGNED_NODE_ID) {
-      // Registering now would key the store under a construction-time id
-      // shared by every not-yet-added SubgraphNode (e.g. a clipboard clone
-      // that gets discarded), letting a later unrelated instance inherit
-      // this value. onAdded() performs the deferred registration once a
-      // real id is assigned.
       input.widgetId = undefined
       return
     }
