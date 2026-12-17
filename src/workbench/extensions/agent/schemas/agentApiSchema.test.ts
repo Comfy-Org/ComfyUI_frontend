@@ -179,6 +179,9 @@ describe('agentApiSchema contract subtleties', () => {
   it.for([
     ['over-bound count', { staged_count: 257 }],
     ['zero accepted prefix', { applied_count: 0 }],
+    ['accepted count beyond staged edits', { applied_count: 3 }],
+    ['failed index beyond staged edits', { failed_index: 2 }],
+    ['remaining suffix inconsistent with failure', { remaining_count: 2 }],
     ['unbounded failure code', { failure_code: 'Invalid slot' }],
     ['no required refresh', { requires_canvas_refresh: false }],
     ['unexpected field', { retry_script: true }]
@@ -211,6 +214,37 @@ describe('agentApiSchema contract subtleties', () => {
       expect(parsed.data.edit_outcome).toBeUndefined()
     }
   )
+
+  it('keeps a valid coalesced partial prefix whose applied count differs from its failed index', () => {
+    const parsed = zAgentWsEvent.parse({
+      type: 'agent_tool_call',
+      data: {
+        tool_call_id: 'call-1',
+        tool_name: 'run_script',
+        status: 'error',
+        error_code: 'edits_partial',
+        edit_outcome: {
+          state: 'partial',
+          staged_count: 5,
+          applied_count: 2,
+          remaining_count: 2,
+          failed_index: 3,
+          failure_code: 'invalid_slot',
+          requires_canvas_refresh: true
+        },
+        message_id: 'm1',
+        thread_id: 't1'
+      }
+    })
+
+    assert(parsed.type === 'agent_tool_call')
+    expect(parsed.data.edit_outcome).toMatchObject({
+      staged_count: 5,
+      applied_count: 2,
+      remaining_count: 2,
+      failed_index: 3
+    })
+  })
 
   it('drops malformed advisory correlation without dropping the terminal tool frame', () => {
     const parsed = zAgentWsEvent.parse({

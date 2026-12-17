@@ -246,15 +246,22 @@ function mountFollower(
   status: () => AgentCrdtStatus
   enqueue: (operations: GraphOperation[]) => void
   retry: () => void
+  refresh: (attemptId: string) => void
 } {
   const workflowId = ref<string | null>(initial)
   const isTargetActive = ref(initiallyActive)
   let exposedStatus!: () => AgentCrdtStatus
   let enqueue!: (operations: GraphOperation[]) => void
   let retry!: () => void
+  let refresh!: (attemptId: string) => void
   const host = defineComponent({
     setup() {
-      const { status, enqueueHumanOperations, retrySubscription } =
+      const {
+        status,
+        enqueueHumanOperations,
+        retrySubscription,
+        refreshSubscription
+      } =
         useAgentCrdtFollower(workflowId, {
           transport,
           isTargetActive,
@@ -265,6 +272,7 @@ function mountFollower(
       exposedStatus = () => status.value as AgentCrdtStatus
       enqueue = enqueueHumanOperations
       retry = retrySubscription
+      refresh = refreshSubscription as (attemptId: string) => void
       return () => null
     }
   })
@@ -275,7 +283,8 @@ function mountFollower(
     isTargetActive,
     status: exposedStatus,
     enqueue,
-    retry
+    retry,
+    refresh
   }
 }
 
@@ -608,6 +617,45 @@ describe('useAgentCrdtFollower', () => {
         workflowId: 'wf-1',
         seq: 41,
         lineageSeq: 7
+      })
+      unmount()
+    })
+
+    it('binds baseline readiness to the refresh attempt whose subscribe was sent', () => {
+      const onBaselineReady = vi.fn()
+      const { refresh, unmount } = mountFollower('wf-1', true, () => null, {
+        onBaselineReady
+      })
+      bridge().isSubscribeBaselineIntegrated = true
+
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 41
+      })
+      onBaselineReady.mockClear()
+
+      refresh('refresh-a')
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 41
+      })
+      expect(onBaselineReady).not.toHaveBeenCalledWith(
+        expect.objectContaining({ refreshAttemptId: 'refresh-a' })
+      )
+
+      dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 41
+      })
+      expect(onBaselineReady).toHaveBeenLastCalledWith({
+        workflowId: 'wf-1',
+        seq: 41,
+        lineageSeq: 7,
+        refreshAttemptId: 'refresh-a'
       })
       unmount()
     })

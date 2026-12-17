@@ -145,6 +145,7 @@ function partialRunScript(
       tool_call_id: callId,
       tool_name: 'run_script',
       status: 'error',
+      error_code: 'edits_partial',
       workflow_id: 'wf-a',
       op_ids: [`op-${callId}`],
       doc_seq: 8,
@@ -2812,6 +2813,46 @@ describe('agentEventTransport partial edit recovery', () => {
     })
   })
 
+  it('requires the owned refresh attempt instead of an older matching baseline', () => {
+    const message = createAssistantMessage(T)
+    const { requestCanvasRefresh, transport } = createPartialTransport(message)
+
+    transport.notifyCanvasCaughtUp({
+      workflowId: 'wf-a',
+      opIds: ['op-call-partial'],
+      isLive: true,
+      seq: 8,
+      lineageSeq: 3
+    })
+    transport.ingest(partialRunScript())
+
+    const request = requestCanvasRefresh.mock.calls[0][0] as {
+      refreshAttemptId?: string
+    }
+    expect(request.refreshAttemptId).toEqual(expect.any(String))
+
+    transport.notifyCanvasCaughtUp({
+      workflowId: 'wf-a',
+      opIds: [],
+      isLive: false,
+      seq: 8,
+      lineageSeq: 3,
+      baselineReady: true
+    })
+    expect(toolParts(message)[0].partialEdit?.recovery).toBe('pending')
+
+    transport.notifyCanvasCaughtUp({
+      workflowId: 'wf-a',
+      opIds: [],
+      isLive: false,
+      seq: 8,
+      lineageSeq: 3,
+      baselineReady: true,
+      refreshAttemptId: request.refreshAttemptId
+    } as CanvasSyncEvidence & { refreshAttemptId: string })
+    expect(toolParts(message)[0].partialEdit?.recovery).toBe('ready')
+  })
+
   it('isolates parallel calls and ignores duplicate terminal delivery', () => {
     const message = createAssistantMessage(T)
     const { requestCanvasRefresh, transport } = createPartialTransport(message)
@@ -2858,6 +2899,11 @@ describe('agentEventTransport partial edit recovery', () => {
       })
     )
     transport.ingest(toolCall('run_script', 'error', 'call-ordinary'))
+    transport.ingest(
+      partialRunScript('call-wrong-envelope', {
+        error_code: 'script_failed'
+      })
+    )
     transport.notifyCanvasCaughtUp({
       workflowId: 'wf-a',
       opIds: ['op-call-partial', 'op-call-malformed'],
@@ -2875,6 +2921,8 @@ describe('agentEventTransport partial edit recovery', () => {
     expect(toolParts(message)[1].partialEdit).toBeUndefined()
     expect(toolParts(message)[2]).toMatchObject({ ok: false, state: 'done' })
     expect(toolParts(message)[2].partialEdit).toBeUndefined()
+    expect(toolParts(message)[3]).toMatchObject({ ok: false, state: 'done' })
+    expect(toolParts(message)[3].partialEdit).toBeUndefined()
     expect(requestCanvasRefresh).toHaveBeenCalledTimes(1)
   })
 })
