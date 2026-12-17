@@ -2533,6 +2533,38 @@ describe('useExecutionStore - Start Loop/End Loop progress', () => {
     expect(store.executionProgress).toBeCloseTo(1 / 6)
   })
 
+  function fireIterationTextWithoutJobId(total: number) {
+    api.dispatchCustomEvent('progress_text', {
+      nodeId: opener,
+      text: `Iteration 1 / ${total}`
+    })
+  }
+
+  it('files an iteration count without a job id on the one job running that loop', () => {
+    fireProgressState({
+      [opener]: frame(opener, 'running'),
+      ...Object.fromEntries([bodyCopy(0, 'finished')])
+    })
+    fireIterationTextWithoutJobId(4)
+
+    expect(store.executionProgress).toBeCloseTo(1.25 / 6)
+  })
+
+  it('ignores an iteration count without a job id while two jobs run that loop', () => {
+    fireProgressState({
+      [opener]: frame(opener, 'running'),
+      ...Object.fromEntries([bodyCopy(0, 'finished')])
+    })
+    fireIterationText(opener, 1, 4)
+    api.dispatchCustomEvent('progress_state', {
+      prompt_id: 'job-2',
+      nodes: { [opener]: { ...frame(opener, 'running'), prompt_id: 'job-2' } }
+    })
+    fireIterationTextWithoutJobId(40)
+
+    expect(store.executionProgressForJob('job-1')).toBeCloseTo(1.25 / 6)
+  })
+
   it('splits a nested loop copy across both iteration counts', () => {
     const innerOpener = `${opener}.0.0.0_672:641`
     const innerCopy = `${innerOpener}.0.0.0_${opener}.0.0.0_${body}`

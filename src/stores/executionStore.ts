@@ -1110,9 +1110,16 @@ export const useExecutionStore = defineStore('execution', () => {
     progressCoalescer.push(null)
   }
 
+  function onlyJobRunningNode(nodeId: string): JobId | undefined {
+    const jobIds = [...runningStartOrderByJob]
+      .filter(([, runningIds]) => runningIds.includes(nodeId))
+      .map(([jobId]) => jobId)
+    return jobIds.length === 1 ? jobIds[0] : undefined
+  }
+
   function handleProgressText(e: CustomEvent<ProgressTextWsMessage>) {
     const { nodeId, text, prompt_id } = e.detail
-    const jobId = prompt_id || activeJobId.value
+    const jobId = prompt_id || onlyJobRunningNode(String(nodeId))
     const iterations = Number(LOOP_ITERATION_TEXT.exec(text)?.[1])
     if (!iterations || !jobId || !Object.hasOwn(queuedJobs.value, jobId)) return
     const job = queuedJobs.value[jobId]
