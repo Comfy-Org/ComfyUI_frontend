@@ -513,9 +513,9 @@ describe('Agent draft submission', () => {
       setup()
     const first = submit()
     remount()
-    const firstCancelled = composer.cancelGateHold()
-    assert.exists(firstCancelled)
-    withdrawSubmission(firstCancelled.clientMessageId, firstCancelled.snapshot)
+    const firstCanceled = composer.cancelGateHold()
+    assert.exists(firstCanceled)
+    withdrawSubmission(firstCanceled.clientMessageId, firstCanceled.snapshot)
     composer.setText('New chat draft')
     let resolveNext: (sent: DraftSendOutcome) => void = () => {}
     const next = new Promise<DraftSendOutcome>((resolve) => {

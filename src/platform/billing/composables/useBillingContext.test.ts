@@ -235,7 +235,6 @@ describe('useBillingContext', () => {
 
   it('forwards the renewal invoice from workspace billing', async () => {
     const invoice = {
-      hosted_invoice_url: 'https://invoice.stripe.com/i/test',
       amount_due: 5000,
       currency: 'usd'
     }
@@ -439,6 +438,27 @@ describe('useBillingContext', () => {
       expect(reportError).toHaveBeenCalledWith(balanceFailure, {
         surface: 'billing',
         errorType: 'error_refreshing_billing_balance_after_push'
+      })
+    })
+
+    it('keeps unanswered reads after a push in Datadog only', async () => {
+      await settledContext()
+      const dropped = new WorkspaceApiError('Failed to fetch')
+      vi.mocked(billingApi.getBillingStatus).mockRejectedValue(dropped)
+      vi.mocked(billingApi.getBillingBalance).mockRejectedValue(dropped)
+
+      api.dispatchCustomEvent('billing_status', push)
+      await vi.advanceTimersByTimeAsync(1_000)
+
+      expect(reportError).toHaveBeenCalledWith(dropped, {
+        surface: 'billing',
+        errorType: 'error_refreshing_billing_status_after_push',
+        sentryMode: 'never'
+      })
+      expect(reportError).toHaveBeenCalledWith(dropped, {
+        surface: 'billing',
+        errorType: 'error_refreshing_billing_balance_after_push',
+        sentryMode: 'never'
       })
     })
 

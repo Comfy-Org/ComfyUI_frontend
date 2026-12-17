@@ -16,7 +16,7 @@ export const SOURCE = 1
 export const USER_NOTE = 2
 export const FAR_USER_NOTE = 3
 export const MAX_DRIFT = 400
-export const MAX_NEIGHBOUR_GAP = 1000
+export const MAX_NEIGHBOR_GAP = 1000
 
 export const catalog: WidgetCatalog = {
   types: {

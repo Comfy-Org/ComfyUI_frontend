@@ -96,7 +96,8 @@
             !isRerouteNode && !compactHeader && 'min-w-(--min-node-width)',
             shapeClass,
             hasAnyError && 'ring-4',
-            errorSeverity === 'missing' && 'ring-warning',
+            (errorSeverity === 'missing' || errorSeverity === 'warning') &&
+              'ring-warning',
             errorSeverity === 'error' && 'ring-destructive',
             bypassed && bypassOverlayClass,
             muted && mutedOverlayClass,
@@ -134,6 +135,15 @@
             "
             :title-buttons
             @collapse="handleCollapse"
+            @resize="
+              (event, onDrag) =>
+                handleResizePointerDown(
+                  event,
+                  'NW',
+                  onDrag,
+                  CanvasPointer.maxClickDrift
+                )
+            "
             @update:title="handleHeaderTitleUpdate"
             @title-button-click="handleTitleButtonClick"
           />
@@ -334,6 +344,7 @@ import {
   VUE_NODE_BODY
 } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
 import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
+import { useLiveInputImage } from '@/renderer/extensions/vueNodes/preview/useLiveInputImage'
 import { useNodePreviewState } from '@/renderer/extensions/vueNodes/preview/useNodePreviewState'
 import {
   shouldHideLinkedCoreLoadAudioPlayer,
@@ -367,6 +378,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { isTransparent } from '@comfyorg/shared-frontend-utils/colorUtil'
 
 import { minRowHeight } from '@/lib/litegraph/src/utils/widgetLayout'
+import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
@@ -670,7 +682,9 @@ const { startResize } = useNodeResize((result) => {
 
 const handleResizePointerDown = (
   event: PointerEvent,
-  corner: CompassCorners
+  corner: CompassCorners,
+  onDrag?: () => void,
+  clickTolerance = 0
 ) => {
   if (event.button !== 0 || !canResizeNode.value) return
   if (!allowsNodeInteraction(canvasStore.canvas, resolveLGraphNode())) {
@@ -683,16 +697,22 @@ const handleResizePointerDown = (
       element,
       position: position.value,
       minAt: minimumSizeAt(element),
-      snapItem: resolveLGraphNode() ?? undefined
+      snapItem: resolveLGraphNode() ?? undefined,
+      onDrag,
+      clickTolerance
     })
 }
 
+const displayedMedia = computed(() =>
+  nodeMedia.value?.items.length ? nodeMedia.value : liveInputImage.value
+)
+
 const mediaRegions = computed(() => [
-  ...(nodeMedia.value?.items.length
+  ...(displayedMedia.value
     ? [
         {
           name: CANVAS_IMAGE_PREVIEW_WIDGET,
-          media: nodeMedia.value,
+          media: displayedMedia.value,
           height: mediaUserHeight.value,
           fills: !imageSharesNodeWithWidgets.value,
           growsIntoLeftover: !widgetTakesSpareHeight.value
@@ -854,6 +874,7 @@ function resolveLGraphNode() {
 }
 
 const lgraphNode = computed(resolveLGraphNode)
+const liveInputImage = useLiveInputImage(lgraphNode, nodeData.id)
 
 const titleButtons = computed(
   () =>

@@ -416,7 +416,7 @@ async function choosePlan(): Promise<void> {
   await nextTick()
   const dialogs = useBillingDialogsAccess()
   const opened = await dialogs.showSubscriptionRequiredDialog({
-    reason: 'subscribe_to_run'
+    reason: 'upgrade_to_add_credits'
   })
   if (!opened) {
     toast.error(t('addCreditsDialog.plansOpenFailed'))

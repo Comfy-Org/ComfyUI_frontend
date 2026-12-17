@@ -54,7 +54,7 @@ export class NodeInputSlot extends NodeSlot implements INodeInputSlot {
 
   private _widgetRef: WeakRef<IBaseWidget> | undefined
 
-  /** Internal use only; API is not finalised and may change at any time. */
+  /** Internal use only; API is not finalized and may change at any time. */
   get _widget(): IBaseWidget | undefined {
     return this._widgetRef?.deref()
   }

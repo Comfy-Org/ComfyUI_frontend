@@ -25,7 +25,7 @@ const meta: Meta<StoryArgs> = {
   argTypes: {
     format: {
       control: 'select',
-      options: ['hex', 'rgb', 'hsb']
+      options: ['hex', 'rgb', 'hsv', 'hsb']
     }
   },
   args: {
@@ -80,8 +80,8 @@ export const RGBFormat: Story = {
   })
 }
 
-export const HSBFormat: Story = {
-  args: { format: 'hsb' },
+export const HSVFormat: Story = {
+  args: { format: 'hsv' },
   render: (args) => ({
     components: { WidgetColorPicker },
     setup() {

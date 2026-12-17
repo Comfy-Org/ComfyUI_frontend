@@ -117,6 +117,7 @@ import type {
   UiButtonClickMetadata,
   UnifiedAuthRefreshMetadata,
   UnifiedAuthRetryMetadata,
+  UnroutableJobFrameMetadata,
   WidgetFavoriteToggledMetadata,
   PromptEditorClosedMetadata,
   PromptEditorExposureMetadata,
@@ -827,5 +828,9 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackFetchStatusRetry(metadata: FetchStatusRetryMetadata): void {
     this.dispatch((provider) => provider.trackFetchStatusRetry?.(metadata))
+  }
+
+  trackUnroutableJobFrame(metadata: UnroutableJobFrameMetadata): void {
+    this.dispatch((provider) => provider.trackUnroutableJobFrame?.(metadata))
   }
 }

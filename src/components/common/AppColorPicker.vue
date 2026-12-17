@@ -24,7 +24,7 @@ const { t } = useI18n()
     :red-label="t('color.red')"
     :green-label="t('color.green')"
     :blue-label="t('color.blue')"
-    :saturation-brightness-label="t('color.saturationBrightness')"
+    :saturation-value-label="t('color.saturationBrightness')"
     :format-label="t('g.color')"
   >
     <template v-if="$slots.trigger" #trigger><slot name="trigger" /></template>

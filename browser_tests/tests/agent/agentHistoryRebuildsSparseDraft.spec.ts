@@ -193,12 +193,7 @@ test.describe(
 
       await test.step('the user selects the chat from history', async () => {
         await agentPanel.open()
-        await panel
-          .getByRole('button', { name: enMessages.agent.showChatHistory })
-          .click()
-        await panel
-          .getByRole('button', { name: THREAD_TITLE, exact: true })
-          .click()
+        await agentPanel.openChatFromHistory(THREAD_TITLE)
       })
 
       await test.step('the agent-built workflow opens with the conversation', async () => {

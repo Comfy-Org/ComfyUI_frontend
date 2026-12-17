@@ -9,13 +9,14 @@ import type {
   WorkflowPublishStatus
 } from '@/platform/workflow/sharing/types/shareTypes'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { publishRefusalFromError } from '@/platform/workflow/sharing/services/publishRefusal'
+import type { PublishRefusal } from '@/platform/workflow/sharing/services/publishRefusal'
 import type { ThumbnailType } from '@/platform/workflow/sharing/types/comfyHubTypes'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import {
   zPublishRecordResponse,
   zSharedWorkflowResponse
 } from '@/platform/workflow/sharing/schemas/shareSchemas'
-import { t } from '@/i18n'
 import { errorResponseFromBody } from '@/platform/remote/comfyui/errors'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
@@ -156,7 +157,7 @@ const UNPUBLISHED = {
 
 export type WorkflowPublishOutcome =
   | ({ ok: true } & WorkflowPublishResult)
-  | { ok: false; reason: 'project_content_not_publishable'; message: string }
+  | PublishRefusal
 
 export function useWorkflowShareService() {
   async function fetchHubWorkflowPrefill(
@@ -195,14 +196,9 @@ export function useWorkflowShareService() {
         body,
         `Failed to publish workflow: ${response.status}`
       )
-      if (error.code === 'project_content_not_publishable') {
-        return {
-          ok: false,
-          reason: 'project_content_not_publishable',
-          message: t('projects.errors.contentNotPublishable')
-        }
-      }
-      throw new Error(`Failed to publish workflow: ${response.status}`)
+      const refusal = publishRefusalFromError(error)
+      if (refusal) return refusal
+      throw new Error(error.message)
     }
 
     const record = decodePublishRecord(await response.json())
