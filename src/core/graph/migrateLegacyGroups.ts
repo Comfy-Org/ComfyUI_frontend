@@ -223,12 +223,9 @@ function normalizeNestedGroupInputs(
 
 function planGroup(
   name: string,
-  definition: Definition,
-  defs: Partial<Record<string, ComfyNodeDef>>,
-  plans: Map<string, Plan>
+  data: Definition,
+  defs: Partial<Record<string, ComfyNodeDef>>
 ): Plan | Failure {
-  const data = structuredClone(definition)
-  normalizeNestedGroupInputs(data, defs, plans)
   for (const member of data.nodes)
     completeMemberOutputs(member, defs[member.type])
   const invalidLink = validateMemberLinks(name, data)
@@ -376,7 +373,9 @@ function preparePlans(
       const failure = prepareSchema(member)
       if (failure) return failure
     }
-    const plan = planGroup(name, group, defs, plans)
+    const data = structuredClone(group)
+    normalizeNestedGroupInputs(data, nodeDefs, plans)
+    const plan = planGroup(name, data, defs)
     if ('kind' in plan) return plan
     plans.set(name, plan)
     visiting.delete(name)
