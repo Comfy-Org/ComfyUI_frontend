@@ -962,6 +962,26 @@ describe('useAttachment', () => {
     ])
   })
 
+  it('keeps a successful upload without caching it when the hash read fails', async () => {
+    const upload = vi.fn().mockResolvedValue({ ref: 'uploaded.png' })
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    for (const name of ['first', 'other']) {
+      const file = new File([name], 'image.png', {
+        type: 'image/png',
+        lastModified: 0
+      })
+      vi.spyOn(file, 'arrayBuffer').mockRejectedValue(
+        new DOMException('unreadable', 'NotReadableError')
+      )
+      await addFiles([file])
+    }
+
+    expect(upload).toHaveBeenCalledTimes(2)
+    expect(registry.chips[0]?.ref).toBe('uploaded.png')
+  })
+
   it('uploads the same file again once completed uploads are forgotten', async () => {
     const upload = vi.fn(async (file: File) => ({
       ref: `uploaded_${file.name}`
