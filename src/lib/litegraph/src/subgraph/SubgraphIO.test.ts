@@ -765,6 +765,15 @@ subgraphTest(
       const outbound = subgraph.outputNode.slots
         .at(-1)!
         .connect(node.outputs[0], node)
+      const registeredNode = new LGraphNode('registered')
+      registeredNode.addInput('in', 'number')
+      subgraph.add(registeredNode)
+      const registered = subgraph.inputNode.slots
+        .at(-1)!
+        .connect(registeredNode.inputs[0], registeredNode)
+      expect(registered).toBeDefined()
+      expect(subgraph.getLink(registered!.id)).toBe(registered)
+      expect(registered!.id).toBeGreaterThanOrEqual(2 ** 41)
       expect(inbound.id).toBeGreaterThanOrEqual(2 ** 41)
       expect(outbound?.id).toBeGreaterThanOrEqual(2 ** 41)
       expect(subgraph.state.lastLinkId).toBe(before)
