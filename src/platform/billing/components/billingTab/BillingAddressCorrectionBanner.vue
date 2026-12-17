@@ -19,12 +19,12 @@
 import Button from '@comfyorg/design-system/button/Button'
 import { BillingBanner } from '@comfyorg/account-ui/billing'
 
-import { unsyncedBillingAddressPort } from '@/platform/billing/billingAddress/billingAddressPort'
+import { httpBillingAddressPort } from '@/platform/billing/billingAddress/billingAddressPort'
 import type { BillingAddressPort } from '@/platform/billing/billingAddress/billingAddressPort'
 import { useBillingAddressCorrection } from '@/platform/billing/composables/useBillingAddressCorrection'
 import { useBillingBannerCopy } from '@/platform/billing/composables/useBillingBannerCopy'
 
-const { port = unsyncedBillingAddressPort } = defineProps<{
+const { port = httpBillingAddressPort } = defineProps<{
   port?: BillingAddressPort
 }>()
 

@@ -25,10 +25,13 @@ const billingAddressStatusFixtures = {
 export type BillingAddressStatusFixture =
   keyof typeof billingAddressStatusFixtures
 
-/** A port that serves the named fixture bodies in order, repeating the last, through the contract parsers. */
+/** A port that serves the named fixture bodies in order, repeating the last, and one session response, through the contract parsers. */
 export function fixtureBillingAddressPort(
   statuses: readonly BillingAddressStatusFixture[],
-  sessionBody: unknown = { url: FIXTURE_PROFILE_SESSION_URL }
+  session: { status: number; body?: unknown } = {
+    status: 200,
+    body: { url: FIXTURE_PROFILE_SESSION_URL }
+  }
 ): BillingAddressPort {
   const queue = [...statuses]
   return {
@@ -38,7 +41,7 @@ export function fixtureBillingAddressPort(
       return parseBillingAddressStatus(body, workspaceId)
     },
     async createProfileSession() {
-      return parseBillingProfileSession(sessionBody)
+      return parseBillingProfileSession(session.status, session.body)
     }
   }
 }
