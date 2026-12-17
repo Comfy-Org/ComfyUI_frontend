@@ -58,6 +58,7 @@ import type {
 import {
   isSubgraphInputNode,
   isSubgraphOutputNode,
+  sourceSlots,
   targetSlots
 } from '@/lib/litegraph/src/subgraph/linkEndNodes'
 import type {
@@ -359,7 +360,7 @@ export function getSlotLinkOptions(
 }
 
 function slotExists({ node, slot, direction }: SlotMenuTarget): boolean {
-  const slots = direction === 'input' ? node.inputs : node.outputs
+  const slots = direction === 'input' ? targetSlots(node) : sourceSlots(node)
   return slot >= 0 && slot < slots.length
 }
 
