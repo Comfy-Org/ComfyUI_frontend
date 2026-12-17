@@ -42,6 +42,14 @@
         <dd class="m-0 tabular-nums">{{ format.money(amountCents) }}</dd>
       </div>
     </dl>
+    <p
+      v-if="taxAtCheckout"
+      class="m-0 flex items-start gap-1.5 text-muted-foreground"
+      data-testid="add-credits-opened-tax-note"
+    >
+      <i class="mt-0.5 icon-[lucide--info] size-3.5" aria-hidden="true" />
+      {{ translate('opened.taxNote') }}
+    </p>
     <AddCreditsNotice
       v-if="refusalCopy"
       :copy="refusalCopy"

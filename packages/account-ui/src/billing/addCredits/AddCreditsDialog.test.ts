@@ -644,6 +644,9 @@ function renderTaxDialog(
   return renderDialog(props, undefined, hostedCheckoutRequired)
 }
 
+const TAX_NOTE =
+  'Tax depends on your billing address. Stripe shows the exact amount before you pay.'
+
 const openedSummary = () => screen.getByTestId('add-credits-opened-summary')
 
 function expectTaxRows(amount: string) {
@@ -654,6 +657,10 @@ function expectTaxRows(amount: string) {
   expect(within(opened).getByText('Total due')).toBeVisible()
   expect(within(opened).getByText(`${amount} + tax`)).toBeVisible()
   expect(within(opened).queryByText('Amount')).not.toBeInTheDocument()
+  expect(screen.getByTestId('add-credits-opened-tax-note')).toHaveTextContent(
+    TAX_NOTE
+  )
+  expect(screen.queryByRole('button', { name: /tax/i })).not.toBeInTheDocument()
 }
 
 describe('AddCreditsDialog when tax is added at checkout', () => {
@@ -681,6 +688,7 @@ describe('AddCreditsDialog when tax is added at checkout', () => {
       expect(
         within(openedSummary()).queryByText('Subtotal')
       ).not.toBeInTheDocument()
+      expect(screen.queryByText(TAX_NOTE)).not.toBeInTheDocument()
     }
   )
 

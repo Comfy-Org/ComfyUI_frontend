@@ -7845,6 +7845,7 @@
       "taxShownOnStripe": "Shown on Stripe",
       "totalDue": "Total due",
       "totalPlusTax": "{amount} + tax",
+      "taxNote": "Tax depends on your billing address. Stripe shows the exact amount before you pay.",
       "reopen": "Reopen checkout"
     },
     "close": "Close",

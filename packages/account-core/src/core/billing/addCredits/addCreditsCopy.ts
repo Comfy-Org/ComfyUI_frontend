@@ -78,6 +78,8 @@ export const ADD_CREDITS_COPY = {
   'opened.taxShownOnStripe': 'Shown on Stripe',
   'opened.totalDue': 'Total due',
   'opened.totalPlusTax': '{amount} + tax',
+  'opened.taxNote':
+    'Tax depends on your billing address. Stripe shows the exact amount before you pay.',
   'opened.reopen': 'Reopen checkout',
   close: 'Close',
   'blocked.title': "Checkout didn't open",
