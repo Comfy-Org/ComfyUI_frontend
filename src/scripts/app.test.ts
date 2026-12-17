@@ -1043,7 +1043,7 @@ describe('ComfyApp', () => {
       )
     })
 
-    it('waits for setup() to create the root graph instead of throwing', async () => {
+    it('waits for setup() to create the root graph without holding the load queue', async () => {
       app.canvasElRef.value = document.createElement('canvas')
       const loadError = vi.fn()
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
@@ -1053,7 +1053,7 @@ describe('ComfyApp', () => {
       )
 
       const load = app.loadGraphData(createWorkflowGraphData())
-      await new Promise((resolve) => setTimeout(resolve, 0))
+      await app.enqueueGraphLoad(async () => {})
 
       expect(mockWorkflowService.beforeLoadNewGraph).not.toHaveBeenCalled()
 

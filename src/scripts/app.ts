@@ -1418,6 +1418,7 @@ export class ComfyApp implements IComfyApp {
     options: LoadGraphDataOptions & GraphActivationOptions = {}
   ): Promise<LoadedComfyWorkflow | boolean | undefined> {
     return useMissingModelStore().whileWorkflowLoads(async () => {
+      await this.untilRootGraphCreated()
       const { loaded, surfaceWarnings } = await this.enqueueGraphLoad(() =>
         this.loadGraphDataNow(graphData, clean, restore_view, workflow, options)
       )
@@ -1453,7 +1454,6 @@ export class ComfyApp implements IComfyApp {
     loaded: LoadedComfyWorkflow | boolean | undefined
     surfaceWarnings?: () => Promise<void>
   }> {
-    await this.untilRootGraphCreated()
     if (options.isCurrent?.() === false || options.isReady?.() === false)
       return { loaded: false }
     if (!clean && workflow instanceof ComfyWorkflow && !workflow.graph) {
