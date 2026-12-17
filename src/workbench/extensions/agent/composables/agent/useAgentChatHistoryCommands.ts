@@ -14,7 +14,10 @@ import {
   describeAgentRequestFailure
 } from '@/workbench/extensions/agent/services/agent/agentRequestFailure'
 import type { AgentRestClient } from '@/workbench/extensions/agent/services/agent/agentRestClient'
-import { isLoopbackOnlyRefusal } from '@/workbench/extensions/agent/services/agent/agentRestClient'
+import {
+  isLoopbackOnlyRefusal,
+  rateLimitReporting
+} from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type { useAgentChatHistoryStore } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
@@ -122,7 +125,8 @@ export function useAgentChatHistoryCommands({
           fingerprint: agentRequestFailureFingerprint(
             'agent_thread_list_load_failed',
             diagnostics
-          )
+          ),
+          ...rateLimitReporting(error)
         })
         const loopbackOnly = isLoopbackOnlyRefusal(error)
         if (loopbackOnly) {

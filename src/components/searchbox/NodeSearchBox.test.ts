@@ -10,7 +10,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
-import { FuseFilter } from '@/utils/fuseUtil'
+import { OptionFilter } from '@/utils/rankedSearch'
 import NodeSearchBox from './NodeSearchBox.vue'
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -79,7 +79,7 @@ describe('NodeSearchBox', () => {
     vi.spyOn(useNodeDefStore(), 'topNodeDefs', 'get').mockReturnValue([
       frequent
     ])
-    const filter = new FuseFilter<ComfyNodeDefImpl>([], {
+    const filter = new OptionFilter<ComfyNodeDefImpl>([], {
       id: 'category',
       name: 'Category',
       invokeSequence: 'c',

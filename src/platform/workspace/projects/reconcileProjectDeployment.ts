@@ -9,13 +9,14 @@ import { fullDeploymentLabel } from '@/platform/workspace/composables/useDeploym
 import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
+import { trackRunTargetRepicked } from '@/platform/workspace/projects/projectsTelemetry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   showProjectDeploymentPickDialog,
   showProjectDeploymentUnavailableDialog
 } from '@/platform/workspace/showProjectDeploymentDialogs'
 import {
-  DEPLOYMENT_SWITCH_CANCELLED,
+  DEPLOYMENT_SWITCH_CANCELED,
   useDeploymentPickStore
 } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -63,7 +64,8 @@ function targetLabelFor(deploymentId: string | null): string {
 async function pickTargetWithGuard(
   workspaceId: string,
   targetProjectId: string | undefined,
-  deploymentId: string | null
+  deploymentId: string | null,
+  repick: { source: 'dialog' | 'auto'; optionCount: number }
 ): Promise<void> {
   const store = useDeploymentPickStore()
   const confirmed = await confirmUnsavedWorkBeforeSwitch(
@@ -75,6 +77,10 @@ async function pickTargetWithGuard(
   ) {
     return
   }
+  trackRunTargetRepicked({
+    ...repick,
+    outcome: confirmed ? 'picked' : 'not_now'
+  })
   if (!confirmed) {
     store.markNeedsPickAfterSwitch()
     return
@@ -82,7 +88,7 @@ async function pickTargetWithGuard(
   const keepLeavePrompt = skipLeavePromptOnce()
   const refusal = await store.pickTarget(deploymentId)
   if (!store.isSwitching) keepLeavePrompt()
-  if (refusal !== null && refusal !== DEPLOYMENT_SWITCH_CANCELLED) {
+  if (refusal !== null && refusal !== DEPLOYMENT_SWITCH_CANCELED) {
     useToast().error(t('deploymentSwitcher.failedToSwitch'), {
       description: refusal,
       duration: 8000
@@ -117,7 +123,10 @@ async function resolveProjectTargets(
   }
 
   if (targets.length === 1) {
-    await pickTargetWithGuard(workspaceId, targetProjectId, targets[0])
+    await pickTargetWithGuard(workspaceId, targetProjectId, targets[0], {
+      source: 'auto',
+      optionCount: 1
+    })
     return
   }
 
@@ -129,14 +138,18 @@ async function resolveProjectTargets(
   })
 
   if (
-    choice === undefined ||
     workspaceStore.activeWorkspaceId !== workspaceId ||
     currentProjectId() !== targetProjectId
   ) {
     return
   }
+  const repick = { source: 'dialog', optionCount: targets.length } as const
+  if (choice === undefined) {
+    trackRunTargetRepicked({ ...repick, outcome: 'not_now' })
+    return
+  }
 
-  await pickTargetWithGuard(workspaceId, targetProjectId, choice)
+  await pickTargetWithGuard(workspaceId, targetProjectId, choice, repick)
 }
 
 function prepareTargetResolution(

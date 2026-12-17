@@ -17,7 +17,7 @@ const i18n = createI18n({
       templateWorkflows: {
         detail: {
           downloadFailedNamed: 'Download failed for {model}',
-          downloadCancelledNamed: 'Download cancelled for {model}',
+          downloadCancelledNamed: 'Download canceled for {model}',
           downloadFailedOptions:
             "The download couldn't be completed. Click for options.",
           downloadCancelledOptions:
@@ -26,7 +26,7 @@ const i18n = createI18n({
           retryDownloadNamed: 'Retry download for {model}',
           downloadFailedStatus: 'Download failed',
           downloadFailedReason: "The download couldn't be completed.",
-          cancelledShort: 'Cancelled',
+          cancelledShort: 'Canceled',
           moreFailureOptions: 'More options for {model}',
           askAgentAboutFailure: 'Ask agent about this failure'
         }
@@ -98,7 +98,7 @@ describe('WorkflowTemplateDownloadFailure', () => {
   it('offers only Retry for a download the person cancelled', () => {
     renderFailure('cancelled')
 
-    expect(screen.getByText('Cancelled')).toBeVisible()
+    expect(screen.getByText('Canceled')).toBeVisible()
     expect(screen.queryByRole('img', { name: 'Download failed' })).toBeNull()
     expect(retryButton()).toBeVisible()
     expect(moreButton()).toBeNull()

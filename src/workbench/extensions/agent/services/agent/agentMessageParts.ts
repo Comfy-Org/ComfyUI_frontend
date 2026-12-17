@@ -73,7 +73,7 @@ export interface NoticePart {
   /**
    * Seconds the server asked the client to wait before retrying (parsed from
    * a `Retry-After` response header), e.g. on `funds_unavailable` admission
-   * denials. Presentation-only - the caller decides whether/how to honour it
+   * denials. Presentation-only - the caller decides whether/how to honor it
    * (countdown, disabled input, auto-retry); never implies a scheduled retry
    * on its own.
    */

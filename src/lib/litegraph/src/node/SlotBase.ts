@@ -29,7 +29,7 @@ export abstract class SlotBase implements INodeSlot {
   widget?: INodeInputSlot['widget']
   hasErrors?: boolean
 
-  /** The centre point of the slot. */
+  /** The center point of the slot. */
   abstract pos?: Point
   readonly boundingRect: Rectangle
 

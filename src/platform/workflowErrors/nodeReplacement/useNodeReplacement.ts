@@ -3,6 +3,11 @@ import {
   transferReplacementOwnership
 } from '@/core/graph/nodeShell/nodeShellState'
 import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
+import {
+  claimOutputNames,
+  followOutputMoves,
+  readOutputNames
+} from '@/core/graph/namedOutputs/namedOutputs'
 import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -31,6 +36,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
 import { useApp } from '@/scripts/appInstance'
 import { clearNodeOwnedStoreState } from '@/stores/clearNodeOwnedStoreState'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWidgetComponents } from '@/stores/widgetComponents'
 import type { EndpointPatch, EndpointUpdate } from '@/stores/linkStore'
 import { useLinkStore } from '@/stores/linkStore'
@@ -425,6 +431,18 @@ function replaceWithMapping(
   nodeGraph._nodes_by_id[newNode.id] = newNode
   nodeGraph.incrementVersion()
   components.adoptNode(scope.rootGraphId, newNode.id, newNode.properties)
+  followOutputMoves(
+    nodeGraph,
+    newNode,
+    readOutputNames(nodeGraph, node),
+    newNode.outputs.map((_, slot) =>
+      replacement.output_mapping
+        ? replacement.output_mapping.find(({ new_idx }) => new_idx === slot)
+            ?.old_idx
+        : slot
+    )
+  )
+  claimOutputNames(nodeGraph, newNode)
 
   for (const { name, value } of assignedWidgets) {
     const widget = newNode.widgets?.find((w) => w.name === name)
@@ -498,7 +516,11 @@ function removeReplacedServerTypes(
     )
   )
   if (!types.length) return
-  useMissingNodesErrorStore().removeMissingNodesByType(types)
+  const missingNodesStore = useMissingNodesErrorStore()
+  const hadMissingNodes = missingNodesStore.missingNodesError !== null
+  missingNodesStore.removeMissingNodesByType(types)
+  if (hadMissingNodes)
+    useExecutionErrorStore().retireResolvedMissingNodePromptError()
   useDeprecatedNodesStore().removeByType(types)
 }
 
@@ -545,7 +567,11 @@ function replaceMissingNode(
   if (!replacement?.editorOnly || !replacePlaceholder(node, replacement))
     return false
 
-  useMissingNodesErrorStore().removeMissingNodesByNodeId(String(match.nodeId))
+  const missingNodesStore = useMissingNodesErrorStore()
+  const hadMissingNodes = missingNodesStore.missingNodesError !== null
+  missingNodesStore.removeMissingNodesByNodeId(String(match.nodeId))
+  if (hadMissingNodes)
+    useExecutionErrorStore().retireResolvedMissingNodePromptError()
   return true
 }
 

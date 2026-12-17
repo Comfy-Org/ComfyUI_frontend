@@ -18,7 +18,7 @@ type CommonIoSlotProps = SharedIntersection<
   ISerialisableNodeOutput
 >
 
-function serialisesLegacyLinkPresence(
+function serializesLegacyLinkPresence(
   slot: INodeOutputSlot
 ): slot is INodeOutputSlot & {
   _serialiseLinkIds(ids: LinkId[]): LinkId[] | null
@@ -57,7 +57,7 @@ function shallowCloneCommonProps(slot: CommonIoSlotProps): CommonIoSlotProps {
   }
 }
 
-export function inputAsSerialisable(
+export function inputAsSerializable(
   slot: INodeInputSlot,
   node: LGraphNode,
   slotIndex: number
@@ -76,7 +76,7 @@ export function inputAsSerialisable(
   }
 }
 
-export function outputAsSerialisable(
+export function outputAsSerializable(
   slot: INodeOutputSlot,
   node: LGraphNode,
   slotIndex: number
@@ -86,12 +86,12 @@ export function outputAsSerialisable(
   const outputWidget = widget ? { widget: { name: widget.name } } : null
   const ids = node.graph ? outputLinkIds(node.graph, node.id, slotIndex) : []
   const links = node.graph
-    ? serialisesLegacyLinkPresence(slot)
+    ? serializesLegacyLinkPresence(slot)
       ? slot._serialiseLinkIds(ids)
       : ids.length
         ? ids
         : null
-    : serialisesLegacyLinkPresence(slot)
+    : serializesLegacyLinkPresence(slot)
       ? slot._serialiseLinkIds([])
       : null
 

@@ -71,11 +71,11 @@ app.registerExtension({
     }
 
     const onSerialize = nodeType.prototype.onSerialize
-    nodeType.prototype.onSerialize = function (serialised) {
-      onSerialize?.call(this, serialised)
-      for (const [index] of (serialised.widgets_values || []).entries()) {
+    nodeType.prototype.onSerialize = function (serialized) {
+      onSerialize?.call(this, serialized)
+      for (const [index] of (serialized.widgets_values || []).entries()) {
         if (this.widgets[index]?.name === WIDGET_NAME) {
-          serialised.widgets_values[index] = this.widgets[
+          serialized.widgets_values[index] = this.widgets[
             index
           ].value.images.map((d) => {
             d = { ...d }

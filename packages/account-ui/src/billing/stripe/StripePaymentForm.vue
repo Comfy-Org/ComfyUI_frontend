@@ -118,7 +118,7 @@ const {
   /** Money is on its way: the elements are inert until the attempt resolves. */
   locked?: boolean
   /** Changes whenever the host switches theme, so the mounted Elements
-   *  re-read their appearance in place instead of keeping the colours
+   *  re-read their appearance in place instead of keeping the colors
    *  resolved at creation. */
   themeKey?: string
   /** The full-page checkout titles the column itself, so the form drops its

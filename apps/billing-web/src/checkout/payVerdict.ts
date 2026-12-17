@@ -10,6 +10,7 @@ import type {
   BillingServerCode
 } from '@comfyorg/account-core/billing'
 import {
+  isPreviousOperationFailed,
   isPurchaseRefusal,
   matchesServerCode,
   projectPaymentStep,
@@ -84,7 +85,10 @@ function refusalCodeOf(result: {
   readonly serverCode?: BillingServerCode
   readonly denial?: string
 }): string {
-  if (result.serverCode !== undefined && isPurchaseRefusal(result))
+  if (
+    result.serverCode !== undefined &&
+    (isPurchaseRefusal(result) || isPreviousOperationFailed(result))
+  )
     return unwrapServerCode(result.serverCode)
   if (result.code === 'ACCESS_DENIED' && result.denial === PAUSED_DENIAL)
     return PAUSED_CODE
@@ -98,7 +102,10 @@ export function refusalVerdict(result: {
   readonly details?: BillingFailure['details']
   readonly denial?: string
 }): PayVerdict {
-  if (result.code === 'OPERATION_ALREADY_PENDING' || result.code === 'CONFLICT')
+  if (
+    !isPreviousOperationFailed(result) &&
+    (result.code === 'OPERATION_ALREADY_PENDING' || result.code === 'CONFLICT')
+  )
     return { kind: 'outcome', outcome: { kind: 'reconciling' } }
   return {
     kind: 'outcome',
