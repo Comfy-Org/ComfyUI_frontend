@@ -24,6 +24,14 @@
     <AppSpinner v-if="state.kind === 'loading'" class="size-6" />
 
     <p
+      v-else-if="state.kind === 'desktop'"
+      role="alert"
+      class="m-0 rounded-lg bg-secondary p-3 text-sm"
+    >
+      {{ $t('auth.deleteAccount.desktopApp') }}
+    </p>
+
+    <p
       v-else-if="state.kind === 'unavailable'"
       role="alert"
       class="m-0 text-sm text-destructive"
@@ -104,6 +112,7 @@ const { email } = defineProps<{ email: string }>()
 type DialogState =
   | { kind: 'loading' }
   | { kind: 'unavailable' }
+  | { kind: 'desktop' }
   | { kind: 'blocked'; blockers: AccountDeletionBlocker[] }
   | { kind: 'ready' }
 
@@ -140,6 +149,12 @@ function blockerText(blocker: AccountDeletionBlocker): string {
 }
 
 onMounted(async () => {
+  // Ingest refuses Desktop's Cloud view: its sign-in time is the session
+  // hand-off, so a fresh sign-in there can never satisfy the deletion check.
+  if (window.__comfyDesktop2 !== undefined) {
+    state.value = { kind: 'desktop' }
+    return
+  }
   const read = await readAccountDeletionEligibility()
   if (!read.ok) {
     state.value = { kind: 'unavailable' }
