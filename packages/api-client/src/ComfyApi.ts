@@ -23,11 +23,6 @@ import { trimEnd } from 'es-toolkit'
 import { ref } from 'vue'
 
 import { combineAbortSignals, createTimeoutSignal } from './abortSignal'
-import {
-  isMirroredAgentFrame,
-  withAgentStatus,
-  withoutAgentFeature
-} from './agentWsPolicy'
 import { createConcurrencyLimit } from './concurrencyLimit'
 import defaultClientFeatureFlags from './clientFeatureFlags.json' with { type: 'json' }
 import type { ApiAuthProvider, AuthTokenRequest } from './apiAuthProvider'
@@ -497,6 +492,17 @@ export interface ComfyApiPorts {
     | { readonly projectId: string; readonly signal: AbortSignal }
     | undefined
   readonly onProjectNotFound?: (projectId: string) => void
+  readonly socketPolicy?: ServerSocketPolicy
+}
+
+/** Socket rules a server feature contributes without ComfyApi naming it. */
+export interface ServerSocketPolicy {
+  /** Status frame type -> server feature its payload replaces. */
+  readonly statusFeatures: Readonly<Record<string, string>>
+  /** Server features dropped when the socket identity resets. */
+  readonly identityFeatures: readonly string[]
+  /** Frames the server mirrors to every socket; unlistened ones are not reported as unknown. */
+  readonly isMirroredFrame: (type: string) => boolean
 }
 
 function readLaunchContext(isCloud: boolean): LaunchContext {
@@ -1376,25 +1382,33 @@ export class ComfyApi extends EventTarget {
               this.serverFeatureFlagsSettled.value = true
               this.dispatchCustomEvent('feature_flags', msg.data)
               break
-            case 'agent_status':
-              this.serverFeatureFlags.value = withAgentStatus(
-                this.serverFeatureFlags.value,
-                msg.data
-              )
-              this.dispatchCustomEvent('agent_status', msg.data)
-              break
-            default:
-              if (this._registered.has(msg.type)) {
+            default: {
+              const policy = this.ports.socketPolicy
+              const statusFeature =
+                policy && Object.hasOwn(policy.statusFeatures, msg.type)
+                  ? policy.statusFeatures[msg.type]
+                  : undefined
+              if (statusFeature !== undefined) {
+                this.serverFeatureFlags.value = {
+                  ...this.serverFeatureFlags.value,
+                  [statusFeature]: msg.data
+                }
+              }
+              if (
+                statusFeature !== undefined ||
+                this._registered.has(msg.type)
+              ) {
                 super.dispatchEvent(
                   new CustomEvent(msg.type, { detail: msg.data })
                 )
               } else if (
-                !isMirroredAgentFrame(msg.type) &&
+                !policy?.isMirroredFrame(msg.type) &&
                 !this.reportedUnknownMessageTypes.has(msg.type)
               ) {
                 this.reportedUnknownMessageTypes.add(msg.type)
                 console.error(`Unknown message type ${msg.type}`)
               }
+            }
           }
         }
       } catch (error) {
@@ -1420,8 +1434,11 @@ export class ComfyApi extends EventTarget {
     this.clientId = undefined
     window.name = ''
     withClientIdStorage((storage) => storage.removeItem(CLIENT_ID_STORAGE_KEY))
-    this.serverFeatureFlags.value = withoutAgentFeature(
-      this.serverFeatureFlags.value
+    const identityFeatures = new Set(this.ports.socketPolicy?.identityFeatures)
+    this.serverFeatureFlags.value = Object.fromEntries(
+      Object.entries(this.serverFeatureFlags.value).filter(
+        ([name]) => !identityFeatures.has(name)
+      )
     )
     await this.replaceSocket()
   }
@@ -1445,8 +1462,8 @@ export class ComfyApi extends EventTarget {
   private async replaceSocket(): Promise<void> {
     const previous = this.socket
     // serverFeatureFlags deliberately keeps the previous map (resetSocket drops
-    // only `agent`): clearing it would downgrade every serverSupportsFeature()
-    // caller until the next delivery.
+    // only identity features): clearing it would downgrade every
+    // serverSupportsFeature() caller until the next delivery.
     this.serverFeatureFlagsSettled.value = false
     this.consecutiveFailedConnects = 0
     this.lastServerCloseReason = undefined
