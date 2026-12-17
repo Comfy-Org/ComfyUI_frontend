@@ -676,6 +676,10 @@ describe('extApi UI consumer wiring', () => {
     expect(getExtNodePreviewsForNode(graph, nodeA)).toEqual([
       { kind: 'text', lines: ['hello', 'world'] }
     ])
+    expect(setExtWidgetValue(documentOfRoot(graph), extIdA, 'width', 512)).toBe(
+      false
+    )
+    nodeA.addWidget('number', 'width', 256, () => undefined)
     expect(
       setExtWidgetValue(documentOfRoot(graph), extIdA, 'width', 512, {
         coalesceKey: 'drag-1'

@@ -1056,10 +1056,19 @@ export class ChangeTracker implements WorkflowChangeTracker {
     }
   }
 
-  /** Folds local layout into the matching remote checkpoint without a new event or undo step. */
-  applyRemoteLayout<T>(version: number, fn: () => T): T | undefined {
+  /** Nested edits share one undo step. A local layout response may join only its matching remote checkpoint. */
+  runTransaction<T>(fn: () => T): T
+  runTransaction<T>(
+    fn: () => T,
+    options: { remoteLayoutVersion: number }
+  ): T | undefined
+  runTransaction<T>(
+    fn: () => T,
+    options?: { remoteLayoutVersion: number }
+  ): T | undefined {
+    if (!options) return this.runChange(fn)
     if (
-      version !== this.version ||
+      options.remoteLayoutVersion !== this.version ||
       this.transaction ||
       this.hasPreview ||
       this._restoringState ||
@@ -1069,14 +1078,13 @@ export class ChangeTracker implements WorkflowChangeTracker {
       return
     this.refreshingLayout = true
     try {
-      return this.runTransaction(fn)
+      return this.runChange(fn)
     } finally {
       this.refreshingLayout = false
     }
   }
 
-  /** Runs `fn` as one undo step, joining a step already open; the step closes when `fn` returns or throws. */
-  runTransaction<T>(fn: () => T): T {
+  private runChange<T>(fn: () => T): T {
     this.beforeChange()
     try {
       return fn()
