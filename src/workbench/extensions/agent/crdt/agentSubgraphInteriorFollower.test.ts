@@ -55,12 +55,21 @@ class SourceNode extends LGraphNode {
   }
 }
 
+class DualOutputNode extends LGraphNode {
+  constructor() {
+    super('dual-output')
+    this.addOutput('image', 'NUMBER')
+    this.addOutput('image', 'NUMBER')
+  }
+}
+
 const HOST_INITIAL_VALUE = 3
 
 const CATALOG: WidgetCatalog = {
   types: {
     'interior-node': { widget_order: ['value', 'detail'] },
-    source: { widget_order: [] }
+    source: { widget_order: [] },
+    'dual-output': { widget_order: [] }
   }
 }
 
@@ -249,6 +258,7 @@ function storedSurfaceWidgets(state: ReturnType<typeof startFollower>) {
 beforeEach(() => {
   LiteGraph.registerNodeType('interior-node', InteriorNode)
   LiteGraph.registerNodeType('source', SourceNode)
+  LiteGraph.registerNodeType('dual-output', DualOutputNode)
 })
 
 describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
@@ -632,6 +642,74 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
       toNodeId(50)
     )
     expect(state.graph.links.get(toLinkId(2))?.target_id).toBe(toNodeId(1))
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25693 review: same-named outputs
+  it('wires a peer interior link from the second of two same-named outputs', () => {
+    const state = startFollower()
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'dual-output',
+        pos: [0, 0],
+        node: {
+          id: 50,
+          type: 'dual-output',
+          pos: [0, 0],
+          inputs: [],
+          outputs: [
+            { name: 'image', type: 'NUMBER', links: [] },
+            { name: 'image', type: 'NUMBER', links: [] }
+          ]
+        }
+      },
+      1
+    )
+    deliver(
+      state,
+      {
+        op: 'connect',
+        path: ['1'],
+        link_id: 60,
+        from_node: 50,
+        from_slot: 1,
+        to_node: 7,
+        to_slot: 1,
+        link_type: 'NUMBER'
+      },
+      2
+    )
+
+    const linkId = interiorOf(state).inputs[1].link
+    assert.exists(linkId)
+    expect(state.instance.subgraph.links.get(linkId)?.origin_slot).toBe(1)
+  })
+
+  it('leaves a peer interior link unwired when its named input no longer exists live', () => {
+    const state = startFollower()
+    const interior = interiorOf(state)
+    interior.inputs[1].name = 'other'
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliver(
+      state,
+      {
+        op: 'connect',
+        path: ['1'],
+        link_id: 60,
+        from_node: 50,
+        from_slot: 0,
+        to_node: 7,
+        to_slot: 1,
+        link_type: 'NUMBER'
+      },
+      2
+    )
+
+    expect(interior.inputs[1].name).toBe('other')
+    expect(interior.inputs[1].link).toBeNull()
   })
 
   it('applies the node fields a peer add carries', () => {

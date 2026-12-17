@@ -2167,17 +2167,26 @@ export class LiveGraphApplier {
     const origin = this.liveInteriorNode(subgraph, definitionId, link.origin)
     const target = this.liveInteriorNode(subgraph, definitionId, link.target)
     if (!origin || !target) return
-    const targetSlot = liveSlotByDocName(
-      target.inputs,
+    const targetSlot = resolveLiveInputSlot(
+      target,
       slotNames?.get(link.target)?.inputs ?? null,
       link.targetSlot
     )
-    const originSlot = liveSlotByDocName(
-      origin.outputs,
+    const originSlot = liveOutputSlot(
+      origin,
       slotNames?.get(link.origin)?.outputs ?? null,
       link.originSlot
     )
-    if (originSlot < 0 || targetSlot < 0) return
+    if (originSlot < 0 || targetSlot < 0) {
+      this.incrementFailureCount()
+      this.reportOnce(
+        `interior-link-unresolved:${definitionId}:${link.id}`,
+        `Live graph could not resolve document interior link ${link.id}`,
+        'agent_graph_link_refused',
+        { definitionId, linkId: link.id }
+      )
+      return
+    }
     if (inputFedBy(subgraph, target, targetSlot, origin, originSlot)) return
     const created =
       origin.connect(originSlot, target, targetSlot, undefined, {
@@ -3259,20 +3268,6 @@ function inputFedBy(
   if (linkId == null) return false
   const link = graph.links.get(linkId)
   return link?.origin_id === origin.id && link.origin_slot === originSlot
-}
-
-function liveSlotByDocName(
-  slots: readonly { name: string }[] | undefined,
-  docNames: readonly (string | undefined)[] | null,
-  docSlot: number
-): number {
-  if (!slots) return -1
-  const name = docNames?.[docSlot]
-  if (name !== undefined) {
-    const index = slots.findIndex((slot) => slot.name === name)
-    if (index >= 0) return index
-  }
-  return docSlot < slots.length ? docSlot : -1
 }
 
 function unclaimedLiveId(
