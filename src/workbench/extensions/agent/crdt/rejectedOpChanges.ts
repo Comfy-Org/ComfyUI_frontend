@@ -49,9 +49,11 @@ export function withoutOwnedInputs(
  * only its own link. A document link into an input that a newer local edit
  * owns is left alone. A node the document lacks is removed live along with
  * its links; one it holds is restored with the document links incident to it.
- * Interior (`path`) writes are skipped: a rejected op never reached the
- * document, so the live interior already holds the document value and there
- * is nothing to undo here.
+ * A rejected interior `set_widget` that routes through a root host replays
+ * the interior node's widget from the document, since a person's own write
+ * leaves the rejected value live. Other interior (`path`) ops are skipped: a
+ * rejected agent write echoed back leaves the live interior at the document
+ * value already.
  */
 export function changesForRejectedOps(
   doc: Y.Doc,
@@ -62,6 +64,7 @@ export function changesForRejectedOps(
   const widgets = new Map<string, Set<string>>()
   const resyncNodes = new Map<string, Set<string>>()
   const links = new Set<string>()
+  const interiors = new Map<string, Map<string, Set<string>>>()
   const docNodes = nodesMap(doc)
   const settleNode = (id: string): void => {
     if (!docNodes.has(id)) {
@@ -72,7 +75,10 @@ export function changesForRejectedOps(
     for (const link of docLinksIncident(doc, id)) links.add(String(link.id))
   }
   for (const op of ops) {
-    if ('path' in op && op.path != null) continue
+    if ('path' in op && op.path != null) {
+      addInteriorWidget(doc, op, interiors)
+      continue
+    }
     switch (op.op) {
       case 'add_node':
       case 'delete_node':
@@ -108,8 +114,27 @@ export function changesForRejectedOps(
     nodes,
     widgets,
     resyncNodes,
-    links: withoutOwnedInputs(doc, links, ownsInput)
+    links: withoutOwnedInputs(doc, links, ownsInput),
+    ...(interiors.size > 0 ? { interiors } : {})
   }
+}
+
+function addInteriorWidget(
+  doc: Y.Doc,
+  op: Op,
+  interiors: Map<string, Map<string, Set<string>>>
+): void {
+  if (op.op !== 'set_widget') return
+  const [hostId, interiorId, ...nested] = op.path ?? []
+  if (hostId === undefined || interiorId === undefined || nested.length > 0)
+    return
+  const definitionId = nodesMap(doc).get(hostId)?.get('type')
+  if (typeof definitionId !== 'string') return
+  const nodes = interiors.get(definitionId) ?? new Map<string, Set<string>>()
+  const names = nodes.get(interiorId) ?? new Set<string>()
+  names.add(op.inner_widget ?? op.widget)
+  nodes.set(interiorId, names)
+  interiors.set(definitionId, nodes)
 }
 
 /** The `node:slot` document inputs the batch's link ops address. */

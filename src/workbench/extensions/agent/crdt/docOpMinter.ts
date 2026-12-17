@@ -1145,7 +1145,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return false
   }
 
-  function soleRootHost(graph: LGraph): LGraphNode | null {
+  function hostsOfDefinition(graph: LGraph): LGraphNode[] {
     const definitionId = graph.id
     const rootGraph = graph.rootGraph
     const hosts: LGraphNode[] = []
@@ -1156,8 +1156,26 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     }
     count(rootGraph)
     for (const subgraph of rootGraph.subgraphs.values()) count(subgraph)
-    const [host] = hosts
-    return hosts.length === 1 && host.graph === rootGraph ? host : null
+    return hosts
+  }
+
+  function refusedSharedInteriorWrite(
+    routed: GraphOperation,
+    owner: LGraphNode | null,
+    event: IntentOf<'set_widget'>
+  ): boolean {
+    if (!('path' in routed) || !owner?.graph) return false
+    if (hostsOfDefinition(owner.graph).length < 2) return false
+    reportUnrepresentableInterior(owner.graph, 'set_widget', event.nodeId)
+    deps.onWidgetWriteRefused(event.nodeId, event.name)
+    return true
+  }
+
+  function soleRootHost(graph: LGraph): LGraphNode | null {
+    const hosts = hostsOfDefinition(graph)
+    return hosts.length === 1 && hosts[0].graph === graph.rootGraph
+      ? hosts[0]
+      : null
   }
 
   function soleInteriorRoute(
@@ -1395,6 +1413,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       holdOrRefuseWidgetWrite(rootGraphId, event, routed, held)
       return
     }
+    if (refusedSharedInteriorWrite(routed, owner, event)) return
     rememberPendingWidgetValue(routed, event)
     schedule(scheduledWidgetOperation(routed, owner, rootGraphId, event))
   }
