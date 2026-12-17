@@ -138,6 +138,7 @@ const quotedTeamCreditStopId = ref<string | undefined>()
 const quoteIsCurrent = ref(false)
 const applyingPromotionCode = ref(false)
 const submitFailure = ref<string | undefined>()
+const inviteSkipped = ref<string | undefined>()
 const inviteFailure = ref<string | undefined>()
 
 let latestQuoteCall = 0
@@ -705,6 +706,12 @@ const toasts = computed(() => {
       summary: t('checkout.error'),
       detail: submitFailure.value
     })
+  if (inviteSkipped.value)
+    shown.push({
+      key: 'invite-skipped',
+      severity: 'warn',
+      summary: inviteSkipped.value
+    })
   if (inviteFailure.value)
     shown.push({
       key: 'invite',
@@ -724,6 +731,7 @@ function closeToast(key: string) {
   if (key === 'operation')
     dismissedOperationToast.value = operationToastKey.value
   if (key === 'failure') submitFailure.value = undefined
+  if (key === 'invite-skipped') inviteSkipped.value = undefined
   if (key === 'invite') inviteFailure.value = undefined
   if (key === 'success') dismissSuccessToast()
 }
@@ -959,6 +967,7 @@ useEventListener(window, 'pagehide', () => {
             :plan-replaced="recoveredPlan !== undefined"
             :invites
             @invited="readSeats"
+            @invites-skipped="inviteSkipped = $event"
             @invites-failed="inviteFailure = $event"
             @close="leaveForHost('success_close')"
           >

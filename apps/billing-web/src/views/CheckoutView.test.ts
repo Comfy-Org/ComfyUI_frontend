@@ -922,6 +922,46 @@ describe('CheckoutView', () => {
     expect(fake.invites.createInvite).toHaveBeenCalledWith('ada@example.com')
   })
 
+  it('names an invitee the workspace already has without asking for a retry', async () => {
+    const fake = await renderCheckout(CHECKOUT_PATH, {
+      subscribe: {
+        status: 'ok',
+        value: { phase: 'succeeded', operation: succeededOperation('op_9') }
+      },
+      status: {
+        is_active: true,
+        has_funds: true,
+        max_seats: 20,
+        occupied_seats: 1,
+        scheduled_change: null,
+        ended_at: null,
+        team_credit_stop: null
+      }
+    })
+    vi.mocked(fake.invites.createInvite).mockResolvedValue({
+      status: 'error',
+      code: 'REQUEST_FAILED',
+      httpStatus: 409
+    })
+    await screen.findByRole('button', { name: 'Pay and subscribe' })
+    reportConfirm('ctoken_1')
+
+    await userEvent.type(
+      await screen.findByRole('textbox', {
+        name: 'Enter emails separated by commas'
+      }),
+      'ada@example.com,'
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Send invites' }))
+
+    expect(
+      await screen.findByText(
+        'ada@example.com is already a member or has a pending invite.'
+      )
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Try again/)).not.toBeInTheDocument()
+  })
+
   it('shows no invite on a single-seat success', async () => {
     const fake = await renderCheckout(CHECKOUT_PATH, {
       subscribe: {

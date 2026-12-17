@@ -9,6 +9,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 
 import InviteMembersForm from './InviteMembersForm.vue'
 
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import type { WorkspacePendingInvite } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -29,6 +30,21 @@ function pendingInviteFor(email: string): WorkspacePendingInvite {
     expiryDate: new Date(0)
   }
 }
+
+function refuseInvites(refusals: Record<string, Error>) {
+  vi.mocked(useTeamWorkspaceStore().createInvite).mockImplementation(
+    async (email: string) => {
+      if (email in refusals) throw refusals[email]
+      return pendingInviteFor(email)
+    }
+  )
+}
+
+const inviteConflict = new WorkspaceApiError(
+  'invite already exists for this email',
+  409,
+  'CONFLICT'
+)
 
 function renderForm(props: Record<string, unknown> = {}) {
   const user = userEvent.setup()
@@ -266,6 +282,67 @@ describe('InviteMembersForm', () => {
     expect(emitted().submitted).toBeUndefined()
     expect(useTelemetry()?.trackWorkspaceInviteSent).not.toHaveBeenCalled()
     expect(emitted().invitesCreated).toBeUndefined()
+  })
+
+  it('warns without offering a retry when the server already has the invitee', async () => {
+    refuseInvites({ 'taken@x.com': inviteConflict })
+    const { user, emitted } = renderForm()
+
+    await user.type(emailInput(), 'taken@x.com{Enter}')
+    await user.click(submitButton())
+
+    await waitFor(() =>
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          kind: 'warning',
+          title: 'workspacePanel.inviteMemberDialog.alreadyInvitedOrMember'
+        })
+      ])
+    )
+    expect(screen.queryByText('taken@x.com')).not.toBeInTheDocument()
+    expect(emitted().submitted).toBeUndefined()
+  })
+
+  it('submits the sent invites when the server already has the other invitees', async () => {
+    refuseInvites({ 'taken@x.com': inviteConflict })
+    const { user, emitted } = renderForm()
+
+    await user.type(emailInput(), 'ok@x.com taken@x.com{Enter}')
+    await user.click(submitButton())
+
+    await waitFor(() =>
+      expect(submittedPayloads(emitted)[0]?.[0]).toEqual(['ok@x.com'])
+    )
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'warning' })
+    ])
+  })
+
+  it('keeps only the retryable emails when a batch also has conflicts', async () => {
+    refuseInvites({
+      'taken@x.com': inviteConflict,
+      'fail@x.com': new Error('nope')
+    })
+    const { user, emitted } = renderForm()
+
+    await user.type(emailInput(), 'taken@x.com fail@x.com{Enter}')
+    await user.click(submitButton())
+
+    await waitFor(() =>
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          kind: 'warning',
+          title: 'workspacePanel.inviteMemberDialog.alreadyInvitedOrMember'
+        }),
+        expect.objectContaining({
+          kind: 'error',
+          title: 'workspacePanel.inviteMemberDialog.failedCount'
+        })
+      ])
+    )
+    expect(screen.getByText('fail@x.com')).toBeInTheDocument()
+    expect(screen.queryByText('taken@x.com')).not.toBeInTheDocument()
+    expect(emitted().submitted).toBeUndefined()
   })
 
   it('keeps over-limit chips visible and blocks submission', async () => {

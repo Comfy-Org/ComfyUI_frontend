@@ -80,6 +80,7 @@ import TagEditor from '@/components/common/TagEditor.vue'
 import TagsInputInput from '@comfyorg/design-system/tags-input/TagsInputInput'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { WorkspaceInviteMetadata } from '@comfyorg/telemetry/types'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import type { WorkspacePendingInvite } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import {
@@ -230,6 +231,14 @@ function onEmailsUpdate(value: string[]) {
   emails.value = sanitizeInviteEmails(value, MAX_INVITES_PER_BATCH)
 }
 
+function isInviteConflict(result: PromiseSettledResult<unknown>) {
+  return (
+    result.status === 'rejected' &&
+    result.reason instanceof WorkspaceApiError &&
+    result.reason.status === 409
+  )
+}
+
 async function onSubmit() {
   if (loading.value || !canSubmit.value) return
   loading.value = true
@@ -262,22 +271,46 @@ async function onSubmit() {
       emit('invitesCreated', createdInvites)
     }
 
-    if (failedEmails.length === 0) {
+    if (failedEmails.length > 0) {
+      telemetry?.trackWorkspaceInviteFailed({
+        source,
+        attempted_count: emailSnapshot.length,
+        failed_count: failedEmails.length
+      })
+    }
+
+    const conflictingEmails = emailSnapshot.filter((_, index) =>
+      isInviteConflict(results[index])
+    )
+    if (conflictingEmails.length > 0) {
+      toast.warning(
+        t(
+          'workspacePanel.inviteMemberDialog.alreadyInvitedOrMember',
+          { emails: conflictingEmails.join(', ') },
+          conflictingEmails.length
+        ),
+        { duration: 5000 }
+      )
+    }
+
+    const retryableEmails = failedEmails.filter(
+      (email) => !conflictingEmails.includes(email)
+    )
+    if (retryableEmails.length === 0 && invitedEmails.value.length > 0) {
       emit('submitted', [...invitedEmails.value], [...invitedInvites.value])
       return
     }
 
-    telemetry?.trackWorkspaceInviteFailed({
-      source,
-      attempted_count: emailSnapshot.length,
-      failed_count: failedEmails.length
-    })
-
-    emails.value = failedEmails
-    toast.error(
-      t('workspacePanel.inviteMemberDialog.failedCount', failedEmails.length),
-      { duration: 5000 }
-    )
+    emails.value = retryableEmails
+    if (retryableEmails.length > 0) {
+      toast.error(
+        t(
+          'workspacePanel.inviteMemberDialog.failedCount',
+          retryableEmails.length
+        ),
+        { duration: 5000 }
+      )
+    }
   } finally {
     loading.value = false
   }
