@@ -962,6 +962,32 @@ describe('useAttachment', () => {
     ])
   })
 
+  it('keeps a successful upload without caching it when the hash read fails', async () => {
+    const upload = vi.fn().mockResolvedValue({ ref: 'uploaded.png' })
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    const first = new File(['first'], 'image.png', {
+      type: 'image/png',
+      lastModified: 0
+    })
+    const other = new File(['other'], 'image.png', {
+      type: 'image/png',
+      lastModified: 0
+    })
+    vi.spyOn(first, 'arrayBuffer').mockRejectedValue(
+      new DOMException('unreadable', 'NotReadableError')
+    )
+    vi.spyOn(other, 'arrayBuffer').mockRejectedValue(
+      new DOMException('unreadable', 'NotReadableError')
+    )
+    await addFiles([first])
+    await addFiles([other])
+
+    expect(upload).toHaveBeenCalledTimes(2)
+    expect(registry.chips[0]?.ref).toBe('uploaded.png')
+  })
+
   it('uploads the same file again once completed uploads are forgotten', async () => {
     const upload = vi.fn(async (file: File) => ({
       ref: `uploaded_${file.name}`
@@ -1256,6 +1282,39 @@ describe('useAttachment', () => {
       )
     }
   )
+
+  it('tells the user to save an unreadable file locally and reports it as a warning', async () => {
+    const upload = vi
+      .fn()
+      .mockRejectedValue(new DOMException('unreadable', 'NotReadableError'))
+    const onError = vi.fn()
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, onError, ...registry })
+
+    await addFiles([fileOfSize('photo.jpg', 36470, 'image/jpeg')])
+
+    expect(registry.chips).toEqual([])
+    expect(onError).toHaveBeenCalledExactlyOnceWith(
+      'photo.jpg could not be read. Save it to your device, then attach it again.'
+    )
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({
+        level: 'warning',
+        fingerprint: ['agent_attachment_upload_failed', 'file_unreadable']
+      })
+    )
+  })
+
+  it('keeps other upload failures at error level', async () => {
+    const upload = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+    expect(vi.mocked(reportError).mock.calls[0][1].level).toBeUndefined()
+  })
 
   it.for([
     { label: 'a dropped connection', cause: new TypeError('Failed to fetch') },
