@@ -3,7 +3,7 @@ import { expect, mergeTests } from '@playwright/test'
 import type { AssetSeedCompletedWsMessage } from '@comfyorg/api-client/executionTypes'
 
 import {
-  NEWEST_PAGED_ASSET_ID,
+  pagedAssetPosition,
   pagedAssetsFixture
 } from '@e2e/fixtures/pagedAssetsFixture'
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -29,35 +29,38 @@ test.describe('Assets sidebar - refresh after a scan', { tag: '@oss' }, () => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
 
-    const firstRenderedId = async () => (await tab.renderedAssetIds()).at(0)
+    const firstRenderedPosition = async () =>
+      pagedAssetPosition((await tab.renderedAssetIds())[0])
 
-    await test.step('Scroll until the top of the list is no longer rendered', async () => {
-      await expect.poll(firstRenderedId).toBe(NEWEST_PAGED_ASSET_ID)
+    await test.step('Scroll away from the top of the list', async () => {
+      await expect(tab.assetCards.first()).toBeVisible()
       await expect
-        .poll(
-          async () => {
-            await tab.scrollAssetGridDown()
-            return firstRenderedId()
-          },
-          { timeout: 20_000 }
-        )
-        .not.toBe(NEWEST_PAGED_ASSET_ID)
+        .poll(async () => {
+          await tab.scrollAssetGridDown()
+          return firstRenderedPosition()
+        })
+        .toBeGreaterThan(5)
     })
 
+    let position = -1
+    await expect
+      .poll(async () => {
+        const previous = position
+        position = await firstRenderedPosition()
+        return position === previous
+      })
+      .toBe(true)
     const scrollTop = await tab.assetGridScrollTop()
-    expect(scrollTop).toBeGreaterThan(0)
 
-    await test.step('The scan that follows a job completes', async () => {
-      const listedAgain = pagedAssets.nextPageAt(pagedAssets.furthestServed())
+    await test.step('A job adds an asset and its scan completes', async () => {
+      pagedAssets.addNewest()
       const socket = await getWebSocket()
       socket.send(
         JSON.stringify({ type: 'assets.seed.completed', data: SCAN_AFTER_JOB })
       )
-      await listedAgain
     })
 
-    await comfyPage.nextFrame()
-    expect(await tab.assetGridScrollTop()).toBe(scrollTop)
-    expect(await firstRenderedId()).not.toBe(NEWEST_PAGED_ASSET_ID)
+    await expect.poll(firstRenderedPosition).toBe(position - 1)
+    await expect.poll(() => tab.assetGridScrollTop()).toBe(scrollTop)
   })
 })

@@ -32,8 +32,7 @@ import type {
 import {
   useAssetsQuery,
   invalidateAll as invalidateAllQueries,
-  loadNewAll,
-  refreshAll
+  loadNewAll
 } from '@/platform/assets/composables/useAssetsQuery'
 import { useJobOutputHistory } from '@/platform/assets/composables/useJobOutputHistory'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
@@ -244,8 +243,7 @@ export const useAssetsStore = defineStore('assets', () => {
     api,
     'assets.seed.completed',
     async ({ detail }: CustomEvent<AssetSeedCompletedWsMessage>) => {
-      if (detail.phase !== 'fast')
-        return flags.assetsEnabled ? refreshAll() : invalidateAll()
+      if (detail.phase !== 'fast') return invalidateAll()
       if (flags.assetsEnabled) {
         if (detail.created) await loadNewAll()
         return

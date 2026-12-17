@@ -44,30 +44,22 @@ export class WrappedList<T, U> implements PagedList<U> {
   }
 }
 
-interface CacheEntry<TList> {
-  list: TList
+interface CacheEntry<T> {
+  list: PagedList<T>
   refCount: number
 }
-type Cache<TList> = Map<string, CacheEntry<TList>>
+type Cache<T> = Map<string, CacheEntry<T>>
 
-export interface SharedPagedListState<
-  TParams,
-  TItem,
-  TList extends PagedList<TItem> = PagedList<TItem>
-> {
-  readonly cache: Cache<TList>
-  readonly factory: (params: TParams) => TList
+export interface SharedPagedListState<TParams, TItem> {
+  readonly cache: Cache<TItem>
+  readonly factory: (params: TParams) => PagedList<TItem>
   readonly paramKeyFn: (params: TParams) => string
   readonly itemKeyFn: (item: TItem) => unknown
 }
 
-export function getPagedList<
-  TParams,
-  TItem,
-  TList extends PagedList<TItem> = PagedList<TItem>
->(
+export function getPagedList<TParams, TItem>(
   params: TParams,
-  state: SharedPagedListState<TParams, TItem, TList>
+  state: SharedPagedListState<TParams, TItem>
 ): PagedList<TItem> {
   const key = state.paramKeyFn(params)
   const entry = state.cache.get(key) ?? {
@@ -84,7 +76,7 @@ export function getPagedList<
 class SharedPagedList<T> implements PagedList<T> {
   constructor(
     private readonly childList: PagedList<T>,
-    private readonly cache: Cache<PagedList<T>>,
+    private readonly cache: Cache<T>,
     private readonly itemKeyFn: (item: T) => unknown
   ) {}
   overlapping(): PagedList<T>[] {
