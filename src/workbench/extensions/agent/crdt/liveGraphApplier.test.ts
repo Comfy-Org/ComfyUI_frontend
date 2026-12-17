@@ -3718,7 +3718,11 @@ describe('LiveGraphApplier', () => {
 
       expect(graph._nodes).toHaveLength(1)
       expect(subgraph.getNodeById(toNodeId(1))).toBe(interiorSource)
-      expect(result).toEqual({ createdNodeIds: [], failureCount: 0 })
+      expect(result).toEqual({
+        createdNodeIds: [],
+        failureCount: 0,
+        failureKinds: {}
+      })
       expect(reportError).not.toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ errorType: 'agent_graph_node_id_reminted' })
