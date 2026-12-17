@@ -4,7 +4,15 @@ import { render, screen, waitFor } from '@testing-library/vue'
 import type { User, UserCredential } from 'firebase/auth'
 import userEvent from '@testing-library/user-event'
 import type { Mock } from 'vitest'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -15,6 +23,7 @@ import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { captureOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
+import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import CloudLoginView from '@/platform/cloud/onboarding/CloudLoginView.vue'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
@@ -455,6 +464,37 @@ describe('CloudLoginView SSO', () => {
 
       await waitFor(() => expect(assign).toHaveBeenCalledOnce())
       expect(startParams(assign).returnTo).toBe('/workflows?id=7')
+    })
+
+    it('keeps safe mode on the Open Cloud workspace return through SSO', async () => {
+      const { pathname, search, hash } = window.location
+      const historyState: unknown = window.history.state
+      onTestFinished(() => {
+        window.history.replaceState(
+          historyState,
+          '',
+          `${pathname}${search}${hash}`
+        )
+        captureSafeExtensionBoot()
+      })
+      window.history.replaceState(historyState, '', '/cloud/login?safe=1')
+      captureSafeExtensionBoot()
+      discoverReplies({ sso: true })
+      const previousFullPath = encodeURIComponent(
+        '/?workspace=original&workspace_open=1#graph'
+      )
+      const query = new URLSearchParams({
+        switchAccount: 'true',
+        previousFullPath
+      })
+      await renderLoginView(`/cloud/login?${query}`)
+
+      await continueWithSso('ada@acme.com')
+
+      await waitFor(() => expect(assign).toHaveBeenCalledOnce())
+      expect(startParams(assign).returnTo).toBe(
+        '/?workspace=original&workspace_open=1&safe=1#graph'
+      )
     })
 
     it('returns to the pending OAuth consent ahead of the previous page', async () => {

@@ -86,6 +86,8 @@ import type {
   ShareFlowMetadata,
   ShareLinkOpenedMetadata,
   SharedWorkflowRunMetadata,
+  PaymentRecoveryClickedMetadata,
+  PaymentRecoveryShownMetadata,
   ResubscribeClickMetadata,
   SubscriptionCancellationMetadata,
   SubscriptionMetadata,
@@ -114,7 +116,7 @@ import {
   hostProactiveGreetingProperties,
   reportHostProactiveGreetingFailure
 } from '@/platform/telemetry/hostProactiveGreeting'
-import { getDesktopRunImageOutputBridge } from '@/platform/telemetry/desktopRunImageOutput'
+import { forwardDesktopRunImageOutput } from '@/platform/telemetry/desktopRunImageOutput'
 import { normalizeSurveyResponses } from '@/platform/telemetry/utils/surveyNormalization'
 
 type HostTelemetryProperties = Parameters<
@@ -169,7 +171,7 @@ export async function enrollHostProactiveGreeting(
   }
 }
 
-/** Returns true when the host owns this event's delivery. */
+/** Returns true when the host accepted this event; false lets the caller retry. */
 export function trackHostProactiveGreetingMessage(
   metadata: AgentMessageSentMetadata
 ): boolean {
@@ -185,10 +187,11 @@ export function trackHostProactiveGreetingMessage(
         ...hostProactiveGreetingProperties(context)
       })
     )
+    return true
   } catch {
     reportHostProactiveGreetingFailure('capture')
+    return false
   }
-  return true
 }
 
 export class HostTelemetrySink implements TelemetryProvider {
@@ -255,6 +258,14 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.RESUBSCRIBE_BUTTON_CLICKED, metadata)
   }
 
+  trackPaymentRecoveryShown(metadata: PaymentRecoveryShownMetadata): void {
+    this.capture(TelemetryEvents.PAYMENT_RECOVERY_SHOWN, metadata)
+  }
+
+  trackPaymentRecoveryClicked(metadata: PaymentRecoveryClickedMetadata): void {
+    this.capture(TelemetryEvents.PAYMENT_RECOVERY_CLICKED, metadata)
+  }
+
   trackAddApiCreditButtonClicked(metadata?: AddCreditsClickMetadata): void {
     this.capture(TelemetryEvents.ADD_API_CREDIT_BUTTON_CLICKED, metadata)
   }
@@ -284,18 +295,7 @@ export class HostTelemetrySink implements TelemetryProvider {
   }
 
   trackRunImageOutput(metadata: RunImageOutputMetadata): void {
-    const bridge = getDesktopRunImageOutputBridge()
-    const { started_at_unix_ms, duration_ms } = metadata
-    bridge?.captureRunImageOutput?.(
-      metadata.phase === 'started'
-        ? TelemetryEvents.WORKFLOW_RUN_IMAGE_OUTPUT_STARTED
-        : TelemetryEvents.WORKFLOW_RUN_IMAGE_OUTPUT_RESOLVED,
-      {
-        started_at_unix_ms,
-        duration_ms,
-        ...(metadata.phase === 'resolved' && { outcome: metadata.outcome })
-      }
-    )
+    forwardDesktopRunImageOutput(metadata)
   }
 
   trackRunButton(properties: RunButtonProperties): void {

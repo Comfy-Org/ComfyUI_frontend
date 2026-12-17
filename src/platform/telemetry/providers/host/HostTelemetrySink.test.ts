@@ -43,26 +43,29 @@ describe('HostTelemetrySink', () => {
     delete window.__comfyDesktop2
   })
 
-  it('uses the dedicated Desktop bridge without forwarding metadata to generic capture', () => {
-    const captureRunImageOutput = vi.fn()
-    const capture = vi.fn()
-    const Telemetry = { capture, captureRunImageOutput }
-    window.__comfyDesktop2 = { isRemote: () => false, Telemetry }
-    new HostTelemetrySink().trackRunImageOutput({
-      phase: 'resolved',
-      surface: 'vue_graph',
-      output_kind: 'persisted_image',
-      execution_mode: 'local',
-      started_at_unix_ms: 100,
-      duration_ms: 9,
-      outcome: 'visible'
-    })
-    expect(captureRunImageOutput).toHaveBeenCalledExactlyOnceWith(
-      'app:workflow_run_image_output_resolved',
-      { started_at_unix_ms: 100, duration_ms: 9, outcome: 'visible' }
-    )
-    expect(capture).not.toHaveBeenCalled()
-  })
+  it.for(['visible', 'queue_status_unknown'] as const)(
+    'uses the dedicated Desktop bridge for %s without generic capture',
+    (outcome) => {
+      const captureRunImageOutput = vi.fn()
+      const capture = vi.fn()
+      const Telemetry = { capture, captureRunImageOutput }
+      window.__comfyDesktop2 = { isRemote: () => false, Telemetry }
+      new HostTelemetrySink().trackRunImageOutput({
+        phase: 'resolved',
+        surface: 'vue_graph',
+        output_kind: 'persisted_image',
+        execution_mode: 'local',
+        started_at_unix_ms: 100,
+        duration_ms: 9,
+        outcome
+      })
+      expect(captureRunImageOutput).toHaveBeenCalledExactlyOnceWith(
+        'app:workflow_run_image_output_resolved',
+        { started_at_unix_ms: 100, duration_ms: 9, outcome }
+      )
+      expect(capture).not.toHaveBeenCalled()
+    }
+  )
 
   it('drops Run vitals on Desktop builds without the dedicated bridge', () => {
     new HostTelemetrySink().trackRunImageOutput({
@@ -642,8 +645,11 @@ describe('HostTelemetrySink', () => {
     {
       name: TelemetryEvents.AGENT_SKILL_SELECTED,
       track: (sink: HostTelemetrySink) =>
-        sink.trackAgentSkillSelected({ source: 'add_menu' }),
-      properties: { source: 'add_menu' }
+        sink.trackAgentSkillSelected({
+          source: 'add_menu',
+          skill_kind: 'user'
+        }),
+      properties: { source: 'add_menu', skill_kind: 'user' }
     },
     {
       name: TelemetryEvents.AGENT_SKILL_SAVED,
@@ -939,6 +945,42 @@ describe('HostTelemetrySink', () => {
         droppedLinkId: 7,
         survivorLinkId: 3,
         target: '12:0'
+      })
+    )
+  })
+
+  it('forwards payment recovery clicks to the host bridge', () => {
+    new HostTelemetrySink().trackPaymentRecoveryClicked({
+      surface: 'status_banner',
+      workspace_id: 'ws-paused',
+      action: 'update_payment'
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.PAYMENT_RECOVERY_CLICKED,
+      withBuild({
+        surface: 'status_banner',
+        workspace_id: 'ws-paused',
+        action: 'update_payment'
+      })
+    )
+  })
+
+  it('forwards payment recovery impressions to the host bridge', () => {
+    new HostTelemetrySink().trackPaymentRecoveryShown({
+      surface: 'credit_banner',
+      workspace_id: 'ws-paused',
+      can_manage_billing: false,
+      renewal_invoice_available: true
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.PAYMENT_RECOVERY_SHOWN,
+      withBuild({
+        surface: 'credit_banner',
+        workspace_id: 'ws-paused',
+        can_manage_billing: false,
+        renewal_invoice_available: true
       })
     )
   })
@@ -1303,7 +1345,7 @@ describe('proactive greeting host delivery', () => {
     expect(vi.mocked(reportError).mock.calls).toEqual(warnings)
   })
 
-  it('warns once and keeps the attributed send on its host route when capture throws', () => {
+  it('warns once and hands the attributed send back to page telemetry when capture throws', () => {
     const capture = vi.fn(() => {
       throw new Error('IPC unavailable for user-a, workspace-a')
     })
@@ -1325,9 +1367,11 @@ describe('proactive greeting host delivery', () => {
       proactive_greeting: context
     }
 
-    expect(trackHostProactiveGreetingMessage(message)).toBe(true)
-    new HostTelemetrySink().trackAgentMessageSent(message)
-    expect(capture).toHaveBeenCalledTimes(2)
+    expect(trackHostProactiveGreetingMessage(message)).toBe(false)
+    expect(() =>
+      new HostTelemetrySink().trackAgentMessageSent(message)
+    ).toThrow('IPC unavailable')
+    expect(capture).toHaveBeenCalledTimes(3)
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       new Error('Desktop proactive greeting bridge call failed'),
       {

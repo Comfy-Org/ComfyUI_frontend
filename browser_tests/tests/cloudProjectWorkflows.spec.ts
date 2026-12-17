@@ -12,6 +12,7 @@ import {
   cloudAppFixture as test,
   waitForCloudApp
 } from '@e2e/fixtures/cloudAppFixture'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { PROJECTS_AVAILABLE } from '@e2e/fixtures/data/cloudProjects'
 import { TEAM_WORKSPACE } from '@e2e/fixtures/data/cloudWorkspace'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
@@ -53,6 +54,7 @@ const STUDIO_WORKFLOW: WorkflowResponse = {
   project_id: 'proj-studio',
   created_at: '2026-01-01T00:00:00Z',
   created_by: 'u-alice',
+  delete_restorable: true,
   updated_at: '2026-01-02T00:00:00Z'
 }
 
@@ -234,5 +236,100 @@ test.describe('Cloud project workflows panel', { tag: '@cloud' }, () => {
     await emptyList
 
     await expect(sidebar.getByText('No workflows found.')).toBeVisible()
+  })
+
+  test('opens a non-default project workflow from ?project= and ?workflowId= without calling sidebar-file', async ({
+    page
+  }) => {
+    const topbar = new Topbar(page)
+    const sidebarFileRequests: string[] = []
+
+    await page.route('**/api/projects', (route) =>
+      route.fulfill(jsonRoute(PROJECTS_LIST))
+    )
+    await page.route('**/api/workflows**', (route) => {
+      const req = route.request()
+      const url = new URL(req.url())
+      const projectId = req.headers()['x-comfy-project-id'] ?? null
+      if (url.pathname.includes('/sidebar-file')) {
+        sidebarFileRequests.push(url.pathname)
+      }
+      if (req.method() === 'GET' && url.pathname.endsWith('/api/workflows')) {
+        const rows = projectId === 'proj-studio' ? [STUDIO_WORKFLOW] : []
+        const body: WorkflowListResponse = {
+          data: rows,
+          pagination: {
+            has_more: false,
+            limit: 100,
+            offset: 0,
+            total: rows.length
+          }
+        }
+        return route.fulfill(jsonRoute(body))
+      }
+      return handleStudioWorkflowRequest(route, req.method(), url.pathname)
+    })
+
+    await page.goto(`${APP_URL}/?project=proj-studio&workflowId=wf-studio-1`)
+    await waitForCloudApp(page)
+
+    await expect(page.getByTestId('project-switcher-trigger')).toContainText(
+      'Studio'
+    )
+    await expect(topbar.getActiveTab()).toContainText('studio-campaign')
+    await expect
+      .poll(() => {
+        const url = new URL(page.url())
+        return {
+          project: url.searchParams.get('project'),
+          workflowId: url.searchParams.get('workflowId')
+        }
+      })
+      .toEqual({ project: null, workflowId: null })
+    expect(sidebarFileRequests).toEqual([])
+  })
+
+  test('shows the project not-found toast when ?project= names an unknown project', async ({
+    page
+  }) => {
+    const contentRequests: string[] = []
+
+    await page.route('**/api/projects', (route) =>
+      route.fulfill(jsonRoute(PROJECTS_LIST))
+    )
+    await page.route('**/api/workflows**', (route) => {
+      const url = new URL(route.request().url())
+      if (
+        url.pathname.includes('/content') ||
+        url.pathname.includes('/sidebar-file')
+      ) {
+        contentRequests.push(url.pathname)
+      }
+      return route.fulfill(
+        jsonRoute({
+          data: [],
+          pagination: { has_more: false, limit: 100, offset: 0, total: 0 }
+        })
+      )
+    })
+
+    await page.goto(`${APP_URL}/?project=proj-missing&workflowId=wf-studio-1`)
+    await waitForCloudApp(page)
+
+    await expect(
+      page.getByRole('region', { name: /Notifications/ })
+    ).toContainText(
+      "This project can't be found. It may have been removed, or you may no longer have access."
+    )
+    await expect
+      .poll(() => {
+        const url = new URL(page.url())
+        return {
+          project: url.searchParams.get('project'),
+          workflowId: url.searchParams.get('workflowId')
+        }
+      })
+      .toEqual({ project: null, workflowId: null })
+    expect(contentRequests).toEqual([])
   })
 })

@@ -23,12 +23,13 @@
       >
         <Button
           size="icon-sm"
-          variant="textonly"
-          class="mx-0.5 shrink-0 text-inherit hover:bg-transparent"
+          variant="inherit"
+          class="z-40 mx-0.5 shrink-0"
           data-testid="node-collapse-button"
           data-part="node-collapse-button"
           :aria-label="$t(collapsed ? 'g.expand' : 'g.collapse')"
           :aria-expanded="!collapsed"
+          @pointerdown.stop="handleCollapsePointerDown"
           @click.stop="handleCollapse"
           @dblclick.stop
         >
@@ -87,6 +88,10 @@
         "
         class="icon-[lucide--triangle-alert]"
       />
+      <NodeTitleButtons
+        :buttons="titleButtons"
+        @click="emit('titleButtonClick', $event)"
+      />
     </div>
   </div>
 </template>
@@ -99,8 +104,10 @@ import Button from '@comfyorg/design-system/button/Button'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { st } from '@/i18n'
+import type { LGraphButton } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode, RenderShape } from '@/lib/litegraph/src/litegraph'
 import NodeBadge from '@/renderer/extensions/vueNodes/components/NodeBadge.vue'
+import NodeTitleButtons from '@/renderer/extensions/vueNodes/components/NodeTitleButtons.vue'
 import { useNodeTooltips } from '@/renderer/extensions/vueNodes/composables/useNodeTooltips'
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -111,14 +118,21 @@ interface NodeHeaderProps {
   nodeData?: NodeState
   collapsed?: boolean
   showMissingWarning?: boolean
+  titleButtons?: LGraphButton[]
 }
 
-const { nodeData, collapsed, showMissingWarning } =
-  defineProps<NodeHeaderProps>()
+const {
+  nodeData,
+  collapsed,
+  showMissingWarning,
+  titleButtons = []
+} = defineProps<NodeHeaderProps>()
 
 const emit = defineEmits<{
   collapse: []
+  resize: [event: PointerEvent, onDrag: () => void]
   'update:title': [newTitle: string]
+  titleButtonClick: [button: LGraphButton]
 }>()
 
 // Error boundary implementation
@@ -186,9 +200,17 @@ const headerShapeClass = computed(() => {
   }
 })
 
-// Event handlers
-const handleCollapse = () => {
-  emit('collapse')
+let collapseDragged = false
+
+const handleCollapsePointerDown = (event: PointerEvent) => {
+  collapseDragged = false
+  emit('resize', event, () => {
+    collapseDragged = true
+  })
+}
+
+const handleCollapse = (event: MouseEvent) => {
+  if (event.detail === 0 || !collapseDragged) emit('collapse')
 }
 
 const handleDoubleClick = () => {

@@ -52,7 +52,7 @@ function isDownloadActive(status: AssetDownloadStatus) {
   return activeStatuses.has(status)
 }
 
-export function isDownloadCancelled(status: AssetDownloadStatus) {
+export function isDownloadCanceled(status: AssetDownloadStatus) {
   return (
     status === 'cancellation_pending' ||
     status === 'cancellation_unconfirmed' ||
@@ -232,9 +232,9 @@ function createReconciledDownloadMessage(
 
 function canCancelDownload(
   download: AssetDownload | undefined,
-  isCancelling: boolean
+  isCanceling: boolean
 ) {
-  if (!download || isCancelling || download.source === 'build') return false
+  if (!download || isCanceling || download.source === 'build') return false
   return activeStatuses.has(download.status) || download.status === 'failed'
 }
 
@@ -271,7 +271,7 @@ function settleUnknownDownloadStatus(
 
 export const useAssetDownloadStore = defineStore('assetDownload', () => {
   const downloads = ref<Map<string, AssetDownload>>(new Map())
-  const cancellingTaskIds = ref(new Set<TaskId>())
+  const cancelingTaskIds = ref(new Set<TaskId>())
   const reconcilingTasks = new Map<TaskId, Promise<void>>()
   const dismissedPendingDownloads = new Map<TaskId, DismissedDownload>()
   const taskNotFoundAttempts = new Map<TaskId, number>()
@@ -646,10 +646,10 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
 
   async function cancelDownload(taskId: TaskId): Promise<TaskResult<boolean>> {
     const download = downloads.value.get(taskId)
-    if (!canCancelDownload(download, cancellingTaskIds.value.has(taskId))) {
+    if (!canCancelDownload(download, cancelingTaskIds.value.has(taskId))) {
       return { ok: true, value: false }
     }
-    cancellingTaskIds.value.add(taskId)
+    cancelingTaskIds.value.add(taskId)
     try {
       const result = await taskService.cancelTask(taskId)
       if (!result.ok) return result
@@ -684,7 +684,7 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
       beginPendingCancellation(current)
       return { ok: true, value: true }
     } finally {
-      cancellingTaskIds.value.delete(taskId)
+      cancelingTaskIds.value.delete(taskId)
     }
   }
 
@@ -702,7 +702,7 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
     lastCompletedDownload,
     sessionDownloadCount,
     trackDownload,
-    cancellingTaskIds,
+    cancellingTaskIds: cancelingTaskIds,
     cancelDownload,
     clearDismissibleDownloads,
     clearFinishedDownloads,

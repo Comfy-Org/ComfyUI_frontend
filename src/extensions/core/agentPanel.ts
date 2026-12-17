@@ -42,7 +42,6 @@ import {
   takePendingSignInAccept
 } from '@/workbench/extensions/agent/services/agent/pendingSignInAccept'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
-import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import { useDialogStore } from '@/stores/dialogStore'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
@@ -64,7 +63,10 @@ export function registerAgentPanelExtension(): void {
       if (!rootGraph) return
       composer.setNodes(
         composer.nodes.flatMap((reference) => {
-          const node = getNodeByLocatorId(rootGraph, selectedNodeKey(reference))
+          const node = getNodeByLocatorId(
+            rootGraph,
+            reference.locatorId ?? reference.id
+          )
           return node ? [{ ...reference, title: node.title }] : []
         })
       )

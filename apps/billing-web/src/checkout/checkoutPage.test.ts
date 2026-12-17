@@ -1493,6 +1493,7 @@ describe('waitingOn', () => {
 
 const challengedOperation = (id = 'op_3ds'): PendingBillingOperation => ({
   ...pendingOperation(id),
+  cancelable: true,
   authenticationState: 'requires_action'
 })
 const openChallenge = (id = 'op_3ds'): PendingBillingOperation => ({
@@ -1985,6 +1986,29 @@ describe('reduceCheckoutPage through Cancel payment', () => {
     code: 'NOT_CANCELABLE' | 'PAYMENT_IN_FLIGHT'
   ): CheckoutPageEvent => ({ type: 'cancelRefused', code })
 
+  it('keeps Pay locked while an accepted cancellation is still pending', () => {
+    const payment: PendingBillingOperation = {
+      ...pendingOperation(),
+      serverPhase: 'awaiting_payment_method',
+      cancelable: true
+    }
+    const settling = { ...payment, cancelable: false }
+    const page = replay([
+      reconciled(payment),
+      cancel,
+      reconciled(settling),
+      { type: 'cancelFailed' },
+      reconciled(settling)
+    ])
+
+    expect(page).toMatchObject({
+      kind: 'waiting',
+      operation: settling,
+      cancel: 'unanswered'
+    })
+    expect(railAcceptsPay(page)).toBe(false)
+  })
+
   it.for<{ name: string; events: CheckoutPageEvent[]; expected: CheckoutPage }>(
     [
       {
@@ -2083,7 +2107,7 @@ describe('reduceCheckoutPage through Cancel payment', () => {
         expected: capturing({
           kind: 'sent',
           operation: challengedOperation(),
-          cancel: undefined
+          cancel: 'unanswered'
         })
       },
       {
@@ -2092,7 +2116,7 @@ describe('reduceCheckoutPage through Cancel payment', () => {
         expected: { kind: 'resolving', canceled: 'op_3ds' }
       },
       {
-        name: 'a page that arrived on the challenge holds its verdict while the cancel is unanswered',
+        name: 'an exact terminal unpaid operation releases a page waiting for cancellation',
         events: [
           reconciled(challengedOperation()),
           cancel,
@@ -2101,11 +2125,7 @@ describe('reduceCheckoutPage through Cancel payment', () => {
             notCompleted
           )
         ],
-        expected: {
-          kind: 'waiting',
-          operation: challengedOperation(),
-          cancel: 'canceling'
-        }
+        expected: { kind: 'resolving', canceled: 'op_3ds' }
       },
       {
         name: 'a fresh form after a cancel opens with no card for the canceled operation',

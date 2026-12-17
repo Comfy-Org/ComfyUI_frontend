@@ -50,7 +50,7 @@ export const workflowCopyApi = {
         if (!pagination.has_more || data.length === 0) break
       }
     } catch (err) {
-      return handleCopyApiError(err, 'findMirror')
+      handleAxiosError(err, 'findMirror')
     }
     return exact.length === 1 ? exact[0] : undefined
   },

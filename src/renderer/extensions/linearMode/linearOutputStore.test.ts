@@ -546,7 +546,7 @@ describe('linearOutputStore', () => {
     store.onLatentPreview('job-1', 'blob:late')
     store.onJobComplete('job-1')
 
-    // RAF fires after completion — should be cancelled
+    // RAF fires after completion — should be canceled
     vi.advanceTimersByTime(16)
 
     // No new latent items should have been created

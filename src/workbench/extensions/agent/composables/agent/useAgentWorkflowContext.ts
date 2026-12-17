@@ -3,12 +3,18 @@ import { computed } from 'vue'
 
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { findNodeInHierarchy } from '@/utils/graphTraversalUtil'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
-import type { AgentCrdtStatus } from '@/workbench/extensions/agent/crdt/agentCrdtStatus'
+import type {
+  AgentCanvasStaleCause,
+  AgentCrdtStatus
+} from '@/workbench/extensions/agent/crdt/agentCrdtStatus'
+import { documentMayHaveMissedFrames } from '@/workbench/extensions/agent/crdt/unfollowedDocuments'
 import type { DraftSnapshot } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type { TurnTab } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -31,6 +37,18 @@ interface AgentWorkflowContextOptions {
   resolver: WorkflowContextResolver
   boundWorkflowId: () => string | null
   crdtStatus: () => WorkflowContextCrdtStatus
+}
+
+/** Workflows whose live graph `graphId`, or a subgraph under it, holds `nodeId`. */
+export function workflowsHoldingNode(
+  workflows: readonly ComfyWorkflow[],
+  graphId: string,
+  nodeId: NodeId
+): ComfyWorkflow[] {
+  return workflows.filter(({ graph }) => {
+    const owning = graph?.id === graphId ? graph : graph?.subgraphs.get(graphId)
+    return owning ? findNodeInHierarchy(owning, nodeId) !== null : false
+  })
 }
 
 /**
@@ -100,7 +118,7 @@ export function useAgentWorkflowContext({
         failure_kind: 'bad_state',
         feature_area: 'agent',
         operation: 'send',
-        stale_cause: status.canvasStaleCause ?? 'unknown',
+        stale_cause: canvasStaleCauseFor(workflowId) ?? 'unknown',
         stale_terminal: status.terminal ?? 'none',
         outcome: 'withheld'
       },
@@ -108,12 +126,30 @@ export function useAgentWorkflowContext({
     })
   }
 
+  function boundCanvasMayBeStale(documentId: string): boolean {
+    return boundWorkflowId() === documentId && crdtStatus().canvasMayBeStale
+  }
+
+  /**
+   * Whether the tab showing `documentId` may hold an older graph than the
+   * document: the bound follower says so, or this page stopped following that
+   * document and has not caught it up since (a chat switch rebinds the
+   * follower, but the tab keeps the old canvas).
+   */
   function canvasMissedDocumentFrames(documentId: string | undefined): boolean {
     return (
       documentId !== undefined &&
-      boundWorkflowId() === documentId &&
-      crdtStatus().canvasMayBeStale
+      (boundCanvasMayBeStale(documentId) ||
+        documentMayHaveMissedFrames(documentId))
     )
+  }
+
+  function canvasStaleCauseFor(
+    documentId: string | undefined
+  ): AgentCanvasStaleCause {
+    if (documentId === undefined) return null
+    if (boundCanvasMayBeStale(documentId)) return crdtStatus().canvasStaleCause
+    return documentMayHaveMissedFrames(documentId) ? 'tab_inactive' : null
   }
 
   function draft(origin?: TurnOrigin): DraftSnapshot | undefined {
@@ -140,6 +176,13 @@ export function useAgentWorkflowContext({
     if (bound === null) return null
     const id = boundOrOpenWorkflowFor(bound)?.activeState?.id
     return id === undefined ? null : toRootGraphId(id)
+  }
+
+  function openWorkflowsHoldingNode(
+    graphId: string,
+    nodeId: NodeId
+  ): ComfyWorkflow[] {
+    return workflowsHoldingNode(workflowStore.openWorkflows, graphId, nodeId)
   }
 
   function visibleWorkflowIdFor(rootGraph: LGraph): string | null {
@@ -197,8 +240,10 @@ export function useAgentWorkflowContext({
     draft,
     canvasFor,
     canvasMissedDocumentFrames,
+    canvasStaleCauseFor,
     boundRootGraphId,
     visibleWorkflowIdFor,
+    openWorkflowsHoldingNode,
     turnTab,
     turnTabFor
   }

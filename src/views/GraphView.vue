@@ -16,6 +16,7 @@
       </GraphCanvas>
     </div>
     <LinearView v-if="linearMode" />
+    <SignedOutPreviewBanner v-if="isGuestPreview && !linearMode" />
     <template v-if="isBuilderMode">
       <BuilderToolbar />
       <BuilderMenu />
@@ -108,6 +109,8 @@ import { setupAutoQueueHandler } from '@/platform/queue/runtime/autoQueueService
 import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import { useAppMode } from '@/composables/useAppMode'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import SignedOutPreviewBanner from '@/platform/cloud/signedOutPreview/SignedOutPreviewBanner.vue'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
@@ -164,6 +167,7 @@ const legacyMenuContainerRef = ref<HTMLDivElement | null>(null)
 const graphReady = ref(false)
 const { isBuilderMode, mode, isAppMode } = useAppMode()
 const { linearMode } = storeToRefs(useCanvasStore())
+const isGuestPreview = computed(() => isSignedOutPreview())
 const templateInputDownloadStore = useTemplateInputDownloadStore()
 const templateInputGraphSync = startTemplateInputDownloadGraphSync({
   getReferencedInputNames: () =>

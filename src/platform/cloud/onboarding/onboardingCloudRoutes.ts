@@ -1,5 +1,6 @@
-import type { RouteRecordRaw } from 'vue-router'
+import type { LocationQuery, RouteRecordRaw } from 'vue-router'
 
+import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 import { getOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
 
 // `oauth_request_id` capture lives in the global router.beforeEach guard
@@ -15,19 +16,28 @@ import { getOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
 // path must do the same. Without it the consent fetch is unauthenticated, the
 // backend answers 401 `login_required`, and the consent view can only offer
 // "Sign in again".
-export async function oauthConsentRedirect() {
+export async function oauthConsentRedirect(query: LocationQuery = {}) {
   const oauthRequestId = getOAuthRequestId()
-  if (!oauthRequestId) return { name: 'cloud-user-check' }
+  if (!oauthRequestId) {
+    const destination = getSafePreviousFullPath(query)
+    if (
+      destination &&
+      new URL(destination, location.origin).pathname === '/cloud/user-check'
+    )
+      return destination
+    return {
+      name: 'cloud-user-check',
+      ...(destination && {
+        query: { previousFullPath: encodeURIComponent(destination) }
+      })
+    }
+  }
 
   try {
     const { useSessionCookie } =
       await import('@/platform/auth/session/useSessionCookie')
     await useSessionCookie().createSessionOrThrow()
   } catch (error) {
-    // Best effort: if the cookie can't be minted (e.g. an expired Firebase
-    // token), still land on the consent view so it can surface the failure and
-    // prompt the user to restart from the client app, rather than silently
-    // dropping the OAuth flow.
     console.warn(
       'Failed to establish Cloud session cookie before OAuth consent:',
       error
@@ -68,7 +78,7 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
             const { isLoggedIn } = useCurrentUser()
 
             if (isLoggedIn.value) {
-              return oauthConsentRedirect()
+              return oauthConsentRedirect(to.query)
             }
           }
         }
@@ -86,7 +96,7 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
             const { isLoggedIn } = useCurrentUser()
 
             if (isLoggedIn.value) {
-              return oauthConsentRedirect()
+              return oauthConsentRedirect(to.query)
             }
           }
         }

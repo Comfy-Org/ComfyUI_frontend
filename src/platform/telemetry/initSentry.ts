@@ -202,6 +202,7 @@ export function initSentry({
     dsn,
     enabled,
     release: __COMFYUI_FRONTEND_VERSION__,
+    initialScope: { tags: { frontend_commit: __COMFYUI_FRONTEND_COMMIT__ } },
     environment: isCloud
       ? resolveSentryEnvironment(window.location.hostname)
       : undefined,

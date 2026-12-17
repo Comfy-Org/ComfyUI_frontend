@@ -73,10 +73,11 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import Button from '@comfyorg/design-system/button/Button'
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 
 interface Props {
   errorMessage?: string
@@ -84,12 +85,22 @@ interface Props {
 
 defineProps<Props>()
 
+const route = useRoute()
 const router = useRouter()
 const { logout } = useAuthActions()
 const showTechnicalDetails = ref(false)
 
 const handleRestart = async () => {
-  await logout()
-  await router.replace({ name: 'cloud-login' })
+  const destination = getSafePreviousFullPath(route.query)
+  const query = destination
+    ? { previousFullPath: encodeURIComponent(destination) }
+    : {}
+  await logout({
+    signInPath: router.resolve({
+      name: 'cloud-login',
+      query: { ...query, switchAccount: 'true' }
+    }).href,
+    continueToSignInOnError: true
+  })
 }
 </script>

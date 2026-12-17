@@ -41,9 +41,9 @@ test.describe(
       // agentPanel.spec.ts, "edits and resubmits the last prompt after
       // stopping its turn"), so the cancel the panel issues is the observable
       // that separates "Escape stopped it" from "Escape did nothing".
-      const cancelled: string[] = []
+      const canceled: string[] = []
       await page.route('**/api/agent/threads/*/messages/*/cancel', (route) => {
-        cancelled.push(route.request().url())
+        canceled.push(route.request().url())
         return route.fallback()
       })
 
@@ -74,7 +74,7 @@ test.describe(
 
       await test.step('the turn is cancelled', async () => {
         await expect
-          .poll(() => cancelled.length, {
+          .poll(() => canceled.length, {
             message:
               'Escape after a clicked Send did not cancel the running turn'
           })
@@ -120,7 +120,7 @@ test.describe(
     })
 
     test.describe('with an attachment preview', () => {
-      let cancelled: string[]
+      let canceled: string[]
 
       test.beforeEach(async ({ page }) => {
         const uploaded: UploadImageResponse = {
@@ -134,11 +134,11 @@ test.describe(
         await page.route(`**/view?filename=${ATTACHMENT}&type=input`, (route) =>
           route.fulfill({ path: assetPath(ATTACHMENT) })
         )
-        cancelled = []
+        canceled = []
         await page.route(
           '**/api/agent/threads/*/messages/*/cancel',
           (route) => {
-            cancelled.push(route.request().url())
+            canceled.push(route.request().url())
             return route.fallback()
           }
         )
@@ -169,10 +169,10 @@ test.describe(
             agentPanel.root.getByText(stillRunning, { exact: true })
           ).toBeVisible()
           await expect(agentPanel.sendButton).toBeVisible()
-          expect(cancelled).toHaveLength(0)
+          expect(canceled).toHaveLength(0)
 
           await page.keyboard.press('Escape')
-          await expect.poll(() => cancelled.length).toBe(1)
+          await expect.poll(() => canceled.length).toBe(1)
         }
       )
     })

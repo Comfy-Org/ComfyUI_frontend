@@ -1230,6 +1230,18 @@ function toModelDetailRow(
           label: t('templateWorkflows.detail.installed')
         }
       }
+    case 'replaced':
+      return {
+        ...detailRow,
+        status: {
+          kind: 'replaced',
+          label: t(
+            'templateWorkflows.detail.willUse',
+            { model: row.replacement },
+            { escapeParameter: false }
+          )
+        }
+      }
     case 'downloadable':
       return {
         ...detailRow,

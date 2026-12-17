@@ -505,7 +505,7 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
     const surface = tooltips.surface(disclosure)
 
     // toBeVisible() misses occlusion; assert the bubble is the top element at
-    // its centre so it can't regress behind the z-1702 dialog. Await the open
+    // its center so it can't regress behind the z-1702 dialog. Await the open
     // state first so the hit-test doesn't race the enter animation.
     const expectOnTop = async () => {
       await expect(surface).toHaveAttribute('data-state', /-open$/)
@@ -534,7 +534,7 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
     await overflow.hover()
     await expect(disclosure).toHaveText('Upscale, Inpaint')
     await expectOnTop()
-    await comfyPage.page.mouse.move(0, 0)
+    await comfyPage.page.mouse.move(-1, -1)
     await expect(disclosure).toBeHidden()
 
     await overflow.focus()

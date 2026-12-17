@@ -1,3 +1,4 @@
+import type { AutomaticModelReplacement } from '@comfyorg/settings-core/types'
 import { st } from '@/i18n'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { assetService } from '@/platform/assets/services/assetService'
@@ -16,6 +17,7 @@ import type {
 } from '@/platform/workflowErrors/missingModel/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { commitRewrittenValues } from '@/platform/workflowErrors/missingModel/commitRewrittenValues'
 import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
@@ -56,6 +58,7 @@ interface RunMissingModelPipelineOptions {
   missingNodeTypes?: MissingNodeType[]
   onVerified?: (candidates: MissingModelCandidate[]) => void
   silent?: boolean
+  replacementMode?: AutomaticModelReplacement
 }
 
 interface RefreshMissingModelPipelineOptions {
@@ -78,14 +81,6 @@ function cacheModelCandidates(
   updatePendingWarnings(wf, {
     missingModelCandidates: confirmed
   })
-}
-
-function captureRewrittenValues(
-  wf: Pick<ComfyWorkflow, 'changeTracker'> | null | undefined,
-  candidates: readonly MissingModelCandidate[]
-) {
-  if (candidates.some((c) => c.rewrittenFrom !== undefined))
-    wf?.changeTracker?.captureCanvasState()
 }
 
 function clearMissingModels(
@@ -141,7 +136,8 @@ async function scanAndVerify(
     missingModelStore,
     missingNodeTypes,
     silent = false,
-    onVerified
+    onVerified,
+    replacementMode
   }: RunMissingModelPipelineOptions
 ): Promise<MissingModelPipelineResult> {
   const getDirectory = (nodeType: string) =>
@@ -152,7 +148,8 @@ async function scanAndVerify(
     graph,
     isAssetBrowserWidget,
     getDirectory,
-    cloudReleaseModelOptions()
+    cloudReleaseModelOptions(),
+    replacementMode
   )
 
   const enrichedAll = enrichWithEmbeddedMetadata(candidates, graphData)
@@ -177,7 +174,16 @@ async function scanAndVerify(
   const missingModels: ModelFile[] = downloadableCandidates.map(toModelFile)
 
   const activeWf = useWorkspaceStore().workflow.activeWorkflow
-  captureRewrittenValues(activeWf, enrichedAll)
+  const committed = new Set<MissingModelCandidate>()
+  const commitRewrites = () => {
+    const uncommitted = enrichedAll.filter(
+      (c) => c.rewrittenFrom !== undefined && !committed.has(c)
+    )
+    if (!uncommitted.length) return
+    for (const c of uncommitted) committed.add(c)
+    commitRewrittenValues(activeWf, uncommitted)
+  }
+  commitRewrites()
   updatePendingWarnings(activeWf, {
     ...(missingNodeTypes ? { missingNodeTypes } : {}),
     missingModelCandidates: confirmedCandidates
@@ -189,8 +195,6 @@ async function scanAndVerify(
     return { missingModels, confirmedCandidates, surfaced: Promise.resolve() }
   }
 
-  // Re-check at surface time: the user may have bypassed a container or
-  // changed the selection while verification or folder paths were in flight.
   const isStillSelected = (candidate: MissingModelCandidate) => {
     if (candidate.nodeId == null) return true
     const node = getNodeByExecutionId(graph, String(candidate.nodeId))
@@ -201,7 +205,7 @@ async function scanAndVerify(
     const confirmed = enrichedCandidates.filter(
       (c) => isMissingCandidateActive(graph, c) && isStillSelected(c)
     )
-    captureRewrittenValues(activeWf, enrichedAll)
+    commitRewrites()
     useExecutionErrorStore().surfaceMissingModels(confirmed, { silent })
     cacheModelCandidates(activeWf, confirmed)
     onVerified?.(
@@ -232,7 +236,8 @@ async function scanAndVerify(
   if (isCloud) {
     const surfaced = verifyAssetSupportedCandidates(
       enrichedCandidates,
-      controller.signal
+      controller.signal,
+      commitRewrites
     )
       .then(() => {
         if (controller.signal.aborted) return
@@ -252,12 +257,16 @@ async function scanAndVerify(
   }
 
   const verification = hasDeferredCandidates
-    ? verifyAssetSupportedCandidates(enrichedCandidates, controller.signal)
+    ? verifyAssetSupportedCandidates(
+        enrichedCandidates,
+        controller.signal,
+        commitRewrites
+      )
     : Promise.resolve()
   const surfaced = verification
     .then(async () => {
       if (controller.signal.aborted) return
-      captureRewrittenValues(activeWf, enrichedAll)
+      commitRewrites()
       const hasActiveMissing = enrichedCandidates.some((c) =>
         isMissingCandidateActive(graph, c)
       )

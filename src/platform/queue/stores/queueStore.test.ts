@@ -10,9 +10,12 @@ import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { JobsAuthSuppressedError } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   useQueuePendingTaskCountStore,
-  useQueueStore
+  useQueueStore,
+  useQueueUIStore
 } from '@/platform/queue/stores/queueStore'
 // Fixture factory for JobListItem
 function createJob(
@@ -61,6 +64,7 @@ type QueueResolver = (value: QueueResponse) => void
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 vi.mock(import('@/platform/distribution/types'), { spy: true })
 
@@ -78,6 +82,27 @@ describe('useQueuePendingTaskCountStore', () => {
     store.update(new CustomEvent('status', { detail: status }))
 
     expect(store.count).toBe(3)
+  })
+})
+
+describe('useQueueUIStore', () => {
+  it('keeps the overlay toggled and reports a timed-out save instead of rejecting', async () => {
+    const timeout = new DOMException('Fetch timeout', 'TimeoutError')
+    vi.mocked(api.storeSetting).mockRejectedValueOnce(timeout)
+    const store = useQueueUIStore()
+    const initial = store.isOverlayExpanded
+
+    store.toggleOverlay()
+    await vi.waitFor(() => expect(reportError).toHaveBeenCalledTimes(1))
+
+    expect(reportError).toHaveBeenCalledWith(
+      timeout,
+      expect.objectContaining({
+        errorType: 'failure_writing_setting',
+        level: 'warning'
+      })
+    )
+    expect(store.isOverlayExpanded).toBe(!initial)
   })
 })
 
@@ -351,6 +376,44 @@ describe('useQueueStore', () => {
       await store.update()
       expect(store.isLoading).toBe(false)
     })
+
+    it.for([
+      { reason: 'a failed read', error: new Error('API error'), logs: 3 },
+      {
+        reason: 'an auth-backoff suppression',
+        error: new JobsAuthSuppressedError(),
+        logs: 0
+      }
+    ])(
+      'keeps every list and logs $logs times on $reason',
+      async ({ error, logs }) => {
+        vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled =
+          true
+        vi.mocked(api.getQueue).mockResolvedValueOnce({
+          Running: [createRunningJob(1, 'run-1')],
+          Pending: []
+        })
+        vi.mocked(api.getHistory).mockResolvedValueOnce([
+          createHistoryJob(1, 'done-1')
+        ])
+        vi.mocked(api.getHeldJobs).mockResolvedValueOnce([
+          createJob('held-1', 'held_budget')
+        ])
+        await store.update()
+        await settle()
+        vi.mocked(api.getQueue).mockRejectedValueOnce(error)
+        vi.mocked(api.getHistory).mockRejectedValueOnce(error)
+        vi.mocked(api.getHeldJobs).mockRejectedValueOnce(error)
+
+        await store.update()
+        await settle()
+
+        expect(store.runningTasks.map((task) => task.jobId)).toEqual(['run-1'])
+        expect(store.historyTasks.map((task) => task.jobId)).toEqual(['done-1'])
+        expect(store.heldTasks.map((task) => task.jobId)).toEqual(['held-1'])
+        expect(console.error).toHaveBeenCalledTimes(logs)
+      }
+    )
   })
 
   describe('update() - single-flight coalescing', () => {

@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, effectScope, nextTick, reactive, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import type {
@@ -23,6 +23,7 @@ import enMessages from '@/locales/en/main.json'
 import { onBillingRefresh } from '@/platform/billing/billingRefresh'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import type {
   BalanceInfo,
@@ -35,7 +36,11 @@ import {
   servedEndingNoticeStartsAt
 } from '@/platform/billing/composables/__mocks__/servedBillingNotices'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
-import type { BillingTopUpDenial, Plan } from '@comfyorg/billing-core'
+import type {
+  BillingTopUpDenial,
+  Plan,
+  RenewalInvoice
+} from '@comfyorg/billing-core'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { billingApi } from '@/platform/billing/api/billingApi'
@@ -120,6 +125,7 @@ interface Scenario {
   topUpDenial?: BillingTopUpDenial
   isPaused?: boolean
   billingStatus?: 'paid' | 'paused'
+  renewalInvoice?: RenewalInvoice | null
   hasParkedBillingOperation?: boolean
   renewalDate?: string | null
   nextCreditRefillAt?: string | null
@@ -180,6 +186,7 @@ function arrange(scenario: Scenario = {}) {
       ]),
       balance: computed(() => scenario.balance ?? null),
       renewalDate: computed(() => scenario.renewalDate ?? null),
+      renewalInvoice: computed(() => scenario.renewalInvoice ?? null),
       currentTeamCreditStop: computed(() => null),
       periodCreditGrant: computed(() => null),
       nextCreditRefillAt: computed(() => scenario.nextCreditRefillAt ?? null),
@@ -376,6 +383,12 @@ describe('BillingTab', () => {
           'rounded-xl',
           'p-3'
         )
+        expect(useTelemetry()?.trackPaymentRecoveryShown).toHaveBeenCalledWith({
+          surface: 'billing_tab_banner',
+          workspace_id: 'workspace-a',
+          can_manage_billing: canManageBilling,
+          renewal_invoice_available: false
+        })
       }
     )
 
@@ -401,6 +414,13 @@ describe('BillingTab', () => {
       )
 
       expect(manageSubscription).toHaveBeenCalledOnce()
+      expect(
+        useTelemetry()?.trackPaymentRecoveryClicked
+      ).toHaveBeenCalledExactlyOnceWith({
+        surface: 'billing_tab_banner',
+        workspace_id: 'workspace-a',
+        action: 'update_payment'
+      })
     })
 
     it('shows no paused banner when the workspace is not paused', () => {
@@ -409,6 +429,94 @@ describe('BillingTab', () => {
       expect(
         screen.queryByTestId('billing-banner-paused')
       ).not.toBeInTheDocument()
+      expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
+    })
+
+    describe('with a served renewal invoice', () => {
+      const renewalInvoice: RenewalInvoice = {
+        amount_due: 66500,
+        currency: 'usd'
+      }
+
+      function bannerButtons() {
+        return within(screen.getByTestId('billing-banner-paused'))
+          .queryAllByRole('button')
+          .map((button) => button.textContent.trim())
+      }
+
+      it.for([
+        {
+          name: 'an owner',
+          canManageBilling: true,
+          body: "This workspace's subscription is paused. Pay the $665.00 invoice to resume, or update your payment method.",
+          buttons: ['Update payment', 'Pay invoice']
+        },
+        {
+          name: 'a member',
+          canManageBilling: false,
+          body: "Ask your workspace owner to restore the workspace's subscription.",
+          buttons: []
+        }
+      ])(
+        'shows $name the invoice offer the paused banner allows',
+        ({ canManageBilling, body, buttons }) => {
+          vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
+          arrange({ isPaused: true, canManageBilling, renewalInvoice })
+
+          expect(screen.getByTestId('billing-banner-paused')).toHaveTextContent(
+            body
+          )
+          expect(bannerButtons()).toEqual(buttons)
+        }
+      )
+
+      it('leads with Pay invoice at the banner action size', () => {
+        vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
+        arrange({ isPaused: true, renewalInvoice })
+
+        const banner = screen.getByTestId('billing-banner-paused')
+        const payInvoice = within(banner).getByRole('button', {
+          name: 'Pay invoice'
+        })
+        expect(payInvoice).toHaveAttribute('data-variant', 'inverted')
+        expect(payInvoice).toHaveClass('h-8')
+        expect(
+          within(banner).getByRole('button', { name: 'Update payment' })
+        ).toHaveAttribute('data-variant', 'secondary')
+      })
+
+      it('opens the billing portal from Pay invoice', async () => {
+        vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
+        const { manageSubscription } = arrange({
+          isPaused: true,
+          renewalInvoice
+        })
+
+        await userEvent.click(
+          within(screen.getByTestId('billing-banner-paused')).getByRole(
+            'button',
+            { name: 'Pay invoice' }
+          )
+        )
+
+        expect(manageSubscription).toHaveBeenCalledOnce()
+        expect(
+          useTelemetry()?.trackPaymentRecoveryClicked
+        ).toHaveBeenCalledExactlyOnceWith({
+          surface: 'billing_tab_banner',
+          workspace_id: 'workspace-a',
+          action: 'pay_invoice'
+        })
+      })
+
+      it('keeps the single Update payment while v1_payment_recovery is off', () => {
+        arrange({ isPaused: true, renewalInvoice })
+
+        expect(screen.getByTestId('billing-banner-paused')).toHaveTextContent(
+          "This workspace's subscription is paused. Update payment to resume."
+        )
+        expect(bannerButtons()).toEqual(['Update payment'])
+      })
     })
   })
 
@@ -2781,6 +2889,108 @@ describe('BillingTab plan not started banner', () => {
     expect(
       within(banner).queryByRole('button', { name: 'Finish payment' })
     ).not.toBeInTheDocument()
+  })
+
+  function serveSignupVerification(
+    recovery: SubscriptionPaymentRecovery = SIGNUP_RECOVERY
+  ) {
+    distribution.isCloud = true
+    onTestFinished(() => {
+      distribution.isCloud = false
+    })
+    vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = true
+    vi.mocked(billingApi.getBillingStatus).mockResolvedValue(
+      fromPartial({
+        latest_subscription_op_id: recovery.billing_op_id,
+        subscription_payment_recovery: recovery
+      })
+    )
+    const operation = {
+      id: recovery.billing_op_id,
+      started_at: '2026-11-05T17:15:54Z',
+      status: 'pending',
+      checkout_state: 'verify_payment',
+      cancelable: true,
+      action_url: 'https://invoice.stripe.example/i/signup',
+      plan: { slug: 'creator-monthly', duration: 'MONTHLY', tier: 'CREATOR' }
+    } as const
+    vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue(operation)
+    return operation
+  }
+
+  it('waits for the exact signup read before offering verification or cancel in Billing', async () => {
+    serveSignupVerification()
+    const scenario = reactive<Scenario>({ statusPaymentRecovery: null })
+    arrange(scenario)
+
+    const banner = within(
+      await screen.findByTestId('billing-banner-planCheckout')
+    )
+    expect(banner.queryByText('Complete verification')).not.toBeInTheDocument()
+
+    scenario.statusPaymentRecovery = SIGNUP_RECOVERY
+    expect(
+      await banner.findByRole('button', { name: 'Complete verification' })
+    ).toBeEnabled()
+    expect(banner.getByRole('button', { name: 'Cancel payment' })).toBeEnabled()
+  })
+
+  it('keeps verification locked and offers Refresh after leaving Plans during cancellation', async () => {
+    const recovery = { ...SIGNUP_RECOVERY, billing_op_id: 'op-cross-surface' }
+    const operation = serveSignupVerification(recovery)
+    const { unmount } = arrange({ statusPaymentRecovery: recovery })
+    unmount()
+    const billing = useBillingContext()
+    vi.mocked(useBillingContext).mockReturnValue({
+      ...billing,
+      subscriptionPaymentRecovery: computed(() => recovery),
+      fetchPlans: vi.fn(async () => {}),
+      fetchStatusFresh: vi.fn(async () => true)
+    })
+    vi.mocked(billingApi.cancelBillingOp).mockImplementation(
+      (_, signal) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(signal.reason), {
+            once: true
+          })
+        })
+    )
+    const plans = effectScope()
+    onTestFinished(() => plans.stop())
+    const payment = plans.run(() => useSubscriptionPaymentRecovery('plans'))!
+    await vi.waitFor(() => expect(payment.canCancel.value).toBe(true))
+    const cancel = payment.cancelPayment()
+    await vi.waitFor(() =>
+      expect(billingApi.cancelBillingOp).toHaveBeenCalledWith(
+        recovery.billing_op_id,
+        expect.any(AbortSignal)
+      )
+    )
+    plans.stop()
+    await cancel
+
+    vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
+      ...operation,
+      cancelable: false
+    })
+    mountBillingTab()
+    const banner = within(
+      await screen.findByTestId('billing-banner-planCheckout')
+    )
+    const refresh = await banner.findByRole('button', { name: 'Refresh' })
+    expect(banner.queryByText('Complete verification')).not.toBeInTheDocument()
+    expect(
+      banner.queryByRole('button', { name: 'Cancel payment' })
+    ).not.toBeInTheDocument()
+
+    vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
+      ...operation,
+      status: 'failed',
+      checkout_state: 'failed',
+      cancelable: false
+    })
+    await userEvent.click(refresh)
+    await vi.waitFor(() => expect(refresh).not.toBeInTheDocument())
   })
 
   it('shows no banner while the operation read is in flight', async () => {

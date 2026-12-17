@@ -15,6 +15,7 @@ import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import {
   AGENT_SUBGRAPH_HOST_ID,
+  AGENT_SUBGRAPH_INTERIOR_INITIAL_STEPS,
   AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID,
   AGENT_SUBGRAPH_WORKFLOW_ID,
   agentSubgraphHostDoc,
@@ -78,6 +79,94 @@ test.describe(
   'Agent subgraph-interior node delete',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
+    test('a new document ID cannot edit or delete the remapped sampler', async ({
+      page,
+      agentFlagEnabled
+    }) => {
+      test.setTimeout(60_000)
+      const host = agentSubgraphHostDoc()
+      const socket = new AgentFollowerHostSocket(
+        page,
+        AGENT_SUBGRAPH_WORKFLOW_ID,
+        host
+      )
+      await socket.install()
+      await openBoundWorkflow(page, agentFlagEnabled, socket)
+      const nodes = new VueNodeHelpers(page)
+      await nodes.enterSubgraph(HOST_ID)
+      const id = await nodes.getNodeIdByTitle('KSampler')
+      expect(id).not.toBe(HOST_ID)
+      await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible()
+      const original = nodes.getNodeLocator(id)
+      const steps = original.getByRole('spinbutton', {
+        name: 'steps',
+        exact: true
+      })
+      const initial = String(AGENT_SUBGRAPH_INTERIOR_INITIAL_STEPS)
+      await expect(steps).toHaveValue(initial)
+
+      const source = documentDefinitions(host)
+        .flatMap(({ nodes }) => nodes)
+        .find((node) => node.type === 'KSampler')
+      if (!source) throw new Error('Missing sampler definition')
+      socket.send(
+        host.apply([
+          {
+            op: 'add_node',
+            path: [HOST_ID],
+            node_id: id,
+            class_type: source.type,
+            pos: [100, 100],
+            node: {
+              ...source,
+              id: Number(id),
+              pos: [100, 100],
+              inputs: source.inputs?.map((input) => ({ ...input, link: null })),
+              outputs: source.outputs?.map((output) => ({
+                ...output,
+                links: []
+              }))
+            }
+          }
+        ])
+      )
+      socket.send(
+        host.apply([
+          {
+            op: 'set_widget',
+            node_id: id,
+            widget: 'steps',
+            value: 42,
+            path: [HOST_ID, id],
+            inner_widget: 'steps'
+          }
+        ])
+      )
+      socket.send(
+        host.apply([
+          {
+            op: 'delete_node',
+            path: [HOST_ID],
+            node_id: id,
+            removed_links: []
+          }
+        ])
+      )
+      socket.send(
+        host.apply([
+          {
+            op: 'delete_node',
+            path: [HOST_ID],
+            node_id: INTERIOR_ID,
+            removed_links: documentLinksOf(host, INTERIOR_ID)
+          }
+        ])
+      )
+      await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeHidden()
+      await expect(original).toBeVisible()
+      await expect(steps).toHaveValue(initial)
+    })
+
     test('a node deleted inside the sole host reaches the shared document', async ({
       page,
       agentFlagEnabled
