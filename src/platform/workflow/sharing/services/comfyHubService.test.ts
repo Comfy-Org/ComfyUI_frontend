@@ -1,7 +1,9 @@
 import { assert, describe, expect, it, vi } from 'vitest'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 
 vi.mock(import('@/scripts/api'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const { useComfyHubService } = await import('./comfyHubService')
 
@@ -219,7 +221,7 @@ describe('useComfyHubService', () => {
   })
 
   it.for(['NO_VERSION', 'NOT_FOUND'])(
-    'explains how to recover when publishing fails with %s',
+    'reports and explains how to recover when publishing fails with %s',
     async (code) => {
       vi.mocked(api.fetchApi).mockResolvedValue(
         mockJsonResponse({ code, message: 'Backend wording' }, false, 400)
@@ -238,6 +240,13 @@ describe('useComfyHubService', () => {
         message:
           'This workflow has no saved version. Use Save As to save it under a new name, then try again.'
       })
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        new Error('Backend wording'),
+        expect.objectContaining({
+          errorType: 'error_publishing_workflow_no_saved_version',
+          tags: { code }
+        })
+      )
     }
   )
 })

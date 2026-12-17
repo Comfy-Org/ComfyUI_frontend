@@ -1,4 +1,5 @@
 import type { ErrorResponse } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { t } from '@/i18n'
 
@@ -8,11 +9,11 @@ export interface PublishRefusal {
   message: string
 }
 
-/** The refusal a publish endpoint's error code stands for, if it has one. */
-export function publishRefusalFromError({
-  code
-}: ErrorResponse): PublishRefusal | undefined {
-  switch (code) {
+/** The refusal a publish error code stands for. Reports a missing saved version. */
+export function publishRefusalFromError(
+  error: ErrorResponse
+): PublishRefusal | undefined {
+  switch (error.code) {
     case 'project_content_not_publishable':
       return {
         ok: false,
@@ -21,6 +22,11 @@ export function publishRefusalFromError({
       }
     case 'NO_VERSION':
     case 'NOT_FOUND':
+      reportError(new Error(error.message), {
+        surface: 'platform',
+        errorType: 'error_publishing_workflow_no_saved_version',
+        tags: { code: error.code }
+      })
       return {
         ok: false,
         reason: 'no_saved_version',
