@@ -385,6 +385,75 @@ export function readSubgraphInteriorWidgets(
   return readAllInteriors(doc, readInteriorWidgets)
 }
 
+/** Every definition's interior nodes as serialized records, in mint order. */
+export function readSubgraphInteriorNodes(
+  doc: Y.Doc
+): Map<string, Map<string, Record<string, unknown> | null>> {
+  return readAllInteriors(doc, readInteriorNode)
+}
+
+/** One interior link: endpoints and slots in the document's slot order. */
+export interface InteriorLink {
+  id: number
+  origin: string
+  originSlot: number
+  target: string
+  targetSlot: number
+}
+
+function readInteriorLink(source: unknown): InteriorLink | null {
+  const link = objectFormLink(plain(source))
+  if (typeof link !== 'object' || link === null) return null
+  const id = Number(Reflect.get(link, 'id'))
+  const origin = Reflect.get(link, 'origin_id')
+  const target = Reflect.get(link, 'target_id')
+  const originSlot = Number(Reflect.get(link, 'origin_slot'))
+  const targetSlot = Number(Reflect.get(link, 'target_slot'))
+  if (origin == null || target == null) return null
+  if (![id, originSlot, targetSlot].every(Number.isInteger)) return null
+  return {
+    id,
+    origin: String(origin),
+    originSlot,
+    target: String(target),
+    targetSlot
+  }
+}
+
+function collectInteriorLinks(
+  source: Y.Map<unknown>,
+  into: Map<string, Map<string, InteriorLink>>
+): void {
+  const id = plain(source.get('id'))
+  const links = source.get('links')
+  if (typeof id === 'string' && links instanceof Y.Map) {
+    const interiors = new Map<string, InteriorLink>()
+    links.forEach((value, key) => {
+      const link = readInteriorLink(value)
+      if (link) interiors.set(key, link)
+    })
+    into.set(id, interiors)
+  }
+  const nested = source.get('definitions')
+  if (!(nested instanceof Y.Map)) return
+  const subgraphs = nested.get('subgraphs')
+  if (!(subgraphs instanceof Y.Map)) return
+  subgraphs.forEach((value) => {
+    if (value instanceof Y.Map) collectInteriorLinks(value, into)
+  })
+}
+
+/** Every definition's interior links, keyed by the document link key. */
+export function readSubgraphInteriorLinks(
+  doc: Y.Doc
+): Map<string, Map<string, InteriorLink>> {
+  const result = new Map<string, Map<string, InteriorLink>>()
+  definitionsMap(doc)?.forEach((value) => {
+    if (value instanceof Y.Map) collectInteriorLinks(value, result)
+  })
+  return result
+}
+
 export function readSubgraphInteriorTypes(
   doc: Y.Doc
 ): Map<string, Map<string, string | undefined>> {
@@ -486,9 +555,19 @@ export function readInteriorInputNames(
   definitionId: string,
   interiorNodeId: string
 ): readonly (string | undefined)[] | null {
+  return readInteriorSlotNames(doc, definitionId, interiorNodeId, 'inputs')
+}
+
+/** Slot names of one interior node, in the document's slot order. */
+export function readInteriorSlotNames(
+  doc: Y.Doc,
+  definitionId: string,
+  interiorNodeId: string,
+  kind: 'inputs' | 'outputs'
+): readonly (string | undefined)[] | null {
   return (
     readAllInteriors(doc, (node) => {
-      const inputs = plain(node.get('inputs'))
+      const inputs = plain(node.get(kind))
       if (!Array.isArray(inputs)) return null
       return inputs.map((input: unknown) => {
         const name =

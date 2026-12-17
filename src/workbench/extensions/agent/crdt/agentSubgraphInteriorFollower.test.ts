@@ -198,6 +198,23 @@ function interiorDelete(
   }
 }
 
+function peerAdd(id: number, pos: [number, number]): GraphOperation {
+  return {
+    op: 'add_node',
+    path: ['1'],
+    node_id: id,
+    class_type: 'source',
+    pos,
+    node: {
+      id,
+      type: 'source',
+      pos,
+      inputs: [],
+      outputs: [{ name: 'value', type: 'NUMBER', links: [] }]
+    }
+  }
+}
+
 function interiorOf(state: ReturnType<typeof startFollower>) {
   const node = state.instance.subgraph.nodes[0]
   assert.exists(node)
@@ -495,5 +512,80 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
         errorType: 'agent_graph_interior_type_mismatch'
       })
     )
+  })
+
+  it('builds the interior node a peer added through the host', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [120, 40]), 1)
+
+    const built = state.instance.subgraph.getNodeById(toNodeId(50))
+    assert.exists(built)
+    expect(built.type).toBe('source')
+    expect([...built.pos]).toEqual([120, 40])
+    expect(state.instance.subgraph.nodes).toHaveLength(2)
+    expect(state.graph.getNodeById(toNodeId(50))).toBeFalsy()
+  })
+
+  it('builds the interior link a peer connected through the host', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliver(
+      state,
+      {
+        op: 'connect',
+        path: ['1'],
+        link_id: 60,
+        from_node: 50,
+        from_slot: 0,
+        to_node: 7,
+        to_slot: 1,
+        link_type: 'NUMBER'
+      },
+      2
+    )
+
+    const interior = interiorOf(state)
+    const linkId = interior.inputs[1].link
+    assert.exists(linkId)
+    const link = state.instance.subgraph.links.get(linkId)
+    assert.exists(link)
+    expect(link.origin_id).toBe(toNodeId(50))
+    expect(link.origin_slot).toBe(0)
+    expect(link.target_id).toBe(interior.id)
+    expect(interior.inputs[0].link).not.toBeNull()
+  })
+
+  it('keeps the node this tab added when the document echoes it', () => {
+    const state = startFollower()
+    const added = LiteGraph.createNode('source')!
+    added.id = toNodeId(50)
+    state.instance.subgraph.add(added)
+    deliver(state, peerAdd(50, [0, 0]), 1)
+
+    expect(state.instance.subgraph.getNodeById(toNodeId(50))).toBe(added)
+    expect(state.instance.subgraph.nodes).toHaveLength(2)
+  })
+
+  it('does not bring back an interior node this tab removed on an unrelated definition change', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    const built = state.instance.subgraph.getNodeById(toNodeId(50))
+    assert.exists(built)
+    state.instance.subgraph.remove(built)
+    forwardDefinitionEdit(state, 'value', 42, 2)
+
+    expect(state.instance.subgraph.getNodeById(toNodeId(50))).toBeFalsy()
+  })
+
+  it('builds a peer node beside the remapped node under a fresh live id', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const original = interiorOf(state)
+    deliver(state, peerAdd(Number(original.id), [0, 0]), 1)
+
+    expect(state.instance.subgraph.nodes).toHaveLength(2)
+    const built = state.instance.subgraph.nodes.find((n) => n !== original)
+    assert.exists(built)
+    expect(built.type).toBe('source')
+    expect(built.id).not.toBe(original.id)
   })
 })

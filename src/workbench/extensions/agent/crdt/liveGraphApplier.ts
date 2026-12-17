@@ -71,10 +71,14 @@ import {
   allSubgraphDefinitions,
   declaredInputNames,
   readDocPromotedWidgets,
+  readInteriorSlotNames,
   readSubgraphDefinitions,
+  readSubgraphInteriorLinks,
+  readSubgraphInteriorNodes,
   readSubgraphInteriorTypes,
   readSubgraphInteriorWidgets
 } from './agentSubgraphDefinitions'
+import type { InteriorLink } from './agentSubgraphDefinitions'
 import type {
   Bounds as PlacementRect,
   ReadOnlyRect,
@@ -116,6 +120,12 @@ export interface FrameChanges {
 
   /** Interior node ids each definition's document `nodes` map deleted. */
   interiorDeletes?: ReadonlyMap<string, ReadonlySet<string>>
+
+  /** Interior node ids each definition's document `nodes` map gained. */
+  interiorAdds?: ReadonlyMap<string, ReadonlySet<string>>
+
+  /** Interior link keys each definition's document `links` map gained. */
+  interiorLinkAdds?: ReadonlyMap<string, ReadonlySet<string>>
 
   /** Root group ids that `meta.groups` gained or lost. */
   groups?: ReadonlySet<string>
@@ -1324,6 +1334,7 @@ export class LiveGraphApplier {
           this.try(context, () => this.syncWidgets(graph, doc, id, names, mode))
         }
 
+        this.applyInteriorAdds(graph, doc, changes, context, mode)
         this.applyInteriors(graph, doc, changes, context, mode)
 
         this.applyLinks(graph, doc, [...changes.links], context)
@@ -2054,6 +2065,120 @@ export class LiveGraphApplier {
     const mapping = this.interiorIds.get(definitionId)
     if (!mapping) return toNodeId(nodeId)
     return mapping.get(nodeId) ?? unclaimedLiveId(mapping, nodeId)
+  }
+
+  /**
+   * Builds the interior nodes and links a peer added to a definition this
+   * canvas already registered. A node is built only when the frame added it
+   * and the canvas holds no node paired with it, so this tab's own echoed
+   * adds and nodes it removed itself are left alone. Links to the
+   * definition's input/output nodes are not built here.
+   */
+  private applyInteriorAdds(
+    graph: LGraph,
+    doc: Y.Doc,
+    changes: FrameChanges,
+    context: RemoteApplyContext,
+    mode: ApplyMode
+  ): void {
+    if (changes.interiorAdds?.size) {
+      const docNodes = readSubgraphInteriorNodes(doc)
+      forEachInteriorAdd(graph, changes.interiorAdds, docNodes, (add) =>
+        this.try(context, () =>
+          this.buildInteriorNode(
+            add.subgraph,
+            add.definitionId,
+            add.key,
+            add.entry,
+            mode
+          )
+        )
+      )
+    }
+    if (changes.interiorLinkAdds?.size) {
+      const docLinks = readSubgraphInteriorLinks(doc)
+      forEachInteriorAdd(graph, changes.interiorLinkAdds, docLinks, (add) =>
+        this.try(context, () =>
+          this.buildInteriorLink(doc, add.subgraph, add.definitionId, add.entry)
+        )
+      )
+    }
+  }
+
+  private buildInteriorNode(
+    subgraph: LGraph,
+    definitionId: string,
+    nodeId: string,
+    record: Record<string, unknown>,
+    mode: ApplyMode
+  ): void {
+    const liveId = this.liveInteriorId(definitionId, nodeId)
+    if (liveId !== undefined && subgraph.getNodeById(liveId)) return
+    const type = record.type
+    if (typeof type !== 'string') return
+    const serialized = {
+      ...omit(record, ['widgets_values_named', 'widgets_values']),
+      id: toNodeId(nodeId),
+      type
+    } as unknown as ISerialisedNode
+    const node = this.createNodeOrPlaceholder(subgraph, {
+      id: nodeId,
+      type,
+      serialised: serialized
+    } as DocNode)
+    node.id = toNodeId(nodeId)
+    const pos = recordPosition(record)
+    if (pos) node.pos = pos
+    subgraph.add(node)
+    this.pairInteriorNode(definitionId, nodeId, node.id)
+    const widgets = recordWidgets(record)
+    if (widgets !== undefined)
+      this.applyInteriorWidgets(node, widgets, 'all', mode)
+  }
+
+  private pairInteriorNode(
+    definitionId: string,
+    nodeId: string,
+    liveId: NodeId
+  ): void {
+    const mapping = this.interiorIds.get(definitionId) ?? new Map()
+    mapping.set(nodeId, liveId)
+    this.interiorIds.set(definitionId, mapping)
+  }
+
+  private liveInteriorNode(
+    subgraph: LGraph,
+    definitionId: string,
+    nodeId: string
+  ): LGraphNode | null {
+    const liveId = this.liveInteriorId(definitionId, nodeId)
+    return liveId === undefined ? null : (subgraph.getNodeById(liveId) ?? null)
+  }
+
+  private buildInteriorLink(
+    doc: Y.Doc,
+    subgraph: LGraph,
+    definitionId: string,
+    link: InteriorLink
+  ): void {
+    const origin = this.liveInteriorNode(subgraph, definitionId, link.origin)
+    const target = this.liveInteriorNode(subgraph, definitionId, link.target)
+    if (!origin || !target) return
+    const targetSlot = liveSlotByDocName(
+      target.inputs,
+      readInteriorSlotNames(doc, definitionId, link.target, 'inputs'),
+      link.targetSlot
+    )
+    const originSlot = liveSlotByDocName(
+      origin.outputs,
+      readInteriorSlotNames(doc, definitionId, link.origin, 'outputs'),
+      link.originSlot
+    )
+    if (originSlot < 0 || targetSlot < 0) return
+    if (inputFedBy(subgraph, target, targetSlot, origin, originSlot)) return
+    origin.connect(originSlot, target, targetSlot, undefined, {
+      requestedId: toLinkId(link.id)
+    })
   }
 
   private applyInteriors(
@@ -3058,6 +3183,77 @@ function pairInteriors(
     mapping.set(id, remaining[index].id)
   }
   return mapping
+}
+
+interface InteriorAdd<T> {
+  subgraph: LGraph
+  definitionId: string
+  key: string
+  entry: T
+}
+
+/** Each added key whose definition is registered and whose entry the document holds. */
+function forEachInteriorAdd<T>(
+  graph: LGraph,
+  adds: ReadonlyMap<string, ReadonlySet<string>>,
+  entries: ReadonlyMap<string, ReadonlyMap<string, T | null>>,
+  visit: (add: InteriorAdd<T>) => void
+): void {
+  for (const [definitionId, keys] of adds) {
+    const subgraph = graph.rootGraph.subgraphs.get(definitionId)
+    const held = entries.get(definitionId)
+    if (!subgraph || !held) continue
+    for (const key of keys) {
+      const entry = held.get(key)
+      if (entry != null) visit({ subgraph, definitionId, key, entry })
+    }
+  }
+}
+
+function recordPosition(
+  record: Record<string, unknown>
+): [number, number] | null {
+  const pos = record.pos
+  if (!Array.isArray(pos) || pos.length < 2) return null
+  return [Number(pos[0]), Number(pos[1])]
+}
+
+function recordWidgets(
+  record: Record<string, unknown>
+): Record<string, unknown> | readonly unknown[] | undefined {
+  const named = record.widgets_values_named
+  if (isPlainObject(named)) return named as Record<string, unknown>
+  const positional = record.widgets_values
+  return Array.isArray(positional) ? positional : undefined
+}
+
+/** Whether the target input is already linked from this origin slot. */
+function inputFedBy(
+  graph: LGraph,
+  target: LGraphNode,
+  targetSlot: number,
+  origin: LGraphNode,
+  originSlot: number
+): boolean {
+  const linkId = target.inputs[targetSlot]?.link
+  if (linkId == null) return false
+  const link = graph.links.get(linkId)
+  return link?.origin_id === origin.id && link.origin_slot === originSlot
+}
+
+/** The live slot holding the document slot's name, else the same index. */
+function liveSlotByDocName(
+  slots: readonly { name: string }[] | undefined,
+  docNames: readonly (string | undefined)[] | null,
+  docSlot: number
+): number {
+  if (!slots) return -1
+  const name = docNames?.[docSlot]
+  if (name !== undefined) {
+    const index = slots.findIndex((slot) => slot.name === name)
+    if (index >= 0) return index
+  }
+  return docSlot < slots.length ? docSlot : -1
 }
 
 function unclaimedLiveId(
