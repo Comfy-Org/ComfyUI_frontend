@@ -252,7 +252,7 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
   for (const { title, key, from, to } of wrapCases) {
     test(title, async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow('vueNodes/linked-int-widget')
-      const expected = await comfyPage.page.evaluate(
+      const { start, expected } = await comfyPage.page.evaluate(
         ({ from, to }) => {
           const sampler = window
             .app!.graph.nodes.find((node) => node.type === 'KSampler')
@@ -261,7 +261,10 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
           if (!sampler || !Array.isArray(options))
             throw new Error('KSampler sampler options not found')
           sampler.value = options.at(from)
-          return String(options.at(to))
+          return {
+            start: String(options.at(from)),
+            expected: String(options.at(to))
+          }
         },
         { from, to }
       )
@@ -269,9 +272,10 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
         comfyPage.vueNodes.getNodeByTitle('KSampler'),
         'sampler_name'
       )
+      await expect(combo.trigger).toHaveText(start)
       await combo.open()
       await expect(
-        combo.menu.getByRole('option', { selected: true })
+        combo.menu.getByRole('option', { name: start, exact: true })
       ).toHaveAttribute('data-highlighted')
 
       await comfyPage.page.keyboard.press(key)
