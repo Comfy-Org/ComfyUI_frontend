@@ -347,7 +347,6 @@ export function useFullPageTopup() {
   }
 
   function endPurchase(code: string) {
-    if (page.value.kind === 'terminal') return
     purchaseOperationId = undefined
     carriedBalanceOffer.value = undefined
     if (page.value.kind !== 'capture' || hostedTax.value) {
@@ -361,6 +360,7 @@ export function useFullPageTopup() {
   function stopPurchase(
     recovery: Exclude<PurchaseRecovery, { kind: 'follow' }>
   ) {
+    if (page.value.kind === 'terminal') return
     if (recovery.kind === 'ended') return endPurchase(recovery.code)
     if (recovery.kind === 'unreadable') return dispatch(recovery.event)
     if (requiresNewPurchase) purchaseOperationId = undefined
@@ -434,15 +434,16 @@ export function useFullPageTopup() {
     if (recovered.status === 'ok' && options.operation !== undefined)
       recordCarriedBalance(recovered.value)
     dispatch(reconciledEvent(recovered, 'topup'))
-    if (
-      page.value.kind === 'capture' &&
-      hostedTax.value &&
-      !purchaseHasPaymentPath()
-    )
-      page.value = {
-        kind: 'refused',
-        server: { code: PURCHASE_NOT_PAYABLE_HERE }
-      }
+    if (page.value.kind === 'capture' && hostedTax.value)
+      refuseUnpayablePurchase()
+  }
+
+  function refuseUnpayablePurchase() {
+    if (purchaseHasPaymentPath()) return
+    page.value = {
+      kind: 'refused',
+      server: { code: PURCHASE_NOT_PAYABLE_HERE }
+    }
   }
 
   function reconcile(): Promise<RecoveredOperation | undefined> {

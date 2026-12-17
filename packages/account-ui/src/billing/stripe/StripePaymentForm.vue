@@ -111,6 +111,7 @@ import type {
 const {
   publishableKey,
   quoteId,
+  quoteVersion,
   billingAddressPrefill,
   amountCents,
   currency,
@@ -128,6 +129,7 @@ const {
 } = defineProps<{
   publishableKey: string
   quoteId?: string
+  quoteVersion?: number
   billingAddressPrefill?: SubscriptionPreview['billing_address_prefill']
   amountCents: number
   currency: string
@@ -343,12 +345,11 @@ function canReviewAddress(
 ) {
   const country = address.country.trim().toUpperCase()
   if (!address.line1.trim() || !/^[A-Z]{2}$/.test(country)) return false
-  if (country !== 'US') return true
-  return Boolean(
-    address.city?.trim() &&
-    address.state?.trim() &&
-    /^\d{5}(-\d{4})?$/.test(address.postal_code?.trim() ?? '')
-  )
+  const postalCode = address.postal_code?.trim()
+  if (!address.city?.trim() || !postalCode) return false
+  if (['US', 'CA', 'AU'].includes(country) && !address.state?.trim())
+    return false
+  return country !== 'US' || /^\d{5}(-\d{4})?$/.test(postalCode)
 }
 
 let initialAddress: SubscriptionPreview['billing_address_prefill']
@@ -402,21 +403,32 @@ watch(
   { flush: 'post' }
 )
 
-watch([() => amountCents, () => currency], ([amount, nextCurrency]) => {
-  if (!stripeElements.value) return
-
-  stripeElements.value
-    .update({ amount, currency: nextCurrency.toLowerCase() })
-    .catch(() => {
-      if (isUnmounted) return
+watch(
+  [() => amountCents, () => currency],
+  async ([amount, nextCurrency], _, onCleanup) => {
+    if (!stripeElements.value) return
+    let current = true
+    onCleanup(() => {
+      current = false
+    })
+    try {
+      await stripeElements.value.update({
+        amount,
+        currency: nextCurrency.toLowerCase()
+      })
+      if (current && hiddenPaymentFailure?.element_phase === 'update')
+        hiddenPaymentFailure = undefined
+    } catch {
+      if (!current || isUnmounted) return
       if (!addressOnly) configurationError.value = copy.genericError
       reportPhase({
         phase: 'payment_element_failed',
         element: 'payment',
         element_phase: 'update'
       })
-    })
-})
+    }
+  }
+)
 
 watch(
   () => savesCardOffSession,
@@ -490,13 +502,14 @@ async function mintConfirmationToken(
   }
 }
 
-function canConfirmQuote(submittedQuote: string | undefined) {
-  return !isUnmounted && submittedQuote === quoteId && canSubmit
+function canConfirmQuote(id: string | undefined, version: number | undefined) {
+  return !isUnmounted && id === quoteId && version === quoteVersion && canSubmit
 }
 
 async function submit() {
   if (submitBlocked.value || !stripeElements.value || !stripe) return
   const submittedQuote = quoteId
+  const submittedVersion = quoteVersion
   isSubmitting.value = true
   emit('submittingChange', true)
   submitError.value = ''
@@ -506,7 +519,7 @@ async function submit() {
       stripeElements.value,
       stripe
     )
-    if (confirmationToken && canConfirmQuote(submittedQuote))
+    if (confirmationToken && canConfirmQuote(submittedQuote, submittedVersion))
       emit('confirm', confirmationToken.id, confirmationToken.paymentMethodType)
   } catch {
     failSubmit('token_creation')

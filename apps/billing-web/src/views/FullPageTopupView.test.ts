@@ -1799,6 +1799,42 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
   })
 
+  it.for(['processing', 'open', 'paid', 'reconciliation_needed'] as const)(
+    'preserves the receipt when an in-flight purchase read returns %s after settlement',
+    async (status) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const { fake, hosted } = await refusedDuringProcessing()
+      await screen.findByRole('heading', {
+        name: "We couldn't confirm your payment"
+      })
+      let resolveRead!: (read: TopupPurchaseResult) => void
+      vi.mocked(fake.client.topup.readTopupPurchase).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveRead = resolve
+          })
+      )
+      await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+      expect(resolveRead).toBeDefined()
+      fake.publishOperation({
+        ...settledTopup({ amountChargedCents: 2500, creditsAdded: 5275 }),
+        awaitedHere: true
+      })
+      await nextTick()
+      const receipt = { name: '5,275 credits added' }
+      expect(screen.getByRole('heading', receipt)).toBeVisible()
+
+      resolveRead(
+        purchaseRead(status, status === 'open' ? verification.id : undefined)
+      )
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(screen.getByRole('heading', receipt)).toBeVisible()
+      expect(hosted).toHaveBeenCalledOnce()
+      expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+    }
+  )
+
   it('keeps the original purchase for a retry after a busy response', async () => {
     const { fake } = renderPurchase(purchaseRead('open'), {
       topupQuote: HOSTED_QUOTE

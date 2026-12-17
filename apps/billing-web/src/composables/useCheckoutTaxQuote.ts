@@ -54,35 +54,40 @@ export function useCheckoutTaxQuote(scope: () => string) {
   let generation = 0
 
   function quote(
-    input: PreviewSubscribeInput
+    input: PreviewSubscribeInput,
+    intent?: 'promotion'
   ): Promise<PreviewSubscribeResult> {
     const mine = ++generation
     if (!requiresAddress.value) return subscription.quote(input)
     accepted.value = preview.value
-    return quoteAddressInput(input, mine)
+    return quoteAddressInput(input, mine, intent)
   }
 
   function acceptPrice(
     price: SubscriptionPreview,
     requested: BillingAddress | undefined
   ): PreviewSubscribeResult {
-    if (price.allowed) {
-      if (
-        !requiresSubscriptionTax(price) ||
-        (requested && !hasConfirmedTax(price))
-      ) {
-        if (requested) state.value = { kind: 'failed', address: requested }
-        return { status: 'error', code: 'REQUEST_FAILED' }
+    if (!requiresSubscriptionTax(price)) {
+      schedule.cancel()
+      state.value = { kind: 'empty' }
+      accepted.value = undefined
+    } else {
+      if (price.allowed && requested) {
+        if (!hasConfirmedTax(price)) {
+          state.value = { kind: 'failed', address: requested }
+          return { status: 'error', code: 'REQUEST_FAILED' }
+        }
+        state.value = { kind: 'rated', address: requested }
       }
-      if (requested) state.value = { kind: 'rated', address: requested }
+      accepted.value = price
     }
-    accepted.value = price
     return { status: 'ok', value: price }
   }
 
   async function quoteAddressInput(
     input: PreviewSubscribeInput,
-    mine: number
+    mine: number,
+    intent?: 'promotion'
   ): Promise<PreviewSubscribeResult> {
     const requested = address.value
     const result = await subscription.quote({
@@ -90,7 +95,10 @@ export function useCheckoutTaxQuote(scope: () => string) {
       ...(requested === undefined ? {} : { billingAddress: requested })
     })
     if (mine !== generation) return { status: 'error', code: 'SUPERSEDED' }
-    if (requested !== address.value) return result
+    if (requested !== address.value) {
+      if (intent === 'promotion') return quoteAddressInput(input, mine, intent)
+      return { status: 'error', code: 'SUPERSEDED' }
+    }
     if (result.status === 'error') {
       if (result.code === 'SUPERSEDED') reset()
       else if (requested && promoRejectionOf(result) !== 'invalid')

@@ -155,17 +155,21 @@ let latestQuoteCall = 0
 async function quotePlan(
   slug: string | undefined,
   stopId: string | undefined,
-  promotionCode?: string
+  promotionCode?: string,
+  intent?: 'promotion'
 ) {
   quotedPlan.value = slug
   quotedTeamCreditStopId.value = stopId
   if (slug === undefined) return
   const call = ++latestQuoteCall
-  const result = await quote({
-    planSlug: slug,
-    ...(stopId === undefined ? {} : { teamCreditStopId: stopId }),
-    ...(promotionCode ? { promotionCode } : {})
-  })
+  const result = await quote(
+    {
+      planSlug: slug,
+      ...(stopId === undefined ? {} : { teamCreditStopId: stopId }),
+      ...(promotionCode ? { promotionCode } : {})
+    },
+    intent
+  )
   if (call === latestQuoteCall) {
     if (result.status === 'ok') {
       quoteIsCurrent.value = true
@@ -312,7 +316,8 @@ async function applyPromotionCode(code: string) {
   const result = await quotePlan(
     planSlug.value,
     teamCreditStopId.value,
-    code.trim()
+    code.trim(),
+    'promotion'
   )
   applyingPromotionCode.value = false
   if (result?.status === 'error') submitFailure.value = refusal(result)
@@ -851,10 +856,16 @@ function methodTypeOf(choice: PaymentChoice): string | undefined {
   )
 }
 
+const taxFormFailed = ref(false)
+watch([requiresAddress, planSlug, teamCreditStopId, billedWorkspace], () => {
+  taxFormFailed.value = false
+})
+
 const tax = computed(() =>
   requiresAddress.value
     ? {
         label: t('checkout.fullPage.summary.tax'),
+        formFailed: taxFormFailed.value,
         subtotal: t('checkout.fullPage.summary.subtotal'),
         pending: taxReady.value
           ? undefined
@@ -877,7 +888,8 @@ async function refreshAppliedPromo(
   request: (code?: string) => ReturnType<typeof quotePlan>
 ) {
   const address = taxQuote.address.value
-  const isCurrent = () => !disposed && taxQuote.address.value === address
+  const isCurrent = () =>
+    !disposed && (!requiresAddress.value || taxQuote.address.value === address)
   const priced = await request(code)
   if (!isCurrent()) return
   if (
@@ -919,7 +931,25 @@ function changeBillingAddress(address: Parameters<typeof taxQuote.change>[0]) {
 
 function onPaymentPhase(phase: StripePaymentPhase) {
   journey.track(phase)
-  if (phase.phase === 'payment_element_failed') changeBillingAddress(undefined)
+  if (phase.phase !== 'payment_element_failed' || !requiresAddress.value) return
+  taxFormFailed.value = true
+  changeBillingAddress(undefined)
+}
+
+async function retryTaxForm() {
+  if (paying.value || applyingPromotionCode.value || loading.value) return
+  if (taxFormFailed.value) {
+    taxFormFailed.value = false
+    return
+  }
+  const plan = planSlug.value
+  if (!plan) return
+  changeBillingAddress(undefined)
+  await quote({
+    planSlug: plan,
+    teamCreditStopId: teamCreditStopId.value,
+    promotionCode: preview.value?.promotion_code
+  })
 }
 
 watch([paying, applyingPromotionCode], () => {
@@ -936,7 +966,7 @@ const canResumeWithoutAddress = computed(
   () => parkedCheckoutRecovery.value && !requiresAddress.value
 )
 const currentSubscriptionQuote = computed(
-  () => quoteIsCurrent.value && taxReady.value
+  () => quoteIsCurrent.value && taxReady.value && !taxFormFailed.value
 )
 const canPay = computed(
   () =>
@@ -1111,6 +1141,12 @@ useEventListener(window, 'pagehide', () => {
             @payment-phase="onPaymentPhase"
             @back="leaveForHost('back')"
           >
+            <template #payment-unavailable>
+              <CheckoutTaxAlert
+                :message="copy.payment.unavailable"
+                @retry="retryTaxForm"
+              />
+            </template>
             <template v-if="taxFailed" #before-payment>
               <CheckoutTaxAlert @retry="requoteAddress" />
             </template>

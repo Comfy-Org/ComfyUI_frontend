@@ -303,6 +303,7 @@ export function useFullPageCheckout() {
   })
   const attempts = createSubscriptionCheckoutTelemetry({ ui: 'full_page' })
 
+  let disposed = false
   let payGeneration = 0
   let cancelGeneration = 0
 
@@ -416,14 +417,21 @@ export function useFullPageCheckout() {
     }
   }
 
-  function quoteArrival(arrival: PlannedEntry, promotionCode?: string) {
-    return quote({
-      planSlug: arrival.plan,
-      ...(arrival.teamCreditStopId === undefined
-        ? {}
-        : { teamCreditStopId: arrival.teamCreditStopId }),
-      ...(promotionCode === undefined ? {} : { promotionCode })
-    })
+  function quoteArrival(
+    arrival: PlannedEntry,
+    promotionCode?: string,
+    intent?: 'promotion'
+  ) {
+    return quote(
+      {
+        planSlug: arrival.plan,
+        ...(arrival.teamCreditStopId === undefined
+          ? {}
+          : { teamCreditStopId: arrival.teamCreditStopId }),
+        ...(promotionCode === undefined ? {} : { promotionCode })
+      },
+      intent
+    )
   }
 
   let addressRefresh: typeof taxQuote.address.value
@@ -474,7 +482,7 @@ export function useFullPageCheckout() {
       mayRefreshTaxAddress() &&
       billedWorkspace() === workspace &&
       entry.value === arrival &&
-      taxQuote.address.value === address
+      (!taxQuote.requiresAddress.value || taxQuote.address.value === address)
 
     try {
       const { requoted, expiredPromo } = await requoteWithPromo(
@@ -491,8 +499,7 @@ export function useFullPageCheckout() {
   function changeBillingAddress(
     value: StripeAddressElementChangeEvent['value']['address'] | undefined
   ) {
-    if (!isLocked(page.value))
-      taxQuote.change(value, () => void requoteTaxAddress())
+    taxQuote.change(value, () => void requoteTaxAddress())
   }
 
   /** When the plan is set to end, for the notice's title; read only once a quote asks for consent. */
@@ -534,7 +541,8 @@ export function useFullPageCheckout() {
         return { status: 'error', code: 'REQUEST_FAILED' }
       const quoted = await quoteArrival(
         { ...arrival, plan: arrival.plan },
-        promotionCode
+        promotionCode,
+        'promotion'
       )
       if (quoted.status === 'ok') applyRequote(quoted.value, arrival)
       return quoted
@@ -544,8 +552,8 @@ export function useFullPageCheckout() {
   watch(promo.entry, (after, before) =>
     journey.promoEntryChanged(before, after)
   )
-  watch(promo.busy, (busy) => {
-    if (!busy && !taxQuoteFailed.value) void requoteTaxAddress()
+  watch(mayRefreshTaxAddress, (available) => {
+    if (available && !taxQuoteFailed.value) void requoteTaxAddress()
   })
 
   const asksReactivation = (quoted: SubscriptionPreview) =>
@@ -775,7 +783,6 @@ export function useFullPageCheckout() {
       ? undefined
       : createOperationChannel(scope.uid, scope.workspace.id)
   const unsubscribe = channel?.subscribe(() => void reconcile())
-  let disposed = false
   tryOnScopeDispose(() => {
     disposed = true
     unsubscribe?.()
