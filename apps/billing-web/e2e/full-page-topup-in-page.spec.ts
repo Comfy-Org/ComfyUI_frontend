@@ -278,6 +278,56 @@ test('taxed carried-balance recovery shows the monthly limit and sends the same 
   expect(interactiveTopups(cloud)).toHaveLength(0)
 })
 
+test('a failed status read with a previous receipt retries the processing purchase', async ({
+  page,
+  cloud,
+  signIn
+}) => {
+  cloud.scenario.unifiedBillingSettings = true
+  cloud.scenario.operations.op_topup = {
+    ...succeededOperation('op_topup'),
+    amount_charged_cents: 2500,
+    credits_added: 5275
+  }
+  await page.clock.install()
+  await signIn(entryPath('top-up', { amount_cents: '2500' }))
+  await payWithMastercard(page)
+  const receipt = page.getByTestId('checkout-ending-receipt')
+  await expect(receipt).toContainText('Amount paid$25.00')
+
+  let paid = false
+  cloud.reply('GET', PURCHASE_PATH, () =>
+    purchase(paid ? 'paid' : 'processing', 'op_expected')
+  )
+  let statusReads = 0
+  cloud.reply('GET', '/billing/status', () => {
+    statusReads += 1
+    return statusReads === 1
+      ? { status: 503, body: { error: 'unavailable' } }
+      : { body: cloud.scenario.status }
+  })
+  await page.goto(
+    entryPath('top-up', { amount_cents: '2500', purchase: 'tpp_e2e' })
+  )
+  await expect(
+    page.getByRole('heading', { name: "We couldn't confirm your payment" })
+  ).toBeVisible()
+  await expect(receipt).toBeHidden()
+  await expect(
+    page.getByRole('button', { name: 'Pay', exact: true })
+  ).toBeHidden()
+
+  paid = true
+  cloud.scenario.operations.op_expected = {
+    ...succeededOperation('op_expected'),
+    amount_charged_cents: 2716,
+    credits_added: 5275
+  }
+  await page.clock.fastForward(30_000)
+  await expect(receipt).toContainText('Amount paid$27.16')
+  expect(interactiveTopups(cloud)).toHaveLength(1)
+})
+
 test('a Cloud purchase link pays through its purchase, and a reload while the payment is unresolved follows it and offers no second Pay', async ({
   page,
   cloud,
