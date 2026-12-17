@@ -333,7 +333,7 @@ describe('BillingAddressCorrectionBanner', () => {
       { after: 'unconfirmed', status: 'unconfirmed' },
       { after: 'unavailable', status: 'unconfirmed' }
     ])(
-      'reports the $status status read on return from Stripe',
+      'reports $status when the return read answers $after',
       async ({ after, status }) => {
         const { readStatus } = fixtures('ownerInvalid', after)
         await userEvent.click(
