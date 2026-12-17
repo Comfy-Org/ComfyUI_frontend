@@ -138,10 +138,6 @@ export function bindMultilineTextareaWidget(
   })
 }
 
-/**
- * The host shares its store visibility, but Vue keeps a cabled textarea
- * present and disabled, so its cable state stays on the canvas widget.
- */
 function keepConnectionLocal(widget: IBaseWidget): void {
   let connected = false
   Object.defineProperty(widget, 'connectionSuppressed', {

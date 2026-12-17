@@ -249,7 +249,6 @@ export class HostDoc {
     )
   }
 
-  /** Test-only write of a node's whole `properties` object. */
   setDocumentNodeProperties(
     nodeId: number,
     properties: Record<string, unknown>
