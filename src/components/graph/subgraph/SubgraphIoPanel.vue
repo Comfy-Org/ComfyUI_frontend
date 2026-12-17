@@ -564,7 +564,7 @@ function forwardToCanvas(event: PointerEvent) {
             data-port-anchor
             class="shrink-0"
             :slot-data="row.port"
-            :connected="isConnected(index)"
+            :connected="isConnected(row.slotIndex)"
             :shape="row.dotShape"
           />
         </div>
