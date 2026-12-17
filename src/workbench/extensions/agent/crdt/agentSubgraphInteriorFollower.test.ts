@@ -604,7 +604,6 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(built.id).not.toBe(original.id)
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25693#discussion_r4966457543
   it('builds a peer interior link whose document id a root link already uses', () => {
     const state = startFollower()
     deliver(
@@ -644,7 +643,6 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(state.graph.links.get(toLinkId(2))?.target_id).toBe(toNodeId(1))
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25693 review: same-named outputs
   it('wires a peer interior link from the second of two same-named outputs', () => {
     const state = startFollower()
     deliver(
@@ -761,5 +759,33 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
       }),
       expect.objectContaining({ errorType: 'agent_graph_apply_failed' })
     )
+  })
+
+  it('keeps the widget values of a peer node whose type is not installed', () => {
+    const state = startFollower()
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'NotInstalledNode',
+        pos: [0, 0],
+        node: {
+          id: 50,
+          type: 'NotInstalledNode',
+          pos: [0, 0],
+          inputs: [],
+          outputs: [],
+          widgets_values: [5, 'six']
+        }
+      },
+      1
+    )
+
+    const built = state.instance.subgraph.getNodeById(toNodeId(50))
+    assert.exists(built)
+    expect(built.has_errors).toBe(true)
+    expect(built.serialize().widgets_values).toEqual([5, 'six'])
   })
 })

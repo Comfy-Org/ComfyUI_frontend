@@ -2179,8 +2179,8 @@ export class LiveGraphApplier {
     if (pos) node.pos = pos
     subgraph.add(node)
     this.pairInteriorNode(definitionId, nodeId, node.id)
-    configureBuiltInterior(node, { ...info, id: node.id })
     const widgets = recordWidgets(record)
+    configureBuiltInterior(node, { ...info, id: node.id }, widgets)
     if (widgets !== undefined)
       this.applyInteriorWidgets(node, widgets, 'all', mode)
   }
@@ -3280,9 +3280,15 @@ function forEachInteriorAdd<T>(
   }
 }
 
-function configureBuiltInterior(node: LGraphNode, info: ISerialisedNode): void {
+function configureBuiltInterior(
+  node: LGraphNode,
+  info: ISerialisedNode,
+  widgets: Record<string, unknown> | readonly unknown[] | undefined
+): void {
   detachSerializedLinks(info)
   if (node.has_errors) {
+    if (widgets !== undefined)
+      info.widgets_values = widgets as unknown as WidgetValue[]
     node.last_serialization = info
     configureRemoteNode(node, info)
   } else {

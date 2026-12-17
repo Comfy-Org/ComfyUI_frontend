@@ -261,7 +261,6 @@ test.describe(
       })
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25693
     test('a node and link another tab adds inside the subgraph appear on this canvas', async ({
       page,
       agentFlagEnabled
