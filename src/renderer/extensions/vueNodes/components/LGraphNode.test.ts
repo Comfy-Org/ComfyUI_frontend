@@ -1358,4 +1358,31 @@ describe('LGraphNode after its graph node is replaced under the same id', () => 
     expect(replacement).not.toBe(node)
     expect(screen.queryAllByTestId('node-content')).toHaveLength(1)
   })
+
+  it('previews the image reaching a Preview Image that replaced it', async () => {
+    LiteGraph.registerNodeType(
+      'PreviewImage',
+      class extends GraphNode {
+        constructor(title: string) {
+          super(title)
+          this.addInput('images', 'IMAGE')
+        }
+      }
+    )
+    const { graph, node } = renderInGraph()
+    vi.mocked(useNodeOutputStore().getNodeImageUrls).mockReturnValue([
+      '/view/cat.png'
+    ])
+
+    replaceWith('PreviewImage')(graph, node)
+    const replacement = graph.getNodeById(node.id)
+    assert.exists(replacement)
+    const source = new GraphNode('LoadImage')
+    source.addOutput('IMAGE', 'IMAGE')
+    graph.add(source)
+    source.connect(0, replacement, 0)
+    await nextTick()
+
+    expect(screen.getByRole('img')).toHaveAttribute('src', '/view/cat.png')
+  })
 })
