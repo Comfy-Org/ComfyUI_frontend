@@ -1,5 +1,6 @@
 import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
+import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import type { ComposerAttachment } from './composerAttachment'
 import type { WorkflowReference } from './workflowReference'
 import type { SkillReference } from './skillReference'
@@ -22,6 +23,12 @@ export type ComposerReference =
       attachment: ComposerAttachment
       textOffset: number
     }
+  | {
+      kind: 'error'
+      id: string
+      context: AgentErrorContext
+      textOffset: number
+    }
 
 export interface ComposerPrompt {
   text: string
@@ -33,6 +40,9 @@ export interface ComposerInsertionPoint {
   referenceIndex: number
 }
 
+/** A caret request; `'end'` resolves against the editor's document when handled. */
+export type ComposerCaretRequest = ComposerInsertionPoint | 'end'
+
 export function composerReferenceKey(reference: ComposerReference): string {
   switch (reference.kind) {
     case 'workflow':
@@ -43,6 +53,8 @@ export function composerReferenceKey(reference: ComposerReference): string {
       return `node:${JSON.stringify([reference.scope, selectedNodeKey(reference.node)])}`
     case 'asset':
       return `asset:${reference.attachment.id}`
+    case 'error':
+      return `error:${reference.id}`
   }
 }
 
@@ -53,8 +65,10 @@ export function composerReferenceName(reference: ComposerReference): string {
     case 'skill':
       return reference.name
     case 'node':
-      return `${reference.node.title} #${reference.node.id}`
+      return `${reference.node.title} #${reference.node.address ?? reference.node.id}`
     case 'asset':
       return reference.attachment.name
+    case 'error':
+      return reference.context.label
   }
 }

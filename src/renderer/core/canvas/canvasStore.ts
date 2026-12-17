@@ -4,9 +4,13 @@ import { computed, ref, shallowRef } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAppMode } from '@/composables/useAppMode'
+import { useApp } from '@/scripts/appInstance'
 import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+import type {
+  PointTuple as Point,
+  ReadOnlyRect
+} from '@comfyorg/shared-frontend-utils/geometry'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import type {
   LGraph,
@@ -40,6 +44,20 @@ export const useTitleEditorStore = defineStore('titleEditor', () => {
     titleEditorTarget
   }
 })
+
+/** Screen pixels reserved at the top of the canvas for the node-selection-mode banner. */
+export const NODE_PICKING_BANNER_CLEARANCE = 96
+
+function belowNodePickingBanner(viewport: ReadOnlyRect): ReadOnlyRect {
+  const [x, y, width, height] = viewport
+  if (height <= NODE_PICKING_BANNER_CLEARANCE * 2) return viewport
+  return [
+    x,
+    y + NODE_PICKING_BANNER_CLEARANCE,
+    width,
+    height - NODE_PICKING_BANNER_CLEARANCE
+  ]
+}
 
 export const useCanvasStore = defineStore('canvas', () => {
   /**
@@ -91,8 +109,12 @@ export const useCanvasStore = defineStore('canvas', () => {
   }
 
   const getCanvas = () => {
-    if (!canvas.value) throw new Error('getCanvas: canvas is null')
-    return canvas.value
+    // GraphCanvas registers the app's canvas only after app setup finishes.
+    // Graph loads, camera fits and the search box can run before that, so
+    // fall back to the same canvas on the app instead of throwing.
+    const current = canvas.value ?? useApp().canvasOrUndefined
+    if (!current) throw new Error('getCanvas: canvas is null')
+    return current
   }
 
   /**
@@ -134,7 +156,7 @@ export const useCanvasStore = defineStore('canvas', () => {
     )
     if (bounds) {
       currentCanvas.animateToBounds(bounds, {
-        viewport: visibleCanvasViewport(currentCanvas)
+        viewport: belowNodePickingBanner(visibleCanvasViewport(currentCanvas))
       })
     }
   }

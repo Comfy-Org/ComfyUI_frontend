@@ -18,10 +18,10 @@ vi.mock(import('@/platform/assets/utils/assetPreviewUtil'), () => ({
 
 const markdownSource = '# Title\n\n**bold** move'
 
-function renderFeedback(assets?: ReplyAsset[]) {
+function renderFeedback(assets?: ReplyAsset[], markdown = markdownSource) {
   const user = userEvent.setup()
   const utils = render(MessageFeedback, {
-    props: { markdown: markdownSource, assets },
+    props: { markdown, assets },
     global: { plugins: [i18n] }
   })
   return { user, ...utils }
@@ -95,6 +95,15 @@ describe('MessageFeedback', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
+  it('copies single tildes with the plain text', async () => {
+    const reply = 'Set to ~81 frames @ 16fps (~5s)'
+    const { user } = renderFeedback(undefined, reply)
+
+    await user.click(screen.getByRole('button', { name: 'Copy' }))
+
+    expect(await navigator.clipboard.readText()).toBe(reply)
+  })
+
   it('keeps the Copy tooltip open to confirm the copy after a click', async () => {
     const { user } = renderFeedback()
     const copy = screen.getByRole('button', { name: 'Copy' })
@@ -157,8 +166,12 @@ describe('MessageFeedback', () => {
     await user.click(screen.getByRole('button', { name: 'Download assets' }))
 
     await waitFor(() => expect(api.fetchApi).toHaveBeenCalledTimes(2))
-    expect(api.fetchApi).toHaveBeenCalledWith('/view?filename=a.png')
-    expect(api.fetchApi).toHaveBeenCalledWith('/view?filename=mesh.glb')
+    expect(api.fetchApi).toHaveBeenCalledWith('/view?filename=a.png', {
+      onAuthCredential: expect.any(Function)
+    })
+    expect(api.fetchApi).toHaveBeenCalledWith('/view?filename=mesh.glb', {
+      onAuthCredential: expect.any(Function)
+    })
     await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledTimes(2))
   })
 

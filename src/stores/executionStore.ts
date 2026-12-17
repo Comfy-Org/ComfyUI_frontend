@@ -4,7 +4,10 @@ import { computed, ref, shallowRef, watch } from 'vue'
 
 import { useAppMode } from '@/composables/useAppMode'
 import { isCloud } from '@/platform/distribution/types'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { resolveAccountPrecondition } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
+import { EXECUTION_FAILED_CATALOG_ID } from '@/platform/workflowErrors/errorCatalog/catalogIds'
+import { resolveRuntimeCatalogMatch } from '@/platform/workflowErrors/errorCatalog/runtimeErrorMatcher'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
@@ -25,24 +28,52 @@ import type {
   ExecutionInterruptedWsMessage,
   ExecutionStartWsMessage,
   ExecutionSuccessWsMessage,
+  ExecutionWarningWsMessage,
   JobId,
   NodeProgressState,
-  NotificationWsMessage,
   ProgressStateWsMessage,
+  ProgressTextWsMessage,
   ProgressWsMessage
 } from '@comfyorg/api-client/executionTypes'
+import type { zPromptOutputsSkippedData } from '@comfyorg/ingest-types/zod'
+import type { NodeError } from '@comfyorg/api-client/types'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useExtensionServiceAccess } from '@/platform/extensions/services/extensionServiceAccess'
 import { useJobPreviewStore } from '@/stores/jobPreviewStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type { AppMode } from '@comfyorg/graph-model/appMode'
 import { isAppModeValue } from '@comfyorg/graph-model/appMode'
-import { classifyCloudValidationError } from '@/utils/executionErrorUtil'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import {
+  classifyCloudValidationError,
+  normalizeRelayedNodeErrors
+} from '@/utils/executionErrorUtil'
 import { executionIdToNodeLocatorId } from '@/utils/graphTraversalUtil'
+import { mergeNodeOutput } from '@/utils/nodeOutputUtil'
 import { createRafCoalescer } from '@/utils/rafBatch'
+import { findLast } from '@/utils/arrayUtil'
+import { zComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { zQueueInfo } from '@comfyorg/ingest-types/zod'
+import type { z } from 'zod'
+
+type PromptOutputsSkippedData = z.infer<typeof zPromptOutputsSkippedData>
+
+const zRunningQueue = zQueueInfo.pick({ queue_running: true })
+
+function findRunningPrompt(
+  body: unknown,
+  jobId: string
+): ComfyApiWorkflow | undefined {
+  const queue = zRunningQueue.safeParse(body)
+  if (!queue.success) return
+  const item = queue.data.queue_running?.find((entry) => entry[1] === jobId)
+  const prompt = zComfyApiWorkflow.safeParse(item?.[2])
+  return prompt.success ? prompt.data : undefined
+}
 
 type RuntimeExecutionError = Omit<
   ExecutionErrorWsMessage,
@@ -78,6 +109,8 @@ export interface QueuedJob {
    * This stays stable even if the user switches workflows or edits the canvas.
    */
   nodeLookup?: Record<string, ExecutionNodeInfo>
+  loopIterations?: Record<string, number>
+  outputs?: Partial<Record<string, ExecutedWsMessage['output']>>
   /**
    * Share attribution snapshotted at queue time. Read this instead of
    * `workflow.shareId`, which can gain attribution after the job was queued.
@@ -93,6 +126,113 @@ export interface QueuedJob {
 
 const defaultWorkflowExecutionIntent: WorkflowExecutionIntent = {
   trigger_source: 'unknown'
+}
+
+function findRunningNode(nodes: Record<string, NodeProgressState>) {
+  return Object.entries(nodes).find(([, node]) => node.state === 'running')
+}
+
+function runningNodeIds(nodes: Record<string, NodeProgressState>): string[] {
+  return Object.entries(nodes)
+    .filter(([, node]) => node.state === 'running')
+    .map(([nodeId]) => nodeId)
+}
+
+/**
+ * Updates the order in which a job's running nodes started: nodes that left
+ * `running` drop out, newly running nodes go to the end.
+ */
+function nextRunningStartOrder(
+  previous: readonly string[],
+  nodes: Record<string, NodeProgressState>
+): string[] {
+  const running = runningNodeIds(nodes)
+  const runningSet = new Set(running)
+  const kept = previous.filter((nodeId) => runningSet.has(nodeId))
+  const keptSet = new Set(kept)
+  return [...kept, ...running.filter((nodeId) => !keptSet.has(nodeId))]
+}
+
+/**
+ * The node to show as "the" running node when several are running.
+ *
+ * Picks the one that started last. A lazy node (an If/else switch) can stay
+ * `running` while the branch it asked for runs, and older backends report it
+ * that way; the node that started after it is the one doing the work. Without
+ * start order information, falls back to the first running node.
+ */
+function findPrimaryRunningNode(
+  nodes: Record<string, NodeProgressState>,
+  startOrder: readonly string[] = []
+): [string, NodeProgressState] | undefined {
+  for (let i = startOrder.length - 1; i >= 0; i--) {
+    const nodeId = startOrder[i]
+    if (!Object.hasOwn(nodes, nodeId)) continue
+    if (nodes[nodeId].state === 'running') return [nodeId, nodes[nodeId]]
+  }
+  return findRunningNode(nodes)
+}
+
+function lookupProgressNode(
+  lookup: Record<string, ExecutionNodeInfo> | undefined,
+  nodeId: string,
+  state: NodeProgressState | undefined
+): ExecutionNodeInfo | null {
+  if (!lookup) return null
+  for (const id of [nodeId, state?.display_node_id, state?.real_node_id]) {
+    if (id && Object.hasOwn(lookup, id)) return lookup[id]
+  }
+  return null
+}
+
+const LOOP_ITERATION_TEXT = /^Iteration \d+ \/ (\d+)$/
+
+function loopCopyShare(
+  copy: NodeProgressState,
+  states: Record<string, NodeProgressState>,
+  iterations: Record<string, number>
+): number {
+  let share = 1
+  let openerId = copy.parent_node_id
+  while (openerId) {
+    const count = Object.hasOwn(iterations, openerId) ? iterations[openerId] : 0
+    if (!count) return 0
+    share /= count
+    openerId = states[openerId]?.parent_node_id
+  }
+  return share
+}
+
+function loopBodyProgress(
+  states: Record<string, NodeProgressState>,
+  iterations: Record<string, number>
+): Map<string, number> {
+  const progress = new Map<string, number>()
+  for (const copy of Object.values(states)) {
+    const { display_node_id: displayId, parent_node_id: openerId } = copy
+    if (copy.state !== 'finished' || !displayId || !openerId) continue
+    if (displayId === (states[openerId]?.display_node_id ?? openerId)) continue
+    const bodyId = String(displayId)
+    const share = loopCopyShare(copy, states, iterations)
+    progress.set(bodyId, Math.min(1, (progress.get(bodyId) ?? 0) + share))
+  }
+  return progress
+}
+
+function nodeFinishedRatio(states: Record<string, NodeProgressState>): number {
+  const nodes = Object.values(states)
+  if (nodes.length === 0) return 0
+  return nodes.filter((n) => n.state === 'finished').length / nodes.length
+}
+
+function startedJobIdsByStart(jobs: Record<JobId, QueuedJob>): JobId[] {
+  return Object.entries(jobs)
+    .filter(([, job]) => job.executionStartedAt !== undefined)
+    .sort(
+      ([, a], [, b]) =>
+        (a.executionStartedAt ?? 0) - (b.executionStartedAt ?? 0)
+    )
+    .map(([jobId]) => jobId)
 }
 
 function buildExecutionNodeLookup(
@@ -115,6 +255,7 @@ function buildExecutionNodeLookup(
  * prevent unbounded memory growth in long-running sessions.
  */
 export const MAX_PROGRESS_JOBS = 1000
+const MAX_RUNNING_START_ORDER_JOBS = MAX_PROGRESS_JOBS * 2
 
 export type WorkflowExecutionStatus = 'running' | 'completed' | 'failed'
 
@@ -156,18 +297,19 @@ export const useExecutionStore = defineStore('execution', () => {
   >({})
 
   /**
-   * Map of job ID to workflow ID for quick lookup across the app.
-   */
-  const jobIdToWorkflowId = ref<Map<JobId, WorkflowId>>(new Map())
-
-  /**
    * Map of job ID to workflow file path in the current session.
    * Only populated for jobs that are queued in this browser tab.
    */
   const jobIdToSessionWorkflowPath = shallowRef<Map<JobId, string>>(new Map())
   const jobIdToWorkflowInstanceId = new Map<JobId, string>()
 
+  const jobIdToStampedWorkflowId = new Map<JobId, string>()
+  const MAX_STAMPED_WORKFLOW_ID_ENTRIES = 4000
+  const unroutableJobIdsReported = new Set<JobId>()
+  let jobIdsAtLoad: Set<JobId> | undefined
+
   const initializingJobIds = ref<Set<JobId>>(new Set())
+  let initializationCheck: AbortController | undefined
 
   const workflowStatus = shallowRef<
     Map<ComfyWorkflow, WorkflowExecutionStatus>
@@ -179,6 +321,10 @@ export const useExecutionStore = defineStore('execution', () => {
   // FIFO-capped to bound growth if a matching storeJob never fires.
   const pendingWorkflowStatusByJobId = new Map<string, WorkflowStatusUpdate>()
   const pendingExecutionErrorsByJobId = new Map<string, PendingExecutionError>()
+  const pendingSkippedOutputsByJobId = new Map<
+    string,
+    Record<string, NodeError>
+  >()
 
   function bufferPendingWorkflowStatus(
     jobId: string,
@@ -189,27 +335,24 @@ export const useExecutionStore = defineStore('execution', () => {
       update.executionStartedAt ??
       queuedJobs.value[jobId]?.executionStartedAt ??
       existing?.executionStartedAt
-    pendingWorkflowStatusByJobId.delete(jobId)
-    pendingWorkflowStatusByJobId.set(jobId, {
+    bufferByJobId(pendingWorkflowStatusByJobId, jobId, {
       ...update,
       ...(executionStartedAt !== undefined && { executionStartedAt })
     })
-    while (pendingWorkflowStatusByJobId.size > MAX_PROGRESS_JOBS) {
-      const oldest = pendingWorkflowStatusByJobId.keys().next().value
+  }
+
+  function bufferByJobId<T>(buffer: Map<string, T>, jobId: string, value: T) {
+    buffer.delete(jobId)
+    buffer.set(jobId, value)
+    while (buffer.size > MAX_PROGRESS_JOBS) {
+      const oldest = buffer.keys().next().value
       if (oldest === undefined) break
-      pendingWorkflowStatusByJobId.delete(oldest)
+      buffer.delete(oldest)
     }
   }
 
   function bufferPendingExecutionError(error: PendingExecutionError) {
-    const jobId = error.detail.prompt_id
-    pendingExecutionErrorsByJobId.delete(jobId)
-    pendingExecutionErrorsByJobId.set(jobId, error)
-    while (pendingExecutionErrorsByJobId.size > MAX_PROGRESS_JOBS) {
-      const oldest = pendingExecutionErrorsByJobId.keys().next().value
-      if (oldest === undefined) break
-      pendingExecutionErrorsByJobId.delete(oldest)
-    }
+    bufferByJobId(pendingExecutionErrorsByJobId, error.detail.prompt_id, error)
   }
 
   function mutateStatus(
@@ -398,98 +541,297 @@ export const useExecutionStore = defineStore('execution', () => {
 
   // @deprecated For backward compatibility - stores the primary executing node ID
   const executingNodeId = computed<string | null>(() => {
-    return executingNodeIds.value[0] ?? null
+    const startOrder = activeJobId.value
+      ? runningStartOrderByJob.get(activeJobId.value)
+      : undefined
+    return (
+      findPrimaryRunningNode(nodeProgressStates.value, startOrder)?.[0] ?? null
+    )
   })
 
   const uniqueExecutingNodeIdStrings = computed(
     () => new Set(executingNodeIds.value.map(String))
   )
 
-  // For backward compatibility - returns the primary executing node info
   const executingNode = computed<ExecutionNodeInfo | null>(() => {
-    if (!executingNodeId.value) return null
-
-    return activeJob.value?.nodeLookup?.[executingNodeId.value] ?? null
+    const nodeId = executingNodeId.value
+    if (!nodeId) return null
+    return lookupProgressNode(
+      activeJob.value?.nodeLookup,
+      nodeId,
+      nodeProgressStates.value[nodeId]
+    )
   })
 
   // This is the progress of the currently executing node (for backward compatibility)
-  const _executingNodeProgress = ref<ProgressWsMessage | null>(null)
+  const progressByJob = ref<Record<JobId, ProgressWsMessage>>({})
+  /**
+   * Per job, running node ids in the order they started running. Updated as
+   * each `progress_state` event arrives (before frame coalescing can drop an
+   * intermediate snapshot). Not reactive: readers also depend on the reactive
+   * progress states, which `applyProgressState` writes after this changes.
+   */
+  const runningStartOrderByJob = new Map<JobId, string[]>()
+  const _executingNodeProgress = computed<ProgressWsMessage | null>(() =>
+    activeJobId.value ? (progressByJob.value[activeJobId.value] ?? null) : null
+  )
   const executingNodeProgress = computed(() =>
-    _executingNodeProgress.value
-      ? _executingNodeProgress.value.value / _executingNodeProgress.value.max
-      : null
+    activeJobId.value ? executingNodeProgressForJob(activeJobId.value) : null
   )
 
   const activeJob = computed<QueuedJob | undefined>(
     () => queuedJobs.value[activeJobId.value ?? '']
   )
 
-  const totalNodesToExecute = computed<number>(() => {
-    if (!activeJob.value) return 0
-    return Object.values(activeJob.value.nodes).length
-  })
-
   const isIdle = computed<boolean>(() => !activeJobId.value)
 
-  const nodesExecuted = computed<number>(() => {
-    if (!activeJob.value) return 0
-    return Object.values(activeJob.value.nodes).filter(Boolean).length
-  })
+  function executionProgressForJob(jobId: JobId): number {
+    const job = Object.hasOwn(queuedJobs.value, jobId)
+      ? queuedJobs.value[jobId]
+      : undefined
+    const states = nodeProgressStatesByJob.value[jobId] ?? {}
+    const queued = Object.keys(job?.nodeLookup ?? {})
+    if (!job || queued.length === 0) return nodeFinishedRatio(states)
+    const loopProgress = loopBodyProgress(states, job.loopIterations ?? {})
+    const nodeProgress = (id: string) =>
+      job.nodes[id] || states[id]?.state === 'finished'
+        ? 1
+        : (loopProgress.get(id) ?? 0)
+    return queued.reduce((sum, id) => sum + nodeProgress(id), 0) / queued.length
+  }
 
-  const executionProgress = computed<number>(() => {
-    if (!activeJob.value) return 0
-    const total = totalNodesToExecute.value
-    const done = nodesExecuted.value
-    return total > 0 ? done / total : 0
-  })
+  function executingNodeForJob(jobId: JobId): ExecutionNodeInfo | null {
+    const running = findPrimaryRunningNode(
+      nodeProgressStatesByJob.value[jobId] ?? {},
+      runningStartOrderByJob.get(jobId)
+    )
+    if (!running || !Object.hasOwn(queuedJobs.value, jobId)) return null
+    return lookupProgressNode(
+      queuedJobs.value[jobId].nodeLookup,
+      running[0],
+      running[1]
+    )
+  }
+
+  function executingNodeProgressForJob(jobId: JobId): number | null {
+    if (!Object.hasOwn(progressByJob.value, jobId)) return null
+    const progress = progressByJob.value[jobId]
+    return progress.value / progress.max
+  }
+
+  const executionProgress = computed<number>(() =>
+    activeJobId.value ? executionProgressForJob(activeJobId.value) : 0
+  )
 
   function bindExecutionEvents() {
-    api.addEventListener('notification', handleNotification)
     api.addEventListener('execution_start', handleExecutionStart)
     api.addEventListener('execution_cached', handleExecutionCached)
     api.addEventListener('execution_interrupted', handleExecutionInterrupted)
     api.addEventListener('execution_success', handleExecutionSuccess)
     api.addEventListener('executed', handleExecuted)
-    api.addEventListener('executing', handleExecuting)
     api.addEventListener('progress', handleProgress)
     api.addEventListener('progress_state', handleProgressState)
+    api.addEventListener('progress_text', handleProgressText)
+    api.addEventListener('execution_warning', handleExecutionWarning)
     api.addEventListener('status', handleStatus)
     api.addEventListener('execution_error', handleExecutionError)
+    api.addEventListener('prompt_outputs_skipped', handlePromptOutputsSkipped)
   }
 
   function unbindExecutionEvents() {
-    api.removeEventListener('notification', handleNotification)
     api.removeEventListener('execution_start', handleExecutionStart)
     api.removeEventListener('execution_cached', handleExecutionCached)
     api.removeEventListener('execution_interrupted', handleExecutionInterrupted)
     api.removeEventListener('execution_success', handleExecutionSuccess)
     api.removeEventListener('executed', handleExecuted)
-    api.removeEventListener('executing', handleExecuting)
     api.removeEventListener('progress', handleProgress)
     api.removeEventListener('progress_state', handleProgressState)
+    api.removeEventListener('progress_text', handleProgressText)
+    api.removeEventListener('execution_warning', handleExecutionWarning)
     api.removeEventListener('status', handleStatus)
     api.removeEventListener('execution_error', handleExecutionError)
+    api.removeEventListener(
+      'prompt_outputs_skipped',
+      handlePromptOutputsSkipped
+    )
 
     if (workflowStatus.value.size > 0) workflowStatus.value = new Map()
     pendingWorkflowStatusByJobId.clear()
     pendingExecutionErrorsByJobId.clear()
+    pendingSkippedOutputsByJobId.clear()
     jobIdToWorkflow.clear()
+    jobIdToStampedWorkflowId.clear()
+    unroutableJobIdsReported.clear()
 
     cancelPendingProgressUpdates()
   }
 
-  /**
-   * Whether frames for this job may paint the active workflow's canvas.
-   * Jobs whose owner is unknown are admitted unless another job is active.
-   */
-  function belongsToActiveWorkflow(jobId: JobId | undefined): boolean {
-    if (!jobId) return true
-    const ownerInstanceId = jobIdToWorkflowInstanceId.get(jobId)
-    const activeInstanceId = workflowStore.activeWorkflow?.instanceId
-    if (ownerInstanceId && activeInstanceId) {
-      return ownerInstanceId === activeInstanceId
+  function routableWorkflowId(id: string | undefined): string | undefined {
+    return !id || id === zeroUuid ? undefined : id
+  }
+
+  function rememberStampedWorkflowId(
+    jobId: JobId,
+    workflowId: string | undefined
+  ): void {
+    const stamped = routableWorkflowId(workflowId)
+    if (!stamped || jobIdToStampedWorkflowId.has(jobId)) return
+    jobIdToStampedWorkflowId.set(jobId, stamped)
+    while (jobIdToStampedWorkflowId.size > MAX_STAMPED_WORKFLOW_ID_ENTRIES) {
+      const oldest = jobIdToStampedWorkflowId.keys().next().value
+      if (oldest === undefined) break
+      jobIdToStampedWorkflowId.delete(oldest)
     }
-    return !activeJobId.value || jobId === activeJobId.value
+  }
+
+  function ownershipByInstance(
+    jobId: JobId,
+    activeWorkflow: ComfyWorkflow
+  ): boolean | undefined {
+    const ownerInstanceId = jobIdToWorkflowInstanceId.get(jobId)
+    if (!ownerInstanceId || !activeWorkflow.instanceId) return
+    return ownerInstanceId === activeWorkflow.instanceId
+  }
+
+  function ownershipByPath(
+    jobId: JobId,
+    activeWorkflow: ComfyWorkflow
+  ): boolean | undefined {
+    const ownerPath = jobIdToSessionWorkflowPath.value.get(jobId)
+    if (!ownerPath || !activeWorkflow.path) return
+    return ownerPath === activeWorkflow.path
+  }
+
+  function recordJobIdsAtLoad(jobIds: Iterable<JobId>) {
+    jobIdsAtLoad ??= new Set(jobIds)
+  }
+
+  function predatesLoad(jobId: JobId): boolean {
+    return !jobIdsAtLoad || jobIdsAtLoad.has(jobId)
+  }
+
+  function ownershipByWorkflowId(
+    jobId: JobId,
+    activeWorkflow: ComfyWorkflow,
+    workflowId: string | undefined
+  ): boolean | undefined {
+    if (!predatesLoad(jobId)) return
+    const activeGraphId = routableWorkflowId(
+      activeWorkflow.activeState?.id ?? activeWorkflow.initialState?.id
+    )
+    const frameWorkflowId =
+      routableWorkflowId(workflowId) ?? jobIdToStampedWorkflowId.get(jobId)
+    if (!frameWorkflowId || !activeGraphId) return
+    return frameWorkflowId === activeGraphId
+  }
+
+  function rememberStampAndCheckActiveWorkflow(
+    jobId: JobId | undefined,
+    workflowId?: string
+  ): boolean {
+    return rememberStampAndResolveActiveOwnership(jobId, workflowId) ?? false
+  }
+
+  function rememberStampAndResolveActiveOwnership(
+    jobId: JobId | undefined,
+    workflowId?: string
+  ): boolean | undefined {
+    if (!jobId) return false
+    rememberStampedWorkflowId(jobId, workflowId)
+    const activeWorkflow = workflowStore.activeWorkflow
+    if (!activeWorkflow) return false
+    return ownershipOf(jobId, activeWorkflow, workflowId)
+  }
+
+  function ownershipOf(
+    jobId: JobId,
+    workflow: ComfyWorkflow,
+    workflowId?: string
+  ): boolean | undefined {
+    return (
+      ownershipByInstance(jobId, workflow) ??
+      ownershipByPath(jobId, workflow) ??
+      ownershipByWorkflowId(jobId, workflow, workflowId)
+    )
+  }
+
+  function isJobOwnedBy(
+    jobId: JobId,
+    workflow: ComfyWorkflow,
+    workflowId?: string
+  ): boolean {
+    return ownershipOf(jobId, workflow, workflowId) ?? false
+  }
+
+  function reportUnroutableFrame(jobId: JobId): void {
+    if (jobIdToStampedWorkflowId.has(jobId)) return
+    if (unroutableJobIdsReported.has(jobId)) return
+    if (unroutableJobIdsReported.size >= MAX_STAMPED_WORKFLOW_ID_ENTRIES) return
+    unroutableJobIdsReported.add(jobId)
+    useTelemetry()?.trackUnroutableJobFrame({
+      predates_load: predatesLoad(jobId)
+    })
+  }
+
+  function focusedJobFor(workflow: ComfyWorkflow): JobId | undefined {
+    const activeId = activeJobId.value
+    if (activeId && isJobOwnedBy(activeId, workflow)) return activeId
+    return findLast(startedJobIdsByStart(queuedJobs.value), (jobId) =>
+      isJobOwnedBy(jobId, workflow)
+    )
+  }
+
+  function rememberStampAndCheckOutputOwner(
+    jobId: JobId | undefined,
+    workflowId?: string
+  ): boolean {
+    const owned = rememberStampAndResolveActiveOwnership(jobId, workflowId)
+    if (owned === undefined && jobId) reportUnroutableFrame(jobId)
+    return owned === true && jobId === activeJobId.value
+  }
+
+  function setActiveJob(jobId: JobId | null) {
+    const changed = activeJobId.value !== jobId
+    if (changed) executionIdToLocatorCache.clear()
+    activeJobId.value = jobId
+    showActiveJobProgress()
+    if (changed) showJobOutputs(jobId)
+  }
+
+  function showActiveJobProgress() {
+    const jobId = activeJobId.value
+    const shown =
+      jobId && rememberStampAndCheckActiveWorkflow(jobId)
+        ? (nodeProgressStatesByJob.value[jobId] ?? {})
+        : {}
+    nodeProgressStates.value = shown
+    if (jobId)
+      executionErrorStore.showNodeWarningsOfJob(jobId, runErrorKeyForJob(jobId))
+    pruneNodeWarnings()
+  }
+
+  function activateIfIdle(jobId: JobId) {
+    queuedJobs.value[jobId] ??= { nodes: {} }
+    queuedJobs.value[jobId].executionStartedAt ??= performance.now()
+    if (!activeJobId.value) setActiveJob(jobId)
+  }
+
+  function activateOverForeignJob(jobId: JobId) {
+    const activeId = activeJobId.value
+    if (!activeId || activeId === jobId) return
+    if (rememberStampAndCheckActiveWorkflow(activeId)) return
+    if (rememberStampAndCheckActiveWorkflow(jobId)) setActiveJob(jobId)
+  }
+
+  function handOffActiveJob() {
+    const started = startedJobIdsByStart(queuedJobs.value)
+    setActiveJob(
+      findLast(started, (jobId) =>
+        rememberStampAndCheckActiveWorkflow(jobId)
+      ) ??
+        started.at(-1) ??
+        null
+    )
   }
 
   function handleExecutionStart(e: CustomEvent<ExecutionStartWsMessage>) {
@@ -509,31 +851,46 @@ export const useExecutionStore = defineStore('execution', () => {
       executionStartedAt: queuedJobs.value[jobId].executionStartedAt
     })
 
-    if (!belongsToActiveWorkflow(jobId)) {
-      reportAmbiguousExecutionStartRejection(jobId)
-      return
-    }
-    executionIdToLocatorCache.clear()
-    executionErrorStore.clearExecutionStartErrors(runErrorKeyForJob(jobId))
-    activeJobId.value = jobId
+    rememberStampedWorkflowId(jobId, e.detail.workflow_id)
+    executionErrorStore.clearExecutionStartErrors(
+      runErrorKeyForJob(jobId),
+      queuedJobs.value[jobId].submissionAcceptedAt
+    )
+    activateIfIdle(jobId)
+    activateOverForeignJob(jobId)
+    if (!queuedJobs.value[jobId].nodeLookup) void adoptRunningPrompt(jobId)
   }
 
-  function reportAmbiguousExecutionStartRejection(jobId: JobId): void {
-    if (jobIdToWorkflowInstanceId.get(jobId)) return
-    reportError(
-      new Error('execution_start rejected for a job with no known owner'),
-      {
-        surface: 'graph',
-        errorType: 'warning_rejecting_unowned_execution_start',
-        level: 'warning',
-        context: {
-          jobId,
-          activeJobId: activeJobId.value,
-          hasOwnWorkflowRecord: !!queuedJobs.value[jobId]?.workflow,
-          activeWorkflowInstanceId: workflowStore.activeWorkflow?.instanceId
-        }
+  async function adoptRunningPrompt(jobId: JobId) {
+    let prompt: ComfyApiWorkflow | undefined
+    try {
+      const res = await api.fetchApi('/queue')
+      if (!res.ok) {
+        reportQueueReadFailure(new Error(`GET /queue ${res.status}`), jobId)
+        return
       }
-    )
+      prompt = findRunningPrompt(await res.json(), jobId)
+    } catch (cause) {
+      reportQueueReadFailure(cause, jobId)
+      return
+    }
+    if (!prompt || !Object.hasOwn(queuedJobs.value, jobId)) return
+    const job = queuedJobs.value[jobId]
+    if (job.nodeLookup) return
+    job.nodes = {
+      ...Object.fromEntries(Object.keys(prompt).map((id) => [id, false])),
+      ...job.nodes
+    }
+    job.nodeLookup = buildExecutionNodeLookup(prompt)
+  }
+
+  function reportQueueReadFailure(cause: unknown, jobId: JobId): void {
+    reportError(cause, {
+      surface: 'graph',
+      errorType: 'warning_queue_read_failed_for_adopted_run',
+      level: 'warning',
+      context: { jobId }
+    })
   }
 
   function handleExecutionCached(e: CustomEvent<ExecutionCachedWsMessage>) {
@@ -557,14 +914,42 @@ export const useExecutionStore = defineStore('execution', () => {
     })
     const workflow = jobIdToWorkflow.get(jobId)
     if (workflow) clearWorkflowStatus(workflow)
-    if (activeJobId.value) clearInitializationByJobId(activeJobId.value)
+    clearInitializationByJobId(jobId)
     resetExecutionState(jobId)
   }
 
   function handleExecuted(e: CustomEvent<ExecutedWsMessage>) {
     const jobId = e.detail.prompt_id
     if (!(jobId in queuedJobs.value)) return
-    queuedJobs.value[jobId].nodes[e.detail.node] = true
+    const queuedJob = queuedJobs.value[jobId]
+    queuedJob.nodes[e.detail.node] = true
+    recordJobOutput(queuedJob, e.detail)
+  }
+
+  function recordJobOutput(queuedJob: QueuedJob, detail: ExecutedWsMessage) {
+    const outputs = (queuedJob.outputs ??= {})
+    const executionId = detail.display_node || detail.node
+    const existing = outputs[executionId]
+    outputs[executionId] =
+      detail.merge && existing
+        ? mergeNodeOutput(existing, detail.output)
+        : detail.output
+  }
+
+  function showJobOutputs(jobId: JobId | null | undefined) {
+    const outputs = jobId ? queuedJobs.value[jobId]?.outputs : undefined
+    if (!outputs || !rememberStampAndCheckActiveWorkflow(jobId ?? undefined))
+      return
+    const nodeOutputStore = useNodeOutputStore()
+    for (const [id, output] of Object.entries(outputs)) {
+      const executionId = tryNormalizeNodeExecutionId(id)
+      if (executionId)
+        nodeOutputStore.setNodeOutputsByExecutionId(executionId, output)
+    }
+    useExtensionServiceAccess().invokeExtensions(
+      'onNodeOutputsUpdated',
+      useApp().nodeOutputs
+    )
   }
 
   function handleExecutionSuccess(e: CustomEvent<ExecutionSuccessWsMessage>) {
@@ -592,20 +977,16 @@ export const useExecutionStore = defineStore('execution', () => {
     resetExecutionState(jobId)
   }
 
-  function handleExecuting(e: CustomEvent<string | number | null>): void {
-    pendingProgressByJob.clear()
-    progressCoalescer.cancel()
-    if (e.detail == null) {
-      pendingProgressStatesByJob.clear()
-      progressStateCoalescer.cancel()
-    }
-    _executingNodeProgress.value = null
+  function handleExecutionWarning(e: CustomEvent<ExecutionWarningWsMessage>) {
+    const { prompt_id: jobId, workflow_id: workflowId, node, text } = e.detail
+    rememberStampedWorkflowId(jobId, workflowId)
+    activateIfIdle(jobId)
+    activateOverForeignJob(jobId)
+    executionErrorStore.recordNodeWarning(jobId, String(node), text)
+  }
 
-    if (!activeJob.value) return
-
-    if (e.detail == null) {
-      activeJobId.value = null
-    }
+  function pruneNodeWarnings() {
+    executionErrorStore.pruneNodeWarnings((jobId) => jobId in queuedJobs.value)
   }
 
   /**
@@ -645,6 +1026,21 @@ export const useExecutionStore = defineStore('execution', () => {
 
   function handleProgressState(e: CustomEvent<ProgressStateWsMessage>) {
     const jobId = e.detail.prompt_id
+    if (findRunningNode(e.detail.nodes)) {
+      rememberStampedWorkflowId(jobId, e.detail.workflow_id)
+      activateIfIdle(jobId)
+      activateOverForeignJob(jobId)
+    }
+    const startOrder = nextRunningStartOrder(
+      runningStartOrderByJob.get(jobId) ?? [],
+      e.detail.nodes
+    )
+    runningStartOrderByJob.delete(jobId)
+    runningStartOrderByJob.set(jobId, startOrder)
+    for (const staleJobId of runningStartOrderByJob.keys()) {
+      if (runningStartOrderByJob.size <= MAX_RUNNING_START_ORDER_JOBS) break
+      runningStartOrderByJob.delete(staleJobId)
+    }
     pendingProgressStatesByJob.delete(jobId)
     pendingProgressStatesByJob.set(jobId, e.detail)
     progressStateCoalescer.push(null)
@@ -664,10 +1060,10 @@ export const useExecutionStore = defineStore('execution', () => {
   }
 
   function applyProgressState(detail: ProgressStateWsMessage) {
-    const { nodes, prompt_id: jobId } = detail
-    const isOwned = belongsToActiveWorkflow(jobId)
+    const { nodes, prompt_id: jobId, workflow_id: workflowId } = detail
+    const isShown = rememberStampAndCheckOutputOwner(jobId, workflowId)
 
-    if (isOwned) {
+    if (isShown) {
       revokeStartedNodePreviews(
         nodes,
         nodeProgressStatesByJob.value[jobId] ?? {}
@@ -679,20 +1075,18 @@ export const useExecutionStore = defineStore('execution', () => {
       [jobId]: nodes
     }
     evictOldProgressJobs()
+    const startOrder = runningStartOrderByJob.get(jobId)
 
-    if (!isOwned) return
-    nodeProgressStates.value = nodes
-
-    if (executingNodeId.value) {
-      const nodeState = Object.hasOwn(nodes, executingNodeId.value)
-        ? nodes[executingNodeId.value]
-        : undefined
-      if (!nodeState) return
-      _executingNodeProgress.value = {
-        value: nodeState.value,
-        max: nodeState.max,
-        prompt_id: nodeState.prompt_id,
-        node: nodeState.display_node_id || nodeState.node_id
+    if (isShown) nodeProgressStates.value = nodes
+    const running = findPrimaryRunningNode(nodes, startOrder)?.[1]
+    if (!running) return
+    progressByJob.value = {
+      ...progressByJob.value,
+      [jobId]: {
+        value: running.value,
+        max: running.max,
+        prompt_id: running.prompt_id,
+        node: running.display_node_id || running.node_id
       }
     }
   }
@@ -701,17 +1095,35 @@ export const useExecutionStore = defineStore('execution', () => {
   const progressCoalescer = createRafCoalescer<null>(() => {
     const updates = [...pendingProgressByJob.values()]
     pendingProgressByJob.clear()
-    for (const detail of updates) {
-      if (activeJobId.value && detail.prompt_id !== activeJobId.value) continue
-      _executingNodeProgress.value = detail
-    }
+    for (const detail of updates)
+      progressByJob.value = {
+        ...progressByJob.value,
+        [detail.prompt_id]: detail
+      }
   }, 'raf:progress')
 
   function handleProgress(e: CustomEvent<ProgressWsMessage>) {
     const jobId = e.detail.prompt_id
+    activateIfIdle(jobId)
     pendingProgressByJob.delete(jobId)
     pendingProgressByJob.set(jobId, e.detail)
     progressCoalescer.push(null)
+  }
+
+  function onlyJobRunningNode(nodeId: string): JobId | undefined {
+    const jobIds = [...runningStartOrderByJob]
+      .filter(([, runningIds]) => runningIds.includes(nodeId))
+      .map(([jobId]) => jobId)
+    return jobIds.length === 1 ? jobIds[0] : undefined
+  }
+
+  function handleProgressText(e: CustomEvent<ProgressTextWsMessage>) {
+    const { nodeId, text, prompt_id } = e.detail
+    const jobId = prompt_id || onlyJobRunningNode(String(nodeId))
+    const iterations = Number(LOOP_ITERATION_TEXT.exec(text)?.[1])
+    if (!iterations || !jobId || !Object.hasOwn(queuedJobs.value, jobId)) return
+    const job = queuedJobs.value[jobId]
+    job.loopIterations = { ...job.loopIterations, [nodeId]: iterations }
   }
 
   function cancelPendingProgressUpdates(jobId?: JobId | null) {
@@ -756,10 +1168,6 @@ export const useExecutionStore = defineStore('execution', () => {
    * Run-error key of the workflow that produced `jobId`, for filing its errors
    * against that workflow rather than whichever one is currently on screen.
    *
-   * `jobIdToWorkflow` only covers jobs queued by this browser session and is
-   * purged the moment a run ends, so `jobIdToWorkflowId` — also populated from
-   * queue and history polling — backs it up for jobs from a previous page load.
-   *
    * `null` means the job cannot be attributed to one known workflow, so
    * recording is suppressed rather than assigning it to whichever workflow is
    * currently visible.
@@ -769,7 +1177,7 @@ export const useExecutionStore = defineStore('execution', () => {
     const graphId =
       workflow?.activeState?.id ??
       workflow?.initialState?.id ??
-      jobIdToWorkflowId.value.get(jobId)
+      jobIdToStampedWorkflowId.get(jobId)
     if (graphId === undefined) return null
 
     const path =
@@ -795,6 +1203,37 @@ export const useExecutionStore = defineStore('execution', () => {
     processExecutionError(e.detail, runErrorKey, endTime)
   }
 
+  function handlePromptOutputsSkipped(
+    e: CustomEvent<PromptOutputsSkippedData>
+  ) {
+    runImageOutput.recordSubmissionSkips(
+      e.detail.prompt_id,
+      e.detail.node_errors
+    )
+    const nodeErrors = normalizeRelayedNodeErrors(e.detail.node_errors)
+    if (Object.keys(nodeErrors).length === 0) return
+    recordSkippedOutputs(e.detail.prompt_id, nodeErrors)
+  }
+
+  function recordSkippedOutputs(
+    jobId: string,
+    nodeErrors: Record<string, NodeError>
+  ) {
+    const runErrorKey = runErrorKeyForJob(jobId)
+    if (runErrorKey === null) {
+      bufferByJobId(pendingSkippedOutputsByJobId, jobId, nodeErrors)
+      return
+    }
+    executionErrorStore.surfaceNodeErrors(nodeErrors, runErrorKey, jobId)
+  }
+
+  function flushPendingSkippedOutputs(jobId: string) {
+    const pending = pendingSkippedOutputsByJobId.get(jobId)
+    if (!pending) return
+    pendingSkippedOutputsByJobId.delete(jobId)
+    recordSkippedOutputs(jobId, pending)
+  }
+
   function processExecutionError(
     detail: ExecutionErrorWsMessage,
     runErrorKey: string,
@@ -810,7 +1249,13 @@ export const useExecutionStore = defineStore('execution', () => {
       jobId: detail.prompt_id,
       nodeId: String(detail.node_id),
       nodeType: detail.node_type,
-      error: detail.exception_message
+      error: detail.exception_message,
+      exceptionType: detail.exception_type,
+      catalogId:
+        resolveRuntimeCatalogMatch({
+          exceptionType: detail.exception_type,
+          exceptionMessage: detail.exception_message
+        })?.catalogId ?? EXECUTION_FAILED_CATALOG_ID
     })
 
     if (isCloud) {
@@ -886,43 +1331,26 @@ export const useExecutionStore = defineStore('execution', () => {
     detail: ExecutionErrorWsMessage,
     runErrorKey: string | null | undefined
   ): boolean {
-    const result = classifyCloudValidationError(detail.exception_message)
+    const result = classifyCloudValidationError(detail)
     if (!result) return false
 
     clearInitializationByJobId(detail.prompt_id)
     resetExecutionState(detail.prompt_id)
 
     if (result.kind === 'nodeErrors') {
-      executionErrorStore.recordNodeErrors(result.nodeErrors, runErrorKey)
+      executionErrorStore.recordNodeErrors(
+        result.nodeErrors,
+        runErrorKey,
+        detail.prompt_id
+      )
     } else {
       executionErrorStore.recordPromptError(result.promptError, runErrorKey)
     }
     return true
   }
 
-  /**
-   * Notification handler used for frontend/cloud initialization tracking.
-   * Marks a job as initializing when cloud notifies it is waiting for a machine.
-   */
-  function handleNotification(e: CustomEvent<NotificationWsMessage>) {
-    const payload = e.detail
-    const text = payload.value || ''
-    const id = payload.id ? payload.id : ''
-    if (!id) return
-    // Until cloud implements a proper message
-    if (text.includes('Waiting for a machine')) {
-      const next = new Set(initializingJobIds.value)
-      next.add(id)
-      initializingJobIds.value = next
-    }
-  }
-
   function clearInitializationByJobId(jobId: JobId | null) {
-    if (!jobId) return
-    if (!initializingJobIds.value.has(jobId)) return
-    const next = new Set(initializingJobIds.value)
-    next.delete(jobId)
-    initializingJobIds.value = next
+    if (jobId) clearInitializationByJobIds([jobId])
   }
 
   function clearInitializationByJobIds(jobIds: JobId[]) {
@@ -937,11 +1365,28 @@ export const useExecutionStore = defineStore('execution', () => {
     initializingJobIds.value = next
   }
 
-  function reconcileInitializingJobs(activeJobIds: Set<JobId>) {
-    const orphaned = [...initializingJobIds.value].filter(
-      (id) => !activeJobIds.has(id)
+  function reconcileInitializingJobs(pendingJobIds: Set<JobId>) {
+    clearInitializationByJobIds(
+      [...initializingJobIds.value].filter((id) => !pendingJobIds.has(id))
     )
-    clearInitializationByJobIds(orphaned)
+    if (isCloud) void detectInitializingJobs(pendingJobIds)
+  }
+
+  async function detectInitializingJobs(pendingJobIds: Set<JobId>) {
+    initializationCheck?.abort()
+    initializationCheck = new AbortController()
+    const { signal } = initializationCheck
+
+    for (const jobId of pendingJobIds) {
+      if (initializingJobIds.value.has(jobId)) continue
+
+      const detail = await api.getJobDetail(jobId, signal)
+      if (signal.aborted) return
+      if (detail?.status !== 'pending') continue
+      if (detail.queue_reason !== 'capacity') return
+
+      initializingJobIds.value = new Set([...initializingJobIds.value, jobId])
+    }
   }
 
   /**
@@ -954,24 +1399,47 @@ export const useExecutionStore = defineStore('execution', () => {
     if (id && !activeJobIds.has(id)) resetExecutionState(id)
   }
 
-  /** Stops following queued jobs that ended without a terminal frame. */
   function forgetFinishedJobs(jobIds: Iterable<JobId>) {
     for (const jobId of jobIds) {
-      if (jobId === activeJobId.value || !(jobId in queuedJobs.value)) continue
+      if (!(jobId in queuedJobs.value)) continue
+      const workflow = jobIdToWorkflow.get(jobId)
       forgetJob(jobId)
+      if (jobId === activeJobId.value) handOffActiveJob()
+      if (
+        workflow &&
+        getWorkflowStatus(workflow) === 'running' &&
+        !hasStartedJobForWorkflow(workflow)
+      ) {
+        clearWorkflowStatus(workflow)
+      }
     }
+  }
+
+  function hasStartedJobForWorkflow(workflow: ComfyWorkflow): boolean {
+    return Object.entries(queuedJobs.value).some(
+      ([jobId, job]) =>
+        job.executionStartedAt !== undefined &&
+        jobIdToWorkflow.get(jobId) === workflow
+    )
   }
 
   function forgetJob(jobId: JobId) {
     const progress = { ...nodeProgressStatesByJob.value }
     delete progress[jobId]
     nodeProgressStatesByJob.value = progress
+    if (jobId in progressByJob.value) {
+      const { [jobId]: _, ...rest } = progressByJob.value
+      progressByJob.value = rest
+    }
+    runningStartOrderByJob.delete(jobId)
     useJobPreviewStore().clearPreview(jobId)
     jobIdToWorkflow.delete(jobId)
+    jobIdToStampedWorkflowId.delete(jobId)
     if (jobId in queuedJobs.value)
       void jobReset.trigger(queuedJobs.value[jobId])
     delete queuedJobs.value[jobId]
     cancelPendingProgressUpdates(jobId)
+    pruneNodeWarnings()
   }
 
   function isJobInitializing(jobId: JobId | number | undefined): boolean {
@@ -985,15 +1453,13 @@ export const useExecutionStore = defineStore('execution', () => {
   function resetExecutionState(jobIdParam?: JobId | null) {
     const jobId = jobIdParam ?? activeJobId.value ?? null
     const runErrorKey = jobId ? runErrorKeyForJob(jobId) : undefined
+    const jobSubmittedAt = jobId
+      ? queuedJobs.value[jobId]?.submissionAcceptedAt
+      : undefined
     if (jobId) forgetJob(jobId)
     else cancelPendingProgressUpdates()
-    if (!activeJobId.value || jobId === activeJobId.value) {
-      executionIdToLocatorCache.clear()
-      nodeProgressStates.value = {}
-      activeJobId.value = null
-      _executingNodeProgress.value = null
-    }
-    executionErrorStore.clearPromptError(runErrorKey)
+    if (!activeJobId.value || jobId === activeJobId.value) handOffActiveJob()
+    executionErrorStore.clearPromptError(runErrorKey, jobSubmittedAt)
   }
 
   function storeJob({
@@ -1043,16 +1509,22 @@ export const useExecutionStore = defineStore('execution', () => {
     const queuedJob = queuedJobs.value[id]
     queuedJob.workflow = workflow
     jobIdToWorkflow.set(id, workflow)
-    const wid = workflow.activeState?.id ?? workflow.initialState?.id
-    if (wid) {
-      jobIdToWorkflowId.value.set(id, wid)
-    }
+    rememberStampedWorkflowId(
+      id,
+      workflow.activeState?.id ?? workflow.initialState?.id
+    )
     if (workflow.path) {
       ensureSessionWorkflowPath(id, workflow.path, workflow.instanceId)
     }
     flushPendingWorkflowStatus(id, workflow)
     flushPendingExecutionError(id)
-    if (queuedJob.executionStartedAt !== undefined) adoptActiveWorkflowJob()
+    flushPendingSkippedOutputs(id)
+    if (id === activeJobId.value) showActiveJobProgress()
+    else if (
+      id in queuedJobs.value &&
+      queuedJob.executionStartedAt !== undefined
+    )
+      activateOverForeignJob(id)
   }
 
   function flushPendingExecutionError(jobId: string) {
@@ -1133,8 +1605,9 @@ export const useExecutionStore = defineStore('execution', () => {
    */
   function registerJobWorkflowIdMapping(jobId: JobId, workflowId: WorkflowId) {
     if (!jobId || !workflowId) return
-    jobIdToWorkflowId.value.set(jobId, workflowId)
+    rememberStampedWorkflowId(jobId, workflowId)
     flushPendingExecutionError(jobId)
+    flushPendingSkippedOutputs(jobId)
   }
 
   /**
@@ -1152,9 +1625,7 @@ export const useExecutionStore = defineStore('execution', () => {
   const runningJobIds = computed<JobId[]>(() => {
     const result: JobId[] = []
     for (const [pid, nodes] of Object.entries(nodeProgressStatesByJob.value)) {
-      if (Object.values(nodes).some((n) => n.state === 'running')) {
-        result.push(pid)
-      }
+      if (findRunningNode(nodes)) result.push(pid)
     }
     return result
   })
@@ -1164,20 +1635,35 @@ export const useExecutionStore = defineStore('execution', () => {
   )
 
   function adoptActiveWorkflowJob() {
-    const startedJobIds = Object.keys(queuedJobs.value).filter(
-      (jobId) => queuedJobs.value[jobId].executionStartedAt !== undefined
-    )
-    const ownedJobId = startedJobIds.findLast(belongsToActiveWorkflow)
     executionIdToLocatorCache.clear()
-    if (!ownedJobId) {
-      nodeProgressStates.value = {}
-      return
-    }
-    activeJobId.value = ownedJobId
-    nodeProgressStates.value = nodeProgressStatesByJob.value[ownedJobId] ?? {}
-    if (_executingNodeProgress.value?.prompt_id !== ownedJobId) {
-      _executingNodeProgress.value = null
-    }
+    const workflow = workflowStore.activeWorkflow
+    setActiveJob((workflow && focusedJobFor(workflow)) ?? activeJobId.value)
+  }
+
+  function openWorkflowForJob(jobId: JobId): ComfyWorkflow | undefined {
+    const workflow = jobIdToWorkflow.get(jobId)
+    if (workflow && workflowStore.isOpen(workflow)) return workflow
+    const instanceId = jobIdToWorkflowInstanceId.get(jobId)
+    const byInstance =
+      instanceId &&
+      workflowStore.openWorkflows.find((w) => w.instanceId === instanceId)
+    if (byInstance) return byInstance
+    const path = jobIdToSessionWorkflowPath.value.get(jobId)
+    const byPath = path && workflowStore.getWorkflowByPath(path)
+    if (byPath && workflowStore.isOpen(byPath)) return byPath
+    if (!predatesLoad(jobId)) return
+    const graphId = jobIdToStampedWorkflowId.get(jobId)
+    if (!graphId) return
+    return workflowStore.openWorkflows.find(
+      (w) => (w.activeState?.id ?? w.initialState?.id) === graphId
+    )
+  }
+
+  function focusJob(jobId: JobId): boolean {
+    if (queuedJobs.value[jobId]?.executionStartedAt === undefined) return false
+    if (!rememberStampAndCheckActiveWorkflow(jobId)) return false
+    setActiveJob(jobId)
+    return true
   }
 
   watch(() => workflowStore.activeWorkflow, adoptActiveWorkflowJob)
@@ -1197,8 +1683,6 @@ export const useExecutionStore = defineStore('execution', () => {
     executingNodeId,
     executingNodeIds,
     activeJob,
-    totalNodesToExecute,
-    nodesExecuted,
     executionProgress,
     executingNode,
     executingNodeProgress,
@@ -1208,12 +1692,21 @@ export const useExecutionStore = defineStore('execution', () => {
     runningJobIds,
     runningWorkflowCount,
     initializingJobIds,
-    belongsToActiveWorkflow,
+    rememberStampAndCheckActiveWorkflow,
+    rememberStampAndCheckOutputOwner,
+    focusedJobFor,
+    showJobOutputs,
+    focusJob,
+    openWorkflowForJob,
+    executionProgressForJob,
+    executingNodeForJob,
+    executingNodeProgressForJob,
     isActiveWorkflowRunning,
     isJobInitializing,
     clearInitializationByJobId,
     clearInitializationByJobIds,
     reconcileInitializingJobs,
+    recordJobIdsAtLoad,
     clearActiveJobIfStale,
     forgetFinishedJobs,
     bindExecutionEvents,
@@ -1227,7 +1720,6 @@ export const useExecutionStore = defineStore('execution', () => {
     _executingNodeProgress,
     // NodeLocatorId conversion helpers
     nodeLocatorIdToExecutionId,
-    jobIdToWorkflowId,
     jobIdToSessionWorkflowPath,
     ensureSessionWorkflowPath,
     getWorkflowStatus,

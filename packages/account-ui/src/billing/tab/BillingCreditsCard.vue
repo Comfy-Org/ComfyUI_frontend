@@ -44,7 +44,7 @@
 
       <div
         :class="
-          cn('flex flex-col rounded-xl border border-card', classes?.surface)
+          cn('flex flex-col rounded-xl border border-border', classes?.surface)
         "
         data-testid="billing-credits-surface"
       >
@@ -63,6 +63,7 @@
             :locale
             :classes="{ available: classes?.available, note: classes?.note }"
             @retry="emit('retry')"
+            @choose-plan="emit('choosePlan')"
           >
             <template v-if="$slots.retry" #retry="{ label }">
               <slot name="retry" :label />
@@ -71,7 +72,7 @@
           <ReuseAddCredits v-if="state.kind === 'noPlan' && showAddCredits" />
         </div>
 
-        <div v-if="state.kind === 'plan'" class="flex border-t border-card">
+        <div v-if="state.kind === 'plan'" class="flex border-t border-border">
           <BillingCreditsPlanCell
             :plan="state"
             :copy
@@ -104,6 +105,7 @@ import type {
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { cn } from '@comfyorg/tailwind-utils'
 
+import type { PlanRequiredNote } from '#/billing/PlanRequiredCallout.vue'
 import BillingInfoTip from './BillingInfoTip.vue'
 import AddCreditsAction from './AddCreditsAction.vue'
 import BillingCreditsBalance from './BillingCreditsBalance.vue'
@@ -134,14 +136,14 @@ const {
 } = defineProps<{
   state: CreditsCardState
   addCredits: AddCreditsAvailability
-  planCreditNote: string | null
+  planCreditNote: PlanRequiredNote | null
   copy: CreditsCardCopy
   locale: string
   addCreditsVariant?: 'secondary' | 'inverted'
   classes?: Partial<Record<CreditsCardPart, string>>
 }>()
 
-const emit = defineEmits<{ retry: []; addCredits: [] }>()
+const emit = defineEmits<{ retry: []; addCredits: []; choosePlan: [] }>()
 
 const [DefineAddCredits, ReuseAddCredits] = createReusableTemplate()
 

@@ -1,9 +1,10 @@
 import { createSharedComposable, useEventListener } from '@vueuse/core'
 import { computed, onUnmounted, ref } from 'vue'
 
+import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
@@ -112,6 +113,10 @@ const _useWorkflowPacks = () => {
     }
   }
 
+  const isUnresolvedNode = (node: LGraphNode) =>
+    getWorkflowNodePackId(node) !== CORE_NODES_PACK_NAME &&
+    !Object.hasOwn(LiteGraph.registered_node_types, node.type)
+
   /**
    * Get the node packs for all nodes in the workflow (including subgraphs).
    * Nodes that have no local definition and no registry match are tracked
@@ -120,7 +125,7 @@ const _useWorkflowPacks = () => {
    * @returns `undefined` when the root graph does not exist yet.
    */
   const getWorkflowPacks = async () => {
-    const rootGraph = app.rootGraphOrUndefined
+    const rootGraph = useApp().rootGraphOrUndefined
     if (!rootGraph) return undefined
 
     const resolvedPacks: WorkflowPack[] = []
@@ -131,6 +136,8 @@ const _useWorkflowPacks = () => {
         const pack = await workflowNodeToPack(node)
         if (pack) {
           resolvedPacks.push(pack)
+        } else if (isUnresolvedNode(node)) {
+          unresolved.push(node.type)
         }
       })
     )
@@ -174,7 +181,7 @@ const _useWorkflowPacks = () => {
   // Retry on `configured`, not on `isGraphReady`: `setup()` installs an empty
   // graph before the workflow is configured into it.
   useEventListener(
-    () => (app.isGraphReady ? app.rootGraph.events : undefined),
+    () => (useApp().isGraphReady ? useApp().rootGraph.events : undefined),
     'configured',
     () => {
       if (!fetchDeferredUntilConfigured) return

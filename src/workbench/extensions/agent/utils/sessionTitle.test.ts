@@ -1,11 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import type {
-  ChatSession,
-  HistoryGroups
-} from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
+import type { ChatSession } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
+import type { HistoryGroups } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 
 import { deriveSessionTitle, withCurrentSessionTitle } from './sessionTitle'
 
@@ -32,6 +30,23 @@ describe('deriveSessionTitle', () => {
 
   it('returns undefined without a user message', () => {
     expect(deriveSessionTitle([])).toBeUndefined()
+  })
+
+  it('skips failed pending user entries when deriving the chat title', () => {
+    const failedEntry: ConversationEntry = {
+      id: toTurnId('cm-failed'),
+      role: 'user',
+      text: 'Failed before thread creation',
+      pending: {
+        clientMessageId: 'cm-failed',
+        status: 'failed',
+        failure: { kind: 'request', message: 'Rejected' }
+      }
+    }
+    expect(deriveSessionTitle([failedEntry])).toBeUndefined()
+    expect(
+      deriveSessionTitle([failedEntry, userEntry('Accepted thread starter')])
+    ).toBe('Accepted thread starter')
   })
 
   it('defers building the grapheme segmenter until a title is derived', async () => {
@@ -75,34 +90,59 @@ describe('withCurrentSessionTitle', () => {
     titleSource: ChatSession['titleSource']
   ): ChatSession => ({ id, title: `preview ${id}`, updatedAt: 1, titleSource })
 
-  const groupsOf = (current: ChatSession[], today: ChatSession[] = []) =>
-    ({ current, today, yesterday: [], earlier: [] }) satisfies HistoryGroups
+  const groupsOf = (current: ChatSession[], other: ChatSession[] = []) => {
+    const currentItems = current.map((s) => ({
+      session: s,
+      workflowName: 'Portrait',
+      isCurrent: true
+    }))
+    const otherItems = other.map((s) => ({
+      session: s,
+      workflowName: 'Portrait',
+      isCurrent: false
+    }))
+    return {
+      recent: [...currentItems, ...otherItems],
+      workflows: [
+        {
+          key: 'wf-1',
+          workflowId: 'wf-1',
+          workflowName: 'Portrait',
+          isOpen: true,
+          isCurrent: true,
+          items: [...currentItems, ...otherItems]
+        }
+      ]
+    } satisfies HistoryGroups
+  }
 
-  it('replaces the preview of the active fallback session', () => {
+  it('replaces the preview of the active fallback session in recent and workflows', () => {
     const groups = groupsOf([session('a', 'fallback')])
+    const patched = withCurrentSessionTitle(groups, 'First message')
 
-    expect(
-      withCurrentSessionTitle(groups, 'First message').current[0]?.title
-    ).toBe('First message')
+    expect(patched.recent[0]?.session.title).toBe('First message')
+    expect(patched.workflows[0]?.items[0]?.session.title).toBe('First message')
   })
 
   it('keeps a server-authored title', () => {
     const groups = groupsOf([session('a', 'server')])
+    const patched = withCurrentSessionTitle(groups, 'First message')
 
-    expect(
-      withCurrentSessionTitle(groups, 'First message').current[0]?.title
-    ).toBe('preview a')
+    expect(patched.recent[0]?.session.title).toBe('preview a')
+    expect(patched.workflows[0]?.items[0]?.session.title).toBe('preview a')
   })
 
-  it('leaves sessions outside the current group untouched', () => {
+  it('leaves non-current sessions untouched', () => {
     const groups = groupsOf(
       [session('a', 'fallback')],
       [session('b', 'fallback')]
     )
+    const patched = withCurrentSessionTitle(groups, 'First message')
 
-    expect(withCurrentSessionTitle(groups, 'First message').today).toEqual([
+    expect(patched.recent[1]?.session).toEqual(session('b', 'fallback'))
+    expect(patched.workflows[0]?.items[1]?.session).toEqual(
       session('b', 'fallback')
-    ])
+    )
   })
 
   it('leaves the groups untouched without a title', () => {

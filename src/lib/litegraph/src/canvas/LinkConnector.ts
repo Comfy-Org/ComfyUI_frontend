@@ -1,4 +1,5 @@
 import type {
+  LGraph,
   LGraphNode,
   Reroute,
   SubgraphInput,
@@ -8,7 +9,9 @@ import { remove } from 'es-toolkit'
 import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
 
+import { getNodeOrSlotOwnerOnPos } from '@/lib/litegraph/src/canvas/hitTesting'
 import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 import { inputLinkId, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 
@@ -26,10 +29,7 @@ import type {
   INodeInputSlot,
   INodeOutputSlot
 } from '@comfyorg/graph-model/slots'
-import type {
-  ItemLocator,
-  LinkNetwork
-} from '@comfyorg/graph-model/linkNetwork'
+import type { LinkNetwork } from '@comfyorg/graph-model/linkNetwork'
 import { EmptySubgraphInput } from '@/lib/litegraph/src/subgraph/EmptySubgraphInput'
 import { EmptySubgraphOutput } from '@/lib/litegraph/src/subgraph/EmptySubgraphOutput'
 import { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
@@ -294,11 +294,12 @@ export class LinkConnector {
     this._setLegacyLinks(false)
   }
 
-  /** Drag all links from an output to a new output. */
+  /** Drag all links from an output, or only `linkIds`, to a new output. */
   moveOutputLink(
     network: LinkNetwork,
     node: LGraphNode,
-    output: INodeOutputSlot
+    output: INodeOutputSlot,
+    linkIds?: readonly LinkId[]
   ): void {
     if (this.isConnecting) {
       console.error('Already dragging links.')
@@ -307,13 +308,14 @@ export class LinkConnector {
 
     const { state, renderLinks } = this
 
-    // Floating links
-    for (const floatingLink of slotFloatingLinks(
-      network,
-      'output',
-      node.id,
-      node.outputs.indexOf(output)
-    )) {
+    for (const floatingLink of linkIds
+      ? []
+      : slotFloatingLinks(
+          network,
+          'output',
+          node.id,
+          node.outputs.indexOf(output)
+        )) {
       const reroute = LLink.getFirstReroute(network, floatingLink)
       if (!reroute) {
         console.error(
@@ -346,13 +348,12 @@ export class LinkConnector {
       }
     }
 
-    // Normal links
     if (node.graph) {
       for (const link of outputLinks(
         node.graph,
         node.id,
         node.outputs.indexOf(output)
-      )) {
+      ).filter(({ id }) => !linkIds || linkIds.includes(id))) {
         let subgraphTarget:
           | { node: SubgraphOutputNode; output: SubgraphOutput }
           | undefined
@@ -701,7 +702,7 @@ export class LinkConnector {
    * Connects the links being dropped
    * @param event Contains the drop location, in canvas space
    */
-  dropLinks(locator: ItemLocator, event: CanvasPointerEvent): void {
+  dropLinks(graph: LGraph, event: CanvasPointerEvent): void {
     if (!this.isConnecting) {
       const mayContinue = this.events.dispatch('before-drop-links', {
         renderLinks: this.renderLinks,
@@ -713,19 +714,18 @@ export class LinkConnector {
     try {
       const { canvasX, canvasY } = event
 
-      const ioNode = locator.getIoNodeOnPos?.(canvasX, canvasY)
+      const ioNode =
+        graph instanceof Subgraph && graph.getIoNodeOnPos(canvasX, canvasY)
       if (ioNode) {
         this.dropOnIoNode(ioNode, event)
         return
       }
 
-      const node = locator.getNodeOnPos(canvasX, canvasY) ?? undefined
+      const node = getNodeOrSlotOwnerOnPos(graph, canvasX, canvasY)
       if (node) {
         this.dropOnNode(node, event)
       } else {
-        // Get reroute if no node is found
-        const reroute = locator.getRerouteOnPos(canvasX, canvasY)
-        // Drop output->input link on reroute is not impl.
+        const reroute = graph.getRerouteOnPos(canvasX, canvasY)
         if (reroute && this.isRerouteValidDrop(reroute)) {
           this.dropOnReroute(reroute, event)
         } else {
@@ -755,24 +755,18 @@ export class LinkConnector {
         return
       }
 
-      // Track the actual slot to use for all connections
       let targetSlot = output
 
       for (const link of renderLinks) {
         link.connectToSubgraphOutput(targetSlot, this.events)
 
-        // If we just connected to an EmptySubgraphOutput, check if we should reuse the slot
         if (output instanceof EmptySubgraphOutput && ioNode.slots.length > 0) {
-          // Get the last created slot (newest one)
           const createdSlot = ioNode.slots[ioNode.slots.length - 1]
 
-          // Only reuse the slot if the next link's type would be compatible
-          // Otherwise, keep using EmptySubgraphOutput to create a new slot
           const nextLink = renderLinks.at(renderLinks.indexOf(link) + 1)
           if (nextLink && link.fromSlot.type === nextLink.fromSlot.type) {
             targetSlot = createdSlot
           } else {
-            // Reset to EmptySubgraphOutput for different types
             targetSlot = output
           }
         }
@@ -787,11 +781,10 @@ export class LinkConnector {
         return
       }
 
-      // Same logic for SubgraphInputNode if needed
       let targetSlot = input
+      let createdSlot: SubgraphInput | undefined
 
       for (const link of renderLinks) {
-        // Validate the connection type before proceeding
         if (
           'canConnectToSubgraphInput' in link &&
           !link.canConnectToSubgraphInput(targetSlot)
@@ -805,20 +798,16 @@ export class LinkConnector {
           continue
         }
 
+        const existingSlots = new Set(ioNode.slots)
         link.connectToSubgraphInput(targetSlot, this.events)
+        createdSlot =
+          ioNode.slots.find((slot) => !existingSlots.has(slot)) ?? createdSlot
 
-        // If we just connected to an EmptySubgraphInput, check if we should reuse the slot
-        if (input instanceof EmptySubgraphInput && ioNode.slots.length > 0) {
-          // Get the last created slot (newest one)
-          const createdSlot = ioNode.slots[ioNode.slots.length - 1]
-
-          // Only reuse the slot if the next link's type would be compatible
-          // Otherwise, keep using EmptySubgraphInput to create a new slot
+        if (input instanceof EmptySubgraphInput && createdSlot) {
           const nextLink = renderLinks.at(renderLinks.indexOf(link) + 1)
           if (nextLink && link.fromSlot.type === nextLink.fromSlot.type) {
             targetSlot = createdSlot
           } else {
-            // Reset to EmptySubgraphInput for different types
             targetSlot = input
           }
         }
@@ -837,10 +826,8 @@ export class LinkConnector {
     const { connectingTo } = state
     const { canvasX, canvasY } = event
 
-    // Do nothing if every connection would loop back
     if (renderLinks.every((link) => link.node === node)) return
 
-    // To output
     if (connectingTo === 'output') {
       const output = node.getOutputOnPos([canvasX, canvasY])
 
@@ -849,12 +836,10 @@ export class LinkConnector {
       } else {
         this.connectToNode(node, event)
       }
-      // To input
     } else if (connectingTo === 'input') {
       const input = node.getInputOnPos([canvasX, canvasY])
       const inputOrSocket = input ?? node.getSlotFromWidget(this.overWidget)
 
-      // Input slot; fall back to a free compatible input if the slot rejects it
       const droppedOnSlot =
         inputOrSocket != null && this._dropOnInput(node, inputOrSocket)
       const hasFreeCompatibleInput = node.inputs.some(
@@ -862,7 +847,6 @@ export class LinkConnector {
           candidate.link == null && this.isInputValidDrop(node, candidate)
       )
       if (!droppedOnSlot && (inputOrSocket == null || hasFreeCompatibleInput)) {
-        // Node background / title
         this.connectToNode(node, event)
       }
     }

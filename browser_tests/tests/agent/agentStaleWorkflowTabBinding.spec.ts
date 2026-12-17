@@ -23,9 +23,10 @@ import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { loadAgentConversation } from '@e2e/fixtures/data/agent/agentConversation'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 
-const BINDING_KEY = StorageKeys.agentWorkflowTabBindings('personal')
-const THREAD_KEY = StorageKeys.agentThread('personal')
+const BINDING_KEY = StorageKeys.agentWorkflowTabBindings(agentStorageScope())
+const THREAD_KEY = StorageKeys.agentThread(agentStorageScope())
 const DEFAULT_TAB_PATH = 'workflows/Unsaved Workflow.json'
 const DEFAULT_TAB_NAME = 'Unsaved Workflow'
 const THREAD_ID = '6f4b1e2a-7c3d-4e5f-8a9b-0c1d2e3f4a5b'
@@ -114,11 +115,15 @@ test.describe(
       await page.route('**/api/agent/threads/*/messages', (route) => {
         if (route.request().method() === 'GET')
           return route.fulfill(jsonRoute(history))
-        posted.push(route.request().postDataJSON())
+        const body = route.request().postDataJSON() as Record<string, unknown>
+        posted.push(body)
         const accepted: AgentTurnAccepted = {
           thread_id: THREAD_ID,
           message_id: TURN_ID,
-          workflow_id: staleWorkflowId
+          workflow_id:
+            body.current_tab_unbound === true
+              ? 'a81718a4-02ae-41e6-ae85-000000000001'
+              : staleWorkflowId
         }
         return route.fulfill({ ...jsonRoute(accepted), status: 202 })
       })
@@ -198,22 +203,23 @@ test.describe(
       )
       await expect(unavailable).toBeVisible()
 
-      const workflowPicker = panel.getByRole('button', {
-        name: enMessages.agent.switchWorkflow
-      })
-      await workflowPicker.click()
-      await page
-        .getByRole('menuitemradio', { name: DEFAULT_TAB_NAME, exact: true })
+      await agentPanel.composer.fill('draft while unavailable')
+      await expect(agentPanel.composer).toHaveText('draft while unavailable')
+      await expect(agentPanel.sendButton).toBeDisabled()
+
+      await panel
+        .getByRole('button', { name: enMessages.agent.startNewChat })
         .click()
-      await expect(workflowPicker).toHaveText(DEFAULT_TAB_NAME)
       await expect(unavailable).toBeHidden()
       await panel.getByRole('textbox').fill('continue here')
-      await panel
-        .getByRole('button', { name: enMessages.agent.send, exact: true })
-        .click()
+      await expect(agentPanel.sendButton).toBeEnabled()
+      await agentPanel.sendButton.click()
       await expect.poll(() => posted.length).toBe(1)
+      expect(posted[0]).not.toMatchObject({
+        workflow_id: staleWorkflowId
+      })
       expect(posted[0]).toMatchObject({
-        workflow_id: 'a81718a4-02ae-41e6-ae85-000000000001'
+        current_tab_unbound: true
       })
 
       await testInfo.attach('stale-workflow-canvas', {

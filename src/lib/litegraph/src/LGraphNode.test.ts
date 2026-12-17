@@ -9,6 +9,7 @@ import type {
   PointTuple as Point,
   Rect
 } from '@comfyorg/shared-frontend-utils/geometry'
+import { bindMountedNodeSize } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
@@ -33,7 +34,7 @@ interface NodeConstructorWithSlotOffset {
   slot_start_y?: number
 }
 
-function getMockISerialisedNode(
+function getMockISerializedNode(
   data: Partial<ISerialisedNode>
 ): ISerialisedNode {
   return Object.assign(
@@ -74,6 +75,52 @@ describe('LGraphNode', () => {
 
   afterEach(() => {
     Object.assign(LiteGraph, origLiteGraph)
+  })
+
+  test.each([
+    { requestedId: 7, nextId: 41 },
+    { requestedId: 83, nextId: 84 }
+  ])(
+    'honours requested link $requestedId and next mints $nextId',
+    ({ requestedId, nextId }) => {
+      const graph = new LGraph()
+      const target = new LGraphNode('Target')
+      node.addOutput('image', 'IMAGE')
+      target.addInput('image', 'IMAGE')
+      target.addInput('other', 'IMAGE')
+      graph.add(node)
+      graph.add(target)
+      graph.state.lastLinkId = toLinkId(40)
+
+      const link = node.connect(0, target, 0, undefined, {
+        requestedId: toLinkId(requestedId)
+      })
+
+      expect(link?.id).toBe(toLinkId(requestedId))
+      expect(target.getInputLink(0)).toBe(link)
+      expect(node.connect(0, target, 1)?.id).toBe(toLinkId(nextId))
+    }
+  )
+
+  test('refuses an occupied requested link id without replacing either connection', () => {
+    const graph = new LGraph()
+    const target = new LGraphNode('Target')
+    node.addOutput('image', 'IMAGE')
+    target.addInput('first', 'IMAGE')
+    target.addInput('second', 'IMAGE')
+    graph.add(node)
+    graph.add(target)
+    const first = node.connect(0, target, 0)
+    const second = node.connect(0, target, 1)
+
+    expect(
+      node.connect(0, target, 1, undefined, { requestedId: toLinkId(1) })
+    ).toBeNull()
+
+    expect(target.getInputLink(0)).toBe(first)
+    expect(target.getInputLink(1)).toBe(second)
+    expect([...graph.links.keys()]).toEqual([toLinkId(1), toLinkId(2)])
+    expect(node.connect(0, target, 1)?.id).toBe(toLinkId(3))
   })
 
   test.for([
@@ -150,7 +197,7 @@ describe('LGraphNode', () => {
   test('should configure inputs correctly', () => {
     const node = new LGraphNode('TestNode')
     node.configure(
-      getMockISerialisedNode({
+      getMockISerializedNode({
         id: 0,
         inputs: [{ name: 'TestInput', type: 'number', link: null }]
       })
@@ -161,7 +208,7 @@ describe('LGraphNode', () => {
     expect(node.inputs[0]).instanceOf(NodeInputSlot)
 
     // Should not override existing inputs
-    node.configure(getMockISerialisedNode({ id: 1 }))
+    node.configure(getMockISerializedNode({ id: 1 }))
     expect(node.id).toEqual(toNodeId(1))
     expect(node.inputs.length).toEqual(1)
   })
@@ -169,7 +216,7 @@ describe('LGraphNode', () => {
   test('should configure outputs correctly', () => {
     const node = new LGraphNode('TestNode')
     node.configure(
-      getMockISerialisedNode({
+      getMockISerializedNode({
         id: 0,
         outputs: [{ name: 'TestOutput', type: 'number', links: [] }]
       })
@@ -183,7 +230,7 @@ describe('LGraphNode', () => {
     expect(node.outputs[0]).instanceOf(NodeOutputSlot)
 
     // Should not override existing outputs
-    node.configure(getMockISerialisedNode({ id: 1 }))
+    node.configure(getMockISerializedNode({ id: 1 }))
     expect(node.id).toEqual(toNodeId(1))
     expect(node.outputs.length).toEqual(1)
   })
@@ -191,13 +238,13 @@ describe('LGraphNode', () => {
     const graph = new LGraph()
     const node = new LGraphNode('TestNode')
     graph.add(node)
-    node.configure(getMockISerialisedNode({ id: -1 }))
+    node.configure(getMockISerializedNode({ id: -1 }))
     expect(node.id).not.toBe(-1)
   })
 
   test('draws the ❌ type fallback title for an unknown-type replacement node', () => {
     const node = new LGraphNode('', 'UNKNOWN NODE')
-    node.configure(getMockISerialisedNode({ type: 'UNKNOWN NODE' }))
+    node.configure(getMockISerializedNode({ type: 'UNKNOWN NODE' }))
     const ctx = createMockCanvasRenderingContext2D()
 
     node.drawTitleText(ctx, { scale: 1, default_title_color: '#fff' })
@@ -267,13 +314,13 @@ describe('LGraphNode', () => {
 
       // Configure nodes with input/output slots
       node1.configure(
-        getMockISerialisedNode({
+        getMockISerializedNode({
           id: 1,
           outputs: [{ name: 'Output1', type: 'number', links: [] }]
         })
       )
       node2.configure(
-        getMockISerialisedNode({
+        getMockISerializedNode({
           id: 2,
           inputs: [{ name: 'Input1', type: 'number', link: null }]
         })
@@ -319,7 +366,7 @@ describe('LGraphNode', () => {
 
       // Configure nodes with input/output slots
       sourceNode.configure(
-        getMockISerialisedNode({
+        getMockISerializedNode({
           id: 1,
           outputs: [
             { name: 'Output1', type: 'number', links: [] },
@@ -328,13 +375,13 @@ describe('LGraphNode', () => {
         })
       )
       targetNode1.configure(
-        getMockISerialisedNode({
+        getMockISerializedNode({
           id: 2,
           inputs: [{ name: 'Input1', type: 'number', link: null }]
         })
       )
       targetNode2.configure(
-        getMockISerialisedNode({
+        getMockISerializedNode({
           id: 3,
           inputs: [{ name: 'Input1', type: 'number', link: null }]
         })
@@ -478,7 +525,7 @@ describe('LGraphNode', () => {
       node.size = [100, 100]
       node.updateArea()
       node.configure(
-        getMockISerialisedNode({
+        getMockISerializedNode({
           id: 1,
           inputs: [{ name: 'Input1', type: 'number', link: null }],
           outputs: [{ name: 'Output1', type: 'number', links: [] }]
@@ -501,7 +548,7 @@ describe('LGraphNode', () => {
       node.pos = [100, 100]
       node.size = [100, 100]
       node.configure(
-        getMockISerialisedNode({
+        getMockISerializedNode({
           id: 1,
           inputs: [{ name: 'Input1', type: 'number', link: null }],
           outputs: [{ name: 'Output1', type: 'number', links: [] }]
@@ -522,7 +569,7 @@ describe('LGraphNode', () => {
       node.pos = [100, 100]
       node.size = [100, 100]
       node.configure(
-        getMockISerialisedNode({
+        getMockISerializedNode({
           id: 1,
           inputs: [{ name: 'Input1', type: 'number', link: null }],
           outputs: [{ name: 'Output1', type: 'number', links: [] }]
@@ -541,7 +588,7 @@ describe('LGraphNode', () => {
       node.size = [100, 100]
       node.updateArea()
       node.configure(
-        getMockISerialisedNode({
+        getMockISerializedNode({
           id: 1,
           inputs: [
             { name: 'Input1', type: 'number', link: null },
@@ -567,7 +614,7 @@ describe('LGraphNode', () => {
       node.size = [100, 100]
       node.updateArea()
       node.configure(
-        getMockISerialisedNode({
+        getMockISerializedNode({
           id: 1,
           outputs: [
             { name: 'Output1', type: 'number', links: [] },
@@ -594,7 +641,7 @@ describe('LGraphNode', () => {
       node.size = [100, 100]
       node.updateArea()
       node.configure(
-        getMockISerialisedNode({
+        getMockISerializedNode({
           id: 1,
           inputs: [{ name: 'Input1', type: 'number', link: null }],
           outputs: [{ name: 'Output1', type: 'number', links: [] }]
@@ -734,7 +781,7 @@ describe('LGraphNode', () => {
 
       node.widgets![0].serialize = false
       node.configure(
-        getMockISerialisedNode({
+        getMockISerializedNode({
           id: 1,
           type: 'TestNode',
           pos: [100, 100],
@@ -746,6 +793,43 @@ describe('LGraphNode', () => {
 
       expect(node.widgets![0].value).toBe(1)
       expect(node.widgets![1].value).toBe(100)
+    })
+
+    test('should serialize a widget that only options.serialize excludes', () => {
+      const node = new LGraphNode('TestNode')
+      node.serialize_widgets = true
+
+      node.addWidget('number', 'seed', 42, null)
+      node.addWidget('combo', 'control_after_generate', 'fixed', null, {
+        values: ['fixed', 'increment'],
+        serialize: false
+      })
+      node.addWidget('number', 'steps', 20, null)
+      expect(node.widgets![1].serialize).toBeUndefined()
+
+      const serialized = node.serialize()
+
+      expect(serialized.widgets_values).toEqual([42, 'fixed', 20])
+      expect(serialized.widgets_values_named).toEqual({
+        seed: 42,
+        control_after_generate: 'fixed',
+        steps: 20
+      })
+    })
+
+    test('should compact a non-trailing widget.serialize === false', () => {
+      const node = new LGraphNode('TestNode')
+      node.serialize_widgets = true
+
+      node.addWidget('number', 'steps', 20, null)
+      node.addWidget('button', 'action', 'Click', null)
+      node.widgets![1].serialize = false
+      node.addWidget('number', 'seed', 12345, null)
+
+      const serialized = node.serialize()
+
+      expect(serialized.widgets_values_named).not.toHaveProperty('action')
+      expect(serialized.widgets_values).toStrictEqual([20, 12345])
     })
   })
 
@@ -876,10 +960,13 @@ describe('LGraphNode', () => {
     test('Vue mode measures collapsed content without replacing requested size', () => {
       const graph = new LGraph()
       graph.add(node)
-      layoutStore.reportContentSize(graph.rootGraph.id, node.id, {
-        width: 90,
-        height: 12
-      })
+      bindMountedNodeSize(graph, node.id, () => {}).report(
+        {
+          width: 90,
+          height: 12
+        },
+        true
+      )
       LiteGraph.vueNodesMode = true
       node.measure(out)
 
@@ -897,6 +984,29 @@ describe('LGraphNode', () => {
 
       expect(out[2]).toBe(200)
       expect(out[3]).toBe(120 + LiteGraph.NODE_TITLE_HEIGHT)
+    })
+  })
+
+  describe('arrange() growth', () => {
+    afterEach(() => {
+      LiteGraph.vueNodesMode = false
+    })
+
+    test('grows a canvas node to fit its widgets but leaves a Vue node at the height its DOM reports', () => {
+      const arrangedHeight = (vueNodesMode: boolean) => {
+        const graph = new LGraph()
+        const node = new LGraphNode('Prompt')
+        graph.add(node)
+        for (const name of ['a', 'b', 'c'])
+          node.addWidget('number', name, 0, () => {})
+        node.size = [200, 10]
+        LiteGraph.vueNodesMode = vueNodesMode
+        node.arrange()
+        return node.size[1]
+      }
+
+      expect(arrangedHeight(true)).toBe(10)
+      expect(arrangedHeight(false)).toBeGreaterThan(10)
     })
   })
 })
@@ -972,4 +1082,18 @@ describe('snapToGrid', () => {
     expect(node.snapToGrid(20)).toBe(false)
     expect(applyOperation).not.toHaveBeenCalled()
   })
+})
+
+describe('LGraphNode renderingColor', () => {
+  test.for([{ color: 0xff0000 }, { color: { r: 255 } }])(
+    'uses the default color when the node color is $color',
+    ({ color }) => {
+      const node = new LGraphNode('Colored')
+      const defaultNode = new LGraphNode('Default')
+      Reflect.set(node, 'color', color)
+
+      expect(node.renderingColor).toBe(defaultNode.renderingColor)
+      expect(typeof node.renderingColor).toBe('string')
+    }
+  )
 })

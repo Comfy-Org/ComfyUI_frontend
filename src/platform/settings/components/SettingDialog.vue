@@ -103,7 +103,7 @@
         </template>
         <template v-else-if="activeSettingCategory">
           <CurrentUserMessage v-if="activeSettingCategory.label === 'Comfy'" />
-          <ColorPaletteMessage
+          <ThemePresetMessage
             v-if="activeSettingCategory.label === 'Appearance'"
           />
           <SettingsPanel
@@ -121,7 +121,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import SettingsWorkspaceHeader from '@/platform/settings/components/SettingsWorkspaceHeader.vue'
-import CurrentUserMessage from '@/components/dialog/content/setting/CurrentUserMessage.vue'
+import CurrentUserMessage from '@/platform/localUsers/CurrentUserMessage.vue'
 import BaseModalLayout from '@comfyorg/design-system/layout/BaseModalLayout'
 import NavItem from '@comfyorg/design-system/navigation/NavItem'
 import NavTitle from '@comfyorg/design-system/navigation/NavTitle'
@@ -131,7 +131,7 @@ import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspa
 import { useSettingsHeaderCollapse } from '@/platform/settings/composables/useSettingsHeaderCollapse'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import ColorPaletteMessage from '@/platform/settings/components/ColorPaletteMessage.vue'
+import ThemePresetMessage from '@/platform/theme/ThemePresetMessage.vue'
 import SettingsPanel from '@/platform/settings/components/SettingsPanel.vue'
 import { useSettingSearch } from '@/platform/settings/composables/useSettingSearch'
 import { useSettingUI } from '@/platform/settings/composables/useSettingUI'

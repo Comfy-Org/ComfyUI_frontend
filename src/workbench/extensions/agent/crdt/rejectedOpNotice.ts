@@ -6,12 +6,23 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
 import { createToastId } from '@/types/toastId'
 
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+
 import type { DocOpFailure } from './docFrameClient'
+import { createReportBudget } from './opSender'
 import type { OpsResultView } from './opSender'
+import { refusedWidgetCause } from './refusedWidgetCause'
+import type { RefusedWidgetCause } from './refusedWidgetCause'
 import { reportLostEdit } from './reportLostEdit'
 
 const NOTICE_LIFE_MS = 10_000
 const NOTICE_ID = createToastId()
+
+/** Acknowledged ops the document does not show as written. */
+export interface LostEdits {
+  overwritten: readonly Op[]
+  unconfirmed: readonly Op[]
+}
 
 function rejectedOp(ops: readonly Op[], failed: DocOpFailure): Op | undefined {
   return ops.find((op) => op.op_id === failed.op_id) ?? ops[failed.index]
@@ -82,12 +93,49 @@ function rejectedTarget(op: Op | undefined): string | undefined {
   }
 }
 
-function rejectedOpContext(op: Op | undefined): {
+type FindLiveNode = (
+  nodeId: string | number,
+  workflowId: string | undefined
+) => LGraphNode | undefined
+
+function widgetCauseOf(
+  op: Extract<Op, { op: 'set_widget' }>,
+  findLiveNode: FindLiveNode,
+  workflowId: string | undefined
+): { node?: LGraphNode; widgetCause?: RefusedWidgetCause } {
+  if (op.path != null) return { widgetCause: 'subgraph_widget' }
+  try {
+    const node = findLiveNode(op.node_id, workflowId)
+    return { node, widgetCause: refusedWidgetCause(node, op.widget) }
+  } catch {
+    return {}
+  }
+}
+
+function rejectedOpContext(
+  op: Op | undefined,
+  widgetWrite: { findLiveNode: FindLiveNode; workflowId?: string } | undefined
+): {
   nodeId?: string | number
   classType?: string
+  widget?: string
+  widgetCause?: RefusedWidgetCause
 } {
   switch (op?.op) {
-    case 'set_widget':
+    case 'set_widget': {
+      if (!widgetWrite) return { nodeId: op.node_id }
+      const { node, widgetCause } = widgetCauseOf(
+        op,
+        widgetWrite.findLiveNode,
+        widgetWrite.workflowId
+      )
+      return {
+        nodeId: op.node_id,
+        widget: op.widget,
+        ...(widgetCause ? { widgetCause } : {}),
+        ...(node?.type ? { classType: node.type } : {})
+      }
+    }
     case 'set_node_field':
     case 'delete_node':
       return { nodeId: op.node_id }
@@ -139,7 +187,9 @@ function noticeKey(widgetWrite: boolean, partial: boolean): string {
     : 'agent.editRejected.generic'
 }
 
-export function createRejectedOpNotifier() {
+export function createRejectedOpNotifier(
+  findLiveNode: FindLiveNode = () => undefined
+) {
   const throttledToasts = new Map<
     string,
     ThrottledFunction<(description: string) => void>
@@ -181,7 +231,12 @@ export function createRejectedOpNotifier() {
         errorType: widgetWrite
           ? 'error_applying_agent_widget_edit'
           : 'error_applying_agent_graph_edit',
-        ...rejectedOpContext(failed && rejectedOp(ops, failed))
+        ...rejectedOpContext(
+          failed && rejectedOp(ops, failed),
+          widgetWrite
+            ? { findLiveNode, workflowId: result.workflowId }
+            : undefined
+        )
       }
     )
   }
@@ -198,11 +253,44 @@ export function createRejectedOpNotifier() {
     showToast(kind, withReason(notice, target, code))
   }
 
+  const mayReportLostEdit = createReportBudget()
+
+  function notifyLostEdits(
+    result: OpsResultView,
+    { overwritten, unconfirmed }: LostEdits
+  ): void {
+    if (overwritten.length > 0)
+      reportLostEdit(
+        'host_rejected',
+        overwritten,
+        {
+          code: 'lww_dropped',
+          workflowId: result.workflowId,
+          errorType: 'error_applying_agent_graph_edit'
+        },
+        { shouldReport: mayReportLostEdit() }
+      )
+    if (unconfirmed.length > 0)
+      reportLostEdit(
+        'unconfirmed',
+        unconfirmed,
+        { code: 'replayed_without_outcome', workflowId: result.workflowId },
+        { shouldReport: mayReportLostEdit() }
+      )
+    if (!result.ok) return
+    const kind =
+      overwritten.length > 0
+        ? 'agent.editRejected.overwritten'
+        : 'agent.editRejected.unconfirmed'
+    showToast(kind, i18n.global.t(kind))
+  }
+
   return {
     notify(ops: readonly Op[], result: OpsResultView) {
       if (result.ok) return
       notifyRejected(ops, result)
     },
+    notifyLostEdits,
     notifyWidgetWriteRefused(nodeId: string | number, widgetName: string) {
       const notice = i18n.global.t('agent.editRejected.widgetWrite')
       showToast(

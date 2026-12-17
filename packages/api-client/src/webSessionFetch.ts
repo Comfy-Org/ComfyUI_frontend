@@ -25,6 +25,8 @@ export interface WebSessionRequestScope {
   readonly epoch: number
   /** Absent means the personal workspace. */
   readonly workspaceId?: string
+  /** Background workspace selection leaves SSO reporting to the caller. */
+  readonly suppressSsoPrompt?: boolean
 }
 
 export interface WebSessionFetchPorts {
@@ -35,6 +37,8 @@ export interface WebSessionFetchPorts {
   readonly workspaceDenied: (workspaceId: string) => void
   readonly ssoRequired: (scope: WebSessionRequestScope) => void
   readonly authorize: RequestAuthorizer
+  /** Re-read the session and replay once when the server refuses it with a 401. */
+  readonly retriesLapsedSession?: boolean
 }
 
 async function refusalCode(
@@ -49,10 +53,11 @@ async function refusalCode(
 }
 
 /**
- * Sends one ingest request on the session cookie. `csrf_invalid` is the one
- * refusal a fresh token can fix, so it is retried once for the same user and
- * workspace; `workspace_access_denied` drops that workspace and is returned
- * as is, never replayed elsewhere; `sso_required` is reported and returned.
+ * Sends one ingest request on the session cookie. `csrf_invalid`, and a 401
+ * when `retriesLapsedSession` is set, are retried once on a refreshed session
+ * for the same user and workspace; `workspace_access_denied` drops that
+ * workspace and is returned as is, never replayed elsewhere; `sso_required`
+ * is reported and returned.
  */
 export async function fetchOnWebSession(
   url: string,
@@ -81,17 +86,34 @@ export async function fetchOnWebSession(
     })
   }
 
-  const response = await send(scope)
-  const code = await refusalCode(response)
-  if (code === 'WORKSPACE_ACCESS_DENIED' && scope.workspaceId !== undefined) {
-    ports.workspaceDenied(scope.workspaceId)
+  const sendAndReport = async (current: WebSessionRequestScope) => {
+    const response = await send(current)
+    const code = await refusalCode(response)
+    if (
+      code === 'WORKSPACE_ACCESS_DENIED' &&
+      current.workspaceId !== undefined
+    ) {
+      ports.workspaceDenied(current.workspaceId)
+    }
+    if (code === 'SSO_REQUIRED' && !current.suppressSsoPrompt) {
+      ports.ssoRequired(current)
+    }
+    return { response, code }
   }
-  if (code === 'SSO_REQUIRED') ports.ssoRequired(scope)
-  if (code !== 'CSRF_STALE' || init.body instanceof ReadableStream) {
+
+  const { response, code } = await sendAndReport(scope)
+  const lapsed = response.status === 401 && ports.retriesLapsedSession === true
+  if (
+    (code !== 'CSRF_STALE' && !lapsed) ||
+    init.body instanceof ReadableStream
+  ) {
     return response
   }
   const fresh = await ports.refresh(scope)
-  return fresh ? send(fresh) : response
+  if (!fresh) return response
+  return ports.retriesLapsedSession === true
+    ? (await sendAndReport(fresh)).response
+    : send(fresh)
 }
 
 /** What a signed-in tab's requests need from the web session. */
@@ -106,6 +128,11 @@ export interface WebSessionRequests {
     init: RequestInit,
     scope: WebSessionRequestScope
   ) => Promise<Response>
+  /** The headers `send` attaches to an ingest request with this method. */
+  readonly ingestHeaders: (
+    scope: WebSessionRequestScope,
+    method: string
+  ) => Promise<Readonly<Record<string, string>>>
   /** The web session's token for this scope's workspace; never rejects. */
   readonly workspaceToken: (
     scope: WebSessionRequestScope

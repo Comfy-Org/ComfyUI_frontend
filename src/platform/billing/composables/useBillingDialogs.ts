@@ -2,6 +2,8 @@ import { watch } from 'vue'
 
 import ConfirmationDialogContent from '@/components/dialog/content/ConfirmationDialogContent.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
+import type { PlanProjectChange } from '@comfyorg/ingest-types'
+import { hasProjectChange } from '@/platform/billing/utils/projectChange'
 import type { BillingTopUpDenial } from '@comfyorg/billing-core'
 import type {
   DowngradeToPersonalResult,
@@ -18,11 +20,14 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
 import InsufficientCreditsMemberDialog from '@/platform/billing/components/InsufficientCreditsMemberDialog.vue'
 import AddCreditsDialogContent from '@/platform/billing/components/AddCreditsDialogContent.vue'
+import TopUpCreditsDialogContentWorkspace from '@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import {
   isTopUpDeniedPastDue,
   usePaymentRecoveryDialog
 } from '@/platform/billing/composables/usePaymentRecoveryDialog'
+import { opensLocalBillingHandoff } from '@/platform/billing/localBillingWebEnabled'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { useDialogStore } from '@/stores/dialogStore'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
@@ -92,12 +97,17 @@ export function useBillingDialogs() {
       return
     }
 
+    const opensAddCreditsDialog =
+      useFeatureFlags().flags.billingNewUxEnabled || opensLocalBillingHandoff()
     return dialogStore.showDialog({
       key: 'top-up-credits',
-      component: AddCreditsDialogContent,
+      component: opensAddCreditsDialog
+        ? AddCreditsDialogContent
+        : TopUpCreditsDialogContentWorkspace,
       props: options,
       dialogComponentProps: {
-        headless: true
+        headless: true,
+        growsDown: opensAddCreditsDialog
       }
     })
   }
@@ -109,9 +119,9 @@ export function useBillingDialogs() {
 
     try {
       if (!window.__CONFIG__?.subscription_required) {
-        const { remoteConfigState } =
-          await import('@/platform/remoteConfig/remoteConfig')
-        if (remoteConfigState.value === 'unloaded') {
+        const { useRemoteConfigStore } =
+          await import('@/platform/remoteConfig/remoteConfigStore')
+        if (useRemoteConfigStore().loadState === 'unloaded') {
           const { refreshRemoteConfig } =
             await import('@/platform/remoteConfig/refreshRemoteConfig')
           await refreshRemoteConfig()
@@ -243,12 +253,18 @@ export function useBillingDialogs() {
 
     let requiresReactivation = false
     let chargeCents = 0
+    let projectChange: PlanProjectChange | undefined
     try {
       await refreshMembers()
       const preview = await previewDowngrade(options.planSlug)
       requiresReactivation = preview.requiresReactivationConfirmation
       chargeCents = preview.preview.cost_today_cents
-      if (!hasOtherMembers.value && !requiresReactivation) {
+      projectChange = preview.preview.project_change
+      if (
+        !hasOtherMembers.value &&
+        !requiresReactivation &&
+        !hasProjectChange(projectChange)
+      ) {
         return await downgradeToPersonal(options.planSlug)
       }
     } catch (error) {
@@ -284,6 +300,7 @@ export function useBillingDialogs() {
           requiresRemoval: hasOtherMembers.value,
           requiresReactivation,
           chargeCents,
+          projectChange,
           onConfirm: async (planSlug: string, confirmReactivation: boolean) => {
             try {
               const result = await downgradeToPersonal(
@@ -305,9 +322,14 @@ export function useBillingDialogs() {
               ) {
                 requiresReactivation = true
                 chargeCents = error.preview.cost_today_cents
+                projectChange = error.preview.project_change
                 dialogStore.updateDialog({
                   key: dialogKey,
-                  contentProps: { requiresReactivation, chargeCents }
+                  contentProps: {
+                    requiresReactivation,
+                    chargeCents,
+                    projectChange
+                  }
                 })
               }
               throw error

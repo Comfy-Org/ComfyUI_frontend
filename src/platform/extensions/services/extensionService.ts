@@ -1,7 +1,7 @@
 import { once } from 'es-toolkit'
 import type { WatchHandle } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { legacyMenuCompat } from '@/lib/litegraph/src/contextMenuCompat'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -13,19 +13,16 @@ import { useMenuItemStore } from '@/stores/menuItemStore'
 import { useWidgetStore } from '@/stores/widgetStore'
 import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
-import type { ComfyApp, ComfyExtension } from '@/types/comfy'
+import type {
+  ComfyApp,
+  ComfyExtension,
+  GraphConfigureContext
+} from '@/types/comfy'
 import type { AuthUserInfo } from '@comfyorg/api-client/authTypes'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
 import { provideExtensionService } from '@/platform/extensions/services/extensionServiceAccess'
-
-function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
-  return (
-    value instanceof Promise ||
-    (typeof value === 'object' &&
-      value !== null &&
-      typeof (value as { then?: unknown }).then === 'function')
-  )
-}
+import { captureLegacyGraphPatches } from '@/services/legacyGraphPatchCompat'
 
 const graphLoadLifecycleHooks = new Set<string>([
   'beforeLoadGraph',
@@ -39,6 +36,21 @@ const graphLoadEntrypoints = [
   'loadGraphData',
   'loadApiJson'
 ] satisfies (keyof ComfyApp)[]
+
+const graphConfigureHooks = new Set<string>([
+  'beforeConfigureGraph',
+  'afterConfigureGraph'
+])
+
+function argsWithApp(
+  method: string,
+  args: readonly unknown[],
+  app: ComfyApp
+): unknown[] {
+  return graphConfigureHooks.has(method)
+    ? [...args.slice(0, -1), app, ...args.slice(-1)]
+    : [...args, app]
+}
 
 const graphLoadHookOrigin = Symbol('graphLoadHookOrigin')
 
@@ -170,7 +182,7 @@ export const useExtensionService = () => {
     const addKeybinding = wrapWithErrorHandling(
       keybindingStore.addDefaultKeybinding
     )
-    const addSetting = wrapWithErrorHandling(settingStore.addSetting)
+    const addSetting = wrapWithErrorHandling(settingStore.addExtensionSetting)
 
     if (contributes) {
       extension.keybindings?.forEach((keybinding) => {
@@ -268,7 +280,11 @@ export const useExtensionService = () => {
     ...args: [...infer Rest, ComfyApp]
   ) => infer R
     ? (...args: Rest) => R
-    : T
+    : T extends (
+          ...args: [...infer Rest, ComfyApp, GraphConfigureContext]
+        ) => infer R
+      ? (...args: [...Rest, GraphConfigureContext]) => R
+      : T
 
   type KnownExtensionMethods = Exclude<keyof ComfyExtension, number | symbol>
 
@@ -295,7 +311,7 @@ export const useExtensionService = () => {
         try {
           const fn = ext[method]
           if (typeof fn === 'function') {
-            results.push(fn.call(ext, ...args, useApp()))
+            results.push(fn.call(ext, ...argsWithApp(method, args, useApp())))
           }
         } catch (error) {
           console.error(
@@ -310,18 +326,44 @@ export const useExtensionService = () => {
     return results
   }
 
-  /**
-   * Invoke an async extension callback
-   * Each callback will be invoked concurrently, in extension order. Only
-   * extensions that define the callback do any work, and only promises that
-   * callbacks actually return are awaited (callbacks that return
-   * synchronously are never wrapped in a promise). The resolved array holds
-   * the results of the callbacks that ran, so it is not index-aligned with
-   * the extensions.
-   * @param {string} method The extension callback to execute
-   * @param  {...unknown} args Any arguments to pass to the callback
-   * @returns
-   */
+  const runSetupHook = async (ext: ComfyExtension, call: () => unknown) => {
+    legacyMenuCompat.setCurrentExtension(ext.name)
+    try {
+      return await sidebarTabStore.attributeRegistrationsTo(ext.name, () =>
+        captureLegacyGraphPatches(useApp(), ext, 'setup', call)
+      )
+    } finally {
+      legacyMenuCompat.setCurrentExtension(null)
+    }
+  }
+
+  const callHooks = <T extends KnownExtensionMethods>(
+    method: T,
+    args: Parameters<ComfyExtensionParamsWithoutApp<T>>,
+    app: ComfyApp,
+    onResult: (ext: ComfyExtension, result: unknown) => void
+  ) => {
+    const host = useApp()
+    const hookArgs = argsWithApp(method, args, app)
+    for (const ext of extensionStore.enabledExtensions) {
+      try {
+        const fn = ext[method]
+        if (typeof fn !== 'function') continue
+        const result: unknown =
+          method === 'setup'
+            ? runSetupHook(ext, () =>
+                fn.call(ext, ...args, createSetupHookApp(app, ext.name))
+              )
+            : captureLegacyGraphPatches(host, ext, method, () =>
+                fn.call(ext, ...hookArgs)
+              )
+        onResult(ext, result)
+      } catch (error) {
+        logHookError(ext, method, args, error)
+      }
+    }
+  }
+
   const invokeExtensionsAsync = async <T extends KnownExtensionMethods>(
     method: T,
     ...args: Parameters<ComfyExtensionParamsWithoutApp<T>>
@@ -329,57 +371,39 @@ export const useExtensionService = () => {
     const graphLoadDispatch = graphLoadLifecycleHooks.has(method)
       ? createGraphLoadHookDispatch(useApp())
       : undefined
-    const app = graphLoadDispatch?.hookApp ?? useApp()
-    const logError = (ext: ComfyExtension, error: unknown) =>
-      console.error(
-        `Error calling extension '${ext.name}' method '${method}'`,
-        { error },
-        { extension: ext },
-        { args }
-      )
-
-    // This runs once per node def per extension, so avoid allocating promises
-    // or closures for extensions that do not define the hook.
-    const pending: unknown[] = []
-    for (const ext of extensionStore.enabledExtensions) {
-      // The property read is inside the try so a throwing getter or Proxy trap
-      // only affects its own extension.
-      try {
-        const fn = ext[method]
-        if (typeof fn !== 'function') continue
-
-        if (method === 'setup') {
-          // Track the current extension for legacy compatibility
-          pending.push(
-            (async () => {
-              legacyMenuCompat.setCurrentExtension(ext.name)
-              try {
-                return await sidebarTabStore.attributeRegistrationsTo(
-                  ext.name,
-                  () => fn.call(ext, ...args, createSetupHookApp(app, ext.name))
-                )
-              } finally {
-                legacyMenuCompat.setCurrentExtension(null)
-              }
-            })().catch((error) => logError(ext, error))
-          )
-          continue
-        }
-
-        const result: unknown = fn.call(ext, ...args, app)
-        pending.push(
-          isPromiseLike(result)
-            ? Promise.resolve(result).catch((error) => logError(ext, error))
-            : result
-        )
-      } catch (error) {
-        logError(ext, error)
-      }
-    }
     try {
-      return await Promise.all(pending)
+      const calls: HookCall[] = []
+      callHooks(
+        method,
+        args,
+        graphLoadDispatch?.hookApp ?? useApp(),
+        (ext, result) => calls.push({ ext, result })
+      )
+      return await settleHookCalls(calls, (ext, error) =>
+        logHookError(ext, method, args, error)
+      )
     } finally {
       graphLoadDispatch?.endDispatch()
+    }
+  }
+
+  /** Runs every `nodeCreated` hook for a node now; rejection handlers attach in one batch once the current synchronous work returns. */
+  const invokeNodeCreated = (node: LGraphNode) => {
+    const app = useApp()
+    for (const ext of extensionStore.enabledExtensions) {
+      const fn = ext.nodeCreated
+      if (typeof fn !== 'function') continue
+      try {
+        const result: unknown = captureLegacyGraphPatches(
+          app,
+          ext,
+          'nodeCreated',
+          () => fn.call(ext, node, app)
+        )
+        if (result !== undefined) queueNodeCreatedResult({ ext, node, result })
+      } catch (error) {
+        logHookError(ext, 'nodeCreated', [node], error)
+      }
     }
   }
 
@@ -398,14 +422,18 @@ export const useExtensionService = () => {
         if (method === 'setup') {
           legacyMenuCompat.setCurrentExtension(extension.name)
           await sidebarTabStore.attributeRegistrationsTo(extension.name, () =>
-            fn.call(
-              extension,
-              ...args,
-              createSetupHookApp(useApp(), extension.name)
+            captureLegacyGraphPatches(useApp(), extension, method, () =>
+              fn.call(
+                extension,
+                ...args,
+                createSetupHookApp(useApp(), extension.name)
+              )
             )
           )
         } else {
-          await fn.call(extension, ...args, useApp())
+          await captureLegacyGraphPatches(useApp(), extension, method, () =>
+            fn.call(extension, ...args, useApp())
+          )
         }
       } catch (error) {
         failures.push({ extension, method, error })
@@ -421,7 +449,80 @@ export const useExtensionService = () => {
     registerExtensionNow,
     invokeExtensions,
     invokeExtensionsAsync,
-    invokeStartupHook
+    invokeStartupHook,
+    invokeNodeCreated
+  }
+}
+
+function logHookError(
+  ext: ComfyExtension,
+  method: string,
+  args: readonly unknown[],
+  error: unknown
+) {
+  console.error(
+    `Error calling extension '${ext.name}' method '${method}'`,
+    { error },
+    { extension: ext },
+    { args }
+  )
+}
+
+interface HookCall {
+  ext: ComfyExtension
+  result: unknown
+}
+
+async function settleHookCalls(
+  calls: HookCall[],
+  logError: (ext: ComfyExtension, error: unknown) => void
+): Promise<unknown[]> {
+  const awaited = calls.filter(({ result }) => result !== undefined)
+  const settling = awaited.map(({ result }) => Promise.resolve(result))
+  const values = await Promise.all(settling).catch(() =>
+    Promise.all(
+      settling.map((result, position) =>
+        result.catch((error) => logError(awaited[position].ext, error))
+      )
+    )
+  )
+  awaited.forEach((call, position) => {
+    call.result = values[position]
+  })
+  return calls.map(({ result }) => result)
+}
+
+interface PendingNodeCreated extends HookCall {
+  node: LGraphNode
+}
+
+const NODE_CREATED_SETTLE_CHUNK = 20_000
+
+let pendingNodeCreated: PendingNodeCreated[] = []
+
+function queueNodeCreatedResult(entry: PendingNodeCreated) {
+  if (pendingNodeCreated.length === 0)
+    queueMicrotask(() => void handleNodeCreatedRejections())
+  pendingNodeCreated.push(entry)
+}
+
+async function handleNodeCreatedRejections() {
+  const pending = pendingNodeCreated
+  pendingNodeCreated = []
+  for (
+    let start = 0;
+    start < pending.length;
+    start += NODE_CREATED_SETTLE_CHUNK
+  ) {
+    if (start > 0) await Promise.resolve()
+    for (const { ext, node, result } of pending.slice(
+      start,
+      start + NODE_CREATED_SETTLE_CHUNK
+    )) {
+      Promise.resolve(result).catch((error: unknown) =>
+        logHookError(ext, 'nodeCreated', [node], error)
+      )
+    }
   }
 }
 

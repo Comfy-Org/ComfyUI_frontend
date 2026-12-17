@@ -11,6 +11,7 @@ import type { z } from 'zod'
 
 import type { BillingResult, BillingTransport } from './billingContracts'
 import type { BillingScope, BillingScopeSource } from './billingScope'
+import type { ScopedReadOptions } from './scopedReader'
 import { createScopedReader } from './scopedReader'
 import { wireCents } from './wireCents'
 
@@ -31,8 +32,12 @@ export interface CreditsSnapshot {
   readonly readAt: number
 }
 
-export interface CreditsReadOptions {
-  readonly signal?: AbortSignal
+export interface CreditsReadOptions extends ScopedReadOptions {
+  /**
+   * Start a new request instead of joining one in flight. The older request
+   * stops publishing.
+   */
+  readonly fresh?: boolean
 }
 
 export interface CreditsReader {
@@ -74,11 +79,15 @@ export function createCreditsReader(
     project: ({ data }, scope) => ({
       status: 'ok',
       value: { balance: data, scope, readAt: now() }
-    })
+    }),
+    publish: (value, fenced) => (fenced ? undefined : value)
   })
 
   return {
-    read: reader.read,
+    read: (readOptions) => {
+      if (readOptions?.fresh === true) reader.fenceInFlight()
+      return reader.read(readOptions)
+    },
     getSnapshot: reader.getSnapshot,
     dispose: reader.dispose
   }

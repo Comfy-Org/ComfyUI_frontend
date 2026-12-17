@@ -7,6 +7,10 @@ import type { Ref } from 'vue'
 
 import Menu from './Menu.vue'
 import ContextMenu from './ContextMenu.vue'
+import MenuGroup from './MenuGroup.vue'
+import MenuItemPrimitive from './MenuItem.vue'
+import MenuLabel from './MenuLabel.vue'
+import MenuSeparator from './MenuSeparator.vue'
 import type { MenuItem } from './types'
 
 describe('Menu', () => {
@@ -545,6 +549,123 @@ describe('Menu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
+  it('uses ariaLabel over label when provided on a menu action', async () => {
+    render(Menu, {
+      props: {
+        open: true,
+        items: [
+          {
+            label: 'workflow.json',
+            ariaLabel: 'workflow.json, Agent is waiting for your answer',
+            command: vi.fn()
+          }
+        ]
+      },
+      slots: { trigger: '<button>Open</button>' }
+    })
+
+    const item = await screen.findByRole('menuitem', {
+      name: 'workflow.json, Agent is waiting for your answer'
+    })
+    expect(item).toHaveTextContent('workflow.json')
+  })
+
+  it('shows a submenu filter search results in place of its items', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(320)
+    const add = vi.fn()
+    render(Menu, {
+      props: {
+        items: [
+          {
+            label: 'Add Node',
+            items: [{ label: 'loaders', items: [] }],
+            filter: {
+              placeholder: 'Search Nodes',
+              emptyLabel: 'No Results',
+              search: (query) =>
+                'load vae'.includes(query.trim())
+                  ? [{ label: 'Load VAE', command: add }]
+                  : []
+            }
+          }
+        ]
+      },
+      slots: { trigger: '<button>Open</button>' }
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    await user.hover(await screen.findByRole('menuitem', { name: 'Add Node' }))
+    const filter = await screen.findByRole('searchbox', {
+      name: 'Search Nodes'
+    })
+    await user.type(filter, 'vae')
+
+    expect(screen.queryByRole('menuitem', { name: 'loaders' })).toBeNull()
+    await user.click(screen.getByRole('menuitem', { name: 'Load VAE' }))
+    expect(add).toHaveBeenCalledOnce()
+  })
+
+  it('says so when a submenu filter finds nothing', async () => {
+    render(Menu, {
+      props: {
+        items: [
+          {
+            label: 'Add Node',
+            items: [{ label: 'loaders', items: [] }],
+            filter: {
+              placeholder: 'Search Nodes',
+              emptyLabel: 'No Results',
+              search: () => []
+            }
+          }
+        ]
+      },
+      slots: { trigger: '<button>Open</button>' }
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    await user.hover(await screen.findByRole('menuitem', { name: 'Add Node' }))
+    await user.type(
+      await screen.findByRole('searchbox', { name: 'Search Nodes' }),
+      'zzz'
+    )
+
+    expect(screen.getByText('No Results')).toBeVisible()
+  })
+
+  it('keeps a filtered submenu open while the caret moves in its query', async () => {
+    render(Menu, {
+      props: {
+        items: [
+          {
+            label: 'Add Node',
+            items: [{ label: 'loaders', items: [] }],
+            filter: {
+              placeholder: 'Search Nodes',
+              emptyLabel: 'No Results',
+              search: () => []
+            }
+          }
+        ]
+      },
+      slots: { trigger: '<button>Open</button>' }
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    await user.hover(await screen.findByRole('menuitem', { name: 'Add Node' }))
+    const filter = await screen.findByRole('searchbox', {
+      name: 'Search Nodes'
+    })
+    await user.type(filter, 'load vae')
+    await user.keyboard('{ArrowLeft}{ArrowLeft}x')
+
+    expect(filter).toBeVisible()
+    expect(filter).toHaveValue('load vxae')
+  })
+
   it('keeps a context menu open when its own submenu is clicked', async () => {
     renderContextMenu({
       model: [{ label: 'More', items: [{ label: 'Child' }] }]
@@ -561,6 +682,48 @@ describe('Menu', () => {
 
     expect(screen.getByRole('menuitem', { name: 'Child' })).toBeVisible()
     expect(screen.getByRole('menuitem', { name: 'More' })).toBeVisible()
+  })
+
+  it('skips MenuLabel during keyboard navigation across MenuGroup sections', async () => {
+    const onSelectFirst = vi.fn()
+    const onSelectSecond = vi.fn()
+    render(Menu, {
+      slots: {
+        trigger: '<button>Open</button>',
+        default: () => [
+          h(MenuGroup, { 'aria-labelledby': 'first-group-label' }, () => [
+            h(MenuLabel, { id: 'first-group-label' }, () => 'Your skills'),
+            h(MenuItemPrimitive, { onSelect: onSelectFirst }, () => 'First')
+          ]),
+          h(MenuSeparator),
+          h(MenuGroup, { 'aria-labelledby': 'second-group-label' }, () => [
+            h(MenuLabel, { id: 'second-group-label' }, () => 'Comfy skills'),
+            h(MenuItemPrimitive, { onSelect: onSelectSecond }, () => 'Second')
+          ])
+        ]
+      }
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    const first = await screen.findByRole('menuitem', { name: 'First' })
+    const second = screen.getByRole('menuitem', { name: 'Second' })
+
+    expect(
+      screen.getByRole('group', { name: 'Your skills' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('group', { name: 'Comfy skills' })
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('menuitem')).toEqual([first, second])
+
+    await user.keyboard('{ArrowDown}')
+    await waitFor(() => expect(first).toHaveFocus())
+    await user.keyboard('{ArrowDown}')
+    await waitFor(() => expect(second).toHaveFocus())
+    await user.keyboard('{Enter}')
+    expect(onSelectSecond).toHaveBeenCalledOnce()
+    expect(onSelectFirst).not.toHaveBeenCalled()
   })
 })
 

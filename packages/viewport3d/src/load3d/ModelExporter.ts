@@ -5,6 +5,7 @@ import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter'
 import { STLExporter } from 'three/examples/jsm/exporters/STLExporter'
 
 import { downloadBlob } from './downloadBlob'
+import { withFullResolutionTextures } from './previewTextures'
 
 export class ModelExporter {
   static detectFormatFromURL(url: string): string | null {
@@ -20,6 +21,13 @@ export class ModelExporter {
       console.error('Error parsing URL:', e)
     }
     return null
+  }
+
+  static fbxUnitScaleFor(originalURL?: string | null): number {
+    const sourceFormat = originalURL
+      ? ModelExporter.detectFormatFromURL(originalURL)
+      : null
+    return sourceFormat?.toLowerCase() === 'fbx' ? 1 : 100
   }
 
   static canUseDirectURL(url: string | null, format: string): boolean {
@@ -56,18 +64,22 @@ export class ModelExporter {
 
     await new Promise((resolve) => setTimeout(resolve, 50))
 
-    const result = await new Promise<ArrayBuffer>((resolve, reject) => {
-      exporter.parse(
-        model,
-        (gltf) => {
-          resolve(gltf as ArrayBuffer)
-        },
-        (error) => {
-          reject(error)
-        },
-        { binary: true }
-      )
-    })
+    const result = await withFullResolutionTextures(
+      model,
+      () =>
+        new Promise<ArrayBuffer>((resolve, reject) => {
+          exporter.parse(
+            model,
+            (gltf) => {
+              resolve(gltf as ArrayBuffer)
+            },
+            (error) => {
+              reject(error)
+            },
+            { binary: true }
+          )
+        })
+    )
 
     await new Promise((resolve) => setTimeout(resolve, 50))
 
@@ -107,7 +119,11 @@ export class ModelExporter {
 
     await new Promise((resolve) => setTimeout(resolve, 50))
 
-    const bytes = await exporter.parseAsync(model)
+    const bytes = await withFullResolutionTextures(model, () =>
+      exporter.parseAsync(model, {
+        unitScale: ModelExporter.fbxUnitScaleFor(originalURL)
+      })
+    )
 
     await new Promise((resolve) => setTimeout(resolve, 50))
 

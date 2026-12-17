@@ -3,8 +3,9 @@ import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
+import { assetService } from '@/platform/assets/services/assetService'
 import WidgetSelect from '@/renderer/extensions/vueNodes/widgets/components/WidgetSelect.vue'
-import { createMockWidget } from './widgetTestUtils'
+import { registerTestWidget } from './widgetTestUtils'
 
 const i18n = createI18n({
   legacy: false,
@@ -15,17 +16,7 @@ const i18n = createI18n({
 const flushPromises = () =>
   new Promise<void>((resolve) => setTimeout(resolve, 0))
 
-vi.mock<unknown>(import('@/platform/assets/services/assetService'), () => ({
-  assetService: {
-    shouldUseWidgetAssetPicker: vi.fn(() => true),
-    isWidgetAssetPickerEnabled: vi.fn(() => true)
-  }
-}))
-
-import { assetService } from '@/platform/assets/services/assetService'
-const mockShouldUseWidgetAssetPicker = vi.mocked(
-  assetService.shouldUseWidgetAssetPicker
-)
+vi.mock(import('@/platform/assets/services/assetService'), { spy: true })
 
 const stubs = {
   WidgetSelectDropdown: {
@@ -41,7 +32,7 @@ const stubs = {
 
 describe('WidgetSelect asset mode', () => {
   const createWidget = () =>
-    createMockWidget<string | undefined>({
+    registerTestWidget({
       value: undefined,
       name: 'ckpt_name',
       type: 'combo',
@@ -49,13 +40,15 @@ describe('WidgetSelect asset mode', () => {
     })
 
   beforeEach(() => {
-    mockShouldUseWidgetAssetPicker.mockReturnValue(true)
+    vi.mocked(assetService.isAssetBrowserEligible).mockReturnValue(true)
+    vi.mocked(assetService.shouldUseWidgetAssetPicker).mockReturnValue(true)
+    vi.mocked(assetService.isWidgetAssetPickerEnabled).mockReturnValue(true)
   })
 
   const renderWidget = () => {
     return render(WidgetSelect, {
       props: {
-        widget: createWidget(),
+        widgetId: createWidget(),
         modelValue: undefined,
         nodeType: 'CheckpointLoaderSimple'
       },
@@ -74,27 +67,25 @@ describe('WidgetSelect asset mode', () => {
   })
 
   it('uses default widget when shouldUseWidgetAssetPicker returns false', () => {
-    mockShouldUseWidgetAssetPicker.mockReturnValue(false)
+    vi.mocked(assetService.shouldUseWidgetAssetPicker).mockReturnValue(false)
     renderWidget()
 
     expect(screen.getByTestId('widget-select-default')).toBeInTheDocument()
   })
 
   it('does not fabricate a selection for a null model value', async () => {
-    const widget = createMockWidget<string | undefined>({
-      value: undefined,
-      name: 'image',
-      type: 'combo',
-      options: { values: ['first.png', 'second.png'] },
-      spec: {
-        type: 'COMBO',
+    const widgetId = registerTestWidget(
+      {
+        value: undefined,
         name: 'image',
-        image_upload: true
-      }
-    })
+        type: 'combo',
+        options: { values: ['first.png', 'second.png'] }
+      },
+      { spec: { type: 'COMBO', name: 'image', image_upload: true } }
+    )
     render(WidgetSelect, {
       props: {
-        widget,
+        widgetId,
         modelValue: null,
         nodeType: 'ImageLoader'
       },

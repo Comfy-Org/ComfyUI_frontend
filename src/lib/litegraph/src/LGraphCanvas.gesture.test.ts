@@ -13,6 +13,7 @@ import {
   addGroup,
   addNode,
   createCanvas,
+  keyEvent,
   loseCapture,
   pointerEvent,
   selectedTitles
@@ -30,7 +31,10 @@ import {
   LiteGraph,
   Reroute
 } from '@/lib/litegraph/src/litegraph'
-import { getSelectedLinkIds } from '@/lib/litegraph/src/canvas/linkSelection'
+import {
+  getSelectedLinkIds,
+  getSelectedSocket
+} from '@/lib/litegraph/src/canvas/linkSelection'
 import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 
@@ -50,8 +54,8 @@ const G_TITLE: Point = [220, 10]
 const G_RESIZE: Point = [497, 297]
 /** Reroute on the A to B link, below both nodes. */
 const REROUTE: Point = [200, 200]
-/** Centre marker of the A to B link, below both nodes. */
-const LINK_CENTRE: Point = [200, 250]
+/** Center marker of the A to B link, below both nodes. */
+const LINK_CENTER: Point = [200, 250]
 /** Empty canvas, outside every node and group. */
 const EMPTY: Point = [600, 500]
 /** Well past {@link CanvasPointer.maxClickDrift}. */
@@ -441,26 +445,32 @@ describe('LGraphCanvas pointer gestures', () => {
       }
     )
 
-    it('click selects on release without moving', () => {
-      gesture.press(A_BODY)
-      expect(selectedTitles(canvas)).toEqual([])
+    it.for(['panning', 'select'] as const)(
+      'click selects on release without moving in %s mode',
+      (mode) => {
+        LiteGraph.leftMouseClickBehavior = mode
+        gesture.press(A_BODY)
+        expect(selectedTitles(canvas)).toEqual([])
 
-      gesture.release(A_BODY)
+        gesture.release(A_BODY)
 
-      expect(selectedTitles(canvas)).toEqual(['A'])
-      expect(posOf(a)).toEqual([20, 40])
-      expect(log).toEqual([
-        'bringToFront',
-        'node.onMouseDown',
-        'node.onSelected',
-        'canvas.onNodeSelected',
-        'canvas.onSelectionChange'
-      ])
-      expect(callbackArgs.get('node.onMouseDown')?.[0]?.[0]).toBeInstanceOf(
-        PointerEvent
-      )
-      expect(callbackArgs.get('canvas.onNodeSelected')).toEqual([[a]])
-    })
+        expect(selectedTitles(canvas)).toEqual(['A'])
+        expect(posOf(a)).toEqual([20, 40])
+        expect(canvas.ds.offset).toEqual([0, 0])
+        expect(canvas.dragging_rectangle).toBeNull()
+        expect(log).toEqual([
+          'bringToFront',
+          'node.onMouseDown',
+          'node.onSelected',
+          'canvas.onNodeSelected',
+          'canvas.onSelectionChange'
+        ])
+        expect(callbackArgs.get('node.onMouseDown')?.[0]?.[0]).toBeInstanceOf(
+          PointerEvent
+        )
+        expect(callbackArgs.get('canvas.onNodeSelected')).toEqual([[a]])
+      }
+    )
 
     it('press brings an unpinned node to front before release', () => {
       gesture.press(A_BODY)
@@ -495,6 +505,15 @@ describe('LGraphCanvas pointer gestures', () => {
         'emit.after-change'
       ])
       expect(callbackArgs.get('canvas.onNodeMoved')).toEqual([[a]])
+    })
+
+    it('shows the grabbing cursor only while dragging', () => {
+      gesture.press(A_BODY)
+      gesture.move(FAR)
+      expect(canvas.canvas.style.cursor).toBe('grabbing')
+
+      gesture.release(FAR)
+      expect(canvas.canvas.style.cursor).not.toBe('grabbing')
     })
 
     it('drag moves every selected node', () => {
@@ -569,16 +588,19 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(callbackArgs.get('node.onMouseUp')).toBeUndefined()
     })
 
-    it('starts a link drag from an output slot', () => {
+    it('starts a link drag from an output slot only once the pointer moves past the click drift', () => {
       const output = a.addOutput('value', 'number')
       a.updateArea()
       const dragNewFromOutput = vi
         .spyOn(canvas.linkConnector, 'dragNewFromOutput')
         .mockImplementation(() => {})
-      const outputPosition = a.getOutputPos(0)
+      const [x, y] = a.getOutputPos(0)
 
-      gesture.press([outputPosition[0], outputPosition[1]])
+      gesture.press([x, y])
+      const startedOnPress = dragNewFromOutput.mock.calls.length
+      gesture.move([x + CanvasPointer.maxClickDrift + 1, y])
 
+      expect(startedOnPress).toBe(0)
       expect(dragNewFromOutput).toHaveBeenCalledWith(graph, a, output)
     })
 
@@ -874,15 +896,21 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(getSelectedLinkIds(graph)).toEqual([])
     })
 
-    it('clicking a slot without links keeps the canvas selection', () => {
+    it('clicking a slot without links selects that slot in place of the canvas selection', () => {
       a.addOutput('out', '*')
       a.updateArea()
       canvas.selectItems([b])
 
       gesture.click(a.getOutputPos(0))
 
+      expect(getSelectedSocket(graph)).toEqual({
+        nodeId: a.id,
+        node: a,
+        slot: 0,
+        direction: 'output'
+      })
       expect(getSelectedLinkIds(graph)).toEqual([])
-      expect(selectedTitles(canvas)).toEqual(['B'])
+      expect(selectedTitles(canvas)).toEqual([])
     })
   })
 
@@ -911,9 +939,14 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(canvas.linkConnector.isConnecting).toBe(false)
     })
 
-    it('shift press starts a link drag from the reroute', () => {
+    it('shift drag starts a link drag from the reroute only once the pointer moves past the click drift', () => {
       gesture.press(REROUTE, { shiftKey: true })
+      const connectingOnPress = canvas.linkConnector.isConnecting
+      gesture.move([REROUTE[0] + CanvasPointer.maxClickDrift + 1, REROUTE[1]], {
+        shiftKey: true
+      })
 
+      expect(connectingOnPress).toBe(false)
       expect(canvas.linkConnector.isConnecting).toBe(true)
       expect([...canvas.selectedItems]).toEqual([])
     })
@@ -924,19 +957,19 @@ describe('LGraphCanvas pointer gestures', () => {
 
     beforeEach(() => {
       link = connect(a, b)
-      link._pos = [...LINK_CENTRE]
+      link._pos = [...LINK_CENTER]
       canvas.renderedPaths.add(link)
     })
 
     it('click opens the link menu', () => {
-      gesture.click(LINK_CENTRE)
+      gesture.click(LINK_CENTER)
 
       expect(log).toEqual(['showLinkMenu'])
       expect(selectedTitles(canvas)).toEqual([])
     })
 
     it('drag pans the canvas instead of opening the menu', () => {
-      gesture.drag(LINK_CENTRE, FAR)
+      gesture.drag(LINK_CENTER, FAR)
 
       expect(log).toEqual([])
       expect(canvas.ds.offset).toEqual(FAR)
@@ -950,7 +983,7 @@ describe('LGraphCanvas pointer gestures', () => {
         rerouteId: null
       })
 
-      gesture.press(LINK_CENTRE, { shiftKey: true })
+      gesture.press(LINK_CENTER, { shiftKey: true })
 
       expect(canvas.linkConnector.isConnecting).toBe(true)
     })
@@ -1049,10 +1082,10 @@ describe('LGraphCanvas pointer gestures', () => {
     it('ctrl click selects a group title beneath a link centre', () => {
       const group = addGroup(graph, 'G', [0, 240, 500, 300])
       const link = connect(a, b)
-      link._pos = [...LINK_CENTRE]
+      link._pos = [...LINK_CENTER]
       canvas.renderedPaths.add(link)
 
-      gesture.click(LINK_CENTRE, { ctrlKey: true })
+      gesture.click(LINK_CENTER, { ctrlKey: true })
 
       expect([...canvas.selectedItems]).toEqual([group])
     })
@@ -1257,6 +1290,138 @@ describe('LGraphCanvas pointer gestures', () => {
       gesture.move(EMPTY, { ...modifiers, buttons: 0 })
 
       expect(canvas.read_only).toBe(false)
+    })
+  })
+
+  describe('navigation outcomes', () => {
+    beforeEach(() => {
+      const previous = {
+        mouseWheelScroll: LiteGraph.mouseWheelScroll,
+        canvasNavigationMode: LiteGraph.canvasNavigationMode,
+        leftMouseClickBehavior: LiteGraph.leftMouseClickBehavior
+      }
+      onTestFinished(() => {
+        Object.assign(LiteGraph, previous)
+      })
+    })
+
+    it.for([
+      {
+        route: 'middle button',
+        options: { button: 1 },
+        key: 'Unbound',
+        left: 'select'
+      },
+      {
+        route: 'Alt+Shift in legacy mode',
+        options: { altKey: true, shiftKey: true },
+        key: 'Unbound',
+        left: 'panning'
+      },
+      {
+        route: 'Space overrides selection',
+        options: {},
+        key: ' ',
+        left: 'select'
+      }
+    ] as const)(
+      'pans at non-unit scale using $route',
+      ({ options, key, left }) => {
+        LiteGraph.canvasNavigationMode = 'legacy'
+        LiteGraph.leftMouseClickBehavior = left
+        canvas.ds.scale = 2
+        canvas.select(a)
+        canvas.processKey(keyEvent('keydown', key))
+
+        gesture.drag(EMPTY, [138, -82], options)
+        canvas.processKey(keyEvent('keyup', key))
+
+        expect(canvas.ds.offset).toEqual([69, -41])
+        expect(canvas.ds.scale).toBe(2)
+        expect(selectedTitles(canvas)).toEqual(['A'])
+        expect(posOf(a)).toEqual([20, 40])
+        expect(canvas.read_only).toBe(false)
+      }
+    )
+
+    it.for([
+      {
+        route: 'legacy wheel in',
+        wheel: 'zoom',
+        event: { deltaY: -120 },
+        scale: 2.5,
+        offset: [-15, -27]
+      },
+      {
+        route: 'legacy wheel out',
+        wheel: 'zoom',
+        event: { deltaY: 120 },
+        scale: 1.6,
+        offset: [57, 13.5]
+      },
+      {
+        route: 'Ctrl overrides panning',
+        wheel: 'panning',
+        event: { deltaY: -120, ctrlKey: true },
+        scale: 2.5,
+        offset: [-15, -27]
+      },
+      {
+        route: 'Shift maps vertical wheel to horizontal pan',
+        wheel: 'panning',
+        event: { deltaY: 120, shiftKey: true },
+        scale: 2,
+        offset: [-43.49998, -9]
+      },
+      {
+        route: 'two-axis trackpad pan',
+        wheel: 'panning',
+        event: { deltaX: 40, deltaY: -80 },
+        scale: 2,
+        offset: [-6.6, 38.2]
+      }
+    ] as const)(
+      'routes $route without moving graph content',
+      ({ wheel, event, scale, offset }) => {
+        LiteGraph.mouseWheelScroll = wheel
+        canvas.ds.scale = 2
+        canvas.ds.offset = [17, -9]
+        canvas.zoom_speed = 1.25
+        canvas.select(a)
+
+        canvas.processMouseWheel(
+          Object.assign(new WheelEvent('wheel', event), {
+            clientX: 320,
+            clientY: 180,
+            ctrlKey: false,
+            altKey: false,
+            shiftKey: false,
+            metaKey: false,
+            ...event
+          })
+        )
+
+        expect(canvas.ds.scale).toBeCloseTo(scale, 5)
+        expect(canvas.ds.offset[0]).toBeCloseTo(offset[0], 5)
+        expect(canvas.ds.offset[1]).toBeCloseTo(offset[1], 5)
+        expect(selectedTitles(canvas)).toEqual(['A'])
+        expect(posOf(a)).toEqual([20, 40])
+      }
+    )
+
+    it.for([
+      { deltaY: -60, scale: 2.6 },
+      { deltaY: 120, scale: 0.8 }
+    ])('drag zoom uses signed displacement $deltaY', ({ deltaY, scale }) => {
+      canvas.ds.scale = 2
+      canvas.dragZoomEnabled = true
+      const modifiers = { ctrlKey: true, shiftKey: true }
+
+      gesture.drag(EMPTY, [0, deltaY], modifiers)
+
+      expect(canvas.ds.scale).toBeCloseTo(scale, 5)
+      expect(canvas.read_only).toBe(false)
+      expect(posOf(a)).toEqual([20, 40])
     })
   })
 })

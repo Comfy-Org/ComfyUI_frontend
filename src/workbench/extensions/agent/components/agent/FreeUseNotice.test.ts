@@ -3,14 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { i18n } from '@/i18n'
-import type { AgentFreeUsePlacement } from '@comfyorg/telemetry/types'
-
 import FreeUseNotice from './FreeUseNotice.vue'
 import { freeUseNoticeDismissedKey } from './freeUseNoticeDismissal'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 function signIn(id: string) {
   vi.mocked(useCurrentUser).mockReturnValue({
@@ -20,11 +18,11 @@ function signIn(id: string) {
 }
 
 /**
- * `Learn more` is a real `target="_blank"` anchor, and happy-dom honours the
+ * `Learn more` is a real `target="_blank"` anchor, and happy-dom honors the
  * click by navigating a detached frame to the live docs page with its own
  * fetcher — so `vitest.network.setup.ts`, which guards `globalThis.fetch`, and
  * a `window.open` spy, which happy-dom's anchor handler does not call, both
- * miss it. Cancelling the default action is what stops the request; the click
+ * miss it. Canceling the default action is what stops the request; the click
  * still propagates, so the component's own handler runs.
  */
 function withoutNavigation() {
@@ -35,9 +33,8 @@ function withoutNavigation() {
   )
 }
 
-function mount(placement: AgentFreeUsePlacement = 'top-banner') {
+function mount() {
   return render(FreeUseNotice, {
-    props: { placement },
     global: { plugins: [i18n] }
   })
 }
@@ -53,7 +50,7 @@ describe('FreeUseNotice', () => {
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute(
       'href',
-      'https://docs.comfy.org/agent-tools/in-app-agent#what-it-costs'
+      'https://docs.comfy.org/agent-tools/in-app-agent?utm_source=comfyui_local&utm_medium=product&utm_campaign=agent_panel#what-it-costs'
     )
   })
 
@@ -64,8 +61,8 @@ describe('FreeUseNotice', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Learn more' }))
 
     expect(emitted('notice')).toEqual([
-      [{ action: 'shown', placement: 'top-banner' }],
-      [{ action: 'learn_more_clicked', placement: 'top-banner' }]
+      [{ action: 'shown', placement: 'near-composer' }],
+      [{ action: 'learn_more_clicked', placement: 'near-composer' }]
     ])
   })
 
@@ -76,12 +73,12 @@ describe('FreeUseNotice', () => {
 
     expect(screen.queryByRole('note')).toBeNull()
     expect(first.emitted('notice')).toEqual([
-      [{ action: 'shown', placement: 'top-banner' }],
-      [{ action: 'dismissed', placement: 'top-banner' }]
+      [{ action: 'shown', placement: 'near-composer' }],
+      [{ action: 'dismissed', placement: 'near-composer' }]
     ])
     first.unmount()
 
-    const { emitted } = mount('inside-input')
+    const { emitted } = mount()
 
     expect(screen.queryByRole('note')).toBeNull()
     expect(emitted('notice')).toBeUndefined()
@@ -98,7 +95,7 @@ describe('FreeUseNotice', () => {
 
     expect(screen.getByRole('note')).toBeInTheDocument()
     expect(emitted('notice')).toEqual([
-      [{ action: 'shown', placement: 'top-banner' }]
+      [{ action: 'shown', placement: 'near-composer' }]
     ])
   })
 
@@ -137,7 +134,7 @@ describe('FreeUseNotice', () => {
 
     expect(await screen.findByRole('note')).toBeInTheDocument()
     expect(emitted('notice')).toEqual([
-      [{ action: 'shown', placement: 'top-banner' }]
+      [{ action: 'shown', placement: 'near-composer' }]
     ])
   })
 })

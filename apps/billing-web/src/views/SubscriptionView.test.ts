@@ -203,7 +203,7 @@ describe('SubscriptionView', () => {
   })
 
   it('drops the end date once a resubscription lands', async () => {
-    const cancelled = {
+    const canceled = {
       is_active: true,
       has_funds: true,
       max_seats: 1,
@@ -217,11 +217,11 @@ describe('SubscriptionView', () => {
     const fake = await renderSubscription({
       capabilities: { can_reactivate: true },
       resubscribe: { status: 'ok', value: { phase: 'succeeded' } },
-      status: cancelled
+      status: canceled
     })
     expect(await screen.findByText('Ends on Oct 24, 2026')).toBeInTheDocument()
 
-    const { cancel_at: _, ...active } = cancelled
+    const { cancel_at: _, ...active } = canceled
     fake.readStatus.mockResolvedValue({
       status: 'ok',
       value: {
@@ -556,7 +556,8 @@ describe('SubscriptionView resubscribe telemetry', () => {
     source: 'billing_web_subscription',
     payment_intent_source: 'deep_link',
     billing_client: 'sdk',
-    billing_surface: 'billing_web'
+    billing_surface: 'billing_web',
+    product: 'comfyui'
   }
 
   beforeEach(() => {

@@ -24,9 +24,10 @@ const { allErrorGroups } = useErrorGroups('')
 const { copyToClipboard } = useCopyToClipboard()
 
 const guideUrl = buildDocsUrl('troubleshooting/overview', {
+  campaign: 'mobile_error',
   includeLocale: true
 })
-const supportUrl = buildSupportUrl()
+const supportUrl = buildSupportUrl('bug')
 
 const inputNodeIds = computed(() => {
   const ids = new Set()

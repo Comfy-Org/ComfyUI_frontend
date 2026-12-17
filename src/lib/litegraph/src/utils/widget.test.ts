@@ -7,7 +7,6 @@ import {
   getWidgetStep,
   resolveNodeRootGraphId
 } from '@/lib/litegraph/src/litegraph'
-import { formatNumericWidgetValue } from '@/lib/litegraph/src/utils/widget'
 
 describe('getWidgetStep', () => {
   test('should return step2 when available', () => {
@@ -46,15 +45,6 @@ describe('getWidgetStep', () => {
     }
 
     expect(getWidgetStep(optionsWithZeroStep)).toBe(1)
-  })
-})
-
-describe('formatNumericWidgetValue', () => {
-  test.for<[string, unknown]>([
-    ['symbol', Symbol('legacy')],
-    ['object without primitive conversion', Object.create(null)]
-  ])('formats %s coercion failures as NaN', ([_label, value]) => {
-    expect(formatNumericWidgetValue(value)).toBe('NaN')
   })
 })
 
@@ -100,6 +90,38 @@ describe('evaluateInput', () => {
   ])('expression: "%s" = %d', ([input, expected]) => {
     expect(evaluateInput(input)).toBe(expected)
   })
+
+  test.for<[string, string[], number]>([
+    ['1,25', ['de-DE'], 1.25],
+    ['1.25', ['de-DE'], 1.25],
+    ['1.000,5', ['de-DE'], 1000.5],
+    ['1.000.000', ['de-DE'], 1000000],
+    ['1,000,000', ['en-US', 'nl-NL'], 1000000],
+    ['1,5*2', ['de-DE'], 3],
+    ['1\u202f000,5', ['fr-FR'], 1000.5],
+    ['1,000.5', ['en-US'], 1000.5],
+    ['1,25', ['en-US', 'nl-NL'], 1.25],
+    ['۱۲٫۷۵', ['fa'], 12.75],
+    ['۱٬۰۰۰', ['fa'], 1000],
+    ['\u200e−۳٫۵', ['fa'], -3.5],
+    ['۲*۴', ['fa'], 8],
+    ['\u200e-5', ['he'], -5]
+  ])('"%s" in %j = %d', ([input, locales, expected]) => {
+    expect(evaluateInput(input, locales)).toBe(expected)
+  })
+
+  test.for<[string, string[]]>([
+    ['1,000,000', ['fr-FR']],
+    ['1.000,5', ['fr-FR']],
+    ['1.2.3', ['en-US']],
+    [',', ['en-US']],
+    ['\u200e', ['fa']]
+  ])(
+    'rejects "%s" in %j, which is not a number in those locales',
+    ([input, locales]) => {
+      expect(evaluateInput(input, locales)).toBeUndefined()
+    }
+  )
 
   test('empty string returns 0 (Number("") === 0)', () => {
     expect(evaluateInput('')).toBe(0)

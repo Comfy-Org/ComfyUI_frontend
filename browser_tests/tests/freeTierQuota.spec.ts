@@ -1,4 +1,5 @@
 import { expect, mergeTests } from '@playwright/test'
+import type { BillingStatusResponse } from '@comfyorg/ingest-types'
 
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -19,8 +20,14 @@ test.describe('Free Tier Quota', { tag: ['@cloud', '@vue-nodes'] }, () => {
         jsonRoute({
           is_active: true,
           has_funds: true,
-          subscription_tier: 'FREE'
-        })
+          subscription_tier: 'FREE',
+          ended_at: null,
+          max_seats: 1,
+          occupied_seats: 1,
+          next_charge: null,
+          scheduled_change: null,
+          team_credit_stop: null
+        } satisfies BillingStatusResponse)
       )
     )
   })
@@ -32,6 +39,8 @@ test.describe('Free Tier Quota', { tag: ['@cloud', '@vue-nodes'] }, () => {
     await test.step('Populates initial state from config', async () => {
       await expect.poll(() => freeTierQuota.getAvailable()).toBe('3')
       expect(await freeTierQuota.getMax()).toBe('5')
+      await expect(freeTierQuota.maxDuration).toBeVisible()
+      await expect(freeTierQuota.maxDuration).toHaveText('max 10 min each')
     })
 
     await test.step('available decrements on run', async () => {

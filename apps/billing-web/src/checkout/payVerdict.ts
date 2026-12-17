@@ -1,4 +1,6 @@
 import type {
+  BillingFailure,
+  BillingOperationKind,
   BillingOperationState,
   BillingResult,
   PaymentProjection,
@@ -8,12 +10,14 @@ import type {
   BillingServerCode
 } from '@comfyorg/account-core/billing'
 import {
+  isPreviousOperationFailed,
   isPurchaseRefusal,
   matchesServerCode,
   projectPaymentStep,
   unwrapServerCode
 } from '@comfyorg/account-core/billing'
 
+import { signupNeedsPaymentSupport } from '@/checkout/checkoutPage'
 import type {
   CheckoutPageEvent,
   InlineOutcome,
@@ -22,6 +26,9 @@ import type {
 
 /** The server refused the quote the customer consented to; re-price before asking again. */
 const STALE_QUOTE_SERVER_CODES = ['PRORATION_QUOTE_EXPIRED'] as const
+
+const PAUSED_DENIAL = 'topup_purchases_paused'
+const PAUSED_CODE = 'TOPUP_PURCHASES_PAUSED'
 
 /**
  * What a Pay's result asks of the page. `settled` needs nothing from
@@ -36,7 +43,13 @@ export type PayVerdict =
       readonly because: 'quote_expired' | 'reactivation_required'
     }
 
-export function payVerdictOf(result: SubscriptionCommandResult): PayVerdict {
+type SignupPayVerdict =
+  | PayVerdict
+  | { readonly kind: 'needsSupport'; readonly operation: BillingOperationState }
+
+export function payVerdictOf(
+  result: SubscriptionCommandResult
+): SignupPayVerdict {
   if (result.status === 'error') {
     if (
       'serverCode' in result &&
@@ -54,6 +67,8 @@ export function payVerdictOf(result: SubscriptionCommandResult): PayVerdict {
   }
   const { operation } = result.value
   if (operation === undefined) return { kind: 'settled' }
+  if (signupNeedsPaymentSupport(operation))
+    return { kind: 'needsSupport', operation }
   if (
     operation.phase === 'timed_out' ||
     operation.phase === 'reconciliation_needed'
@@ -65,28 +80,42 @@ export function payVerdictOf(result: SubscriptionCommandResult): PayVerdict {
     : { kind: 'outcome', outcome }
 }
 
-/**
- * A Pay the server refused before any operation settled: one already under
- * way is re-read, never a decline (rule 18); any other is the coded card.
- */
-function refusalVerdict(result: {
+function refusalCodeOf(result: {
+  readonly code: string
+  readonly serverCode?: BillingServerCode
+  readonly denial?: string
+}): string {
+  if (
+    result.serverCode !== undefined &&
+    (isPurchaseRefusal(result) || isPreviousOperationFailed(result))
+  )
+    return unwrapServerCode(result.serverCode)
+  if (result.code === 'ACCESS_DENIED' && result.denial === PAUSED_DENIAL)
+    return PAUSED_CODE
+  return result.code
+}
+
+export function refusalVerdict(result: {
   readonly code: string
   readonly serverCode?: BillingServerCode
   readonly serverMessage?: string
+  readonly details?: BillingFailure['details']
+  readonly denial?: string
 }): PayVerdict {
-  if (result.code === 'OPERATION_ALREADY_PENDING' || result.code === 'CONFLICT')
+  if (
+    !isPreviousOperationFailed(result) &&
+    (result.code === 'OPERATION_ALREADY_PENDING' || result.code === 'CONFLICT')
+  )
     return { kind: 'outcome', outcome: { kind: 'reconciling' } }
   return {
     kind: 'outcome',
     outcome: {
       kind: 'processing_error',
-      code:
-        result.serverCode !== undefined && isPurchaseRefusal(result)
-          ? unwrapServerCode(result.serverCode)
-          : result.code,
+      code: refusalCodeOf(result),
       ...(result.serverMessage === undefined
         ? {}
-        : { serverMessage: result.serverMessage })
+        : { serverMessage: result.serverMessage }),
+      ...(result.details === undefined ? {} : { details: result.details })
     }
   }
 }
@@ -137,6 +166,12 @@ export function operationOutcomeOf(
   return {
     kind: 'declined',
     operationId,
+    ...(operation.kind === 'subscription' &&
+    operation.phase === 'failed' &&
+    operation.retryable &&
+    operation.recoveryAction === 'replace_payment_method'
+      ? { replacePaymentMethod: true as const }
+      : {}),
     ...(projection.reasonKey === undefined
       ? {}
       : { reason: projection.reasonKey })
@@ -155,7 +190,8 @@ export function outcomeFor(operation: BillingOperationState) {
  * money it cannot see.
  */
 export function reconciledEvent(
-  recovered: BillingResult<BillingOperationState | undefined>
+  recovered: BillingResult<BillingOperationState | undefined>,
+  follows: BillingOperationKind
 ): CheckoutPageEvent {
   if (recovered.status === 'error')
     return { type: 'recheckFailed', code: recovered.code }
@@ -163,6 +199,7 @@ export function reconciledEvent(
   return {
     type: 'reconciled',
     operation,
+    follows,
     ...(operation === undefined ? {} : outcomeFor(operation))
   }
 }

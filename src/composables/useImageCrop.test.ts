@@ -3,41 +3,30 @@ import userEvent from '@testing-library/user-event'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { useResizeObserver } from '@vueuse/core'
 import { createApp, defineComponent, nextTick, ref, computed } from 'vue'
-import type { PropType } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 import WidgetImageCrop from '@/components/imagecrop/WidgetImageCrop.vue'
-import type { LocatedWidget } from '@/composables/widgetHistoryScope'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import {
+  createTestRootGraph,
   createTestSubgraph,
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { app } from '@/scripts/app'
-import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
-import {
-  createMockLGraphNode,
-  createMockSubgraphNode
-} from '@/utils/__tests__/litegraphTestUtils'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
 
 import { imageCropLoadingAfterUrlChange, useImageCrop } from './useImageCrop'
 
 const resizeObserverCallbacks: Array<() => void> = []
 
-const GRAPH_SCOPE = graphScopeOf({
-  id: 'test-graph',
-  rootGraph: { id: 'test-graph' }
-})
 const CROP_NODE_ID = toNodeId(2)
 
 vi.mock(import('@vueuse/core'), { spy: true })
@@ -53,8 +42,8 @@ vi.mock(import('@/composables/useLiveGraphNode'), async () => {
   const { computed, onScopeDispose, shallowRef } = await import('vue')
   return {
     useLiveGraphNode: (resolve) => {
-      const node = shallowRef(resolve() ?? null)
-      const reload = () => (node.value = resolve() ?? null)
+      const node = shallowRef(resolve() ?? undefined)
+      const reload = () => (node.value = resolve() ?? undefined)
       liveGraphNodes.reloads.add(reload)
       onScopeDispose(() => liveGraphNodes.reloads.delete(reload))
       return computed(() => node.value)
@@ -67,6 +56,23 @@ function reloadGraph() {
 }
 
 const onEditEnd = vi.fn()
+
+function addImageSource(graph: LGraph, type = 'IMAGE') {
+  const source = new LGraphNode('LoadImage')
+  source.addOutput('IMAGE', type)
+  graph.add(source)
+  return source
+}
+
+function addCropNode(
+  graph: LGraph,
+  inputs = [{ name: 'image', type: 'IMAGE' }]
+) {
+  const crop = new LGraphNode('ImageCropV2')
+  for (const { name, type } of inputs) crop.addInput(name, type)
+  graph.add(crop)
+  return crop
+}
 
 beforeEach(() => {
   vi.mocked(useResizeObserver).mockImplementation((_target, cb) => {
@@ -83,33 +89,30 @@ beforeEach(() => {
   })
 })
 
-const ImageCropHarness = defineComponent({
-  name: 'ImageCropHarness',
-  props: {
-    nodeId: { type: Number, default: 2 },
-    widget: {
-      type: Object as PropType<LocatedWidget>,
-      default: () => ({ name: 'crop_region' })
-    }
-  },
-  setup(props) {
-    const modelValue = ref({ x: 40, y: 40, width: 160, height: 120 })
-    const imageEl = ref<HTMLImageElement | null>(null)
-    const containerEl = ref<HTMLDivElement | null>(null)
-    return {
-      modelValue,
-      imageEl,
-      containerEl,
-      ...useImageCrop(toNodeId(props.nodeId), {
-        widget: props.widget,
+function imageCropHarness(widgetId: WidgetId) {
+  return defineComponent({
+    name: 'ImageCropHarness',
+    props: {
+      nodeId: { type: Number, default: 2 }
+    },
+    setup(props) {
+      const modelValue = ref({ x: 40, y: 40, width: 160, height: 120 })
+      const imageEl = ref<HTMLImageElement | null>(null)
+      const containerEl = ref<HTMLDivElement | null>(null)
+      return {
+        modelValue,
         imageEl,
         containerEl,
-        modelValue,
-        onEditEnd
-      })
-    }
-  },
-  template: `
+        ...useImageCrop(toNodeId(props.nodeId), {
+          widgetId,
+          imageEl,
+          containerEl,
+          modelValue,
+          onEditEnd
+        })
+      }
+    },
+    template: `
     <div
       ref="containerEl"
       style="width:400px;height:300px;position:relative;overflow:hidden"
@@ -117,7 +120,8 @@ const ImageCropHarness = defineComponent({
       <img v-if="imageUrl" ref="imageEl" :src="imageUrl" alt="" />
     </div>
   `
-})
+  })
+}
 
 function flushResizeObservers() {
   for (const cb of Array.from(resizeObserverCallbacks)) {
@@ -201,16 +205,20 @@ function setupImageLayout(vm: CropVm, nw: number, nh: number) {
 
 const harnessCleanups: Array<() => void> = []
 
-async function mountHarness(
-  nodeId: NodeId = toNodeId(2),
-  widget?: LocatedWidget
-) {
+async function mountHarness(nodeId: NodeId = toNodeId(2), widgetId?: WidgetId) {
   const el = document.createElement('div')
   document.body.appendChild(el)
-  const harness = createApp(ImageCropHarness, {
-    nodeId: Number(nodeId),
-    widget
-  })
+  const harness = createApp(
+    imageCropHarness(
+      widgetId ??
+        registerTestWidget({
+          name: 'crop_region',
+          nodeId: CROP_NODE_ID,
+          value: null
+        })
+    ),
+    { nodeId: Number(nodeId) }
+  )
   const vm = harness.mount(el) as unknown as CropVm
   await nextTick()
   await Promise.resolve()
@@ -253,20 +261,15 @@ describe('useImageCrop', () => {
   let cropNode: LGraphNode
   let outputStore: ReturnType<typeof useNodeOutputStore>
 
+  let graph: LGraph
+
   beforeEach(() => {
     resizeObserverCallbacks.length = 0
     outputStore = useNodeOutputStore()
-    sourceNode = createMockLGraphNode({
-      id: 99,
-      isSubgraphNode: () => false
-    })
-    cropNode = createMockLGraphNode({
-      id: 2,
-      inputs: [{ name: 'image', type: 'IMAGE' }],
-      getInputNode: vi.fn(() => sourceNode),
-      getInputLink: vi.fn(() => ({ origin_slot: 0 })),
-      isSubgraphNode: () => false
-    })
+    graph = createTestRootGraph()
+    sourceNode = addImageSource(graph)
+    cropNode = addCropNode(graph)
+    sourceNode.connect(0, cropNode, 0)
     mockCanvasNode.mockReturnValue(cropNode)
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockImplementation((n) =>
       n === sourceNode ? ['https://example.com/a.png'] : undefined
@@ -307,37 +310,16 @@ describe('useImageCrop', () => {
   }
 
   function useLinkedCropNode(inputs = [{ name: 'image', type: 'IMAGE' }]) {
-    const linkStore = useLinkStore()
-    cropNode = createMockLGraphNode({
-      id: CROP_NODE_ID,
-      inputs,
-      isSubgraphNode: () => false,
-      getInputLink: (slot: number) =>
-        linkStore.getInputSlotLink(GRAPH_SCOPE, CROP_NODE_ID, slot) ?? null,
-      getInputNode: (slot: number) =>
-        linkStore.getInputSlotLink(GRAPH_SCOPE, CROP_NODE_ID, slot)
-          ? sourceNode
-          : null
-    })
+    cropNode = addCropNode(graph, inputs)
     mockCanvasNode.mockReturnValue(cropNode)
   }
 
-  function connectImageInput(targetSlot = 0, type = 'IMAGE') {
-    useLinkStore().registerLink(GRAPH_SCOPE, {
-      id: toLinkId(1),
-      graphId: GRAPH_SCOPE.owningGraphId,
-      originNodeId: toNodeId(99),
-      originSlot: 0,
-      targetNodeId: CROP_NODE_ID,
-      targetSlot,
-      type
-    })
+  function connectImageInput(targetSlot = 0) {
+    sourceNode.connect(0, cropNode, targetSlot)
   }
 
   function disconnectImageInput() {
-    const link = useLinkStore().getInputSlotLink(GRAPH_SCOPE, CROP_NODE_ID, 0)
-    if (!link) throw new Error('expected a link on the image input')
-    useLinkStore().deleteLink(GRAPH_SCOPE, link)
+    cropNode.disconnectInput(0)
   }
 
   afterEach(() => {
@@ -354,53 +336,33 @@ describe('useImageCrop', () => {
   })
 
   it('returns null image URL when there is no input node', async () => {
-    const alone = createMockLGraphNode({
-      id: 2,
-      inputs: [{ name: 'image', type: 'IMAGE' }],
-      getInputNode: vi.fn(() => null),
-      getInputLink: vi.fn(),
-      isSubgraphNode: () => false
-    })
-    mockCanvasNode.mockReturnValue(alone)
+    useLinkedCropNode()
     const vm = await mountHarness()
     expect(vm.imageUrl).toBeNull()
   })
+
+  function cropFedBySubgraph() {
+    const subgraph = createTestSubgraph({
+      rootGraph: graph,
+      outputs: [{ name: 'image', type: 'IMAGE' }]
+    })
+    const host = createTestSubgraphNode(subgraph)
+    graph.add(host)
+    useLinkedCropNode()
+    host.connect(0, cropNode, 0)
+    return subgraph
+  }
 
   it('returns null when subgraph link is missing', async () => {
-    const subgraphInput = createMockSubgraphNode([], {
-      id: 40,
-      resolveSubgraphOutputLink: vi.fn(() => ({ outputNode: null }))
-    })
-    const sgCrop = createMockLGraphNode({
-      id: 2,
-      inputs: [{ name: 'image', type: 'IMAGE' }],
-      getInputNode: vi.fn(() => subgraphInput),
-      getInputLink: vi.fn(() => null),
-      isSubgraphNode: () => false
-    })
-    mockCanvasNode.mockReturnValue(sgCrop)
+    cropFedBySubgraph()
     const vm = await mountHarness()
     expect(vm.imageUrl).toBeNull()
   })
 
-  it('resolves image through a subgraph input node', async () => {
-    const innerSource = createMockLGraphNode({
-      id: 50,
-      isSubgraphNode: () => false
-    })
-    const subgraphInput = createMockSubgraphNode([], {
-      id: 40,
-      resolveSubgraphOutputLink: vi.fn(() => ({ outputNode: innerSource }))
-    })
-
-    const sgCrop = createMockLGraphNode({
-      id: 2,
-      inputs: [{ name: 'image', type: 'IMAGE' }],
-      getInputNode: vi.fn(() => subgraphInput),
-      getInputLink: vi.fn(() => ({ origin_slot: 0 })),
-      isSubgraphNode: () => false
-    })
-    mockCanvasNode.mockReturnValue(sgCrop)
+  it('resolves image through a subgraph output to the node inside', async () => {
+    const subgraph = cropFedBySubgraph()
+    const innerSource = addImageSource(subgraph)
+    subgraph.outputNode.slots[0].connect(innerSource.outputs[0], innerSource)
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockImplementation((n) =>
       n === innerSource ? ['https://subgraph.png'] : undefined
     )
@@ -425,16 +387,23 @@ describe('useImageCrop', () => {
     source.connect(0, host, 0)
     const crop = new LGraphNode('ImageCropV2')
     const imageInput = crop.addInput('image', 'IMAGE')
+    const cropInput = crop.addInput('crop_region', 'BOUNDING_BOX')
+    const cropWidget = crop.addWidget('text', 'crop_region', '', () => {})
+    cropInput.widget = { name: cropWidget.name }
     subgraph.add(crop)
+    expect(promoteValueWidgetViaSubgraphInput(host, crop, cropWidget).ok).toBe(
+      true
+    )
+    const promotedId = host.inputs.find(
+      (input) => input.name === 'crop_region'
+    )?.widgetId
+    assert.exists(promotedId)
     subgraph.inputNode.slots[0].connect(imageInput, crop)
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockImplementation((n) =>
       n === source ? ['https://outer.png'] : undefined
     )
 
-    const vm = await mountHarness(host.id, {
-      name: 'crop_region',
-      nodeLocatorId: createNodeLocatorId(subgraph.id, crop.id)
-    })
+    const vm = await mountHarness(host.id, promotedId)
     expect(vm.imageUrl).toBe('https://outer.png')
   })
 
@@ -465,19 +434,11 @@ describe('useImageCrop', () => {
   it('shows the image upstream of the node a reloaded graph holds', async () => {
     const vm = await mountHarness()
     expect(vm.imageUrl).toBe('https://example.com/a.png')
-    const reloadedSource = createMockLGraphNode({
-      id: 98,
-      isSubgraphNode: () => false
-    })
-    mockCanvasNode.mockReturnValue(
-      createMockLGraphNode({
-        id: 2,
-        inputs: [{ name: 'image', type: 'IMAGE' }],
-        getInputNode: vi.fn(() => reloadedSource),
-        getInputLink: vi.fn(() => ({ origin_slot: 0 })),
-        isSubgraphNode: () => false
-      })
-    )
+    const reloaded = createTestRootGraph()
+    const reloadedSource = addImageSource(reloaded)
+    const reloadedCrop = addCropNode(reloaded)
+    reloadedSource.connect(0, reloadedCrop, 0)
+    mockCanvasNode.mockReturnValue(reloadedCrop)
     vi.mocked(outputStore.getNodeImageUrls).mockImplementation((n) =>
       n === reloadedSource ? ['https://example.com/b.png'] : undefined
     )
@@ -552,13 +513,9 @@ describe('useImageCrop', () => {
   })
 
   it('shows the image connected to a custom input type through the slot-0 fallback', async () => {
-    sourceNode = createMockLGraphNode({
-      id: 99,
-      isSubgraphNode: () => false,
-      outputs: [{ name: 'image', type: 'CUSTOM_IMAGE' }]
-    })
+    sourceNode = addImageSource(graph, 'CUSTOM_IMAGE')
     useLinkedCropNode([{ name: 'image', type: 'CUSTOM_IMAGE' }])
-    connectImageInput(0, 'CUSTOM_IMAGE')
+    connectImageInput(0)
 
     const vm = await mountHarness()
 
@@ -906,14 +863,10 @@ describe('WidgetImageCrop', () => {
 
   beforeEach(() => {
     resizeObserverCallbacks.length = 0
-    const source = createMockLGraphNode({ id: 99, isSubgraphNode: () => false })
-    const crop = createMockLGraphNode({
-      id: 2,
-      inputs: [{ name: 'image', type: 'IMAGE' }],
-      getInputNode: vi.fn(() => source),
-      getInputLink: vi.fn(),
-      isSubgraphNode: () => false
-    })
+    const graph = createTestRootGraph()
+    const source = addImageSource(graph)
+    const crop = addCropNode(graph)
+    source.connect(0, crop, 0)
     mockCanvasNode.mockReturnValue(crop)
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockImplementation((n) =>
       n === source ? ['https://example.com/a.png'] : undefined
@@ -922,16 +875,17 @@ describe('WidgetImageCrop', () => {
 
   it('renders empty state copy when no image URL is available', async () => {
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockReturnValue(undefined)
-    const widget = fromPartial<SimplifiedWidget>({
+    const widgetId = registerTestWidget({
+      name: 'crop_region',
       type: 'imagecrop',
-      options: {}
+      value: { x: 0, y: 0, width: 100, height: 100 }
     })
     const attach = document.createElement('div')
     document.body.appendChild(attach)
     const { unmount } = render(WidgetImageCrop, {
       container: attach,
       props: {
-        widget,
+        widgetId,
         nodeId: toNodeId(2),
         modelValue: { x: 0, y: 0, width: 100, height: 100 }
       },
@@ -952,9 +906,10 @@ describe('WidgetImageCrop', () => {
   })
 
   it('shows crop overlay after the preview image loads', async () => {
-    const widget = fromPartial<SimplifiedWidget>({
+    const widgetId = registerTestWidget({
+      name: 'crop_region',
       type: 'imagecrop',
-      options: {}
+      value: { x: 0, y: 0, width: 100, height: 100 }
     })
     const attach = document.createElement('div')
     attach.style.width = '420px'
@@ -963,7 +918,7 @@ describe('WidgetImageCrop', () => {
     const { unmount } = render(WidgetImageCrop, {
       container: attach,
       props: {
-        widget,
+        widgetId,
         nodeId: toNodeId(2),
         modelValue: { x: 0, y: 0, width: 200, height: 200 }
       },
@@ -996,9 +951,10 @@ describe('WidgetImageCrop', () => {
 
   it('toggles aspect ratio lock from the toolbar button', async () => {
     const user = userEvent.setup()
-    const widget = fromPartial<SimplifiedWidget>({
+    const widgetId = registerTestWidget({
+      name: 'crop_region',
       type: 'imagecrop',
-      options: {}
+      value: { x: 0, y: 0, width: 100, height: 100 }
     })
     const attach = document.createElement('div')
     attach.style.width = '420px'
@@ -1007,7 +963,7 @@ describe('WidgetImageCrop', () => {
     const { unmount } = render(WidgetImageCrop, {
       container: attach,
       props: {
-        widget,
+        widgetId,
         nodeId: toNodeId(2),
         modelValue: { x: 0, y: 0, width: 200, height: 200 }
       },
@@ -1044,16 +1000,17 @@ describe('WidgetImageCrop', () => {
   })
 
   it('renders ratio controls when the widget is enabled', async () => {
-    const widget = fromPartial<SimplifiedWidget>({
+    const widgetId = registerTestWidget({
+      name: 'crop_region',
       type: 'imagecrop',
-      options: {}
+      value: { x: 0, y: 0, width: 100, height: 100 }
     })
     const attach = document.createElement('div')
     document.body.appendChild(attach)
     const { unmount } = render(WidgetImageCrop, {
       container: attach,
       props: {
-        widget,
+        widgetId,
         nodeId: toNodeId(2),
         modelValue: { x: 0, y: 0, width: 100, height: 100 }
       },

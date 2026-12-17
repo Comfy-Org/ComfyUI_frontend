@@ -3,7 +3,11 @@ import type { Op } from '@comfyorg/comfy-multi-player'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 
-import { recordDevEvent } from './devPanelLog'
+import { recordDevEvent } from './crdtLog'
+import type { RefusedWidgetCause } from './refusedWidgetCause'
+
+/** Which caller invoked `OpSender.abortIfUnbound`: a refused resubscribe, or a tab-switch retarget. */
+export type UnboundAbortReason = 'subscribe_refused' | 'retarget'
 
 type LostEditKind =
   | 'undeliverable'
@@ -23,8 +27,17 @@ export function reportLostEdit(
     nodeId?: string | number
     classType?: string
     widget?: string
+    widgetCause?: RefusedWidgetCause
     message?: string
     failedIndex?: number
+    intentSource?: string
+    boundRootGraphId?: string | null
+    visibleRootGraphId?: string
+    ownerRootGraphId?: string | null
+    ownerResolved?: boolean
+    intentGraphRegistered?: boolean
+    /** Which caller drove the `'unbound'` code. Undefined for every other code. */
+    reason?: UnboundAbortReason
   },
   { shouldReport = true }: { shouldReport?: boolean } = {}
 ): void {
@@ -42,7 +55,13 @@ export function reportLostEdit(
       errorType,
       fingerprint: [errorType],
       level: kind === 'host_rejected' ? 'warning' : 'error',
-      tags: { tab: api.clientId, outcome: kind, code: cause.code },
+      tags: {
+        tab: api.clientId,
+        outcome: kind,
+        code: cause.code,
+        ...(cause.reason ? { reason: cause.reason } : {}),
+        ...(cause.widgetCause ? { widget_cause: cause.widgetCause } : {})
+      },
       context
     })
   if (kind === 'mint_divergence' || kind === 'host_rejected') {

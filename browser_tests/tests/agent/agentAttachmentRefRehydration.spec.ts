@@ -22,8 +22,9 @@ import {
 } from '@e2e/fixtures/helpers/agentAttachmentRehydration'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 
-const THREAD_KEY = StorageKeys.agentThread('personal')
+const THREAD_KEY = StorageKeys.agentThread(agentStorageScope())
 
 /** PM-1643 / PM-717 item 3: persisted attachment presentation after reload. */
 test.describe.configure({ timeout: 120_000 })
@@ -32,13 +33,13 @@ test.use({ connectWebSocketToServer: false })
 test(
   'previews a refreshed attachment whose only surviving name is an extensionless ref',
   { tag: ['@cloud', '@ui'] },
-  async ({ page, promptHistory, workflowSelection }, testInfo) => {
-    await page.route(`**/view?filename=${BARE_DIGEST}&type=input`, (route) =>
+  async ({ page, promptHistory }, testInfo) => {
+    await page.route(`**/view?filename=${BARE_DIGEST}&type=input*`, (route) =>
       route.fulfill({ path: assetPath('image64x64.webp') })
     )
     await serveHistory(page, promptHistory.requests, resolvedImageRefs)
 
-    const panel = await openAgentPanel(page, workflowSelection)
+    const panel = await openAgentPanel(page)
     await dropLibraryAsset(page, panel, {
       displayName: 'Beach photo.png',
       ref: BARE_DIGEST,
@@ -59,7 +60,7 @@ test(
     const preview = reopened.getByTestId('reply-image-preview')
     await expect(preview).toHaveCount(1, { timeout: 10_000 })
     await expect(preview).toHaveJSProperty('naturalWidth', 64)
-    // figcaption is the compact grey tile the grid falls back to, and nothing
+    // figcaption is the compact gray tile the grid falls back to, and nothing
     // else in the panel renders one.
     await expect(reopened.locator('figcaption')).toHaveCount(0)
     await testInfo.attach('extensionless-ref-after-reload.png', {
@@ -72,9 +73,10 @@ test(
 test(
   'drops a blank attachment name the API let through onto a refreshed turn',
   { tag: ['@cloud', '@ui'] },
-  async ({ page, promptHistory, workflowSelection }) => {
-    await page.route(`**/view?filename=${PLAIN_FILENAME}&type=input`, (route) =>
-      route.fulfill({ path: assetPath('image64x64.webp') })
+  async ({ page, promptHistory }) => {
+    await page.route(
+      `**/view?filename=${PLAIN_FILENAME}&type=input*`,
+      (route) => route.fulfill({ path: assetPath('image64x64.webp') })
     )
     // The persisted row contains a blank attachment name.
     await serveHistory(page, promptHistory.requests, (posted) => ({
@@ -82,7 +84,7 @@ test(
       attachments: ['', ...(posted.attachments ?? [])]
     }))
 
-    const panel = await openAgentPanel(page, workflowSelection)
+    const panel = await openAgentPanel(page)
     await dropLibraryAsset(page, panel, {
       displayName: PLAIN_FILENAME,
       ref: PLAIN_FILENAME,
@@ -104,8 +106,8 @@ test(
 test(
   'labels a refreshed attachment with the filename the user attached',
   { tag: ['@cloud', '@ui'] },
-  async ({ page, promptHistory, workflowSelection }) => {
-    await page.route(`**/view?filename=${BARE_DIGEST}&type=input`, (route) =>
+  async ({ page, promptHistory }) => {
+    await page.route(`**/view?filename=${BARE_DIGEST}&type=input*`, (route) =>
       route.fulfill({ path: assetPath('image64x64.webp') })
     )
     await serveHistory(page, promptHistory.requests, (posted) => ({
@@ -120,7 +122,7 @@ test(
       ]
     }))
 
-    const panel = await openAgentPanel(page, workflowSelection)
+    const panel = await openAgentPanel(page)
     await dropLibraryAsset(page, panel, {
       displayName: 'Beach photo.png',
       ref: BARE_DIGEST,
@@ -145,13 +147,13 @@ test(
 test(
   'resumes a thread left mid-turn once, with its attachment',
   { tag: ['@cloud', '@agent', '@ui'] },
-  async ({ page, promptHistory, workflowSelection }) => {
+  async ({ page, promptHistory }) => {
     const serverTurnId = 'e2e-server-turn'
     const persistedAssistantRowId = 'e2e-server-assistant-row'
     const otherThreadId = 'e2e-other-thread'
     let attachmentThreadId = ''
 
-    await page.route(`**/view?filename=${BARE_DIGEST}&type=input`, (route) =>
+    await page.route(`**/view?filename=${BARE_DIGEST}&type=input*`, (route) =>
       route.fulfill({ path: assetPath('image64x64.webp') })
     )
     await page.route('**/api/agent/threads?*', (route) => {
@@ -220,7 +222,7 @@ test(
       return route.fulfill(jsonRoute(messages))
     })
 
-    const panel = await openAgentPanel(page, workflowSelection)
+    const panel = await openAgentPanel(page)
     await dropLibraryAsset(page, panel, {
       displayName: 'Beach photo.png',
       ref: BARE_DIGEST,
@@ -255,8 +257,12 @@ test(
         .getByRole('button', { name: enMessages.agent.showChatHistory })
         .click()
 
+    const recentHistory = panel.getByRole('region', {
+      name: enMessages.agent.historyRecent
+    })
+
     await openHistory()
-    await panel
+    await recentHistory
       .getByRole('button', { name: 'Other thread', exact: true })
       .click()
     await expect(
@@ -264,7 +270,7 @@ test(
     ).toBeVisible()
 
     await openHistory()
-    await panel
+    await recentHistory
       .getByRole('button', { name: 'Attachment thread', exact: true })
       .click()
 

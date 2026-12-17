@@ -3,7 +3,7 @@
  * invariants that decide it.
  *
  * `widgets_values_form` tells the host which order its name-keyed registers
- * belong in. A node that carries one consults no catalogue on any leg, so a
+ * belong in. A node that carries one consults no catalog on any leg, so a
  * wrong form is authoritative and strictly worse than no form: the rule is a
  * proof, not a derivation. Where a leg cannot be proven, nothing is declared.
  *
@@ -22,6 +22,7 @@
 import type { WidgetValuesForm } from '@comfyorg/comfy-multi-player'
 
 import { assert } from '@/base/assert'
+import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
@@ -30,6 +31,8 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetState } from '@comfyorg/graph-model/widgetState'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+
+import { isReplicatedValueWidget } from './replicatedValueWidget'
 
 /** The post-hook halves of a serialized node this module reads. */
 type SerializedWidgetValues = Pick<ISerialisedNode, 'widgets_values_named'>
@@ -41,13 +44,12 @@ type SerializedWidgetValues = Pick<ISerialisedNode, 'widgets_values_named'>
  * cannot describe, and they are the population invariant 4 counts.
  */
 type WidgetFormSuppression =
-  /** Invariant 1 — an entry names no live widget core would serialise. */
+  /** Invariant 1 — an entry names no live widget core would serialize. */
   | 'order_names_unserialized_widget'
   /** Invariant 2 — declared order and value keys differ in either direction. */
   | 'declared_keys_disagree'
   /** Invariant 3 — the hook changed the values carried by the Agent wire. */
   | 'hook_changed_serialized_widgets'
-  /** The catalogue owns this order: it is a function of the values. */
   | 'value_dependent_layout'
   /** A missing-node shell round-trips a stored payload, not live widgets. */
   | 'shell_last_serialization'
@@ -106,9 +108,8 @@ const INVARIANT_MESSAGES: Partial<Record<WidgetFormSuppression, string>> = {
 const UNDECLARED_FORM_MESSAGE =
   'Agent widget form invariant 4: object-shaped widget values with no declared form'
 
-const VALUE_DEPENDENT_LAYOUT_INPUT_TYPES = new Set([
+const UNSUPPORTED_VALUE_DEPENDENT_INPUT_TYPES = new Set([
   'COMFY_AUTOGROW_V3',
-  'COMFY_DYNAMICCOMBO_V3',
   'COMFY_DYNAMICGROUP_V3'
 ])
 
@@ -213,7 +214,8 @@ export function valueWidgetsOnly(
       ? widgetValueStore.getWidget(widgetId(rootGraphId, node.id, name))
       : undefined
     const carriesValue = node.widgets?.some(
-      (candidate) => candidate.name === name && isValueWidget(candidate, stored)
+      (candidate) =>
+        candidate.name === name && isReplicatedValueWidget(candidate, stored)
     )
     if (carriesValue)
       Object.defineProperty(filtered, name, {
@@ -226,9 +228,36 @@ export function valueWidgetsOnly(
   return filtered
 }
 
+export function replicatedWidgetValues(
+  node: LGraphNode,
+  named: object
+): Record<string, unknown> {
+  const values = valueWidgetsOnly(node, named)
+  const rootGraphId = node.graph?.rootGraph.id
+  const widgetValueStore = useWidgetValueStore()
+  for (const widget of node.widgets ?? []) {
+    if (!widget.name || Object.hasOwn(values, widget.name)) continue
+    const stored = rootGraphId
+      ? widgetValueStore.getWidget(widgetId(rootGraphId, node.id, widget.name))
+      : undefined
+    if (
+      isValueWidget(widget, stored) ||
+      !isReplicatedValueWidget(widget, stored)
+    )
+      continue
+    Object.defineProperty(values, widget.name, {
+      value: widget.value,
+      writable: true,
+      enumerable: true,
+      configurable: true
+    })
+  }
+  return values
+}
+
 /** The post-hook payload and the live widget list, read once. */
 interface FormProof {
-  /** Every live widget's name, serialised or not. */
+  /** Every live widget's name, serialized or not. */
   readonly liveNames: readonly string[]
   /** The names of live widgets whose values the Agent wire carries. */
   readonly valueWidgetNames: readonly string[]
@@ -253,7 +282,7 @@ function formProof(
             widgetId(rootGraphId, node.id, widget.name)
           )
         : undefined
-      return isValueWidget(widget, stored)
+      return isReplicatedValueWidget(widget, stored)
     })
     .map((widget) => widget.name)
   return {
@@ -272,7 +301,7 @@ type FormProbe = (proof: FormProof) => WidgetFormVerdict | undefined
  * filter with the live value widgets. Positional values and extension-private
  * entries are not sent, so neither can invalidate this proof.
  */
-const hookKeptTheSerialisedWidgets: FormProbe = ({
+const hookKeptTheSerializedWidgets: FormProbe = ({
   valueNames,
   valueWidgetNames
 }) =>
@@ -287,7 +316,7 @@ const hookKeptTheSerialisedWidgets: FormProbe = ({
  * A document value with no live widget at all is the stored-state family, not
  * a broken invariant: the node shed the widget, or was never registered.
  * Checked before invariant 1 so the two are not conflated — "there is no
- * widget" and "there is one core refuses to serialise" have different causes
+ * widget" and "there is one core refuses to serialize" have different causes
  * and different fixes.
  */
 const everyValueHasALiveWidget: FormProbe = ({ valueNames, liveNames }) => {
@@ -298,12 +327,12 @@ const everyValueHasALiveWidget: FormProbe = ({ valueNames, liveNames }) => {
 }
 
 /**
- * Invariant 1 — an order entry must name a live widget core serialises.
+ * Invariant 1 — an order entry must name a live widget core serializes.
  * Reachable only if a value for a `serialize: false` widget gets into
  * `values`, which `isValueWidget` currently refuses: this is the guard on
  * that filter.
  */
-const orderNamesSerialisedWidgets: FormProbe = ({
+const orderNamesSerializedWidgets: FormProbe = ({
   order,
   valueWidgetNames
 }) => {
@@ -342,14 +371,14 @@ const orderIsAddressable: FormProbe = ({ order }) => {
 /**
  * Ordered most-specific-cause first, so the reason names the thing that
  * actually happened rather than its downstream shadow: the hook changing the
- * serialised widget set shows up as a key disagreement too, and attributing
+ * serialized widget set shows up as a key disagreement too, and attributing
  * it to the key disagreement would send a reader looking in the wrong place.
  */
 const FORM_PROBES: readonly FormProbe[] = [
   everyValueHasALiveWidget,
-  orderNamesSerialisedWidgets,
+  orderNamesSerializedWidgets,
   declaredKeysAgree,
-  hookKeptTheSerialisedWidgets,
+  hookKeptTheSerializedWidgets,
   orderIsAddressable
 ]
 
@@ -363,13 +392,9 @@ export function classifyWidgetValuesForm(
   values: Record<string, unknown>,
   serialized: SerializedWidgetValues
 ): WidgetFormVerdict {
-  // The catalogue owns a value-dependent order; declaring one would close a
-  // list that is supposed to expand with the selection.
-  if (layoutDependsOnValues(node)) return suppressed('value_dependent_layout')
+  if (layoutDependsOnUnsupportedValues(node))
+    return suppressed('value_dependent_layout')
 
-  // A missing-node shell round-trips its stored payload verbatim, so the
-  // serialized values describe a class this build cannot see and the live
-  // widget list — fabricated or empty — cannot order them.
   if (node.last_serialization) return suppressed('shell_last_serialization')
 
   const proof = formProof(node, values, serialized)
@@ -378,6 +403,13 @@ export function classifyWidgetValuesForm(
     if (failed) return failed
   }
   return { declared: true, form: { order: [...proof.order] } }
+}
+
+function layoutDependsOnUnsupportedValues(node: LGraphNode): boolean {
+  const definition = useNodeDefStore().fromLGraphNode(node)
+  return Object.values(definition?.inputs ?? {})
+    .flatMap(inputSpecTree)
+    .some((spec) => UNSUPPORTED_VALUE_DEPENDENT_INPUT_TYPES.has(spec.type))
 }
 
 /**
@@ -407,7 +439,7 @@ export function widgetValuesFormVerdict(node: LGraphNode): WidgetFormVerdict {
   }
   const verdict = classifyWidgetValuesForm(
     node,
-    valueWidgetsOnly(node, named),
+    replicatedWidgetValues(node, named),
     serialized
   )
   if (!verdict.declared) record(node.type, verdict.reason)
@@ -461,11 +493,4 @@ export function provenWidgetValuesForm(
   }
 
   return undefined
-}
-
-function layoutDependsOnValues(node: LGraphNode): boolean {
-  const definition = useNodeDefStore().fromLGraphNode(node)
-  return Object.values(definition?.inputs ?? {}).some((spec) =>
-    VALUE_DEPENDENT_LAYOUT_INPUT_TYPES.has(spec.type)
-  )
 }

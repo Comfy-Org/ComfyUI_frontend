@@ -4,8 +4,12 @@ import { expect } from '@playwright/test'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { assetPath } from '@e2e/fixtures/utils/paths'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { boxAspectRatio } from '@e2e/fixtures/utils/locatorBox'
+import { imageDifference } from '@e2e/fixtures/utils/imagePixel'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 
 const IMAGE_COMPARE_NODE_ID = toNodeId(1)
 
@@ -119,6 +123,26 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
     return new RegExp(`filename=${filename.replace(/\./g, '\\.')}`)
   }
 
+  test('double-clicking the resize corner fits both comparison images', async ({
+    comfyPage
+  }) => {
+    await setSavedImages(comfyPage, {
+      beforeImages: [testImage('Before', '#c00')],
+      afterImages: [testImage('After', '#00c')]
+    })
+    const node = new VueNodeFixture(
+      comfyPage.vueNodes.getNodeLocator(IMAGE_COMPARE_NODE_ID)
+    )
+    const viewport = node.root.getByTestId(TestIds.imageCompare.viewport)
+    await waitForImagesLoaded(viewport)
+    await expect(viewport.getByRole('img')).toHaveCount(2)
+    await expect.poll(() => boxAspectRatio(viewport)).toBeGreaterThan(1.1)
+
+    await node.getResizeHandle('SE').dblclick()
+
+    await expect.poll(() => boxAspectRatio(viewport)).toBeCloseTo(1, 2)
+  })
+
   test(
     'Shows empty state when the node is unconnected and has not run',
     { tag: '@smoke' },
@@ -223,7 +247,7 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
         .toBeCloseTo(50, 0)
 
       await waitForImagesLoaded(node)
-      await comfyPage.page.mouse.move(0, 0)
+      await comfyPage.page.mouse.move(-1, -1)
       await expectElementScreenshot(node, 'image-compare-default-50.png')
     }
   )
@@ -295,7 +319,7 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
       await handle.evaluate((el) => (el as HTMLElement).style.left)
     )
 
-    await comfyPage.page.mouse.move(0, 0)
+    await comfyPage.page.mouse.move(-1, -1)
 
     // Position must not reset to default 50%
     await expect
@@ -689,3 +713,97 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
     await expect(afterNext).toBeDisabled()
   })
 })
+
+test.describe(
+  'Image Compare — sides behind unrun filters',
+  { tag: ['@widget', '@vue-nodes'] },
+  () => {
+    test('Compares a sharpened side before running and leaves a quantized side empty', async ({
+      comfyPage
+    }) => {
+      await comfyPage.workflow.loadWorkflow(
+        'widgets/image_compare_through_filters'
+      )
+      const loadedImage = comfyPage.vueNodes.getNodeLocator('1').locator('img')
+      const compare = comfyPage.vueNodes.getNodeLocator('4')
+      const before = compare.locator('img[alt="Before image"]')
+      const after = compare.locator('img[alt="After image"]')
+
+      await test.step('Open the workflow without running it', async () => {
+        await expect(before, 'the sharpened side renders').toBeVisible()
+        await expect
+          .poll(() => imageDifference(before, loadedImage), {
+            message: 'the before side is sharpened, not the loaded image'
+          })
+          .toBeGreaterThan(0.01)
+        await expect(
+          after,
+          'quantize only approximates the backend palette, so its side stays empty'
+        ).toHaveCount(0)
+      })
+
+      await test.step('Mute Sharpen Image with Ctrl+M', async () => {
+        await comfyPage.vueNodes.selectNode('2')
+        await comfyPage.page.keyboard.press('Control+m')
+        await expect(compare.locator('img')).toHaveCount(0)
+      })
+
+      await test.step('Unmute Sharpen Image with Ctrl+M', async () => {
+        await comfyPage.page.keyboard.press('Control+m')
+        await expect(before).toBeVisible()
+        await expect(after).toHaveCount(0)
+      })
+    })
+
+    test('Keeps a two-image batch through an unrun filter', async ({
+      comfyPage
+    }) => {
+      await comfyPage.page.route(
+        (url) =>
+          url.pathname.endsWith('/view') &&
+          url.searchParams.get('filename') === 'image64x64.webp',
+        (route) => route.fulfill({ path: assetPath('image64x64.webp') })
+      )
+      await comfyPage.workflow.loadWorkflow(
+        'widgets/image_compare_through_filters'
+      )
+      await comfyPage.page.evaluate(() => {
+        const inputImage = (filename: string) => ({
+          filename,
+          subfolder: '',
+          type: 'input' as const
+        })
+        window.app!.nodeOutputs['1'] = {
+          images: [inputImage('example.png'), inputImage('image64x64.webp')]
+        }
+      })
+      const compare = comfyPage.vueNodes.getNodeLocator('4')
+      const beforeBatch = compare.getByTestId(TestIds.imageCompare.beforeBatch)
+      const before = compare.locator('img[alt="Before image"]')
+      const naturalSize = () =>
+        before.evaluate(async (el: HTMLImageElement) => {
+          await el.decode()
+          return [el.naturalWidth, el.naturalHeight]
+        })
+
+      await expect(
+        beforeBatch.getByTestId(TestIds.imageCompare.batchCounter),
+        'both images of Load Image reach the sharpened before side'
+      ).toHaveText('1 / 2')
+      await expect
+        .poll(naturalSize, { message: 'the first image is example.png' })
+        .not.toEqual([64, 64])
+
+      await beforeBatch.getByTestId(TestIds.imageCompare.batchNext).click()
+
+      await expect(
+        beforeBatch.getByTestId(TestIds.imageCompare.batchCounter)
+      ).toHaveText('2 / 2')
+      await expect
+        .poll(naturalSize, {
+          message: 'the second image is the sharpened 64×64 image'
+        })
+        .toEqual([64, 64])
+    })
+  }
+)

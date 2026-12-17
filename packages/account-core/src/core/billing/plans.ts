@@ -7,12 +7,14 @@
  */
 import {
   zGetBillingPlansResponse,
-  zPlanFeatureItem
+  zPlanFeatureItem,
+  zSubscriptionPaymentRecovery
 } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
 import type { BillingResult, BillingTransport } from './billingContracts'
 import type { BillingScope, BillingScopeSource } from './billingScope'
+import type { ScopedReadOptions } from './scopedReader'
 import { createScopedReader } from './scopedReader'
 
 export const PLANS_ROUTE = '/billing/plans'
@@ -26,8 +28,20 @@ const CompatiblePlanSchema = z.looseObject({
     .optional()
 })
 
+const RecognizedPaymentRecoverySchema = z
+  .unknown()
+  .transform((recovery) =>
+    zSubscriptionPaymentRecovery.safeParse(recovery).success
+      ? recovery
+      : undefined
+  )
+  .optional()
+
 const BillingPlansBodySchema = z
-  .looseObject({ plans: z.array(CompatiblePlanSchema) })
+  .looseObject({
+    plans: z.array(CompatiblePlanSchema),
+    subscription_payment_recovery: RecognizedPaymentRecoverySchema
+  })
   .pipe(zGetBillingPlansResponse)
 
 export type BillingPlansData = z.infer<typeof BillingPlansBodySchema>
@@ -41,8 +55,7 @@ export interface PlansSnapshot {
   readonly readAt: number
 }
 
-export interface PlansReadOptions {
-  readonly signal?: AbortSignal
+export interface PlansReadOptions extends ScopedReadOptions {
   /** Bounds the request, when this caller is the one that issues it. */
   readonly timeoutMs?: number
 }

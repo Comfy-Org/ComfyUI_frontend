@@ -11,6 +11,7 @@ import {
   mockWorkflowPersistence
 } from '@e2e/fixtures/agentPanelFixture'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
@@ -192,7 +193,7 @@ async function readImageInputs(page: Page) {
   }, toNodeId(GPT_NODE_ID))
 }
 
-async function setUpFixture(page: Page) {
+async function setUpFixture(page: Page, holdUpdates: boolean) {
   await page.route('**/api/object_info', (route) =>
     route.fulfill(
       jsonRoute({
@@ -203,11 +204,18 @@ async function setUpFixture(page: Page) {
   )
 
   const host = new HostDoc(WORKFLOW_ID, seed, catalog)
+  const queued: (() => void)[] = []
+  let holding = holdUpdates
+  const deliverUpdate = (frame: HostFrame) => {
+    if (holding) queued.push(() => hostSocket.send(frame))
+    else hostSocket.send(frame)
+  }
   const hostSocket = new AgentFollowerHostSocket(
     page,
     WORKFLOW_ID,
     host,
-    'apply'
+    'apply',
+    deliverUpdate
   )
   await hostSocket.install()
   await page.route('**/api/agent/threads?*', (route) =>
@@ -244,15 +252,9 @@ async function setUpFixture(page: Page) {
   const gptNodeId = String(GPT_NODE_ID)
   const panel = page.locator('#agent-panel-root')
 
-  await test.step('open the agent panel and target the workflow', async () => {
+  await test.step('open the agent panel', async () => {
     await loadSeedIntoActiveTab(page, seed)
     await new AgentPanel(page).open()
-    await panel
-      .getByRole('button', { name: enMessages.agent.switchWorkflow })
-      .click()
-    await page
-      .getByRole('menuitemradio', { name: 'Unsaved Workflow', exact: true })
-      .click()
   })
 
   await test.step('first agent turn binds the workflow and materializes the graph', async () => {
@@ -323,6 +325,11 @@ async function setUpFixture(page: Page) {
     gptNodeId,
     host,
     hostSocket,
+    deliverUpdate,
+    releaseUpdates() {
+      holding = false
+      for (const send of queued.splice(0)) send()
+    },
     readImageInputs: () => readImageInputs(page)
   }
 }
@@ -374,10 +381,12 @@ async function sendSecondTurnAndReconnectFirstSlot(
 }
 
 export const autogrowHandWiredLinkTest = test.extend<{
+  holdImageUpdates: boolean
   autogrowHandWiredLink: AutogrowHandWiredLinkContext
 }>({
-  autogrowHandWiredLink: async ({ page }, use) => {
-    await use(await setUpFixture(page))
+  holdImageUpdates: [false, { option: true }],
+  autogrowHandWiredLink: async ({ page, holdImageUpdates }, use) => {
+    await use(await setUpFixture(page, holdImageUpdates))
   }
 })
 
@@ -387,6 +396,7 @@ export {
   IMAGE_2_NAME,
   IMAGE_3_NAME,
   SEED_LINK_ID,
+  SOURCE_A_ID,
   SOURCE_AGENT_ID,
   SOURCE_HAND_ID,
   sendSecondTurnAndReconnectFirstSlot

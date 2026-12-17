@@ -1,17 +1,31 @@
+import {
+  paymentRecoveryAvailableFact,
+  runWorkflowsDenialFact
+} from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { fromPartial } from '@total-typescript/shoehorn'
+import type { User } from 'firebase/auth'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import enMessages from '@/locales/en/main.json'
-import type { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
+import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
+import type {
+  SubscriptionPaymentRecovery,
+  SubscriptionTier
+} from '@comfyorg/ingest-types'
 import type { BillingSubscriptionStatus, Plan } from '@comfyorg/billing-core'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useDialogService } from '@/services/dialogService'
 import UnifiedPricingTable from '@/platform/billing/components/UnifiedPricingTable.vue'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
@@ -71,33 +85,50 @@ const mockPermissions = ref({
 })
 const mockDistributionTypes = vi.hoisted(() => ({ isCloud: true }))
 const mockApiPlans = vi.hoisted(() => ({ value: [] as Plan[] }))
-const mockUpdatePayment = vi.hoisted(() => vi.fn())
-const mockRefreshCapabilities = vi.hoisted(() => vi.fn())
-const mockPaymentRecoveryLock = ref<'owner' | 'member' | null>(null)
+const mockSignupPaymentRecovery = ref<SubscriptionPaymentRecovery | null>(null)
+const mockFinishPayment = vi.hoisted(() => vi.fn())
+const mockRecoveryPlanTier = ref<SubscriptionTier | null>(null)
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
+vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@/services/dialogService'))
+
+vi.mock(
+  import('@/platform/billing/composables/useSubscriptionPaymentRecovery'),
+  () => ({
+    useSubscriptionPaymentRecovery: vi.fn(
+      (): ReturnType<typeof useSubscriptionPaymentRecovery> => ({
+        subscriptionPaymentRecovery: computed(
+          () => mockSignupPaymentRecovery.value
+        ),
+        recoveryPlanTier: computed(() => mockRecoveryPlanTier.value),
+        recoveryPaymentPage: computed(() => ({ kind: 'hostedPage' })),
+        supportUrl: computed(
+          () => 'mailto:support@comfy.org?body=Operation%3A%20op-signup'
+        ),
+        retryUrl: computed(() => undefined),
+        canCancel: computed(() => false),
+        isCanceling: computed(() => false),
+        canRecheckCancellation: computed(() => false),
+        recheckCancellation: vi.fn(async () => {}),
+        cancelPayment: vi.fn(),
+        isOpeningPayment: ref(false),
+        finishPayment: mockFinishPayment,
+        refreshOnVerificationReturn: vi.fn()
+      })
+    )
+  })
+)
 
 vi.mock(import('@/platform/distribution/types'), () => mockDistributionTypes)
+
+vi.mock(import('firebase/auth'))
 
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 
 vi.mock(import('@/platform/billing/composables/useBillingUI'))
 
-vi.mock(
-  import('@/platform/billing/composables/usePaymentRecoveryDialog'),
-  () => ({
-    isTopUpDeniedPastDue: vi.fn(),
-    usePaymentRecoveryDialog: (): ReturnType<
-      typeof usePaymentRecoveryDialog
-    > => ({
-      showPaymentRecoveryDialog: vi.fn(),
-      updatePayment: mockUpdatePayment,
-      isUpdatingPayment: computed(() => false),
-      paymentRecoveryLock: computed(() => mockPaymentRecoveryLock.value),
-      refreshCapabilities: mockRefreshCapabilities
-    })
-  })
-)
+vi.mock(import('@comfyorg/telemetry'))
 
 const i18n = createI18n({
   legacy: false,
@@ -126,7 +157,8 @@ function renderComponent(props: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   mockApiPlans.value = []
-  mockPaymentRecoveryLock.value = null
+  mockSignupPaymentRecovery.value = null
+  mockRecoveryPlanTier.value = null
   const billingContext = useBillingContext()
   billingContext.plans = computed(() => mockApiPlans.value)
   billingContext.currentPlanSlug = computed(() => mockCurrentPlanSlug.value)
@@ -314,7 +346,7 @@ describe('UnifiedPricingTable personal plan action', () => {
       copy: "This plan isn't available for your workspace."
     }
   ] as const)(
-    'disables the CTA and explains none for $denied_reason',
+    'disables the CTA and explains none for $denied_reason with $copy',
     async ({ copy, ...decision }) => {
       const user = userEvent.setup()
       mockApiPlans.value = standardYearlyCatalog({
@@ -1171,13 +1203,240 @@ describe('UnifiedPricingTable past-due notice', () => {
 
   it('shows the owner notice with an Update payment action', async () => {
     const user = userEvent.setup()
-    mockPaymentRecoveryLock.value = 'owner'
+    useBillingCapabilities().paymentRecoveryAvailable =
+      paymentRecoveryAvailableFact(true)
 
     renderComponent()
 
     expect(screen.getByRole('status').textContent).toContain(OWNER_COPY)
     await user.click(screen.getByRole('button', { name: 'Update payment' }))
-    expect(mockUpdatePayment).toHaveBeenCalledOnce()
+
+    expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
+    expect(
+      useTelemetry()?.trackPaymentRecoveryClicked
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ surface: 'pricing_notice' })
+    )
+  })
+
+  function serveRenewalInvoice() {
+    vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
+    useBillingContext().renewalInvoice = computed(() => ({
+      amount_due: 2000,
+      currency: 'usd'
+    }))
+  }
+
+  it.for([
+    { planMode: 'personal', plan: 'Subscribe to Standard Yearly' },
+    { planMode: 'team', plan: 'Subscribe to Team Yearly' }
+  ] as const)(
+    'asks an owner with a served invoice to pay it when choosing $plan, in place of the notice',
+    async ({ planMode, plan }) => {
+      const user = userEvent.setup()
+      serveRenewalInvoice()
+      useBillingCapabilities().paymentRecoveryAvailable =
+        paymentRecoveryAvailableFact(true)
+
+      const { emitted } = renderComponent({ initialPlanMode: planMode })
+
+      expect(screen.queryByTestId('pricing-past-due-notice')).toBeNull()
+      await user.click(screen.getByRole('button', { name: plan }))
+
+      expect(
+        useDialogService().showLayoutDialog
+      ).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          key: 'subscription-paused',
+          props: expect.objectContaining({
+            status: 'outstanding_payment',
+            payInvoiceAmount: '$20.00'
+          })
+        })
+      )
+      expect(emitted().subscribe).toBeFalsy()
+      expect(emitted().subscribeTeam).toBeFalsy()
+      expect(useBillingContext().manageSubscription).not.toHaveBeenCalled()
+    }
+  )
+
+  it.for([
+    { catalog: 'the plan catalog is empty', plans: () => [] },
+    {
+      catalog: 'every personal plan is refused',
+      plans: () =>
+        (['STANDARD', 'CREATOR', 'PRO'] as const).map((tier) =>
+          apiPlan(tier, 'ANNUAL', 19_200, 504_000, {
+            action: 'none',
+            denied_reason: 'billing_operation_in_progress'
+          })
+        )
+    }
+  ])(
+    'keeps the Update payment notice for an owner with a served invoice when $catalog',
+    async ({ plans }) => {
+      const user = userEvent.setup()
+      serveRenewalInvoice()
+      useBillingCapabilities().paymentRecoveryAvailable =
+        paymentRecoveryAvailableFact(true)
+      mockApiPlans.value = plans()
+
+      renderComponent()
+
+      const notice = await screen.findByTestId('pricing-past-due-notice')
+      expect(notice.textContent).toContain(OWNER_COPY)
+      await user.click(screen.getByRole('button', { name: 'Update payment' }))
+
+      expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
+      expect(useDialogService().showLayoutDialog).not.toHaveBeenCalled()
+    }
+  )
+
+  it('brings back the Update payment notice, focused, when an automatic checkout for an owner with a served invoice is refused, and still asks for the invoice when a plan is chosen', async () => {
+    const user = userEvent.setup()
+    serveRenewalInvoice()
+    useBillingCapabilities().paymentRecoveryAvailable =
+      paymentRecoveryAvailableFact(true)
+    const { emitted, rerender } = renderComponent()
+    expect(screen.queryByTestId('pricing-past-due-notice')).toBeNull()
+
+    await rerender({ outstandingPaymentRefusals: 1 })
+
+    const notice = await screen.findByTestId('pricing-past-due-notice')
+    expect(notice.textContent).toContain(OWNER_COPY)
+    const update = screen.getByRole('button', { name: 'Update payment' })
+    await vi.waitFor(() => expect(update).toHaveFocus())
+    await user.click(update)
+    expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
+    expect(useDialogService().showLayoutDialog).not.toHaveBeenCalled()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Subscribe to Standard Yearly' })
+    )
+    expect(useDialogService().showLayoutDialog).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        key: 'subscription-paused',
+        props: expect.objectContaining({
+          status: 'outstanding_payment',
+          payInvoiceAmount: '$20.00'
+        })
+      })
+    )
+    expect(emitted().subscribe).toBeFalsy()
+  })
+
+  it('keeps the Update payment notice while an annual Team owner with a served invoice sits on the current plan, and asks for the invoice once another stop is chosen', async () => {
+    const user = userEvent.setup()
+    serveRenewalInvoice()
+    useBillingCapabilities().paymentRecoveryAvailable =
+      paymentRecoveryAvailableFact(true)
+    mockSubscription.value = {
+      tier: 'TEAM',
+      duration: 'ANNUAL',
+      isCancelled: false
+    }
+    mockCurrentTeamCreditStop.value = {
+      id: 'team_2500',
+      credits_monthly: 527_500,
+      stop_usd: 2_500
+    }
+    mockIsTeamPlan.value = true
+
+    const { emitted } = renderComponent({ initialPlanMode: 'team' })
+
+    expect(screen.getByRole('button', { name: 'Current plan' })).toBeDisabled()
+    const notice = await screen.findByTestId('pricing-past-due-notice')
+    expect(notice.textContent).toContain(OWNER_COPY)
+    await user.click(screen.getByRole('button', { name: 'Update payment' }))
+    expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
+    expect(useDialogService().showLayoutDialog).not.toHaveBeenCalled()
+
+    await user.click(screen.getByTestId('team-slider'))
+
+    expect(screen.queryByTestId('pricing-past-due-notice')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Change plan' }))
+    expect(useDialogService().showLayoutDialog).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        key: 'subscription-paused',
+        props: expect.objectContaining({ status: 'outstanding_payment' })
+      })
+    )
+    expect(emitted().subscribeTeam).toBeFalsy()
+  })
+
+  it.for([
+    {
+      audience: 'owner without a served invoice',
+      available: true,
+      denial: undefined,
+      invoice: false
+    },
+    {
+      audience: 'member',
+      available: false,
+      denial: 'payment_past_due',
+      invoice: true
+    }
+  ] as const)(
+    'keeps the notice and today’s plan choice for an $audience',
+    async ({ available, denial, invoice }) => {
+      const user = userEvent.setup()
+      if (invoice) serveRenewalInvoice()
+      useBillingCapabilities().paymentRecoveryAvailable =
+        paymentRecoveryAvailableFact(available)
+      useBillingCapabilities().runWorkflowsDenial =
+        runWorkflowsDenialFact(denial)
+
+      const { emitted } = renderComponent()
+
+      expect(screen.getByTestId('pricing-past-due-notice')).toBeInTheDocument()
+      await user.click(
+        screen.getByRole('button', { name: 'Subscribe to Standard Yearly' })
+      )
+
+      expect(useDialogService().showLayoutDialog).not.toHaveBeenCalled()
+      expect(emitted().subscribe).toEqual([
+        [{ tierKey: 'standard', billingCycle: 'yearly' }]
+      ])
+    }
+  )
+
+  it.for([
+    { audience: 'owner', available: true, denial: undefined },
+    { audience: 'member', available: false, denial: 'payment_past_due' }
+  ] as const)(
+    'reports the $audience notice as shown once',
+    ({ available, denial }) => {
+      useBillingCapabilities().paymentRecoveryAvailable =
+        paymentRecoveryAvailableFact(available)
+      useBillingCapabilities().runWorkflowsDenial =
+        runWorkflowsDenialFact(denial)
+
+      renderComponent()
+
+      expect(screen.getByTestId('pricing-past-due-notice')).toBeInTheDocument()
+      expect(
+        useTelemetry()?.trackPaymentRecoveryShown
+      ).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ surface: 'pricing_notice' })
+      )
+    }
+  )
+
+  it('reports the notice only once the pricing step is visible', async () => {
+    useBillingCapabilities().paymentRecoveryAvailable =
+      paymentRecoveryAvailableFact(true)
+    const { rerender } = renderComponent({ visible: false })
+
+    expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
+
+    await rerender({ visible: true })
+
+    expect(
+      useTelemetry()?.trackPaymentRecoveryShown
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ surface: 'pricing_notice' })
+    )
   })
 
   it('hides the notice when no payment recovery is offered', () => {
@@ -1185,10 +1444,12 @@ describe('UnifiedPricingTable past-due notice', () => {
 
     expect(screen.queryByTestId('pricing-past-due-notice')).toBeNull()
     expect(screen.getByText(/Based on this template/)).toBeTruthy()
+    expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
   })
 
   it('shows copy without an action to non-owners', () => {
-    mockPaymentRecoveryLock.value = 'member'
+    useBillingCapabilities().runWorkflowsDenial =
+      runWorkflowsDenialFact('payment_past_due')
 
     renderComponent()
 
@@ -1197,7 +1458,8 @@ describe('UnifiedPricingTable past-due notice', () => {
   })
 
   it('keeps plan CTAs enabled with their normal labels', () => {
-    mockPaymentRecoveryLock.value = 'owner'
+    useBillingCapabilities().paymentRecoveryAvailable =
+      paymentRecoveryAvailableFact(true)
 
     renderComponent()
 
@@ -1215,12 +1477,13 @@ describe('UnifiedPricingTable past-due notice', () => {
     await rerender({ outstandingPaymentRefusals: 1 })
     await nextTick()
 
-    expect(mockRefreshCapabilities).toHaveBeenCalledOnce()
+    expect(useBillingCapabilities().refresh).toHaveBeenCalledOnce()
     expect(screen.queryByTestId('pricing-past-due-notice')).toBeNull()
   })
 
   it('moves focus to the Update payment button on a refusal', async () => {
-    mockPaymentRecoveryLock.value = 'owner'
+    useBillingCapabilities().paymentRecoveryAvailable =
+      paymentRecoveryAvailableFact(true)
     const { rerender } = renderComponent()
 
     await rerender({ outstandingPaymentRefusals: 1 })
@@ -1229,11 +1492,12 @@ describe('UnifiedPricingTable past-due notice', () => {
         screen.getByRole('button', { name: 'Update payment' })
       ).toHaveFocus()
     )
-    expect(mockRefreshCapabilities).toHaveBeenCalledOnce()
+    expect(useBillingCapabilities().refresh).toHaveBeenCalledOnce()
   })
 
   it('shows the notice beside the scheduled plan change', () => {
-    mockPaymentRecoveryLock.value = 'owner'
+    useBillingCapabilities().paymentRecoveryAvailable =
+      paymentRecoveryAvailableFact(true)
     mockSubscription.value = {
       tier: 'STANDARD',
       duration: 'ANNUAL',
@@ -1251,10 +1515,164 @@ describe('UnifiedPricingTable past-due notice', () => {
 
   it('stays hidden off Cloud', () => {
     mockDistributionTypes.isCloud = false
-    mockPaymentRecoveryLock.value = 'owner'
+    useBillingCapabilities().paymentRecoveryAvailable =
+      paymentRecoveryAvailableFact(true)
 
     renderComponent()
 
     expect(screen.queryByTestId('pricing-past-due-notice')).toBeNull()
+  })
+})
+
+describe('UnifiedPricingTable unpaid signup invoice notice', () => {
+  const IN_PROGRESS_COPY =
+    enMessages.subscription.planUnavailable.billingOperationInProgress
+  const RECOVERY = {
+    billing_op_id: 'op-signup',
+    reason: 'payment_required'
+  } as const
+
+  beforeEach(() => {
+    mockSubscription.value = null
+    mockSubscriptionStatus.value = null
+    mockCurrentPlanSlug.value = null
+    mockCurrentTeamCreditStop.value = null
+    mockIsTeamPlan.value = false
+    mockDistributionTypes.isCloud = true
+    mockApiPlans.value = standardYearlyCatalog({ action: 'subscribe' }).map(
+      (plan) => ({
+        ...plan,
+        action: 'none',
+        denied_reason: 'billing_operation_in_progress'
+      })
+    )
+  })
+
+  it.for([
+    {
+      tier: 'CREATOR',
+      title: "Your Creator payment didn't go through."
+    },
+    { tier: null, title: "Your plan payment didn't go through." },
+    { tier: 'TEAM', title: "Your plan payment didn't go through." }
+  ] as const)(
+    'names the $tier plan whose payment did not go through',
+    ({ tier, title }) => {
+      mockSignupPaymentRecovery.value = RECOVERY
+      mockRecoveryPlanTier.value = tier
+
+      renderComponent()
+
+      const notice = screen.getByTestId('pricing-signup-payment-notice')
+      expect(notice.textContent).toContain(title)
+      expect(notice.textContent).toContain('Finish paying to start your plan.')
+    }
+  )
+
+  it('opens the payment page from Finish payment and links to support', async () => {
+    const user = userEvent.setup()
+    mockSignupPaymentRecovery.value = RECOVERY
+
+    renderComponent()
+
+    await user.click(screen.getByRole('button', { name: 'Finish payment' }))
+    expect(mockFinishPayment).toHaveBeenCalledOnce()
+    expect(
+      screen.getByRole('link', { name: 'Contact support' })
+    ).toHaveAttribute(
+      'href',
+      'mailto:support@comfy.org?body=Operation%3A%20op-signup'
+    )
+  })
+
+  it('links a terminal signup decline to checkout for a different method', () => {
+    mockSignupPaymentRecovery.value = RECOVERY
+    const href = 'https://billing.comfy.org/v1/checkout?operation=op-signup'
+    const recovery = useSubscriptionPaymentRecovery()
+    vi.mocked(useSubscriptionPaymentRecovery).mockReturnValueOnce({
+      ...recovery,
+      retryUrl: computed(() => href)
+    })
+    renderComponent()
+
+    expect(
+      screen.getByRole('link', { name: 'Try another payment method' })
+    ).toHaveAttribute('href', href)
+  })
+
+  it('calls Cancel payment and keeps the control disabled while settling', async () => {
+    mockSignupPaymentRecovery.value = RECOVERY
+    const cancelPayment = vi.fn()
+    const isCanceling = ref(false)
+    const recovery = useSubscriptionPaymentRecovery()
+    vi.mocked(useSubscriptionPaymentRecovery).mockReturnValueOnce({
+      ...recovery,
+      cancelPayment,
+      canCancel: computed(() => true),
+      isCanceling: computed(() => isCanceling.value)
+    })
+    renderComponent()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Cancel payment' })
+    )
+    expect(cancelPayment).toHaveBeenCalledOnce()
+    isCanceling.value = true
+    expect(
+      await screen.findByRole('button', { name: 'Canceling payment…' })
+    ).toBeDisabled()
+  })
+
+  it('pre-fills the questions form with the signed-in email', () => {
+    useAuthStore().currentUser = fromPartial<User>({
+      uid: 'u1',
+      email: 'a+b@example.com'
+    })
+
+    renderComponent()
+
+    expect(screen.getByRole('link', { name: 'questions' })).toHaveAttribute(
+      'href',
+      'https://comfysupport.portal.usepylon.com/forms/question?email=a%2Bb%40example.com'
+    )
+  })
+
+  it('drops the will-be-available-shortly line from held plans', () => {
+    mockSignupPaymentRecovery.value = RECOVERY
+
+    renderComponent()
+
+    expect(screen.queryByText(IN_PROGRESS_COPY)).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Creator Yearly' })
+    ).toBeDisabled()
+  })
+
+  it('keeps the in-progress copy when the server serves no recovery', () => {
+    renderComponent()
+
+    expect(screen.queryByTestId('pricing-signup-payment-notice')).toBeNull()
+    expect(screen.getAllByText(IN_PROGRESS_COPY)).toHaveLength(3)
+  })
+
+  it('shows instead of the past-due notice when both apply', () => {
+    useBillingCapabilities().paymentRecoveryAvailable =
+      paymentRecoveryAvailableFact(true)
+    mockSignupPaymentRecovery.value = RECOVERY
+
+    renderComponent()
+
+    expect(screen.getByTestId('pricing-signup-payment-notice')).toBeTruthy()
+    expect(screen.queryByTestId('pricing-past-due-notice')).toBeNull()
+    expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
+  })
+
+  it('stays hidden off Cloud', () => {
+    mockDistributionTypes.isCloud = false
+    mockSignupPaymentRecovery.value = RECOVERY
+
+    renderComponent()
+
+    expect(screen.queryByTestId('pricing-signup-payment-notice')).toBeNull()
   })
 })

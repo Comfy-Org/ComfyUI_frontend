@@ -20,7 +20,7 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/agentConversation'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
 import { catalog, emptySeed } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -46,6 +46,11 @@ const MESSAGE_ID = '9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a'
  */
 export class AgentRemoteApplyHarness {
   private readonly host = new HostDoc(WORKFLOW_ID, emptySeed, catalog)
+  readonly turn = {
+    thread_id: THREAD_ID,
+    message_id: MESSAGE_ID,
+    workflow_id: WORKFLOW_ID
+  } satisfies AgentTurnAccepted
   readonly hostSocket: AgentFollowerHostSocket
   readonly agentPanel: AgentPanel
   readonly vueNodes: VueNodeHelpers
@@ -122,12 +127,7 @@ export class AgentRemoteApplyHarness {
 
     await this.hostSocket.install()
 
-    const accepted: AgentTurnAccepted = {
-      thread_id: THREAD_ID,
-      message_id: MESSAGE_ID,
-      workflow_id: WORKFLOW_ID
-    }
-    await mockAgentTurnApi(page, accepted)
+    await mockAgentTurnApi(page, this.turn)
 
     await bootAgentApp(page, true, {
       objectInfo: 'server',
@@ -140,10 +140,9 @@ export class AgentRemoteApplyHarness {
     await mockWorkflowPersistence(page, WORKFLOW_ID)
   }
 
-  /** Opens the panel and points the composer at the canvas tab. */
+  /** Opens the panel on the active canvas tab. */
   async openAndTarget(): Promise<void> {
     await this.agentPanel.open()
-    await this.agentPanel.selectWorkflow()
   }
 
   /**

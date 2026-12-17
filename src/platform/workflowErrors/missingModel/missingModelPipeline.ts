@@ -1,3 +1,4 @@
+import type { AutomaticModelReplacement } from '@comfyorg/settings-core/types'
 import { st } from '@/i18n'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { assetService } from '@/platform/assets/services/assetService'
@@ -16,10 +17,12 @@ import type {
 } from '@/platform/workflowErrors/missingModel/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { commitRewrittenValues } from '@/platform/workflowErrors/missingModel/commitRewrittenValues'
 import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
 import { api } from '@/scripts/api'
+import { useApp } from '@/scripts/appInstance'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
@@ -30,9 +33,19 @@ import {
   isMissingCandidateActive
 } from '@/utils/graphTraversalUtil'
 
+function endOnAbort(work: Promise<void>, signal: AbortSignal): Promise<void> {
+  const aborted = new Promise<void>((resolve) => {
+    if (signal.aborted) resolve()
+    else signal.addEventListener('abort', () => resolve(), { once: true })
+  })
+  return Promise.race([work, aborted])
+}
+
 interface MissingModelPipelineStore {
   missingModelCandidates: MissingModelCandidate[] | null
   createVerificationAbortController: () => AbortController
+  endScan: (controller: AbortController) => void
+  untilScanEnds: () => Promise<void>
   setFolderPaths: (paths: Record<string, string[]>) => void
   setFileSize: (url: string, size: number) => void
   setGatedRepoUrl: (url: string, repoUrl: string) => void
@@ -45,10 +58,11 @@ interface RunMissingModelPipelineOptions {
   missingNodeTypes?: MissingNodeType[]
   onVerified?: (candidates: MissingModelCandidate[]) => void
   silent?: boolean
+  replacementMode?: AutomaticModelReplacement
 }
 
 interface RefreshMissingModelPipelineOptions {
-  graph: LGraph
+  graph?: LGraph
   reloadNodeDefs?: () => Promise<void>
   missingModelStore: MissingModelPipelineStore
   silent?: boolean
@@ -103,16 +117,29 @@ function getCurrentMissingModelMetadata(
   )
 }
 
-export async function runMissingModelPipeline({
-  graph,
-  graphData,
-  missingModelStore,
-  missingNodeTypes,
-  silent = false,
-  onVerified
-}: RunMissingModelPipelineOptions): Promise<MissingModelPipelineResult> {
+export async function runMissingModelPipeline(
+  options: RunMissingModelPipelineOptions
+): Promise<MissingModelPipelineResult> {
+  const { missingModelStore } = options
   const controller = missingModelStore.createVerificationAbortController()
+  const run = scanAndVerify(controller, options)
+  const endScan = () => missingModelStore.endScan(controller)
+  void run.then(({ surfaced }) => surfaced).then(endScan, endScan)
+  return run
+}
 
+async function scanAndVerify(
+  controller: AbortController,
+  {
+    graph,
+    graphData,
+    missingModelStore,
+    missingNodeTypes,
+    silent = false,
+    onVerified,
+    replacementMode
+  }: RunMissingModelPipelineOptions
+): Promise<MissingModelPipelineResult> {
   const getDirectory = (nodeType: string) =>
     useModelToNodeStore().getCategoryForNodeType(nodeType)
   const isAssetBrowserWidget = assetService.shouldUseWidgetAssetPicker
@@ -121,7 +148,8 @@ export async function runMissingModelPipeline({
     graph,
     isAssetBrowserWidget,
     getDirectory,
-    cloudReleaseModelOptions()
+    cloudReleaseModelOptions(),
+    replacementMode
   )
 
   const enrichedAll = enrichWithEmbeddedMetadata(candidates, graphData)
@@ -146,6 +174,16 @@ export async function runMissingModelPipeline({
   const missingModels: ModelFile[] = downloadableCandidates.map(toModelFile)
 
   const activeWf = useWorkspaceStore().workflow.activeWorkflow
+  const committed = new Set<MissingModelCandidate>()
+  const commitRewrites = () => {
+    const uncommitted = enrichedAll.filter(
+      (c) => c.rewrittenFrom !== undefined && !committed.has(c)
+    )
+    if (!uncommitted.length) return
+    for (const c of uncommitted) committed.add(c)
+    commitRewrittenValues(activeWf, uncommitted)
+  }
+  commitRewrites()
   updatePendingWarnings(activeWf, {
     ...(missingNodeTypes ? { missingNodeTypes } : {}),
     missingModelCandidates: confirmedCandidates
@@ -154,11 +192,9 @@ export async function runMissingModelPipeline({
   if (!enrichedCandidates.length) {
     clearMissingModels(activeWf, silent)
     onVerified?.([])
-    return { missingModels, confirmedCandidates }
+    return { missingModels, confirmedCandidates, surfaced: Promise.resolve() }
   }
 
-  // Re-check at surface time: the user may have bypassed a container or
-  // changed the selection while verification or folder paths were in flight.
   const isStillSelected = (candidate: MissingModelCandidate) => {
     if (candidate.nodeId == null) return true
     const node = getNodeByExecutionId(graph, String(candidate.nodeId))
@@ -169,6 +205,7 @@ export async function runMissingModelPipeline({
     const confirmed = enrichedCandidates.filter(
       (c) => isMissingCandidateActive(graph, c) && isStillSelected(c)
     )
+    commitRewrites()
     useExecutionErrorStore().surfaceMissingModels(confirmed, { silent })
     cacheModelCandidates(activeWf, confirmed)
     onVerified?.(
@@ -197,26 +234,39 @@ export async function runMissingModelPipeline({
   }
 
   if (isCloud) {
-    void verifyAssetSupportedCandidates(enrichedCandidates, controller.signal)
+    const surfaced = verifyAssetSupportedCandidates(
+      enrichedCandidates,
+      controller.signal,
+      commitRewrites
+    )
       .then(() => {
         if (controller.signal.aborted) return
         surfaceActiveCandidates()
       })
       .catch(reportVerificationFailure)
-    return { missingModels, confirmedCandidates }
+    return {
+      missingModels,
+      confirmedCandidates,
+      surfaced: endOnAbort(surfaced, controller.signal)
+    }
   }
 
   if (!confirmedCandidates.length && !hasDeferredCandidates) {
     surfaceActiveCandidates()
-    return { missingModels, confirmedCandidates }
+    return { missingModels, confirmedCandidates, surfaced: Promise.resolve() }
   }
 
   const verification = hasDeferredCandidates
-    ? verifyAssetSupportedCandidates(enrichedCandidates, controller.signal)
+    ? verifyAssetSupportedCandidates(
+        enrichedCandidates,
+        controller.signal,
+        commitRewrites
+      )
     : Promise.resolve()
-  void verification
+  const surfaced = verification
     .then(async () => {
       if (controller.signal.aborted) return
+      commitRewrites()
       const hasActiveMissing = enrichedCandidates.some((c) =>
         isMissingCandidateActive(graph, c)
       )
@@ -240,12 +290,13 @@ export async function runMissingModelPipeline({
         })
       )
       await api
-        .getFolderPaths()
+        .getFolderPaths({ signal: controller.signal })
         .then((paths) => {
           if (controller.signal.aborted) return
           missingModelStore.setFolderPaths(paths)
         })
         .catch((err) => {
+          if (controller.signal.aborted) return
           console.warn(
             '[Missing Model Pipeline] Failed to fetch folder paths:',
             err
@@ -258,7 +309,11 @@ export async function runMissingModelPipeline({
     })
     .catch(reportVerificationFailure)
 
-  return { missingModels, confirmedCandidates }
+  return {
+    missingModels,
+    confirmedCandidates,
+    surfaced: endOnAbort(surfaced, controller.signal)
+  }
 }
 
 export async function refreshMissingModelPipeline({
@@ -268,7 +323,9 @@ export async function refreshMissingModelPipeline({
   silent = true
 }: RefreshMissingModelPipelineOptions): Promise<MissingModelPipelineResult> {
   await reloadNodeDefs?.()
-  const graphData: MissingModelWorkflowData = graph.serialize()
+  await missingModelStore.untilScanEnds()
+  const scannedGraph = graph ?? useApp().rootGraph
+  const graphData: MissingModelWorkflowData = scannedGraph.serialize()
   const activeWorkflowState =
     useWorkspaceStore().workflow.activeWorkflow?.activeState
   const currentModelMetadata = getCurrentMissingModelMetadata(missingModelStore)
@@ -277,7 +334,7 @@ export async function refreshMissingModelPipeline({
     : currentModelMetadata
 
   return runMissingModelPipeline({
-    graph,
+    graph: scannedGraph,
     graphData: models.length ? { ...graphData, models } : graphData,
     missingModelStore,
     silent

@@ -11,7 +11,7 @@ import { toTierKey } from '@/platform/billing/subscription/constants/tierPricing
 import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
 import { isCloud } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { categorizeBillingApiError } from '@/platform/telemetry/utils/billingFailureCategory'
+import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
 import type { PreviewSubscribeResponse } from '@comfyorg/billing-core'
 import type { SettledSubscribeResponse } from '@/platform/billing/sdk/subscriptionOperationView'
 import {
@@ -27,7 +27,7 @@ import { openBillingUrl } from '@/platform/billing/billingTab'
 
 export interface DowngradePreview {
   preview: PreviewSubscribeResponse
-  /** Cancelled subscription + a real plan change: the BE requires
+  /** Canceled subscription + a real plan change: the BE requires
    *  `confirm_reactivation` on the subscribe call or it rejects the change. */
   requiresReactivationConfirmation: boolean
 }
@@ -126,7 +126,7 @@ export function useDowngradeToPersonal({
   ): boolean {
     if (preview.transition_type === 'new_subscription') return false
     // subscription is null exactly until status has loaded at least once, so
-    // a null read means "cancelled or not" is unknown, not "not cancelled" —
+    // a null read means "canceled or not" is unknown, not "not canceled" —
     // fail closed. Gate on status readiness rather than aggregate
     // isInitialized (status + balance + plans): a balance/plans failure must
     // not permanently force reactivation onto an otherwise-valid, active
@@ -144,7 +144,7 @@ export function useDowngradeToPersonal({
     }
     ensureCanDowngrade()
     // `subscription` is a cached snapshot from the last billing-context load,
-    // which can predate a cancellation; refresh it before reading isCancelled
+    // which can predate a cancellation; refresh it before reading isCanceled
     // so this decision reflects the current server state, not a stale one.
     await fetchStatus()
     return {

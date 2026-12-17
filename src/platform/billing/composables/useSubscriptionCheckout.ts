@@ -21,10 +21,10 @@ import { isCloud } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import { categorizeBillingApiError } from '@/platform/telemetry/utils/billingFailureCategory'
-import { createBillingPortalReporter } from '@/platform/telemetry/utils/billingPortalTelemetry'
+import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
+import { createBillingPortalReporter } from '@/platform/billing/utils/billingPortalTelemetry'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import type {
   Plan,
@@ -301,7 +301,7 @@ export function useSubscriptionCheckout(
     () => selectedTeamCheckout.value?.stop ?? null
   )
   const isTeamCheckout = computed(() => selectedTeamCheckout.value !== null)
-  function isSubscriptionCancelled(): boolean {
+  function isSubscriptionCanceled(): boolean {
     return subscription.value?.isCancelled ?? false
   }
 
@@ -312,7 +312,7 @@ export function useSubscriptionCheckout(
     preview: PreviewSubscribeResponse | null | undefined
   ): boolean {
     return (
-      preview?.requires_reactivation_confirmation ?? isSubscriptionCancelled()
+      preview?.requires_reactivation_confirmation ?? isSubscriptionCanceled()
     )
   }
 
@@ -346,7 +346,7 @@ export function useSubscriptionCheckout(
   }
 
   function requiresReactivationConfirmation(): boolean {
-    return isSubscriptionCancelled() || reactivationRequired.value
+    return isSubscriptionCanceled() || reactivationRequired.value
   }
 
   function withCurrentPromotion(
@@ -359,7 +359,7 @@ export function useSubscriptionCheckout(
     }
   }
 
-  // A cancelled subscription needs confirm_reactivation, and the only place
+  // A canceled subscription needs confirm_reactivation, and the only place
   // that can honestly collect it is the reactivation banner. Paths with no
   // banner (add-payment preview, a preview-less team-new fallback) always
   // call in with confirmReactivation=false, so block here instead of sending
@@ -391,7 +391,7 @@ export function useSubscriptionCheckout(
     preview: PreviewSubscribeResponse | null | undefined,
     checkoutType: SubscriptionCheckoutType
   ): preview is PreviewSubscribeResponse & { allowed: true } {
-    if (isSubscriptionCancelled()) return isReactivationCapablePreview(preview)
+    if (isSubscriptionCanceled()) return isReactivationCapablePreview(preview)
     return checkoutType === 'change'
       ? isExistingPlanPreview(preview)
       : Boolean(preview?.allowed)
@@ -528,15 +528,16 @@ export function useSubscriptionCheckout(
     return { url, billingClient: 'legacy' }
   }
 
-  async function recoverOutstandingPayment(
-    error: unknown,
-    isCurrent: () => boolean = () => true
-  ) {
-    const readRail = useBillingReadRail()
-    const hasPaymentRecoveryCode =
+  function hasPaymentRecoveryCode(error: unknown): boolean {
+    return (
       hasErrorCode(error, 'SUBSCRIPTION_PAYMENT_REQUIRED') ||
       hasErrorCode(error, 'OUTSTANDING_PAYMENT_REQUIRED')
-    let requiresRecovery = hasPaymentRecoveryCode
+    )
+  }
+
+  async function requiresPaymentRecovery(error: unknown): Promise<boolean> {
+    const readRail = useBillingReadRail()
+    let requiresRecovery = hasPaymentRecoveryCode(error)
     if (!requiresRecovery && hasErrorCode(error, 'TRANSITION_NOT_ALLOWED')) {
       try {
         const status =
@@ -547,13 +548,56 @@ export function useSubscriptionCheckout(
           status?.billing_status === 'payment_failed' ||
           status?.billing_status === 'paused'
       } catch {
-        return null
+        return false
       }
     }
-    if (!requiresRecovery || !isCurrent()) return null
+    return requiresRecovery
+  }
 
-    // The table is hidden on the confirm step, so only the pricing step can
-    // show the notice; elsewhere the toasts stay.
+  function offerBlockedPortalRetry(
+    portalUrl: URL,
+    portal: ReturnType<typeof createBillingPortalReporter>,
+    billingClient: BillingClient,
+    isCurrent: () => boolean
+  ): void {
+    paymentRecoveryToasts.push(
+      toast.warning(t('g.warning'), {
+        description: t('subscription.preview.paymentPopupBlocked'),
+        action: {
+          label: t('subscription.planLoadErrorRetry'),
+          onClick: () => {
+            if (!isCurrent()) return
+            if (openBillingUrl(portalUrl.href)) {
+              portal.opened(billingClient)
+            } else {
+              portal.blocked(billingClient)
+            }
+            armPaymentRecoveryReturnRefresh()
+          }
+        }
+      })
+    )
+  }
+
+  function reportRecoveryPortalFailure(
+    refusal: unknown,
+    portalError: unknown,
+    showsNotice: boolean
+  ): void {
+    reportError(portalError, {
+      surface: 'workspace',
+      errorType: 'billing_portal_open_failure'
+    })
+    if (showsNotice) return
+    showSubscribeError(hasPaymentRecoveryCode(refusal) ? refusal : portalError)
+  }
+
+  async function recoverOutstandingPayment(
+    error: unknown,
+    isCurrent: () => boolean = () => true
+  ) {
+    if (!(await requiresPaymentRecovery(error)) || !isCurrent()) return null
+
     const isPricingStepRefusal =
       checkoutStep.value === 'pricing' &&
       hasErrorCode(error, 'OUTSTANDING_PAYMENT_REQUIRED')
@@ -575,46 +619,20 @@ export function useSubscriptionCheckout(
           })
         )
       }
-      if (!openBillingUrl(portalUrl.href)) {
-        portal.blocked(billingClient)
-        if (showsNotice) return 'blocked'
-        // The open above ran after an await, so it had no user gesture behind
-        // it and got blocked. The toast's own button click is a gesture, so
-        // retrying from there isn't blocked.
-        paymentRecoveryToasts.push(
-          toast.warning(t('g.warning'), {
-            description: t('subscription.preview.paymentPopupBlocked'),
-            action: {
-              label: t('subscription.planLoadErrorRetry'),
-              // The toast can outlive this attempt (a newer one started, or the
-              // checkout reset); a stale click must not reopen its captured URL.
-              onClick: () => {
-                if (!isCurrent()) return
-                if (openBillingUrl(portalUrl.href)) {
-                  portal.opened(billingClient)
-                } else {
-                  portal.blocked(billingClient)
-                }
-                armPaymentRecoveryReturnRefresh()
-              }
-            }
-          })
-        )
-        return 'blocked'
+      if (openBillingUrl(portalUrl.href)) {
+        portal.opened(billingClient)
+        armPaymentRecoveryReturnRefresh()
+        return 'opened'
       }
-      portal.opened(billingClient)
-      armPaymentRecoveryReturnRefresh()
-      return 'opened'
+      portal.blocked(billingClient)
+      if (!showsNotice) {
+        offerBlockedPortalRetry(portalUrl, portal, billingClient, isCurrent)
+      }
+      return 'blocked'
     } catch (portalError) {
       if (!isCurrent()) return null
       portal.failed(portalError, billingClient)
-      reportError(portalError, {
-        surface: 'workspace',
-        errorType: 'billing_portal_open_failure'
-      })
-      if (!showsNotice) {
-        showSubscribeError(hasPaymentRecoveryCode ? error : portalError)
-      }
+      reportRecoveryPortalFailure(error, portalError, showsNotice)
       return 'failed'
     }
   }
@@ -692,7 +710,7 @@ export function useSubscriptionCheckout(
     if (
       freshPreview?.allowed &&
       freshPreview.transition_type === 'new_subscription' &&
-      !isSubscriptionCancelled() &&
+      !isSubscriptionCanceled() &&
       !previewRequiresReactivation(freshPreview)
     ) {
       // No installed quote means no amount the user has already seen; drop the
@@ -1463,8 +1481,6 @@ export function useSubscriptionCheckout(
     }
   }
 
-  // The SDK rail's subscribe resolves only once the operation settles, which a
-  // checkout parked on the customer does not do until they act on it.
   function releaseSubmitOnceParked(mutationToken: number): () => void {
     if (!subscriptionRail) return () => {}
     const stop = watch(
@@ -1472,6 +1488,8 @@ export function useSubscriptionCheckout(
       (operation) => {
         if (!operation) return
         stop()
+        if (checkoutMutationOwner !== mutationToken) return
+        activeCheckoutOperationId.value = operation.opId
         releaseSubmit(mutationToken)
       }
     )

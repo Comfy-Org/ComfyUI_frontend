@@ -8,7 +8,7 @@ import { useKeybindingStore } from './keybindingStore'
 
 export interface ComfyCommand {
   id: string
-  function: (metadata?: Record<string, unknown>) => void | Promise<void>
+  function: (metadata?: Record<string, unknown>) => unknown
 
   label?: string | (() => string)
   icon?: string | (() => string)
@@ -35,7 +35,7 @@ function isBlockedByInteractionMode(
 
 export class ComfyCommandImpl implements ComfyCommand {
   id: string
-  function: (metadata?: Record<string, unknown>) => void | Promise<void>
+  function: (metadata?: Record<string, unknown>) => unknown
   _label?: string | (() => string)
   _icon?: string | (() => string)
   _tooltip?: string | (() => string)
@@ -114,6 +114,11 @@ export function defineCommandStore(
       interactionMode = mode
     }
 
+    let allowsCommand: (commandId: string) => boolean = () => true
+    const setCommandGate = (gate: (commandId: string) => boolean) => {
+      allowsCommand = gate
+    }
+
     const defaultErrorHandler = useDefaultErrorHandler()
     const execute = async (
       commandId: string,
@@ -130,8 +135,9 @@ export function defineCommandStore(
       }
       const command = getCommand(commandId)
       if (isBlockedByInteractionMode(command, interactionMode)) return
+      if (!allowsCommand(commandId)) return
       try {
-        await command.function(metadata)
+        return await command.function(metadata)
       } catch (error) {
         errorHandler(error)
       }
@@ -172,6 +178,7 @@ export function defineCommandStore(
       registerCommands,
       isRegistered,
       setInteractionMode,
+      setCommandGate,
       loadExtensionCommands,
       formatKeySequence
     }

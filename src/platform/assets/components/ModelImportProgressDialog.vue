@@ -2,21 +2,21 @@
 import { unrefElement, whenever } from '@vueuse/core'
 import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Loader from '@/components/loader/Loader.vue'
 import ToastPanel from '@comfyorg/design-system/toast/ToastPanel'
-import ProgressToastItem from '@/components/toast/ProgressToastItem.vue'
+import ProgressToastItem from '@/platform/assets/components/ModelImportProgressItem.vue'
 import Button from '@comfyorg/design-system/button/Button'
 import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/usePopoverViewportDismiss'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { TaskId } from '@/platform/tasks/services/taskService'
 import {
-  isDownloadCancelled,
+  isDownloadCanceled,
   useAssetDownloadStore
-} from '@/stores/assetDownloadStore'
+} from '@/platform/assets/stores/assetDownloadStore'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const { t } = useI18n()
@@ -27,6 +27,8 @@ const visible = computed(() => assetDownloadStore.hasDownloads)
 
 const isExpanded = ref(false)
 const activeFilter = ref<'all' | 'completed' | 'failed'>('all')
+const expandButtonRef = useTemplateRef('expandButtonRef')
+const jobList = useTemplateRef('jobList')
 const isFilterOpen = ref(false)
 const filterAnchor = useTemplateRef<InstanceType<typeof Button>>('filterAnchor')
 
@@ -57,9 +59,9 @@ const completedJobs = computed(() =>
 const failedJobs = computed(() =>
   assetDownloadStore.finishedDownloads.filter((d) => d.status === 'failed')
 )
-const cancelledJobs = computed(() =>
+const canceledJobs = computed(() =>
   assetDownloadStore.downloadList.filter((download) =>
-    isDownloadCancelled(download.status)
+    isDownloadCanceled(download.status)
   )
 )
 
@@ -74,7 +76,16 @@ const outcomeLabel = computed(() => {
     return t('progressToast.downloadsFailed', {
       count: failedJobs.value.length
     })
-  if (cancelledJobs.value.length > 0) return t('electronFileDownload.cancelled')
+  if (canceledJobs.value.length > 0) return t('electronFileDownload.cancelled')
+  if (downloadJobs.value.every((job) => job.source === 'build'))
+    return t(
+      'progressToast.modelsInBuild',
+      {
+        name: downloadJobs.value[0]?.assetName,
+        count: downloadJobs.value.length
+      },
+      downloadJobs.value.length
+    )
   if (downloadJobs.value.every((job) => job.source === 'upload'))
     return t(
       'progressToast.uploadsInLibrary',
@@ -95,7 +106,7 @@ const completedCount = computed(
   () =>
     completedJobs.value.length +
     failedJobs.value.length +
-    cancelledJobs.value.length
+    canceledJobs.value.length
 )
 const totalCount = computed(() => downloadJobs.value.length)
 
@@ -122,16 +133,24 @@ function closeDialog() {
   isExpanded.value = false
 }
 
-async function cancelDownload(taskId: TaskId) {
-  const result = await assetDownloadStore.cancelDownload(taskId)
-  if (result.ok) return
+async function restoreFocusAfterCancel() {
+  await nextTick()
+  if (document.activeElement === document.body)
+    unrefElement(expandButtonRef)?.focus()
+}
 
-  reportError(result.error, {
-    surface: 'assets',
-    errorType: 'asset_download_cancellation_failure',
-    logToConsole: false
-  })
-  toastErrorHandler(result.error)
+async function cancelDownload(taskId: TaskId) {
+  const focusWasInJobList = jobList.value?.contains(document.activeElement)
+  const result = await assetDownloadStore.cancelDownload(taskId)
+  if (!result.ok) {
+    reportError(result.error, {
+      surface: 'assets',
+      errorType: 'asset_download_cancellation_failure',
+      logToConsole: false
+    })
+    toastErrorHandler(result.error)
+  }
+  if (focusWasInJobList) await restoreFocusAfterCancel()
 }
 </script>
 
@@ -170,7 +189,7 @@ async function cancelDownload(taskId: TaskId) {
                   size="sm"
                   :class="
                     cn(
-                      'w-full justify-start bg-transparent',
+                      'w-full justify-start',
                       activeFilter === option.value && 'bg-muted'
                     )
                   "
@@ -190,14 +209,12 @@ async function cancelDownload(taskId: TaskId) {
           class="absolute top-4 right-1 h-12 w-1 rounded-full bg-muted-foreground"
         />
 
-        <div class="flex flex-col gap-2">
+        <div ref="jobList" class="flex flex-col gap-2">
           <ProgressToastItem
             v-for="job in filteredJobs"
             :key="job.taskId"
             :job="job"
-            :is-cancelling="
-              assetDownloadStore.cancellingTaskIds.has(job.taskId)
-            "
+            :is-canceling="assetDownloadStore.cancellingTaskIds.has(job.taskId)"
             @cancel="cancelDownload"
           />
         </div>
@@ -232,7 +249,7 @@ async function cancelDownload(taskId: TaskId) {
               {{ outcomeLabel }}
             </span>
           </template>
-          <template v-else-if="cancelledJobs.length > 0">
+          <template v-else-if="canceledJobs.length > 0">
             <i class="icon-[lucide--circle-x] text-muted-foreground" />
             <span class="min-w-0 truncate font-bold">
               {{ outcomeLabel }}
@@ -261,6 +278,7 @@ async function cancelDownload(taskId: TaskId) {
 
           <div class="flex items-center">
             <Button
+              ref="expandButtonRef"
               variant="muted-textonly"
               size="icon"
               :aria-label="

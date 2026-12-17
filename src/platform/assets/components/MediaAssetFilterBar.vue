@@ -16,7 +16,7 @@
         "
       />
       <template #actions>
-        <Menu v-if="isCloud" :modal="false">
+        <Menu v-if="showFilters" :modal="false">
           <template #trigger>
             <Button
               :tooltip="$t('assetBrowser.filterBy')"
@@ -89,7 +89,7 @@ import {
   dateFilterOptions,
   mediaTypeFilterOptions
 } from '@/platform/assets/mediaAssetFilterOptions'
-import type { MediaAssetDateFilter } from '@/platform/assets/mediaAssetFilterOptions'
+import type { MediaAssetDateFilter } from '@comfyorg/assets-core/media'
 
 import MediaAssetFilterMenu from './MediaAssetFilterMenu.vue'
 import MediaAssetSettingsButton from './MediaAssetSettingsButton.vue'
@@ -97,7 +97,8 @@ import MediaAssetSettingsMenu from './MediaAssetSettingsMenu.vue'
 import type { SortBy } from './MediaAssetSettingsMenu.vue'
 import type { MediaAssetViewMode } from './mediaAssetViewOptions'
 
-const { showGenerationTimeSort = false } = defineProps<{
+const { showFilters, showGenerationTimeSort = false } = defineProps<{
+  showFilters: boolean
   showGenerationTimeSort?: boolean
 }>()
 

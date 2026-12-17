@@ -6,9 +6,9 @@ import type { SsoTelemetryEvent } from '@comfyorg/account-core/telemetry'
 import { computed } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
-import { DEFAULT_LIGHT_COLOR_PALETTE } from '@/constants/coreColorPalettes'
-import { useColorPaletteStore } from '@/stores/workspace/colorPaletteStore'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { DEFAULT_LIGHT_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
+import { useThemeStore } from '@/platform/theme/themeStore'
 
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
@@ -41,7 +41,7 @@ vi.mock<unknown>(import('@datadog/browser-rum'), () => ({
   }
 }))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 beforeEach(() => {
   useCurrentUser().resolvedUserInfo = computed(() => ({
@@ -50,11 +50,94 @@ beforeEach(() => {
   useCurrentUser().userEmail = computed(() => 'restored@example.com')
 })
 
+const assetDownload = {
+  phase: 'body',
+  auth_credential: 'bearer',
+  route: 'assets_content',
+  media_kind: 'image',
+  surface: 'gallery',
+  duration_ms: 120,
+  page_age_ms: 5000,
+  online: true
+} as const
+
 const workflowExecutionIntent = {
   trigger_source: 'keybinding'
 } as const
 
 describe('DatadogRumTelemetryProvider', () => {
+  it('uses Datadog-compatible names and keeps attribution and timing on both Run vitals', () => {
+    const provider = new DatadogRumTelemetryProvider()
+    const context = {
+      workspace_target: 'workspace_web',
+      product_version: '0.1.24',
+      surface: 'vue_graph',
+      output_kind: 'persisted_image',
+      execution_mode: 'cloud'
+    } as const
+    const started_at_unix_ms = performance.timeOrigin + performance.now()
+    provider.trackRunImageOutput({
+      ...context,
+      started_at_unix_ms,
+      phase: 'started',
+      duration_ms: 1
+    })
+    provider.trackRunImageOutput({
+      ...context,
+      started_at_unix_ms,
+      phase: 'resolved',
+      duration_ms: 123,
+      outcome: 'visible'
+    })
+    expect(addDurationVital).toHaveBeenNthCalledWith(
+      1,
+      'app_workflow_run_image_output_started',
+      { startTime: started_at_unix_ms, duration: 1, context }
+    )
+    expect(addDurationVital).toHaveBeenNthCalledWith(
+      2,
+      'app_workflow_run_image_output_resolved',
+      {
+        startTime: started_at_unix_ms,
+        duration: 123,
+        context: { ...context, outcome: 'visible' }
+      }
+    )
+  })
+
+  it('leaves Run vitals to the Desktop preload when present', () => {
+    vi.stubGlobal('__comfyDesktop2', { Telemetry: { capture: vi.fn() } })
+    try {
+      new DatadogRumTelemetryProvider().trackRunImageOutput({
+        phase: 'started',
+        surface: 'vue_graph',
+        output_kind: 'persisted_image',
+        execution_mode: 'cloud',
+        started_at_unix_ms: 100,
+        duration_ms: 1
+      })
+      expect(addDurationVital).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('sends a RUM action when a page session starts on the template catalog', () => {
+    new DatadogRumTelemetryProvider().trackCatalogTemplatesSessionStarted()
+
+    expect(addAction).toHaveBeenCalledExactlyOnceWith(
+      'app:catalog_templates_session_started'
+    )
+  })
+
+  it('sends a RUM action when the session returns to the template catalog', () => {
+    new DatadogRumTelemetryProvider().trackCatalogTemplatesRecovered()
+
+    expect(addAction).toHaveBeenCalledExactlyOnceWith(
+      'app:catalog_templates_recovered'
+    )
+  })
+
   it.for([
     { paletteId: 'dark', expectedScheme: 'dark' },
     { paletteId: 'light', expectedScheme: 'light' },
@@ -62,7 +145,7 @@ describe('DatadogRumTelemetryProvider', () => {
   ])(
     'reports the active $paletteId theme after startup',
     ({ paletteId, expectedScheme }) => {
-      useColorPaletteStore().activePaletteId = paletteId
+      useThemeStore().activePresetId = paletteId
       const registry = new TelemetryRegistry()
       registry.registerProvider(new DatadogRumTelemetryProvider())
 
@@ -72,6 +155,7 @@ describe('DatadogRumTelemetryProvider', () => {
         phase_count: 0,
         untraced_ms: 123,
         hidden_ms: 0,
+        visible_ms: 123,
         phases: {}
       })
 
@@ -83,8 +167,8 @@ describe('DatadogRumTelemetryProvider', () => {
   )
 
   it('reports custom themes without sending their user-defined IDs', () => {
-    useColorPaletteStore().addCustomPalette({
-      ...DEFAULT_LIGHT_COLOR_PALETTE,
+    useThemeStore().addCustomPreset({
+      ...DEFAULT_LIGHT_THEME_PRESET,
       id: 'private-palette-name'
     })
 
@@ -94,6 +178,7 @@ describe('DatadogRumTelemetryProvider', () => {
       phase_count: 0,
       untraced_ms: 123,
       hidden_ms: 0,
+      visible_ms: 123,
       phases: {}
     })
 
@@ -112,6 +197,7 @@ describe('DatadogRumTelemetryProvider', () => {
         phase_count: 0,
         untraced_ms: 123,
         hidden_ms: 0,
+        visible_ms: 123,
         phases: {}
       })
 
@@ -216,6 +302,21 @@ describe('DatadogRumTelemetryProvider', () => {
     })
   })
 
+  it('records why the agent chat called its workflow unavailable as a RUM action', () => {
+    const metadata = {
+      cause: 'restore_not_listed',
+      workflow_id: 'wf-1',
+      startup_tab_restore_settled: false
+    } as const
+
+    new DatadogRumTelemetryProvider().trackAgentTargetUnavailable(metadata)
+
+    expect(addAction).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.AGENT_TARGET_UNAVAILABLE,
+      metadata
+    )
+  })
+
   it('records gated agent sends as RUM actions so drop-offs can be monitored', () => {
     const metadata = {
       gate: 'coach',
@@ -251,6 +352,17 @@ describe('DatadogRumTelemetryProvider', () => {
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.FETCH_STATUS_RETRY,
       metadata
+    )
+  })
+
+  it('records job frames no workflow can place as RUM actions', () => {
+    new DatadogRumTelemetryProvider().trackUnroutableJobFrame({
+      predates_load: false
+    })
+
+    expect(addAction).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.JOB_FRAME_UNROUTED,
+      { predates_load: false }
     )
   })
 
@@ -347,6 +459,22 @@ describe('DatadogRumTelemetryProvider', () => {
     )
   })
 
+  it('records reply media load failures as a custom action', () => {
+    const metadata = {
+      media_kind: 'video',
+      url_type: 'api_view',
+      resource_kind: 'temp',
+      environment: 'cloud',
+      status: 404
+    } as const
+    new DatadogRumTelemetryProvider().trackAgentReplyMediaLoadFailed(metadata)
+
+    expect(addAction).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED,
+      metadata
+    )
+  })
+
   it('records image load failures by source', () => {
     new DatadogRumTelemetryProvider().trackImageLoadFailed({
       source: 'node_image_preview'
@@ -357,6 +485,20 @@ describe('DatadogRumTelemetryProvider', () => {
       { source: 'node_image_preview' }
     )
   })
+
+  it.for([
+    ['completed', TelemetryEvents.ASSET_DOWNLOAD_COMPLETED],
+    ['failed', TelemetryEvents.ASSET_DOWNLOAD_FAILED]
+  ] as const)(
+    'adds a %s asset download as its own RUM action',
+    ([outcome, actionName]) => {
+      const metadata = { ...assetDownload, outcome }
+
+      new DatadogRumTelemetryProvider().trackAssetDownload(metadata)
+
+      expect(addAction).toHaveBeenCalledExactlyOnceWith(actionName, metadata)
+    }
+  )
 
   it.for([
     ['extension.manager:supports-v4', 'extension_manager_supports_v4'],

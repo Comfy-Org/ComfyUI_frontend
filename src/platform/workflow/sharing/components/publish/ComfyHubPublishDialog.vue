@@ -98,8 +98,8 @@ import { useWorkflowService } from '@/platform/workflow/core/services/workflowSe
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyHubPublishFormData } from '@/platform/workflow/sharing/types/comfyHubTypes'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
-import { appendJsonExt } from '@/utils/formatUtil'
 import { useModalLayoutLabels } from '@/components/dialog/useModalLayoutLabels'
+import { useErrorHandling } from '@/composables/useErrorHandling'
 
 const { onClose } = defineProps<{
   onClose: () => void
@@ -107,6 +107,7 @@ const { onClose } = defineProps<{
 
 const { t } = useI18n()
 const toast = useToast()
+const { toastErrorHandler } = useErrorHandling()
 const { fetchProfile } = useComfyHubProfileGate()
 const { submitToComfyHub } = useComfyHubPublishSubmission()
 const shareService = useWorkflowShareService()
@@ -137,6 +138,11 @@ const isTemporary = computed(
 function checkNeedsSave() {
   const workflow = workflowStore.activeWorkflow
   needsSave.value = !workflow || workflow.isTemporary || workflow.isModified
+  syncWorkflowName()
+}
+
+function syncWorkflowName() {
+  const workflow = workflowStore.activeWorkflow
   if (workflow) {
     workflowName.value = workflow.filename.replace(/\.json$/i, '')
   }
@@ -150,40 +156,25 @@ watch(needsSave, async (needs) => {
   }
 })
 
-function buildWorkflowPath(directory: string, filename: string): string {
-  const normalizedDirectory = directory.replace(/\/+$/, '')
-  const normalizedFilename = appendJsonExt(filename.replace(/\.json$/i, ''))
-  return normalizedDirectory
-    ? `${normalizedDirectory}/${normalizedFilename}`
-    : normalizedFilename
-}
-
 const { isLoading: isSaving, execute: handleSave } = useAsyncState(
   async () => {
     const workflow = workflowStore.activeWorkflow
     if (!workflow) return
 
-    if (workflow.isTemporary) {
-      const name = workflowName.value.trim()
-      if (!name) return
-      const newPath = buildWorkflowPath(workflow.directory, name)
-      await workflowService.renameWorkflow(workflow, newPath)
-      await workflowStore.saveWorkflow(workflow)
-    } else {
-      await workflowService.saveWorkflow(workflow)
-    }
+    const saved = workflow.isTemporary
+      ? await workflowService.saveWorkflowAs(workflow, {
+          filename: workflowName.value.trim()
+        })
+      : await workflowService.saveWorkflow(workflow)
+    if (!saved) return
 
     checkNeedsSave()
+    void fetchPublishPrefill()
   },
   undefined,
   {
     immediate: false,
-    onError: (error) => {
-      console.error('Failed to save workflow:', error)
-      toast.error(t('shareWorkflow.saveFailedTitle'), {
-        description: t('shareWorkflow.saveFailedDescription')
-      })
-    }
+    onError: toastErrorHandler
   }
 )
 
@@ -207,7 +198,13 @@ async function handlePublish(): Promise<void> {
 
   isPublishing.value = true
   try {
-    await submitToComfyHub(formData.value)
+    const outcome = await submitToComfyHub(formData.value)
+    if (!outcome.ok) {
+      toast.error(t('comfyHubPublish.publishFailedTitle'), {
+        description: outcome.message
+      })
+      return
+    }
     const path = workflowStore.activeWorkflow?.path
     if (path) {
       cachePublishPrefill(path, formData.value)
@@ -235,11 +232,12 @@ function updateFormData(patch: Partial<ComfyHubPublishFormData>) {
 }
 
 async function fetchPublishPrefill() {
-  const path = workflowStore.activeWorkflow?.path
-  if (!path) {
+  const workflow = workflowStore.activeWorkflow
+  if (!workflow || workflow.isTemporary) {
     isAlreadyPublished.value = false
     return
   }
+  const { path } = workflow
 
   try {
     const status = await shareService.getPublishStatus(path)
@@ -273,6 +271,7 @@ watch(
   (newPath, oldPath) => {
     if (isPublishing.value) return
     if (!newPath || newPath === oldPath) return
+    syncWorkflowName()
     void fetchPublishPrefill()
   }
 )

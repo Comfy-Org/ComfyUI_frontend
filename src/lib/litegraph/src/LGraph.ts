@@ -1,9 +1,25 @@
 import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
 import { toString } from 'es-toolkit/compat'
+import { sortBy } from 'es-toolkit'
 import { shallowRef, toRaw } from 'vue'
 
 import { assert } from '@/base/assert'
+import {
+  GRAPH_SCHEMA_VERSION,
+  serializeGraphDocument,
+  serializeSubgraphDocument,
+  serializeWorkflow
+} from '@/core/graph/serialization/graphSerializer'
+import type {
+  GraphSerializeOptions,
+  SerializedGraphDocument,
+  SerializedSubgraphDocument
+} from '@/core/graph/serialization/graphSerializer'
 import { adoptPromotedWidgetValue } from '@/core/graph/subgraph/adoptPromotedWidgetValue'
+import {
+  adoptLegacyGetters,
+  inheritOutputName
+} from '@/core/graph/namedOutputs/namedOutputs'
 import { toSelectableKey } from '@/core/selection/selectionState'
 import {
   getAgreedLinkPresentation,
@@ -19,10 +35,12 @@ import {
   detachNodeFromStores
 } from '@/core/graph/nodeShell/nodeShellLifecycle'
 import type { UUID } from '@/utils/uuid'
-import { createUuidv4, zeroUuid } from '@/utils/uuid'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import { createUuidv4 } from '@/utils/uuid'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   attachGroupLayout,
+  attachIoNodeLayout,
   attachNodeLayout,
   detachGraphLayouts,
   detachGroupLayout,
@@ -32,17 +50,20 @@ import {
 } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { useSelectionStore } from '@/core/selection/selectionStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import {
+  retireMountedGraphSizes,
+  retireMountedNodeSize
+} from '@/renderer/core/layout/store/mountedNodeSizes'
 import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { changeCanvasSelection } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
 import { useLinkStore } from '@/stores/linkStore'
-import type { EndpointUpdate } from '@/stores/linkStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useRerouteStore } from '@/stores/rerouteStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { parseLinkId, toLinkId } from '@comfyorg/graph-model/linkId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { isFloatingTopology } from '@comfyorg/graph-model/linkTopology'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
@@ -69,16 +90,30 @@ import type {
   ReservedIdIndex
 } from './idAllocation'
 import { isRootGraphDocBound } from './docBoundGraphs'
+import { closeSubgraphNodeLifetime } from './subgraph/subgraphNodeLifetime'
 import {
   collectingSeveredLinks,
   emitGraphIntent,
   withGraphIntentSource
 } from './graphIntents'
 import { inputHasLink, outputHasLinks, outputLinks } from './node/slotLinks'
+import { isOwnedPayload, ownPayload } from './ownedPayload'
 import {
-  captureWidgetRestorationSlots,
-  normalizeWidgetsView
-} from './node/widgetsView'
+  cloneConfiguredGraphData,
+  clearConfiguredGraphStores,
+  configureCreatedNodes,
+  createConfiguredNodes,
+  dropUnusedReroutes,
+  followRemintedLinkEndpoints,
+  observeSavedLastNodeId,
+  restoreFloatingLinks,
+  restoreGroups,
+  restoreLinks,
+  restoreReroutes
+} from './configureGraphPhases'
+import type { ConfiguredGraphData } from './configureGraphPhases'
+import { runtimeOptional } from './utils/type'
+import { normalizeWidgetsView } from './node/widgetsView'
 import { clearNodeOwnedStoreState } from '@/stores/clearNodeOwnedStoreState'
 import { useEntityIdStore } from '@/stores/entityIdStore'
 import { useExecutionOrderStore } from '@/stores/executionOrderStore'
@@ -87,9 +122,7 @@ import { rekeyGraphId } from '@/stores/rekeyGraphId'
 import { toGroupId } from '@comfyorg/graph-model/groupId'
 import {
   UNASSIGNED_NODE_ID,
-  compareNodeIds,
   parseNodeId,
-  serializeNodeId,
   toNodeId
 } from '@comfyorg/graph-model/nodeId'
 import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
@@ -100,26 +133,19 @@ import {
   realignInputLinkSlots
 } from './linkDeduplication'
 import {
-  countRequestedNodeIds,
-  getRemintedEndpointPatch,
-  recordUnambiguousRemint
-} from './remintLinkRemap'
-import {
   beginNamedValuesShadowDiffLoad,
   endNamedValuesShadowDiffLoad
 } from './utils/namedValuesShadowDiffTelemetry'
 
 import type {
   PanZoom as DragAndScaleState,
-  HasBoundingRect,
-  PointTuple as Point,
-  SizeTuple as Size
+  PointTuple as Point
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 import { canvasClass } from './canvas/canvasClassAccess'
 import { Rectangle } from './infrastructure/Rectangle'
 import { LGraphGroup } from './LGraphGroup'
-import { LGraphNode } from './LGraphNode'
+import type { LGraphNode } from './LGraphNode'
 import {
   LLink,
   registerLinkTopology,
@@ -128,6 +154,7 @@ import {
   unregisterLinkTopology
 } from './LLink'
 import { LinkMap } from './LinkMap'
+import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { MapProxyHandler } from './MapProxyHandler'
 import {
@@ -139,6 +166,7 @@ import {
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import { CustomEventTarget } from './infrastructure/CustomEventTarget'
 import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
+import { graphNodeEvents } from './graphNodeEvents'
 import type { SubgraphEventMap } from '@comfyorg/graph-model/SubgraphEventMap'
 import type {
   DefaultConnectionColors,
@@ -158,8 +186,7 @@ import { SubgraphNode } from './subgraph/SubgraphNode'
 import {
   alignOutsideContainer,
   alignToContainer,
-  createBounds,
-  snapPoint
+  createBounds
 } from './measure'
 import { warnDeprecated } from './utils/feedback'
 import { SubgraphInput } from './subgraph/SubgraphInput'
@@ -170,22 +197,33 @@ import { provideSubgraphGuard } from './subgraph/subgraphTypeGuards'
 import {
   captureUnpackedTargetInput,
   findUnavailableSubgraphNodeType,
+  groupsFraming,
   materializeSubgraphNodes,
-  resolveUnpackedTargetInput
+  resolveUnpackedTargetInput,
+  settleUnpackedContents,
+  unpackedContentOffset
 } from './subgraph/unpackSubgraph'
-import type { UnpackedTargetInput } from './subgraph/unpackSubgraph'
+import type {
+  OnceUnpackedNodesMounted,
+  UnpackedTargetInput
+} from './subgraph/unpackSubgraph'
 import {
   findUnresolvableSubgraphLink,
   findOrphanedSubgraphs,
   findReleasableSubgraphs,
-  findUsedSubgraphIds,
   getBoundaryLinks,
   groupResolvedByOutput,
   mapSubgraphInputsAndLinks,
   mapSubgraphOutputsAndLinks,
   multiClone,
+  sortInputsWhenRelinked,
+  sortWidgetlessInputsFirst,
   splitPositionables
 } from './subgraph/subgraphUtils'
+import {
+  captureSerializedInputLinks,
+  pruneDanglingSubgraphLinks
+} from './subgraph/pruneDanglingSubgraphLinks'
 import { Alignment, LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import type {
   LGraphTriggerAction,
@@ -200,7 +238,7 @@ import type {
   ISerialisedGraph,
   ISerialisedNode,
   RendererType,
-  Serialisable,
+  Serializable,
   SerialisableGraph,
   SerialisableReroute
 } from '@comfyorg/graph-model/serialisation'
@@ -210,8 +248,7 @@ import {
   extensionConfigureView,
   GRAPH_CANONICAL_FIELDS,
   hydrateExtensionPayload,
-  isGraphCanonicalField,
-  runExtensionSerializeHook
+  isGraphCanonicalField
 } from './extensionPersistence'
 import {
   normalizeSubgraphDefinitions,
@@ -237,7 +274,7 @@ function executionPriority(node: LGraphNode): number {
   return node.constructor.priority || node.priority || 0
 }
 
-/** Copies serialised fields that {@link LGraph.configure} does not handle explicitly. */
+/** Copies serialized fields that {@link LGraph.configure} does not handle explicitly. */
 function copyUnhandledCanonicalFields(
   target: Partial<Record<GraphCanonicalField, unknown>>,
   source: Partial<Record<GraphCanonicalField, unknown>>
@@ -276,7 +313,7 @@ export interface LGraphConfig {
 export interface GraphAddOptions {
   /** If true, skip recomputing execution order after adding the node. */
   skipComputeOrder?: boolean
-  /** If true, the node will be semi-transparent and follow the cursor until placed or cancelled. */
+  /** If true, the node will be semi-transparent and follow the cursor until placed or canceled. */
   ghost?: boolean
   /** Mouse event for ghost placement. Used to position node under cursor. */
   dragEvent?: MouseEvent
@@ -294,6 +331,7 @@ export interface LGraphExtra extends Dictionary<unknown> {
   reroutes?: SerialisableReroute[]
   linkExtensions?: { id: LinkId; parentId: RerouteId | undefined }[]
   linkPresentation?: Record<string, LinkPresentation>
+  outputNamesVersion?: number
   ds?: DragAndScaleState
   workflowRendererVersion?: RendererType
 }
@@ -309,10 +347,6 @@ function getRuntimeRootGraph(graph: LGraph): LGraph | undefined {
   return graph.rootGraph
 }
 
-function runtimeOptional<T>(value: T): T | undefined {
-  return value
-}
-
 function groupIdReservations(rootGraph: LGraph): ReservedIdIndex {
   return {
     has: (id) =>
@@ -324,6 +358,7 @@ function groupIdReservations(rootGraph: LGraph): ReservedIdIndex {
 function fireNodeRemovalLifecycle(node: LGraphNode): void {
   const graph: LGraph | null = node.graph
   graph?.events.dispatch('node:before-removed', { node })
+  closeSubgraphNodeLifetime(node)
   node.onRemoved?.()
   clearNodeOwnedStoreState(node)
   graph?.onNodeRemoved?.(node)
@@ -335,7 +370,10 @@ function fireNodeRemovalLifecycles(nodes: LGraphNode[]): void {
   try {
     for (const node of pending) fireNodeRemovalLifecycle(node)
   } finally {
-    for (const node of pending) nodesBeingRemoved.delete(node)
+    for (const node of pending) {
+      closeSubgraphNodeLifetime(node)
+      nodesBeingRemoved.delete(node)
+    }
   }
 }
 
@@ -365,12 +403,15 @@ function teardownOwnedGraphs(owner: LGraph): void {
       for (const node of graph._nodes) nodes.add(node)
     }
     for (const node of nodes) {
+      closeSubgraphNodeLifetime(node)
       const order = node.order
       detachNodeFromStores(owner, node, 'discard-values')
       node.graph = null
       node.order = order
     }
-    detachGraphLayouts([owner], { removeLayouts: !owner.isRootGraph })
+    detachGraphLayouts([owner], {
+      removeRootKeyedLayouts: !owner.isRootGraph
+    })
   }
 }
 
@@ -423,115 +464,74 @@ function walkSegment(
   return { segment, complete: true }
 }
 
+function nodeIdMintModeFor(graph: {
+  rootGraph: { id: string }
+}): NodeIdMintMode {
+  return isRootGraphDocBound(graph.rootGraph.id)
+    ? 'crdt-disjoint'
+    : 'sequential'
+}
+
+function migrateSubgraphNodeProxyWidgets(
+  graph: LGraph,
+  nodeDataMap: ReadonlyMap<NodeId, ISerialisedNode>
+): void {
+  for (const node of graph._nodes) {
+    if (!(node instanceof SubgraphNode)) continue
+    if (node.properties.proxyWidgets !== undefined) {
+      const nodeData = nodeDataMap.get(node.id)
+      if (LGraph.proxyWidgetMigrationFlush) {
+        LGraph.proxyWidgetMigrationFlush(node, nodeData)
+      } else if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
+        console.warn(
+          '[SubgraphNode] Legacy proxyWidgets were not migrated because no migration flush hook is wired',
+          {
+            hostNodeId: node.id,
+            proxyWidgets: node.properties.proxyWidgets
+          }
+        )
+      }
+    }
+    LGraph.autoExposePreviewNodes?.(node)
+  }
+}
+
+function finalizeConfiguredGraph(
+  graph: LGraph,
+  data: ConfiguredGraphData,
+  nodeDataMap: ReadonlyMap<NodeId, ISerialisedNode>
+): void {
+  migrateSubgraphNodeProxyWidgets(graph, nodeDataMap)
+
+  for (const node of graph._nodes) node.updateComputedDisabled()
+  if (graph.isRootGraph) {
+    for (const subgraph of graph._subgraphs.values())
+      sortWidgetlessInputsFirst(subgraph)
+    adoptLegacyGetters(graph)
+  }
+
+  graph.onConfigure?.(extensionConfigureView(graph, data))
+  graph.incrementVersion()
+
+  const { primaryCanvas } = graph
+  const subgraphId = primaryCanvas?.subgraph?.id
+  if (subgraphId)
+    primaryCanvas.setGraph(graph.subgraphs.get(subgraphId) ?? graph)
+
+  graph.setDirtyCanvas(true, true)
+}
+
 /**
  * LGraph is the class that contain a full graph. We instantiate one and add nodes to it, and then we can run the execution loop.
  * supported callbacks:
  * + onNodeAdded: when a new node is added to the graph
  * + onNodeRemoved: when a node inside this graph is removed
  */
-function serialiseOwnedTopology(owner: LGraph) {
-  const scope = graphScopeOf(owner)
-  const topologies = [...useLinkStore().graphTopologies(scope)]
-  const presentationStore = useLinkPresentationStore()
-  const serialiseLink = (link: (typeof topologies)[number]) => {
-    const presentation = presentationStore.getPresentation(scope, link.id)
-    return {
-      id: link.id,
-      origin_id: serializeNodeId(link.originNodeId),
-      origin_slot: link.originSlot,
-      target_id: serializeNodeId(link.targetNodeId),
-      target_slot: link.targetSlot,
-      type: link.type,
-      ...(link.parentId !== undefined && { parentId: link.parentId }),
-      ...presentation
-    }
-  }
-  const links = topologies.filter((link) => !isFloatingTopology(link))
-  const floatingLinks = topologies.filter(isFloatingTopology)
-  const reroutes = [...owner.reroutes.values()].map((reroute) =>
-    reroute.asSerialisable()
-  )
-  return {
-    links: links.length ? links.map(serialiseLink) : undefined,
-    floatingLinks: floatingLinks.length
-      ? floatingLinks.map(serialiseLink)
-      : undefined,
-    reroutes: reroutes.length ? reroutes : undefined
-  }
-}
-
-function serialiseStoredNodes(owner: LGraph, sortNodes: boolean) {
-  const adapters = new Map(owner._nodes.map((node) => [node.id, node]))
-  const states = useNodeDataStore().getGraphNodesFor(
-    owner.rootGraph.id,
-    owner.id
-  )
-  const ordered = sortNodes
-    ? [...states].sort((a, b) => compareNodeIds(a.id, b.id))
-    : states
-  const serialisers = ordered.flatMap((state) => {
-    const adapter = adapters.get(state.id)
-    return adapter ? [{ adapter, state }] : []
-  })
-  if (
-    serialisers.length !== ordered.length ||
-    ordered.length !== adapters.size
-  ) {
-    const liveNodes = [...adapters.values()]
-    const missingState = ordered.find((state) => !adapters.has(state.id))
-    let missingAdapter: LGraphNode | undefined
-    if (missingState === undefined) {
-      const stateIds = new Set(ordered.map((state) => state.id))
-      missingAdapter = liveNodes.find((adapter) => !stateIds.has(adapter.id))
-    }
-    const mismatch = missingState
-      ? `stored node ${missingState.id} has no live adapter`
-      : missingAdapter
-        ? `live node ${missingAdapter.id} has no stored state`
-        : `${ordered.length} stored nodes do not match ${adapters.size} live nodes`
-    reportError(new Error('Graph serialization state mismatch'), {
-      surface: 'graph',
-      errorType: 'graph_serialization_state_mismatch',
-      context: { graphId: owner.id, mismatch }
-    })
-    const nodes = sortNodes
-      ? [...liveNodes].sort((a, b) => compareNodeIds(a.id, b.id))
-      : liveNodes
-    return nodes.map((node) => node.serialize())
-  }
-  return serialisers.map(({ adapter, state }) =>
-    adapter.serialize === LGraphNode.prototype.serialize
-      ? adapter.serializeFromStoreState(state)
-      : adapter.serialize()
-  )
-}
-
-function serialiseStoredGroups(owner: LGraph) {
-  return owner._groups.map((group) => group.serialize())
-}
-
-/**
- * `idAllocation.ts` stays pure and context-free, so the mode is decided here:
- * `'crdt-disjoint'` only for a mint landing directly on a root graph that
- * shares its id space with the agent's collaborative doc — subgraph-owned
- * nodes are outside the doc's scope and keep plain sequential ids.
- */
-function nodeIdMintModeFor(graph: {
-  isRootGraph: boolean
-  id: string
-}): NodeIdMintMode {
-  return graph.isRootGraph && isRootGraphDocBound(graph.id)
-    ? 'crdt-disjoint'
-    : 'sequential'
-}
-
 export class LGraph
-  implements LinkNetwork, BaseLGraph, Serialisable<SerialisableGraph>
+  implements LinkNetwork, BaseLGraph, Serializable<SerialisableGraph>
 {
-  static serialisedSchemaVersion = 1 as const
-
-  static STATUS_STOPPED = 1
-  static STATUS_RUNNING = 2
+  static serialisedSchemaVersion: typeof GRAPH_SCHEMA_VERSION =
+    GRAPH_SCHEMA_VERSION
 
   /** @internal */
   static proxyWidgetMigrationFlush?: (
@@ -548,6 +548,7 @@ export class LGraph
     'groups',
     'links',
     'state',
+    'last_node_id',
     'reroutes',
     'floatingLinks',
     'id',
@@ -622,8 +623,11 @@ export class LGraph
     }
     raw._id.value = value
     if (registration) {
-      registration.rootGraph._subgraphs.delete(previousId)
-      registration.rootGraph._subgraphs.set(value, registration.subgraph)
+      const { rootGraph, subgraph } = registration
+      rootGraph._subgraphs.delete(previousId)
+      rootGraph._subgraphs.set(value, subgraph)
+      attachIoNodeLayout(subgraph.inputNode)
+      attachIoNodeLayout(subgraph.outputNode)
     }
   }
 
@@ -661,7 +665,6 @@ export class LGraph
   links: Map<LinkId, LLink> & Record<LinkId, LLink>
   readonly floatingLinks: ReadonlyMap<LinkId, LLink>
   list_of_graphcanvas: LGraphCanvas[] | null
-  status: number = LGraph.STATUS_STOPPED
 
   get state(): LGraphState {
     return useEntityIdStore().get(this.id)
@@ -676,25 +679,11 @@ export class LGraph
   _nodes: (LGraphNode | SubgraphNode)[] = []
   _nodes_by_id: Partial<Record<NodeId, LGraphNode>> = {}
   _nodes_in_order: LGraphNode[] = []
-  _nodes_executable: LGraphNode[] | null = null
   _groups: LGraphGroup[] = []
   iteration: number = 0
-  globaltime: number = 0
-  /** @deprecated Unused */
-  runningtime: number = 0
-  fixedtime: number = 0
-  fixedtime_lapse: number = 0.01
-  elapsed_time: number = 0.01
-  last_update_time: number = 0
-  starttime: number = 0
-  catch_errors: boolean = true
-  execution_timer_id?: ReturnType<typeof setInterval> | number | null
-  errors_in_execution?: boolean
-  /** @deprecated Unused */
-  execution_time!: number
   _last_trigger_time?: number
   filter?: string
-  /** Must contain serialisable values, e.g. primitive types */
+  /** Must contain serializable values, e.g. primitive types */
   get config(): LGraphConfig {
     return useGraphMetadataStore().get(
       getRuntimeRootGraph(this)?.id ?? this.id,
@@ -724,7 +713,7 @@ export class LGraph
     ).extra = value
   }
 
-  /** @deprecated Deserialising a workflow sets this unused property. */
+  /** @deprecated Deserializing a workflow sets this unused property. */
   version?: number
 
   /** @returns Whether the graph has no items */
@@ -792,6 +781,15 @@ export class LGraph
    */
   constructor(o?: ISerialisedGraph | SerialisableGraph) {
     const linkStore = useLinkStore()
+    function findLink(scope: GraphScope, id: LinkId, floating: boolean) {
+      const topology = linkStore.getTopology(scope.rootGraphId, id)
+      if (
+        topology?.graphId !== scope.owningGraphId ||
+        isFloatingTopology(topology) !== floating
+      )
+        return undefined
+      return resolveLinkTopology(topology)
+    }
     /** @see MapProxyHandler */
     const links = new LinkMap(
       () =>
@@ -803,6 +801,7 @@ export class LGraph
           .filter((topology) => !isFloatingTopology(topology))
           .map(resolveLinkTopology)
           .filter((link): link is LLink => link !== undefined),
+      (scope, id) => findLink(scope, id, false),
       linkStore.getRevision,
       (link) => this._addLink(link),
       (id) => this._removeLink(id)
@@ -824,6 +823,7 @@ export class LGraph
           .filter(isFloatingTopology)
           .map(resolveLinkTopology)
           .filter((link): link is LLink => link !== undefined),
+      (scope, id) => findLink(scope, id, true),
       linkStore.getRevision,
       (link) => this.addFloatingLink(link),
       (id) => {
@@ -843,10 +843,8 @@ export class LGraph
   /**
    * Removes all nodes from this graph
    */
-  clear(): void {
-    this.stop()
-    this.status = LGraph.STATUS_STOPPED
-
+  clear({ preserveMountedNodeSizes = false } = {}): void {
+    if (!preserveMountedNodeSizes) retireMountedGraphSizes(this)
     if (this.isRootGraph) {
       emitGraphIntent({
         type: 'clear',
@@ -891,7 +889,6 @@ export class LGraph
     this._nodes = []
     this._nodes_by_id = {}
     this._nodes_in_order = []
-    this._nodes_executable = null
     this._groups = []
 
     if (this.isRootGraph) this.id = createUuidv4()
@@ -910,17 +907,6 @@ export class LGraph
     this.vars = {}
     // to store custom data
     this.extra = {}
-
-    // timing
-    this.globaltime = 0
-    this.runningtime = 0
-    this.fixedtime = 0
-    this.fixedtime_lapse = 0.01
-    this.elapsed_time = 0.01
-    this.last_update_time = 0
-    this.starttime = 0
-
-    this.catch_errors = true
 
     this.nodes_executing = nodeStatusArray<boolean>()
     this.nodes_actioning = nodeStatusArray<string | boolean>()
@@ -980,135 +966,11 @@ export class LGraph
   }
 
   /**
-   * @deprecated Will be removed in 0.9
-   * Starts running this graph every interval milliseconds.
-   * @param interval amount of milliseconds between executions, if 0 then it renders to the monitor refresh rate
-   */
-  start(interval?: number): void {
-    if (this.status == LGraph.STATUS_RUNNING) return
-    this.status = LGraph.STATUS_RUNNING
-    this.sendEventToAllNodes('onStart')
-
-    // launch
-    this.starttime = LiteGraph.getTime()
-    this.last_update_time = this.starttime
-    interval ||= 0
-
-    // execute once per frame
-    if (interval == 0 && typeof window != 'undefined') {
-      const on_frame = () => {
-        if (this.execution_timer_id != -1) return
-
-        window.requestAnimationFrame(on_frame)
-        this.runStep(1, !this.catch_errors)
-      }
-      this.execution_timer_id = -1
-      on_frame()
-    } else {
-      // execute every 'interval' ms
-      this.execution_timer_id = setInterval(() => {
-        // execute
-        this.runStep(1, !this.catch_errors)
-      }, interval)
-    }
-  }
-
-  /**
-   * @deprecated Will be removed in 0.9
-   * Stops the execution loop of the graph
-   */
-  stop(): void {
-    if (this.status == LGraph.STATUS_STOPPED) return
-
-    this.status = LGraph.STATUS_STOPPED
-    if (this.execution_timer_id != null) {
-      if (this.execution_timer_id != -1) {
-        clearInterval(this.execution_timer_id)
-      }
-      this.execution_timer_id = null
-    }
-
-    this.sendEventToAllNodes('onStop')
-  }
-
-  /**
-   * Run N steps (cycles) of the graph
-   * @param num number of steps to run, default is 1
-   * @param do_not_catch_errors [optional] if you want to try/catch errors
-   * @param limit max number of nodes to execute (used to execute from start to a node)
-   */
-  runStep(num: number, do_not_catch_errors: boolean, limit?: number): void {
-    num = num || 1
-
-    const start = LiteGraph.getTime()
-    this.globaltime = 0.001 * (start - this.starttime)
-
-    const nodes = this._nodes_executable || this._nodes
-    limit = limit || nodes.length
-
-    if (do_not_catch_errors) {
-      // iterations
-      for (let i = 0; i < num; i++) {
-        for (let j = 0; j < limit; ++j) {
-          const node = nodes[j]
-          // FIXME: Looks like copy/paste broken logic - checks for "on", executes "do"
-          if (node.mode == LGraphEventMode.ALWAYS && node.onExecute) {
-            // wrap node.onExecute();
-            node.doExecute()
-          }
-        }
-
-        this.fixedtime += this.fixedtime_lapse
-      }
-    } else {
-      try {
-        // iterations
-        for (let i = 0; i < num; i++) {
-          for (let j = 0; j < limit; ++j) {
-            const node = nodes[j]
-            if (node.mode == LGraphEventMode.ALWAYS) {
-              node.onExecute?.()
-            }
-          }
-
-          this.fixedtime += this.fixedtime_lapse
-        }
-        this.errors_in_execution = false
-      } catch (error) {
-        this.errors_in_execution = true
-        if (LiteGraph.throw_errors) throw error
-
-        if (LiteGraph.debug) console.error('Error during execution:', error)
-        this.stop()
-      }
-    }
-
-    const now = LiteGraph.getTime()
-    let elapsed = now - start
-    if (elapsed == 0) elapsed = 1
-
-    this.execution_time = 0.001 * elapsed
-    this.globaltime += 0.001 * elapsed
-    this.iteration += 1
-    this.elapsed_time = (now - this.last_update_time) * 0.001
-    this.last_update_time = now
-    this.nodes_executing = nodeStatusArray<boolean>()
-    this.nodes_actioning = nodeStatusArray<string | boolean>()
-    this.nodes_executedAction = nodeStatusArray<string>()
-  }
-
-  /**
    * Updates the graph execution order according to relevance of the nodes (nodes with only outputs have more relevance than
    * nodes with only inputs.
    */
   updateExecutionOrder(): void {
     this._nodes_in_order = this.computeExecutionOrder(false)
-    this._nodes_executable = []
-    for (const node of this._nodes_in_order) {
-      if (node.onExecute) {
-        this._nodes_executable.push(node)
-      }
-    }
   }
 
   // This is more internal, it computes the executable nodes in order and returns it
@@ -1263,33 +1125,6 @@ export class LGraph
     }
 
     this.setDirtyCanvas(true, true)
-  }
-
-  /**
-   * Returns the amount of time the graph has been running in milliseconds
-   * @returns number of milliseconds the graph has been running
-   */
-  getTime(): number {
-    return this.globaltime
-  }
-
-  /**
-   * Returns the amount of time accumulated using the fixedtime_lapse var.
-   * This is used in context where the time increments should be constant
-   * @returns number of milliseconds the graph has been running
-   */
-  getFixedTime(): number {
-    return this.fixedtime
-  }
-
-  /**
-   * Returns the amount of time it took to compute the latest iteration.
-   * Take into account that this number could be not correct
-   * if the nodes are using graphical actions
-   * @returns number of milliseconds it took the last cycle
-   */
-  getElapsedTime(): number {
-    return this.elapsed_time
   }
 
   /**
@@ -1517,6 +1352,7 @@ export class LGraph
     }
 
     emitGraphIntent({ type: 'add_node', graph: this, node })
+    graphNodeEvents.dispatch('node:attached', { node })
 
     // to chain actions
     return node
@@ -1578,7 +1414,6 @@ export class LGraph
   }
 
   private removeNode(node: LGraphNode, options: GraphRemoveOptions): void {
-    // sure? - almost sure is wrong
     this.beforeChange()
 
     this.events.dispatch('node:before-removed', { node })
@@ -1587,18 +1422,15 @@ export class LGraph
     const { inputs, outputs } = node
 
     collectingSeveredLinks(removedLinkIds, () => {
-      // disconnect inputs
       for (const [i] of inputs.entries()) {
         if (inputHasLink(this, node.id, i)) node.disconnectInput(i, true)
       }
 
-      // disconnect outputs
       for (const i of outputs.keys()) {
         if (outputHasLinks(this, node.id, i)) node.disconnectOutput(i)
       }
     })
 
-    // Floating links
     for (const link of this.floatingLinks.values()) {
       if (link.origin_id === node.id || link.target_id === node.id) {
         this.removeFloatingLink(link)
@@ -1610,6 +1442,7 @@ export class LGraph
     }
 
     try {
+      closeSubgraphNodeLifetime(node)
       node.onRemoved?.()
     } finally {
       const order = node.order
@@ -1618,6 +1451,7 @@ export class LGraph
         useExecutionOrderStore().remove(graphScopeOf(this), node.id)
         detachNodeFromStores(this, node)
         detachNodeLayout(node)
+        retireMountedNodeSize(this, node.id)
 
         const { list_of_graphcanvas } = this
         if (list_of_graphcanvas) {
@@ -1646,11 +1480,9 @@ export class LGraph
     this.events.dispatch('node:removed', { node })
     emitGraphIntent({ type: 'remove_node', graph: this, node, removedLinkIds })
 
-    // close panels
     this.canvasAction((c) => c.checkPanels())
 
     this.setDirtyCanvas(true, true)
-    // sure? - almost sure is wrong
     this.afterChange()
     this.change()
 
@@ -1675,6 +1507,7 @@ export class LGraph
       }
     } finally {
       for (const subgraph of subgraphs) {
+        retireMountedGraphSizes(subgraph)
         unregisterAllLinkTopologies(subgraph)
         unregisterAllRerouteChains(subgraph)
         detachAllNodesFromStores(subgraph)
@@ -2019,9 +1852,9 @@ export class LGraph
   }
 
   /**
-   * Configures a reroute on the graph where ID is already known (probably deserialisation).
+   * Configures a reroute on the graph where ID is already known (probably deserialization).
    * Creates the object if it does not exist.
-   * @param serialisedReroute See {@link SerialisableReroute}
+   * @param serializedReroute See {@link SerializableReroute}
    */
   setReroute({
     id,
@@ -2159,7 +1992,7 @@ export class LGraph
 
   /**
    * Creates a new subgraph definition, and adds it to the graph.
-   * @param data Exported data (typically serialised) to configure the new subgraph with
+   * @param data Exported data (typically serialized) to configure the new subgraph with
    * @returns The newly created subgraph definition.
    */
   createSubgraph(data: ExportedSubgraph): Subgraph {
@@ -2194,13 +2027,18 @@ export class LGraph
     return this.createNormalizedSubgraphs(normalized)
   }
 
-  private createNormalizedSubgraphs(data: ExportedSubgraph[]): Subgraph[] {
+  private createNormalizedSubgraphs(
+    data: ExportedSubgraph[],
+    viewOptions?: { preserveMountedNodeSizes?: boolean }
+  ): Subgraph[] {
     const subgraphs = data.map((definition) =>
       this.createNormalizedSubgraph(definition)
     )
     try {
       for (const definition of topologicalSortSubgraphs(data))
-        this.subgraphs.get(definition.id)?.configure(definition)
+        this.subgraphs
+          .get(definition.id)
+          ?.configure(definition, undefined, viewOptions)
       return subgraphs
     } catch (error) {
       try {
@@ -2349,7 +2187,7 @@ export class LGraph
 
     // Remove the originals before configuring the subgraph: its internal links
     // reuse the boundary links' target slots, and the link store's first-wins
-    // registration would otherwise reject them in favour of the soon-removed
+    // registration would otherwise reject them in favor of the soon-removed
     // originals that still hold those slots.
     for (const resolved of resolvedInputLinks)
       resolved.inputNode?.disconnectInput(
@@ -2401,6 +2239,7 @@ export class LGraph
 
     // Create subgraph node object
     const subgraphNode = LiteGraph.createNode(subgraph.id, subgraph.name, {
+      targetGraph: this,
       outputs: structuredClone(outputs)
     })
     if (!subgraphNode) throw new Error('Failed to create subgraph node')
@@ -2413,16 +2252,20 @@ export class LGraph
 
     // Center the subgraph node. The title height is included in the bounding
     // box but not in pos/size, so correct for it in the same assignment.
-    const centred = new Rectangle(
+    const centered = new Rectangle(
       subgraphNode.pos[0],
       subgraphNode.pos[1],
       subgraphNode.size[0],
       subgraphNode.size[1]
     )
-    alignToContainer(centred, Alignment.Centre | Alignment.Middle, boundingRect)
+    alignToContainer(
+      centered,
+      Alignment.Center | Alignment.Middle,
+      boundingRect
+    )
     subgraphNode.setPos(
-      centred[0],
-      centred[1] + LiteGraph.NODE_TITLE_HEIGHT / 2
+      centered[0],
+      centered[1] + LiteGraph.NODE_TITLE_HEIGHT / 2
     )
 
     // Add the subgraph node to the graph
@@ -2533,9 +2376,14 @@ export class LGraph
           presentations.get(link.id),
           boundaryLink?.id
         )
+        inheritOutputName(this, presentations.get(link.id), {
+          node: subgraphNode,
+          slot: i - 1
+        })
       }
     }
 
+    sortWidgetlessInputsFirst(subgraph)
     subgraphNode._setConcreteSlots()
     subgraphNode.arrange()
 
@@ -2553,7 +2401,11 @@ export class LGraph
 
   unpackSubgraph(
     subgraphNode: SubgraphNode,
-    options?: { skipMissingNodes?: boolean }
+    options?: {
+      skipMissingNodes?: boolean
+      /** Schedules the placement correction for the contents' rendered sizes. */
+      onceMounted?: OnceUnpackedNodesMounted
+    }
   ): boolean {
     if (!(subgraphNode instanceof SubgraphNode))
       throw new Error('Can only unpack Subgraph Nodes')
@@ -2599,36 +2451,23 @@ export class LGraph
       return false
     }
 
-    // Record state before unpacking for proper undo support
     this.beforeChange()
 
     try {
-      this._unpackSubgraphImpl(subgraphNode)
+      this._unpackSubgraphImpl(subgraphNode, options?.onceMounted)
     } finally {
-      // Mark state change complete for proper undo support
       this.afterChange()
     }
     return true
   }
 
-  private _unpackSubgraphImpl(subgraphNode: SubgraphNode) {
-    //NOTE: Create bounds can not be called on positionables directly as the subgraph is not being displayed and boundingRect is not initialized.
-    //NOTE: NODE_TITLE_HEIGHT is explicitly excluded here
-    const positionables = [
-      ...subgraphNode.subgraph.nodes,
-      ...subgraphNode.subgraph.reroutes.values(),
-      ...subgraphNode.subgraph.groups
-    ].map((p: { pos: Point; size?: Size }): HasBoundingRect => {
-      return {
-        boundingRect: [p.pos[0], p.pos[1], p.size?.[0] ?? 0, p.size?.[1] ?? 0]
-      }
-    })
-    const bounds = createBounds(positionables) ?? [0, 0, 0, 0]
-    const center = [bounds[0] + bounds[2] / 2, bounds[1] + bounds[3] / 2]
-
-    const toSelect: Positionable[] = []
-    const offsetX = subgraphNode.pos[0] - center[0] + subgraphNode.size[0] / 2
-    const offsetY = subgraphNode.pos[1] - center[1] + subgraphNode.size[1] / 2
+  private _unpackSubgraphImpl(
+    subgraphNode: SubgraphNode,
+    onceMounted?: OnceUnpackedNodesMounted
+  ) {
+    const [offsetX, offsetY] = unpackedContentOffset(subgraphNode)
+    const frames = groupsFraming(this, subgraphNode)
+    const toSelect: (LGraphNode | LGraphGroup | Reroute)[] = []
     const {
       nodeIdMap,
       inputSlots: configuredInputSlots,
@@ -2648,6 +2487,7 @@ export class LGraph
     const newLinks: (LinkPresentation & {
       oid: NodeId
       oslot: number
+      originInput?: SubgraphInput
       tid: NodeId
       tslot: number
       id: LinkId
@@ -2700,6 +2540,10 @@ export class LGraph
         continue
       }
       const originSlot = outerLink?.origin_slot ?? link.origin_slot
+      const originInput =
+        this instanceof Subgraph && outerLink?.origin_id === SUBGRAPH_INPUT_ID
+          ? this.inputs[originSlot]
+          : undefined
       const externalParentId = outerLink?.parentId
       if (link.target_id === SUBGRAPH_OUTPUT_ID) {
         for (const sublink of outputLinks(
@@ -2714,6 +2558,7 @@ export class LGraph
           newLinks.push({
             oid: originId,
             oslot: originSlot,
+            originInput,
             tid: sublink.target_id,
             tslot: sublink.target_slot,
             id: link.id,
@@ -2747,6 +2592,7 @@ export class LGraph
       newLinks.push({
         oid: originId,
         oslot: originSlot,
+        originInput,
         tid: targetId,
         tslot: link.target_slot,
         id: link.id,
@@ -2763,8 +2609,6 @@ export class LGraph
     }
     this.remove(subgraphNode)
 
-    // Shared definitions may survive, so unpacked groups need fresh layout
-    // ids, like the reroutes below.
     for (const groupInfo of groups) {
       const groupId = mintGroupId(
         this.rootGraph.state,
@@ -2778,8 +2622,6 @@ export class LGraph
       toSelect.push(group)
     }
 
-    // Deduplicate links by (oid, oslot, tid, tslot) to prevent repeated
-    // disconnect/reconnect cycles on widget inputs that can shift slot indices.
     const seenLinks = new Set<string>()
     const dedupedNewLinks = newLinks.filter((link) => {
       const key = `${link.oid}\0${link.oslot}\0${link.tid}\0${link.tslot}`
@@ -2789,14 +2631,15 @@ export class LGraph
     })
 
     const linkIdMap = new Map<LinkId, LinkId[]>()
-    for (const newLink of dedupedNewLinks) {
+    for (const newLink of sortBy(dedupedNewLinks, ['tslot'])) {
       let created: LLink | null | undefined
       if (newLink.oid == SUBGRAPH_INPUT_ID) {
         if (!(this instanceof Subgraph)) {
           console.error('Ignoring link to subgraph outside subgraph')
           continue
         }
-        if (newLink.tid === UNASSIGNED_NODE_ID) continue
+        const { originInput } = newLink
+        if (!originInput || newLink.tid === UNASSIGNED_NODE_ID) continue
         const tnode = this.getNodeById(newLink.tid)
         if (!tnode) continue
         const targetSlot = resolveUnpackedTargetInput(
@@ -2807,10 +2650,7 @@ export class LGraph
         created =
           targetSlot === -1
             ? null
-            : this.inputNode.slots[newLink.oslot].connect(
-                tnode.inputs[targetSlot],
-                tnode
-              )
+            : originInput.connect(tnode.inputs[targetSlot], tnode)
       } else if (newLink.tid == SUBGRAPH_OUTPUT_ID) {
         if (!(this instanceof Subgraph)) {
           console.error('Ignoring link to subgraph outside subgraph')
@@ -2847,7 +2687,6 @@ export class LGraph
         continue
       }
       transferLinkPresentation(scope, newLink, created.id)
-      //This is a little unwieldy since Map.has isn't a type guard
       const linkIds = linkIdMap.get(newLink.id) ?? []
       linkIds.push(created.id)
       if (!linkIdMap.has(newLink.id)) {
@@ -2855,7 +2694,6 @@ export class LGraph
       }
       newLink.id = created.id
     }
-    // Migrate the subgraph's reroutes to fresh ids at their new positions.
     const rerouteIdMap = new Map<RerouteId, RerouteId>()
     const oldReroutes = subgraphNode.subgraph.reroutes
     for (const reroute of oldReroutes.values()) {
@@ -2873,10 +2711,6 @@ export class LGraph
       toSelect.push(migratedReroute)
     }
 
-    // Stitch each link's chain from its internal (migrated) and external
-    // segments, ordered by which side was nearest the input. External hops walk
-    // this graph's own reroutes; internal hops walk the old subgraph chain,
-    // emitting migrated ids.
     for (const newLink of dedupedNewLinks) {
       const linkInstance = this.links.get(newLink.id)
       if (!linkInstance) continue
@@ -2914,6 +2748,10 @@ export class LGraph
       node.arrange()
     }
 
+    settleUnpackedContents(
+      { graph: this, items: toSelect, frames },
+      onceMounted
+    )
     this.canvasAction((c) => c.selectItems(toSelect))
   }
 
@@ -2947,61 +2785,11 @@ export class LGraph
 
   /**
    * Creates a Object containing all the info about this graph, it can be serialized
-   * @deprecated Use {@link asSerialisable}, which returns the newer schema version.
+   * @deprecated Use {@link asSerializable}, which returns the newer schema version.
    * @returns value of the node
    */
-  serialize(option?: { sortNodes: boolean }): ISerialisedGraph {
-    const {
-      config,
-      state,
-      groups,
-      nodes,
-      reroutes,
-      extra,
-      extensions,
-      floatingLinks,
-      definitions
-    } = this.asSerialisable(option)
-    const linkArray = [...this.links.values()]
-    const links = linkArray.map((x) => x.serialize())
-
-    if (reroutes?.length) {
-      // Link parent IDs cannot go in 0.4 schema arrays
-      extra.linkExtensions = linkArray
-        .filter((link) => link.parentId !== undefined)
-        .map((link) => ({ id: link.id, parentId: link.parentId }))
-    }
-
-    const presentationStore = useLinkPresentationStore()
-    const scope = graphScopeOf(this)
-    const linkPresentation = Object.fromEntries(
-      linkArray.flatMap((link) => {
-        const presentation = presentationStore.getPresentation(scope, link.id)
-        return presentation
-          ? [[String(link.id), { ...presentation }] as const]
-          : []
-      })
-    )
-    if (Object.keys(linkPresentation).length) {
-      extra.linkPresentation = linkPresentation
-    }
-
-    extra.reroutes = reroutes?.length ? reroutes : undefined
-    return {
-      id: this.id,
-      revision: this.revision,
-      last_node_id: state.lastNodeId,
-      last_link_id: state.lastLinkId,
-      nodes,
-      links,
-      floatingLinks,
-      groups,
-      definitions,
-      config,
-      extra,
-      ...(extensions && { extensions }),
-      version: LiteGraph.VERSION
-    }
+  serialize(option?: GraphSerializeOptions): ISerialisedGraph {
+    return serializeWorkflow(this, option)
   }
 
   /**
@@ -3012,63 +2800,16 @@ export class LGraph
     return this.serialize()
   }
 
-  /** @returns The drag and scale state of the first attached canvas, otherwise `undefined`. */
-  private _getDragAndScale(): DragAndScaleState | undefined {
-    const ds = this.list_of_graphcanvas?.at(0)?.ds
-    if (ds) return { scale: ds.scale, offset: ds.offset }
-  }
-
   /**
-   * Prepares a shallow copy of this object for immediate serialisation or structuredCloning.
+   * Prepares a shallow copy of this object for immediate serialization or structuredCloning.
    * The return value should be discarded immediately.
-   * @param options Serialise options = currently `sortNodes: boolean`, whether to sort nodes by ID.
-   * @returns A shallow copy of parts of this graph, with shallow copies of its serialisable objects.
+   * @param options Serialize options = currently `sortNodes: boolean`, whether to sort nodes by ID.
+   * @returns A shallow copy of parts of this graph, with shallow copies of its serializable objects.
    * Mutating the properties of the return object may result in changes to your graph.
    * It is intended for use with {@link structuredClone} or {@link JSON.stringify}.
    */
-  asSerialisable(options?: {
-    sortNodes: boolean
-  }): SerialisableGraph &
-    Required<Pick<SerialisableGraph, 'nodes' | 'groups' | 'extra'>> {
-    const { id, revision, config, state } = this
-
-    const nodes = serialiseStoredNodes(this, options?.sortNodes ?? false)
-    const groups = serialiseStoredGroups(this)
-    const topology = serialiseOwnedTopology(this)
-
-    // Save scale and offset
-    const extra = { ...this.extra }
-    if (LiteGraph.saveViewportWithGraph) extra.ds = this._getDragAndScale()
-    if (!extra.ds) delete extra.ds
-
-    const data: ReturnType<typeof this.asSerialisable> = {
-      id,
-      revision,
-      version: LGraph.serialisedSchemaVersion,
-      config,
-      state,
-      groups,
-      nodes,
-      ...topology,
-      extra
-    }
-
-    if (this.isRootGraph && this._subgraphs.size) {
-      const usedSubgraphIds = findUsedSubgraphIds(this, this._subgraphs)
-      const usedSubgraphs = [...this._subgraphs.values()]
-        .filter((subgraph) => usedSubgraphIds.has(subgraph.id))
-        .map((x) => x.asSerialisable())
-      if (usedSubgraphs.length > 0) {
-        data.definitions = { subgraphs: usedSubgraphs }
-      }
-    }
-
-    return runExtensionSerializeHook(
-      this,
-      data,
-      GRAPH_CANONICAL_FIELDS,
-      this.onSerialize?.bind(this)
-    )
+  asSerialisable(options?: GraphSerializeOptions): SerializedGraphDocument {
+    return serializeGraphDocument(this, options)
   }
 
   protected _configureBase(data: ISerialisedGraph | SerialisableGraph): void {
@@ -3086,20 +2827,21 @@ export class LGraph
     // Extra
     this.extra = extra ? structuredClone(extra) : {}
 
-    // Ensure auto-generated serialisation data is removed from extra
+    // Ensure auto-generated serialization data is removed from extra
     delete this.extra.linkExtensions
     delete this.extra.linkPresentation
   }
 
   /**
    * Configure a graph from a JSON string
-   * @param data The deserialised object to configure this graph from
+   * @param data The deserialized object to configure this graph from
    * @param keep_old If `true`, the graph will not be cleared prior to
    * adding the configuration.
    */
   configure(
     data: ISerialisedGraph | SerialisableGraph | null | undefined,
-    keep_old?: boolean
+    keep_old?: boolean,
+    viewOptions?: { preserveMountedNodeSizes?: boolean }
   ): boolean | undefined {
     data = runtimeOptional(data)
     if (!data) return
@@ -3126,332 +2868,62 @@ export class LGraph
     return withGraphIntentSource('load', () => {
       beginNamedValuesShadowDiffLoad()
       try {
-        // TODO: Finish typing configure()
-        const data = normalizeConfiguredTopology(payload)
-        if (options.clearGraph) this.clear()
+        const data = normalizeConfiguredTopology(
+          isOwnedPayload(payload)
+            ? payload
+            : ownPayload(cloneConfiguredGraphData(payload))
+        )
+        if (options.clearGraph) this.clear(viewOptions)
         else detachGraphLayouts([this])
 
         this._configureBase(data)
+        if (options.clearGraph) clearConfiguredGraphStores(this)
 
-        if (options.clearGraph) {
-          const topologyScope = graphScopeOf(this)
-          if (this.isRootGraph) {
-            useLinkStore().clearGraph(topologyScope.rootGraphId)
-            useLinkPresentationStore().clearGraph(topologyScope.rootGraphId)
-            useRerouteStore().clearGraph(topologyScope.rootGraphId)
-            useNodeDataStore().clearGraph(this.id)
-            useWidgetValueStore().clearGraph(this.id)
-            usePreviewExposureStore().clearGraph(this.id)
-            layoutStore.clearGraph(this.id)
-          } else {
-            useLinkStore().clearOwner(topologyScope)
-            useLinkPresentationStore().clearOwner(topologyScope)
-            useRerouteStore().clearOwner(topologyScope)
-            useNodeDataStore().clearOwner(topologyScope)
-          }
-        }
-
-        let reroutes: SerialisableReroute[] | undefined
-        /**
-         * Links restored from this payload, in case node-id remints during the
-         * node-creation pass require their endpoints to be remapped
-         * (ADR-CRDT-MINT-0018). Only payload links are candidates; incumbent links are
-         * never touched.
-         */
-        const addedLinkIds: LinkId[] = []
-        // TODO: Determine whether this should this fall back to 0.4.
-        if (data.version === 0.4) {
-          const { extra } = data
-          // Deprecated - old schema version, links are arrays
-          if (Array.isArray(data.links)) {
-            for (const linkData of data.links) {
-              const link = LLink.createFromArray(linkData)
-              if (this._addLink(link)) addedLinkIds.push(link.id)
-            }
-          }
-          // #region `extra` embeds for v0.4
-
-          // LLink parentIds
-          if (Array.isArray(extra?.linkExtensions)) {
-            for (const linkEx of extra.linkExtensions) {
-              const link = this.links.get(linkEx.id)
-              if (link) link.parentId = linkEx.parentId
-            }
-          }
-
-          for (const [linkId, presentation] of Object.entries(
-            extra?.linkPresentation ?? {}
-          )) {
-            const id = parseLinkId(linkId)
-            if (id === undefined || !this.links.has(id)) continue
-            useLinkPresentationStore().patch(
-              graphScopeOf(this),
-              id,
-              presentation
-            )
-          }
-
-          // Reroutes
-          reroutes = extra?.reroutes
-
-          // #endregion `extra` embeds for v0.4
-        } else {
-          // New schema - one version so far, no check required.
-
-          // State - use max to prevent ID collisions across root and subgraphs
-          const configuredState = runtimeOptional(data.state)
-          if (configuredState) {
-            const { lastGroupId, lastLinkId, lastNodeId, lastRerouteId } =
-              configuredState
-            const { state } = this
-            const runtimeLastGroupId = runtimeOptional(lastGroupId)
-            const runtimeLastLinkId = runtimeOptional(lastLinkId)
-            const runtimeLastNodeId = runtimeOptional(lastNodeId)
-            const runtimeLastRerouteId = runtimeOptional(lastRerouteId)
-            if (runtimeLastGroupId != null)
-              observeGroupId(state, toGroupId(runtimeLastGroupId))
-            if (runtimeLastLinkId != null)
-              observeLinkId(state, toLinkId(runtimeLastLinkId))
-            if (runtimeLastNodeId != null)
-              observeNodeId(state, toNodeId(runtimeLastNodeId))
-            if (runtimeLastRerouteId != null)
-              observeRerouteId(state, toRerouteId(runtimeLastRerouteId))
-          }
-
-          // Links
-          if (Array.isArray(data.links)) {
-            for (const linkData of data.links) {
-              const link = LLink.create(linkData)
-              if (this._addLink(link)) {
-                addedLinkIds.push(link.id)
-                useLinkPresentationStore().patch(graphScopeOf(this), link.id, {
-                  hidden: linkData.hidden,
-                  label: linkData.label
-                })
-              }
-            }
-          }
-
-          reroutes = data.reroutes
-        }
-
-        // Reroutes
-        if (Array.isArray(reroutes)) {
-          for (const rerouteData of reroutes) {
-            this.setReroute(rerouteData)
-          }
-        }
-
-        const nodesData = data.nodes
+        const { addedLinkIds, reroutes } = restoreLinks(this, data)
+        restoreReroutes(this, reroutes)
 
         copyUnhandledCanonicalFields(this, data)
+        observeSavedLastNodeId(this, data)
 
-        // Normalize cloned subgraph definitions before configuring them.
         const subgraphs = data.definitions?.subgraphs
-        let effectiveNodesData = nodesData
+        let nodesData = data.nodes
         if (subgraphs) {
           const normalized = this.isRootGraph
             ? normalizeSubgraphDefinitions(
                 subgraphs,
                 {
-                  nodeIds: collectReservedNodeIds(this.rootGraph, nodesData),
+                  nodeIds: collectReservedNodeIds(this.rootGraph, data.nodes),
                   groupIds: collectReservedGroupIds(this, data.groups),
                   linkIds: collectReservedLinkIds(this, data.floatingLinks),
                   rerouteIds: collectReservedRerouteIds(this)
                 },
                 this.state,
-                nodesData
+                data.nodes
               )
             : undefined
-
-          const finalSubgraphs = normalized?.subgraphs ?? subgraphs
-          effectiveNodesData = normalized?.rootNodes ?? nodesData
-
-          this.createNormalizedSubgraphs(finalSubgraphs)
+          nodesData = normalized?.rootNodes ?? data.nodes
+          const definitions = normalized?.subgraphs ?? subgraphs
+          for (const definition of definitions) ownPayload(definition)
+          this.createNormalizedSubgraphs(definitions, viewOptions)
         }
 
-        let error = false
-        const nodeDataMap = new Map<NodeId, ISerialisedNode>()
-        const realignmentDataMap = new Map<
-          NodeId,
-          Pick<ISerialisedNode, 'id' | 'inputs'>
-        >()
-
-        /**
-         * Requested (serialized) id → final id for nodes whose id was
-         * reminted on collision during `this.add` (ADR-CRDT-MINT-0018). Payload links
-         * name nodes by requested id, so their endpoints must follow the
-         * remint. Ambiguous requested ids (claimed by >1 payload node) are
-         * never recorded — see {@link recordUnambiguousRemint}.
-         */
-        const remintedIds = new Map<NodeId, NodeId>()
-
-        // create nodes
-        this._nodes = []
-        if (effectiveNodesData) {
-          const requestedIdCounts = countRequestedNodeIds(effectiveNodesData)
-
-          for (const n_info of effectiveNodesData) {
-            // stored info
-            let node = LiteGraph.createNode(n_info.type, n_info.title)
-            if (!node) {
-              if (LiteGraph.debug)
-                console.warn('Node not found or has errors:', n_info.type)
-
-              // in case of error we create a replacement node to avoid losing info
-              node = new LGraphNode('', n_info.type)
-              node.last_serialization = n_info
-              node.has_errors = true
-              error = true
-              // continue;
-            }
-
-            // id it or it will create a new id
-            const requestedId = toNodeId(n_info.id)
-            node.id = requestedId
-            // add before configure, otherwise configure cannot create links
-            captureWidgetRestorationSlots(node)
-            this.add(node, true)
-            if (node.id !== requestedId) {
-              recordUnambiguousRemint(
-                remintedIds,
-                requestedIdCounts,
-                requestedId,
-                node.id
-              )
-            }
-            nodeDataMap.set(node.id, n_info)
-            realignmentDataMap.set(node.id, {
-              id: n_info.id,
-              inputs: n_info.inputs?.map((input) => ({ ...input }))
-            })
-          }
-
-          // Follow remints: repoint this payload's link endpoints from
-          // requested ids to the reminted ids before nodes configure their
-          // slots against those links.
-          if (remintedIds.size > 0) {
-            const endpointUpdates: EndpointUpdate[] = []
-            for (const linkId of addedLinkIds) {
-              const link = this.links.get(linkId)
-              if (!link) continue
-              const patch = getRemintedEndpointPatch(link, remintedIds)
-              if (patch) endpointUpdates.push({ topology: link._state, patch })
-            }
-            if (endpointUpdates.length > 0) {
-              const result = useLinkStore().updateEndpoints(
-                graphScopeOf(this),
-                endpointUpdates
-              )
-              if (!result.ok) {
-                console.error(
-                  'Failed to remap node-id link endpoints',
-                  result.error
-                )
-                error = true
-              }
-            }
-          }
-
-          // configure nodes afterwards so they can reach each other
-          for (const [id, nodeData] of nodeDataMap) {
-            const node = this.getNodeById(id)
-            node?.configure(nodeData)
-
-            if (LiteGraph.alwaysSnapToGrid && node) {
-              const snapTo = this.getSnapToGridSize()
-              node.snapToGrid(snapTo)
-
-              const snappedSize: Point = [node.size[0], node.size[1]]
-              snapPoint(snappedSize, snapTo, 'ceil')
-              node.size = snappedSize
-            }
-          }
-        }
-
-        // Floating links
-        if (Array.isArray(data.floatingLinks)) {
-          for (const linkData of data.floatingLinks) {
-            const floatingLink = LLink.create(linkData)
-            const patch = getRemintedEndpointPatch(floatingLink, remintedIds)
-            if (patch) Object.assign(floatingLink._state, patch)
-            if (
-              this.links.has(floatingLink.id) ||
-              this.floatingLinks.has(floatingLink.id)
-            ) {
-              floatingLink.id = toLinkId(-1)
-            }
-            if (this.addFloatingLink(floatingLink)) {
-              useLinkPresentationStore().patch(
-                graphScopeOf(this),
-                floatingLink.id,
-                { hidden: linkData.hidden, label: linkData.label }
-              )
-            }
-          }
-        }
-
-        realignInputLinkSlots(this, realignmentDataMap.entries())
-
-        // Drop reroutes that no live link or floating link passes through
-        for (const reroute of this.reroutes.values()) {
-          if (reroute.totalLinks === 0) {
-            this._removeReroute(reroute.id)
-          }
-        }
-
-        // groups
-        this._groups.length = 0
-        const groupData = data.groups
-        if (groupData) {
-          for (const data of groupData) {
-            // TODO: Search/remove these global object refs
-            const group = new LiteGraph.LGraphGroup()
-            group.configure(data)
-            this.add(group)
-          }
-        }
-
+        const { created, endpointsFollowed } = layoutStore.transact(() => {
+          const created = createConfiguredNodes(this, nodesData)
+          const endpointsFollowed = followRemintedLinkEndpoints(
+            this,
+            addedLinkIds,
+            created.remintedIds
+          )
+          configureCreatedNodes(this, created.nodeDataMap)
+          return { created, endpointsFollowed }
+        })
+        restoreFloatingLinks(this, data.floatingLinks, created.remintedIds)
+        realignInputLinkSlots(this, created.realignmentDataMap.entries())
+        dropUnusedReroutes(this)
+        restoreGroups(this, data.groups)
         this.updateExecutionOrder()
-
-        for (const node of this._nodes) {
-          if (!(node instanceof SubgraphNode)) continue
-          if (node.properties.proxyWidgets !== undefined) {
-            const nodeData = nodeDataMap.get(node.id)
-            if (LGraph.proxyWidgetMigrationFlush) {
-              LGraph.proxyWidgetMigrationFlush(node, nodeData)
-            } else if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
-              console.warn(
-                '[SubgraphNode] Legacy proxyWidgets were not migrated because no migration flush hook is wired',
-                {
-                  hostNodeId: node.id,
-                  proxyWidgets: node.properties.proxyWidgets
-                }
-              )
-            }
-          }
-          LGraph.autoExposePreviewNodes?.(node)
-        }
-
-        for (const node of this._nodes) node.updateComputedDisabled()
-
-        this.onConfigure?.(extensionConfigureView(this, data))
-        this.incrementVersion()
-
-        // Ensure the primary canvas is set to the correct graph
-        const { primaryCanvas } = this
-        const subgraphId = primaryCanvas?.subgraph?.id
-        if (subgraphId) {
-          const subgraph = this.subgraphs.get(subgraphId)
-          if (subgraph) {
-            primaryCanvas.setGraph(subgraph)
-          } else {
-            primaryCanvas.setGraph(this)
-          }
-        }
-
-        this.setDirtyCanvas(true, true)
-        return error
+        finalizeConfiguredGraph(this, data, created.nodeDataMap)
+        return created.missingNodeTypes || !endpointsFollowed
       } finally {
         endNamedValuesShadowDiffLoad()
         this.events.dispatch('configured')
@@ -3514,7 +2986,7 @@ export type GraphOrSubgraph = LGraph | Subgraph
 /** A subgraph definition. */
 export class Subgraph
   extends LGraph
-  implements BaseLGraph, Serialisable<ExportedSubgraph>
+  implements BaseLGraph, Serializable<ExportedSubgraph>
 {
   override readonly events = new CustomEventTarget<SubgraphEventMap>()
 
@@ -3564,7 +3036,6 @@ export class Subgraph
   }
 
   /** Clones and registers the subgraph under a new ID. */
-  // fallow-ignore-next-line unused-class-member
   clone(): Subgraph {
     const exported = this.asSerialisable()
     exported.id = createUuidv4()
@@ -3593,6 +3064,7 @@ export class Subgraph
       this.inputs.length = 0
       for (const input of inputs) {
         const subgraphInput = new SubgraphInput(input, this.inputNode)
+        sortInputsWhenRelinked(subgraphInput)
         this.inputs.push(subgraphInput)
         this.events.dispatch('input-added', { input: subgraphInput })
       }
@@ -3621,12 +3093,18 @@ export class Subgraph
     data:
       | (ISerialisedGraph & ExportedSubgraph)
       | (SerialisableGraph & ExportedSubgraph),
-    keep_old?: boolean
+    keep_old?: boolean,
+    viewOptions?: { preserveMountedNodeSizes?: boolean }
   ): boolean | undefined {
     const normalized = normalizeConfiguredTopology(data)
-    const r = super.configure(normalized, keep_old)
+    if (isOwnedPayload(data)) ownPayload(normalized)
+    const serializedInputLinks = captureSerializedInputLinks(normalized.nodes)
+    const r = super.configure(normalized, keep_old, viewOptions)
 
     this._configureSubgraph(normalized)
+    withGraphIntentSource('load', () =>
+      pruneDanglingSubgraphLinks(this, serializedInputLinks)
+    )
     return r
   }
 
@@ -3650,9 +3128,11 @@ export class Subgraph
       },
       this.inputNode
     )
+    sortInputsWhenRelinked(input)
 
     this.inputs.push(input)
     this.events.dispatch('input-added', { input })
+    sortWidgetlessInputsFirst(this)
 
     return input
   }
@@ -3790,28 +3270,8 @@ export class Subgraph
     this.outputNode.draw(ctx, colorContext, fromSlot, editorAlpha)
   }
 
-  override asSerialisable(): ExportedSubgraph &
-    Required<Pick<SerialisableGraph, 'nodes' | 'groups' | 'extra'>> {
-    const topology = serialiseOwnedTopology(this)
-    return {
-      id: this.id,
-      version: LGraph.serialisedSchemaVersion,
-      state: this.state,
-      revision: this.revision,
-      config: this.config,
-      name: this.name,
-      ...(this.description && { description: this.description }),
-      inputNode: this.inputNode.asSerialisable(),
-      outputNode: this.outputNode.asSerialisable(),
-      inputs: this.inputs.map((x) => x.asSerialisable()),
-      outputs: this.outputs.map((x) => x.asSerialisable()),
-      widgets: [...this.widgets],
-      nodes: serialiseStoredNodes(this, false),
-      groups: serialiseStoredGroups(this),
-      ...topology,
-      links: topology.links ?? [],
-      extra: this.extra
-    }
+  override asSerialisable(): SerializedSubgraphDocument {
+    return serializeSubgraphDocument(this)
   }
 }
 

@@ -4,7 +4,7 @@ import type { ComfyDesktop2TelemetryProperties } from '@comfyorg/comfyui-desktop
 import { REPORTED_ERROR_PREFIX } from '@comfyorg/shared-frontend-utils/telemetry'
 import { toError } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { redactTelemetryValues } from './redactTelemetryUrls'
-import { getDatadogRum, getFrontendBucket } from './rumContext'
+import { getDatadogRum } from './rumContext'
 export type Surface =
   | 'agent'
   | 'billing'
@@ -13,6 +13,7 @@ export type Surface =
   | 'assets'
   | 'workspace'
   | 'platform'
+export type SentryReportingMode = 'always' | 'once_per_page' | 'never'
 export interface ReportErrorOptions {
   errorType: string
   surface: Surface
@@ -21,13 +22,21 @@ export interface ReportErrorOptions {
   level?: 'warning' | 'error'
   fingerprint?: string[]
   logToConsole?: boolean
+  sentryMode?: SentryReportingMode
 }
 export interface ErrorReporterDependencies {
   captureException: typeof Sentry.captureException
   isSentryEnabled: typeof Sentry.isEnabled
   isCloud: () => boolean
   isHostTelemetryEnabled: () => boolean
+  /**
+   * True only when the host has said telemetry is off (not merely unknown yet).
+   * A report raised or still held while this is true never reaches the host,
+   * even after telemetry turns on; the other sinks still get it.
+   */
+  isHostTelemetryOptedOut?: () => boolean
   getDesktopTelemetry: () => unknown
+  frontendVersion?: string
 }
 let dependencies: ErrorReporterDependencies | undefined
 
@@ -39,6 +48,7 @@ interface DeliveryState {
   sentry: boolean
   datadog: boolean
   desktop: boolean
+  desktopDeclined: boolean
 }
 interface PendingReport {
   error: Error
@@ -48,11 +58,13 @@ interface PendingReport {
 const NO_DELIVERY: DeliveryState = {
   sentry: false,
   datadog: false,
-  desktop: false
+  desktop: false,
+  desktopDeclined: false
 }
 const pendingReports: PendingReport[] = []
 const MAX_PENDING_REPORTS = 25
 const reportedErrors = new WeakSet<Error>()
+const sentryErrorTypesDeliveredOnce = new Set<string>()
 export function markErrorReported(error: Error): void {
   reportedErrors.add(error)
 }
@@ -69,7 +81,7 @@ const definedEntriesOf = <V>(
         entry[1] !== undefined
     )
   )
-const RESERVED_TAG_KEYS = new Set(['error_type', 'level', 'surface', 'bucket'])
+const RESERVED_TAG_KEYS = new Set(['error_type', 'level', 'surface'])
 let dispatching = false
 const definedTagsOf = (
   tags: ReportErrorOptions['tags']
@@ -105,6 +117,14 @@ function desktopExceptionSink(): DesktopCaptureException | undefined {
     Reflect.apply(capture, telemetry, [error, properties])
   }
 }
+function isHostTelemetryOptedOut(): boolean {
+  try {
+    return dependencies?.isHostTelemetryOptedOut?.() === true
+  } catch (probeFailure) {
+    console.error('[reportError] host consent probe failed', probeFailure)
+    return false
+  }
+}
 function dispatchToDesktop(
   error: Error,
   errorType: string,
@@ -124,7 +144,10 @@ function dispatchToDesktop(
         ...tags,
         error_type: errorType,
         surface,
-        ...(level ? { level } : {})
+        ...(level ? { level } : {}),
+        ...(dependencies?.frontendVersion
+          ? { frontend_version: dependencies.frontendVersion }
+          : {})
       }
     )
     return true
@@ -197,21 +220,40 @@ function dispatchToDatadog(
     return false
   }
 }
+function isSentryDeliverySatisfied(
+  errorType: string,
+  sentryMode: SentryReportingMode
+): boolean {
+  if (sentryMode === 'never') return true
+  return (
+    sentryMode === 'once_per_page' &&
+    sentryErrorTypesDeliveredOnce.has(errorType)
+  )
+}
 function dispatch(
   error: Error,
   options: ReportErrorOptions,
   alreadyDelivered: DeliveryState = NO_DELIVERY
 ): DeliveryState {
-  const { errorType, surface, level, fingerprint } = options
+  const {
+    errorType,
+    surface,
+    level,
+    fingerprint,
+    sentryMode = 'always'
+  } = options
   const context = definedEntriesOf(options.context)
-  const bucket = getFrontendBucket()
-  const tags = {
-    ...definedTagsOf(options.tags),
-    ...(bucket ? { bucket } : {})
-  }
-  const sentryLive = !alreadyDelivered.sentry && dependencies?.isSentryEnabled()
+  const tags = definedTagsOf(options.tags)
+  const sentryDeliverySatisfied = isSentryDeliverySatisfied(
+    errorType,
+    sentryMode
+  )
+  const sentryLive =
+    !alreadyDelivered.sentry &&
+    !sentryDeliverySatisfied &&
+    dependencies?.isSentryEnabled()
   const datadogRum = alreadyDelivered.datadog ? undefined : liveDatadogRum()
-  let sentryDelivered = alreadyDelivered.sentry
+  let sentryDelivered = alreadyDelivered.sentry || sentryDeliverySatisfied
   let datadogDelivered = alreadyDelivered.datadog
   dispatching = true
   try {
@@ -225,6 +267,9 @@ function dispatch(
         level,
         fingerprint
       )
+      if (sentryDelivered && sentryMode === 'once_per_page') {
+        sentryErrorTypesDeliveredOnce.add(errorType)
+      }
     }
     if (datadogRum) {
       datadogDelivered = dispatchToDatadog(
@@ -240,24 +285,41 @@ function dispatch(
   } finally {
     dispatching = false
   }
+  const desktopDeclined =
+    alreadyDelivered.desktopDeclined ||
+    (!alreadyDelivered.desktop && isHostTelemetryOptedOut())
   const desktopDelivered =
     alreadyDelivered.desktop ||
-    dispatchToDesktop(error, errorType, surface, tags, level)
+    (!desktopDeclined &&
+      dispatchToDesktop(error, errorType, surface, tags, level))
   return {
     sentry: sentryDelivered,
     datadog: datadogDelivered,
-    desktop: desktopDelivered
+    desktop: desktopDelivered,
+    desktopDeclined
   }
+}
+function isSentryExcluded({ options }: PendingReport): boolean {
+  return options.sentryMode === 'never'
 }
 function enqueuePendingReport(report: PendingReport): void {
-  if (pendingReports.length < MAX_PENDING_REPORTS) {
-    pendingReports.push(report)
+  if (pendingReports.length >= MAX_PENDING_REPORTS) {
+    if (report.delivered.sentry) return
+    const excluded = pendingReports.findIndex(isSentryExcluded)
+    if (excluded === -1) return
+    pendingReports.splice(excluded, 1)
   }
+  pendingReports.push(report)
 }
-function isPending(delivered: DeliveryState): boolean {
-  return dependencies?.isCloud()
-    ? !delivered.sentry || !delivered.datadog
-    : !delivered.sentry && !delivered.datadog && !delivered.desktop
+function isPending(
+  delivered: DeliveryState,
+  { sentryMode = 'always' }: ReportErrorOptions
+): boolean {
+  if (dependencies?.isCloud()) return !delivered.sentry || !delivered.datadog
+  if (sentryMode === 'never') {
+    return !delivered.datadog && !delivered.desktop
+  }
+  return !delivered.sentry && !delivered.datadog && !delivered.desktop
 }
 function hasLiveSink(): boolean {
   try {
@@ -273,13 +335,18 @@ function hasLiveSink(): boolean {
 }
 export function flushErrorReports(): void {
   if (!pendingReports.length) return
+  if (isHostTelemetryOptedOut()) {
+    for (const report of pendingReports) {
+      report.delivered = { ...report.delivered, desktopDeclined: true }
+    }
+  }
   if (!hasLiveSink()) return
   const drained = pendingReports.splice(0, pendingReports.length)
   for (const report of drained) {
     const { error, options } = report
     try {
       const delivered = dispatch(error, options, report.delivered)
-      if (isPending(delivered)) {
+      if (isPending(delivered, options)) {
         enqueuePendingReport({ error, options, delivered })
       }
     } catch (reporterFailure) {
@@ -297,7 +364,19 @@ function logReport(
   const log = options.level === 'warning' ? console.warn : console.error
   log(`${REPORTED_ERROR_PREFIX}${options.errorType}${suffix}`, cause)
 }
-export function reportError(cause: unknown, options: ReportErrorOptions): void {
+const BROWSER_OUT_OF_MEMORY = 'out of memory'
+function withBrowserLevel(
+  cause: unknown,
+  options: ReportErrorOptions
+): ReportErrorOptions {
+  if (cause !== BROWSER_OUT_OF_MEMORY) return options
+  return { ...options, level: 'warning' }
+}
+export function reportError(
+  cause: unknown,
+  reportOptions: ReportErrorOptions
+): void {
+  const options = withBrowserLevel(cause, reportOptions)
   try {
     if (cause instanceof Error && reportedErrors.has(cause)) return
     if (dispatching) {
@@ -308,7 +387,7 @@ export function reportError(cause: unknown, options: ReportErrorOptions): void {
     flushErrorReports()
     const error = toError(cause)
     const delivered = dispatch(error, options)
-    if (isPending(delivered)) {
+    if (isPending(delivered, options)) {
       enqueuePendingReport({ error, options, delivered })
     }
   } catch (reporterFailure) {

@@ -10,13 +10,14 @@ import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
 import { onBillingRefresh } from '@/platform/billing/billingRefresh'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import {
   bindOperationToCheckoutJourney,
   clearCheckoutJourney,
   resolveCheckoutJourney
 } from '@/platform/billing/utils/checkoutJourney'
-import { stubAccountIdentityPort } from '@/utils/__tests__/stubAccountIdentityPort'
+import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import { useBillingSdkStore } from './billingSdkStore'
@@ -99,7 +100,7 @@ describe('useBillingSdkStore', () => {
       useWorkspaceAuthStore().getUnifiedSessionClient()
     )
     expect(options.resolveUrl).toBe(ingestApiUrl)
-    expect(options.pointerStorage).toBe(sessionStorage)
+    expect(options.pointerStorage).toBe(safeSessionStorage)
   })
 
   it.for(['stripe', 'billing_web'] as const)(
@@ -710,6 +711,46 @@ describe('useBillingSdkStore subscription commands', () => {
     ])
     expect(store.subscriptionActionUrl).toBe('https://pay.example/op-1')
   })
+
+  it.for([
+    {
+      name: 'opens the payment page the subscribe still owes',
+      atRetry: pendingSubscription({ actionUrl: 'https://pay.example/op-1' }),
+      opened: [['https://pay.example/op-1', '_blank']],
+      reported: [['op-1', 'new_tab']]
+    },
+    {
+      name: 'opens nothing once the subscribe has settled',
+      atRetry: settledOperation('succeeded', 'subscription'),
+      opened: [],
+      reported: []
+    }
+  ])(
+    'retrying a blocked payment page from its warning $name',
+    ({ atRetry, opened, reported }) => {
+      const openPage = vi.spyOn(window, 'open').mockReturnValueOnce(null)
+      useBillingSdkStore()
+      harness.publish(
+        pendingSubscription({ actionUrl: 'https://pay.example/op-1' })
+      )
+      harness.publish(atRetry)
+      const warning = useToast().toasts.find(
+        (shown) =>
+          shown.kind === 'warning' &&
+          shown.description ===
+            "Couldn't open the payment page — please allow popups and try again."
+      )
+      expect(warning?.actions.map(({ label }) => label)).toEqual(['Try again'])
+      openPage.mockClear()
+
+      warning?.actions[0].onClick()
+
+      expect(openPage.mock.calls).toEqual(opened)
+      expect(
+        vi.mocked(harness.sdk.lifecycle.reportHostedStepOpened).mock.calls
+      ).toEqual(reported)
+    }
+  )
 
   it.for([
     { page: 'opened', opened: window, reported: [['op-1', 'new_tab']] },

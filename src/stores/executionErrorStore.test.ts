@@ -1,5 +1,4 @@
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
@@ -13,7 +12,7 @@ import {
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { app } from '@/scripts/app'
-import { ChangeTracker } from '@/scripts/changeTracker'
+import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { useDialogStore } from '@/stores/dialogStore'
 import {
   createNodeExecutionId,
@@ -23,7 +22,7 @@ import {
 beforeEach(() => {
   const settings = useSettingStore().settingValues
   settings['Comfy.RightSidePanel.ShowErrorsTab'] = false
-  settings['Comfy.Workflow.ShowMissingNodesWarning'] = true
+  settings['Comfy.ErrorSystem.ShowMissingNodes'] = true
   settings['Comfy.ErrorSystem.ShowMissingModels'] = true
   settings['Comfy.Workflow.ShowMissingMediaWarning'] = true
 })
@@ -631,14 +630,14 @@ describe('surfaceMissingModels — silent option', () => {
   it('opens error overlay when silent is not specified and setting is enabled', () => {
     const store = useExecutionErrorStore()
     store.surfaceMissingModels([
-      fromAny({
+      {
         name: 'model.safetensors',
         nodeId: toNodeId('1'),
         nodeType: 'Loader',
         widgetName: 'ckpt',
         isMissing: true,
         isAssetSupported: false
-      })
+      }
     ])
 
     expect(store.isErrorOverlayOpen).toBe(true)
@@ -648,14 +647,14 @@ describe('surfaceMissingModels — silent option', () => {
     const store = useExecutionErrorStore()
     store.surfaceMissingModels(
       [
-        fromAny({
+        {
           name: 'model.safetensors',
           nodeId: toNodeId('1'),
           nodeType: 'Loader',
           widgetName: 'ckpt',
           isMissing: true,
           isAssetSupported: false
-        })
+        }
       ],
       { silent: false }
     )
@@ -667,14 +666,14 @@ describe('surfaceMissingModels — silent option', () => {
     const store = useExecutionErrorStore()
     store.surfaceMissingModels(
       [
-        fromAny({
+        {
           name: 'model.safetensors',
           nodeId: toNodeId('1'),
           nodeType: 'Loader',
           widgetName: 'ckpt',
           isMissing: true,
           isAssetSupported: false
-        })
+        }
       ],
       { silent: true }
     )
@@ -688,6 +687,58 @@ describe('surfaceMissingModels — silent option', () => {
 
     expect(store.isErrorOverlayOpen).toBe(false)
   })
+
+  it.for(['model', 'media'] as const)(
+    'keeps a silent %s scan in Issues after the overlay becomes warning-only',
+    (kind) => {
+      const store = useExecutionErrorStore()
+      store.recordNodeWarning('job', '2', 'Using fallback')
+      store.showNodeWarningsOfJob('job', store.captureRunErrorKey())
+      store.recordNodeErrors({
+        '1': nodeError([validationError('required_input_missing', 'input')])
+      })
+      store.showErrorOverlay()
+      expect(store.isErrorOverlayOpen).toBe(true)
+
+      store.clearSimpleNodeErrors(createNodeExecutionId([toNodeId(1)]))
+      expect(store.isErrorOverlayOpen).toBe(false)
+
+      const scan = {
+        model: () =>
+          store.surfaceMissingModels(
+            [
+              {
+                name: 'model.safetensors',
+                nodeId: toNodeId('1'),
+                nodeType: 'Loader',
+                widgetName: 'ckpt',
+                isMissing: true,
+                isAssetSupported: false
+              }
+            ],
+            { silent: true }
+          ),
+        media: () =>
+          store.surfaceMissingMedia(
+            [
+              {
+                nodeId: '2',
+                nodeType: 'LoadImage',
+                widgetName: 'image',
+                mediaType: 'image',
+                name: 'missing.png',
+                isMissing: true
+              }
+            ],
+            { silent: true }
+          )
+      }
+      scan[kind]()
+
+      expect(store.hasNonWarningIssue).toBe(true)
+      expect(store.isErrorOverlayOpen).toBe(false)
+    }
+  )
 })
 
 describe('per-kind visibility', () => {
@@ -697,14 +748,14 @@ describe('per-kind visibility', () => {
       settingId: 'Comfy.ErrorSystem.ShowMissingModels' as const,
       surface: (store: ReturnType<typeof useExecutionErrorStore>) =>
         store.surfaceMissingModels([
-          fromAny({
+          {
             name: 'model.safetensors',
             nodeId: toNodeId('1'),
             nodeType: 'Loader',
             widgetName: 'ckpt',
             isMissing: true,
             isAssetSupported: false
-          })
+          }
         ]),
       rawCount: () => useMissingModelStore().missingModelCandidates?.length
     },
@@ -713,14 +764,14 @@ describe('per-kind visibility', () => {
       settingId: 'Comfy.Workflow.ShowMissingMediaWarning' as const,
       surface: (store: ReturnType<typeof useExecutionErrorStore>) =>
         store.surfaceMissingMedia([
-          fromAny({
+          {
             name: 'photo.png',
             nodeId: toNodeId('1'),
             nodeType: 'LoadImage',
             widgetName: 'image',
             mediaType: 'image',
             isMissing: true
-          })
+          }
         ]),
       rawCount: () => useMissingMediaStore().missingMediaCandidates?.length
     }
@@ -755,14 +806,14 @@ describe('surfaceMissingMedia — silent option', () => {
   it('opens error overlay when silent is not specified and setting is enabled', () => {
     const store = useExecutionErrorStore()
     store.surfaceMissingMedia([
-      fromAny({
+      {
         name: 'photo.png',
         nodeId: toNodeId('1'),
         nodeType: 'LoadImage',
         widgetName: 'image',
         mediaType: 'image',
         isMissing: true
-      })
+      }
     ])
 
     expect(store.isErrorOverlayOpen).toBe(true)
@@ -772,14 +823,14 @@ describe('surfaceMissingMedia — silent option', () => {
     const store = useExecutionErrorStore()
     store.surfaceMissingMedia(
       [
-        fromAny({
+        {
           name: 'photo.png',
           nodeId: toNodeId('1'),
           nodeType: 'LoadImage',
           widgetName: 'image',
           mediaType: 'image',
           isMissing: true
-        })
+        }
       ],
       { silent: false }
     )
@@ -791,14 +842,14 @@ describe('surfaceMissingMedia — silent option', () => {
     const store = useExecutionErrorStore()
     store.surfaceMissingMedia(
       [
-        fromAny({
+        {
           name: 'photo.png',
           nodeId: toNodeId('1'),
           nodeType: 'LoadImage',
           widgetName: 'image',
           mediaType: 'image',
           isMissing: true
-        })
+        }
       ],
       { silent: true }
     )
@@ -811,6 +862,50 @@ describe('surfaceMissingMedia — silent option', () => {
     store.surfaceMissingMedia([])
 
     expect(store.isErrorOverlayOpen).toBe(false)
+  })
+})
+
+describe('surfaceNodeErrors', () => {
+  const visibleGraphId = '11111111-1111-4111-8111-111111111111'
+  const backgroundGraphId = '22222222-2222-4222-8222-222222222222'
+  const nodeErrors = {
+    '9': nodeError(
+      [validationError('required_input_missing', 'images')],
+      'SaveImage'
+    )
+  }
+
+  beforeEach(() => {
+    useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] = true
+  })
+
+  it('records the errors and opens the overlay for the run on screen', () => {
+    const store = useExecutionErrorStore()
+    store.setActiveGraph(visibleGraphId, 'workflows/a.json')
+
+    store.surfaceNodeErrors(
+      nodeErrors,
+      store.runErrorKey(visibleGraphId, 'workflows/a.json'),
+      'job-1'
+    )
+
+    expect(store.lastNodeErrors).toEqual(nodeErrors)
+    expect(store.isErrorOverlayOpen).toBe(true)
+  })
+
+  it('records a background run without opening the overlay', () => {
+    const store = useExecutionErrorStore()
+    store.setActiveGraph(visibleGraphId, 'workflows/a.json')
+
+    store.surfaceNodeErrors(
+      nodeErrors,
+      store.runErrorKey(backgroundGraphId, 'workflows/b.json'),
+      'job-1'
+    )
+
+    expect(store.isErrorOverlayOpen).toBe(false)
+    store.setActiveGraph(backgroundGraphId, 'workflows/b.json')
+    expect(store.lastNodeErrors).toEqual(nodeErrors)
   })
 })
 
@@ -845,13 +940,31 @@ describe('hasMissingError', () => {
     {
       type: 'models',
       seedMissingError: () => {
-        useMissingModelStore().missingModelCandidates = [fromAny({})]
+        useMissingModelStore().missingModelCandidates = [
+          {
+            name: 'model.safetensors',
+            nodeId: toNodeId('1'),
+            nodeType: 'Loader',
+            widgetName: 'ckpt',
+            isMissing: true,
+            isAssetSupported: false
+          }
+        ]
       }
     },
     {
       type: 'media',
       seedMissingError: () => {
-        useMissingMediaStore().missingMediaCandidates = [fromAny({})]
+        useMissingMediaStore().missingMediaCandidates = [
+          {
+            name: 'photo.png',
+            nodeId: toNodeId('1'),
+            nodeType: 'LoadImage',
+            widgetName: 'image',
+            mediaType: 'image',
+            isMissing: true
+          }
+        ]
       }
     }
   ])('includes missing $type', ({ seedMissingError }) => {
@@ -991,6 +1104,79 @@ describe('clearRunErrors', () => {
   })
 })
 
+describe('node warnings', () => {
+  let executionErrorStore: ReturnType<typeof useExecutionErrorStore>
+
+  function showWarningsOf(jobId: string) {
+    executionErrorStore.showNodeWarningsOfJob(
+      jobId,
+      executionErrorStore.captureRunErrorKey()
+    )
+  }
+
+  beforeEach(() => {
+    executionErrorStore = useExecutionErrorStore()
+  })
+
+  it('shows every warning of the job the workflow shows', () => {
+    executionErrorStore.recordNodeWarning('job-1', '1', 'Falling back to CPU')
+    executionErrorStore.recordNodeWarning('job-2', '2', 'Low VRAM')
+    executionErrorStore.recordNodeWarning('job-2', '2', 'Slow sampler')
+
+    expect(executionErrorStore.lastNodeWarnings).toBeNull()
+
+    showWarningsOf('job-2')
+
+    expect(executionErrorStore.lastNodeWarnings).toEqual({
+      '2': ['Low VRAM', 'Slow sampler']
+    })
+    expect(executionErrorStore.hasAnyError).toBe(true)
+  })
+
+  it('keeps warnings when run errors are cleared for a new run', () => {
+    executionErrorStore.recordNodeWarning('job-1', '1', 'Falling back to CPU')
+    showWarningsOf('job-1')
+
+    executionErrorStore.clearRunErrors()
+
+    expect(executionErrorStore.lastNodeWarnings).toEqual({
+      '1': ['Falling back to CPU']
+    })
+  })
+
+  it('keeps warnings out of the error execution ids', () => {
+    executionErrorStore.recordNodeWarning('job-1', '1', 'Falling back to CPU')
+    showWarningsOf('job-1')
+
+    expect(executionErrorStore.allErrorExecutionIds).toEqual([])
+  })
+
+  it("removes a node's warnings and those inside it", () => {
+    executionErrorStore.recordNodeWarning('job-1', '5', 'Outer')
+    executionErrorStore.recordNodeWarning('job-1', '5:2', 'Inner')
+    executionErrorStore.recordNodeWarning('job-1', '50', 'Sibling')
+    showWarningsOf('job-1')
+
+    executionErrorStore.removeNodeWarnings('5')
+
+    expect(executionErrorStore.lastNodeWarnings).toEqual({ '50': ['Sibling'] })
+  })
+
+  it('prunes warnings of finished jobs no workflow shows', () => {
+    executionErrorStore.recordNodeWarning('job-shown', '1', 'Shown')
+    executionErrorStore.recordNodeWarning('job-running', '1', 'Running')
+    executionErrorStore.recordNodeWarning('job-finished', '1', 'Finished')
+    showWarningsOf('job-shown')
+
+    executionErrorStore.pruneNodeWarnings((jobId) => jobId === 'job-running')
+
+    showWarningsOf('job-running')
+    expect(executionErrorStore.lastNodeWarnings).toEqual({ '1': ['Running'] })
+    showWarningsOf('job-finished')
+    expect(executionErrorStore.lastNodeWarnings).toBeNull()
+  })
+})
+
 describe('added-node error scan coordination', () => {
   it('keeps overlapping scans isolated by graph until every scan finishes', () => {
     const store = useExecutionErrorStore()
@@ -1088,6 +1274,8 @@ describe('absorbed-error retirement on candidate resolution', () => {
   it('retires resolved absorbed errors when a workflow is loaded again', async () => {
     const store = useExecutionErrorStore()
     const modelStore = useMissingModelStore()
+    const rootGraph = createTestRootGraph()
+    mockGraphReady(rootGraph)
     const graphA = '11111111-1111-4111-8111-111111111111'
     const graphB = '22222222-2222-4222-8222-222222222222'
     store.setActiveGraph(graphA)
@@ -1097,18 +1285,18 @@ describe('absorbed-error retirement on candidate resolution', () => {
     })
     await nextTick()
 
-    ChangeTracker.isLoadingGraph = true
+    beginGraphLoad(rootGraph)
     try {
       store.setActiveGraph(graphB)
       modelStore.setMissingModels([])
       await nextTick()
     } finally {
-      ChangeTracker.isLoadingGraph = false
+      endGraphLoad(rootGraph)
     }
     store.retireResolvedMissingResourceErrors({ models: [], media: [] })
     expect(store.lastNodeErrors).toBeNull()
 
-    ChangeTracker.isLoadingGraph = true
+    beginGraphLoad(rootGraph)
     try {
       store.setActiveGraph(graphA)
       modelStore.setMissingModels([])
@@ -1118,7 +1306,7 @@ describe('absorbed-error retirement on candidate resolution', () => {
         blockingError()
       ])
     } finally {
-      ChangeTracker.isLoadingGraph = false
+      endGraphLoad(rootGraph)
     }
     store.retireResolvedMissingResourceErrors({ models: [], media: [] })
 
@@ -1233,18 +1421,20 @@ describe('absorbed-error retirement on candidate resolution', () => {
   it('keeps absorbed errors when candidates reset during a graph load', async () => {
     const store = useExecutionErrorStore()
     const modelStore = useMissingModelStore()
+    const rootGraph = createTestRootGraph()
+    mockGraphReady(rootGraph)
     modelStore.setMissingModels([absorbedModelCandidate()])
     store.recordNodeErrors({ '1': nodeError([absorbedError()]) })
     await nextTick()
 
-    ChangeTracker.isLoadingGraph = true
+    beginGraphLoad(rootGraph)
     try {
       modelStore.setMissingModels([])
       await nextTick()
 
       expect(store.lastNodeErrors?.['1'].errors).toEqual([absorbedError()])
     } finally {
-      ChangeTracker.isLoadingGraph = false
+      endGraphLoad(rootGraph)
     }
   })
 

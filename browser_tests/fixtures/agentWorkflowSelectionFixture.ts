@@ -4,18 +4,33 @@ import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import type { CloudWorkflowEntry } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import type { WorkflowSidebarFileResponse } from '@comfyorg/ingest-types'
 
 import { bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { WorkspaceStore } from '@e2e/types/globals'
 
 type WorkflowSelection = {
   savedPaths: string[]
+  savedWorkflowId: (name: string) => string | undefined
+  addListedWorkflow: (workflow: CloudWorkflowEntry) => void
   postedMessages: string[]
   finishSave: (success: boolean) => void
+  pauseMessagePosts: () => void
+  resumeMessagePosts: () => void
   pauseWorkflowLookups: () => void
   resumeWorkflowLookups: () => void
   workflowLookups: () => number
+  listingsServed: () => number
+  stopListingShort: () => void
+  completeListing: () => void
+  renameListedWorkflow: (from: string, to: string) => void
+  holdNameLookups: () => void
+  answerNameLookups: (entries: CloudWorkflowEntry[]) => void
+  nameLookups: () => string[]
+  openTemporaryTab: (filename: string) => Promise<void>
+  suppressActivationNudge: () => Promise<void>
 }
 
 function moveSavedWorkflow(
@@ -67,7 +82,16 @@ export const workflowSelectionTest = base.extend<{
     let finishSave = (_success: boolean) => {}
     let pendingLookup: Promise<void> | undefined
     let resumeWorkflowLookups = () => {}
+    let pendingPost: Promise<void> | undefined
+    let resumeMessagePosts = () => {}
     let lookupCount = 0
+    let listingsServedCount = 0
+    let listingStopsShort = false
+    let answerHeldNameLookups:
+      | ((entries: CloudWorkflowEntry[]) => void)
+      | undefined
+    let heldNameLookups: Promise<CloudWorkflowEntry[]> | undefined
+    const nameLookups: string[] = []
     function forgetSavedWorkflow(path: string): void {
       const name = path.slice('workflows/'.length, -'.json'.length)
       savedContent.delete(path)
@@ -80,8 +104,44 @@ export const workflowSelectionTest = base.extend<{
     }
     await page.route('**/api/workflows?*', async (route) => {
       lookupCount++
+      const url = new URL(route.request().url())
+      const name = url.searchParams.get('name')
+      if (name !== null) {
+        nameLookups.push(name)
+        const entries =
+          (await heldNameLookups) ??
+          workflows.filter((entry) => entry.name?.includes(name))
+        return route.fulfill(
+          jsonRoute({
+            data: entries,
+            pagination: {
+              offset: 0,
+              limit: 100,
+              total: entries.length,
+              has_more: false
+            }
+          })
+        )
+      }
       await pendingLookup
-      return route.fulfill(
+      if (listingStopsShort) {
+        if (url.searchParams.has('offset'))
+          return route.fulfill({ status: 503, json: { error: 'unavailable' } })
+        await route.fulfill(
+          jsonRoute({
+            data: workflows,
+            pagination: {
+              offset: 0,
+              limit: 100,
+              total: workflows.length + 1,
+              has_more: true
+            }
+          })
+        )
+        listingsServedCount++
+        return
+      }
+      await route.fulfill(
         jsonRoute({
           data: workflows,
           pagination: {
@@ -92,10 +152,31 @@ export const workflowSelectionTest = base.extend<{
           }
         })
       )
+      listingsServedCount++
     })
-    await page.route('**/api/agent/threads**', (route) => {
-      if (route.request().method() === 'POST')
+    await page.route('**/api/workflows/*/sidebar-file', (route) => {
+      const workflowId = decodeURIComponent(
+        new URL(route.request().url()).pathname
+          .split('/workflows/')[1]
+          .split('/')[0]
+      )
+      const workflow = workflows.find(({ id }) => id === workflowId)
+      if (!workflow) return route.fulfill({ status: 404 })
+      const path = `workflows/${workflow.name}.json`
+      const file = savedFiles.find((candidate) => candidate.path === path)
+      if (!file) return route.fulfill({ status: 409 })
+      const sidebarFile: WorkflowSidebarFileResponse = {
+        path,
+        modified: file.modified,
+        size: file.size
+      }
+      return route.fulfill(jsonRoute(sidebarFile))
+    })
+    await page.route('**/api/agent/threads**', async (route) => {
+      if (route.request().method() === 'POST') {
         postedMessages.push(route.request().postData() ?? '')
+        await pendingPost
+      }
       return route.fulfill(jsonRoute(emptyAgentThreadList()))
     })
     await page.route('**/api/userdata?*', (route) => {
@@ -173,17 +254,60 @@ export const workflowSelectionTest = base.extend<{
     })
     await use({
       savedPaths,
+      savedWorkflowId: (name) =>
+        workflows.find((entry) => entry.name === name)?.id,
+      addListedWorkflow: (workflow) => {
+        workflows.push(workflow)
+      },
       postedMessages,
       finishSave: (success) => finishSave(success),
+      pauseMessagePosts: () => {
+        pendingPost = new Promise<void>((resolve) => {
+          resumeMessagePosts = resolve
+        })
+      },
+      resumeMessagePosts: () => resumeMessagePosts(),
       pauseWorkflowLookups: () => {
         pendingLookup = new Promise<void>((resolve) => {
           resumeWorkflowLookups = resolve
         })
       },
       resumeWorkflowLookups: () => resumeWorkflowLookups(),
-      workflowLookups: () => lookupCount
+      workflowLookups: () => lookupCount,
+      listingsServed: () => listingsServedCount,
+      stopListingShort: () => {
+        listingStopsShort = true
+      },
+      renameListedWorkflow: (from, to) => {
+        const workflow = workflows.find((entry) => entry.name === from)
+        if (workflow) workflow.name = to
+      },
+      completeListing: () => {
+        listingStopsShort = false
+      },
+      holdNameLookups: () => {
+        heldNameLookups = new Promise((resolve) => {
+          answerHeldNameLookups = resolve
+        })
+      },
+      answerNameLookups: (entries) => answerHeldNameLookups?.(entries),
+      nameLookups: () => nameLookups,
+      openTemporaryTab: async (filename: string) => {
+        await page.evaluate(async (name) => {
+          const store = (window.app!.extensionManager as WorkspaceStore)
+            .workflow
+          const blank = store.createTemporary(name)
+          await store.openWorkflow(blank)
+        }, filename)
+      },
+      suppressActivationNudge: async () => {
+        await page.evaluate(() =>
+          localStorage.setItem('Comfy.AgentPanel.activationVisits', '2')
+        )
+      }
     })
     finishSave(false)
     resumeWorkflowLookups()
+    resumeMessagePosts()
   }
 })

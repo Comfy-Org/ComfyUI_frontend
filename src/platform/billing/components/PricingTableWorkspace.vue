@@ -254,7 +254,7 @@
 
 <script setup lang="ts">
 import PricingTierHeading from '@/platform/billing/components/PricingTierHeading.vue'
-import { planCtaActionName } from '@/platform/telemetry/billingActionNames'
+import { planCtaActionName } from '@/platform/billing/utils/billingActionNames'
 import { cn } from '@comfyorg/tailwind-utils'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import { PopoverRoot, PopoverTrigger } from 'reka-ui'
@@ -266,6 +266,7 @@ import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import {
+  ENTERPRISE_URL,
   TIER_PRICING,
   amountForBillingCycle,
   hasActivePaidPlan,
@@ -358,7 +359,7 @@ const {
   getMaxSeats
 } = useBillingContext()
 
-const isCancelled = computed(() => subscription.value?.isCancelled ?? false)
+const isCanceled = computed(() => subscription.value?.isCancelled ?? false)
 
 const currentBillingCycle = ref<BillingCycle>('yearly')
 
@@ -425,7 +426,7 @@ const getButtonLabel = (tier: PricingTierConfig): string => {
       : tier.name
 
   if (isCurrentPlan(tier.key)) {
-    return isCancelled.value
+    return isCanceled.value
       ? t('subscription.resubscribeTo', { plan: planName })
       : t('subscription.currentPlan')
   }
@@ -439,7 +440,7 @@ const getButtonSeverity = (
   tier: PricingTierConfig
 ): 'primary' | 'secondary' => {
   if (isCurrentPlan(tier.key)) {
-    return isCancelled.value ? 'primary' : 'secondary'
+    return isCanceled.value ? 'primary' : 'secondary'
   }
   if (tier.key === 'creator') return 'primary'
   return 'secondary'
@@ -448,16 +449,16 @@ const getButtonSeverity = (
 const isButtonDisabled = (tier: PricingTierConfig): boolean => {
   if (isLoading) return true
   if (isCurrentPlan(tier.key)) {
-    // Allow clicking current plan button when cancelled (for resubscribe)
-    return !isCancelled.value
+    // Allow clicking current plan button when canceled (for resubscribe)
+    return !isCanceled.value
   }
   return false
 }
 
 const getButtonTextClass = (tier: PricingTierConfig): string =>
   tier.key === 'creator'
-    ? 'font-inter text-sm font-bold leading-normal text-background'
-    : 'font-inter text-sm font-bold leading-normal text-foreground'
+    ? 'text-sm font-bold leading-normal text-background'
+    : 'text-sm font-bold leading-normal'
 
 const getPrice = (tier: PricingTierConfig): number =>
   getPriceFromApi(tier) ?? tier.pricing[currentBillingCycle.value]
@@ -493,9 +494,9 @@ const getVideoEstimateDisplay = (tier: PricingTierConfig): number =>
 function handleSubscribe(tierKey: CheckoutTierKey) {
   if (isLoading) return
 
-  // Handle resubscribe for cancelled subscription on current plan
+  // Handle resubscribe for canceled subscription on current plan
   if (isCurrentPlan(tierKey)) {
-    if (isCancelled.value) {
+    if (isCanceled.value) {
       emit('resubscribe')
     }
     return
@@ -512,6 +513,6 @@ async function handleContactUs() {
 }
 
 function handleViewEnterprise() {
-  window.open('https://comfy.org/cloud/enterprise/', '_blank')
+  window.open(ENTERPRISE_URL, '_blank')
 }
 </script>

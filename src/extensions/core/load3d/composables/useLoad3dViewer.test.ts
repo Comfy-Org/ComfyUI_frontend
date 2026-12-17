@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { nextTick } from 'vue'
 
 import { useLoad3dViewer } from '@/extensions/core/load3d/composables/useLoad3dViewer'
@@ -129,6 +130,10 @@ describe('useLoad3dViewer', () => {
       setCameraState: vi.fn(),
       addEventListener: vi.fn(),
       hasAnimations: vi.fn().mockReturnValue(false),
+      animationManager: fromPartial({
+        selectedAnimationIndex: 0,
+        animationClips: []
+      }),
       isSplatModel: vi.fn().mockReturnValue(false),
       isPlyModel: vi.fn().mockReturnValue(false),
       getSourceFormat: vi.fn().mockReturnValue(null),
@@ -227,6 +232,37 @@ describe('useLoad3dViewer', () => {
       expect(viewer.backgroundImage.value).toBe('test-image.jpg')
       expect(viewer.hasBackgroundImage.value).toBe(true)
     })
+
+    it.for([
+      { duration: 3, time: 1.5, progress: 50 },
+      { duration: 0, time: 0, progress: 0 }
+    ])(
+      'opens on the copied clip and frame: $time of $duration s',
+      async ({ duration, time, progress }) => {
+        mockLoad3d.hasAnimations = vi.fn().mockReturnValue(true)
+        mockLoad3d.getAnimationDuration = vi.fn().mockReturnValue(duration)
+        mockLoad3d.getAnimationTime = vi.fn().mockReturnValue(time)
+        mockLoad3d.updateSelectedAnimation = vi.fn()
+        mockLoad3d.animationManager = fromPartial({
+          selectedAnimationIndex: 1,
+          animationClips: [
+            fromPartial({ name: 'idle' }),
+            fromPartial({ name: 'run' })
+          ]
+        })
+        const viewer = useLoad3dViewer(mockNode)
+
+        await viewer.initializeViewer(
+          document.createElement('div'),
+          mockSourceLoad3d as Load3d
+        )
+        await nextTick()
+
+        expect(viewer.selectedAnimation.value).toBe(1)
+        expect(viewer.animationProgress.value).toBe(progress)
+        expect(mockLoad3d.updateSelectedAnimation).not.toHaveBeenCalled()
+      }
+    )
 
     it('should handle initialization errors', async () => {
       vi.mocked(createLoad3d).mockImplementationOnce(() => {
@@ -829,6 +865,105 @@ describe('useLoad3dViewer', () => {
       expect(viewer.backgroundColor.value).toBe('#282828')
     })
 
+    it('falls back to the default config when the very first standalone load does not succeed', async () => {
+      vi.mocked(mockLoad3d.loadModel!).mockResolvedValueOnce('failed')
+      const viewer = useLoad3dViewer()
+      const containerRef = document.createElement('div')
+
+      await viewer.initializeStandaloneViewer(containerRef, 'model.glb')
+
+      expect(viewer.backgroundColor.value).toBe('#282828')
+      expect(viewer.showGrid.value).toBe(true)
+      expect(viewer.cameraType.value).toBe('perspective')
+    })
+
+    it('stays quiet when the viewer is cleaned up before the first load ends', async () => {
+      let finishLoad: (outcome: 'failed') => void = () => {}
+      vi.mocked(mockLoad3d.loadModel!).mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishLoad = resolve
+        })
+      )
+      const viewer = useLoad3dViewer()
+      const pending = viewer.initializeStandaloneViewer(
+        document.createElement('div'),
+        'model.glb'
+      )
+
+      viewer.cleanup()
+      finishLoad('failed')
+      await pending
+
+      expect(useToast().warning).not.toHaveBeenCalled()
+    })
+
+    it('stays quiet when the load fails after the viewer was cleaned up', async () => {
+      let failLoad: (reason: Error) => void = () => {}
+      vi.mocked(mockLoad3d.loadModel!).mockReturnValueOnce(
+        new Promise((_, reject) => {
+          failLoad = reject
+        })
+      )
+      const viewer = useLoad3dViewer()
+      const pending = viewer.initializeStandaloneViewer(
+        document.createElement('div'),
+        'model.glb'
+      )
+
+      viewer.cleanup()
+      failLoad(new Error('disposed mid-load'))
+      await pending
+
+      expect(useToast().warning).not.toHaveBeenCalled()
+    })
+
+    it('does not restore a stale config when the first standalone load resolves cancelled after a second load has already loaded', async () => {
+      const viewer = useLoad3dViewer()
+      const containerRef = document.createElement('div')
+      const model1 = 'model1.glb'
+      const model2 = 'model2.glb'
+
+      type LoadOutcome = Awaited<ReturnType<Load3d['loadModel']>>
+      let resolveFirstLoad: (outcome: LoadOutcome) => void = () => {}
+      const firstLoad = new Promise<LoadOutcome>((resolve) => {
+        resolveFirstLoad = resolve
+      })
+      vi.mocked(mockLoad3d.loadModel!)
+        .mockReturnValueOnce(firstLoad)
+        .mockResolvedValueOnce('loaded')
+
+      const firstInit = viewer.initializeStandaloneViewer(containerRef, model1)
+      await nextTick()
+
+      await viewer.initializeStandaloneViewer(containerRef, model2)
+      viewer.backgroundColor.value = '#123456'
+      await nextTick()
+
+      resolveFirstLoad('cancelled')
+      await firstInit
+
+      expect(viewer.backgroundColor.value).toBe('#123456')
+    })
+
+    it('keeps the previous model config and cache key in sync when a later standalone load fails', async () => {
+      const viewer = useLoad3dViewer()
+      const containerRef = document.createElement('div')
+      const model1 = 'model1.glb'
+      const model2 = 'model2.glb'
+
+      await viewer.initializeStandaloneViewer(containerRef, model1)
+      viewer.backgroundColor.value = '#ff0000'
+      await nextTick()
+
+      vi.mocked(mockLoad3d.loadModel!).mockResolvedValueOnce('failed')
+      await viewer.initializeStandaloneViewer(containerRef, model2)
+
+      expect(viewer.backgroundColor.value).toBe('#ff0000')
+
+      await viewer.initializeStandaloneViewer(containerRef, model1)
+      expect(viewer.backgroundColor.value).toBe('#ff0000')
+    })
+
     it('warns when loading another model into the standalone viewer fails', async () => {
       const viewer = useLoad3dViewer()
       const containerRef = document.createElement('div')
@@ -892,6 +1027,10 @@ describe('useLoad3dViewer', () => {
       )
       expect(mockLoad3d.addEventListener).toHaveBeenCalledWith(
         'animationProgressChange',
+        expect.any(Function)
+      )
+      expect(mockLoad3d.addEventListener).toHaveBeenCalledWith(
+        'animationSelectionChange',
         expect.any(Function)
       )
     })

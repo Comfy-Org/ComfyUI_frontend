@@ -192,7 +192,7 @@
                 )
               "
               :data-dd-action-name="planCtaActionName(tier.key)"
-              @click="() => handleSubscribe(tier.key)"
+              @click="() => choosePlan(() => handleSubscribe(tier.key))"
             >
               {{ getButtonLabel(tier) }}
             </Button>
@@ -264,7 +264,7 @@
                 :disabled="isTeamButtonDisabled"
                 class="mt-auto h-10 w-full text-sm/normal font-bold"
                 :data-dd-action-name="BILLING_ACTION_NAME.subscribeTeamPlan"
-                @click="handleSubscribeTeam"
+                @click="choosePlan(handleSubscribeTeam)"
               >
                 {{ teamButtonLabel }}
               </Button>
@@ -349,8 +349,13 @@
     <div
       class="mt-auto flex min-h-14 flex-col items-center justify-center gap-2 pt-4 text-sm"
     >
+      <SignupPaymentNotice
+        v-if="showSignupPaymentNotice"
+        :recovery="signupPayment"
+        :title="signupPaymentTitle"
+      />
       <div
-        v-if="showPastDueNotice"
+        v-else-if="showPastDueNotice"
         role="status"
         data-testid="pricing-past-due-notice"
         class="flex items-center gap-2 rounded-full bg-foreground px-3 py-1.5 text-background"
@@ -371,7 +376,7 @@
           type="button"
           class="cursor-pointer border-none bg-transparent p-0 font-inter text-sm font-bold text-background hover:opacity-80 disabled:cursor-default disabled:opacity-60"
           :disabled="isUpdatingPayment"
-          @click="updatePayment"
+          @click="updatePayment('pricing_notice')"
         >
           {{ t('subscription.paymentRecovery.ownerCta') }}
         </button>
@@ -392,7 +397,11 @@
         </span>
       </div>
       <I18nT
-        v-if="!showPastDueNotice && !showScheduledPlanChange"
+        v-if="
+          !showSignupPaymentNotice &&
+          !showPastDueNotice &&
+          !showScheduledPlanChange
+        "
         keypath="subscription.pricingBlurb"
         tag="p"
         class="m-0 text-center text-muted-foreground"
@@ -409,7 +418,7 @@
         </template>
         <template #questions>
           <a
-            :href="QUESTIONS_URL"
+            :href="questionsUrl"
             target="_blank"
             rel="noopener noreferrer"
             class="cursor-pointer text-foreground no-underline hover:text-muted-foreground"
@@ -449,7 +458,7 @@ import Card from '@comfyorg/design-system/card/Card'
 import {
   BILLING_ACTION_NAME,
   planCtaActionName
-} from '@/platform/telemetry/billingActionNames'
+} from '@/platform/billing/utils/billingActionNames'
 import type { PlanAction } from '@comfyorg/ingest-types'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
@@ -460,10 +469,13 @@ import CreditSlider from '@/platform/billing/components/credit-slider/CreditSlid
 import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import SignupPaymentNotice from '@/platform/billing/components/SignupPaymentNotice.vue'
+import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
 import {
   ENTERPRISE_URL,
   TIER_PRICING,
-  amountForBillingCycle
+  amountForBillingCycle,
+  toTierKey
 } from '@/platform/billing/subscription/constants/tierPricing'
 import type {
   RegistrySubscriptionTier,
@@ -486,6 +498,9 @@ import { formatSubscriptionDate } from '@/platform/billing/components/subscripti
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { useScheduledPlanChange } from '@/platform/billing/composables/useScheduledPlanChange'
+import { buildSupportUrl } from '@/platform/support/config'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { productLink } from '@/platform/links/productLink'
 
 type CheckoutTierKey = Exclude<TierKey, 'free' | 'founder'>
 
@@ -495,13 +510,15 @@ interface Props {
   /** Initial plan scope. */
   initialPlanMode?: 'personal' | 'team'
   outstandingPaymentRefusals?: number
+  visible?: boolean
 }
 
 const {
   isLoading,
   loadingTier = null,
   initialPlanMode = 'personal',
-  outstandingPaymentRefusals = 0
+  outstandingPaymentRefusals = 0,
+  visible = true
 } = defineProps<Props>()
 
 const emit = defineEmits<{
@@ -548,12 +565,21 @@ const canDowngradeToPersonal = computed(() => {
 const planMode = ref<'personal' | 'team'>(initialPlanMode)
 
 /** The Wan 2.2 i2v template the video estimates are based on. */
-const VIDEO_TEMPLATE_URL =
-  'https://cloud.comfy.org/?template=video_wan2_2_14B_i2v'
+const VIDEO_TEMPLATE_URL = isCloud
+  ? 'https://cloud.comfy.org/?template=video_wan2_2_14B_i2v'
+  : productLink(
+      'https://cloud.comfy.org/?template=video_wan2_2_14B_i2v',
+      'pricing_table'
+    )
 
-/** External footnote destinations — rendered as real links (open in a new tab). */
-const QUESTIONS_URL = 'https://portal.usepylon.com/comfy-org/forms/question'
-const PRICING_URL = 'https://comfy.org/cloud/pricing/'
+const authStore = useAuthStore()
+const questionsUrl = computed(() =>
+  buildSupportUrl('question', { email: authStore.userEmail })
+)
+const PRICING_URL = productLink(
+  'https://comfy.org/cloud/pricing/',
+  'pricing_table'
+)
 
 /** Videos-per-credit ratio is constant across tiers; reuse it for the team
  *  plan's template-based estimate until the BE carries a team figure. */
@@ -666,15 +692,66 @@ watch(
 
 const {
   updatePayment,
+  reportShownWhile,
   isUpdatingPayment,
   paymentRecoveryLock,
-  refreshCapabilities
+  refreshCapabilities,
+  payInvoiceAmount,
+  showPlanChangeRecoveryDialog
 } = usePaymentRecoveryDialog()
+
 const updatePaymentButtonEl = ref<HTMLElement | null>(null)
-const showPastDueNotice = computed(
-  () => isCloud && paymentRecoveryLock.value !== null
-)
 const isOwnerNotice = computed(() => paymentRecoveryLock.value === 'owner')
+const signupPayment = useSubscriptionPaymentRecovery()
+const { subscriptionPaymentRecovery, recoveryPlanTier } = signupPayment
+const showSignupPaymentNotice = computed(
+  () => isCloud && subscriptionPaymentRecovery.value !== null
+)
+const plansSettled = ref(false)
+const noPersonalPlanToChoose = computed(
+  () =>
+    plansSettled.value &&
+    planMode.value === 'personal' &&
+    tiers.every((tier) => isButtonDisabled(tier))
+)
+const teamPlanLockedOnCurrent = computed(
+  () =>
+    plansSettled.value &&
+    planMode.value === 'team' &&
+    !offersTransition(isTeamSubscribed.value && isTeamCurrentPlanSelected.value)
+)
+const plansAskForInvoice = computed(
+  () =>
+    isCloud &&
+    isOwnerNotice.value &&
+    payInvoiceAmount.value !== null &&
+    !showSignupPaymentNotice.value &&
+    !noPersonalPlanToChoose.value &&
+    !teamPlanLockedOnCurrent.value
+)
+const showPastDueNotice = computed(
+  () =>
+    isCloud &&
+    paymentRecoveryLock.value !== null &&
+    (!plansAskForInvoice.value || outstandingPaymentRefusals > 0)
+)
+
+function choosePlan(subscribe: () => void) {
+  if (plansAskForInvoice.value) showPlanChangeRecoveryDialog()
+  else subscribe()
+}
+reportShownWhile(
+  'pricing_notice',
+  () => visible && showPastDueNotice.value && !showSignupPaymentNotice.value
+)
+const signupPaymentTitle = computed(() => {
+  const tierKey = recoveryPlanTier.value && toTierKey(recoveryPlanTier.value)
+  return tierKey
+    ? t('subscription.signupPaymentRecovery.title', {
+        plan: t(`subscription.tiers.${tierKey}.name`)
+      })
+    : t('subscription.signupPaymentRecovery.titleNoPlan')
+})
 watch(
   () => outstandingPaymentRefusals,
   async () => {
@@ -684,10 +761,10 @@ watch(
   }
 )
 
-const isCancelled = computed(() => subscription.value?.isCancelled ?? false)
+const isCanceled = computed(() => subscription.value?.isCancelled ?? false)
 const scheduledPlanChange = useScheduledPlanChange()
 const showScheduledPlanChange = computed(
-  () => scheduledPlanChange.isDisplayable.value && !isCancelled.value
+  () => scheduledPlanChange.isDisplayable.value && !isCanceled.value
 )
 
 // An ended subscription still reports its plan slug and tier, so the plan it
@@ -698,7 +775,7 @@ const isEnded = computed(() => subscriptionStatus.value === 'ended')
 // rather than the actor's permission — so it stays a client-side check while
 // permission comes from lifecycleActionPermitted.
 const offersTransition = (isCurrent: boolean): boolean =>
-  !isCurrent || isCancelled.value
+  !isCurrent || isCanceled.value
 
 const currentBillingCycle = ref<BillingCycle>('yearly')
 
@@ -774,7 +851,7 @@ watch(
 )
 
 // The CTA — not the slider stop — reflects the current plan: on the active stop
-// it reads "Current plan" (disabled); a cancelled plan re-subscribes on its
+// it reads "Current plan" (disabled); a canceled plan re-subscribes on its
 // stop. Any other stop is locked because the credit stop can't be changed. The
 // subscribed stop must be one of the available stops for the slider to land on
 // it, so match against `teamStops` rather than the hardcoded fallback.
@@ -804,10 +881,10 @@ const teamButtonLabel = computed(() => {
       ? t('subscription.teamPlan.cta')
       : t('subscription.teamPlan.ctaMonthly')
   }
-  // The exact current plan re-subscribes (cancelled) or reads "Current plan"
+  // The exact current plan re-subscribes (canceled) or reads "Current plan"
   // (active); any other stop or cycle is a change.
   if (isTeamCurrentPlanSelected.value) {
-    return isCancelled.value
+    return isCanceled.value
       ? t('subscription.resubscribe')
       : t('subscription.teamPlan.currentPlan')
   }
@@ -831,7 +908,9 @@ const isTeamPlanChange = computed(
 )
 
 onMounted(() => {
-  void fetchPlans()
+  void fetchPlans().finally(() => {
+    plansSettled.value = true
+  })
 })
 
 function getApiPlanForTier(
@@ -919,6 +998,12 @@ const getDeniedReasonCopy = (tierKey: CheckoutTierKey): string | undefined => {
       ? t('subscription.planUnavailable.subscriptionChangeScheduled', { date })
       : t('subscription.planUnavailable.subscriptionChangeInProgress')
   }
+  if (
+    plan.denied_reason === 'billing_operation_in_progress' &&
+    showSignupPaymentNotice.value
+  ) {
+    return undefined
+  }
   const key = plan.denied_reason && DENIED_REASON_COPY_KEYS[plan.denied_reason]
   return t(key || 'subscription.planUnavailable.generic')
 }
@@ -937,8 +1022,8 @@ const isButtonDisabled = (tier: PricingTierConfig): boolean =>
 
 const getButtonTextClass = (tier: PricingTierConfig): string =>
   tier.key === 'creator'
-    ? 'font-inter text-sm font-bold leading-normal text-background'
-    : 'font-inter text-sm font-bold leading-normal text-foreground'
+    ? 'text-sm font-bold leading-normal text-background'
+    : 'text-sm font-bold leading-normal'
 
 const getPrice = (tier: PricingTierConfig): number =>
   getPriceFromApi(tier) ?? tier.pricing[currentBillingCycle.value]
@@ -971,7 +1056,7 @@ function handleSubscribeTeam() {
   // the stop alone is no proof there is a subscription left to resume.
   if (
     isTeamSubscribed.value &&
-    isCancelled.value &&
+    isCanceled.value &&
     isTeamCurrentPlanSelected.value
   ) {
     emit('resubscribe')

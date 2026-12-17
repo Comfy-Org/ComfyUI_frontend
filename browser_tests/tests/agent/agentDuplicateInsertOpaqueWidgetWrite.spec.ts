@@ -15,6 +15,10 @@ import {
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
+import {
+  nodesWithoutGeometry,
+  overlappingNodePairs
+} from '@e2e/fixtures/utils/nodeLayoutGeometry'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -276,8 +280,7 @@ async function driveThroughRejectedWidgetEdit(
   await page.getByRole('button', { name: 'Fit View (.)', exact: true }).click()
   const seedInput = vueNodes
     .getNodeLocator(copyBNodeId)
-    .getByLabel('seed', { exact: true })
-    .getByRole('spinbutton')
+    .getByRole('spinbutton', { name: 'seed', exact: true })
 
   const framesBeforeEdit = outboundFrames.length
   await seedInput.fill(String(EDITED_SEED_VALUE))
@@ -333,7 +336,7 @@ test.describe(
     test.use({ connectWebSocketToServer: false })
     test.describe.configure({ timeout: 60_000 })
 
-    test('two insert_workflow calls with different op ids leave two copies of the template side by side', async ({
+    test('two insert_workflow calls with different op ids leave two copies of the template clear of each other', async ({
       page,
       getAgentSocket
     }) => {
@@ -377,8 +380,9 @@ test.describe(
       expect(boxA).not.toBeNull()
       expect(boxB).not.toBeNull()
       expect(boxB!.width).toBeCloseTo(boxA!.width, 0)
-      expect(boxB!.y).toBeCloseTo(boxA!.y, 0)
-      expect(boxB!.x).toBeGreaterThan(boxA!.x + boxA!.width)
+      await expect(vueNodes.nodes).toHaveCount(6)
+      await expect.poll(() => nodesWithoutGeometry(vueNodes.nodes)).toEqual([])
+      await expect.poll(() => overlappingNodePairs(vueNodes.nodes)).toEqual([])
     })
 
     test('a rejected widget edit is reported and rolled back to the value the shared document kept', async ({

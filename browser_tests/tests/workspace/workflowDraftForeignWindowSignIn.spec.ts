@@ -12,7 +12,7 @@ test.describe('workflow drafts across windows', { tag: '@cloud' }, () => {
       .poll(() => workflowDraft.hasPersistedTouch(initialTouch))
       .toBe(true)
 
-    const draftsBefore = await workflowDraft.getDraftKeys()
+    const draftsBefore = await workflowDraft.getDraftIds()
     expect(
       await workflowDraft.hasWorkspaceContext(),
       'first window has no workspace context before the auth change'
@@ -29,14 +29,9 @@ test.describe('workflow drafts across windows', { tag: '@cloud' }, () => {
 
     await expect(workflowDraft.logoutButton).toBeVisible()
 
-    test.fail(
-      true,
-      'Foreign-window sign-in wipes drafts and fences persistence'
-    )
-
     expect
       .soft(
-        await workflowDraft.getDraftKeys(),
+        await workflowDraft.getDraftIds(),
         'drafts were wiped by a transient auth change in another window'
       )
       .toEqual(draftsBefore)

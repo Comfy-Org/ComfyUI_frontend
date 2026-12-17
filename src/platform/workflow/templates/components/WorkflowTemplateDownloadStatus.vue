@@ -18,6 +18,7 @@ type DownloadableStatus = Extract<
 
 const { status, rowName } = defineProps<{
   status: DownloadableStatus
+  rowId: string
   rowName: string
 }>()
 const emit = defineEmits<{ download: [] }>()
@@ -188,7 +189,8 @@ function namedLabel(key: string): string {
   <WorkflowTemplateDownloadFailure
     v-else
     :state="status.downloadState"
-    :row-name="rowName"
+    :row-id
+    :row-name
     @retry="requestDownload()"
   />
 </template>

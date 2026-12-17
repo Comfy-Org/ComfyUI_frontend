@@ -46,7 +46,7 @@ function preconditionRefusal(
 
 function provenValues(
   widgets: readonly WidgetForFormProof[] | undefined,
-  serialised: { widgets_values?: unknown },
+  serialized: { widgets_values?: unknown },
   producedValues: unknown,
   options: WidgetFormOptions
 ): { values: unknown[] } | { refusal: WidgetFormRefusal } {
@@ -54,7 +54,7 @@ function provenValues(
     return { refusal: 'widgets_not_serialized' }
   }
 
-  const values = serialised.widgets_values
+  const values = serialized.widgets_values
   if (values === undefined) return { refusal: 'values_missing' }
   if (producedValues === undefined || values !== producedValues) {
     return {
@@ -92,14 +92,14 @@ function addressableOrder(
  */
 export function proveWidgetForm(
   widgets: readonly WidgetForFormProof[] | undefined,
-  serialised: { widgets_values?: unknown },
+  serialized: { widgets_values?: unknown },
   producedValues: unknown,
   options: WidgetFormOptions
 ): WidgetFormProof {
   const precondition = preconditionRefusal(options)
   if (precondition !== null) return refuse(precondition)
 
-  const proven = provenValues(widgets, serialised, producedValues, options)
+  const proven = provenValues(widgets, serialized, producedValues, options)
   if ('refusal' in proven) return refuse(proven.refusal)
 
   const serializing = serializingWidgets(widgets ?? [])
@@ -114,15 +114,15 @@ export function proveWidgetForm(
 }
 
 /** True when object-shaped widget values have no form that interprets them. */
-export function needsFormButHasNone(serialised: {
+export function needsFormButHasNone(serialized: {
   widgets_values?: unknown
   widgets_values_form?: unknown
 }): boolean {
-  const values = serialised.widgets_values
+  const values = serialized.widgets_values
   return (
     values !== null &&
     typeof values === 'object' &&
     !Array.isArray(values) &&
-    serialised.widgets_values_form == null
+    serialized.widgets_values_form == null
   )
 }

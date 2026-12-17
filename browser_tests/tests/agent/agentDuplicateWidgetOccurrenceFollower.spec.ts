@@ -9,7 +9,7 @@ import {
   mockAgentTurnApi,
   mockWorkflowPersistence
 } from '@e2e/fixtures/agentPanelFixture'
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/agentConversation'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
@@ -227,7 +227,6 @@ test.describe(
 
       await test.step('bind the workflow so the follower subscribes', async () => {
         await agentPanel.open()
-        await agentPanel.selectWorkflow()
         await agentPanel.sendMessage('hello')
         await expect(agentPanel.root.getByText('hello').first()).toBeVisible()
         hostSocket.send({

@@ -16,7 +16,7 @@ import type {
 import { billingOperation } from './billingOperationTestUtils'
 import type { BillingOperation } from './billingOperationTestUtils'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 import { createI18n } from 'vue-i18n'
 
@@ -41,7 +41,7 @@ import {
   findPlanSlug,
   useSubscriptionCheckout
 } from './useSubscriptionCheckout'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'), { spy: true })
 
@@ -370,7 +370,8 @@ vi.mock<unknown>(
 
 provideBillingDialogs(() => ({
   showSubscriptionRequiredDialog: vi.fn(),
-  showDowngradeToPersonalDialog: mockShowDowngradeToPersonalDialog
+  showDowngradeToPersonalDialog: mockShowDowngradeToPersonalDialog,
+  showTopUpCreditsDialog: vi.fn()
 }))
 
 vi.mock<unknown>(import('@/platform/billing/api/billingApi'), () => ({
@@ -634,6 +635,8 @@ describe('useSubscriptionCheckout', () => {
         credits_today_cents: 3150,
         credits_next_period_cents: 4200,
         requires_reactivation_confirmation: true,
+        requires_reactivation_charge_confirmation: false,
+        cancel_at: '2026-11-20T00:00:00Z',
         current_plan: {
           ...makeCreatorMonthly(),
           period_end: '2026-11-27T00:00:00Z'
@@ -1177,7 +1180,7 @@ describe('useSubscriptionCheckout', () => {
       ['TRANSITION_NOT_ALLOWED', 'payment_failed'],
       ['TRANSITION_NOT_ALLOWED', 'paused']
     ] as const)(
-      'routes %s previews to the billing portal',
+      'routes %s previews to the billing portal when billing status is %s',
       async ([code, status]) => {
         if (status) {
           mockGetBillingStatus.mockResolvedValueOnce({ billing_status: status })
@@ -3868,7 +3871,7 @@ describe('useSubscriptionCheckout', () => {
    * and half of it is a legacy branch that Step 5 deletes; the rest of this
    * suite asserts a great deal but not as a matrix over the two rails, so a
    * removal could pass by deleting a case rather than by preserving a
-   * behaviour. Every row below asserts the same user-visible result on both
+   * behavior. Every row below asserts the same user-visible result on both
    * rails, so a removal that changes one of them fails here.
    */
   describe('rail x checkoutType x outcome', () => {
@@ -4637,6 +4640,10 @@ describe('useSubscriptionCheckout', () => {
 
       async function setupOnRail(parked?: RailOperation) {
         const rail = reactive(railStub({ subscriptionActionOperation: parked }))
+        rail.getOperation = (opId) =>
+          rail.subscriptionActionOperation?.opId === opId
+            ? rail.subscriptionActionOperation
+            : undefined
         mockSubscriptionRail.value = rail
         return { rail, checkout: await setupWithApprovedPreview() }
       }
@@ -4726,6 +4733,41 @@ describe('useSubscriptionCheckout', () => {
         settleSecond()
         await second
       })
+
+      it('keeps Back from leaving while the subscribe is verified, until verification times out', async () => {
+        const { rail, checkout } = await setupOnRail()
+        selectPersonal(checkout)
+        checkout.checkoutStep.value = 'preview'
+        let failSubscribe!: (error: Error) => void
+        mockSubscribe.mockImplementationOnce(
+          () =>
+            new Promise((_, reject) => {
+              failSubscribe = reject
+            })
+        )
+        const verifying: RailOperation = {
+          ...PARKED_ON_CARD,
+          actionUrl: null,
+          phase: null
+        }
+        const payment = checkout.handleAddCreditCard()
+        await vi.waitFor(() => expect(mockSubscribe).toHaveBeenCalledOnce())
+        rail.subscriptionActionOperation = { ...PARKED_ON_CARD, phase: null }
+        await nextTick()
+        rail.subscriptionActionOperation = undefined
+        rail.getOperation = () => verifying
+        await nextTick()
+
+        checkout.handleBackToPricing()
+        expect(checkout.checkoutStep.value).toBe('preview')
+
+        rail.getOperation = () => ({ ...verifying, status: 'timeout' })
+        failSubscribe(new Error('Subscription verification timed out'))
+        await payment
+        checkout.handleBackToPricing()
+
+        expect(checkout.checkoutStep.value).toBe('pricing')
+      })
     })
 
     it("does not let a finished attempt release a newer attempt's lock", async () => {
@@ -4810,7 +4852,7 @@ describe('useSubscriptionCheckout', () => {
         billing_op_id: 'op-unknown-phase'
       })
       // Absent is no claim, never an implied in_progress — but it is equally
-      // not a licence to stop polling and prompt.
+      // not a license to stop polling and prompt.
       vi.mocked(useBillingOperationStore().getOperation).mockReturnValue(
         billingOperation({ phase: null })
       )

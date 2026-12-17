@@ -1,6 +1,6 @@
+import { omit } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref, toRaw, watch } from 'vue'
-import { whenever } from '@vueuse/core'
 
 import { classifyPanelErrors } from '@/utils/errorSeverityClassification'
 import { classifyValidationErrorAbsorption } from '@/utils/missingResourceAbsorption'
@@ -21,11 +21,12 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
-import { ChangeTrackerAccess } from '@/scripts/changeTrackerAccess'
+import { isGraphLoading } from '@/core/graph/graphLoadState'
 import { useDialogService } from '@/services/dialogService'
 import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
 import type { NodeError, PromptError } from '@comfyorg/api-client/types'
 import {
+  appendNodeExecutionId,
   getAncestorExecutionIds,
   tryNormalizeNodeExecutionId
 } from '@comfyorg/graph-model/nodeIdentification'
@@ -34,12 +35,14 @@ import type {
   NodeLocatorId
 } from '@comfyorg/graph-model/nodeIdentification'
 import {
+  executionIdFromState,
   executionIdToNodeLocatorId,
   getExecutionIdByNode,
   getNodeByExecutionId
 } from '@/utils/graphTraversalUtil'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import type { UUID } from '@/utils/uuid'
-import { zeroUuid } from '@/utils/uuid'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import {
   SIMPLE_ERROR_TYPES,
   errorsForSlot,
@@ -75,8 +78,11 @@ interface RunErrorState {
     MissingResourceAbsorption
   >
   nodeErrors: Record<string, NodeError> | null
+  nodeErrorsJobId: string | null
   executionError: ExecutionErrorWsMessage | null
   promptError: PromptError | null
+  nodeWarningsJobId: string | null
+  promptErrorRecordedAt: number | null
 }
 
 /** Execution error state: node errors, runtime errors, prompt errors, and missing assets. */
@@ -93,8 +99,9 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
    * rather than being discarded when another workflow is loaded.
    */
   const runErrorsByWorkflow = ref(new Map<string, RunErrorState>())
+  const nodeWarningsByJob = ref(new Map<string, Record<string, string[]>>())
   const activeRunErrorKey = ref<string | null>(`:${zeroUuid}`)
-  const isErrorOverlayOpen = ref(false)
+  const isErrorOverlayRequested = ref(false)
 
   const activeRunErrors = computed<RunErrorState | undefined>(() =>
     activeRunErrorKey.value === null
@@ -111,6 +118,10 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   const lastPromptError = computed(
     () => activeRunErrors.value?.promptError ?? null
   )
+  const lastNodeWarnings = computed(() => {
+    const jobId = activeRunErrors.value?.nodeWarningsJobId
+    return (jobId && nodeWarningsByJob.value.get(jobId)) || null
+  })
 
   function updateRunErrors(patch: Partial<RunErrorState>, key: string | null) {
     if (key === null) return
@@ -118,13 +129,21 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     const next: RunErrorState = {
       absorbedValidationErrors: new WeakMap(),
       nodeErrors: null,
+      nodeErrorsJobId: null,
       executionError: null,
       promptError: null,
+      nodeWarningsJobId: null,
+      promptErrorRecordedAt: null,
       ...runErrorsByWorkflow.value.get(key),
       ...patch
     }
 
-    if (!next.nodeErrors && !next.executionError && !next.promptError) {
+    if (
+      !next.nodeErrors &&
+      !next.executionError &&
+      !next.promptError &&
+      !next.nodeWarningsJobId
+    ) {
       runErrorsByWorkflow.value.delete(key)
     } else {
       runErrorsByWorkflow.value.set(key, next)
@@ -167,7 +186,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     const key = graphId === null ? null : runErrorKey(graphId, workflowPath)
     if (key === activeRunErrorKey.value) return
     activeRunErrorKey.value = key
-    isErrorOverlayOpen.value = false
+    dismissErrorOverlay()
   }
 
   const pendingAddedNodeScans = new WeakMap<
@@ -271,26 +290,12 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return (pendingAddedNodeScans.get(rootGraph)?.get(executionId) ?? 0) > 0
   }
 
-  /**
-   * Also called after a graph load settles: the sync watcher below skips
-   * transitions that happen while a load is in flight, and no later
-   * transition reruns it.
-   */
   function retireResolvedMissingNodePromptError() {
+    if (isGraphLoading(useApp().rootGraphOrUndefined)) return
     if (missingNodesStore.missingNodesError?.nodeTypes.length) return
     if (!isMissingNodePromptError(lastPromptError.value)) return
     updateRunErrors({ promptError: null }, activeRunErrorKey.value)
   }
-
-  whenever(
-    () => !missingNodesStore.missingNodesError?.nodeTypes.length,
-    () => {
-      if (ChangeTrackerAccess.isLoadingGraph) return
-      retireResolvedMissingNodePromptError()
-    },
-    // The missing-node scan and prompt recording share a synchronous block; clear before recording the new error.
-    { flush: 'sync' }
-  )
 
   function classifyMissingResource(
     surfaces: ValidationErrorSurface[],
@@ -322,7 +327,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     previous?: MissingResourceCandidates
   ) {
     if (
-      ChangeTrackerAccess.isLoadingGraph ||
+      isGraphLoading(useApp().rootGraphOrUndefined) ||
       key === null ||
       key !== activeRunErrorKey.value
     )
@@ -434,12 +439,17 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
    */
   function recordNodeErrors(
     nodeErrors: Record<string, NodeError> | null,
-    key: string | null = activeRunErrorKey.value
+    key: string | null = activeRunErrorKey.value,
+    jobId: string | null = null
   ) {
     const record =
       nodeErrors && Object.keys(nodeErrors).length > 0 ? nodeErrors : null
     updateRunErrors(
-      { nodeErrors: record, absorbedValidationErrors: new WeakMap() },
+      {
+        nodeErrors: record,
+        nodeErrorsJobId: record ? jobId : null,
+        absorbedValidationErrors: new WeakMap()
+      },
       key
     )
     if (record && key !== null && key === activeRunErrorKey.value) {
@@ -451,6 +461,45 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
         },
         key
       )
+    }
+  }
+
+  /**
+   * Records submission `jobId`'s node errors under `key`. An empty response
+   * keeps errors already recorded for `jobId` and clears any other job's.
+   */
+  function recordSubmissionNodeErrors(
+    nodeErrors: Record<string, NodeError> | null | undefined,
+    key: string | null,
+    jobId: string | undefined
+  ) {
+    if (nodeErrors && Object.keys(nodeErrors).length > 0) {
+      recordNodeErrors(nodeErrors, key, jobId ?? null)
+      return
+    }
+    const recordedJobId =
+      key === null ? null : runErrorsByWorkflow.value.get(key)?.nodeErrorsJobId
+    if (jobId === undefined || recordedJobId !== jobId) {
+      recordNodeErrors(null, key)
+    }
+  }
+
+  /**
+   * Records `nodeErrors` of job `jobId` under `key` and opens the error
+   * overlay when that run is on screen.
+   */
+  function surfaceNodeErrors(
+    nodeErrors: Record<string, NodeError>,
+    key: string,
+    jobId: string
+  ) {
+    recordNodeErrors(nodeErrors, key, jobId)
+    if (
+      key === activeRunErrorKey.value &&
+      hasNodeError.value &&
+      useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')
+    ) {
+      showErrorOverlay()
     }
   }
 
@@ -478,38 +527,125 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     promptError: PromptError,
     key: string | null = activeRunErrorKey.value
   ) {
-    updateRunErrors({ promptError }, key)
+    updateRunErrors({ promptError, promptErrorRecordedAt: null }, key)
+  }
+
+  /** Records a run the server refused at submission; runs queued before it don't clear it. */
+  function recordSubmissionRefusal(
+    promptError: PromptError,
+    key: string | null = activeRunErrorKey.value
+  ) {
+    updateRunErrors(
+      { promptError, promptErrorRecordedAt: performance.now() },
+      key
+    )
+  }
+
+  function recordNodeWarning(
+    jobId: string,
+    executionId: string,
+    message: string
+  ) {
+    const warnings = nodeWarningsByJob.value.get(jobId)
+    nodeWarningsByJob.value.set(jobId, {
+      ...warnings,
+      [executionId]: [...(warnings?.[executionId] ?? []), message]
+    })
+  }
+
+  function showNodeWarningsOfJob(jobId: string, key: string | null) {
+    updateRunErrors({ nodeWarningsJobId: jobId }, key)
+  }
+
+  function removeNodeWarnings(executionId: string) {
+    const jobId = activeRunErrors.value?.nodeWarningsJobId
+    const warnings = jobId && nodeWarningsByJob.value.get(jobId)
+    if (!warnings) return
+    const removed = Object.keys(warnings).filter(
+      (id) => id === executionId || id.startsWith(`${executionId}:`)
+    )
+    if (!removed.length) return
+    const remaining = omit(warnings, removed)
+    if (Object.keys(remaining).length > 0)
+      nodeWarningsByJob.value.set(jobId, remaining)
+    else nodeWarningsByJob.value.delete(jobId)
+  }
+
+  function pruneNodeWarnings(isLiveJob: (jobId: string) => boolean) {
+    const shown = new Set(
+      [...runErrorsByWorkflow.value.values()].map(
+        (state) => state.nodeWarningsJobId
+      )
+    )
+    for (const jobId of nodeWarningsByJob.value.keys()) {
+      if (!shown.has(jobId) && !isLiveJob(jobId))
+        nodeWarningsByJob.value.delete(jobId)
+    }
   }
 
   function showErrorOverlay() {
-    isErrorOverlayOpen.value = true
+    isErrorOverlayRequested.value = true
   }
 
   function dismissErrorOverlay() {
-    isErrorOverlayOpen.value = false
+    isErrorOverlayRequested.value = false
   }
 
-  /** Clear error state produced by a run. Missing-resource state describes the
-   *  loaded graph rather than the run, so only replacing or discarding the
-   *  graph invalidates it. */
   function clearRunErrors() {
-    if (activeRunErrorKey.value !== null) {
-      runErrorsByWorkflow.value.delete(activeRunErrorKey.value)
-    }
-    isErrorOverlayOpen.value = false
+    updateRunErrors(
+      {
+        absorbedValidationErrors: new WeakMap(),
+        nodeErrors: null,
+        executionError: null,
+        promptError: null,
+        promptErrorRecordedAt: null
+      },
+      activeRunErrorKey.value
+    )
+    dismissErrorOverlay()
   }
 
-  function clearExecutionStartErrors(
-    key: string | null = activeRunErrorKey.value
+  function promptErrorOutlivesJob(
+    key: string | null,
+    jobSubmittedAt: number | undefined
   ) {
-    updateRunErrors({ executionError: null, promptError: null }, key)
-    if (key === activeRunErrorKey.value && !lastNodeErrors.value) {
-      isErrorOverlayOpen.value = false
+    const recordedAt =
+      key === null
+        ? null
+        : runErrorsByWorkflow.value.get(key)?.promptErrorRecordedAt
+    return (
+      jobSubmittedAt !== undefined &&
+      recordedAt != null &&
+      recordedAt > jobSubmittedAt
+    )
+  }
+
+  /** Clears the errors a job's start makes obsolete; a prompt error recorded after the job was submitted outlives it. */
+  function clearExecutionStartErrors(
+    key: string | null = activeRunErrorKey.value,
+    jobSubmittedAt?: number
+  ) {
+    updateRunErrors(
+      promptErrorOutlivesJob(key, jobSubmittedAt)
+        ? { executionError: null }
+        : { executionError: null, promptError: null },
+      key
+    )
+    if (
+      key === activeRunErrorKey.value &&
+      !lastNodeErrors.value &&
+      !lastPromptError.value
+    ) {
+      dismissErrorOverlay()
     }
   }
 
-  /** Clear only prompt-level errors. Called during resetExecutionState. */
-  function clearPromptError(key: string | null = activeRunErrorKey.value) {
+  /** Clears the prompt error when a job ends, unless it was recorded after that job was submitted. */
+  function clearPromptError(
+    key: string | null = activeRunErrorKey.value,
+    jobSubmittedAt?: number
+  ) {
+    if (promptErrorOutlivesJob(key, jobSubmittedAt)) return
     updateRunErrors({ promptError: null }, key)
   }
 
@@ -752,6 +888,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     models: MissingModelCandidate[],
     options?: { silent?: boolean }
   ) {
+    if (options?.silent && !isErrorOverlayOpen.value) dismissErrorOverlay()
     missingModelStore.setMissingModels(models)
     if (
       !options?.silent &&
@@ -767,6 +904,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     media: MissingMediaCandidate[],
     options?: { silent?: boolean }
   ) {
+    if (options?.silent && !isErrorOverlayOpen.value) dismissErrorOverlay()
     missingMediaStore.setMissingMedia(media)
     if (
       !options?.silent &&
@@ -847,12 +985,20 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       missingMediaStore.hasMissingMedia
   )
 
-  const hasAnyError = computed(
+  const hasNonWarningIssue = computed(
     () =>
       hasExecutionError.value ||
       hasPromptError.value ||
       hasNodeError.value ||
       hasMissingError.value
+  )
+
+  const hasAnyError = computed(
+    () => hasNonWarningIssue.value || lastNodeWarnings.value !== null
+  )
+
+  const isErrorOverlayOpen = computed(
+    () => isErrorOverlayRequested.value && hasNonWarningIssue.value
   )
 
   const allErrorExecutionIds = computed<string[]>(() => {
@@ -869,27 +1015,15 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return ids
   })
 
-  /** Graph node IDs (as strings) that have errors in the current graph scope. */
   const activeGraphErrorNodeIds = computed<Set<string>>(() => {
     const ids = new Set<string>()
     const rootGraph = useApp().rootGraphOrUndefined
     if (!rootGraph) return ids
 
-    // Fall back to rootGraph when currentGraph hasn't been initialized yet
     const activeGraph = canvasStore.currentGraph ?? rootGraph
 
-    if (surfacedNodeErrors.value) {
-      for (const executionId of Object.keys(surfacedNodeErrors.value)) {
-        const graphNode = getNodeByExecutionId(rootGraph, executionId)
-        if (graphNode?.graph === activeGraph) {
-          ids.add(String(graphNode.id))
-        }
-      }
-    }
-
-    if (lastExecutionError.value) {
-      const execNodeId = String(lastExecutionError.value.node_id)
-      const graphNode = getNodeByExecutionId(rootGraph, execNodeId)
+    for (const executionId of allErrorExecutionIds.value) {
+      const graphNode = getNodeByExecutionId(rootGraph, executionId)
       if (graphNode?.graph === activeGraph) {
         ids.add(String(graphNode.id))
       }
@@ -939,30 +1073,34 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return hasErrorForSlot(nodeError.errors, slotName)
   }
 
-  /**
-   * Set of all execution ID prefixes derived from active error nodes,
-   * including the error nodes themselves.
-   *
-   * Example: error at "65:70:63" → Set { "65", "65:70", "65:70:63" }
-   */
-  const errorAncestorExecutionIds = computed<Set<NodeExecutionId>>(() => {
-    const ids = new Set<NodeExecutionId>()
-    for (const executionId of allErrorExecutionIds.value) {
-      for (const id of getAncestorExecutionIds(executionId)) {
-        ids.add(id)
-      }
+  function executionIdInCurrentHost(rootGraph: LGraph, node: LGraphNode) {
+    if (node.graph === canvasStore.currentGraph) {
+      const { currentHost } = useSubgraphNavigationStore()
+      const hostId = currentHost && executionIdFromState(rootGraph, currentHost)
+      if (hostId) return appendNodeExecutionId(hostId, node.id)
     }
-    return ids
-  })
-
-  /** True if the node has errors inside it at any nesting depth. */
-  function isContainerWithInternalError(node: LGraphNode): boolean {
-    const rootGraph = useApp().rootGraphOrUndefined
-    if (!rootGraph) return false
-    const execId = getExecutionIdByNode(rootGraph, node)
-    if (!execId) return false
-    return errorAncestorExecutionIds.value.has(execId)
+    return getExecutionIdByNode(rootGraph, node)
   }
+
+  function containsAny(executionIds: () => string[]) {
+    const ancestorIds = computed(
+      () => new Set(executionIds().flatMap(getAncestorExecutionIds))
+    )
+    return (node: LGraphNode): boolean => {
+      const rootGraph = useApp().rootGraphOrUndefined
+      if (!rootGraph) return false
+      const execId = executionIdInCurrentHost(rootGraph, node)
+      return !!execId && ancestorIds.value.has(execId)
+    }
+  }
+
+  const isContainerWithInternalError = containsAny(
+    () => allErrorExecutionIds.value
+  )
+  /** True if the node, or a node inside it, has warnings. */
+  const hasNodeWarning = containsAny(() =>
+    Object.keys(lastNodeWarnings.value ?? {})
+  )
 
   useNodeErrorFlagSync(
     surfacedNodeErrors,
@@ -972,36 +1110,38 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   )
 
   return {
-    // Read-only state
     lastNodeErrors,
     lastExecutionError,
     lastPromptError,
+    lastNodeWarnings,
 
-    // Recording
     recordNodeErrors,
+    recordSubmissionNodeErrors,
+    surfaceNodeErrors,
     recordExecutionError,
     recordPromptError,
+    recordNodeWarning,
+    showNodeWarningsOfJob,
+    pruneNodeWarnings,
+    recordSubmissionRefusal,
 
-    // Workflow scoping
     captureRunErrorKey,
     runErrorKey,
     moveRunErrors,
     setActiveGraph,
 
-    // Clearing
     clearRunErrors,
     clearExecutionStartErrors,
     clearPromptError,
+    removeNodeWarnings,
     retireResolvedMissingNodePromptError,
     retireResolvedMissingResourceErrors,
 
-    // Overlay UI
     isErrorOverlayOpen,
     showExecutionError,
     showErrorOverlay,
     dismissErrorOverlay,
 
-    // Derived state
     surfacedNodeErrors,
     hasExecutionError,
     hasPromptError,
@@ -1009,29 +1149,26 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     errorClassification,
     blockingErrorNodeLocatorIds,
     hasMissingError,
+    hasNonWarningIssue,
     hasAnyError,
     allErrorExecutionIds,
     lastExecutionErrorNodeId,
     lastExecutionErrorNodeLocatorId,
     activeGraphErrorNodeIds,
 
-    // Added-node scan coordination
     beginAddedNodeErrorScan,
     hasPendingAddedNodeErrorScan,
 
-    // Clearing (targeted)
     clearSimpleNodeErrors,
     clearWidgetRelatedErrors,
 
-    // Missing model coordination (delegates to missingModelStore)
     surfaceMissingModels,
 
-    // Missing media coordination (delegates to missingMediaStore)
     surfaceMissingMedia,
 
-    // Lookup helpers
     getNodeErrors,
     slotHasError,
-    isContainerWithInternalError
+    isContainerWithInternalError,
+    hasNodeWarning
   }
 })

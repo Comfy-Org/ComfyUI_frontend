@@ -44,7 +44,14 @@ export type ConfirmOptions = BaseConfirmOptions &
       }
     | {
         /** Pre-configured dialog type */
-        type?: Exclude<ConfirmationDialogType, 'dirtyClose'>
+        type: 'discardClose'
+        denyLabel?: never
+        /** Override the discard/close button label. Defaults to `g.close`. */
+        confirmLabel?: string
+      }
+    | {
+        /** Pre-configured dialog type */
+        type?: Exclude<ConfirmationDialogType, 'dirtyClose' | 'discardClose'>
         denyLabel?: never
         confirmLabel?: never
       }
@@ -60,6 +67,7 @@ export interface ExecutionErrorDialogInput {
   node_id?: string | number | null
   node_type?: string | null
   traceback?: string[] | null
+  node_errors?: unknown
 }
 
 export interface CoreDialogService {

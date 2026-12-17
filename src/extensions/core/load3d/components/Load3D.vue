@@ -61,17 +61,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, toRaw, watch } from 'vue'
 
 import Load3DMenuBar from '@/extensions/core/load3d/components/Load3DMenuBar.vue'
 import Load3DScene from '@/extensions/core/load3d/components/Load3DScene.vue'
 import { useLoad3d } from '@/extensions/core/load3d/composables/useLoad3d'
+import { setAnimationStripShown } from '@/extensions/core/load3d/viewportMinHeight'
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { ComponentWidget } from '@/types/domWidget'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
 import { resolveNode } from '@/utils/litegraphUtil'
 
 const {
@@ -81,21 +81,15 @@ const {
   canUseHdri = true,
   canUseBackgroundImage = true
 } = defineProps<{
-  widget: ComponentWidget<string[]> | SimplifiedWidget
+  widget?: ComponentWidget<string[]>
   nodeId?: NodeId
   canUseRecording?: boolean
   canUseHdri?: boolean
   canUseBackgroundImage?: boolean
 }>()
 
-function isComponentWidget(
-  widget: ComponentWidget<string[]> | SimplifiedWidget
-): widget is ComponentWidget<string[]> {
-  return 'node' in widget && widget.node !== undefined
-}
-
 const node = useLiveGraphNode(() => {
-  if (isComponentWidget(widget)) return widget.node
+  if (widget?.node) return widget.node
   return nodeId ? resolveNode(nodeId) : null
 })
 
@@ -149,6 +143,14 @@ const {
   handleResetGizmoTransform,
   cleanup
 } = useLoad3d(node)
+
+watch(
+  [node, () => animations.value.length > 0],
+  ([liveNode, shown]) => {
+    if (liveNode) setAnimationStripShown(toRaw(liveNode), { shown })
+  },
+  { immediate: true }
+)
 
 const enable3DViewer = computed(() =>
   useSettingStore().get('Comfy.Load3D.3DViewerEnable')

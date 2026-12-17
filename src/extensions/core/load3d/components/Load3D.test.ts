@@ -1,5 +1,6 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -11,6 +12,7 @@ import type { ComponentWidget } from '@/types/domWidget'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { resolveNode } from '@/utils/litegraphUtil'
+import { viewportMinHeight } from '@/extensions/core/load3d/viewportMinHeight'
 
 const { load3dState } = vi.hoisted(() => ({
   load3dState: {
@@ -83,7 +85,7 @@ const i18n = createI18n({
 })
 
 type RenderOptions = {
-  widget?: unknown
+  node?: LGraphNode
   nodeId?: NodeId
   stateOverrides?: Partial<ReturnType<typeof buildLoad3dStub>>
   enable3DViewer?: boolean
@@ -109,9 +111,12 @@ function renderLoad3D(options: RenderOptions = {}) {
   return {
     ...render(Load3D, {
       props: {
-        widget: (options.widget ?? {
-          node: createMockNode()
-        }) as unknown as ComponentWidget<string[]>,
+        widget:
+          options.nodeId === undefined
+            ? fromPartial<ComponentWidget<string[]>>({
+                node: options.node ?? createMockNode()
+              })
+            : undefined,
         nodeId: options.nodeId
       },
       global: {
@@ -147,16 +152,16 @@ describe('Load3D', () => {
 
   describe('node resolution', () => {
     it('uses widget.node when the widget is a ComponentWidget', () => {
-      renderLoad3D({ widget: { node: createMockNode() } })
+      renderLoad3D()
 
       expect(screen.getByTestId('load3d-scene')).toBeInTheDocument()
       expect(resolveNode).not.toHaveBeenCalled()
     })
 
-    it('falls back to resolveNode(nodeId) when the widget lacks a node', async () => {
+    it('falls back to resolveNode(nodeId) when no ComponentWidget is passed', async () => {
       const nodeId = toNodeId(42)
       vi.mocked(resolveNode).mockReturnValue(createMockNode())
-      renderLoad3D({ widget: {}, nodeId })
+      renderLoad3D({ nodeId })
 
       expect(resolveNode).toHaveBeenCalledWith(nodeId)
       expect(await screen.findByTestId('load3d-scene')).toBeInTheDocument()
@@ -164,7 +169,7 @@ describe('Load3D', () => {
 
     it('does not render Load3DScene when no node can be resolved', async () => {
       vi.mocked(resolveNode).mockReturnValue(undefined)
-      renderLoad3D({ widget: {}, nodeId: toNodeId(99) })
+      renderLoad3D({ nodeId: toNodeId(99) })
 
       await Promise.resolve()
       expect(screen.queryByTestId('load3d-scene')).not.toBeInTheDocument()
@@ -209,11 +214,7 @@ describe('Load3D', () => {
 
     it('hides ViewerControls when there is no node even if the setting is on', () => {
       vi.mocked(resolveNode).mockReturnValue(undefined)
-      renderLoad3D({
-        widget: {},
-        nodeId: toNodeId(1),
-        enable3DViewer: true
-      })
+      renderLoad3D({ nodeId: toNodeId(1), enable3DViewer: true })
       expect(screen.queryByTestId('viewer-controls')).not.toBeInTheDocument()
     })
   })
@@ -240,6 +241,19 @@ describe('Load3D', () => {
         }
       })
       expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
+    })
+
+    it('raises the viewport minimum height while the animation strip is shown', () => {
+      const node = createMockNode()
+
+      renderLoad3D({
+        node,
+        stateOverrides: {
+          animations: ref([{ name: 'idle', index: 0 }])
+        }
+      })
+
+      expect(viewportMinHeight(node)).toBe(320)
     })
 
     it('hides the animation strip when the animation list is empty', () => {

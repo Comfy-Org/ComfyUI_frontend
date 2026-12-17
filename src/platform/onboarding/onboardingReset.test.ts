@@ -7,7 +7,7 @@ import {
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 import { resetOnboardingState } from './onboardingReset'
 import { TOUR_SEEN_SETTING } from './onboardingTours'
@@ -121,6 +121,16 @@ describe('resetOnboardingState', () => {
 
     expect(isSurveyReplayRequested(OWNER_ID)).toBe(false)
     expect(isFirstRunReplayRequested(OWNER_ID)).toBe(false)
+  })
+
+  it('fails before touching the server when session storage is blocked', async () => {
+    vi.stubGlobal('sessionStorage', undefined)
+
+    await expect(resetOnboardingState()).resolves.toEqual({
+      status: 'failed',
+      cause: expect.stringContaining('Session storage is unavailable')
+    })
+    expect(api.storeSetting).not.toHaveBeenCalled()
   })
 
   it('fails when the replay cannot be recorded', async () => {

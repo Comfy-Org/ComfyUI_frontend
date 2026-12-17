@@ -498,4 +498,32 @@ test.describe('Workflows sidebar', () => {
     // Wait for nodes to be inserted after drag-drop with retryable assertion
     await comfyPage.expectNodeCount(nodeCount + defaultWorkflow.nodes.length)
   })
+
+  test('places Delete last after a separator in the row menu', async ({
+    comfyPage
+  }) => {
+    const { topbar, workflowsTab } = comfyPage.menu
+    const filename = 'workflow-menu-order'
+    await topbar.saveWorkflow(filename)
+    await expect(workflowsTab.getPersistedItem(filename)).toBeVisible()
+
+    await workflowsTab.getPersistedItem(filename).click({ button: 'right' })
+    const menu = comfyPage.contextMenu.ariaMenu
+    await expect(menu).toBeVisible()
+
+    const entries = await menu
+      .getByRole('menuitem')
+      .or(menu.getByRole('separator'))
+      .evaluateAll((elements) =>
+        elements.map((el) =>
+          el.getAttribute('role') === 'separator'
+            ? '---'
+            : el.textContent.trim()
+        )
+      )
+
+    expect(entries.at(-2)).toBe('---')
+    expect(entries.at(-1)).toBe('Delete')
+    expect(entries.slice(0, -2)).not.toContain('Delete')
+  })
 })

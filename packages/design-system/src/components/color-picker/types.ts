@@ -1,3 +1,5 @@
+import type { PopoverContentProps } from 'reka-ui'
+
 export interface HSVA {
   h: number
   s: number
@@ -5,12 +7,15 @@ export interface HSVA {
   a: number
 }
 
-export interface ColorPickerProps {
+export interface ColorPickerOptions extends PopoverContentProps {
+  triggerId?: string
   class?: string
   disabled?: boolean
   alpha?: boolean
-  /** Defaults to the trigger's visible color value. */
   accessibleLabel?: string
+}
+
+export interface ColorPickerProps extends ColorPickerOptions {
   hexLabel: string
   rgbaLabel: string
   hueLabel: string
@@ -18,6 +23,6 @@ export interface ColorPickerProps {
   redLabel: string
   greenLabel: string
   blueLabel: string
-  saturationBrightnessLabel: string
+  saturationValueLabel: string
   formatLabel: string
 }

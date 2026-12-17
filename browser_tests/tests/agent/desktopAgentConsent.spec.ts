@@ -17,7 +17,7 @@ test.describe('Desktop Agent consent', { tag: ['@desktop', '@ui'] }, () => {
     initialLocalStorage: { [AGENT_COACH_SEEN_KEY]: 'true' }
   })
 
-  test('remembers Skip, opens the panel for two launches, then asks on the Agent button and Send', async ({
+  test('remembers Skip, asks on Send and the Agent button, and keeps the panel closed once the user closes it', async ({
     comfyPage,
     agentPanel,
     agentConsentWrites,
@@ -42,6 +42,23 @@ test.describe('Desktop Agent consent', { tag: ['@desktop', '@ui'] }, () => {
       expect(postedMessages).toEqual([])
     })
 
+    await test.step('Send requests consent while showing the optimistic message, then restores the draft on Skip', async () => {
+      await agentPanel.composer.fill('Keep this Desktop draft until consent')
+      await agentPanel.sendButton.click()
+      await expect(agentPanel.consentDialog).toBeVisible()
+      await expect(agentPanel.userMessageBubbles).toHaveText([
+        'Keep this Desktop draft until consent'
+      ])
+      await expect(agentPanel.sendingSpinner).toBeVisible()
+      await agentPanel.consentRejectButton.click()
+      await expect(agentPanel.userMessageBubbles).toHaveCount(0)
+      await expect(agentPanel.composer).toHaveText(
+        'Keep this Desktop draft until consent'
+      )
+      expect(agentConsentWrites).toEqual([])
+      expect(postedMessages).toEqual([])
+    })
+
     await test.step('The Agent button closes the panel and asks for consent before reopening it', async () => {
       await agentPanel.openButton.click()
       await expect(agentPanel.root).toHaveCount(0)
@@ -53,32 +70,7 @@ test.describe('Desktop Agent consent', { tag: ['@desktop', '@ui'] }, () => {
       expect(agentConsentWrites).toEqual([])
     })
 
-    await test.step('The second launch opens the panel again without repeating the introduction', async () => {
-      await expect(agentPanel.openButton).toHaveAttribute(
-        'aria-pressed',
-        'false'
-      )
-      await comfyPage.workflow.reloadAndWaitForApp()
-      await expect(agentPanel.root).toBeVisible()
-      await expect(agentPanel.consentDialog).toHaveCount(0)
-      expect(agentConsentWrites).toEqual([])
-    })
-
-    await test.step('Send requests consent while preserving the original draft', async () => {
-      await agentPanel.composer.fill('Keep this Desktop draft until consent')
-      await agentPanel.sendButton.click()
-      await expect(agentPanel.consentDialog).toBeVisible()
-      await agentPanel.consentRejectButton.click()
-      await expect(agentPanel.composer).toHaveText(
-        'Keep this Desktop draft until consent'
-      )
-      expect(agentConsentWrites).toEqual([])
-      expect(postedMessages).toEqual([])
-    })
-
-    await test.step('The third launch leaves the panel closed with no card, and the button asks first', async () => {
-      await agentPanel.openButton.click()
-      await expect(agentPanel.root).toHaveCount(0)
+    await test.step('After Skip and a close, the next launch leaves the panel closed with no card, and the button asks first', async () => {
       await comfyPage.workflow.reloadAndWaitForApp()
       await expect(agentPanel.openButton).toHaveAttribute(
         'aria-pressed',
@@ -231,6 +223,8 @@ test.describe('Desktop Agent consent', { tag: ['@desktop', '@ui'] }, () => {
         await agentPanel.composer.fill(message)
         await agentPanel.sendButton.click()
         await expect(agentPanel.consentDialog).toBeVisible()
+        await expect(agentPanel.userMessageBubbles).toHaveText([message])
+        await expect(agentPanel.sendingSpinner).toBeVisible()
       })
 
       await test.step('Agree opens sign-in without saving or sending', async () => {

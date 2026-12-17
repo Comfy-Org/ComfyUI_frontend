@@ -6,6 +6,13 @@ import type { ISlotType, Positionable } from '@comfyorg/graph-model/interfaces'
 
 let isGraphNode: (item: Positionable) => item is LGraphNode
 
+export function legacyArrayItem<T>(
+  items: readonly T[],
+  index: number
+): T | undefined {
+  return items[index]
+}
+
 export function provideGraphNodeGuard(guard: typeof isGraphNode): void {
   isGraphNode = guard
 }
@@ -37,7 +44,7 @@ export function getAllNestedItems(
 }
 
 /**
- * Resolves which items a drag gesture should move, honouring the
+ * Resolves which items a drag gesture should move, honoring the
  * "move group without its contents" modifier.
  *
  * Holding Ctrl (Windows/Linux) or Meta/Cmd (macOS) moves the selected items

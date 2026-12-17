@@ -101,6 +101,25 @@ describe('reduceBillingOperation', () => {
     expect(polled(pending(), { status: 'succeeded' }).phase).toBe('succeeded')
   })
 
+  it('uses the server’s hosted recovery amount without consulting the failure message', () => {
+    const operation = pending({ kind: 'topup' })
+    const legacyFailure = {
+      status: 'failed',
+      error_message: 'topup_carried_invoice_balance',
+      topup_purchase_amount: { amount_cents: 2500, currency: 'usd' }
+    } as const satisfies Partial<BillingOpStatus>
+
+    expect(polled(operation, legacyFailure)).not.toHaveProperty(
+      'hostedCheckoutAmountCents'
+    )
+    expect(
+      polled(operation, {
+        status: 'failed',
+        topup_checkout_recovery: { amount_cents: 2500, currency: 'usd' }
+      })
+    ).toMatchObject({ hostedCheckoutAmountCents: 2500 })
+  })
+
   it('carries the plan the server reports for a pending operation, and drops it once the server stops reporting one', () => {
     const plan = {
       slug: 'team_monthly',
@@ -556,4 +575,46 @@ describe('BillingOpStatusSchema charge_breakdown', () => {
   it('rejects an amount beyond the safe-integer range', () => {
     expect(BillingOpStatusSchema.safeParse(wire(2 ** 53)).success).toBe(false)
   })
+})
+
+describe('BillingOpStatusSchema auto_top_up', () => {
+  it('reads the accepted settings as numbers', () => {
+    const parsed = BillingOpStatusSchema.parse({
+      id: 'op-1',
+      status: 'succeeded',
+      started_at: '2026-09-14T00:00:00.000Z',
+      auto_top_up: {
+        threshold_credits: 1000,
+        target_credits: 5000,
+        monthly_budget_cents: 2000,
+        monthly_budget_is_default: false
+      },
+      auto_top_up_activation: 'on'
+    })
+    expect(parsed.auto_top_up).toEqual({
+      threshold_credits: 1000,
+      target_credits: 5000,
+      monthly_budget_cents: 2000,
+      monthly_budget_is_default: false
+    })
+    expect(parsed.auto_top_up_activation).toBe('on')
+  })
+
+  it.for(['threshold_credits', 'target_credits', 'monthly_budget_cents'])(
+    'rejects an unsafe %s',
+    (field) => {
+      const parsed = BillingOpStatusSchema.safeParse(
+        status({
+          auto_top_up: {
+            threshold_credits: 1000,
+            target_credits: 5000,
+            monthly_budget_cents: 2000,
+            monthly_budget_is_default: false,
+            [field]: 2 ** 53
+          }
+        })
+      )
+      expect(parsed.success).toBe(false)
+    }
+  )
 })

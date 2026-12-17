@@ -36,7 +36,7 @@ vi.mock(import('@/platform/billing/composables/usePaymentRecoveryDialog'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 
 vi.mock<unknown>(
-  import('@/components/actionbar/ComfyRunButton/ComfyQueueButton.vue'),
+  import('@/platform/queue/components/run/ComfyQueueButton.vue'),
   () => ({
     default: {
       name: 'ComfyQueueButton',
@@ -125,8 +125,11 @@ describe('CloudRunButtonWrapper', () => {
     useBillingCapabilities().hasResolvedCapabilities = computed(() => true)
     vi.mocked(usePaymentRecoveryDialog).mockReturnValue({
       showPaymentRecoveryDialog,
+      showPlanChangeRecoveryDialog: vi.fn(),
       updatePayment: vi.fn(),
+      reportShownWhile: vi.fn(),
       isUpdatingPayment: computed(() => false),
+      payInvoiceAmount: computed(() => null),
       paymentRecoveryLock: computed(() => mockPaymentRecoveryLock.value),
       refreshCapabilities
     })

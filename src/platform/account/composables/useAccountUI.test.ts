@@ -12,7 +12,7 @@ import { useBillingCapabilities } from '@/platform/billing/composables/useBillin
 const mockIsCloud = vi.hoisted(() => ({ value: true }))
 const mockShouldUseWorkspaceBilling = ref(true)
 const mockIsActiveSubscription = ref(false)
-const mockIsCancelled = ref(false)
+const mockIsCanceled = ref(false)
 const mockIsTeamPlan = ref(false)
 const mockMemberCreditLimitsEnabled = ref(false)
 const mockCanReactivate = ref(false)
@@ -81,7 +81,7 @@ function loadComposable() {
 function resetStore() {
   Object.assign(useTeamWorkspaceStore(), { activeWorkspace: null })
   mockIsActiveSubscription.value = false
-  mockIsCancelled.value = false
+  mockIsCanceled.value = false
   mockIsTeamPlan.value = false
   mockMemberCreditLimitsEnabled.value = false
   mockCanReactivate.value = false
@@ -116,7 +116,7 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
       endDate: null,
       hasFunds: true,
       agentHasFunds: true,
-      isCancelled: mockIsCancelled.value
+      isCancelled: mockIsCanceled.value
     }))
     vi.mocked(useBillingContext).mockReturnValue(billingContext)
     useBillingRouting().shouldUseWorkspaceBilling = computed(
@@ -312,16 +312,18 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
 
     it.for([
       ...factRows.map((row) => ({
+        varied: 'facts',
         actor: 'a team member',
         workspace: teamMemberWorkspace,
         ...row
       })),
       ...actorRows.map((row) => ({
+        varied: 'actor',
         facts: row.manage ? 'all served' : 'all withheld',
         ...row
       }))
     ])(
-      'renders $facts as served for $actor',
+      'renders $facts as served for $actor when varying the $varied',
       async ({ workspace, manage, downgrade }) => {
         Object.assign(useTeamWorkspaceStore(), { activeWorkspace: workspace })
         mockCanManageSubscription.value = manage
@@ -369,7 +371,7 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
         activeWorkspace: personalWorkspace
       })
       mockIsTeamPlan.value = true
-      mockIsCancelled.value = true
+      mockIsCanceled.value = true
       const ui = await loadComposable()
 
       expect(ui.isTeamPlanCancelled.value).toBe(true)
@@ -381,7 +383,7 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
         activeWorkspace: teamOwnerWorkspace
       })
       mockIsTeamPlan.value = false
-      mockIsCancelled.value = true
+      mockIsCanceled.value = true
       const ui = await loadComposable()
 
       expect(ui.isTeamPlanCancelled.value).toBe(false)

@@ -1,10 +1,21 @@
 import { fromAny } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
@@ -14,6 +25,7 @@ import {
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import * as graphTraversalUtil from '@/utils/graphTraversalUtil'
 import * as litegraphUtil from '@/utils/litegraphUtil'
+import { resultItemPreviewUrl } from '@/utils/resultItemUrl'
 
 vi.mock<unknown>(import('@/utils/litegraphUtil'), () => ({
   isAnimatedOutput: vi.fn(),
@@ -23,16 +35,16 @@ vi.mock<unknown>(import('@/utils/litegraphUtil'), () => ({
 
 vi.mock(import('@/scripts/app'))
 
-const createMockNode = (
-  overrides: Record<string, unknown> = {}
-): LGraphNode => {
-  const { id = 1, ...rest } = overrides
-  return fromAny<LGraphNode, unknown>({
-    id: toNodeId(id as string | number),
-    type: 'TestNode',
-    ...rest
+const createMockNode = ({
+  id = 1,
+  ...fields
+}: { id?: number } & Partial<
+  Pick<LGraphNode, 'comfyClass' | 'images'>
+> = {}): LGraphNode =>
+  Object.assign(new LGraphNode('TestNode', 'TestNode'), {
+    id: toNodeId(id),
+    ...fields
   })
-}
 
 const createMockOutputs = (
   images?: ExecutedWsMessage['output']['images']
@@ -193,6 +205,31 @@ describe('nodeOutputStore setNodeOutputsByExecutionId with merge', () => {
     expect(viewUrl.searchParams.get('preview_id')).toBe('preview-1')
   })
 
+  it('leaves object-valued output fields off the view URL', () => {
+    const store = useNodeOutputStore()
+    const node = createMockNode({ id: 1 })
+
+    store.setNodeOutputsByExecutionId(
+      createNodeExecutionId([node.id]),
+      createMockOutputs(
+        fromAny([
+          {
+            filename: 'render.png',
+            subfolder: '',
+            type: 'output',
+            metadata: { kind: 'image', width: 512, height: 512 }
+          }
+        ])
+      )
+    )
+
+    const [url] = store.getNodeImageUrls(node) ?? []
+    const viewUrl = new URL(url, window.location.origin)
+    expect(viewUrl.searchParams.get('filename')).toBe('render.png')
+    expect(viewUrl.searchParams.has('metadata')).toBe(false)
+    expect(url).not.toContain('object')
+  })
+
   it('owns preview arrays after setting them', () => {
     const store = useNodeOutputStore()
     const executionId = createNodeExecutionId([toNodeId(11)])
@@ -283,6 +320,58 @@ describe('nodeOutputStore setNodeOutputsByExecutionId with merge', () => {
   })
 })
 
+describe('nodeOutputStore preview stash replacement', () => {
+  beforeEach(() => {
+    app.nodeOutputs = {}
+    app.nodePreviewImages = {}
+    Object.assign(useWorkflowStore(), {
+      openWorkflows: [{ path: 'workflows/preview.json' }]
+    })
+  })
+
+  it('preserves previews and their URLs across repeated empty stashes', () => {
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL')
+    const store = useNodeOutputStore()
+    const node = createMockNode({ id: 5 })
+    store.setNodePreviewsByNodeId(node.id, ['blob:repeated-empty-stash'])
+
+    store.stashPreviewsForWorkflow('workflows/preview.json')
+    store.stashPreviewsForWorkflow('workflows/preview.json')
+    store.stashPreviewsForWorkflow('workflows/preview.json')
+    store.resetAllOutputsAndPreviews()
+    store.restorePreviewsForWorkflow('workflows/preview.json')
+
+    expect(store.getNodePreviews(node)).toEqual(['blob:repeated-empty-stash'])
+    expect(app.nodePreviewImages['5']).toEqual(['blob:repeated-empty-stash'])
+    expect(revokeObjectURL).not.toHaveBeenCalled()
+
+    store.resetAllOutputsAndPreviews()
+    expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith(
+      'blob:repeated-empty-stash'
+    )
+  })
+
+  it('releases the previous URLs when replacing a nonempty stash', () => {
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL')
+    const store = useNodeOutputStore()
+    const node = createMockNode({ id: 5 })
+    store.setNodePreviewsByNodeId(node.id, ['blob:replaced-stash'])
+    store.stashPreviewsForWorkflow('workflows/preview.json')
+
+    store.setNodePreviewsByNodeId(node.id, ['blob:replacement-stash'])
+    store.stashPreviewsForWorkflow('workflows/preview.json')
+    store.restorePreviewsForWorkflow('workflows/preview.json')
+
+    expect(store.getNodePreviews(node)).toEqual(['blob:replacement-stash'])
+    expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith(
+      'blob:replaced-stash'
+    )
+
+    store.resetAllOutputsAndPreviews()
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:replacement-stash')
+  })
+})
+
 describe('nodeOutputStore setNodeOutputsByExecutionId with an unresolved execution id', () => {
   beforeEach(() => {
     app.nodeOutputs = {}
@@ -308,6 +397,7 @@ describe('nodeOutputStore setNodeOutputsByExecutionId with an unresolved executi
         surface: 'graph',
         errorType: 'failure_resolving_node_output_execution_id',
         level: 'warning',
+        sentryMode: 'never',
         tags: { executionId },
         context: { filenames: ['contact_sheet_00001_.png'] }
       })
@@ -395,6 +485,131 @@ describe('nodeOutputStore setNodeOutputsByExecutionId with an unresolved executi
   })
 })
 
+describe('nodeOutputStore outputs of two hosts of one definition', () => {
+  const first = createNodeExecutionId([toNodeId(1), toNodeId(5)])
+  const second = createNodeExecutionId([toNodeId(2), toNodeId(5)])
+  const locator = createNodeLocatorId(
+    '4b2f1a9e-7c3d-4e5f-8a6b-1c2d3e4f5a6b',
+    toNodeId(5)
+  )
+  const image = (filename: string) => createMockOutputs([{ filename }])
+  const filenamesOf = (output: ExecutedWsMessage['output'] | undefined) =>
+    output?.images?.map((item) => item.filename)
+
+  beforeEach(() => {
+    app.nodeOutputs = {}
+    useNodeOutputStore().resetAllOutputsAndPreviews()
+    vi.mocked(graphTraversalUtil.executionIdToNodeLocatorId).mockImplementation(
+      (_rootGraph, id) =>
+        id === first || id === second ? locator : fromAny(String(id))
+    )
+  })
+
+  afterEach(() => {
+    vi.mocked(graphTraversalUtil.executionIdToNodeLocatorId).mockImplementation(
+      (_rootGraph, id) => fromAny(String(id))
+    )
+  })
+
+  it('keeps each host’s output while the shared entry holds the latest', () => {
+    const store = useNodeOutputStore()
+    store.setNodeOutputsByExecutionId(first, image('first.png'))
+    store.setNodeOutputsByExecutionId(second, image('second.png'))
+
+    expect(filenamesOf(store.getNodeOutputByExecutionId(first))).toEqual([
+      'first.png'
+    ])
+    expect(filenamesOf(store.getNodeOutputByExecutionId(second))).toEqual([
+      'second.png'
+    ])
+    expect(filenamesOf(store.nodeOutputs[locator])).toEqual(['second.png'])
+  })
+
+  it('merges into the host’s own output rather than its sibling’s', () => {
+    const store = useNodeOutputStore()
+    store.setNodeOutputsByExecutionId(first, image('a.png'))
+    store.setNodeOutputsByExecutionId(second, image('b.png'))
+    store.setNodeOutputsByExecutionId(first, image('c.png'), { merge: true })
+
+    expect(filenamesOf(store.getNodeOutputByExecutionId(first))).toEqual([
+      'a.png',
+      'c.png'
+    ])
+  })
+
+  it('serves the definition’s output to every host after a write without a host', () => {
+    const store = useNodeOutputStore()
+    store.setNodeOutputsByExecutionId(first, image('first.png'))
+    store.setNodeOutputsByExecutionId(second, image('second.png'))
+    store.setOutputFromLegacy(locator, image('picked.png'))
+
+    expect(filenamesOf(store.getNodeOutputByExecutionId(first))).toEqual([
+      'picked.png'
+    ])
+    expect(filenamesOf(store.getNodeOutputByExecutionId(second))).toEqual([
+      'picked.png'
+    ])
+  })
+
+  it('builds image URLs from the host’s own output for a node inside a subgraph', () => {
+    const subgraph = createTestSubgraph()
+    const node = new LGraphNode('Inner')
+    subgraph.add(node)
+    const nodeLocator = createNodeLocatorId(subgraph.id, node.id)
+    const [firstHost, secondHost] = [1, 2].map((hostId) =>
+      createNodeExecutionId([toNodeId(hostId), node.id])
+    )
+    vi.mocked(graphTraversalUtil.executionIdToNodeLocatorId).mockImplementation(
+      (_rootGraph, id) =>
+        id === firstHost || id === secondHost ? nodeLocator : undefined
+    )
+    const store = useNodeOutputStore()
+    store.setNodeOutputsByExecutionId(firstHost, image('first.png'))
+    store.setNodeOutputsByExecutionId(secondHost, image('second.png'))
+
+    expect(store.getNodeImageUrls(node, firstHost)).toEqual([
+      expect.stringContaining('filename=first.png')
+    ])
+    expect(store.getNodeImageUrls(node)).toEqual([
+      expect.stringContaining('filename=second.png')
+    ])
+  })
+
+  it('keeps each host’s output when node definitions refresh', () => {
+    const subgraph = createTestSubgraph()
+    const node = new LGraphNode('Inner')
+    subgraph.add(node)
+    const nodeLocator = createNodeLocatorId(subgraph.id, node.id)
+    const [firstHost, secondHost] = [1, 2].map((hostId) =>
+      createNodeExecutionId([toNodeId(hostId), node.id])
+    )
+    vi.mocked(graphTraversalUtil.executionIdToNodeLocatorId).mockImplementation(
+      (_rootGraph, id) =>
+        id === firstHost || id === secondHost ? nodeLocator : undefined
+    )
+    const store = useNodeOutputStore()
+    store.setNodeOutputsByExecutionId(firstHost, image('first.png'))
+    store.setNodeOutputsByExecutionId(secondHost, image('second.png'))
+
+    store.refreshNodeOutputs(node)
+
+    expect(store.getNodeImageUrls(node, firstHost)).toEqual([
+      expect.stringContaining('filename=first.png')
+    ])
+  })
+
+  it('does not revive a host’s output from before a write without a host', () => {
+    const store = useNodeOutputStore()
+    store.setNodeOutputsByExecutionId(first, image('stale.png'))
+    store.setOutputFromLegacy(locator, image('picked.png'))
+    store.setNodeOutputsByExecutionId(second, image('second.png'))
+
+    expect(filenamesOf(store.getNodeOutputByExecutionId(first))).toEqual([
+      'second.png'
+    ])
+  })
+})
+
 describe('nodeOutputStore legacy entry synchronization', () => {
   beforeEach(() => {
     app.nodeOutputs = {}
@@ -430,14 +645,11 @@ describe('nodeOutputStore replaceNodeOutputImages', () => {
   it('drops the previous output metadata when replacing the images', () => {
     const store = useNodeOutputStore()
     const node = createMockNode({ id: 7 })
-    store.setOutputFromLegacy(
-      '7',
-      fromAny({
-        images: [{ filename: 'previous.webp' }],
-        animated: [true],
-        video: [{ filename: 'previous.mp4' }]
-      })
-    )
+    store.setOutputFromLegacy('7', {
+      images: [{ filename: 'previous.webp' }],
+      animated: [true],
+      video: [{ filename: 'previous.mp4' }]
+    })
 
     const images = [
       {
@@ -834,6 +1046,51 @@ describe('nodeOutputStore snapshotOutputs / restoreOutputs', () => {
     expect(store.nodeOutputs['1']?.images?.[0]?.filename).toBe('tab_a.png')
   })
 
+  it('measures a finished Run image exposed after switching back to its tab', () => {
+    const store = useNodeOutputStore()
+    const emit = vi.fn()
+    const promptId = 'snapshot-run'
+    const attempt = runImageOutput.start('cloud', emit)
+    onTestFinished(() => runImageOutput.observeFailure(promptId, 'cancelled'))
+    const output = createMockOutputs([
+      { filename: 'saved.png', subfolder: '', type: 'output' }
+    ])
+    const node = createMockNode({ id: 5, comfyClass: 'SaveImage' })
+    attempt.beginSubmission(['5'])
+    attempt.accept(promptId)
+    runImageOutput.recordCachedNodes(promptId, [])
+    runImageOutput.recordOutput(promptId, 5, output)
+    store.setNodeOutputsByExecutionId(createNodeExecutionId([node.id]), output)
+    runImageOutput.observeExecutionCompleted(promptId)
+
+    const snapshot = store.snapshotOutputs()
+    store.resetAllOutputsAndPreviews()
+    const unrelated = createMockOutputs([
+      { filename: 'saved.png', subfolder: '', type: 'output' }
+    ])
+    store.setNodeOutputsByExecutionId(
+      createNodeExecutionId([node.id]),
+      unrelated
+    )
+    const otherTabImage = store.getNodeOutputItems(node).at(0)
+    assert.isDefined(otherTabImage)
+    runImageOutput.observeVisibleImage(otherTabImage)
+    expect(emit).not.toHaveBeenCalled()
+
+    store.resetAllOutputsAndPreviews()
+    store.restoreOutputs(snapshot)
+    const restoredImage = store.getNodeOutputItems(node).at(0)
+    const mirroredImage = app.nodeOutputs['5']?.images?.at(0)
+    assert.isDefined(restoredImage)
+    assert.isDefined(mirroredImage)
+    expect(runImageOutput.hasTrackedImage(mirroredImage)).toBe(true)
+    runImageOutput.observeVisibleImage(restoredImage)
+
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'visible' })
+    )
+  })
+
   it('should return a deep clone from snapshotOutputs', () => {
     const store = useNodeOutputStore()
 
@@ -925,16 +1182,14 @@ describe('nodeOutputStore restoreOutputs + execution interaction', () => {
     expect(app.nodeOutputs['4']).toStrictEqual(execOutput)
   })
 
-  it('should overwrite existing output when execution sends new data for same node', () => {
+  it('should replace a restored input preview when execution sends images for the same node', () => {
     const store = useNodeOutputStore()
 
-    // Restore with input preview
     const inputOutput = createMockOutputs([
       { filename: 'uploaded.png', subfolder: '', type: 'input' }
     ])
     store.restoreOutputs({ '3': inputOutput })
 
-    // Execution sends new output for the same node (non-merge)
     const execOutput = createMockOutputs([
       { filename: 'result.png', subfolder: '', type: 'temp' }
     ])
@@ -943,7 +1198,6 @@ describe('nodeOutputStore restoreOutputs + execution interaction', () => {
       execOutput
     )
 
-    // On current main (without PR #9123 guard), execution overwrites
     expect(store.nodeOutputs['3']).toStrictEqual(execOutput)
     expect(app.nodeOutputs['3']).toStrictEqual(execOutput)
   })
@@ -1013,6 +1267,92 @@ describe('nodeOutputStore merge mode interactions', () => {
     expect(store.nodeOutputs['3']?.images).toHaveLength(2)
     expect(store.nodeOutputs['3']?.images?.[0]?.filename).toBe('uploaded.png')
     expect(store.nodeOutputs['3']?.images?.[1]?.filename).toBe('uploaded.png')
+  })
+})
+
+describe('nodeOutputStore image url cache busting', () => {
+  beforeEach(() => {
+    app.nodeOutputs = {}
+    app.nodePreviewImages = {}
+    let calls = 0
+    vi.mocked(app.getRandParam).mockImplementation(() => `&rand=${calls++}`)
+  })
+
+  it.for(['blob:original-image', 'https://example.com/original.png'])(
+    'preserves explicit original and preview URLs for %s',
+    (url) => {
+      const store = useNodeOutputStore()
+      const node = createMockNode({ id: 7 })
+      const image = {
+        filename: 'original.png',
+        url,
+        previewUrl: 'blob:preview-image'
+      }
+      store.nodeOutputs['7'] = { images: [image] }
+
+      expect(store.getNodeOutputItems(node)).toEqual([
+        expect.objectContaining({ url, previewUrl: 'blob:preview-image' })
+      ])
+    }
+  )
+
+  it.for([
+    { bucket: 'video', filename: 'movie.webm', url: 'blob:movie' },
+    {
+      bucket: 'audio',
+      filename: 'sound.flac',
+      url: 'https://example.com/sound.flac'
+    }
+  ])(
+    'uses an explicit $bucket URL without a separate preview',
+    ({ bucket, filename, url }) => {
+      const store = useNodeOutputStore()
+      const node = createMockNode({ id: 7 })
+      store.nodeOutputs['7'] = { [bucket]: [{ filename, url }] }
+
+      expect(store.getNodeOutputItems(node)).toEqual([
+        expect.objectContaining({ url, previewUrl: url })
+      ])
+    }
+  )
+
+  it('reuses one url for the same outputs and a fresh one for new outputs', () => {
+    const store = useNodeOutputStore()
+    const node = createMockNode({ id: 7 })
+
+    store.setNodeOutputs(node, 'same-name.png')
+    const first = store.getNodeImageUrls(node)
+    const firstItems = store.getNodeOutputItems(node)
+    const again = store.getNodeImageUrls(node)
+    const againItems = store.getNodeOutputItems(node)
+    store.setNodeOutputs(node, 'same-name.png')
+    const afterReload = store.getNodeImageUrls(node)
+    const afterItems = store.getNodeOutputItems(node)
+
+    expect(again).toEqual(first)
+    expect(afterReload).not.toEqual(first)
+    expect(againItems).toEqual(firstItems)
+    expect(
+      firstItems.map((item) =>
+        new URL(
+          resultItemPreviewUrl(item),
+          window.location.origin
+        ).searchParams.get('rand')
+      )
+    ).toEqual(['0'])
+    expect(
+      afterItems.map((item) =>
+        new URL(
+          resultItemPreviewUrl(item),
+          window.location.origin
+        ).searchParams.get('rand')
+      )
+    ).toEqual(['1'])
+    expect(
+      afterItems.map((item) => resultItemPreviewUrl(item, { fullRes: true }))
+    ).not.toEqual(
+      firstItems.map((item) => resultItemPreviewUrl(item, { fullRes: true }))
+    )
   })
 })
 

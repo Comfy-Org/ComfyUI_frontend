@@ -1,10 +1,14 @@
 import type {
   OAuthConsentChallenge as GeneratedOAuthConsentChallenge,
-  OAuthConsentChallengeWorkspace
+  OAuthConsentChallengeWorkspace,
+  OAuthConsentVerifiedClient
 } from '@comfyorg/ingest-types'
-import { zErrorResponse } from '@comfyorg/ingest-types/zod'
+import {
+  zErrorResponse,
+  zOAuthConsentVerifiedClient
+} from '@comfyorg/ingest-types/zod'
 
-import { isLoopbackHost } from '@/utils/hostWhitelist'
+import { isLoopbackHost } from '@/utils/loopbackHost'
 
 // All OAuth calls are relative-URL (same-origin) on purpose. useSessionCookie
 // POSTs /api/auth/session through the Vite dev-server proxy (or the production
@@ -39,12 +43,54 @@ export type OAuthConsentChallenge = Omit<
      * Not in the spec yet.
      */
     client_application_type?: 'native' | 'web'
+    /**
+     * The account the decision is made for: the session the challenge was read
+     * with. Comfy-Org/cloud#22015 adds these and account_sign_in to the spec;
+     * they are declared here until @comfyorg/ingest-types is regenerated.
+     */
+    user_email?: string
+    user_display_name?: string
+    /**
+     * Present when Cloud signs the client in to the whole account rather than
+     * one workspace (Comfy Desktop). The page then shows the account and one
+     * Continue button, and posts this workspace with the decision. Cloud
+     * decides it; the page never works it out from the client or the scopes.
+     */
+    account_sign_in?: { workspace_id: string }
   }
 
 export function isFirstPartyClient(
   challenge: Pick<OAuthConsentChallenge, 'client_provenance'>
 ): boolean {
   return challenge.client_provenance === 'first_party'
+}
+
+const verifiedClientIcons: Partial<
+  Record<OAuthConsentVerifiedClient['platform'], string>
+> = {
+  chatgpt: 'icon-[comfy--openai]',
+  claude: 'icon-[comfy--anthropic]',
+  cursor: 'icon-[comfy--cursor]'
+}
+
+export function verifiedClientIcon(
+  platform: OAuthConsentVerifiedClient['platform']
+): string | undefined {
+  return verifiedClientIcons[platform]
+}
+
+export function verifiedClient(
+  challenge: Pick<
+    OAuthConsentChallenge,
+    'client_provenance' | 'verified_client'
+  >
+): OAuthConsentVerifiedClient | undefined {
+  if (challenge.client_provenance !== 'dynamic') return undefined
+  const parsed = zOAuthConsentVerifiedClient.safeParse(
+    challenge.verified_client
+  )
+  if (!parsed.success || !parsed.data.display_name.trim()) return undefined
+  return parsed.data
 }
 
 export function redirectHost(uri: string | undefined): string | undefined {
@@ -124,10 +170,24 @@ function assertChallenge(
     !Array.isArray(challenge.scopes) ||
     !challenge.scopes.every((scope) => typeof scope === 'string') ||
     !Array.isArray(challenge.workspaces) ||
-    !challenge.workspaces.every(isValidWorkspace)
+    !challenge.workspaces.every(isValidWorkspace) ||
+    !isOptionalString(challenge.user_email) ||
+    !isOptionalString(challenge.user_display_name) ||
+    !isOptionalAccountSignIn(challenge.account_sign_in)
   ) {
     throw new Error('OAuth consent challenge is invalid')
   }
+}
+
+function isOptionalString(value: unknown): boolean {
+  return value === undefined || typeof value === 'string'
+}
+
+function isOptionalAccountSignIn(value: unknown): boolean {
+  if (value === undefined) return true
+  if (typeof value !== 'object' || value === null) return false
+  const { workspace_id } = value as { workspace_id?: unknown }
+  return typeof workspace_id === 'string' && workspace_id !== ''
 }
 
 function isValidWorkspace(value: unknown): value is OAuthWorkspace {

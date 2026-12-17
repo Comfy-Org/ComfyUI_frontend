@@ -1,3 +1,4 @@
+import type { AutomaticModelReplacement } from '@comfyorg/settings-core/types'
 import type {
   DeclaredModelFile,
   ModelFile
@@ -11,8 +12,10 @@ import {
   isNodeAndAncestorsActive
 } from '@/platform/workflow/core/utils/modelRequirements'
 import type { MissingModelCandidate } from './types'
-import { getAssetFilename } from '@/platform/assets/utils/assetMetadataUtils'
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
+import { resolveModelOption } from './modelReplacements'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { getAssetFilename } from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import {
   inputForWidget,
   promotedInputWidgets
@@ -30,7 +33,7 @@ import type {
   IBaseWidget,
   IComboWidget
 } from '@comfyorg/graph-model/widgets'
-import { useAssetsStore } from '@/stores/assetsStore'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import {
   collectAllNodes,
@@ -43,9 +46,20 @@ export type MissingModelWorkflowData = FlattenableWorkflowGraph & {
   models?: ModelFile[]
 }
 
+type CandidateVerification = Pick<
+  MissingModelCandidate,
+  'isMissing' | 'replacements'
+> &
+  Partial<
+    Pick<
+      MissingModelCandidate,
+      'name' | 'rewrittenFrom' | 'replacedAutomatically'
+    >
+  >
+
 type DeferredVerification = (
   signal?: AbortSignal
-) => Promise<boolean | undefined>
+) => Promise<CandidateVerification>
 
 /**
  * On a developer-platform deployment (FE-2434) the editor's node catalog is
@@ -128,6 +142,7 @@ interface ModelWidgetScanTarget {
   definitionWidgetName: string
   sourceExecutionId?: NodeExecutionId
   promotedSources?: PromotedWidgetExecutionSource[]
+  valueNode: LGraphNode
   valueWidget: IBaseWidget
   definitionWidget: IBaseWidget
   embeddedModels?: ModelFile[]
@@ -169,7 +184,8 @@ export function scanAllModelCandidates(
   rootGraph: LGraph,
   isAssetSupported: (nodeType: string, widgetName: string) => boolean,
   getDirectory?: (nodeType: string) => string | undefined,
-  releaseModelOptions?: ReleaseModelOptions
+  releaseModelOptions?: ReleaseModelOptions,
+  replacementMode?: AutomaticModelReplacement
 ): MissingModelCandidate[] {
   const allNodes = collectAllNodes(rootGraph)
   const candidates: MissingModelCandidate[] = []
@@ -183,7 +199,8 @@ export function scanAllModelCandidates(
         node,
         isAssetSupported,
         getDirectory,
-        releaseModelOptions
+        releaseModelOptions,
+        replacementMode
       )
     )
   }
@@ -197,7 +214,10 @@ export function scanNodeModelCandidates(
   node: LGraphNode,
   isAssetSupported: (nodeType: string, widgetName: string) => boolean,
   getDirectory?: (nodeType: string) => string | undefined,
-  releaseModelOptions?: ReleaseModelOptions
+  releaseModelOptions?: ReleaseModelOptions,
+  replacementMode: AutomaticModelReplacement = useSettingStore().get(
+    'Comfy.ErrorSystem.AutoReplaceMissingModels'
+  )
 ): MissingModelCandidate[] {
   const isSubgraphNode =
     typeof node.isSubgraphNode === 'function' && node.isSubgraphNode()
@@ -229,7 +249,8 @@ export function scanNodeModelCandidates(
         target,
         isAssetSupported,
         getDirectory,
-        releaseModelOptions
+        releaseModelOptions,
+        replacementMode
       )
     }
 
@@ -262,6 +283,7 @@ function getModelWidgetScanTarget(
       nodeType: node.type,
       candidateWidgetName: widget.name,
       definitionWidgetName: widget.name,
+      valueNode: node,
       valueWidget: widget,
       definitionWidget: widget,
       embeddedModels: getEmbeddedModels(node)
@@ -293,6 +315,7 @@ function getModelWidgetScanTarget(
     definitionWidgetName: source.sourceWidgetName,
     sourceExecutionId,
     promotedSources,
+    valueNode: node,
     valueWidget: widget,
     definitionWidget: source.sourceWidget,
     embeddedModels: getEmbeddedModels(source.sourceNode)
@@ -338,7 +361,7 @@ function deferToReleaseOptions(
       target.definitionWidgetName,
       signal
     )
-    return options?.includes(candidate.name) ? false : undefined
+    return { isMissing: options?.includes(candidate.name) ? false : undefined }
   })
 }
 
@@ -367,11 +390,18 @@ function scanAssetWidget(
   return candidate
 }
 
+function rewriteModelValue(target: ModelWidgetScanTarget, value: string) {
+  target.valueWidget.value = value
+  target.valueNode.graph?.incrementVersion()
+  target.valueNode.graph?.setDirtyCanvas(true, true)
+}
+
 function scanComboWidget(
   target: ModelWidgetScanTarget & { definitionWidget: IComboWidget },
   isAssetSupported: (nodeType: string, widgetName: string) => boolean,
   getDirectory: ((nodeType: string) => string | undefined) | undefined,
-  releaseModelOptions: ReleaseModelOptions | undefined
+  releaseModelOptions: ReleaseModelOptions | undefined,
+  replacementMode: AutomaticModelReplacement
 ): MissingModelCandidate | null {
   const value = target.valueWidget.value
   if (typeof value !== 'string' || !value.trim()) return null
@@ -398,23 +428,49 @@ function scanComboWidget(
     return candidate
   }
 
-  const isAbsentFromOptions = () =>
-    !resolveComboValues(target.definitionWidget).includes(value)
+  const verifyAgainstOptions = (): CandidateVerification => {
+    const resolution = resolveModelOption(
+      value,
+      resolveComboValues(target.definitionWidget),
+      replacementMode
+    )
+    switch (resolution.status) {
+      case 'listed':
+        if (resolution.option === value) return { isMissing: false }
+        rewriteModelValue(target, resolution.option)
+        return {
+          isMissing: false,
+          name: resolution.option,
+          rewrittenFrom: value
+        }
+      case 'replaced':
+        rewriteModelValue(target, resolution.option)
+        return {
+          isMissing: false,
+          name: resolution.option,
+          rewrittenFrom: value,
+          replacedAutomatically: true
+        }
+      case 'missing':
+        return resolution.replacements.length
+          ? { isMissing: true, replacements: resolution.replacements }
+          : { isMissing: true }
+    }
+  }
   const inventory = getComboWidgetInventory(target.definitionWidget)
   if (inventory && inventory.getStatus() !== 'ready') {
     pendingVerifications.set(candidate, async (signal) => {
       await untilSettledOrAborted(inventory.waitForSettled(signal), signal)
       if (signal?.aborted || inventory.getStatus() !== 'ready') {
-        return undefined
+        return { isMissing: undefined }
       }
-      if (target.valueWidget.value !== value) return undefined
-      return isAbsentFromOptions()
+      if (target.valueWidget.value !== value) return { isMissing: undefined }
+      return verifyAgainstOptions()
     })
     return candidate
   }
 
-  candidate.isMissing = isAbsentFromOptions()
-  return candidate
+  return Object.assign(candidate, verifyAgainstOptions())
 }
 
 async function untilSettledOrAborted(
@@ -505,9 +561,24 @@ function collectEmbeddedModels(
   return result
 }
 
+const ASSET_LOAD_ATTEMPTS = 2
+
+async function loadAssetsOrFailure(
+  store: ReturnType<typeof useAssetsStore>,
+  nodeType: string
+): Promise<unknown> {
+  try {
+    await store.updateModelsForNodeType(nodeType)
+    return store.getError(nodeType)
+  } catch (err) {
+    return err ?? new Error('asset load failed')
+  }
+}
+
 export async function verifyAssetSupportedCandidates(
   candidates: MissingModelCandidate[],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  onCandidateVerified?: (candidate: MissingModelCandidate) => void
 ): Promise<void> {
   if (signal?.aborted) return
 
@@ -516,8 +587,10 @@ export async function verifyAssetSupportedCandidates(
       const verify = pendingVerifications.get(candidate)
       if (!verify) return
       pendingVerifications.delete(candidate)
-      const isMissing = await verify(signal)
-      if (!signal?.aborted) candidate.isMissing = isMissing
+      const verification = await verify(signal)
+      if (signal?.aborted) return
+      Object.assign(candidate, verification)
+      onCandidateVerified?.(candidate)
     })
   )
 
@@ -537,15 +610,16 @@ export async function verifyAssetSupportedCandidates(
   const failedNodeTypes = new Set<string>()
   await Promise.allSettled(
     [...pendingNodeTypes].map(async (nodeType) => {
-      if (signal?.aborted) return
-      try {
-        await store.updateModelsForNodeType(nodeType)
-      } catch (err) {
+      for (let attempt = 1; !signal?.aborted; attempt++) {
+        const failure = await loadAssetsOrFailure(store, nodeType)
+        if (failure === undefined) return
+        if (attempt < ASSET_LOAD_ATTEMPTS && !signal?.aborted) continue
         failedNodeTypes.add(nodeType)
         console.warn(
           `[Missing Model Pipeline] Failed to load assets for ${nodeType}:`,
-          err
+          failure
         )
+        return
       }
     })
   )

@@ -1,5 +1,5 @@
 import type { LinkMarkerShape } from '@comfyorg/graph-model/globalEnums'
-import type { ColorPalettes } from './colorPaletteSchema'
+import type { ThemePresets } from '@comfyorg/theme-core/themePresetSchema'
 import type { Keybinding } from '@comfyorg/keybindings/types'
 import type { NodeBadgeMode } from '@comfyorg/object-info-parser'
 import type { LinkReleaseTriggerAction } from './searchBoxTypes'
@@ -11,20 +11,28 @@ export type BookmarkCustomization = {
 
 export type PreviewMethod = 'default' | 'none' | 'auto' | 'latent2rgb' | 'taesd'
 
+export type AutomaticModelReplacement =
+  | 'Never'
+  | 'Exact name'
+  | 'Alternative quantization'
+
 export type Settings = {
   'Comfy.AgentPanel.OnboardedScopes': Array<string>
   'Comfy.ColorPalette': string
-  'Comfy.CustomColorPalettes': ColorPalettes
+  'Comfy.CustomColorPalettes': ThemePresets
   'Comfy.Canvas.BackgroundImage'?: string
   'Comfy.ConfirmClear': boolean
   'Comfy.DevMode': boolean
+  'Comfy.Agent.CrdtDebug.Level': 'warn' | 'info' | 'debug' | 'trace'
   'Comfy.Appearance.DisableAnimations': boolean
   'Comfy.UI.TabBarLayout': 'Default' | 'Legacy'
   'Comfy.Workflow.ShowMissingModelsWarning': boolean
   'Comfy.ErrorSystem.ShowMissingModels': boolean
-  'Comfy.Workflow.ShowMissingNodesWarning': boolean
+  'Comfy.ErrorSystem.AutoReplaceMissingModels': AutomaticModelReplacement
+  'Comfy.ErrorSystem.ShowMissingNodes': boolean
   'Comfy.Workflow.ShowMissingMediaWarning': boolean
   'Comfy.Workflow.WarnBlueprintOverwrite': boolean
+  'Comfy.Cloud.AskBeforeCompatibilityCheck': boolean
   'Comfy.Desktop.CloudNotificationShown': boolean
   'Comfy.DeploymentSwitcher.Seen': boolean
   'Comfy.DisableFloatRounding': boolean
@@ -34,6 +42,7 @@ export type Settings = {
   'Comfy.EnableTooltips': boolean
   'Comfy.EnableWorkflowViewRestore': boolean
   'Comfy.FloatRoundingPrecision': number
+  'Comfy.TrimFloatTrailingZeros': boolean
   'Comfy.Graph.AutoPanSpeed': number
   'Comfy.Graph.CanvasInfo': boolean
   'Comfy.Graph.CanvasMenu': boolean
@@ -79,6 +88,12 @@ export type Settings = {
   'Comfy.Sidebar.UnifiedWidth': boolean
   'Comfy.Sidebar.Style': 'floating' | 'connected'
   'Comfy.SnapToGrid.GridSize': number
+  'Comfy.Canvas.SmartGuides.Enabled': boolean
+  'Comfy.Canvas.SmartGuides.SnapToEdges': boolean
+  'Comfy.Canvas.SmartGuides.SnapToWires': boolean
+  'Comfy.Canvas.SmartGuides.SnapToSpacing': boolean
+  'Comfy.Canvas.SmartGuides.SnapDistance': number
+  'Comfy.Canvas.SmartGuides.Gap': number
   'Comfy.TextareaWidget.FontSize': number
   'Comfy.TextareaWidget.Spellcheck': boolean
   'Comfy.UseNewMenu': 'Disabled' | 'Top'
@@ -88,6 +103,11 @@ export type Settings = {
   'Comfy.Workflow.NamedValuesRestore': boolean
   'Comfy.Execution.PreviewMethod': PreviewMethod
   'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar' | 'Topbar'
+  'Comfy.Workflow.DefaultGraph':
+    | 'Default'
+    | 'Empty'
+    | 'Stable Diffusion 1.5'
+    | 'Z-Image Turbo'
   'Comfy.Node.DoubleClickTitleToEdit': boolean
   'Comfy.WidgetControlMode': 'before' | 'after'
   'Comfy.Window.UnloadConfirmation': boolean
@@ -107,6 +127,7 @@ export type Settings = {
   'Comfy.Extension.SeenAgentExtensions': Array<string>
   'Comfy.Extension.DisabledPacks': Array<string>
   'Comfy.LinkRenderMode': number
+  'Comfy.Canvas.RevealHiddenLinks': boolean
   'Comfy.Node.AutoSnapLinkToSlot': boolean
   'Comfy.Node.SnapHighlightsNode': boolean
   'Comfy.Server.ServerConfigValues': Record<string, ServerConfigValue>
@@ -120,6 +141,7 @@ export type Settings = {
   'Comfy.Canvas.SelectionToolbox': boolean
   'LiteGraph.Node.TooltipDelay': number
   'LiteGraph.ContextMenu.Scaling': boolean
+  'LiteGraph.Reroute.PreferLinkReroutes': boolean
   'LiteGraph.Reroute.SplineOffset': number
   'LiteGraph.Canvas.LowQualityRenderingZoomThreshold': number
   'Comfy.Toast.DisableReconnectingToast': boolean
@@ -128,6 +150,7 @@ export type Settings = {
   'Comfy.OnboardingCoachmarks.Seen': Array<string>
   'Comfy.InstalledVersion': string | null
   'Comfy.Node.AllowImageSizeDraw': boolean
+  'Comfy.Node.DownscaleImagePreviews': boolean
   'Comfy.Minimap.Visible': boolean
   'Comfy.Minimap.NodeColors': boolean
   'Comfy.Minimap.ShowLinks': boolean
@@ -138,6 +161,9 @@ export type Settings = {
   'Comfy.Canvas.LeftMouseClickBehavior': string
   'Comfy.Canvas.MouseWheelScroll': string
   'Comfy.VueNodes.Enabled': boolean
+  'Comfy.VueNodes.HideSafeModelExtensions': boolean
+  'Comfy.VueNodes.CaseInsensitiveModelSort': boolean
+  'Comfy.VueNodes.ShowNestedValuePath': 'Never' | 'Always' | 'When Locked'
   'Comfy.AppBuilder.VueNodeSwitchDismissed': boolean
   'Comfy.PartnerNodesEducation.Dismissed': boolean
   'Comfy.ModelLibrary.UseAssetBrowser': boolean
@@ -169,8 +195,8 @@ export type Settings = {
   'Comfy.Templates.SelectedModels': Array<string>
   'Comfy.Templates.SelectedUseCases': Array<string>
   'Comfy.Templates.SelectedRunsOn': Array<string>
+  'Comfy.Templates.HasOpenedLibrary': boolean
   'Comfy.Templates.SortBy':
-    | 'default'
     | 'recommended'
     | 'popular'
     | 'alphabetical'

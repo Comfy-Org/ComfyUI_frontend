@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import type { ControlOptions } from '@/types/simplifiedWidget'
+import type { ControlOptions } from '@/core/graph/widgets/controlWidget'
 
 import ValueControlButton from './ValueControlButton.vue'
 
@@ -24,10 +24,7 @@ const i18n = createI18n({
   }
 })
 
-function renderButton(props: {
-  mode: ControlOptions
-  variant?: 'badge' | 'button'
-}) {
+function renderButton(props: { mode: ControlOptions }) {
   return render(ValueControlButton, {
     global: { plugins: [i18n] },
     props

@@ -5,7 +5,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import type { HSVA } from '@comfyorg/design-system/lib/color-picker/types'
 import {
   hexToHsva,
-  hsbToRgb,
+  hsvToRgb,
   normalizeHex,
   rgbToHex,
   rgbToHsv
@@ -35,10 +35,8 @@ function useDraftField<T>(source: () => T, apply: (draft: T) => void) {
 }
 
 export function useColorPicker(hsva: Ref<HSVA>) {
-  const rgb = computed(() =>
-    hsbToRgb({ h: hsva.value.h, s: hsva.value.s, b: hsva.value.v })
-  )
-  const hexString = computed(() => rgbToHex(rgb.value).toLowerCase())
+  const rgb = computed(() => hsvToRgb(hsva.value))
+  const hexString = computed(() => rgbToHex(rgb.value))
 
   const hex = useDraftField(
     () => hexString.value,

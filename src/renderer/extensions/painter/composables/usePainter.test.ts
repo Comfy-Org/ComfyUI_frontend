@@ -1,17 +1,18 @@
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { render } from '@testing-library/vue'
 import { useElementSize } from '@vueuse/core'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref, toRaw } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { LocatedWidget } from '@/composables/widgetHistoryScope'
+import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import {
   ExecutableNodeDTO,
   LGraph,
   LGraphNode
 } from '@/lib/litegraph/src/litegraph'
+import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode
@@ -25,8 +26,10 @@ import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
+import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
 
 import { usePainter } from './usePainter'
 
@@ -119,7 +122,20 @@ function hostedPainterWithImageSource() {
   subgraph.add(interior)
   subgraph.inputNode.slots[0].connect(imageInput, interior)
   useNodeOutputStore().setNodeOutputs(source, 'photo.png')
-  return { subgraph, host, interior }
+  return { host, maskWidgetId: promotedMaskWidget(interior, host) }
+}
+
+function promotedMaskWidget(
+  interior: LGraphNode,
+  host: SubgraphNode
+): WidgetId {
+  const maskInput = interior.addInput('mask', 'STRING')
+  const mask = interior.addWidget('text', 'mask', '', () => {})
+  maskInput.widget = { name: mask.name }
+  expect(promoteValueWidgetViaSubgraphInput(host, interior, mask).ok).toBe(true)
+  const id = host.inputs.find((input) => input.name === 'mask')?.widgetId
+  assert.exists(id)
+  return id
 }
 
 type PainterResult = ReturnType<typeof usePainter>
@@ -130,7 +146,11 @@ type PainterResult = ReturnType<typeof usePainter>
 function mountPainter(
   nodeId: NodeId = toNodeId('test-node'),
   initialModelValue = '',
-  widget: LocatedWidget = { name: 'mask' },
+  maskWidgetId: WidgetId = registerTestWidget({
+    name: 'mask',
+    nodeId,
+    value: ''
+  }),
   historyScope?: () => WidgetHistoryScope | null
 ) {
   let painter!: PainterResult
@@ -141,7 +161,7 @@ function mountPainter(
   const Wrapper = defineComponent({
     setup() {
       painter = usePainter(nodeId, {
-        widget,
+        widgetId: maskWidgetId,
         canvasEl,
         cursorEl,
         modelValue,
@@ -185,16 +205,20 @@ describe('usePainter', () => {
     })
 
     it('reads the interior node when the widget is promoted out of a subgraph', () => {
+      vi.mocked(app.rootGraph.getNodeById).mockRestore()
       const subgraph = createTestSubgraph({ rootGraph: app.rootGraph })
       app.rootGraph.subgraphs.set(subgraph.id, subgraph)
+      const host = createTestSubgraphNode(subgraph)
+      app.rootGraph.add(host)
       const interior = new LGraphNode('Painter')
       subgraph.add(interior)
       interior.addWidget('number', 'width', 300, () => {})
 
-      const { painter } = mountPainter(toNodeId('host-node'), '', {
-        name: 'mask',
-        nodeLocatorId: createNodeLocatorId(subgraph.id, interior.id)
-      })
+      const { painter } = mountPainter(
+        host.id,
+        '',
+        promotedMaskWidget(interior, host)
+      )
 
       expect(painter.canvasWidth.value).toBe(300)
     })
@@ -404,22 +428,16 @@ describe('usePainter', () => {
     })
 
     it('shows the image fed into the subgraph input of a promoted painter', () => {
-      const { subgraph, host, interior } = hostedPainterWithImageSource()
+      const { host, maskWidgetId } = hostedPainterWithImageSource()
 
-      const { painter } = mountPainter(host.id, '', {
-        name: 'mask',
-        nodeLocatorId: createNodeLocatorId(subgraph.id, interior.id)
-      })
+      const { painter } = mountPainter(host.id, '', maskWidgetId)
 
       expect(painter.inputImageUrl.value).toContain('filename=photo.png')
     })
 
     it('reports a promoted painter disconnected once the subgraph node input is unlinked', () => {
-      const { subgraph, host, interior } = hostedPainterWithImageSource()
-      const { painter } = mountPainter(host.id, '', {
-        name: 'mask',
-        nodeLocatorId: createNodeLocatorId(subgraph.id, interior.id)
-      })
+      const { host, maskWidgetId } = hostedPainterWithImageSource()
+      const { painter } = mountPainter(host.id, '', maskWidgetId)
       expect(painter.isImageInputConnected.value).toBe(true)
 
       host.disconnectInput(0)
@@ -578,40 +596,54 @@ describe('usePainter', () => {
       expect(result).toBe('painter/existing.png [temp]')
     })
 
-    it('uploads the current canvas when no cached modelValue is present, even if nothing has been painted yet', async () => {
-      makePaintNode([{ name: 'mask', type: 'string', value: '' }])
+    it.for([
+      {
+        server: 'a server that keeps the painter subfolder',
+        subfolder: 'painter',
+        expected: 'painter/uploaded.png'
+      },
+      {
+        server: 'a server that flattens subfolders',
+        subfolder: '',
+        expected: 'uploaded.png'
+      }
+    ])(
+      'uploads the current canvas to the painter subfolder on $server, even if nothing has been painted yet',
+      async ({ subfolder, expected }) => {
+        makePaintNode([{ name: 'mask', type: 'string', value: '' }])
 
-      vi.mocked(api.fetchApi).mockResolvedValueOnce({
-        status: 200,
-        json: async () => ({ name: 'uploaded.png' })
-      } as Response)
+        vi.mocked(api.fetchApi).mockResolvedValueOnce({
+          status: 200,
+          json: async () => ({ name: 'uploaded.png', subfolder, type: 'input' })
+        } as Response)
 
-      const fakeCanvas = fromPartial<HTMLCanvasElement>({
-        width: 4,
-        height: 4,
-        toBlob: (cb: BlobCallback) => cb(new Blob(['x']))
-      })
+        const fakeCanvas = fromPartial<HTMLCanvasElement>({
+          width: 4,
+          height: 4,
+          toBlob: (cb: BlobCallback) => cb(new Blob(['x']))
+        })
 
-      const { canvasEl } = mountPainter(toNodeId('test-node'), '')
-      canvasEl.value = fakeCanvas
-      await nextTick()
+        const { canvasEl } = mountPainter(toNodeId('test-node'), '')
+        canvasEl.value = fakeCanvas
+        await nextTick()
 
-      const result = await widgetOf('mask').serializeValue!(
-        executablePaintNode(),
-        0
-      )
-      expect(api.fetchApi).toHaveBeenCalledWith(
-        '/upload/image',
-        expect.objectContaining({ method: 'POST' })
-      )
-      expect(result).toBe('uploaded.png [input]')
+        const result = await widgetOf('mask').serializeValue!(
+          executablePaintNode(),
+          0
+        )
+        expect(api.fetchApi).toHaveBeenCalledWith(
+          '/upload/image',
+          expect.objectContaining({ method: 'POST' })
+        )
+        expect(result).toBe(expected)
 
-      const [, init] = vi.mocked(api.fetchApi).mock.calls[0]
-      const body = init?.body as FormData
-      expect(body).toBeInstanceOf(FormData)
-      expect(body.get('type')).toBe('input')
-      expect(body.get('subfolder')).toBeNull()
-    })
+        const [, init] = vi.mocked(api.fetchApi).mock.calls[0]
+        const body = init?.body as FormData
+        expect(body).toBeInstanceOf(FormData)
+        expect(body.get('type')).toBe('input')
+        expect(body.get('subfolder')).toBe('painter')
+      }
+    )
 
     it('throws when the upload response is missing a name', async () => {
       makePaintNode([{ name: 'mask', type: 'string', value: '' }])
@@ -708,12 +740,31 @@ describe('usePainter', () => {
       widgetId: widgetId('root', toNodeId('test-node'), 'mask')
     }
 
-    function mountWithHistory(mask = '') {
-      makePaintNode([
+    function mountPaintNode(mask: string) {
+      const { node } = makePaintNode([
         { name: 'mask', type: 'string', value: '' },
         { name: 'width', type: 'number', value: 2 },
         { name: 'height', type: 'number', value: 2 }
       ])
+      const mounted = mountPainter(
+        toNodeId('test-node'),
+        mask,
+        registerTestWidget({
+          name: 'mask',
+          nodeId: toNodeId('test-node'),
+          value: ''
+        }),
+        () => historyScope
+      )
+      return { mounted, node }
+    }
+
+    function mountWithHistory(
+      mount: () => {
+        mounted: ReturnType<typeof mountPainter>
+        node: LGraphNode
+      } = () => mountPaintNode('')
+    ) {
       const painted: { width: number; height: number; x: number; y: number }[] =
         []
       const ctx = fromPartial<CanvasRenderingContext2D>({
@@ -726,16 +777,14 @@ describe('usePainter', () => {
           }
         )
       })
-      const mounted = mountPainter(
-        toNodeId('test-node'),
-        mask,
-        { name: 'mask' },
-        () => historyScope
-      )
+      const { mounted, node } = mount()
       const canvas = fromPartial<HTMLCanvasElement>({
         width: 2,
         height: 2,
-        getContext: fromAny<HTMLCanvasElement['getContext'], unknown>(() => ctx)
+        getContext: fromAny<HTMLCanvasElement['getContext'], unknown>(
+          () => ctx
+        ),
+        toBlob: vi.fn()
       })
       Object.assign(ctx, { canvas })
       mounted.canvasEl.value = canvas
@@ -752,7 +801,22 @@ describe('usePainter', () => {
             })
           : createElement(tag)
       )
-      return { ...mounted, painted }
+      return { ...mounted, painted, node }
+    }
+
+    function drawingIdOf(node: LGraphNode): WidgetId {
+      const graph = node.graph
+      assert.exists(graph)
+      return widgetId(graph.rootGraph.id, node.id, 'mask')
+    }
+
+    async function encodeAfterUndo(
+      mounted: ReturnType<typeof mountWithHistory>
+    ) {
+      mounted.painter.handleClear()
+      await mounted.painter.undo()
+      const [encoded] = vi.mocked(mounted.canvasEl.value!.toBlob).mock.calls[0]
+      return encoded
     }
 
     it('undoes a clear by repainting the whole canvas', async () => {
@@ -817,6 +881,63 @@ describe('usePainter', () => {
       expect(painted).toContainEqual({ width: 20, height: 20, x: 45, y: 45 })
     })
 
+    describe('published drawing', () => {
+      beforeEach(() => {
+        vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:drawing')
+        vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+      })
+
+      it('publishes a promoted painter’s drawing under its own mask widget', async () => {
+        const mounted = mountWithHistory(() => {
+          vi.mocked(app.rootGraph.getNodeById).mockRestore()
+          const subgraph = createTestSubgraph({ rootGraph: app.rootGraph })
+          app.rootGraph.subgraphs.set(subgraph.id, subgraph)
+          const host = createTestSubgraphNode(subgraph)
+          app.rootGraph.add(host)
+          const interior = new LGraphNode('Painter')
+          subgraph.add(interior)
+          const maskId = promotedMaskWidget(interior, host)
+          return {
+            mounted: mountPainter(host.id, '', maskId, () => historyScope),
+            node: interior
+          }
+        })
+
+        const encoded = await encodeAfterUndo(mounted)
+        encoded(new Blob(['stroke']))
+
+        expect(
+          useWidgetPreviewStore().getImageUrl(drawingIdOf(mounted.node))
+        ).toBe('blob:drawing')
+      })
+
+      it('keeps a cleared drawing unpublished when an earlier encode finishes late', async () => {
+        const mounted = mountWithHistory()
+        const encoded = await encodeAfterUndo(mounted)
+
+        mounted.painter.handleClear()
+        encoded(new Blob(['stroke']))
+
+        expect(
+          useWidgetPreviewStore().getImageUrl(drawingIdOf(mounted.node))
+        ).toBeUndefined()
+      })
+
+      it('publishes nothing for a node removed while its drawing encodes', async () => {
+        const mounted = mountWithHistory()
+        const encoded = await encodeAfterUndo(mounted)
+
+        const id = drawingIdOf(mounted.node)
+        useWidgetValueStore().clearNode(
+          parseWidgetId(id).graphId,
+          mounted.node.id
+        )
+        encoded(new Blob(['stroke']))
+
+        expect(useWidgetPreviewStore().getImageUrl(id)).toBeUndefined()
+      })
+    })
+
     it('ignores a stroke started while an undo is still running', async () => {
       const { painter, canvasEl } = mountWithHistory()
       canvasEl.value!.getBoundingClientRect = () =>
@@ -849,11 +970,13 @@ describe('usePainter', () => {
       { case: 'the same mask', mask: 'painter/a.png [input]' },
       { case: 'a replacement mask', mask: 'painter/b.png [input]' }
     ])('has nothing to undo after remounting with $case', async ({ mask }) => {
-      const first = mountWithHistory('painter/a.png [input]')
+      const first = mountWithHistory(() =>
+        mountPaintNode('painter/a.png [input]')
+      )
       first.painter.handleClear()
       first.unmount()
 
-      const second = mountWithHistory(mask)
+      const second = mountWithHistory(() => mountPaintNode(mask))
       await second.painter.undo()
 
       expect(second.painter.canUndo.value).toBe(false)
@@ -948,6 +1071,7 @@ describe('usePainter', () => {
             width: size.width,
             height: size.height
           }),
+        toBlob: vi.fn(),
         getContext: fromAny<HTMLCanvasElement['getContext'], unknown>(() =>
           paintingContext({
             clear: () => {

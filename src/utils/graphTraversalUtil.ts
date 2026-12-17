@@ -5,8 +5,6 @@ import type {
   SubgraphNode
 } from '@comfyorg/graph-model/entityRegistry'
 
-import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
-import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import type {
   NodeExecutionId,
@@ -30,7 +28,7 @@ import { isSubgraphIoNode } from './typeGuardUtil'
 type RuntimeGraphNode = Omit<LGraphNode, 'isSubgraphNode'> &
   Partial<Pick<LGraphNode, 'isSubgraphNode'>>
 
-function isSubgraphNode(node: RuntimeGraphNode): node is SubgraphNode {
+export function isSubgraphNode(node: RuntimeGraphNode): node is SubgraphNode {
   return node.isSubgraphNode?.call(node) ?? false
 }
 
@@ -179,21 +177,31 @@ export function mapAllNodes<T>(
   graph: LGraph | Subgraph,
   mapFn: (node: LGraphNode) => T | undefined
 ): T[] {
+  return mapAllNodesWithVisited(graph, mapFn, new Set())
+}
+
+function mapAllNodesWithVisited<T>(
+  graph: LGraph | Subgraph,
+  mapFn: (node: LGraphNode) => T | undefined,
+  visited: Set<LGraph | Subgraph>
+): T[] {
+  if (visited.has(graph)) return []
+  visited.add(graph)
+
   const results: T[] = []
 
   visitGraphNodes(graph, (node) => {
-    // Recursively map over subgraphs first
     if (isSubgraphNode(node)) {
-      results.push(...mapAllNodes(node.subgraph, mapFn))
+      results.push(...mapAllNodesWithVisited(node.subgraph, mapFn, visited))
     }
 
-    // Apply map function to current node
     const result = mapFn(node)
     if (result !== undefined) {
       results.push(result)
     }
   })
 
+  visited.delete(graph)
   return results
 }
 
@@ -249,15 +257,26 @@ export function forEachNode(
   graph: LGraph | Subgraph,
   fn: (node: LGraphNode) => void
 ): void {
+  forEachNodeWithVisited(graph, fn, new Set())
+}
+
+function forEachNodeWithVisited(
+  graph: LGraph | Subgraph,
+  fn: (node: LGraphNode) => void,
+  visited: Set<LGraph | Subgraph>
+): void {
+  if (visited.has(graph)) return
+  visited.add(graph)
+
   visitGraphNodes(graph, (node) => {
-    // Recursively process subgraphs first
     if (isSubgraphNode(node)) {
-      forEachNode(node.subgraph, fn)
+      forEachNodeWithVisited(node.subgraph, fn, visited)
     }
 
-    // Execute function on current node
     fn(node)
   })
+
+  visited.delete(graph)
 }
 
 /**
@@ -989,52 +1008,4 @@ function findPartialExecutionPathToGraph(
     if (subpath !== undefined) return node.id + ':' + subpath
   }
   return undefined
-}
-
-type InputLink = ReturnType<LGraphNode['getInputLink']>
-
-export function resolveInputSourceNode(
-  node: LGraphNode,
-  slot: number,
-  host?: SubgraphNode
-): LGraphNode | undefined {
-  const link = node.getInputLink(slot)
-  if (link?.origin_id === SUBGRAPH_INPUT_ID) {
-    return host?.subgraph === node.graph
-      ? resolveHostInputSourceNode(host, link.origin_slot)
-      : undefined
-  }
-  return followSubgraphOutputs(node.getInputNode(slot), link)
-}
-
-function resolveHostInputSourceNode(
-  host: SubgraphNode,
-  slot: number
-): LGraphNode | undefined {
-  const graph = host.graph
-  const link = graph ? inputLink(graph, host.id, slot) : undefined
-  if (!graph || !link) return undefined
-  return followSubgraphOutputs(graph.getNodeById(link.origin_id), link)
-}
-
-function followSubgraphOutputs(
-  source: LGraphNode | null,
-  sourceLink: InputLink | undefined
-): LGraphNode | undefined {
-  let upstream = source
-  let link = sourceLink
-  const visited = new Set<LGraphNode>()
-
-  while (upstream?.isSubgraphNode()) {
-    if (!link || visited.has(upstream)) return undefined
-    visited.add(upstream)
-
-    const resolved = upstream.resolveSubgraphOutputLink(link.origin_slot)
-    if (!resolved) return undefined
-
-    upstream = resolved.outputNode ?? null
-    link = resolved.link
-  }
-
-  return upstream ?? undefined
 }

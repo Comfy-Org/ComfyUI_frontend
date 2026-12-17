@@ -9,28 +9,23 @@
         variant="textonly"
         size="unset"
         :tooltip="t('sideToolbar.labels.menu')"
-        tooltip-side="right"
+        :tooltip-side
         data-testid="comfy-menu-button"
         type="button"
         :aria-label="t('sideToolbar.labels.menu')"
         :class="
           cn(
-            'flex h-(--sidebar-item-height) w-(--sidebar-width) shrink-0 flex-col rounded-none p-2 hover:bg-accent',
+            'flex h-(--sidebar-item-height) w-(--sidebar-width) shrink-0 flex-col rounded-none p-2 focus-visible:ring-inset',
             open && 'bg-muted hover:bg-muted'
           )
         "
         @click="onLogoMenuClick"
       >
-        <div class="grid place-items-center-safe gap-0.5">
-          <i
-            class="col-span-full row-span-full icon-[lucide--chevron-down] size-3 translate-x-4 text-muted-foreground"
-          />
-          <ComfyLogo
-            alt="ComfyUI Logo"
-            class="comfyui-logo col-span-full row-span-full size-4.5"
-            mode="fill"
-          />
-        </div>
+        <ComfyLogo
+          alt="ComfyUI Logo"
+          class="comfyui-logo size-4.5"
+          mode="fill"
+        />
       </Button>
     </template>
   </Menu>
@@ -51,21 +46,26 @@ import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { SettingPanelType } from '@comfyorg/settings-core/types'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { useColorPaletteService } from '@/services/colorPaletteService'
+import { useThemeService } from '@/platform/theme/themeService'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useMenuItemStore } from '@/stores/menuItemStore'
 import type { AppMenuItem } from '@/stores/menuItemStore'
-import { useColorPaletteStore } from '@/stores/workspace/colorPaletteStore'
+import { useThemeStore } from '@/platform/theme/themeStore'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 import { useManagerDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerDialog'
+import { backHomeAction } from '@/platform/distribution/backHome'
 import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
+
+const { tooltipSide = 'right' } = defineProps<{
+  tooltipSide?: 'right' | 'bottom'
+}>()
 
 const { t } = useI18n()
 const menuItemStore = useMenuItemStore()
 const commandStore = useCommandStore()
-const colorPaletteStore = useColorPaletteStore()
-const colorPaletteService = useColorPaletteService()
+const themeStore = useThemeStore()
+const themeService = useThemeService()
 const settingsDialog = useSettingsDialog()
 const settingStore = useSettingStore()
 
@@ -83,6 +83,7 @@ function onLogoMenuClick() {
 }
 
 const EXTRA_ITEM_BUTTON_IDS: Partial<Record<string, string>> = {
+  'back-home': 'comfy_menu_back_home_clicked',
   'browse-templates': 'comfy_menu_browse_templates_clicked',
   'manage-extensions': 'comfy_menu_manage_extensions_clicked'
 }
@@ -135,12 +136,12 @@ const showManageExtensions = async () => {
 }
 
 const themeMenuItems = computed(() => {
-  return colorPaletteStore.palettes.map<MenuItem>((palette) => ({
+  return themeStore.presets.map<MenuItem>((palette) => ({
     key: `theme-${palette.id}`,
     label: palette.name,
-    checked: () => colorPaletteStore.activePaletteId === palette.id,
+    checked: () => themeStore.activePresetId === palette.id,
     command: async () => {
-      await colorPaletteService.loadColorPalette(palette.id)
+      await themeService.setActiveTheme(palette.id)
     }
   }))
 })
@@ -189,6 +190,23 @@ const extraMenuItems = computed<MenuItem[]>(() => [
 
 const menuSeparator: MenuItem = { separator: true }
 
+const goBackHome = backHomeAction()
+
+const backHomeItems = computed<MenuItem[]>(() =>
+  goBackHome
+    ? [
+        {
+          key: 'back-home',
+          label: t('menu.backHome'),
+          icon: 'icon-[lucide--house]',
+          badge: t('g.new'),
+          command: goBackHome
+        },
+        menuSeparator
+      ]
+    : []
+)
+
 const translatedItems = computed<AppMenuItem[]>(() => {
   const items = menuItemStore.menuItems.map(translateMenuItem)
   let helpIndex = items.findIndex((item) => item.key === 'Help')
@@ -212,7 +230,7 @@ const translatedItems = computed<AppMenuItem[]>(() => {
     ...(helpItem ? [menuSeparator, helpItem] : [])
   )
 
-  return items
+  return [...backHomeItems.value, ...items]
 })
 
 const onNodes2ToggleChange = async (value: boolean) => {

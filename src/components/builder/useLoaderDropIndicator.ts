@@ -1,8 +1,9 @@
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
+import { guestShareFileUrl } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
 import { api } from '@/scripts/api'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import type { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
@@ -61,12 +62,15 @@ function buildMediaUrl(
   previewRevision?: (filename: string) => number
 ) {
   if (!filename) return undefined
+  const guestUrl = guestShareFileUrl(filename)
+  if (guestUrl) return guestUrl
 
   const params = new URLSearchParams({ filename, subfolder, type })
   appendCloudResParam(params, filename)
   const revision = previewRevision?.(filename)
   if (revision) params.set('template_input_revision', String(revision))
-  const previewParam = mediaType === 'image' ? app.getPreviewFormatParam() : ''
+  const previewParam =
+    mediaType === 'image' ? useApp().getPreviewFormatParam() : ''
   return api.apiURL(`/view?${params}${previewParam}`)
 }
 

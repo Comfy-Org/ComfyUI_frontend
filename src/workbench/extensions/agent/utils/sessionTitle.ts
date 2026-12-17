@@ -1,15 +1,20 @@
 import { once } from 'es-toolkit'
 
-import type { HistoryGroups } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
+import type {
+  ChatHistoryItem,
+  HistoryGroups
+} from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 
 const MAX_DERIVED_TITLE_LENGTH = 60
 
-const graphemeSegmenter = once(() =>
-  typeof Intl.Segmenter === 'function'
-    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+const graphemeSegmenter = once(() => {
+  // oxlint-disable-next-line no-restricted-properties
+  const Segmenter = Intl.Segmenter
+  return typeof Segmenter === 'function'
+    ? new Segmenter(undefined, { granularity: 'grapheme' })
     : undefined
-)
+})
 
 function truncatedTitle(text: string): string {
   const segmenter = graphemeSegmenter()
@@ -33,10 +38,21 @@ export function deriveSessionTitle(
 ): string | undefined {
   const firstUser = entries.find(
     (entry): entry is Extract<ConversationEntry, { role: 'user' }> =>
-      entry.role === 'user'
+      entry.role === 'user' && entry.pending?.status !== 'failed'
   )
   const text = firstUser?.text.trim() ?? ''
   return truncatedTitle(text) || undefined
+}
+
+function applyCurrentTitle(
+  item: ChatHistoryItem,
+  title: string
+): ChatHistoryItem {
+  if (!item.isCurrent || item.session.titleSource !== 'fallback') return item
+  return {
+    ...item,
+    session: { ...item.session, title }
+  }
 }
 
 export function withCurrentSessionTitle(
@@ -45,9 +61,10 @@ export function withCurrentSessionTitle(
 ): HistoryGroups {
   if (!title) return groups
   return {
-    ...groups,
-    current: groups.current.map((session) =>
-      session.titleSource === 'fallback' ? { ...session, title } : session
-    )
+    recent: groups.recent.map((item) => applyCurrentTitle(item, title)),
+    workflows: groups.workflows.map((group) => ({
+      ...group,
+      items: group.items.map((item) => applyCurrentTitle(item, title))
+    }))
   }
 }

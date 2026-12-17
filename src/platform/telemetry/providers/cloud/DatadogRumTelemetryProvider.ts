@@ -15,21 +15,27 @@ import type {
 // oxlint-disable-next-line no-restricted-imports -- the telemetry layer owns the sinks that reportError() fans out to
 import { datadogRum } from '@datadog/browser-rum'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
-import { CORE_COLOR_PALETTES } from '@/constants/coreColorPalettes'
-import { useColorPaletteStore } from '@/stores/workspace/colorPaletteStore'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
+import { isDesktopRunImageOutputHost } from '@/platform/telemetry/desktopRunImageOutput'
+import { useThemeStore } from '@/platform/theme/themeStore'
 
 import type {
   AgentSendGatedMetadata,
+  AgentTargetUnavailableMetadata,
+  AssetDownloadMetadata,
   AuthMetadata,
   BootstrapCompleteMetadata,
   ExecutionOutcomeMetadata,
+  RunImageOutputMetadata,
   FetchStatusRetryMetadata,
   FetchTimeoutMetadata,
   ImageLoadFailureMetadata,
+  AgentReplyMediaLoadFailureMetadata,
   TelemetryProvider,
   UnifiedAuthRefreshMetadata,
   UnifiedAuthRetryMetadata,
+  UnroutableJobFrameMetadata,
   WorkspaceScopeMismatchMetadata,
   WorkspaceTelemetryContext
 } from '@comfyorg/telemetry/types'
@@ -65,6 +71,10 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
     datadogRum.addAction(TelemetryEvents.FETCH_STATUS_RETRY, metadata)
   }
 
+  trackUnroutableJobFrame(metadata: UnroutableJobFrameMetadata): void {
+    datadogRum.addAction(TelemetryEvents.JOB_FRAME_UNROUTED, metadata)
+  }
+
   trackUnifiedAuthRetry(metadata: UnifiedAuthRetryMetadata): void {
     datadogRum.addAction(
       metadata.outcome === 'succeeded'
@@ -95,20 +105,50 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
     datadogRum.addAction(TelemetryEvents.AGENT_SEND_GATED, metadata)
   }
 
+  trackAgentTargetUnavailable(metadata: AgentTargetUnavailableMetadata): void {
+    datadogRum.addAction(TelemetryEvents.AGENT_TARGET_UNAVAILABLE, metadata)
+  }
+
+  trackAgentReplyMediaLoadFailed(
+    metadata: AgentReplyMediaLoadFailureMetadata
+  ): void {
+    datadogRum.addAction(
+      TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED,
+      metadata
+    )
+  }
+
   trackImageLoadFailed(metadata: ImageLoadFailureMetadata): void {
     datadogRum.addAction(TelemetryEvents.IMAGE_LOAD_FAILED, metadata)
+  }
+
+  trackCatalogTemplatesSessionStarted(): void {
+    datadogRum.addAction(TelemetryEvents.CATALOG_TEMPLATES_SESSION_STARTED)
+  }
+
+  trackCatalogTemplatesRecovered(): void {
+    datadogRum.addAction(TelemetryEvents.CATALOG_TEMPLATES_RECOVERED)
   }
 
   trackBootstrapComplete({ outcome }: BootstrapCompleteMetadata): void {
     if (outcome !== 'completed') return
 
-    const { completedActivePalette, colorScheme } = useColorPaletteStore()
+    const { activeTheme, colorScheme } = useThemeStore()
     datadogRum.addAction(TelemetryEvents.THEME_LOADED, {
-      theme: Object.hasOwn(CORE_COLOR_PALETTES, completedActivePalette.id)
-        ? completedActivePalette.id
+      theme: Object.hasOwn(BUILT_IN_THEME_PRESETS, activeTheme.id)
+        ? activeTheme.id
         : 'custom',
       color_scheme: colorScheme
     })
+  }
+
+  trackAssetDownload(metadata: AssetDownloadMetadata): void {
+    datadogRum.addAction(
+      metadata.outcome === 'completed'
+        ? TelemetryEvents.ASSET_DOWNLOAD_COMPLETED
+        : TelemetryEvents.ASSET_DOWNLOAD_FAILED,
+      metadata
+    )
   }
 
   trackFeatureFlagEvaluation(key: string, value: unknown): void {
@@ -150,6 +190,17 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
     datadogRum.addAction(
       getCheckoutJourneyTelemetryEventName(event),
       getCloudAppCheckoutJourneyTelemetryEventPayload(event)
+    )
+  }
+
+  trackRunImageOutput(metadata: RunImageOutputMetadata): void {
+    if (isDesktopRunImageOutputHost()) return
+    const { started_at_unix_ms, duration_ms, phase, ...context } = metadata
+    datadogRum.addDurationVital(
+      phase === 'started'
+        ? 'app_workflow_run_image_output_started'
+        : 'app_workflow_run_image_output_resolved',
+      { startTime: started_at_unix_ms, duration: duration_ms, context }
     )
   }
 

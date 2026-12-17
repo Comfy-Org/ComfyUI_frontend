@@ -7,7 +7,7 @@ import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
-import { useAssetsStore } from '@/stores/assetsStore'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import type { Mock } from 'vitest'
 
 let mockInvalidateInputs: Mock<
@@ -35,6 +35,12 @@ vi.mock(import('@/composables/node/useNodePaste'), () => ({
 
 vi.mock(import('@/i18n'))
 
+const signUp = vi.hoisted(() => ({ guest: false }))
+
+vi.mock(import('@/platform/cloud/signedOutPreview/signUpGate'), () => ({
+  blockForSignUp: () => signUp.guest
+}))
+
 vi.mock(import('@/scripts/api'))
 
 function createMockNode(): LGraphNode {
@@ -48,6 +54,12 @@ function createMockNode(): LGraphNode {
 
 function createFile(name = 'test.png', type = 'image/png'): File {
   return new File(['data'], name, { type })
+}
+
+const TWO_AND_A_HALF_MIB = 2_621_440
+
+function createFileOfBytes(name: string, bytes: number): File {
+  return new File([new Uint8Array(bytes)], name, { type: 'image/png' })
 }
 
 function successResponse(name: string, subfolder?: string) {
@@ -68,6 +80,7 @@ describe('useNodeImageUpload', () => {
   let onUploadError: () => void
 
   beforeEach(() => {
+    signUp.guest = false
     mockInvalidateInputs = vi
       .spyOn(useAssetsStore().inputAssets, 'invalidate')
       .mockResolvedValue(undefined)
@@ -104,6 +117,15 @@ describe('useNodeImageUpload', () => {
     })
   })
 
+  it('budgets a single direct upload by its own size', async () => {
+    const { handleUpload } = useNodeImageUpload(node, { onUploadComplete })
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(successResponse('a.png'))
+
+    await handleUpload(createFileOfBytes('a.png', TWO_AND_A_HALF_MIB))
+
+    expect(vi.mocked(api.fetchApi).mock.calls[0][1]?.timeoutMs).toBe(130_000)
+  })
+
   it.for([
     { mediaType: 'image', filename: 'test.png', mimeType: 'image/png' },
     { mediaType: 'video', filename: 'clip.mp4', mimeType: 'video/mp4' }
@@ -119,6 +141,31 @@ describe('useNodeImageUpload', () => {
       expect(node.isUploading).toBe(false)
     }
   )
+
+  describe('for a signed-out preview guest', () => {
+    beforeEach(() => {
+      signUp.guest = true
+    })
+
+    it('opens sign-up on a drop or paste and leaves the node as it was', async () => {
+      const imgs = node.imgs
+
+      expect(await capturedDragOnDrop([createFile()])).toEqual([])
+      expect(node.imgs).toBe(imgs)
+      expect(node.isUploading).toBe(false)
+      expect(onUploadStart).not.toHaveBeenCalled()
+      expect(onUploadError).not.toHaveBeenCalled()
+      expect(api.fetchApi).not.toHaveBeenCalled()
+    })
+
+    it('opens sign-up on a direct upload without sending the file', async () => {
+      const { handleUpload } = useNodeImageUpload(node, { onUploadComplete })
+
+      expect(await handleUpload(createFile())).toBeUndefined()
+      expect(api.fetchApi).not.toHaveBeenCalled()
+      expect(useToast().warning).not.toHaveBeenCalled()
+    })
+  })
 
   it('clears node.imgs on upload start', async () => {
     vi.mocked(api.fetchApi).mockResolvedValueOnce(successResponse('test.png'))
@@ -156,10 +203,54 @@ describe('useNodeImageUpload', () => {
     invalidateResolve()
     await drop
     expect(onUploadComplete).toHaveBeenCalledWith(['test.png'])
-    expect(api.fetchApi).toHaveBeenCalledWith(
-      '/upload/image',
-      expect.objectContaining({ timeoutMs: 120_000 })
+  })
+
+  it('gives each concurrent upload in a drop the response timeout of the whole batch', async () => {
+    vi.mocked(api.fetchApi).mockImplementation(async () =>
+      successResponse('a.png')
     )
+
+    await capturedDragOnDrop([
+      createFileOfBytes('a.png', TWO_AND_A_HALF_MIB),
+      createFileOfBytes('b.png', TWO_AND_A_HALF_MIB)
+    ])
+
+    expect(
+      vi.mocked(api.fetchApi).mock.calls.map(([, init]) => init?.timeoutMs)
+    ).toEqual([140_000, 140_000])
+  })
+
+  describe('when the server stalls', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+      vi.mocked(api.fetchApi).mockImplementation(
+        (_route, init) =>
+          new Promise((_resolve, reject) =>
+            setTimeout(
+              () => reject(new DOMException('Fetch timeout', 'TimeoutError')),
+              init?.timeoutMs ?? undefined
+            )
+          )
+      )
+    })
+
+    it('waits out the batch budget, then reports a timeout and frees the node', async () => {
+      const drop = capturedDragOnDrop([
+        createFileOfBytes('a.png', TWO_AND_A_HALF_MIB),
+        createFileOfBytes('b.png', TWO_AND_A_HALF_MIB)
+      ])
+
+      await vi.advanceTimersByTimeAsync(139_999)
+      expect(node.isUploading).toBe(true)
+      expect(useToast().warning).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(1)
+      expect(await drop).toEqual([])
+      expect(node.isUploading).toBe(false)
+      expect(useToast().warning).toHaveBeenCalledTimes(2)
+      expect(useToast().warning).toHaveBeenCalledWith('g.uploadTimedOut')
+      expect(onUploadError).toHaveBeenCalledOnce()
+    })
   })
 
   it('includes subfolder in returned path', async () => {
