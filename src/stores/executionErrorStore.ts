@@ -85,13 +85,13 @@ interface RunErrorState {
   promptErrorRecordedAt: number | null
 }
 
-/** Execution error state: node errors, runtime errors, prompt errors, and missing assets. */
 interface SurfaceNodeErrorsOptions {
   nodeErrors: Record<string, NodeError>
   key: string | null
   jobId?: string | null
 }
 
+/** Execution error state: node errors, runtime errors, prompt errors, and missing assets. */
 export const useExecutionErrorStore = defineStore('executionError', () => {
   const workflowStore = useWorkflowStore()
   const canvasStore = useCanvasStore()
