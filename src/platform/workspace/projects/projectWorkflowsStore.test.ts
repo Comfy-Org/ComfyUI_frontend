@@ -5,7 +5,16 @@ import type {
 } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
 import { getActivePinia } from 'pinia'
 import { createApp, defineComponent, nextTick } from 'vue'
@@ -24,6 +33,12 @@ import {
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type { DraftPayloadBackend } from '@/platform/workflow/persistence/base/draftPayloadStore'
+import {
+  draftPayloadStorage,
+  hydrateDraftPayloads,
+  resetDraftPayloadStoreForTests
+} from '@/platform/workflow/persistence/base/draftPayloadStore'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { useWorkflowPersistenceV2 } from '@/platform/workflow/persistence/composables/useWorkflowPersistenceV2'
 import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
@@ -498,6 +513,38 @@ describe('project workflows panel integration', () => {
     expect(await sync2).toBe(true)
     first.resolve([row('wf-1', 'stale')])
     expect(await sync1).toBe(false)
+  })
+
+  it('tells a failed, reported and superseded sync apart in syncWorkflowsOutcome', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    const store = useWorkflowStore()
+
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('Internal Server Error', 500)
+    )
+    expect(await store.syncWorkflowsOutcome()).toBe('failed')
+
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('Viewer cannot list', 403, 'permission_denied')
+    )
+    expect(await store.syncWorkflowsOutcome()).toBe('reported')
+
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
+      new DOMException('The selected project changed', 'AbortError')
+    )
+    expect(await store.syncWorkflowsOutcome()).toBe('superseded')
+
+    const first = deferred<WorkflowResponse[]>()
+    const second = deferred<WorkflowResponse[]>()
+    vi.mocked(projectWorkflowsApi.list)
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+    const sync1 = store.syncWorkflowsOutcome()
+    const sync2 = store.syncWorkflowsOutcome()
+    second.resolve([row('wf-2', 'latest')])
+    expect(await sync2).toBe('synced')
+    first.resolve([row('wf-1', 'stale')])
+    expect(await sync1).toBe('superseded')
   })
 
   it('applies both overlapping userdata syncs and reports an error from the first when Projects is off', async () => {
@@ -1111,6 +1158,44 @@ describe('project workflows panel integration', () => {
     loaded.isModified = true
     store.openWorkflowsInBackground({ right: [temp.path] })
     store.activeWorkflow = loaded
+    expect(checkpointWorkflowRecovery()).toBe(false)
+  })
+
+  it('refuses the recovery checkpoint when an uncommitted IndexedDB draft cannot be rescued', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    const store = useWorkflowStore()
+    api.initialClientId = 'recovery-client'
+    vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
+      fromPartial({ serialize: () => structuredClone(defaultGraph) })
+    )
+    const neverCommits: DraftPayloadBackend = {
+      close: () => {},
+      loadAll: async () => new Map(),
+      update: () => new Promise(() => {}),
+      clear: async () => {}
+    }
+    localStorage.setItem(
+      StorageKeys.draftIndexV3('personal'),
+      JSON.stringify({ v: 2, updatedAt: 1, order: [], entries: {} })
+    )
+    resetDraftPayloadStoreForTests({ next: 'pending' })
+    onTestFinished(() => resetDraftPayloadStoreForTests())
+    await hydrateDraftPayloads({ open: async () => neverCommits })
+    expect(draftPayloadStorage()).toBe('indexedDB')
+    const realSetItem = localStorage.setItem.bind(localStorage)
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key.startsWith(StorageKeys.prefixes.draftPayloadRescue))
+        throw new DOMException('Quota exceeded', 'QuotaExceededError')
+      realSetItem(key, value)
+    })
+
+    const workflow = store.createNewTemporary('uncommitted.json', defaultGraph)
+    const loaded = await workflow.load()
+    loaded.isModified = true
+    store.openWorkflowsInBackground({ right: [workflow.path] })
+    store.activeWorkflow = loaded
+
     expect(checkpointWorkflowRecovery()).toBe(false)
   })
 

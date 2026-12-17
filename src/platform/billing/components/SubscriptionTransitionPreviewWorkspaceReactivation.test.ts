@@ -95,7 +95,7 @@ const i18n = createI18n({
             confirmButtonWithCharge: 'Confirm & reactivate — {amount} today',
             checkboxLabel: "I understand I'll be charged {amount} today",
             confirmationRequired:
-              'Your subscription is cancelled — please confirm the reactivation charge before continuing'
+              'Your subscription is canceled — please confirm the reactivation charge before continuing'
           }
         }
       }
@@ -154,7 +154,7 @@ function makePreview(
   }
 }
 
-function cancelled(
+function canceled(
   overrides: Partial<PreviewSubscribeResponse> = {}
 ): PreviewSubscribeResponse {
   return makePreview({
@@ -181,7 +181,7 @@ describe('SubscriptionTransitionPreviewWorkspace reactivation disclosure', () =>
       'follows the served requires_reactivation_confirmation (served $served)',
       ({ served, banner }) => {
         renderComponent(
-          cancelled({ requires_reactivation_confirmation: served })
+          canceled({ requires_reactivation_confirmation: served })
         )
 
         expect(
@@ -212,7 +212,7 @@ describe('SubscriptionTransitionPreviewWorkspace reactivation disclosure', () =>
     })
 
     it('names the team plan and the served cancel_at for a team reactivation', () => {
-      const preview = cancelled({
+      const preview = canceled({
         cost_today_cents: 2500,
         cancel_at: '2026-08-29T00:00:00Z',
         requires_reactivation_charge_confirmation: true
@@ -238,7 +238,7 @@ describe('SubscriptionTransitionPreviewWorkspace reactivation disclosure', () =>
 
   describe('banner copy', () => {
     it('names the served cancel_at, not the current period end', () => {
-      const preview = cancelled({ cancel_at: '2026-08-10T00:00:00Z' })
+      const preview = canceled({ cancel_at: '2026-08-10T00:00:00Z' })
       preview.current_plan!.period_end = '2026-08-31T00:00:00Z'
 
       const { container } = renderComponent(preview)
@@ -251,7 +251,7 @@ describe('SubscriptionTransitionPreviewWorkspace reactivation disclosure', () =>
 
     it('shows the upgrade variant copy and charge-inclusive button label', () => {
       const { container } = renderComponent(
-        cancelled({ transition_type: 'upgrade', cost_today_cents: 1500 })
+        canceled({ transition_type: 'upgrade', cost_today_cents: 1500 })
       )
       const bodyText = container.textContent
 
@@ -274,7 +274,7 @@ describe('SubscriptionTransitionPreviewWorkspace reactivation disclosure', () =>
 
     it('shows the downgrade variant copy with no charge mentioned and a plain button label', () => {
       const { container } = renderComponent(
-        cancelled({
+        canceled({
           transition_type: 'downgrade',
           is_immediate: false,
           cost_today_cents: 0,
@@ -319,7 +319,7 @@ describe('SubscriptionTransitionPreviewWorkspace reactivation disclosure', () =>
 
     it('shows the duration-change variant title and full-year charge copy', () => {
       const { container } = renderComponent(
-        cancelled({
+        canceled({
           transition_type: 'duration_change',
           cost_today_cents: 33_600,
           new_plan: {
@@ -356,7 +356,7 @@ describe('SubscriptionTransitionPreviewWorkspace reactivation disclosure', () =>
 
     it('shows the monthly-target duration-change copy and title, distinct from the annual variant', () => {
       const { container } = renderComponent(
-        cancelled({
+        canceled({
           transition_type: 'duration_change',
           cost_today_cents: 1200,
           current_plan: {
@@ -416,7 +416,7 @@ describe('SubscriptionTransitionPreviewWorkspace reactivation disclosure', () =>
       'follows the served requires_reactivation_charge_confirmation on a large charge (served $served)',
       ({ served, checkbox }) => {
         renderComponent(
-          cancelled({
+          canceled({
             cost_today_cents: 99_900,
             requires_reactivation_charge_confirmation: served
           })
@@ -434,7 +434,7 @@ describe('SubscriptionTransitionPreviewWorkspace reactivation disclosure', () =>
     it('requires the checkbox before enabling confirm when the preview demands consent, even for a small charge', async () => {
       const user = userEvent.setup()
       renderComponent(
-        cancelled({
+        canceled({
           cost_today_cents: 500,
           requires_reactivation_charge_confirmation: true
         })
@@ -470,7 +470,7 @@ describe('SubscriptionTransitionPreviewWorkspace reactivation disclosure', () =>
     it('emits confirmReactivation true with no checkbox to tick when the preview demands no consent', async () => {
       const user = userEvent.setup()
       const { emitted } = renderComponent(
-        cancelled({
+        canceled({
           cost_today_cents: 1500,
           requires_reactivation_charge_confirmation: false
         })
@@ -488,7 +488,7 @@ describe('SubscriptionTransitionPreviewWorkspace reactivation disclosure', () =>
     it('emits confirmReactivation true on a consent-demanding preview only once the checkbox is ticked', async () => {
       const user = userEvent.setup()
       const { emitted } = renderComponent(
-        cancelled({
+        canceled({
           cost_today_cents: 4500,
           requires_reactivation_charge_confirmation: true
         })
@@ -507,7 +507,7 @@ describe('SubscriptionTransitionPreviewWorkspace reactivation disclosure', () =>
     })
 
     it('emits the exact fractional charge, not rounded to whole dollars', () => {
-      renderComponent(cancelled({ cost_today_cents: 5454 }))
+      renderComponent(canceled({ cost_today_cents: 5454 }))
 
       expect(
         screen.getByRole('button', {
@@ -560,7 +560,7 @@ describe('SubscriptionTransitionPreviewWorkspace reactivation disclosure', () =>
 
   describe('missing reactivation data', () => {
     it('hides the banner and its label when the preview serves no cancel_at', () => {
-      renderComponent(cancelled({ cancel_at: undefined }))
+      renderComponent(canceled({ cancel_at: undefined }))
 
       expect(
         screen.queryByText('Reactivating your subscription')
@@ -579,7 +579,7 @@ describe('SubscriptionTransitionPreviewWorkspace reactivation disclosure', () =>
     it('resets a ticked checkbox when a replacement preview keeps the same charge', async () => {
       const user = userEvent.setup()
       const { rerender } = renderComponent(
-        cancelled({
+        canceled({
           cost_today_cents: 4500,
           requires_reactivation_charge_confirmation: true
         })
@@ -592,7 +592,7 @@ describe('SubscriptionTransitionPreviewWorkspace reactivation disclosure', () =>
       ).toBeEnabled()
 
       await rerender({
-        previewData: cancelled({
+        previewData: canceled({
           cost_today_cents: 4500,
           credits_next_period_cents: 1_000,
           proration_at: '2026-08-01T00:01:00Z',
@@ -612,7 +612,7 @@ describe('SubscriptionTransitionPreviewWorkspace reactivation disclosure', () =>
   describe('a quote with no renewal date', () => {
     it('leaves the renewal clause out instead of computing a date', () => {
       const { container } = renderComponent(
-        cancelled({
+        canceled({
           effective_at: '2026-08-01T00:00:00Z',
           renewal_at: undefined,
           new_plan: {

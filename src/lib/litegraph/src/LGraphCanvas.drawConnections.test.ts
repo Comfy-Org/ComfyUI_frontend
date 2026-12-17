@@ -24,6 +24,12 @@ import {
   clearRootLinkHideTransitions,
   startLinkHideTransitions
 } from '@/lib/litegraph/src/canvas/linkHideTransition'
+import { renameNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
+import {
+  nameFieldValue,
+  submitNameField
+} from '@/core/graph/namedOutputs/nameField'
+import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { CanvasItem } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
@@ -916,7 +922,7 @@ describe('drawConnections hidden links', () => {
     expect(getNodeOnPos).toHaveBeenCalled()
   })
 
-  it('opens rename from a badge double-click', () => {
+  it('opens the name field from a badge double-click', () => {
     const link = createHiddenLink()
     canvas.drawConnections(createMockCtx())
     const [badgeX, badgeY] = outputBadgePoint(link)
@@ -926,20 +932,15 @@ describe('drawConnections hidden links', () => {
       clientY: badgeY,
       isPrimary: false
     })
-    const prompt = vi
-      .spyOn(canvas, 'prompt')
-      .mockReturnValue(document.createElement('div'))
 
     canvas.processMouseDown(event)
     canvas.pointer.onDoubleClick?.(event as CanvasPointerEvent)
 
-    expect(prompt).toHaveBeenCalledWith(
-      'Rename',
-      '',
-      expect.any(Function),
-      event
-    )
-    prompt.mock.calls[0][2]('Checkpoint')
+    const target = useNameFieldStore().target
+    assert.exists(target)
+    expect(target).toMatchObject({ kind: 'links', linkIds: [link.id] })
+    expect(nameFieldValue(graph, target)).toBe('')
+    submitNameField(canvas, graph, target, 'Checkpoint')
     expect(
       useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
         ?.label
@@ -1278,12 +1279,17 @@ describe('drawConnections hidden links', () => {
         links.push(link)
       }
       const scope = graphScopeOf(graph)
-      links.forEach((link, index) =>
-        useLinkPresentationStore().patch(scope, link.id, {
-          hidden: hidden[index],
-          label: `link ${index}`
-        })
-      )
+      links.forEach((link, index) => {
+        const label = `link ${index}`
+        if (hidden[index]) {
+          useLinkPresentationStore().patch(scope, link.id, { hidden: true })
+          renameNamedLinks(canvas, graph, [link.id], label)
+        } else
+          useLinkPresentationStore().patch(scope, link.id, {
+            hidden: false,
+            label
+          })
+      })
       setRevealedLinks(
         scope.rootGraphId,
         links.map((link) => link.id),

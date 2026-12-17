@@ -31,18 +31,18 @@ import { outputLinkIds } from '@/lib/litegraph/src/node/slotLinks'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import type { SerialisedLLinkArray } from '@/lib/litegraph/src/LLink'
+import type { SerializedLLinkArray } from '@/lib/litegraph/src/LLink'
 import type { LGraph, LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
 import type {
   ISerialisedGraph,
   ISerialisedNode
 } from '@comfyorg/graph-model/serialisation'
 
-type FixableSerialisedGraph = Omit<ISerialisedGraph, 'links'> & {
-  links: (SerialisedLLinkArray | null)[]
+type FixableSerializedGraph = Omit<ISerialisedGraph, 'links'> & {
+  links: (SerializedLLinkArray | null)[]
 }
 
-interface BadLinksData<T = FixableSerialisedGraph | LGraph> {
+interface BadLinksData<T = FixableSerializedGraph | LGraph> {
   hasBadLinks: boolean
   fixed: boolean
   graph: T
@@ -55,12 +55,12 @@ enum IoDirection {
   OUTPUT
 }
 
-function isLiveGraph(graph: FixableSerialisedGraph | LGraph): graph is LGraph {
+function isLiveGraph(graph: FixableSerializedGraph | LGraph): graph is LGraph {
   return 'getNodeById' in graph
 }
 
 function getNodeById(
-  graph: FixableSerialisedGraph | LGraph,
+  graph: FixableSerializedGraph | LGraph,
   id: SerializedNodeId
 ) {
   if (isLiveGraph(graph)) {
@@ -84,7 +84,7 @@ function outputLinkIdsOf(
   return ids.length ? ids : undefined
 }
 
-function extendLink(link: SerialisedLLinkArray) {
+function extendLink(link: SerializedLLinkArray) {
   return {
     link: link,
     id: link[0],
@@ -97,7 +97,7 @@ function extendLink(link: SerialisedLLinkArray) {
 }
 
 /**
- * Takes a ISerialisedGraph or live LGraph and inspects the links and nodes to ensure the linking
+ * Takes a ISerializedGraph or live LGraph and inspects the links and nodes to ensure the linking
  * makes logical sense. Can apply fixes when passed the `fix` argument as true.
  *
  * Note that fixes are a best-effort attempt. Seems to get it correct in most cases, but there is a
@@ -106,7 +106,7 @@ function extendLink(link: SerialisedLLinkArray) {
  * result.
  */
 export function fixBadLinks(
-  graph: FixableSerialisedGraph | LGraph,
+  graph: FixableSerializedGraph | LGraph,
   options: {
     fix?: boolean
     silent?: boolean
@@ -322,7 +322,7 @@ export function fixBadLinks(
     return hasAny
   }
 
-  const links: Array<SerialisedLLinkArray | LLink | null> = isLiveGraph(graph)
+  const links: Array<SerializedLLinkArray | LLink | null> = isLiveGraph(graph)
     ? Array.from(graph.links.values())
     : graph.links
 

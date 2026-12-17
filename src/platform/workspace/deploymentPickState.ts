@@ -25,6 +25,7 @@ interface DeploymentListing {
   /** The workspace's default deployment an owner set, or null. */
   defaultDeploymentId: string | null
   gonePickedDeploymentId: string | null
+  pickRequired: boolean
   /**
    * The workspace's default deployment, when it is gone; then
    * `defaultDeploymentId` is null. Said on every listing until an owner
@@ -97,6 +98,7 @@ export function loadedEvent(
     pickSource: listing.pick_source ?? null,
     defaultDeploymentId: listing.default_deployment_id ?? null,
     gonePickedDeploymentId: listing.gone_picked_deployment_id ?? null,
+    pickRequired: listing.pick_required === true,
     goneDefaultDeploymentId: listing.gone_default_deployment_id ?? null,
     buildsVisible: listing.builds_visible
   }
@@ -110,6 +112,7 @@ function listingOf(source: DeploymentListing): DeploymentListing {
     pickSource: source.pickSource,
     defaultDeploymentId: source.defaultDeploymentId,
     gonePickedDeploymentId: source.gonePickedDeploymentId,
+    pickRequired: source.pickRequired,
     goneDefaultDeploymentId: source.goneDefaultDeploymentId,
     buildsVisible: source.buildsVisible
   }

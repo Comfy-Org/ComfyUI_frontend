@@ -1,5 +1,5 @@
 /**
- * `page.route` fulfils every request in this suite without a CORS preflight
+ * `page.route` fulfills every request in this suite without a CORS preflight
  * the browser would otherwise send, so it cannot catch a Cloud allow-list
  * gap (e.g. `Idempotency-Key` missing from `Access-Control-Allow-Headers`)
  * — that is covered by the live test plan, not here.

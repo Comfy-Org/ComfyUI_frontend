@@ -3,7 +3,7 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { customWidgetsExtension } from '@/extensions/core/customWidgets'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { ComfyApp, app as singletonApp } from './app'
-import { loadSerialisedNode } from '@/platform/extensions/services/loadSerialisedNode'
+import { loadSerializedNode } from '@/platform/extensions/services/loadSerialisedNode'
 import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -48,7 +48,8 @@ import {
   LGraphCanvas,
   LGraphEventMode,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
+  SubgraphNode
 } from '@/lib/litegraph/src/litegraph'
 import * as keybindingServiceModule from '@/platform/keybindings/keybindingService'
 import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
@@ -113,10 +114,6 @@ import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { HostTelemetrySink } from '@/platform/telemetry/providers/host/HostTelemetrySink'
-import {
-  isLocalDesktopRunImageOutputEnabled,
-  startLocalDesktopRunImageOutputFlag
-} from '@/platform/telemetry/desktopRunImageOutput'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
 import * as distribution from '@/platform/distribution/types'
@@ -140,6 +137,7 @@ import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import {
   createTestRootGraph,
   createTestSubgraph,
+  createTestSubgraphData,
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -617,7 +615,7 @@ describe('ComfyApp', () => {
         const graph = new LGraph()
         const individuallyLoaded = withGraphConfiguring(() =>
           fixture.nodes.map((info) =>
-            loadSerialisedNode(graph, structuredClone(info), {
+            loadSerializedNode(graph, structuredClone(info), {
               resetInvalidValues
             })
           )
@@ -897,6 +895,58 @@ describe('ComfyApp', () => {
           open_source: 'file_drop',
           file_kind: 'video',
           alt_held: false
+        })
+      )
+    })
+
+    it('reports a subgraph node whose definition only another workflow has as missing', async () => {
+      const foreignSubgraphType = '00000000-0000-4000-8000-0000000003b1'
+      const foreignDefinition = createTestSubgraphData({
+        id: foreignSubgraphType
+      })
+      useSubgraphService().registerNewSubgraph(
+        createTestRootGraph().createSubgraph(foreignDefinition),
+        foreignDefinition
+      )
+      expect(
+        LiteGraph.registered_node_types[foreignSubgraphType]?.prototype
+      ).toBeInstanceOf(SubgraphNode)
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
+      const trackWorkflowOpened = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackWorkflowOpened })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+
+      await app.loadGraphData(
+        {
+          ...createWorkflowGraphData(),
+          last_node_id: 1,
+          nodes: [
+            {
+              id: 1,
+              type: foreignSubgraphType,
+              pos: [0, 0],
+              size: [100, 100],
+              flags: {},
+              order: 0,
+              mode: 0,
+              properties: {}
+            }
+          ]
+        },
+        true,
+        true,
+        null,
+        { openSource: 'file_button' }
+      )
+
+      expect(trackWorkflowOpened).toHaveBeenCalledWith(
+        expect.objectContaining({
+          missing_node_count: 1,
+          missing_node_types: [foreignSubgraphType]
         })
       )
     })
@@ -3409,17 +3459,6 @@ describe('ComfyApp', () => {
   })
 
   describe('queuePrompt', () => {
-    beforeEach(() => {
-      const store = useRemoteConfigStore()
-      const previousConfig = store.config
-      const wasAuthenticated = store.isAuthenticatedConfigLoaded
-      store.acceptConfig(
-        { ...previousConfig, workflow_run_image_output_enabled: true },
-        wasAuthenticated
-      )
-      onTestFinished(() => store.acceptConfig(previousConfig, wasAuthenticated))
-    })
-
     function prepareEmptyPromptQueue(target = app, graph = new LGraph()) {
       const workflow = new ComfyWorkflow({
         path: 'workflows/review.json',
@@ -3485,72 +3524,51 @@ describe('ComfyApp', () => {
       }
     )
 
-    it('sends no Run vitals from Desktop without native enrollment', async () => {
-      const captureRunImageOutput = vi.fn()
-      vi.stubGlobal('__comfyDesktop2', { Telemetry: { captureRunImageOutput } })
-      const { post, trackRunImageOutput } = prepareVisibleImageRunRefusal()
-
-      await expect(
-        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
-      ).resolves.toBe(false)
-      expect(post).not.toHaveBeenCalled()
-      expect(trackRunImageOutput).not.toHaveBeenCalled()
-      expect(captureRunImageOutput).not.toHaveBeenCalled()
-    })
-
-    it('uses native Run enrollment without enabling generic local telemetry', async () => {
-      const captureRunImageOutput = vi.fn()
-      vi.stubGlobal('__comfyDesktop2', {
-        Telemetry: {
-          captureRunImageOutput,
-          isLocalRunImageOutputEnabled: vi.fn().mockResolvedValue(true)
+    it.for(['local', 'cloud'] as const)(
+      'sends Desktop %s Run vitals through the native relay with the former flags off',
+      async (mode) => {
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(
+          mode === 'cloud'
+        )
+        const captureRunImageOutput = vi.fn()
+        const isLocalRunImageOutputEnabled = vi.fn().mockResolvedValue(false)
+        vi.stubGlobal('__comfyDesktop2', {
+          Telemetry: { captureRunImageOutput, isLocalRunImageOutputEnabled }
+        })
+        const { post } = prepareVisibleImageRunRefusal()
+        if (mode === 'cloud') {
+          const registry = new TelemetryRegistry()
+          registry.registerProvider(new HostTelemetrySink())
+          setTelemetryRegistry(registry)
+        } else {
+          setTelemetryRegistry(null)
         }
-      })
-      const stop = startLocalDesktopRunImageOutputFlag()
-      onTestFinished(() => stop?.())
-      await vi.waitFor(() =>
-        expect(isLocalDesktopRunImageOutputEnabled()).toBe(true)
-      )
 
-      const graph = new LGraph()
-      const node = new LGraphNode('SaveImage')
-      node.comfyClass = 'SaveImage'
-      graph.add(node)
-      prepareEmptyPromptQueue(app, graph)
-      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
-      vi.mocked(heldForCustomBuild).mockReturnValueOnce(true)
-      setTelemetryRegistry(null)
+        await expect(
+          app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+        ).resolves.toBe(false)
 
-      await expect(
-        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
-      ).resolves.toBe(false)
-      expect(captureRunImageOutput.mock.calls).toEqual([
-        [
-          'app:workflow_run_image_output_started',
-          expect.objectContaining({ duration_ms: 1 })
-        ],
-        [
-          'app:workflow_run_image_output_resolved',
-          expect.objectContaining({ outcome: 'submission_failed' })
-        ]
-      ])
-    })
+        expect(post).not.toHaveBeenCalled()
+        expect(isLocalRunImageOutputEnabled).not.toHaveBeenCalled()
+        expect(captureRunImageOutput.mock.calls).toEqual([
+          [
+            'app:workflow_run_image_output_started',
+            expect.objectContaining({ duration_ms: 1 })
+          ],
+          [
+            'app:workflow_run_image_output_resolved',
+            expect.objectContaining({ outcome: 'submission_failed' })
+          ]
+        ])
+      }
+    )
 
     it('keeps an accepted Desktop Run queued when the native telemetry bridge throws', async () => {
       const captureRunImageOutput = vi.fn(() => {
         throw new Error('Native telemetry bridge unavailable')
       })
-      vi.stubGlobal('__comfyDesktop2', {
-        Telemetry: {
-          captureRunImageOutput,
-          isLocalRunImageOutputEnabled: vi.fn().mockResolvedValue(true)
-        }
-      })
-      const stop = startLocalDesktopRunImageOutputFlag()
-      onTestFinished(() => stop?.())
-      await vi.waitFor(() =>
-        expect(isLocalDesktopRunImageOutputEnabled()).toBe(true)
-      )
+      vi.stubGlobal('__comfyDesktop2', { Telemetry: { captureRunImageOutput } })
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(false)
 
       const graph = new LGraph()
       const node = new LGraphNode('SaveImage')
@@ -3575,26 +3593,18 @@ describe('ComfyApp', () => {
       expect(captureRunImageOutput).toHaveBeenCalledTimes(2)
     })
 
-    it.for([
-      {
-        enabled: true,
-        events: [
-          { phase: 'started' },
-          { phase: 'resolved', outcome: 'cache_only' }
-        ]
-      },
-      { enabled: false, events: [] },
-      { enabled: undefined, events: [] }
-    ])(
-      'honors the Run image timing flag when a top-level SaveImage is cached ($enabled)',
-      async ({ enabled, events }) => {
+    it.for([false, undefined])(
+      'sends browser Run vitals when the former server flag is %s',
+      async (enabled) => {
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
         const configStore = useRemoteConfigStore()
         const previousConfig = configStore.config
         const wasAuthenticated = configStore.isAuthenticatedConfigLoaded
-        configStore.acceptConfig(
-          { ...previousConfig, workflow_run_image_output_enabled: enabled },
-          wasAuthenticated
-        )
+        const config = {
+          ...previousConfig,
+          workflow_run_image_output_enabled: enabled
+        }
+        configStore.acceptConfig(config, wasAuthenticated)
         onTestFinished(() =>
           configStore.acceptConfig(previousConfig, wasAuthenticated)
         )
@@ -3626,9 +3636,10 @@ describe('ComfyApp', () => {
         runImageOutput.recordCachedNodes(promptId, [topLevel.id])
         runImageOutput.observeExecutionCompleted(promptId)
 
-        expect(trackRunImageOutput.mock.calls.map(([event]) => event)).toEqual(
-          events.map((event) => expect.objectContaining(event))
-        )
+        expect(trackRunImageOutput.mock.calls.map(([event]) => event)).toEqual([
+          expect.objectContaining({ phase: 'started' }),
+          expect.objectContaining({ phase: 'resolved', outcome: 'cache_only' })
+        ])
       }
     )
 
@@ -4214,9 +4225,9 @@ describe('ComfyApp', () => {
 
     it('pins a queued batch to the workflow active when it was queued, not the one active once authentication resolves', async () => {
       prepareEmptyPromptQueue()
-      let serialised = 0
+      let serialized = 0
       vi.spyOn(app, 'graphToPrompt').mockImplementation(async () => {
-        serialised++
+        serialized++
         return { output: {}, workflow: createWorkflowGraphData() }
       })
 
@@ -4247,7 +4258,7 @@ describe('ComfyApp', () => {
       await expect(submission).resolves.toBe(true)
 
       expect(submitted).toEqual([])
-      expect(serialised).toBe(0)
+      expect(serialized).toBe(0)
       expect(useToast().warning).toHaveBeenCalledWith(
         t('toastMessages.batchStoppedOnWorkflowChange', {
           queued: 0,
@@ -6983,6 +6994,34 @@ describe('ComfyApp', () => {
       ).toEqual([512, 'preserved caption'])
     })
 
+    it('retires a missing-node prompt when the active workflow applies its empty scan', async () => {
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      const service = await useRealWorkflowService()
+      const workflow = markLoaded(
+        new ComfyWorkflow({
+          path: 'workflows/resolved.json',
+          modified: 0,
+          size: 0
+        })
+      )
+      useWorkflowStore().activeWorkflow = workflow
+      useMissingNodesErrorStore().setMissingNodeTypes(['MissingNode'])
+      const errors = useExecutionErrorStore()
+      errors.recordPromptError({
+        type: 'missing_node_type',
+        message: 'MissingNode is unavailable',
+        details: ''
+      })
+      errors.retireResolvedMissingNodePromptError()
+      expect(errors.lastPromptError?.type).toBe('missing_node_type')
+
+      service.showPendingWarnings(undefined, { silent: true })
+
+      expect(useMissingNodesErrorStore().missingNodesError).toBeNull()
+      expect(errors.lastPromptError).toBeNull()
+    })
+
     it('defers API JSON missing node warnings until they are flushed', async () => {
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
@@ -7433,7 +7472,7 @@ describe('ComfyApp', () => {
       return { ...createWorkflowGraphData(), id }
     }
 
-    function serialisedGraph(id: string): SerialisableGraph {
+    function serializedGraph(id: string): SerialisableGraph {
       return {
         id,
         revision: 0,
@@ -7457,7 +7496,7 @@ describe('ComfyApp', () => {
     ) {
       workflowService.beforeLoadNewGraph()
       app.clean()
-      graph.configure(serialisedGraph(workflowId))
+      graph.configure(serializedGraph(workflowId))
       await workflowService.afterLoadNewGraph(
         workflow,
         workflowGraphData(workflowId),
@@ -9228,10 +9267,50 @@ describe('ComfyApp', () => {
     }
 
     function addScopedDropHandler() {
+      const workflowStore = useWorkflowStore()
+      vi.mocked(workflowStore.isActive).mockImplementation(
+        (workflow) => workflowStore.activeWorkflow?.path === workflow.path
+      )
       const scope = effectScope()
       scope.run(() => app['addDropHandler']())
       onTestFinished(() => scope.stop())
     }
+
+    it('keeps the current missing-node refusal after an Alt-drop adds media', async () => {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      await useRealWorkflowService()
+      useWorkflowStore().activeWorkflow = markLoaded(
+        new ComfyWorkflow({
+          path: 'workflows/current.json',
+          modified: 0,
+          size: 0
+        })
+      )
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+        createTestFile('photo.png', 'image/png')
+      ])
+      vi.spyOn(app, 'handleFileList').mockResolvedValue()
+      const missingNodes = useMissingNodesErrorStore()
+      missingNodes.setMissingNodeTypes(['MissingNode'])
+      const errors = useExecutionErrorStore()
+      errors.recordPromptError({
+        type: 'missing_node_type',
+        message: 'MissingNode is unavailable',
+        details: ''
+      })
+      addScopedDropHandler()
+
+      document.dispatchEvent(createDropEvent({ altKey: true }))
+
+      await vi.waitFor(() => expect(markAltDropUsed).toHaveBeenCalledOnce())
+      expect(errors.lastPromptError?.type).toBe('missing_node_type')
+      expect(missingNodes.missingNodesError?.nodeTypes).toEqual(['MissingNode'])
+    })
 
     it('syncs the drop position and waits for the replacement workflow before restoring warnings', async () => {
       const graphMouse: [number, number] = [-999, -999]
@@ -9445,13 +9524,15 @@ describe('ComfyApp', () => {
             const collect = Object.getOwnPropertySymbols(options ?? {})
               .map((key) => Reflect.get(options ?? {}, key))
               .find((value) => typeof value === 'function')
-            collect?.(
+            const workflow = markLoaded(
               new ComfyWorkflow({
                 path: 'workflows/ComfyUI_00001_.json',
                 modified: 0,
                 size: 0
               })
             )
+            useWorkflowStore().activeWorkflow = workflow
+            collect?.(workflow)
           })
       }
 
@@ -9502,9 +9583,6 @@ describe('ComfyApp', () => {
         document.dispatchEvent(createDropEvent({ altKey: false }))
 
         await vi.waitFor(() => expect(handleFile).toHaveBeenCalledOnce())
-        await vi.waitFor(() =>
-          expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalled()
-        )
         expect(showAltDropHint).not.toHaveBeenCalled()
       })
 

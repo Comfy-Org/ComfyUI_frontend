@@ -22,7 +22,13 @@ import { get } from 'es-toolkit/compat'
 import { trimEnd } from 'es-toolkit'
 import { ref } from 'vue'
 
-import { combineAbortSignals } from './abortSignal'
+import { combineAbortSignals, createTimeoutSignal } from './abortSignal'
+import {
+  isMirroredAgentFrame,
+  withAgentStatus,
+  withoutAgentFeature
+} from './agentWsPolicy'
+import { createConcurrencyLimit } from './concurrencyLimit'
 import defaultClientFeatureFlags from './clientFeatureFlags.json' with { type: 'json' }
 import type { ApiAuthProvider, AuthTokenRequest } from './apiAuthProvider'
 import { anonymousApiAuthProvider } from './apiAuthProvider'
@@ -52,6 +58,7 @@ import type {
   ExecutionInterruptedWsMessage,
   ExecutionStartWsMessage,
   ExecutionSuccessWsMessage,
+  ExecutionWarningWsMessage,
   FeatureFlagsWsMessage,
   LogsRawResponse,
   LogsWsMessage,
@@ -106,6 +113,7 @@ import { resumeHeldJobs } from './resumeHeldJobs'
 import type { HeldJobsResumeOutcome } from './resumeHeldJobs'
 
 const SERVER_FEATURE_FLAGS_TIMEOUT_MS = 5_000
+const GLOBAL_SUBGRAPH_FETCH_CONCURRENCY = 6
 const POLICY_VIOLATION_CLOSE_CODE = 1008
 
 interface QueuePromptRequestBody {
@@ -173,6 +181,8 @@ interface FetchApiOptions extends RequestInit {
   onAuthCredential?: (credential: AuthCredential) => void
   /** Send once, for callers that already retry on their own backoff. */
   skipStatusRetry?: boolean
+  /** Address the Default project: send no selected-project header or scope. */
+  omitProject?: boolean
 }
 
 /**
@@ -227,11 +237,17 @@ interface BackendApiCalls {
   execution_start: ExecutionStartWsMessage
   execution_success: ExecutionSuccessWsMessage
   execution_error: ExecutionErrorWsMessage
+  execution_warning: ExecutionWarningWsMessage
   execution_interrupted: ExecutionInterruptedWsMessage
   execution_cached: ExecutionCachedWsMessage
   prompt_outputs_skipped: PromptOutputsSkippedData
   logs: LogsWsMessage
-  /** Binary preview/progress data */
+  /**
+   * Binary preview/progress data
+   * @deprecated Prefer `b_preview_with_metadata` for node and job IDs. Keep
+   * `b_preview` for legacy-only producers. When listening to both events,
+   * deduplicate by Blob identity because metadata frames emit both.
+   */
   b_preview: Blob
   /** Binary preview with metadata (node_id, job_id) */
   b_preview_with_metadata: {
@@ -252,10 +268,6 @@ interface BackendApiCalls {
   model_download: ModelDownloadData
   asset_export: AssetExportWsMessage
   'assets.seed.completed': AssetSeedCompletedWsMessage
-}
-
-function isAgentStreamMessageType(type: string): boolean {
-  return type.startsWith('agent_')
 }
 
 /** Dictionary of all api calls */
@@ -373,7 +385,7 @@ interface LegacyAuthStore {
   getAuthToken(): Promise<string | undefined>
 }
 
-const deprecationWarned = { getAuthStore: false }
+const deprecationWarned = { getAuthStore: false, bPreviewListener: false }
 
 interface WebSessionOn {
   requests: WebSessionRequests
@@ -766,11 +778,15 @@ export class ComfyApi extends EventTarget {
       onAuthScheme,
       onAuthCredential,
       skipStatusRetry,
+      omitProject,
       ...requestOptions
     } = options ?? {}
     const retryPolicy = skipStatusRetry ? NO_RETRY_POLICY : undefined
     const headers = copyHeaders(requestOptions.headers)
-    const project = this.ports.isCloud ? this.ports.projectScope?.() : undefined
+    const project =
+      this.ports.isCloud && !omitProject
+        ? this.ports.projectScope?.()
+        : undefined
     let unifiedRetryOn401 = false
     let sendOnWebSession: WebSessionSend | undefined
 
@@ -969,6 +985,12 @@ export class ComfyApi extends EventTarget {
     callback: ((event: ApiEvents[TEvent]) => void) | EventListenerObject | null,
     options?: AddEventListenerOptions | boolean
   ) {
+    if (type === 'b_preview' && !deprecationWarned.bPreviewListener) {
+      deprecationWarned.bPreviewListener = true
+      console.warn(
+        "The 'b_preview' api event is deprecated and will be removed in a future release. Prefer 'b_preview_with_metadata' (detail.blob is the image). Keep 'b_preview' for legacy-only producers. If listening to both events, deduplicate by Blob identity."
+      )
+    }
     super.addEventListener(
       type,
       this.wrapListener(callback as EventListenerOrEventListenerObject | null),
@@ -1327,6 +1349,7 @@ export class ComfyApi extends EventTarget {
               break
             case 'execution_start':
             case 'execution_error':
+            case 'execution_warning':
             case 'execution_interrupted':
             case 'execution_cached':
             case 'execution_success':
@@ -1354,10 +1377,10 @@ export class ComfyApi extends EventTarget {
               this.dispatchCustomEvent('feature_flags', msg.data)
               break
             case 'agent_status':
-              this.serverFeatureFlags.value = {
-                ...this.serverFeatureFlags.value,
-                agent: msg.data
-              }
+              this.serverFeatureFlags.value = withAgentStatus(
+                this.serverFeatureFlags.value,
+                msg.data
+              )
               this.dispatchCustomEvent('agent_status', msg.data)
               break
             default:
@@ -1366,7 +1389,7 @@ export class ComfyApi extends EventTarget {
                   new CustomEvent(msg.type, { detail: msg.data })
                 )
               } else if (
-                !isAgentStreamMessageType(msg.type) &&
+                !isMirroredAgentFrame(msg.type) &&
                 !this.reportedUnknownMessageTypes.has(msg.type)
               ) {
                 this.reportedUnknownMessageTypes.add(msg.type)
@@ -1381,7 +1404,7 @@ export class ComfyApi extends EventTarget {
   }
 
   /**
-   * Initialises sockets and realtime updates
+   * Initializes sockets and realtime updates
    */
   async init() {
     await this.createSocket()
@@ -1397,8 +1420,9 @@ export class ComfyApi extends EventTarget {
     this.clientId = undefined
     window.name = ''
     withClientIdStorage((storage) => storage.removeItem(CLIENT_ID_STORAGE_KEY))
-    const { agent: _previousAgent, ...features } = this.serverFeatureFlags.value
-    this.serverFeatureFlags.value = features
+    this.serverFeatureFlags.value = withoutAgentFeature(
+      this.serverFeatureFlags.value
+    )
     await this.replaceSocket()
   }
 
@@ -1511,10 +1535,14 @@ export class ComfyApi extends EventTarget {
 
   /**
    * Gets a list of embedding names
+   *
+   * Resolves an empty list on 404: Comfy Cloud does not serve this local-only
+   * route, and extensions call this without handling a rejection.
    * @throws When the request fails or the response does not match the schema
    */
   async getEmbeddings(): Promise<GetEmbeddingsResponse> {
     const resp = await this.fetchApi('/embeddings', { cache: 'no-store' })
+    if (resp.status === 404) return []
     if (!resp.ok) {
       throw new Error(`Failed to fetch /embeddings: ${resp.status}`)
     }
@@ -2122,8 +2150,11 @@ export class ComfyApi extends EventTarget {
     return resp.json()
   }
 
-  async getGlobalSubgraphData(id: string): Promise<string> {
-    const resp = await this.fetchApi('/global_subgraphs/' + id)
+  async getGlobalSubgraphData(
+    id: string,
+    signal?: AbortSignal
+  ): Promise<string> {
+    const resp = await this.fetchApi('/global_subgraphs/' + id, { signal })
     if (resp.status !== 200) {
       throw new Error(
         `Failed to fetch global subgraph '${id}': ${resp.status} ${resp.statusText}`
@@ -2145,8 +2176,15 @@ export class ComfyApi extends EventTarget {
     const resp = await this.fetchApi('/global_subgraphs')
     if (resp.status !== 200) return {}
     const subgraphs: Record<string, GlobalSubgraphData> = await resp.json()
+    const limit = createConcurrencyLimit(GLOBAL_SUBGRAPH_FETCH_CONCURRENCY)
     for (const [k, v] of Object.entries(subgraphs)) {
-      if (!v.data) v.data = this.getGlobalSubgraphData(k)
+      if (!v.data)
+        v.data = limit(() =>
+          this.getGlobalSubgraphData(
+            k,
+            createTimeoutSignal(FETCH_RESPONSE_HEADERS_TIMEOUT_MS)
+          )
+        )
     }
     return subgraphs
   }
@@ -2171,10 +2209,11 @@ export class ComfyApi extends EventTarget {
     const url = this.ports.isCloud
       ? this.apiURL('/logs/subscribe')
       : this.internalURL('/logs/subscribe')
-    return await axios.patch(url, {
-      enabled,
-      clientId: this.clientId
-    })
+    return await axios.patch(
+      url,
+      { enabled, clientId: this.clientId },
+      { timeout: FETCH_RESPONSE_HEADERS_TIMEOUT_MS }
+    )
   }
 
   async getFolderPaths({ signal }: { signal?: AbortSignal } = {}): Promise<

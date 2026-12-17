@@ -1,6 +1,7 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { watch } from 'vue'
 
+import { paymentRefusalReporting } from '@/workbench/extensions/agent/services/agent/agentAdmissionError'
 import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
 import type { PromptQueueItem } from '@/workbench/extensions/agent/stores/agent/promptQueueState'
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
@@ -36,10 +37,13 @@ export function useAgentPromptQueue(options: {
       sent = await submitted
     } catch (error) {
       queue.finish(id)
-      reportError(error, {
-        surface: 'agent',
-        errorType: 'agent_send_message_failed'
-      })
+      reportError(
+        error,
+        paymentRefusalReporting(error) ?? {
+          surface: 'agent',
+          errorType: 'agent_send_message_failed'
+        }
+      )
       return null
     }
     if (sent === 'deferred') {

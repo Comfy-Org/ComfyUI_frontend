@@ -385,6 +385,78 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(state.graph.getNodeById(toNodeId(1))).toBe(state.instance)
   })
 
+  it('removes an interior node this tab added after subscribe when the document deletes it', () => {
+    const state = startFollower()
+    const added = LiteGraph.createNode('source')!
+    added.id = toNodeId(50)
+    state.instance.subgraph.add(added)
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'source',
+        pos: [0, 0],
+        node: { id: 50, type: 'source', pos: [0, 0], inputs: [], outputs: [] }
+      },
+      1
+    )
+    deliver(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: 50, removed_links: [] },
+      2
+    )
+
+    expect(state.instance.subgraph.getNodeById(toNodeId(50))).toBeFalsy()
+    expect(state.instance.subgraph.nodes).toHaveLength(1)
+  })
+
+  it('preserves the remapped node when a later document node claims its live id', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const original = interiorOf(state)
+    const id = original.id
+    expect(id).not.toBe(toNodeId(7))
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: id,
+        class_type: 'interior-node',
+        pos: [0, 0],
+        node: {
+          id,
+          type: 'interior-node',
+          pos: [0, 0],
+          inputs: [],
+          outputs: [],
+          widgets_values: [1, 10]
+        }
+      },
+      1
+    )
+    deliver(
+      state,
+      {
+        op: 'set_widget',
+        node_id: id,
+        widget: 'value',
+        value: 42,
+        path: ['1', String(id)],
+        inner_widget: 'value'
+      },
+      2
+    )
+    expect(interiorWidgets(state)).toEqual({ value: 1, detail: 10 })
+    deliver(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: id, removed_links: [] },
+      3
+    )
+    expect(state.instance.subgraph.getNodeById(id)).toBe(original)
+  })
+
   it('removes the remapped live interior node, not the root node sharing its id', () => {
     const state = startFollower({ rootIdCollidesWithInterior: true })
     const rootNode = state.graph.getNodeById(toNodeId(7))

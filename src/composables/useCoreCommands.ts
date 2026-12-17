@@ -13,13 +13,18 @@ import {
   DEFAULT_LIGHT_THEME_PRESET
 } from '@comfyorg/theme-core/builtInThemePresets'
 
+import {
+  cycleLinkVisibilityMode,
+  getLinkVisibilityMode,
+  setLinkVisibilityMode
+} from '@/composables/graph/linkVisibilityMode'
+import { convertOutputsToNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
 import { tryToggleWidgetPromotion } from '@/core/graph/subgraph/promotionUtils'
 import { t } from '@/i18n'
 import {
   LGraphEventMode,
   LGraphGroup,
-  LGraphNode,
-  LiteGraph
+  LGraphNode
 } from '@/lib/litegraph/src/litegraph'
 import {
   deleteSelectedLinks,
@@ -253,10 +258,12 @@ export function useCoreCommands(): ComfyCommand[] {
       icon: 'icon-[lucide--image-down]',
       label: 'Export Workflow Image',
       menubarLabel: 'Export (Workflow Image)',
-      function: async () => {
-        await workflowService.exportWorkflowImage('workflow', () =>
-          renderWorkflowImage(useApp().canvas)
-        )
+      function: async (metadata?: Record<string, unknown>) => {
+        await workflowService.exportWorkflowImage({
+          filename: 'workflow',
+          renderImage: () => renderWorkflowImage(useApp().canvas),
+          embedWorkflow: metadata?.embedWorkflow !== false
+        })
       }
     },
     {
@@ -439,27 +446,18 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Canvas Toggle Link Visibility',
       menubarLabel: 'Node Links',
       versionAdded: '1.3.6',
-
-      function: (() => {
-        const settingStore = useSettingStore()
-        let lastLinksRenderMode = LiteGraph.SPLINE_LINK
-
-        return async () => {
-          const currentMode = settingStore.get('Comfy.LinkRenderMode')
-
-          if (currentMode === LiteGraph.HIDDEN_LINK) {
-            await settingStore.set('Comfy.LinkRenderMode', lastLinksRenderMode)
-          } else {
-            lastLinksRenderMode = currentMode
-            await settingStore.set(
-              'Comfy.LinkRenderMode',
-              LiteGraph.HIDDEN_LINK
-            )
-          }
-        }
-      })(),
-      active: () =>
-        useSettingStore().get('Comfy.LinkRenderMode') !== LiteGraph.HIDDEN_LINK
+      function: () =>
+        setLinkVisibilityMode(
+          getLinkVisibilityMode() === 'hideAll' ? 'hideHidden' : 'hideAll'
+        ),
+      active: () => getLinkVisibilityMode() !== 'hideAll'
+    },
+    {
+      id: 'Comfy.Canvas.CycleLinkVisibility',
+      icon: 'icon-[lucide--route]',
+      label: 'Canvas Cycle Link Visibility',
+      versionAdded: '1.62.0',
+      function: cycleLinkVisibilityMode
     },
     {
       id: 'Comfy.Canvas.ToggleMinimap',
@@ -563,6 +561,22 @@ export function useCoreCommands(): ComfyCommand[] {
       mutatesGraph: true,
       function: () => {
         toggleNodeLinks(useApp().canvas, getSelectedNodesShallow())
+      }
+    },
+    {
+      id: 'Comfy.Canvas.SelectedNodes.ConvertOutputsToNamedLinks',
+      icon: 'icon-[lucide--tag]',
+      label: 'Convert Outputs of Selected Nodes to Named Links',
+      versionAdded: '1.62.0',
+      mutatesGraph: true,
+      function: () => {
+        const { canvas } = useApp()
+        if (canvas.graph)
+          convertOutputsToNamedLinks(
+            canvas,
+            canvas.graph,
+            getSelectedNodesShallow()
+          )
       }
     },
     {

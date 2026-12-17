@@ -2,6 +2,7 @@ import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AssetInfo, HubWorkflowDetail } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
 import { api } from '@/scripts/api'
@@ -19,6 +20,7 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
 }))
 
 vi.mock(import('@/scripts/api'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 beforeEach(() => {
   vi.spyOn(useAssetsStore().inputAssets, 'invalidate').mockResolvedValue(
@@ -163,6 +165,51 @@ describe(useWorkflowShareService, () => {
       message:
         'Content in a project cannot be published. Switch to the default project to publish.'
     })
+  })
+
+  it.for(['NO_VERSION', 'NOT_FOUND'])(
+    'reports and explains how to recover when publishing fails with %s',
+    async (code) => {
+      vi.mocked(api.fetchApi).mockResolvedValue(
+        mockJsonResponse({ code, message: 'Backend wording' }, false, 400)
+      )
+
+      await expect(
+        useWorkflowShareService().publishWorkflow(
+          'test-workflow',
+          mockShareableAssets
+        )
+      ).resolves.toEqual({
+        ok: false,
+        reason: 'no_saved_version',
+        message:
+          'This workflow has no saved version. Use Save As to save it under a new name, then try again.'
+      })
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        new Error('Backend wording'),
+        expect.objectContaining({
+          errorType: 'error_publishing_workflow_no_saved_version',
+          tags: { code }
+        })
+      )
+    }
+  )
+
+  it('rejects with the server message when the publish error has no mapping', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValue(
+      mockJsonResponse(
+        { code: 'INVALID_ASSETS', message: 'Asset asset-1 was not found' },
+        false,
+        400
+      )
+    )
+
+    await expect(
+      useWorkflowShareService().publishWorkflow(
+        'test-workflow',
+        mockShareableAssets
+      )
+    ).rejects.toThrow('Asset asset-1 was not found')
   })
 
   it('reports published status after publishing', async () => {
