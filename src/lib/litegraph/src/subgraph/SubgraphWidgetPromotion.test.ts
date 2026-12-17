@@ -495,34 +495,45 @@ describe('Hide input', () => {
     expect(a.host.getInputOnPos(a.host.getInputPos(0))).toBe(a.host.inputs[0])
   })
 
-  it('keeps hit-testing a visible input after a hidden one', () => {
+  function promoteTextInput(subgraph: Subgraph, name: string) {
+    const node = new LGraphNode(`Text ${name}`)
+    node.comfyClass = 'TextSource'
+    node.serialize_widgets = true
+    subgraph.add(node)
+    const input = node.addInput('value', 'STRING')
+    const widget = node.addWidget('text', 'value', name, () => {})
+    input.widget = { name: widget.name }
+    const slot = subgraph.inputNode.slots.find((s) => s.name === name)
+    assert.exists(slot)
+    slot.connect(input, node)
+  }
+
+  function createTwoInputHost() {
     const subgraph = createTestSubgraph({
       inputs: [
         { name: 'first', type: 'STRING' },
         { name: 'second', type: 'STRING' }
       ]
     })
-    for (const name of ['first', 'second']) {
-      const node = new LGraphNode(`Text ${name}`)
-      node.comfyClass = 'TextSource'
-      node.serialize_widgets = true
-      subgraph.add(node)
-      const input = node.addInput('value', 'STRING')
-      const widget = node.addWidget('text', 'value', name, () => {})
-      input.widget = { name: widget.name }
-      const slot = subgraph.inputNode.slots.find((s) => s.name === name)
-      assert.exists(slot)
-      slot.connect(input, node)
-    }
+    promoteTextInput(subgraph, 'first')
+    promoteTextInput(subgraph, 'second')
     const host = createTestSubgraphNode(subgraph)
     host.comfyClass = 'Subgraph'
     subgraph.rootGraph.add(host)
-    const [hidden, visible] = host.inputs
+    return host
+  }
+
+  it('keeps hit-testing a visible input after a hidden one', () => {
+    const host = createTwoInputHost()
+    const hidden = host.inputs.find((input) => input.name === 'first')
+    const visible = host.inputs.find((input) => input.name === 'second')
+    assert.exists(hidden)
+    assert.exists(visible)
 
     expect(hideInput(host, hidden.name)).toBe(true)
     host.arrange()
 
-    const pos = host.getInputPos(1)
+    const pos = host.getInputPos(host.inputs.indexOf(visible))
     expect(host.getInputOnPos(pos)).toBe(visible)
     expect(host.getSlotInPosition(pos[0], pos[1])?.input).toBe(visible)
   })
