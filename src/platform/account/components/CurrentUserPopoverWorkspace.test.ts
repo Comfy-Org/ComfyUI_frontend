@@ -3,7 +3,6 @@ import type { HostedTopupCheckout } from '@comfyorg/ingest-types'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { getActivePinia } from 'pinia'
@@ -16,6 +15,7 @@ import { setImmediate } from 'node:timers/promises'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
 import type {
@@ -90,7 +90,6 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
-vi.mock(import('@/platform/billing/composables/usePaymentRecoveryDialog'))
 vi.mock(import('@/platform/account/composables/useWorkspaceDialogs'))
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -167,13 +166,6 @@ describe('CurrentUserPopoverWorkspace', () => {
     state.planSlug = 'pro-monthly'
     useBillingCapabilities().canTopUp = computed(() => false)
     useBillingCapabilities().topUpDenial = computed(() => 'not_workspace_owner')
-    vi.mocked(usePaymentRecoveryDialog).mockReturnValue({
-      showPaymentRecoveryDialog: vi.fn(),
-      updatePayment: vi.fn(),
-      isUpdatingPayment: computed(() => false),
-      paymentRecoveryLock: computed(() => null),
-      refreshCapabilities: vi.fn(async () => undefined)
-    })
 
     state.canManageSubscription = false
     state.canManageSubscriptionLifecycle = false
@@ -370,12 +362,25 @@ describe('CurrentUserPopoverWorkspace', () => {
     expect(useBillingContext().fetchBalance).not.toHaveBeenCalled()
   })
 
+  it('closes the menu while sign-out is in progress', async () => {
+    vi.mocked(useCurrentUser().handleSignOut).mockReturnValue(
+      new Promise(() => {})
+    )
+    const user = userEvent.setup()
+    const { emitted } = renderComponent()
+
+    await user.click(screen.getByTestId('logout-menu-item'))
+
+    expect(useCurrentUser().handleSignOut).toHaveBeenCalledOnce()
+    expect(emitted('close')).toHaveLength(1)
+  })
+
   describe('create project entry', () => {
     it('is offered next to the workspace selector when projects are on', async () => {
       renderComponent()
 
       expect(
-        await screen.findByRole('button', { name: 'Project' })
+        await screen.findByRole('button', { name: 'New project' })
       ).toBeInTheDocument()
     })
 
@@ -388,7 +393,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       await screen.findByTestId('workspace-switcher-trigger')
       await waitFor(() => expect(projectsApi.list).toHaveBeenCalled())
       expect(
-        screen.queryByRole('button', { name: 'Project' })
+        screen.queryByRole('button', { name: 'New project' })
       ).not.toBeInTheDocument()
     })
 
@@ -396,7 +401,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       renderComponent('personal', true)
 
       expect(
-        screen.queryByRole('button', { name: 'Project' })
+        screen.queryByRole('button', { name: 'New project' })
       ).not.toBeInTheDocument()
       expect(projectsApi.list).not.toHaveBeenCalled()
     })
@@ -667,8 +672,32 @@ describe('CurrentUserPopoverWorkspace', () => {
 
     await user.click(screen.getByRole('button', { name: 'Update payment' }))
 
-    expect(usePaymentRecoveryDialog().updatePayment).toHaveBeenCalledOnce()
+    expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
+    expect(
+      useTelemetry()?.trackPaymentRecoveryClicked
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ surface: 'workspace_popover' })
+    )
     expect(useBillingDialogs().showTopUpCreditsDialog).not.toHaveBeenCalled()
+  })
+
+  it('reports payment recovery only while the credits section is on screen', async () => {
+    useBillingCapabilities().paymentRecoveryAvailable =
+      paymentRecoveryAvailableFact(true)
+    const { rerender } = renderComponent('team', true)
+
+    expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
+
+    await rerender({ accountActionsOnly: false })
+
+    expect(
+      screen.getByRole('button', { name: 'Update payment' })
+    ).toBeInTheDocument()
+    expect(
+      useTelemetry()?.trackPaymentRecoveryShown
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ surface: 'workspace_popover' })
+    )
   })
 
   it('keeps Resubscribe hidden on Local for a cancelled plan', () => {
@@ -749,7 +778,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     '$name',
     ({
       canAccessSubscriptionFeatures,
-      isCancelled,
+      isCancelled: isCanceled,
       canManageSubscription,
       canManageSubscriptionLifecycle,
       canReactivate,
@@ -759,7 +788,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       visible
     }) => {
       state.canAccessSubscriptionFeatures = canAccessSubscriptionFeatures
-      state.isCancelled = isCancelled
+      state.isCancelled = isCanceled
       state.canManageSubscription = canManageSubscription
       state.canManageSubscriptionLifecycle = canManageSubscriptionLifecycle
       state.canReactivatePlan = canReactivate

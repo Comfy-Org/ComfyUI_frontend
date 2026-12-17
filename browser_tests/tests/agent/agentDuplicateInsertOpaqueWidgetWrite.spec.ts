@@ -15,7 +15,10 @@ import {
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
-import { overlappingNodePairs } from '@e2e/fixtures/utils/nodeLayoutGeometry'
+import {
+  nodesWithoutGeometry,
+  overlappingNodePairs
+} from '@e2e/fixtures/utils/nodeLayoutGeometry'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -377,7 +380,9 @@ test.describe(
       expect(boxA).not.toBeNull()
       expect(boxB).not.toBeNull()
       expect(boxB!.width).toBeCloseTo(boxA!.width, 0)
-      expect(await overlappingNodePairs(vueNodes.nodes)).toEqual([])
+      await expect(vueNodes.nodes).toHaveCount(6)
+      await expect.poll(() => nodesWithoutGeometry(vueNodes.nodes)).toEqual([])
+      await expect.poll(() => overlappingNodePairs(vueNodes.nodes)).toEqual([])
     })
 
     test('a rejected widget edit is reported and rolled back to the value the shared document kept', async ({

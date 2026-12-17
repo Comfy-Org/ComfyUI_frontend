@@ -298,7 +298,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
   })
 
   watch(selectedAnimation, (newValue) => {
-    if (load3d) {
+    if (load3d && load3d.animationManager.selectedAnimationIndex !== newValue) {
       load3d.updateSelectedAnimation(newValue)
     }
   })
@@ -315,9 +315,6 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
     }
   }
 
-  /**
-   * Sets up event listeners for animation-related events from the Load3d instance.
-   */
   const setupAnimationEvents = () => {
     if (!load3d) return
 
@@ -336,14 +333,21 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       }
     )
 
-    // Initialize animation list if animations already exist
+    load3d.addEventListener('animationSelectionChange', (index: number) => {
+      selectedAnimation.value = index
+    })
+
     if (load3d.hasAnimations()) {
       const clips = load3d.animationManager.animationClips
       animations.value = clips.map((clip, index) => ({
         name: clip.name || `Animation ${index + 1}`,
         index
       }))
-      animationDuration.value = load3d.getAnimationDuration()
+      const duration = load3d.getAnimationDuration()
+      animationDuration.value = duration
+      animationProgress.value =
+        duration > 0 ? (load3d.getAnimationTime() / duration) * 100 : 0
+      selectedAnimation.value = load3d.animationManager.selectedAnimationIndex
     }
   }
 
@@ -490,6 +494,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
     containerRef: HTMLElement,
     modelUrl: string
   ) => {
+    let mounted: Load3d | null = null
     try {
       if (load3d) {
         await loadStandaloneModel(modelUrl)
@@ -511,7 +516,9 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       isPreview.value = true
       setupAnimationEvents()
 
-      const outcome = await load3d.loadModel(modelUrl)
+      mounted = load3d
+      const outcome = await mounted.loadModel(modelUrl)
+      if (load3d !== mounted) return
       reportLoadModelOutcome(outcome)
       if (outcome === 'cancelled') return
       restoreStandaloneConfig(modelUrl)
@@ -520,6 +527,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       captureAdapterFlags(load3d)
       persistStandaloneThumbnail(modelUrl)
     } catch (error) {
+      if (mounted && load3d !== mounted) return
       console.error('Error initializing standalone 3D viewer:', error)
       useToast().warning(t('toastMessages.failedToLoadModel'))
     }

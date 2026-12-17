@@ -20,6 +20,7 @@ import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import type { IStringComboWidget } from '@comfyorg/graph-model/widgets'
 import type { ComfyExtension } from '@/types/comfy'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 const {
@@ -280,6 +281,37 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
     expect(useToast().warning).toHaveBeenCalledWith('g.uploadFailed')
     expect(t).toHaveBeenCalledWith('g.uploadFailed', { reason: error.message })
     expect(node.graph?.setDirtyCanvas).toHaveBeenCalledWith(true)
+  })
+
+  it('gives the upload a deadline that grows with the file size', async () => {
+    const AUDIOUPLOAD = await loadAudioUploadWidget()
+    const { node } = createAudioNode()
+    AUDIOUPLOAD(node, 'upload')
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(successResponse('clip.mp3'))
+    const file = createFile()
+
+    await capturedDragDrop!([file])
+
+    expect(api.fetchApi).toHaveBeenCalledWith(
+      '/upload/image',
+      expect.objectContaining({ timeoutMs: uploadTimeoutMs([file]) })
+    )
+  })
+
+  it('says the upload timed out and clears isUploading when the deadline passes', async () => {
+    const AUDIOUPLOAD = await loadAudioUploadWidget()
+    const { audioWidget, node } = createAudioNode()
+    AUDIOUPLOAD(node, 'upload')
+    vi.mocked(api.fetchApi).mockRejectedValueOnce(
+      new DOMException('Fetch timeout', 'TimeoutError')
+    )
+
+    await capturedDragDrop!([createFile()])
+
+    expect(node.isUploading).toBe(false)
+    expect(audioWidget.value).toBe('previous.mp3')
+    expect(useToast().warning).toHaveBeenCalledWith('g.uploadTimedOut')
+    expect(useToast().warning).not.toHaveBeenCalledWith('g.uploadFailed')
   })
 
   it('returns early when no files are provided', async () => {

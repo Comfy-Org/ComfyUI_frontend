@@ -76,6 +76,7 @@
 </template>
 
 <script setup lang="ts">
+import { createTermMatcher } from '@/base/common/termSearch'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, onScopeDispose, ref, useId, watch } from 'vue'
 
@@ -112,9 +113,9 @@ const libraryShelves = computed(() =>
 )
 
 const shelves = computed(() => {
-  const search = searchQuery.toLocaleLowerCase()
-  if (!search) return libraryShelves.value
-  const matches = (name: string) => name.toLocaleLowerCase().includes(search)
+  const matchesQuery = createTermMatcher(searchQuery)
+  if (!matchesQuery) return libraryShelves.value
+  const matches = (name: string) => matchesQuery([name])
   return libraryShelves.value
     .map(({ folder, names, blocked }) => ({
       folder,

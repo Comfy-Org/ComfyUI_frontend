@@ -3,6 +3,7 @@
     v-show="tooltipText"
     ref="tooltipRef"
     class="node-tooltip z-overlay"
+    data-preview-cover
     :style="{ left, top }"
   >
     {{ tooltipText }}

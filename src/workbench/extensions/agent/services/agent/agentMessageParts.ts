@@ -16,6 +16,7 @@ import type {
   RenderedAskKind,
   TurnId
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
 import { RENDERED_ASK_KINDS } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 export type PartState = 'streaming' | 'done'
@@ -41,6 +42,7 @@ export interface ToolPart {
   ok?: boolean
   runApprovalBlocked?: boolean
   durationMs?: number
+  comparePairs?: ComparePair[]
   /** Client clock (Date.now()) when this call was first seen running; absent on parts rebuilt from history or first seen finished. */
   startedAtMs?: number
   /** Whether a successful canvas write was observed on the bound canvas. */
@@ -71,7 +73,7 @@ export interface NoticePart {
   /**
    * Seconds the server asked the client to wait before retrying (parsed from
    * a `Retry-After` response header), e.g. on `funds_unavailable` admission
-   * denials. Presentation-only - the caller decides whether/how to honour it
+   * denials. Presentation-only - the caller decides whether/how to honor it
    * (countdown, disabled input, auto-retry); never implies a scheduled retry
    * on its own.
    */

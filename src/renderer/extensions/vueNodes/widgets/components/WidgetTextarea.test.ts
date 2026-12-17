@@ -44,9 +44,12 @@ vi.mock(import('@/composables/useCopyToClipboard'), () => ({
   }))
 }))
 
-vi.mock(import('@/composables/graph/useMoreOptionsMenu'), () => ({
-  isNodeOptionsOpen: mockIsNodeOptionsOpen
-}))
+vi.mock(
+  import('@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'),
+  () => ({
+    isNodeOptionsOpen: mockIsNodeOptionsOpen
+  })
+)
 
 function createTextareaWidget(
   value: string = 'default text',
@@ -183,7 +186,7 @@ describe('WidgetTextarea Value Binding', () => {
       const widget = createTextareaWidget('initial content')
       renderComponent(widget, 'initial content')
 
-      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
       expect(textarea.value).toBe('initial content')
     })
 

@@ -289,7 +289,8 @@ function parseToolCallEntry(
       tool_name: true,
       status: true,
       duration_ms: true,
-      skill: true
+      skill: true,
+      compare_pairs: true
     })
     .safeParse(entry)
   if (!parsed.success) return undefined
@@ -299,7 +300,8 @@ function parseToolCallEntry(
     tool_name: toolName,
     status,
     skill,
-    duration_ms: rawDuration
+    duration_ms: rawDuration,
+    compare_pairs: comparePairs
   } = parsed.data
   if (isLiveEntryMissingToolCallId(isLive, toolCallId)) return undefined
   const state = toolCallPartState(status, isLive)
@@ -312,7 +314,8 @@ function parseToolCallEntry(
       callId: toolCallId || id,
       name: toolName,
       state,
-      ...toolPartOptionalFields(ok, skill, durationMs)
+      ...toolPartOptionalFields(ok, skill, durationMs),
+      ...(comparePairs ? { comparePairs } : {})
     }
   }
 }

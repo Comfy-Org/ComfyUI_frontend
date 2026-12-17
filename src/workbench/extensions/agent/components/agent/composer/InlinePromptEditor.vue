@@ -383,10 +383,12 @@ function nodeReferenceView(
     dom,
     h(InlineNodeReference, {
       title: reference.node.title,
-      nodeId: reference.node.id,
-      removeLabel: t('agent.removeNodeLabel', {
-        node: composerReferenceName(reference)
-      }),
+      nodeId: reference.node.address ?? reference.node.id,
+      removeLabel: t(
+        'agent.removeNodeLabel',
+        { node: composerReferenceName(reference) },
+        { escapeParameter: false }
+      ),
       onRemove: () => removeReference(editor, getPos, node)
     })
   )

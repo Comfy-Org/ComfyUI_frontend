@@ -7,7 +7,8 @@ import { createI18n } from 'vue-i18n'
 import LocalMcpSidebarTab from '@/platform/localMcp/components/LocalMcpSidebarTab.vue'
 import {
   getLocalMcpAddress,
-  getLocalMcpClients
+  getLocalMcpClients,
+  LOCAL_MCP_INSTALL_COMMAND
 } from '@/platform/localMcp/localMcpClients'
 import { useLocalMcpStore } from '@/platform/localMcp/useLocalMcpStore'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -87,6 +88,18 @@ describe('LocalMcpSidebarTab', () => {
     ).find((c) => c.id === 'cursor')!
     expect(copyToClipboard).toHaveBeenCalledWith(cursorConfig.config)
     expect(trackPathSelected).toHaveBeenCalledWith('cursor', 'copy_config')
+  })
+
+  it('copies the install command and tracks it', async () => {
+    const user = userEvent.setup()
+    const store = useLocalMcpStore()
+    const trackPathSelected = vi.spyOn(store, 'trackPathSelected')
+    renderTab()
+
+    await user.click(screen.getByTestId('local-mcp-copy-install'))
+
+    expect(copyToClipboard).toHaveBeenCalledWith(LOCAL_MCP_INSTALL_COMMAND)
+    expect(trackPathSelected).toHaveBeenCalledWith(undefined, 'copy_install')
   })
 
   it('tracks opening the docs', async () => {

@@ -53,6 +53,9 @@ const defaultFlags: FeatureFlags = {
   signupTurnstileMode: 'off',
   supportsModelTypeTags: false,
   assetsEnabled: false,
+  assetManagementEnabled: false,
+  assetFoldersEnabled: false,
+  assetSearchEnabled: false,
   agentCrdtDebugEnabled: false,
   agentInAppExperienceEnabled: false
 }

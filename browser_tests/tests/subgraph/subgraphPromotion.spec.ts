@@ -270,9 +270,9 @@ test.describe(
         const widgetPos = await stepsWidget.getPosition()
         await comfyPage.canvasOps.mouseClickAt(widgetPos, { button: 'right' })
 
-        const promoteEntry = comfyPage.page
-          .locator('.litemenu-entry')
-          .filter({ hasText: /Promote Widget/ })
+        const promoteEntry = comfyPage.page.getByRole('menuitem', {
+          name: /Promote Widget/
+        })
 
         await expect(promoteEntry).toBeVisible()
         await promoteEntry.click()
@@ -297,9 +297,9 @@ test.describe(
 
         await comfyPage.canvasOps.mouseClickAt(widgetPos, { button: 'right' })
 
-        const promoteEntry = comfyPage.page
-          .locator('.litemenu-entry')
-          .filter({ hasText: /Promote Widget/ })
+        const promoteEntry = comfyPage.page.getByRole('menuitem', {
+          name: /Promote Widget/
+        })
 
         await expect(promoteEntry).toBeVisible()
         await promoteEntry.click()

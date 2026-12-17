@@ -1,5 +1,7 @@
 import type {
   DeploymentCompatibility,
+  DeploymentStartPaymentRequired,
+  SpendBudgetDetail,
   WorkspaceDeployment,
   WorkspaceDeploymentList
 } from '@comfyorg/ingest-types'
@@ -111,3 +113,36 @@ export const STOPPED_BUILD_RUNS_THE_PACK: DeploymentCompatibility = {
     }
   ]
 }
+
+const DEPLOYMENT_BUDGET_MEMBER_VIEW: SpendBudgetDetail = {
+  scope_kind: 'deployment',
+  resets_at: '2027-01-15T12:00:00Z',
+  set_by: 'user-owner'
+}
+
+const DEPLOYMENT_BUDGET_OWNER_VIEW: SpendBudgetDetail = {
+  ...DEPLOYMENT_BUDGET_MEMBER_VIEW,
+  limit_credits: 2,
+  spent_credits: 86
+}
+
+export const MEMBER_DEPLOYMENT_BUDGET_START_REFUSAL: DeploymentStartPaymentRequired =
+  {
+    code: 'PAYMENT_REQUIRED',
+    message: "This deployment's budget has been reached.",
+    error_type: 'budget_exceeded',
+    denied_reason: 'deployment_cap_exceeded',
+    error: {
+      message: "This deployment's budget has been reached.",
+      type: 'PAYMENT_REQUIRED',
+      reason: 'budget_exceeded'
+    },
+    budget: DEPLOYMENT_BUDGET_MEMBER_VIEW
+  }
+
+export const OWNER_DEPLOYMENT_BUDGET_START_REFUSAL: DeploymentStartPaymentRequired =
+  {
+    ...MEMBER_DEPLOYMENT_BUDGET_START_REFUSAL,
+    budget: DEPLOYMENT_BUDGET_OWNER_VIEW,
+    blocking_budgets: [DEPLOYMENT_BUDGET_OWNER_VIEW]
+  }

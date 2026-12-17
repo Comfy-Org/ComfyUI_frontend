@@ -201,6 +201,21 @@ describe('how a site boots', () => {
 })
 
 describe('network errors', () => {
+  it('clears a mismatched remembered login after verification recovers', async () => {
+    const login = fakeRememberedLogin('user-2')
+    login.currentUserId.mockRejectedValueOnce(new Error('identity unavailable'))
+    const { identity } = bootIdentity({
+      state: { kind: 'live', user: SESSION_USER },
+      login
+    })
+
+    expect(summarize(await nextRest(identity))).toBe('signed_in:user-1')
+    expect(login.signOutLocally).not.toHaveBeenCalled()
+
+    await identity.refresh()
+    expect(login.signOutLocally).toHaveBeenCalledOnce()
+  })
+
   it('retries with doubling backoff until the session answers', async () => {
     const login = fakeRememberedLogin('user-1')
     const { endpoint, scheduler, identity } = bootIdentity({
@@ -354,6 +369,33 @@ describe('silent restore', () => {
 
     expect(summarize(await nextRest(identity))).toBe('signed_in:user-1')
     expect(log).toEqual(['GET', 'POST', 'GET'])
+  })
+
+  it('signs out locally when POST /api/auth/session rejects the proof with 401 SESSION_REVOKED', async () => {
+    const log: string[] = []
+    const login = fakeRememberedLogin('user-1')
+    const { reports, identity } = bootIdentity({
+      state: { kind: 'dead', code: 'no_session' },
+      login,
+      fetchImpl: (endpointFetch) => async (input, init) => {
+        log.push(init?.method ?? 'GET')
+        if (init?.method === 'POST') {
+          return new Response(
+            JSON.stringify({
+              code: 'SESSION_REVOKED',
+              message: 'Session revoked'
+            }),
+            { status: 401 }
+          )
+        }
+        return endpointFetch(input, init)
+      }
+    })
+
+    expect(summarize(await nextRest(identity))).toBe('signed_out:revoked')
+    expect(log).toEqual(['GET', 'POST'])
+    expect(login.signOutLocally).toHaveBeenCalledTimes(1)
+    expect(reports).toEqual([{ outcome: 'revoked', origin: ORIGIN }])
   })
 
   it('fails the restore when the created session belongs to another user', async () => {

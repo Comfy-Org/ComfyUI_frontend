@@ -827,6 +827,25 @@ describe('useMembersPanel', () => {
       })
     })
 
+    it.for([
+      { case: 'empty', name: '' },
+      { case: 'only whitespace', name: '  ' }
+    ])(
+      'identifies the member by email when the display name is $case',
+      async ({ name }) => {
+        const panel = await setup()
+        panel.handleChangeRole(
+          createMember({ name, email: 'jane@example.com', role: 'member' }),
+          'owner'
+        )
+        expect(
+          useWorkspaceDialogs().showChangeMemberRoleDialog
+        ).toHaveBeenCalledWith(
+          expect.objectContaining({ memberName: 'jane@example.com' })
+        )
+      }
+    )
+
     it('is a no-op when the member already has the target role', async () => {
       const panel = await setup()
       panel.handleChangeRole(createMember({ role: 'member' }), 'member')
@@ -1343,7 +1362,7 @@ describe('useMembersPanel', () => {
       expect(panel.isPlanEnded.value).toBe(true)
     })
 
-    // A stale payload can still carry the pre-reconcile shape: cancelled with
+    // A stale payload can still carry the pre-reconcile shape: canceled with
     // access already closed. It reads as ended, never as an unexplained
     // dead end.
     it('treats a cancelled plan whose access has closed as ended', async () => {

@@ -62,6 +62,9 @@ const defaults: ReturnType<typeof realUseBillingCapabilities> = {
   canViewAutoTopUpMemberNotice: computed(() =>
     receiveServerFact('can_view_auto_top_up_member_notice', false)
   ),
+  canViewProjectsOwnerNotice: computed(() =>
+    receiveServerFact('can_view_projects_owner_notice', false)
+  ),
   autoTopUpEnabled: computed(() =>
     receiveServerFact('auto_top_up_enabled', false)
   ),

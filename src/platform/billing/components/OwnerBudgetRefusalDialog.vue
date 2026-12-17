@@ -94,6 +94,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import { formatCredits } from '@/base/credits/comfyCredits'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
+import { ownerBudgetRefusalKey } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { formatResetDate } from '@/platform/workflowErrors/errorCatalog/promptErrorResolver'
 import { usePlatformHandoff } from '@/platform/billing/composables/usePlatformHandoff'
 import { platformLinkRel } from '@/platform/workspace/utils/platformLink'
@@ -160,14 +161,14 @@ function scopeLabel(scopeKind: string): string {
 
 const body = computed(() => {
   const cap = heldJob && refusal.cap === 'apiKey' ? 'heldApiKey' : refusal.cap
-  const ownerKey = canSetBudgets.value
-    ? `subscription.plansLink.budgetRefused.owner.${cap}`
-    : `subscription.plansLink.budgetRefused.owner.cannotRaise.${cap}`
-  const sentence = t(ownerKey, {
-    spent: credits(refusal.spentCredits),
-    limit: credits(refusal.limitCredits),
-    resetDate: formatResetDate(refusal.resetsAt)
-  })
+  const sentence = t(
+    ownerBudgetRefusalKey(cap, { canSetBudgets: canSetBudgets.value }),
+    {
+      spent: credits(refusal.spentCredits),
+      limit: credits(refusal.limitCredits),
+      resetDate: formatResetDate(refusal.resetsAt)
+    }
+  )
   return [
     sentence,
     t('subscription.plansLink.budgetRefused.runningJobsMayStop'),

@@ -45,6 +45,10 @@ import { z } from 'zod'
 
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
+vi.mock(import('@vueuse/router'), async () => {
+  const { ref } = await import('vue')
+  return { useRouteHash: () => ref('') }
+})
 
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { i18n } from '@/i18n'
@@ -69,10 +73,15 @@ import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import {
+  emitGraphIntent,
+  withGraphIntentSource
+} from '@/lib/litegraph/src/graphIntents'
+import {
   toOwningGraphId,
   toRootGraphId
 } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
@@ -104,6 +113,7 @@ import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/
 import { reportError } from '@comfyorg/telemetry/reportError'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { registerTour } from '@/platform/onboarding/onboardingTours'
 import {
@@ -139,6 +149,7 @@ const withConsent = vi.fn<
 >(async (_trigger, onAccept) => onAccept())
 
 vi.mock(import('./composables/agent/useAgentConsent'), { spy: true })
+vi.mock(import('./composables/agent/useAgentSession'), { spy: true })
 
 vi.mock<unknown>(import('@/composables/canvas/useFocusNode'), () => ({
   useFocusNode: () => ({ focusNodeInstance })
@@ -327,6 +338,7 @@ import type { ComposerReference } from './types/composerPrompt'
 import type { AgentMessages, TurnId } from './schemas/agentApiSchema'
 import { toTurnId, zAgentWsEvent } from './schemas/agentApiSchema'
 import { pendingAssetOwnerKey } from './composables/agent/useAgentDraftSubmission'
+import { useAgentSession } from './composables/agent/useAgentSession'
 import {
   MAX_ATTACHMENT_BYTES,
   MAX_TURN_ATTACHMENTS
@@ -366,7 +378,7 @@ vi.mock(import('./crdt/docOpMinter'), { spy: true })
 
 // The mock replaces the real `attachDocOpMinter` body entirely. It only
 // captures `deps` for assertions below — it must NOT reproduce any of that
-// body's own behaviour (e.g. the doc-bound probe registration), or a test
+// body's own behavior (e.g. the doc-bound probe registration), or a test
 // against the reimplementation could stay green while the real one breaks.
 // The doc-bound probe's registration/disposal is covered directly against
 // the real `attachDocOpMinter` in `docOpMinter.test.ts`.
@@ -386,6 +398,8 @@ import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 function syncFakeSelection() {
   setCanvasSelection([...(canvasStore.canvas?.selectedItems ?? [])])
 }
+
+const ACCOUNT_STORAGE_SCOPE = 'account-a:personal'
 
 beforeEach(() => {
   useWorkflowStore().markTabsRestored()
@@ -721,6 +735,16 @@ function renderWithSelectedTarget() {
   return render(AgentPanelRoot, { global: { plugins: [i18n] } })
 }
 
+async function recentHistory() {
+  return screen.findByRole('region', {
+    name: i18n.global.t('agent.historyRecent')
+  })
+}
+
+async function findRecentHistoryChat(name: string | RegExp) {
+  return within(await recentHistory()).findByRole('button', { name })
+}
+
 function activateThread(): void {
   const conversation = useAgentConversationStore()
   conversation.setThreadId('th-active')
@@ -831,6 +855,92 @@ describe('AgentPanelRoot first-use experience', () => {
       )
     )
     expect(screen.queryByTestId('user-message-bubble')).not.toBeInTheDocument()
+  })
+
+  function mockMessagePost() {
+    const requests: { url: string; body: string }[] = []
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST' && String(input).includes('/messages')) {
+          requests.push({ url: String(input), body: String(init.body) })
+          return json(202, {
+            thread_id: `th-${requests.length}`,
+            message_id: `m-${requests.length}`
+          })
+        }
+        return json(200, agentThreadList())
+      }
+    )
+    return requests
+  }
+
+  it.for([
+    { name: 'after mount', setBeforeMount: false },
+    { name: 'before mount', setBeforeMount: true }
+  ])(
+    'sends a pending start screen prompt set $name as the first message',
+    async ({ setBeforeMount }) => {
+      const requests = mockMessagePost()
+      workflowStore.activeWorkflow = addTab('workflows/blank.json')
+      const queue = () => {
+        useAgentPanelStore().pendingSendPrompt = {
+          text: 'A knitted octopus playing jazz',
+          tab: workflowStore.activeWorkflow
+        }
+      }
+      if (setBeforeMount) queue()
+      renderWithSelectedTarget()
+      if (!setBeforeMount) {
+        await screen.findByRole('textbox')
+        queue()
+      }
+
+      await screen.findByRole('button', { name: 'Stop' })
+      await waitFor(() => expect(requests).toHaveLength(1))
+      expect(
+        await screen.findByTestId('user-message-bubble')
+      ).toHaveTextContent('A knitted octopus playing jazz')
+      expect(useAgentPanelStore().pendingSendPrompt).toBeNull()
+    }
+  )
+
+  it('drops a start screen prompt once its tab is no longer active, instead of sending it on a later visit', async () => {
+    const requests = mockMessagePost()
+    const asking = addTab('workflows/asking.json')
+    const other = addTab('workflows/other.json')
+    workflowStore.activeWorkflow = other
+    renderWithSelectedTarget()
+    await screen.findByRole('textbox')
+
+    useAgentPanelStore().pendingSendPrompt = {
+      text: 'A knitted octopus playing jazz',
+      tab: asking
+    }
+    await nextTick()
+    expect(requests).toHaveLength(0)
+    expect(useAgentPanelStore().pendingSendPrompt).toBeNull()
+
+    workflowStore.activeWorkflow = asking
+    await nextTick()
+    await nextTick()
+    expect(requests).toHaveLength(0)
+  })
+
+  it("sends a start screen prompt into its own tab's new chat, not the chat the panel showed", async () => {
+    const requests = mockMessagePost()
+    const first = addTab('workflows/first.json')
+    workflowStore.activeWorkflow = first
+    renderWithSelectedTarget()
+    await screen.findByRole('textbox')
+    useAgentPanelStore().pendingSendPrompt = { text: 'first ask', tab: first }
+    await waitFor(() => expect(requests).toHaveLength(1))
+
+    const second = addTab('workflows/second.json')
+    workflowStore.activeWorkflow = second
+    useAgentPanelStore().pendingSendPrompt = { text: 'second ask', tab: second }
+    await waitFor(() => expect(requests).toHaveLength(2))
+
+    expect(requests[1].url + requests[1].body).not.toContain('th-1')
   })
 
   it('opens directly to the composer without another dialog', async () => {
@@ -1044,6 +1154,19 @@ describe('AgentPanelRoot first-use experience', () => {
     conversation.resolvePaywalls()
 
     expect(await freeUseNotice()).toBeInTheDocument()
+  })
+})
+
+describe('AgentPanelRoot setup order', () => {
+  it('mounts when a session callback reaches turn dispatch during setup', async () => {
+    vi.mocked(useAgentSession).mockImplementationOnce((options) => {
+      options.onTurnDispatched?.(undefined, null, undefined)
+      return useAgentSession(options)
+    })
+
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    expect(await screen.findByRole('textbox')).toBeInTheDocument()
   })
 })
 
@@ -3364,7 +3487,10 @@ const SUBGRAPH_UUID = '12345678-1234-1234-1234-123456789abc'
 function nestSelectionCanvasInSubgraph(
   state: ReturnType<typeof setupNodeSelectionCanvas>
 ) {
-  Object.assign(state.canvas.graph, { id: SUBGRAPH_UUID })
+  Object.assign(state.canvas.graph, { id: SUBGRAPH_UUID, isRootGraph: false })
+  Object.assign(useSubgraphNavigationStore(), {
+    currentHostPath: [toNodeId(1)]
+  })
   for (const node of state.nodes)
     node.graph = fromPartial<Subgraph>({
       id: SUBGRAPH_UUID,
@@ -3425,6 +3551,9 @@ function setupOwnedSelectionCanvas() {
   appMock.canvas = canvas
   canvasStore.canvas = canvas
   viewGraph(canvas, subgraph)
+  Object.assign(useSubgraphNavigationStore(), {
+    currentHostPath: [toNodeId(1)]
+  })
   return { canvas, rootGraph, subgraph, rootNode, subgraphNode }
 }
 
@@ -3691,6 +3820,111 @@ describe('AgentPanelRoot attach flow', () => {
     ])
   })
 
+  it('fetches and stages nothing from a forged asset drag pointing off the app', async () => {
+    const uploaded = stubUploadFetch()
+    renderWithSelectedTarget()
+    await nextTick()
+    const forgedUrl = 'https://evil.example/payload.png'
+    const store = useAgentComposerStore()
+    const target = screen.getByRole('textbox')
+    function info(extra: object) {
+      return JSON.stringify({ filename: 'forged.png', type: 'input', ...extra })
+    }
+
+    dispatchDrag(target, 'drop', {
+      types: ['application/x-comfy-asset-info', 'text/uri-list'],
+      getData: (type: string) =>
+        type === 'text/uri-list' ? forgedUrl : info({})
+    })
+    dispatchDrag(target, 'drop', {
+      types: ['application/x-comfy-asset-info'],
+      getData: () =>
+        info({
+          attachment_ref: 'stored_forged.png',
+          media_kind: 'image',
+          preview_url: forgedUrl,
+          media_url: forgedUrl
+        })
+    })
+    await nextTick()
+
+    expect(fetchRequests(forgedUrl)).toEqual([])
+    expect(uploaded).toEqual([])
+    expect(store.attachments).toEqual([
+      expect.objectContaining({
+        ref: 'stored_forged.png',
+        previewUrl: undefined,
+        mediaUrl: undefined
+      })
+    ])
+  })
+
+  it('reports a library asset drop that fails while staging', async () => {
+    renderWithSelectedTarget()
+    await nextTick()
+    const failure = new TypeError('crypto.randomUUID is not a function')
+    const randomUUID = vi.spyOn(crypto, 'randomUUID').mockImplementation(() => {
+      throw failure
+    })
+    try {
+      expect(
+        dispatchDrag(
+          screen.getByRole('textbox'),
+          'drop',
+          assetPanelDrag('library.png')
+        )
+      ).toBe(true)
+      await vi.waitFor(() =>
+        expect(reportError).toHaveBeenCalledWith(failure, {
+          surface: 'agent',
+          errorType: 'error_attaching_dropped_agent_asset'
+        })
+      )
+      expect(useAgentComposerStore().attachments).toEqual([])
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          kind: 'warning',
+          title: "Couldn't load library.png"
+        })
+      ])
+    } finally {
+      randomUUID.mockRestore()
+    }
+  })
+
+  it('stages a library asset drop where crypto.randomUUID is unavailable', async () => {
+    renderWithSelectedTarget()
+    await nextTick()
+    const original = crypto.randomUUID
+    Object.defineProperty(crypto, 'randomUUID', {
+      value: undefined,
+      configurable: true,
+      writable: true
+    })
+    try {
+      expect(
+        dispatchDrag(
+          screen.getByRole('textbox'),
+          'drop',
+          assetPanelDrag('library.png')
+        )
+      ).toBe(true)
+      await vi.waitFor(() =>
+        expect(useAgentComposerStore().attachments).toHaveLength(1)
+      )
+      expect(useAgentComposerStore().attachments[0].id).toMatch(
+        /^asset:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+      )
+      expect(reportError).not.toHaveBeenCalled()
+    } finally {
+      Object.defineProperty(crypto, 'randomUUID', {
+        value: original,
+        configurable: true,
+        writable: true
+      })
+    }
+  })
+
   it('allows a removed library asset to be explicitly dropped again while retaining retirement of its old identity', async () => {
     stubUploadFetch()
     renderWithSelectedTarget()
@@ -3824,7 +4058,10 @@ describe('AgentPanelRoot attach flow', () => {
       input_method: 'typed',
       starter_prompt_id: null,
       starter_prompt_click_id: null,
-      canvas_stale_cause: null
+      canvas_stale_cause: null,
+      canvas_node_count: null,
+      canvas_live_node_count: null,
+      canvas_cleared_since_last_send: false
     })
 
     expect(screen.getByAltText('cat.png')).toBeInTheDocument()
@@ -4532,7 +4769,7 @@ describe('AgentPanelRoot attach flow', () => {
   })
 
   it('claims a dragover carrying files so a drop can reach the panel', async () => {
-    // Without cancelling dragover the browser fires no drop at all, so this is
+    // Without canceling dragover the browser fires no drop at all, so this is
     // what makes the advertised drag-and-drop work.
     stubUploadFetch()
     renderWithSelectedTarget()
@@ -4659,7 +4896,7 @@ describe('AgentPanelRoot attach flow', () => {
         getData: (type: string) =>
           type === 'application/x-comfy-asset-info'
             ? JSON.stringify({ filename, type: 'input' })
-            : `http://localhost/api/view?filename=${filename}`
+            : `${location.origin}/api/view?filename=${filename}`
       }
 
       dispatchDrag(target, 'dragenter', dragData)
@@ -4711,7 +4948,7 @@ describe('AgentPanelRoot attach flow', () => {
         getData: (type: string) =>
           type === 'application/x-comfy-asset-info'
             ? JSON.stringify({ filename: 'renamed.mp4', type: 'input' })
-            : 'http://localhost/api/view?filename=renamed.mp4'
+            : `${location.origin}/api/view?filename=renamed.mp4`
       })
     ).toBe(true)
 
@@ -4776,7 +5013,7 @@ describe('AgentPanelRoot attach flow', () => {
             media_kind: mime === 'image/png' ? 'image' : 'video',
             preview_url:
               mime === 'image/png'
-                ? `http://localhost/api/assets/${filename}/content`
+                ? `${location.origin}/api/assets/${filename}/content`
                 : undefined
           })
       }
@@ -4843,7 +5080,7 @@ describe('AgentPanelRoot attach flow', () => {
       getData: (type: string) =>
         type === 'application/x-comfy-asset-info'
           ? JSON.stringify({ filename: 'gen.png', type: 'input' })
-          : 'http://localhost/api/view?filename=gen.png'
+          : `${location.origin}/api/view?filename=gen.png`
     }
 
     expect(dispatchDrag(target, 'drop', dragData)).toBe(true)
@@ -4891,7 +5128,7 @@ describe('AgentPanelRoot attach flow', () => {
       getData: (type: string) =>
         type === 'application/x-comfy-asset-info'
           ? JSON.stringify({ display_name: 'My renamed asset', type: 'input' })
-          : 'http://localhost/api/view?filename=gen.png'
+          : `${location.origin}/api/view?filename=gen.png`
     })
 
     await vi.waitFor(() => expect(uploads).toHaveLength(1))
@@ -4922,7 +5159,7 @@ describe('AgentPanelRoot attach flow', () => {
         getData: (type: string) =>
           type === 'application/x-comfy-asset-info'
             ? JSON.stringify({ filename: 'gen.png', type: 'input' })
-            : 'http://localhost/api/view?filename=gen.png'
+            : `${location.origin}/api/view?filename=gen.png`
       })
       await nextTick()
       expect(
@@ -4965,7 +5202,7 @@ describe('AgentPanelRoot attach flow', () => {
         getData: (type: string) =>
           type === 'application/x-comfy-asset-info'
             ? JSON.stringify({ filename: 'gen.png', type: 'input' })
-            : 'http://localhost/api/view?filename=gen.png'
+            : `${location.origin}/api/view?filename=gen.png`
       })
       await nextTick()
       await vi.advanceTimersByTimeAsync(60_000)
@@ -5002,7 +5239,7 @@ describe('AgentPanelRoot attach flow', () => {
               attachment_ref: 'stored_scene.usdz',
               media_kind: '3D'
             })
-          : 'http://localhost/api/view?filename=stored_scene.usdz'
+          : `${location.origin}/api/view?filename=stored_scene.usdz`
     })
 
     expect(
@@ -5056,7 +5293,7 @@ describe('AgentPanelRoot attach flow', () => {
               attachment_ref: 'blake3:abcdef0123456789',
               media_kind: 'image'
             })
-          : 'http://localhost/api/view?filename=real.png'
+          : `${location.origin}/api/view?filename=real.png`
     })
 
     await vi.waitFor(() =>
@@ -5124,7 +5361,7 @@ describe('AgentPanelRoot attach flow', () => {
               filename: 'My scan',
               type: 'input'
             })
-          : 'http://localhost/api/view?filename=scan.pdf'
+          : `${location.origin}/api/view?filename=scan.pdf`
     })
 
     expect(
@@ -5326,7 +5563,7 @@ describe('AgentPanelRoot attach flow', () => {
         getData: (type: string) =>
           type === 'application/x-comfy-asset-info'
             ? JSON.stringify({ filename: 'gen.png', type: 'input' })
-            : 'http://localhost/api/view?filename=gen.png'
+            : `${location.origin}/api/view?filename=gen.png`
       }
       expect(dispatchDrag(screen.getByRole('textbox'), 'drop', dragData)).toBe(
         true
@@ -5753,8 +5990,6 @@ describe('AgentPanelRoot attach flow', () => {
       ).not.toBeInTheDocument()
     )
     expect(revoke).toHaveBeenCalledTimes(1)
-    // A rejected file is the user's to fix; raising the server-error overlay
-    // told them the agent had broken instead.
     expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
@@ -5777,10 +6012,22 @@ describe('AgentPanelRoot attach flow', () => {
         project_context: 'agent_composer',
         upload_failure_cause: 'http_500',
         file_type: 'image/png',
-        file_size_bytes: 1
+        file_size_bytes: 1,
+        upload_error_detail: 'disk full'
       }
     })
-    const serializedReport = JSON.stringify(vi.mocked(reportError).mock.calls)
+    const serializedReport = JSON.stringify(
+      vi.mocked(reportError).mock.calls,
+      (_key, value: unknown) =>
+        value instanceof Error
+          ? Object.assign({}, value, {
+              message: value.message,
+              stack: value.stack,
+              cause: value.cause
+            })
+          : value
+    )
+    expect(serializedReport).toContain('Agent attachment upload failed')
     expect(serializedReport).not.toContain('cat.png')
     expect(serializedReport).not.toContain(privatePrompt)
     expect(serializedReport).not.toContain(privatePath)
@@ -5949,11 +6196,11 @@ describe('AgentPanelRoot error context attach (FRONT-4380)', () => {
         'asset'
       ])
     )
-    const draftWithNeighbour = store.draft
+    const draftWithNeighbor = store.draft
 
     await askAgentAboutIssues(allIssuesContext({ count: 3 }))
     await waitFor(() => expect(store.errorContext).toMatchObject({ count: 3 }))
-    expect(store.draft).toBe(draftWithNeighbour)
+    expect(store.draft).toBe(draftWithNeighbor)
     expect(store.prompt.references.map((r) => r.kind)).toEqual([
       'error',
       'asset'
@@ -5961,7 +6208,7 @@ describe('AgentPanelRoot error context attach (FRONT-4380)', () => {
 
     await askAgentAboutIssues(allIssuesContext({ count: 4 }))
     await waitFor(() => expect(store.errorContext).toMatchObject({ count: 4 }))
-    expect(store.draft).toBe(draftWithNeighbour)
+    expect(store.draft).toBe(draftWithNeighbor)
     expect(store.prompt.references.map((r) => r.kind)).toEqual([
       'error',
       'asset'
@@ -6241,10 +6488,13 @@ describe('AgentPanelRoot history', () => {
     await userEvent.type(input, 'my masterpiece{Enter}')
 
     expect(await screen.findByText('my masterpiece')).toBeInTheDocument()
-    expect(useAgentChatHistoryStore().grouped.current[0]).toMatchObject({
-      id: 'th-active',
-      title: 'my masterpiece'
-    })
+    expect(useAgentChatHistoryStore().activeId).toBe('th-active')
+    expect(useAgentChatHistoryStore().titledSessions).toContainEqual(
+      expect.objectContaining({
+        id: 'th-active',
+        title: 'my masterpiece'
+      })
+    )
     expect(
       screen.getByRole('button', { name: 'my masterpiece' })
     ).toBeInTheDocument()
@@ -6343,8 +6593,9 @@ describe('AgentPanelRoot history', () => {
         name: i18n.global.t('agent.showChatHistory')
       })
     )
+    const recent = within(await recentHistory())
     await userEvent.click(
-      screen.getByRole('button', {
+      recent.getByRole('button', {
         name: i18n.global.t('agent.chatOptions')
       })
     )
@@ -6362,7 +6613,7 @@ describe('AgentPanelRoot history', () => {
       skipClick: true
     })
 
-    expect(await screen.findByText('Findable duck chat')).toBeInTheDocument()
+    expect(await recent.findByText('Findable duck chat')).toBeInTheDocument()
     expect(useAgentChatHistoryStore().titleFor('th-active')).toBe(
       'Findable duck chat'
     )
@@ -6466,7 +6717,7 @@ describe('AgentPanelRoot history', () => {
 
     const history = useAgentChatHistoryStore()
     await vi.waitFor(() =>
-      expect(history.grouped.today.map(({ id }) => id)).toEqual([
+      expect(history.titledSessions.map(({ id }) => id)).toEqual([
         'th-stampless'
       ])
     )
@@ -6542,6 +6793,16 @@ describe('AgentPanelRoot history', () => {
       expect(useAgentConversationStore().threadId).toBe('th-first')
     )
     expect(loadedThreads).toEqual(['th-second', 'th-first'])
+    await vi.waitFor(() =>
+      expect(
+        telemetry.trackAgentThreadStarted.mock.calls.filter(
+          ([metadata]) => metadata.source === 'workflow_tab_follow'
+        )
+      ).toHaveLength(2)
+    )
+    expect(telemetry.trackAgentThreadStarted).not.toHaveBeenCalledWith({
+      source: 'history_select'
+    })
   })
 
   describe('following the active workflow tab', () => {
@@ -6707,7 +6968,7 @@ describe('AgentPanelRoot history', () => {
           name: i18n.global.t('agent.showChatHistory')
         })
       )
-      expect(await screen.findByText('First chat')).toBeVisible()
+      expect(await findRecentHistoryChat('First chat')).toBeVisible()
     })
 
     it('T1-01: leaves a running chat running when the tab has no chat of its own', async () => {
@@ -6785,7 +7046,7 @@ describe('AgentPanelRoot history', () => {
           name: i18n.global.t('agent.showChatHistory')
         })
       )
-      await userEvent.click(await screen.findByText('Other chat'))
+      await userEvent.click(await findRecentHistoryChat('Other chat'))
       await vi.waitFor(() =>
         expect(useAgentConversationStore().threadId).toBe('th-other')
       )
@@ -6994,7 +7255,7 @@ describe('AgentPanelRoot history', () => {
             name: i18n.global.t('agent.showChatHistory')
           })
         )
-        await userEvent.click(await screen.findByText('First chat'))
+        await userEvent.click(await findRecentHistoryChat('First chat'))
         await vi.waitFor(() =>
           expect(userPrompts()).toEqual(['Prompt in th-first'])
         )
@@ -7061,7 +7322,7 @@ describe('AgentPanelRoot history', () => {
           name: i18n.global.t('agent.showChatHistory')
         })
       )
-      await userEvent.click(await screen.findByText('First chat'))
+      await userEvent.click(await findRecentHistoryChat('First chat'))
       await vi.waitFor(() =>
         expect(userPrompts()).toEqual(['Prompt in th-first'])
       )
@@ -7496,7 +7757,7 @@ describe('AgentPanelRoot history', () => {
             name: i18n.global.t('agent.showChatHistory')
           })
         )
-        await userEvent.click(await screen.findByText('First chat'))
+        await userEvent.click(await findRecentHistoryChat('First chat'))
         await vi.waitFor(() =>
           expect(userPrompts()).toEqual(['Prompt in th-first'])
         )
@@ -7579,7 +7840,7 @@ describe('AgentPanelRoot history', () => {
           name: i18n.global.t('agent.showChatHistory')
         })
       )
-      await userEvent.click(await screen.findByText('First chat'))
+      await userEvent.click(await findRecentHistoryChat('First chat'))
       await vi.waitFor(() =>
         expect(userPrompts()).toEqual(['Prompt in th-first'])
       )
@@ -7622,7 +7883,7 @@ describe('AgentPanelRoot history', () => {
           name: i18n.global.t('agent.showChatHistory')
         })
       )
-      await userEvent.click(await screen.findByText('First chat'))
+      await userEvent.click(await findRecentHistoryChat('First chat'))
       await vi.waitFor(() =>
         expect(userPrompts()).toEqual(['Prompt in th-first'])
       )
@@ -8138,7 +8399,7 @@ describe('AgentPanelRoot history', () => {
           name: i18n.global.t('agent.showChatHistory')
         })
       )
-      await userEvent.click(await screen.findByText('Picked chat'))
+      await userEvent.click(await findRecentHistoryChat('Picked chat'))
       await vi.waitFor(() =>
         expect(workflowStore.activeWorkflow?.path).toBe(second.path)
       )
@@ -8175,7 +8436,7 @@ describe('AgentPanelRoot history', () => {
           name: i18n.global.t('agent.showChatHistory')
         })
       )
-      await userEvent.click(await screen.findByText('Open chat'))
+      await userEvent.click(await findRecentHistoryChat('Open chat'))
       await vi.waitFor(() =>
         expect(userPrompts()).toEqual(['Prompt in th-open'])
       )
@@ -8379,7 +8640,7 @@ describe('AgentPanelRoot history', () => {
           name: i18n.global.t('agent.showChatHistory')
         })
       )
-      await userEvent.click(await screen.findByText('Older chat'))
+      await userEvent.click(await findRecentHistoryChat('Older chat'))
       await vi.waitFor(() =>
         expect(userPrompts()).toEqual(['Prompt in th-older'])
       )
@@ -8452,7 +8713,7 @@ describe('AgentPanelRoot history', () => {
             name: i18n.global.t('agent.showChatHistory')
           })
         )
-        await userEvent.click(await screen.findByText(title))
+        await userEvent.click(await findRecentHistoryChat(title))
       }
 
       it.for([
@@ -9783,9 +10044,7 @@ describe('AgentPanelRoot history', () => {
         await settleFollow()
 
         await openHistory()
-        await userEvent.click(
-          await screen.findByRole('button', { name: /Legacy chat/ })
-        )
+        await userEvent.click(await findRecentHistoryChat(/Legacy chat/))
         await vi.waitFor(() =>
           expect(useAgentConversationStore().threadId).toBe('th-legacy')
         )
@@ -10012,7 +10271,7 @@ describe('AgentPanelRoot history', () => {
       it('does not swap a newly saved imported tab onto an older chat from a stale path binding', async () => {
         const importedGraphId = 'imported-graph-uuid-1'
         localStorage.setItem(
-          StorageKeys.agentWorkflowTabBindings('personal'),
+          StorageKeys.agentWorkflowTabBindings(ACCOUNT_STORAGE_SCOPE),
           JSON.stringify({
             'wf-old': {
               tabPath: 'workflows/Imported Flow.json',
@@ -10563,7 +10822,7 @@ describe('AgentPanelRoot history', () => {
 
         await openHistory()
         await userEvent.click(
-          await screen.findByRole('button', { name: /Existing first chat/ })
+          await findRecentHistoryChat(/Existing first chat/)
         )
         await vi.waitFor(() =>
           expect(userPrompts()).toEqual(['Prompt in th-first-existing'])
@@ -11032,9 +11291,7 @@ describe('AgentPanelRoot history', () => {
             name: i18n.global.t('agent.showChatHistory')
           })
         )
-        await userEvent.click(
-          await screen.findByRole('button', { name: 'Second older chat' })
-        )
+        await userEvent.click(await findRecentHistoryChat('Second older chat'))
         await vi.waitFor(() =>
           expect(userPrompts()).toEqual(['Prompt in th-second-older'])
         )
@@ -11140,18 +11397,21 @@ describe('AgentPanelRoot history', () => {
             name: i18n.global.t('agent.showChatHistory')
           })
         )
-        const firstChatButton = await screen.findByRole('button', {
+        const recent = await recentHistory()
+        const firstChatButton = await within(recent).findByRole('button', {
           name: 'First chat'
         })
-        const historyButtons = screen
+        const historyButtons = within(recent)
           .getAllByRole('button')
           .filter((button) =>
-            ['First chat', 'Second chat'].includes(button.textContent.trim())
+            ['First chat', 'Second chat'].includes(
+              button.getAttribute('aria-label') ?? ''
+            )
           )
         const firstChatIndex = historyButtons.indexOf(firstChatButton)
         expect(firstChatIndex).toBeGreaterThanOrEqual(0)
         await userEvent.click(
-          screen.getAllByRole('button', {
+          within(recent).getAllByRole('button', {
             name: i18n.global.t('agent.chatOptions')
           })[firstChatIndex]
         )
@@ -11208,11 +11468,12 @@ describe('AgentPanelRoot history', () => {
             name: i18n.global.t('agent.showChatHistory')
           })
         )
+        const recent = await recentHistory()
         await userEvent.click(
-          await screen.findByRole('button', { name: 'First chat' })
+          await within(recent).findByRole('button', { name: 'First chat' })
         )
 
-        await screen.findByRole('alert')
+        await within(recent).findByRole('alert')
         expect(useAgentConversationStore().threadId).toBeNull()
         expect(useAgentConversationStore().messages).toEqual([])
         expect(useAgentConversationStore().isKnownChat('th-first')).toBe(false)
@@ -11462,7 +11723,7 @@ describe('AgentPanelRoot history', () => {
             name: i18n.global.t('agent.showChatHistory')
           })
         )
-        await userEvent.click(await screen.findByText('First chat'))
+        await userEvent.click(await findRecentHistoryChat('First chat'))
         await vi.waitFor(() =>
           expect(userPrompts()).toEqual(['Prompt in th-first'])
         )
@@ -11737,8 +11998,9 @@ describe('AgentPanelRoot history', () => {
         )
         expect(
           JSON.parse(
-            localStorage.getItem(StorageKeys.agentDeletedThreads('personal')) ??
-              '[]'
+            localStorage.getItem(
+              StorageKeys.agentDeletedThreads(ACCOUNT_STORAGE_SCOPE)
+            ) ?? '[]'
           )
         ).toEqual([])
         expect(useToast().toasts).toEqual([])
@@ -11839,8 +12101,9 @@ describe('AgentPanelRoot history', () => {
         expect(useAgentConversationStore().threadId).toBeNull()
         expect(
           JSON.parse(
-            localStorage.getItem(StorageKeys.agentDeletedThreads('personal')) ??
-              '[]'
+            localStorage.getItem(
+              StorageKeys.agentDeletedThreads(ACCOUNT_STORAGE_SCOPE)
+            ) ?? '[]'
           )
         ).toEqual([])
 
@@ -11887,7 +12150,7 @@ describe('AgentPanelRoot history', () => {
             expect(
               JSON.parse(
                 localStorage.getItem(
-                  StorageKeys.agentDeletedThreads('personal')
+                  StorageKeys.agentDeletedThreads(ACCOUNT_STORAGE_SCOPE)
                 ) ?? '[]'
               )
             ).toEqual(['th-first'])
@@ -11944,9 +12207,10 @@ describe('AgentPanelRoot history', () => {
             name: i18n.global.t('agent.showChatHistory')
           })
         )
-        await screen.findByRole('button', { name: 'First chat' })
+        const recent = await recentHistory()
+        await within(recent).findByRole('button', { name: 'First chat' })
         await userEvent.click(
-          screen.getByRole('button', {
+          within(recent).getByRole('button', {
             name: i18n.global.t('agent.chatOptions')
           })
         )
@@ -12128,7 +12392,7 @@ describe('AgentPanelRoot history', () => {
 
       it('P2-07: keeps pre-existing tombstones hidden without sending DELETE requests', async () => {
         localStorage.setItem(
-          StorageKeys.agentDeletedThreads('personal'),
+          StorageKeys.agentDeletedThreads(ACCOUNT_STORAGE_SCOPE),
           JSON.stringify(['th-legacy-tombstone'])
         )
         const wf = addTab('workflows/current.json')
@@ -12224,15 +12488,16 @@ describe('AgentPanelRoot history', () => {
             name: i18n.global.t('agent.showChatHistory')
           })
         )
+        const recent = await recentHistory()
         await userEvent.click(
-          await screen.findByRole('button', { name: 'Failed chat' })
+          await within(recent).findByRole('button', { name: 'Failed chat' })
         )
-        await screen.findByRole('alert')
+        await within(recent).findByRole('alert')
         expect(useAgentChatHistoryStore().activeId).toBe('th-first')
         expect(useAgentConversationStore().threadId).toBe('th-failed')
 
         await userEvent.click(
-          screen.getAllByRole('button', {
+          within(recent).getAllByRole('button', {
             name: i18n.global.t('agent.chatOptions')
           })[0]
         )
@@ -12408,9 +12673,7 @@ describe('AgentPanelRoot history', () => {
             name: i18n.global.t('agent.showChatHistory')
           })
         )
-        await userEvent.click(
-          await screen.findByRole('button', { name: 'First chat' })
-        )
+        await userEvent.click(await findRecentHistoryChat('First chat'))
         await vi.waitFor(() => expect(conversation.threadId).toBe('th-first'))
 
         expect(composer.draft).toBe('Keep this draft')
@@ -12437,8 +12700,9 @@ describe('AgentPanelRoot history', () => {
         expect(conversation.getPendingSend('cm-thread')).toBeUndefined()
         expect(revoke).toHaveBeenCalledWith('blob:thread-preview')
         expect(
-          localStorage.getItem(StorageKeys.agentPendingSendDraft('personal')) ??
-            '[]'
+          localStorage.getItem(
+            StorageKeys.agentPendingSendDraft(ACCOUNT_STORAGE_SCOPE)
+          ) ?? '[]'
         ).not.toContain('cm-thread')
         expect(conversation.getPendingSend('cm-blank')).toBeDefined()
         composer.releaseUnusedAssets()
@@ -12573,7 +12837,7 @@ describe('AgentPanelRoot history', () => {
       await openHistory()
 
       expect(
-        await screen.findByRole('button', { name: 'Clear entire canvas' })
+        await findRecentHistoryChat('Clear entire canvas')
       ).toBeInTheDocument()
       expect(
         screen.queryByText('delete everything on this canvas')
@@ -12587,9 +12851,7 @@ describe('AgentPanelRoot history', () => {
 
       await openHistory()
 
-      expect(
-        await screen.findByRole('button', { name: 'Canvas cleanup' })
-      ).toBeInTheDocument()
+      expect(await findRecentHistoryChat('Canvas cleanup')).toBeInTheDocument()
       expect(
         screen.queryByRole('button', { name: 'Clear entire canvas' })
       ).not.toBeInTheDocument()
@@ -12939,7 +13201,7 @@ describe('AgentPanelRoot history', () => {
       { times: 1 }
     )
     await openHistory()
-    await screen.findByRole('button', { name: 'Partial chat refreshed' })
+    await findRecentHistoryChat('Partial chat refreshed')
 
     expect(warnings()).toHaveLength(1)
     expect(truncationReports()).toHaveLength(1)
@@ -13045,9 +13307,7 @@ describe('AgentPanelRoot history', () => {
     respondToFetch(pickedMessagesRoute, () => pickedMessages, { times: 1 })
     const panel = renderWithSelectedTarget()
     await openHistory()
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Picked chat' })
-    )
+    await userEvent.click(await findRecentHistoryChat('Picked chat'))
     await vi.waitFor(() =>
       expect(fetchRequests(pickedMessagesRoute)).toHaveLength(1)
     )
@@ -13181,7 +13441,7 @@ describe('AgentPanelRoot transcript copy', () => {
         })
       )
       await userEvent.click(
-        await screen.findByRole('button', {
+        await within(await recentHistory()).findByRole('button', {
           name: i18n.global.t('agent.copyMarkdown')
         })
       )
@@ -14047,7 +14307,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ])
@@ -14130,7 +14393,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ],
         [
@@ -14144,7 +14410,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -14721,7 +14990,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'suggestion',
             starter_prompt_id: 'slot_2',
             starter_prompt_click_id: 'client-message-1',
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -14772,7 +15044,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -14809,7 +15084,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -14898,7 +15176,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -14960,7 +15241,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -15190,7 +15474,10 @@ describe('AgentPanelRoot workflow binding', () => {
       references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }]
     })
     mockMessagesEndpoint('wf-other', [{ id: 'wf-other', name: 'other' }])
-    localStorage.setItem(StorageKeys.agentThread('personal'), 'th-restored')
+    localStorage.setItem(
+      StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+      'th-restored'
+    )
     let finishHistory = (_response: Response) => {}
     const history = new Promise<Response>((resolve) => {
       finishHistory = resolve
@@ -15290,9 +15577,7 @@ describe('AgentPanelRoot workflow binding', () => {
           name: i18n.global.t('agent.showChatHistory')
         })
       )
-      const currentRow = await screen.findByRole('button', {
-        name: 'Current chat'
-      })
+      const currentRow = await findRecentHistoryChat('Current chat')
       expect(currentRow).toBeEnabled()
       await userEvent.click(currentRow)
       if (!targetVisible) {
@@ -15358,11 +15643,12 @@ describe('AgentPanelRoot workflow binding', () => {
           name: i18n.global.t('agent.showChatHistory')
         })
       )
+      const recent = await recentHistory()
       await userEvent.click(
-        await screen.findByRole('button', { name: 'Current chat' })
+        await within(recent).findByRole('button', { name: 'Current chat' })
       )
       expect(
-        screen.getByRole('button', { name: 'Current chat' })
+        within(recent).getByRole('button', { name: 'Current chat' })
       ).toHaveAttribute('aria-busy', 'true')
       if (leaveHistory)
         await userEvent.click(
@@ -15385,7 +15671,8 @@ describe('AgentPanelRoot workflow binding', () => {
         expect(useAgentChatHistoryStore().activeId).toBeNull()
         expect(workflowStore.activeWorkflow.path).toBe(other.path)
       } else {
-        expect(await screen.findByRole('alert')).toHaveTextContent(
+        const recent = within(await recentHistory())
+        expect(await recent.findByRole('alert')).toHaveTextContent(
           i18n.global.t('agent.historyOpenFailed')
         )
         expect(useToast().toasts).not.toContainEqual(
@@ -15394,7 +15681,7 @@ describe('AgentPanelRoot workflow binding', () => {
         expect(useAgentChatHistoryStore().activeId).toBe('th-1')
         expect(useAgentPanelStore().selectedWorkflow?.path).toBe(target.path)
         await userEvent.click(
-          screen.getByRole('button', { name: 'Current chat' })
+          recent.getByRole('button', { name: 'Current chat' })
         )
         expect(
           await screen.findByTestId('user-message-bubble')
@@ -15429,10 +15716,11 @@ describe('AgentPanelRoot workflow binding', () => {
         name: i18n.global.t('agent.showChatHistory')
       })
     )
+    const recent = await recentHistory()
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Current chat' })
+      await within(recent).findByRole('button', { name: 'Current chat' })
     )
-    await screen.findByRole('alert')
+    await within(recent).findByRole('alert')
     const attempts = openWorkflow.mock.calls.length
 
     await userEvent.click(
@@ -15477,10 +15765,11 @@ describe('AgentPanelRoot workflow binding', () => {
         name: i18n.global.t('agent.showChatHistory')
       })
     )
+    const recent = await recentHistory()
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Previous chat' })
+      await within(recent).findByRole('button', { name: 'Previous chat' })
     )
-    await screen.findByRole('alert')
+    await within(recent).findByRole('alert')
 
     await userEvent.click(
       screen.getByRole('button', { name: 'Back to previous chat' })
@@ -15511,10 +15800,11 @@ describe('AgentPanelRoot workflow binding', () => {
         name: i18n.global.t('agent.showChatHistory')
       })
     )
+    const recent = await recentHistory()
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Current chat' })
+      await within(recent).findByRole('button', { name: 'Current chat' })
     )
-    await screen.findByRole('alert')
+    await within(recent).findByRole('alert')
     first.unmount()
     await nextTick()
 
@@ -15539,11 +15829,12 @@ describe('AgentPanelRoot workflow binding', () => {
       return json(200, messages)
     })
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    const remountedRecent = within(await recentHistory())
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Current chat' })
+      await remountedRecent.findByRole('button', { name: 'Current chat' })
     )
     expect(
-      screen.getByRole('button', { name: 'Current chat' })
+      remountedRecent.getByRole('button', { name: 'Current chat' })
     ).toHaveAttribute('aria-busy', 'true')
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     finishHistory()
@@ -15600,9 +15891,7 @@ describe('AgentPanelRoot workflow binding', () => {
           name: i18n.global.t('agent.showChatHistory')
         })
       )
-      await userEvent.click(
-        await screen.findByRole('button', { name: threadId })
-      )
+      await userEvent.click(await findRecentHistoryChat(threadId))
       expect(
         await screen.findByTestId('user-message-bubble')
       ).toHaveTextContent(`Transcript of ${threadId}`)
@@ -15699,27 +15988,26 @@ describe('AgentPanelRoot workflow binding', () => {
           name: i18n.global.t('agent.showChatHistory')
         })
       )
-      await userEvent.click(await screen.findByText('Portrait chat'))
+      const recent = await recentHistory()
+      await userEvent.click(
+        await within(recent).findByRole('button', { name: 'Portrait chat' })
+      )
 
       expect(
-        screen.getByRole('button', { name: 'Portrait chat' })
+        within(recent).getByRole('button', { name: 'Portrait chat' })
       ).toHaveAttribute('aria-busy', 'true')
       expect(
         screen.getByRole('heading', { name: 'Chat history' })
       ).toBeVisible()
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-      expect(history.grouped.current.map(({ id }) => id)).toEqual(
-        previousThread === null ? [] : [previousThread]
-      )
+      expect(history.activeId).toBe(previousThread)
       expect(workflowStore.activeWorkflow?.path).toBe('workflows/current.json')
       finishHistory()
       await vi.waitFor(() => expect(openWorkflow).toHaveBeenCalled())
       expect(
         screen.getByRole('heading', { name: 'Chat history' })
       ).toBeVisible()
-      expect(history.grouped.current.map(({ id }) => id)).toEqual(
-        previousThread === null ? [] : [previousThread]
-      )
+      expect(history.activeId).toBe(previousThread)
       expect(
         screen.queryByText('Earlier portrait request')
       ).not.toBeInTheDocument()
@@ -15755,7 +16043,10 @@ describe('AgentPanelRoot workflow binding', () => {
       await workflowStore.closeWorkflow(saved)
       useAgentConversationStore().setThreadId(previous)
       if (previous)
-        localStorage.setItem(StorageKeys.agentThread('personal'), previous)
+        localStorage.setItem(
+          StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+          previous
+        )
       let finishOpening = () => {}
       const opening = new Promise<boolean>((resolve) => {
         finishOpening = () => resolve(false)
@@ -15799,13 +16090,14 @@ describe('AgentPanelRoot workflow binding', () => {
       await userEvent.click(
         screen.getByRole('button', { name: 'Show chat history' })
       )
+      const recent = within(await recentHistory())
       await userEvent.click(
-        await screen.findByRole('button', { name: 'Portrait chat' })
+        await recent.findByRole('button', { name: 'Portrait chat' })
       )
       await vi.waitFor(() => expect(openWorkflow).toHaveBeenCalledOnce())
       if (outcome === 'failed') {
         finishOpening()
-        await screen.findByRole('alert')
+        await recent.findByRole('alert')
       }
       first.unmount()
       render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -15820,9 +16112,9 @@ describe('AgentPanelRoot workflow binding', () => {
         screen.queryByText('Earlier portrait request')
       ).not.toBeInTheDocument()
       expect(useAgentChatHistoryStore().activeId).toBe(previous)
-      expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-        previous
-      )
+      expect(
+        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE))
+      ).toBe(previous)
       if (outcome === 'pending') {
         await userEvent.click(
           screen.getByRole('button', { name: 'Back to previous chat' })
@@ -15837,14 +16129,12 @@ describe('AgentPanelRoot workflow binding', () => {
         ).not.toBeInTheDocument()
         return
       }
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Portrait chat' })
-      )
+      await userEvent.click(await findRecentHistoryChat('Portrait chat'))
       await screen.findAllByText('Earlier portrait request')
       expect(useAgentChatHistoryStore().activeId).toBe('th-history')
-      expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-        'th-history'
-      )
+      expect(
+        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE))
+      ).toBe('th-history')
       expect(workflowStore.activeWorkflow?.path).toBe(saved.path)
     }
   )
@@ -15858,7 +16148,10 @@ describe('AgentPanelRoot workflow binding', () => {
     async ({ status, listingStatus }) => {
       makeTab('wf-current')
       useAgentConversationStore().setThreadId('th-current')
-      localStorage.setItem(StorageKeys.agentThread('personal'), 'th-current')
+      localStorage.setItem(
+        StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+        'th-current'
+      )
       vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
         const url = String(input)
 
@@ -15913,12 +16206,13 @@ describe('AgentPanelRoot workflow binding', () => {
       await userEvent.click(
         screen.getByRole('button', { name: 'Show chat history' })
       )
+      const recent = within(await recentHistory())
       await userEvent.click(
-        await screen.findByRole('button', { name: 'Failed chat' })
+        await recent.findByRole('button', { name: 'Failed chat' })
       )
-      await screen.findByRole('alert')
+      await recent.findByRole('alert')
       await userEvent.click(
-        screen.getAllByRole('button', {
+        recent.getAllByRole('button', {
           name: i18n.global.t('agent.chatOptions')
         })[1]
       )
@@ -15926,9 +16220,9 @@ describe('AgentPanelRoot workflow binding', () => {
         await screen.findByRole('menuitem', { name: i18n.global.t('g.delete') })
       )
       expect(useAgentChatHistoryStore().activeId).toBe('th-current')
-      expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-        'th-current'
-      )
+      expect(
+        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE))
+      ).toBe('th-current')
       first.unmount()
       render(AgentPanelRoot, { global: { plugins: [i18n] } })
       await nextTick()
@@ -15937,9 +16231,9 @@ describe('AgentPanelRoot workflow binding', () => {
         screen.getByRole('heading', { name: 'Chat history' })
       ).toBeVisible()
       expect(useAgentChatHistoryStore().activeId).toBe('th-current')
-      expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-        'th-current'
-      )
+      expect(
+        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE))
+      ).toBe('th-current')
       expect(
         screen.queryByRole('button', { name: 'Failed chat' })
       ).not.toBeInTheDocument()
@@ -15948,9 +16242,9 @@ describe('AgentPanelRoot workflow binding', () => {
       )
       await screen.findAllByText('Current request')
       expect(useAgentChatHistoryStore().activeId).toBe('th-current')
-      expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-        'th-current'
-      )
+      expect(
+        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE))
+      ).toBe('th-current')
       expect(screen.queryByText('Failed request')).not.toBeInTheDocument()
     }
   )
@@ -15958,7 +16252,7 @@ describe('AgentPanelRoot workflow binding', () => {
   it('restores an agent-minted draft target after reload and keeps its Cloud identity on send', async () => {
     const draftGraphId = '3d4d7f1e-3c8b-4a0a-9a3c-1d2e3f4a5b6c'
     localStorage.setItem(
-      StorageKeys.agentWorkflowTabBindings('personal'),
+      StorageKeys.agentWorkflowTabBindings(ACCOUNT_STORAGE_SCOPE),
       JSON.stringify({
         'wf-minted': {
           tabPath: 'workflows/minted.json',
@@ -16163,7 +16457,7 @@ describe('AgentPanelRoot workflow binding', () => {
         name: i18n.global.t('agent.showChatHistory')
       })
     )
-    await userEvent.click(await screen.findByText('First chat'))
+    await userEvent.click(await findRecentHistoryChat('First chat'))
     await screen.findAllByText('First request')
     await vi.waitFor(() =>
       expect(useAgentChatHistoryStore().activeId).toBe('th-first')
@@ -16179,7 +16473,7 @@ describe('AgentPanelRoot workflow binding', () => {
         name: i18n.global.t('agent.showChatHistory')
       })
     )
-    await userEvent.click(await screen.findByText('Second chat'))
+    await userEvent.click(await findRecentHistoryChat('Second chat'))
     await screen.findAllByText('Second request')
     await vi.waitFor(() =>
       expect(useAgentChatHistoryStore().activeId).toBe('th-second')
@@ -16234,7 +16528,7 @@ describe('AgentPanelRoot workflow binding', () => {
         name: i18n.global.t('agent.showChatHistory')
       })
     )
-    await userEvent.click(await screen.findByText('Earlier chat'))
+    await userEvent.click(await findRecentHistoryChat('Earlier chat'))
     await screen.findAllByText('Historical prompt')
 
     await vi.waitFor(() =>
@@ -16329,7 +16623,7 @@ describe('AgentPanelRoot workflow binding', () => {
         name: i18n.global.t('agent.showChatHistory')
       })
     )
-    await userEvent.click(await screen.findByText('Earlier chat'))
+    await userEvent.click(await findRecentHistoryChat('Earlier chat'))
 
     await screen.findAllByText('Historical prompt')
     expect(
@@ -16337,9 +16631,9 @@ describe('AgentPanelRoot workflow binding', () => {
     ).toBeVisible()
     expect(useAgentPanelStore().selectedWorkflow).toBeNull()
     expect(useAgentChatHistoryStore().activeId).toBe('th-history')
-    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-history'
-    )
+    expect(
+      localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE))
+    ).toBe('th-history')
     expect(useToast().toasts).not.toContainEqual(
       expect.objectContaining({ kind: 'warning' })
     )
@@ -16433,7 +16727,10 @@ describe('AgentPanelRoot workflow binding', () => {
     async ({ listingStatus, notices, toasts, current }) => {
       makeTab('wf-42')
       useAgentConversationStore().setThreadId('th-history')
-      localStorage.setItem(StorageKeys.agentThread('personal'), 'th-history')
+      localStorage.setItem(
+        StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+        'th-history'
+      )
       stubHistoryWithWorkflowListing(listingStatus)
       render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
@@ -16458,7 +16755,10 @@ describe('AgentPanelRoot workflow binding', () => {
   it('does not mark a stored chat Current when its messages fail to load on startup', async () => {
     telemetry.trackAgentError.mockClear()
     makeTab('wf-42')
-    localStorage.setItem(StorageKeys.agentThread('personal'), 'th-history')
+    localStorage.setItem(
+      StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+      'th-history'
+    )
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
       const url = String(input)
 
@@ -16505,7 +16805,10 @@ describe('AgentPanelRoot workflow binding', () => {
     })
     makeTab('wf-42')
     useAgentConversationStore().setThreadId('th-history')
-    localStorage.setItem(StorageKeys.agentThread('personal'), 'th-history')
+    localStorage.setItem(
+      StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+      'th-history'
+    )
     stubHistoryWithWorkflowListing(listing)
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     await screen.findAllByText('Historical prompt')
@@ -16585,9 +16888,12 @@ describe('AgentPanelRoot workflow binding', () => {
           name: i18n.global.t('agent.showChatHistory')
         })
       )
-      await userEvent.click(await screen.findByText('Earlier chat'))
+      const recent = await recentHistory()
+      await userEvent.click(
+        await within(recent).findByRole('button', { name: 'Earlier chat' })
+      )
       if (outcome !== 'missing-id') {
-        expect(await screen.findByRole('alert')).toHaveTextContent(
+        expect(await within(recent).findByRole('alert')).toHaveTextContent(
           i18n.global.t('agent.historyOpenFailed')
         )
         expect(
@@ -16600,7 +16906,7 @@ describe('AgentPanelRoot workflow binding', () => {
         expect(useAgentPanelStore().selectedWorkflow).toBeNull()
         expect(useAgentChatHistoryStore().activeId).toBeNull()
         await userEvent.click(
-          screen.getByRole('button', { name: 'Earlier chat' })
+          within(recent).getByRole('button', { name: 'Earlier chat' })
         )
         await screen.findAllByText('Historical prompt')
         expect(useAgentPanelStore().selectedWorkflow?.path).toBe(other.path)
@@ -17746,7 +18052,7 @@ describe('AgentPanelRoot workflow binding', () => {
     const staleWorkflowId = 'wf-abandoned'
     const defaultPath = 'workflows/Unsaved Workflow.json'
     localStorage.setItem(
-      StorageKeys.agentWorkflowTabBindings('personal'),
+      StorageKeys.agentWorkflowTabBindings(ACCOUNT_STORAGE_SCOPE),
       JSON.stringify({
         [staleWorkflowId]: {
           tabPath: defaultPath,
@@ -17755,7 +18061,10 @@ describe('AgentPanelRoot workflow binding', () => {
         }
       })
     )
-    localStorage.setItem(StorageKeys.agentThread('personal'), 'th-stale')
+    localStorage.setItem(
+      StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+      'th-stale'
+    )
     const fresh = addTab(defaultPath, {
       isTemporary: true,
       activeState: fromPartial<ComfyWorkflowJSON>({
@@ -19135,7 +19444,7 @@ describe('AgentPanelRoot workflow binding', () => {
       })
     })
     localStorage.setItem(
-      StorageKeys.agentWorkflowTabBindings('personal'),
+      StorageKeys.agentWorkflowTabBindings(ACCOUNT_STORAGE_SCOPE),
       JSON.stringify({
         'wf-from-before-reload': {
           tabPath: tab.path,
@@ -19474,7 +19783,7 @@ describe('AgentPanelRoot workflow binding', () => {
             name: i18n.global.t('agent.showChatHistory')
           })
         )
-        await userEvent.click(await screen.findByText('Earlier chat'))
+        await userEvent.click(await findRecentHistoryChat('Earlier chat'))
       }
 
       resolve()
@@ -19774,7 +20083,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
   it('includes a backgrounded tab whose binding was persisted before a reload', async () => {
     localStorage.setItem(
-      StorageKeys.agentWorkflowTabBindings('personal'),
+      StorageKeys.agentWorkflowTabBindings(ACCOUNT_STORAGE_SCOPE),
       JSON.stringify({
         'wf-old': {
           tabPath: 'workflows/mountain.json',
@@ -19958,8 +20267,179 @@ describe('AgentPanelRoot workflow binding', () => {
       expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
         expect.objectContaining({
           workflow_id: 'wf-42',
-          canvas_stale_cause: null
+          canvas_stale_cause: null,
+          canvas_node_count: null,
+          canvas_live_node_count: null,
+          canvas_cleared_since_last_send: false
         })
+      )
+    })
+
+    it('reports a draft that carries fewer nodes than the live canvas shows', async () => {
+      const tab = makeTab('wf-42')
+      const bodies = mockMessagesEndpoint('wf-42')
+      await renderAndSend('first message')
+      ws.emit('agent_message_done', { message_id: 'm-1', thread_id: 'th-1' })
+      await screen.findByRole('button', { name: 'Send' })
+      ws.emit('doc_subscribed', {
+        v: 1,
+        workflow_id: 'wf-42',
+        ok: true,
+        seq: 1
+      })
+      Object.assign(tab, {
+        activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-42', nodes: [] })
+      })
+      appMock.graph.nodes = [{ id: 1 }, { id: 2 }, { id: 3 }]
+      appMock.isGraphReady = true
+
+      await sendFromComposer('second message')
+
+      expect(bodies[1]).toMatchObject({ draft: { content: { nodes: [] } } })
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          workflow_id: 'wf-42',
+          canvas_stale_cause: null,
+          canvas_node_count: 0,
+          canvas_live_node_count: 3,
+          canvas_cleared_since_last_send: false
+        })
+      )
+    })
+
+    function emitClear(
+      source: 'local' | 'agent-remote' | 'load',
+      {
+        restoringHistory = false,
+        graphId = 'root',
+        nodeIds = [toNodeId(1)]
+      }: {
+        restoringHistory?: boolean
+        graphId?: string
+        nodeIds?: NodeId[]
+      } = {}
+    ): void {
+      Object.assign(appMock.graph, { id: 'root' })
+      const active = workflowStore.activeWorkflow!
+      const tracker = active.changeTracker
+      Object.assign(active, {
+        changeTracker: { ...tracker, _restoringState: restoringHistory }
+      })
+      withGraphIntentSource(source, () =>
+        emitGraphIntent({ type: 'clear', graphId, nodeIds })
+      )
+      Object.assign(active, { changeTracker: tracker })
+    }
+
+    function clearCanvas(
+      source: 'local' | 'agent-remote' | 'load',
+      options: { restoringHistory?: boolean } = {}
+    ): void {
+      emitClear(source, options)
+      ws.emit('graphChanged', { nodes: [] })
+    }
+
+    function lastSent(): unknown {
+      return vi.mocked(useTelemetry()!.trackAgentMessageSent).mock.lastCall?.[0]
+    }
+
+    it.for([
+      { source: 'local', restoringHistory: false, emptiedBy: 'local' },
+      { source: 'agent-remote', restoringHistory: false, emptiedBy: 'agent' },
+      { source: 'load', restoringHistory: true, emptiedBy: 'undo_redo' },
+      { source: 'load', restoringHistory: false, emptiedBy: 'load' }
+    ] as const)(
+      'reports what emptied the tab ($emptiedBy)',
+      async ({ source, restoringHistory, emptiedBy }) => {
+        await bindAndSettle()
+        clearCanvas(source, { restoringHistory })
+
+        await sendFromComposer('second message')
+        expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            canvas_cleared_since_last_send: emptiedBy === 'local',
+            canvas_emptied_by: emptiedBy
+          })
+        )
+      }
+    )
+
+    it('omits what emptied the tab once nodes were added back', async () => {
+      await bindAndSettle()
+      clearCanvas('load', { restoringHistory: true })
+      ws.emit('graphChanged', { nodes: [{ id: 1 }] })
+
+      await sendFromComposer('second message')
+      expect(lastSent()).not.toHaveProperty('canvas_emptied_by')
+    })
+
+    it('does not report an emptying again after a later edit on the empty tab', async () => {
+      await bindAndSettle()
+      clearCanvas('agent-remote')
+      await sendFromComposer('second message')
+      expect(lastSent()).toHaveProperty('canvas_emptied_by', 'agent')
+      ws.emit('agent_message_done', { message_id: 'm-2', thread_id: 'th-1' })
+      await screen.findByRole('button', { name: 'Send' })
+
+      // A group-only edit commits another empty state without removing nodes.
+      ws.emit('graphChanged', { nodes: [] })
+      await sendFromComposer('third message')
+      expect(lastSent()).not.toHaveProperty('canvas_emptied_by')
+    })
+
+    it('ignores a history restore that removed no nodes', async () => {
+      await bindAndSettle()
+      emitClear('load', { restoringHistory: true, nodeIds: [] })
+      ws.emit('graphChanged', { nodes: [] })
+
+      await sendFromComposer('second message')
+      expect(lastSent()).not.toHaveProperty('canvas_emptied_by')
+    })
+
+    it('ignores a background tab releasing its graph', async () => {
+      await bindAndSettle()
+      emitClear('load', { graphId: 'closed-background-tab' })
+      ws.emit('graphChanged', { nodes: [] })
+
+      await sendFromComposer('second message')
+      expect(lastSent()).not.toHaveProperty('canvas_emptied_by')
+    })
+
+    it('does not report a clear that nodes were added back after', async () => {
+      await bindAndSettle()
+      clearCanvas('local')
+      ws.emit('graphChanged', { nodes: [{ id: 1 }] })
+
+      await sendFromComposer('second message')
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canvas_cleared_since_last_send: false })
+      )
+    })
+
+    it('does not report a clear when an Agent frame removed the last node', async () => {
+      await bindAndSettle()
+      clearCanvas('agent-remote')
+
+      await sendFromComposer('second message')
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canvas_cleared_since_last_send: false })
+      )
+    })
+
+    it('reports a deliberate clear once, on the next send only', async () => {
+      await bindAndSettle()
+      clearCanvas('local')
+
+      await sendFromComposer('second message')
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canvas_cleared_since_last_send: true })
+      )
+      ws.emit('agent_message_done', { message_id: 'm-2', thread_id: 'th-1' })
+      await screen.findByRole('button', { name: 'Send' })
+
+      await sendFromComposer('third message')
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canvas_cleared_since_last_send: false })
       )
     })
 
@@ -20853,7 +21333,7 @@ describe('AgentPanelRoot workflow binding', () => {
               name: i18n.global.t('agent.showChatHistory')
             })
           )
-          await userEvent.click(await screen.findByText('Earlier chat'))
+          await userEvent.click(await findRecentHistoryChat('Earlier chat'))
         }
       }
     ].flatMap((scenario) =>
@@ -21119,7 +21599,10 @@ describe('AgentPanelRoot workflow binding', () => {
       input_method: 'typed',
       starter_prompt_id: null,
       starter_prompt_click_id: null,
-      canvas_stale_cause: null
+      canvas_stale_cause: null,
+      canvas_node_count: null,
+      canvas_live_node_count: null,
+      canvas_cleared_since_last_send: false
     })
     expect(screen.getByText('VAEDecode #7')).toBeInTheDocument()
     expect(screen.queryByText(/KSampler/)).not.toBeInTheDocument()
@@ -21171,11 +21654,13 @@ describe('AgentPanelRoot workflow binding', () => {
       state.canvas.dirty_canvas = false
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Remove KSampler #12 reference' })
+        screen.getByRole('button', { name: 'Remove KSampler #1/12 reference' })
       )
 
       expect(
-        screen.queryByRole('button', { name: 'Remove KSampler #12 reference' })
+        screen.queryByRole('button', {
+          name: 'Remove KSampler #1/12 reference'
+        })
       ).toBeNull()
       expect([...state.canvas.selectedItems]).toEqual(selected.slice(1))
       expect(state.subgraphNode.selected).toBe(false)
@@ -21233,7 +21718,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'Remove Subgraph twin #shared reference'
+        name: 'Remove Subgraph twin #1/shared reference'
       })
     )
     expect(state.deselect).not.toHaveBeenCalled()
@@ -21373,7 +21858,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(screen.getByText('KSampler')).toBeInTheDocument()
   })
 
-  it('merges an off-view subgraph reference with the current root selection', async () => {
+  it('keeps an off-view subgraph reference staged without re-selecting it at the root', async () => {
     makeTab()
     mockMessagesEndpoint('wf-42')
     const { canvas, rootGraph, rootNode, subgraphNode } =
@@ -21393,7 +21878,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await enterNodeSelectionMode()
 
-    expect(selectItems).toHaveBeenCalledWith([rootNode, subgraphNode])
+    expect(selectItems).toHaveBeenCalledWith([rootNode])
     expect([...canvas.selectedItems]).toEqual([rootNode])
     expect(subgraphNode.selected).toBeFalsy()
     expect(screen.getByText('Root node')).toBeInTheDocument()
@@ -22778,7 +23263,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
             name: i18n.global.t('agent.showChatHistory')
           })
         )
-        await userEvent.click(await screen.findByText('Other chat'))
+        await userEvent.click(await findRecentHistoryChat('Other chat'))
         await screen.findByText('Other prompt')
       }
 
@@ -22825,7 +23310,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
           name: i18n.global.t('agent.showChatHistory')
         })
       )
-      await userEvent.click(await screen.findByText('Build a cat workflow'))
+      await userEvent.click(await findRecentHistoryChat('Build a cat workflow'))
       await screen.findByText('Background reply')
       expect(useAgentConversationStore().threadId).toBe('th-created')
     }
@@ -23042,7 +23527,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
         name: i18n.global.t('agent.showChatHistory')
       })
     )
-    await userEvent.click(await screen.findByText('Thread to delete'))
+    await userEvent.click(await findRecentHistoryChat('Thread to delete'))
     await screen.findByText('Existing prompt')
 
     await userEvent.click(screen.getByRole('textbox'))
@@ -23145,7 +23630,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
         name: i18n.global.t('agent.showChatHistory')
       })
     )
-    await userEvent.click(await screen.findByText('Second chat'))
+    await userEvent.click(await findRecentHistoryChat('Second chat'))
     await screen.findByText('Other prompt')
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Send' })).toBeVisible()
@@ -23608,7 +24093,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
         name: i18n.global.t('agent.showChatHistory')
       })
     )
-    await userEvent.click(await screen.findByText('Second chat'))
+    await userEvent.click(await findRecentHistoryChat('Second chat'))
     await screen.findByText('Other prompt')
 
     await userEvent.click(screen.getByRole('textbox'))
@@ -23628,7 +24113,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
         name: i18n.global.t('agent.showChatHistory')
       })
     )
-    await userEvent.click(await screen.findByText('Second chat'))
+    await userEvent.click(await findRecentHistoryChat('Second chat'))
     await screen.findByText('Thread offscreen fail')
     expect(await screen.findByTestId('pending-send-error')).toBeVisible()
     expect(useToast().toasts).toHaveLength(0)
@@ -23828,7 +24313,10 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     async ({ serverAccepted, expectedBubbles, expectedDraft }) => {
       const threadId = serverAccepted ? 'th-reload-ok' : 'th-reload-drop'
       bindTab('wf-42')
-      localStorage.setItem(StorageKeys.agentThread('personal'), threadId)
+      localStorage.setItem(
+        StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+        threadId
+      )
       let sentToServer = false
       let postEntered = false
       vi.mocked(fetch).mockImplementation(async (input, init) => {
@@ -23917,7 +24405,10 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
   it('does not restore a duplicate draft on reload when an accepted in-flight prompt started with an @workflow chip', async () => {
     const threadId = 'thread-reload-wf-chip'
     bindTab('wf-42')
-    localStorage.setItem(StorageKeys.agentThread('personal'), threadId)
+    localStorage.setItem(
+      StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+      threadId
+    )
     let postEntered = false
     let sentToServer = false
 
@@ -24008,7 +24499,10 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
   it('preserves attachments and node tags when retrying a failed queued follow-up prompt', async () => {
     const threadId = 'thread-queued-retry'
     bindTab('wf-42')
-    localStorage.setItem(StorageKeys.agentThread('personal'), threadId)
+    localStorage.setItem(
+      StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+      threadId
+    )
     const postedBodies: Array<Record<string, unknown>> = []
     let postAttempt = 0
     let resolveFirstPost!: (response: Response) => void
@@ -24115,7 +24609,10 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     useAgentWorkflowTabBindingStore().bind('wf-tab-a', tabA.path)
     useAgentWorkflowTabBindingStore().bind('wf-tab-b', tabB.path)
     useAgentWorkflowTabBindingStore().bind('wf-tab-c', blankTabC.path)
-    localStorage.setItem(StorageKeys.agentThread('personal'), 'thread-tab-a')
+    localStorage.setItem(
+      StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+      'thread-tab-a'
+    )
 
     const posted: Array<{ url: string; content: string }> = []
     let tabARunDone = false
@@ -24293,7 +24790,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     await waitFor(() => expect(postEntered).toBe(true))
 
-    const backupKey = StorageKeys.agentPendingSendDraft('personal')
+    const backupKey = StorageKeys.agentPendingSendDraft(ACCOUNT_STORAGE_SCOPE)
     const savedBeforeTeardown = localStorage.getItem(backupKey)
     expect(savedBeforeTeardown).toContain('Recovered draft for A')
 
@@ -24376,7 +24873,13 @@ describe('AgentPanelRoot proactive qualification', () => {
   const assignment = {
     userId: 'account-a',
     workspaceId: 'workspace-proactive',
-    variant: 'B' as const
+    variant: 'B' as const,
+    telemetry: {
+      user_id: 'account-a',
+      workspace_id: 'workspace-proactive',
+      group_key: '["account-a","workspace-proactive"]',
+      variant: 'generic' as const
+    }
   }
 
   beforeEach(() => {
@@ -24388,6 +24891,7 @@ describe('AgentPanelRoot proactive qualification', () => {
       'Comfy.AgentPanel.onboarded.account-a.workspace-proactive',
       'true'
     )
+    telemetry.trackProactiveGreetingEnrolled.mockResolvedValue(true)
     mockMessagesEndpoint('wf-proactive')
   })
 
@@ -24396,12 +24900,206 @@ describe('AgentPanelRoot proactive qualification', () => {
     await screen.findByRole('textbox')
     await settleFollow()
     expect(fetchRequests('/api/agent/usage-status')).toHaveLength(0)
+    expect(telemetry.trackProactiveGreetingEnrolled).not.toHaveBeenCalled()
     expect(
       screen.getByRole('heading', { name: 'What do you want to make?' })
     ).toBeVisible()
   })
 
+  it.for([
+    {
+      scope: undefined,
+      expectedHeading: 'What do you want to make?',
+      enrollments: 0
+    },
+    {
+      scope: 'local_installation',
+      expectedHeading: 'A little help to get you started!',
+      enrollments: 1
+    }
+  ])(
+    'Desktop uses only installation-scoped history: $scope',
+    async ({ scope, expectedHeading, enrollments }) => {
+      const remoteConfigStore = useRemoteConfigStore()
+      const previousConfig = remoteConfigStore.config
+      remoteConfigStore.acceptConfig({ enable_telemetry: false }, false)
+      onTestFinished(() => {
+        remoteConfigStore.acceptConfig(previousConfig, false)
+      })
+      distribution.isCloud = false
+      vi.mocked(useAuthStore().getWorkspaceAuthTokenOrThrow).mockResolvedValue(
+        'workspace-token'
+      )
+      const enrollProactiveGreeting = vi.fn(async () => true)
+      window.__comfyDesktop2 = {
+        isRemote: () => false,
+        Telemetry: Object.assign(
+          { capture: vi.fn() },
+          {
+            proactiveGreetingExperimentVersion: 2,
+            getProactiveGreetingAdmission: vi.fn(async () => 'allowed'),
+            enrollProactiveGreeting,
+            onProactiveGreetingAdmissionChanged: () => () => undefined
+          }
+        )
+      }
+      onTestFinished(() => {
+        delete window.__comfyDesktop2
+      })
+      const delegate = vi.mocked(fetch).getMockImplementation()!
+      vi.mocked(fetch).mockImplementation((input, init) =>
+        String(input).includes('/agent/usage-status')
+          ? Promise.resolve(json(200, { has_used_agent: false, scope }))
+          : delegate(input, init)
+      )
+      render(AgentPanelRoot, {
+        props: { proactiveAssignment: assignment },
+        global: { plugins: [i18n] }
+      })
+      await waitFor(() =>
+        expect(fetchRequests('/api/agent/usage-status')).toHaveLength(1)
+      )
+      await settleFollow()
+      expect(
+        await screen.findByRole('heading', { name: expectedHeading })
+      ).toBeVisible()
+      expect(enrollProactiveGreeting).toHaveBeenCalledTimes(enrollments)
+      expect(telemetry.trackProactiveGreetingEnrolled).not.toHaveBeenCalled()
+    }
+  )
+
+  it.for([false, true])(
+    'keeps old Desktop hosts outside the experiment with Cloud=%s',
+    async (cloud) => {
+      distribution.isCloud = cloud
+      window.__comfyDesktop2 = {
+        isRemote: () => false,
+        Telemetry: { capture: vi.fn() }
+      }
+      onTestFinished(() => {
+        delete window.__comfyDesktop2
+      })
+      render(AgentPanelRoot, {
+        props: { proactiveAssignment: assignment },
+        global: { plugins: [i18n] }
+      })
+      await screen.findByRole('textbox')
+      await settleFollow()
+      expect(fetchRequests('/api/agent/usage-status')).toHaveLength(0)
+      expect(telemetry.trackProactiveGreetingEnrolled).not.toHaveBeenCalled()
+      expect(
+        screen.getByRole('heading', { name: 'What do you want to make?' })
+      ).toBeVisible()
+    }
+  )
+
+  it.for([
+    { admitted: false, heading: 'What do you want to make?' },
+    { admitted: true, heading: 'A little help to get you started!' }
+  ])(
+    'uses the host capture decision for Cloud in Desktop: $admitted',
+    async ({ admitted, heading }) => {
+      const remoteConfigStore = useRemoteConfigStore()
+      const previousConfig = remoteConfigStore.config
+      remoteConfigStore.acceptConfig({ enable_telemetry: false }, false)
+      const enrollProactiveGreeting = vi.fn(async () => admitted)
+      window.__comfyDesktop2 = {
+        isRemote: () => true,
+        Telemetry: Object.assign(
+          { capture: vi.fn() },
+          {
+            proactiveGreetingExperimentVersion: 2,
+            getProactiveGreetingAdmission: vi.fn(async () => 'allowed'),
+            enrollProactiveGreeting,
+            onProactiveGreetingAdmissionChanged: () => () => undefined
+          }
+        )
+      }
+      onTestFinished(() => {
+        remoteConfigStore.acceptConfig(previousConfig, false)
+        delete window.__comfyDesktop2
+      })
+      const delegate = vi.mocked(fetch).getMockImplementation()!
+      vi.mocked(fetch).mockImplementation((input, init) =>
+        String(input).includes('/agent/usage-status')
+          ? Promise.resolve(json(200, { has_used_agent: false }))
+          : delegate(input, init)
+      )
+      render(AgentPanelRoot, {
+        props: { proactiveAssignment: assignment },
+        global: { plugins: [i18n] }
+      })
+      await waitFor(() =>
+        expect(fetchRequests('/api/agent/usage-status')).toHaveLength(1)
+      )
+      await settleFollow()
+      expect(
+        await screen.findByRole('heading', { name: heading })
+      ).toBeVisible()
+      expect(enrollProactiveGreeting).toHaveBeenCalledOnce()
+      expect(telemetry.trackProactiveGreetingEnrolled).not.toHaveBeenCalled()
+    }
+  )
+
+  it('keeps the sending pair when identity changes during workflow preparation', async () => {
+    const target = addTab('workflows/proactive.json', {
+      activeState: fromPartial<ComfyWorkflowJSON>({
+        id: 'wf-proactive',
+        nodes: []
+      })
+    })
+    workflowStore.activeWorkflow = target
+    useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
+    useAgentPanelStore().setWorkflowTarget(target)
+    const delegate = vi.mocked(fetch).getMockImplementation()!
+    let holdPreparation = false
+    let releasePreparation: (() => void) | undefined
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (String(input).includes('/agent/usage-status'))
+        return json(200, { has_used_agent: false })
+      if (holdPreparation && String(input).includes('/workflows')) {
+        holdPreparation = false
+        await new Promise<void>((resolve) => {
+          releasePreparation = resolve
+        })
+      }
+      return delegate(input, init)
+    })
+    render(AgentPanelRoot, {
+      props: { proactiveAssignment: assignment },
+      global: { plugins: [i18n] }
+    })
+    await screen.findByRole('heading', {
+      name: 'A little help to get you started!'
+    })
+    await settleFollow()
+    holdPreparation = true
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(releasePreparation).toBeDefined())
+    expect(telemetry.trackAgentMessageSent).not.toHaveBeenCalled()
+
+    useAuthStore().currentUser = fromPartial<User>({ uid: 'account-b' })
+    currentUserInfo.value = { id: 'account-b' }
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'workspace-other'
+    })
+    await nextTick()
+    useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
+    releasePreparation!()
+
+    await waitFor(() =>
+      expect(telemetry.trackAgentMessageSent).toHaveBeenCalledWith(
+        expect.objectContaining({ proactive_greeting: assignment.telemetry })
+      )
+    )
+  })
+
   it('shows the assigned greeting only after qualification and retires it at the accepted send', async () => {
+    const previousLocale = i18n.global.locale.value
+    i18n.global.locale.value = 'zh'
+    onTestFinished(() => {
+      i18n.global.locale.value = previousLocale
+    })
     const target = addTab('workflows/proactive.json', {
       activeState: fromPartial<ComfyWorkflowJSON>({
         id: 'wf-proactive',
@@ -24429,14 +25127,124 @@ describe('AgentPanelRoot proactive qualification', () => {
     expect(screen.getByRole('textbox')).toHaveTextContent(
       'What can you help me with?'
     )
+    expect(
+      telemetry.trackProactiveGreetingEnrolled
+    ).toHaveBeenCalledExactlyOnceWith(
+      {
+        ...assignment.telemetry,
+        canvas_state: 'empty',
+        copy_locale: 'en'
+      },
+      expect.any(AbortSignal)
+    )
     await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus())
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     await screen.findByRole('button', { name: 'Stop' })
+    expect(telemetry.trackAgentMessageSent).toHaveBeenCalledWith(
+      expect.objectContaining({ proactive_greeting: assignment.telemetry })
+    )
     await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
     expect(
       await screen.findByRole('heading', { name: 'What do you want to make?' })
     ).toBeVisible()
     expect(fetchRequests('/api/agent/usage-status')).toHaveLength(1)
+  })
+
+  it('preserves proactive attribution when a failed send is retried', async () => {
+    const target = addTab('workflows/proactive.json', {
+      activeState: fromPartial<ComfyWorkflowJSON>({
+        id: 'wf-proactive',
+        nodes: []
+      })
+    })
+    workflowStore.activeWorkflow = target
+    useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
+    useAgentPanelStore().setWorkflowTarget(target)
+    const delegate = vi.mocked(fetch).getMockImplementation()!
+    let messagePosts = 0
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.includes('/agent/usage-status'))
+        return json(200, { has_used_agent: false })
+      if (url.includes('/messages') && init?.method === 'POST') {
+        messagePosts += 1
+        return messagePosts === 1
+          ? json(500, { detail: 'temporary error' })
+          : json(202, ack('wf-proactive', `m-${messagePosts}`))
+      }
+      return delegate(input, init)
+    })
+    render(AgentPanelRoot, {
+      props: { proactiveAssignment: assignment },
+      global: { plugins: [i18n] }
+    })
+    await screen.findByRole('heading', {
+      name: 'A little help to get you started!'
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() =>
+      expect(telemetry.trackAgentMessageSent).toHaveBeenCalledTimes(1)
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    await waitFor(() =>
+      expect(telemetry.trackAgentMessageSent).toHaveBeenCalledTimes(2)
+    )
+
+    expect(telemetry.trackAgentMessageSent.mock.calls.at(-1)?.[0]).toEqual(
+      expect.objectContaining({ proactive_greeting: assignment.telemetry })
+    )
+  })
+
+  it('keeps an accepted baseline send unattributed while exposure is pending', async () => {
+    const target = addTab('workflows/proactive.json', {
+      activeState: fromPartial<ComfyWorkflowJSON>({
+        id: 'wf-proactive',
+        nodes: []
+      })
+    })
+    workflowStore.activeWorkflow = target
+    useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
+    useAgentPanelStore().setWorkflowTarget(target)
+    const delegate = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      String(input).includes('/agent/usage-status')
+        ? Promise.resolve(json(200, { has_used_agent: false }))
+        : delegate(input, init)
+    )
+    let finishExposure!: (admitted: boolean) => void
+    const exposure = new Promise<boolean>((resolve) => {
+      finishExposure = resolve
+    })
+    telemetry.trackProactiveGreetingEnrolled.mockReturnValue(exposure)
+
+    render(AgentPanelRoot, {
+      props: { proactiveAssignment: assignment },
+      global: { plugins: [i18n] }
+    })
+    await waitFor(() =>
+      expect(telemetry.trackProactiveGreetingEnrolled).toHaveBeenCalledOnce()
+    )
+    expect(
+      screen.getByRole('heading', { name: 'What do you want to make?' })
+    ).toBeVisible()
+    await userEvent.type(screen.getByRole('textbox'), 'Explain this app')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await screen.findByRole('button', { name: 'Stop' })
+    expect(telemetry.trackAgentMessageSent).toHaveBeenCalledWith(
+      expect.objectContaining({ input_method: 'typed' })
+    )
+    expect(
+      telemetry.trackAgentMessageSent.mock.calls.at(-1)?.[0]
+    ).not.toHaveProperty('proactive_greeting')
+
+    finishExposure(true)
+    await exposure
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    expect(
+      await screen.findByRole('heading', { name: 'What do you want to make?' })
+    ).toBeVisible()
+    expect(telemetry.trackProactiveGreetingEnrolled).toHaveBeenCalledOnce()
   })
 })
 

@@ -25,9 +25,9 @@ const highlighted = ref<string | null>(null)
 watchDebounced(
   () => [code, lang] as const,
   async ([currentCode, currentLang], _prev, onCleanup) => {
-    let cancelled = false
+    let canceled = false
     onCleanup(() => {
-      cancelled = true
+      canceled = true
     })
     try {
       const { codeToHtml } = await import('shiki')
@@ -36,9 +36,9 @@ watchDebounced(
         theme: 'github-dark',
         colorReplacements: { '#24292e': 'transparent' }
       })
-      if (!cancelled) highlighted.value = html
+      if (!canceled) highlighted.value = html
     } catch {
-      if (!cancelled) highlighted.value = null
+      if (!canceled) highlighted.value = null
     }
   },
   { immediate: true, debounce: 100 }

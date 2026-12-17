@@ -57,6 +57,18 @@ beforeEach(() => {
 })
 
 describe(useInstallationDeploy, () => {
+  it('puts the hand-off id on the build wizard link as correlation_id', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(bundleCreated())
+    const { deploy, state } = useInstallationDeploy()
+
+    await deploy('hand-1')
+
+    expect(state.value).toEqual({
+      status: 'ready',
+      url: `${TAGGED_BUILDER_URL}&correlation_id=hand-1`
+    })
+  })
+
   it('uploads with the workspace token, not a stored API key, and offers the pre-filled build wizard', async () => {
     vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue({
       'X-API-KEY': `comfyui-${'a'.repeat(64)}`

@@ -11,6 +11,7 @@ import {
 import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { WORKFLOW_ID, agentTest } from '@e2e/tests/agent/agentPanelMocks'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 
 const WORKSPACE_ID = 'personal'
 const THREAD_ID = 'b0f1b6d6-94ad-4d0f-9f0c-7f0b2f9a1d31'
@@ -136,7 +137,7 @@ export const test = agentTest.extend<{
       await page.addInitScript(
         ({ key, threadId }) => localStorage.setItem(key, threadId),
         {
-          key: StorageKeys.agentThread(WORKSPACE_ID),
+          key: StorageKeys.agentThread(agentStorageScope(WORKSPACE_ID)),
           threadId: THREAD_ID
         }
       )

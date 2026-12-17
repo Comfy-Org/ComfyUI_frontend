@@ -18,22 +18,19 @@
 import {
   customNodesManifest,
   loadApplicableAutogrowCases,
-  loadManifest
+  loadManifest,
+  sliceHasPromptCombinator,
+  sliceHasVideoHelperSuite
 } from '@e2e/fixtures/customNode/manifest'
 
-// Tests every run registers whatever the slice holds: allNodes's
-// manifest-coverage test, connectivity (three), coreSmoke (two), the regression
-// spec's extension-import test plus its three self-checks,
-// legacyWidgetRegistration, and the subgraph autogrow regression. The all-nodes
-// TIERS are counted separately because they only register when the slice
-// contains a pack that asks for them.
-const SLICE_INDEPENDENT_TESTS = 12
+const SLICE_INDEPENDENT_TESTS = 14
 // S1/S2/S3 need a 'load' pack; S9 needs a 'run' pack. A slice with neither
 // registers neither.
 const LOAD_TIERS = 3
 const RUN_TIERS = 1
-// Per pack in the slice: the regression spec's load test.
-const TESTS_PER_PACK = 1
+const TESTS_PER_PACK = 2
+const TESTS_PER_AUTOGROW_CASE = 2
+const VHS_SCENARIO_TESTS = 3
 
 function expectedTestCount(): number {
   const entries = loadManifest()
@@ -43,7 +40,9 @@ function expectedTestCount(): number {
     TESTS_PER_PACK * entries.length +
     (customNodesManifest() === 'core' ? entries.length : 0) +
     entries.filter((entry) => entry.tiers.includes('run')).length +
-    loadApplicableAutogrowCases().length
+    TESTS_PER_AUTOGROW_CASE * loadApplicableAutogrowCases().length +
+    (sliceHasVideoHelperSuite() ? VHS_SCENARIO_TESTS : 0) +
+    (sliceHasPromptCombinator() ? 1 : 0)
   )
 }
 

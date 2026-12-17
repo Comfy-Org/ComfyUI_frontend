@@ -29,6 +29,7 @@ import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError
 import { useAgentConsent } from './useAgentConsent'
 import { useOpenAgentPanel } from './useOpenAgentPanel'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
@@ -810,6 +811,66 @@ describe('useAgentConsent', () => {
     await expect(opener.open('Run on Cloud')).resolves.toBe(true)
     expect(panel.pendingCloudHandoff).toBe('Run on Cloud')
   })
+
+  it.for<{
+    name: string
+    prompt: string | AgentPromptDraft
+    expected: AgentPromptDraft
+  }>([
+    {
+      name: 'a string prompt',
+      prompt: 'A knitted octopus',
+      expected: { text: 'A knitted octopus' }
+    },
+    {
+      name: 'a full composer draft',
+      prompt: {
+        text: 'Make it rain',
+        attachments: [],
+        workflowReferences: [
+          { id: 'wf-1', name: 'Street night', textOffset: 0 }
+        ]
+      },
+      expected: {
+        text: 'Make it rain',
+        attachments: [],
+        workflowReferences: [
+          { id: 'wf-1', name: 'Street night', textOffset: 0 }
+        ]
+      }
+    },
+    {
+      name: 'a reference-only draft',
+      prompt: {
+        text: '',
+        workflowReferences: [
+          { id: 'wf-1', name: 'Street night', textOffset: 0 }
+        ]
+      },
+      expected: {
+        text: '',
+        workflowReferences: [
+          { id: 'wf-1', name: 'Street night', textOffset: 0 }
+        ]
+      }
+    }
+  ])(
+    'queues $name for send instead of prefill in send mode',
+    async ({ prompt, expected }, { onTestFinished }) => {
+      fetchWithUnifiedRemint.mockResolvedValueOnce(settingResponse(true))
+      const panel = useAgentPanelStore()
+      panel.enabled = true
+      const scope = effectScope()
+      onTestFinished(() => scope.stop())
+      const opener = scope.run(() => useOpenAgentPanel('new_tab'))
+      assert.exists(opener)
+
+      await expect(opener.open(prompt, () => true, 'send')).resolves.toBe(true)
+
+      expect(panel.pendingSendPrompt).toMatchObject(expected)
+      expect(panel.pendingCloudHandoff).toBeNull()
+    }
+  )
 
   it('does not show consent when the panel becomes unavailable during the consent read', async ({
     onTestFinished

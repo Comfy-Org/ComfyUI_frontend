@@ -10,10 +10,17 @@ import { api } from '@/scripts/api'
 import { getPagedList, usePreemptableQueue } from '@/utils/pagedList'
 import type { SharedPagedListState, PagedList } from '@/utils/pagedList'
 import { encodeParams } from '@comfyorg/assets-core/query'
+import { isAbortError } from '@/utils/typeGuardUtil'
 
 interface QueryOptions {
   onError?: (reason: string, error?: unknown) => void
 }
+
+interface AssetsList extends PagedList<AssetItem> {
+  refresh: () => Promise<void>
+}
+
+const MAX_PAGE_SIZE = 500
 
 const BASE_PARAMS = {
   include_public: false,
@@ -26,7 +33,7 @@ const BASE_PARAMS = {
 function assetsQueryInternal(
   params: ListAssetsData['query'] = {},
   options: QueryOptions = {}
-): PagedList<AssetItem> {
+): AssetsList {
   const onError = options.onError ?? console.error
 
   let nextCursor: string | undefined
@@ -39,7 +46,8 @@ function assetsQueryInternal(
 
   const { enqueue, preempt, running: isLoading } = usePreemptableQueue()
   let loadMorePromise: Promise<boolean> | undefined
-  let invalidationQueue = Promise.resolve()
+  let updateQueue = Promise.resolve()
+  let pendingRefresh: Promise<void> | undefined
   async function doLoadMore(signal?: AbortSignal) {
     if (!hasMore.value) return
     const requestedCursor = nextCursor ?? params.after
@@ -115,11 +123,53 @@ function assetsQueryInternal(
     })
   }
 
+  async function doRefresh(signal: AbortSignal) {
+    const hadMorePages = morePages.value
+    const pageSize = params.limit ?? BASE_PARAMS.limit
+    const loadedCount = Math.max(items.value.length, 1)
+    const refreshed = new Map<string, AssetItem>()
+    const walkedCursors = new Set<string | undefined>()
+    let cursor = params.after
+    let reachedEnd = false
+
+    while (!reachedEnd && refreshed.size < loadedCount) {
+      const remaining = loadedCount - refreshed.size
+      const assetResponse = await doQuery(
+        {
+          after: cursor,
+          limit: Math.min(MAX_PAGE_SIZE, Math.max(pageSize, remaining))
+        },
+        signal
+      )
+      if (!assetResponse) {
+        morePages.value = hadMorePages
+        return
+      }
+      for (const asset of assetResponse.assets) refreshed.set(asset.id, asset)
+      walkedCursors.add(cursor)
+      cursor = assetResponse.next_cursor
+      reachedEnd =
+        !assetResponse.has_more ||
+        cursor === undefined ||
+        walkedCursors.has(cursor)
+    }
+
+    items.value = [...refreshed.values()]
+    nextCursor = cursor
+    seenCursors.clear()
+    for (const walked of walkedCursors) seenCursors.add(walked)
+    morePages.value = !reachedEnd
+  }
+
+  function removeStale(stale: string[]) {
+    const ids = new Set(stale)
+    items.value = items.value.filter((item) => !ids.has(item.id))
+  }
+
   async function applyInvalidation(stale?: string[]) {
     if (stale) {
       await preempt(() => Promise.resolve())
-      const ids = new Set(stale)
-      items.value = items.value.filter((item) => !ids.has(item.id))
+      removeStale(stale)
       return
     }
     await preempt(async () => {
@@ -132,29 +182,47 @@ function assetsQueryInternal(
     })
   }
 
-  function invalidate(stale?: string[]) {
-    const operation = invalidationQueue.then(() => applyInvalidation(stale))
-    invalidationQueue = operation
+  function enqueueUpdate(update: () => Promise<void>) {
+    const operation = updateQueue.then(update)
+    updateQueue = operation
     return operation
+  }
+
+  function invalidate(stale?: string[]) {
+    if (stale) removeStale(stale)
+    return enqueueUpdate(() => applyInvalidation(stale))
+  }
+
+  function refresh() {
+    pendingRefresh ??= enqueueUpdate(async () => {
+      await until(backingOff).toBe(false)
+      pendingRefresh = undefined
+      await enqueue('refresh', doRefresh)
+    })
+    return pendingRefresh
+  }
+
+  function handleFetchError(error: unknown, signal?: AbortSignal) {
+    if (isAbortError(error)) return
+    onError('asset fetch failed', error)
+    if (!signal?.aborted) backingOff.value = true
   }
 
   async function doQuery(
     overrideParams: ListAssetsData['query'],
     signal?: AbortSignal
   ) {
-    const requestOptions = { signal }
     const query = encodeParams({
       ...BASE_PARAMS,
       ...params,
       ...overrideParams,
       ...cappedTotalParams()
     })
-    const resp = await api
-      .fetchApi(`/assets?${query}`, requestOptions)
-      .catch((e) => onError('asset fetch failed', e))
-
-    if (!resp) {
-      if (!signal?.aborted) backingOff.value = true
+    let resp: Response
+    try {
+      resp = await api.fetchApi(`/assets?${query}`, { signal })
+    } catch (e) {
+      handleFetchError(e, signal)
       return
     }
     if (!resp.ok) {
@@ -188,11 +256,16 @@ function assetsQueryInternal(
     isLoading,
     items,
     loadMore,
-    loadNew
+    loadNew,
+    refresh
   }
 }
 
-const sharedState: SharedPagedListState<ListAssetsData['query'], AssetItem> = {
+const sharedState: SharedPagedListState<
+  ListAssetsData['query'],
+  AssetItem,
+  AssetsList
+> = {
   cache: new Map(),
   factory: assetsQueryInternal,
   paramKeyFn: encodeParams,
@@ -222,5 +295,11 @@ export async function invalidateAll(stale?: string[]) {
 export async function loadNewAll() {
   await Promise.all(
     [...sharedState.cache.values()].map((e) => e.list.loadNew())
+  )
+}
+
+export async function refreshAll() {
+  await Promise.all(
+    [...sharedState.cache.values()].map((e) => e.list.refresh())
   )
 }

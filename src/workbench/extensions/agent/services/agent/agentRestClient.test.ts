@@ -491,6 +491,27 @@ describe('agentRestClient route + method', () => {
     expect(listing.complete).toBe(true)
   })
 
+  it('listCloudWorkflows narrows the listing to a name when given one', async () => {
+    respond(
+      jsonResponse(200, {
+        data: [{ id: 'wf-1', name: 'Portrait & Co' }],
+        pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+      })
+    )
+
+    const listing = await makeClient().listCloudWorkflows({
+      name: 'Portrait & Co'
+    })
+
+    expect(vi.mocked(api.fetchApi).mock.calls[0][0]).toBe(
+      '/workflows?name=Portrait%20%26%20Co&limit=100'
+    )
+    expect(listing).toEqual({
+      entries: [{ id: 'wf-1', name: 'Portrait & Co' }],
+      complete: true
+    })
+  })
+
   describe('listCloudWorkflows offset paging (Cloud sends no cursor)', () => {
     const offsetPage = (
       offset: number,
@@ -561,10 +582,20 @@ describe('agentRestClient route + method', () => {
     // PM-2754: one page at a time, a large library outlasts the pre-send wait.
     function holdPages() {
       const held = new Map<string, (response: Response) => void>()
+      const signals = new Map<string, AbortSignal>()
       vi.mocked(api.fetchApi).mockImplementation(
-        (route) => new Promise<Response>((resolve) => held.set(route, resolve))
+        (route, init) =>
+          new Promise<Response>((resolve, reject) => {
+            held.set(route, resolve)
+            const signal = init?.signal
+            if (!signal) return
+            signals.set(route, signal)
+            signal.addEventListener('abort', () => reject(signal.reason))
+          })
       )
       return {
+        signalFor: (offset: number) =>
+          signals.get(`/workflows?limit=100&offset=${offset}`)!,
         requested: () => [...held.keys()],
         async answer(offset: number, response: Response) {
           const route =
@@ -612,6 +643,156 @@ describe('agentRestClient route + method', () => {
 
       const { entries, complete } = await listing
       expect(entries.map(({ id }) => id)).toEqual(['wf-0', 'wf-1', 'wf-2'])
+      expect(complete).toBe(false)
+    })
+
+    it('reads ahead again from the offsets a short page moved to', async () => {
+      const pages = holdPages()
+      const listing = makeClient().listCloudWorkflows()
+
+      await pages.answer(0, pageAt(0, 13))
+      await pages.answer(2, offsetPage(2, ['wf-2', 'wf-3'], true, 13))
+      await pages.answer(3, offsetPage(3, ['wf-3', 'wf-4'], true, 13))
+      // PR #25193 review: the new plan still needs 4, 6 and 8, so they stay.
+      for (const offset of [4, 6, 8])
+        expect(pages.signalFor(offset).aborted).toBe(false)
+      for (const offset of [4, 5, 6, 7, 8, 9, 10, 11])
+        await pages.answer(
+          offset,
+          offsetPage(
+            offset,
+            [`wf-${offset}`, `wf-${offset + 1}`],
+            offset < 11,
+            13
+          )
+        )
+
+      await expect(listing).resolves.toMatchObject({ complete: true })
+      const routes = vi.mocked(api.fetchApi).mock.calls.map(([route]) => route)
+      expect(routes).toHaveLength(new Set(routes).size)
+    })
+
+    // PR #25193 review: a plan made after page k may only cover the pages
+    // the walk will still read before its MAX_LIST_PAGES stop.
+    it('never reads ahead past the page limit after replanning', async () => {
+      vi.mocked(api.fetchApi).mockImplementation(async (route) => {
+        const offset = Number(
+          new URL(route, 'http://test').searchParams.get('offset') ?? 0
+        )
+        const length = offset < 98 ? 3 : 2
+        return offsetPage(
+          offset,
+          Array.from({ length }, (_, i) => `wf-${offset + i}`),
+          true,
+          1_000_000
+        )
+      })
+
+      const listing = await makeClient().listCloudWorkflows()
+
+      expect(listing.complete).toBe(false)
+      // Pages 1-50 step by 2 to offset 98; pages 51-100 step by 1 from 99.
+      const offsets = vi
+        .mocked(api.fetchApi)
+        .mock.calls.map(([route]) =>
+          Number(new URL(route, 'http://test').searchParams.get('offset') ?? 0)
+        )
+      expect(Math.max(...offsets)).toBe(148)
+    })
+
+    // PR #25193 review: a page longer than the planned stride skips offsets.
+    it('aborts planned pages a long page skipped past', async () => {
+      const pages = holdPages()
+      const listing = makeClient().listCloudWorkflows()
+
+      await pages.answer(0, pageAt(0, 13))
+      await pages.answer(
+        2,
+        offsetPage(
+          2,
+          [2, 3, 4, 5, 6].map((i) => `wf-${i}`),
+          true,
+          13
+        )
+      )
+
+      await vi.waitFor(() => expect(pages.signalFor(4).aborted).toBe(true))
+      expect(pages.signalFor(6).aborted).toBe(false)
+      await vi.waitFor(() =>
+        expect(pages.requested()).toContain('/workflows?limit=100&offset=10')
+      )
+      for (const offset of [6, 8, 10])
+        await pages.answer(offset, pageAt(offset, 13))
+
+      await expect(listing).resolves.toMatchObject({ complete: true })
+    })
+
+    it('never requests a queued page a long page skipped past', async () => {
+      const pages = holdPages()
+      const listing = makeClient().listCloudWorkflows()
+
+      await pages.answer(0, pageAt(0, 13))
+      await pages.answer(2, offsetPage(2, ['wf-2', 'wf-3'], true, 13))
+      await pages.answer(
+        3,
+        offsetPage(
+          3,
+          [3, 4, 5, 6].map((i) => `wf-${i}`),
+          true,
+          13
+        )
+      )
+
+      await vi.waitFor(() =>
+        expect(pages.requested()).toContain('/workflows?limit=100&offset=7')
+      )
+      expect(pages.requested()).not.toContain('/workflows?limit=100&offset=5')
+      for (const offset of [6, 8, 10])
+        await pages.answer(offset, pageAt(offset, 13))
+
+      await expect(listing).resolves.toMatchObject({ complete: true })
+    })
+
+    it('aborts the pages read ahead when the walk stops early', async () => {
+      const pages = holdPages()
+      const listing = makeClient().listCloudWorkflows()
+
+      await pages.answer(0, pageAt(0, 13))
+      await pages.answer(2, offsetPage(2, ['wf-9'], true, 13))
+
+      await expect(listing).resolves.toMatchObject({ complete: false })
+      for (const offset of [4, 6, 8])
+        expect(pages.signalFor(offset).aborted).toBe(true)
+    })
+
+    it('aborts the pages read ahead when the caller aborts', async () => {
+      const pages = holdPages()
+      const controller = new AbortController()
+      const listing = makeClient().listCloudWorkflows({
+        signal: controller.signal
+      })
+
+      await pages.answer(0, pageAt(0, 13))
+      await vi.waitFor(() => expect(pages.requested()).toHaveLength(5))
+      controller.abort()
+
+      for (const offset of [2, 4, 6, 8])
+        expect(pages.signalFor(offset).aborted).toBe(true)
+      await expect(listing).rejects.toBe(controller.signal.reason)
+    })
+
+    it('waits for the earlier page when a later one fails first', async () => {
+      const pages = holdPages()
+      const listing = makeClient().listCloudWorkflows()
+
+      await pages.answer(0, pageAt(0, 7))
+      await pages.answer(4, jsonResponse(503, {}))
+      await pages.answer(2, pageAt(2, 7))
+
+      const { entries, complete } = await listing
+      expect(entries.map(({ id }) => id)).toEqual(
+        Array.from({ length: 5 }, (_, i) => `wf-${i}`)
+      )
       expect(complete).toBe(false)
     })
 
@@ -1296,9 +1477,72 @@ describe('uploadImage multipart', () => {
     expect(init.method).toBe('POST')
     expect(init.body).toBeInstanceOf(FormData)
     expect(init.signal).toBe(controller.signal)
-    expect(appendSpy).toHaveBeenCalledWith('image', blob, 'x.png')
+    const [field, sent, name] = appendSpy.mock.calls.at(-1)!
+    expect([field, name]).toEqual(['image', 'x.png'])
+    expect(sent).toBeInstanceOf(Blob)
+    expect(sent.type).toBe('image/png')
+    expect(await sent.text()).toBe('bytes')
     expect(contentType(init)).toBeUndefined()
     appendSpy.mockRestore()
+  })
+
+  it('sends bytes read up front, not the picked file, so the body cannot be cut short while streaming', async () => {
+    respond(jsonResponse(200, { name: 'x.heic', subfolder: '', type: 'input' }))
+    const appendSpy = vi.spyOn(FormData.prototype, 'append')
+    const file = new File(['photo-bytes'], 'x.heic', { type: 'image/heic' })
+    const readSpy = vi.spyOn(file, 'arrayBuffer')
+
+    await makeClient().uploadImage(file, 'x.heic')
+
+    expect(readSpy).toHaveBeenCalledOnce()
+    const sent = appendSpy.mock.calls.at(-1)![1]
+    expect(sent).not.toBe(file)
+    expect(sent.type).toBe('image/heic')
+    expect(await sent.text()).toBe('photo-bytes')
+    appendSpy.mockRestore()
+  })
+
+  it('sends nothing when the upload is cancelled while the file is read', async () => {
+    const file = new File(['x'], 'a.jpg', { type: 'image/jpeg' })
+    const controller = new AbortController()
+    const read = file.arrayBuffer.bind(file)
+    vi.spyOn(file, 'arrayBuffer').mockImplementation(async () => {
+      controller.abort()
+      return read()
+    })
+    const callsBefore = vi.mocked(api.fetchApi).mock.calls.length
+
+    await expect(
+      makeClient().uploadImage(file, 'a.jpg', controller.signal)
+    ).rejects.toMatchObject({ name: 'AbortError' })
+    expect(vi.mocked(api.fetchApi).mock.calls.length).toBe(callsBefore)
+  })
+
+  it('streams a file above the in-memory cap as is', async () => {
+    respond(jsonResponse(200, { name: 'v.mp4', subfolder: '', type: 'input' }))
+    const appendSpy = vi.spyOn(FormData.prototype, 'append')
+    const big = new Blob(['x'], { type: 'video/mp4' })
+    Object.defineProperty(big, 'size', { value: 25 * 1024 * 1024 + 1 })
+    const readSpy = vi.spyOn(big, 'arrayBuffer')
+
+    await makeClient().uploadImage(big, 'v.mp4')
+
+    expect(readSpy).not.toHaveBeenCalled()
+    expect(appendSpy).toHaveBeenCalledWith('image', big, 'v.mp4')
+    appendSpy.mockRestore()
+  })
+
+  it('fails before sending when the picked file cannot be read', async () => {
+    const file = new File(['x'], 'gone.jpg', { type: 'image/jpeg' })
+    vi.spyOn(file, 'arrayBuffer').mockRejectedValue(
+      new DOMException('unreadable', 'NotReadableError')
+    )
+    const callsBefore = vi.mocked(api.fetchApi).mock.calls.length
+
+    await expect(makeClient().uploadImage(file, 'gone.jpg')).rejects.toThrow(
+      'unreadable'
+    )
+    expect(vi.mocked(api.fetchApi).mock.calls.length).toBe(callsBefore)
   })
 })
 
@@ -2174,6 +2418,42 @@ describe('error mapping', () => {
   })
 
   it.for([
+    { contentType: 'Text/HTML; charset=utf-8', htmlBody: true },
+    { contentType: 'application/json; sample=text/html', htmlBody: false },
+    { contentType: 'application/json', htmlBody: false }
+  ])(
+    'marks an unreadable 2xx send ack as an HTML page only when it is served as $contentType',
+    async ({ contentType, htmlBody }) => {
+      respond(
+        new Response('<html><head><title>Blocked</title></head></html>', {
+          status: 200,
+          headers: { 'Content-Type': contentType }
+        })
+      )
+
+      const error = await makeClient()
+        .postMessage('new', { content: 'hi' })
+        .catch((e: unknown) => e)
+
+      expect(error).toBeInstanceOf(AgentResponseUnreadableError)
+      expect((error as AgentResponseUnreadableError).htmlBody).toBe(htmlBody)
+    }
+  )
+
+  it('keeps unreadable transcript HTML in the ordinary read failure path', async () => {
+    respond(
+      new Response('<html><title>Blocked</title></html>', {
+        headers: { 'Content-Type': 'text/html' }
+      })
+    )
+
+    await expect(makeClient().getMessages('t1')).rejects.toMatchObject({
+      name: 'AgentResponseUnreadableError',
+      htmlBody: false
+    })
+  })
+
+  it.for([
     new TypeError('Failed to fetch'),
     new DOMException('The operation was aborted', 'AbortError')
   ])(
@@ -2501,7 +2781,36 @@ describe('postMessage request timeout', () => {
       expect(lastCall().init.signal?.aborted).toBe(true)
       expect(describeAgentRequestFailure(failure)).toEqual({
         request_path: '/agent/threads/{threadId}/messages',
-        request_error: 'AgentResponseUnreadableError'
+        request_error: 'AgentResponseUnreadableError',
+        request_timed_out: true,
+        request_elapsed_s: 60
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('records a send that failed before its deadline as not timed out, with its elapsed seconds', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.mocked(api.fetchApi).mockImplementationOnce(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 2_400))
+        return jsonResponse(500, { error: 'boom' })
+      })
+
+      const caught = makeClient()
+        .postMessage('t1', { content: 'slow fail' })
+        .catch((error: unknown) => error)
+      await vi.advanceTimersByTimeAsync(2_400)
+
+      const failure = await caught
+      expect(failure).toBeInstanceOf(AgentApiError)
+      expect(describeAgentRequestFailure(failure)).toEqual({
+        request_path: '/agent/threads/{threadId}/messages',
+        request_status: 500,
+        request_error: 'AgentApiError',
+        request_timed_out: false,
+        request_elapsed_s: 2
       })
     } finally {
       vi.useRealTimers()

@@ -32,7 +32,7 @@ test.describe('CancelSubscription dialog', { tag: '@ui' }, () => {
   })
 
   // No billing workspace loads in this environment, so the cancellation waits
-  // for routing, times out and fails instead of cancelling. The success path
+  // for routing, times out and fails instead of canceling. The success path
   // is covered in cancelSubscriptionSdkRail.
   test('"Cancel my plan" button fails without claiming success when billing is unavailable', async ({
     comfyPage

@@ -541,7 +541,7 @@ export function challengedPendingOperation(
 export function failedOperation(
   declineReason: BillingDeclineReason,
   id = 'op_1'
-): TerminalBillingOperation {
+): Extract<TerminalBillingOperation, { phase: 'failed' }> {
   return {
     ...operationIdentity(id),
     phase: 'failed',

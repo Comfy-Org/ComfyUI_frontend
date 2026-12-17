@@ -6,7 +6,8 @@ import type {
 } from '@comfyorg/graph-model/widgets'
 import {
   coerceNumericWidgetValue,
-  formatNumericWidgetValue
+  formatNumericWidgetValue,
+  snapSteppedValue
 } from '@/lib/litegraph/src/utils/numericWidget'
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { getWidgetStep } from '@/lib/litegraph/src/utils/widget'
@@ -194,7 +195,6 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
     if (this.options.read_only) return
     const { e } = options
     const step = getWidgetStep(this.options)
-    // Shift to move by 10% increments
     const range = this.options.max - this.options.min
     const range_10_percent = range / 10
     const range_1_percent = range / 100
@@ -207,13 +207,12 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
       delta_y:
         range_1_percent > step
           ? range_1_percent - (range_1_percent % step)
-          : step // 1% increments
+          : step
     }
 
     const use_y = Math.abs(e.movementY) > Math.abs(e.movementX)
-    const delta = use_y ? -e.movementY : e.movementX // Y is inverted so that UP increases the value
+    const delta = use_y ? -e.movementY : e.movementX
     const drag_threshold = 15
-    // Calculate new value based on drag movement
     this.current_drag_offset += delta
     let adjustment = 0
     if (this.current_drag_offset > drag_threshold) {
@@ -230,11 +229,18 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
         ? step_for.delta_y
         : step
 
-    const deltaValue = adjustment * step_with_shift_modifier
     const currentValue = coerceNumericWidgetValue(this.value)
+    const startValue = Number.isNaN(currentValue)
+      ? this.options.min
+      : currentValue
     const newValue = clamp(
-      (Number.isNaN(currentValue) ? this.options.min : currentValue) +
-        deltaValue,
+      adjustment
+        ? snapSteppedValue(
+            startValue + adjustment * step_with_shift_modifier,
+            step,
+            this.options
+          )
+        : startValue,
       this.options.min,
       this.options.max
     )

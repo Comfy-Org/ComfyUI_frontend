@@ -240,6 +240,7 @@ describe('WorkflowTabs feedback button', () => {
 describe('WorkflowTabs profile button', () => {
   beforeEach(() => {
     useCurrentUser().isLoggedIn = computed(() => true)
+    api.serverFeatureFlagsSettled.value = true
   })
 
   function setBillingNewUx(enabled: boolean) {
@@ -283,6 +284,20 @@ describe('WorkflowTabs profile button', () => {
     setBillingNewUx(false)
     useCurrentUser().isLoggedIn = computed(() => false)
     renderComponent()
+
+    expect(screen.getByTestId('login-button')).toBeInTheDocument()
+  })
+
+  it('hides the login button until server feature flags settle', async () => {
+    setBillingNewUx(false)
+    useCurrentUser().isLoggedIn = computed(() => false)
+    api.serverFeatureFlagsSettled.value = false
+    renderComponent()
+
+    expect(screen.queryByTestId('login-button')).not.toBeInTheDocument()
+
+    api.serverFeatureFlagsSettled.value = true
+    await nextTick()
 
     expect(screen.getByTestId('login-button')).toBeInTheDocument()
   })

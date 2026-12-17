@@ -37,8 +37,15 @@
             )
           "
         />
-        <DeploymentSwitcher :on-team-plan="onTeamPlan" />
-        <div v-coachmark="FIRST_RUN_COACH_IDS.runButton" class="inline-flex">
+        <DeploymentSwitcher
+          :on-team-plan="onTeamPlan"
+          :can-set-budgets="canSetBudgets"
+        />
+        <div
+          v-if="canQueue"
+          v-coachmark="FIRST_RUN_COACH_IDS.runButton"
+          class="inline-flex"
+        >
           <Suspense @resolve="comfyRunButtonResolved">
             <ComfyRunButton />
           </Suspense>
@@ -80,10 +87,12 @@ import QueueInlineProgress from '@/platform/queue/components/QueueInlineProgress
 import { useQueueFeatureFlags } from '@/platform/queue/composables/useQueueFeatureFlags'
 import FreeTierQuota from '@/platform/billing/subscription/components/FreeTierQuota.vue'
 import { showServedBudgetRefusal } from '@/platform/billing/budgetRefusalDialog'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useTeamOrEnterprisePlan } from '@/platform/billing/composables/useTeamOrEnterprisePlan'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import DeploymentSwitcher from '@/platform/workspace/components/DeploymentSwitcher.vue'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { FIRST_RUN_COACH_IDS } from '@/platform/onboarding/onboardingTours'
@@ -108,6 +117,9 @@ const emit = defineEmits<{
 
 const settingStore = useSettingStore()
 const onTeamPlan = useTeamOrEnterprisePlan()
+const { canSetBudgets } = useBillingCapabilities()
+const { can } = useProjectPermissions()
+const canQueue = computed(() => can('project.queue', 'write_own'))
 useDeploymentStartStore().onBudgetRefused(showServedBudgetRefusal)
 const { t } = useI18n()
 
@@ -179,6 +191,16 @@ async function comfyRunButtonResolved() {
   await nextTick()
   setInitialPosition()
 }
+
+watch(
+  canQueue,
+  (allowed, previous) => {
+    if (!allowed || previous !== undefined) {
+      void nextTick(setInitialPosition)
+    }
+  },
+  { immediate: true }
+)
 
 watch(visible, async (newVisible) => {
   if (newVisible) {

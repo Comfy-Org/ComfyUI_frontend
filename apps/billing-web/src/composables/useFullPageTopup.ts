@@ -21,7 +21,10 @@ import type {
   TopupQuoteResult,
   TopupResult
 } from '@comfyorg/account-core/billing'
-import { OPERATION_POLL_TIMING } from '@comfyorg/account-core/billing'
+import {
+  OPERATION_POLL_TIMING,
+  isPreviousOperationFailed
+} from '@comfyorg/account-core/billing'
 import type { EntryAutoTopUp } from '@comfyorg/billing-contract'
 
 import type {
@@ -107,6 +110,14 @@ function eligibleCards(
 interface HeldAttempt {
   readonly payment: InteractiveTopupPayment
   readonly idempotencyKey: string
+}
+
+function endedUnpaidUnderItsKey(result: TopupResult): boolean {
+  return (
+    result.status === 'error' &&
+    'serverCode' in result &&
+    isPreviousOperationFailed(result)
+  )
 }
 
 function failedAttempt(recovered: RecoveredOperation): boolean {
@@ -567,7 +578,23 @@ export function useFullPageTopup() {
     if (result.status === 'declined') recordCarriedBalance(result.operation)
     unsettledOperationId =
       result.status === 'unsettled' ? result.operation.id : undefined
+    if (purchaseId !== undefined && endedUnpaidUnderItsKey(result))
+      return rereadPurchaseBefore(verdict, mine)
     await follow(verdict)
+  }
+
+  async function rereadPurchaseBefore(verdict: PayVerdict, mine: number) {
+    dispatch({ type: 'payRejectedAsPending' })
+    const recovered = await reconcile()
+    if (mine !== payGeneration) return
+    const current = page.value
+    if (
+      recovered?.status === 'ok' &&
+      current.kind === 'capture' &&
+      current.outcome === undefined &&
+      carriedBalanceOffer.value === undefined
+    )
+      await follow(verdict)
   }
 
   async function pay(choice: PayChoice) {

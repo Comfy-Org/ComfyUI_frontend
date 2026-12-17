@@ -90,6 +90,26 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
     )
   })
 
+  it('uses the project-switch copy without a hint when switching projects', async () => {
+    useSettingStore().$patch({
+      settingValues: { 'Comfy.Workflow.Persist': true }
+    })
+
+    await confirmUnsavedWorkBeforeSwitch('Studio', { project: true })
+
+    expect(showUnsavedWorkDialog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Save your workflows before switching?',
+        message: "These workflows have changes that aren't saved yet.",
+        secondaryMessage: 'Open tabs stay with each project.',
+        itemList: ['workflows/portrait.json', 'workflows/upscale.json'],
+        hint: undefined,
+        denyLabel: 'Switch without saving',
+        confirmLabel: 'Save and switch'
+      })
+    )
+  })
+
   it.for([
     { choice: 'Cancel', answer: null, goesOn: false, saved: [] },
     {
@@ -209,6 +229,35 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
 
     expect(await confirmUnsavedWorkBeforeSwitch('Comfy Cloud')).toBe(false)
     expect(useToast().isHeld).toBe(false)
+  })
+
+  it('calls onSaveFailed once when saving fails and not when the user closes the dialog', async () => {
+    const onSaveFailed = vi.fn()
+    vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(true)
+    vi.mocked(useWorkflowService().saveWorkflow).mockRejectedValueOnce(
+      new Error('disk full')
+    )
+
+    expect(
+      await confirmUnsavedWorkBeforeSwitch('Comfy Cloud', { onSaveFailed })
+    ).toBe(false)
+    expect(onSaveFailed).toHaveBeenCalledOnce()
+
+    onSaveFailed.mockClear()
+    vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(true)
+    vi.mocked(useWorkflowService().saveWorkflow).mockResolvedValueOnce(false)
+
+    expect(
+      await confirmUnsavedWorkBeforeSwitch('Comfy Cloud', { onSaveFailed })
+    ).toBe(false)
+    expect(onSaveFailed).not.toHaveBeenCalled()
+
+    vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(null)
+
+    expect(
+      await confirmUnsavedWorkBeforeSwitch('Comfy Cloud', { onSaveFailed })
+    ).toBe(false)
+    expect(onSaveFailed).not.toHaveBeenCalled()
   })
 
   it('keeps notices hidden for node picking that started before the ask and outlives it', async () => {

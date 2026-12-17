@@ -230,8 +230,9 @@ describe('NodeHeader.vue', () => {
 
     it('disables tooltip when editing is active', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: false })
-      vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(200)
-      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100)
+      vi.spyOn(Range.prototype, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 200, 20)
+      )
       const title = 'A truncated KSampler title'
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(

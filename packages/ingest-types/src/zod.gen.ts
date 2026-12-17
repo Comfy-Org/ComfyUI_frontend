@@ -75,6 +75,41 @@ export const zAccessEventsPagination = z.object({
 })
 
 /**
+ * billing_active: a workspace the user owns has a paid or scheduled plan other than Free, or a payment that is pending, failed or paused; the user cancels the plan and waits for it to end, or settles the payment. team_workspace_owner: the user owns a team workspace; the user deletes it first. managed_by_organization: a company's SSO directory lists the user, active or suspended; the user contacts Support, who can delete the account. self_serve_unavailable: self-serve deletion is switched off in this environment, or the environment does not run the Temporal deletion workflow; the user contacts Support.
+ */
+export const zAccountDeletionBlocker = z.enum([
+  'billing_active',
+  'team_workspace_owner',
+  'managed_by_organization',
+  'self_serve_unavailable'
+])
+
+/**
+ * Why deletion is unavailable. Present beside can_delete_account false. An absent key is no explanation, never permission.
+ */
+export const zAccountDeletionDenials = z.object({
+  can_delete_account: zAccountDeletionBlocker.optional()
+})
+
+export const zAccountDeletionBlockedError = z.object({
+  blockers: z.array(zAccountDeletionBlocker),
+  can_delete_account: z.boolean(),
+  code: z.enum(['ACCOUNT_DELETION_BLOCKED']),
+  denied_reasons: zAccountDeletionDenials,
+  message: z.string()
+})
+
+export const zAccountDeletionEligibility = z.object({
+  blockers: z.array(zAccountDeletionBlocker),
+  can_delete_account: z.boolean(),
+  denied_reasons: zAccountDeletionDenials.optional()
+})
+
+export const zAccountDeletionRequested = z.object({
+  deletion_requested: z.boolean()
+})
+
+/**
  * The upload to add to the models of the deployment's Build.
  */
 export const zAddDeploymentBuildModelRequest = z.object({
@@ -680,6 +715,16 @@ export const zAgentSkillPublishRequest = z.object({
 })
 
 /**
+ * Body of POST /api/agent/threads/{id}/turns.
+ */
+export const zAgentStartTurnRequest = z.object({
+  attachments: z.array(z.string()).optional(),
+  model_selection: zAgentModelSelection.optional(),
+  prompt: z.string().min(1),
+  workflow: z.record(z.string(), z.unknown()).optional()
+})
+
+/**
  * One model round's thinking as persisted on an assistant message's content.thinking (services/agent/internal/loop.persistedThinking): the round's reasoning text, then its narration, scrubbed exactly as the live agent_thinking frames were. Display data only.
  */
 export const zAgentThinkingEntry = z.object({
@@ -848,6 +893,17 @@ export const zAgentMessageDoneFrame = z.object({
   type: z.enum(['agent_message_done'])
 })
 
+/**
+ * Acknowledgement that an unattended turn was accepted. Keep `thread_id` and `turn_id`: together they address the turn's result and its cancel.
+ */
+export const zAgentUnattendedTurnAccepted = z.object({
+  message_id: z.string(),
+  model_selection: zAgentModelReceipt.optional(),
+  thread_id: z.string(),
+  turn_id: z.string(),
+  workflow_id: z.string().optional()
+})
+
 export const zAgentUsageStatusResponse = z.object({
   has_used_agent: z.boolean(),
   scope: z.enum(['local_installation']).optional()
@@ -936,6 +992,8 @@ export const zAgentAttachmentError = z.discriminatedUnion('type', [
  */
 export const zAsset = z.object({
   blocked_by_model_policy: z.boolean().optional(),
+  can_edit: z.boolean().optional(),
+  can_modify: z.boolean(),
   created_at: z.iso.datetime(),
   display_name: z.string().nullish(),
   file_path: z.string().nullish(),
@@ -1400,7 +1458,8 @@ export const zBillingAddress = z.object({
  * follows the same rule as with billing enabled; can_manage_members,
  * can_invite_members, can_manage_subscription, can_manage_auto_top_up and
  * can_view_auto_top_up follow the owner role, and
- * can_view_auto_top_up_member_notice is true for a non-owner. Other billing-action fields are false. These role
+ * can_view_auto_top_up_member_notice is true for a non-owner who may see
+ * the workspace's usage. Other billing-action fields are false. These role
  * facts do not promise that billing endpoints are available.
  *
  */
@@ -1430,6 +1489,7 @@ export const zBillingCapabilities = z.object({
   can_view_auto_top_up_member_notice: z.boolean(),
   can_view_own_usage: z.boolean().optional(),
   can_view_pending_invites: z.boolean(),
+  can_view_projects_owner_notice: z.boolean().optional(),
   can_view_team_usage: z.boolean(),
   can_view_unallocated_usage: z.boolean(),
   can_view_workspace_usage: z.boolean()
@@ -1696,6 +1756,7 @@ export const zBillingCapabilityDenials = z.object({
     .enum([
       'not_a_member',
       'workspace_owner',
+      'not_workspace_owner',
       'payment_past_due',
       'tier_not_self_serve',
       'subscription_status_unrecognized',
@@ -2281,7 +2342,7 @@ export const zCccCreatorsPage = z.object({
 })
 
 /**
- * Flat type-versioned CCC JSON. Domain schemas (/api/v1/catalog/schemas/{type}/{version}) constrain authored fields. The readOnly properties are server metadata returned by reads; a save may send them back unchanged and they are ignored, never applied. expected_draft_rev and expected_revision_uid are the save concurrency tokens. A create needs expected_draft_rev equal to the current Draft. A write to an existing resource (save, archive, restore, media delete) is refused with 409 when expected_revision_uid is not its current head or expected_draft_rev is newer than the current Draft; an older expected_draft_rev, for example from before a publication of other resources, is accepted.
+ * Flat type-versioned CCC JSON. Domain schemas (/api/v1/catalog/schemas/{type}/{version}) constrain authored fields. The readOnly properties are server metadata returned by reads; a save may send them back unchanged and they are ignored, never applied. expected_draft_rev and expected_revision_uid are the save concurrency tokens. A create accepts any expected_draft_rev up to the current Draft, because a create cannot overwrite anything; its Draft-number check refuses only a newer one, with 409. Other refusals still apply, such as a reused Idempotency-Key with a different body. A write to an existing resource (save, archive, restore, media delete) is refused with 409 when expected_revision_uid is not its current head or expected_draft_rev is newer than the current Draft; an older expected_draft_rev, for example from before a publication of other resources, is accepted.
  */
 export const zCccjson = z.object({
   catalog_rev: z.coerce
@@ -2356,6 +2417,7 @@ export const zCccLegacyTarget = z.object({
 
 export const zCccMediaConstraint = z.object({
   exempt_imported: z.boolean().optional(),
+  exempt_live: z.boolean().optional(),
   max_bytes: z.coerce
     .bigint()
     .min(BigInt('-9223372036854775808'), {
@@ -2442,6 +2504,17 @@ export const zCccPageRow = z.object({
 })
 
 /**
+ * What the content editor reads to open one record, from one snapshot.
+ */
+export const zCccEditorRecord = z.object({
+  draft: zCccjson,
+  live: zCccjson.nullable(),
+  media: z.array(zCccjson),
+  page: zCccPageRow.nullable(),
+  state: zCccCatalogState
+})
+
+/**
  * Live and Draft revisions this page was read from.
  */
 export const zCccPagesState = z.object({
@@ -2489,6 +2562,17 @@ export const zCccPagesState = z.object({
 })
 
 /**
+ * Page counts of the admin quick views. Read the counts; do not rebuild them from /pages rows.
+ */
+export const zCccPageViewCounts = z.object({
+  attention: z.int().gte(0),
+  my_drafts: z.int().gte(0),
+  showcases: z.int().gte(0),
+  state: zCccPagesState,
+  templates: z.int().gte(0)
+})
+
+/**
  * One page of the staff page list.
  */
 export const zCccPagesPage = z.object({
@@ -2498,6 +2582,12 @@ export const zCccPagesPage = z.object({
   items: z.array(zCccPageRow).max(100),
   next_cursor: z.string().max(2048).optional(),
   state: zCccPagesState
+})
+
+export const zCccPendingCounts = z.object({
+  mine: z.int().gte(0),
+  pages: z.int().gte(0),
+  state: zCccCatalogState
 })
 
 /**
@@ -2696,14 +2786,46 @@ export const zCccStagingRow = z.object({
 })
 
 /**
+ * One Drafts screen row. kind page holds a pending page and every pending file it uses; kind orphans holds pending files that no pending page uses.
+ */
+export const zCccStagingGroup = z.object({
+  files: z.array(zCccStagingRow).max(1000),
+  kind: z.enum(['page', 'orphans']),
+  owner: z
+    .object({
+      title: z.string().optional(),
+      uid: z.uuid().optional()
+    })
+    .optional(),
+  page: zCccStagingRow.optional(),
+  shared_file_uids: z.array(z.uuid()).optional()
+})
+
+/**
  * Staging read. Page and selection rows are sparse; detail and the legacy read return full content.
  */
 export const zCccStagingReview = z.object({
+  counts: z
+    .object({
+      mine: z.int(),
+      pages: z.int()
+    })
+    .optional(),
+  groups: z.array(zCccStagingGroup).max(5000).optional(),
   items: z.array(zCccStagingRow).max(5000).optional(),
-  representation: z.enum(['page', 'selection', 'detail']).optional(),
+  pending: z
+    .object({
+      count: z.int(),
+      selection_digest: z.string()
+    })
+    .optional(),
+  representation: z
+    .enum(['page', 'selection', 'detail', 'groups', 'groups_selection'])
+    .optional(),
   selection_digest: z.string().optional(),
   state: zCccCatalogState.optional(),
-  unresolved_count: z.int().optional()
+  unresolved_count: z.int().optional(),
+  who: z.enum(['everyone', 'mine']).optional()
 })
 
 /**
@@ -2864,12 +2986,68 @@ export const zCancelSubscriptionResponse = z.object({
 })
 
 /**
+ * A selected page that left the pending list after the review, with the save that holds its Draft head now. Only `uid` is set when its head could not be read. `saved_by_uid` and `saved_at` always name that save. `reason` says why the page left the list.
+ */
+export const zCatalogChangedRecord = z.object({
+  current_revision_uid: z.uuid().optional(),
+  is_deleted: z.boolean().optional(),
+  published_at: z.iso.datetime().optional(),
+  published_by_uid: z.string().optional(),
+  reason: z.enum(['saved', 'published', 'discarded', 'deleted']).optional(),
+  saved_at: z.iso.datetime().optional(),
+  saved_by_uid: z.string().optional(),
+  uid: z.uuid()
+})
+
+/**
+ * A refused catalog request. `code` says why.
+ */
+export const zCatalogCodeAnswer = z.object({
+  code: z.enum([
+    'CONFLICT',
+    'IDEMPOTENCY_KEY_EXPIRED',
+    'IDEMPOTENCY_KEY_REUSED'
+  ]),
+  message: z.string()
+})
+
+/**
+ * A refused catalog change. `code` says why. The other fields belong to one code each.
+ */
+export const zCatalogConflictAnswer = z.object({
+  changed: z.array(zCatalogChangedRecord).max(50).optional(),
+  code: z.enum([
+    'CONFLICT',
+    'IDEMPOTENCY_KEY_EXPIRED',
+    'RECORD_CHANGED',
+    'SELECTION_CHANGED'
+  ]),
+  current_revision_uid: z.uuid().optional(),
+  is_deleted: z.boolean().optional(),
+  message: z.string(),
+  omitted: z.int().optional(),
+  saved_at: z.iso.datetime().optional(),
+  saved_by_uid: z.string().optional(),
+  uid: z.uuid().optional()
+})
+
+/**
  * Display data for one governable partner provider.
  */
 export const zCatalogProvider = z.object({
   display_name: z.string(),
   node_categories: z.array(z.string()),
   provider_id: z.string()
+})
+
+/**
+ * A catalog busy or fault answer. Send the request again only when `retryable` is true.
+ */
+export const zCatalogRetryAnswer = z.object({
+  code: z.enum(['CATALOG_BUSY', 'CATALOG_ERROR']),
+  message: z.string(),
+  retry_after_seconds: z.int().optional(),
+  retryable: z.boolean()
 })
 
 export const zCatalogTemplateFacetValues = z.array(
@@ -4999,7 +5177,7 @@ export const zProjectMemberDenials = z.object({
 })
 
 /**
- * What the caller may do with one kind of thing in a project. `write` includes `read`. On things that belong to one person (runs, assets, usage) the level carries a scope: `_own` covers what the caller created and `_all` covers everyone's, and `_all` includes `_own`.
+ * What the caller may do with one kind of thing in a project. `write` includes `read`. On things that belong to one person (runs, assets, usage) the level carries a scope: `_own` covers what the caller created and `_all` covers everyone's, and `_all` includes `_own`. `project.queue` and `project.assets` give the caller's grant, whose scope is what they may change; which rows they see is `project.queue.read` and `project.assets.read`, which can be wider. Use the `.read` keys for visibility.
  */
 export const zProjectPermissionLevel = z.enum([
   'read',
@@ -5016,9 +5194,11 @@ export const zProjectPermissionLevel = z.enum([
 export const zProjectPermissions = z.object({
   project: zProjectPermissionLevel.optional(),
   'project.assets': zProjectPermissionLevel.optional(),
+  'project.assets.read': zProjectPermissionLevel.optional(),
   'project.deployments': zProjectPermissionLevel.optional(),
   'project.members': zProjectPermissionLevel.optional(),
   'project.queue': zProjectPermissionLevel.optional(),
+  'project.queue.read': zProjectPermissionLevel.optional(),
   'project.usage': zProjectPermissionLevel.optional(),
   'project.workflow': zProjectPermissionLevel.optional()
 })
@@ -5050,7 +5230,7 @@ export const zProjectQuota = z.object({
 })
 
 /**
- * A person's role in one project. A Viewer sees the project's workflows and runs nothing. An Editor also runs, creates and edits workflows. A Project admin also manages the project, its members and its deployments.
+ * A person's role in one project. A Viewer sees the project's workflows and every member's runs and assets, read-only, and runs nothing. An Editor also runs, creates and edits workflows and manages the project's deployments. A Project admin also manages the project and its members.
  */
 export const zProjectRole = z.enum(['viewer', 'editor', 'project_admin'])
 
@@ -5058,6 +5238,7 @@ export const zProjectRole = z.enum(['viewer', 'editor', 'project_admin'])
  * A private, invite-only space inside a workspace, or the workspace's default project.
  */
 export const zProject = z.object({
+  can_cancel_runs: z.boolean(),
   capabilities: zProjectCapabilities,
   create_time: z.iso.datetime(),
   created_by_user_id: z.string().optional(),
@@ -5220,6 +5401,8 @@ export const zExecutionError = z.object({
  */
 export const zJobDetailResponse = z.object({
   budget_hold: zJobBudgetHold.optional(),
+  can_cancel: z.boolean().optional(),
+  can_delete: z.boolean().optional(),
   create_time: z.coerce
     .bigint()
     .min(BigInt('-9223372036854775808'), {
@@ -5287,6 +5470,8 @@ export const zJobDetailResponse = z.object({
  */
 export const zJobEntry = z.object({
   budget_hold: zJobBudgetHold.optional(),
+  can_cancel: z.boolean().optional(),
+  can_delete: z.boolean().optional(),
   create_time: z.coerce
     .bigint()
     .min(BigInt('-9223372036854775808'), {
@@ -5529,7 +5714,7 @@ export const zReleaseUnsupportedPacks = z.object({
 })
 
 /**
- * The newest open renewal invoice of the workspace's Stripe subscription (active, or canceled but not yet ended). Returned only to workspace owners on the stripe billing rail while billing_status is payment_failed or paused, and not while a payment for it is processing. hosted_invoice_url is a bearer payment link.
+ * The newest open renewal invoice of the workspace's Stripe subscription (active, or canceled but not yet ended). Returned only to workspace owners on the stripe billing rail while billing_status is payment_failed or paused, and not while a payment for it is processing. Carries no payment link: clients send the owner to the Stripe customer portal to pay.
  */
 export const zRenewalInvoice = z.object({
   amount_due: z.coerce
@@ -5541,8 +5726,11 @@ export const zRenewalInvoice = z.object({
       error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
     }),
   currency: z.string(),
-  hosted_invoice_url: z.string(),
   next_payment_attempt: z.iso.datetime().optional()
+})
+
+export const zRequestAccountDeletionBody = z.object({
+  confirm_email: z.string().max(320)
 })
 
 /**
@@ -5773,6 +5961,8 @@ export const zAgentAdmissionError = z.object({
 export const zDeploymentStartPaymentRequired = z.object({
   blocking_budgets: z.array(zSpendBudgetDetail).optional(),
   budget: zSpendBudgetDetail.optional(),
+  catalog_id: z.string().optional(),
+  charge: zRefusalCharge.optional(),
   code: z.string(),
   denied_reason: z.string().optional(),
   error_type: z.string().optional(),
@@ -6602,6 +6792,72 @@ export const zAgentMessage = z.object({
 })
 
 /**
+ * One turn's status and everything it has produced.
+ */
+export const zAgentTurnResult = z.object({
+  agent_build: z.string().optional(),
+  ended_at: z.iso.datetime().nullable(),
+  final_text: z.string(),
+  jobs: z.array(
+    z.object({
+      job_id: z.string(),
+      paid: z.boolean().nullable(),
+      partner: z.boolean().nullable(),
+      status: z.string(),
+      submitted_at: z.iso.datetime()
+    })
+  ),
+  jobs_complete: z.boolean(),
+  message_id: z.string(),
+  model_id: z.string().optional(),
+  outputs: z.array(
+    z.object({
+      asset_id: z.string(),
+      content_url: z.string(),
+      job_id: z.string(),
+      mime_type: z.string().optional(),
+      name: z.string(),
+      size_bytes: z.coerce
+        .bigint()
+        .min(BigInt('-9223372036854775808'), {
+          error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+        })
+        .max(BigInt('9223372036854775807'), {
+          error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+        })
+    })
+  ),
+  pause_reason: z.string().optional(),
+  schema_version: z.enum(['agent-turn.v1']),
+  started_at: z.iso.datetime(),
+  status: z.enum(['running', 'paused', 'completed', 'failed', 'cancelled']),
+  stop_reason: z
+    .enum([
+      'end_turn',
+      'model_refused',
+      'output_limit',
+      'budget_exceeded',
+      'turn_expired',
+      'paused_expired',
+      'out_of_credit',
+      'cancelled',
+      'error'
+    ])
+    .nullable(),
+  thread_id: z.string(),
+  tool_calls: z.array(zToolCallSummary),
+  turn_id: z.string(),
+  usage: z.record(z.string(), z.unknown()).nullable(),
+  workflow: z
+    .object({
+      content: z.record(z.string(), z.unknown()),
+      version: z.int(),
+      workflow_id: z.string()
+    })
+    .nullable()
+})
+
+/**
  * Requested credit purchase from this operation's validated stored interactive top-up intent. Visible only to callers authorized for payment details. Not the amount charged or proof of payment. Omitted for historical, non-interactive, invalid or non-top-up operations.
  *
  */
@@ -7139,6 +7395,7 @@ export const zWorkflowResponse = z.object({
   created_at: z.iso.datetime(),
   created_by: z.string(),
   default_view: z.enum(['workflow', 'app']).optional(),
+  delete_restorable: z.boolean().optional(),
   description: z.string().optional(),
   forked_from: zWorkflowForkedFrom.optional(),
   id: z.string(),
@@ -7500,6 +7757,8 @@ export const zListWorkspacesResponse = z.object({
  */
 export const zAssetWritable = z.object({
   blocked_by_model_policy: z.boolean().optional(),
+  can_edit: z.boolean().optional(),
+  can_modify: z.boolean(),
   created_at: z.iso.datetime(),
   display_name: z.string().nullish(),
   file_path: z.string().nullish(),
@@ -7542,6 +7801,16 @@ export const zAssetCreatedWritable = zAssetWritable.and(
 )
 
 /**
+ * What the content editor reads to open one record, from one snapshot.
+ */
+export const zCccEditorRecordWritable = z.object({
+  live: z.unknown(),
+  media: z.array(z.unknown()),
+  page: zCccPageRow.nullable(),
+  state: zCccCatalogState
+})
+
+/**
  * One immutable save: the flat CCCJSON read plus the status of the catalog revision that holds it and its save time.
  */
 export const zCccHistoryItemWritable = z.object({
@@ -7567,6 +7836,129 @@ export const zListAssetsResponseWritable = z.object({
   next_cursor: z.string().optional(),
   total: z.int()
 })
+
+/**
+ * Query mode. One sidebar key from `facets.categories`, for example `all`, `popular` or a category key. A category key comes from the English group and title, so it is the same in every language. An unknown key lists every template and an unknown `basics-` key lists none, as in the dialog. `popular` lists every template in the order of `sort`; the dialog sends `sort=popular` with it.
+ */
+export const zCatalogTemplatesCategory = z.string().max(300)
+
+/**
+ * The client, for example `comfy-cloud`, `comfy-desktop`, `comfy-local`, `comfy-cloud-mcp` or `comfy-cli`. Unknown values count as `other`. Used for counts only.
+ */
+export const zCatalogTemplatesComfyUsageSource = z.string().max(64)
+
+/**
+ * A plain ComfyUI version such as `0.3.60`. Hides templates whose minimum ComfyUI version is higher. Keeps templates with no minimum. Local and Desktop send it when they call the catalog directly. Local ComfyUI's server adds it itself and returns 400 when the browser sends it. Cloud does not send it.
+ */
+export const zCatalogTemplatesComfyuiVersion = z
+  .string()
+  .max(32)
+  .regex(/^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$/)
+
+/**
+ * Query mode. The `next_cursor` of the previous page, for the same `sort`. It holds the sort, the last names of the page (at most 8), the position and, for `popular`, `newest` and `size`, the last sort value, not a snapshot, so it works on every pod and after a publish. In the snapshot that made the cursor, the next page continues right after the last item. After a publish (a new `snapshot_id`), the next page starts again at the first item, so a caller sees repeats and drops names it already has, but never misses a template. A cursor for another sort returns 400; `default` and an omitted sort are one sort.
+ */
+export const zCatalogTemplatesCursor = z.string().max(2048)
+
+/**
+ * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+ */
+export const zCatalogTemplatesDistribution = z
+  .array(z.enum(['local', 'desktop', 'mac', 'windows']))
+  .max(4)
+
+/**
+ * An ETag from an earlier answer. A match returns 304.
+ */
+export const zCatalogTemplatesIfNoneMatch = z.string().max(512)
+
+/**
+ * Query mode. `true` returns only App Mode templates, `false` only node graphs. The other filters apply after it. It has no facet counts.
+ */
+export const zCatalogTemplatesIsApp = z.boolean()
+
+/**
+ * Query mode. Items on one page.
+ */
+export const zCatalogTemplatesLimit = z.int().gte(1).lte(100).default(24)
+
+/**
+ * An app language. Each template uses its translation for this language, and English when it has none. `zh` reads the catalog's `zh-CN` text.
+ */
+export const zCatalogTemplatesLocale = z
+  .enum([
+    'en',
+    'zh',
+    'zh-TW',
+    'ru',
+    'ja',
+    'ko',
+    'fr',
+    'es',
+    'ar',
+    'tr',
+    'pt-BR',
+    'fa',
+    'he',
+    'it'
+  ])
+  .default('en')
+
+/**
+ * Query mode. Matches the template's `mediaType`, for example `image` or `video`. Values are OR.
+ */
+export const zCatalogTemplatesMediaType = z.array(z.string().max(32)).max(20)
+
+/**
+ * Query mode. Model names. Values are OR. Parameters are AND.
+ */
+export const zCatalogTemplatesModel = z.array(z.string().max(300)).max(20)
+
+/**
+ * Query mode. Exact template names, for deep links and tools. It ignores the other filters.
+ */
+export const zCatalogTemplatesName = z.array(z.string().max(200)).max(50)
+
+/**
+ * Query mode. Search text, at most 200 characters and 12 terms, no minimum length. With `q`, the default sort is `relevance`.
+ */
+export const zCatalogTemplatesQ = z.string().max(200)
+
+/**
+ * Query mode. Runs-on values from `facets.runs_on`. Values are OR.
+ */
+export const zCatalogTemplatesRunsOn = z.array(z.string().max(300)).max(20)
+
+/**
+ * Query mode. The order. `relevance` needs `q` and returns 400 without it. With `q`, the default is `relevance`, and `default` gives the same order. The dialog always sends its own sort (`popular` for a new search). `alphabetical` compares titles in the `locale` language.
+ */
+export const zCatalogTemplatesSort = z.enum([
+  'default',
+  'recommended',
+  'popular',
+  'newest',
+  'alphabetical',
+  'size',
+  'relevance'
+])
+
+/**
+ * The template list. `cloud_templates` for Cloud, `local_templates` for local ComfyUI and Desktop. A template is a workflow with a `template_name` and this surface.
+ */
+export const zCatalogTemplatesSurface = z.enum([
+  'cloud_templates',
+  'local_templates'
+])
+
+/**
+ * Query mode. Tags (use cases). Values are OR. Parameters are AND.
+ */
+export const zCatalogTemplatesTag = z.array(z.string().max(300)).max(20)
+
+/**
+ * The mode. `page` (the default) is query mode. `full` returns the whole list.
+ */
+export const zCatalogTemplatesView = z.enum(['page', 'full']).default('page')
 
 /**
  * The blobId the model upload route answered
@@ -7602,10 +7994,11 @@ export const zMediaWorkspaceId = z.string()
 
 /**
  * The project a request acts in. The operations that list it are the
- * ones that read it: they list workflows, runs or assets, create one,
- * export assets, clear the caller's queue or History, pick the
- * deployment a browser runs on, or serve the editor that deployment
- * (the node, extension and model lists). Absent means
+ * ones that read it: they list workflows, runs or assets, count asset
+ * tags, check an asset hash, create one, export assets, clear the
+ * caller's queue or History, pick the deployment a browser runs on, or
+ * serve the editor that deployment (the node, extension and model
+ * lists). Absent means
  * the workspace's default project, which is how existing clients keep
  * working.
  *
@@ -7625,6 +8018,12 @@ export const zMediaWorkspaceId = z.string()
  * included, is 403 `permission_denied`, and so is any such request
  * where Projects is not enabled for the workspace. The refusal says the
  * token is bound to another project, not what the caller's role allows.
+ * An operation that does not take this parameter, or that takes it only
+ * to pick the editor's deployment, refuses such a token with the same
+ * 403, and one open to anonymous callers answers it as an anonymous
+ * caller. The exceptions are billing status, partner-node renewal and
+ * revoke, secret resolution, and the permission check, which refuses
+ * any project but the token's.
  *
  */
 export const zProjectId = z.string()
@@ -7760,7 +8159,7 @@ export const zAgentLlmChatCompletionsResponse = z.string()
 export const zAgentLlmFeaturesResponse = z.record(z.string(), z.unknown())
 
 /**
- * Opaque Anthropic Messages request body, passed through to the upstream. Not modeled here — the agent's LLM proxy owns the contract.
+ * Opaque Anthropic Messages request body, passed through to the upstream. Not modeled here — llm-proxy owns the contract.
  */
 export const zAgentLlmMessagesBody = z.record(z.string(), z.unknown())
 
@@ -7949,6 +8348,49 @@ export const zAgentPutThreadModelSelectionPath = z.object({
  */
 export const zAgentPutThreadModelSelectionResponse = zAgentModelSelectionSaved
 
+export const zAgentStartTurnBody = zAgentStartTurnRequest
+
+export const zAgentStartTurnHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
+
+export const zAgentStartTurnPath = z.object({
+  id: z.string()
+})
+
+/**
+ * Turn accepted; it runs asynchronously
+ */
+export const zAgentStartTurnResponse = zAgentUnattendedTurnAccepted
+
+export const zAgentGetTurnHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
+
+export const zAgentGetTurnPath = z.object({
+  id: z.uuid(),
+  turn_id: z.uuid()
+})
+
+/**
+ * The turn's status and what it has produced so far
+ */
+export const zAgentGetTurnResponse = zAgentTurnResult
+
+export const zAgentCancelTurnHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
+
+export const zAgentCancelTurnPath = z.object({
+  id: z.uuid(),
+  turn_id: z.uuid()
+})
+
+/**
+ * Cancellation requested
+ */
+export const zAgentCancelTurnResponse = zAgentCancelAccepted
+
 /**
  * Message usage for the authenticated user and workspace.
  */
@@ -8022,6 +8464,10 @@ export const zDeleteAssetResponse = z.void()
 
 export const zGetAssetByIdPath = z.object({
   id: z.uuid()
+})
+
+export const zGetAssetByIdQuery = z.object({
+  short_link: z.enum(['ephemeral_tool_chain', 'default']).optional()
 })
 
 /**
@@ -8157,11 +8603,19 @@ export const zPostAssetsFromWorkflowBody = zWorkflowApiAssetsRequest
  */
 export const zPostAssetsFromWorkflowResponse = zWorkflowApiAssetsResponse
 
+export const zCheckAssetByHashHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
+
 export const zCheckAssetByHashPath = z.object({
-  hash: z.string().regex(/^blake3:[a-f0-9]{64}$/)
+  hash: z.string()
 })
 
 export const zImportPublishedAssetsBody = zImportPublishedAssetsRequest
+
+export const zImportPublishedAssetsHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
 
 /**
  * Successfully imported assets
@@ -8207,6 +8661,10 @@ export const zCancelAssetSeedResponse = z.object({
  * Scan progress details (files scanned, total, status, etc.)
  */
 export const zGetAssetSeedStatusResponse = z.record(z.string(), z.unknown())
+
+export const zGetAssetTagHistogramHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
 
 export const zGetAssetTagHistogramQuery = z.object({
   include_tags: z.array(z.string()).optional(),
@@ -8821,6 +9279,7 @@ export const zGetFeaturesResponse = z.object({
   agent_gratis_local_arm: z.enum(['control', 'treatment']).optional(),
   agent_proactive_greeting_assignment:
     zAgentProactiveGreetingAssignment.optional(),
+  assets: z.boolean().optional(),
   billing_web_url: z.string().optional(),
   can_run_partner_nodes: z.boolean().optional(),
   deploy_to_cloud: z.boolean().optional(),
@@ -8930,6 +9389,10 @@ export const zManageHistoryHeaders = z.object({
 
 export const zGetLegacyHistoryByIdPath = z.object({
   prompt_id: z.string()
+})
+
+export const zGetHistoryHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
 })
 
 export const zGetHistoryQuery = z.object({
@@ -9063,6 +9526,10 @@ export const zListHubWorkflowIndexResponse = z.array(zHubWorkflowTemplateEntry)
 export const zGetI18nResponse = z.record(z.string(), z.unknown())
 
 export const zCreateInputUploadUrlBody = zInputUploadUrlRequest
+
+export const zCreateInputUploadUrlHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
 
 /**
  * Upload grant minted
@@ -9274,6 +9741,10 @@ export const zSetProjectMemberPath = z.object({
  */
 export const zSetProjectMemberResponse = zProjectMember
 
+export const zGetPromptInfoHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
+
 /**
  * Success
  */
@@ -9304,6 +9775,10 @@ export const zGetProvidersResponse = zProviderCatalogResponse
  * The public model catalog
  */
 export const zListPublicModelsResponse = zPublicModelsResponse
+
+export const zGetQueueInfoHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
 
 /**
  * Success
@@ -9423,6 +9898,10 @@ export const zUpdateSettingByIdResponse = z.object({
  */
 export const zGetSystemStatsResponse = zSystemStatsResponse
 
+export const zListTagsHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
+
 export const zListTagsQuery = z.object({
   prefix: z.string().optional(),
   limit: z.int().gte(1).lte(1000).optional().default(100),
@@ -9534,6 +10013,19 @@ export const zUploadGrantPutResponse = z.union([
  * Success
  */
 export const zGetUserResponse = zUserResponse
+
+/**
+ * Eligibility facts
+ */
+export const zGetAccountDeletionEligibilityResponse =
+  zAccountDeletionEligibility
+
+export const zRequestAccountDeletionBody2 = zRequestAccountDeletionBody
+
+/**
+ * Deletion requested. The account is locked out now; the data is erased by the deletion workflow afterwards.
+ */
+export const zRequestAccountDeletionResponse = zAccountDeletionRequested
 
 export const zGetUserdataQuery = z.object({
   dir: z.string().optional(),
@@ -9837,6 +10329,15 @@ export const zReplaceCccItemPath = z.object({
  */
 export const zReplaceCccItemResponse = zCccjson
 
+export const zGetCccEditorRecordPath = z.object({
+  uid: z.uuid()
+})
+
+/**
+ * Draft, Live, list row and referenced media of one record from one snapshot
+ */
+export const zGetCccEditorRecordResponse = zCccEditorRecord
+
 export const zRestoreCccItemVersionBody = z.object({
   expected_draft_rev: z.coerce
     .bigint()
@@ -9947,14 +10448,42 @@ export const zPublishCccDraftHeaders = z.object({
 })
 
 /**
- * New Live, previous Live and fresh Draft state after atomic commit
+ * New Live, previous Live and Draft state after atomic commit. The Draft is a new one, or the same one when Live advanced below it.
  */
 export const zPublishCccDraftResponse = zCccjson
 
+export const zCreateCccPublishJobBody = zCccjson
+
+export const zCreateCccPublishJobHeaders = z.object({
+  'Idempotency-Key': z.string().min(1).max(200)
+})
+
+/**
+ * The job is stored. A new job is queued; a retry with the same Idempotency-Key and body returns the job's current state. Poll GET /api/v1/catalog/draft/publish-jobs/{job_id}.
+ */
+export const zCreateCccPublishJobResponse = zCccjson
+
+export const zGetCccPublishJobPath = z.object({
+  job_id: z.uuid()
+})
+
+/**
+ * The job's state, counts and decided pages
+ */
+export const zGetCccPublishJobResponse = zCccjson
+
 export const zGetCccStagingQuery = z.object({
   representation: z
-    .enum(['page', 'selection', 'detail', 'publication'])
+    .enum([
+      'page',
+      'selection',
+      'detail',
+      'publication',
+      'groups',
+      'groups_selection'
+    ])
     .optional(),
+  who: z.enum(['everyone', 'mine']).optional(),
   limit: z.int().gte(1).lte(100).optional().default(50),
   cursor: z.string().max(2048).optional(),
   sort: z.enum(['name', 'latest']).optional().default('name'),
@@ -9995,6 +10524,11 @@ export const zStageCccChangesHeaders = z.object({
  * Atomic matching-set decisions and updated private staging state
  */
 export const zStageCccChangesResponse = zCccjson
+
+/**
+ * Pending page counts at the returned catalog state
+ */
+export const zGetCccPendingCountsResponse = zCccPendingCounts
 
 export const zListContentCatalogItemsHeaders = z.object({
   'X-Comfy-Catalog-Authority': z.string().optional()
@@ -10170,6 +10704,15 @@ export const zListCccAdminItemsQuery = z.object({
  * One page of staff page rows, the per-type counts and the optional opaque next_cursor
  */
 export const zListCccAdminItemsResponse = zCccPagesPage
+
+export const zGetCccPageViewCountsQuery = z.object({
+  q: z.string().max(300).optional()
+})
+
+/**
+ * The quick-view counts at the returned catalog state; private no-store
+ */
+export const zGetCccPageViewCountsResponse = zCccPageViewCounts
 
 /**
  * Current website permission records
@@ -10520,6 +11063,65 @@ export const zListCatalogTemplatesResponse = z.union([
   zCatalogTemplatesPage
 ])
 
+export const zHeadCatalogTemplatesHeaders = z.object({
+  'Comfy-Usage-Source': z.string().max(64).optional(),
+  'If-None-Match': z.string().max(512).optional()
+})
+
+export const zHeadCatalogTemplatesQuery = z.object({
+  surface: z.enum(['cloud_templates', 'local_templates']),
+  view: z.enum(['page', 'full']).optional().default('page'),
+  locale: z
+    .enum([
+      'en',
+      'zh',
+      'zh-TW',
+      'ru',
+      'ja',
+      'ko',
+      'fr',
+      'es',
+      'ar',
+      'tr',
+      'pt-BR',
+      'fa',
+      'he',
+      'it'
+    ])
+    .optional()
+    .default('en'),
+  comfyui_version: z
+    .string()
+    .max(32)
+    .regex(/^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$/)
+    .optional(),
+  distribution: z
+    .array(z.enum(['local', 'desktop', 'mac', 'windows']))
+    .max(4)
+    .optional(),
+  q: z.string().max(200).optional(),
+  category: z.string().max(300).optional(),
+  model: z.array(z.string().max(300)).max(20).optional(),
+  tag: z.array(z.string().max(300)).max(20).optional(),
+  runs_on: z.array(z.string().max(300)).max(20).optional(),
+  media_type: z.array(z.string().max(32)).max(20).optional(),
+  name: z.array(z.string().max(200)).max(50).optional(),
+  is_app: z.boolean().optional(),
+  sort: z
+    .enum([
+      'default',
+      'recommended',
+      'popular',
+      'newest',
+      'alphabetical',
+      'size',
+      'relevance'
+    ])
+    .optional(),
+  limit: z.int().gte(1).lte(100).optional().default(24),
+  cursor: z.string().max(2048).optional()
+})
+
 export const zGetVhsQueryVideoQuery = z.object({
   filename: z.string(),
   workspace_id: z.string().optional()
@@ -10710,6 +11312,10 @@ export const zCreateWorkflowVersionPath = z.object({
  * Version created successfully
  */
 export const zCreateWorkflowVersionResponse = zWorkflowVersionResponse
+
+export const zGetPublishedWorkflowHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
 
 export const zGetPublishedWorkflowPath = z.object({
   share_id: z.string()
@@ -11246,8 +11852,13 @@ export const zGetViewCompatAliasQuery = z.object({
  */
 export const zGetViewCompatAliasResponse = z.string()
 
+export const zGetWebsocketHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
+
 export const zGetWebsocketQuery = z.object({
   token: z.string().optional(),
   workspace_id: z.string().optional(),
+  project_id: z.string().optional(),
   clientId: z.string().optional()
 })

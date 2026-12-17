@@ -15,9 +15,11 @@ import { useTelemetry } from '@comfyorg/telemetry'
 
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useErrorHandling } from '@/composables/useErrorHandling'
+import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 import { st, t } from '@/i18n'
 import enLocale from '@/locales/en/main.json'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import type { clearAllWorkspaceStorage } from '@/platform/workflow/persistence/base/storageIO'
 import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
@@ -36,7 +38,9 @@ const mockDistributionState = vi.hoisted(() => ({
   isCloud: false,
   isDesktop: false
 }))
-const mockClearAllWorkspaceStorage = vi.hoisted(() => vi.fn())
+const mockClearAllWorkspaceStorage = vi.hoisted(() =>
+  vi.fn<typeof clearAllWorkspaceStorage>(async () => true)
+)
 
 const authErrorMessages: Record<string, string> = enLocale.auth.errors
 
@@ -157,21 +161,55 @@ describe('useAuthActions.logout', () => {
     expect(mockAuthStore.logout).toHaveBeenCalledTimes(1)
   })
 
-  it('clears persisted workflows after cloud logout and before navigation', async () => {
-    const navigationSpy = vi
+  it('waits for local cleanup before confirming cloud logout', async () => {
+    const navigation = vi
       .spyOn(window.location, 'href', 'set')
       .mockImplementation(() => {})
+    let finishCleanup = (_cleared: boolean) => {}
+    const cleanup = new Promise<boolean>((resolve) => {
+      finishCleanup = resolve
+    })
+    mockClearAllWorkspaceStorage.mockReturnValueOnce(cleanup)
     const { logout } = useAuthActions()
 
-    await logout()
+    const signingOut = logout()
+    await vi.waitFor(() =>
+      expect(mockClearAllWorkspaceStorage).toHaveBeenCalled()
+    )
+    expect(useToast().success).not.toHaveBeenCalled()
+    expect(navigation).not.toHaveBeenCalled()
+    finishCleanup(true)
+    await signingOut
 
-    expect(mockClearAllWorkspaceStorage).toHaveBeenCalledExactlyOnceWith()
-    expect(
-      vi.mocked(mockAuthStore.logout).mock.invocationCallOrder[0]
-    ).toBeLessThan(mockClearAllWorkspaceStorage.mock.invocationCallOrder[0])
-    expect(
-      mockClearAllWorkspaceStorage.mock.invocationCallOrder[0]
-    ).toBeLessThan(navigationSpy.mock.invocationCallOrder[0])
+    expect(useToast().success).toHaveBeenCalledWith(
+      'auth.signOut.success',
+      expect.any(Object)
+    )
+    expect(navigation).toHaveBeenCalledWith('/cloud/login')
+  })
+
+  it('keeps a cleanup warning and lets the signed-out user continue to the requested sign-in page', async () => {
+    const navigation = vi
+      .spyOn(window.location, 'href', 'set')
+      .mockImplementation(() => {})
+    mockClearAllWorkspaceStorage.mockResolvedValueOnce(false)
+    const { logout } = useAuthActions()
+
+    const result = await logout({
+      signInPath: '/cloud/login?switchAccount=true'
+    })
+
+    expect(result).toBe(false)
+    expect(useToast().success).not.toHaveBeenCalled()
+    const warning = vi.mocked(useToast().warning).mock.calls.at(-1)?.[1]
+    expect(warning?.description).toBe('auth.signOut.cleanupFailed')
+    expect(warning?.closable).toBe(false)
+    expect(navigation).not.toHaveBeenCalled()
+    expect(warning?.action?.label).toBe('auth.signOut.continueToSignIn')
+    warning?.action?.onClick()
+    expect(navigation).toHaveBeenCalledExactlyOnceWith(
+      '/cloud/login?switchAccount=true'
+    )
   })
 
   it.for([
@@ -204,6 +242,44 @@ describe('useAuthActions.logout', () => {
     expect(mockClearAllWorkspaceStorage).not.toHaveBeenCalled()
   })
 
+  it.for([
+    {
+      boot: '/cloud/auth-timeout',
+      expected: '/cloud/login?switchAccount=true&previousFullPath=%252F#resume'
+    },
+    {
+      boot: '/cloud/auth-timeout?safe=1',
+      expected:
+        '/cloud/login?switchAccount=true&previousFullPath=%252F&safe=1#resume'
+    }
+  ])(
+    'opens the recovery sign-in after a failed Cloud sign-out from $boot',
+    async ({ boot, expected }, { onTestFinished }) => {
+      const originalUrl = window.location.href
+      const originalState: unknown = window.history.state
+      onTestFinished(() => {
+        window.history.replaceState(originalState, '', originalUrl)
+        captureSafeExtensionBoot()
+      })
+      window.history.replaceState(null, '', boot)
+      captureSafeExtensionBoot()
+      const navigation = vi
+        .spyOn(window.location, 'href', 'set')
+        .mockImplementation(() => {})
+      const error = new Error('network failed')
+      vi.mocked(mockAuthStore.logout).mockRejectedValueOnce(error)
+      const { logout } = useAuthActions()
+      const signInPath =
+        '/cloud/login?switchAccount=true&previousFullPath=%252F#resume'
+
+      await logout({ signInPath, continueToSignInOnError: true })
+
+      expect(mockToastErrorHandler).toHaveBeenCalledExactlyOnceWith(error)
+      expect(mockClearAllWorkspaceStorage).not.toHaveBeenCalled()
+      expect(navigation).toHaveBeenCalledExactlyOnceWith(expected)
+    }
+  )
+
   it('cancels sign-out when the dialog is dismissed (null)', async () => {
     Object.assign(mockWorkflowStore, {
       modifiedWorkflows: [makeWorkflow('a.json')]
@@ -211,7 +287,16 @@ describe('useAuthActions.logout', () => {
     vi.mocked(useDialogService().confirm).mockResolvedValueOnce(null)
     const { logout } = useAuthActions()
 
-    await logout()
+    const navigation = vi
+      .spyOn(window.location, 'href', 'set')
+      .mockImplementation(() => {})
+
+    await logout({
+      signInPath: '/cloud/login?switchAccount=true',
+      continueToSignInOnError: true
+    })
+
+    expect(navigation).not.toHaveBeenCalled()
 
     expect(useDialogService().confirm).toHaveBeenCalledTimes(1)
     expect(useWorkflowService().saveWorkflow).not.toHaveBeenCalled()
@@ -256,7 +341,16 @@ describe('useAuthActions.logout', () => {
     )
     const { logout } = useAuthActions()
 
-    await logout()
+    const navigation = vi
+      .spyOn(window.location, 'href', 'set')
+      .mockImplementation(() => {})
+
+    await logout({
+      signInPath: '/cloud/login?switchAccount=true',
+      continueToSignInOnError: true
+    })
+
+    expect(navigation).not.toHaveBeenCalled()
 
     expect(useWorkflowService().saveWorkflow).toHaveBeenCalledTimes(1)
     expect(mockAuthStore.logout).not.toHaveBeenCalled()

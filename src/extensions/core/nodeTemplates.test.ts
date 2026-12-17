@@ -21,7 +21,7 @@ vi.mock(import('@/base/common/downloadUtil'), () => ({ downloadBlob: vi.fn() }))
 vi.mock(import('@/services/dialogService'))
 
 vi.mock(import('@/core/graph/clipboard/vintageClipboard'), () => ({
-  deserialiseAndCreate: vi.fn()
+  deserializeAndCreate: vi.fn()
 }))
 
 vi.mock(import('@/scripts/api'))
