@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 
@@ -134,6 +135,13 @@ describe('useAutoTopUpTaxFacts', () => {
     )
 
     expect(facts.skippedReload.value).toEqual(skipped)
+  })
+
+  it('reads no tax wording and no skipped reload from settings that are not an object', () => {
+    const { facts } = readFacts(fromAny({ kind: 'loaded', settings: [] }))
+
+    expect(facts.limitIncludesTax.value).toBe(false)
+    expect(facts.skippedReload.value).toBeNull()
   })
 
   it('drops the previous workspace skipped reload while the next workspace reads', () => {

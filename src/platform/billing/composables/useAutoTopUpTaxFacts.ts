@@ -25,10 +25,12 @@ const zSkippedReload = z.discriminatedUnion('reason', [
   })
 ])
 
-const zProposedTaxFacts = z.object({
-  monthly_limit_includes_tax: z.boolean().catch(false),
-  last_skipped_reload: zSkippedReload.nullable().catch(null)
-})
+const zProposedTaxFacts = z
+  .object({
+    monthly_limit_includes_tax: z.boolean().catch(false),
+    last_skipped_reload: zSkippedReload.nullable().catch(null)
+  })
+  .catch({ monthly_limit_includes_tax: false, last_skipped_reload: null })
 
 /** A reload billing skipped without charging, as agreed for BE-29598; amounts are USD cents including tax at the time of the skip. */
 export type AutoTopUpSkippedReload = z.infer<typeof zSkippedReload>

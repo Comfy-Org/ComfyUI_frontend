@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { fn } from 'storybook/test'
+import { computed } from 'vue'
 
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 
@@ -60,11 +61,15 @@ const meta: Meta<StoryArgs> = {
     onRetry: fn(),
     onBannerAction: fn()
   },
-  render: ({ onBannerAction, ...cardArgs }, { parameters }) => ({
+  render: (args, { parameters }) => ({
     components: { BillingAutoTopUpCard, BillingBanner, TooltipProvider },
     setup: () => ({
-      cardArgs,
-      onBannerAction,
+      cardArgs: computed(() =>
+        Object.fromEntries(
+          Object.entries(args).filter(([key]) => key !== 'onBannerAction')
+        )
+      ),
+      onBannerAction: args.onBannerAction,
       banner: parameters.banner as BillingBannerView | undefined,
       bannerCopy: billingBannerCopy
     }),
