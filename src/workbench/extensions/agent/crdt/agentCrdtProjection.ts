@@ -29,6 +29,7 @@ interface BoundTarget {
   collector: DocChangeCollector
   reportedPendingNodes: Map<string, NodeChange>
   failedProjections: FailedProjection[]
+  unreportedCreatedNodeIds: NodeId[]
   deferred: 'none' | 'catch-up' | 'mixed'
 }
 
@@ -177,6 +178,7 @@ export class AgentCrdtProjection {
       collector: new DocChangeCollector(follower.doc),
       reportedPendingNodes: new Map(),
       failedProjections: [],
+      unreportedCreatedNodeIds: [],
       deferred: 'none'
     })
   }
@@ -248,8 +250,9 @@ export class AgentCrdtProjection {
     const target = this.targets.get(workflowId)
     if (!target || target.failedProjections.length === 0 || !this.getGraph())
       return null
-    const createdNodeIds: NodeId[] = []
+    const createdNodeIds = target.unreportedCreatedNodeIds.splice(0)
     let failureCount = 0
+    let completed = false
     const stillFailing: FailedProjection[] = []
     const queued = target.failedProjections.splice(0)
     let index = 0
@@ -268,7 +271,9 @@ export class AgentCrdtProjection {
         failureCount += outcome.failureCount
         stillFailing.push(failed)
       }
+      completed = true
     } finally {
+      if (!completed) target.unreportedCreatedNodeIds.push(...createdNodeIds)
       target.failedProjections.unshift(...stillFailing, ...queued.slice(index))
     }
     return { applied: true, createdNodeIds, failureCount }
@@ -314,6 +319,7 @@ export class AgentCrdtProjection {
     target?.reportedPendingNodes.clear()
     if (target) {
       target.failedProjections.length = 0
+      target.unreportedCreatedNodeIds.length = 0
       target.deferred = 'none'
     }
     this.replacedLineages.add(workflowId)

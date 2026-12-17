@@ -637,6 +637,40 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     }
   )
 
+  it('reports nodes created by a retry that a later retry in the pass throws past', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { host, hostEdit, projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize())
+    )
+    onTestFinished(destroy)
+    vi.spyOn(graph, 'remove').mockImplementation(() => {
+      throw new Error('remove failed')
+    })
+    hostEdit(() => nodesMap(host).delete(String(source.id)))
+    hostEdit(() => nodesMap(host).delete(String(note.id)))
+
+    const apply = LiveGraphApplier.prototype.applyChanges
+    let attempt = 0
+    vi.spyOn(LiveGraphApplier.prototype, 'applyChanges').mockImplementation(
+      function (this: LiveGraphApplier, ...args) {
+        if (++attempt === 2) throw new Error('retry threw')
+        const result = apply.apply(this, args)
+        return attempt === 1
+          ? { ...result, createdNodeIds: [toNodeId(3)] }
+          : result
+      }
+    )
+    expect(() => projection.retryFailed(WORKFLOW_ID)).toThrow('retry threw')
+
+    vi.mocked(graph.remove).mockRestore()
+    expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
+      createdNodeIds: [toNodeId(3)],
+      failureCount: 0
+    })
+    expect(projection.retryFailed(WORKFLOW_ID)).toBeNull()
+  })
+
   it('creates the groups an inserted workflow carries, placed with its nodes', () => {
     const { graph, source, note } = buildLiveGraph()
     source.setSize([200, 100])
