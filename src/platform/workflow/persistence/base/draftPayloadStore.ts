@@ -369,6 +369,15 @@ function parseStored<T>(
   }
 }
 
+function parseIndex(raw: string): DraftIndexV2 | null {
+  try {
+    const value: unknown = JSON.parse(raw)
+    return isDraftIndexV2(value) ? value : null
+  } catch {
+    return null
+  }
+}
+
 function rescueKey(id: string, updatedAt: number): string {
   return `${StorageKeys.prefixes.draftPayloadRescue}${writerId}.${updatedAt}.${++rescueGeneration}|${id}`
 }
@@ -990,6 +999,7 @@ interface MakeRoomOptions {
   indexKey: string
   legacyRaw: string
   v3Key: string
+  previous: string | null
   raw: string
   moves: ScopeMove[]
   staging: MigrationStaging
@@ -1000,17 +1010,18 @@ async function publishAfterMakingRoom({
   indexKey,
   legacyRaw,
   v3Key,
+  previous,
   raw,
   moves,
   staging
 }: MakeRoomOptions): Promise<StorageWriteOutcome | null> {
   const copied = await copyLegacyPayloads(target, moves, staging, v3Key)
   if (safeLocalStorage.getItem(indexKey) !== legacyRaw) return null
-  if (safeLocalStorage.getItem(v3Key) !== null) return null
+  if (safeLocalStorage.getItem(v3Key) !== previous) return null
   const candidates = copied
     .filter(isFreeable)
     .sort((a, b) => b.raw.length - a.raw.length)
-  const legacy = parseStored(indexKey, isDraftIndexV2)
+  const legacy = parseIndex(legacyRaw)
   const legacyEntries: Partial<Record<string, DraftEntryMeta>> =
     legacy?.entries ?? {}
   const freed: MigrationStaging['freed'] = []
@@ -1069,12 +1080,13 @@ async function publishScopeIndex({
   const raw = JSON.stringify(index)
   const written = safeLocalStorage.write(v3Key, raw)
   const published =
-    written.result === 'quota-exceeded' && previous === null
+    written.result === 'quota-exceeded' && migrationLocks()
       ? ((await publishAfterMakingRoom({
           target,
           indexKey,
           legacyRaw,
           v3Key,
+          previous,
           raw,
           moves,
           staging
@@ -1278,13 +1290,8 @@ function slotKeyOf(id: string, v3Key: string): string {
 }
 
 function indexListingOnly(written: string, slots: Set<string>): string | null {
-  let index: unknown
-  try {
-    index = JSON.parse(written)
-  } catch {
-    return null
-  }
-  if (!isDraftIndexV2(index)) return null
+  const index = parseIndex(written)
+  if (!index) return null
   return JSON.stringify({
     ...index,
     order: index.order.filter((key) => slots.has(key)),

@@ -123,14 +123,14 @@ synchronously whether recovery is certain.
   copy cannot delete a concurrent new save at the same draft path. Hydration
   migrates that generation's fallback payloads when IndexedDB is available.
 - (2026-12-16, after first production builds) A localStorage that is already
-  full cannot take the new index. A scope with no v3 index of its own (under
-  the migration lock) then makes room in this order:
+  full cannot take the new index. A scope whose index write hits quota then
+  makes room, only under the migration lock, in this order:
   1. Copy each legacy payload into its planned IndexedDB slot, only where the
      slot is empty or already holds the same version; a slot holding anything
      else is left alone and its legacy key is never freed. Copies are not put
      in the mirror or broadcast yet.
   2. In one synchronous step with no await: stop if the legacy index changed
-     or a v3 index appeared; free only legacy keys whose value is unchanged
+     or its v3 index changed; free only legacy keys whose value is unchanged
      and which localStorage accepts rewriting in place, largest first, retrying
      the index write after each; on success the scope continues as a normal
      migration (mirror, broadcast, legacy keys removed after commit).
@@ -152,8 +152,9 @@ synchronously whether recovery is certain.
      removed again and those scopes' full v3 indexes are published again into
      the space just released, keeping their IndexedDB copies. Copies are
      undone only for drafts that returned to the legacy layout, so every draft
-     stays listed by a durable index. A later page load lets a scope still on
-     the legacy layout make room even though another scope kept a v3 index. Local storage failures report as
+     stays listed by a durable index. Any later page load can make room the same
+     way, including for a scope whose narrowed v3 index rollback kept, so its
+     other drafts migrate once their backend writes succeed. Local storage failures report as
      `workflow_draft_localstorage_write_failed`, with their own
      once-per-page-session budget: a session with both storage failure classes can
      emit one additional report.

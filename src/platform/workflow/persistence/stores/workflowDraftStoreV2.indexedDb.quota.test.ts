@@ -12,6 +12,7 @@ import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { useWorkflowDraftStoreV2 } from './workflowDraftStoreV2'
 
 const {
+  installLocks,
   V2_INDEX_KEY,
   V3_INDEX_KEY,
   V2_PAYLOAD_PREFIX,
@@ -364,6 +365,9 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     move.release()
     await hydrated
     expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
+    expect(useWorkflowDraftStoreV2().getDraft('workflows/b.json')?.data).toBe(
+      'b'
+    )
 
     useWorkflowDraftStoreV2().removeDraft('workflows/b.json')
     useWorkflowDraftStoreV2().reset()
@@ -393,7 +397,7 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     await hydrated
     expect(v3IndexKeys()).toEqual([V3_INDEX_KEY])
 
-    vi.restoreAllMocks()
+    vi.mocked(localStorage.setItem).mockRestore()
     capLocalStorageAtCurrentUsage()
     const reload = createMemoryBackend({ seed: [...data] })
     await hydrateWith(reload.backend)
@@ -402,6 +406,63 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     expect(reload.data.get(otherId)?.data).toBe(BIG)
     expect(localStorage.getItem(StorageKeys.draftIndexV3(OTHER))).not.toBeNull()
     expect(localStorage.getItem(StorageKeys.draftIndex(OTHER))).toBeNull()
+  })
+
+  it('keeps the other drafts of a split rollback readable on a full reload', async () => {
+    const kept = 'y'.repeat(2000)
+    seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
+    seedLegacyDraft({ path: 'workflows/b.json', data: kept, updatedAt: 2000 })
+    seedOtherWorkspaceDraft('workflows/o.json', BIG)
+    capLocalStorageAtCurrentUsage()
+    const { data, backend, passNextWrite, holdNextWrite, failNextWrite } =
+      createMemoryBackend()
+    passNextWrite()
+    passNextWrite()
+    const move = holdNextWrite()
+    passNextWrite()
+    failNextWrite()
+    const hydrated = hydrateWith(backend)
+    await vi.waitFor(() => expect(move.started()).toBe(true))
+    const keyB = hashPath('workflows/b.json')
+    const legacy: unknown = JSON.parse(localStorage.getItem(V2_INDEX_KEY)!)
+    assert(isDraftIndexV2(legacy))
+    vi.mocked(localStorage.setItem).getMockImplementation()!(
+      V2_INDEX_KEY,
+      JSON.stringify({
+        ...legacy,
+        order: [keyB],
+        entries: { [keyB]: legacy.entries[keyB] }
+      })
+    )
+    move.release()
+    await hydrated
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
+
+    useWorkflowDraftStoreV2().reset()
+    vi.mocked(localStorage.setItem).mockRestore()
+    for (const key of Object.keys(localStorage))
+      if (key.includes(`:${OTHER}`)) localStorage.removeItem(key)
+    capLocalStorageAtCurrentUsage()
+    await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
+    const store = useWorkflowDraftStoreV2()
+    expect(store.getDraft('workflows/b.json')?.data).toBe(kept)
+    expect(store.getDraft('workflows/a.json')?.data).toBe(BIG)
+  })
+
+  it('never makes room without the migration lock', async () => {
+    installLocks(undefined)
+    localStorage.setItem(
+      StorageKeys.draftIndexV3(OTHER),
+      JSON.stringify({ v: 2, updatedAt: 1, order: [], entries: {} })
+    )
+    seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
+    const before = legacySnapshot()
+    capLocalStorageAtCurrentUsage()
+
+    await hydrateWith(createMemoryBackend().backend)
+
+    expect(legacySnapshot()).toEqual(before)
+    expect(localStorage.getItem(V3_INDEX_KEY)).toBeNull()
   })
 
   it('keeps a later legacy edit with a lower timestamp across a quota retry', async () => {
