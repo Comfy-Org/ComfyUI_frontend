@@ -800,13 +800,17 @@ describe('BaseWidget.setValue', () => {
     expect(node.graph!._version).toBeGreaterThan(versionBefore)
   })
 
-  it('lets a failing extension hook throw out of setValue, so its caller can roll back', () => {
+  it('lets a failing extension hook throw out of setValue before the rest of the change, so its caller can roll back', () => {
     const widget = createTestWidget(node)
-    node.onWidgetChanged = () => {
+    widget.callback = () => {
       throw new Error('pack hook failed')
     }
+    node.onWidgetChanged = vi.fn()
+    const versionBefore = node.graph!._version
 
     expect(() => widget.setValue(7, { node })).toThrow('pack hook failed')
+    expect(node.onWidgetChanged).not.toHaveBeenCalled()
+    expect(node.graph!._version).toBe(versionBefore)
     expect(reportError).not.toHaveBeenCalled()
   })
 
