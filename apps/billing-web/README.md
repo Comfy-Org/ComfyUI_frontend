@@ -27,9 +27,11 @@ this app.
 
 ### Subscription tax
 
-Full-page and embedded checkout require a billing address for saved and new
-cards when the preview returns `transition_type: new_subscription` and
-`automatic_tax: true`. Upgrades keep the existing payment flow.
+Full-page and embedded checkout require a billing address and a current tax
+quote whenever Cloud returns `automatic_tax: true`. Cloud currently sets the
+field on first invoices. A plan change without that requirement keeps its
+existing payment flow. If the on-file flow cannot collect a required address,
+full-page checkout asks the buyer to retry the preview before paying.
 
 The optional `billing_address_prefill` comes from the Stripe Customer first,
 then its default payment method. Saved-card buyers can confirm a complete

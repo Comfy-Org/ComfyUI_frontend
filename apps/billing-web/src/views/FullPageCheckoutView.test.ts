@@ -739,15 +739,22 @@ describe('FullPageCheckoutView', () => {
     )
   })
 
-  it('keeps the on-file payment path when an automatic-tax upgrade has no payment configuration', async () => {
-    const upgrade = previewOf({
-      transition_type: 'upgrade',
-      automatic_tax: true
-    })
+  it('requires a fresh preview when Cloud asks for tax on an upgrade without an address form', async () => {
     const fake = await renderCheckout({
-      preview: { status: 'ok', value: upgrade },
+      preview: {
+        status: 'ok',
+        value: previewOf({ transition_type: 'upgrade', automatic_tax: true })
+      },
       paymentMethods: { status: 'ok', value: [MASTERCARD] }
     })
+    await screen.findByRole('heading', { name: "Couldn't load your checkout" })
+    expect(screen.queryByRole('button', { name: 'Confirm upgrade' })).toBeNull()
+    expect(fake.subscribe).not.toHaveBeenCalled()
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({ transition_type: 'upgrade' })
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     const confirm = await screen.findByRole('button', {
       name: 'Confirm upgrade'
     })
@@ -4957,6 +4964,38 @@ describe('FullPageCheckoutView card choice on a plan change', () => {
     await screen.findByText(eyebrow)
     return fake
   }
+
+  it('requires a current address quote for a taxed upgrade with a saved card', async () => {
+    const upgrade = previewOf({
+      transition_type: 'upgrade',
+      automatic_tax: true,
+      payment_method_configuration_id: 'pmc_test'
+    })
+    const fake = await renderPlanChange(
+      upgrade,
+      'Upgrade to Creator Plan · Acme Team'
+    )
+    expect(confirmButton('Confirm upgrade')).toBeDisabled()
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: {
+        ...upgrade,
+        quote_id: 'upgrade_tax',
+        quote_version: 2,
+        tax_cents: 173,
+        amount_due_cents: 2973
+      }
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    expect(await screen.findByText('$1.73')).toBeVisible()
+    await userEvent.click(confirmButton('Confirm upgrade'))
+    await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())
+    expect(fake.subscribe.mock.calls[0][0]).toMatchObject({
+      saved_payment_method_id: 'pm_mastercard',
+      quote_id: 'upgrade_tax',
+      quote_version: 2
+    })
+  })
 
   it.for(PLAN_CHANGES)(
     'opens $name on Saved with the default card, and $cta sends it with the return URL',
