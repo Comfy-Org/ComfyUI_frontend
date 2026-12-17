@@ -2316,6 +2316,26 @@ describe('attachDocOpMinter', () => {
     ])
   })
 
+  it('refuses an interior widget write on a definition with several instances', async () => {
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    const first = createTestSubgraphNode(subgraph)
+    const second = createTestSubgraphNode(subgraph)
+    const interior = new TestSource()
+    withGraphIntentSource('load', () => {
+      graph.add(first)
+      graph.add(second)
+      subgraph.add(interior)
+    })
+    interior.widgets![0].value = 3
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(reportedErrorTypes()).toEqual([
+      'agent_crdt_unrepresentable_subgraph_set_widget'
+    ])
+  })
+
   function seedPromotedHost(hostWidgetValues?: unknown[]) {
     const subgraph = createTestSubgraph({
       rootGraph: graph,
