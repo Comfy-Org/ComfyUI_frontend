@@ -126,7 +126,7 @@ function assetsQueryInternal(
   async function doRefresh(signal: AbortSignal) {
     const hadMorePages = morePages.value
     const pageSize = params.limit ?? BASE_PARAMS.limit
-    const loadedCount = Math.max(items.value.length, pageSize)
+    const loadedCount = Math.max(items.value.length, 1)
     const refreshed = new Map<string, AssetItem>()
     const walkedCursors = new Set<string | undefined>()
     let cursor = params.after
