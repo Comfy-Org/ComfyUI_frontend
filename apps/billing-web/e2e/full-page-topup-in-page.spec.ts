@@ -207,12 +207,16 @@ test('a busy Stripe checkout retries the same purchase until Cloud requires a ne
   expect(interactiveTopups(cloud)).toHaveLength(0)
 })
 
-test('carried-balance recovery shows the monthly limit and sends the same terms with both IDs', async ({
+test('taxed carried-balance recovery shows the monthly limit and sends the same terms with both IDs', async ({
   page,
   cloud,
   signIn
 }) => {
   cloud.scenario.unifiedBillingSettings = true
+  cloud.scenario.topupQuote = {
+    ...cloud.scenario.topupQuote,
+    hosted_checkout_required: true
+  }
   cloud.scenario.operations.op_topup = {
     ...pendingOperation('op_topup'),
     status: 'failed',

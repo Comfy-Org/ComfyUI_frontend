@@ -36,9 +36,7 @@ function purchaseStop(
     case 'paid':
       return billingOpId === undefined ? { kind: 'paid' } : undefined
     case 'processing':
-      return billingOpId === undefined || requiresNewPurchase
-        ? { kind: 'processing' }
-        : undefined
+      return billingOpId === undefined ? { kind: 'processing' } : undefined
   }
   if (requiresNewPurchase) return { kind: 'restart' }
   if (status === 'superseded')

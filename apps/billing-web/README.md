@@ -66,10 +66,11 @@ Add credits. If payment is processing, complete or needs support, show
 that outcome and keep the buyer out of a second payment.
 
 Carried balance recovery requires both the original purchase ID and the failed
-operation ID. Display any auto top-up terms and the monthly limit before the
-buyer continues. Purchase links with enrollment stay unavailable on the tax
-path. An earlier direct attempt without a carried balance offer cannot use the
-fresh hosted route.
+operation ID. This route preserves the original auto top-up terms even when
+tax applies. If the link omits a monthly limit, wait for the workspace maximum
+and offer a retry if it cannot load. Show the limit before the buyer continues.
+The fresh hosted route still rejects a purchase with enrollment or an earlier
+direct attempt.
 
 ## Authentication
 
