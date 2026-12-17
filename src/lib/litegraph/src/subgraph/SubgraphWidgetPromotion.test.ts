@@ -40,6 +40,7 @@ import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetState } from '@comfyorg/graph-model/widgetState'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { restoreFloatingLinks } from '@/lib/litegraph/src/configureGraphPhases'
 import { slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 import { graphToPrompt } from '@/utils/executionUtil'
 import {
@@ -611,6 +612,36 @@ describe('Hide input', () => {
 
     a.host.setProperty('hiddenInputs', ['value'])
 
+    expect(isInputHidden(a.host, 'value')).toBe(false)
+  })
+
+  it('clears Hide when a floating cable is added to a hidden input', () => {
+    const { subgraph } = createTextSubgraph()
+    const a = addHost(subgraph, 'edited-73')
+    hideInput(a.host, 'value')
+
+    a.host.connectFloatingReroute([50, 50], a.hostInput)
+
+    expect(isInputHidden(a.host, 'value')).toBe(false)
+  })
+
+  it('clears a loaded Hide when the floating cable is restored after it', () => {
+    const { subgraph } = createTextSubgraph()
+    const a = addHost(subgraph, 'edited-73')
+    a.host.connectFloatingReroute([50, 50], a.hostInput)
+    const { floatingLinks } = subgraph.rootGraph.serialize()
+    assert.exists(floatingLinks?.[0])
+    subgraph.rootGraph.removeFloatingLink(
+      [...subgraph.rootGraph.floatingLinks.values()][0]
+    )
+    a.host.setProperty('hiddenInputs', ['value'])
+    expect(isInputHidden(a.host, 'value')).toBe(true)
+
+    restoreFloatingLinks(subgraph.rootGraph, floatingLinks, new Map())
+
+    expect(
+      slotFloatingLinks(subgraph.rootGraph, 'input', a.host.id, 0)
+    ).toHaveLength(1)
     expect(isInputHidden(a.host, 'value')).toBe(false)
   })
 
