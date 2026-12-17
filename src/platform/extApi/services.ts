@@ -469,7 +469,9 @@ export function createCommandsService(
           run: runFn ?? (() => {})
         }
       : cmdOrToken
-    const run = () => runningUserAction(packId, () => cmd.run())
+    function run() {
+      return runningUserAction(packId, () => cmd.run())
+    }
     return bindAutoDispose(signal, () =>
       host.commands.register(packId, { ...cmd, run })
     )

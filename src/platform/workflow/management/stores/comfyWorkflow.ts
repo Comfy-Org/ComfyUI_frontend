@@ -100,6 +100,7 @@ export interface WorkflowChangeTracker {
   undoRedo(e: KeyboardEvent, selectOnly?: boolean): Promise<true | undefined>
   beforeChange(): void
   afterChange(): void
+  applyRemoteLayout?<T>(version: number, fn: () => T): T | undefined
   runTransaction<T>(fn: () => T): T
   commitLoad(): void
 }

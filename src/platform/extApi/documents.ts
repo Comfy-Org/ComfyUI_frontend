@@ -3,6 +3,7 @@ import { PACK_PROPERTIES } from '@/platform/nodeApi/shared/packProperties'
 import {
   editRefusal,
   runningUpdate,
+  remoteCheckpoint,
   viewRefusal
 } from '@/platform/nodeApi/shared/runningAs'
 
@@ -510,6 +511,22 @@ function validateWidgetEdit(
     }
   }
   if (op.op === 'removeWidget') {
+    if (ctx.shared) {
+      const index = widgets?.findIndex((w) => w.name === op.name) ?? -1
+      const shifted = widgets
+        ?.slice(index + 1)
+        .some((w) => !removed?.has(w.name))
+      if (
+        shifted &&
+        (ctx.backend.removalShiftsSavedWidget?.(
+          liveNodeId(ctx, op.nodeId),
+          op.name,
+          removed
+        ) ??
+          true)
+      )
+        return refusedInSharedDoc(ctx, 'removeWidget')
+    }
     ctx.removedWidgets.set(op.nodeId, (removed ?? new Set()).add(op.name))
   }
 }
@@ -838,13 +855,22 @@ function applyAtTurn(
 ): PreflightFailure | undefined {
   const refused = checkAtTurn(turn, op, index)
   if (refused) return refused
-  if (op.op === 'addNode') return addNodeAtTurn(turn, op)
-  if (op.op === 'setComponent') {
-    return applyComponentWrite(turn.preflight, op, index, turn.resolvedNodes)
-  }
   const applied =
     op.op === 'setWidgetValues' ? normalizedWidgetValues(turn, op) : op
-  return turn.preflight.backend.applyOp(applied, turn.resolvedNodes)
+  const failure = applyChecked(turn, applied, index)
+  if (!failure) recordApplied(turn.preflight.backend.transaction, applied)
+  return failure
+}
+
+function applyChecked(
+  turn: TurnContext,
+  op: GraphOp,
+  index: number
+): PreflightFailure | undefined {
+  if (op.op === 'addNode') return addNodeAtTurn(turn, op)
+  if (op.op === 'setComponent')
+    return applyComponentWrite(turn.preflight, op, index, turn.resolvedNodes)
+  return turn.preflight.backend.applyOp(op, turn.resolvedNodes)
 }
 
 function caughtAtTurn(
@@ -866,7 +892,6 @@ function caughtAtTurn(
 function applyOps(turn: TurnContext, ops: readonly GraphOp[]): DispatchResult {
   for (const [index, op] of ops.entries()) {
     const failure = caughtAtTurn(turn, op, index)
-    if (!failure) recordApplied(turn.preflight.backend.transaction, op)
     if (failure) {
       return fail(
         index,
@@ -879,6 +904,14 @@ function applyOps(turn: TurnContext, ops: readonly GraphOp[]): DispatchResult {
   return { ok: true, createdNodes: Object.fromEntries(turn.resolvedNodes) }
 }
 
+function localLayout(op: GraphOp): boolean {
+  return (
+    op.op === 'moveNodes' ||
+    op.op === 'resizeNodes' ||
+    op.op === 'setWidgetOptions'
+  )
+}
+
 function deliverCommit(
   host: ExtApiHost,
   packId: PackId,
@@ -887,7 +920,7 @@ function deliverCommit(
   deliver: () => void
 ): void {
   try {
-    const returned: unknown = runningUpdate(event.source, packId, deliver)
+    const returned: unknown = runningUpdate(event, packId, deliver)
     if (returned instanceof Promise) {
       returned.catch((error: unknown) =>
         host.reportFailure(packId, area, error)
@@ -993,7 +1026,8 @@ function createDocumentReader(
       ops: readonly GraphOp[],
       options?: { readonly coalesceKey?: string }
     ): DispatchResult {
-      const locked = editRefusal('documents.dispatch')
+      const remote = remoteCheckpoint()
+      const locked = !remote && editRefusal('documents.dispatch')
       if (locked) return fail(0, locked)
       if (!backend.isOpen()) return fail(0, notOnScreen(host, backend))
       const preflight = createPreflightContext(
@@ -1010,6 +1044,16 @@ function createDocumentReader(
           pack,
           fail(inputs.failedIndex, invalid('Malformed graph operation'))
         )
+      if (
+        remote &&
+        (remote.documentUid !== backend.info.uid || !inputs.every(localLayout))
+      ) {
+        return fail(0, {
+          reason: 'unsupported_in_shared_doc',
+          message:
+            'A remote update can only refresh the layout of its own document.'
+        })
+      }
       const planned: GraphOp[] = []
       for (const [index, op] of inputs.entries()) {
         const parsed = parseOp(preflight, op, index)
@@ -1020,7 +1064,16 @@ function createDocumentReader(
         planned.push(parsed)
       }
       const turn = turnOf(preflight)
-      const result = backend.runUndoStep(() => applyOps(turn, planned), options)
+      function apply() {
+        return applyOps(turn, planned)
+      }
+      const result = remote
+        ? (backend.applyRemoteLayout?.(remote.version, apply) ??
+          fail(0, {
+            reason: 'unsupported_in_shared_doc',
+            message: 'The remote checkpoint has passed.'
+          }))
+        : backend.runUndoStep(apply, options)
       return reportOnce(host, pack, result, turn.cause)
     },
 

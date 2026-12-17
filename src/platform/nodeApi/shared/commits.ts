@@ -18,6 +18,7 @@ import type { GraphCommit } from '@/core/graph/graphCommit'
 
 import {
   documentUid,
+  activeRoot,
   documentOfRoot,
   linkIdOf,
   onRetire,
@@ -75,7 +76,7 @@ const MAX_PASSES = 4
 const subscriptions = new Set<Subscription>()
 const passes = new Map<DocumentUid, number>()
 const capped = new Set<DocumentUid>()
-const writes = new Map<string, WidgetWrite>()
+const writes = new Map<DocumentUid, Map<string, WidgetWrite>>()
 const retired = new Map<DocumentUid, ReadonlyMap<NodeId, string>>()
 let removedTypes: ReadonlyMap<string, string> | undefined
 let stopHearing: (() => void) | undefined
@@ -191,9 +192,12 @@ function inRoot(root: LGraph, graphId: string): boolean {
 
 function takeWidgetChanges(root: LGraph, keep: boolean): WidgetChange[] {
   const changes: WidgetChange[] = []
-  for (const [key, write] of writes) {
+  const uid = documentOfRoot(root)
+  const pending = writes.get(uid)
+  writes.delete(uid)
+  if (!pending) return changes
+  for (const write of pending.values()) {
     if (!inRoot(root, write.graphId)) continue
-    writes.delete(key)
     const value = toSafeJsonValue(write.value)
     const previous = toSafeJsonValue(write.previous)
     const node = savedNodeId(root, write.graphId, write.nodeId)
@@ -357,10 +361,15 @@ function recordWrite(intent: GraphIntentEvent): void {
   }
   if (intent.type !== 'set_widget') return
   const key = `${intent.graphId}\u0000${intent.nodeId}\u0000${intent.name}`
-  const known = writes.get(key)
+  const root = activeRoot()
+  if (!root || !inRoot(root, intent.graphId)) return
+  const doc = documentOfRoot(root)
+  const pending = writes.get(doc) ?? new Map<string, WidgetWrite>()
+  writes.set(doc, pending)
+  const known = pending.get(key)
   if (known) known.value = intent.value
   else {
-    writes.set(key, {
+    pending.set(key, {
       graphId: intent.graphId,
       nodeId: String(intent.nodeId),
       name: intent.name,
@@ -375,6 +384,7 @@ function recordRetired(
   doc: DocumentUid,
   reason: 'load' | 'release'
 ) {
+  writes.delete(doc)
   if (reason === 'release') {
     capped.delete(doc)
     retired.delete(doc)

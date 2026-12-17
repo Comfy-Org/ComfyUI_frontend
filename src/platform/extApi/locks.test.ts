@@ -177,13 +177,12 @@ describe('host entries that run a locked callback, rows 1 to 3', () => {
 })
 
 describe('host entries that run an execution callback, row 4', () => {
-  const nodeId = 'n:1' as NodeId
-
   it.for<{
     name: string
     trigger: (
       harness: ReturnType<typeof createTestExtApiHost>,
-      attempt: () => void
+      attempt: () => void,
+      nodeId: NodeId
     ) => void
   }>([
     {
@@ -195,33 +194,41 @@ describe('host entries that run an execution callback, row 4', () => {
     },
     {
       name: 'queue.onNodeExecuting',
-      trigger: (harness, attempt) => {
+      trigger: (harness, attempt, nodeId) => {
         harness.runtime.packContext(PACK).queue.onNodeExecuting(attempt)
         harness.emitNodeExecuting(nodeId)
       }
     },
     {
       name: 'queue.onNodeExecuted',
-      trigger: (harness, attempt) => {
+      trigger: (harness, attempt, nodeId) => {
         harness.runtime.packContext(PACK).queue.onNodeExecuted(attempt)
         harness.emitNodeExecuted(nodeId)
       }
     },
     {
       name: 'queue.onNodePreview',
-      trigger: (harness, attempt) => {
+      trigger: (harness, attempt, nodeId) => {
         harness.runtime.packContext(PACK).queue.onNodePreview(attempt)
         harness.emitNodePreview(nodeId)
       }
     }
   ])('refuses an edit inside $name', ({ trigger }) => {
     const harness = createTestExtApiHost({
-      nodes: [{ id: nodeId, type: 'ModelNode' }]
+      nodes: [{ id: 'n:1', type: 'ModelNode' }]
     })
     provideDocumentReaders((uid) => harness.runtime.getDocumentReader(uid))
     const results: DispatchResult[] = []
 
-    trigger(harness, () => results.push(nodeEdits.setTitle(nodeId, 'Locked')))
+    const nodeId = harness.runtime
+      .getActiveDocumentReader()
+      ?.queryNodes()[0]?.id
+    assert(nodeId)
+    trigger(
+      harness,
+      () => results.push(nodeEdits.setTitle(nodeId, 'Locked')),
+      nodeId
+    )
 
     allRefused(results)
     harness.dispose()

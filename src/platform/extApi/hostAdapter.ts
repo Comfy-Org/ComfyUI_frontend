@@ -541,6 +541,16 @@ function createHostDocumentBackend(
       return root !== undefined && useApp().rootGraphOrUndefined === root
     },
     isSharedDoc: () => isRootGraphDocBound(rootOf()?.id ?? info.rootGraphId),
+    removalShiftsSavedWidget(id, name, removed) {
+      const root = rootOf()
+      const node = root && findNodeInRoot(root, id)?.node
+      if (!node?.serialize_widgets || !node.widgets) return false
+      const saved = node.widgets.filter(
+        (w) => w.serialize !== false && !removed?.has(w.name)
+      )
+      const index = saved.findIndex((w) => w.name === name)
+      return index >= 0 && index < saved.length - 1
+    },
     activeGraphId: () => {
       const shown = useApp().canvasOrUndefined?.graph
       const root = rootOf()
@@ -679,6 +689,12 @@ function createHostDocumentBackend(
       return legacy
     },
 
+    applyRemoteLayout(version, fn) {
+      return workflowStore.activeWorkflow?.changeTracker.applyRemoteLayout?.(
+        version,
+        fn
+      )
+    },
     runUndoStep<T>(
       fn: () => T,
       options?: { readonly coalesceKey?: string }

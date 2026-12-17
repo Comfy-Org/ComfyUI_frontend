@@ -478,7 +478,7 @@ export interface CommitEvent {
   readonly addedNodeIds: readonly NodeId[]
   readonly changedNodeIds: readonly NodeId[]
   readonly removedNodeIds: readonly NodeId[]
-  /** The widget writes of a local change, one entry per widget; `[]` for a load, an undo or a redo. */
+  /** Widget writes in a local or remote change, one entry per widget; `[]` for a load, an undo or a redo. */
   readonly changedWidgets: readonly WidgetChange[]
   readonly changedLinks: readonly LinkId[]
   /** Only on a load's own commit. */

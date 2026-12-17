@@ -36,7 +36,12 @@ import { isSavableJsonValue } from '@/platform/extApi/schema'
 import { invalidArgumentText } from './invalidArgument'
 import { nodeRecord } from './records'
 import { reportWarning } from './reportWarning'
-import { editRefusal, inOneStep, runningPack } from './runningAs'
+import {
+  editRefusal,
+  inOneStep,
+  runningPack,
+  remoteCheckpoint
+} from './runningAs'
 
 type Refusal = Extract<DispatchResult, { ok: false }>
 type ReaderOf = (uid: DocumentUid) => DocumentReader | undefined
@@ -190,13 +195,13 @@ function gated<Value>(
   run: (...args: unknown[]) => DispatchResult<Value>
 ): (...args: unknown[]) => DispatchResult<Value> {
   return (...args) => {
-    const locked = editRefusal(member)
+    const locked = !remoteCheckpoint() && editRefusal(member)
     if (locked) return refusal(locked.reason, locked.message)
     let values: unknown[]
     try {
       values = args.map(snapshotEditInput)
     } catch {
-      return refusal('invalid_edit', `${member} could not read its arguments.`)
+      return badArgument(member, 'readable arguments', undefined)
     }
     return run(...values)
   }
@@ -588,14 +593,21 @@ export const linkEdits: ComfyLinks = Object.freeze({
   })
 })
 
-function isAsyncFunction(fn: unknown): boolean {
-  return Object.prototype.toString.call(fn) === '[object AsyncFunction]'
+function isSyncCallback(fn: unknown): boolean {
+  try {
+    return (
+      typeof fn === 'function' &&
+      Object.prototype.toString.call(fn) !== '[object AsyncFunction]'
+    )
+  } catch {
+    return false
+  }
 }
 
 /** `comfy.batch`: runs `fn` as one undo step; `undefined`, running nothing, for an async `fn` or inside a locked callback. */
 export function batch<T>(fn: () => T): T | undefined {
   const candidate: unknown = fn
-  if (typeof candidate !== 'function' || isAsyncFunction(candidate)) {
+  if (!isSyncCallback(candidate)) {
     badArgument('batch', 'a synchronous function', candidate)
     return undefined
   }

@@ -462,6 +462,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
   private version = 1
   private committed: ComfyWorkflowJSON
   private delivering?: GraphCommitSource
+  private refreshingLayout = false
 
   /** Whether a workflow load is configuring this tracker's graph. */
   get isLoadingGraph(): boolean {
@@ -727,6 +728,11 @@ export class ChangeTracker implements WorkflowChangeTracker {
 
     const currentState = clone(graph.serialize()) as ComfyWorkflowJSON
     if (ChangeTracker.graphEqual(this.activeState, currentState)) return
+    if (this.refreshingLayout) {
+      this.commitState(currentState)
+      this.committed = currentState
+      return
+    }
     const remote = isApplyingRemoteChange() || this.transaction?.includesRemote
     if (
       !remote &&
@@ -1047,6 +1053,25 @@ export class ChangeTracker implements WorkflowChangeTracker {
       this.captureCanvasState()
     } finally {
       this.activity.change = undefined
+    }
+  }
+
+  /** Folds local layout into the matching remote checkpoint without a new event or undo step. */
+  applyRemoteLayout<T>(version: number, fn: () => T): T | undefined {
+    if (
+      version !== this.version ||
+      this.transaction ||
+      this.hasPreview ||
+      this._restoringState ||
+      this.isLoadingGraph ||
+      !isActiveTracker(this)
+    )
+      return
+    this.refreshingLayout = true
+    try {
+      return this.runTransaction(fn)
+    } finally {
+      this.refreshingLayout = false
     }
   }
 

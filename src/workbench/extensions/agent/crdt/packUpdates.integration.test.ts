@@ -12,6 +12,12 @@ import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { AgentCrdtProjection, graphForProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'
 import { liveNode, setupRealGraph } from '@/platform/extApi/__tests__/realGraph'
+import {
+  nodeEdits,
+  widgetEdits,
+  provideDocumentReaders
+} from '@/platform/nodeApi/shared/edits'
+import { widgetReads } from '@/platform/nodeApi/shared/reads'
 import { useApp } from '@/scripts/appInstance'
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
@@ -24,6 +30,8 @@ it.for(['direct', 'nested', 'collected', 'preview'])(
     const real = await setupRealGraph()
     const graph = useApp().rootGraph
     const attempts: string[] = []
+    const layout: unknown[] = []
+    provideDocumentReaders((uid) => real.runtime.getDocumentReader(uid))
     const writer = real.runtime
       .packContext('other')
       .present.getEphemeralWriter(real.document.info.uid)
@@ -43,6 +51,22 @@ it.for(['direct', 'nested', 'collected', 'preview'])(
           }
         ])
         attempts.push(result.ok ? 'accepted' : result.reason)
+        const steps = widgetReads.find(real.sourceId, 'steps')
+        assert(steps)
+        layout.push(nodeEdits.setPosition(real.sourceId, { x: 24, y: 150 }))
+        layout.push(
+          nodeEdits.setSize(real.sourceId, { width: 275, height: 180 })
+        )
+        layout.push(widgetEdits.setLabel(steps, 'Local steps'))
+        layout.push(
+          event.doc.dispatch([
+            {
+              op: 'moveNodes',
+              moves: [{ nodeId: real.sourceId, position: { x: 87, y: 41 } }]
+            },
+            { op: 'setNodeFields', nodeId: real.sourceId, title: 'Reply' }
+          ])
+        )
       })
     )
     const enqueue = vi.fn()
@@ -186,6 +210,19 @@ it.for(['direct', 'nested', 'collected', 'preview'])(
     })
     await Promise.resolve()
     expect(requested).not.toHaveBeenCalled()
+    expect(layout).toEqual([
+      expect.objectContaining({ ok: true }),
+      expect.objectContaining({ ok: true }),
+      expect.objectContaining({ ok: true }),
+      expect.objectContaining({
+        ok: false,
+        reason: 'unsupported_in_shared_doc'
+      })
+    ])
+    expect(liveNode(real.sourceId).pos[0]).toBe(24)
+    expect(liveNode(real.sourceId).size[0]).toBe(275)
+    expect(liveNode(real.sourceId).widgets?.[0]?.label).toBe('Local steps')
+    expect(real.tracker.undoQueue).toHaveLength(deferred ? 2 : 1)
     const widget = liveNode(real.sourceId).widgets?.[0]
     assert(widget)
     widget.value = 45

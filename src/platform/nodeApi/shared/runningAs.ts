@@ -1,5 +1,5 @@
 import { isApplyingRemoteChange } from '@/lib/litegraph/src/graphIntents'
-import type { CommitSource } from '@/platform/extApi/types'
+import type { CommitSource, DocumentUid } from '@/platform/extApi/types'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 import { reportWarning } from './reportWarning'
@@ -21,6 +21,10 @@ export interface RunningMark {
   readonly kind: CallbackKind
   readonly packId: string
   readonly hook?: string
+  readonly checkpoint?: {
+    readonly documentUid: DocumentUid
+    readonly version: number
+  }
 }
 
 const LOCKED: ReadonlySet<CallbackKind> = new Set([
@@ -55,13 +59,18 @@ export function runningAs<T>(mark: RunningMark, fn: () => T): T {
 
 /** Updates after undo, redo or a remote change may only refresh the display. */
 export function runningUpdate<T>(
-  source: CommitSource,
+  event: {
+    readonly source: CommitSource
+    readonly documentUid: DocumentUid
+    readonly version: number
+  },
   packId: string,
   fn: () => T
 ): T {
+  const { source } = event
   const kind = source === 'local' || source === 'load' ? 'update' : source
   const outer = readOnlyUpdate
-  const mark: RunningMark = { kind, packId }
+  const mark: RunningMark = { kind, packId, checkpoint: event }
   if (!outer && READ_ONLY_UPDATES.has(kind)) readOnlyUpdate = mark
   try {
     return runningAs(mark, fn)
@@ -99,6 +108,12 @@ export function updateRefusal(member: string) {
   if (isApplyingRemoteChange())
     return refusal(member, { kind: 'remote', packId: runningPack() ?? 'host' })
   return readOnlyUpdate && refusal(member, readOnlyUpdate)
+}
+
+/** Identifies an immediate remote observer eligible for local layout updates. */
+export function remoteCheckpoint() {
+  if (current?.kind !== 'remote' || current !== readOnlyUpdate) return
+  return current.checkpoint
 }
 
 /** Refuses saved edits during a remote write, a read-only callback or a restore. */

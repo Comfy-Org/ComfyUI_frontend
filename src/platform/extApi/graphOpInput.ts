@@ -13,8 +13,6 @@ import type {
   WidgetId
 } from './types'
 
-// Only the wire representation is checked here. The document resolves each
-// opaque ID, including temporary IDs, during preflight.
 function isId(value: unknown): value is string {
   return typeof value === 'string'
 }
@@ -25,8 +23,8 @@ const graphId = z.custom<GraphScopeId>(isId).optional()
 const text = z.string()
 const title = text.optional()
 const color = text.nullish()
-const position = z.strictObject({ x: z.number(), y: z.number() })
-const size = z.strictObject({
+const position = z.object({ x: z.number(), y: z.number() })
+const size = z.object({
   width: z.number().nonnegative(),
   height: z.number().nonnegative()
 })
@@ -41,8 +39,6 @@ const slotPatch = z.strictObject({
   label: text.nullish(),
   type: text.optional()
 })
-// A record parser that drops keys such as __proto__ would turn an invalid
-// widget edit into a successful empty patch. Preserve keys for preflight.
 const value = z.custom<JsonValue>((input) => isSavableJsonValue(input))
 const fields = z.custom<Readonly<Record<string, JsonValue>>>(
   (input) =>
@@ -140,8 +136,11 @@ const operation = z.discriminatedUnion('op', [
   })
 ])
 
+const invalidObject = Symbol('non-plain edit input')
+
 /** Unwrap reactive records and read each pack field once, preserving keys for preflight. */
 export function snapshotEditInput(input: unknown): unknown {
+  if (input === null || typeof input !== 'object') return input
   const copies = new WeakMap<object, unknown>()
   function copy(item: unknown): unknown {
     if (item === null || typeof item !== 'object') return item
@@ -153,7 +152,7 @@ export function snapshotEditInput(input: unknown): unknown {
       return result
     }
     const proto = Object.getPrototypeOf(item)
-    if (proto !== null && proto !== Object.prototype) return item
+    if (proto !== null && proto !== Object.prototype) return invalidObject
     const result = {}
     copies.set(item, result)
     for (const [key, field] of Object.entries(item)) {
@@ -185,7 +184,6 @@ export function readOperations(
     }
     return result
   } catch {
-    // A getter or proxy can fail while reading the pack's list or an operation.
     return { failedIndex: index }
   }
 }

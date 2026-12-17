@@ -30,6 +30,11 @@ export interface HostDocumentBackend {
   readonly info: DocumentInfo
   isOpen(): boolean
   isSharedDoc(): boolean
+  removalShiftsSavedWidget?(
+    id: NodeId,
+    name: string,
+    removed?: ReadonlySet<string>
+  ): boolean
   activeGraphId(): GraphScopeId
   subgraphs(): readonly { readonly id: GraphScopeId; readonly name: string }[]
 
@@ -66,6 +71,7 @@ export interface HostDocumentBackend {
     targetId: NodeId | WidgetId | DocumentUid
   ): Readonly<Record<string, unknown>> | undefined
 
+  applyRemoteLayout?<T>(version: number, fn: () => T): T | undefined
   runUndoStep<T>(fn: () => T, options?: { readonly coalesceKey?: string }): T
   createNode(
     op: Extract<GraphOp, { op: 'addNode' }>

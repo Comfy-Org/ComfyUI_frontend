@@ -1,4 +1,5 @@
-import { assert, describe, expect, it, vi } from 'vitest'
+import { registerDocBoundRootGraphProbe } from '@/lib/litegraph/src/docBoundGraphs'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { ref } from 'vue'
 
 import * as reportErrorModule from '@comfyorg/telemetry/reportError'
@@ -231,7 +232,7 @@ describe('dispatch on a real graph and tracker', () => {
         return links
       }
     })
-    const countReads = (ops: GraphOp[]) => {
+    function countReads(ops: GraphOp[]) {
       reads = 0
       expect(document.dispatch(ops).ok).toBe(true)
       return reads
@@ -416,4 +417,22 @@ describe('dispatch on a real graph and tracker', () => {
     await tracker.undo()
     expect(ChangeTracker.graphEqual(state(), before)).toBe(true)
   })
+})
+
+it('keeps the positional order of shared saved widgets while allowing the last one to be removed', async () => {
+  const { document, sourceId, tracker } = await setupRealGraph()
+  const node = liveNode(sourceId)
+  node.addWidget('number', 'scale', 5, () => undefined)
+  onTestFinished(registerDocBoundRootGraphProbe(() => useApp().rootGraph.id))
+  tracker.reset(state())
+  const before = state()
+  expect(
+    document.dispatch([{ op: 'removeWidget', nodeId: sourceId, name: 'steps' }])
+  ).toMatchObject({ ok: false, reason: 'unsupported_in_shared_doc' })
+  expect(state()).toEqual(before)
+  expect(tracker.undoQueue).toHaveLength(0)
+  expect(
+    document.dispatch([{ op: 'removeWidget', nodeId: sourceId, name: 'scale' }])
+      .ok
+  ).toBe(true)
 })
