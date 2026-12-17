@@ -156,6 +156,7 @@
         :copy="autoTopUpCardCopy"
         :locale
         :action-href="autoTopUpHref"
+        :limit-includes-tax="autoTopUpLimitIncludesTax"
         @action="openAutoTopUp"
         @retry="retryAutoTopUp"
       />
@@ -260,6 +261,7 @@ import BillingPlatformHandoffCard from '@/platform/billing/components/settings/B
 import { usePlanRowCopy } from '@/platform/billing/composables/usePlanRowCopy'
 import { useCreditsCardCopy } from '@/platform/billing/composables/useCreditsCardCopy'
 import { useAutoTopUpCardSection } from '@/platform/billing/composables/useAutoTopUpCardSection'
+import { useAutoTopUpTaxFacts } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
 import { useAutoTopUpMemberBlockCopy } from '@/platform/billing/composables/useAutoTopUpCopy'
 import { useBillingBannerCopy } from '@/platform/billing/composables/useBillingBannerCopy'
 import { useCreditBanner } from '@/platform/billing/composables/useCreditBanner'
@@ -425,6 +427,7 @@ const {
 } = useAutoTopUpCardSection(
   () => load.value === 'ready' && autoTopUpSection.value.kind === 'card'
 )
+const { limitIncludesTax: autoTopUpLimitIncludesTax } = useAutoTopUpTaxFacts()
 const autoTopUpMemberCopy = useAutoTopUpMemberBlockCopy()
 const autoTopUpMemberView = computed(
   () => capabilities.autoTopUpMemberView.value

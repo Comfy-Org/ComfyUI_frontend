@@ -2719,6 +2719,12 @@ describe('BillingTab banner stack parity with selectBillingBanners', () => {
       action: 'updatePayment',
       href: 'https://platform.test/profile/billing'
     },
+    autoTopUpSkipped: {
+      kind: 'autoTopUpSkipped',
+      ...text,
+      action: 'changeMonthlyLimit',
+      href: null
+    },
     credit: {
       kind: 'credit',
       ...text,

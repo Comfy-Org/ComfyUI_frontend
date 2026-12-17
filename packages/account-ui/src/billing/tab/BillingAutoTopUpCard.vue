@@ -155,6 +155,7 @@ const {
   locale,
   actionHref = null,
   actionHidden = false,
+  limitIncludesTax = false,
   variants,
   classes
 } = defineProps<{
@@ -165,6 +166,7 @@ const {
   locale: string
   actionHref?: string | null
   actionHidden?: boolean
+  limitIncludesTax?: boolean
   variants?: Partial<Record<AutoTopUpViewKey, ActionVariant>>
   classes?: Partial<
     Record<
@@ -181,7 +183,7 @@ const emit = defineEmits<{
 
 const view = computed(() =>
   state.kind === 'loaded'
-    ? autoTopUpCardView(state.settings, offView, copy, locale)
+    ? autoTopUpCardView(state.settings, offView, copy, locale, limitIncludesTax)
     : null
 )
 

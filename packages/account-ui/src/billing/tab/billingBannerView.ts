@@ -14,6 +14,8 @@ export type BillingBannerAction =
   | 'contactSales'
   | 'finishPayment'
   | 'viewPlans'
+  | 'changeMonthlyLimit'
+  | 'updateBillingAddress'
 
 export interface BillingBannerText {
   readonly title: string
@@ -58,6 +60,11 @@ export type BillingBannerView = BillingBannerText &
     | {
         readonly kind: 'autoTopUp'
         readonly action: 'updatePayment' | null
+        readonly href: string | null
+      }
+    | {
+        readonly kind: 'autoTopUpSkipped'
+        readonly action: 'changeMonthlyLimit' | 'updateBillingAddress' | null
         readonly href: string | null
       }
     | {
@@ -171,6 +178,7 @@ export function billingBannerLook(view: BillingBannerView): BillingBannerLook {
     case 'planStatus':
       return look(true, true, view.action, view.href)
     case 'autoTopUp':
+    case 'autoTopUpSkipped':
       return look(false, false, view.action, view.href)
     case 'credit':
       return look(false, false, view.action, null, view.dismissKey)
@@ -195,6 +203,7 @@ const STACK_ORDER: readonly BillingBannerKind[] = [
   'parked',
   'planStatus',
   'autoTopUp',
+  'autoTopUpSkipped',
   'credit'
 ]
 
@@ -207,6 +216,7 @@ const CREDIT_SUPPRESSORS: ReadonlySet<BillingBannerKind> = new Set([
 
 const CREDIT_KINDS: ReadonlySet<BillingBannerKind> = new Set([
   'autoTopUp',
+  'autoTopUpSkipped',
   'credit'
 ])
 

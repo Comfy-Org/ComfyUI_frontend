@@ -1,0 +1,44 @@
+import { computed } from 'vue'
+import { z } from 'zod'
+
+import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
+
+const zSkippedReload = z.discriminatedUnion('reason', [
+  z.object({
+    reason: z.literal('monthly_limit'),
+    attempted_total_cents: z.number().int().nonnegative(),
+    remaining_limit_cents: z.number().int().nonnegative(),
+    action: z.literal('change_monthly_limit').nullable()
+  }),
+  z.object({
+    reason: z.literal('billing_address_missing'),
+    action: z.literal('update_billing_address').nullable()
+  })
+])
+
+const zProposedTaxFacts = z.object({
+  monthly_budget_includes_tax: z.boolean().catch(false),
+  last_skipped_reload: zSkippedReload.nullable().catch(null)
+})
+
+/** A reload billing skipped without charging, as proposed for BE-29598; amounts are US cents including tax. */
+export type AutoTopUpSkippedReload = z.infer<typeof zSkippedReload>
+
+/** The current workspace's tax-inclusive limit and last skipped reload, read from its auto top-up settings. */
+export function useAutoTopUpTaxFacts() {
+  const { state } = useBillingAutoTopUpCard()
+  const facts = computed(() =>
+    zProposedTaxFacts.parse(
+      state.value.kind === 'loaded' ? state.value.settings : {}
+    )
+  )
+  return {
+    limitIncludesTax: computed(() =>
+      pendingServerFact('BE-29598', facts.value.monthly_budget_includes_tax)
+    ),
+    skippedReload: computed<AutoTopUpSkippedReload | null>(() =>
+      pendingServerFact('BE-29598', facts.value.last_skipped_reload)
+    )
+  }
+}

@@ -31,10 +31,12 @@ function renderCard(
   state: AutoTopUpCardState,
   {
     offView = 'off',
-    setup = null
+    setup = null,
+    limitIncludesTax
   }: {
     offView?: AutoTopUpOffView
     setup?: AutoTopUpOffViewFacts['setup']
+    limitIncludesTax?: boolean
   } = {}
 ) {
   const onAction = vi.fn()
@@ -48,6 +50,7 @@ function renderCard(
           setup,
           copy: autoTopUpCardCopy,
           locale: 'en',
+          limitIncludesTax,
           onAction,
           onRetry
         })
@@ -231,6 +234,58 @@ describe('BillingAutoTopUpCard', () => {
         name: 'Counts only auto top-up charges. Resets November 28.'
       })
     ).toBeTruthy()
+  })
+
+  describe('when the monthly limit includes tax', () => {
+    const TAX_NOTE =
+      'Your monthly limit includes tax. You get credits for the price before tax.'
+
+    it.for<{ case: string; state: AutoTopUpCardState; lines: string[] }>([
+      {
+        case: 'an existing enrollment',
+        state: loaded(),
+        lines: [RULE, 'Monthly limit: $50 of $200 used', TAX_NOTE]
+      },
+      {
+        case: 'a new enrollment',
+        state: OFF,
+        lines: ['Refills credits when your balance runs low.', TAX_NOTE]
+      },
+      {
+        case: 'a skipped reload over the limit',
+        state: loaded({
+          status: 'paused_by_budget',
+          paused_by_budget: true,
+          paused_by_budget_remainder: true
+        }),
+        lines: [
+          RULE,
+          'Next top-up would go over your monthly limit. Resumes November 28.',
+          TAX_NOTE
+        ]
+      },
+      {
+        case: 'a failed reload',
+        state: loaded({ status: 'failed' }),
+        lines: [
+          "Your charge didn't go through. Update your payment method or add credits manually."
+        ]
+      }
+    ])('shows the tax wording for $case', ({ state, lines: expected }) => {
+      renderCard(state, { limitIncludesTax: true })
+
+      expect(lines()).toEqual(expected)
+    })
+
+    it('counts tax in the monthly limit tooltip', () => {
+      renderCard(loaded(), { limitIncludesTax: true })
+
+      expect(
+        screen.getByRole('button', {
+          name: 'Counts only auto top-up charges, including tax. Resets November 28.'
+        })
+      ).toBeTruthy()
+    })
   })
 
   it('renders a placeholder and no action while loading', () => {

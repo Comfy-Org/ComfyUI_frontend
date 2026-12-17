@@ -37,6 +37,11 @@ export const autoTopUpCardCopy: AutoTopUpCardCopy = {
   limit: (spent, limit) => `Monthly limit: ${spent} of ${limit} used`,
   limitTooltip: (date) => `Counts only auto top-up charges. Resets ${date}.`,
   limitTooltipNoDate: 'Counts only auto top-up charges.',
+  limitTooltipWithTax: (date) =>
+    `Counts only auto top-up charges, including tax. Resets ${date}.`,
+  limitTooltipWithTaxNoDate: 'Counts only auto top-up charges, including tax.',
+  taxNote:
+    'Your monthly limit includes tax. You get credits for the price before tax.',
   paused: (date) => `Monthly limit reached. Resumes ${date}.`,
   pausedNoDate: 'Monthly limit reached.',
   pausedByRemainder: (date) =>
