@@ -151,7 +151,9 @@ synchronously whether recovery is certain.
      it had none. Rollback then restores the remaining freed keys all-or-none.
      If localStorage refuses a write, rollback removes the keys it just restored.
      Each affected scope publishes a v3 index listing only the slots it already
-     kept plus the slots it could not restore. This keeps a pruned draft visible
+     kept plus the slots it could not restore. A freed slot whose legacy payload
+     is readable again (an older tab saved it back) is not listed, and its
+     IndexedDB copy is undone. This keeps a pruned draft visible
      when its sibling cannot be restored, without bringing back drafts deleted
      during fallback. The listed drafts keep their IndexedDB copies. Copies are
      undone only for drafts that returned to the legacy layout, so every draft

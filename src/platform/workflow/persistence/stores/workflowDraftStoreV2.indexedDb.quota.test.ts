@@ -381,6 +381,50 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     )
   })
 
+  it('keeps a draft an older tab saved back deleted after a refused restore and reload', async () => {
+    const SMALL = 'x'.repeat(SMALL_DRAFT_CHARS)
+    seedLegacyDraft({ path: 'workflows/a.json', data: SMALL, updatedAt: 1000 })
+    seedLegacyDraft({ path: 'workflows/b.json', data: SMALL, updatedAt: 2000 })
+    seedOtherWorkspaceDraft('workflows/o.json', BIG)
+    const keyA = `${V2_PAYLOAD_PREFIX}${hashPath('workflows/a.json')}`
+    const keyB = `${V2_PAYLOAD_PREFIX}${hashPath('workflows/b.json')}`
+    const rawB = localStorage.getItem(keyB)!
+    const otherTabRoom = 'other-tab'
+    localStorage.setItem(
+      otherTabRoom,
+      'f'.repeat(keyB.length + rawB.length - otherTabRoom.length)
+    )
+    const writeAsOtherTab = localStorage.setItem.bind(localStorage)
+    const full = capLocalStorageAtCurrentUsage(0)
+    const { data, backend, passNextWrite, holdNextWrite, failNextWrite } =
+      createMemoryBackend()
+    passNextWrite()
+    passNextWrite()
+    passNextWrite()
+    const move = holdNextWrite()
+    failNextWrite()
+    const hydrated = hydrateWith(backend)
+    await vi.waitFor(() => expect(move.started()).toBe(true))
+    expect(localStorage.getItem(keyB)).toBeNull()
+    localStorage.removeItem(otherTabRoom)
+    writeAsOtherTab(keyB, rawB)
+    full.refuse = (name) => name === keyA
+    move.release()
+    await hydrated
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
+    expect(useWorkflowDraftStoreV2().getDraft('workflows/b.json')?.data).toBe(
+      SMALL
+    )
+
+    useWorkflowDraftStoreV2().removeDraft('workflows/b.json')
+    useWorkflowDraftStoreV2().reset()
+    vi.restoreAllMocks()
+    await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
+    const store = useWorkflowDraftStoreV2()
+    expect(store.getDraft('workflows/b.json')).toBeNull()
+    expect(store.getDraft('workflows/a.json')?.data).toBe(SMALL)
+  })
+
   it('keeps a freed draft when an older tab gives its key to a colliding workflow', async () => {
     const original = 'workflows/ewip.json'
     const replacement = 'workflows/4hbab.json'

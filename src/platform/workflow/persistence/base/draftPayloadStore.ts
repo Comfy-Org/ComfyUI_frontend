@@ -1395,10 +1395,11 @@ function restoreFreedOrRepublish(
     ({ id, indexKey }) => restoringKeys.has(indexKey) && !keptIds.has(id)
   )
   if (restoreAllOrNone(freed)) return
+  const unreadable = freed.filter(({ key }) => readStoredPayload(key) === null)
   const unrestoredByIndex = restoring
     .map((index) => ({
       index,
-      unrestored: freed.filter(({ indexKey }) => indexKey === index.key)
+      unrestored: unreadable.filter(({ indexKey }) => indexKey === index.key)
     }))
     .filter(({ unrestored }) => unrestored.length > 0)
   for (const { index, unrestored } of unrestoredByIndex)
