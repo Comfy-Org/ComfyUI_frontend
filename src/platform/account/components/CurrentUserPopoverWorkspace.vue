@@ -500,8 +500,8 @@ const handleOpenPartnerNodesInfo = () => {
 }
 
 const handleLogout = async () => {
-  await handleSignOut()
   emit('close')
+  await handleSignOut()
 }
 
 const handleCreateWorkspace = () => {
