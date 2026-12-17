@@ -1,3 +1,4 @@
+import type { BillingAddressSessionFailure } from '@comfyorg/telemetry/types'
 import { z } from 'zod'
 
 import { api } from '@/scripts/api'
@@ -16,15 +17,9 @@ const zAddressStatusBody = z.object({
 
 const zProfileSessionBody = z.object({ url: z.url() })
 
-export type ProfileSessionRefusal =
-  | 'forbidden'
-  | 'conflict'
-  | 'server_error'
-  | 'unexpected_response'
-
 export type ProfileSession =
   | { kind: 'opened'; url: string }
-  | { kind: 'refused'; reason: ProfileSessionRefusal }
+  | { kind: 'refused'; reason: BillingAddressSessionFailure }
 
 /** How the banner reaches the address status read and the Stripe Edit billing profile session. */
 export interface BillingAddressPort {
@@ -48,7 +43,7 @@ export function parseBillingAddressStatus(
     : parsed.data.status
 }
 
-function refused(reason: ProfileSessionRefusal): ProfileSession {
+function refused(reason: BillingAddressSessionFailure): ProfileSession {
   return { kind: 'refused', reason }
 }
 
