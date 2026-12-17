@@ -62,7 +62,7 @@ const teamSubscription: SubscriptionInfo = {
 
 const funded = teamSubscription
 const exhausted: SubscriptionInfo = { ...teamSubscription, hasFunds: false }
-const cancelled: SubscriptionInfo = {
+const canceled: SubscriptionInfo = {
   ...teamSubscription,
   isCancelled: true,
   endDate: PLAN_END_DATE
@@ -187,10 +187,10 @@ export const OutOfCreditsMember: Story = story(
   { canTopUp: false }
 )
 
-/** Cancelled but still active until the period end. Informational. */
+/** Canceled but still active until the period end. Informational. */
 export const EndingOwner: Story = story(
   {
-    subscription: cancelled,
+    subscription: canceled,
     canAccessSubscriptionFeatures: true,
     billingStatus: 'paid',
     subscriptionStatus: 'canceled'
@@ -201,7 +201,7 @@ export const EndingOwner: Story = story(
 /** Members see the end date without an action. */
 export const EndingMember: Story = story(
   {
-    subscription: cancelled,
+    subscription: canceled,
     canAccessSubscriptionFeatures: true,
     billingStatus: 'paid',
     subscriptionStatus: 'canceled'
@@ -212,7 +212,7 @@ export const EndingMember: Story = story(
 
 export const EndingPromotedOwner: Story = story(
   {
-    subscription: cancelled,
+    subscription: canceled,
     canAccessSubscriptionFeatures: true,
     billingStatus: 'paid',
     subscriptionStatus: 'canceled'
@@ -243,7 +243,7 @@ const TEN_DAYS_MS = 10 * 24 * 60 * 60 * 1000
 /** An Enterprise end date stays quiet until it is two weeks out. */
 const enterpriseEnding: Partial<BillingContextMockState> = {
   subscription: {
-    ...cancelled,
+    ...canceled,
     tier: 'ENTERPRISE',
     endDate: new Date(Date.now() + TEN_DAYS_MS).toISOString()
   },
@@ -259,7 +259,7 @@ export const EndingEnterpriseMember: Story = story(enterpriseEnding, member)
 
 const endedTeam: Partial<BillingContextMockState> = {
   subscription: {
-    ...cancelled,
+    ...canceled,
     tier: 'PRO',
     hasFunds: false,
     endDate: '2026-09-12T12:00:00Z'
@@ -313,7 +313,7 @@ export const OutOfCreditsPersonal: Story = story(
 )
 
 export const EndingPersonal: Story = story(
-  personalPlan(cancelled, {
+  personalPlan(canceled, {
     canAccessSubscriptionFeatures: true,
     billingStatus: 'paid',
     subscriptionStatus: 'canceled'

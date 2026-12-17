@@ -19,7 +19,11 @@ import type {
   BillingPortalOutcome,
   SubscriptionInfo
 } from '@/platform/billing/composables/types'
-import type { BillingStatus, BillingTopUpDenial } from '@comfyorg/billing-core'
+import type {
+  BillingStatus,
+  BillingTopUpDenial,
+  RenewalInvoice
+} from '@comfyorg/billing-core'
 import type { WorkspaceWithRole } from '@comfyorg/ingest-types'
 import BillingStatusBanner from '@/platform/billing/legacy160/platform/billing/components/settings/BillingStatusBanner.vue'
 
@@ -49,6 +53,7 @@ const state = vi.hoisted(() => ({
   canManageSubscriptionLifecycle: true,
   canReactivatePlan: true,
   shouldUseWorkspaceBilling: true,
+  renewalInvoice: null as RenewalInvoice | null,
   manageSubscription: vi.fn(async (): Promise<BillingPortalOutcome> => ({
     ok: true
   })),
@@ -87,7 +92,7 @@ vi.mock<unknown>(
         { slug: 'pro-annual', tier: 'PRO', duration: 'ANNUAL' }
       ]),
       renewalDate: computed(() => '2026-12-15T00:00:00Z'),
-      renewalInvoice: computed(() => null),
+      renewalInvoice: computed(() => state.renewalInvoice),
       nextCreditRefillAt: computed(() => state.nextCreditRefillAt),
       manageSubscription: state.manageSubscription,
       fetchStatus: vi.fn(),
@@ -225,7 +230,9 @@ const i18n = createI18n({
             salesMemberBody: 'Ask your workspace owner to contact sales.'
           },
           paused: {
-            body: "This workspace's subscription is paused. Update payment to resume."
+            body: "This workspace's subscription is paused. Update payment to resume.",
+            invoiceBody:
+              "This workspace's subscription is paused. Pay the {amount} invoice to resume, or update your payment method."
           },
           planChange: {
             title: 'Your plan changes to {plan} on {date}.',
@@ -246,6 +253,7 @@ const i18n = createI18n({
         },
         paymentRecovery: {
           title: 'Subscription paused',
+          payInvoiceCta: 'Pay invoice',
           memberDescription:
             "Ask your workspace owner to restore the workspace's subscription."
         }
@@ -332,6 +340,7 @@ describe('BillingStatusBanner', () => {
     useBillingCapabilities().canReactivate = computed(() => true)
     state.canReactivatePlan = true
     state.shouldUseWorkspaceBilling = true
+    state.renewalInvoice = null
     serveBillingNotices(() => ({
       isTeamPlan: state.isTeamPlan,
       ...state.subscription
@@ -713,6 +722,26 @@ describe('BillingStatusBanner', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('keeps the single Update payment action on the past-due out-of-credits banner when an invoice is served', () => {
+    exhausted()
+    useBillingCapabilities().canTopUp = computed(() => false)
+    useBillingCapabilities().topUpDenial = computed(() => 'payment_past_due')
+    useBillingCapabilities().canManageBilling = canManageBillingFact(true)
+    state.renewalInvoice = {
+      amount_due: 2000,
+      currency: 'usd'
+    }
+
+    renderBanner()
+
+    expect(
+      screen.getByRole('button', { name: 'Update payment' })
+    ).toHaveAttribute('data-variant', 'inverted')
+    expect(
+      screen.queryByRole('button', { name: 'Pay invoice' })
+    ).not.toBeInTheDocument()
+  })
+
   it('opens the billing portal from the past-due out-of-credits banner', async () => {
     exhausted()
     useBillingCapabilities().canTopUp = computed(() => false)
@@ -936,6 +965,96 @@ describe('BillingStatusBanner', () => {
       workspace_id: null,
       action: 'update_payment'
     })
+  })
+
+  it('puts Update payment beside Pay invoice, the main action, and the amount in the paused banner body', () => {
+    pausedState()
+    useBillingCapabilities().canManageBilling = canManageBillingFact(true)
+    state.renewalInvoice = {
+      amount_due: 2000,
+      currency: 'usd'
+    }
+
+    renderBanner()
+
+    expect(
+      screen.getByText(
+        "This workspace's subscription is paused. Pay the $20.00 invoice to resume, or update your payment method."
+      )
+    ).toBeInTheDocument()
+    const updatePayment = screen.getByRole('button', { name: 'Update payment' })
+    const payInvoice = screen.getByRole('button', { name: 'Pay invoice' })
+    expect(updatePayment).toHaveAttribute('data-variant', 'secondary')
+    expect(payInvoice).toHaveAttribute('data-variant', 'inverted')
+    expect(
+      updatePayment.compareDocumentPosition(payInvoice) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(screen.queryByText(/invoice\.stripe\.test/)).not.toBeInTheDocument()
+  })
+
+  it.for(['Pay invoice', 'Update payment'] as const)(
+    'opens the portal home from the paused banner %s button and reports that action',
+    async (button) => {
+      const user = userEvent.setup()
+      pausedState()
+      useBillingCapabilities().canManageBilling = canManageBillingFact(true)
+      state.renewalInvoice = {
+        amount_due: 2000,
+        currency: 'usd'
+      }
+
+      renderBanner()
+      await user.click(screen.getByRole('button', { name: button }))
+
+      expect(state.manageSubscription).toHaveBeenCalledOnce()
+      expect(
+        useTelemetry()?.trackPaymentRecoveryClicked
+      ).toHaveBeenCalledExactlyOnceWith({
+        surface: 'status_banner',
+        workspace_id: null,
+        action: button === 'Pay invoice' ? 'pay_invoice' : 'update_payment'
+      })
+    }
+  )
+
+  it('keeps the single Update payment action and body on the paused banner without an invoice', () => {
+    pausedState()
+    useBillingCapabilities().canManageBilling = canManageBillingFact(true)
+
+    renderBanner()
+
+    expect(
+      screen.getByText(
+        "This workspace's subscription is paused. Update payment to resume."
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Update payment' })
+    ).toHaveAttribute('data-variant', 'inverted')
+    expect(
+      screen.queryByRole('button', { name: 'Pay invoice' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps the member paused banner without actions when an invoice is served', () => {
+    pausedState()
+    useBillingCapabilities().canManageBilling = canManageBillingFact(false)
+    state.renewalInvoice = {
+      amount_due: 2000,
+      currency: 'usd'
+    }
+
+    renderBanner()
+
+    expect(
+      screen.getByText(
+        "Ask your workspace owner to restore the workspace's subscription."
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Pay invoice' })
+    ).not.toBeInTheDocument()
   })
 
   it('reports the paused banner as shown to a member, and not on the Billing tab', () => {

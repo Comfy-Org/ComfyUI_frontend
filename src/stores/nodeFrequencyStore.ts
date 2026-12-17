@@ -1,9 +1,9 @@
 import axios from 'axios'
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 
 export const useNodeFrequencyStore = defineStore('nodeFrequency', () => {
-  const nodeFrequencyLookup = ref<Record<string, number>>({})
+  const nodeFrequencyLookup = shallowRef<Record<string, number>>({})
   const nodeNamesByFrequency = computed(() =>
     Object.keys(nodeFrequencyLookup.value)
   )
@@ -30,6 +30,7 @@ export const useNodeFrequencyStore = defineStore('nodeFrequency', () => {
   }
 
   return {
+    nodeFrequencyLookup,
     nodeNamesByFrequency,
     isLoaded,
     loadNodeFrequencies,

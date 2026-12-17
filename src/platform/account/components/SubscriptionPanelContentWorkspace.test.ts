@@ -237,10 +237,10 @@ const mockError = ref<string | null>(null)
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
-const mockIsTeamPlanCancelled = computed(
+const mockIsTeamPlanCanceled = computed(
   () => mockHasTeamPlan.value && (mockSubscription.value?.isCancelled ?? false)
 )
-const mockIsSubscriptionCancelled = computed(
+const mockIsSubscriptionCanceled = computed(
   () => mockSubscription.value?.isCancelled ?? false
 )
 
@@ -370,10 +370,10 @@ describe('SubscriptionPanelContentWorkspace', () => {
       () => mockIsActiveSubscription.value
     )
     workspaceUI.isSubscriptionCancelled = computed(
-      () => mockIsSubscriptionCancelled.value
+      () => mockIsSubscriptionCanceled.value
     )
     workspaceUI.isTeamPlanCancelled = computed(
-      () => mockIsTeamPlanCancelled.value
+      () => mockIsTeamPlanCanceled.value
     )
     mockDistributionState.isCloud = true
     mockBillingBanner.kind = null
@@ -603,7 +603,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
     })
 
     // FE-2035: an Enterprise end date is an agreed ending set through sales,
-    // often months ahead. It must never borrow the self-serve cancelled
+    // often months ahead. It must never borrow the self-serve canceled
     // treatment.
     describe('end-dated Enterprise plan still running', () => {
       const NOW = new Date('2026-09-03T12:00:00Z')
@@ -777,20 +777,20 @@ describe('SubscriptionPanelContentWorkspace', () => {
         { enabled: false, showsCancelled: true }
       ])(
         'selects Enterprise treatment with new UX $enabled when no notice start is served',
-        ({ enabled, showsCancelled }) => {
+        ({ enabled, showsCancelled: showsCanceled }) => {
           vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = enabled
           const iso = endInDays(30)
           useBillingCapabilities().endingNoticeStartsAt =
             endingNoticeStartsAtFact(null)
           renderComponent()
 
-          expect(screen.queryByText('Canceled') !== null).toBe(showsCancelled)
+          expect(screen.queryByText('Canceled') !== null).toBe(showsCanceled)
           expect(screen.queryByTestId('subscription-state-card') !== null).toBe(
-            showsCancelled
+            showsCanceled
           )
           expect(
             screen.queryByText(`Ends on ${formatPanelDate(iso)}`) !== null
-          ).toBe(showsCancelled)
+          ).toBe(showsCanceled)
         }
       )
     })
@@ -867,7 +867,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
     }
     renderComponent()
 
-    // team_2500 yearly.price_cents 200000 -> $2,000, labelled per month.
+    // team_2500 yearly.price_cents 200000 -> $2,000, labeled per month.
     expect(screen.getByText('$2,000')).toBeInTheDocument()
     expect(screen.getByText('USD / mo')).toBeInTheDocument()
   })

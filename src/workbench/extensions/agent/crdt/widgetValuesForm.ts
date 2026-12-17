@@ -3,7 +3,7 @@
  * invariants that decide it.
  *
  * `widgets_values_form` tells the host which order its name-keyed registers
- * belong in. A node that carries one consults no catalogue on any leg, so a
+ * belong in. A node that carries one consults no catalog on any leg, so a
  * wrong form is authoritative and strictly worse than no form: the rule is a
  * proof, not a derivation. Where a leg cannot be proven, nothing is declared.
  *
@@ -44,7 +44,7 @@ type SerializedWidgetValues = Pick<ISerialisedNode, 'widgets_values_named'>
  * cannot describe, and they are the population invariant 4 counts.
  */
 type WidgetFormSuppression =
-  /** Invariant 1 — an entry names no live widget core would serialise. */
+  /** Invariant 1 — an entry names no live widget core would serialize. */
   | 'order_names_unserialized_widget'
   /** Invariant 2 — declared order and value keys differ in either direction. */
   | 'declared_keys_disagree'
@@ -257,7 +257,7 @@ export function replicatedWidgetValues(
 
 /** The post-hook payload and the live widget list, read once. */
 interface FormProof {
-  /** Every live widget's name, serialised or not. */
+  /** Every live widget's name, serialized or not. */
   readonly liveNames: readonly string[]
   /** The names of live widgets whose values the Agent wire carries. */
   readonly valueWidgetNames: readonly string[]
@@ -301,7 +301,7 @@ type FormProbe = (proof: FormProof) => WidgetFormVerdict | undefined
  * filter with the live value widgets. Positional values and extension-private
  * entries are not sent, so neither can invalidate this proof.
  */
-const hookKeptTheSerialisedWidgets: FormProbe = ({
+const hookKeptTheSerializedWidgets: FormProbe = ({
   valueNames,
   valueWidgetNames
 }) =>
@@ -316,7 +316,7 @@ const hookKeptTheSerialisedWidgets: FormProbe = ({
  * A document value with no live widget at all is the stored-state family, not
  * a broken invariant: the node shed the widget, or was never registered.
  * Checked before invariant 1 so the two are not conflated — "there is no
- * widget" and "there is one core refuses to serialise" have different causes
+ * widget" and "there is one core refuses to serialize" have different causes
  * and different fixes.
  */
 const everyValueHasALiveWidget: FormProbe = ({ valueNames, liveNames }) => {
@@ -327,12 +327,12 @@ const everyValueHasALiveWidget: FormProbe = ({ valueNames, liveNames }) => {
 }
 
 /**
- * Invariant 1 — an order entry must name a live widget core serialises.
+ * Invariant 1 — an order entry must name a live widget core serializes.
  * Reachable only if a value for a `serialize: false` widget gets into
  * `values`, which `isValueWidget` currently refuses: this is the guard on
  * that filter.
  */
-const orderNamesSerialisedWidgets: FormProbe = ({
+const orderNamesSerializedWidgets: FormProbe = ({
   order,
   valueWidgetNames
 }) => {
@@ -371,14 +371,14 @@ const orderIsAddressable: FormProbe = ({ order }) => {
 /**
  * Ordered most-specific-cause first, so the reason names the thing that
  * actually happened rather than its downstream shadow: the hook changing the
- * serialised widget set shows up as a key disagreement too, and attributing
+ * serialized widget set shows up as a key disagreement too, and attributing
  * it to the key disagreement would send a reader looking in the wrong place.
  */
 const FORM_PROBES: readonly FormProbe[] = [
   everyValueHasALiveWidget,
-  orderNamesSerialisedWidgets,
+  orderNamesSerializedWidgets,
   declaredKeysAgree,
-  hookKeptTheSerialisedWidgets,
+  hookKeptTheSerializedWidgets,
   orderIsAddressable
 ]
 

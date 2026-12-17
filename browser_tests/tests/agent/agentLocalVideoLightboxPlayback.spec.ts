@@ -51,13 +51,13 @@ async function serveClipFromView(page: Page): Promise<void> {
 
 async function serveVhsPreview(
   page: Page,
-  behaviour: 'resolves-files' | 'ffmpeg-missing'
+  behavior: 'resolves-files' | 'ffmpeg-missing'
 ): Promise<URLSearchParams[]> {
   const requests: URLSearchParams[] = []
   await page.route('**/api/viewvideo?**', (route) => {
     const params = new URL(route.request().url()).searchParams
     requests.push(params)
-    if (behaviour === 'ffmpeg-missing') return route.fulfill({ status: 500 })
+    if (behavior === 'ffmpeg-missing') return route.fulfill({ status: 500 })
     const names =
       params.get('filename') === CLIP &&
       params.get('subfolder') === SUBFOLDER &&
@@ -82,8 +82,8 @@ test.describe(
     }
   },
   () => {
-    for (const behaviour of ['resolves-files', 'ffmpeg-missing'] as const) {
-      test(`plays a clip saved in a subfolder when /viewvideo ${behaviour === 'resolves-files' ? 'resolves the file' : 'cannot transcode'}`, async ({
+    for (const behavior of ['resolves-files', 'ffmpeg-missing'] as const) {
+      test(`plays a clip saved in a subfolder when /viewvideo ${behavior === 'resolves-files' ? 'resolves the file' : 'cannot transcode'}`, async ({
         agentPanel,
         comfyPage,
         getAgentSocket,
@@ -91,7 +91,7 @@ test.describe(
       }) => {
         const page = comfyPage.page
         await serveClipFromView(page)
-        const vhsRequests = await serveVhsPreview(page, behaviour)
+        const vhsRequests = await serveVhsPreview(page, behavior)
 
         await test.step('Video Helper Suite advanced previews are on', async () => {
           await page.evaluate(() =>

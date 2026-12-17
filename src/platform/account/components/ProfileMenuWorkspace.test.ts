@@ -734,6 +734,19 @@ describe('ProfileMenuWorkspace', () => {
     expect(useBillingContext().fetchBalance).not.toHaveBeenCalled()
   })
 
+  it('closes the menu while sign-out is in progress', async () => {
+    vi.mocked(useCurrentUser().handleSignOut).mockReturnValue(
+      new Promise(() => {})
+    )
+    const user = userEvent.setup()
+    const { closed } = renderMenu()
+
+    await user.click(screen.getByTestId('logout-menu-item'))
+
+    expect(useCurrentUser().handleSignOut).toHaveBeenCalledOnce()
+    expect(closed).toHaveBeenCalledOnce()
+  })
+
   describe('with a Desktop host session', () => {
     const signedIn = {
       status: 'signed_in',

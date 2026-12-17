@@ -118,6 +118,13 @@ export function isPurchaseRefusal(
   )
 }
 
+/** The server ended the operation under this idempotency key unpaid; a new key starts a new attempt. */
+export function isPreviousOperationFailed(
+  failure: Pick<BillingFailure, 'serverCode'>
+): boolean {
+  return matchesServerCode(failure, 'PREVIOUS_OPERATION_FAILED')
+}
+
 /**
  * The one widening back to `string`, for a host storing the code beside the
  * codes it already keeps. Rendering it is still a contract violation.

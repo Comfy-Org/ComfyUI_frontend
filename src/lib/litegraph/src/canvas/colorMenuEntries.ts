@@ -3,7 +3,7 @@ import { nodeColorChoices } from '@comfyorg/graph-model/nodeColorChoices'
 
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 
-/** Native colour menu entries with swatches; the no-colour entry's value is null. */
+/** Native color menu entries with swatches; the no-color entry's value is null. */
 export function colorMenuEntries(
   palette: Readonly<Record<string, ColorOption>>
 ): IContextMenuValue<string | null>[] {

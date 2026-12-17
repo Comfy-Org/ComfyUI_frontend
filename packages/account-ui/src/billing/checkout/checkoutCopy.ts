@@ -115,6 +115,7 @@ export interface CheckoutInviteCopy {
   readonly pendingInviteCount: (count: number) => string
   readonly seatLimitExceeded: (max: number, overage: number) => string
   readonly invitedMessage: (emails: string, count: number) => string
+  readonly alreadyInvitedOrMember: (emails: string, count: number) => string
   readonly failedCount: (count: number) => string
 }
 

@@ -2,7 +2,7 @@ type ChipKeyOutcome =
   | { kind: 'ignored'; highlighted: string | undefined }
   | { kind: 'handled'; highlighted: string | undefined; removed?: string }
 
-function neighbourAfterRemoval(ids: string[], index: number) {
+function neighborAfterRemoval(ids: string[], index: number) {
   return index === ids.length - 1 ? ids[index - 1] : ids[index + 1]
 }
 
@@ -22,7 +22,7 @@ export function chipKeyOutcome(
       if (index >= 0)
         return {
           kind: 'handled',
-          highlighted: neighbourAfterRemoval(ids, index),
+          highlighted: neighborAfterRemoval(ids, index),
           removed: ids[index]
         }
       return key === 'Backspace'

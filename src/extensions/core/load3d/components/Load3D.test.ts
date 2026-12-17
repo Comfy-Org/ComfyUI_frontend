@@ -12,6 +12,7 @@ import type { ComponentWidget } from '@/types/domWidget'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { resolveNode } from '@/utils/litegraphUtil'
+import { viewportMinHeight } from '@/extensions/core/load3d/viewportMinHeight'
 
 const { load3dState } = vi.hoisted(() => ({
   load3dState: {
@@ -84,6 +85,7 @@ const i18n = createI18n({
 })
 
 type RenderOptions = {
+  node?: LGraphNode
   nodeId?: NodeId
   stateOverrides?: Partial<ReturnType<typeof buildLoad3dStub>>
   enable3DViewer?: boolean
@@ -111,7 +113,9 @@ function renderLoad3D(options: RenderOptions = {}) {
       props: {
         widget:
           options.nodeId === undefined
-            ? fromPartial<ComponentWidget<string[]>>({ node: createMockNode() })
+            ? fromPartial<ComponentWidget<string[]>>({
+                node: options.node ?? createMockNode()
+              })
             : undefined,
         nodeId: options.nodeId
       },
@@ -237,6 +241,19 @@ describe('Load3D', () => {
         }
       })
       expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
+    })
+
+    it('raises the viewport minimum height while the animation strip is shown', () => {
+      const node = createMockNode()
+
+      renderLoad3D({
+        node,
+        stateOverrides: {
+          animations: ref([{ name: 'idle', index: 0 }])
+        }
+      })
+
+      expect(viewportMinHeight(node)).toBe(320)
     })
 
     it('hides the animation strip when the animation list is empty', () => {

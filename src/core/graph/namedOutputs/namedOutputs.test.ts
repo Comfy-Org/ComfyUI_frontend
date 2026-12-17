@@ -351,6 +351,25 @@ describe('named outputs', () => {
     expect(events).toEqual(['before', 'after'])
   })
 
+  it.for(['input', 'output'] as const)(
+    'offers no slot link options when the selected %s slot is gone',
+    (direction) => {
+      const graph = new LGraph()
+      const source = createTestNode(graph, [], ['MODEL'], 'Loader')
+      const target = createTestNode(graph, ['MODEL'], ['MODEL'], 'Sampler')
+      setOutputName(createHost(), graph, { node: source, slot: 0 }, 'model')
+
+      const options = getSlotLinkOptions(
+        createHost(),
+        graph,
+        { node: target, slot: 1, direction },
+        { goTo: vi.fn() }
+      )
+
+      expect(options).toEqual([])
+    }
+  )
+
   it('offers Remove Name as a picker for several names and as a direct action for one', () => {
     const graph = new LGraph()
     const source = createTestNode(graph, [], ['MODEL'], 'Loader')

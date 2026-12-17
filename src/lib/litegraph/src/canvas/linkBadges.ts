@@ -183,7 +183,7 @@ export function collapseRenamedLinkBadgeStack(
   const head = endpointsByHost
     .get(host)
     ?.find(({ hitArea }) => hitArea.stackKey === stackKey)
-  if (head) expanded?.delete(labelledStackKey(head.socketKey, label.trim()))
+  if (head) expanded?.delete(labeledStackKey(head.socketKey, label.trim()))
 }
 
 /** Collapses every expanded stack on the host; returns whether one was on screen. */
@@ -285,7 +285,7 @@ function socketKeyOf(
   return graphId ? `${graphId}/${socketKey}` : socketKey
 }
 
-function labelledStackKey(socketKey: string, label: string | undefined) {
+function labeledStackKey(socketKey: string, label: string | undefined) {
   return label ? `${socketKey}=${JSON.stringify(label)}` : socketKey
 }
 
@@ -294,7 +294,7 @@ function stackKeyOf(
   side: BadgeSide,
   graphId: string | undefined
 ): string {
-  return labelledStackKey(
+  return labeledStackKey(
     socketKeyOf(hidden, side, graphId),
     hidden.presentation.label?.trim()
   )

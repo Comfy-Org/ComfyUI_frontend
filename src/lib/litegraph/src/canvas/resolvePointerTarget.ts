@@ -130,17 +130,17 @@ function findLinkSegment(
   const hits = queryRenderedLinkSegmentsAtPoint(canvas, x, y)
   const anyModifier = e.shiftKey || e.altKey
   const oneModifier = e.shiftKey !== e.altKey
-  const showsCentre = canvas.linkMarkerShape !== LinkMarkerShape.None
+  const showsCenter = canvas.linkMarkerShape !== LinkMarkerShape.None
 
   for (const segment of canvas.renderedPaths) {
-    const centre = segment._pos
+    const center = segment._pos
 
     if (anyModifier && hits.has(segment)) {
       if (oneModifier) return { kind: 'link', segment }
       continue
     }
 
-    if (showsCentre && isInRectangle(x, y, centre[0] - 4, centre[1] - 4, 8, 8))
+    if (showsCenter && isInRectangle(x, y, center[0] - 4, center[1] - 4, 8, 8))
       return { kind: 'linkCentre', segment }
   }
 }
