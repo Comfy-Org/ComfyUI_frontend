@@ -217,8 +217,7 @@ export function useFullPageTopup() {
   async function readMonthlyLimit(): Promise<CheckoutPageEvent | undefined> {
     if (
       !budgetReader ||
-      processingEnrollment.value ||
-      enrollment.value.kind === 'offered'
+      purchaseState.value?.effectiveMonthlyBudgetCents !== undefined
     )
       return undefined
     const read = await budgetReader.read()
@@ -253,7 +252,8 @@ export function useFullPageTopup() {
     () =>
       hostedRequiredOnPay.value ||
       quote.value?.hostedCheckoutRequired === true ||
-      purchaseState.value?.autoTopUpConsentToken !== undefined
+      purchaseState.value?.autoTopUpConsentToken !== undefined ||
+      purchaseState.value?.effectiveMonthlyBudgetCents !== undefined
   )
   const inPageTopup = awaitInPageTopup()
   const interactiveAllowed = shallowRef(false)

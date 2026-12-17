@@ -87,7 +87,9 @@ policy. Billing Web compares the original amount, threshold, target and
 optional budget with the link. The buyer must check the authorization box.
 Immediately before payment, the page reads the purchase again. A changed
 token, card policy, limit or purchase stops the handoff. Earlier direct
-attempts cannot use this route.
+attempts cannot use this route. If Cloud returns a frozen limit without a
+token, the buyer must start Add credits again. This also applies when tax is
+turned off and the quote would otherwise offer an in-page card form.
 
 Only the purchase checkout POST carries the token. Keep it out of URLs and
 logs. The submitted settings omit the budget when the original purchase used

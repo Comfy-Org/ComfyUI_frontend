@@ -1488,6 +1488,24 @@ describe('FullPageTopupView confirming hosted enrollment', () => {
   const checkout = () =>
     screen.getByRole('button', { name: 'Continue to Stripe Checkout' })
 
+  it('requires a new purchase before showing a card form after tax rollback', async () => {
+    form.mounts = 0
+    const { fake } = renderPurchase(
+      offer({
+        autoTopUp: { threshold_credits: 1055, target_credits: 5275 },
+        autoTopUpConsentToken: undefined,
+        autoTopUpSaveCard: undefined
+      }),
+      { topupQuote: PAYS_ONCE, paymentMethods: { status: 'ok', value: [] } },
+      noLimitPath,
+      autoTopUpReader()
+    )
+    await screen.findByRole('heading', { name: 'Checkout not available' })
+    expect(screen.getByText(/Start Add credits again in Comfy/)).toBeVisible()
+    expect(form.mounts).toBe(0)
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+  })
+
   it('requires explicit consent and repeats the confirmed terms on a retry', async () => {
     const { fake } = renderPurchase(offer(), { topupQuote: HOSTED_QUOTE }, path)
     const hosted = vi
