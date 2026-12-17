@@ -690,10 +690,9 @@ function createHostDocumentBackend(
     },
 
     applyRemoteLayout(version, fn) {
-      return workflowStore.activeWorkflow?.changeTracker.applyRemoteLayout?.(
-        version,
-        fn
-      )
+      const tracker = workflowStore.activeWorkflow?.changeTracker
+      if (!tracker?.applyRemoteLayout) return
+      return tracker.applyRemoteLayout(version, fn)
     },
     runUndoStep<T>(
       fn: () => T,

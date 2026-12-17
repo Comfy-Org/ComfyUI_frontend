@@ -487,6 +487,25 @@ function validateSetProperty(
   return check.ok ? refusedInSharedDoc(ctx, 'setProperty') : check.failure
 }
 
+function shiftsSavedWidget(
+  ctx: PreflightContext,
+  nodeId: string,
+  name: string,
+  widgets: NodeRecord['widgets']
+): boolean {
+  const removed = ctx.removedWidgets.get(nodeId)
+  const index = widgets.findIndex((widget) => widget.name === name)
+  if (!widgets.slice(index + 1).some((widget) => !removed?.has(widget.name)))
+    return false
+  return (
+    ctx.backend.removalShiftsSavedWidget?.(
+      liveNodeId(ctx, nodeId),
+      name,
+      removed
+    ) ?? true
+  )
+}
+
 function validateWidgetEdit(
   ctx: PreflightContext,
   op: Extract<
@@ -511,22 +530,8 @@ function validateWidgetEdit(
     }
   }
   if (op.op === 'removeWidget') {
-    if (ctx.shared) {
-      const index = widgets?.findIndex((w) => w.name === op.name) ?? -1
-      const shifted = widgets
-        ?.slice(index + 1)
-        .some((w) => !removed?.has(w.name))
-      if (
-        shifted &&
-        (ctx.backend.removalShiftsSavedWidget?.(
-          liveNodeId(ctx, op.nodeId),
-          op.name,
-          removed
-        ) ??
-          true)
-      )
-        return refusedInSharedDoc(ctx, 'removeWidget')
-    }
+    if (ctx.shared && shiftsSavedWidget(ctx, op.nodeId, op.name, widgets ?? []))
+      return refusedInSharedDoc(ctx, 'removeWidget')
     ctx.removedWidgets.set(op.nodeId, (removed ?? new Set()).add(op.name))
   }
 }
@@ -904,6 +909,21 @@ function applyOps(turn: TurnContext, ops: readonly GraphOp[]): DispatchResult {
   return { ok: true, createdNodes: Object.fromEntries(turn.resolvedNodes) }
 }
 
+function planOperations(
+  preflight: PreflightContext,
+  inputs: readonly GraphOp[]
+): GraphOp[] | DispatchResult {
+  const planned: GraphOp[] = []
+  for (const [index, op] of inputs.entries()) {
+    const parsed = parseOp(preflight, op, index)
+    if ('reason' in parsed) return fail(index, parsed)
+    const failure = checkOnList(preflight, parsed, index)
+    if (failure) return fail(index, failure)
+    planned.push(parsed)
+  }
+  return planned
+}
+
 function localLayout(op: GraphOp): boolean {
   return (
     op.op === 'moveNodes' ||
@@ -1054,19 +1074,10 @@ function createDocumentReader(
             'A remote update can only refresh the layout of its own document.'
         })
       }
-      const planned: GraphOp[] = []
-      for (const [index, op] of inputs.entries()) {
-        const parsed = parseOp(preflight, op, index)
-        if ('reason' in parsed)
-          return reportOnce(host, pack, fail(index, parsed))
-        const failure = checkOnList(preflight, parsed, index)
-        if (failure) return reportOnce(host, pack, fail(index, failure))
-        planned.push(parsed)
-      }
+      const planned = planOperations(preflight, inputs)
+      if (!Array.isArray(planned)) return reportOnce(host, pack, planned)
       const turn = turnOf(preflight)
-      function apply() {
-        return applyOps(turn, planned)
-      }
+      const apply = () => applyOps(turn, planned)
       const result = remote
         ? (backend.applyRemoteLayout?.(remote.version, apply) ??
           fail(0, {

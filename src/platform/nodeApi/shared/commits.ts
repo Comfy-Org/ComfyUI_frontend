@@ -190,6 +190,13 @@ function inRoot(root: LGraph, graphId: string): boolean {
   return root.id === graphId || root.subgraphs.has(graphId)
 }
 
+function isSavedWidget(id: NodeId, name: string): boolean {
+  const live = resolveNode(id)?.node
+  if (!live?.serialize_widgets) return false
+  const widget = live.widgets?.find((item) => item.name === name)
+  return !!widget && widget.serialize !== false
+}
+
 function takeWidgetChanges(root: LGraph, keep: boolean): WidgetChange[] {
   const changes: WidgetChange[] = []
   const uid = documentOfRoot(root)
@@ -203,10 +210,7 @@ function takeWidgetChanges(root: LGraph, keep: boolean): WidgetChange[] {
     const node = savedNodeId(root, write.graphId, write.nodeId)
     const widgetId = node && widgetIdOf(node.id, write.name)
     if (!keep || !node || !widgetId || isEqual(value, previous)) continue
-    const live = resolveNode(node.id)?.node
-    if (!live?.serialize_widgets) continue
-    const widget = live.widgets?.find((item) => item.name === write.name)
-    if (!widget || widget.serialize === false) continue
+    if (!isSavedWidget(node.id, write.name)) continue
     changes.push({
       nodeId: node.id,
       widgetId,
