@@ -367,6 +367,12 @@ export function useFeatureFlags() {
         remoteConfig().billing_auto_top_up_at_checkout_enabled
       )
     },
+    get billingAddressCorrectionEnabled() {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.BILLING_ADDRESS_CORRECTION_ENABLED,
+        remoteConfig().billing_address_correction_enabled
+      )
+    },
     /** Top-up, subscription and billing reads run on the billing SDK on Cloud. */
     get billingSdkRailEnabled() {
       return isCloud
@@ -497,6 +503,8 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.BILLING_NEW_UX_ENABLED]: flags.billingNewUxEnabled,
       [ServerFeatureFlag.BILLING_AUTO_TOP_UP_AT_CHECKOUT_ENABLED]:
         flags.billingAutoTopUpAtCheckoutEnabled,
+      [ServerFeatureFlag.BILLING_ADDRESS_CORRECTION_ENABLED]:
+        flags.billingAddressCorrectionEnabled,
       [ServerFeatureFlag.UNIFIED_BILLING_SETTINGS]:
         flags.unifiedBillingSettingsEnabled,
       [ServerFeatureFlag.OAUTH_CONSENT_SWITCH_ACCOUNT_ENABLED]:

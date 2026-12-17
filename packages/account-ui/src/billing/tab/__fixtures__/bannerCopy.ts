@@ -11,7 +11,8 @@ export const billingBannerCopy: BillingBannerCopy = {
     choosePlan: 'Choose a plan',
     contactSales: 'Contact sales',
     finishPayment: 'Finish payment',
-    viewPlans: 'View on Plans'
+    viewPlans: 'View on Plans',
+    updateBillingAddress: 'Update billing address'
   },
   planCheckout: {
     verifyPayment: {

@@ -46,7 +46,8 @@ export function useBillingBannerCopy() {
       choosePlan: t('workspacePanel.billingTab.plan.actions.choosePlan'),
       contactSales: t(`${bs}.ending.contactSales`),
       finishPayment: t('subscription.signupPaymentRecovery.finishPayment'),
-      viewPlans: t(`${bs}.planNotStarted.viewPlans`)
+      viewPlans: t(`${bs}.planNotStarted.viewPlans`),
+      updateBillingAddress: t(`${bs}.billingAddress.action`)
     },
     planCheckout: {
       verifyPayment: {
