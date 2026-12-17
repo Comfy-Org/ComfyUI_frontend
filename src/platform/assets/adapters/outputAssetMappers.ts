@@ -114,34 +114,26 @@ function flatAssetToResultItem(asset: AssetItem): AugmentedResultItem {
  * Group flat per-file output assets into one asset per job, mirroring the
  * grouped shape produced from the history API: the group id is the job id and
  * user_metadata carries outputCount/allOutputs. Assets without output job
- * metadata pass through ungrouped. Each group takes the place of its first
- * asset, so the order of `flatAssets` is kept.
+ * metadata pass through ungrouped.
  */
-export function groupOutputAssetsByJob(
+export function unflattenOutputAssets(
   flatAssets: readonly AssetItem[]
 ): AssetItem[] {
   const assetsByJob = new Map<string, AssetItem[]>()
-  const entries: (AssetItem | [string, AssetItem[]])[] = []
+  const ungrouped: AssetItem[] = []
 
   for (const asset of flatAssets) {
     const { job_id } = asset
     if (!job_id) {
-      entries.push(asset)
+      ungrouped.push(asset)
       continue
     }
     const group = assetsByJob.get(job_id)
-    if (group) {
-      group.push(asset)
-      continue
-    }
-    const newGroup = [asset]
-    assetsByJob.set(job_id, newGroup)
-    entries.push([job_id, newGroup])
+    if (group) group.push(asset)
+    else assetsByJob.set(job_id, [asset])
   }
 
-  return entries.map((entry) => {
-    if (!Array.isArray(entry)) return entry
-    const [job_id, assets] = entry
+  const grouped = [...assetsByJob.entries()].map(([job_id, assets]) => {
     const ordered = [...assets].sort(byCreatedAtAsc)
     const representative =
       findLast([...ordered].sort(byIsTemp), (asset) =>
@@ -161,13 +153,21 @@ export function groupOutputAssetsByJob(
       }
     }
   })
+
+  return [...grouped, ...ungrouped].sort(byCreatedAtDesc)
 }
 
-/** Groups output assets by job, newest first. */
-export function unflattenOutputAssets(
-  flatAssets: readonly AssetItem[]
-): AssetItem[] {
-  return groupOutputAssetsByJob(flatAssets).sort(byCreatedAtDesc)
+/** One card per file, linked to the job that made it. */
+export function mapOutputFileToAssetItem(asset: AssetItem): AssetItem {
+  if (!asset.job_id) return asset
+  return {
+    ...asset,
+    user_metadata: {
+      jobId: asset.job_id,
+      ...asset.user_metadata,
+      subfolder: getOutputSubfolder(asset) ?? ''
+    }
+  }
 }
 
 /**

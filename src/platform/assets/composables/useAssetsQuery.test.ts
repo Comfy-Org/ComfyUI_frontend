@@ -284,14 +284,35 @@ describe('useAssetsQuery loadNew in other orders', () => {
   })
 
   it('adds a new asset at the end of a fully loaded oldest first list', async () => {
-    const list = await createSortedList('created_at', ['oldest', 'older'])
-    fetchApiMock
-      .mockResolvedValueOnce(response(['new']))
-      .mockResolvedValueOnce(response(['oldest', 'older', 'new']))
+    const loaded = Array.from({ length: 100 }, (_, i) => `asset-${i}`)
+    const list = await createSortedList('created_at', loaded)
+    const served = [...loaded, 'new']
+    fetchApiMock.mockImplementation(async (url) => {
+      const { searchParams } = new URL(url, 'http://localhost')
+      const ids =
+        searchParams.get('order') === 'desc' ? served.toReversed() : served
+      const limit = Number(searchParams.get('limit'))
+      return response(ids.slice(0, limit), {
+        hasMore: limit < ids.length,
+        nextCursor: 'rest'
+      })
+    })
 
     await list.loadNew()
 
-    expect(listedIds(list)).toEqual(['oldest', 'older', 'new'])
+    expect(listedIds(list)).toEqual(served)
+  })
+
+  it('can still load more after the check for a new asset fails', async () => {
+    const list = await createSortedList('name', ['a'], {
+      hasMore: true,
+      nextCursor: 'after-a'
+    })
+    fetchApiMock.mockResolvedValueOnce(new Response(null, { status: 400 }))
+
+    await list.loadNew()
+
+    expect(toValue(list.hasMore)).toBe(true)
   })
 
   it('puts a new asset where the server sorts it by name', async () => {

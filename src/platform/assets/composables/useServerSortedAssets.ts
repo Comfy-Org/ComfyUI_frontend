@@ -5,7 +5,10 @@ import type { MediaAssetSortOption } from '@comfyorg/assets-core/media'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { ListAssetsData } from '@comfyorg/ingest-types'
 
-import { groupOutputAssetsByJob } from '@/platform/assets/adapters/outputAssetMappers'
+import {
+  mapOutputFileToAssetItem,
+  unflattenOutputAssets
+} from '@/platform/assets/adapters/outputAssetMappers'
 import { useAssetsQuery } from '@/platform/assets/composables/useAssetsQuery'
 import { withoutImageCompareCopies } from '@/platform/assets/stores/assetsStore'
 import { WrappedList } from '@/utils/pagedList'
@@ -27,15 +30,16 @@ function createSortedList(
     return useAssetsQuery({ tags_any: ['input'], ...serverSort })
   return new WrappedList(
     useAssetsQuery({ tags_any: ['output', 'temp'], ...serverSort }),
-    (assets) => groupOutputAssetsByJob(withoutImageCompareCopies(assets))
+    (assets) => {
+      const outputs = withoutImageCompareCopies(assets)
+      return serverSort.sort === 'name'
+        ? outputs.map(mapOutputFileToAssetItem)
+        : unflattenOutputAssets(outputs).reverse()
+    }
   )
 }
 
-/**
- * The tab's assets in the order the server sorts them, over every asset rather
- * than the loaded pages. Undefined for newest first, which the assets store
- * already lists, and while `enabled` is false.
- */
+/** The tab's assets in the server's order, or undefined where the assets store lists them. */
 export function useServerSortedAssets(
   tab: MaybeRefOrGetter<'input' | 'output'>,
   sortBy: MaybeRefOrGetter<MediaAssetSortOption>,

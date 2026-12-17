@@ -12,7 +12,6 @@ import { useMediaAssetFilterStore } from '@/platform/assets/stores/useMediaAsset
 
 interface FilteringOptions {
   sortBy?: Ref<MediaAssetSortOption>
-  /** The assets arrive in the selected order, so it is kept as it is. */
   isSorted?: MaybeRefOrGetter<boolean>
 }
 

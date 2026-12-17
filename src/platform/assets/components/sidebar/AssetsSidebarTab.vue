@@ -592,7 +592,7 @@ watch(
     // Clear search when switching tabs
     searchQuery.value = ''
     // Reset pagination state when tab changes
-    void refreshAssets()
+    if (!sortedAssets.value) void refreshAssets()
   },
   { immediate: true }
 )

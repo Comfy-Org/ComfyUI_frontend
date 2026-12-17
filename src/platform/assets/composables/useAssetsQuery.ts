@@ -169,14 +169,18 @@ function assetsQueryInternal(
     return true
   }
 
-  // New assets can land anywhere in this order, so only the server can place them.
   async function refreshIfNew(signal: AbortSignal) {
-    if (isByDate && morePages.value) return
+    const hadMorePages = morePages.value
+    if (isByDate && hadMorePages) return
     const newest = await doQuery(
       { after: undefined, limit: 1, sort: 'created_at', order: 'desc' },
       signal
     )
-    const newestId = newest?.assets.at(0)?.id
+    if (!newest) {
+      morePages.value = hadMorePages
+      return
+    }
+    const newestId = newest.assets.at(0)?.id
     if (!newestId || newestId === newestCheckedId) return
     const isListed = items.value.some(({ id }) => id === newestId)
     if (isListed || (await doRefresh(signal))) newestCheckedId = newestId

@@ -19,7 +19,6 @@ export function pagedAssetPosition(id: string) {
   return position
 }
 
-/** Names and dates of the source list rise together, so one order serves both. */
 function sortedFor(url: URL, newestFirst: Asset[]) {
   return url.searchParams.get('order') === 'asc'
     ? newestFirst.toReversed()
