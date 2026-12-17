@@ -35,7 +35,7 @@ function hasCable(node: LGraphNode, slot: number): boolean {
 function setInputHidden(
   node: LGraphNode,
   input: INodeInputSlot | undefined,
-  hidden: boolean
+  { hidden }: { hidden: boolean }
 ): boolean {
   const visibility = hostWidgetVisibility(input)
   if (!visibility || visibility.suppression.byUser === hidden) return false
@@ -58,25 +58,25 @@ export function isInputHidden(node: LGraphNode, name: string): boolean {
 export function hideInput(node: LGraphNode, name: string): boolean {
   const index = node.inputs.findIndex((candidate) => candidate.name === name)
   if (index < 0 || hasCable(node, index)) return false
-  return setInputHidden(node, node.inputs[index], true)
+  return setInputHidden(node, node.inputs[index], { hidden: true })
 }
 
 /** @returns `true` when the input was hidden and is now shown. */
 export function showInput(node: LGraphNode, name: string): boolean {
-  return setInputHidden(node, findInput(node, name), false)
+  return setInputHidden(node, findInput(node, name), { hidden: false })
 }
 
 /** Clears Hide on an input that has just gained a cable, floating or not. */
 export function showInputIfCabled(node: LGraphNode, slot: number): void {
-  if (hasCable(node, slot)) setInputHidden(node, node.inputs[slot], false)
+  if (hasCable(node, slot))
+    setInputHidden(node, node.inputs[slot], { hidden: false })
 }
 
-/** Clears Hide on a demoted or rewired input. */
 export function clearInputHidden(
   node: LGraphNode,
   input: INodeInputSlot
 ): void {
-  setInputHidden(node, input, false)
+  setInputHidden(node, input, { hidden: false })
 }
 
 export function parseHiddenInputNames(value: unknown): ReadonlySet<string> {
@@ -89,11 +89,15 @@ export function applyHiddenInputNames(
   names: ReadonlySet<string>
 ): void {
   for (const [index, input] of node.inputs.entries())
-    setInputHidden(node, input, names.has(input.name) && !hasCable(node, index))
+    setInputHidden(node, input, {
+      hidden: names.has(input.name) && !hasCable(node, index)
+    })
+}
+
+function isUserHiddenInput(input: INodeInputSlot): boolean {
+  return hostWidgetVisibility(input)?.suppression.byUser ?? false
 }
 
 export function hiddenInputNames(node: LGraphNode): string[] {
-  return node.inputs
-    .filter((input) => hostWidgetVisibility(input)?.suppression.byUser)
-    .map(inputName)
+  return node.inputs.filter(isUserHiddenInput).map(inputName)
 }
