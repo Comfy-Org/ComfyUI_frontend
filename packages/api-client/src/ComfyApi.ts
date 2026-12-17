@@ -23,6 +23,11 @@ import { trimEnd } from 'es-toolkit'
 import { ref } from 'vue'
 
 import { combineAbortSignals, createTimeoutSignal } from './abortSignal'
+import {
+  isMirroredAgentFrame,
+  withAgentStatus,
+  withoutAgentFeature
+} from './agentWsPolicy'
 import { createConcurrencyLimit } from './concurrencyLimit'
 import defaultClientFeatureFlags from './clientFeatureFlags.json' with { type: 'json' }
 import type { ApiAuthProvider, AuthTokenRequest } from './apiAuthProvider'
@@ -263,10 +268,6 @@ interface BackendApiCalls {
   model_download: ModelDownloadData
   asset_export: AssetExportWsMessage
   'assets.seed.completed': AssetSeedCompletedWsMessage
-}
-
-function isAgentStreamMessageType(type: string): boolean {
-  return type.startsWith('agent_')
 }
 
 /** Dictionary of all api calls */
@@ -1376,10 +1377,10 @@ export class ComfyApi extends EventTarget {
               this.dispatchCustomEvent('feature_flags', msg.data)
               break
             case 'agent_status':
-              this.serverFeatureFlags.value = {
-                ...this.serverFeatureFlags.value,
-                agent: msg.data
-              }
+              this.serverFeatureFlags.value = withAgentStatus(
+                this.serverFeatureFlags.value,
+                msg.data
+              )
               this.dispatchCustomEvent('agent_status', msg.data)
               break
             default:
@@ -1388,7 +1389,7 @@ export class ComfyApi extends EventTarget {
                   new CustomEvent(msg.type, { detail: msg.data })
                 )
               } else if (
-                !isAgentStreamMessageType(msg.type) &&
+                !isMirroredAgentFrame(msg.type) &&
                 !this.reportedUnknownMessageTypes.has(msg.type)
               ) {
                 this.reportedUnknownMessageTypes.add(msg.type)
@@ -1419,8 +1420,9 @@ export class ComfyApi extends EventTarget {
     this.clientId = undefined
     window.name = ''
     withClientIdStorage((storage) => storage.removeItem(CLIENT_ID_STORAGE_KEY))
-    const { agent: _previousAgent, ...features } = this.serverFeatureFlags.value
-    this.serverFeatureFlags.value = features
+    this.serverFeatureFlags.value = withoutAgentFeature(
+      this.serverFeatureFlags.value
+    )
     await this.replaceSocket()
   }
 
