@@ -1650,6 +1650,39 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     expect(hosted).not.toHaveBeenCalled()
   })
 
+  it('retries only the paid receipt and shows the auto top-up outcome without reopening payment', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { fake, purchase } = renderPurchase(
+      purchaseRead('paid', 'op_topup'),
+      {
+        topupQuote: HOSTED_QUOTE,
+        recover: { status: 'error', code: 'REQUEST_FAILED' }
+      }
+    )
+    const hosted = vi.spyOn(fake.client.topup, 'createHostedTopupCheckout')
+    await screen.findByRole('heading', { name: 'Already completed' })
+    purchase.read = purchaseRead('open')
+    const receipt = settledTopup({
+      amountChargedCents: 2500,
+      creditsAdded: 5275,
+      autoTopUpActivation: 'failed'
+    })
+    fake.publishOperation({ ...receipt, id: 'op_unrelated' })
+    await nextTick()
+    expect(screen.queryByTestId('checkout-ending-auto-top-up')).toBeNull()
+    fake.recover.mockImplementation(async (options) => ({
+      status: 'ok',
+      value: options?.operation?.id === receipt.id ? receipt : undefined
+    }))
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+    expect(screen.getByTestId('checkout-ending-auto-top-up')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: /pay|continue to stripe/i })
+    ).toBeNull()
+    expect(hosted).not.toHaveBeenCalled()
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+  })
+
   it('honors a paid purchase when its receipt cannot be recovered', async () => {
     const { fake } = renderPurchase(purchaseRead('paid', 'op_topup'), {
       topupQuote: HOSTED_QUOTE,
@@ -2847,7 +2880,7 @@ describe('FullPageTopupView with auto top-up from the link', () => {
       expect(
         screen.getByTestId('checkout-auto-top-up-consent')
       ).toHaveTextContent(
-        'Top-ups are charged to the card you pay with, up to $1,000.00 a month.'
+        'Top-ups are charged to the card you pay with, up to the current workspace maximum of $1,000.00 a month.'
       )
     )
     await userEvent.click(payButton())

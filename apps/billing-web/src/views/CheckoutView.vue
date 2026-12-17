@@ -965,6 +965,14 @@ const checkoutRefused = computed(
 const canResumeWithoutAddress = computed(
   () => parkedCheckoutRecovery.value && !requiresAddress.value
 )
+const canRetryTransitionTax = computed(
+  () =>
+    requiresAddress.value &&
+    !taxReady.value &&
+    !loading.value &&
+    !paying.value &&
+    !applyingPromotionCode.value
+)
 const currentSubscriptionQuote = computed(
   () => quoteIsCurrent.value && taxReady.value && !taxFormFailed.value
 )
@@ -1147,8 +1155,8 @@ useEventListener(window, 'pagehide', () => {
                 @retry="retryTaxForm"
               />
             </template>
-            <template v-if="taxFailed" #before-payment>
-              <CheckoutTaxAlert @retry="requoteAddress" />
+            <template #before-payment>
+              <CheckoutTaxAlert :visible="taxFailed" @retry="requoteAddress" />
             </template>
             <template #summary>
               <OperationPlanSummary :recovered="recoveredPlan" />
@@ -1167,7 +1175,7 @@ useEventListener(window, 'pagehide', () => {
             :authentication-state
             :authentication-error
             :reconciliation-operation-id
-            :quote-is-current
+            :quote-is-current="currentSubscriptionQuote"
             :is-applying-promotion-code="applyingPromotionCode"
             :embedded-checkout-enabled="true"
             :summary-replaced="recoveredPlan !== undefined"
@@ -1182,6 +1190,15 @@ useEventListener(window, 'pagehide', () => {
           >
             <template #summary>
               <OperationPlanSummary :recovered="recoveredPlan" />
+            </template>
+            <template #notice>
+              <CheckoutTaxAlert
+                :visible="canRetryTransitionTax"
+                :message="t('checkout.fullPage.summary.taxAddressRequired')"
+                @retry="
+                  quotePlan(planSlug, teamCreditStopId, preview.promotion_code)
+                "
+              />
             </template>
           </CheckoutTransitionConfirm>
         </CheckoutFrame>

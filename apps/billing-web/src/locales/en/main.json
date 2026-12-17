@@ -425,6 +425,7 @@
         "tax": "Tax",
         "taxPending": "Pending tax calculation",
         "taxUnavailable": "We couldn’t calculate tax for this billing address. Check the address and try again.",
+        "taxAddressRequired": "This plan change needs a billing address to calculate tax. Retry to refresh your quote.",
         "taxRetry": "Retry",
         "balance": {
           "label": "Account balance",
@@ -508,6 +509,7 @@
       "autoTopUp": {
         "title": "Auto top-up turns on with this payment",
         "rule": "When your balance drops below {threshold} credits, we buy enough to bring it back to {target} credits.",
+        "workspaceMaximum": "the current workspace maximum of {amount}",
         "consentDefaultCard": "Top-ups are charged to your default card, {card}, up to {max} a month. Turn this off anytime in Billing.",
         "consentNoCard": "Top-ups are charged to the card you pay with, up to {max} a month. Turn this off anytime in Billing.",
         "consentDefaultCardNoLimit": "Top-ups are charged to your default card, {card}, up to the monthly maximum. Turn this off anytime in Billing.",

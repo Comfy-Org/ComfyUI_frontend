@@ -254,12 +254,17 @@ export function useFullPageTopup() {
   const challengePort = createDeferredStripeChallengePort(
     awaitBillingWebStripeKey
   )
+  type FollowedPurchase = Extract<
+    Awaited<ReturnType<typeof recoveryOf>>,
+    { kind: 'follow' }
+  >
+  const paidRecovery = shallowRef<FollowedPurchase>()
   let purchaseOperationId: string | undefined
   let requiresNewPurchase = false
 
   function tracksOperation(operation: BillingOperationState) {
     return (
-      !requiresNewPurchase ||
+      (!requiresNewPurchase && !paidRecovery.value) ||
       (operation.kind === 'topup' && operation.id === purchaseOperationId)
     )
   }
@@ -357,13 +362,21 @@ export function useFullPageTopup() {
     dispatch({ type: 'payFailed', outcome: { kind: 'processing_error', code } })
   }
 
+  function recoverPayment(recovery: FollowedPurchase) {
+    if (purchaseId !== undefined)
+      purchaseOperationId = recovery.options.operation?.id
+    if (recovery.paid) paidRecovery.value = recovery
+    return lifecycle.recover({ includeSettled: true, ...recovery.options })
+  }
+
   function stopPurchase(
     recovery: Exclude<PurchaseRecovery, { kind: 'follow' }>
   ) {
     if (page.value.kind === 'terminal') return
     if (recovery.kind === 'ended') return endPurchase(recovery.code)
     if (recovery.kind === 'unreadable') return dispatch(recovery.event)
-    if (requiresNewPurchase) purchaseOperationId = undefined
+    if (requiresNewPurchase && !paidRecovery.value)
+      purchaseOperationId = undefined
     carriedBalanceOffer.value = undefined
     if (recovery.kind === 'restart') {
       page.value = {
@@ -389,18 +402,13 @@ export function useFullPageTopup() {
 
   async function reconcileOnce(): Promise<RecoveredOperation | undefined> {
     const mine = ++generation
-    const recovery = await recoveryOf()
+    const recovery = paidRecovery.value ?? (await recoveryOf())
     if (mine !== generation) return undefined
     if (recovery.kind !== 'follow') {
       stopPurchase(recovery)
       return undefined
     }
-    if (purchaseId !== undefined)
-      purchaseOperationId = recovery.options.operation?.id
-    const recovered = await lifecycle.recover({
-      includeSettled: true,
-      ...recovery.options
-    })
+    const recovered = await recoverPayment(recovery)
     if (mine !== generation) return undefined
     if (recovery.paid && !confirmsPayment(recovered, purchaseOperationId)) {
       stopPurchase({ kind: 'paid' })
@@ -590,7 +598,11 @@ export function useFullPageTopup() {
     { immediate: false }
   )
   watch(
-    () => awaitingServer(page.value),
+    () =>
+      awaitingServer(page.value) ||
+      (page.value.kind === 'terminal' &&
+        !page.value.operation &&
+        paidRecovery.value !== undefined),
     (awaiting) => (awaiting ? recheck.resume() : recheck.pause())
   )
 

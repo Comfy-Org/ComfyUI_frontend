@@ -730,6 +730,30 @@ describe('CheckoutView', () => {
     )
   })
 
+  it('blocks a taxed embedded upgrade and retries the same plan before confirming', async () => {
+    const fake = await renderCheckout(CHECKOUT_PATH, {
+      preview: { status: 'ok', value: upgradeQuote({ automatic_tax: true }) }
+    })
+    const confirm = await screen.findByRole('button', {
+      name: 'Confirm upgrade'
+    })
+    expect(confirm).toBeDisabled()
+    expect(screen.getByRole('alert')).toHaveTextContent('billing address')
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: upgradeQuote({ quote_id: 'refreshed' })
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(confirm).toBeEnabled())
+    expect(fake.subscribe).not.toHaveBeenCalled()
+    await userEvent.click(confirm)
+    await waitFor(() =>
+      expect(fake.subscribe).toHaveBeenCalledWith(
+        expect.objectContaining({ quote_id: 'refreshed' })
+      )
+    )
+  })
+
   it('returns to ordinary checkout when the replacement no longer requires tax', async () => {
     const fake = await renderCheckout(CHECKOUT_PATH, {
       preview: { status: 'ok', value: cardQuote({ automatic_tax: true }) }

@@ -31,7 +31,7 @@ Full-page and embedded checkout require a billing address and a current tax
 quote whenever Cloud returns `automatic_tax: true`. Cloud currently sets the
 field on first invoices. A plan change without that requirement keeps its
 existing payment flow. If the on-file flow cannot collect a required address,
-full-page checkout asks the buyer to retry the preview before paying.
+both layouts ask the buyer to retry the preview before paying.
 
 The optional `billing_address_prefill` comes from the Stripe Customer first,
 then its default payment method. Saved-card buyers can confirm a complete
@@ -77,6 +77,12 @@ offering Add credits. If payment is processing, complete or needs support,
 show that outcome and keep the buyer out of a second payment. The optional
 WeChat Pay or Alipay request sends no purchase ID. If Cloud refuses it and
 the original purchase is still open, the buyer can still pay by card.
+If a paid purchase names an operation and the receipt is temporarily
+unavailable, keep payment closed and recheck that operation for the receipt
+and auto top-up status.
+
+For a link without an owner-selected limit, label the current workspace
+maximum explicitly and leave the buyer’s own limit unset in the request.
 
 Carried balance recovery requires both the original purchase ID and the failed
 operation ID. This route preserves the original auto top-up terms even when
