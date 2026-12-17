@@ -16,7 +16,10 @@ import {
   zWorkflowResponse
 } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
-import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
+import {
+  combineAbortSignals,
+  throwIfAborted
+} from '@comfyorg/api-client/abortSignal'
 
 import type {
   AuthRejectionStatus,
@@ -93,6 +96,7 @@ const POST_MESSAGE_TIMEOUT_MS = 60_000
  * still raises fetchApi's own telemetry.
  */
 const ANSWER_ASK_TIMEOUT_MS = 15_000
+const BUFFERED_UPLOAD_MAX_BYTES = 25 * 1024 * 1024
 
 /**
  * The agent client's operation vocabulary, used as the telemetry identity of a
@@ -1546,8 +1550,13 @@ export function createAgentRestClient() {
     filename: string,
     signal?: AbortSignal
   ): Promise<UploadImageResponse> {
+    const body =
+      image.size <= BUFFERED_UPLOAD_MAX_BYTES
+        ? new File([await image.arrayBuffer()], filename, { type: image.type })
+        : image
+    throwIfAborted(signal)
     const form = new FormData()
-    form.append('image', image, filename)
+    form.append('image', body, filename)
     return request(
       'upload_image',
       '/upload/image',

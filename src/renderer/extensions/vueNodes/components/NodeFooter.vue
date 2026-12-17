@@ -181,12 +181,13 @@ import Button from '@comfyorg/design-system/button/Button'
 import { RenderShape } from '@/lib/litegraph/src/litegraph'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { cn } from '@comfyorg/tailwind-utils'
+import type { NodeErrorSeverity } from '@/renderer/extensions/vueNodes/utils/nodeErrorState'
 
 const { t } = useI18n()
 
 interface Props {
   isSubgraph: boolean
-  errorSeverity: 'none' | 'missing' | 'error'
+  errorSeverity: NodeErrorSeverity
   showErrorsTabEnabled: boolean
   showAdvancedInputsButton?: boolean
   showAdvancedState?: boolean
@@ -212,10 +213,10 @@ const emit = defineEmits<{
 
 const hasAnyError = computed(() => errorSeverity !== 'none')
 const errorLabel = computed(() =>
-  t(errorSeverity === 'missing' ? 'rightSidePanel.errors' : 'g.error')
+  t(errorSeverity === 'error' ? 'g.error' : 'rightSidePanel.errors')
 )
 const errorColorClass = computed(() =>
-  errorSeverity === 'missing'
+  errorSeverity !== 'error'
     ? 'bg-warning text-warning-foreground hover:bg-warning/90'
     : 'bg-destructive text-white hover:bg-destructive/90'
 )

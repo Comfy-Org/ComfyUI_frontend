@@ -106,7 +106,9 @@ describe('useUploadModelWizard', () => {
 
     const upload = wizard.uploadModel()
     await vi.waitFor(() => {
-      expect(assetService.uploadAssetFromBase64).toHaveBeenCalledOnce()
+      expect(assetService.uploadAssetFromBase64).toHaveBeenCalledWith(
+        expect.objectContaining({ tags: ['preview'], inDefaultProject: true })
+      )
     })
     wizard.resetWizard()
     finishPreview()

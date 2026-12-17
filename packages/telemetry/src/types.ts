@@ -795,7 +795,7 @@ export type RunOnCloudHandoffAction =
 
 export type LocalMcpClient = 'claude_code' | 'claude_desktop' | 'cursor'
 
-export type LocalMcpPathAction = 'copy_config' | 'open_docs'
+export type LocalMcpPathAction = 'copy_install' | 'copy_config' | 'open_docs'
 
 /**
  * Funnel for the Comfy MCP connect surface on local installs:

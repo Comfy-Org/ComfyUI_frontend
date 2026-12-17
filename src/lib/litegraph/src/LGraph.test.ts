@@ -591,13 +591,24 @@ describe('node id minting for a graph that shares its id space', () => {
     expect(node.id).toBe(toNodeId(1))
   })
 
-  it('leaves a subgraph-interior mint sequential even when its root graph is doc-bound', () => {
+  it('mints a subgraph-interior node from the disjoint range when its root graph is doc-bound', () => {
     const subgraph = createTestSubgraph()
     const unbind = bindRootGraph(subgraph.rootGraph.id)
 
     const node = new DummyNode()
     subgraph.add(node)
     unbind()
+
+    const minted = BigInt(node.id)
+    expect((minted >> 40n) & 1n).toBe(0n)
+    expect((minted >> 41n) & 1n).toBe(1n)
+  })
+
+  it('leaves a subgraph-interior mint sequential when its root graph is not doc-bound', () => {
+    const subgraph = createTestSubgraph()
+
+    const node = new DummyNode()
+    subgraph.add(node)
 
     expect(node.id).toBe(toNodeId(1))
   })
@@ -767,6 +778,53 @@ describe('Floating Links / Reroutes', () => {
     expect(graph.reroutes.size).toBe(1)
     expect(graph.reroutes.values().next().value!.floating).not.toBeUndefined()
   })
+
+  for (const { removedFirst, removedLast } of [
+    { removedFirst: 'target_id', removedLast: 'origin_id' },
+    { removedFirst: 'origin_id', removedLast: 'target_id' }
+  ] as const) {
+    test(`removes a rerouted floating chain after ${removedFirst} is removed first`, ({
+      expect,
+      linkedNodesGraph
+    }) => {
+      const graph = new LGraph(linkedNodesGraph)
+      const connectedLink = graph.links.values().next().value
+      assert(connectedLink)
+      const reroute = graph.createReroute([0, 0], connectedLink)
+      assert(reroute)
+      const remainingId = connectedLink[removedLast]
+      const firstEndpoint = graph.getNodeById(connectedLink[removedFirst])
+      assert(firstEndpoint)
+      const expectedFloating = {
+        [removedFirst]: UNASSIGNED_NODE_ID,
+        [removedLast]: remainingId,
+        parentId: reroute.id
+      }
+
+      graph.remove(firstEndpoint)
+
+      const [floatingLink] = graph.floatingLinks.values()
+      expect(floatingLink).toMatchObject(expectedFloating)
+      expect(graph.reroutes.get(reroute.id)?.floatingLinkIds).toEqual(
+        new Set([floatingLink.id])
+      )
+
+      const restored = new LGraph(graph.asSerialisable())
+      const remainingEndpoint = restored.getNodeById(remainingId)
+      assert(remainingEndpoint)
+      expect(restored.floatingLinks.get(floatingLink.id)).toMatchObject(
+        expectedFloating
+      )
+
+      restored.remove(remainingEndpoint)
+
+      expect(restored.floatingLinks.has(floatingLink.id)).toBe(false)
+      expect(restored.reroutes.has(reroute.id)).toBe(false)
+      const pruned = restored.asSerialisable()
+      expect(pruned.floatingLinks).toBeUndefined()
+      expect(pruned.reroutes).toBeUndefined()
+    })
+  }
 
   test('Create floating reroute when one side of link is removed', ({
     expect,

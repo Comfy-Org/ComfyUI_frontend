@@ -1,4 +1,9 @@
-import { applyOps, mint, nodesMap } from '@comfyorg/comfy-multi-player'
+import {
+  applyOps,
+  linksMap,
+  mint,
+  nodesMap
+} from '@comfyorg/comfy-multi-player'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -1302,5 +1307,170 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     const group = graph.groups.find(({ title }) => title === 'Inserted group')
     assert(group, 'the inserted group reached the canvas')
     expect([...group.pos]).toEqual([0, 290])
+  })
+})
+
+describe('AgentCrdtProjection document links held for a waiting local edit', () => {
+  function heldInput(note: LGraphNode) {
+    return { nodeId: String(note.id), inputName: 'image' }
+  }
+
+  function heldScenario() {
+    const { graph, source, note } = buildLiveGraph()
+    let holding = false
+    const bound = bindAndCatchUp(graph, structuredClone(graph.serialize()), {
+      holdsLocalLink: ({ nodeId, inputName }) =>
+        holding && nodeId === String(note.id) && inputName === 'image'
+    })
+    onTestFinished(bound.destroy)
+    const seeded = String(note.inputs[0].link)
+    const other = createRegisteredNode('TestSource', TestSource)
+    graph.add(other)
+    const local = other.connect(0, note, 0)
+    assert(local, 'local link connects')
+    holding = true
+    bound.hostEdit(() => {
+      linksMap(bound.host).delete(seeded)
+      linksMap(bound.host).set('50', [50, source.id, 0, note.id, 0, 'IMAGE'])
+    })
+    expect(note.inputs[0].link).toBe(local.id)
+    return {
+      ...bound,
+      graph,
+      note,
+      local,
+      release: () => {
+        holding = false
+      }
+    }
+  }
+
+  it('reads a held document link again once the waiting edit ends', () => {
+    const { projection, note, release } = heldScenario()
+    release()
+
+    expect(
+      projection.replayHeldLinks(WORKFLOW_ID, heldInput(note))
+    ).toMatchObject({
+      applied: true,
+      failureCount: 0
+    })
+    expect(note.inputs[0].link).toBe(50)
+  })
+
+  it('does not revive a held link the document has since removed', () => {
+    const { host, hostEdit, projection, note, local, release } = heldScenario()
+    hostEdit(() => {
+      linksMap(host).delete('50')
+    })
+    release()
+
+    expect(projection.replayHeldLinks(WORKFLOW_ID, heldInput(note))).toBeNull()
+    expect(note.inputs[0].link).toBe(local.id)
+  })
+
+  it('keeps holding a link whose edit is still waiting', () => {
+    const { projection, note, local, release } = heldScenario()
+
+    projection.replayHeldLinks(WORKFLOW_ID, heldInput(note))
+    expect(note.inputs[0].link).toBe(local.id)
+
+    release()
+    projection.replayHeldLinks(WORKFLOW_ID, heldInput(note))
+    expect(note.inputs[0].link).toBe(50)
+  })
+
+  it('restores a held link when the waiting edit is rejected', () => {
+    const { projection, note, local, release } = heldScenario()
+    release()
+
+    projection.revertRejected(WORKFLOW_ID, [
+      fromPartial<Op>({
+        op: 'connect',
+        op_id: 'rejected-connect',
+        link_id: Number(local.id),
+        to_node: note.id,
+        to_slot: 0
+      })
+    ])
+
+    expect(note.inputs[0].link).toBe(50)
+  })
+
+  it('replays only the held links of the input whose edit ended', () => {
+    const { projection, note, local, release } = heldScenario()
+    release()
+
+    expect(
+      projection.replayHeldLinks(WORKFLOW_ID, {
+        nodeId: String(note.id),
+        inputName: 'other'
+      })
+    ).toBeNull()
+    expect(note.inputs[0].link).toBe(local.id)
+
+    projection.replayHeldLinks(WORKFLOW_ID, heldInput(note))
+    expect(note.inputs[0].link).toBe(50)
+  })
+
+  it('leaves a held link alone while a newer local edit owns its input', () => {
+    const { projection, note, local, release } = heldScenario()
+    release()
+
+    expect(
+      projection.replayHeldLinks(
+        WORKFLOW_ID,
+        heldInput(note),
+        (nodeId, slot) => nodeId === String(note.id) && slot === 0
+      )
+    ).toBeNull()
+    expect(note.inputs[0].link).toBe(local.id)
+  })
+
+  it('does not restore a document link over a newer local edit on rejection', () => {
+    const { projection, note, local, release } = heldScenario()
+    release()
+
+    projection.revertRejected(
+      WORKFLOW_ID,
+      [
+        fromPartial<Op>({
+          op: 'connect',
+          op_id: 'rejected-connect',
+          link_id: 999,
+          to_node: note.id,
+          to_slot: 0
+        })
+      ],
+      (nodeId, slot) => nodeId === String(note.id) && slot === 0
+    )
+
+    expect(note.inputs[0].link).toBe(local.id)
+  })
+
+  it('replays no held or document link for a rejected grow without a slot', () => {
+    const { projection, note, local, release } = heldScenario()
+    release()
+
+    projection.revertRejected(WORKFLOW_ID, [
+      fromPartial<Op>({
+        op: 'connect',
+        op_id: 'rejected-grow',
+        link_id: 999,
+        to_node: note.id,
+        to_slot: null,
+        grow: { name: 'image_2', type: 'IMAGE' }
+      })
+    ])
+
+    expect(note.inputs[0].link).toBe(local.id)
+  })
+
+  it('forgets held links on a lineage reset', () => {
+    const { projection, note, release } = heldScenario()
+    projection.replaceOnNextFrame(WORKFLOW_ID)
+    release()
+
+    expect(projection.replayHeldLinks(WORKFLOW_ID, heldInput(note))).toBeNull()
   })
 })

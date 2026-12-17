@@ -53,6 +53,7 @@ import type {
   ExecutionInterruptedWsMessage,
   ExecutionStartWsMessage,
   ExecutionSuccessWsMessage,
+  ExecutionWarningWsMessage,
   FeatureFlagsWsMessage,
   LogsRawResponse,
   LogsWsMessage,
@@ -175,6 +176,8 @@ interface FetchApiOptions extends RequestInit {
   onAuthCredential?: (credential: AuthCredential) => void
   /** Send once, for callers that already retry on their own backoff. */
   skipStatusRetry?: boolean
+  /** Address the Default project: send no selected-project header or scope. */
+  omitProject?: boolean
 }
 
 /**
@@ -229,11 +232,17 @@ interface BackendApiCalls {
   execution_start: ExecutionStartWsMessage
   execution_success: ExecutionSuccessWsMessage
   execution_error: ExecutionErrorWsMessage
+  execution_warning: ExecutionWarningWsMessage
   execution_interrupted: ExecutionInterruptedWsMessage
   execution_cached: ExecutionCachedWsMessage
   prompt_outputs_skipped: PromptOutputsSkippedData
   logs: LogsWsMessage
-  /** Binary preview/progress data */
+  /**
+   * Binary preview/progress data
+   * @deprecated Prefer `b_preview_with_metadata` for node and job IDs. Keep
+   * `b_preview` for legacy-only producers. When listening to both events,
+   * deduplicate by Blob identity because metadata frames emit both.
+   */
   b_preview: Blob
   /** Binary preview with metadata (node_id, job_id) */
   b_preview_with_metadata: {
@@ -375,7 +384,7 @@ interface LegacyAuthStore {
   getAuthToken(): Promise<string | undefined>
 }
 
-const deprecationWarned = { getAuthStore: false }
+const deprecationWarned = { getAuthStore: false, bPreviewListener: false }
 
 interface WebSessionOn {
   requests: WebSessionRequests
@@ -768,11 +777,15 @@ export class ComfyApi extends EventTarget {
       onAuthScheme,
       onAuthCredential,
       skipStatusRetry,
+      omitProject,
       ...requestOptions
     } = options ?? {}
     const retryPolicy = skipStatusRetry ? NO_RETRY_POLICY : undefined
     const headers = copyHeaders(requestOptions.headers)
-    const project = this.ports.isCloud ? this.ports.projectScope?.() : undefined
+    const project =
+      this.ports.isCloud && !omitProject
+        ? this.ports.projectScope?.()
+        : undefined
     let unifiedRetryOn401 = false
     let sendOnWebSession: WebSessionSend | undefined
 
@@ -971,6 +984,12 @@ export class ComfyApi extends EventTarget {
     callback: ((event: ApiEvents[TEvent]) => void) | EventListenerObject | null,
     options?: AddEventListenerOptions | boolean
   ) {
+    if (type === 'b_preview' && !deprecationWarned.bPreviewListener) {
+      deprecationWarned.bPreviewListener = true
+      console.warn(
+        "The 'b_preview' api event is deprecated and will be removed in a future release. Prefer 'b_preview_with_metadata' (detail.blob is the image). Keep 'b_preview' for legacy-only producers. If listening to both events, deduplicate by Blob identity."
+      )
+    }
     super.addEventListener(
       type,
       this.wrapListener(callback as EventListenerOrEventListenerObject | null),
@@ -1329,6 +1348,7 @@ export class ComfyApi extends EventTarget {
               break
             case 'execution_start':
             case 'execution_error':
+            case 'execution_warning':
             case 'execution_interrupted':
             case 'execution_cached':
             case 'execution_success':

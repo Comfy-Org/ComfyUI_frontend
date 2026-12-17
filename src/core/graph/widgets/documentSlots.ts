@@ -95,12 +95,13 @@ function inputGrowth(
  */
 export function resolveLiveInputSlot(
   node: LGraphNode,
-  documentName: string | undefined,
+  documentNames: DocumentSlotNames | null | undefined,
   documentSlot: number
 ): number {
+  const documentName = documentNames?.[documentSlot]
   const slot = liveSlot(
     node.inputs.map((input) => input.name),
-    documentName,
+    documentNames,
     documentSlot,
     'none'
   )
@@ -114,26 +115,53 @@ export function resolveLiveInputSlot(
  */
 export function liveOutputSlot(
   node: LGraphNode,
-  documentName: string | undefined,
+  documentNames: DocumentSlotNames | null | undefined,
   documentSlot: number
 ): number {
   return liveSlot(
     node.outputs.map((output) => output.name),
-    documentName,
+    documentNames,
     documentSlot,
     'positional'
   )
 }
 
+/**
+ * Slots resolve by name and occurrence: the Nth document slot with a name maps
+ * to the Nth live slot with that name, so same-named outputs stay distinct.
+ */
 function liveSlot(
   liveNames: readonly string[],
-  documentName: string | undefined,
+  documentNames: DocumentSlotNames | null | undefined,
   documentSlot: number,
   fallback: 'positional' | 'none'
 ): number {
+  const documentName = documentNames?.[documentSlot]
   const byName =
-    documentName === undefined ? -1 : liveNames.indexOf(documentName)
+    documentName === undefined
+      ? -1
+      : nthIndexOf(
+          liveNames,
+          documentName,
+          documentNames!
+            .slice(0, documentSlot)
+            .filter((name) => name === documentName).length
+        )
   if (byName >= 0 || (documentName !== undefined && fallback === 'none'))
     return byName
   return documentSlot < liveNames.length ? documentSlot : -1
+}
+
+function nthIndexOf(
+  names: readonly string[],
+  name: string,
+  occurrence: number
+): number {
+  let seen = 0
+  for (let i = 0; i < names.length; i++) {
+    if (names[i] !== name) continue
+    if (seen === occurrence) return i
+    seen++
+  }
+  return -1
 }
