@@ -98,8 +98,8 @@ import { useWorkflowService } from '@/platform/workflow/core/services/workflowSe
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyHubPublishFormData } from '@/platform/workflow/sharing/types/comfyHubTypes'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
-import { appendJsonExt } from '@/utils/formatUtil'
 import { useModalLayoutLabels } from '@/components/dialog/useModalLayoutLabels'
+import { useErrorHandling } from '@/composables/useErrorHandling'
 
 const { onClose } = defineProps<{
   onClose: () => void
@@ -107,6 +107,7 @@ const { onClose } = defineProps<{
 
 const { t } = useI18n()
 const toast = useToast()
+const { toastErrorHandler } = useErrorHandling()
 const { fetchProfile } = useComfyHubProfileGate()
 const { submitToComfyHub } = useComfyHubPublishSubmission()
 const shareService = useWorkflowShareService()
@@ -150,40 +151,24 @@ watch(needsSave, async (needs) => {
   }
 })
 
-function buildWorkflowPath(directory: string, filename: string): string {
-  const normalizedDirectory = directory.replace(/\/+$/, '')
-  const normalizedFilename = appendJsonExt(filename.replace(/\.json$/i, ''))
-  return normalizedDirectory
-    ? `${normalizedDirectory}/${normalizedFilename}`
-    : normalizedFilename
-}
-
 const { isLoading: isSaving, execute: handleSave } = useAsyncState(
   async () => {
     const workflow = workflowStore.activeWorkflow
     if (!workflow) return
 
-    if (workflow.isTemporary) {
-      const name = workflowName.value.trim()
-      if (!name) return
-      const newPath = buildWorkflowPath(workflow.directory, name)
-      if (!(await workflowService.renameWorkflow(workflow, newPath))) return
-      await workflowStore.saveWorkflow(workflow)
-    } else {
-      await workflowService.saveWorkflow(workflow)
-    }
+    const saved = workflow.isTemporary
+      ? await workflowService.saveWorkflowAs(workflow, {
+          filename: workflowName.value.trim()
+        })
+      : await workflowService.saveWorkflow(workflow)
+    if (!saved) return
 
     checkNeedsSave()
   },
   undefined,
   {
     immediate: false,
-    onError: (error) => {
-      console.error('Failed to save workflow:', error)
-      toast.error(t('shareWorkflow.saveFailedTitle'), {
-        description: t('shareWorkflow.saveFailedDescription')
-      })
-    }
+    onError: toastErrorHandler
   }
 )
 

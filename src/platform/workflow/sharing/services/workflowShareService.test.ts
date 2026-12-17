@@ -165,6 +165,44 @@ describe(useWorkflowShareService, () => {
     })
   })
 
+  it.for(['NO_VERSION', 'NOT_FOUND'])(
+    'explains how to recover when publishing fails with %s',
+    async (code) => {
+      vi.mocked(api.fetchApi).mockResolvedValue(
+        mockJsonResponse({ code, message: 'Backend wording' }, false, 400)
+      )
+
+      await expect(
+        useWorkflowShareService().publishWorkflow(
+          'test-workflow',
+          mockShareableAssets
+        )
+      ).resolves.toEqual({
+        ok: false,
+        reason: 'no_saved_version',
+        message:
+          'This workflow has no saved version. Use Save As to save it under a new name, then try again.'
+      })
+    }
+  )
+
+  it('rejects with the server message when the publish error has no mapping', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValue(
+      mockJsonResponse(
+        { code: 'INVALID_ASSETS', message: 'Asset asset-1 was not found' },
+        false,
+        400
+      )
+    )
+
+    await expect(
+      useWorkflowShareService().publishWorkflow(
+        'test-workflow',
+        mockShareableAssets
+      )
+    ).rejects.toThrow('Asset asset-1 was not found')
+  })
+
   it('reports published status after publishing', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
       mockJsonResponse({

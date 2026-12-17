@@ -217,4 +217,27 @@ describe('useComfyHubService', () => {
         'Content in a project cannot be published. Switch to the default project to publish.'
     })
   })
+
+  it.for(['NO_VERSION', 'NOT_FOUND'])(
+    'explains how to recover when publishing fails with %s',
+    async (code) => {
+      vi.mocked(api.fetchApi).mockResolvedValue(
+        mockJsonResponse({ code, message: 'Backend wording' }, false, 400)
+      )
+
+      await expect(
+        useComfyHubService().publishWorkflow({
+          username: 'builder',
+          name: 'My Workflow',
+          workflowFilename: 'workflows/test.json',
+          assetIds: []
+        })
+      ).resolves.toEqual({
+        ok: false,
+        reason: 'no_saved_version',
+        message:
+          'This workflow has no saved version. Use Save As to save it under a new name, then try again.'
+      })
+    }
+  )
 })
