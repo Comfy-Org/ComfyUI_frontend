@@ -31,7 +31,10 @@ Full-page and embedded checkout require a billing address and a current tax
 quote whenever Cloud returns `automatic_tax: true`. Cloud currently sets the
 field on first invoices. A plan change without that requirement keeps its
 existing payment flow. If the on-file flow cannot collect a required address,
-both layouts ask the buyer to retry the preview before paying.
+both layouts ask the buyer to retry the preview before paying. Full-page
+checkout shows support code `TAX_ADDRESS_FORM_UNAVAILABLE` and reports
+`tax_address_form_unavailable` as a validation failure on the
+`billing.checkout.preview_failed` event.
 
 The optional `billing_address_prefill` comes from the Stripe Customer first,
 then its default payment method. Saved-card buyers can confirm a complete

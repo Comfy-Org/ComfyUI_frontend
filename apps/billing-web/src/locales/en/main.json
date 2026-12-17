@@ -413,6 +413,7 @@
           "title": "Couldn't load your checkout",
           "body": {
             "capabilities": "We couldn't check whether this workspace can check out, so checkout can't open yet. Try again, or contact support if this keeps happening.",
+            "tax_address": "This plan change needs a billing address to calculate tax. Nothing has been charged. Try again to refresh your quote.",
             "quote": "We couldn't load your quote. Nothing has been charged. Try again, or contact support if this keeps happening.",
             "recheck": "We couldn't check your recent payments, so checkout can't open yet. Try again, or contact support if this keeps happening."
           },

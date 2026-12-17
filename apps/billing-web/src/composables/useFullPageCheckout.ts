@@ -195,14 +195,14 @@ function quotedStop(
 ):
   | Extract<
       CheckoutPageEvent,
-      { type: 'notAllowed' | 'planUnavailable' | 'unavailable' }
+      { type: 'notAllowed' | 'planUnavailable' | 'taxAddressUnavailable' }
     >
   | undefined {
   if (!quoted.allowed) return { type: 'notAllowed' }
   if (quoted.new_plan.tier === 'TEAM' && arrival.teamCreditStopId === undefined)
     return { type: 'planUnavailable', reason: 'team_stop_missing' }
   if (onFile && requiresSubscriptionTax(quoted))
-    return { type: 'unavailable', code: 'REQUEST_FAILED' }
+    return { type: 'taxAddressUnavailable' }
   return undefined
 }
 

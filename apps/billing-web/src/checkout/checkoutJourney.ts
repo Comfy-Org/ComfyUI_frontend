@@ -87,6 +87,12 @@ export function previewFailureOfPageEvent(
       }
     case 'notAllowed':
       return QUOTE_REFUSED
+    case 'taxAddressUnavailable':
+      return {
+        phase: 'preview_failed',
+        failure_category: 'validation',
+        error_code: 'tax_address_form_unavailable'
+      }
     case 'planUnavailable':
       return {
         phase: 'preview_failed',

@@ -749,6 +749,18 @@ describe('FullPageCheckoutView', () => {
     })
     await screen.findByRole('heading', { name: "Couldn't load your checkout" })
     expect(screen.queryByRole('button', { name: 'Confirm upgrade' })).toBeNull()
+    expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
+      'TAX_ADDRESS_FORM_UNAVAILABLE'
+    )
+    const support = new URL(
+      screen
+        .getByRole('link', { name: 'Contact support' })
+        .getAttribute('href') ?? ''
+    )
+    expect(support.searchParams.get('body')).toBe(
+      'Reference: TAX_ADDRESS_FORM_UNAVAILABLE'
+    )
+    expect(screen.getByText(/needs a billing address/)).toBeInTheDocument()
     expect(fake.subscribe).not.toHaveBeenCalled()
     fake.previewSubscribe.mockResolvedValueOnce({
       status: 'ok',
