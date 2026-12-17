@@ -34,9 +34,8 @@ function purchaseStop(
     case 'reconciliation_needed':
       return { kind: 'support', reference: billingOpId ?? purchaseId }
     case 'paid':
-      return billingOpId === undefined ? { kind: 'paid' } : undefined
     case 'processing':
-      return billingOpId === undefined ? { kind: 'processing' } : undefined
+      return billingOpId === undefined ? { kind: status } : undefined
   }
   if (requiresNewPurchase) return { kind: 'restart' }
   if (status === 'superseded')

@@ -73,6 +73,73 @@ describe('buildSummaryLedger', () => {
     )
   })
 
+  it.for([
+    {
+      plan: planOf('CREATOR', 'ANNUAL', 33_600, {
+        list_price_cents: 42_000,
+        monthly_price_cents: 2_800,
+        monthly_list_price_cents: 3_500
+      }),
+      planDiscount: 8_400,
+      tax: 2_400,
+      due: 30_400,
+      item: '$420.00',
+      monthly: '$28',
+      deduction: '−$84.00',
+      taxAmount: '$24.00',
+      total: '$304.00'
+    },
+    {
+      plan: planOf('TEAM', 'ANNUAL', 756_000, {
+        slug: 'team_per_credit_annual',
+        list_price_cents: 840_000,
+        monthly_price_cents: 63_000,
+        monthly_list_price_cents: 70_000
+      }),
+      planDiscount: 84_000,
+      tax: 60_192,
+      due: 810_592,
+      item: '$8,400.00',
+      monthly: '$630',
+      deduction: '−$840.00',
+      taxAmount: '$601.92',
+      total: '$8,105.92'
+    }
+  ])(
+    'deducts the plan coupon once from the taxable $plan.tier invoice subtotal',
+    (example) => {
+      const summary = ledgerOf({
+        new_plan: example.plan,
+        automatic_tax: true,
+        subtotal_cents: example.plan.list_price_cents,
+        discounts: [
+          {
+            kind: 'plan',
+            code: 'annual',
+            amount_off_cents: example.planDiscount
+          },
+          { kind: 'promotion', code: 'WELCOME', amount_off_cents: 3_600 }
+        ],
+        promotion_code: 'WELCOME',
+        balance_applied_cents: 2_000,
+        tax_cents: example.tax,
+        amount_due_cents: example.due,
+        cost_today_cents: example.due
+      })
+      expect(summary.items).toMatchObject([
+        { amount: example.item, comparedRate: { amount: example.monthly } }
+      ])
+      expect(summary.subtotal).toBe(example.item)
+      expect(summary.discounts.map((row) => row.amount)).toEqual([
+        example.deduction,
+        '−$36.00'
+      ])
+      expect(summary.balance?.amount).toBe('−$20.00')
+      expect(summary.tax).toBe(example.taxAmount)
+      expect(summary.total).toBe(example.total)
+    }
+  )
+
   it('keeps an unnamed plan discount separate from promotional credit and zero tax', () => {
     const summary = ledgerOf({
       transition_type: 'new_subscription',

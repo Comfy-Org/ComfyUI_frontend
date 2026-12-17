@@ -34,7 +34,16 @@ cards when the preview returns `transition_type: new_subscription` and
 The optional `billing_address_prefill` comes from the Stripe Customer first,
 then its default payment method. Saved-card buyers can confirm a complete
 address or edit it in the Stripe Address Element. New cards and incomplete
-addresses open the editor directly. With no suggestion, the form starts blank.
+addresses open the editor directly. Suggested addresses need a city and postal
+code for one-click confirmation, plus a region in the US, Canada or Australia.
+The editor handles addresses without postal codes. With no suggestion, the
+form starts blank.
+
+Address collection can start before the first binding quote, including for a
+zero-dollar preview. Embedded checkout waits for the amount, currency and
+Stripe configuration. Retry restores a failed form and requires a fresh address
+confirmation. A promotion submitted during an edit is priced at the latest
+address. A response that turns off automatic tax clears the address step.
 
 Only `/billing/preview-subscribe` receives the selected address. Editing it
 hides the old totals and disables Pay until the latest preview supplies

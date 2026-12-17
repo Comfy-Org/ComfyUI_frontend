@@ -146,7 +146,7 @@ describe('CheckoutSubscribeConfirm', () => {
     { method: 'saved card', savedMethods: [card] },
     { method: 'new card', savedMethods: [] }
   ])(
-    'waits for a currency before collecting an address with a $method',
+    'waits for valid Stripe configuration before collecting an address with a $method',
     async ({ savedMethods }) => {
       const { rerender } = renderConfirm({
         usePaymentElement: true,
@@ -162,10 +162,29 @@ describe('CheckoutSubscribeConfirm', () => {
           .getByRole('button', { name: 'Pay and subscribe' })
           .hasAttribute('disabled')
       ).toBe(true)
+      for (const invalid of [
+        { payment_method_configuration_id: ' ' },
+        { amount_due_cents: undefined }
+      ]) {
+        await rerender({
+          previewData: exactPreview({
+            automatic_tax: true,
+            payment_method_configuration_id: 'pmc_test',
+            ...invalid
+          })
+        })
+        expect(screen.queryByTestId('payment-form')).toBeNull()
+        expect(
+          screen
+            .getByRole('button', { name: 'Pay and subscribe' })
+            .hasAttribute('disabled')
+        ).toBe(true)
+      }
       await rerender({
         previewData: exactPreview({
           automatic_tax: true,
           currency: 'usd',
+          payment_method_configuration_id: 'pmc_test',
           quote_id: undefined,
           amount_due_cents: 0
         })

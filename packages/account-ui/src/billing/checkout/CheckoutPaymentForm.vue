@@ -2,6 +2,7 @@
   <StripePaymentForm
     :publishable-key
     :quote-id
+    :quote-version
     :address-only
     :billing-address-prefill
     :locked
@@ -51,6 +52,7 @@ import CheckoutButton from './CheckoutButton.vue'
 const {
   publishableKey,
   quoteId,
+  quoteVersion,
   billingAddressPrefill,
   addressOnly = false,
   locked = false,
@@ -66,6 +68,7 @@ const {
 } = defineProps<{
   publishableKey: string
   quoteId?: string
+  quoteVersion?: number
   billingAddressPrefill?: SubscriptionPreview['billing_address_prefill']
   addressOnly?: boolean
   locked?: boolean

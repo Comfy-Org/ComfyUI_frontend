@@ -114,6 +114,7 @@ const formProps = vi.hoisted(() => ({
   mounted: false
 }))
 let reportAddress: (postalCode: string) => void
+let reportUpdateFailure: () => void
 let reportConfirm: (
   confirmationToken: string,
   methodType?: string
@@ -129,10 +130,16 @@ const PaymentFormStub = defineComponent({
     isLoading: { type: Boolean, default: false },
     canSubmit: { type: Boolean, default: true }
   },
-  emits: ['confirm', 'billingAddressChange'],
+  emits: ['confirm', 'billingAddressChange', 'phase'],
   setup(props, { emit }) {
     formProps.value = props
     formProps.mounted = true
+    reportUpdateFailure = () =>
+      emit('phase', {
+        phase: 'payment_element_failed',
+        element: 'payment',
+        element_phase: 'update'
+      })
     reportAddress = (postalCode) =>
       emit('billingAddressChange', {
         country: 'US',
@@ -160,6 +167,7 @@ function cardQuote(overrides: Partial<SubscriptionPreview> = {}) {
   return previewOf({
     quote_id: 'q_1',
     quote_version: 3,
+    payment_method_configuration_id: 'pmc_test',
     amount_due_cents: 2800,
     currency: 'usd',
     ...overrides
@@ -718,6 +726,135 @@ describe('CheckoutView', () => {
     await waitFor(() =>
       expect(fake.subscribe).toHaveBeenCalledWith(
         expect.objectContaining({ promotion_code: 'SPRING', quote_version: 4 })
+      )
+    )
+  })
+
+  it('returns to ordinary checkout when the replacement no longer requires tax', async () => {
+    const fake = await renderCheckout(CHECKOUT_PATH, {
+      preview: { status: 'ok', value: cardQuote({ automatic_tax: true }) }
+    })
+    await screen.findByRole('button', { name: 'Pay and subscribe' })
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: cardQuote({ quote_id: 'ordinary', automatic_tax: false })
+    })
+    reportAddress('94105')
+    await waitFor(() => expect(formProps.value.canSubmit).toBe(true))
+    reportConfirm('ctoken_ordinary')
+    await waitFor(() =>
+      expect(fake.subscribe).toHaveBeenCalledWith(
+        expect.objectContaining({ quote_id: 'ordinary' })
+      )
+    )
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
+
+  it('retries a missing payment configuration and requires a fresh address after a failed update', async () => {
+    const fake = await renderCheckout(CHECKOUT_PATH, {
+      preview: {
+        status: 'ok',
+        value: cardQuote({
+          automatic_tax: true,
+          payment_method_configuration_id: undefined
+        })
+      }
+    })
+    const retry = await screen.findByRole('button', { name: 'Retry' })
+    expect(formProps.mounted).toBe(false)
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: cardQuote({ automatic_tax: true })
+    })
+    await userEvent.click(retry)
+    await waitFor(() => expect(formProps.mounted).toBe(true))
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: cardQuote({ automatic_tax: true, tax_cents: 173 })
+    })
+    reportAddress('94105')
+    await waitFor(() => expect(formProps.value.canSubmit).toBe(true))
+    const previous = reportAddress
+    reportUpdateFailure()
+    await userEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(reportAddress).not.toBe(previous))
+    expect(formProps.value.canSubmit).toBe(false)
+    expect(fake.subscribe).not.toHaveBeenCalled()
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: cardQuote({
+        automatic_tax: true,
+        tax_cents: 180,
+        quote_id: 'retried'
+      })
+    })
+    reportAddress('94102')
+    await waitFor(() => expect(formProps.value.canSubmit).toBe(true))
+    reportConfirm('ctoken_retry')
+    await waitFor(() =>
+      expect(fake.subscribe).toHaveBeenCalledWith(
+        expect.objectContaining({ quote_id: 'retried' })
+      )
+    )
+  })
+
+  it('reprices the promotion at the latest address if the previous response beats the debounce', async () => {
+    const fake = await renderCheckout(CHECKOUT_PATH, {
+      preview: { status: 'ok', value: cardQuote({ automatic_tax: true }) }
+    })
+    await screen.findByRole('button', { name: 'Pay and subscribe' })
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: cardQuote({ automatic_tax: true, tax_cents: 173 })
+    })
+    reportAddress('94105')
+    await waitFor(() => expect(formProps.value.canSubmit).toBe(true))
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Promo code' }),
+      'SPRING'
+    )
+    let settle: (result: PreviewSubscribeResult) => void = () => {}
+    fake.previewSubscribe.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          settle = resolve
+        })
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: cardQuote({
+        automatic_tax: true,
+        quote_id: 'current',
+        tax_cents: 144,
+        promotion_code: 'SPRING'
+      })
+    })
+    reportAddress('94102')
+    settle({
+      status: 'ok',
+      value: cardQuote({
+        automatic_tax: true,
+        quote_id: 'stale',
+        tax_cents: 156,
+        promotion_code: 'SPRING'
+      })
+    })
+    await waitFor(() => expect(formProps.value.canSubmit).toBe(true))
+    expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        promotionCode: 'SPRING',
+        billingAddress: expect.objectContaining({ postal_code: '94102' })
+      }),
+      expect.anything()
+    )
+    reportConfirm('ctoken_latest')
+    await waitFor(() =>
+      expect(fake.subscribe).toHaveBeenCalledWith(
+        expect.objectContaining({
+          quote_id: 'current',
+          promotion_code: 'SPRING'
+        })
       )
     )
   })

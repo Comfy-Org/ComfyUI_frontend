@@ -31,10 +31,12 @@ const FAKE_STRIPE_JS = `
     const failing = kind === 'payment' && (window.__e2eStripeLoadErrors ?? 0) > 0
     if (failing) window.__e2eStripeLoadErrors -= 1
     let onAddressChange
+    let addressInput
     return {
       mount(target) {
         if (kind !== 'address' || !window.__e2eStripeAddresses) return
         const input = document.createElement('input')
+        addressInput = input
         input.setAttribute('aria-label', 'Billing postal code')
         input.placeholder = 'Billing postal code'
         input.addEventListener('input', () => {
@@ -43,10 +45,11 @@ const FAKE_STRIPE_JS = `
         })
         target.append(input)
         const prefill = options?.defaultValues?.address
-        if (prefill?.postal_code) {
-          input.value = prefill.postal_code
-          input.dispatchEvent(new Event('input'))
-        }
+        if (prefill?.postal_code) input.value = prefill.postal_code
+      },
+      getValue() {
+        const address = window.__e2eStripeAddresses?.[addressInput?.value]
+        return Promise.resolve({complete: !!address, value: {address}})
       },
       unmount() {
         window.__e2eFakeStripe.unmounts += 1

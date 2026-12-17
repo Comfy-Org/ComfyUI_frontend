@@ -4,6 +4,7 @@ export interface CheckoutTax {
   readonly label: string
   readonly subtotal: string
   readonly pending?: string
+  readonly formFailed?: boolean
 }
 
 export type CheckoutBillingCycle = 'monthly' | 'yearly'

@@ -168,7 +168,8 @@ const QUOTED: TopupQuoteResult = {
 function renderTopup(
   options: FakeBillingClientOptions = {},
   path = TOPUP_PATH,
-  arrange: (fake: FakeBillingClient) => void = () => {}
+  arrange: (fake: FakeBillingClient) => void = () => {},
+  settingsReader?: AutoTopUpReader
 ) {
   recordBillingEntry(parseBillingEntry(path))
   const fake = createFakeBillingClient({
@@ -180,7 +181,10 @@ function renderTopup(
   render(FullPageTopupView, {
     global: {
       plugins: [createBillingI18n()],
-      provide: { [BILLING_CLIENT_KEY]: fake.client }
+      provide: {
+        [BILLING_CLIENT_KEY]: fake.client,
+        ...(settingsReader && { [AUTO_TOP_UP_SETTINGS_KEY]: settingsReader })
+      }
     }
   })
   return fake
@@ -1434,7 +1438,8 @@ const hostedRefusal = (code: string) =>
 function renderPurchase(
   initial: TopupPurchaseResult,
   options: FakeBillingClientOptions = {},
-  path = PURCHASE_PATH
+  path = PURCHASE_PATH,
+  settingsReader?: AutoTopUpReader
 ) {
   const purchase = { read: initial }
   const readTopupPurchase = vi.fn<
@@ -1449,7 +1454,8 @@ function renderPurchase(
     path,
     (built) => {
       built.client.topup.readTopupPurchase = readTopupPurchase
-    }
+    },
+    settingsReader
   )
   return { fake, purchase, readTopupPurchase }
 }
@@ -1628,6 +1634,71 @@ describe('FullPageTopupView confirming hosted enrollment', () => {
     expect(screen.getByText(/Turning on auto top-up/)).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Add credits' })).toBeNull()
     expect(hosted).not.toHaveBeenCalled()
+  })
+
+  it('follows enrollment after the operation settles ahead of its purchase', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { purchase, fake } = renderPurchase(
+      offer({
+        status: 'processing',
+        billingOpId: 'op_topup',
+        autoTopUpConsentToken: undefined,
+        autoTopUpSaveCard: undefined
+      }),
+      {
+        topupQuote: HOSTED_QUOTE,
+        recover: {
+          status: 'ok',
+          value: settledTopup({ amountChargedCents: 2500, creditsAdded: 5275 })
+        }
+      },
+      path
+    )
+    await screen.findByRole('heading', { name: 'Already completed' })
+    purchase.read = offer({
+      status: 'paid',
+      billingOpId: 'op_topup',
+      autoTopUpConsentToken: undefined,
+      autoTopUpActivation: 'pending'
+    })
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+    expect(screen.getByText(/Turning on auto top-up/)).toBeVisible()
+    purchase.read = offer({
+      status: 'paid',
+      billingOpId: 'op_topup',
+      autoTopUpConsentToken: undefined,
+      autoTopUpActivation: 'failed'
+    })
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+    expect(
+      screen.getByText(/credits were added.*auto top-up couldn't be turned on/)
+    ).toBeVisible()
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+  })
+
+  it('does not show current workspace terms while a hosted purchase is processing', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const pending = topupInFlight({
+      authenticationState: 'processing',
+      serverPhase: 'in_progress'
+    })
+    const reader = autoTopUpReader()
+    renderPurchase(
+      offer({
+        status: 'processing',
+        billingOpId: pending.id,
+        autoTopUp: { threshold_credits: 1055, target_credits: 5275 },
+        autoTopUpConsentToken: undefined,
+        autoTopUpSaveCard: undefined
+      }),
+      { topupQuote: HOSTED_QUOTE, recover: { status: 'ok', value: pending } },
+      noLimitPath,
+      reader
+    )
+    await screen.findByRole('heading', { name: 'Payment in progress' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(screen.queryByTestId('checkout-auto-top-up')).toBeNull()
+    expect(reader.read).not.toHaveBeenCalled()
   })
 
   it('keeps a paid purchase closed across delayed settlement and failed enrollment', async () => {
@@ -2011,6 +2082,42 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     expect(hosted).toHaveBeenCalledOnce()
     expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
   })
+
+  it.for(['processing', 'open', 'paid', 'reconciliation_needed'] as const)(
+    'preserves the receipt when an in-flight purchase read returns %s after settlement',
+    async (status) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const { fake, hosted } = await refusedDuringProcessing()
+      await screen.findByRole('heading', {
+        name: "We couldn't confirm your payment"
+      })
+      let resolveRead!: (read: TopupPurchaseResult) => void
+      vi.mocked(fake.client.topup.readTopupPurchase).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveRead = resolve
+          })
+      )
+      await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+      expect(resolveRead).toBeDefined()
+      fake.publishOperation({
+        ...settledTopup({ amountChargedCents: 2500, creditsAdded: 5275 }),
+        awaitedHere: true
+      })
+      await nextTick()
+      const receipt = { name: '5,275 credits added' }
+      expect(screen.getByRole('heading', receipt)).toBeVisible()
+
+      resolveRead(
+        purchaseRead(status, status === 'open' ? verification.id : undefined)
+      )
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(screen.getByRole('heading', receipt)).toBeVisible()
+      expect(hosted).toHaveBeenCalledOnce()
+      expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+    }
+  )
 
   it('keeps the original purchase for a retry after a busy response', async () => {
     const { fake } = renderPurchase(purchaseRead('open'), {

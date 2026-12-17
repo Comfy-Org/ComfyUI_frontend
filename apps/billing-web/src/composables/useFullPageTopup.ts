@@ -197,6 +197,11 @@ export function useFullPageTopup() {
     hostedEnrollmentOf(arrival, purchaseState.value)
   )
   const enrollmentConfirmed = shallowRef(false)
+  const processingEnrollment = computed(
+    () =>
+      purchaseState.value?.status === 'processing' &&
+      purchaseState.value.effectiveMonthlyBudgetCents !== undefined
+  )
   const hostedActivation = computed(() =>
     purchaseState.value?.status === 'paid'
       ? purchaseState.value.autoTopUpActivation
@@ -210,7 +215,12 @@ export function useFullPageTopup() {
       : undefined
 
   async function readMonthlyLimit(): Promise<CheckoutPageEvent | undefined> {
-    if (!budgetReader || enrollment.value.kind === 'offered') return undefined
+    if (
+      !budgetReader ||
+      processingEnrollment.value ||
+      enrollment.value.kind === 'offered'
+    )
+      return undefined
     const read = await budgetReader.read()
     if (read.status !== 'ok') return { type: 'unavailable', code: read.code }
     autoTopUpCeilingCents.value = read.value.settings.max_monthly_budget_cents
@@ -218,7 +228,7 @@ export function useFullPageTopup() {
   }
 
   const autoTopUpConsent = computed<AutoTopUpConsent | undefined>(() => {
-    if (!autoTopUp) return undefined
+    if (!autoTopUp || processingEnrollment.value) return undefined
     const terms = enrollment.value
     if (terms.kind === 'offered')
       return {
@@ -375,7 +385,6 @@ export function useFullPageTopup() {
   }
 
   function endPurchase(code: string) {
-    if (page.value.kind === 'terminal') return
     purchaseOperationId = undefined
     carriedBalanceOffer.value = undefined
     if (page.value.kind !== 'capture' || hostedTax.value) {
@@ -389,6 +398,7 @@ export function useFullPageTopup() {
   function stopPurchase(
     recovery: Exclude<PurchaseRecovery, { kind: 'follow' }>
   ) {
+    if (page.value.kind === 'terminal') return
     if (recovery.kind === 'ended') return endPurchase(recovery.code)
     if (recovery.kind === 'unreadable') return dispatch(recovery.event)
     if (requiresNewPurchase) purchaseOperationId = undefined
@@ -481,15 +491,16 @@ export function useFullPageTopup() {
     if (recovered.status === 'ok' && options.operation !== undefined)
       recordCarriedBalance(recovered.value)
     dispatch(reconciledEvent(recovered, 'topup'))
-    if (
-      page.value.kind === 'capture' &&
-      hostedTax.value &&
-      !purchaseHasPaymentPath()
-    )
-      page.value = {
-        kind: 'refused',
-        server: { code: PURCHASE_NOT_PAYABLE_HERE }
-      }
+    if (page.value.kind === 'capture' && hostedTax.value)
+      refuseUnpayablePurchase()
+  }
+
+  function refuseUnpayablePurchase() {
+    if (purchaseHasPaymentPath()) return
+    page.value = {
+      kind: 'refused',
+      server: { code: PURCHASE_NOT_PAYABLE_HERE }
+    }
   }
 
   function reconcile(): Promise<RecoveredOperation | undefined> {
@@ -643,6 +654,11 @@ export function useFullPageTopup() {
     (awaiting) => (awaiting ? recheck.resume() : recheck.pause())
   )
 
+  const awaitingActivation = computed(
+    () =>
+      page.value.kind === 'terminal' &&
+      (processingEnrollment.value || hostedActivation.value === 'pending')
+  )
   let checkingActivation = false
   let activationBudget = OPERATION_POLL_BUDGET.defaultMs
   async function checkActivation() {
@@ -653,7 +669,7 @@ export function useFullPageTopup() {
     const read = await topup.readTopupPurchase(purchaseId)
     checkingActivation = false
     if (
-      hostedActivation.value === 'pending' &&
+      awaitingActivation.value &&
       read.status === 'ok' &&
       read.value.purchaseId === purchaseId &&
       read.value.status === 'paid' &&
@@ -666,11 +682,11 @@ export function useFullPageTopup() {
     OPERATION_POLL_TIMING.parkedMs,
     { immediate: false }
   )
-  watch(
-    () =>
-      page.value.kind === 'terminal' && hostedActivation.value === 'pending',
-    (pending) => (pending ? activationPoll.resume() : activationPoll.pause())
-  )
+  watch(awaitingActivation, (pending) => {
+    if (!pending) return activationPoll.pause()
+    activationPoll.resume()
+    if (processingEnrollment.value) void checkActivation()
+  })
 
   const reopening = shallowRef(false)
   watch(

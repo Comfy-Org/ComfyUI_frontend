@@ -353,22 +353,106 @@ describe('FullPageCheckoutView', () => {
     )
   })
 
-  it('leaves checkout if a completed address makes the plan unavailable', async () => {
+  it('ignores a promotion refusal for the old address while a replacement is still debouncing', async () => {
     const fake = await renderCheckout({
       preview: { status: 'ok', value: previewOf({ automatic_tax: true }) }
     })
     await waitFor(() => expect(form.mounts).toBe(1))
+    reportPhase({ phase: 'payment_element_ready', element: 'payment' })
+    const refused = deferredQuote()
+    fake.previewSubscribe.mockReturnValueOnce(refused.promise)
+    await enterCode('LAUNCH20')
     fake.previewSubscribe.mockResolvedValueOnce({
       status: 'ok',
-      value: previewOf({ automatic_tax: true, allowed: false })
+      value: {
+        ...LAUNCH20_QUOTE,
+        automatic_tax: true,
+        quote_version: 2,
+        quote_id: 'current',
+        tax_cents: 144
+      }
     })
     form.emit('billingAddressChange', TAX_ADDRESS)
-    await screen.findByRole('heading', { name: 'Checkout not available' })
+    refused.resolve({
+      status: 'ok',
+      value: previewOf({ allowed: false, automatic_tax: true })
+    })
     expect(
-      screen.queryByRole('button', { name: 'Pay and subscribe' })
-    ).not.toBeInTheDocument()
-    expect(fake.subscribe).not.toHaveBeenCalled()
+      await screen.findByRole('button', { name: 'Remove LAUNCH20' })
+    ).toBeEnabled()
+    expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        promotionCode: 'LAUNCH20',
+        billingAddress: TAX_ADDRESS
+      }),
+      expect.anything()
+    )
+    await waitFor(() => expect(payButton()).toBeEnabled())
   })
+
+  it('prices the latest change after a locked saved-card attempt returns to capture', async () => {
+    const fake = await renderRatedSavedCard()
+    let settlePay: (result: SubscriptionCommandResult) => void = () => {}
+    fake.subscribe.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          settlePay = resolve
+        })
+    )
+    await userEvent.click(payButton())
+    await waitFor(() => expect(form.locked()).toBe(true))
+    const corrected = { ...TAX_ADDRESS, postal_code: '94102' }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      form.emit('billingAddressChange', corrected)
+      await vi.advanceTimersByTimeAsync(250)
+      expect(fake.previewSubscribe).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        quote_id: 'corrected',
+        tax_cents: 180,
+        amount_due_cents: 2180,
+        quote_version: 2
+      })
+    })
+    settlePay({
+      status: 'ok',
+      value: { phase: 'failed', operation: failedOperation('card_declined') }
+    })
+    await waitFor(() =>
+      expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
+        expect.objectContaining({ billingAddress: corrected }),
+        expect.anything()
+      )
+    )
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    expect(fake.subscribe).toHaveBeenCalledOnce()
+  })
+
+  it.for([true, false])(
+    'leaves checkout if an address makes a plan unavailable with automatic tax %s',
+    async (automaticTax) => {
+      const fake = await renderCheckout({
+        preview: { status: 'ok', value: previewOf({ automatic_tax: true }) }
+      })
+      await waitFor(() => expect(form.mounts).toBe(1))
+      fake.previewSubscribe.mockResolvedValueOnce({
+        status: 'ok',
+        value: previewOf({ automatic_tax: automaticTax, allowed: false })
+      })
+      form.emit('billingAddressChange', TAX_ADDRESS)
+      await screen.findByRole('heading', { name: 'Checkout not available' })
+      expect(
+        screen.queryByRole('button', { name: 'Pay and subscribe' })
+      ).not.toBeInTheDocument()
+      expect(fake.subscribe).not.toHaveBeenCalled()
+    }
+  )
 
   it('keeps an unchanged tax quote when a promotion is refused', async () => {
     const fake = await renderCheckout({
@@ -488,7 +572,9 @@ describe('FullPageCheckoutView', () => {
       })
     })
     expect(await screen.findByText('$1.80')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add promo code' })).toBeEnabled()
+    expect(
+      await screen.findByRole('button', { name: 'Add promo code' })
+    ).toBeEnabled()
     expect(payButton()).toBeEnabled()
   })
 

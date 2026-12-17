@@ -36,6 +36,7 @@
     v-if="formQuote"
     :key="paymentFormKey"
     :quote-id="collectAddress ? formQuote.quote_id : undefined"
+    :quote-version="collectAddress ? formQuote.quote_version : undefined"
     :address-only="payAction === 'pay'"
     :billing-address-prefill="
       collectAddress ? formQuote.billing_address_prefill : undefined

@@ -31,6 +31,7 @@ import type { PayChoice } from '@/composables/useFullPageCheckout'
 
 export interface CheckoutCharge {
   readonly quoteId?: string
+  readonly quoteVersion?: number
   readonly billingAddressPrefill?: SubscriptionPreview['billing_address_prefill']
   readonly amountCents: number
   readonly currency: string
@@ -300,6 +301,7 @@ const copy = computed<StripePaymentCopy>(() => ({
           v-show="formVisible"
           :address-only
           :quote-id="charge.quoteId"
+          :quote-version="charge.quoteVersion"
           :billing-address-prefill="charge.billingAddressPrefill"
           :publishable-key
           :amount-cents="charge.amountCents"

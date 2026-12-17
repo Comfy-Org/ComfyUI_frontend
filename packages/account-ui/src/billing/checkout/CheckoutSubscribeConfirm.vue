@@ -46,10 +46,11 @@
     </div>
 
     <div :class="layout.footer">
-      <slot name="before-payment" />
+      <slot v-if="formUnavailable" name="payment-unavailable" />
+      <slot v-else name="before-payment" />
       <CheckoutSubscribeActions
         :collect-address
-        :address-locked="Boolean(tax) && (isLoading || isApplyingPromotionCode)"
+        :address-locked="Boolean(tax) && interactionLocked"
         :pay-action
         :copy
         :plan-name="plan.name"
@@ -83,7 +84,7 @@
  * following a payment it did not quote here replaces the plan and charge
  * through the `summary` slot and `summaryReplaced`.
  */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import type {
   BillingAuthenticationState,
@@ -222,12 +223,16 @@ const layout = computed(() => {
 })
 
 const amountDueCents = computed(() => previewData?.amount_due_cents ?? 0)
-// Stripe Elements are configured once, on mount, from the amount and
-// currency. Mounting before the quote arrives permanently latches the
-// "payment options are unavailable" error, because nothing re-initializes
-// the element when the props later fill in.
 const hasCurrency = computed(() => Boolean(previewData?.currency?.trim()))
-const collectAddress = computed(() => Boolean(tax) && hasCurrency.value)
+const collectAddress = computed(
+  () =>
+    Boolean(tax) &&
+    !tax?.formFailed &&
+    hasCurrency.value &&
+    (previewData?.amount_due_cents ?? -1) >= 0 &&
+    Boolean(previewData?.payment_method_configuration_id?.trim())
+)
+const formUnavailable = computed(() => Boolean(tax) && !collectAddress.value)
 const quoteReady = computed(
   () =>
     amountDueCents.value > 0 &&
@@ -250,20 +255,23 @@ const verificationRecoveryActive = computed(() =>
 const quoteIsUsable = computed(() => !embeddedCheckoutEnabled || quoteIsCurrent)
 
 const stripeSubmissionPending = ref(false)
+watch(formUnavailable, (unavailable) => {
+  if (unavailable) stripeSubmissionPending.value = false
+})
 const interactionLocked = computed(
   () => isLoading || isApplyingPromotionCode || stripeSubmissionPending.value
 )
 const payAction = computed<CheckoutPayAction>(() => {
   if (parkedCheckoutRecovery) return 'parked'
   if (captureMode.value)
-    return collectAddress.value || quoteReady.value ? 'form' : 'pay'
+    return (tax ? collectAddress.value : quoteReady.value) ? 'form' : 'pay'
   return savedMethods?.length ? 'pay' : 'subscribe'
 })
 
 const payDisabled = computed(
   () =>
     interactionLocked.value ||
-    (Boolean(tax) && !hasCurrency.value) ||
+    formUnavailable.value ||
     !quoteIsUsable.value ||
     verificationRecoveryActive.value
 )
