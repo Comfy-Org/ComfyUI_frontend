@@ -260,5 +260,96 @@ test.describe(
         await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeHidden()
       })
     })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25693
+    test('a node and link another tab adds inside the subgraph appear on this canvas', async ({
+      page,
+      agentFlagEnabled
+    }) => {
+      test.setTimeout(60_000)
+      const host = agentSubgraphHostDoc()
+      const hostSocket = new AgentFollowerHostSocket(
+        page,
+        AGENT_SUBGRAPH_WORKFLOW_ID,
+        host
+      )
+      await hostSocket.install()
+      const nodes = new VueNodeHelpers(page)
+      const interiorTemplate = (type: string) => {
+        const node = documentDefinitions(host)
+          .flatMap((definition) => definition.nodes)
+          .find((candidate) => candidate.type === type)
+        if (!node) throw new Error(`Missing ${type} definition`)
+        return node
+      }
+      const peerAdd = (type: string, id: number, pos: [number, number]) => {
+        const source = interiorTemplate(type)
+        return {
+          op: 'add_node' as const,
+          path: [HOST_ID],
+          node_id: id,
+          class_type: type,
+          pos,
+          node: {
+            ...source,
+            id,
+            pos,
+            inputs: source.inputs?.map((input) => ({ ...input, link: null })),
+            outputs: source.outputs?.map((output) => ({
+              ...output,
+              links: []
+            }))
+          }
+        }
+      }
+
+      await test.step('open the bound workflow inside the subgraph', async () => {
+        await openBoundWorkflow(page, agentFlagEnabled, hostSocket)
+        await nodes.enterSubgraph(HOST_ID)
+        await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible()
+      })
+
+      await test.step('another tab adds a prompt and a sampler and links them', () => {
+        hostSocket.send(
+          host.apply([
+            peerAdd('CLIPTextEncode', 50, [100, 600]),
+            peerAdd('KSampler', 51, [500, 600])
+          ])
+        )
+        hostSocket.send(
+          host.apply([
+            {
+              op: 'connect',
+              path: [HOST_ID],
+              link_id: 50,
+              from_node: 50,
+              from_slot: 0,
+              to_node: 51,
+              to_slot: 1,
+              link_type: 'CONDITIONING'
+            }
+          ])
+        )
+      })
+
+      await test.step('this canvas shows both nodes and the link', async () => {
+        await expect(nodes.getNodeLocator('50')).toBeVisible()
+        await expect(nodes.getNodeLocator('51')).toBeVisible()
+        await expect
+          .poll(() =>
+            page.evaluate(() => {
+              const graph = window.app!.canvas.graph
+              const sampler = graph?.nodes.find(
+                (node) => String(node.id) === '51'
+              )
+              const input = sampler?.inputs.find((i) => i.name === 'positive')
+              const link =
+                input?.link == null ? undefined : graph?.links.get(input.link)
+              return link ? String(link.origin_id) : null
+            })
+          )
+          .toBe('50')
+      })
+    })
   }
 )

@@ -63,7 +63,7 @@ import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { parseLinkId, toLinkId } from '@comfyorg/graph-model/linkId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toNodeId, UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 import { withLiveAgentTurnWrites } from './agentRemoteProvenance'
@@ -71,14 +71,17 @@ import {
   allSubgraphDefinitions,
   declaredInputNames,
   readDocPromotedWidgets,
-  readInteriorSlotNames,
   readSubgraphDefinitions,
   readSubgraphInteriorLinks,
   readSubgraphInteriorNodes,
+  readSubgraphInteriorSlotNames,
   readSubgraphInteriorTypes,
   readSubgraphInteriorWidgets
 } from './agentSubgraphDefinitions'
-import type { InteriorLink } from './agentSubgraphDefinitions'
+import type {
+  InteriorLink,
+  InteriorSlotNames
+} from './agentSubgraphDefinitions'
 import type {
   Bounds as PlacementRect,
   ReadOnlyRect,
@@ -2067,13 +2070,6 @@ export class LiveGraphApplier {
     return mapping.get(nodeId) ?? unclaimedLiveId(mapping, nodeId)
   }
 
-  /**
-   * Builds the interior nodes and links a peer added to a definition this
-   * canvas already registered. A node is built only when the frame added it
-   * and the canvas holds no node paired with it, so this tab's own echoed
-   * adds and nodes it removed itself are left alone. Links to the
-   * definition's input/output nodes are not built here.
-   */
   private applyInteriorAdds(
     graph: LGraph,
     doc: Y.Doc,
@@ -2097,9 +2093,15 @@ export class LiveGraphApplier {
     }
     if (changes.interiorLinkAdds?.size) {
       const docLinks = readSubgraphInteriorLinks(doc)
+      const slotNames = readSubgraphInteriorSlotNames(doc)
       forEachInteriorAdd(graph, changes.interiorLinkAdds, docLinks, (add) =>
         this.try(context, () =>
-          this.buildInteriorLink(doc, add.subgraph, add.definitionId, add.entry)
+          this.buildInteriorLink(
+            add.subgraph,
+            add.definitionId,
+            add.entry,
+            slotNames.get(add.definitionId)
+          )
         )
       )
     }
@@ -2116,7 +2118,7 @@ export class LiveGraphApplier {
     if (liveId !== undefined && subgraph.getNodeById(liveId)) return
     const type = record.type
     if (typeof type !== 'string') return
-    const serialized = {
+    const info = {
       ...omit(record, ['widgets_values_named', 'widgets_values']),
       id: toNodeId(nodeId),
       type
@@ -2124,13 +2126,14 @@ export class LiveGraphApplier {
     const node = this.createNodeOrPlaceholder(subgraph, {
       id: nodeId,
       type,
-      serialised: serialized
+      serialised: info
     } as DocNode)
-    node.id = toNodeId(nodeId)
+    node.id = liveId ?? UNASSIGNED_NODE_ID
     const pos = recordPosition(record)
     if (pos) node.pos = pos
     subgraph.add(node)
     this.pairInteriorNode(definitionId, nodeId, node.id)
+    configureBuiltInterior(node, { ...info, id: node.id })
     const widgets = recordWidgets(record)
     if (widgets !== undefined)
       this.applyInteriorWidgets(node, widgets, 'all', mode)
@@ -2156,29 +2159,38 @@ export class LiveGraphApplier {
   }
 
   private buildInteriorLink(
-    doc: Y.Doc,
     subgraph: LGraph,
     definitionId: string,
-    link: InteriorLink
+    link: InteriorLink,
+    slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined
   ): void {
     const origin = this.liveInteriorNode(subgraph, definitionId, link.origin)
     const target = this.liveInteriorNode(subgraph, definitionId, link.target)
     if (!origin || !target) return
     const targetSlot = liveSlotByDocName(
       target.inputs,
-      readInteriorSlotNames(doc, definitionId, link.target, 'inputs'),
+      slotNames?.get(link.target)?.inputs ?? null,
       link.targetSlot
     )
     const originSlot = liveSlotByDocName(
       origin.outputs,
-      readInteriorSlotNames(doc, definitionId, link.origin, 'outputs'),
+      slotNames?.get(link.origin)?.outputs ?? null,
       link.originSlot
     )
     if (originSlot < 0 || targetSlot < 0) return
     if (inputFedBy(subgraph, target, targetSlot, origin, originSlot)) return
-    origin.connect(originSlot, target, targetSlot, undefined, {
-      requestedId: toLinkId(link.id)
-    })
+    const created =
+      origin.connect(originSlot, target, targetSlot, undefined, {
+        requestedId: toLinkId(link.id)
+      }) ?? origin.connect(originSlot, target, targetSlot)
+    if (created) return
+    this.incrementFailureCount()
+    this.reportOnce(
+      `interior-link:${definitionId}:${link.id}`,
+      `Live graph refused document interior link ${link.id}`,
+      'agent_graph_link_refused',
+      { definitionId, linkId: link.id }
+    )
   }
 
   private applyInteriors(
@@ -3192,7 +3204,6 @@ interface InteriorAdd<T> {
   entry: T
 }
 
-/** Each added key whose definition is registered and whose entry the document holds. */
 function forEachInteriorAdd<T>(
   graph: LGraph,
   adds: ReadonlyMap<string, ReadonlySet<string>>,
@@ -3207,6 +3218,16 @@ function forEachInteriorAdd<T>(
       const entry = held.get(key)
       if (entry != null) visit({ subgraph, definitionId, key, entry })
     }
+  }
+}
+
+function configureBuiltInterior(node: LGraphNode, info: ISerialisedNode): void {
+  detachSerializedLinks(info)
+  if (node.has_errors) {
+    node.last_serialization = info
+    configureRemoteNode(node, info)
+  } else {
+    node.configure(info)
   }
 }
 
@@ -3227,7 +3248,6 @@ function recordWidgets(
   return Array.isArray(positional) ? positional : undefined
 }
 
-/** Whether the target input is already linked from this origin slot. */
 function inputFedBy(
   graph: LGraph,
   target: LGraphNode,
@@ -3241,7 +3261,6 @@ function inputFedBy(
   return link?.origin_id === origin.id && link.origin_slot === originSlot
 }
 
-/** The live slot holding the document slot's name, else the same index. */
 function liveSlotByDocName(
   slots: readonly { name: string }[] | undefined,
   docNames: readonly (string | undefined)[] | null,

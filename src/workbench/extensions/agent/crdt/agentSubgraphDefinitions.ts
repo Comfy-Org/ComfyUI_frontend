@@ -555,31 +555,42 @@ export function readInteriorInputNames(
   definitionId: string,
   interiorNodeId: string
 ): readonly (string | undefined)[] | null {
-  return readInteriorSlotNames(doc, definitionId, interiorNodeId, 'inputs')
-}
-
-/** Slot names of one interior node, in the document's slot order. */
-export function readInteriorSlotNames(
-  doc: Y.Doc,
-  definitionId: string,
-  interiorNodeId: string,
-  kind: 'inputs' | 'outputs'
-): readonly (string | undefined)[] | null {
   return (
-    readAllInteriors(doc, (node) => {
-      const inputs = plain(node.get(kind))
-      if (!Array.isArray(inputs)) return null
-      return inputs.map((input: unknown) => {
-        const name =
-          typeof input === 'object' && input !== null && 'name' in input
-            ? input.name
-            : undefined
-        return typeof name === 'string' ? name : undefined
-      })
-    })
+    readAllInteriors(doc, (node) => readSlotNames(node, 'inputs'))
       .get(definitionId)
       ?.get(interiorNodeId) ?? null
   )
+}
+
+/** Interior slot names, in the document's slot order. */
+export interface InteriorSlotNames {
+  inputs: readonly (string | undefined)[] | null
+  outputs: readonly (string | undefined)[] | null
+}
+
+/** Every definition's interior slot names, read in one pass. */
+export function readSubgraphInteriorSlotNames(
+  doc: Y.Doc
+): Map<string, Map<string, InteriorSlotNames>> {
+  return readAllInteriors(doc, (node) => ({
+    inputs: readSlotNames(node, 'inputs'),
+    outputs: readSlotNames(node, 'outputs')
+  }))
+}
+
+function readSlotNames(
+  node: Y.Map<unknown>,
+  kind: 'inputs' | 'outputs'
+): (string | undefined)[] | null {
+  const slots = plain(node.get(kind))
+  if (!Array.isArray(slots)) return null
+  return slots.map((slot: unknown) => {
+    const name =
+      typeof slot === 'object' && slot !== null && 'name' in slot
+        ? slot.name
+        : undefined
+    return typeof name === 'string' ? name : undefined
+  })
 }
 
 function isLegacyInstanceOf(host: unknown, definitionId: string): boolean {

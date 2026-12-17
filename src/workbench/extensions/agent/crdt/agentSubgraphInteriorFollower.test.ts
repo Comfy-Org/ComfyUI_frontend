@@ -28,6 +28,7 @@ import {
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
@@ -198,6 +199,16 @@ function interiorDelete(
   }
 }
 
+function peerNode(id: number, pos: [number, number]) {
+  return {
+    id,
+    type: 'source',
+    pos,
+    inputs: [],
+    outputs: [{ name: 'value', type: 'NUMBER', links: [] }]
+  }
+}
+
 function peerAdd(id: number, pos: [number, number]): GraphOperation {
   return {
     op: 'add_node',
@@ -205,13 +216,7 @@ function peerAdd(id: number, pos: [number, number]): GraphOperation {
     node_id: id,
     class_type: 'source',
     pos,
-    node: {
-      id,
-      type: 'source',
-      pos,
-      inputs: [],
-      outputs: [{ name: 'value', type: 'NUMBER', links: [] }]
-    }
+    node: peerNode(id, pos)
   }
 }
 
@@ -587,5 +592,76 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     assert.exists(built)
     expect(built.type).toBe('source')
     expect(built.id).not.toBe(original.id)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25693#discussion_r4966457543
+  it('builds a peer interior link whose document id a root link already uses', () => {
+    const state = startFollower()
+    deliver(
+      state,
+      {
+        op: 'connect',
+        link_id: 2,
+        from_node: 2,
+        from_slot: 0,
+        to_node: 1,
+        to_slot: 0,
+        link_type: 'NUMBER'
+      },
+      1
+    )
+    deliver(state, peerAdd(50, [0, 0]), 2)
+    deliver(
+      state,
+      {
+        op: 'connect',
+        path: ['1'],
+        link_id: 2,
+        from_node: 50,
+        from_slot: 0,
+        to_node: 7,
+        to_slot: 1,
+        link_type: 'NUMBER'
+      },
+      3
+    )
+
+    const linkId = interiorOf(state).inputs[1].link
+    assert.exists(linkId)
+    expect(state.instance.subgraph.links.get(linkId)?.origin_id).toBe(
+      toNodeId(50)
+    )
+    expect(state.graph.links.get(toLinkId(2))?.target_id).toBe(toNodeId(1))
+  })
+
+  it('applies the node fields a peer add carries', () => {
+    const state = startFollower()
+    deliver(
+      state,
+      {
+        ...peerAdd(50, [0, 0]),
+        node: { ...peerNode(50, [0, 0]), mode: 4, title: 'Peer source' }
+      } as GraphOperation,
+      1
+    )
+
+    const built = state.instance.subgraph.getNodeById(toNodeId(50))
+    assert.exists(built)
+    expect(built.mode).toBe(4)
+    expect(built.title).toBe('Peer source')
+    expect(built.outputs.map((o) => o.name)).toEqual(['value'])
+  })
+
+  it('keeps a removed remapped node id reserved for its document node', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const original = interiorOf(state)
+    const remappedId = original.id
+    state.instance.subgraph.remove(original)
+    deliver(state, peerAdd(Number(remappedId), [0, 0]), 1)
+    const built = state.instance.subgraph.nodes.find((n) => n.type === 'source')
+    assert.exists(built)
+    deliver(state, interiorDelete(state), 2)
+
+    expect(state.instance.subgraph.nodes).toEqual([built])
   })
 })
