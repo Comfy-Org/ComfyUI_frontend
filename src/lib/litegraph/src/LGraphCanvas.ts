@@ -7883,7 +7883,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   ): void {
     if (graphMenuHooks.openContextMenu?.(this, node, event)) return
 
-    let menu_info: (IContextMenuValue | string | null)[]
+    let menu_info: (IContextMenuValue | string | null)[] | null | undefined
     const options: IContextMenuOptions = {
       event,
       callback: inner_option_clicked,
@@ -7996,6 +7996,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         })
       }
     }
+
+    // A falsy getSlotMenuOptions result means the node showed its own menu
+    if (!menu_info) return
 
     if (node) new LiteGraph.ContextMenu(menu_info, options)
     else showMenu(menu_info, options)
