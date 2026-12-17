@@ -184,6 +184,8 @@ describe('P0.4 ci-dist-inspection runs scans on all triggers and covers desktop 
     )
     expect(prodDesktopStep?.run).toContain('ENABLE_MINIFY=true')
     expect(prodDesktopStep?.run).toContain('USE_PROD_CONFIG=true')
+    expect(prodDesktopStep?.run).toContain('--outDir "$out_dir"')
+    expect(prodDesktopStep?.run).not.toContain(' -- --outDir')
   })
 })
 

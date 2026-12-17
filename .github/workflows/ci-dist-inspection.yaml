@@ -107,7 +107,7 @@ jobs:
                 out_dir="dist-${dist_target}-prod"
                 echo "🔨 Building minified production dist for DISTRIBUTION=${dist_target} into ${out_dir}..."
                 DISTRIBUTION="$dist_target" ENABLE_MINIFY=true USE_PROD_CONFIG=true \
-                  pnpm build:dist -- --outDir "$out_dir"
+                  pnpm exec vite build --config vite.config.mts --outDir "$out_dir"
                 pnpm exec tsx tools/ci/src/cicd/scan-dist-telemetry.ts "$out_dir"
                 rm -rf "$out_dir"
               done
