@@ -108,44 +108,35 @@ For complex services with state management and multiple methods, class-based ser
 ```typescript
 export class NodeSearchService {
   // Service state
-  public readonly nodeFuseSearch: FuseSearch<ComfyNodeDefImpl>
-  public readonly inputTypeFilter: FuseFilter<ComfyNodeDefImpl, string>
-  public readonly outputTypeFilter: FuseFilter<ComfyNodeDefImpl, string>
-  public readonly nodeCategoryFilter: FuseFilter<ComfyNodeDefImpl, string>
-  public readonly nodeSourceFilter: FuseFilter<ComfyNodeDefImpl, string>
+  public readonly nodeSearch: RankedSearch<ComfyNodeDefImpl>
+  public readonly inputTypeFilter: OptionFilter<ComfyNodeDefImpl, string>
+  public readonly outputTypeFilter: OptionFilter<ComfyNodeDefImpl, string>
+  public readonly nodeCategoryFilter: OptionFilter<ComfyNodeDefImpl, string>
+  public readonly nodeSourceFilter: OptionFilter<ComfyNodeDefImpl, string>
 
   constructor(data: ComfyNodeDefImpl[]) {
     // Initialize search index
-    this.nodeFuseSearch = new FuseSearch(data, {
-      fuseOptions: {
-        keys: ['name', 'display_name'],
-        includeScore: true,
-        threshold: 0.3,
-        shouldSort: false,
-        useExtendedSearch: true
-      },
-      createIndex: true,
+    this.nodeSearch = new RankedSearch(data, {
+      keys: ['name', 'display_name'],
       advancedScoring: true
     })
 
     // Setup individual filters
-    const fuseOptions = { includeScore: true, threshold: 0.3, shouldSort: true }
-    this.inputTypeFilter = new FuseFilter<ComfyNodeDefImpl, string>(data, {
+    this.inputTypeFilter = new OptionFilter<ComfyNodeDefImpl, string>(data, {
       id: 'input',
       name: 'Input Type',
       invokeSequence: 'i',
       getItemOptions: (node) =>
-        Object.values(node.inputs).map((input) => input.type),
-      fuseOptions
+        Object.values(node.inputs).map((input) => input.type)
     })
     // Additional filters initialized similarly...
   }
 
   public searchNode(
     query: string,
-    filters: FuseFilterWithValue<ComfyNodeDefImpl, string>[] = []
+    filters: OptionFilterWithValue<ComfyNodeDefImpl, string>[] = []
   ): ComfyNodeDefImpl[] {
-    const matchedNodes = this.nodeFuseSearch.search(query)
+    const matchedNodes = this.nodeSearch.search(query)
     return matchedNodes.filter((node) => {
       return filters.every((filterAndValue) => {
         const { filterDef, value } = filterAndValue
@@ -154,7 +145,7 @@ export class NodeSearchService {
     })
   }
 
-  get nodeFilters(): FuseFilter<ComfyNodeDefImpl, string>[] {
+  get nodeFilters(): OptionFilter<ComfyNodeDefImpl, string>[] {
     return [
       this.inputTypeFilter,
       this.outputTypeFilter,

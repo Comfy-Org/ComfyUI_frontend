@@ -356,10 +356,10 @@ describe('useCoreCommands', () => {
     it('resolves its label against the catalog rather than echoing a key', () => {
       const menuLabels = 'menuLabels'
       const key = 'Paste with Connect'
-      const messages = i18n.global.getLocaleMessage('en') as Record<
-        string,
-        Record<string, string>
-      >
+      const messages =
+        i18n.global.getLocaleMessage<Record<string, Record<string, string>>>(
+          'en'
+        )
       const original = messages[menuLabels][key]
       const previousLocale = i18n.global.locale.value
 
@@ -919,6 +919,25 @@ describe('useCoreCommands', () => {
 
       expect(useNewTabStartStore().offer).toHaveBeenCalledWith(tab)
     })
+
+    it.for([
+      { metadata: undefined, embedWorkflow: true },
+      { metadata: { embedWorkflow: false }, embedWorkflow: false },
+      { metadata: { embedWorkflow: null }, embedWorkflow: true },
+      { metadata: { embedWorkflow: 0 }, embedWorkflow: true },
+      { metadata: { embedWorkflow: '' }, embedWorkflow: true }
+    ])(
+      'Comfy.ExportWorkflowImage passes embedWorkflow=$embedWorkflow for metadata $metadata',
+      async ({ metadata, embedWorkflow }) => {
+        await findCmd('Comfy.ExportWorkflowImage').function(metadata)
+
+        expect(useWorkflowService().exportWorkflowImage).toHaveBeenCalledWith({
+          filename: 'workflow',
+          renderImage: expect.any(Function),
+          embedWorkflow
+        })
+      }
+    )
 
     it('Comfy.LoadDefaultWorkflow loads the default tab as a user activation', async () => {
       Object.assign(app.rootGraph, { _nodes: [] })

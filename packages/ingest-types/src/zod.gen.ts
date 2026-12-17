@@ -2342,7 +2342,7 @@ export const zCccCreatorsPage = z.object({
 })
 
 /**
- * Flat type-versioned CCC JSON. Domain schemas (/api/v1/catalog/schemas/{type}/{version}) constrain authored fields. The readOnly properties are server metadata returned by reads; a save may send them back unchanged and they are ignored, never applied. expected_draft_rev and expected_revision_uid are the save concurrency tokens. A create needs expected_draft_rev equal to the current Draft. A write to an existing resource (save, archive, restore, media delete) is refused with 409 when expected_revision_uid is not its current head or expected_draft_rev is newer than the current Draft; an older expected_draft_rev, for example from before a publication of other resources, is accepted.
+ * Flat type-versioned CCC JSON. Domain schemas (/api/v1/catalog/schemas/{type}/{version}) constrain authored fields. The readOnly properties are server metadata returned by reads; a save may send them back unchanged and they are ignored, never applied. expected_draft_rev and expected_revision_uid are the save concurrency tokens. A create accepts any expected_draft_rev up to the current Draft, because a create cannot overwrite anything; its Draft-number check refuses only a newer one, with 409. Other refusals still apply, such as a reused Idempotency-Key with a different body. A write to an existing resource (save, archive, restore, media delete) is refused with 409 when expected_revision_uid is not its current head or expected_draft_rev is newer than the current Draft; an older expected_draft_rev, for example from before a publication of other resources, is accepted.
  */
 export const zCccjson = z.object({
   catalog_rev: z.coerce
@@ -2504,6 +2504,17 @@ export const zCccPageRow = z.object({
 })
 
 /**
+ * What the content editor reads to open one record, from one snapshot.
+ */
+export const zCccEditorRecord = z.object({
+  draft: zCccjson,
+  live: zCccjson.nullable(),
+  media: z.array(zCccjson),
+  page: zCccPageRow.nullable(),
+  state: zCccCatalogState
+})
+
+/**
  * Live and Draft revisions this page was read from.
  */
 export const zCccPagesState = z.object({
@@ -2551,6 +2562,17 @@ export const zCccPagesState = z.object({
 })
 
 /**
+ * Page counts of the admin quick views. Read the counts; do not rebuild them from /pages rows.
+ */
+export const zCccPageViewCounts = z.object({
+  attention: z.int().gte(0),
+  my_drafts: z.int().gte(0),
+  showcases: z.int().gte(0),
+  state: zCccPagesState,
+  templates: z.int().gte(0)
+})
+
+/**
  * One page of the staff page list.
  */
 export const zCccPagesPage = z.object({
@@ -2560,6 +2582,12 @@ export const zCccPagesPage = z.object({
   items: z.array(zCccPageRow).max(100),
   next_cursor: z.string().max(2048).optional(),
   state: zCccPagesState
+})
+
+export const zCccPendingCounts = z.object({
+  mine: z.int().gte(0),
+  pages: z.int().gte(0),
+  state: zCccCatalogState
 })
 
 /**
@@ -2758,14 +2786,46 @@ export const zCccStagingRow = z.object({
 })
 
 /**
+ * One Drafts screen row. kind page holds a pending page and every pending file it uses; kind orphans holds pending files that no pending page uses.
+ */
+export const zCccStagingGroup = z.object({
+  files: z.array(zCccStagingRow).max(1000),
+  kind: z.enum(['page', 'orphans']),
+  owner: z
+    .object({
+      title: z.string().optional(),
+      uid: z.uuid().optional()
+    })
+    .optional(),
+  page: zCccStagingRow.optional(),
+  shared_file_uids: z.array(z.uuid()).optional()
+})
+
+/**
  * Staging read. Page and selection rows are sparse; detail and the legacy read return full content.
  */
 export const zCccStagingReview = z.object({
+  counts: z
+    .object({
+      mine: z.int(),
+      pages: z.int()
+    })
+    .optional(),
+  groups: z.array(zCccStagingGroup).max(5000).optional(),
   items: z.array(zCccStagingRow).max(5000).optional(),
-  representation: z.enum(['page', 'selection', 'detail']).optional(),
+  pending: z
+    .object({
+      count: z.int(),
+      selection_digest: z.string()
+    })
+    .optional(),
+  representation: z
+    .enum(['page', 'selection', 'detail', 'groups', 'groups_selection'])
+    .optional(),
   selection_digest: z.string().optional(),
   state: zCccCatalogState.optional(),
-  unresolved_count: z.int().optional()
+  unresolved_count: z.int().optional(),
+  who: z.enum(['everyone', 'mine']).optional()
 })
 
 /**
@@ -2926,12 +2986,68 @@ export const zCancelSubscriptionResponse = z.object({
 })
 
 /**
+ * A selected page that left the pending list after the review, with the save that holds its Draft head now. Only `uid` is set when its head could not be read. `saved_by_uid` and `saved_at` always name that save. `reason` says why the page left the list.
+ */
+export const zCatalogChangedRecord = z.object({
+  current_revision_uid: z.uuid().optional(),
+  is_deleted: z.boolean().optional(),
+  published_at: z.iso.datetime().optional(),
+  published_by_uid: z.string().optional(),
+  reason: z.enum(['saved', 'published', 'discarded', 'deleted']).optional(),
+  saved_at: z.iso.datetime().optional(),
+  saved_by_uid: z.string().optional(),
+  uid: z.uuid()
+})
+
+/**
+ * A refused catalog request. `code` says why.
+ */
+export const zCatalogCodeAnswer = z.object({
+  code: z.enum([
+    'CONFLICT',
+    'IDEMPOTENCY_KEY_EXPIRED',
+    'IDEMPOTENCY_KEY_REUSED'
+  ]),
+  message: z.string()
+})
+
+/**
+ * A refused catalog change. `code` says why. The other fields belong to one code each.
+ */
+export const zCatalogConflictAnswer = z.object({
+  changed: z.array(zCatalogChangedRecord).max(50).optional(),
+  code: z.enum([
+    'CONFLICT',
+    'IDEMPOTENCY_KEY_EXPIRED',
+    'RECORD_CHANGED',
+    'SELECTION_CHANGED'
+  ]),
+  current_revision_uid: z.uuid().optional(),
+  is_deleted: z.boolean().optional(),
+  message: z.string(),
+  omitted: z.int().optional(),
+  saved_at: z.iso.datetime().optional(),
+  saved_by_uid: z.string().optional(),
+  uid: z.uuid().optional()
+})
+
+/**
  * Display data for one governable partner provider.
  */
 export const zCatalogProvider = z.object({
   display_name: z.string(),
   node_categories: z.array(z.string()),
   provider_id: z.string()
+})
+
+/**
+ * A catalog busy or fault answer. Send the request again only when `retryable` is true.
+ */
+export const zCatalogRetryAnswer = z.object({
+  code: z.enum(['CATALOG_BUSY', 'CATALOG_ERROR']),
+  message: z.string(),
+  retry_after_seconds: z.int().optional(),
+  retryable: z.boolean()
 })
 
 export const zCatalogTemplateFacetValues = z.array(
@@ -5598,7 +5714,7 @@ export const zReleaseUnsupportedPacks = z.object({
 })
 
 /**
- * The newest open renewal invoice of the workspace's Stripe subscription (active, or canceled but not yet ended). Returned only to workspace owners on the stripe billing rail while billing_status is payment_failed or paused, and not while a payment for it is processing. hosted_invoice_url is a bearer payment link.
+ * The newest open renewal invoice of the workspace's Stripe subscription (active, or canceled but not yet ended). Returned only to workspace owners on the stripe billing rail while billing_status is payment_failed or paused, and not while a payment for it is processing. Carries no payment link: clients send the owner to the Stripe customer portal to pay.
  */
 export const zRenewalInvoice = z.object({
   amount_due: z.coerce
@@ -5610,7 +5726,6 @@ export const zRenewalInvoice = z.object({
       error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
     }),
   currency: z.string(),
-  hosted_invoice_url: z.string(),
   next_payment_attempt: z.iso.datetime().optional()
 })
 
@@ -7684,6 +7799,16 @@ export const zAssetCreatedWritable = zAssetWritable.and(
     created_new: z.boolean()
   })
 )
+
+/**
+ * What the content editor reads to open one record, from one snapshot.
+ */
+export const zCccEditorRecordWritable = z.object({
+  live: z.unknown(),
+  media: z.array(z.unknown()),
+  page: zCccPageRow.nullable(),
+  state: zCccCatalogState
+})
 
 /**
  * One immutable save: the flat CCCJSON read plus the status of the catalog revision that holds it and its save time.
@@ -10204,6 +10329,15 @@ export const zReplaceCccItemPath = z.object({
  */
 export const zReplaceCccItemResponse = zCccjson
 
+export const zGetCccEditorRecordPath = z.object({
+  uid: z.uuid()
+})
+
+/**
+ * Draft, Live, list row and referenced media of one record from one snapshot
+ */
+export const zGetCccEditorRecordResponse = zCccEditorRecord
+
 export const zRestoreCccItemVersionBody = z.object({
   expected_draft_rev: z.coerce
     .bigint()
@@ -10314,14 +10448,42 @@ export const zPublishCccDraftHeaders = z.object({
 })
 
 /**
- * New Live, previous Live and fresh Draft state after atomic commit
+ * New Live, previous Live and Draft state after atomic commit. The Draft is a new one, or the same one when Live advanced below it.
  */
 export const zPublishCccDraftResponse = zCccjson
 
+export const zCreateCccPublishJobBody = zCccjson
+
+export const zCreateCccPublishJobHeaders = z.object({
+  'Idempotency-Key': z.string().min(1).max(200)
+})
+
+/**
+ * The job is stored. A new job is queued; a retry with the same Idempotency-Key and body returns the job's current state. Poll GET /api/v1/catalog/draft/publish-jobs/{job_id}.
+ */
+export const zCreateCccPublishJobResponse = zCccjson
+
+export const zGetCccPublishJobPath = z.object({
+  job_id: z.uuid()
+})
+
+/**
+ * The job's state, counts and decided pages
+ */
+export const zGetCccPublishJobResponse = zCccjson
+
 export const zGetCccStagingQuery = z.object({
   representation: z
-    .enum(['page', 'selection', 'detail', 'publication'])
+    .enum([
+      'page',
+      'selection',
+      'detail',
+      'publication',
+      'groups',
+      'groups_selection'
+    ])
     .optional(),
+  who: z.enum(['everyone', 'mine']).optional(),
   limit: z.int().gte(1).lte(100).optional().default(50),
   cursor: z.string().max(2048).optional(),
   sort: z.enum(['name', 'latest']).optional().default('name'),
@@ -10362,6 +10524,11 @@ export const zStageCccChangesHeaders = z.object({
  * Atomic matching-set decisions and updated private staging state
  */
 export const zStageCccChangesResponse = zCccjson
+
+/**
+ * Pending page counts at the returned catalog state
+ */
+export const zGetCccPendingCountsResponse = zCccPendingCounts
 
 export const zListContentCatalogItemsHeaders = z.object({
   'X-Comfy-Catalog-Authority': z.string().optional()
@@ -10537,6 +10704,15 @@ export const zListCccAdminItemsQuery = z.object({
  * One page of staff page rows, the per-type counts and the optional opaque next_cursor
  */
 export const zListCccAdminItemsResponse = zCccPagesPage
+
+export const zGetCccPageViewCountsQuery = z.object({
+  q: z.string().max(300).optional()
+})
+
+/**
+ * The quick-view counts at the returned catalog state; private no-store
+ */
+export const zGetCccPageViewCountsResponse = zCccPageViewCounts
 
 /**
  * Current website permission records

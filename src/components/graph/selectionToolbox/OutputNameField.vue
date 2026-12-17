@@ -1,0 +1,82 @@
+<template>
+  <form
+    ref="root"
+    data-testid="output-name-field"
+    class="flex h-8 items-center gap-2 pl-2"
+    @submit.prevent="emit('submit', text)"
+    @keydown.escape="onRootEscape"
+  >
+    <i aria-hidden="true" class="icon-[lucide--tag] text-muted-foreground" />
+    <input
+      ref="input"
+      v-model="text"
+      type="text"
+      :aria-label="t('contextMenu.Name Output')"
+      :placeholder="t('contextMenu.Name Output')"
+      class="w-48 min-w-0 border-none bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+    />
+    <Button
+      type="submit"
+      size="icon"
+      variant="inverted"
+      :aria-label="t('g.save')"
+    >
+      <i aria-hidden="true" class="icon-[lucide--check]" />
+    </Button>
+  </form>
+</template>
+
+<script setup lang="ts">
+import { useEventListener } from '@vueuse/core'
+import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import Button from '@comfyorg/design-system/button/Button'
+
+import { registerEscapeOverride } from '@/platform/keybindings/escapeOverride'
+
+const { value } = defineProps<{ value: string }>()
+const emit = defineEmits<{ submit: [value: string]; cancel: [] }>()
+
+const { t } = useI18n()
+const root = useTemplateRef<HTMLElement>('root')
+const input = useTemplateRef<HTMLInputElement>('input')
+const text = ref(value)
+
+let unregisterEscapeOverride: (() => void) | undefined
+
+function handleEscapeOverride(event: KeyboardEvent): boolean {
+  if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented)
+    return false
+  event.preventDefault()
+  emit('cancel')
+  return true
+}
+
+onMounted(() => {
+  input.value?.select()
+  unregisterEscapeOverride = registerEscapeOverride(handleEscapeOverride)
+})
+
+onUnmounted(() => {
+  unregisterEscapeOverride?.()
+})
+
+useEventListener(
+  window,
+  'pointerdown',
+  (event: PointerEvent) => {
+    const target = event.target
+    if (root.value && target instanceof Node && !root.value.contains(target))
+      emit('cancel')
+  },
+  true
+)
+
+function onRootEscape(event: KeyboardEvent): void {
+  if (event.isComposing) return
+  event.preventDefault()
+  event.stopPropagation()
+  emit('cancel')
+}
+</script>

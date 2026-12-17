@@ -36,7 +36,7 @@ const renderZone = () =>
   })
 
 const getZone = (): HTMLDivElement =>
-  screen.getByTestId('pointer-zone') as HTMLDivElement
+  screen.getByTestId<HTMLDivElement>('pointer-zone')
 
 describe('PointerZone', () => {
   beforeEach(() => {

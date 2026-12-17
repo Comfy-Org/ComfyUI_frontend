@@ -12,6 +12,7 @@ import type { z } from 'zod'
 
 import type { BillingResult, BillingTransport } from './billingContracts'
 import type { BillingScope, BillingScopeSource } from './billingScope'
+import type { ScopedReadOptions } from './scopedReader'
 import { createScopedReader } from './scopedReader'
 
 export const PAYMENT_METHODS_ROUTE = '/billing/payment-methods'
@@ -27,8 +28,7 @@ export interface PaymentMethodsSnapshot {
   readonly readAt: number
 }
 
-export interface PaymentMethodsReadOptions {
-  readonly signal?: AbortSignal
+export interface PaymentMethodsReadOptions extends ScopedReadOptions {
   /** Bounds the request, when this caller is the one that issues it. */
   readonly timeoutMs?: number
 }
@@ -77,8 +77,6 @@ export function createPaymentMethodsReader(
       status: 'ok',
       value: { scope, methods: data, readAt: now() }
     }),
-    // A list resolved before the change the host is reporting may be served to
-    // the callers already waiting on it, but must not be published.
     publish: (value, fenced) => (fenced ? undefined : value)
   })
 
@@ -87,7 +85,7 @@ export function createPaymentMethodsReader(
     getSnapshot: reader.getSnapshot,
     invalidate: () => {
       reader.setSnapshot(undefined)
-      reader.fenceInFlight({ detach: true })
+      reader.fenceInFlight()
     },
     dispose: reader.dispose
   }

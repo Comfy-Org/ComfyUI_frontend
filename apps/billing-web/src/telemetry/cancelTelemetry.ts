@@ -9,7 +9,7 @@ import { outcomeOfCommandResult } from '@/telemetry/attemptTelemetry'
 import { billingWebTelemetry } from '@/telemetry/billingWebTelemetry'
 import { checkoutTierOf } from '@/telemetry/subscriptionCheckoutTelemetry'
 
-export type CancelledPlan = Pick<
+export type CanceledPlan = Pick<
   BillingPlansData['plans'][number],
   'tier' | 'duration'
 >
@@ -23,7 +23,7 @@ export function createCancelFlowTelemetry({
   plan,
   track = billingWebTelemetry.trackBillingEvent
 }: {
-  readonly plan: () => CancelledPlan | undefined
+  readonly plan: () => CanceledPlan | undefined
   readonly track?: (event: BillingTelemetryEvent) => void
 }) {
   let open = false

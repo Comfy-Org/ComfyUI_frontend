@@ -14,6 +14,7 @@ import { z } from 'zod'
 
 import type { BillingResult, BillingTransport } from './billingContracts'
 import type { BillingScope, BillingScopeSource } from './billingScope'
+import type { ScopedReadOptions } from './scopedReader'
 import { createScopedReader } from './scopedReader'
 
 export const PLANS_ROUTE = '/billing/plans'
@@ -54,8 +55,7 @@ export interface PlansSnapshot {
   readonly readAt: number
 }
 
-export interface PlansReadOptions {
-  readonly signal?: AbortSignal
+export interface PlansReadOptions extends ScopedReadOptions {
   /** Bounds the request, when this caller is the one that issues it. */
   readonly timeoutMs?: number
 }

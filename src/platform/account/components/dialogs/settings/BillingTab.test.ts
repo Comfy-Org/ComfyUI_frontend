@@ -36,7 +36,11 @@ import {
   servedEndingNoticeStartsAt
 } from '@/platform/billing/composables/__mocks__/servedBillingNotices'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
-import type { BillingTopUpDenial, Plan } from '@comfyorg/billing-core'
+import type {
+  BillingTopUpDenial,
+  Plan,
+  RenewalInvoice
+} from '@comfyorg/billing-core'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { billingApi } from '@/platform/billing/api/billingApi'
@@ -121,6 +125,7 @@ interface Scenario {
   topUpDenial?: BillingTopUpDenial
   isPaused?: boolean
   billingStatus?: 'paid' | 'paused'
+  renewalInvoice?: RenewalInvoice | null
   hasParkedBillingOperation?: boolean
   renewalDate?: string | null
   nextCreditRefillAt?: string | null
@@ -181,7 +186,7 @@ function arrange(scenario: Scenario = {}) {
       ]),
       balance: computed(() => scenario.balance ?? null),
       renewalDate: computed(() => scenario.renewalDate ?? null),
-      renewalInvoice: computed(() => null),
+      renewalInvoice: computed(() => scenario.renewalInvoice ?? null),
       currentTeamCreditStop: computed(() => null),
       periodCreditGrant: computed(() => null),
       nextCreditRefillAt: computed(() => scenario.nextCreditRefillAt ?? null),
@@ -425,6 +430,93 @@ describe('BillingTab', () => {
         screen.queryByTestId('billing-banner-paused')
       ).not.toBeInTheDocument()
       expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
+    })
+
+    describe('with a served renewal invoice', () => {
+      const renewalInvoice: RenewalInvoice = {
+        amount_due: 66500,
+        currency: 'usd'
+      }
+
+      function bannerButtons() {
+        return within(screen.getByTestId('billing-banner-paused'))
+          .queryAllByRole('button')
+          .map((button) => button.textContent.trim())
+      }
+
+      it.for([
+        {
+          name: 'an owner',
+          canManageBilling: true,
+          body: "This workspace's subscription is paused. Pay the $665.00 invoice to resume, or update your payment method.",
+          buttons: ['Update payment', 'Pay invoice']
+        },
+        {
+          name: 'a member',
+          canManageBilling: false,
+          body: "Ask your workspace owner to restore the workspace's subscription.",
+          buttons: []
+        }
+      ])(
+        'shows $name the invoice offer the paused banner allows',
+        ({ canManageBilling, body, buttons }) => {
+          vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
+          arrange({ isPaused: true, canManageBilling, renewalInvoice })
+
+          expect(screen.getByTestId('billing-banner-paused')).toHaveTextContent(
+            body
+          )
+          expect(bannerButtons()).toEqual(buttons)
+        }
+      )
+
+      it('leads with Pay invoice at the banner action size', () => {
+        vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
+        arrange({ isPaused: true, renewalInvoice })
+
+        const banner = screen.getByTestId('billing-banner-paused')
+        const payInvoice = within(banner).getByRole('button', {
+          name: 'Pay invoice'
+        })
+        expect(payInvoice).toHaveAttribute('data-variant', 'inverted')
+        expect(payInvoice).toHaveClass('h-8')
+        expect(
+          within(banner).getByRole('button', { name: 'Update payment' })
+        ).toHaveAttribute('data-variant', 'secondary')
+      })
+
+      it('opens the billing portal from Pay invoice', async () => {
+        vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
+        const { manageSubscription } = arrange({
+          isPaused: true,
+          renewalInvoice
+        })
+
+        await userEvent.click(
+          within(screen.getByTestId('billing-banner-paused')).getByRole(
+            'button',
+            { name: 'Pay invoice' }
+          )
+        )
+
+        expect(manageSubscription).toHaveBeenCalledOnce()
+        expect(
+          useTelemetry()?.trackPaymentRecoveryClicked
+        ).toHaveBeenCalledExactlyOnceWith({
+          surface: 'billing_tab_banner',
+          workspace_id: 'workspace-a',
+          action: 'pay_invoice'
+        })
+      })
+
+      it('keeps the single Update payment while v1_payment_recovery is off', () => {
+        arrange({ isPaused: true, renewalInvoice })
+
+        expect(screen.getByTestId('billing-banner-paused')).toHaveTextContent(
+          "This workspace's subscription is paused. Update payment to resume."
+        )
+        expect(bannerButtons()).toEqual(['Update payment'])
+      })
     })
   })
 

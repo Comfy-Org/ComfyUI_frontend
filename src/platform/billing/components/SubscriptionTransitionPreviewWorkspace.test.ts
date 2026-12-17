@@ -13,7 +13,7 @@ import type {
 
 import SubscriptionTransitionPreviewWorkspace from './SubscriptionTransitionPreviewWorkspace.vue'
 
-// Not cancelled: keeps the reactivation banner out of these baseline scenarios.
+// Not canceled: keeps the reactivation banner out of these baseline scenarios.
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
 beforeEach(() => {

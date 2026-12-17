@@ -39,8 +39,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   forwardDesktopRunImageOutput,
   getDesktopRunImageOutputBridge,
-  isDesktopRunImageOutputHost,
-  isLocalDesktopRunImageOutputEnabled
+  isDesktopRunImageOutputHost
 } from '@/platform/telemetry/desktopRunImageOutput'
 import {
   canObserveVisibleRunImage,
@@ -293,11 +292,6 @@ function startRunImageOutput(
     !graph._nodes.some(isActiveSaveImage)
   )
     return
-
-  const enabled = localDesktop
-    ? isLocalDesktopRunImageOutputEnabled()
-    : useFeatureFlags().flags.workflowRunImageOutputEnabled
-  if (!enabled) return
 
   const workspaceAttribution = localDesktop
     ? undefined

@@ -240,15 +240,16 @@ describe('CurrentUserPopoverLegacy', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('calls logout function and emits close event when logout item is clicked', async () => {
+  it('closes the menu while sign-out is in progress', async () => {
+    vi.mocked(useCurrentUser().handleSignOut).mockReturnValue(
+      new Promise(() => {})
+    )
     const { user, onClose } = renderComponent()
-
-    expect(screen.getByTestId('logout-menu-item')).toBeInTheDocument()
 
     await user.click(screen.getByTestId('logout-menu-item'))
 
-    expect(useCurrentUser().handleSignOut).toHaveBeenCalled()
-    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(useCurrentUser().handleSignOut).toHaveBeenCalledOnce()
+    expect(onClose).toHaveBeenCalledOnce()
   })
 
   it('opens API pricing docs and emits close event when partner nodes item is clicked', async () => {

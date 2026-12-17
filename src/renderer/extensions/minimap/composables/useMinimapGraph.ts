@@ -9,7 +9,7 @@ import { useExecutionStore } from '@/stores/executionStore'
 import { useLinkStore } from '@/stores/linkStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
-function quantise(value: number): number {
+function quantize(value: number): number {
   return Number.isFinite(value) ? Math.round(value * 8) : 0
 }
 
@@ -26,10 +26,10 @@ function readGraphState(graph: LGraph) {
     const [width, height] = node.renderingSize
     geometry.push([
       node.id,
-      quantise(x),
-      quantise(y),
-      quantise(width),
-      quantise(height)
+      quantize(x),
+      quantize(y),
+      quantize(width),
+      quantize(height)
     ])
     nodes.push([
       node.mode,
@@ -40,10 +40,10 @@ function readGraphState(graph: LGraph) {
   }
 
   const groups = graph._groups.map((group) => [
-    quantise(group.pos[0]),
-    quantise(group.pos[1]),
-    quantise(group.size[0]),
-    quantise(group.size[1]),
+    quantize(group.pos[0]),
+    quantize(group.pos[1]),
+    quantize(group.size[0]),
+    quantize(group.size[1]),
     group.color ?? ''
   ])
 

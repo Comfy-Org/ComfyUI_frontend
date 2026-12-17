@@ -47,6 +47,9 @@
   "Comfy_Canvas_CopySelected": {
     "label": "Copiar"
   },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "Alternar visibilidad de enlaces del lienzo"
+  },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "Eliminar elementos seleccionados"
   },
@@ -88,6 +91,9 @@
   },
   "Comfy_Canvas_SelectAll": {
     "label": "Seleccionar todo"
+  },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "Convertir las salidas de los nodos seleccionados en enlaces con nombre"
   },
   "Comfy_Canvas_ShowSelectedLinks": {
     "label": "Mostrar conexiones seleccionadas"
@@ -244,6 +250,9 @@
   },
   "Comfy_NewBlankWorkflow": {
     "label": "Nuevo flujo de trabajo en blanco"
+  },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "Enfocar la búsqueda de la pantalla de inicio"
   },
   "Comfy_Onboarding_Replay": {
     "label": "Repetir la introducción"

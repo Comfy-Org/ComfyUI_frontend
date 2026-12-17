@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, computed } from 'vue'
+import type { EffectScope } from 'vue'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
@@ -9,7 +10,19 @@ import {
 import { api } from '@/scripts/api'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
-import { useImageCompareImages } from './useImageCompareImages'
+import { useImageCompareImages as useImageCompareImagesUnscoped } from './useImageCompareImages'
+
+const scopes: EffectScope[] = []
+
+afterEach(() => scopes.splice(0).forEach((scope) => scope.stop()))
+
+function useImageCompareImages(
+  ...args: Parameters<typeof useImageCompareImagesUnscoped>
+) {
+  const scope = effectScope()
+  scopes.push(scope)
+  return scope.run(() => useImageCompareImagesUnscoped(...args))!
+}
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
@@ -189,6 +202,31 @@ describe('useImageCompareImages', () => {
 
     expect(beforeImages.value).toEqual([
       '/api/view?filename=inner.png&type=input'
+    ])
+  })
+
+  it('shows nothing for a side behind an unrun filter until its preview renders', () => {
+    const { graph, compare, producerA } = buildGraph()
+    useNodeOutputStore().nodeOutputs[String(producerA.id)] = {
+      images: [{ filename: 'source.png', type: 'input' }]
+    }
+    const invert = new LGraphNode('ImageInvert')
+    invert.type = 'ImageInvert'
+    invert.addInput('image', 'IMAGE')
+    invert.addOutput('IMAGE', 'IMAGE')
+    graph.add(invert)
+    producerA.connect(0, compare, 0)
+    producerA.connect(0, invert, 0)
+    invert.connect(0, compare, 1)
+
+    const { beforeImages, afterImages } = useImageCompareImages(
+      computed(() => compare),
+      compare.id
+    )
+
+    expect([beforeImages.value, afterImages.value]).toEqual([
+      ['/api/view?filename=source.png&type=input'],
+      []
     ])
   })
 

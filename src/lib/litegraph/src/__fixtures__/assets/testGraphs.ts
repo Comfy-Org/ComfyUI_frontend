@@ -24,7 +24,7 @@ export const oldSchemaGraph: ISerialisedGraph = {
   links: []
 }
 
-export const minimalSerialisableGraph: SerialisableGraph = {
+export const minimalSerializableGraph: SerialisableGraph = {
   id: 'd175890f-716a-4ece-ba33-1d17a513b7be',
   revision: 0,
   version: 1,

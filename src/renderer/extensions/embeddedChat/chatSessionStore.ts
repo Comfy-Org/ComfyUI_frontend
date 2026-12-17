@@ -98,21 +98,21 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
     ReturnType<typeof createChatSession>['protocol']
   >()
   const abandonedPrompts = new Set<string>()
-  const cancellingAbandoned = new Set<string>()
+  const cancelingAbandoned = new Set<string>()
   const listeners = new AbortController()
   let executingPromptId: string | undefined
   let connection = 0
 
   async function cancelAbandoned(promptId: string) {
-    if (cancellingAbandoned.has(promptId)) return
-    cancellingAbandoned.add(promptId)
+    if (cancelingAbandoned.has(promptId)) return
+    cancelingAbandoned.add(promptId)
     try {
       if ((await api.cancelJob(promptId))?.cancelled)
         abandonedPrompts.delete(promptId)
     } catch (problem) {
       reportError(problem, { surface: 'graph', errorType: 'chat_stop_failed' })
     } finally {
-      cancellingAbandoned.delete(promptId)
+      cancelingAbandoned.delete(promptId)
     }
   }
 
@@ -761,16 +761,16 @@ function createChatSession(
     const current = activeTurn()
     if (!current || current.submission === 'pending' || current.stopping) return
     run.value = { ...current, stopping: true }
-    let cancelled: boolean | undefined
+    let canceled: boolean | undefined
     try {
       const result = await api.cancelJob(current.promptId)
-      cancelled = result?.cancelled
-      await settleCancellation(current.promptId, cancelled)
+      canceled = result?.cancelled
+      await settleCancellation(current.promptId, canceled)
     } catch (problem) {
       if (turnFor(current.promptId))
         reportFailure(problem, t('chat.stopFailed'), 'chat_stopping_turn')
     } finally {
-      finishStopping(current.promptId, cancelled === false)
+      finishStopping(current.promptId, canceled === false)
     }
   }
 
@@ -784,17 +784,17 @@ function createChatSession(
 
   async function settleCancellation(
     promptId: string,
-    cancelled: boolean | undefined
+    canceled: boolean | undefined
   ) {
     const current = turnFor(promptId)
     if (!current) return
-    if (cancelled === undefined)
+    if (canceled === undefined)
       return reportFailure(
         new Error('Chat cancellation failed'),
         t('chat.stopFailed'),
         'chat_stopping_turn'
       )
-    if (!cancelled) return settleUnconfirmedStop(current)
+    if (!canceled) return settleUnconfirmedStop(current)
     if (!prompts.isExecuting(promptId) && !current.seen.size)
       return finish(promptId)
     return reconcileJob(promptId)

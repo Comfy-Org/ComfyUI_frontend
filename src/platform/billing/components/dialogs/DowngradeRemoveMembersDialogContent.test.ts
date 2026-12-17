@@ -20,9 +20,9 @@ const i18n = createI18n({
           title: 'Change to {plan} plan?',
           body: 'All other members of this workspace will be immediately removed.',
           bodyReactivation:
-            "Your subscription is cancelled. Changing your plan will resume it, and you'll be charged {amount} today.",
+            "Your subscription is canceled. Changing your plan will resume it, and you'll be charged {amount} today.",
           bodyRemovalAndReactivation:
-            "All other members of this workspace will be immediately removed. Your subscription is cancelled, so changing your plan will also resume it, and you'll be charged {amount} today.",
+            "All other members of this workspace will be immediately removed. Your subscription is canceled, so changing your plan will also resume it, and you'll be charged {amount} today.",
           confirmationPhrase: 'I understand',
           confirmationPrompt: 'Type "{phrase}" to confirm.',
           confirm: 'Change plan',
@@ -107,7 +107,7 @@ describe('DowngradeRemoveMembersDialogContent', () => {
 
     expect(
       screen.getByText(
-        "Your subscription is cancelled. Changing your plan will resume it, and you'll be charged $15.00 today."
+        "Your subscription is canceled. Changing your plan will resume it, and you'll be charged $15.00 today."
       )
     ).toBeInTheDocument()
 
@@ -126,7 +126,7 @@ describe('DowngradeRemoveMembersDialogContent', () => {
 
     expect(
       screen.getByText(
-        "All other members of this workspace will be immediately removed. Your subscription is cancelled, so changing your plan will also resume it, and you'll be charged $54.54 today."
+        "All other members of this workspace will be immediately removed. Your subscription is canceled, so changing your plan will also resume it, and you'll be charged $54.54 today."
       )
     ).toBeInTheDocument()
   })
