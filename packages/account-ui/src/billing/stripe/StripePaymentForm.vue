@@ -169,13 +169,14 @@ const emit = defineEmits<{
 }>()
 
 let isUnmounted = false
-let hiddenPaymentFailure:
-  | Extract<StripePaymentPhase, { phase: 'payment_element_failed' }>
-  | undefined
+type PaymentFailure = Extract<
+  StripePaymentPhase,
+  { phase: 'payment_element_failed' }
+>
+let hiddenPaymentFailures: Partial<Record<'mount' | 'update', PaymentFailure>> =
+  {}
 
 function reportPhase(phase: StripePaymentPhase): void {
-  // A callback or awaited continuation can fire after unmount; the host's
-  // journey may then belong to a later checkout, so never report for it.
   if (isUnmounted) return
   if (
     addressOnly &&
@@ -183,7 +184,7 @@ function reportPhase(phase: StripePaymentPhase): void {
     phase.element === 'payment' &&
     phase.element_phase !== 'init'
   ) {
-    hiddenPaymentFailure = phase
+    hiddenPaymentFailures[phase.element_phase] = phase
     return
   }
   emit('phase', phase)
@@ -216,10 +217,9 @@ watch(
   (saved) => {
     if (saved) return
     editAddress()
-    if (hiddenPaymentFailure) {
-      reportPhase(hiddenPaymentFailure)
-      hiddenPaymentFailure = undefined
-    }
+    const failure = hiddenPaymentFailures.mount ?? hiddenPaymentFailures.update
+    hiddenPaymentFailures = {}
+    if (failure) reportPhase(failure)
   }
 )
 
@@ -261,20 +261,13 @@ function mountPaymentElement(
       radios: 'always',
       spacedAccordionItems: true
     },
-    // The Address Element below is the single source of billing address.
-    // Left at the default, card would also render its own country/postal
-    // inputs, and a customer who filled the two differently would send the
-    // issuer an address that contradicts the one we collected for AVS.
     fields: { billingDetails: { address: 'never' } },
     ...(payOnce ? { wallets: { link: 'never' as const } } : {}),
-    // The host's terms note carries the recurring-charge authorization;
-    // Stripe's card mandate text would say it twice.
     terms: { card: 'never' }
   })
   paymentElement.mount(target)
   paymentElement.on('ready', () => {
-    if (hiddenPaymentFailure?.element_phase === 'mount')
-      hiddenPaymentFailure = undefined
+    delete hiddenPaymentFailures.mount
     reportPhase({ phase: 'payment_element_ready', element: 'payment' })
   })
   paymentElement.on('loaderror', (event) => {
@@ -285,8 +278,6 @@ function mountPaymentElement(
       ...(event.error?.code && { error_code: event.error.code })
     })
   })
-  // Method-specific notes (e.g. the Alipay auto-renewal disclosure) key off
-  // whichever payment method the user has selected inside the element.
   paymentElement.on('change', (event) => {
     selectedMethodType.value = event.value?.type ?? ''
   })
@@ -436,8 +427,7 @@ watch(
         amount,
         currency: nextCurrency.toLowerCase()
       })
-      if (current && hiddenPaymentFailure?.element_phase === 'update')
-        hiddenPaymentFailure = undefined
+      if (current) delete hiddenPaymentFailures.update
     } catch {
       if (!current || isUnmounted) return
       if (!addressOnly) configurationError.value = copy.genericError

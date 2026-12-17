@@ -738,6 +738,27 @@ describe('StripePaymentForm', () => {
     ])
   })
 
+  it('keeps a hidden payment load failure when an amount update recovers', async () => {
+    const { rerender } = renderForm(3500, 'pmc_test', { addressOnly: true })
+    await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalledOnce())
+    fireStripeElementEvent('loaderror', {
+      error: { code: 'payment_unavailable' }
+    })
+    stripeMocks.update.mockRejectedValueOnce(new Error('failed update'))
+    await rerender({ amountCents: 3700 })
+    await rerender({ amountCents: 3800 })
+    expect(phaseEvents).toEqual([])
+    await rerender({ addressOnly: false })
+    expect(phaseEvents).toEqual([
+      {
+        phase: 'payment_element_failed',
+        element: 'payment',
+        element_phase: 'mount',
+        error_code: 'payment_unavailable'
+      }
+    ])
+  })
+
   it('forgets a failed hidden amount update after the latest amount succeeds', async () => {
     const { rerender } = renderForm(3500, 'pmc_test', { addressOnly: true })
     await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalledOnce())
