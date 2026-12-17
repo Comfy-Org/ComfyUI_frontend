@@ -331,6 +331,17 @@ describe('useAssetsQuery loadNew in other orders', () => {
     expect(listedIds(list)).toEqual(['a', 'b', 'c'])
   })
 
+  it('lists an older new file when the newest one is already listed by name', async () => {
+    const list = await createSortedList('name', ['a', 'newest'])
+    fetchApiMock
+      .mockResolvedValueOnce(response(['newest']))
+      .mockResolvedValueOnce(response(['a', 'new', 'newest']))
+
+    await list.loadNew()
+
+    expect(listedIds(list)).toEqual(['a', 'new', 'newest'])
+  })
+
   it('refreshes once for a new asset that sorts beyond the loaded range', async () => {
     const list = await createSortedList('name', ['a', 'b'], {
       hasMore: true,

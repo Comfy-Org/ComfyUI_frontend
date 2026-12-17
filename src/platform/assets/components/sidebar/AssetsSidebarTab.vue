@@ -190,7 +190,10 @@ import type {
   MediaAssetGridMode,
   MediaAssetViewMode
 } from '@/platform/assets/components/mediaAssetViewOptions'
-import { getAssetType } from '@/platform/assets/adapters/outputAssetMappers'
+import {
+  getAssetType,
+  isGeneratedTempOutput
+} from '@/platform/assets/adapters/outputAssetMappers'
 import { useAssetDetails } from '@/platform/assets/composables/useAssetDetails'
 import { useAssetGridSelection } from '@/platform/assets/composables/useAssetGridSelection'
 import { useAssetSelection } from '@/platform/assets/composables/useAssetSelection'
@@ -610,12 +613,18 @@ function handleAssetSelectionToggle(asset: AssetItem) {
   toggleAssetSelection(asset, index, visibleAssets.value)
 }
 
+function isJobOutput(asset: AssetItem) {
+  return (
+    getAssetType(asset.tags) === 'output' ||
+    (isServerSorted.value && isGeneratedTempOutput(asset))
+  )
+}
+
 function canDeleteAsset(asset: AssetItem) {
-  const assetType = getAssetType(asset.tags)
   return (
     canDeleteInCurrentTab.value &&
     canRemove(asset) &&
-    (assetType === 'output' || (assetType === 'input' && isCloud))
+    (isJobOutput(asset) || isCloud)
   )
 }
 
@@ -722,7 +731,7 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
     const hasWorkflow =
       assetType === 'output' ||
       (assetType === 'input' && supportsWorkflowMetadata(asset.name))
-    const hasJobId = assetType !== 'input'
+    const hasJobId = isJobOutput(asset)
     contextMenuItems.value = [
       {
         label: t('mediaAsset.actions.inspect'),

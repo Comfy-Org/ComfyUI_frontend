@@ -658,6 +658,55 @@ describe('AssetsSidebarTab asset details modal', () => {
     )
   })
 
+  it('offers Delete and Copy job ID for a preview listed as its own card', async () => {
+    enableFlags('assets', 'asset_management')
+    const preview = {
+      ...folderAsset,
+      tags: ['temp'],
+      name: 'preview.png',
+      user_metadata: undefined
+    }
+    vi.spyOn(api, 'fetchApi').mockImplementation(async () =>
+      Response.json({ assets: [preview], total: 1, has_more: false })
+    )
+    renderTab({ sortable: true })
+    await userEvent.click(screen.getByRole('button', { name: 'Oldest first' }))
+    expect(await screen.findByText('preview.png')).toBeVisible()
+
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+
+    expect(
+      await screen.findByRole('menuitem', { name: 'mediaAsset.actions.delete' })
+    ).toBeVisible()
+    expect(
+      screen.getByRole('menuitem', { name: 'mediaAsset.actions.copyJobId' })
+    ).toBeVisible()
+  })
+
+  it('loads the other tab once, in the selected order', async () => {
+    enableFlags('assets', 'asset_management')
+    const fetchApi = vi
+      .spyOn(api, 'fetchApi')
+      .mockImplementation(async () =>
+        Response.json({ assets: [], total: 0, has_more: false })
+      )
+    renderTab({ sortable: true, realTemplate: true })
+    await userEvent.click(screen.getByRole('button', { name: 'Oldest first' }))
+    fetchApi.mockClear()
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Imported' }))
+
+    await vi.waitFor(() => expect(fetchApi).toHaveBeenCalled())
+    const requests = fetchApi.mock.calls.map(
+      ([url]) => new URL(url, 'http://localhost').searchParams
+    )
+    expect(
+      requests.map((params) => [params.get('tags_any'), params.get('order')])
+    ).toEqual([['input', 'asc']])
+  })
+
   it('loads no further page from the modal when the browser sorts the loaded assets', async () => {
     enableFlags('asset_management')
     const { outputAssets } = useAssetsStore()

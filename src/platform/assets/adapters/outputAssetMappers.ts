@@ -117,7 +117,8 @@ function flatAssetToResultItem(asset: AssetItem): AugmentedResultItem {
  * metadata pass through ungrouped.
  */
 export function unflattenOutputAssets(
-  flatAssets: readonly AssetItem[]
+  flatAssets: readonly AssetItem[],
+  order: 'asc' | 'desc' = 'desc'
 ): AssetItem[] {
   const assetsByJob = new Map<string, AssetItem[]>()
   const ungrouped: AssetItem[] = []
@@ -154,7 +155,9 @@ export function unflattenOutputAssets(
     }
   })
 
-  return [...grouped, ...ungrouped].sort(byCreatedAtDesc)
+  return [...grouped, ...ungrouped].sort((a, b) =>
+    order === 'asc' ? byCreatedAtDesc(b, a) : byCreatedAtDesc(a, b)
+  )
 }
 
 /** One card per file, linked to the job that made it. */

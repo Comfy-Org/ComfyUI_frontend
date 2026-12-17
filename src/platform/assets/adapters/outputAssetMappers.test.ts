@@ -74,6 +74,27 @@ describe('mapInputFileToAssetItem', () => {
 })
 
 describe('unflattenOutputAssets', () => {
+  it.for(['asc', 'desc'] as const)(
+    'keeps the listed order of assets created at the same time (%s)',
+    (order) => {
+      const created_at = '2026-01-01T00:00:00Z'
+      const assets = ['a', 'b', 'c'].map((id) => ({
+        id,
+        name: `${id}.png`,
+        size: 1,
+        tags: ['output'],
+        created_at,
+        updated_at: created_at
+      }))
+
+      expect(unflattenOutputAssets(assets, order).map(({ id }) => id)).toEqual([
+        'a',
+        'b',
+        'c'
+      ])
+    }
+  )
+
   it('preserves each output directory type', () => {
     const asset = {
       job_id: 'job-id',

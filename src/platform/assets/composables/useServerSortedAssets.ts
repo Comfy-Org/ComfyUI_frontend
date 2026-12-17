@@ -34,7 +34,7 @@ function createSortedList(
       const outputs = withoutImageCompareCopies(assets)
       return serverSort.sort === 'name'
         ? outputs.map(mapOutputFileToAssetItem)
-        : unflattenOutputAssets(outputs).reverse()
+        : unflattenOutputAssets(outputs, serverSort.order)
     }
   )
 }

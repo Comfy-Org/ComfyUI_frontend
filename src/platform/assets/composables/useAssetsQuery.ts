@@ -182,7 +182,7 @@ function assetsQueryInternal(
     }
     const newestId = newest.assets.at(0)?.id
     if (!newestId || newestId === newestCheckedId) return
-    const isListed = items.value.some(({ id }) => id === newestId)
+    const isListed = isByDate && items.value.some(({ id }) => id === newestId)
     if (isListed || (await doRefresh(signal))) newestCheckedId = newestId
   }
 
