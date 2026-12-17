@@ -919,19 +919,27 @@ async function migrateLegacyPayload(
   }
 }
 
+interface CopiedMove extends ScopeMove {
+  created: boolean
+}
+
 async function copyLegacyPayloads(
   target: DraftPayloadBackend,
   moves: ScopeMove[],
   staging: MigrationStaging,
   indexKey: string
-): Promise<ScopeMove[]> {
-  const copied: ScopeMove[] = []
+): Promise<CopiedMove[]> {
+  const copied: CopiedMove[] = []
   for (const move of moves) {
     if (!isCurrentPayload(move.payload)) continue
     try {
+      let created = false
       const stored = await target.update(
         move.id,
-        (existing) => (existing ? undefined : move.payload),
+        (existing) => {
+          created = !existing
+          return existing ? undefined : move.payload
+        },
         payloadEpoch(move.payload)
       )
       if (!stored || !isSameVersion(stored, move.payload)) continue
@@ -941,12 +949,34 @@ async function copyLegacyPayloads(
         sourceKey: move.key,
         indexKey
       })
-      copied.push(move)
+      copied.push({ ...move, created })
     } catch (error) {
       reportPersistFailure(error)
     }
   }
   return copied
+}
+
+async function dropUnpublishedCopies(
+  target: DraftPayloadBackend,
+  copied: CopiedMove[],
+  staging: MigrationStaging
+): Promise<null> {
+  const created = copied.filter(
+    (move) => move.created && safeLocalStorage.getItem(move.key) === move.raw
+  )
+  const ids = new Set(created.map(({ id }) => id))
+  staging.payloads = staging.payloads.filter(({ id }) => !ids.has(id))
+  for (const { id, payload } of created)
+    await target
+      .update(
+        id,
+        (stored) =>
+          stored && isSameVersion(stored, payload) ? null : undefined,
+        payloadEpoch(payload)
+      )
+      .catch(reportPersistFailure)
+  return null
 }
 
 function isFreeable(move: LegacyMove): boolean {
@@ -1016,8 +1046,11 @@ async function publishAfterMakingRoom({
   staging
 }: MakeRoomOptions): Promise<StorageWriteOutcome | null> {
   const copied = await copyLegacyPayloads(target, moves, staging, v3Key)
-  if (safeLocalStorage.getItem(indexKey) !== legacyRaw) return null
-  if (safeLocalStorage.getItem(v3Key) !== previous) return null
+  if (
+    safeLocalStorage.getItem(indexKey) !== legacyRaw ||
+    safeLocalStorage.getItem(v3Key) !== previous
+  )
+    return dropUnpublishedCopies(target, copied, staging)
   const candidates = copied
     .filter(isFreeable)
     .sort((a, b) => b.raw.length - a.raw.length)
@@ -1044,7 +1077,7 @@ async function publishAfterMakingRoom({
     return written
   }
   restoreFreed(freed)
-  return null
+  return dropUnpublishedCopies(target, copied, staging)
 }
 
 interface QuotaBlockedScope {

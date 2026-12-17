@@ -467,6 +467,24 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     expect(localStorage.getItem(V3_INDEX_KEY)).toBeNull()
   })
 
+  it('leaves no IndexedDB copy behind when a later migration cannot make room', async () => {
+    localStorage.setItem(
+      StorageKeys.draftIndexV3(OTHER),
+      JSON.stringify({ v: 2, updatedAt: 1, order: [], entries: {} })
+    )
+    seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
+    const before = legacySnapshot()
+    const full = capLocalStorageAtCurrentUsage()
+    full.refuse = (key) => key === V3_INDEX_KEY
+    const { data, backend } = createMemoryBackend()
+
+    await hydrateWith(backend)
+
+    expect(legacySnapshot()).toEqual(before)
+    expect(localStorage.getItem(V3_INDEX_KEY)).toBeNull()
+    expect(data.has(payloadId('workflows/a.json'))).toBe(false)
+  })
+
   it('keeps a later legacy edit with a lower timestamp across a quota retry', async () => {
     const path = 'workflows/o.json'
     const id = `${OTHER}:${hashPath(path)}`
