@@ -346,9 +346,7 @@ async function refreshDialogState() {
       step: 'save_prompted',
       ...shareFlowContext.value
     })
-    if (workflow) {
-      workflowName.value = stripJsonExtension(workflow.filename)
-    }
+    syncWorkflowName()
     return
   }
 
@@ -364,6 +362,13 @@ async function refreshDialogState() {
     toast.error(t('shareWorkflow.loadFailed'))
   }
 }
+
+function syncWorkflowName() {
+  const workflow = workflowStore.activeWorkflow
+  if (workflow) workflowName.value = stripJsonExtension(workflow.filename)
+}
+
+watch(() => workflowStore.activeWorkflow?.path, syncWorkflowName)
 
 onMounted(() => {
   void refreshDialogState()

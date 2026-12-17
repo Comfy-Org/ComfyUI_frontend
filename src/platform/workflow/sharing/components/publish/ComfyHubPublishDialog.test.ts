@@ -297,6 +297,29 @@ describe('ComfyHubPublishDialog', () => {
       ).toHaveValue('portrait')
     })
 
+    it('drops the folder from the name once a declined save has moved the workflow there', async () => {
+      vi.mocked(useWorkflowService().saveWorkflowAs).mockImplementation(
+        async () => {
+          setActiveWorkflow({
+            ...temporaryWorkflow,
+            path: 'workflows/clients/portrait.json',
+            directory: 'workflows/clients',
+            filename: 'portrait'
+          })
+          return false
+        }
+      )
+      renderComponent()
+      await flushPromises()
+
+      await saveAs('clients/portrait')
+
+      expect(
+        screen.getByRole('textbox', { name: 'Workflow name' })
+      ).toHaveValue('portrait')
+      expect(mockGetPublishStatus).not.toHaveBeenCalled()
+    })
+
     it('hands a failed save to the shared error handler', async () => {
       const failure = new Error('Error storing user data file')
       vi.mocked(useWorkflowService().saveWorkflowAs).mockRejectedValue(failure)

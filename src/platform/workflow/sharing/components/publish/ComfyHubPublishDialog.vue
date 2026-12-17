@@ -138,6 +138,11 @@ const isTemporary = computed(
 function checkNeedsSave() {
   const workflow = workflowStore.activeWorkflow
   needsSave.value = !workflow || workflow.isTemporary || workflow.isModified
+  syncWorkflowName()
+}
+
+function syncWorkflowName() {
+  const workflow = workflowStore.activeWorkflow
   if (workflow) {
     workflowName.value = workflow.filename.replace(/\.json$/i, '')
   }
@@ -164,6 +169,7 @@ const { isLoading: isSaving, execute: handleSave } = useAsyncState(
     if (!saved) return
 
     checkNeedsSave()
+    void fetchPublishPrefill()
   },
   undefined,
   {
@@ -226,11 +232,12 @@ function updateFormData(patch: Partial<ComfyHubPublishFormData>) {
 }
 
 async function fetchPublishPrefill() {
-  const path = workflowStore.activeWorkflow?.path
-  if (!path) {
+  const workflow = workflowStore.activeWorkflow
+  if (!workflow || workflow.isTemporary) {
     isAlreadyPublished.value = false
     return
   }
+  const { path } = workflow
 
   try {
     const status = await shareService.getPublishStatus(path)
@@ -264,6 +271,7 @@ watch(
   (newPath, oldPath) => {
     if (isPublishing.value) return
     if (!newPath || newPath === oldPath) return
+    syncWorkflowName()
     void fetchPublishPrefill()
   }
 )
