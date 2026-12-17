@@ -52,6 +52,7 @@ function assetsQueryInternal(
   const { enqueue, preempt, running: isLoading } = usePreemptableQueue()
   let loadMorePromise: Promise<boolean> | undefined
   let updateQueue = Promise.resolve()
+  let pendingRefresh: Promise<void> | undefined
   async function doLoadMore(signal?: AbortSignal) {
     if (!hasMore.value) return
     const requestedCursor = nextCursor ?? params.after
@@ -181,11 +182,15 @@ function assetsQueryInternal(
     if (isListed || (await doRefresh(signal))) newestCheckedId = newestId
   }
 
+  function removeStale(stale: string[]) {
+    const ids = new Set(stale)
+    items.value = items.value.filter((item) => !ids.has(item.id))
+  }
+
   async function applyInvalidation(stale?: string[]) {
     if (stale) {
       await preempt(() => Promise.resolve())
-      const ids = new Set(stale)
-      items.value = items.value.filter((item) => !ids.has(item.id))
+      removeStale(stale)
       return
     }
     await preempt(async () => {
@@ -205,16 +210,19 @@ function assetsQueryInternal(
   }
 
   function invalidate(stale?: string[]) {
+    if (stale) removeStale(stale)
     return enqueueUpdate(() => applyInvalidation(stale))
   }
 
   function refresh() {
-    return enqueueUpdate(async () => {
+    pendingRefresh ??= enqueueUpdate(async () => {
       await until(backingOff).toBe(false)
+      pendingRefresh = undefined
       await enqueue('refresh', async (signal) => {
         await doRefresh(signal)
       })
     })
+    return pendingRefresh
   }
 
   function handleFetchError(error: unknown, signal?: AbortSignal) {

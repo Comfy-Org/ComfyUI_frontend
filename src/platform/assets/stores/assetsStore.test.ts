@@ -2087,6 +2087,24 @@ describe('assetsStore - scan completed with pages loaded', () => {
     expect(listedIds(outputs)).toEqual(server.ids.slice(0, 2 * PAGE_SIZE))
   })
 
+  it('fetches the list once more for all the scans that complete meanwhile', async () => {
+    serveOutputs({ ids: numberedIds(250) })
+    await loadOutputs(2)
+    const { served, release } = holdNextResponse()
+    vi.mocked(api.fetchApi).mockClear()
+
+    const scans = [completeScan()]
+    await served
+    scans.push(completeScan(), completeScan(), completeScan())
+    release()
+    await Promise.all(scans)
+
+    const outputRequests = vi
+      .mocked(api.fetchApi)
+      .mock.calls.filter(([url]) => isOutputsRequest(url))
+    expect(outputRequests).toHaveLength(2)
+  })
+
   it('shows what the scan found when an asset is deleted meanwhile', async () => {
     const server = { ids: numberedIds(2 * PAGE_SIZE) }
     serveOutputs(server)
@@ -2098,6 +2116,7 @@ describe('assetsStore - scan completed with pages loaded', () => {
     await served
     server.ids = server.ids.filter((id) => id !== 'output-3')
     const deleted = outputs.invalidate(['output-3'])
+    expect(listedIds(outputs)).not.toContain('output-3')
     release()
     await Promise.all([scanned, deleted])
 

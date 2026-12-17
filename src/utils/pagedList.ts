@@ -61,11 +61,7 @@ export interface SharedPagedListState<
   readonly itemKeyFn: (item: TItem) => unknown
 }
 
-export function getPagedList<
-  TParams,
-  TItem,
-  TList extends PagedList<TItem> = PagedList<TItem>
->(
+export function getPagedList<TParams, TItem, TList extends PagedList<TItem>>(
   params: TParams,
   state: SharedPagedListState<TParams, TItem, TList>
 ): PagedList<TItem> {
