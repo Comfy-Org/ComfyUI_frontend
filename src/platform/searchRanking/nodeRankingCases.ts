@@ -49,46 +49,97 @@ export function rankCoreNodeCases(weights?: RankWeights): RankingCaseResult[] {
 
 const explainedResults = 5
 
-function describeResult(
+const numericCell = /^-?\d+(\.\d+)?$/
+
+function isNumericColumn(rows: readonly (readonly string[])[], column: number) {
+  return rows.slice(1).every((row) => numericCell.test(row[column]))
+}
+
+/** Lays out rows, the first being the header, as columns padded to their widest cell, right-aligning columns of numbers. */
+export function formatTable(
+  rows: readonly (readonly string[])[],
+  indent = '  '
+): string[] {
+  const widths = rows[0].map((_, column) =>
+    Math.max(...rows.map((row) => row[column].length))
+  )
+  const numeric = widths.map((_, column) => isNumericColumn(rows, column))
+  return rows.map((row) =>
+    `${indent}${row
+      .map((cell, column) =>
+        numeric[column]
+          ? cell.padStart(widths[column])
+          : cell.padEnd(widths[column])
+      )
+      .join('  ')}`.trimEnd()
+  )
+}
+
+const resultHeader = [
+  '#',
+  'Node',
+  'Match',
+  'Loose',
+  'Tier',
+  'Reason',
+  'Uses',
+  'Position',
+  'Length',
+  'Diff',
+  'Field'
+]
+
+const round = (value: number) => String(Math.round(value * 1000) / 1000)
+
+function resultRow(
   {
     item,
     match,
-    looseTerms,
     reason,
     field,
     deprecated,
-    tieBreak,
-    score
+    score: [, loose, tier, tieBreak, ...rest]
   }: RankedResult<{ name: string }>,
   index: number
-): string {
-  const reasons = [
-    `${match} match`,
-    looseTerms ? `${looseTerms} loose terms` : undefined,
-    reason === 'unmatched' ? 'no tier' : `${reason} on "${field}"`,
-    deprecated ? 'deprecated' : undefined,
-    `used ${-(tieBreak ?? 0)}`
-  ].filter(Boolean)
-  const rounded = score.map((value) => Math.round(value * 1000) / 1000)
-  return `  ${index + 1}. ${item.name}: ${reasons.join(', ')}; score [${rounded.join(', ')}]`
+): string[] {
+  const matched = reason !== 'unmatched'
+  return [
+    String(index + 1),
+    item.name,
+    match,
+    round(loose),
+    round(tier),
+    matched ? `${reason}${deprecated ? ' (deprecated)' : ''}` : '-',
+    round(-tieBreak),
+    ...rest.map(round),
+    matched ? `"${field}"` : ''
+  ]
 }
 
-/** Explains the top results of every ranking case: each one's score, compared value by value, and the match, tier and usage behind it. */
+const caseHeading = ({ query, first, rank }: RankingCaseResult) =>
+  `${rank === 1 ? '✓' : '✗'} "${query}" wants ${first} (${rank === undefined ? 'not shown' : `rank ${rank}`})`
+
+/** Explains the top results of every ranking case: each one's score, compared column by column, and the match and tier behind it. */
 export function explainCoreNodeCases(weights?: RankWeights): string {
   const search = createNodeRankedSearch(
     nodes,
     () => coreNodes.frequencies,
     weights
   )
-  const legend =
-    'Scores compare value by value, lower first: match, loose terms, tier, negated uses, position, length, length difference.'
-  const cases = rankCoreNodeCases(weights).map(({ query, first, rank }) =>
+  const legend = [
+    'Results sort by Match (literal, typo, approximate), then each number left to right: lower first, except Uses, higher first.',
+    'Tier comes from the weight named in Reason, plus the deprecated penalty.'
+  ].join('\n')
+  const cases = rankCoreNodeCases(weights).map((result) =>
     [
-      `"${query}" wants ${first}: ${rank === undefined ? 'not shown' : `rank ${rank}`}`,
-      ...search
-        .explain(query, shownResults)
-        .slice(0, explainedResults)
-        .map(describeResult)
+      caseHeading(result),
+      ...formatTable([
+        resultHeader,
+        ...search
+          .explain(result.query, shownResults)
+          .slice(0, explainedResults)
+          .map(resultRow)
+      ])
     ].join('\n')
   )
   return [legend, ...cases].join('\n\n')

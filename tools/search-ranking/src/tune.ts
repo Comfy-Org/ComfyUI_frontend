@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import {
   explainCoreNodeCases,
+  formatTable,
   rankCoreNodeCases
 } from '../../../src/platform/searchRanking/nodeRankingCases'
 import type { RankWeights } from '../../../src/platform/searchRanking/rankedSearch'
@@ -41,11 +42,8 @@ function changedCases(before: CaseResults, after: CaseResults) {
   }
 }
 
-const describeCase = ({ query, first, rank, top }: CaseResults[number]) =>
-  `"${query}" wants ${first}: ${rank === undefined ? 'not shown' : `rank ${rank}`}, top is ${top ?? 'nothing'}`
-
-const quoteQueries = (results: CaseResults) =>
-  results.length ? results.map(({ query }) => `"${query}"`).join(', ') : 'none'
+const listQueries = (results: CaseResults) =>
+  results.map(({ query }) => query).join(', ') || 'none'
 
 type WeightChange = ReturnType<typeof changedCases> & {
   key: keyof RankWeights
@@ -76,7 +74,7 @@ function sweep(weights: RankWeights, baseline: CaseResults) {
     groupBy(
       singleWeightChanges(weights, baseline),
       ({ key, fixed, broken }) =>
-        `${key}:${quoteQueries(fixed)}:${quoteQueries(broken)}`
+        `${key}:${listQueries(fixed)}:${listQueries(broken)}`
     )
   ).map((changes) => ({
     ...changes[0],
@@ -89,38 +87,93 @@ function sweep(weights: RankWeights, baseline: CaseResults) {
   )
 }
 
-function listOrNone(lines: string[], none: string): string[] {
-  return lines.length ? lines : [`  ${none}`]
+function valueRuns(values: number[]): string {
+  const runs = values.reduce<number[][]>((runs, value) => {
+    const last = runs.at(-1)
+    if (last && value === last[last.length - 1] + 1) last.push(value)
+    else runs.push([value])
+    return runs
+  }, [])
+  return runs
+    .map((run) =>
+      run.length > 1 ? `${run[0]}..${run[run.length - 1]}` : String(run[0])
+    )
+    .join(',')
+}
+
+function section(title: string, lines: string[], none: string): string[] {
+  return [title, ...(lines.length ? lines : [`  ${none}`])]
+}
+
+function weightsSection(weights: RankWeights): string[] {
+  return section(
+    'Weights',
+    formatTable([
+      ['Weight', 'Value', ''],
+      ...(Object.keys(weights) as (keyof RankWeights)[]).map((key) => [
+        key,
+        String(weights[key]),
+        weights[key] === defaultRankWeights[key]
+          ? ''
+          : `was ${defaultRankWeights[key]}`
+      ])
+    ]),
+    'none'
+  )
+}
+
+function comparisonSection(results: CaseResults): string[] {
+  const { fixed, broken } = changedCases(rankCoreNodeCases(), results)
+  return section(
+    'Against the current weights',
+    formatTable([
+      ['', 'Cases'],
+      ['Fixes', listQueries(fixed)],
+      ['Breaks', listQueries(broken)]
+    ]).slice(1),
+    'no change'
+  )
 }
 
 function failingSection(results: CaseResults): string[] {
-  return [
-    'Failing cases:',
-    ...listOrNone(
-      results
-        .filter(({ rank }) => rank !== 1)
-        .map((result) => `  ${describeCase(result)}`),
-      'none'
-    )
-  ]
+  const failing = results.filter(({ rank }) => rank !== 1)
+  return section(
+    'Failing cases',
+    failing.length
+      ? formatTable([
+          ['Query', 'Wants', 'Rank', 'Top'],
+          ...failing.map(({ query, first, rank, top }) => [
+            query,
+            first,
+            rank === undefined ? 'not shown' : String(rank),
+            top ?? 'nothing'
+          ])
+        ])
+      : [],
+    'none'
+  )
 }
 
 function sweepSection(weights: RankWeights, results: CaseResults): string[] {
-  return [
-    'Changing one weight at a time:',
-    ...listOrNone(
-      sweep(weights, results).map(
-        ({ key, values, fixed, broken }) =>
-          `  ${key}=${values.join('|')}: fixes ${quoteQueries(fixed)}; breaks ${quoteQueries(broken)}`
-      ),
-      'no single change alters any case'
-    )
-  ]
-}
-
-function comparisonLine(results: CaseResults): string {
-  const { fixed, broken } = changedCases(rankCoreNodeCases(), results)
-  return `Against the current weights: fixes ${quoteQueries(fixed)}; breaks ${quoteQueries(broken)}.`
+  const changes = sweep(weights, results)
+  return section(
+    'Changing one weight at a time',
+    changes.length
+      ? formatTable([
+          ['Change', 'Fixes', 'Breaks', 'Cases'],
+          ...changes.map(({ key, values, fixed, broken }) => [
+            `${key}=${valueRuns(values)}`,
+            String(fixed.length),
+            String(broken.length),
+            [
+              ...fixed.map(({ query }) => `+${query}`),
+              ...broken.map(({ query }) => `-${query}`)
+            ].join(', ')
+          ])
+        ])
+      : [],
+    'no single change alters any case'
+  )
 }
 
 function main() {
@@ -131,11 +184,9 @@ function main() {
   const results = rankCoreNodeCases(weights)
   const passing = results.filter(({ rank }) => rank === 1).length
   const sections = [
-    [
-      `Weights: ${JSON.stringify(weights)}`,
-      `${passing}/${results.length} cases list the preferred node first.`,
-      ...(values.weights ? [comparisonLine(results)] : [])
-    ],
+    weightsSection(weights),
+    [`${passing}/${results.length} cases list the preferred node first.`],
+    values.weights ? comparisonSection(results) : [],
     failingSection(results),
     sweepSection(weights, results),
     values.explain ? [explainCoreNodeCases(weights)] : []
