@@ -138,7 +138,7 @@ function mintSequentialId(lastId: number, reservedIds: ReservedIds): number {
  * at the boundary.
  * `'crdt-disjoint'` is for a graph bound to the in-app agent's collaborative
  * doc, where a local mint can otherwise land on an id the agent independently
- * mints for the same doc — see {@link mintCrdtDisjointNodeId}.
+ * mints for the same doc — see {@link mintCrdtDisjointId}.
  */
 export type NodeIdMintMode = 'sequential' | 'crdt-disjoint'
 
@@ -305,8 +305,17 @@ export function observeGroupId(state: LGraphState, id: GroupId): void {
   }
 }
 
-export function observeLinkId(state: LGraphState, id: LinkId): void {
-  if (Number.isSafeInteger(id) && id >= 0 && id > state.lastLinkId) {
+export function observeLinkId(
+  state: LGraphState,
+  id: LinkId,
+  mode: NodeIdMintMode = 'sequential'
+): void {
+  if (
+    Number.isSafeInteger(id) &&
+    id >= 0 &&
+    (mode === 'sequential' || id < AGENT_RESERVED_BIT) &&
+    id > state.lastLinkId
+  ) {
     state.lastLinkId = id
   }
 }

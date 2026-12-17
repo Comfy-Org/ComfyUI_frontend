@@ -1750,7 +1750,7 @@ export class LGraph
     }
 
     if (!registerLinkTopology(this, link)) return
-    observeLinkId(this.state, link.id)
+    observeLinkId(this.state, link.id, idMintModeFor(this))
     return link
   }
 
@@ -1774,7 +1774,7 @@ export class LGraph
   _addLink(link: LLink): boolean {
     if (this.links.get(link.id) !== link && !registerLinkTopology(this, link))
       return false
-    observeLinkId(this.state, link.id)
+    observeLinkId(this.state, link.id, idMintModeFor(this))
     this.getNodeById(link.target_id)?.updateComputedDisabled()
     emitGraphIntent({ type: 'connect', graph: this, link })
     return true
