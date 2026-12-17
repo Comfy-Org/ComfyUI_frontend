@@ -1081,6 +1081,35 @@ describe('AddCreditsDialogContent top-up telemetry', () => {
     }
   )
 
+  it.for([true, false, undefined])(
+    'reports the served hosted checkout fact %s on each top-up started, including Reopen',
+    async (served) => {
+      hoisted.hostedCheckoutRequired = served
+      onTestFinished(() => {
+        hoisted.hostedCheckoutRequired = undefined
+      })
+      hoisted.createHostedCheckout.mockResolvedValue({
+        url: CHECKOUT_URL,
+        sessionId: 'cs_1'
+      })
+      const { user } = renderDialog({ atCheckout: false })
+      await screen.findByText('10,550 credits')
+
+      await user.click(continueButton())
+      await user.click(
+        await screen.findByRole('button', { name: /Reopen checkout/ })
+      )
+
+      const started = vi
+        .mocked(useTelemetry()!.trackBillingEvent)
+        .mock.calls.map(([event]) => event)
+        .filter((event) => event.stage === 'started')
+      expect(started).toHaveLength(2)
+      for (const event of started)
+        expect(event).toMatchObject({ hosted_checkout_required: served })
+    }
+  )
+
   it('offers no Choose a plan when the server denies opening Plans', async () => {
     hoisted.planLine = 'ended'
     onTestFinished(() => {
