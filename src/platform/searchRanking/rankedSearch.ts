@@ -241,7 +241,7 @@ function rankItem(
   const [tier = 9, ...rest] = best?.score ?? []
   const deprecated = texts.some(({ lower }) => lower.includes('deprecated'))
   const penalized =
-    tier + (deprecated && tier !== weights.exact ? weights.deprecated : 0)
+    tier + (deprecated && best?.reason !== 'exact' ? weights.deprecated : 0)
   return {
     reason: best?.reason ?? 'unmatched',
     field: best?.field,

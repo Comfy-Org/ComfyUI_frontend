@@ -64,6 +64,23 @@ describe('RankedSearch', () => {
     expect(search.search('load image')).toEqual([deprecatedExact, prefix])
   })
 
+  it('penalizes a deprecated prefix match even when prefix weighs the same as exact', () => {
+    const weights = { ...defaultRankWeights, prefix: 0 }
+    const deprecatedPrefix = { name: 'Image Deprecated', category: 'loaders' }
+    const prefix = { name: 'Image Loader Advanced', category: 'loaders' }
+    const deprecatedExact = { name: 'Image', category: 'deprecated' }
+    const search = new RankedSearch(
+      [deprecatedPrefix, prefix, deprecatedExact],
+      { keys: ['name', 'category'], advancedScoring: true, weights }
+    )
+
+    expect(search.search('image')).toEqual([
+      deprecatedExact,
+      prefix,
+      deprecatedPrefix
+    ])
+  })
+
   it('orders equally matching items by the tie-breaker', () => {
     const rare = { name: 'Image Loader' }
     const frequent = { name: 'Image Saver' }
