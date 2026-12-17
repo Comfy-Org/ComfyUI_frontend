@@ -743,14 +743,34 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
 
   it('reports a peer node whose record the canvas cannot read, without building it', () => {
     const state = startFollower()
-    deliver(
-      state,
-      {
-        ...peerAdd(50, [0, 0]),
-        node: { ...peerNode(50, [0, 0]), inputs: 'broken' }
-      } as unknown as GraphOperation,
-      1
+    const vector = Y.encodeStateVector(state.hostDoc)
+    const result = applyOps(
+      state.hostDoc,
+      [operation('op-broken', 1, peerAdd(50, [0, 0]))],
+      CATALOG
     )
+    expect(result.outcomes).toEqual([
+      { op_id: 'op-broken', outcome: 'applied' }
+    ])
+    state.hostDoc.transact(() => {
+      state.hostDoc
+        .getMap<Y.Map<unknown>>('definitions')
+        .forEach((definition) => {
+          const nodes = definition.get('nodes')
+          if (!(nodes instanceof Y.Map)) return
+          const peer = nodes.get('50')
+          if (peer instanceof Y.Map) peer.set('inputs', 'broken')
+        })
+    })
+    const update = Y.encodeStateAsUpdate(state.hostDoc, vector)
+    state.follower.applyRemoteUpdate(update)
+    state.adapter.applyFrame({
+      workflowId: 'workflow',
+      seq: 2,
+      update,
+      actor: 'agent:test',
+      opIds: ['op-broken']
+    })
 
     expect(state.instance.subgraph.getNodeById(toNodeId(50))).toBeFalsy()
     expect(reportError).toHaveBeenCalledWith(

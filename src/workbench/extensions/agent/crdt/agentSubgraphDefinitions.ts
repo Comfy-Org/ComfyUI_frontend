@@ -412,7 +412,9 @@ function isEndpointId(value: unknown): value is string | number {
 function readInteriorLink(key: string, source: unknown): InteriorLink | null {
   const link = objectFormLink(plain(source))
   if (typeof link !== 'object' || link === null) return null
-  const id: unknown = Reflect.get(link, 'id')
+  const rawId: unknown = Reflect.get(link, 'id')
+  const id: unknown =
+    typeof rawId === 'string' && /^\d+$/.test(rawId) ? Number(rawId) : rawId
   const origin: unknown = Reflect.get(link, 'origin_id')
   const target: unknown = Reflect.get(link, 'target_id')
   const originSlot: unknown = Reflect.get(link, 'origin_slot')
