@@ -1,7 +1,30 @@
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
-import type { OptionFilterWithValue } from '@/utils/rankedSearch'
+import type { OptionFilterWithValue, RankWeights } from '@/utils/rankedSearch'
 import { OptionFilter, RankedSearch } from '@/utils/rankedSearch'
+
+type SearchableNode = Pick<
+  ComfyNodeDefImpl,
+  'name' | 'display_name' | 'search_aliases'
+>
+
+/** Ranks nodes for a query by match quality, breaking ties by how often each node is used. */
+export function createNodeRankedSearch<T extends SearchableNode>(
+  data: T[],
+  frequencies: () => Record<string, number>,
+  weights?: RankWeights
+): RankedSearch<T> {
+  return new RankedSearch(data, {
+    keys: ['name', 'display_name', 'search_aliases'],
+    advancedScoring: true,
+    approximate: true,
+    weights,
+    tieBreaker: () => {
+      const lookup = frequencies()
+      return (node) => -(lookup[node.name] ?? 0)
+    }
+  })
+}
 
 export class NodeSearchService {
   public readonly nodeSearch: RankedSearch<ComfyNodeDefImpl>
@@ -11,15 +34,10 @@ export class NodeSearchService {
   public readonly nodeSourceFilter: OptionFilter<ComfyNodeDefImpl>
 
   constructor(data: ComfyNodeDefImpl[]) {
-    this.nodeSearch = new RankedSearch(data, {
-      keys: ['name', 'display_name', 'search_aliases'],
-      advancedScoring: true,
-      approximate: true,
-      tieBreaker: () => {
-        const frequencies = useNodeFrequencyStore().nodeFrequencyLookup
-        return (node) => -(frequencies[node.name] ?? 0)
-      }
-    })
+    this.nodeSearch = createNodeRankedSearch(
+      data,
+      () => useNodeFrequencyStore().nodeFrequencyLookup
+    )
 
     this.inputTypeFilter = new OptionFilter<ComfyNodeDefImpl>(data, {
       id: 'input',

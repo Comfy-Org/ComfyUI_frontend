@@ -322,6 +322,17 @@ export function useWorkflowService(apiService, graphService, storageService) {
 }
 ```
 
+## Tuning Node Search Ranking
+
+Node search ranks matches by tier (exact, prefix, word, substring, all words, all word starts, all substrings), then by how often each node is used. `defaultRankWeights` in `src/utils/rankedSearch.ts` sets each tier and the penalty for deprecated nodes.
+
+`src/services/__fixtures__/nodeSearchRankingCases.json` lists queries with the node that should come first, checked against the pinned core nodes and frequencies in `coreNodeSearchRanking.json`. When someone reports a bad result:
+
+1. Add `{ "query": "...", "first": "NodeClassName" }` to the cases.
+2. Run `pnpm search-ranking:tune`. It lists the failing cases with where the preferred node landed and what came first, then every single weight change that fixes or breaks a case.
+3. Try a combination with `pnpm search-ranking:tune --weights '{"wordStarts":4.5}'`, which also reports what it fixes and breaks against the current weights.
+4. Copy weights that pass every case into `defaultRankWeights`. `src/services/nodeSearchService.ranking.test.ts` fails on any case that does not list its node first.
+
 ## Testing Services
 
 Services in ComfyUI can be tested effectively using different approaches depending on their implementation pattern.

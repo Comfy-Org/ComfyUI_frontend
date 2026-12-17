@@ -123,7 +123,25 @@ function spanScore(item: string, start: number, end: number): number {
   return end - start + end * 0.5 + item.length * 0.5
 }
 
-function scoreRankText(query: RankQuery, value: RankText): RankScore {
+/** Rank tier of each way a query can match a field, lower first, and the tier penalty for deprecated nodes. */
+export const defaultRankWeights = {
+  exact: 0,
+  prefix: 1,
+  word: 2,
+  substring: 3,
+  words: 4,
+  wordStarts: 5,
+  substrings: 5,
+  deprecated: 5
+}
+
+export type RankWeights = typeof defaultRankWeights
+
+function scoreRankText(
+  query: RankQuery,
+  value: RankText,
+  weights: RankWeights
+): RankScore {
   const { lower: item, words } = value
   const { text, parts } = query
   const lengthPenalty =
@@ -132,12 +150,12 @@ function scoreRankText(query: RankQuery, value: RankText): RankScore {
       Math.min(item.length, text.length) / Math.max(item.length, text.length))
   const length = item.length
   if (item === text || value.compact === query.compact)
-    return [0, 0, 0, lengthPenalty]
-  if (item.startsWith(text)) return [1, 0, length, lengthPenalty]
+    return [weights.exact, 0, 0, lengthPenalty]
+  if (item.startsWith(text)) return [weights.prefix, 0, length, lengthPenalty]
   const position = item.indexOf(text)
   if (position !== -1)
     return [
-      words.includes(text) ? 2 : 3,
+      words.includes(text) ? weights.word : weights.substring,
       position + length * 0.5,
       length,
       lengthPenalty
@@ -145,20 +163,32 @@ function scoreRankText(query: RankQuery, value: RankText): RankScore {
   if (parts.every((part) => words.includes(part))) {
     const indexes = parts.map((part) => words.indexOf(part))
     const span = spanScore(item, Math.min(...indexes), Math.max(...indexes))
-    return [4, span, length, lengthPenalty]
+    return [weights.words, span, length, lengthPenalty]
   }
   if (parts.every((part) => item.includes(part))) {
     const starts = parts.map((part) => item.indexOf(part))
     const ends = parts.map((part, i) => starts[i] + part.length)
     const span = spanScore(item, Math.min(...starts), Math.max(...ends))
-    return [5, span, length, lengthPenalty]
+    const startsWords = parts.every((part) =>
+      words.some((word) => word.startsWith(part))
+    )
+    return [
+      startsWords ? weights.wordStarts : weights.substrings,
+      span,
+      length,
+      lengthPenalty
+    ]
   }
   return [9, 0, 0, lengthPenalty]
 }
 
 /** Scores how closely `item` matches `query`, lower first: tier, then position, length and length difference. */
-export function rankScore(query: string, item: string): RankScore {
-  return scoreRankText(toRankQuery(query), toRankText(item))
+export function rankScore(
+  query: string,
+  item: string,
+  weights: RankWeights = defaultRankWeights
+): RankScore {
+  return scoreRankText(toRankQuery(query), toRankText(item), weights)
 }
 
 /** Orders rank scores by their first differing value, then by length. */
@@ -171,15 +201,17 @@ export function compareRankScores(a: RankScore, b: RankScore): number {
 function scoreItem(
   query: RankQuery,
   texts: readonly RankText[],
-  tieBreak: number | undefined
+  tieBreak: number | undefined,
+  weights: RankWeights
 ): RankScore {
-  const scores = texts.map((text) => scoreRankText(query, text))
+  const scores = texts.map((text) => scoreRankText(query, text, weights))
   const [tier = 9, ...rest] = scores.reduce<RankScore>(
     (best, score) => (compareRankScores(score, best) < 0 ? score : best),
     scores[0] ?? []
   )
   const deprecated = texts.some(({ lower }) => lower.includes('deprecated'))
-  const penalized = tier + (deprecated && tier !== 0 ? 5 : 0)
+  const penalized =
+    tier + (deprecated && tier !== weights.exact ? weights.deprecated : 0)
   return tieBreak === undefined
     ? [penalized, ...rest]
     : [penalized, tieBreak, ...rest]
@@ -196,13 +228,15 @@ export class RankedSearch<T> {
       keys = [],
       advancedScoring = false,
       approximate,
-      tieBreaker
+      tieBreaker,
+      weights = defaultRankWeights
     }: {
       keys?: readonly (keyof T)[]
       advancedScoring?: boolean
       approximate?: boolean
       /** Created once per search; ranks items lower first among equally matching ones. */
       tieBreaker?: () => (item: T) => number
+      weights?: RankWeights
     } = {}
   ) {
     this.data = data
@@ -228,7 +262,7 @@ export class RankedSearch<T> {
           score: [
             matchTiers.indexOf(match),
             looseTerms,
-            ...scoreItem(rankQuery, rankTexts(item), tieBreak?.(item))
+            ...scoreItem(rankQuery, rankTexts(item), tieBreak?.(item), weights)
           ]
         }))
         .sort((a, b) => compareRankScores(a.score, b.score))

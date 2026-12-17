@@ -4,6 +4,7 @@ import {
   OptionFilter,
   RankedSearch,
   compareRankScores,
+  defaultRankWeights,
   rankScore
 } from '@/utils/rankedSearch'
 
@@ -37,6 +38,13 @@ describe('RankedSearch', () => {
     for (const { query, item, tier } of cases) {
       expect(rankScore(query, item)[0]).toBe(tier)
     }
+  })
+
+  it('scores multi-part matches that start words apart from mid-word ones', () => {
+    const weights = { ...defaultRankWeights, wordStarts: 6, substrings: 7 }
+
+    expect(rankScore('prev ima', 'Preview Image', weights)[0]).toBe(6)
+    expect(rankScore('ew age', 'Preview Image', weights)[0]).toBe(7)
   })
 
   it('penalizes deprecated non-exact matches without penalizing exact matches', () => {
