@@ -28,6 +28,7 @@ interface DialogBox {
 }
 
 interface PlatformFrame {
+  servePage: (body: string) => Promise<void>
   openBuildWizard: () => Promise<void>
   openPreinstall: () => Promise<void>
   openReviewAndUpdate: () => Promise<void>
@@ -113,6 +114,11 @@ export const platformFrameTest = base.extend<{
   platformFrame: async ({ page }, use) => {
     await bootCloudWithPlatformFrame(page)
     await use({
+      servePage: async (body) => {
+        await page.route(`${PLATFORM_ORIGIN}/**`, (route) =>
+          route.fulfill({ contentType: 'text/html', body }),
+        )
+      },
       openBuildWizard: () =>
         openFrame(page, { step: 'new', handsOverWorkflow: true }, 'extensions'),
       openPreinstall: () =>
