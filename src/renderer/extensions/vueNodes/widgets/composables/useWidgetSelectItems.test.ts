@@ -613,11 +613,12 @@ describe('useWidgetSelectItems', () => {
 
     it('checks the saved model only when it appears in the library', () => {
       const name = 'SUPIR-v0Q_fp16.safetensors'
+      const saved = ref(name)
       const assets = ref([createTestAsset('other', 'other.safetensors', '')])
       const { dropdownItems, selectedSet } = useWidgetSelectItems(
         createDefaultOptions({
-          modelValue: name,
-          assetKind: 'model',
+          modelValue: saved,
+          assetKind: 'unknown',
           isAssetMode: true,
           assetData: assetDataFor(assets.value)
         })
@@ -628,8 +629,15 @@ describe('useWidgetSelectItems', () => {
       ])
       expect(selectedSet.value.size).toBe(0)
 
-      assets.value.push(createTestAsset('supir', name, ''))
+      assets.value.push({
+        ...createTestAsset('supir', 'patch.safetensors', ''),
+        loader_path: name
+      })
       expect(selectedSet.value).toEqual(new Set(['supir']))
+
+      assets.value.pop()
+      expect(selectedSet.value.size).toBe(0)
+      expect(saved.value).toBe(name)
     })
   })
 
