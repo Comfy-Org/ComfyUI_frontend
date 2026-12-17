@@ -1,5 +1,5 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { CanvasPointerEvent } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -12,6 +12,7 @@ import {
 function createSlotMenuFixture() {
   const graph = new LGraph()
   const canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
+  onTestFinished(() => canvas.unbindEvents())
   const node = new LGraphNode('Custom')
   node.addOutput('out', 'MODEL')
   graph.add(node)
@@ -30,8 +31,6 @@ function createSlotMenuFixture() {
 
 describe('LGraphCanvas slot menu override', () => {
   it('opens no menu when getSlotMenuOptions returns nothing', () => {
-    // Custom nodes (e.g. rgthree Power Lora Loader) show their own menu and
-    // return undefined to suppress the default one.
     const { canvas, node, menu, event } = createSlotMenuFixture()
     node.getSlotMenuOptions = () => undefined
 

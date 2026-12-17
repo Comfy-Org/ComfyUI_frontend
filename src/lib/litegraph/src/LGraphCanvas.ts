@@ -7997,7 +7997,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
     }
 
-    // A falsy getSlotMenuOptions result means the node showed its own menu
     if (!menu_info) return
 
     if (node) new LiteGraph.ContextMenu(menu_info, options)
