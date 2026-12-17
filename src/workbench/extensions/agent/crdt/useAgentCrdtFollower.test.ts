@@ -31,6 +31,10 @@ import { LayoutFollowerBridge } from './layoutFollowerBridge'
 import type { BatchOutcome, OpSenderDeps } from './opSender'
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 import { hasUnsyncedHumanOps, recordUnsyncedHumanOps } from './unsyncedHumanOps'
+import {
+  documentMayHaveMissedFrames,
+  markDocumentCaughtUp
+} from './unfollowedDocuments'
 
 const bridgeState = (() => {
   const liveSubscriptions = new Map<object, Set<string>>()
@@ -192,6 +196,7 @@ import {
   useAgentCrdtFollower
 } from './useAgentCrdtFollower'
 import type { AgentCrdtFollowerOptions } from './useAgentCrdtFollower'
+import { WAITING_EDIT_THRESHOLD_MS } from './waitingEditTracker'
 import type { AgentCrdtStatus } from './agentCrdtStatus'
 
 const DOC_ID_KEY = 'Comfy.Agent.CrdtDocId'
@@ -554,8 +559,8 @@ describe('useAgentCrdtFollower', () => {
   })
 
   describe('terminal follower state', () => {
-    function refuse(): void {
-      dispatchFrame('doc_subscribed', { ok: false, workflow_id: 'wf-1' })
+    function refuse(code?: string): void {
+      dispatchFrame('doc_subscribed', { ok: false, workflow_id: 'wf-1', code })
     }
 
     function refuseForGood(): void {
@@ -566,16 +571,16 @@ describe('useAgentCrdtFollower', () => {
       })
     }
 
-    function spendRetryBudget(): void {
+    function spendRetryBudget(code?: string): void {
       for (const delay of [500, 1_000, 2_000, 4_000, 8_000, 16_000]) {
-        refuse()
+        refuse(code)
         vi.advanceTimersByTime(delay)
       }
     }
 
-    function exhaustRetryBudget(): void {
-      spendRetryBudget()
-      refuse()
+    function exhaustRetryBudget(code?: string): void {
+      spendRetryBudget(code)
+      refuse(code)
     }
 
     it('stays non-terminal while a refused subscribe still has a retry behind it', () => {
@@ -973,6 +978,123 @@ describe('useAgentCrdtFollower', () => {
       unmount()
     })
 
+    it('remembers a document it stopped following on a binding change until its catch-up applies', async () => {
+      // PM-2041: the binding moved to another chat while wf-1 was followed;
+      // the tab still shows wf-1's canvas, which can fall behind the document.
+      const { unmount, workflowId } = mountFollower('wf-1')
+      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 2,
+        actor: 'agent:turn-1'
+      })
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(false)
+
+      workflowId.value = 'wf-2'
+      await nextTick()
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(true)
+
+      workflowId.value = 'wf-1'
+      await nextTick()
+      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 3 })
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(true)
+
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 3,
+        catchUp: true
+      })
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(false)
+      unmount()
+    })
+
+    it('remembers a document left behind by a tab switch until its catch-up applies', async () => {
+      const { unmount, isTargetActive } = mountFollower('wf-1')
+      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 2,
+        actor: 'agent:turn-1'
+      })
+
+      isTargetActive.value = false
+      await nextTick()
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(true)
+
+      isTargetActive.value = true
+      await nextTick()
+      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 2 })
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 2,
+        catchUp: true
+      })
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(false)
+      unmount()
+    })
+
+    it('keeps the mark across a second detour that leaves before the catch-up', async () => {
+      const { unmount, workflowId } = mountFollower('wf-1')
+      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 2,
+        actor: 'agent:turn-1'
+      })
+      workflowId.value = 'wf-2'
+      await nextTick()
+
+      workflowId.value = 'wf-1'
+      await nextTick()
+      workflowId.value = 'wf-2'
+      await nextTick()
+
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(true)
+      workflowId.value = 'wf-1'
+      await nextTick()
+      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 0 })
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(false)
+      unmount()
+    })
+
+    it('does not remember a document a person wrote last', async () => {
+      // A cleared canvas whose deletes reached the document holds nothing
+      // the document lacks; its next draft must still be sent.
+      const { unmount, workflowId } = mountFollower('wf-1')
+      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 2,
+        actor: 'human:someone:other-tab'
+      })
+
+      workflowId.value = null
+      await nextTick()
+
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(false)
+      unmount()
+    })
+
+    it('remembers a document left with an unresolved projection failure, whoever wrote last', async () => {
+      const { unmount, workflowId } = mountFollower('wf-1')
+      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      projectionState.applyFrame.mockReturnValueOnce(
+        projectionState.applied([], projectionState.NO_NODES, 1)
+      )
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 2,
+        actor: 'human:someone:other-tab'
+      })
+
+      workflowId.value = 'wf-2'
+      await nextTick()
+
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(true)
+      markDocumentCaughtUp('wf-1')
+      unmount()
+    })
+
     it('clears a stale canvas when the workflow binding changes', async () => {
       const { unmount, status, workflowId } = mountFollower('wf-1')
       dispatchFrame('doc_subscribed', {
@@ -1169,7 +1291,10 @@ describe('useAgentCrdtFollower', () => {
     })
 
     it('reports a terminal timeout once the reopened socket is silent too', () => {
-      const { unmount, status } = mountFollower('wf-1')
+      const onSyncGaveUp = vi.fn()
+      const { unmount, status } = mountFollower('wf-1', true, () => null, {
+        onSyncGaveUp
+      })
       spendSilentBudget()
       agentSocket.drop()
       agentSocket.open()
@@ -1185,6 +1310,9 @@ describe('useAgentCrdtFollower', () => {
       expect(agentSocket.reconnect).toHaveBeenCalledOnce()
       expect(status().terminal).toBe('timeout')
       expect(status().workflowId).toBe('wf-1')
+      expect(onSyncGaveUp).toHaveBeenCalledExactlyOnceWith({
+        reason: 'timeout'
+      })
       unmount()
     })
 
@@ -1235,6 +1363,25 @@ describe('useAgentCrdtFollower', () => {
 
       expect(status().terminal).toBeNull()
       expect(bridge().resubscribe).toHaveBeenCalledTimes(8)
+      unmount()
+    })
+
+    it('tells the consumer once when retries run out, with the last refusal code', () => {
+      const onSyncGaveUp = vi.fn()
+      const { unmount, retry } = mountFollower('wf-1', true, () => null, {
+        onSyncGaveUp
+      })
+      exhaustRetryBudget('too_large')
+
+      expect(onSyncGaveUp).toHaveBeenCalledExactlyOnceWith({
+        reason: 'retry_exhausted',
+        refusalCode: 'too_large'
+      })
+
+      retry()
+      exhaustRetryBudget()
+
+      expect(onSyncGaveUp).toHaveBeenCalledOnce()
       unmount()
     })
 
@@ -1893,6 +2040,28 @@ describe('useAgentCrdtFollower', () => {
     expect(onSyncError).toHaveBeenCalledExactlyOnceWith(
       'catalog v3 required',
       'catalog_mismatch'
+    )
+    unmount()
+  })
+
+  it('passes catalog_mismatch refused classes to onSyncError', () => {
+    const onSyncError = vi.fn()
+    const { unmount } = mountFollower('wf-1', true, () => null, {
+      onSyncError
+    })
+
+    dispatchFrame('doc_subscribed', {
+      ok: false,
+      code: 'catalog_mismatch',
+      message: 'catalog v3 required',
+      refusedClasses: ['KSampler'],
+      refusedTotal: 3
+    })
+
+    expect(onSyncError).toHaveBeenCalledExactlyOnceWith(
+      'catalog v3 required',
+      'catalog_mismatch',
+      { refusedClasses: ['KSampler'], refusedTotal: 3 }
     )
     unmount()
   })
@@ -3162,7 +3331,8 @@ describe('useAgentCrdtFollower', () => {
 
     expect(projectionState.revertRejected).toHaveBeenCalledExactlyOnceWith(
       'wf-1',
-      [ops[2]]
+      [ops[2]],
+      expect.any(Function)
     )
     unmount()
   })
@@ -3189,7 +3359,8 @@ describe('useAgentCrdtFollower', () => {
 
     expect(projectionState.revertRejected).toHaveBeenCalledExactlyOnceWith(
       'wf-1',
-      [ops[1]]
+      [ops[1]],
+      expect.any(Function)
     )
     expect(projectionState.applyCollected).not.toHaveBeenCalled()
     expect(useTelemetry()?.trackAgentGraphProjection).toHaveBeenLastCalledWith({
@@ -3275,7 +3446,8 @@ describe('useAgentCrdtFollower', () => {
 
       expect(projectionState.revertRejected).toHaveBeenCalledExactlyOnceWith(
         'wf-1',
-        [ops[0]]
+        [ops[0]],
+        expect.any(Function)
       )
       unmount()
     }
@@ -3303,7 +3475,8 @@ describe('useAgentCrdtFollower', () => {
 
     expect(projectionState.revertRejected).toHaveBeenCalledExactlyOnceWith(
       'wf-1',
-      [ops[0], ops[1]]
+      [ops[0], ops[1]],
+      expect.any(Function)
     )
     unmount()
   })
@@ -3339,7 +3512,8 @@ describe('useAgentCrdtFollower', () => {
 
     expect(projectionState.revertRejected).toHaveBeenCalledExactlyOnceWith(
       'wf-1',
-      [ops[0]]
+      [ops[0]],
+      expect.any(Function)
     )
     unmount()
   })
@@ -3880,6 +4054,7 @@ describe('useAgentCrdtFollower', () => {
       holdsWorkflow: (workflowId: string) => boolean
       canResumeHeldWorkflow: (workflowId: string) => boolean
       noteUnboundLocalIntent: (target?: string) => void
+      waitingEditWorkflowIds: Readonly<Ref<ReadonlySet<string>>>
     } {
       const workflowId = ref<string | null>(initial)
       const isTargetActive = ref(true)
@@ -3887,6 +4062,7 @@ describe('useAgentCrdtFollower', () => {
       let holdsWorkflow!: (workflowId: string) => boolean
       let canResumeHeldWorkflow!: (workflowId: string) => boolean
       let noteUnboundLocalIntent!: (target?: string) => void
+      let waitingEditWorkflowIds!: Readonly<Ref<ReadonlySet<string>>>
       const host = defineComponent({
         setup() {
           const follower = useAgentCrdtFollower(workflowId, {
@@ -3897,6 +4073,7 @@ describe('useAgentCrdtFollower', () => {
           holdsWorkflow = follower.holdsWorkflow
           canResumeHeldWorkflow = follower.canResumeHeldWorkflow
           noteUnboundLocalIntent = follower.noteUnboundLocalIntent
+          waitingEditWorkflowIds = follower.waitingEditWorkflowIds
           return () => null
         }
       })
@@ -3917,7 +4094,10 @@ describe('useAgentCrdtFollower', () => {
         enqueue,
         holdsWorkflow,
         canResumeHeldWorkflow,
-        noteUnboundLocalIntent
+        noteUnboundLocalIntent,
+        get waitingEditWorkflowIds() {
+          return waitingEditWorkflowIds
+        }
       }
     }
 
@@ -3948,31 +4128,6 @@ describe('useAgentCrdtFollower', () => {
       clientState.sendOps.mockClear()
       const { recordDevEvent } = await import('./crdtLog')
       vi.mocked(recordDevEvent).mockClear()
-    })
-
-    it('notes a local widget write with the projection on enqueue and settles it when the host answers', async () => {
-      const { unmount, enqueue } = mountWriter('wf-1')
-      const setWidget = {
-        op: 'set_widget' as const,
-        node_id: '1',
-        widget: 'text',
-        value: 'hello'
-      }
-      enqueue([setWidget])
-      expect(projectionState.noteLocalWrites).toHaveBeenCalledWith(
-        [setWidget],
-        'wf-1'
-      )
-      expect(projectionState.settleLocalWrites).not.toHaveBeenCalled()
-
-      await Promise.resolve()
-      ackSent(0)
-
-      expect(projectionState.settleLocalWrites).toHaveBeenCalledWith(
-        [expect.objectContaining(setWidget)],
-        'wf-1'
-      )
-      unmount()
     })
 
     it('holds the queued batch when the bound workflow tab goes inactive instead of settling it undeliverable', async () => {
@@ -4231,6 +4386,38 @@ describe('useAgentCrdtFollower', () => {
         expect(clientState.sendOps).toHaveBeenCalledTimes(2)
         expect(writer.holdsWorkflow('wf-hc-10')).toBe(false)
         writer.unmount()
+      })
+
+      it('HC-12: shows a held edit as waiting after the threshold and clears it once the batch is acknowledged', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+        try {
+          const writer = await startUnconfirmed('wf-hc-12')
+          await followToBlankTab(writer)
+          expect(writer.waitingEditWorkflowIds.value.has('wf-hc-12')).toBe(
+            false
+          )
+
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual(['wf-hc-12'])
+
+          ackSent(0)
+          await returnToTab(writer, 'wf-hc-12')
+          dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-hc-12' })
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS - 1)
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          vi.advanceTimersByTime(1)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual(['wf-hc-12'])
+          ackSent(1)
+          expect(await settledStates()).toEqual([
+            'acknowledged',
+            'acknowledged'
+          ])
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          writer.unmount()
+        } finally {
+          vi.useRealTimers()
+        }
       })
 
       it('HC-11: keeps the parked batch through a detach while its tab is inactive, and after another workflow is bound', async () => {

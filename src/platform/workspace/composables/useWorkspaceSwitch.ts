@@ -6,13 +6,17 @@ export function useWorkspaceSwitch() {
   const workspaceStore = useTeamWorkspaceStore()
   const { activeWorkspace, isSwitching } = storeToRefs(workspaceStore)
 
-  async function switchWorkspace(workspaceId: string): Promise<boolean> {
+  async function switchWorkspace(
+    workspaceId: string,
+    isCurrent?: () => boolean
+  ): Promise<boolean> {
+    if (isCurrent?.() === false) return false
     if (!isSwitching.value && activeWorkspace.value?.id === workspaceId) {
       return true
     }
 
     try {
-      return await workspaceStore.switchWorkspace(workspaceId)
+      return await workspaceStore.switchWorkspace(workspaceId, isCurrent)
     } catch {
       return false
     }

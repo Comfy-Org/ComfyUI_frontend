@@ -1,5 +1,7 @@
 import type {
   DeploymentCompatibility,
+  DeploymentStartPaymentRequired,
+  SpendBudgetDetail,
   WorkspaceDeployment,
   WorkspaceDeploymentList
 } from '@comfyorg/ingest-types'
@@ -78,3 +80,69 @@ export const JUST_READY_COMPATIBLE: DeploymentCompatibility = {
     }
   ]
 }
+
+export const STOPPED_BUILD_DEPLOYMENT_ID = 'dep-stopped-build'
+
+export const STOPPED_BUILD_LISTING: WorkspaceDeploymentList = {
+  builds_visible: true,
+  pick_source: 'browser',
+  items: [
+    {
+      deployment_id: STOPPED_BUILD_DEPLOYMENT_ID,
+      deployment_name: 'production',
+      release_id: 'release-stopped-build',
+      build_id: 'build-stopped-build',
+      build_name: 'Stopped Pack Studio',
+      release_version: 1,
+      status: 'stopped',
+      can_start: true,
+      created_at: '2026-10-03T00:00:00Z'
+    }
+  ]
+}
+
+export const STOPPED_BUILD_RUNS_THE_PACK: DeploymentCompatibility = {
+  cloud: {
+    missing_node_types: ['TEST_MISSING_PACK_NODE_A', 'TEST_MISSING_PACK_NODE_B']
+  },
+  deployments: [
+    {
+      deployment_id: STOPPED_BUILD_DEPLOYMENT_ID,
+      missing_node_types: [],
+      unknown: false
+    }
+  ]
+}
+
+const DEPLOYMENT_BUDGET_MEMBER_VIEW: SpendBudgetDetail = {
+  scope_kind: 'deployment',
+  resets_at: '2027-01-15T12:00:00Z',
+  set_by: 'user-owner'
+}
+
+const DEPLOYMENT_BUDGET_OWNER_VIEW: SpendBudgetDetail = {
+  ...DEPLOYMENT_BUDGET_MEMBER_VIEW,
+  limit_credits: 2,
+  spent_credits: 86
+}
+
+export const MEMBER_DEPLOYMENT_BUDGET_START_REFUSAL: DeploymentStartPaymentRequired =
+  {
+    code: 'PAYMENT_REQUIRED',
+    message: "This deployment's budget has been reached.",
+    error_type: 'budget_exceeded',
+    denied_reason: 'deployment_cap_exceeded',
+    error: {
+      message: "This deployment's budget has been reached.",
+      type: 'PAYMENT_REQUIRED',
+      reason: 'budget_exceeded'
+    },
+    budget: DEPLOYMENT_BUDGET_MEMBER_VIEW
+  }
+
+export const OWNER_DEPLOYMENT_BUDGET_START_REFUSAL: DeploymentStartPaymentRequired =
+  {
+    ...MEMBER_DEPLOYMENT_BUDGET_START_REFUSAL,
+    budget: DEPLOYMENT_BUDGET_OWNER_VIEW,
+    blocking_budgets: [DEPLOYMENT_BUDGET_OWNER_VIEW]
+  }

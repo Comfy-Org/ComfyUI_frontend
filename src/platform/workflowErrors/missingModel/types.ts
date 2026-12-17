@@ -33,6 +33,10 @@ export interface MissingModelCandidate {
   promotedSources?: PromotedWidgetExecutionSource[]
   /** Available options the missing value most likely meant, best first. */
   replacements?: string[]
+  /** The saved value the scan rewrote on the widget to `name`. */
+  rewrittenFrom?: string
+  /** Whether `Comfy.ErrorSystem.AutoReplaceMissingModels` chose `name`, not a separator fix. */
+  replacedAutomatically?: boolean
   /** Stored owner of nodeType/embedded url; promotedSources tracks active consumers. */
   sourceExecutionId?: NodeExecutionId
   url?: string

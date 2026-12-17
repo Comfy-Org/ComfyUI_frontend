@@ -30,6 +30,7 @@ export const useMissingNodesErrorStore = defineStore(
   'missingNodesError',
   () => {
     const missingNodesError = ref<MissingNodesError | null>(null)
+    const timesAppeared = ref(0)
 
     /** Error to display; `null` while the missing nodes warning is off. */
     const visibleMissingNodesError = computed(() =>
@@ -42,11 +43,12 @@ export const useMissingNodesErrorStore = defineStore(
         return
       }
       const uniqueTypes = dedupeMissingNodeTypes(types)
+      if (missingNodesError.value === null) timesAppeared.value++
       missingNodesError.value = {
         message: isCloud
           ? st(
               'rightSidePanel.missingNodePacks.unsupportedTitle',
-              'Unsupported Node Packs'
+              'Missing node packs'
             )
           : st('rightSidePanel.missingNodePacks.title', 'Missing Node Packs'),
         nodeTypes: uniqueTypes
@@ -132,6 +134,7 @@ export const useMissingNodesErrorStore = defineStore(
 
     return {
       missingNodesError,
+      appearances: computed(() => timesAppeared.value),
       visibleMissingNodesError,
       setMissingNodeTypes,
       surfaceMissingNodes,

@@ -18,6 +18,7 @@ import type {
   WorkflowChangeTracker
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { reportWorkflowStateAnomaly } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { cloneWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { isChangeCaptureSuppressed } from '@/services/changeCaptureSuppression'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
@@ -428,6 +429,8 @@ export class ChangeTracker implements WorkflowChangeTracker {
   }
 
   ds?: { scale: number; offset: [number, number] }
+  /** Whether the graph had no nodes when this tracker last stored its view. */
+  leftEmpty = false
   nodeOutputs?: Partial<Record<string, ExecutedWsMessage['output']>>
 
   private subgraphState?: {
@@ -465,6 +468,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
       graph && app.hasPendingCamera(graph)
         ? undefined
         : { scale: ds.scale, offset: [ds.offset[0], ds.offset[1]] }
+    this.leftEmpty = graph ? graph.nodes.length === 0 : false
     this.nodeOutputs = useNodeOutputStore().snapshotOutputs()
     const navigation = useSubgraphNavigationStore().exportState()
     // Always store the navigation state, even if empty (root level)
@@ -640,7 +644,11 @@ export class ChangeTracker implements WorkflowChangeTracker {
     )
       return
 
-    const currentState = clone(graph.serialize()) as ComfyWorkflowJSON
+    const currentState = cloneWorkflowState(
+      graph.serialize() as ComfyWorkflowJSON,
+      'change_tracker_squash'
+    )
+    if (!currentState) return
     if (ChangeTracker.graphEqual(this.activeState, currentState)) return
 
     const previousState = this.activeState
@@ -968,6 +976,20 @@ export class ChangeTracker implements WorkflowChangeTracker {
       return false
     }
     if (a === b) return true
+    // A state without a nodes array (truncated or hand-edited JSON) cannot
+    // equal another state.
+    if (!Array.isArray(a.nodes) || !Array.isArray(b.nodes)) {
+      reportWorkflowStateAnomaly(
+        'ChangeTracker.graphEqual() called with a state missing its nodes',
+        'ChangeTracker.graphEqual:nodes',
+        undefined,
+        {
+          firstHasNodes: Array.isArray(a.nodes),
+          secondHasNodes: Array.isArray(b.nodes)
+        }
+      )
+      return false
+    }
 
     // Compare nodes ignoring array position and execution order
     if (

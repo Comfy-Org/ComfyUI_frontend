@@ -106,6 +106,8 @@ export function useHdrViewer() {
   const stats = ref<ImageStats | null>(null)
   const histograms = shallowRef<ChannelHistograms | null>(null)
   const pixel = ref<PixelReadout | null>(null)
+  const fitted = ref(true)
+  const pixelScale = ref<number | null>(null)
 
   const histogram = computed<Uint32Array | null>(() => {
     const channelHistograms = histograms.value
@@ -173,14 +175,51 @@ export function useHdrViewer() {
     camera.updateProjectionMatrix()
   }
 
+  function syncPixelScale() {
+    if (!camera || !imageHeight) return
+    pixelScale.value = (containerSize().height * camera.zoom) / imageHeight
+  }
+
+  function fitZoom() {
+    const { width, height } = containerSize()
+    return Math.min(1, width / height / imageAspect)
+  }
+
+  function setCameraZoom(zoom: number) {
+    if (!camera) return
+    const floor = Math.min(MIN_ZOOM, fitZoom())
+    camera.zoom = THREE.MathUtils.clamp(zoom, floor, MAX_ZOOM)
+    camera.updateProjectionMatrix()
+    syncPixelScale()
+    requestRender()
+  }
+
   function fitView() {
     if (!camera) return
-    const { width, height } = containerSize()
-    const containerAspect = width / height
-    camera.zoom = Math.min(1, containerAspect / imageAspect)
     camera.position.set(0, 0, 1)
-    camera.updateProjectionMatrix()
-    requestRender()
+    fitted.value = true
+    setCameraZoom(fitZoom())
+  }
+
+  function leaveFit(zoom: number) {
+    if (!camera) return
+    const before = camera.zoom
+    setCameraZoom(zoom)
+    if (camera.zoom !== before) fitted.value = false
+  }
+
+  function zoomForPixelScale(scale: number) {
+    return (scale * imageHeight) / containerSize().height
+  }
+
+  function zoomBy(factor: number) {
+    if (camera) leaveFit(camera.zoom * factor)
+  }
+
+  function zoomToPixelScale(scale: number) {
+    if (!imageHeight) return
+    fitted.value = false
+    setCameraZoom(zoomForPixelScale(scale))
   }
 
   function applyUniforms() {
@@ -238,10 +277,14 @@ export function useHdrViewer() {
   }
 
   function resize() {
-    if (!renderer) return
+    const el = containerRef.value
+    if (!renderer || !el?.clientWidth || !el.clientHeight) return
     const { width, height } = containerSize()
     renderer.setSize(width, height, false)
     updateProjection()
+    if (fitted.value) fitView()
+    else if (pixelScale.value !== null)
+      setCameraZoom(zoomForPixelScale(pixelScale.value))
     requestRender()
   }
 
@@ -319,22 +362,17 @@ export function useHdrViewer() {
   function onWheel(event: WheelEvent) {
     if (!camera) return
     event.preventDefault()
-    const factor = Math.exp(-event.deltaY * 0.001)
-    const nextZoom = THREE.MathUtils.clamp(
-      camera.zoom * factor,
-      MIN_ZOOM,
-      MAX_ZOOM
-    )
-    camera.zoom = nextZoom
-    camera.updateProjectionMatrix()
-    requestRender()
+    zoomBy(Math.exp(-event.deltaY * 0.001))
   }
 
-  let dragStart: (Point2D & { camX: number; camY: number }) | null = null
+  let dragStart:
+    | (Point2D & { camX: number; camY: number; pointerId: number })
+    | null = null
 
   function onPointerDown(event: PointerEvent) {
-    if (!camera) return
+    if (!camera || dragStart) return
     dragStart = {
+      pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
       camX: camera.position.x,
@@ -342,23 +380,35 @@ export function useHdrViewer() {
     }
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerUp)
   }
 
   function onPointerMove(event: PointerEvent) {
-    if (!camera || !dragStart) return
+    if (!camera || event.pointerId !== dragStart?.pointerId) return
+    if (event.buttons === 0) {
+      endDrag()
+      return
+    }
     const { height } = containerSize()
     const worldPerPixel = 1 / (height * camera.zoom)
     camera.position.x =
       dragStart.camX - (event.clientX - dragStart.x) * worldPerPixel
     camera.position.y =
       dragStart.camY + (event.clientY - dragStart.y) * worldPerPixel
+    if (event.clientX !== dragStart.x || event.clientY !== dragStart.y)
+      fitted.value = false
     requestRender()
   }
 
-  function onPointerUp() {
+  function onPointerUp(event: PointerEvent) {
+    if (event.pointerId === dragStart?.pointerId) endDrag()
+  }
+
+  function endDrag() {
     dragStart = null
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerup', onPointerUp)
+    window.removeEventListener('pointercancel', onPointerUp)
   }
 
   function onHoverMove(event: PointerEvent) {
@@ -400,6 +450,7 @@ export function useHdrViewer() {
   function dispose() {
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerup', onPointerUp)
+    window.removeEventListener('pointercancel', onPointerUp)
 
     if (renderer) {
       renderer.domElement.removeEventListener('wheel', onWheel)
@@ -442,9 +493,13 @@ export function useHdrViewer() {
     stats,
     histogram,
     pixel,
+    fitted,
+    pixelScale,
     mount,
     dispose,
     fitView,
+    zoomBy,
+    zoomToPixelScale,
     normalizeExposure
   }
 }

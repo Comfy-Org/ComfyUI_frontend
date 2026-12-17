@@ -13,7 +13,7 @@ import type { ModelFileUploadResult } from '@/platform/assets/services/modelFile
 import { createTimeoutSignal } from '@comfyorg/api-client/abortSignal'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
-  isDownloadCancelled,
+  isDownloadCanceled,
   useAssetDownloadStore
 } from '@/platform/assets/stores/assetDownloadStore'
 import type { AssetDownloadStatus } from '@/platform/assets/stores/assetDownloadStore'
@@ -197,7 +197,7 @@ export function useUploadModelFile(
         error: followed.error || t('assetBrowser.fileUpload.failed')
       }
     }
-    if (status && isDownloadCancelled(status)) {
+    if (status && isDownloadCanceled(status)) {
       return {
         status: 'failed',
         file,
@@ -283,9 +283,9 @@ export function useUploadModelFile(
         { source: 'upload' }
       )
     }
-    const cancelled = await downloads.cancelDownload(followed.id)
-    if (!cancelled.ok) {
-      reportError(cancelled.error, {
+    const canceled = await downloads.cancelDownload(followed.id)
+    if (!canceled.ok) {
+      reportError(canceled.error, {
         surface: 'assets',
         errorType: 'asset_download_cancellation_failure',
         level: 'warning'

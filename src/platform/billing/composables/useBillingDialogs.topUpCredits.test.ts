@@ -29,7 +29,7 @@ vi.mock<unknown>(import('@datadog/browser-rum'), () => ({
   datadogRum: { addAction: mockRumAddAction }
 }))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 const mockIsCloud = vi.hoisted(() => ({ value: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -62,8 +62,11 @@ describe('showTopUpCreditsDialog', () => {
     vi.mocked(useBillingContext).mockReturnValue(billing)
     vi.mocked(usePaymentRecoveryDialog).mockReturnValue({
       showPaymentRecoveryDialog: mockShowPaymentRecoveryDialog,
+      showPlanChangeRecoveryDialog: vi.fn(),
       updatePayment: vi.fn(),
+      reportShownWhile: vi.fn(),
       isUpdatingPayment: computed(() => false),
+      payInvoiceAmount: computed(() => null),
       paymentRecoveryLock: computed(() => null),
       refreshCapabilities: vi.fn(async () => undefined)
     })

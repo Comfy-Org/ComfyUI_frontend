@@ -3,10 +3,11 @@ import { expect } from '@playwright/test'
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import type { BillingStatusResponse } from '@comfyorg/billing-core'
 import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
-import type { WorkspaceTokenResponse } from '@/platform/workspace/stores/workspaceAuthStore'
+import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/workspaceAuthStore'
 import type { operations } from '@/types/comfyRegistryTypes'
 import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import { NewTabStartScreen } from '@e2e/fixtures/components/NewTabStartScreen'
 import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
 import {
@@ -51,7 +52,7 @@ const mockTokenResponse: WorkspaceTokenResponse = {
 }
 
 // The facade routes a Cloud personal workspace through `/api/billing/*`. The
-// cancelled-but-active state maps to `is_active: true`
+// canceled-but-active state maps to `is_active: true`
 // with `subscription_status: 'canceled'`; a paid tier keeps "Add credits"
 // visible (free tier would swap it for "Upgrade to add credits").
 const mockBillingStatus: BillingStatusResponse = {
@@ -154,8 +155,7 @@ test.describe('Current user popover credits row', { tag: '@cloud' }, () => {
     await page.waitForFunction(() => !!window.app?.extensionManager, null, {
       timeout: 45_000
     })
-    await page.getByRole('button', { name: 'Close dialog' }).click()
-    await expect(page.getByTestId('dialog-overlay')).toBeHidden()
+    await new NewTabStartScreen(page).dismiss()
 
     await page.getByRole('button', { name: 'Current user' }).click()
 
@@ -228,8 +228,7 @@ test.describe(
         await page.waitForFunction(() => !!window.app?.extensionManager, null, {
           timeout: 45_000
         })
-        await page.getByRole('button', { name: 'Close dialog' }).click()
-        await expect(page.getByTestId('dialog-overlay')).toBeHidden()
+        await new NewTabStartScreen(page).dismiss()
 
         await page.getByRole('button', { name: 'Current user' }).click()
 

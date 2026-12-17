@@ -47,13 +47,13 @@ test.describe(
           })
         ])
         await expect(agent.node(NODE_ID)).toBeVisible()
-        const documentColour = await appearance.backgroundColor(NODE_ID)
+        const documentColor = await appearance.backgroundColor(NODE_ID)
 
         await appearance.recolourRed(NODE_ID)
         await expect
           .poll(() => appearance.backgroundColor(NODE_ID))
-          .not.toBe(documentColour)
-        const userColour = await appearance.backgroundColor(NODE_ID)
+          .not.toBe(documentColor)
+        const userColor = await appearance.backgroundColor(NODE_ID)
 
         agent.reportToolCall('set_node_field', 'call-rename')
         agent.applyAndBroadcast([setNodeTitle(NODE_ID, RENAMED_TITLE)])
@@ -62,7 +62,7 @@ test.describe(
 
         await expect(appearance.wrapper(NODE_ID)).toHaveCSS(
           'background-color',
-          userColour
+          userColor
         )
       }
     )

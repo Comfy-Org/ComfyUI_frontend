@@ -37,12 +37,8 @@ import {
   getDefaultSortOptions
 } from './shared'
 import { AssetKindKey } from './types'
-import type {
-  FormDropdownItem,
-  LayoutMode,
-  SortOption,
-  ThumbnailSize
-} from './types'
+import type { FormDropdownItem, LayoutMode, SortOption } from './types'
+import { THUMBNAIL_SIZE, thumbnailSizeSerializer } from './useThumbnailZoom'
 
 interface Props {
   inputId?: string
@@ -127,7 +123,11 @@ const assetKind = inject(AssetKindKey)
 const hasThumbnailSizes = computed(
   () => assetKind?.value === 'image' || assetKind?.value === 'video'
 )
-const thumbnailSize = ref<ThumbnailSize>('standard')
+const thumbnailSize = useSafeSessionStorage(
+  'Comfy.FormDropdown.ThumbnailSize',
+  THUMBNAIL_SIZE.default,
+  { serializer: thumbnailSizeSerializer }
+)
 let canvasPointerId: number | undefined
 const menuRef = useTemplateRef<ComponentPublicInstance>('menuRef')
 const triggerRef =
@@ -178,17 +178,17 @@ const filteredItems = computedAsync(
     }
 
     const query = debouncedSearchQuery.value
-    let cancelled = false
+    let canceled = false
     let cleanupFn: (() => void) | undefined
     onCancel(() => {
-      cancelled = true
+      canceled = true
       cleanupFn?.()
     })
 
     const result = await searcher(query, pagedItems(items).slice(), (cb) => {
       cleanupFn = cb
     })
-    if (!cancelled) displayedSearchQuery.value = query
+    if (!canceled) displayedSearchQuery.value = query
     return result
   },
   pagedItems(items).slice(),

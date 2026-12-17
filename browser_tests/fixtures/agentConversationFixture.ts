@@ -49,14 +49,16 @@ import { TestIds } from '@e2e/fixtures/selectors'
 import type {
   AgentConversation,
   AgentConversationTurn,
-  RecordedGraphOperation,
   RecordedWsEvent
 } from '@e2e/fixtures/data/agent/agentConversation'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { loadAgentConversation } from '@e2e/fixtures/data/agent/agentConversation'
 import {
   agentHumanAddBlueprint,
   agentNestedSubgraphDefinition
 } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import type { TupleLinkSubgraph } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
 import type { ExpectedTurn } from '@e2e/fixtures/data/agent/agentConversationExpectations'
 import { RECORDED_EXPECTATIONS } from '@e2e/fixtures/data/agent/agentConversationExpectations'
@@ -216,6 +218,12 @@ interface ReplayResponseOptions {
   beforeFirstGraphOps?: () => Promise<void>
   beforeGraphOps?: (ops: readonly RecordedGraphOperation[]) => Promise<void>
   waitForGraphOpsDelivery?: (ops: readonly RecordedGraphOperation[]) => boolean
+  /**
+   * Apply graph ops to the host document without sending their frames, as a
+   * host does for a client that is not subscribed. The page then only sees
+   * them through a later subscribe catch-up.
+   */
+  withholdGraphOpsFrames?: boolean
 }
 
 export class AgentConversationHarness {
@@ -344,7 +352,7 @@ export class AgentConversationHarness {
     ).filter((type) => !this.displayNames.has(type))
     if (unregistered.length > 0)
       throw new Error(
-        `${this.page.url()} serves no node definitions for ${unregistered.join(', ')}; the replay needs a ComfyUI backend behind the dev server (browser_tests/README.md, "Replay coverage for agent bug fixes")`
+        `${this.page.url()} serves no node definitions for ${unregistered.join(', ')}; the replay needs a ComfyUI backend behind the dev server (browser_tests/fixtures/data/agent/README.md, "Replaying")`
       )
 
     await loadSeedIntoActiveTab(this.page, this.conversation.workflow.seed)
@@ -490,10 +498,12 @@ export class AgentConversationHarness {
         await this.hostSocket.waitForSubscribe()
         if (index === firstGraphOps) await options.beforeFirstGraphOps?.()
         await options.beforeGraphOps?.(entry.ops)
-        await this.sendHostFrame(
-          this.host.apply(entry.ops),
-          options.waitForGraphOpsDelivery?.(entry.ops) === true
-        )
+        if (options.withholdGraphOpsFrames) this.host.apply(entry.ops)
+        else
+          await this.sendHostFrame(
+            this.host.apply(entry.ops),
+            options.waitForGraphOpsDelivery?.(entry.ops) === true
+          )
         for (const id of Object.keys(this.host.graph().nodes))
           this.seenIds.add(id)
       }
@@ -822,8 +832,8 @@ export class AgentConversationHarness {
           : this.cancelWaiters.get(target[2])
       if (release === undefined) return route.fulfill({ status: 404 })
       release()
-      const cancelled: AgentCancelAccepted = { status: 'cancelling' }
-      return route.fulfill(jsonRoute(cancelled))
+      const canceled: AgentCancelAccepted = { status: 'cancelling' }
+      return route.fulfill(jsonRoute(canceled))
     })
     await page.route('**/api/workflows**', (route) =>
       route.fulfill(
@@ -906,6 +916,21 @@ export class AgentConversationHarness {
       .toBeGreaterThanOrEqual(subscribes + 1)
   }
 
+  /**
+   * Announces several new empty workflows back-to-back, as the agent does
+   * when it moves on before the first tab has opened.
+   */
+  announceEmptyWorkflows(
+    workflows: readonly { workflowId: string; name: string }[]
+  ): void {
+    for (const { workflowId } of workflows) this.addEmptyWorkflow(workflowId)
+    for (const { workflowId, name } of workflows)
+      this.hostSocket.send({
+        type: 'agent_active_tab',
+        data: { workflow_id: workflowId, name }
+      })
+  }
+
   resumeWorkflowSubscribe(workflowId: string): void {
     this.hostSocket.resumeSubscribe(workflowId)
   }
@@ -986,6 +1011,18 @@ export class AgentConversationHarness {
     return this.hostSocket.releaseHeldClientOps().length
   }
 
+  /** Sends held batches and a host write as one update; returns the ack sender. */
+  async releaseHeldHumanOpsBehindHostWrite(
+    operations: RecordedGraphOperation[]
+  ): Promise<() => void> {
+    const { update, results } =
+      this.hostSocket.judgeHeldClientOpsWith(operations)
+    await this.sendHostFrame(update, true)
+    return () => {
+      for (const result of results) this.hostSocket.send(result)
+    }
+  }
+
   // A host-side edit outside the recording, pushed as one `doc_update`. The
   // follower applies frames in order, so a rendered effect of this edit
   // proves every earlier frame (a catch-up included) has been applied too.
@@ -1049,6 +1086,11 @@ export class AgentConversationHarness {
 
   // Rises once per follower subscribe; a tab return re-subscribes and the
   // host answers with the catch-up frame this counter has just sent.
+  /** How many turns the page has posted to the Agent so far. */
+  postedTurnCount(): number {
+    return this.postedTurns
+  }
+
   subscribeCount(workflowId?: string): number {
     return this.hostSocket.subscribeCount(workflowId)
   }
@@ -1141,10 +1183,12 @@ export class AgentConversationHarness {
     )
   }
 
-  pushNestedDefinition(): void {
-    this.hostSocket.send(
-      this.host.seedDefinition(agentNestedSubgraphDefinition())
-    )
+  pushNestedDefinition(
+    definition:
+      | ExportedSubgraph
+      | TupleLinkSubgraph = agentNestedSubgraphDefinition()
+  ): void {
+    this.hostSocket.send(this.host.seedDefinition(definition))
   }
 
   // A frontend-only node added the way a person actually adds one: the node

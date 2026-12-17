@@ -39,7 +39,7 @@ test.describe('Vue Integer Widget', { tag: '@vue-nodes' }, () => {
       const width = await nodeFixture.root.evaluate(
         (element) => element.getBoundingClientRect().width
       )
-      await nodeFixture.resizeFromCorner('SE', 260 - width, 0)
+      await nodeFixture.resizeFromCorner('SE', 280 - width, 0)
       await comfyPage.nextFrame()
 
       await expect

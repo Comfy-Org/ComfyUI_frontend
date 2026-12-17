@@ -54,6 +54,7 @@
           :renewal-terms
           :scheduled="!isImmediate"
         />
+        <slot name="notice" />
         <CheckoutPromotionCode
           v-if="embeddedCheckoutEnabled"
           :applied-code="previewData.promotion_code"

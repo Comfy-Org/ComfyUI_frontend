@@ -9,6 +9,7 @@ import { remove } from 'es-toolkit'
 import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
 
 import { getNodeOrSlotOwnerOnPos } from '@/lib/litegraph/src/canvas/hitTesting'
 import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
@@ -125,7 +126,6 @@ export class LinkConnector {
   overWidget?: IBaseWidget
   /** The type (returned by downstream callback) for {@link overWidget} */
   overWidgetType?: string
-  overInput?: INodeInputSlot
 
   /** The reroute beneath the pointer, if it is a valid connection target. */
   overReroute?: Reroute
@@ -294,11 +294,12 @@ export class LinkConnector {
     this._setLegacyLinks(false)
   }
 
-  /** Drag all links from an output to a new output. */
+  /** Drag all links from an output, or only `linkIds`, to a new output. */
   moveOutputLink(
     network: LinkNetwork,
     node: LGraphNode,
-    output: INodeOutputSlot
+    output: INodeOutputSlot,
+    linkIds?: readonly LinkId[]
   ): void {
     if (this.isConnecting) {
       console.error('Already dragging links.')
@@ -307,13 +308,14 @@ export class LinkConnector {
 
     const { state, renderLinks } = this
 
-    // Floating links
-    for (const floatingLink of slotFloatingLinks(
-      network,
-      'output',
-      node.id,
-      node.outputs.indexOf(output)
-    )) {
+    for (const floatingLink of linkIds
+      ? []
+      : slotFloatingLinks(
+          network,
+          'output',
+          node.id,
+          node.outputs.indexOf(output)
+        )) {
       const reroute = LLink.getFirstReroute(network, floatingLink)
       if (!reroute) {
         console.error(
@@ -346,13 +348,12 @@ export class LinkConnector {
       }
     }
 
-    // Normal links
     if (node.graph) {
       for (const link of outputLinks(
         node.graph,
         node.id,
         node.outputs.indexOf(output)
-      )) {
+      ).filter(({ id }) => !linkIds || linkIds.includes(id))) {
         let subgraphTarget:
           | { node: SubgraphOutputNode; output: SubgraphOutput }
           | undefined
@@ -836,8 +837,7 @@ export class LinkConnector {
         this.connectToNode(node, event)
       }
     } else if (connectingTo === 'input') {
-      const hoveredInput = node.inputs.find((i) => i === this.overInput)
-      const input = hoveredInput ?? node.getInputOnPos([canvasX, canvasY])
+      const input = node.getInputOnPos([canvasX, canvasY])
       const inputOrSocket = input ?? node.getSlotFromWidget(this.overWidget)
 
       const droppedOnSlot =
@@ -1193,7 +1193,6 @@ export class LinkConnector {
     outputLinks.length = 0
     floatingLinks.length = 0
     hiddenReroutes.clear()
-    this.overInput = undefined
     state.multi = false
     state.draggingExistingLinks = false
     state.snapLinksPos = undefined

@@ -76,11 +76,11 @@ import type {
 } from '@/components/graph/selectionGrid/selectionGridLayout'
 import type { useTidySession } from '@/components/graph/selectionGrid/useTidySession'
 import { useSelectionGrid } from '@/components/graph/selectionGrid/useSelectionGrid'
+import { useWindowDragFollower } from '@/components/graph/pointerDrag/useWindowDragFollower'
 import { registerEscapeOverride } from '@/platform/keybindings/escapeOverride'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import { historyShortcut } from '@/scripts/changeTracker'
 
 interface Viewport {
   scale: number
@@ -115,15 +115,6 @@ const AXIS_STYLES: Record<
     label: 'left-full ml-1'
   }
 }
-
-const MODIFIER_KEYS = new Set([
-  'Shift',
-  'Control',
-  'Alt',
-  'AltGraph',
-  'Meta',
-  'CapsLock'
-])
 
 const SLOT_HIT_RADIUS = 12
 const HANDLE_HALF_LENGTH = 16
@@ -167,7 +158,6 @@ const viewport = shallowRef<Viewport>({
   offsetY: 0,
   lowQuality: false
 })
-let dragListeners: AbortController | undefined
 
 const isSameBox = (a: LayoutBox, b: LayoutBox | undefined) =>
   b !== undefined &&
@@ -300,63 +290,7 @@ const graphPointAlong = (event: PointerEvent, axis: GapAxis) => {
   return axis === 'x' ? x : y
 }
 
-const stopDragListeners = () => {
-  dragListeners?.abort()
-  dragListeners = undefined
-}
-
-watch(
-  () => Boolean(drag.value),
-  (dragging) => {
-    if (!dragging) stopDragListeners()
-  },
-  { flush: 'sync' }
-)
-
-const cancelsDrag = (event: KeyboardEvent) =>
-  !MODIFIER_KEYS.has(event.key) && historyShortcut(event) === undefined
-
-function followDrag(pointerId: number, axis: GapAxis, origin: number) {
-  stopDragListeners()
-  dragListeners = new AbortController()
-  const { signal } = dragListeners
-  const isDragPointer = (pointerEvent: PointerEvent) =>
-    pointerEvent.pointerId === pointerId
-  window.addEventListener(
-    'pointermove',
-    (moveEvent) => {
-      if (!isDragPointer(moveEvent)) return
-      if (moveEvent.buttons === 0) commit()
-      else preview(graphPointAlong(moveEvent, axis) - origin)
-    },
-    { signal }
-  )
-  window.addEventListener(
-    'pointerup',
-    (upEvent) => {
-      if (isDragPointer(upEvent)) commit()
-    },
-    { signal, capture: true }
-  )
-  window.addEventListener(
-    'pointercancel',
-    (cancelEvent) => {
-      if (isDragPointer(cancelEvent)) cancel()
-    },
-    { signal, capture: true }
-  )
-  window.addEventListener('blur', cancel, { signal })
-  window.addEventListener(
-    'keydown',
-    (keyEvent) => {
-      if (!cancelsDrag(keyEvent)) return
-      keyEvent.preventDefault()
-      keyEvent.stopImmediatePropagation()
-      cancel()
-    },
-    { signal, capture: true }
-  )
-}
+const { follow } = useWindowDragFollower(() => Boolean(drag.value))
 
 function onPointerDown(event: PointerEvent, bar: ScreenBar) {
   if (event.button !== 0 || drag.value) return
@@ -369,7 +303,13 @@ function onPointerDown(event: PointerEvent, bar: ScreenBar) {
 
   const origin = graphPointAlong(event, bar.axis)
   start(bar)
-  if (drag.value) followDrag(event.pointerId, bar.axis, origin)
+  if (drag.value)
+    follow(event.pointerId, {
+      move: (moveEvent) =>
+        preview(graphPointAlong(moveEvent, bar.axis) - origin),
+      commit,
+      cancel
+    })
 }
 
 const nudgeDirectionOf = (key: string, axis: GapAxis): number => {
@@ -405,7 +345,6 @@ const unregisterEscapeOverride = registerEscapeOverride(
 
 onBeforeUnmount(() => {
   unregisterEscapeOverride()
-  stopDragListeners()
   cancel()
   commitNudges()
 })

@@ -35,7 +35,7 @@ export interface OperationOutcomeReadOptions {
 
 const REFUSALS: readonly BillingErrorCode[] = ['ACCESS_DENIED', 'NOT_FOUND']
 
-/** Reads how one operation ended with a scoped-session bearer alone, which Cloud honours for a while after that session expires. */
+/** Reads how one operation ended with a scoped-session bearer alone, which Cloud honors for a while after that session expires. */
 export async function readOperationOutcome(
   options: OperationOutcomeReadOptions
 ): Promise<OperationOutcomeRead> {

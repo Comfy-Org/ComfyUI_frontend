@@ -431,7 +431,7 @@ describe('Reroute position lives only in layoutStore', () => {
     const pos = reroute.pos
 
     // Move it in the store only. A mirrored copy on the class could not see
-    // this without a synchronisation step.
+    // this without a synchronization step.
     layoutStore.applyOperation({
       type: 'moveReroute',
       graphId: graph.rootGraph.id,
@@ -445,6 +445,32 @@ describe('Reroute position lives only in layoutStore', () => {
     expect(reroute.pos).toBe(pos)
     expect([...pos]).toEqual([300, 400])
     expect(reroute.boundingRect[0]).toBe(300 - Reroute.radius)
+  })
+
+  it('keeps both coordinates written one at a time inside a layout transaction', () => {
+    const { graph, link } = connectedGraph()
+    const reroute = graph.createReroute([10, 20], link)
+    assert(reroute)
+
+    layoutStore.transact(() => {
+      reroute.pos[0] = 80
+      reroute.pos[1] = 90
+    })
+
+    expect([...reroute.pos]).toEqual([80, 90])
+  })
+
+  it('builds each move on the previous one inside a layout transaction', () => {
+    const { graph, link } = connectedGraph()
+    const reroute = graph.createReroute([10, 20], link)
+    assert(reroute)
+
+    layoutStore.transact(() => {
+      reroute.move(5, 0)
+      reroute.move(5, 0)
+    })
+
+    expect([...reroute.pos]).toEqual([20, 20])
   })
 
   it('keeps canonical position after removal', () => {

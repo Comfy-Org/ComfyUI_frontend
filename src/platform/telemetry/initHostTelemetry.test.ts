@@ -40,10 +40,10 @@ describe('initHostTelemetry', () => {
     initHostTelemetry()
     useTelemetry()?.trackSignupOpened()
 
-    expect(capture).toHaveBeenCalledWith(
-      TelemetryEvents.USER_SIGN_UP_OPENED,
-      undefined
-    )
+    expect(capture).toHaveBeenCalledWith(TelemetryEvents.USER_SIGN_UP_OPENED, {
+      frontend_version: __COMFYUI_FRONTEND_VERSION__,
+      frontend_commit: __COMFYUI_FRONTEND_COMMIT__
+    })
   })
 
   it('dispatches canonical billing events through the host registry', () => {
@@ -67,7 +67,9 @@ describe('initHostTelemetry', () => {
         stage: 'succeeded',
         outcome: 'success',
         billing_op_id: 'op-1',
-        tier: 'pro'
+        tier: 'pro',
+        frontend_version: __COMFYUI_FRONTEND_VERSION__,
+        frontend_commit: __COMFYUI_FRONTEND_COMMIT__
       }
     )
   })

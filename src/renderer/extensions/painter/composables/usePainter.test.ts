@@ -26,9 +26,10 @@ import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
+import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
 
 import { usePainter } from './usePainter'
 
@@ -739,12 +740,31 @@ describe('usePainter', () => {
       widgetId: widgetId('root', toNodeId('test-node'), 'mask')
     }
 
-    function mountWithHistory(mask = '') {
-      makePaintNode([
+    function mountPaintNode(mask: string) {
+      const { node } = makePaintNode([
         { name: 'mask', type: 'string', value: '' },
         { name: 'width', type: 'number', value: 2 },
         { name: 'height', type: 'number', value: 2 }
       ])
+      const mounted = mountPainter(
+        toNodeId('test-node'),
+        mask,
+        registerTestWidget({
+          name: 'mask',
+          nodeId: toNodeId('test-node'),
+          value: ''
+        }),
+        () => historyScope
+      )
+      return { mounted, node }
+    }
+
+    function mountWithHistory(
+      mount: () => {
+        mounted: ReturnType<typeof mountPainter>
+        node: LGraphNode
+      } = () => mountPaintNode('')
+    ) {
       const painted: { width: number; height: number; x: number; y: number }[] =
         []
       const ctx = fromPartial<CanvasRenderingContext2D>({
@@ -757,20 +777,14 @@ describe('usePainter', () => {
           }
         )
       })
-      const mounted = mountPainter(
-        toNodeId('test-node'),
-        mask,
-        registerTestWidget({
-          name: 'mask',
-          nodeId: toNodeId('test-node'),
-          value: ''
-        }),
-        () => historyScope
-      )
+      const { mounted, node } = mount()
       const canvas = fromPartial<HTMLCanvasElement>({
         width: 2,
         height: 2,
-        getContext: fromAny<HTMLCanvasElement['getContext'], unknown>(() => ctx)
+        getContext: fromAny<HTMLCanvasElement['getContext'], unknown>(
+          () => ctx
+        ),
+        toBlob: vi.fn()
       })
       Object.assign(ctx, { canvas })
       mounted.canvasEl.value = canvas
@@ -787,7 +801,22 @@ describe('usePainter', () => {
             })
           : createElement(tag)
       )
-      return { ...mounted, painted }
+      return { ...mounted, painted, node }
+    }
+
+    function drawingIdOf(node: LGraphNode): WidgetId {
+      const graph = node.graph
+      assert.exists(graph)
+      return widgetId(graph.rootGraph.id, node.id, 'mask')
+    }
+
+    async function encodeAfterUndo(
+      mounted: ReturnType<typeof mountWithHistory>
+    ) {
+      mounted.painter.handleClear()
+      await mounted.painter.undo()
+      const [encoded] = vi.mocked(mounted.canvasEl.value!.toBlob).mock.calls[0]
+      return encoded
     }
 
     it('undoes a clear by repainting the whole canvas', async () => {
@@ -852,6 +881,63 @@ describe('usePainter', () => {
       expect(painted).toContainEqual({ width: 20, height: 20, x: 45, y: 45 })
     })
 
+    describe('published drawing', () => {
+      beforeEach(() => {
+        vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:drawing')
+        vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+      })
+
+      it('publishes a promoted painter’s drawing under its own mask widget', async () => {
+        const mounted = mountWithHistory(() => {
+          vi.mocked(app.rootGraph.getNodeById).mockRestore()
+          const subgraph = createTestSubgraph({ rootGraph: app.rootGraph })
+          app.rootGraph.subgraphs.set(subgraph.id, subgraph)
+          const host = createTestSubgraphNode(subgraph)
+          app.rootGraph.add(host)
+          const interior = new LGraphNode('Painter')
+          subgraph.add(interior)
+          const maskId = promotedMaskWidget(interior, host)
+          return {
+            mounted: mountPainter(host.id, '', maskId, () => historyScope),
+            node: interior
+          }
+        })
+
+        const encoded = await encodeAfterUndo(mounted)
+        encoded(new Blob(['stroke']))
+
+        expect(
+          useWidgetPreviewStore().getImageUrl(drawingIdOf(mounted.node))
+        ).toBe('blob:drawing')
+      })
+
+      it('keeps a cleared drawing unpublished when an earlier encode finishes late', async () => {
+        const mounted = mountWithHistory()
+        const encoded = await encodeAfterUndo(mounted)
+
+        mounted.painter.handleClear()
+        encoded(new Blob(['stroke']))
+
+        expect(
+          useWidgetPreviewStore().getImageUrl(drawingIdOf(mounted.node))
+        ).toBeUndefined()
+      })
+
+      it('publishes nothing for a node removed while its drawing encodes', async () => {
+        const mounted = mountWithHistory()
+        const encoded = await encodeAfterUndo(mounted)
+
+        const id = drawingIdOf(mounted.node)
+        useWidgetValueStore().clearNode(
+          parseWidgetId(id).graphId,
+          mounted.node.id
+        )
+        encoded(new Blob(['stroke']))
+
+        expect(useWidgetPreviewStore().getImageUrl(id)).toBeUndefined()
+      })
+    })
+
     it('ignores a stroke started while an undo is still running', async () => {
       const { painter, canvasEl } = mountWithHistory()
       canvasEl.value!.getBoundingClientRect = () =>
@@ -884,11 +970,13 @@ describe('usePainter', () => {
       { case: 'the same mask', mask: 'painter/a.png [input]' },
       { case: 'a replacement mask', mask: 'painter/b.png [input]' }
     ])('has nothing to undo after remounting with $case', async ({ mask }) => {
-      const first = mountWithHistory('painter/a.png [input]')
+      const first = mountWithHistory(() =>
+        mountPaintNode('painter/a.png [input]')
+      )
       first.painter.handleClear()
       first.unmount()
 
-      const second = mountWithHistory(mask)
+      const second = mountWithHistory(() => mountPaintNode(mask))
       await second.painter.undo()
 
       expect(second.painter.canUndo.value).toBe(false)
@@ -983,6 +1071,7 @@ describe('usePainter', () => {
             width: size.width,
             height: size.height
           }),
+        toBlob: vi.fn(),
         getContext: fromAny<HTMLCanvasElement['getContext'], unknown>(() =>
           paintingContext({
             clear: () => {

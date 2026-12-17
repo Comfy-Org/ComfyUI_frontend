@@ -51,7 +51,7 @@
           variant="inverted"
           size="md"
           :loading="isUpdatingPayment"
-          @click="updatePayment"
+          @click="updatePayment('credit_banner')"
         >
           {{ $t('workspacePanel.billingStatus.updatePayment') }}
         </Button>
@@ -113,7 +113,8 @@ const {
   runDeniedPaymentPastDue
 } = useBillingCapabilities()
 const { showTopUpCreditsDialog } = useBillingDialogs()
-const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
+const { updatePayment, reportShownWhile, isUpdatingPayment } =
+  usePaymentRecoveryDialog()
 const { t, locale } = useI18n()
 const { longDate } = useLongDate()
 
@@ -194,11 +195,12 @@ function pastDueBodyKey(): string {
     : `${bs}.outOfCredits.pastDueMemberBody`
 }
 
+const pastDue = computed(
+  () => runDeniedPaymentPastDue.value || isTopUpDeniedPastDue(topUpDenial.value)
+)
+
 function outOfCreditsView(): BannerView | null {
-  if (
-    runDeniedPaymentPastDue.value ||
-    isTopUpDeniedPastDue(topUpDenial.value)
-  ) {
+  if (pastDue.value) {
     return {
       title: t(`${bs}.outOfCredits.title`),
       body: t(pastDueBodyKey()),
@@ -295,6 +297,11 @@ const banner = computed<BannerView | null>(() => {
   if (kind.value === 'lowCredits') return lowCreditsView()
   return null
 })
+
+reportShownWhile(
+  'credit_banner',
+  () => kind.value === 'outOfCredits' && pastDue.value
+)
 
 function dismiss() {
   const visible = kind.value

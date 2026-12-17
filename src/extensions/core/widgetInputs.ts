@@ -12,6 +12,7 @@ import type {
 } from '@/lib/litegraph/src/litegraph'
 import { NodeSlot } from '@/lib/litegraph/src/node/NodeSlot'
 import { outputHasLinks, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import type { IBaseWidget, IWidgetLocator } from '@comfyorg/graph-model/widgets'
 import { assetService } from '@/platform/assets/services/assetService'
 import { createAssetWidget } from '@/platform/assets/integration/createAssetWidget'
@@ -26,6 +27,7 @@ import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
 import { ComfyWidgets, isValidWidgetType } from '@/scripts/widgets'
 import { CONFIG, GET_CONFIG } from '@comfyorg/graph-model/widgets'
+import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
 import { mergeInputSpec } from '@/utils/nodeDefUtil'
 import { applyTextReplacements } from '@/utils/searchAndReplace'
 
@@ -135,9 +137,9 @@ export class PrimitiveNode extends LGraphNode {
     return values
   }
 
-  override configure(serialisedNode: ISerialisedNode) {
-    const type = serialisedNode.outputs?.[0]?.type
-    super.configure(serialisedNode)
+  override configure(serializedNode: ISerialisedNode) {
+    const type = serializedNode.outputs?.[0]?.type
+    super.configure(serializedNode)
     if (
       !this.graph ||
       this.widgets?.length ||
@@ -149,7 +151,7 @@ export class PrimitiveNode extends LGraphNode {
     useWidgetValueStore().setNodeWidgetRestoration(
       this.graph.rootGraph.id,
       this.id,
-      createWidgetRestorationState(serialisedNode)
+      createWidgetRestorationState(serializedNode)
     )
   }
 
@@ -510,7 +512,7 @@ export function getWidgetConfig(
 }
 
 function getConfig(this: LGraphNode, widgetName: string) {
-  const { nodeData } = this.constructor
+  const nodeData = nodeDefinition(this)
   return (
     nodeData?.input?.required?.[widgetName] ??
     nodeData?.input?.optional?.[widgetName]
@@ -666,8 +668,10 @@ export const widgetInputsExtension: ComfyExtension = {
       }
 
       // Create a primitive node
-      const node = LiteGraph.createNode('PrimitiveNode')
       const graph = useApp().canvas.graph
+      const node = LiteGraph.createNode('PrimitiveNode', undefined, {
+        targetGraph: graph ?? undefined
+      })
       if (!node || !graph) return r
 
       graph.add(node)
@@ -689,7 +693,7 @@ export const widgetInputsExtension: ComfyExtension = {
   },
   registerCustomNodes() {
     LiteGraph.registerNodeType(
-      'PrimitiveNode',
+      FrontendOnlyNodeType.PrimitiveNode,
       Object.assign(PrimitiveNode, {
         title: 'Primitive'
       })

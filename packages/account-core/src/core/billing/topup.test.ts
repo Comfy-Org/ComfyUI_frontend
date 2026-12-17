@@ -875,6 +875,24 @@ describe('createHostedTopupCheckout', () => {
     expect(calls).toHaveLength(0)
   })
 
+  it.for([
+    { purchaseId: '', expectedBillingOpId: 'op-topup' },
+    { purchaseId: 'purchase-1', expectedBillingOpId: '' }
+  ])(
+    'rejects an empty recovery binding before network reads',
+    async (carriedBalance) => {
+      const { command, calls } = harness()
+      await expect(
+        command.createHostedTopupCheckout({
+          amountCents: 2500,
+          returnUrl: RETURN_URL,
+          carriedBalance
+        })
+      ).resolves.toEqual({ status: 'error', code: 'REQUEST_FAILED' })
+      expect(calls).toHaveLength(0)
+    }
+  )
+
   it('maps a 404 to NOT_AVAILABLE so a host keeps its legacy path', async () => {
     const { hosted, answer } = harness()
     answer('POST', TOPUP_CHECKOUT_ROUTE, httpStatus(404))

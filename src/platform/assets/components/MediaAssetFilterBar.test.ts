@@ -44,6 +44,7 @@ function renderFilterBar({
         v-model:view-mode="viewMode"
         v-model:date-filter="dateFilter"
         v-model:media-type-filters="mediaTypeFilters"
+        show-filters
       />
     `
   })

@@ -48,7 +48,7 @@ test.describe(
 
       await test.step('user opens workflow B and its chat', async () => {
         await panel.historyButton.click()
-        await panel.root
+        await panel.historyRecentRegion
           .getByRole('button', { name: `${BACKGROUND.name} chat`, exact: true })
           .click()
         await expect(panel.userMessageBubbles).toHaveText([BACKGROUND.request])

@@ -1,4 +1,5 @@
 const TELEMETRY_SAFE_ROUTE_GROUPS = new Set([
+  'agent',
   'assets',
   'billing',
   'customers',

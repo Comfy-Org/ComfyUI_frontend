@@ -7,7 +7,6 @@ import type {
   WebEntryBounceReason,
   WebEntryBounceTarget
 } from '@comfyorg/account-core/billing'
-import type { SessionSnapshot } from '@comfyorg/account-core/session'
 import type {
   BillingEntry,
   BillingIntent,
@@ -15,8 +14,10 @@ import type {
 } from '@comfyorg/billing-contract'
 import {
   BILLING_INTENTS,
+  ENTRY_PARAM_OPERATION,
   billingIntentPath,
   buildReturnUrl,
+  isContractIdentifier,
   parseBillingEntry,
   resolveReturnTarget
 } from '@comfyorg/billing-contract'
@@ -27,6 +28,7 @@ import { awaitCheckoutUiVariant } from '@/config/checkoutUi'
 import { BILLING_WEB_ENV } from '@/config/env'
 import { recordBillingEntry } from '@/entry/billingEntry'
 import { HANDOFF_PATH, handoffTab, isHandoffPath } from '@/handoff/handoffTab'
+import type { BillingWebSessionPhase } from '@/session/sessionPhase'
 import {
   billingWebLivePhase,
   billingWebPhase,
@@ -112,8 +114,6 @@ const routes: RouteRecordRaw[] = [
   }
 ]
 
-export type BillingWebSessionPhase = SessionSnapshot['phase']
-
 const HANDOFF_ENTRY = { product: 'comfyui', return_to: 'platform_billing' }
 
 function handoffEntryPath(
@@ -159,7 +159,11 @@ function handoffLanding(query: LocationQuery): string {
   if (intent === 'subscription') return handoffEntryPath('subscription')
   if (intent === 'checkout') {
     const choice = handoffPlanChoice(query.plan, query.team_credit_stop_id)
-    return choice ? handoffEntryPath('checkout', choice) : APP_ENTRY_PATH
+    if (!choice) return APP_ENTRY_PATH
+    const operationId = query[ENTRY_PARAM_OPERATION]
+    if (typeof operationId === 'string' && isContractIdentifier(operationId))
+      choice[ENTRY_PARAM_OPERATION] = operationId
+    return handoffEntryPath('checkout', choice)
   }
   if (intent !== 'top-up') return APP_ENTRY_PATH
   return handoffEntryPath('top-up', {

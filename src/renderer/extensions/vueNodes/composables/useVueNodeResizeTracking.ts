@@ -8,6 +8,7 @@ import {
   bindMountedNodeSize,
   mountedGraphScope
 } from '@/renderer/core/layout/store/mountedNodeSizes'
+import type { NodeResizeContract } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
 
 type Measurement = (entry: ResizeObserverEntry) => boolean
@@ -74,7 +75,8 @@ import.meta.hot?.dispose(stopTracking)
 export function useMountedNodeSize(
   element: Readonly<Ref<HTMLElement | null>>,
   id: () => string,
-  type: () => string | undefined
+  type: () => string | undefined,
+  resize: (element: HTMLElement) => NodeResizeContract | undefined
 ) {
   const canvasStore = useCanvasStore()
   const rebinding = ref(0)
@@ -93,10 +95,15 @@ export function useMountedNodeSize(
       const graph = canvasStore.currentGraph
       if (!element || !graph || !canvas) return
       const nodeId = toNodeId(id)
-      const binding = bindMountedNodeSize(graph, nodeId, () => {
-        stop()
-        rebinding.value++
-      })
+      const binding = bindMountedNodeSize(
+        graph,
+        nodeId,
+        () => {
+          stop()
+          rebinding.value++
+        },
+        () => resize(element)
+      )
       const stop = track(element, (entry) => {
         const [box] = entry.borderBoxSize
         const width = box.inlineSize

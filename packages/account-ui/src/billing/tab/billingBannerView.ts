@@ -97,7 +97,7 @@ interface BillingBannerLook {
 export function planCheckoutBannerView(
   banner: PlanCheckoutBanner,
   copy: BillingBannerCopy
-): BillingBannerView {
+): Extract<BillingBannerView, { kind: 'planCheckout' }> {
   const text = copy.planCheckout[banner.kind]
   if (banner.kind === 'verifyPayment') {
     return {
@@ -227,7 +227,5 @@ export function selectBillingBanners(
   return views
     .filter(({ kind }) => !(suppressCredit && CREDIT_KINDS.has(kind)))
     .filter(({ kind }) => !(hidePlanNotStarted && kind === 'planNotStarted'))
-    .toSorted(
-      (a, b) => STACK_ORDER.indexOf(a.kind) - STACK_ORDER.indexOf(b.kind)
-    )
+    .sort((a, b) => STACK_ORDER.indexOf(a.kind) - STACK_ORDER.indexOf(b.kind))
 }

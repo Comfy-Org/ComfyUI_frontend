@@ -135,12 +135,16 @@ type PropertiesPanelTabList = Array<{
   }
 }>
 
-const { hasRelevantErrors, hasPendingErrorScanSelected, hasBlockingError } =
-  useErrorsTabIndicator({
-    hasSelection,
-    selectedNodes,
-    currentGraph: () => canvasStore.currentGraph
-  })
+const {
+  hasRelevantErrors,
+  hasOnlyWarnings,
+  hasPendingErrorScanSelected,
+  hasBlockingError
+} = useErrorsTabIndicator({
+  hasSelection,
+  selectedNodes,
+  currentGraph: () => canvasStore.currentGraph
+})
 
 const deprecatedNodesStore = useDeprecatedNodesStore()
 const hasDeprecatedNodes = computed(
@@ -160,7 +164,9 @@ function errorsTabIcon() {
         t(
           hasBlockingError.value
             ? 'rightSidePanel.severityErrorLabel'
-            : 'rightSidePanel.severitySetupLabel'
+            : hasOnlyWarnings.value
+              ? 'rightSidePanel.severityWarningLabel'
+              : 'rightSidePanel.severitySetupLabel'
         )
     }
   if (hasDeprecatedNodes.value)

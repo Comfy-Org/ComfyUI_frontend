@@ -98,6 +98,15 @@ describe('ConfirmationDialogContent', () => {
       expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
     })
 
+    it("type='discardClose' renders Cancel and Close (no Save)", () => {
+      renderComponent({ type: 'discardClose' })
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Save' })
+      ).not.toBeInTheDocument()
+    })
+
     it("type='info' renders only OK (no Cancel)", () => {
       renderComponent({ type: 'info' })
       expect(screen.getByRole('button', { name: 'OK' })).toBeInTheDocument()
@@ -107,15 +116,38 @@ describe('ConfirmationDialogContent', () => {
     })
   })
 
-  it('confirm callback receives true and closes the dialog', async () => {
+  it.for(['default', 'explicitCancel'] as const)(
+    'Confirm approves and closes a %s dialog',
+    async (type) => {
+      const onConfirm = vi.fn()
+      const { user } = renderComponent({ type, onConfirm })
+      const closeSpy = vi.spyOn(useDialogStore(), 'closeDialog')
+
+      await user.click(screen.getByRole('button', { name: 'Confirm' }))
+
+      expect(onConfirm).toHaveBeenCalledWith(true)
+      expect(closeSpy).toHaveBeenCalledOnce()
+    }
+  )
+
+  it('distinguishes a Cancel click from dismissal only when requested', async () => {
     const onConfirm = vi.fn()
-    const { user } = renderComponent({ type: 'default', onConfirm })
+    const { user } = renderComponent({ type: 'explicitCancel', onConfirm })
     const closeSpy = vi.spyOn(useDialogStore(), 'closeDialog')
 
-    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
-    expect(onConfirm).toHaveBeenCalledWith(true)
+    expect(onConfirm).toHaveBeenCalledWith(false)
     expect(closeSpy).toHaveBeenCalledOnce()
+  })
+
+  it('keeps Cancel as a dismissal for default dialogs', async () => {
+    const onConfirm = vi.fn()
+    const { user } = renderComponent({ type: 'default', onConfirm })
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(onConfirm).not.toHaveBeenCalled()
   })
 
   describe('dirtyClose deny label', () => {
@@ -160,6 +192,36 @@ describe('ConfirmationDialogContent', () => {
       await user.click(screen.getByRole('button', { name: 'Save and switch' }))
 
       expect(onConfirm).toHaveBeenCalledWith(true)
+    })
+  })
+
+  describe('discardClose', () => {
+    it('uses the provided confirmLabel and calls onConfirm(true)', async () => {
+      const onConfirm = vi.fn()
+      const { user } = renderComponent({
+        type: 'discardClose',
+        confirmLabel: 'Close anyway',
+        onConfirm
+      })
+
+      await user.click(screen.getByRole('button', { name: 'Close anyway' }))
+
+      expect(onConfirm).toHaveBeenCalledWith(true)
+    })
+
+    it('treats Cancel as a dismissal and closes the dialog without calling onConfirm', async () => {
+      const onConfirm = vi.fn()
+      const { user } = renderComponent({
+        type: 'discardClose',
+        confirmLabel: 'Close anyway',
+        onConfirm
+      })
+      const closeSpy = vi.spyOn(useDialogStore(), 'closeDialog')
+
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      expect(onConfirm).not.toHaveBeenCalled()
+      expect(closeSpy).toHaveBeenCalledOnce()
     })
   })
 })
