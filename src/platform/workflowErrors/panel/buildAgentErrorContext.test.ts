@@ -190,6 +190,12 @@ describe('buildGroupErrorContext', () => {
     })
   })
 
+  it('labels a warning group as an execution warning', () => {
+    const group = { ...executionGroup(), severity: 'warning' as const }
+    const context = buildGroupErrorContext(group, EMPTY_CONTEXT)
+    expect(context.problems[0].category).toBe('execution_warning')
+  })
+
   it('reads missing-model references from the sub-group context as warnings', () => {
     const context = buildGroupErrorContext(missingModelErrorGroup(), {
       ...EMPTY_CONTEXT,

@@ -141,11 +141,12 @@ type PromptEditState =
 
 /**
  * Thread starts the session attributes through its pending source;
- * `history_select` is reported where the history picker resolves instead.
+ * `history_select` is reported where the history picker resolves, and
+ * `workflow_tab_follow` where a tab switch opens its workflow's chat.
  */
 export type AgentSessionThreadStartSource = Exclude<
   AgentThreadStartSource,
-  'history_select'
+  'history_select' | 'workflow_tab_follow'
 >
 
 export interface OffscreenBlankSendFailure {
@@ -219,7 +220,10 @@ export interface AgentSessionDeps {
       workflowId: string | undefined,
       isCurrent: () => boolean
     ): Promise<boolean> | boolean
-    prepare?(clientMessageId?: string): Promise<boolean | void>
+    prepare?(
+      clientMessageId?: string,
+      origin?: TurnOrigin
+    ): Promise<boolean | void>
     /** The server refused this workflow id; forget every cached trace of it. */
     disowned?(workflowId: string): void
     /** Whether another saved workflow already owns this id. */
@@ -1953,11 +1957,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   async function prepareWorkflow(
-    clientMessageId?: string
+    clientMessageId?: string,
+    origin?: TurnOrigin
   ): Promise<'settled' | 'timed-out'> {
     if (!workflow?.prepare) return 'settled'
     return await Promise.race([
-      workflow.prepare(clientMessageId).then(
+      workflow.prepare(clientMessageId, origin).then(
         () => 'settled' as const,
         () => 'settled' as const
       ),
@@ -3320,7 +3325,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
       missedCause: initialSendMissedCause()
     })
     try {
-      const preparation = await prepareWorkflow(clientMessageId)
+      const preparation = await prepareWorkflow(
+        clientMessageId,
+        resolved.turnOrigin
+      )
       const wfContext = withOriginBinding(
         workflow?.current(resolved.turnOrigin),
         resolved.originContext

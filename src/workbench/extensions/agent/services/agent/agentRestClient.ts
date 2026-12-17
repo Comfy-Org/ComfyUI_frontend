@@ -16,7 +16,10 @@ import {
   zWorkflowResponse
 } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
-import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
+import {
+  combineAbortSignals,
+  throwIfAborted
+} from '@comfyorg/api-client/abortSignal'
 
 import type {
   AuthRejectionStatus,
@@ -26,6 +29,7 @@ import {
   authRejectionTags,
   isAuthRejectionStatus
 } from '@/platform/auth/authRejection'
+import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 import { markErrorReported, reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 import type { AuthCredential, AuthScheme } from '@comfyorg/api-client/authTypes'
@@ -92,6 +96,7 @@ const POST_MESSAGE_TIMEOUT_MS = 60_000
  * still raises fetchApi's own telemetry.
  */
 const ANSWER_ASK_TIMEOUT_MS = 15_000
+const BUFFERED_UPLOAD_MAX_BYTES = 25 * 1024 * 1024
 
 /**
  * The agent client's operation vocabulary, used as the telemetry identity of a
@@ -228,6 +233,15 @@ export function isLoopbackOnlyRefusal(error: unknown): error is AgentApiError {
     error.status === 403 &&
     zLoopbackOnlyRefusal.safeParse(error.body).success
   )
+}
+
+/** Keeps a 429 `AgentApiError` out of Sentry; Datadog still counts it. */
+export function rateLimitReporting(
+  error: unknown
+): Pick<ReportErrorOptions, 'sentryMode'> {
+  return error instanceof AgentApiError && error.status === 429
+    ? { sentryMode: 'never' }
+    : {}
 }
 
 export function isCredentialNotOwnerRefusal(
@@ -1418,12 +1432,15 @@ export function createAgentRestClient() {
     )
   }
 
+  /** `name` narrows the listing to names containing it, ignoring case; callers keep exact matches. */
   async function listCloudWorkflows(
-    options: { signal?: AbortSignal } = {}
+    options: { signal?: AbortSignal; name?: string } = {}
   ): Promise<CloudWorkflowListing> {
     const result = await listAllPages(
       'list_cloud_workflows',
-      '/workflows',
+      options.name === undefined
+        ? '/workflows'
+        : `/workflows?name=${encodeURIComponent(options.name)}`,
       zCloudWorkflowIndex,
       (page) => page.data,
       {
@@ -1533,8 +1550,13 @@ export function createAgentRestClient() {
     filename: string,
     signal?: AbortSignal
   ): Promise<UploadImageResponse> {
+    const body =
+      image.size <= BUFFERED_UPLOAD_MAX_BYTES
+        ? new File([await image.arrayBuffer()], filename, { type: image.type })
+        : image
+    throwIfAborted(signal)
     const form = new FormData()
-    form.append('image', image, filename)
+    form.append('image', body, filename)
     return request(
       'upload_image',
       '/upload/image',

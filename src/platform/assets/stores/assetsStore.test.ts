@@ -1773,6 +1773,7 @@ describe('assetsStore - Image Compare input copies', () => {
         ['ComfyUI_00001_.png', 'temp'],
         ['comfy.compare.a_temp_abcde_00001_.png', 'temp'],
         ['comfy.compare.b_temp_abcde_00001_.png', 'temp'],
+        ['rgthree.compare._temp_fghij_00001_.png', 'temp'],
         ['comfy.compare.saved_00001_.png', 'output']
       ].map(([name, tag]) => ({
         id: name,

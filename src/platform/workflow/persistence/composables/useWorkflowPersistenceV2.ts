@@ -35,6 +35,10 @@ import {
   useWorkflowStore
 } from '@/platform/workflow/management/stores/workflowStore'
 import { PERSIST_DEBOUNCE_MS } from '@/platform/workflow/persistence/base/draftTypes'
+import {
+  hydrateDraftPayloads,
+  isDraftPayloadStoreReady
+} from '@/platform/workflow/persistence/base/draftPayloadStore'
 import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
 import {
   clearAllWorkspaceStorage,
@@ -52,6 +56,7 @@ import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftS
 import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
+import { stringifyWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
 import {
   pendingOrphanPaths,
   preservePendingDraftKeys,
@@ -71,6 +76,7 @@ const PERSIST_RETRY_BACKOFF_MS = 5_000
 async function clearAfterNewUserCheck(clear: () => void): Promise<void> {
   const newUserService = useNewUserService()
   await until(() => newUserService.isNewUser() !== null).toBe(true)
+  if (!isDraftPayloadStoreReady()) await hydrateDraftPayloads()
   clear()
 }
 
@@ -123,6 +129,8 @@ export function useWorkflowPersistenceV2() {
   const lastSavedJsonByPath = ref<Record<string, string>>({})
   const persistenceRetryAfterByPath = new Map<string, number>()
   const reportedPersistenceFailurePaths = new Set<string>()
+  let reclaiming = false
+  let disposed = false
 
   watch(workflowPersistenceEnabled, (enabled) => {
     if (!enabled) {
@@ -178,22 +186,52 @@ export function useWorkflowPersistenceV2() {
     const graph = activeWorkflow.changeTracker.hasPreview
       ? activeWorkflow.activeState
       : useApp().rootGraph.serialize()
-    const workflowJson = JSON.stringify(graph)
+    const workflowJson = stringifyWorkflowState(
+      graph,
+      'persist_current_workflow'
+    )
+    if (workflowJson === undefined) return
 
     if (workflowJson === lastSavedJsonByPath.value[cacheKey]) return
 
+    const evictionPolicy = createDraftEvictionPolicy(workflowStore)
     const saved = draftStore.saveDraft(
       draftKey,
       workflowJson,
       { name: activeWorkflow.key, isTemporary: activeWorkflow.isTemporary },
       {
         minUpdatedAt: activeWorkflow.lastModified,
-        evictionPolicy: createDraftEvictionPolicy(workflowStore)
+        evictionPolicy
       }
     )
 
     if (!saved) {
       recordPersistenceFailure(cacheKey)
+      if (reclaiming) return
+      const transitionVersion = authTransitionVersion
+      const isCurrent = () =>
+        !disposed &&
+        authTransitionVersion === transitionVersion &&
+        workflowStore.activeWorkflow === activeWorkflow &&
+        workflowStore.getWorkflowByPath(workflowPath) === activeWorkflow &&
+        activeWorkflow.path === workflowPath &&
+        persistenceCacheKey(projectWorkflowDraftKey(activeWorkflow)) ===
+          cacheKey
+      reclaiming = true
+      void draftStore
+        .reclaimDraftSpace({
+          path: draftKey,
+          policy: evictionPolicy,
+          isCurrent
+        })
+        .then((reclaimed) => {
+          if (!reclaimed || !isCurrent()) return
+          persistenceRetryAfterByPath.delete(cacheKey)
+          persistCurrentWorkflow()
+        })
+        .finally(() => {
+          reclaiming = false
+        })
       return
     }
 
@@ -243,7 +281,10 @@ export function useWorkflowPersistenceV2() {
     )
   }
 
+  void hydrateDraftPayloads()
+
   async function waitForRestoreIdentity(): Promise<() => boolean> {
+    if (!isDraftPayloadStoreReady()) await hydrateDraftPayloads()
     if (isCloud && !isAuthInitialized.value)
       await until(isAuthInitialized).toBe(true)
     const restoreVersion = authTransitionVersion
@@ -265,7 +306,7 @@ export function useWorkflowPersistenceV2() {
     draftStore.setAuthSubject(null)
     stopPendingWorkspaceReadinessWatcher()
     fenceWorkflowStorageForAuthState()
-    clearAllWorkspaceStorage()
+    void clearAllWorkspaceStorage()
   })
   onUserResolved((user) => {
     if (!isCloud) return
@@ -472,6 +513,7 @@ export function useWorkflowPersistenceV2() {
 
   // Clean up event listener when component unmounts
   tryOnScopeDispose(() => {
+    disposed = true
     api.removeEventListener('graphChanged', debouncedPersist)
     window.removeEventListener('pagehide', flushPendingPersistence)
     unregisterPersistence()

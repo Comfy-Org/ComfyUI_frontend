@@ -43,7 +43,8 @@ import {
   inputAsSerializable,
   LGraph,
   LGraphCanvas,
-  LiteGraph
+  LiteGraph,
+  SubgraphNode
 } from '@/lib/litegraph/src/litegraph'
 import type {
   ISerialisedGraph,
@@ -390,6 +391,10 @@ function toNodeDefs(response: unknown): Record<string, ComfyNodeDefV1> {
   )
   setBackendNodeText(Object.values(defs))
   return _.mapValues(defs, (def) => translateNodeDef(def))
+}
+
+function subgraphId({ id }: { id: string }) {
+  return id
 }
 
 export class ComfyApp implements IComfyApp {
@@ -765,10 +770,11 @@ export class ComfyApp implements IComfyApp {
           workspace.spinner = false
           reportActiveWorkflowIfCurrent(activatedByDrop)
         }
-        useWorkflowService().showPendingWarnings(
-          undefined,
-          activatedByDrop ? { opening: 'brought_in' } : undefined
-        )
+        if (activatedByDrop && useWorkflowStore().isActive(activatedByDrop)) {
+          useWorkflowService().showPendingWarnings(undefined, {
+            opening: 'brought_in'
+          })
+        }
       } catch (error: unknown) {
         if (isGraphLoadFailurePresented(error)) return
         useToast().warning(
@@ -1587,6 +1593,20 @@ export class ComfyApp implements IComfyApp {
         const nodeReplacementStore = useNodeReplacementStore()
         await nodeReplacementStore.load()
 
+        const subgraphDefs = collectSubgraphDefinitions(
+          parseFlattenableSubgraphDefinitions(
+            graphData.definitions?.subgraphs ?? []
+          )
+        )
+        const ownSubgraphIds = new Set(subgraphDefs.map(subgraphId))
+        function isMissingType(type: string): boolean {
+          if (!(type in LiteGraph.registered_node_types)) return true
+          return (
+            LiteGraph.registered_node_types[type].prototype instanceof
+              SubgraphNode && !ownSubgraphIds.has(type)
+          )
+        }
+
         const collectMissingNodes = (
           nodes: readonly FlattenableWorkflowNode[],
           pathPrefix: string = '',
@@ -1600,7 +1620,7 @@ export class ComfyApp implements IComfyApp {
             return
           }
           for (const n of nodes) {
-            if (!(n.type in LiteGraph.registered_node_types)) {
+            if (isMissingType(n.type)) {
               const isMuted =
                 n.mode === LGraphEventMode.NEVER ||
                 n.mode === LGraphEventMode.BYPASS
@@ -1627,11 +1647,6 @@ export class ComfyApp implements IComfyApp {
         }
 
         collectMissingNodes(graphData.nodes)
-        const subgraphDefs = collectSubgraphDefinitions(
-          parseFlattenableSubgraphDefinitions(
-            graphData.definitions?.subgraphs ?? []
-          )
-        )
         const subgraphContainerIdMap = buildSubgraphExecutionPaths(
           graphData.nodes,
           subgraphDefs

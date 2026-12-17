@@ -111,7 +111,7 @@ const i18n = createI18n({
       g: { copyJobId: 'Copy Job ID' },
       projects: {
         assetsVisibilityNotice:
-          'Admins can see uploaded and generated files in this project.',
+          'Everyone with access to this project can see media uploaded or generated here.',
         assetOpenError: "Couldn't open this item",
         errors: {
           unknown: 'Something went wrong. Try again.'
@@ -952,7 +952,7 @@ describe('AssetsSidebarTab project assets', () => {
 
     const notice = screen.getByRole('note')
     expect(notice).toHaveTextContent(
-      'Admins can see uploaded and generated files in this project.'
+      'Everyone with access to this project can see media uploaded or generated here.'
     )
     expect(within(notice).queryByRole('button')).not.toBeInTheDocument()
   })

@@ -11,6 +11,12 @@ import {
   clearUnrecoveredDraftPaths,
   markUnrecoveredDraftPaths
 } from '@/platform/workspace/projects/projectSwitchState'
+import {
+  deleteProjectWorkflowMeta,
+  setProjectWorkflowMeta
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 
 import {
@@ -3977,7 +3983,9 @@ describe('useWorkflowService', () => {
       expect(action?.label).toBe(t('g.delete'))
       await action!.onClick()
 
-      expect(deleteSpy).toHaveBeenCalledWith(workflow)
+      expect(deleteSpy).toHaveBeenCalledWith(workflow, {
+        onFileRemoved: expect.any(Function)
+      })
       expect(useToast().dismiss).toHaveBeenCalledWith(options.id)
     })
 
@@ -4407,6 +4415,257 @@ describe('useWorkflowService', () => {
       expect(result).toBe(false)
       expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
     })
+
+    it('folds saves requested during a running save into one follow-up save', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/held-ctrl-s.json'
+      })
+      let finishFirst!: () => void
+      vi.mocked(workflowStore.saveWorkflow)
+        .mockImplementationOnce(
+          () => new Promise<void>((resolve) => (finishFirst = resolve))
+        )
+        .mockResolvedValue()
+      const service = useWorkflowService()
+
+      const first = service.saveWorkflow(workflow)
+      const repeats = [1, 2, 3, 4].map(() => service.saveWorkflow(workflow))
+      await vi.waitFor(() =>
+        expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+      )
+
+      expect(new Set(repeats).size).toBe(1)
+
+      finishFirst()
+      expect(await first).toBe(true)
+      expect(await Promise.all(repeats)).toEqual([true, true, true, true])
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(2)
+
+      await service.saveWorkflow(workflow)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(3)
+    })
+
+    it('still runs the follow-up save when the running save fails', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/retry-after-failure.json'
+      })
+      let failFirst!: (error: Error) => void
+      vi.mocked(workflowStore.saveWorkflow)
+        .mockImplementationOnce(
+          () => new Promise<void>((_, reject) => (failFirst = reject))
+        )
+        .mockResolvedValue()
+      const service = useWorkflowService()
+
+      const first = service.saveWorkflow(workflow)
+      const second = service.saveWorkflow(workflow)
+      await vi.waitFor(() =>
+        expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+      )
+      failFirst(new Error('Error storing user data file: 429'))
+
+      await expect(first).rejects.toThrow('429')
+      expect(await second).toBe(true)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(2)
+    })
+
+    it('drops the follow-up save when the workflow is deleted while it waits', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/deleted-while-saving.json'
+      })
+      Object.defineProperty(workflow, 'delete', {
+        value: vi.fn(async () => {})
+      })
+      let finishFirst!: () => void
+      vi.mocked(workflowStore.saveWorkflow)
+        .mockImplementationOnce(
+          () => new Promise<void>((resolve) => (finishFirst = resolve))
+        )
+        .mockResolvedValue()
+      const service = useWorkflowService()
+
+      const first = service.saveWorkflow(workflow)
+      const repeat = service.saveWorkflow(workflow)
+      await vi.waitFor(() =>
+        expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+      )
+      await service.deleteWorkflow(workflow, true)
+      finishFirst()
+
+      expect(await first).toBe(true)
+      expect(await repeat).toBe(false)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the follow-up save when deleting the workflow fails', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/delete-refused.json'
+      })
+      let refuseDelete!: (error: Error) => void
+      Object.defineProperty(workflow, 'delete', {
+        value: vi.fn(
+          () => new Promise<void>((_, reject) => (refuseDelete = reject))
+        )
+      })
+      let finishFirst!: () => void
+      vi.mocked(workflowStore.saveWorkflow)
+        .mockImplementationOnce(
+          () => new Promise<void>((resolve) => (finishFirst = resolve))
+        )
+        .mockResolvedValue()
+      const service = useWorkflowService()
+
+      const first = service.saveWorkflow(workflow)
+      const repeat = service.saveWorkflow(workflow)
+      await vi.waitFor(() =>
+        expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+      )
+      const deleted = service.deleteWorkflow(workflow, true)
+      await vi.waitFor(() => expect(workflow.delete).toHaveBeenCalled())
+      finishFirst()
+      expect(await first).toBe(true)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+
+      refuseDelete(new Error('Error deleting user data file: 409'))
+
+      await expect(deleted).rejects.toThrow('409')
+      expect(await repeat).toBe(true)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(2)
+    })
+
+    it('drops the follow-up save when draft cleanup fails after the file is removed', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/cleanup-failed.json'
+      })
+      Object.defineProperty(workflow, 'delete', {
+        value: vi.fn(async () => {})
+      })
+      vi.mocked(useWorkflowDraftStoreV2().removeDraft).mockImplementation(
+        () => {
+          throw new Error('draft index write failed')
+        }
+      )
+      let finishFirst!: () => void
+      vi.mocked(workflowStore.saveWorkflow)
+        .mockImplementationOnce(
+          () => new Promise<void>((resolve) => (finishFirst = resolve))
+        )
+        .mockResolvedValue()
+      const service = useWorkflowService()
+
+      const first = service.saveWorkflow(workflow)
+      const repeat = service.saveWorkflow(workflow)
+      await vi.waitFor(() =>
+        expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+      )
+      const deleted = service.deleteWorkflow(workflow, true)
+      await expect(deleted).rejects.toThrow('draft index write failed')
+      finishFirst()
+
+      expect(await first).toBe(true)
+      expect(await repeat).toBe(false)
+      expect(workflow.delete).toHaveBeenCalledTimes(1)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+    })
+
+    it('waits for a second deletion registered before the first deletion wait', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/overlapping-deletes-before.json'
+      })
+      let finishSave!: () => void
+      let refuseDelete!: (reason: Error) => void
+      let finishDelete!: () => void
+      vi.mocked(workflowStore.saveWorkflow)
+        .mockImplementationOnce(
+          () => new Promise<void>((resolve) => (finishSave = resolve))
+        )
+        .mockResolvedValue()
+      vi.spyOn(workflowStore, 'deleteWorkflow')
+        .mockReturnValueOnce(
+          new Promise<boolean>((resolve) => {
+            finishDelete = () => resolve(true)
+          })
+        )
+        .mockReturnValueOnce(
+          new Promise<boolean>((_, reject) => {
+            refuseDelete = reject
+          })
+        )
+      const service = useWorkflowService()
+      const first = service.saveWorkflow(workflow)
+      const repeat = service.saveWorkflow(workflow)
+      await vi.waitFor(() =>
+        expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+      )
+
+      const removed = service.deleteWorkflow(workflow, true)
+      const refused = service.deleteWorkflow(workflow, true)
+      finishSave()
+      await first
+      refuseDelete(new Error('409'))
+      await expect(refused).rejects.toThrow('409')
+      finishDelete()
+
+      await expect(removed).resolves.toBe(true)
+      await expect(repeat).resolves.toBe(false)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+    })
+
+    it('waits for a second deletion registered during the first deletion wait', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/overlapping-deletes-during.json'
+      })
+      let finishSave!: () => void
+      let refuseDelete!: (reason: Error) => void
+      let finishDelete!: () => void
+      vi.mocked(workflowStore.saveWorkflow)
+        .mockImplementationOnce(
+          () => new Promise<void>((resolve) => (finishSave = resolve))
+        )
+        .mockResolvedValue()
+      vi.spyOn(workflowStore, 'deleteWorkflow')
+        .mockReturnValueOnce(
+          new Promise<boolean>((_, reject) => {
+            refuseDelete = reject
+          })
+        )
+        .mockReturnValueOnce(
+          new Promise<boolean>((resolve) => {
+            finishDelete = () => resolve(true)
+          })
+        )
+      const service = useWorkflowService()
+      const first = service.saveWorkflow(workflow)
+      const repeat = service.saveWorkflow(workflow)
+      await vi.waitFor(() =>
+        expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+      )
+
+      const refused = service.deleteWorkflow(workflow, true)
+      finishSave()
+      await first
+      const removed = service.deleteWorkflow(workflow, true)
+      refuseDelete(new Error('409'))
+      await expect(refused).rejects.toThrow('409')
+      finishDelete()
+
+      await expect(removed).resolves.toBe(true)
+      await expect(repeat).resolves.toBe(false)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not hold up saves of a different workflow', async () => {
+      const busy = createModeTestWorkflow({ path: 'workflows/busy.json' })
+      const other = createModeTestWorkflow({ path: 'workflows/other.json' })
+      vi.mocked(workflowStore.saveWorkflow)
+        .mockImplementationOnce(() => new Promise<void>(() => {}))
+        .mockResolvedValue()
+      const service = useWorkflowService()
+
+      void service.saveWorkflow(busy)
+      expect(await service.saveWorkflow(other)).toBe(true)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledWith(other)
+    })
   })
 
   describe('closeWorkflow', () => {
@@ -4445,6 +4704,209 @@ describe('useWorkflowService', () => {
       await service.closeWorkflow(workflow, { warnIfUnsaved: false })
 
       expect(discardPreviews).toHaveBeenCalledWith(workflow.path)
+    })
+
+    it('shows discardClose without Save when closing a modified workflow without write permission', async () => {
+      const viewerProject = listProjectsByRole.viewer.projects[1]
+      const projectsStore = useProjectsStore()
+      projectsStore.available = true
+      projectsStore.projects = listProjectsByRole.viewer.projects
+
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/readonly.json'
+      })
+      workflow.isModified = true
+      setProjectWorkflowMeta(workflow.instanceId, {
+        id: 'wf-readonly',
+        projectId: viewerProject.id,
+        latestVersion: 1
+      })
+      onTestFinished(() => deleteProjectWorkflowMeta(workflow.instanceId))
+
+      const confirmMock = vi.mocked(useDialogService().confirm)
+      confirmMock.mockResolvedValue(true)
+
+      const closed = await service.closeWorkflow(workflow)
+
+      expect(confirmMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'discardClose',
+          itemList: [workflow.path]
+        })
+      )
+      expect(closed).toBe(true)
+      expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
+      expect(workflowStore.closeWorkflow).toHaveBeenCalledWith(workflow)
+    })
+
+    it('keeps the workflow open when the user cancels discardClose', async () => {
+      const viewerProject = listProjectsByRole.viewer.projects[1]
+      const projectsStore = useProjectsStore()
+      projectsStore.available = true
+      projectsStore.projects = listProjectsByRole.viewer.projects
+
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/readonly.json'
+      })
+      workflow.isModified = true
+      setProjectWorkflowMeta(workflow.instanceId, {
+        id: 'wf-readonly',
+        projectId: viewerProject.id,
+        latestVersion: 1
+      })
+      onTestFinished(() => deleteProjectWorkflowMeta(workflow.instanceId))
+
+      vi.mocked(useDialogService().confirm).mockResolvedValue(null)
+
+      const closed = await service.closeWorkflow(workflow)
+
+      expect(closed).toBe(false)
+      expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
+      expect(workflowStore.closeWorkflow).not.toHaveBeenCalled()
+    })
+
+    it('shows dirtyClose with Save when closing a modified workflow with write permission', async () => {
+      const editorProject = listProjectsByRole.editor.projects[1]
+      const projectsStore = useProjectsStore()
+      projectsStore.available = true
+      projectsStore.projects = listProjectsByRole.editor.projects
+
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/writable.json'
+      })
+      workflow.isModified = true
+      setProjectWorkflowMeta(workflow.instanceId, {
+        id: 'wf-writable',
+        projectId: editorProject.id,
+        latestVersion: 1
+      })
+      onTestFinished(() => deleteProjectWorkflowMeta(workflow.instanceId))
+
+      const saveSpy = vi
+        .spyOn(workflowStore, 'saveWorkflow')
+        .mockResolvedValue(undefined)
+      const confirmMock = vi.mocked(useDialogService().confirm)
+      confirmMock.mockResolvedValue(true)
+
+      const closed = await service.closeWorkflow(workflow)
+
+      expect(confirmMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'dirtyClose',
+          itemList: [workflow.path]
+        })
+      )
+      expect(closed).toBe(true)
+      expect(saveSpy).toHaveBeenCalledWith(workflow)
+      expect(workflowStore.closeWorkflow).toHaveBeenCalledWith(workflow)
+    })
+
+    it('falls back to discardClose if write permission is revoked while dirtyClose is open', async () => {
+      const editorProject = listProjectsByRole.editor.projects[1]
+      const projectsStore = useProjectsStore()
+      projectsStore.available = true
+      projectsStore.projects = listProjectsByRole.editor.projects
+
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/revoked.json'
+      })
+      workflow.isModified = true
+      setProjectWorkflowMeta(workflow.instanceId, {
+        id: 'wf-revoked',
+        projectId: editorProject.id,
+        latestVersion: 1
+      })
+      onTestFinished(() => deleteProjectWorkflowMeta(workflow.instanceId))
+
+      const confirmMock = vi.mocked(useDialogService().confirm)
+      confirmMock
+        .mockImplementationOnce(async () => {
+          projectsStore.projects = listProjectsByRole.viewer.projects
+          return true
+        })
+        .mockResolvedValueOnce(true)
+
+      const closed = await service.closeWorkflow(workflow)
+
+      expect(confirmMock).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ type: 'dirtyClose' })
+      )
+      expect(confirmMock).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ type: 'discardClose' })
+      )
+      expect(closed).toBe(true)
+      expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
+      expect(workflowStore.closeWorkflow).toHaveBeenCalledWith(workflow)
+    })
+
+    it('uses per-workflow permissions in closeWorkflows and stops when dismissed', async () => {
+      const editorProject = listProjectsByRole.editor.projects[1]
+      const viewerProject = {
+        ...listProjectsByRole.viewer.projects[1],
+        id: 'proj-viewer-distinct'
+      }
+      const projectsStore = useProjectsStore()
+      projectsStore.available = true
+      projectsStore.projects = [
+        listProjectsByRole.editor.projects[0],
+        editorProject,
+        viewerProject
+      ]
+
+      const readOnlyWorkflow = createModeTestWorkflow({
+        path: 'workflows/readonly-batch.json'
+      })
+      readOnlyWorkflow.isModified = true
+      setProjectWorkflowMeta(readOnlyWorkflow.instanceId, {
+        id: 'wf-ro-batch',
+        projectId: viewerProject.id,
+        latestVersion: 1
+      })
+      onTestFinished(() =>
+        deleteProjectWorkflowMeta(readOnlyWorkflow.instanceId)
+      )
+
+      const writableWorkflow = createModeTestWorkflow({
+        path: 'workflows/writable-batch.json'
+      })
+      writableWorkflow.isModified = true
+      setProjectWorkflowMeta(writableWorkflow.instanceId, {
+        id: 'wf-rw-batch',
+        projectId: editorProject.id,
+        latestVersion: 1
+      })
+      onTestFinished(() =>
+        deleteProjectWorkflowMeta(writableWorkflow.instanceId)
+      )
+
+      const confirmMock = vi.mocked(useDialogService().confirm)
+      confirmMock.mockResolvedValueOnce(true).mockResolvedValueOnce(null)
+
+      await service.closeWorkflows([readOnlyWorkflow, writableWorkflow], {
+        warnIfUnsaved: true
+      })
+
+      expect(confirmMock).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          type: 'discardClose',
+          itemList: [readOnlyWorkflow.path]
+        })
+      )
+      expect(confirmMock).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          type: 'dirtyClose',
+          itemList: [writableWorkflow.path]
+        })
+      )
+      expect(workflowStore.closeWorkflow).toHaveBeenCalledWith(readOnlyWorkflow)
+      expect(workflowStore.closeWorkflow).not.toHaveBeenCalledWith(
+        writableWorkflow
+      )
+      expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
     })
   })
 
