@@ -6112,7 +6112,7 @@
     "addModelsToBuild": "Add these models to {build}.",
     "addModelsToDeploymentBuild": "Add these models to {deployment}'s build.",
     "editBuildOnPlatform": "Edit build on Platform",
-    "addMissingItems": "Add missing items to Build",
+    "addMissingItems": "Add the missing items to the build",
     "buildingVersion": "Building v{version}",
     "deployingVersion": "Deploying v{version}",
     "openBuildsOnPlatform": "Open Builds on Platform",
