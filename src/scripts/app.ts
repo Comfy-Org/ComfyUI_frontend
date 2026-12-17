@@ -1,5 +1,5 @@
 import { insertItems } from '@/core/graph/clipboard/graphTransfer'
-import { useEventListener, useResizeObserver } from '@vueuse/core'
+import { until, useEventListener, useResizeObserver } from '@vueuse/core'
 import _ from 'es-toolkit/compat'
 import { reactive, unref, shallowRef } from 'vue'
 
@@ -1439,6 +1439,10 @@ export class ComfyApp implements IComfyApp {
     }
   }
 
+  private async untilRootGraphCreated(): Promise<void> {
+    await until(this.rootGraphRef).toBeTruthy()
+  }
+
   private async loadGraphDataNow(
     graphData: ComfyWorkflowJSON | undefined,
     clean: boolean,
@@ -1449,6 +1453,7 @@ export class ComfyApp implements IComfyApp {
     loaded: LoadedComfyWorkflow | boolean | undefined
     surfaceWarnings?: () => Promise<void>
   }> {
+    await this.untilRootGraphCreated()
     if (options.isCurrent?.() === false || options.isReady?.() === false)
       return { loaded: false }
     if (!clean && workflow instanceof ComfyWorkflow && !workflow.graph) {

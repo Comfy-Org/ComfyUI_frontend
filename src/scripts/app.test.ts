@@ -1043,6 +1043,28 @@ describe('ComfyApp', () => {
       )
     })
 
+    it('waits for setup() to create the root graph instead of throwing', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      const loadError = vi.fn()
+      mockExtensionService.invokeExtensionsAsync.mockImplementation(
+        async (hook: string) => {
+          if (hook === 'onGraphLoadError') loadError()
+        }
+      )
+
+      const load = app.loadGraphData(createWorkflowGraphData())
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(mockWorkflowService.beforeLoadNewGraph).not.toHaveBeenCalled()
+
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+
+      await expect(load).resolves.toBe(true)
+      expect(loadError).not.toHaveBeenCalled()
+      expect(app.rootGraph).toBe(graph)
+    })
+
     it('reports the load outcome explicitly: true on success', async () => {
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(app, 'rootGraphInternal', new LGraph())
