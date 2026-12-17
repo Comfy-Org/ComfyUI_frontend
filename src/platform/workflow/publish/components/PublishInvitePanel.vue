@@ -109,6 +109,8 @@ const validEmails = computed(() =>
 function submit() {
   if (validEmails.value.length === 0) return
   emit('send', validEmails.value)
-  draft.value = ''
+  draft.value = parseEmails(draft.value)
+    .filter((email) => !isValidEmail(email))
+    .join(', ')
 }
 </script>

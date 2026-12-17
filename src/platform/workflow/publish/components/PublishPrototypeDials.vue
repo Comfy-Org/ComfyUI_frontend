@@ -137,6 +137,7 @@ watch(
       busyLabel: values.labels.gettingReady,
       readyLabel: values.labels.invite
     }
+    store.settingsRestored = true
   },
   { immediate: true }
 )

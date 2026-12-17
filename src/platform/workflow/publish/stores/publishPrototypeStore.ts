@@ -37,6 +37,7 @@ const IDLE_RUN: PublishRun = {
 
 export const usePublishPrototypeStore = defineStore('publishPrototype', () => {
   const settings = ref<PublishPrototypeSettings>({ ...DEFAULT_SETTINGS })
+  const settingsRestored = ref(false)
   const run = useSafeLocalStorage<PublishRun>(
     `${PUBLISH_PROTOTYPE_KEY}.run`,
     { ...IDLE_RUN },
@@ -73,7 +74,11 @@ export const usePublishPrototypeStore = defineStore('publishPrototype', () => {
 
   const { pause, resume } = useIntervalFn(
     () => {
-      if (run.value.phase === 'building' && phase.value !== 'building') {
+      if (
+        settingsRestored.value &&
+        run.value.phase === 'building' &&
+        phase.value !== 'building'
+      ) {
         run.value = { ...run.value, phase: phase.value }
       }
     },
@@ -143,6 +148,7 @@ export const usePublishPrototypeStore = defineStore('publishPrototype', () => {
 
   return {
     settings,
+    settingsRestored,
     run,
     invites,
     view,
