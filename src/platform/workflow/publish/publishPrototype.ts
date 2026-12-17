@@ -8,7 +8,7 @@ export const BUTTON_ICONS = ['users', 'cloudUpload', 'share', 'send'] as const
 export const HANDOFFS = ['review', 'oneClick', 'platform'] as const
 export const BUILD_SECONDS = [15, 45, 120] as const
 
-type ButtonVariant = (typeof BUTTON_VARIANTS)[number]
+export type ButtonVariant = (typeof BUTTON_VARIANTS)[number]
 export type ProgressStyle = (typeof PROGRESS_STYLES)[number]
 export type PopoverStyle = (typeof POPOVER_STYLES)[number]
 export type ButtonIcon = (typeof BUTTON_ICONS)[number]
@@ -53,13 +53,7 @@ export const DEFAULT_SETTINGS: PublishPrototypeSettings = {
 
 export type PublishPhase = 'idle' | 'building' | 'ready' | 'failed'
 
-const STEP_IDS = [
-  'nodes',
-  'models',
-  'upload',
-  'build',
-  'deploy'
-] as const
+const STEP_IDS = ['nodes', 'models', 'upload', 'build', 'deploy'] as const
 export type StepId = (typeof STEP_IDS)[number]
 export type StepState = 'waiting' | 'running' | 'done' | 'failed'
 

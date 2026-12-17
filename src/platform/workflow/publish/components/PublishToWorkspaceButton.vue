@@ -2,51 +2,30 @@
   <PopoverRoot v-model:open="open">
     <PopoverTrigger as-child>
       <Button
-        :variant="settings.variant === 'white' ? 'inverted' : 'secondary'"
-        :size="settings.variant === 'icon' ? 'icon' : 'md'"
-        :tooltip="settings.variant === 'icon' ? label : undefined"
+        :variant="isWhite ? 'inverted' : 'secondary'"
+        :size="isIconOnly ? 'icon' : 'md'"
+        :tooltip="isIconOnly ? label : undefined"
         tooltip-side="bottom"
         :aria-label="label"
         :class="
-          cn(
-            'relative shrink-0 overflow-hidden',
-            settings.variant !== 'icon' && 'px-2.5'
-          )
+          cn('relative shrink-0 overflow-hidden', !isIconOnly && 'px-2.5')
         "
         data-testid="publish-to-workspace"
         :data-phase="phase"
         @click="onClick"
       >
-        <span
-          v-if="settings.variant === 'avatar' && phase !== 'ready'"
-          class="grid size-5 place-items-center rounded-sm bg-primary text-[11px] font-semibold text-foreground uppercase"
-          aria-hidden="true"
-        >
-          {{ workspaceInitial }}
-        </span>
-        <span
-          v-else-if="settings.variant === 'avatar'"
-          class="flex -space-x-1.5"
-          aria-hidden="true"
-        >
-          <span
-            v-for="initial in teammateInitials"
-            :key="initial"
-            class="grid size-5 place-items-center rounded-full border border-secondary bg-muted text-[10px] uppercase"
-          >
-            {{ initial }}
-          </span>
-        </span>
-        <PublishButtonIcon
-          v-else
+        <PublishButtonLead
+          :variant="settings.variant"
           :phase
           :progress-style="settings.progress"
           :progress="store.view.progress"
-          :icon-class="ICON_CLASS[settings.icon]"
+          :icon="settings.icon"
+          :workspace-initial
+          :teammate-initials
         />
-        <span v-if="settings.variant !== 'icon'">{{ label }}</span>
+        <span v-if="!isIconOnly">{{ label }}</span>
         <span
-          v-if="phase === 'building' && settings.progress === 'bar'"
+          v-if="showsProgressBar"
           class="absolute inset-x-0 bottom-0 h-0.5 bg-current/20"
           aria-hidden="true"
         >
@@ -103,11 +82,10 @@ import { useI18n } from 'vue-i18n'
 
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { openDeployToComfyApiDialog } from '@/platform/workflow/deploy/composables/lazyDeployToComfyApiDialog'
-import PublishButtonIcon from '@/platform/workflow/publish/components/PublishButtonIcon.vue'
+import PublishButtonLead from '@/platform/workflow/publish/components/PublishButtonLead.vue'
 import PublishInvitePanel from '@/platform/workflow/publish/components/PublishInvitePanel.vue'
 import PublishProgressPanel from '@/platform/workflow/publish/components/PublishProgressPanel.vue'
 import PublishReviewPanel from '@/platform/workflow/publish/components/PublishReviewPanel.vue'
-import { ICON_CLASS } from '@/platform/workflow/publish/publishPrototype'
 import { usePublishPrototypeStore } from '@/platform/workflow/publish/stores/publishPrototypeStore'
 
 type Panel = 'none' | 'review' | 'progress' | 'invite'
@@ -119,6 +97,11 @@ const { toastErrorHandler } = useErrorHandling()
 const settings = computed(() => store.settings)
 const phase = computed(() => store.phase)
 const open = ref(false)
+const isWhite = computed(() => settings.value.variant === 'white')
+const isIconOnly = computed(() => settings.value.variant === 'icon')
+const showsProgressBar = computed(
+  () => phase.value === 'building' && settings.value.progress === 'bar'
+)
 const showInviteWhileBuilding = ref(false)
 
 watch(open, (isOpen) => {
