@@ -143,6 +143,31 @@ describe('acceptanceItems', () => {
     }
   )
 
+  it('says which mode runs a row this run skipped', () => {
+    const [item] = acceptanceItems(
+      [
+        section(PACKS, [
+          {
+            ...row('notTested', {
+              priority: 'MUST',
+              otherRun: 'Runs only with the upstream patches applied.'
+            }),
+            result: 'Runs only with the upstream patches applied.'
+          }
+        ])
+      ],
+      [],
+      []
+    )
+
+    expect(item).toMatchObject({
+      outcome: 'SKIP',
+      skippedAs: 'NOT RUN IN THIS MODE',
+      detail:
+        'Not run in this mode: Runs only with the upstream patches applied.'
+    })
+  })
+
   it('skips a test that runs only in another mode, and blocks a required criterion with no test', () => {
     expect(
       outcomes([

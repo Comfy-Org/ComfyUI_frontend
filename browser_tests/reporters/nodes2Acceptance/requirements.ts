@@ -459,8 +459,9 @@ const INPUTS: Requirement[] = [
   }))
 ]
 
-const UPSTREAM_PATCHES_ONLY =
-  'Runs only with the upstream patches applied (NODES2_ACCEPTANCE_UPSTREAM_PATCHES).'
+const UPSTREAM_PATCHES_ONLY = process.env.NODES2_ACCEPTANCE_UPSTREAM_PATCHES
+  ? undefined
+  : 'Runs only with the upstream patches applied (NODES2_ACCEPTANCE_UPSTREAM_PATCHES).'
 
 const NOT_INSTALLED =
   'Pack not in the suite yet; the expected loss is from a source read only.'
