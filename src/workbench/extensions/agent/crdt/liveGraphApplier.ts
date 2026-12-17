@@ -2180,7 +2180,23 @@ export class LiveGraphApplier {
     subgraph.add(node)
     this.pairInteriorNode(definitionId, nodeId, node.id)
     const widgets = recordWidgets(record)
-    configureBuiltInterior(node, { ...info, id: node.id }, widgets)
+    try {
+      configureBuiltInterior(node, { ...info, id: node.id }, widgets)
+    } catch (error) {
+      // A paired node is never built again, so a node left half-configured
+      // would let the retry report success. Remove it; the retry rebuilds it.
+      if (liveId === undefined)
+        this.interiorIds.get(definitionId)?.delete(nodeId)
+      subgraph.remove(node)
+      this.reportOnce(
+        `interior-node-configure:${definitionId}:${nodeId}`,
+        `Cannot configure document interior node ${nodeId}`,
+        'agent_graph_apply_failed',
+        { definitionId, nodeId, nodeType: type },
+        error
+      )
+      return
+    }
     if (widgets !== undefined)
       this.applyInteriorWidgets(node, widgets, 'all', mode)
   }

@@ -261,6 +261,132 @@ test.describe(
       })
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25693#discussion_r4967268180
+    test('a node whose setup fails once is rebuilt once, set up and linked when the edit is retried', async ({
+      page,
+      agentFlagEnabled
+    }) => {
+      test.setTimeout(60_000)
+      const host = agentSubgraphHostDoc()
+      const hostSocket = new AgentFollowerHostSocket(
+        page,
+        AGENT_SUBGRAPH_WORKFLOW_ID,
+        host
+      )
+      await hostSocket.install()
+      const nodes = new VueNodeHelpers(page)
+      const peerAdd = (type: string, id: number, pos: [number, number]) => {
+        const source = documentDefinitions(host)
+          .flatMap((definition) => definition.nodes)
+          .find((candidate) => candidate.type === type)
+        if (!source) throw new Error(`Missing ${type} definition`)
+        return {
+          op: 'add_node' as const,
+          path: [HOST_ID],
+          node_id: id,
+          class_type: type,
+          pos,
+          node: {
+            ...source,
+            id,
+            pos,
+            inputs: source.inputs?.map((input) => ({ ...input, link: null })),
+            outputs: source.outputs?.map((output) => ({
+              ...output,
+              links: []
+            }))
+          }
+        }
+      }
+
+      await test.step('open the bound workflow inside the subgraph', async () => {
+        await openBoundWorkflow(page, agentFlagEnabled, hostSocket)
+        await nodes.enterSubgraph(HOST_ID)
+        await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible()
+      })
+
+      await test.step('an extension fails the next sampler setup once', () =>
+        page.evaluate(() => {
+          const proto =
+            window.LiteGraph!.registered_node_types['KSampler'].prototype
+          const original = proto.onConfigure
+          let failNext = true
+          proto.onConfigure = function (...args) {
+            if (String(this.id) !== '61') return original?.apply(this, args)
+            if (failNext) {
+              failNext = false
+              throw new Error('extension not ready')
+            }
+            const result = original?.apply(this, args)
+            this.title = 'Sampler ready'
+            return result
+          }
+        }))
+
+      await test.step('another tab adds a prompt and a sampler', () => {
+        hostSocket.send(
+          host.apply([
+            peerAdd('CLIPTextEncode', 60, [100, 600]),
+            peerAdd('KSampler', 61, [500, 600])
+          ])
+        )
+      })
+
+      await test.step('another tab links them, retrying the failed edit', () => {
+        hostSocket.send(
+          host.apply([
+            {
+              op: 'connect',
+              path: [HOST_ID],
+              link_id: 60,
+              from_node: 60,
+              from_slot: 0,
+              to_node: 61,
+              to_slot: 1,
+              link_type: 'CONDITIONING'
+            }
+          ])
+        )
+      })
+
+      await test.step('one sampler is set up and linked to the prompt', async () => {
+        const sampler = nodes.getNodeLocator('61')
+        await expect(sampler).toBeVisible()
+        await expect(sampler).toContainText('Sampler ready')
+        await expect(
+          page.getByText('Sampler ready', { exact: true })
+        ).toHaveCount(1)
+        await expect
+          .poll(() =>
+            page.evaluate(() => {
+              const graph = window.app!.canvas.graph
+              const samplers = graph?.nodes.filter(
+                (node) => String(node.id) === '61'
+              )
+              const input = samplers?.[0]?.inputs.find(
+                (i) => i.name === 'positive'
+              )
+              const link =
+                input?.link == null ? undefined : graph?.links.get(input.link)
+              return {
+                samplers: samplers?.length,
+                origin: link ? String(link.origin_id) : null
+              }
+            })
+          )
+          .toEqual({ samplers: 1, origin: '60' })
+      })
+
+      await test.step('the failed setup sends no delete to other tabs', () => {
+        expect(
+          hostSocket.heldClientOps().filter(({ op }) => op === 'delete_node')
+        ).toEqual([])
+        expect(documentInteriorIds(host)).toEqual(
+          expect.arrayContaining(['60', '61'])
+        )
+      })
+    })
+
     test('a node and link another tab adds inside the subgraph appear on this canvas', async ({
       page,
       agentFlagEnabled

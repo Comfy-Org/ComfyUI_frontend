@@ -55,6 +55,22 @@ class SourceNode extends LGraphNode {
   }
 }
 
+class FlakyConfigureNode extends LGraphNode {
+  static failNextConfigure = false
+  initialized = false
+  constructor() {
+    super('flaky-configure')
+    this.addOutput('value', 'NUMBER')
+  }
+  override onConfigure() {
+    if (FlakyConfigureNode.failNextConfigure) {
+      FlakyConfigureNode.failNextConfigure = false
+      throw new Error('extension not ready')
+    }
+    this.initialized = true
+  }
+}
+
 class DualOutputNode extends LGraphNode {
   constructor() {
     super('dual-output')
@@ -69,7 +85,8 @@ const CATALOG: WidgetCatalog = {
   types: {
     'interior-node': { widget_order: ['value', 'detail'] },
     source: { widget_order: [] },
-    'dual-output': { widget_order: [] }
+    'dual-output': { widget_order: [] },
+    'flaky-configure': { widget_order: [] }
   }
 }
 
@@ -259,6 +276,8 @@ beforeEach(() => {
   LiteGraph.registerNodeType('interior-node', InteriorNode)
   LiteGraph.registerNodeType('source', SourceNode)
   LiteGraph.registerNodeType('dual-output', DualOutputNode)
+  LiteGraph.registerNodeType('flaky-configure', FlakyConfigureNode)
+  FlakyConfigureNode.failNextConfigure = false
 })
 
 describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
@@ -807,5 +826,71 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     assert.exists(built)
     expect(built.has_errors).toBe(true)
     expect(built.serialize().widgets_values).toEqual([5, 'six'])
+  })
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25693#discussion_r4967268180
+  it('configures a peer interior node and its link once on retry after configure threw', () => {
+    const state = startFollower()
+    FlakyConfigureNode.failNextConfigure = true
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'flaky-configure',
+        pos: [0, 0],
+        node: {
+          id: 50,
+          type: 'flaky-configure',
+          pos: [0, 0],
+          inputs: [],
+          outputs: [{ name: 'value', type: 'NUMBER', links: [] }]
+        }
+      },
+      1
+    )
+    deliver(
+      state,
+      {
+        op: 'connect',
+        path: ['1'],
+        link_id: 60,
+        from_node: 50,
+        from_slot: 0,
+        to_node: 7,
+        to_slot: 1,
+        link_type: 'NUMBER'
+      },
+      2
+    )
+    expect(state.adapter.hasPendingFailure('workflow')).toBe(true)
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Cannot configure document interior node 50'
+      }),
+      expect.objectContaining({ errorType: 'agent_graph_apply_failed' })
+    )
+
+    expect(state.adapter.retryFailed('workflow')).toMatchObject({
+      failureCount: 0
+    })
+
+    const built = state.instance.subgraph.nodes.filter(
+      (node): node is FlakyConfigureNode => node instanceof FlakyConfigureNode
+    )
+    expect(built).toHaveLength(1)
+    expect(built[0].initialized).toBe(true)
+    expect(state.instance.subgraph.nodes).toHaveLength(2)
+    const linkId = interiorOf(state).inputs[1].link
+    assert.exists(linkId)
+    expect(state.instance.subgraph.links.get(linkId)?.origin_id).toBe(
+      built[0].id
+    )
+    expect(
+      [...state.instance.subgraph.links.values()].filter(
+        (link) => link.origin_id === built[0].id
+      )
+    ).toHaveLength(1)
+    expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
   })
 })
