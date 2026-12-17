@@ -139,7 +139,9 @@ describe('DeploymentBuildActions', () => {
       const user = renderActions()
 
       await user.click(
-        screen.getByRole('button', { name: 'Add missing items to Build' })
+        screen.getByRole('button', {
+          name: 'Add the missing items to the build'
+        })
       )
 
       expect(usePlatformFrameStore().open).toHaveBeenCalledExactlyOnceWith(
@@ -153,7 +155,9 @@ describe('DeploymentBuildActions', () => {
       const user = renderActions({ missingPackGroups: [] })
 
       await user.click(
-        screen.getByRole('button', { name: 'Add missing items to Build' })
+        screen.getByRole('button', {
+          name: 'Add the missing items to the build'
+        })
       )
 
       expect(usePlatformFrameStore().open).toHaveBeenCalledExactlyOnceWith(
@@ -169,7 +173,9 @@ describe('DeploymentBuildActions', () => {
         screen.getByRole('link', { name: 'Edit build on Platform' })
       ).toHaveAttribute('target', '_blank')
       expect(
-        screen.queryByRole('button', { name: 'Add missing items to Build' })
+        screen.queryByRole('button', {
+          name: 'Add the missing items to the build'
+        })
       ).toBeNull()
     })
 
@@ -177,7 +183,9 @@ describe('DeploymentBuildActions', () => {
       renderActions()
 
       expect(
-        screen.getByRole('button', { name: 'Add missing items to Build' })
+        screen.getByRole('button', {
+          name: 'Add the missing items to the build'
+        })
       ).not.toContainHTML('square-arrow-out-up-right')
     })
 
@@ -187,7 +195,9 @@ describe('DeploymentBuildActions', () => {
       const user = renderActions()
 
       await user.click(
-        screen.getByRole('button', { name: 'Add missing items to Build' })
+        screen.getByRole('button', {
+          name: 'Add the missing items to the build'
+        })
       )
 
       expect(open).toHaveBeenCalledOnce()
@@ -230,7 +240,9 @@ describe('DeploymentBuildActions', () => {
       expect(link).toHaveAttribute('target', '_blank')
       expect(screen.getByTestId('deployment-row-progress')).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Add missing items to Build' })
+        screen.queryByRole('button', {
+          name: 'Add the missing items to the build'
+        })
       ).toBeNull()
 
       await user.click(link)
@@ -312,7 +324,9 @@ describe('DeploymentBuildActions', () => {
       renderActions()
 
       expect(
-        screen.getByRole('button', { name: 'Add missing items to Build' })
+        screen.getByRole('button', {
+          name: 'Add the missing items to the build'
+        })
       ).toBeInTheDocument()
     })
 
@@ -321,7 +335,9 @@ describe('DeploymentBuildActions', () => {
       renderActions()
 
       expect(
-        screen.getByRole('button', { name: 'Add missing items to Build' })
+        screen.getByRole('button', {
+          name: 'Add the missing items to the build'
+        })
       ).toBeInTheDocument()
     })
   })

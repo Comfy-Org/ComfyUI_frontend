@@ -52,7 +52,7 @@ const mockTokenResponse: WorkspaceTokenResponse = {
 }
 
 // The facade routes a Cloud personal workspace through `/api/billing/*`. The
-// cancelled-but-active state maps to `is_active: true`
+// canceled-but-active state maps to `is_active: true`
 // with `subscription_status: 'canceled'`; a paid tier keeps "Add credits"
 // visible (free tier would swap it for "Upgrade to add credits").
 const mockBillingStatus: BillingStatusResponse = {

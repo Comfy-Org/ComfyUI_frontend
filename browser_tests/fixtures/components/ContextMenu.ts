@@ -76,7 +76,7 @@ export class ContextMenu {
   }
 
   async focusItemWithKeyboard(name: string): Promise<void> {
-    await this.page.mouse.move(0, 0)
+    await this.page.mouse.move(-1, -1)
     await this.page.keyboard.press('ArrowDown')
     await expect(this.menuItem(name)).toBeFocused()
   }

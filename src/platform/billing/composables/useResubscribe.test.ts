@@ -122,7 +122,7 @@ describe('useResubscribe', () => {
   })
 
   it('refuses whenever the policy denies it', async () => {
-    // Behaviour change: the old gate short-circuited on the legacy rail and ran
+    // Behavior change: the old gate short-circuited on the legacy rail and ran
     // no membership check, so a denial there never reached this branch.
     useBillingCapabilities().canReactivate = computed(() => false)
     state.canReactivatePlan = false

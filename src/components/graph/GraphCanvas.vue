@@ -71,12 +71,38 @@
         "
         class="workflow-tabs-container pointer-events-auto relative flex h-(--workflow-tabs-height) w-full items-center border-b border-border/50 bg-background shadow-md"
       >
+        <div
+          v-if="menuInTopbarCorner"
+          data-testid="topbar-comfy-menu-corner"
+          :inert="canvasStore.isPickingNodes"
+          :aria-hidden="canvasStore.isPickingNodes"
+          :class="
+            cn(
+              'flex h-full w-(--sidebar-width) shrink-0 border-r border-border/50 transition-[max-width,opacity] duration-300 ease-in-out [--sidebar-item-height:100%]',
+              isSmallSidebar
+                ? '[--sidebar-width:var(--sidebar-small-connected-width)]'
+                : '[--sidebar-width:var(--sidebar-default-connected-width)]',
+              canvasStore.isPickingNodes &&
+                'pointer-events-none overflow-hidden border-r-0 opacity-0'
+            )
+          "
+          :style="{
+            maxWidth: canvasStore.isPickingNodes
+              ? '0px'
+              : 'var(--sidebar-width)'
+          }"
+        >
+          <ComfyMenuButton tooltip-side="bottom" />
+        </div>
         <ProjectSwitcher :show-divider="workflowTabsPosition === 'Topbar'" />
         <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'" />
       </div>
     </template>
     <template #side-toolbar>
-      <SideToolbar v-if="showUI && !isBuilderMode && !linearMode" />
+      <SideToolbar
+        v-if="showSideToolbar"
+        :hide-menu-button="menuInTopbarCorner"
+      />
     </template>
     <template v-if="betaMenuEnabled" #side-bar-panel>
       <div
@@ -179,6 +205,7 @@ import PromptPanel from '@/renderer/extensions/textEditor/promptPanel/PromptPane
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useAgentDockMount'
 import NodeSearchboxPopover from '@/components/searchbox/NodeSearchBoxPopover.vue'
+import ComfyMenuButton from '@/components/sidebar/ComfyMenuButton.vue'
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
 import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
 import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
@@ -373,6 +400,19 @@ const showTopbarRow = computed(
   () =>
     workflowTabsPosition.value === 'Topbar' ||
     (projectsStore.available && Boolean(projectsStore.selectedProject))
+)
+const showSideToolbar = computed(
+  () => showUI.value && !isBuilderMode.value && !linearMode.value
+)
+const isSmallSidebar = computed(
+  () => settingStore.get('Comfy.Sidebar.Size') === 'small'
+)
+const menuInTopbarCorner = computed(
+  () =>
+    showSideToolbar.value &&
+    showTopbarRow.value &&
+    settingStore.get('Comfy.Sidebar.Location') === 'left' &&
+    settingStore.get('Comfy.Sidebar.Style') === 'connected'
 )
 const canvasMenuEnabled = computed(() =>
   settingStore.get('Comfy.Graph.CanvasMenu')

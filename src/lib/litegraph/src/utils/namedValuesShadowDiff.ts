@@ -13,7 +13,7 @@ export interface LegacyWidgetShadowEntry {
   value: unknown
 }
 
-/** Pairs each serialised widget with the value `configure()` assigns it positionally. */
+/** Pairs each serialized widget with the value `configure()` assigns it positionally. */
 export function computeLegacyWidgetShadow(
   widgets: readonly IBaseWidget[],
   widgetsValues: ArrayLike<unknown> | undefined

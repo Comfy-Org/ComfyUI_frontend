@@ -54,8 +54,8 @@ const G_TITLE: Point = [220, 10]
 const G_RESIZE: Point = [497, 297]
 /** Reroute on the A to B link, below both nodes. */
 const REROUTE: Point = [200, 200]
-/** Centre marker of the A to B link, below both nodes. */
-const LINK_CENTRE: Point = [200, 250]
+/** Center marker of the A to B link, below both nodes. */
+const LINK_CENTER: Point = [200, 250]
 /** Empty canvas, outside every node and group. */
 const EMPTY: Point = [600, 500]
 /** Well past {@link CanvasPointer.maxClickDrift}. */
@@ -957,19 +957,19 @@ describe('LGraphCanvas pointer gestures', () => {
 
     beforeEach(() => {
       link = connect(a, b)
-      link._pos = [...LINK_CENTRE]
+      link._pos = [...LINK_CENTER]
       canvas.renderedPaths.add(link)
     })
 
     it('click opens the link menu', () => {
-      gesture.click(LINK_CENTRE)
+      gesture.click(LINK_CENTER)
 
       expect(log).toEqual(['showLinkMenu'])
       expect(selectedTitles(canvas)).toEqual([])
     })
 
     it('drag pans the canvas instead of opening the menu', () => {
-      gesture.drag(LINK_CENTRE, FAR)
+      gesture.drag(LINK_CENTER, FAR)
 
       expect(log).toEqual([])
       expect(canvas.ds.offset).toEqual(FAR)
@@ -983,7 +983,7 @@ describe('LGraphCanvas pointer gestures', () => {
         rerouteId: null
       })
 
-      gesture.press(LINK_CENTRE, { shiftKey: true })
+      gesture.press(LINK_CENTER, { shiftKey: true })
 
       expect(canvas.linkConnector.isConnecting).toBe(true)
     })
@@ -1082,10 +1082,10 @@ describe('LGraphCanvas pointer gestures', () => {
     it('ctrl click selects a group title beneath a link centre', () => {
       const group = addGroup(graph, 'G', [0, 240, 500, 300])
       const link = connect(a, b)
-      link._pos = [...LINK_CENTRE]
+      link._pos = [...LINK_CENTER]
       canvas.renderedPaths.add(link)
 
-      gesture.click(LINK_CENTRE, { ctrlKey: true })
+      gesture.click(LINK_CENTER, { ctrlKey: true })
 
       expect([...canvas.selectedItems]).toEqual([group])
     })

@@ -124,7 +124,7 @@ function reduceEditSubmitted(
   }
 }
 
-function reduceEditCancelled(state: PromptQueueState): PromptQueueState {
+function reduceEditCanceled(state: PromptQueueState): PromptQueueState {
   if (state.editingId === null) return state
   return { ...state, editingId: null, draft: null }
 }
@@ -153,7 +153,7 @@ export function reducePromptQueue(
     case 'editSubmitted':
       return reduceEditSubmitted(state, event.item)
     case 'editCancelled':
-      return reduceEditCancelled(state)
+      return reduceEditCanceled(state)
     case 'deleted':
       return reduceDeleted(state, event.id)
     case 'toggled':

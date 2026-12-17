@@ -206,7 +206,9 @@ export class CanvasHelper {
   }
 
   async moveMouseToEmptyArea(): Promise<void> {
-    await this.page.mouse.move(10, 10)
+    const box = await this.canvas.boundingBox()
+    if (!box) throw new Error('Canvas has no bounding box')
+    await this.page.mouse.move(box.x + box.width - 2, box.y + box.height - 2)
   }
 
   async isReadOnly(): Promise<boolean> {
@@ -230,6 +232,24 @@ export class CanvasHelper {
     await this.page.evaluate((s) => {
       window.app!.canvas.ds.scale = s
     }, scale)
+    await nextFrame(this.page)
+  }
+
+  /** Set the zoom and pan so the graph-space point sits at the canvas center. */
+  async centerOn(scale: number, center: Position): Promise<void> {
+    await this.page.evaluate(
+      ([nextScale, { x, y }]) => {
+        const canvas = window.app!.canvas
+        const bounds = canvas.canvas.getBoundingClientRect()
+        canvas.ds.scale = nextScale
+        canvas.ds.offset = [
+          bounds.width / 2 / nextScale - x,
+          bounds.height / 2 / nextScale - y
+        ]
+        canvas.setDirty(true, true)
+      },
+      [scale, center] as const
+    )
     await nextFrame(this.page)
   }
 

@@ -101,7 +101,7 @@ function useSubscriptionInternal() {
     () => !!authStore.sessionUser && !workspaceStore.activeWorkspaceId
   )
 
-  const isCancelled = computed(() => {
+  const isCanceled = computed(() => {
     return !!subscriptionStatus.value?.cancel_at
   })
 
@@ -919,7 +919,7 @@ function useSubscriptionInternal() {
     // State
     canAccessSubscriptionFeatures: canAccessSubscriptionFeatures,
     isInitialized,
-    isCancelled,
+    isCancelled: isCanceled,
     formattedRenewalDate,
     formattedEndDate,
     subscriptionTier,

@@ -784,7 +784,7 @@ describe('useMediaAssetActions', () => {
 
   describe('exportWorkflow', () => {
     const successResult = { success: true } as const
-    const cancelledResult = { success: false, cancelled: true } as const
+    const canceledResult = { success: false, cancelled: true } as const
     const failureResult = { success: false, error: 'boom' } as const
     const noWorkflowResult = {
       success: false,
@@ -799,7 +799,7 @@ describe('useMediaAssetActions', () => {
     })
 
     it('does not show a toast when the user cancels the filename prompt', async () => {
-      mockExportWorkflowAction.mockResolvedValue(cancelledResult)
+      mockExportWorkflowAction.mockResolvedValue(canceledResult)
       const actions = useMediaAssetActions()
 
       await actions.exportWorkflow(createMockAsset())
@@ -835,7 +835,7 @@ describe('useMediaAssetActions', () => {
     })
 
     it('shows no toast when every asset in a bulk export is cancelled', async () => {
-      mockExportWorkflowAction.mockResolvedValue(cancelledResult)
+      mockExportWorkflowAction.mockResolvedValue(canceledResult)
       const actions = useMediaAssetActions()
 
       await actions.exportMultipleWorkflows([
@@ -849,7 +849,7 @@ describe('useMediaAssetActions', () => {
     it('shows a success toast for the succeeded subset when some bulk exports are cancelled', async () => {
       mockExportWorkflowAction
         .mockResolvedValueOnce(successResult)
-        .mockResolvedValueOnce(cancelledResult)
+        .mockResolvedValueOnce(canceledResult)
       const actions = useMediaAssetActions()
 
       await actions.exportMultipleWorkflows([

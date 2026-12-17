@@ -383,7 +383,7 @@ describe('runWatchedPopup', () => {
   it('keeps watching the live popup when Firebase opens the cancelled one’s window after it', async () => {
     const live = vi.fn()
     const loaded = await load()
-    const cancelled = await startSignIn(
+    const canceled = await startSignIn(
       loaded,
       'e1',
       { onAbandoned: vi.fn() },
@@ -395,12 +395,12 @@ describe('runWatchedPopup', () => {
       { onAbandoned: live },
       { open: false }
     )
-    cancelled.settle().reject({ code: 'auth/cancelled-popup-request' })
-    await expect(cancelled.outcome).rejects.toBeTruthy()
+    canceled.settle().reject({ code: 'auth/cancelled-popup-request' })
+    await expect(canceled.outcome).rejects.toBeTruthy()
 
     await current.openPopup()
-    await cancelled.openPopup()
-    cancelled.close()
+    await canceled.openPopup()
+    canceled.close()
     await vi.advanceTimersByTimeAsync(500)
     expect(
       live,

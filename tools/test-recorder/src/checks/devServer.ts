@@ -9,10 +9,10 @@ const NAME = 'Dev server'
  * index.html reveals whether this port serves this checkout.
  */
 function fsProbeUrl(baseUrl: string, projectRoot: string): string {
-  const normalised = projectRoot.replace(/\\/g, '/')
-  const withLeadingSlash = normalised.startsWith('/')
-    ? normalised
-    : `/${normalised}`
+  const normalized = projectRoot.replace(/\\/g, '/')
+  const withLeadingSlash = normalized.startsWith('/')
+    ? normalized
+    : `/${normalized}`
   return `${baseUrl}/@fs${withLeadingSlash}/index.html`
 }
 

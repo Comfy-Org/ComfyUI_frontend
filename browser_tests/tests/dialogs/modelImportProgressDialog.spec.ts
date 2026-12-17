@@ -245,7 +245,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
       const response = await cancellationResponse
       expect(response.status()).toBe(204)
       await expect(
-        toast.getByText('Cancelled', { exact: true }).first()
+        toast.getByText('Canceled', { exact: true }).first()
       ).toBeVisible()
       await expect(toast.getByRole('button', { name: 'Close' })).toBeVisible()
       await expect(
@@ -264,7 +264,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
       })
 
       await expect(
-        toast.getByText('Cancelled', { exact: true }).first()
+        toast.getByText('Canceled', { exact: true }).first()
       ).toBeVisible()
       await expect(
         toast.getByRole('button', { name: 'Cancel Download' })
@@ -308,7 +308,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
       await toast.getByRole('button', { name: 'Cancel Download' }).click()
 
       await expect(
-        toast.getByText('Cancelled', { exact: true }).first()
+        toast.getByText('Canceled', { exact: true }).first()
       ).toBeVisible()
       await expect(toast.getByRole('button', { name: 'Close' })).toBeVisible()
     })
@@ -377,7 +377,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
     await toast.getByRole('button', { name: 'Cancel Download' }).click()
     await cancellation
     await expect(
-      toast.getByText('Cancelled', { exact: true }).first()
+      toast.getByText('Canceled', { exact: true }).first()
     ).toBeVisible()
 
     const advanceReconciliation = async () => {
@@ -390,7 +390,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
     }
     await advanceReconciliation()
     await expect(
-      toast.getByText('Cancelled', { exact: true }).first()
+      toast.getByText('Canceled', { exact: true }).first()
     ).toBeVisible()
     await toast.getByRole('button', { name: 'Close' }).click()
     await expect(toast).toBeHidden()

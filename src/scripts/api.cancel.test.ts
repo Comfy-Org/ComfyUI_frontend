@@ -98,8 +98,8 @@ describe('api jobs-namespace cancel', () => {
       ['no jobs', [], { cancelled: [] }]
     ] as const)(
       'returns the validated response when the server cancelled %s',
-      async ([, cancelled, expected]) => {
-        fetchApiSpy.mockResolvedValueOnce(okResponse({ cancelled }))
+      async ([, canceled, expected]) => {
+        fetchApiSpy.mockResolvedValueOnce(okResponse({ cancelled: canceled }))
 
         await expect(api.cancelJobs(['id-1', 'id-2'])).resolves.toEqual(
           expected

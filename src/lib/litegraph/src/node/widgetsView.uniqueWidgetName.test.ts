@@ -461,7 +461,7 @@ describe('unique widget name invariant', () => {
   it('reports the name the walk read, not what the rename attempts left behind', () => {
     const node = createNode()
     node.addWidget('number', 'seed', 1, () => undefined, {})
-    const normalising = node.addWidget(
+    const normalizing = node.addWidget(
       'number',
       'steps',
       2,
@@ -469,7 +469,7 @@ describe('unique widget name invariant', () => {
       {}
     )
     let stored = 'seed'
-    Object.defineProperty(normalising, 'name', {
+    Object.defineProperty(normalizing, 'name', {
       get: () => stored,
       set: (value: string) => {
         stored = `${value}-normalised`
@@ -479,7 +479,7 @@ describe('unique widget name invariant', () => {
 
     node.addWidget('number', 'cfg', 3, () => undefined, {})
 
-    expect(normalising.name).not.toBe('seed')
+    expect(normalizing.name).not.toBe('seed')
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
       expect.objectContaining({
@@ -487,7 +487,7 @@ describe('unique widget name invariant', () => {
         context: expect.objectContaining({ widgetName: 'seed' })
       })
     )
-    expect(node.widgets).toContain(normalising)
+    expect(node.widgets).toContain(normalizing)
   })
 
   it('does not report a refusal it cannot carry out on a subgraph node', () => {
