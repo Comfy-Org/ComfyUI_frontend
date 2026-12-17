@@ -123,34 +123,32 @@ synchronously whether recovery is certain.
   copy cannot delete a concurrent new save at the same draft path. Hydration
   migrates that generation's fallback payloads when IndexedDB is available.
 - (2026-12-16, after first production builds) A localStorage that is already
-  full cannot take the new index. On the first migration (no v3 index in any
-  scope, under the migration lock) the scope then makes room in this order:
+  full cannot take the new index. A scope whose v3 index is unchanged since
+  planning then makes room in this order:
   1. Copy each legacy payload into its planned IndexedDB slot, only where the
      slot is empty or already holds the same version; a slot holding anything
      else is left alone and its legacy key is never freed. Copies are not put
      in the mirror or broadcast yet.
-  2. In one synchronous step with no await: stop if the legacy index changed
-     or a v3 index appeared; free only legacy keys whose value is unchanged
-     and which localStorage accepts rewriting in place, largest first, retrying
+  2. In one synchronous step with no await: stop if the legacy index or the
+     v3 index changed; free only legacy keys whose value is unchanged and
+     which localStorage accepts rewriting in place, largest first, retrying
      the index write after each; on success the scope continues as a normal
      migration (mirror, broadcast, legacy keys removed after commit).
   3. If the index still does not fit, put every freed key back in the same
      step and undo the copies.
      Between awaits a localStorage reader (this build's fallback or an older
-     frontend) therefore always sees either every legacy payload or the published
-     v3 index. A scope blocked by quota is retried once after a later scope
-     freed room, so workspace order does not decide the outcome. If a scope
-     fails the first migration, rollback runs in one synchronous step: a scope
-     whose freed draft is no longer in its legacy index (an older tab pruned
-     it) keeps its v3 index and IndexedDB copies; every other published v3
-     index is removed, then all freed keys are put back all-or-none. If any is
-     refused, the keys put back are removed again and those scopes' v3 indexes
-     are published again into the space just released, keeping their IndexedDB
-     copies. Copies are undone only for scopes that returned to the legacy
-     layout, so every draft stays listed by a durable index. Local storage failures report as
+     frontend) therefore always sees either every legacy payload or the
+     published v3 index. A scope blocked by quota is retried once after a later
+     scope freed room, unless its legacy index or payloads changed since the
+     first attempt. (2026-12-17) A scope that made room is committed: it is
+     never rolled back. If another scope then fails, the page still runs on
+     IndexedDB, as any later migration does; the failed scope keeps its legacy
+     drafts and its unpublished copies are undone, and the next load retries
+     it (making room again if needed). Only a first migration that freed
+     nothing rolls back. Local storage failures report as
      `workflow_draft_localstorage_write_failed`, with their own
-     once-per-page-session budget: a session with both storage failure classes can
-     emit one additional report.
+     once-per-page-session budget: a session with both storage failure classes
+     can emit one additional report.
 - (2026-12-15) The browser can close a connection (another tab deleting the
   database, storage pressure, a backgrounded mobile page). The backend reopens
   it on the next operation instead of sending every later save to a
@@ -182,6 +180,12 @@ synchronously whether recovery is certain.
 - An atomic migration record in IndexedDB naming the freed keys. Not needed
   while freeing and publishing share one synchronous step; revisit if a
   browser is seen refusing to restore a key it just freed.
+- Roll back a scope that made room when a later scope fails (put freed keys
+  back, remove its v3 index, fall back to localStorage). Rejected
+  (2026-12-17): review reproduced lost or resurrected drafts whenever an older
+  tab pruned, reused or deleted a key between making room and rollback, and
+  each guard added another interleaving. Committing the scope removes the
+  rollback of freed keys entirely.
 - Use workflow timestamps as the sign-out cutoff. Rejected: server timestamps
   and browser clock rollback can leave pre-sign-out private content behind.
 - Clear IndexedDB immediately without identifying each write's generation.
@@ -204,6 +208,9 @@ synchronously whether recovery is certain.
 - An IndexedDB-only session that later falls back to localStorage (IndexedDB
   blocked) does not see the IndexedDB drafts until IndexedDB works again; it
   never deletes them.
+- When one scope made room and another failed, the failed scope's drafts are
+  unavailable in that page session (they stay in legacy storage and are
+  retried on the next load), the same limit as any later migration.
 - Making room relies on localStorage accepting back, in the same task, the
   bytes it just released. If it refuses after the index also failed to fit,
   that draft is left only in IndexedDB without a v3 index and is reported;

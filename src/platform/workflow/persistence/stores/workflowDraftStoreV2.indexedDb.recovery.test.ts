@@ -185,7 +185,7 @@ async function hydrateWithFakeIndexedDb() {
 }
 
 describe('IndexedDB draft store recovery', () => {
-  it('keeps both workspaces readable when the second cannot migrate', async () => {
+  it('keeps a draft readable when its move fails after making room', async () => {
     const path = 'workflows/first.json'
     seedLegacyDraft({ path, data: '{}', updatedAt: 1 })
     localStorage.setItem(
@@ -201,8 +201,7 @@ describe('IndexedDB draft store recovery', () => {
     failNextWrite()
     refuseIndexWhileLegacyPayloadsRemain()
     await hydrateWith(backend)
-    expect(draftPayloadStorage()).toBe('localStorage')
-    expect(legacyPayloadKeys()).toHaveLength(1)
+    expect(draftPayloadStorage()).toBe('indexedDB')
     expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe('{}')
   })
 
