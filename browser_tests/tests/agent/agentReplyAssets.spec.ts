@@ -129,7 +129,8 @@ test.describe('Agent reply assets', { tag: '@cloud' }, () => {
       type: 'issue',
       description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25676'
     })
-    await mockReplyAssetPreviews(page, {
+    await page.clock.install()
+    const lookups = await mockReplyAssetPreviews(page, {
       previewMissesBefore: {
         'mesh-0.glb': Number.POSITIVE_INFINITY,
         'mesh-1.glb': 2
@@ -159,9 +160,19 @@ test.describe('Agent reply assets', { tag: '@cloud' }, () => {
     const socket = await getAgentSocket()
     const reply =
       'Two models\n\n- ![mesh-0](/api/view?filename=mesh-0.glb)\n- ![mesh-1](/api/view?filename=mesh-1.glb)'
+    const missingFile = page.waitForResponse(
+      (response) =>
+        response.status() === 404 &&
+        new URL(response.url()).searchParams.get('filename') === 'mesh-0.glb'
+    )
     pushAgentEvent(socket, agentMessageDeltaEvent(reply))
     pushAgentEvent(socket, MESSAGE_DONE_EVENT)
-    await expect.poll(() => misses).toBe(1)
+    await missingFile
+    const missingLookups = () => lookups.filter((name) => name === 'mesh-0.glb')
+    const initialLookups = missingLookups()
+    // Cross both 2s retry delays after the 404, independent of the other tile.
+    await page.clock.runFor(5_000)
+    expect(missingLookups()).toEqual(initialLookups)
     await expect(
       agentPanel.root.getByRole('img', { name: 'mesh-1', exact: true })
     ).toBeVisible({ timeout: 15000 })

@@ -21,12 +21,7 @@ let queuedRenderCount = 0
 let abandonedOperationCount = 0
 let rendererKeepAlive: SharedRendererHandle | null = null
 
-/**
- * Outcome of an offscreen thumbnail render. `cancelled` is separated from
- * `failed` so a caller that walked away is not reported as a fault, and
- * `missing` (the model file answered 404) is terminal: retrying cannot help
- * and a deleted or stale file is not a frontend fault.
- */
+/** A missing model is terminal. Only failed or busy renders can retry. */
 export type ModelThumbnailResult =
   | { status: 'rendered'; dataUrl: string }
   | { status: 'cancelled' }
