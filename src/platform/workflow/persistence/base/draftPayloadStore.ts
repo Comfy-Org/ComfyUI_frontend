@@ -1025,7 +1025,14 @@ async function publishAfterMakingRoom({
   return null
 }
 
-type ScopeMigration = 'moved' | 'kept' | 'quota-blocked'
+interface QuotaBlockedScope {
+  key: string
+  legacyRaw: string
+  moves: ScopeMove[]
+  freedBefore: number
+}
+
+type ScopeMigration = 'moved' | 'kept' | QuotaBlockedScope
 
 interface ScopeIndexWrite {
   target: DraftPayloadBackend
@@ -1121,7 +1128,13 @@ async function migrateLegacyScope(
     })
     if (written.result !== 'ok') {
       reportLocalStorageFailure(written.error)
-      return written.result === 'quota-exceeded' ? 'quota-blocked' : 'kept'
+      if (written.result !== 'quota-exceeded') return 'kept'
+      return {
+        key: indexKey,
+        legacyRaw,
+        moves,
+        freedBefore: staging.freed.length
+      }
     }
   }
   const v3Key = StorageKeys.draftIndexV3(scope)
@@ -1197,16 +1210,20 @@ async function migrateLegacyScopes(
   const migrate = (key: string) =>
     migrateLegacyScope(target, key, movedKeys, staging, isFirstMigration)
   let migrated = true
-  const quotaBlocked: { key: string; freedBefore: number }[] = []
+  const quotaBlocked: QuotaBlockedScope[] = []
   for (const key of legacyIndexKeys) {
     const outcome = await migrate(key)
-    if (outcome === 'quota-blocked')
-      quotaBlocked.push({ key, freedBefore: staging.freed.length })
+    if (typeof outcome === 'object') quotaBlocked.push(outcome)
     else if (outcome === 'kept') migrated = false
   }
-  for (const { key, freedBefore } of quotaBlocked) {
+  for (const { key, legacyRaw, moves, freedBefore } of quotaBlocked) {
     const roomFreedSince = staging.freed.length > freedBefore
-    if (!roomFreedSince || (await migrate(key)) !== 'moved') migrated = false
+    // A later edit can have an earlier timestamp than the staged copy.
+    const unchanged =
+      safeLocalStorage.getItem(key) === legacyRaw &&
+      moves.every((move) => safeLocalStorage.getItem(move.key) === move.raw)
+    if (!roomFreedSince || !unchanged || (await migrate(key)) !== 'moved')
+      migrated = false
   }
   return migrated
 }
