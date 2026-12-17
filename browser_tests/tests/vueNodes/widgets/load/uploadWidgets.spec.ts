@@ -57,7 +57,7 @@ async function framedAspects(dropdown: WidgetSelectDropdownFixture) {
   for (const { name } of FRAMED_IMAGES) {
     await search.fill(name)
     const thumbnail = dropdown.menu.getByRole('img', { name, exact: true })
-    await expect(thumbnail).toBeVisible()
+    await expect(thumbnail).toBeInViewport({ ratio: 1 })
     await expect
       .poll(() =>
         thumbnail.evaluate(
@@ -207,6 +207,113 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
           aspectLog2: expect.closeTo(Math.log2(width / height), 1)
         }))
       )
+    })
+
+    test('lines tiles up whatever their name length and draws the hovered image on top', async ({
+      comfyPage,
+      comfyFiles
+    }) => {
+      const { page } = comfyPage
+      const longName =
+        'an-absurdly-long-generated-image-name-that-wraps-well-past-two-lines-in-any-tile-size.webp'
+      const shortName = 'a.png'
+      await uploadInputImage(
+        comfyPage,
+        comfyFiles,
+        longName,
+        'images/picker-ultrawide-4096x512.webp'
+      )
+      await uploadInputImage(
+        comfyPage,
+        comfyFiles,
+        shortName,
+        'images/picker-tiny-24x24.png'
+      )
+      await comfyPage.command.executeCommand('Comfy.RefreshNodeDefinitions')
+      const dropdown = WidgetSelectDropdownFixture.fromTrigger(
+        comfyPage.vueNodes
+          .getNodeByTitle('Load Image')
+          .getByRole('button', { name: 'image', exact: true })
+      )
+      await dropdown.open()
+      const tileOf = (name: string) =>
+        dropdown.menu.locator('[data-virtual-grid-item]').filter({
+          has: page.getByRole('img', { name, exact: true })
+        })
+      const imageOf = (name: string) =>
+        dropdown.menu.getByRole('img', { name, exact: true })
+      const textBottomBelowTileTop = async (name: string) => {
+        const tile = await tileOf(name).boundingBox()
+        const dimensions = await tileOf(name)
+          .getByText(/^\d+ x \d+$/)
+          .boundingBox()
+        return (dimensions?.y ?? 0) + (dimensions?.height ?? 0) - (tile?.y ?? 0)
+      }
+
+      await test.step('short and long names and sizes take the same height in the smallest tiles', async () => {
+        await expect(tileOf(shortName).getByText('24 x 24')).toBeVisible()
+        await expect(tileOf(longName).getByText('4096 x 512')).toBeVisible()
+        await imageOf(shortName).hover()
+        await page.keyboard.down('Control')
+        await page.mouse.wheel(0, 100)
+        await page.mouse.wheel(0, 100)
+        await page.keyboard.up('Control')
+        await expect
+          .poll(async () => (await tileOf(shortName).boundingBox())?.width)
+          .toBeLessThan(70)
+        await expect
+          .poll(
+            async () =>
+              (await textBottomBelowTileTop(shortName)) -
+              (await textBottomBelowTileTop(longName))
+          )
+          .toBeCloseTo(0, 0)
+        const tiles = dropdown.menu.locator('[data-virtual-grid-item]')
+        await expect
+          .poll(async () => {
+            const first = (await tiles.nth(0).boundingBox())!
+            const second = (await tiles.nth(1).boundingBox())!
+            return second.x - (first.x + first.width)
+          }, 'Neighboring tiles leave a gap between their text')
+          .toBeGreaterThan(4)
+      })
+
+      await test.step('a large hovered image draws over its neighbor', async () => {
+        await dropdown.dragResizeCorner(dropdown.rightResizeCorner, {
+          x: 400,
+          y: 0
+        })
+        await imageOf(shortName).hover()
+        await page.keyboard.down('Control')
+        await page.mouse.wheel(0, -100)
+        await page.mouse.wheel(0, -100)
+        await page.mouse.wheel(0, -100)
+        await page.mouse.wheel(0, -100)
+        await page.mouse.wheel(0, -100)
+        await page.mouse.wheel(0, -100)
+        await page.keyboard.up('Control')
+        await imageOf(shortName).hover()
+        await expect
+          .poll(async () => {
+            const hovered = (await imageOf(shortName).boundingBox())!
+            const neighbor = (await imageOf(longName).boundingBox())!
+            return hovered.x + hovered.width - neighbor.x
+          }, 'The hovered image grows into its neighbor')
+          .toBeGreaterThan(2)
+        const hovered = (await imageOf(shortName).boundingBox())!
+        const neighbor = (await imageOf(longName).boundingBox())!
+        const point = {
+          x: (hovered.x + hovered.width + neighbor.x) / 2,
+          y: hovered.y + hovered.height / 2
+        }
+        expect(
+          await page.evaluate(
+            ({ x, y }) =>
+              document.elementFromPoint(x, y)?.getAttribute('alt') ?? null,
+            point
+          )
+        ).toBe(shortName)
+      })
     })
 
     test('clamps a long name to two lines and shows it whole on hover or long press', async ({
@@ -425,6 +532,92 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
           await expect(dropdown.popover).toHaveAttribute('data-side', 'bottom')
           await expect(dropdown.popover).toBeInViewport({ ratio: 1 })
         })
+      })
+    })
+
+    test('scrolls the selected image into view each time the picker opens', async ({
+      comfyPage,
+      comfyFiles
+    }) => {
+      const selectedName = 'scroll-reveal-selected.png'
+      await uploadInputImage(
+        comfyPage,
+        comfyFiles,
+        selectedName,
+        'images/picker-tiny-24x24.png'
+      )
+      const newerNames = Array.from(
+        { length: 40 },
+        (_, i) => `scroll-reveal-newer-${i}.png`
+      )
+      await Promise.all(
+        newerNames.map((name) =>
+          uploadInputImage(
+            comfyPage,
+            comfyFiles,
+            name,
+            'images/picker-tiny-24x24.png'
+          )
+        )
+      )
+      await comfyPage.command.executeCommand('Comfy.RefreshNodeDefinitions')
+      await comfyPage.workflow.loadWorkflow('widgets/load_image_widget', {
+        nodes: { 10: { widgets_values: [selectedName, 'image'] } }
+      })
+
+      const dropdown = WidgetSelectDropdownFixture.fromTrigger(
+        comfyPage.vueNodes
+          .getNodeByTitle('Load Image')
+          .getByRole('button', { name: 'image', exact: true })
+      )
+      await expect(dropdown.trigger).toContainText(selectedName)
+      const selectedImage = dropdown.menu.getByRole('img', {
+        name: selectedName,
+        exact: true
+      })
+
+      await test.step('Open the image picker before its thumbnails load', async () => {
+        let releaseThumbnails!: () => void
+        const thumbnailsHeld = new Promise<void>((resolve) => {
+          releaseThumbnails = resolve
+        })
+        await comfyPage.page.route('**/api/view?*', async (route) => {
+          await thumbnailsHeld
+          await route.fallback()
+        })
+        await dropdown.open()
+        await expect(selectedImage).toBeInViewport({ ratio: 1 })
+        releaseThumbnails()
+        await expect(
+          dropdown.menu.getByText('24 x 24').first(),
+          'Loaded thumbnails add a dimensions line to every tile'
+        ).toBeVisible()
+        await expect(selectedImage).toBeInViewport({ ratio: 1 })
+      })
+
+      await test.step('Scroll to the top', async () => {
+        await selectedImage.hover()
+        await comfyPage.page.mouse.wheel(0, -100_000)
+        await expect(selectedImage).toBeHidden()
+      })
+
+      await test.step('Close the picker', async () => {
+        await comfyPage.page.keyboard.press('Escape')
+        await expect(dropdown.menu).toBeHidden()
+      })
+
+      await test.step('Open it again', async () => {
+        await dropdown.open()
+        await expect(selectedImage).toBeInViewport({ ratio: 1 })
+      })
+
+      await test.step('Scroll a little, then search', async () => {
+        await selectedImage.hover()
+        await comfyPage.page.mouse.wheel(0, -200)
+        await dropdown.menu.getByRole('textbox').fill('scroll-reveal')
+        await expect(
+          dropdown.menu.getByRole('img', { name: /^scroll-reveal-/ }).first()
+        ).toBeInViewport({ ratio: 1 })
       })
     })
 
