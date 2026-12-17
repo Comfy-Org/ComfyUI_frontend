@@ -2,6 +2,7 @@ import { watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { getDroppedAsset } from '@/platform/assets/integration/assetDrop'
@@ -11,6 +12,7 @@ import { findServerPreviewUrl } from '@/platform/assets/utils/assetPreviewUtil'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { fetchDroppedFile } from '@/utils/eventUtils'
+import { createUuidv4 } from '@/utils/uuid'
 
 import type { createAgentRestClient } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
@@ -20,6 +22,7 @@ import {
   isValidAgentAttachment
 } from '@/workbench/extensions/agent/utils/attachableFiles'
 import type { AgentAttachVerdict } from '@/workbench/extensions/agent/utils/attachableFiles'
+import { ownApiUrl } from '@/workbench/extensions/agent/utils/ownApiUrl'
 
 import {
   MAX_ATTACHMENT_BYTES,
@@ -140,12 +143,12 @@ export function useAgentAttachments({
       return false
     }
     const added = composerStore.addAttachment({
-      id: `asset:${crypto.randomUUID()}`,
+      id: `asset:${createUuidv4()}`,
       name: asset.name,
       ref,
       sourceKey,
-      previewUrl: asset.previewUrl,
-      mediaUrl: asset.mediaUrl,
+      previewUrl: ownApiUrl(asset.previewUrl),
+      mediaUrl: ownApiUrl(asset.mediaUrl),
       mediaKind: asset.kind
     })
     if (!added) notifyDuplicateAttachments([asset.name])
@@ -155,12 +158,34 @@ export function useAgentAttachments({
   async function attachDroppedAsset(
     dataTransfer: DataTransfer | null
   ): Promise<boolean> {
-    const asset = dataTransfer && getDroppedAsset(dataTransfer)
-    if (!asset) {
-      warnAttachment(t('agent.assetNotAttachable'))
+    let asset: DroppedAsset | undefined
+    try {
+      asset = dataTransfer ? getDroppedAsset(dataTransfer) : undefined
+      if (!asset) {
+        warnAttachment(t('agent.assetNotAttachable'))
+        return false
+      }
+      const uri = ownApiUrl(asset.uri)
+      if (asset.uri && !uri && !asset.ref) {
+        warnAttachment(t('agent.assetNotAttachable'))
+        return false
+      }
+      return await stageDroppedAsset({ ...asset, uri })
+    } catch (error) {
+      reportError(error, {
+        surface: 'agent',
+        errorType: 'error_attaching_dropped_agent_asset'
+      })
+      warnAttachment(
+        asset
+          ? t('agent.assetLoadFailed', { name: asset.name })
+          : t('agent.assetNotAttachable')
+      )
       return false
     }
+  }
 
+  async function stageDroppedAsset(asset: DroppedAsset): Promise<boolean> {
     const sourceKey = asset.ref ? `asset:${asset.ref}` : `uri:${asset.uri}`
     if (droppedAssetVerdict(asset) === 'rejected') {
       attachment.addUnsupportedAsset(asset.name, sourceKey)
@@ -172,7 +197,12 @@ export function useAgentAttachments({
 
     const result = await attachment.addDeferredFile(
       asset.name,
-      (signal) => fetchDroppedFile(asset, { signal, nameFromSource: true }),
+      (signal) =>
+        fetchDroppedFile(asset, {
+          signal,
+          nameFromSource: true,
+          maxBytes: flags.maxUploadSize ?? MAX_ATTACHMENT_BYTES
+        }),
       sourceKey
     )
     if (result === 'fetch_failed')

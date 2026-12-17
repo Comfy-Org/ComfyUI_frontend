@@ -7,6 +7,8 @@ import {
   zHubProfileResponse,
   zHubWorkflowPublishResponse
 } from '@/platform/workflow/sharing/schemas/shareSchemas'
+import { publishRefusalFromError } from '@/platform/workflow/sharing/services/publishRefusal'
+import type { PublishRefusal } from '@/platform/workflow/sharing/services/publishRefusal'
 import { api } from '@/scripts/api'
 
 type HubThumbnailType = 'image' | 'video' | 'image_comparison'
@@ -81,7 +83,7 @@ export type ComfyHubPublishOutcome =
       ok: true
       data: ReturnType<typeof zHubWorkflowPublishResponse.parse>
     }
-  | { ok: false; reason: 'project_content_not_publishable'; message: string }
+  | PublishRefusal
 
 export function useComfyHubService() {
   async function requestAssetUploadUrl(input: {
@@ -211,13 +213,8 @@ export function useComfyHubService() {
     if (!response.ok) {
       const payload = await response.json().catch(() => null)
       const error = errorResponseFromBody(payload, 'Failed to publish workflow')
-      if (error.code === 'project_content_not_publishable') {
-        return {
-          ok: false,
-          reason: 'project_content_not_publishable',
-          message: t('projects.errors.contentNotPublishable')
-        }
-      }
+      const refusal = publishRefusalFromError(error)
+      if (refusal) return refusal
       throw new Error(error.message)
     }
 

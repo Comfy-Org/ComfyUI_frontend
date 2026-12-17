@@ -2,7 +2,12 @@ import type { Page } from '@playwright/test'
 
 function installOpenRecorder() {
   const record = (url: string) => {
-    document.documentElement.dataset.openedUrl = url
+    const { dataset } = document.documentElement
+    dataset.openedUrl = url
+    dataset.openedUrls = JSON.stringify([
+      ...JSON.parse(dataset.openedUrls ?? '[]'),
+      url
+    ])
   }
   const standInTab = new Proxy(window, {
     get: (target, property) =>
@@ -31,4 +36,11 @@ export async function recordOpenedUrl(page: Page): Promise<void> {
 
 export async function allowPopups(page: Page): Promise<void> {
   await page.evaluate(installOpenRecorder)
+}
+
+/** Every `window.open` destination recorded since the page loaded, oldest first. */
+export async function openedUrls(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    JSON.parse(document.documentElement.dataset.openedUrls ?? '[]')
+  )
 }

@@ -244,7 +244,7 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
       await test.step('hovering the name shows it whole', async () => {
         await label.hover()
         await expect(tooltip).toBeVisible()
-        await page.mouse.move(0, 0)
+        await page.mouse.move(-1, -1)
         await expect(tooltip).toBeHidden()
       })
 
@@ -257,7 +257,7 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
         await label.hover()
         await page.clock.runFor(2000)
         await expect(tooltip).toBeVisible()
-        await page.mouse.move(0, 0)
+        await page.mouse.move(-1, -1)
         await dropdown.menu.getByRole('textbox').fill(longName)
       })
 

@@ -5,6 +5,13 @@ import { isCloud, isDesktop } from '@/platform/distribution/types'
 import type { SystemStats } from '@comfyorg/api-client/types'
 import { api } from '@/scripts/api'
 
+function isNetworkTimeout(err: unknown): boolean {
+  return (
+    err instanceof DOMException &&
+    (err.name === 'TimeoutError' || err.name === 'AbortError')
+  )
+}
+
 export const useSystemStatsStore = defineStore('systemStats', () => {
   const fetchSystemStatsData = async () => {
     try {
@@ -25,7 +32,12 @@ export const useSystemStatsStore = defineStore('systemStats', () => {
     fetchSystemStatsData,
     null, // initial value
     {
-      immediate: true
+      immediate: true,
+      onError: (err) => {
+        if (!isNetworkTimeout(err) && 'reportError' in globalThis) {
+          globalThis.reportError(err)
+        }
+      }
     }
   )
 

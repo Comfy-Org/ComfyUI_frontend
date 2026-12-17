@@ -107,7 +107,8 @@ function startResizeAt(
   handle: HTMLElement,
   corner: CompassCorners,
   clientX = 500,
-  clientY = 500
+  clientY = 500,
+  clickTolerance?: number
 ) {
   const downEvent = createPointerEvent('pointerdown', {
     currentTarget: handle,
@@ -117,7 +118,8 @@ function startResizeAt(
   assert.exists(handle.parentElement)
   startResize(downEvent, corner, {
     element: handle.parentElement,
-    position: { x: 100, y: 200 }
+    position: { x: 100, y: 200 },
+    clickTolerance
   })
 }
 
@@ -140,7 +142,7 @@ describe('useNodeResize', () => {
   let handle: HTMLElement
 
   afterEach(() => {
-    window.dispatchEvent(new PointerEvent('pointercancel'))
+    window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1 }))
   })
 
   beforeEach(() => {
@@ -164,7 +166,56 @@ describe('useNodeResize', () => {
     ) => void
   }
 
+  it('leaves click drift unchanged, then resizes from the original press and stays latched', () => {
+    const { startResize, isResizing } = useNodeResize(callback)
+    startResizeAt(startResize, handle, 'NW', 500, 500, 6)
+
+    simulateMove(6, 0)
+    expect(isResizing.value).toBe(false)
+    expect(callback).not.toHaveBeenCalled()
+
+    simulateMove(-7, 0)
+    expect(isResizing.value).toBe(true)
+    expect(callback.mock.lastCall?.[0]).toEqual({
+      size: { width: 307, height: 400 },
+      position: { x: 93, y: 200 }
+    })
+
+    simulateMove(0, 0)
+    expect(isResizing.value).toBe(true)
+    expect(callback.mock.lastCall?.[0]).toEqual({
+      size: { width: 300, height: 400 },
+      position: { x: 100, y: 200 }
+    })
+  })
+
+  it.for(['pointerup', 'pointercancel', 'lostpointercapture'])(
+    'abandons a pending resize on %s',
+    (type) => {
+      const { startResize, isResizing } = useNodeResize(callback)
+      startResizeAt(startResize, handle, 'NW', 500, 500, 6)
+      handle.dispatchEvent(
+        new PointerEvent(type, { pointerId: 1, bubbles: true })
+      )
+      window.dispatchEvent(new PointerEvent(type, { pointerId: 1 }))
+
+      simulateMove(-30, -20)
+      expect(isResizing.value).toBe(false)
+      expect(callback).not.toHaveBeenCalled()
+    }
+  )
+
   describe('SE corner (default)', () => {
+    it('resizes with a one-pixel drag from a dedicated grip', () => {
+      startResizeAt(getStartResize(), handle, 'SE')
+      simulateMove(1, 0)
+
+      expect(callback.mock.lastCall?.[0].size).toEqual({
+        width: 301,
+        height: 400
+      })
+    })
+
     it('increases size when dragging right and down', () => {
       startResizeAt(getStartResize(), handle, 'SE')
       simulateMove(50, 30)

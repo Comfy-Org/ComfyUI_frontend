@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { config as dotenvConfig } from 'dotenv'
-import MCR from 'monocart-coverage-reports'
+import { MCR } from 'monocart-coverage-reports'
 
 import { COVERAGE_OUTPUT_DIR } from '@e2e/coverageConfig'
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
@@ -57,6 +57,7 @@ import { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
 import { DragDropHelper } from '@e2e/fixtures/helpers/DragDropHelper'
 import {
   FeatureFlagHelper,
+  drainPageFeatureMerges,
   mergeContextServerFeatures
 } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import { KeyboardHelper } from '@e2e/fixtures/helpers/KeyboardHelper'
@@ -306,10 +307,16 @@ export class ComfyPage {
 
     if (clearStorage) {
       await this.page.goto(`${this.url}/api/users`)
-      await this.page.evaluate((id) => {
+      await this.page.evaluate(async (id) => {
         localStorage.clear()
         sessionStorage.clear()
         localStorage.setItem('Comfy.userId', id)
+        await new Promise<void>((resolve) => {
+          const request = indexedDB.deleteDatabase('comfy-workflow-drafts')
+          request.onsuccess = () => resolve()
+          request.onerror = () => resolve()
+          request.onblocked = () => resolve()
+        })
       }, this.id)
 
       for (const [k, v] of Object.entries(initialLocalStorage))
@@ -320,6 +327,7 @@ export class ComfyPage {
 
     await this.page.waitForFunction(() => document.fonts.ready)
     await this.waitForAppReady()
+    await this.page.mouse.move(-1, -1)
     if ((await this.settings.getSetting('Comfy.UseNewMenu')) === 'Disabled')
       await this.startInFocusMode()
   }
@@ -517,20 +525,22 @@ export const comfyPageFixture = base.extend<{
   firebaseLogin: [true, { option: true }],
 
   page: async ({ page, browserName }, use) => {
-    if (browserName !== 'chromium' || !COLLECT_COVERAGE) {
-      return use(page)
-    }
-
-    await page.coverage.startJSCoverage({ resetOnNavigation: false })
+    const collectCoverage = browserName === 'chromium' && COLLECT_COVERAGE
+    if (collectCoverage)
+      await page.coverage.startJSCoverage({ resetOnNavigation: false })
     await use(page)
-    if (page.isClosed()) return
-    const coverage = await page.coverage.stopJSCoverage()
-
-    const mcr = MCR({
-      outputDir: COVERAGE_OUTPUT_DIR,
-      reports: []
-    })
-    await mcr.add(coverage)
+    try {
+      if (!page.isClosed()) await drainPageFeatureMerges(page)
+    } finally {
+      if (collectCoverage && !page.isClosed()) {
+        const coverage = await page.coverage.stopJSCoverage()
+        const mcr = MCR({
+          outputDir: COVERAGE_OUTPUT_DIR,
+          reports: []
+        })
+        await mcr.add(coverage)
+      }
+    }
   },
 
   comfyPage: async (

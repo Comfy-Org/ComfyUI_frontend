@@ -117,13 +117,15 @@ export function useAgentDocumentSync({
         const path = bindingStore.tabPathFor(workflowId)
         if (path) writeWorkflowDraftLineage(path, { workflowId, lineageSeq })
       },
-      onSyncError: (message, code) => {
+      onSyncError: (message, code, catalog) => {
         toast.error(t('agent.workflowSyncFailedTitle'), {
           description: formatWorkflowSyncErrorDetail(t, message, code)
         })
         trackAgentError('workflow_sync_failed', 'post_acceptance', 'toast', {
           retryable: false,
-          syncErrorCode: workflowSyncErrorTelemetryCode(code)
+          syncErrorCode: workflowSyncErrorTelemetryCode(code),
+          refusedClasses: catalog?.refusedClasses,
+          refusedTotal: catalog?.refusedTotal
         })
       },
       onSyncGaveUp({ reason, refusalCode }) {
@@ -144,7 +146,9 @@ export function useAgentDocumentSync({
     applierDeps: {
       getCanvas: () => useApp().canvas,
       withRemoteActor: renderer.withRemoteActor,
-      viewportBounds: renderer.viewportBounds
+      viewportBounds: renderer.viewportBounds,
+      holdsLocalLink: ({ graphId, nodeId, inputName }) =>
+        docOpMinter.defersLinkIntent(graphId, nodeId, inputName)
     },
     canvasFor,
     knownLineageFor(workflowId) {

@@ -176,7 +176,6 @@ async function updateFiles(files: File[]) {
       :input-id
       :selected
       :items
-      :placeholder
       :multiple="false"
       :uploadable
       :accept
@@ -187,6 +186,7 @@ async function updateFiles(files: File[]) {
       :base-model-options
       :is-uploading
       v-bind="combinedProps"
+      :placeholder="(props.isAssetMode && stringModelValue) || placeholder"
       class="w-full"
       @update:selected="updateSelectedItems"
       @update:files="updateFiles"

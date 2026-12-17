@@ -10,7 +10,7 @@ import type {
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { t } from '@/i18n'
+import { i18n, t } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
 import { DEPLOYMENT_LISTING_BACKSTOP_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import { skipLeavePromptOnce } from '@/platform/workflow/management/leavePrompt'
@@ -111,6 +111,7 @@ interface PlatformFrameSession {
   id: number
   request: PlatformFrameRequest
   url: string
+  locale: string
   platformOrigin: string
   nonce: string
   workflow: HandedWorkflow | null
@@ -308,7 +309,9 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function showBuild(current: FollowedBuild, origin: string) {
-    if (!followsBuild.value) {
+    const isInEditorLanguage =
+      session.value?.locale === i18n.global.locale.value
+    if (!followsBuild.value || !isInEditorLanguage) {
       detach()
       mountFollow(current, origin)
     }
@@ -358,6 +361,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       id: ++sessions,
       request,
       url: platformFrameUrl(request, owner.workspaceId),
+      locale: i18n.global.locale.value,
       platformOrigin: origin,
       nonce: createUuidv4(),
       workflow: request.handsOverWorkflow ? captureOpenWorkflow() : null,

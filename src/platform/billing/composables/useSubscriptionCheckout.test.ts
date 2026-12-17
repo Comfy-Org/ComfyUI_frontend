@@ -3871,7 +3871,7 @@ describe('useSubscriptionCheckout', () => {
    * and half of it is a legacy branch that Step 5 deletes; the rest of this
    * suite asserts a great deal but not as a matrix over the two rails, so a
    * removal could pass by deleting a case rather than by preserving a
-   * behaviour. Every row below asserts the same user-visible result on both
+   * behavior. Every row below asserts the same user-visible result on both
    * rails, so a removal that changes one of them fails here.
    */
   describe('rail x checkoutType x outcome', () => {
@@ -4852,7 +4852,7 @@ describe('useSubscriptionCheckout', () => {
         billing_op_id: 'op-unknown-phase'
       })
       // Absent is no claim, never an implied in_progress — but it is equally
-      // not a licence to stop polling and prompt.
+      // not a license to stop polling and prompt.
       vi.mocked(useBillingOperationStore().getOperation).mockReturnValue(
         billingOperation({ phase: null })
       )

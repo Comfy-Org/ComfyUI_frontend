@@ -665,7 +665,7 @@ async function rowFor(
 
 function serializingPack(
   name: string,
-  serializer: (serialised: ISerialisedNode) => void
+  serializer: (serialized: ISerialisedNode) => void
 ) {
   return async () => {
     const { useExtensionService } =
@@ -681,7 +681,7 @@ function serializingPack(
 
 function numericNamePack(
   name: string,
-  serializer?: (this: LGraphNode, serialised: ISerialisedNode) => void
+  serializer?: (this: LGraphNode, serialized: ISerialisedNode) => void
 ) {
   return async () => {
     const { useExtensionService } =
@@ -1072,9 +1072,9 @@ describe('form proof, hooks that rewrite in place', () => {
         () => {
           const base = LGraphNode.prototype.serialize
           LGraphNode.prototype.serialize = function (this: LGraphNode) {
-            const serialised = base.call(this)
-            serialised.widgets_values?.reverse()
-            return serialised
+            const serialized = base.call(this)
+            serialized.widgets_values?.reverse()
+            return serialized
           }
         }
       )
@@ -1232,9 +1232,9 @@ describe('registry form census', () => {
       const { registryForms } = await rowFor('census-patcher', () => {
         const base = LGraphNode.prototype.serialize
         LGraphNode.prototype.serialize = function (this: LGraphNode) {
-          const serialised = base.call(this)
-          serialised.widgets_values = [...(serialised.widgets_values ?? [])]
-          return serialised
+          const serialized = base.call(this)
+          serialized.widgets_values = [...(serialized.widgets_values ?? [])]
+          return serialized
         }
       })
 

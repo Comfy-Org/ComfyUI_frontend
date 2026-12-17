@@ -12,6 +12,7 @@ import {
 } from '@/lib/litegraph/src/idAllocation'
 import type { LGraphState } from '@/lib/litegraph/src/idAllocation'
 import {
+  normalizeConfiguredLink,
   normalizeConfiguredTopology,
   remapLinkReferences
 } from '@/lib/litegraph/src/linkDeduplication'
@@ -57,6 +58,7 @@ export function normalizeSubgraphDefinitions(
   const clonedRootNodes = normalizedIds.rootNodes
 
   for (const [index, subgraph] of clonedSubgraphs.entries()) {
+    subgraph.links = subgraph.links?.map(normalizeConfiguredLink)
     dropSameOwnerDuplicates(subgraph)
     clonedSubgraphs[index] = normalizeConfiguredTopology(subgraph)
   }
@@ -282,7 +284,7 @@ function remapSubgraphNodeIds(
     state
   )
   if (remappedIds.size === 0) return remappedIds
-  patchSerialisedLinks(
+  patchSerializedLinks(
     [...(subgraph.links ?? []), ...(subgraph.floatingLinks ?? [])],
     remappedIds
   )
@@ -339,7 +341,7 @@ function numericSerializedNodeId(id: SerializedNodeId): number | null {
 }
 
 /** Patches origin_id / target_id in serialized links. */
-function patchSerialisedLinks(
+function patchSerializedLinks(
   links: SerialisableLLink[],
   remappedIds: Map<NodeId, SerializedNodeId>
 ): void {

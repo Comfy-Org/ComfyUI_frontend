@@ -21,7 +21,7 @@ function mountPanel() {
   return render(AgentPanel, {
     props: {
       entries: [],
-      historyGroups: { current: [], today: [], yesterday: [], earlier: [] },
+      historyGroups: { recent: [], workflows: [] },
       greeting: { variant: 'C', canvas: 'empty' }
     },
     global: {
