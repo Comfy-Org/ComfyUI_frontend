@@ -27,6 +27,28 @@ export function median(values: readonly number[]) {
     : (sorted[middle - 1] + sorted[middle]) / 2
 }
 
+/** Event Timing reports only keys that took at least this long. */
+export const KEY_TIMING_THRESHOLD_MS = 16
+
+/**
+ * The key-to-paint latency at `percentile` over `keys` typed keys, counting
+ * each key Event Timing did not report as under its threshold.
+ */
+export function keyLatencyPercentile(
+  reported: readonly number[],
+  keys: number,
+  percentile: number
+) {
+  const unreported = Array.from(
+    { length: keys - reported.length },
+    () => KEY_TIMING_THRESHOLD_MS
+  )
+  return nearestRank(
+    [...reported, ...unreported].sort((a, b) => a - b),
+    percentile
+  )
+}
+
 function heaviest(values: readonly number[], count: number) {
   return [...values]
     .sort((a, b) => b - a)

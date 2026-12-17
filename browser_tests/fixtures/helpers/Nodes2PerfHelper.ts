@@ -7,7 +7,12 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { createLargePng } from '@e2e/fixtures/data/largePng'
 import { NODES2_ACCEPTANCE_SETTINGS } from '@e2e/fixtures/data/nodes2AcceptanceSettings'
 import { realisticPipelineGraph } from '@e2e/fixtures/data/realisticPipelineGraph'
-import { median, round } from '@e2e/fixtures/utils/nodes2PerfStats'
+import {
+  KEY_TIMING_THRESHOLD_MS,
+  keyLatencyPercentile,
+  median,
+  round
+} from '@e2e/fixtures/utils/nodes2PerfStats'
 
 interface FrameProbe {
   costs: number[]
@@ -185,9 +190,19 @@ export class Nodes2PerfHelper {
   }) {
     const samples = await this.interleave(repetitions, async (renderer) => {
       await this.loadGraph(renderer, nodeCount)
-      return median(await this.measureTyping(keys))
+      const reported = await this.measureTyping(keys)
+      return {
+        p90: keyLatencyPercentile(reported, keys, 90),
+        measured: reported.length
+      }
     })
-    return compareRenderers(samples, (sample) => sample)
+    const measured = (renderer: RendererName) =>
+      samples[renderer].map((sample) => sample.measured).join(', ')
+    return {
+      ...compareRenderers(samples, (sample) => sample.p90),
+      floor: KEY_TIMING_THRESHOLD_MS,
+      note: `keys measured at ${KEY_TIMING_THRESHOLD_MS} ms or more, of ${keys} per run: Litegraph ${measured('classic')}; Nodes 2.0 ${measured('Nodes 2.0')}`
+    }
   }
 
   async compareVisitedHeap(nodeCount: number, repetitions: number) {
@@ -710,10 +725,7 @@ export class Nodes2PerfHelper {
       keyLatencies.length,
       'no more reported keys than typed'
     ).toBeLessThanOrEqual(keys)
-    return [
-      ...keyLatencies,
-      ...Array.from({ length: keys - keyLatencies.length }, () => 16)
-    ]
+    return keyLatencies
   }
 
   async visitWholeGraph() {

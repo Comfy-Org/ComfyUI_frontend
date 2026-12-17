@@ -115,7 +115,14 @@ function pairText(path: string, record: Json) {
   const nodes2 = record.nodes2 as Json
   const ratio =
     typeof record.ratio === 'number' ? ` (${record.ratio.toFixed(2)}×)` : ''
-  return `${path}: Litegraph ${formatNumber(classic.median)}, Nodes 2.0 ${formatNumber(nodes2.median)}${ratio}`
+  const shown = (value: unknown) =>
+    typeof record.floor === 'number' &&
+    typeof value === 'number' &&
+    value <= record.floor
+      ? `≤${record.floor}`
+      : formatNumber(value)
+  const note = typeof record.note === 'string' ? `; ${record.note}` : ''
+  return `${path}: Litegraph ${shown(classic.median)}, Nodes 2.0 ${shown(nodes2.median)}${ratio}${note}`
 }
 
 function measurementParts(value: unknown, path: string): string[] {

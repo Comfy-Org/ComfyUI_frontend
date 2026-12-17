@@ -521,6 +521,22 @@ describe('summarizeMeasurement', () => {
   it('returns unparseable input unchanged', () => {
     expect(summarizeMeasurement('not json')).toBe('not json')
   })
+
+  it('shows a latency at its timing floor as at most the floor, with the note', () => {
+    const latency = {
+      classic: { median: 16 },
+      nodes2: { median: 120 },
+      ratio: 7.5,
+      floor: 16,
+      note: 'keys measured: Litegraph 2; Nodes 2.0 14'
+    }
+
+    expect(
+      summarizeMeasurement(JSON.stringify({ scenario: 'typing', latency }))
+    ).toBe(
+      'latency: Litegraph ≤16, Nodes 2.0 120 (7.50×); keys measured: Litegraph 2; Nodes 2.0 14'
+    )
+  })
 })
 
 describe('renderReport', () => {

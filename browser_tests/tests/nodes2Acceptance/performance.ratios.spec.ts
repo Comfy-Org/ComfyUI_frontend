@@ -72,7 +72,7 @@ test.describe(
           annotatePerf({ scenario: 'typing', latency })
           expect(
             latency.ratio,
-            'median key-to-paint latency, Nodes 2.0 / classic'
+            'p90 key-to-paint latency, Nodes 2.0 / classic'
           ).toBeLessThanOrEqual(TYPING_RATIO)
         })
 

@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest'
 
-import { gestureFrameStats } from '@e2e/fixtures/utils/nodes2PerfStats'
+import {
+  gestureFrameStats,
+  keyLatencyPercentile
+} from '@e2e/fixtures/utils/nodes2PerfStats'
+
+describe('keyLatencyPercentile', () => {
+  it('reads the slow keys when more than a tenth of them were reported', () => {
+    expect(keyLatencyPercentile(Array(14).fill(120), 30, 90)).toBe(120)
+  })
+
+  it('reads the timing floor when too few keys were slow to be reported', () => {
+    expect(keyLatencyPercentile([120, 40], 30, 90)).toBe(16)
+  })
+})
 
 describe('gesture frame evidence', () => {
   it('accepts fast measured frames without filtering diagnostic costs', () => {
