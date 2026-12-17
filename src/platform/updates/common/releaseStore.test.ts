@@ -13,7 +13,8 @@ import type { ReleaseNote } from '@/platform/updates/common/releaseService'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 import { useReleaseService } from '@/platform/updates/common/releaseService'
-import { useAuthStore } from '@/stores/authStore'
+import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
 // Mock the dependencies
@@ -35,18 +36,29 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 
 vi.mock(import('@comfyorg/telemetry'))
 
+// getReleases is shared so tests can stub it, while each service instance
+// keeps its own error, as the real composable does.
 vi.mock(import('@/platform/updates/common/releaseService'), () => {
   const getReleases = vi.fn()
   const isLoading = ref(false)
-  const error = ref<string | null>(null)
   return {
     useReleaseService: () => ({
       getReleases,
       isLoading,
-      error
+      error: ref<string | null>(null)
     })
   }
 })
+
+type ServiceThis = { error: Ref<string | null> }
+
+/** A getReleases stub that fails the way the real service does. */
+function failWith(message: string) {
+  return function (this: ServiceThis) {
+    this.error.value = message
+    return Promise.resolve(null)
+  }
+}
 
 vi.mock(import('firebase/auth'))
 
@@ -398,8 +410,9 @@ describe('useReleaseStore', () => {
     it('should handle API errors gracefully', async () => {
       const store = useReleaseStore()
       const releaseService = useReleaseService()
-      vi.mocked(releaseService.getReleases).mockResolvedValue(null)
-      releaseService.error.value = 'API Error'
+      vi.mocked(releaseService.getReleases).mockImplementation(
+        failWith('API Error')
+      )
 
       await store.initialize()
 
@@ -709,6 +722,33 @@ describe('useReleaseStore', () => {
       expect(store.shouldShowPopup).toBe(true)
     })
 
+    it.for([
+      ['missing', undefined],
+      ['blank', '  ']
+    ] as const)(
+      'skips a targeted note with a %s document ID and lets the general note be dismissed',
+      async ([, documentId]) => {
+        seen({})
+        const store = useReleaseStore()
+        vi.mocked(useReleaseService().getReleases).mockResolvedValue([
+          { ...targeted, document_id: documentId },
+          general
+        ])
+
+        await store.fetchReleases()
+
+        expect(store.releases).toEqual([general])
+        expect(store.shouldShowPopup).toBe(true)
+
+        await store.handleWhatsNewSeen('1.2.0')
+        expect(useSettingStore().setMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            'Comfy.Release.SeenNoteIds': ['doc-general']
+          })
+        )
+      }
+    )
+
     it('falls back to the version when the API sends no document ID', () => {
       seen({ version: '1.2.0', status: "what's new seen" })
       const store = useReleaseStore()
@@ -929,6 +969,92 @@ describe('useReleaseStore', () => {
 
         expect(store.releases).toEqual([userBRelease])
         expect(store.isLoading).toBe(false)
+      })
+
+      it('refetches when the token account changes but the session user does not', async () => {
+        useCloudWebSessionStore().state = fromPartial({
+          phase: 'signed_in',
+          session: { user: { id: 'session-user' } }
+        })
+        expect(useAuthStore().userId).toBe('session-user')
+        const store = useReleaseStore()
+        const releaseService = useReleaseService()
+        vi.mocked(releaseService.getReleases).mockResolvedValueOnce([
+          userARelease
+        ])
+        await store.initialize()
+        expect(store.releases).toEqual([userARelease])
+
+        vi.mocked(releaseService.getReleases).mockResolvedValueOnce([
+          userBRelease
+        ])
+        signIn('user-b')
+        await nextTick()
+        expect(store.releases).not.toContainEqual(userARelease)
+
+        await vi.waitFor(() => expect(store.releases).toEqual([userBRelease]))
+      })
+
+      it("never shows the previous account's note or error", async () => {
+        const store = useReleaseStore()
+        const releaseService = useReleaseService()
+        let failUserA: () => void = () => {}
+        vi.mocked(releaseService.getReleases)
+          .mockImplementationOnce(function (this: ServiceThis) {
+            return new Promise((resolve) => {
+              failUserA = () => {
+                this.error.value = 'Failed for user A'
+                resolve(null)
+              }
+            })
+          })
+          .mockResolvedValueOnce(null)
+
+        const userAFetch = store.fetchReleases()
+        await vi.waitFor(() =>
+          expect(releaseService.getReleases).toHaveBeenCalledTimes(1)
+        )
+
+        signIn('user-b')
+        await nextTick()
+        failUserA()
+        await userAFetch
+        await vi.waitFor(() =>
+          expect(releaseService.getReleases).toHaveBeenCalledTimes(2)
+        )
+        await vi.waitFor(() => expect(store.isLoading).toBe(false))
+
+        expect(store.releases).toEqual([])
+        expect(store.error).toBeNull()
+      })
+
+      it("shows the current account's own error, not the previous one's", async () => {
+        const store = useReleaseStore()
+        const releaseService = useReleaseService()
+        let failUserA: () => void = () => {}
+        vi.mocked(releaseService.getReleases)
+          .mockImplementationOnce(function (this: ServiceThis) {
+            return new Promise((resolve) => {
+              failUserA = () => {
+                this.error.value = 'Failed for user A'
+                resolve(null)
+              }
+            })
+          })
+          .mockImplementationOnce(failWith('Failed for user B'))
+
+        const userAFetch = store.fetchReleases()
+        await vi.waitFor(() =>
+          expect(releaseService.getReleases).toHaveBeenCalledTimes(1)
+        )
+
+        signIn('user-b')
+        await vi.waitFor(() => expect(store.error).toBe('Failed for user B'))
+
+        failUserA()
+        await userAFetch
+
+        expect(store.error).toBe('Failed for user B')
       })
 
       it('refetches once sign-in completes after the first fetch', async () => {

@@ -14,7 +14,7 @@ import { useOnboardingOverlayStore } from '@/platform/onboarding/onboardingOverl
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import { stringToLocale } from '@/utils/formatUtil'
 
@@ -29,7 +29,6 @@ export const useReleaseStore = defineStore('release', () => {
   const error = ref<string | null>(null)
 
   // Services
-  const releaseService = useReleaseService()
   const systemStatsStore = useSystemStatsStore()
   const settingStore = useSettingStore()
   const onboardingTourStore = useOnboardingTourStore()
@@ -359,6 +358,8 @@ export const useReleaseStore = defineStore('release', () => {
 
   // Release notes on Cloud can be targeted to the signed-in user, so a
   // logout or account switch must not keep showing the previous user's notes.
+  // The request token comes from the Firebase account, which can change while
+  // the web session still reports the previous user, so both are watched.
   // Armed on the first Cloud fetch rather than at store creation, so merely
   // creating this store never instantiates the auth store.
   function watchSignedInUser(authStore: ReturnType<typeof useAuthStore>) {
@@ -366,7 +367,11 @@ export const useReleaseStore = defineStore('release', () => {
     watchingSignedInUser = true
     const start = () =>
       watch(
-        () => authStore.userId,
+        () =>
+          JSON.stringify([
+            authStore.userId ?? null,
+            authStore.currentUser?.uid ?? null
+          ]),
         (next, prev) => {
           if (next === prev) return
           fetchGeneration++
@@ -396,7 +401,12 @@ export const useReleaseStore = defineStore('release', () => {
     )
   }
 
-  async function requestReleases(): Promise<ReleaseNote[] | null> {
+  interface ReleaseFetchResult {
+    fetched: ReleaseNote[] | null
+    error: string | null
+  }
+
+  async function requestReleases(): Promise<ReleaseFetchResult> {
     // Ensure system stats are loaded
     if (!systemStatsStore.systemStats) {
       await until(systemStatsStore.isInitialized)
@@ -404,7 +414,10 @@ export const useReleaseStore = defineStore('release', () => {
 
     const authHeader = await cohortTargetingAuthHeader()
 
-    return releaseService.getReleases(
+    // Each request gets its own service so its error cannot be overwritten by
+    // a request made for another account.
+    const releaseService = useReleaseService()
+    const fetched = await releaseService.getReleases(
       {
         project: isCloud ? 'cloud' : 'comfyui',
         current_version: currentVersion.value,
@@ -417,13 +430,23 @@ export const useReleaseStore = defineStore('release', () => {
         ...(authHeader && { authHeader })
       }
     )
+    return { fetched, error: fetched ? null : releaseService.error.value }
   }
 
-  function applyFetchedReleases(fetchedReleases: ReleaseNote[] | null) {
-    if (fetchedReleases) {
-      releases.value = fetchedReleases
-    } else if (releaseService.error.value) {
-      error.value = releaseService.error.value
+  // A targeted note without a document ID could never be remembered as
+  // closed, so it is dropped and the general note shows instead.
+  function isDismissible(release: ReleaseNote): boolean {
+    return !release.targeted || !!release.document_id?.trim()
+  }
+
+  function applyFetchedReleases({
+    fetched,
+    error: fetchError
+  }: ReleaseFetchResult) {
+    if (fetched) {
+      releases.value = fetched.filter(isDismissible)
+    } else if (fetchError) {
+      error.value = fetchError
     }
   }
 
@@ -437,8 +460,8 @@ export const useReleaseStore = defineStore('release', () => {
     error.value = null
 
     try {
-      const fetchedReleases = await requestReleases()
-      if (isCurrent()) applyFetchedReleases(fetchedReleases)
+      const result = await requestReleases()
+      if (isCurrent()) applyFetchedReleases(result)
     } catch (err) {
       if (isCurrent()) {
         error.value =
