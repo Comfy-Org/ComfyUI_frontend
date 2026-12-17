@@ -16,6 +16,7 @@ export type BillingAddressCorrection =
 
 export type BillingAddressCorrectionEvent =
   | { readonly type: 'workspaceChanged'; readonly workspaceId: string | null }
+  | { readonly type: 'withdrawn' }
   | {
       readonly type: 'statusRead'
       readonly workspaceId: string
@@ -66,6 +67,8 @@ export function reduceBillingAddressCorrection(
     return event.workspaceId === state.workspaceId
       ? state
       : { kind: 'hidden', workspaceId: event.workspaceId }
+  if (event.type === 'withdrawn')
+    return { kind: 'hidden', workspaceId: state.workspaceId }
   if (event.workspaceId !== state.workspaceId) return state
   if (event.type === 'statusRead')
     return statusRead(state, event.workspaceId, event.status)

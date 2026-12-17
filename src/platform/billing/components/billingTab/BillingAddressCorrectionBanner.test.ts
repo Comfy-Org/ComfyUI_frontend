@@ -6,6 +6,7 @@ import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json'
 import {
   FIXTURE_PROFILE_SESSION_URL,
@@ -15,23 +16,30 @@ import {
 import type { BillingAddressStatusFixture } from '@/platform/billing/billingAddress/__fixtures__/billingAddressFixtures'
 import type { BillingAddressStatus } from '@/platform/billing/billingAddress/billingAddressCorrection'
 import type { BillingAddressPort } from '@/platform/billing/billingAddress/billingAddressPort'
+import type * as BillingTabModule from '@/platform/billing/billingTab'
+import type { BillingTab } from '@/platform/billing/billingTab'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import BillingAddressCorrectionBanner from './BillingAddressCorrectionBanner.vue'
 
-const flags = vi.hoisted(() => ({ billingAddressCorrectionEnabled: true }))
 const tab = vi.hoisted(() => ({
-  reserve: vi.fn(),
-  navigate: vi.fn(),
-  close: vi.fn()
+  reserve: vi.fn<() => BillingTab | null>(),
+  navigate: vi.fn<(url: string) => void>(),
+  close: vi.fn<() => void>()
 }))
 
-vi.mock<unknown>(import('@/composables/useFeatureFlags'), () => ({
-  useFeatureFlags: () => ({ flags })
-}))
-vi.mock<unknown>(import('@/platform/billing/billingTab'), () => ({
-  reserveBillingTab: tab.reserve
-}))
+vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(
+  import('@/platform/billing/billingTab'),
+  (): typeof BillingTabModule => ({
+    reserveBillingTab: tab.reserve,
+    openBillingUrl: vi.fn<(url: string) => boolean>()
+  })
+)
+
+function setFlag(enabled: boolean) {
+  vi.mocked(useFeatureFlags().flags).billingAddressCorrectionEnabled = enabled
+}
 
 const i18n = createI18n({
   legacy: false,
@@ -53,11 +61,17 @@ function setActiveWorkspace(id: string) {
 function renderBanner(port: BillingAddressPort) {
   const readStatus = vi.spyOn(port, 'readStatus')
   const createProfileSession = vi.spyOn(port, 'createProfileSession')
-  render(BillingAddressCorrectionBanner, {
+  const { unmount } = render(BillingAddressCorrectionBanner, {
     props: { port },
     global: { plugins: [i18n] }
   })
-  return { readStatus, createProfileSession }
+  return { readStatus, createProfileSession, unmount }
+}
+
+function deferred<T>() {
+  let resolve: (value: T) => void = () => {}
+  const promise = new Promise<T>((done) => (resolve = done))
+  return { promise, resolve }
 }
 
 function fixtures(...statuses: BillingAddressStatusFixture[]) {
@@ -82,7 +96,7 @@ async function settled(readStatus: MockInstance, calls: number) {
 describe('BillingAddressCorrectionBanner', () => {
   beforeEach(() => {
     setActiveWorkspace(FIXTURE_WORKSPACE_ID)
-    flags.billingAddressCorrectionEnabled = true
+    setFlag(true)
     tab.navigate.mockReset()
     tab.close.mockReset()
     tab.reserve.mockReset()
@@ -110,7 +124,7 @@ describe('BillingAddressCorrectionBanner', () => {
   })
 
   it('reads nothing with billing_address_correction_enabled off', async () => {
-    flags.billingAddressCorrectionEnabled = false
+    setFlag(false)
     const { readStatus } = fixtures('ownerInvalid')
     await nextTick()
 
@@ -291,5 +305,95 @@ describe('BillingAddressCorrectionBanner', () => {
     await vi.waitFor(() => expect(tab.close).toHaveBeenCalled())
     expect(tab.navigate).not.toHaveBeenCalled()
     expect(toastTitles()).toEqual([])
+  })
+
+  it('does not take a status read that started before the editor opened as the verification', async () => {
+    const early = deferred<BillingAddressStatus>()
+    const port = fixtureBillingAddressPort(['ownerInvalid'])
+    const { readStatus } = renderBanner(port)
+    await screen.findByText(TITLE)
+
+    readStatus.mockReturnValueOnce(early.promise)
+    returnToTab()
+    await vi.waitFor(() => expect(readStatus).toHaveBeenCalledTimes(2))
+    await userEvent.click(screen.getByRole('button', { name: ACTION }))
+    expect(tab.navigate).toHaveBeenCalledWith(FIXTURE_PROFILE_SESSION_URL)
+
+    early.resolve('verified')
+    await nextTick()
+    await nextTick()
+
+    expect(toastTitles()).not.toContain(UPDATED)
+    expect(screen.getByText(TITLE)).toBeInTheDocument()
+  })
+
+  it('does not let an older status read undo a newer verified correction', async () => {
+    const afterFailure = deferred<BillingAddressStatus>()
+    const port = fixtureBillingAddressPort(['ownerInvalid'])
+    const { readStatus, createProfileSession } = renderBanner(port)
+    createProfileSession.mockResolvedValueOnce(null)
+    readStatus.mockReturnValueOnce(afterFailure.promise)
+    await userEvent.click(await screen.findByRole('button', { name: ACTION }))
+    await vi.waitFor(() => expect(readStatus).toHaveBeenCalledTimes(2))
+
+    await userEvent.click(screen.getByRole('button', { name: ACTION }))
+    readStatus.mockResolvedValueOnce('verified')
+    returnToTab()
+    await vi.waitFor(() => expect(toastTitles()).toContain(UPDATED))
+
+    afterFailure.resolve('correction_required')
+    await nextTick()
+    await nextTick()
+
+    expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
+  })
+
+  it('closes the reserved tab when the workspace switches away and back before the session arrives', async () => {
+    const session = deferred<string | null>()
+    const { createProfileSession } = fixtures('ownerInvalid')
+    createProfileSession.mockReturnValueOnce(session.promise)
+    await userEvent.click(await screen.findByRole('button', { name: ACTION }))
+
+    setActiveWorkspace('ws-next')
+    await nextTick()
+    setActiveWorkspace(FIXTURE_WORKSPACE_ID)
+    await nextTick()
+    session.resolve(FIXTURE_PROFILE_SESSION_URL)
+
+    await vi.waitFor(() => expect(tab.close).toHaveBeenCalled())
+    expect(tab.navigate).not.toHaveBeenCalled()
+  })
+
+  it('closes the reserved tab and stays silent when Billing settings closes before the session arrives', async () => {
+    const session = deferred<string | null>()
+    const { createProfileSession, unmount } = fixtures('ownerInvalid')
+    createProfileSession.mockReturnValueOnce(session.promise)
+    await userEvent.click(await screen.findByRole('button', { name: ACTION }))
+
+    unmount()
+    session.resolve(null)
+
+    await vi.waitFor(() => expect(tab.close).toHaveBeenCalled())
+    expect(tab.navigate).not.toHaveBeenCalled()
+    expect(toastTitles()).toEqual([])
+  })
+
+  it('withdraws the banner and any pending launch when the flag turns off, and reads again when it turns back on', async () => {
+    const session = deferred<string | null>()
+    const { createProfileSession, readStatus } = fixtures('ownerInvalid')
+    createProfileSession.mockReturnValueOnce(session.promise)
+    await userEvent.click(await screen.findByRole('button', { name: ACTION }))
+
+    setFlag(false)
+    await nextTick()
+    session.resolve(FIXTURE_PROFILE_SESSION_URL)
+
+    await vi.waitFor(() => expect(tab.close).toHaveBeenCalled())
+    expect(tab.navigate).not.toHaveBeenCalled()
+    expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
+
+    setFlag(true)
+    await settled(readStatus, 2)
+    expect(screen.getByText(TITLE)).toBeInTheDocument()
   })
 })

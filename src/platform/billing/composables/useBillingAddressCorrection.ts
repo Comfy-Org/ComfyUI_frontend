@@ -35,6 +35,9 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
     workspaceId: workspace.activeWorkspaceId
   })
 
+  let readGeneration = 0
+  let launchGeneration = 0
+
   function dispatch(event: BillingAddressCorrectionEvent) {
     const before = state.value
     state.value = reduceBillingAddressCorrection(before, event)
@@ -42,15 +45,23 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
       toast.success(t(`${k}.updated`))
   }
 
+  function abandonPendingWork() {
+    readGeneration++
+    launchGeneration++
+  }
+
   async function refresh() {
     const workspaceId = state.value.workspaceId
     if (!flags.billingAddressCorrectionEnabled || !workspaceId) return
+    const generation = ++readGeneration
     const status = await port.readStatus(workspaceId)
+    if (generation !== readGeneration) return
     dispatch({ type: 'statusRead', workspaceId, status })
   }
 
   async function open() {
     const current = state.value
+    if (!flags.billingAddressCorrectionEnabled) return
     if (current.kind !== 'required' || current.launch === 'opening') return
     const { workspaceId } = current
     const tab = reserveBillingTab()
@@ -60,19 +71,24 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
       })
       return
     }
+    readGeneration++
+    const generation = ++launchGeneration
     dispatch({ type: 'launchStarted', workspaceId })
     const url = await port.createProfileSession(
       workspaceId,
       billingSettingsUrl(workspaceId)
     )
-    if (url && state.value.workspaceId === workspaceId) {
+    if (generation !== launchGeneration) {
+      tab.close()
+      return
+    }
+    if (url) {
       tab.navigate(url)
       dispatch({ type: 'launchOpened', workspaceId })
       return
     }
     tab.close()
     dispatch({ type: 'launchFailed', workspaceId })
-    if (state.value.workspaceId !== workspaceId) return
     toast.error(t('g.error'), { description: t(`${k}.openFailed`) })
     await refresh()
   }
@@ -80,12 +96,22 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
   watch(
     () => workspace.activeWorkspaceId,
     (workspaceId) => {
+      abandonPendingWork()
       dispatch({ type: 'workspaceChanged', workspaceId })
       void refresh()
     }
   )
+  watch(
+    () => flags.billingAddressCorrectionEnabled,
+    (enabled) => {
+      abandonPendingWork()
+      if (enabled) void refresh()
+      else dispatch({ type: 'withdrawn' })
+    }
+  )
   onMounted(() => void refresh())
   onScopeDispose(registerRefreshOnReturn(refresh))
+  onScopeDispose(abandonPendingWork)
 
   const view = computed<BillingBannerView | null>(() =>
     state.value.kind === 'required'

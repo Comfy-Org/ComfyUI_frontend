@@ -127,6 +127,12 @@ describe(reduceBillingAddressCorrection, () => {
       to: opening
     },
     {
+      name: 'hides the banner when the feature is withdrawn',
+      from: opened,
+      event: { type: 'withdrawn' },
+      to: hidden
+    },
+    {
       name: 'does not repeat success on a later verified read',
       from: corrected,
       event: read('verified'),
