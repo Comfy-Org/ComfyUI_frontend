@@ -32,9 +32,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ !github.event.pull_request.head.repo.fork && github.head_ref || github.ref }}
-          token: ${{ !github.event.pull_request.head.repo.fork && secrets.PR_GH_TOKEN || github.token }}
           fetch-depth: 0
           filter: blob:none
+          persist-credentials: false
 
       - name: Setup frontend
         id: setup
@@ -87,11 +87,41 @@ jobs:
       - name: Commit changes
         if: steps.verify-changed-files.outputs.changed == 'true' && github.event.pull_request.head.repo.full_name == github.repository
         run: |
-          git config --local user.email "action@github.com"
-          git config --local user.name "GitHub Action"
+          set -euo pipefail
+          git -c core.hooksPath=/dev/null config --local user.email "action@github.com"
+          git -c core.hooksPath=/dev/null config --local user.name "GitHub Action"
           git add .
-          git commit -m "[automated] Apply ESLint and Oxfmt fixes"
-          git push
+          git -c core.hooksPath=/dev/null commit -m "[automated] Apply ESLint and Oxfmt fixes"
+
+      - name: Push changes
+        if: steps.verify-changed-files.outputs.changed == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          TARGET_BRANCH: ${{ github.head_ref || github.ref_name }}
+          PUSH_TOKEN: ${{ secrets.PR_GH_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          if git config --local --get-regexp '^((url|http|credential)\.|core\.(hookspath|hooksPath|askpass|askPass|fsmonitor)$)' >/dev/null 2>&1; then
+            echo "::error::Unexpected git config overrides detected before push." >&2
+            exit 1
+          fi
+          askpass="$(mktemp)"
+          trap 'rm -f "$askpass"' EXIT
+          cat >"$askpass" <<'EOF'
+          #!/usr/bin/env sh
+          case "$1" in
+            *Username*) printf '%s\n' 'x-access-token' ;;
+            *) printf '%s\n' "${PUSH_TOKEN}" ;;
+          esac
+          EOF
+          chmod 700 "$askpass"
+          GIT_TERMINAL_PROMPT=0 \
+          GIT_CONFIG_GLOBAL=/dev/null \
+          GIT_CONFIG_NOSYSTEM=1 \
+          GIT_ASKPASS="$askpass" \
+          git -c core.hooksPath=/dev/null \
+              -c credential.helper= \
+              -c core.askPass= \
+              push "https://github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${TARGET_BRANCH}"
 
       - name: Fail for fork PRs with unfixed lint/format issues
         if: steps.verify-changed-files.outputs.changed == 'true' && github.event.pull_request.head.repo.full_name != github.repository
@@ -148,6 +178,8 @@ jobs:
     steps:
       - name: Checkout PR
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup frontend
         uses: ./.github/actions/setup-frontend
@@ -174,6 +206,8 @@ jobs:
     steps:
       - name: Checkout PR
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup frontend
         uses: ./.github/actions/setup-frontend
@@ -205,6 +239,7 @@ jobs:
           # source blobs recorded in src/locales/.source-manifest.json
           fetch-depth: 0
           filter: blob:none
+          persist-credentials: false
 
       - name: Setup frontend
         uses: ./.github/actions/setup-frontend

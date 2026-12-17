@@ -9,20 +9,15 @@ summary() {
   return 0
 }
 
-releases_json=$(gh release list --repo "$REPO" --limit 1000 \
-  --json tagName,isDraft,isPrerelease,isLatest)
-
-if [[ "$(jq 'length' <<<"$releases_json")" -ge 1000 ]]; then
-  echo "::warning::Release count hit the --limit 1000 cap; results may be truncated."
-fi
-
 # design-system, desktop-ui and npm-types cut their own tags in this repo.
 readonly FRONTEND_TAG='^v[0-9]+\.[0-9]+\.[0-9]+$'
 
-mapfile -t stable_tags < <(
-  jq -r '.[] | select(.isDraft == false and .isPrerelease == false) | .tagName' \
-    <<<"$releases_json" | grep -E "$FRONTEND_TAG" || true
+tags_raw=$(
+  gh api --paginate --slurp "repos/${REPO}/releases?per_page=100" |
+    jq -r '.[][] | select(.draft == false and .prerelease == false) | .tag_name'
 )
+
+mapfile -t stable_tags < <(grep -E "$FRONTEND_TAG" <<<"$tags_raw" || true)
 
 if [[ ${#stable_tags[@]} -eq 0 ]]; then
   echo "::warning::No stable semver releases found; '--front-end-version latest' will 404 until one exists."
@@ -31,7 +26,16 @@ fi
 
 highest_tag=$(printf '%s\n' "${stable_tags[@]}" | sort -V | tail -1)
 
-current_tag=$(jq -r '[.[] | select(.isLatest)][0].tagName // empty' <<<"$releases_json")
+latest_stderr=$(mktemp)
+trap 'rm -f "$latest_stderr"' EXIT
+if latest_json=$(gh api "repos/${REPO}/releases/latest" 2>"$latest_stderr"); then
+  current_tag=$(jq -r '.tag_name // empty' <<<"$latest_json")
+elif grep -q 'HTTP 404' "$latest_stderr"; then
+  current_tag=""
+else
+  cat "$latest_stderr" >&2
+  exit 1
+fi
 echo "Highest stable semver: $highest_tag — GitHub's latest: ${current_tag:-<none>}"
 
 if [[ "$current_tag" == "$highest_tag" ]]; then

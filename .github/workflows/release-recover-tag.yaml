@@ -13,6 +13,14 @@ on:
         description: 'Existing tag on that branch that has no release (e.g. v1.61.1). Builds the tag instead of the branch tip.'
         required: false
         type: string
+      release_channel:
+        description: "Release channel ('stable' sets IS_NIGHTLY=false; 'nightly' sets IS_NIGHTLY=true)"
+        required: false
+        default: 'stable'
+        type: choice
+        options:
+          - stable
+          - nightly
 
 concurrency:
   group: release-recover-tag
@@ -96,8 +104,18 @@ jobs:
           ALGOLIA_API_KEY: ${{ secrets.ALGOLIA_API_KEY }}
           ENABLE_MINIFY: 'true'
           USE_PROD_CONFIG: 'true'
-          IS_NIGHTLY: ${{ inputs.branch == 'main' }}
+          RELEASE_CHANNEL: ${{ inputs.release_channel || 'stable' }}
+          IS_NIGHTLY: ${{ (inputs.release_channel || 'stable') == 'nightly' && 'true' || 'false' }}
         run: |
+          set -euo pipefail
+          case "${RELEASE_CHANNEL}" in
+            stable) export IS_NIGHTLY=false ;;
+            nightly) export IS_NIGHTLY=true ;;
+            *)
+              echo "::error::Unsupported RELEASE_CHANNEL: ${RELEASE_CHANNEL}" >&2
+              exit 1
+              ;;
+          esac
           pnpm install --frozen-lockfile
 
           DISTRIBUTION=desktop pnpm build

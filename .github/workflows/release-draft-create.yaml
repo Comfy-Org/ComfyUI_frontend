@@ -11,6 +11,9 @@ on:
 permissions:
   contents: read
 
+env:
+  RELEASE_CHANNEL: stable
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,25 +23,58 @@ jobs:
     outputs:
       version: ${{ steps.current_version.outputs.version }}
       is_prerelease: ${{ steps.check_prerelease.outputs.is_prerelease }}
+      should_release: ${{ steps.version_change.outputs.changed }}
     steps:
-      - name: Checkout code
+      - name: Checkout merge commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Check if package version changed
+        id: version_change
+        run: |
+          set -euo pipefail
+          if git diff --quiet HEAD^1 HEAD -- package.json; then
+            echo "::notice title=No version change::package.json was unchanged between HEAD^1 and HEAD; skipping release."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          PREV_JSON=$(git show HEAD^1:package.json 2>/dev/null || true)
+          if [ -z "$PREV_JSON" ]; then
+            echo "::notice title=Missing parent manifest::package.json did not exist in HEAD^1; skipping release."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          PREV_VERSION=$(printf '%s' "$PREV_JSON" | node -pe "JSON.parse(require('fs').readFileSync(0, 'utf8')).version ?? ''")
+          VERSION=$(node -p "require('./package.json').version ?? ''")
+          if [ -z "$VERSION" ] || [ "$PREV_VERSION" = "$VERSION" ]; then
+            echo "::notice title=No version change::package.json .version remained '${VERSION}' (was '${PREV_VERSION}'); skipping release."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Install pnpm
+        if: steps.version_change.outputs.changed == 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - if: steps.version_change.outputs.changed == 'true'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: '.nvmrc'
           cache: 'pnpm'
 
       - name: Get current version
         id: current_version
+        if: steps.version_change.outputs.changed == 'true'
         run: |
           VERSION=$(node -p "require('./package.json').version")
           echo "version=$VERSION" >> $GITHUB_OUTPUT
       - name: Check if prerelease
         id: check_prerelease
+        if: steps.version_change.outputs.changed == 'true'
         run: |
           VERSION=${{ steps.current_version.outputs.version }}
           if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+- ]]; then
@@ -47,14 +83,25 @@ jobs:
             echo "is_prerelease=false" >> $GITHUB_OUTPUT
           fi
       - name: Build project
+        if: steps.version_change.outputs.changed == 'true'
         env:
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           ALGOLIA_APP_ID: ${{ secrets.ALGOLIA_APP_ID }}
           ALGOLIA_API_KEY: ${{ secrets.ALGOLIA_API_KEY }}
           ENABLE_MINIFY: 'true'
           USE_PROD_CONFIG: 'true'
-          IS_NIGHTLY: ${{  case(github.ref == 'refs/heads/main', 'true', 'false') }}
+          RELEASE_CHANNEL: ${{ env.RELEASE_CHANNEL || 'stable' }}
+          IS_NIGHTLY: ${{ (env.RELEASE_CHANNEL || 'stable') == 'nightly' && 'true' || 'false' }}
         run: |
+          set -euo pipefail
+          case "${RELEASE_CHANNEL}" in
+            stable) export IS_NIGHTLY=false ;;
+            nightly) export IS_NIGHTLY=true ;;
+            *)
+              echo "::error::Unsupported RELEASE_CHANNEL: ${RELEASE_CHANNEL}" >&2
+              exit 1
+              ;;
+          esac
           pnpm install --frozen-lockfile
 
           # Desktop-specific release artifact with desktop distribution flags.
@@ -65,6 +112,7 @@ jobs:
           pnpm build
           pnpm zipdist
       - name: Upload dist artifact
+        if: steps.version_change.outputs.changed == 'true'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: dist-files
@@ -75,6 +123,7 @@ jobs:
 
   draft_release:
     needs: build
+    if: needs.build.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Download dist artifact
@@ -100,7 +149,7 @@ jobs:
             dist.zip
             dist-desktop.zip
           tag_name: v${{ needs.build.outputs.version }}
-          target_commitish: ${{ github.event.pull_request.base.ref }}
+          target_commitish: ${{ github.event.pull_request.merge_commit_sha }}
           make_latest: >-
             ${{ github.event.pull_request.base.ref == 'main' &&
                 needs.build.outputs.is_prerelease == 'false' }}
@@ -138,6 +187,7 @@ jobs:
   publish_types:
     name: Publish @comfyorg/comfyui-frontend-types
     needs: build
+    if: needs.build.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -162,7 +212,8 @@ jobs:
   # GITHUB_TOKEN releases emit no events, so the reconciler's own trigger never fires.
   enforce_latest:
     name: Enforce Latest Release
-    needs: draft_release
+    needs: [build, draft_release]
+    if: needs.build.outputs.should_release == 'true'
     permissions:
       contents: write
     uses: ./.github/workflows/release-enforce-latest.yaml
@@ -173,9 +224,10 @@ jobs:
   comment_release_summary:
     name: Comment Release Summary
     needs:
+      - build
       - draft_release
       - publish_types
-    if: success()
+    if: success() && needs.build.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -187,6 +239,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
           fetch-depth: 2
+          persist-credentials: false
 
       - name: Post release summary comment
         continue-on-error: true

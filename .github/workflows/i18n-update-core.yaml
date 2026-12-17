@@ -24,7 +24,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ secrets.PR_GH_TOKEN }}
           # Keep generation and the eventual push on the same branch commit.
           # A moved remote then fails normally instead of merging stale output.
           ref: ${{ github.head_ref || github.ref_name }}
@@ -32,6 +31,7 @@ jobs:
           # English source blobs recorded in src/locales/.source-manifest.json
           fetch-depth: 0
           filter: blob:none
+          persist-credentials: false
 
       # Setup playwright environment
       - name: Setup ComfyUI Frontend
@@ -67,15 +67,52 @@ jobs:
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       - name: Commit updated locales
+        id: commit-locales
+        run: |
+          set -euo pipefail
+          git add src/locales/
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          bash "$(git ls-files --error-unmatch -- tools/ci/src/cicd/check-json.sh 2>/dev/null || git ls-files -- scripts/cicd/check-json.sh)"
+          git -c core.hooksPath=/dev/null -c user.name=github-actions -c user.email=github-actions@github.com \
+            commit -m 'Update locales'
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Push updated locales
+        if: steps.commit-locales.outputs.changed == 'true'
         env:
           TARGET_BRANCH: ${{ github.head_ref || github.ref_name }}
+          PUSH_TOKEN: ${{ secrets.PR_GH_TOKEN }}
         run: |
-          git add src/locales/
-          if git diff --cached --quiet; then exit 0; fi
-          bash "$(git ls-files --error-unmatch -- tools/ci/src/cicd/check-json.sh 2>/dev/null || git ls-files -- scripts/cicd/check-json.sh)"
-          git -c user.name=github-actions -c user.email=github-actions@github.com \
-            commit -m 'Update locales'
-          git push origin "HEAD:refs/heads/$TARGET_BRANCH"
+          set -euo pipefail
+          if [ -z "${PUSH_TOKEN}" ]; then
+            echo "::error::PR_GH_TOKEN is required to push updated locales." >&2
+            exit 1
+          fi
+          if git config --local --get-regexp '^((url|http|credential)\.|core\.(hookspath|hooksPath|askpass|askPass|fsmonitor)$)' >/dev/null 2>&1; then
+            echo "::error::Unexpected git config overrides detected before push." >&2
+            exit 1
+          fi
+          askpass="$(mktemp)"
+          trap 'rm -f "$askpass"' EXIT
+          cat >"$askpass" <<'EOF'
+          #!/usr/bin/env sh
+          case "$1" in
+            *Username*) printf '%s\n' 'x-access-token' ;;
+            *) printf '%s\n' "${PUSH_TOKEN}" ;;
+          esac
+          EOF
+          chmod 700 "$askpass"
+          GIT_TERMINAL_PROMPT=0 \
+          GIT_CONFIG_GLOBAL=/dev/null \
+          GIT_CONFIG_NOSYSTEM=1 \
+          GIT_ASKPASS="$askpass" \
+          git -c core.hooksPath=/dev/null \
+              -c credential.helper= \
+              -c core.askPass= \
+              push "https://github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${TARGET_BRANCH}"
       - name: Fail if translation did not complete
         if: steps.translate.outcome == 'failure'
         run: |

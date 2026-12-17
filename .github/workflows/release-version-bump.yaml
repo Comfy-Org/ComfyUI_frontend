@@ -112,7 +112,7 @@ jobs:
                 continue
               }
 
-              if (pr.user?.login !== 'github-actions[bot]') {
+              if (!['comfy-pr-bot', 'github-actions[bot]'].includes(pr.user?.login)) {
                 continue
               }
 

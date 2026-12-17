@@ -13,9 +13,16 @@ import type { SkillPack } from '@/platform/skills/types'
 import { useSkillPacksStore } from './skillPacksStore'
 
 const mocks = vi.hoisted(() => ({
+  isCloud: true,
   isFeatureEnabled: vi.fn(),
   onFeatureFlags: vi.fn(),
   reportError: vi.fn()
+}))
+
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return mocks.isCloud
+  }
 }))
 
 vi.mock<unknown>(import('posthog-js'), () => ({
@@ -58,6 +65,8 @@ function deferredCatalog() {
 
 describe('skillPacksStore', () => {
   beforeEach(() => {
+    vi.stubGlobal('__DISTRIBUTION__', 'cloud')
+    mocks.isCloud = true
     vi.mocked(listSkillPacks).mockResolvedValue([])
     mocks.isFeatureEnabled.mockReturnValue(true)
   })
@@ -388,6 +397,19 @@ describe('skillPacksStore', () => {
 
     await store.startFlagGate()
 
+    expect(store.enabled).toBe(true)
+    expect(listSkillPacks).toHaveBeenCalledOnce()
+  })
+
+  it('skips loading PostHog outside Cloud while still enabling a hosted agent', async () => {
+    mocks.isCloud = false
+    hostAgent('ready')
+    const store = useSkillPacksStore()
+
+    await store.startFlagGate()
+
+    expect(mocks.isFeatureEnabled).not.toHaveBeenCalled()
+    expect(mocks.onFeatureFlags).not.toHaveBeenCalled()
     expect(store.enabled).toBe(true)
     expect(listSkillPacks).toHaveBeenCalledOnce()
   })
