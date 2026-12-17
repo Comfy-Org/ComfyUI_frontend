@@ -733,24 +733,6 @@ describe('AddCreditsDialog when tax is added at checkout', () => {
     expectTaxRows('$50.00')
   })
 
-  it('explains the tax on keyboard focus and keeps it open after a tap', async () => {
-    const { user } = renderTaxDialog(true)
-    await within(summary()).findByText('$50.00 plus tax at checkout')
-    await user.click(continueButton())
-    const tip =
-      'Tax depends on your billing address. Stripe shows the exact amount before you pay.'
-    const info = within(openedSummary()).getByRole('button', {
-      name: 'Estimated tax'
-    })
-
-    info.focus()
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(tip)
-
-    await user.keyboard('{Escape}')
-    await user.click(info)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(tip)
-  })
-
   it('shows the tax rows after following the blocked pop-up link', async () => {
     const { ports, user, emitted } = renderTaxDialog(true)
     await within(summary()).findByText('$50.00 plus tax at checkout')

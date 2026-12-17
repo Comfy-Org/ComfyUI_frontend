@@ -7843,7 +7843,6 @@
       "subtotal": "Subtotal",
       "estimatedTax": "Estimated tax",
       "taxShownOnStripe": "Shown on Stripe",
-      "taxTip": "Tax depends on your billing address. Stripe shows the exact amount before you pay.",
       "totalDue": "Total due",
       "totalPlusTax": "{amount} + tax",
       "reopen": "Reopen checkout"

@@ -18,15 +18,9 @@
           </dt>
           <dd class="m-0 tabular-nums">{{ format.money(amountCents) }}</dd>
         </div>
-        <div class="flex items-center justify-between">
-          <dt class="flex items-center gap-1 text-muted-foreground">
+        <div class="flex justify-between">
+          <dt class="text-muted-foreground">
             {{ translate('opened.estimatedTax') }}
-            <TooltipProvider>
-              <BillingInfoTip
-                :text="translate('opened.taxTip')"
-                :label="translate('opened.estimatedTax')"
-              />
-            </TooltipProvider>
           </dt>
           <dd class="m-0">{{ translate('opened.taxShownOnStripe') }}</dd>
         </div>
@@ -93,10 +87,8 @@ import type {
   AddCreditsTranslate
 } from '@comfyorg/account-core/billing'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { cn } from '@comfyorg/tailwind-utils'
 
-import BillingInfoTip from '#/billing/tab/BillingInfoTip.vue'
 import AddCreditsNotice from './AddCreditsNotice.vue'
 import type { AddCreditsFormat, AddCreditsUi } from './addCreditsPresentation'
 import { footerBarClass, noticeCopyFor } from './addCreditsPresentation'
