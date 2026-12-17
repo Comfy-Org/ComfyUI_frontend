@@ -364,9 +364,11 @@ export function useAttachment(options: UseAttachmentOptions) {
   ) {
     return (): undefined => {
       const failureCause = uploadFailureCause(cause)
+      const unreadable = failureCause === 'file_unreadable'
       reportError(new Error('Agent attachment upload failed'), {
         surface: 'agent',
         errorType,
+        ...(unreadable && { level: 'warning' as const }),
         fingerprint: [errorType, failureCause],
         tags: {
           failure_kind: 'caught_unexpected',
@@ -388,7 +390,12 @@ export function useAttachment(options: UseAttachmentOptions) {
       })
       if (notify)
         options.onError?.(
-          i18n.global.t('agent.attachmentUploadFailed', { name: file.name })
+          i18n.global.t(
+            unreadable
+              ? 'agent.attachmentUnreadable'
+              : 'agent.attachmentUploadFailed',
+            { name: file.name }
+          )
         )
       options.remove(id)
       return undefined

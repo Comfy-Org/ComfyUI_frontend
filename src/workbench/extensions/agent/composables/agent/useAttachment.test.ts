@@ -1257,6 +1257,39 @@ describe('useAttachment', () => {
     }
   )
 
+  it('tells the user to save an unreadable file locally and reports it as a warning', async () => {
+    const upload = vi
+      .fn()
+      .mockRejectedValue(new DOMException('unreadable', 'NotReadableError'))
+    const onError = vi.fn()
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, onError, ...registry })
+
+    await addFiles([fileOfSize('photo.jpg', 36470, 'image/jpeg')])
+
+    expect(registry.chips).toEqual([])
+    expect(onError).toHaveBeenCalledExactlyOnceWith(
+      'photo.jpg could not be read. Save it to your device, then attach it again.'
+    )
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({
+        level: 'warning',
+        fingerprint: ['agent_attachment_upload_failed', 'file_unreadable']
+      })
+    )
+  })
+
+  it('keeps other upload failures at error level', async () => {
+    const upload = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+    expect(vi.mocked(reportError).mock.calls[0][1].level).toBeUndefined()
+  })
+
   it.for([
     { label: 'a dropped connection', cause: new TypeError('Failed to fetch') },
     {
