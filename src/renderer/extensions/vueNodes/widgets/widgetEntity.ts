@@ -400,7 +400,13 @@ export function reportWidgetWrite(
     )
     return
   }
-  notifyWidgetValueChanged(widget, value, oldValue, { node, canvas })
+  notifyWidgetValueChanged(
+    widget,
+    value,
+    oldValue,
+    { node, canvas },
+    callNodeHook
+  )
 }
 
 /** Writes a value from the UI: store, live widget, and stale errors. */

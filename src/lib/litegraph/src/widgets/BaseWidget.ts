@@ -136,14 +136,18 @@ export function extensionValue<T>(value: T): T | null | undefined {
 
 type WidgetChangeHook = 'callback' | 'setProperty' | 'onWidgetChanged'
 
-const reportedHookFailures = new WeakMap<LGraphNode, Set<WidgetChangeHook>>()
-
-/** Runs an extension's widget-change hook so that its failure is reported once per node and hook, not thrown into the write. */
-export function callNodeHook(
+type HookRunner = (
   hook: WidgetChangeHook,
   node: LGraphNode,
   call: () => void
-): void {
+) => void
+
+const propagateHookFailure: HookRunner = (_hook, _node, call) => call()
+
+const reportedHookFailures = new WeakMap<LGraphNode, Set<WidgetChangeHook>>()
+
+/** Runs an extension's widget-change hook so that its failure is reported once per node and hook, not thrown into the write. */
+export const callNodeHook: HookRunner = (hook, node, call) => {
   try {
     call()
   } catch (error) {
@@ -164,19 +168,21 @@ export function callNodeHook(
 /**
  * Reports a widget value that has just changed, as the canvas does: syncs the
  * bound property, calls the widget callback and the node's `onWidgetChanged`,
- * and bumps the graph version.
+ * and bumps the graph version. A failing hook throws to the caller unless
+ * `runHook` contains it.
  */
 export function notifyWidgetValueChanged(
   widget: IBaseWidget,
   value: IBaseWidget['value'],
   oldValue: unknown,
-  { e, node, canvas, pos }: WidgetValueOptions & { pos?: Point }
+  { e, node, canvas, pos }: WidgetValueOptions & { pos?: Point },
+  runHook: HookRunner = propagateHookFailure
 ): void {
-  syncBoundProperty(widget, value, node)
-  callNodeHook('callback', node, () =>
+  syncBoundProperty(widget, value, node, runHook)
+  runHook('callback', node, () =>
     widget.callback?.(widget.value, canvas, node, pos, e)
   )
-  reportChangeToNode(widget, value, oldValue, node)
+  reportChangeToNode(widget, value, oldValue, node, runHook)
 }
 
 /** Reports a committed edit whose callback already ran on each input. */
@@ -186,18 +192,19 @@ export function notifyWidgetEditCommitted(
   oldValue: unknown,
   node: LGraphNode
 ): void {
-  syncBoundProperty(widget, value, node)
-  reportChangeToNode(widget, value, oldValue, node)
+  syncBoundProperty(widget, value, node, callNodeHook)
+  reportChangeToNode(widget, value, oldValue, node, callNodeHook)
 }
 
 function syncBoundProperty(
   widget: IBaseWidget,
   value: IBaseWidget['value'],
-  node: LGraphNode
+  node: LGraphNode,
+  runHook: HookRunner
 ) {
   const property = extensionValue(widget.options)?.property
   if (property && node.properties[property] !== undefined) {
-    callNodeHook('setProperty', node, () => node.setProperty(property, value))
+    runHook('setProperty', node, () => node.setProperty(property, value))
   }
 }
 
@@ -205,9 +212,10 @@ function reportChangeToNode(
   widget: IBaseWidget,
   value: IBaseWidget['value'],
   oldValue: unknown,
-  node: LGraphNode
+  node: LGraphNode,
+  runHook: HookRunner
 ) {
-  callNodeHook('onWidgetChanged', node, () =>
+  runHook('onWidgetChanged', node, () =>
     node.onWidgetChanged?.(
       extensionValue(widget.name) ?? '',
       value,

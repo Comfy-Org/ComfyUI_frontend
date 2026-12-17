@@ -7,7 +7,9 @@ import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget, INumericWidget } from '@comfyorg/graph-model/widgets'
 import {
   BaseWidget,
-  extensionValue
+  callNodeHook,
+  extensionValue,
+  notifyWidgetValueChanged
 } from '@/lib/litegraph/src/widgets/BaseWidget'
 import type {
   DrawWidgetOptions,
@@ -798,7 +800,17 @@ describe('BaseWidget.setValue', () => {
     expect(node.graph!._version).toBeGreaterThan(versionBefore)
   })
 
-  it('reports each failing extension hook and still runs the rest of the change', () => {
+  it('lets a failing extension hook throw out of setValue, so its caller can roll back', () => {
+    const widget = createTestWidget(node)
+    node.onWidgetChanged = () => {
+      throw new Error('pack hook failed')
+    }
+
+    expect(() => widget.setValue(7, { node })).toThrow('pack hook failed')
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('reports each failing extension hook and still runs the rest of the change, when the hooks are contained', () => {
     node.properties.bound = 42
     const widget = createTestWidget(node, {
       options: { min: 0, max: 100, property: 'bound' }
@@ -811,9 +823,9 @@ describe('BaseWidget.setValue', () => {
     node.onWidgetChanged = vi.fn(fail('onWidgetChanged'))
     const versionBefore = node.graph!._version
 
-    widget.setValue(7, { node })
+    notifyWidgetValueChanged(widget, 7, 42, { node }, callNodeHook)
 
-    expect(widget.value).toBe(7)
+    expect(node.properties.bound).toBe(7)
     expect(node.onWidgetChanged).toHaveBeenCalledOnce()
     expect(node.graph!._version).toBeGreaterThan(versionBefore)
     expect(
@@ -829,8 +841,8 @@ describe('BaseWidget.setValue', () => {
       throw new Error('pack hook failed')
     }
 
-    widget.setValue(7, { node })
-    widget.setValue(8, { node })
+    notifyWidgetValueChanged(widget, 7, 42, { node }, callNodeHook)
+    notifyWidgetValueChanged(widget, 8, 7, { node }, callNodeHook)
 
     expect(reportError).toHaveBeenCalledOnce()
   })
