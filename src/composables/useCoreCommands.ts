@@ -8,7 +8,10 @@ import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewpor
 import { useSubgraphOperations } from '@/composables/graph/useSubgraphOperations'
 import { useExternalLink } from '@/composables/useExternalLink'
 import { useModelSelectorDialog } from '@/composables/useModelSelectorDialog'
-import { convertSetGetNodes } from '@/platform/graphRepair/setGetRepair'
+import {
+  convertSetGetNodes,
+  convertUseEverywhereNodes
+} from '@/platform/graphRepair/namedLinkRepair'
 import {
   DEFAULT_DARK_THEME_PRESET,
   DEFAULT_LIGHT_THEME_PRESET
@@ -590,6 +593,18 @@ export function useCoreCommands(): ComfyCommand[] {
         const { canvas } = useApp()
         if (!canvas.graph || canvas.state.readOnly) return
         convertSetGetNodes(canvas, canvas.graph.rootGraph)
+      }
+    },
+    {
+      id: 'Comfy.Canvas.ConvertUseEverywhereToNamedLinks',
+      icon: 'icon-[lucide--tag]',
+      label: 'Convert Use Everywhere Broadcasts to Named Links',
+      versionAdded: '1.62.0',
+      mutatesGraph: true,
+      function: () => {
+        const { canvas } = useApp()
+        if (!canvas.graph || canvas.state.readOnly) return
+        convertUseEverywhereNodes(canvas, canvas.graph.rootGraph)
       }
     },
     {

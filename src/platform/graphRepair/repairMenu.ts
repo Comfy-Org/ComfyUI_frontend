@@ -9,9 +9,9 @@ import {
   nodeRerouteRepair
 } from '@/platform/graphRepair/rerouteNodeRepair'
 import {
-  canvasSetGetRepair,
-  nodeSetGetRepair
-} from '@/platform/graphRepair/setGetRepair'
+  canvasNamedLinkRepairs,
+  nodeNamedLinkRepairs
+} from '@/platform/graphRepair/namedLinkRepair'
 
 /** An eligible repair action for one menu invocation. */
 export interface RepairMenuItem {
@@ -36,7 +36,7 @@ export function getNodeRepairItems(
     : [node]
   return compact([
     nodeRerouteRepair(graph, nodes),
-    nodeSetGetRepair(canvas, graph, nodes)
+    ...nodeNamedLinkRepairs(canvas, graph, nodes)
   ])
 }
 
@@ -46,7 +46,7 @@ export function getCanvasRepairItems(canvas: LGraphCanvas): RepairMenuItem[] {
   if (!graph || canvas.state.readOnly) return []
   return compact([
     canvasRerouteRepair(graph),
-    canvasSetGetRepair(canvas, graph)
+    ...canvasNamedLinkRepairs(canvas, graph)
   ])
 }
 
