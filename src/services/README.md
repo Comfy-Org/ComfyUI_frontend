@@ -330,8 +330,9 @@ Node search ranks matches by tier (exact, prefix, word, substring, all words, al
 
 1. Add `{ "query": "...", "first": "NodeClassName" }` to the cases.
 2. Run `pnpm search-ranking:tune`. It lists the failing cases with where the preferred node landed and what came first, then every single weight change that fixes or breaks a case.
-3. Try a combination with `pnpm search-ranking:tune --weights '{"wordStarts":4.5}'`, which also reports what it fixes and breaks against the current weights.
-4. Copy weights that pass every case into `defaultRankWeights`. `src/services/nodeSearchService.ranking.test.ts` fails on any case that does not list its node first.
+3. To see why a case ranks as it does, run `NODE_SEARCH_RANKING_DEBUG=1 pnpm test:unit src/services/nodeSearchService.ranking.test.ts`. It prints every case's top five results with their score, the match and tier behind it, and how often the node is used.
+4. Try a combination with `pnpm search-ranking:tune --weights '{"wordStarts":4.5}'`, which also reports what it fixes and breaks against the current weights.
+5. Copy weights that pass every case into `defaultRankWeights`. `src/services/nodeSearchService.ranking.test.ts` fails on any case that does not list its node first.
 
 ## Testing Services
 
