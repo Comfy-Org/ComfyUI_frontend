@@ -10751,7 +10751,7 @@ export type ReleaseUnsupportedPacks = {
 }
 
 /**
- * The newest open renewal invoice of the workspace's Stripe subscription (active, or canceled but not yet ended). Returned only to workspace owners on the stripe billing rail while billing_status is payment_failed or paused, and not while a payment for it is processing. hosted_invoice_url is a bearer payment link.
+ * The newest open renewal invoice of the workspace's Stripe subscription (active, or canceled but not yet ended). Returned only to workspace owners on the stripe billing rail while billing_status is payment_failed or paused, and not while a payment for it is processing. Carries no payment link: clients send the owner to the Stripe customer portal to pay.
  */
 export type RenewalInvoice = {
   /**
@@ -10762,10 +10762,6 @@ export type RenewalInvoice = {
    * Lowercase ISO currency code.
    */
   currency: string
-  /**
-   * Stripe-hosted page where the customer can pay the invoice.
-   */
-  hosted_invoice_url: string
   /**
    * When Stripe will next retry automatically; absent when no retry is scheduled.
    */

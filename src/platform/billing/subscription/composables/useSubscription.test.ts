@@ -621,13 +621,12 @@ describe('useSubscription', () => {
       })
     })
 
-    it('drops the previous workspace renewal invoice link on a workspace switch', async () => {
+    it('drops the previous workspace renewal invoice on a workspace switch', async () => {
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
         billing_status: 'payment_failed',
         renewal_invoice: {
-          hosted_invoice_url: 'https://invoice.stripe.com/i/old',
           amount_due: 100,
           currency: 'usd'
         }

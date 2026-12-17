@@ -12,12 +12,9 @@ import { TEAM_BILLING_STATUS } from '@e2e/fixtures/data/cloudWorkspace'
 
 export const PAYMENT_PORTAL_URL = 'https://billing.example/portal/e2e_recovery'
 
-const HOSTED_INVOICE_URL = 'https://invoice.example/i/e2e_renewal'
-
 export const RENEWAL_INVOICE: RenewalInvoice = {
   amount_due: 66_500,
-  currency: 'usd',
-  hosted_invoice_url: HOSTED_INVOICE_URL
+  currency: 'usd'
 }
 
 export const RENEWAL_INVOICE_AMOUNT = '$665.00'
