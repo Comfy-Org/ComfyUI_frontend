@@ -41,10 +41,16 @@ function assetsQueryInternal(
   const { enqueue, preempt, running: isLoading } = usePreemptableQueue()
   let loadMorePromise: Promise<boolean> | undefined
   let invalidationQueue = Promise.resolve()
+  let removedDuringLoad = new Set<string>()
+  function trackRemovalsDuringLoad() {
+    removedDuringLoad = new Set()
+    return removedDuringLoad
+  }
   async function doLoadMore(signal?: AbortSignal) {
     if (!hasMore.value) return
     const requestedCursor = nextCursor ?? params.after
     if (seenCursors.has(requestedCursor)) return
+    const removedIds = trackRemovalsDuringLoad()
 
     const assetResponse = await doQuery(
       {
@@ -56,7 +62,7 @@ function assetsQueryInternal(
 
     const knownIds = new Set(items.value.map(({ id }) => id))
     const newItems = assetResponse.assets.filter(({ id }) => {
-      if (knownIds.has(id)) return false
+      if (knownIds.has(id) || removedIds.has(id)) return false
       knownIds.add(id)
       return true
     })
@@ -85,6 +91,7 @@ function assetsQueryInternal(
 
   function loadNew() {
     return enqueue('loadNew', async function (signal: AbortSignal) {
+      const removedIds = trackRemovalsDuringLoad()
       const knownIds = new Set(items.value.map((item) => item.id))
       const seenIds = new Set(knownIds)
       const newItems: AssetItem[] = []
@@ -103,7 +110,7 @@ function assetsQueryInternal(
         const { assets, has_more, next_cursor } = assetResponse
         const reachedKnownId = assets.some((asset) => {
           if (knownIds.has(asset.id)) return true
-          if (!seenIds.has(asset.id)) {
+          if (!seenIds.has(asset.id) && !removedIds.has(asset.id)) {
             seenIds.add(asset.id)
             newItems.push(asset)
           }
@@ -112,14 +119,18 @@ function assetsQueryInternal(
         if (reachedKnownId || !has_more || next_cursor === undefined) break
         headCursor = next_cursor
       }
-      items.value.splice(0, 0, ...newItems)
+      items.value.splice(
+        0,
+        0,
+        ...newItems.filter(({ id }) => !removedIds.has(id))
+      )
     })
   }
 
   async function applyInvalidation(stale?: string[]) {
     if (stale) {
-      await preempt(() => Promise.resolve())
       const ids = new Set(stale)
+      for (const id of ids) removedDuringLoad.add(id)
       items.value = items.value.filter((item) => !ids.has(item.id))
       return
     }
