@@ -730,6 +730,30 @@ describe('CheckoutView', () => {
     )
   })
 
+  it('blocks a taxed embedded upgrade and retries the same plan before confirming', async () => {
+    const fake = await renderCheckout(CHECKOUT_PATH, {
+      preview: { status: 'ok', value: upgradeQuote({ automatic_tax: true }) }
+    })
+    const confirm = await screen.findByRole('button', {
+      name: 'Confirm upgrade'
+    })
+    expect(confirm).toBeDisabled()
+    expect(screen.getByRole('alert')).toHaveTextContent('billing address')
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: upgradeQuote({ quote_id: 'refreshed' })
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(confirm).toBeEnabled())
+    expect(fake.subscribe).not.toHaveBeenCalled()
+    await userEvent.click(confirm)
+    await waitFor(() =>
+      expect(fake.subscribe).toHaveBeenCalledWith(
+        expect.objectContaining({ quote_id: 'refreshed' })
+      )
+    )
+  })
+
   it('returns to ordinary checkout when the replacement no longer requires tax', async () => {
     const fake = await renderCheckout(CHECKOUT_PATH, {
       preview: { status: 'ok', value: cardQuote({ automatic_tax: true }) }
@@ -872,7 +896,15 @@ describe('CheckoutView', () => {
 
   type PromotedCheckout = Awaited<ReturnType<typeof renderPromotedCheckout>>
 
-  function expirePromo(fake: PromotedCheckout) {
+  function expirePromo(
+    fake: PromotedCheckout,
+    replacement = cardQuote({
+      automatic_tax: true,
+      quote_id: 'replacement',
+      tax_cents: 173,
+      amount_due_cents: 2973
+    })
+  ) {
     fake.previewSubscribe
       .mockResolvedValueOnce({
         status: 'error',
@@ -885,12 +917,7 @@ describe('CheckoutView', () => {
       })
       .mockResolvedValueOnce({
         status: 'ok',
-        value: cardQuote({
-          automatic_tax: true,
-          quote_id: 'replacement',
-          tax_cents: 173,
-          amount_due_cents: 2973
-        })
+        value: replacement
       })
   }
 
@@ -927,6 +954,53 @@ describe('CheckoutView', () => {
     )
     expect(fake.subscribe.mock.lastCall?.[0].promotion_code).toBeUndefined()
   }
+
+  it('drops an expired promotion on a taxed upgrade retry and waits for confirmation', async () => {
+    const fake = await renderCheckout(CHECKOUT_PATH, {
+      preview: {
+        status: 'ok',
+        value: upgradeQuote({ automatic_tax: true, promotion_code: 'SPRING' })
+      }
+    })
+    const confirm = await screen.findByRole('button', {
+      name: 'Confirm upgrade'
+    })
+    expirePromo(fake, upgradeQuote({ quote_id: 'repriced' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText(/SPRING code expired/)).toBeInTheDocument()
+    expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
+      { planSlug: 'creator_monthly' },
+      expect.anything()
+    )
+    expect(confirm).toBeEnabled()
+    expect(fake.subscribe).not.toHaveBeenCalled()
+    await userEvent.click(confirm)
+    await waitFor(() =>
+      expect(fake.subscribe).toHaveBeenCalledWith(
+        expect.objectContaining({ quote_id: 'repriced' })
+      )
+    )
+    expect(fake.subscribe.mock.lastCall?.[0].promotion_code).toBeUndefined()
+  })
+
+  it('recovers the card form when a missing configuration retry loses its promotion', async () => {
+    const fake = await renderCheckout(CHECKOUT_PATH, {
+      preview: {
+        status: 'ok',
+        value: cardQuote({
+          automatic_tax: true,
+          promotion_code: 'SPRING',
+          payment_method_configuration_id: undefined
+        })
+      }
+    })
+    expirePromo(fake)
+    await userEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText(/SPRING code expired/)).toBeInTheDocument()
+    expect(formProps.mounted).toBe(true)
+    expect(formProps.value.canSubmit).toBe(false)
+    expect(fake.subscribe).not.toHaveBeenCalled()
+  })
 
   it('removes an expired promotion on address edit and waits for Pay', async () => {
     const fake = await renderPromotedCheckout()

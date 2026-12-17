@@ -38,24 +38,29 @@ const CONSENT_KEYS = {
 
 const consentLine = computed(() => {
   const { monthlyLimitCents, card } = consent
-  if (consent.hostedCard && monthlyLimitCents !== undefined)
-    return t(
-      consent.hostedCard === 'save'
-        ? 'checkout.fullPage.autoTopUp.saveCard'
-        : 'checkout.fullPage.autoTopUp.existingCard',
-      { max: formatQuoteMoney(monthlyLimitCents, 'usd', locale.value) }
-    )
   const keys = CONSENT_KEYS[card.kind]
   const named =
     card.kind === 'default'
       ? { card: t('checkout.fullPage.autoTopUp.card', { ...card.card }) }
       : {}
-  return monthlyLimitCents === undefined
-    ? t(keys.noLimit, named)
-    : t(keys.limit, {
-        ...named,
-        max: formatQuoteMoney(monthlyLimitCents, 'usd', locale.value)
-      })
+  if (monthlyLimitCents === undefined) return t(keys.noLimit, named)
+  const amount = formatQuoteMoney(monthlyLimitCents, 'usd', locale.value)
+  const max = consent.usesWorkspaceMaximum
+    ? t(
+        consent.hostedCard
+          ? 'checkout.fullPage.autoTopUp.originalWorkspaceMaximum'
+          : 'checkout.fullPage.autoTopUp.workspaceMaximum',
+        { amount }
+      )
+    : amount
+  if (consent.hostedCard)
+    return t(
+      consent.hostedCard === 'save'
+        ? 'checkout.fullPage.autoTopUp.saveCard'
+        : 'checkout.fullPage.autoTopUp.existingCard',
+      { max }
+    )
+  return t(keys.limit, { ...named, max })
 })
 </script>
 

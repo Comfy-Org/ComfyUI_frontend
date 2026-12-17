@@ -259,7 +259,7 @@ describe('FullPageTopupView', () => {
     expect(summary).toHaveTextContent('5,275 credits')
     expect(summary).toHaveTextContent('Credits$25.00')
     expect(summary).toHaveTextContent('TaxShown at checkout')
-    expect(summary).toHaveTextContent('Total due todayShown at checkout')
+    expect(summary).toHaveTextContent('Total due today$25.00 + tax')
     expect(
       screen.queryByRole('button', { name: 'Pay' })
     ).not.toBeInTheDocument()
@@ -1515,7 +1515,7 @@ describe('FullPageTopupView confirming hosted enrollment', () => {
     const checkbox = await confirm()
     expect(checkbox).not.toBeChecked()
     expect(checkbox).toHaveAccessibleDescription(
-      /1,055 credits.*5,275 credits.*existing default card.*\$50.00, including tax.*Turn off auto top-up anytime in Billing/
+      /1,055 credits.*5,275 credits.*existing default card.*monthly limit is \$50\.00, including tax.*Turn off auto top-up anytime in Billing/
     )
     expect(checkout()).toBeDisabled()
     await userEvent.click(checkbox)
@@ -1563,7 +1563,7 @@ describe('FullPageTopupView confirming hosted enrollment', () => {
       )
       const checkbox = await confirm()
       expect(checkbox).toHaveAccessibleDescription(
-        /save the card you pay with as your default.*\$75.00, including tax/
+        /save the card you pay with as your default.*workspace maximum of \$75\.00, including tax/
       )
       await userEvent.click(checkbox)
       await userEvent.click(checkout())
@@ -2042,6 +2042,39 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     expect(hosted).not.toHaveBeenCalled()
   })
 
+  it('retries only the paid receipt and shows the auto top-up outcome without reopening payment', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { fake, purchase } = renderPurchase(
+      purchaseRead('paid', 'op_topup'),
+      {
+        topupQuote: HOSTED_QUOTE,
+        recover: { status: 'error', code: 'REQUEST_FAILED' }
+      }
+    )
+    const hosted = vi.spyOn(fake.client.topup, 'createHostedTopupCheckout')
+    await screen.findByRole('heading', { name: 'Already completed' })
+    purchase.read = purchaseRead('open')
+    const receipt = settledTopup({
+      amountChargedCents: 2500,
+      creditsAdded: 5275,
+      autoTopUpActivation: 'failed'
+    })
+    fake.publishOperation({ ...receipt, id: 'op_unrelated' })
+    await nextTick()
+    expect(screen.queryByTestId('checkout-ending-auto-top-up')).toBeNull()
+    fake.recover.mockImplementation(async (options) => ({
+      status: 'ok',
+      value: options?.operation?.id === receipt.id ? receipt : undefined
+    }))
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+    expect(screen.getByTestId('checkout-ending-auto-top-up')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: /pay|continue to stripe/i })
+    ).toBeNull()
+    expect(hosted).not.toHaveBeenCalled()
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+  })
+
   it('honors a paid purchase when its receipt cannot be recovered', async () => {
     const { fake } = renderPurchase(purchaseRead('paid', 'op_topup'), {
       topupQuote: HOSTED_QUOTE,
@@ -2394,9 +2427,9 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
       name: 'Continue to Stripe Checkout'
     })
     expect(hosted).not.toHaveBeenCalled()
-    expect(
-      screen.getByRole('region', { name: 'Order summary' })
-    ).toHaveTextContent('TaxShown at checkout')
+    const summary = screen.getByRole('region', { name: 'Order summary' })
+    expect(summary).toHaveTextContent('TaxShown at checkout')
+    expect(summary).toHaveTextContent('Total due today$25.00 + tax')
 
     await userEvent.click(checkout)
     expect(hosted).toHaveBeenCalledExactlyOnceWith({
@@ -3277,7 +3310,7 @@ describe('FullPageTopupView with auto top-up from the link', () => {
       expect(
         screen.getByTestId('checkout-auto-top-up-consent')
       ).toHaveTextContent(
-        'Top-ups are charged to the card you pay with, up to $1,000.00 a month.'
+        'Top-ups are charged to the card you pay with, up to the current workspace maximum of $1,000.00 a month.'
       )
     )
     await userEvent.click(payButton())

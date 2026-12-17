@@ -82,6 +82,7 @@ import {
   buildSubscribeRequest,
   checkoutReturnUrl
 } from '@/checkout/subscribeRequest'
+import { requiresSubscriptionTax } from '@/checkout/subscriptionTax'
 import { acceptsPromoCode } from '@/checkout/summaryLedger'
 import { useBilledWorkspace } from '@/composables/useBilledWorkspace'
 import { useCheckoutExit } from '@/composables/useCheckoutExit'
@@ -187,19 +188,21 @@ function capabilityStop(
   }
 }
 
-/**
- * A quote the page cannot capture: one the server refuses, or a team plan
- * named without its stop.
- */
 function quotedStop(
   quoted: SubscriptionPreview,
-  arrival: BillingEntry
+  arrival: BillingEntry,
+  onFile: boolean
 ):
-  | Extract<CheckoutPageEvent, { type: 'notAllowed' | 'planUnavailable' }>
+  | Extract<
+      CheckoutPageEvent,
+      { type: 'notAllowed' | 'planUnavailable' | 'taxAddressUnavailable' }
+    >
   | undefined {
   if (!quoted.allowed) return { type: 'notAllowed' }
   if (quoted.new_plan.tier === 'TEAM' && arrival.teamCreditStopId === undefined)
     return { type: 'planUnavailable', reason: 'team_stop_missing' }
+  if (onFile && requiresSubscriptionTax(quoted))
+    return { type: 'taxAddressUnavailable' }
   return undefined
 }
 
@@ -451,7 +454,9 @@ export function useFullPageCheckout() {
     expiredPromo?: string,
     because?: Extract<PayVerdict, { kind: 'requote' }>['because']
   ) {
-    const stop = quotedStop(quoted, arrival)
+    const onFile =
+      page.value.kind === 'capture' && page.value.rail.method === 'on_file'
+    const stop = quotedStop(quoted, arrival, onFile)
     if (stop) return dispatch({ type: 'requoteStopped', stop })
     if (expiredPromo !== undefined) promo.expire()
     dispatch({
@@ -616,7 +621,12 @@ export function useFullPageCheckout() {
     const stopped = capabilityStop(allowed)
     if (stopped !== undefined) return withScheduledChange(stopped)
     if (quoted.status === 'error') return quoteFailureEvent(quoted, arrival)
-    const unquotable = quotedStop(quoted.value, arrival)
+    const rail = railOf(quoted.value, arrivalOf(methods), stripeKey, cardChoice)
+    const unquotable = quotedStop(
+      quoted.value,
+      arrival,
+      rail.method === 'on_file'
+    )
     if (unquotable !== undefined) return unquotable
     const facts = {
       reactivation: consentAsked(asksReactivation(quoted.value)),
@@ -624,7 +634,7 @@ export function useFullPageCheckout() {
     }
     return {
       type: 'quoted',
-      ...railOf(quoted.value, arrivalOf(methods), stripeKey, cardChoice),
+      ...rail,
       ...facts
     }
   }

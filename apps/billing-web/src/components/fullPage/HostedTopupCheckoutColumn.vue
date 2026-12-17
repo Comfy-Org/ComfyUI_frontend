@@ -46,7 +46,7 @@ const outcome = computed(() =>
         <input
           v-model="confirmed"
           type="checkbox"
-          class="mt-0.5 size-4 shrink-0 cursor-[inherit] accent-foreground focus-visible:ring-2 focus-visible:ring-foreground"
+          class="mt-0.5 size-4 shrink-0 cursor-pointer accent-foreground focus-visible:ring-2 focus-visible:ring-foreground disabled:cursor-not-allowed"
           :aria-describedby="termsId"
           :disabled="locked"
           required

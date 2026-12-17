@@ -73,8 +73,11 @@ const ledger = computed(() => {
     locale: locale.value
   })
   if (!hostedTax.value) return summary
-  const pending = t('checkout.fullPage.taxAtCheckout')
-  return { ...summary, tax: pending, total: pending }
+  return {
+    ...summary,
+    tax: t('checkout.fullPage.taxAtCheckout'),
+    total: t('checkout.fullPage.totalPlusTax', { amount: summary.total })
+  }
 })
 
 const ending = computed(() => endingOf(page.value))

@@ -27,26 +27,33 @@ this app.
 
 ### Subscription tax
 
-Full-page and embedded checkout require a billing address for saved and new
-cards when the preview returns `transition_type: new_subscription` and
-`automatic_tax: true`. Upgrades keep the existing payment flow.
+Full-page and embedded checkout require a billing address and a current tax
+quote whenever Cloud returns `automatic_tax: true`. Cloud currently sets the
+field on first invoices. A plan change without that requirement keeps its
+existing payment flow. If the on-file flow cannot collect a required address,
+both layouts ask the buyer to retry the preview before paying. Full-page
+checkout shows support code `TAX_ADDRESS_FORM_UNAVAILABLE` and reports
+`tax_address_form_unavailable` as a validation failure on the
+`billing.checkout.preview_failed` event.
 
 The optional `billing_address_prefill` comes from the Stripe Customer first,
-then its default payment method. Saved-card buyers can confirm a complete
-address or edit it in the Stripe Address Element. New cards and incomplete
-addresses open the editor directly. Suggested addresses need a city and postal
-code for one-click confirmation, plus a region in the US, Canada or Australia.
+then its default payment method. For a saved card, a complete address appears
+read-only and requests a quote automatically. **Update** opens the prefilled
+Stripe Address Element. New cards and incomplete addresses open the editor
+directly. Automatic quotes require a city and postal code, plus a region in
+the US, Canada or Australia.
 The editor handles addresses without postal codes. With no suggestion, the
 form starts blank.
 
 Address collection can start before the first binding quote, including for a
 zero-dollar preview. Embedded checkout waits for the amount, currency and
-Stripe configuration. Retry restores a failed form and requires a fresh address
-confirmation. A promotion submitted during an edit is priced at the latest
+Stripe configuration. Retry restores a failed form and requires a fresh quote.
+A promotion submitted during an edit is priced at the latest
 address. A response that turns off automatic tax clears the address step.
 
-Only `/billing/preview-subscribe` receives the selected address. Editing it
-hides the old totals and disables Pay until the latest preview supplies
+The headline shows the plan price before tax, including all seats. Only
+`/billing/preview-subscribe` receives the selected address. Editing hides
+the previous tax and total and disables Pay until the latest preview supplies
 `tax_cents`, a quote ID and a version. Zero tax is a completed result.
 Subscribe sends the accepted quote ID and version. If the price changes,
 the buyer must review the replacement before paying again. A replacement
@@ -58,8 +65,9 @@ while Pay was in progress.
 The Cloud quote's `hosted_checkout_required` field selects Stripe Checkout
 when the buyer must review tax. The quote reports a credit amount and expiry,
 but the saved-card API cannot bind payment to a confirmed tax-inclusive total.
-The page shows the pre-tax amount. Stripe displays tax and the final total
-before confirmation. An absent or false field keeps ordinary payment selection.
+The page shows the selected amount plus tax (for example, **$20.00 + tax**).
+Stripe displays the exact tax and final total before confirmation.
+An absent or false field keeps ordinary payment selection.
 If payment returns `HOSTED_CHECKOUT_REQUIRED`, the page asks the buyer to
 continue to Stripe and waits for another click.
 
@@ -75,6 +83,12 @@ offering Add credits. If payment is processing, complete or needs support,
 show that outcome and keep the buyer out of a second payment. The optional
 WeChat Pay or Alipay request sends no purchase ID. If Cloud refuses it and
 the original purchase is still open, the buyer can still pay by card.
+If a paid purchase names an operation and the receipt is temporarily
+unavailable, keep payment closed and recheck that operation for the receipt
+and auto top-up status.
+
+For a link without an owner-selected limit, label the current workspace
+maximum explicitly and leave the buyer’s own limit unset in the request.
 
 Carried balance recovery requires both the original purchase ID and the failed
 operation ID. This route preserves the original auto top-up terms even when
@@ -84,7 +98,10 @@ and offer a retry if it cannot load. Show the limit before the buyer continues.
 A fresh purchase with auto top-up can continue to hosted checkout only when
 Cloud offers a consent token, a frozen monthly limit including tax and a card
 policy. Billing Web compares the original amount, threshold, target and
-optional budget with the link. The buyer must check the authorization box.
+optional budget with the link. Show today’s purchase amount plus tax separately
+from the automatic spending limit. When the buyer omitted a limit, identify
+the original workspace maximum saved with the purchase. The buyer must check
+the authorization box.
 Immediately before payment, the page reads the purchase again. A changed
 token, card policy, limit or purchase stops the handoff. Earlier direct
 attempts cannot use this route. If Cloud returns a frozen limit without a

@@ -181,8 +181,7 @@
     "paymentMethod": "Payment method",
     "payAndSubscribe": "Pay and subscribe",
     "methodChoice": "Choose how you would like to pay.",
-    "confirmAddress": "Use this address",
-    "editAddress": "Edit address",
+    "updateAddress": "Update",
     "billingAddress": "Billing address",
     "alipayRenewalNote": "Alipay renews this plan automatically each period until you cancel.",
     "unavailable": "The payment form isn't available right now. Please try again later.",
@@ -190,7 +189,8 @@
       "logo": "Comfy",
       "payForCredits": "Pay",
       "taxAtCheckout": "Shown at checkout",
-      "reviewTopupTax": "Review your billing address, tax and total in Stripe Checkout before you pay.",
+      "totalPlusTax": "{amount} + tax",
+      "reviewTopupTax": "You'll review tax and the final total on Stripe before paying.",
       "hostedMethods": {
         "or": "or",
         "pay": "Pay with WeChat Pay or Alipay",
@@ -413,6 +413,7 @@
           "title": "Couldn't load your checkout",
           "body": {
             "capabilities": "We couldn't check whether this workspace can check out, so checkout can't open yet. Try again, or contact support if this keeps happening.",
+            "tax_address": "This plan change needs a billing address to calculate tax. Nothing has been charged. Try again to refresh your quote.",
             "quote": "We couldn't load your quote. Nothing has been charged. Try again, or contact support if this keeps happening.",
             "recheck": "We couldn't check your recent payments, so checkout can't open yet. Try again, or contact support if this keeps happening."
           },
@@ -425,6 +426,7 @@
         "tax": "Tax",
         "taxPending": "Pending tax calculation",
         "taxUnavailable": "We couldn’t calculate tax for this billing address. Check the address and try again.",
+        "taxAddressRequired": "This plan change needs a billing address to calculate tax. Retry to refresh your quote.",
         "taxRetry": "Retry",
         "balance": {
           "label": "Account balance",
@@ -512,6 +514,8 @@
         "saveCard": "We’ll save the card you pay with as your default and use it for auto top-ups. The monthly limit is {max}, including tax. Turn off auto top-up anytime in Billing.",
         "existingCard": "We’ll charge your existing default card for auto top-ups. The monthly limit is {max}, including tax. Turn off auto top-up anytime in Billing.",
         "rule": "When your balance drops below {threshold} credits, we buy enough to bring it back to {target} credits.",
+        "workspaceMaximum": "the current workspace maximum of {amount}",
+        "originalWorkspaceMaximum": "the original workspace maximum of {amount}",
         "consentDefaultCard": "Top-ups are charged to your default card, {card}, up to {max} a month. Turn this off anytime in Billing.",
         "consentNoCard": "Top-ups are charged to the card you pay with, up to {max} a month. Turn this off anytime in Billing.",
         "consentDefaultCardNoLimit": "Top-ups are charged to your default card, {card}, up to the monthly maximum. Turn this off anytime in Billing.",

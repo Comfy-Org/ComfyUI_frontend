@@ -159,8 +159,7 @@ type Attribution = 'started' | 'returned' | 'followed' | 'settled'
  * moving.
  * `terminal` is a payment that went through.
  */
-/** Which read failed: the capabilities, the quote, or the re-read of the workspace's payments. */
-export type LoadFailure = 'capabilities' | 'quote' | 'recheck'
+export type LoadFailure = 'capabilities' | 'quote' | 'recheck' | 'tax_address'
 
 export type CheckoutPage =
   | {
@@ -233,6 +232,7 @@ export type CheckoutPageEvent =
     }
   /** The lifecycle could not say what the workspace is waiting on. */
   | { readonly type: 'recheckFailed'; readonly code: string }
+  | { readonly type: 'taxAddressUnavailable' }
   | { readonly type: 'planUnavailable'; readonly reason: PlanUnavailableReason }
   /**
    * The server will not sell this link: a quote answering `allowed: false`,
@@ -407,6 +407,7 @@ type StopEvent = Extract<
       | 'capabilitiesFailed'
       | 'recheckFailed'
       | 'planUnavailable'
+      | 'taxAddressUnavailable'
       | 'notAllowed'
   }
 >
@@ -417,6 +418,7 @@ const STOP_EVENT: Readonly<Record<StopEvent['type'], true>> = {
   capabilitiesFailed: true,
   recheckFailed: true,
   planUnavailable: true,
+  taxAddressUnavailable: true,
   notAllowed: true
 }
 
@@ -441,6 +443,12 @@ function stoppedOn(
         kind: 'refused',
         reason: event.reason,
         ...(event.scheduled === undefined ? {} : { scheduled: event.scheduled })
+      }
+    case 'taxAddressUnavailable':
+      return {
+        kind: 'unavailable',
+        cause: 'tax_address',
+        code: 'TAX_ADDRESS_FORM_UNAVAILABLE'
       }
     case 'unavailable':
       return { kind: 'unavailable', cause: 'quote', code: event.code }

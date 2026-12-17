@@ -163,7 +163,7 @@ test('a busy Stripe checkout retries the same purchase until Cloud requires a ne
   page,
   cloud,
   signIn
-}) => {
+}, testInfo) => {
   cloud.scenario.unifiedBillingSettings = true
   cloud.scenario.topupQuote = {
     ...cloud.scenario.topupQuote,
@@ -186,6 +186,14 @@ test('a busy Stripe checkout retries the same purchase until Cloud requires a ne
 
   const checkout = page.getByRole('button', {
     name: 'Continue to Stripe Checkout'
+  })
+  await expect(
+    page.getByRole('region', { name: 'Order summary' })
+  ).toContainText('Total due today$25.00 + tax')
+  await expect(checkout).toBeEnabled()
+  await page.screenshot({
+    path: testInfo.outputPath('hosted-topup.png'),
+    fullPage: true
   })
   await checkout.click()
   await expect.poll(() => attempts).toBe(1)
@@ -220,12 +228,14 @@ for (const device of ['desktop', 'mobile']) {
     cloud.scenario.unifiedBillingSettings = true
     cloud.scenario.topupQuote = {
       ...cloud.scenario.topupQuote,
+      amount_cents: 2000,
+      credits: 4220,
       hosted_checkout_required: true
     }
     const settings = {
       threshold_credits: 1055,
       target_credits: 5275,
-      monthly_budget_cents: 5000
+      ...(mobile ? {} : { monthly_budget_cents: 5000 })
     }
     const binding = '/billing/topup/checkout/purchase'
     const checkoutUrl = 'https://checkout.stripe.com/c/pay/cs_test_enrollment'
@@ -235,6 +245,7 @@ for (const device of ['desktop', 'mobile']) {
     cloud.reply('GET', PURCHASE_PATH, () => ({
       body: {
         ...purchase('open').body,
+        amount_cents: 2000,
         auto_top_up: settings,
         effective_monthly_budget_cents: 5000,
         auto_top_up_save_card: mobile,
@@ -246,11 +257,11 @@ for (const device of ['desktop', 'mobile']) {
     }))
     await signIn(
       entryPath('top-up', {
-        amount_cents: '2500',
+        amount_cents: '2000',
         purchase: 'tpp_e2e',
         auto_top_up_threshold_credits: '1055',
         auto_top_up_target_credits: '5275',
-        auto_top_up_monthly_budget_cents: '5000'
+        ...(mobile ? {} : { auto_top_up_monthly_budget_cents: '5000' })
       })
     )
     const confirm = page.getByRole('checkbox', {
@@ -262,13 +273,23 @@ for (const device of ['desktop', 'mobile']) {
     await expect(confirm).not.toBeChecked()
     await expect(proceed).toBeDisabled()
     const consent = page.getByTestId('checkout-auto-top-up-consent')
-    await expect(consent).toContainText('$50.00, including tax')
+    await expect(consent).toContainText(
+      mobile
+        ? 'original workspace maximum of $50.00, including tax'
+        : 'monthly limit is $50.00, including tax'
+    )
     await expect(consent).toContainText(
       mobile ? 'save the card you pay with' : 'existing default card'
     )
+    const summary = page.getByRole('region', { name: 'Order summary' })
+    await expect(summary).toContainText('4,220 credits')
     await expect(
-      page.getByRole('region', { name: 'Order summary' })
-    ).toContainText('Total due todayShown at checkout')
+      page.getByText(
+        "You'll review tax and the final total on Stripe before paying."
+      )
+    ).toBeVisible()
+    await expect(summary).toContainText('TaxShown at checkout')
+    await expect(summary).toContainText('Total due today$20.00 + tax')
     await expect(page).not.toHaveURL(/test-consent/)
     await page.screenshot({
       path: testInfo.outputPath(`enrollment-${device}.png`),
@@ -283,7 +304,7 @@ for (const device of ['desktop', 'mobile']) {
     expect(hosted).toHaveLength(1)
     expect(hosted[0]?.path).toBe(binding)
     expect(hosted[0]?.body).toEqual({
-      amount_cents: 2500,
+      amount_cents: 2000,
       purchase_id: 'tpp_e2e',
       auto_top_up: settings,
       auto_top_up_consent_token: 'test-consent',
@@ -331,7 +352,7 @@ test('taxed carried-balance recovery shows the monthly limit and sends the same 
   )
   const summary = page.getByRole('region', { name: 'Order summary' })
   await expect(summary).toContainText('TaxShown at checkout')
-  await expect(summary).toContainText('Total due todayShown at checkout')
+  await expect(summary).toContainText('Total due today$25.00 + tax')
   await page
     .getByRole('button', { name: 'Continue to Stripe Checkout' })
     .click()

@@ -188,10 +188,7 @@ const copy = computed<StripePaymentCopy>(() => ({
   paymentMethod: t('checkout.paymentMethod'),
   methodChoice: t('checkout.methodChoice'),
   billingAddress: t('checkout.billingAddress'),
-  addressReview: {
-    confirm: t('checkout.confirmAddress'),
-    edit: t('checkout.editAddress')
-  },
+  updateAddress: t('checkout.updateAddress'),
   alipayRenewalNote: t('checkout.alipayRenewalNote'),
   unavailable: t('checkout.unavailable'),
   genericError: t('checkout.genericError')
