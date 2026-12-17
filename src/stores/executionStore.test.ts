@@ -2426,6 +2426,113 @@ describe('useExecutionStore - primary running node', () => {
   })
 })
 
+describe('useExecutionStore - Start Loop/End Loop progress', () => {
+  // Shaped like video_wan_animate2: Start Loop 672:642 copies its body node
+  // 672:597 once per iteration, under ids the backend makes up at run time.
+  const opener = '672:642'
+  const body = '672:597'
+  let store: ReturnType<typeof useExecutionStore>
+
+  function frame(
+    nodeId: string,
+    state: NodeProgressState['state'],
+    displayNodeId = nodeId
+  ): NodeProgressState {
+    const runtime = nodeId.startsWith(`${opener}.`)
+    return {
+      value: state === 'finished' ? 1 : 0,
+      max: 1,
+      state,
+      node_id: nodeId,
+      prompt_id: 'job-1',
+      display_node_id: displayNodeId,
+      parent_node_id: runtime ? opener : undefined,
+      real_node_id: runtime ? opener : nodeId
+    }
+  }
+
+  function bodyCopy(position: number, state: NodeProgressState['state']) {
+    const id = `${opener}.0.0.${position}_${body}`
+    return [id, frame(id, state, body)] as const
+  }
+
+  function iteration(position: number) {
+    const id = `${opener}.0.0.iteration_${position}`
+    return [id, frame(id, 'finished', opener)] as const
+  }
+
+  function fireProgressState(nodes: Record<string, NodeProgressState>) {
+    api.dispatchCustomEvent('progress_state', { prompt_id: 'job-1', nodes })
+    vi.advanceTimersToNextFrame()
+  }
+
+  beforeEach(() => {
+    store = useExecutionStore()
+    store.bindExecutionEvents()
+    const workflow = createQueuedWorkflow()
+    useWorkflowStore().activeWorkflow = workflow
+    const promptOutput = {
+      '672:640': createPromptNode('Load Video', 'LoadVideo'),
+      '672:641': createPromptNode('Load Diffusion Model', 'UNETLoader'),
+      [opener]: createPromptNode('Start Loop', 'StartLoop'),
+      [body]: createPromptNode('Wan Sampler', 'KSampler'),
+      '672:643': createPromptNode('End Loop', 'EndLoop'),
+      '672:650': createPromptNode('Save Video', 'SaveVideo')
+    }
+    store.storeJob({
+      nodes: Object.keys(promptOutput),
+      id: 'job-1',
+      promptOutput,
+      workflow,
+      mode: 'graph'
+    })
+    store.activeJobId = 'job-1'
+    api.dispatchCustomEvent('execution_cached', {
+      prompt_id: 'job-1',
+      nodes: ['672:640'],
+      timestamp: 0
+    })
+  })
+
+  it('keeps raising Total while the loop runs its iterations', () => {
+    const before = {
+      '672:640': frame('672:640', 'finished'),
+      '672:641': frame('672:641', 'finished'),
+      [opener]: frame(opener, 'running')
+    }
+    fireProgressState(before)
+    expect(store.executionProgress).toBeCloseTo(2 / 6)
+
+    const totals: number[] = []
+    const loop: Record<string, NodeProgressState> = { ...before }
+    for (let position = 0; position < 4; position++) {
+      Object.assign(loop, Object.fromEntries([iteration(position)]))
+      Object.assign(loop, Object.fromEntries([bodyCopy(position, 'running')]))
+      fireProgressState({ ...loop })
+      Object.assign(loop, Object.fromEntries([bodyCopy(position, 'finished')]))
+      fireProgressState({ ...loop })
+      totals.push(store.executionProgress)
+    }
+
+    expect(totals[0]).toBeCloseTo(4 / 8)
+    expect(totals[3]).toBeCloseTo(10 / 14)
+    for (let i = 1; i < totals.length; i++)
+      expect(totals[i]).toBeGreaterThan(totals[i - 1])
+  })
+
+  it('names the running loop copy after the body node it copies', () => {
+    fireProgressState({
+      '672:640': frame('672:640', 'finished'),
+      [opener]: frame(opener, 'running'),
+      ...Object.fromEntries([iteration(3), bodyCopy(3, 'running')])
+    })
+
+    const sampler = { title: 'Wan Sampler', type: 'KSampler' }
+    expect(store.executingNodeForJob('job-1')).toEqual(sampler)
+    expect(store.executingNode).toEqual(sampler)
+  })
+})
+
 describe('useExecutionStore - WebSocket event handlers', () => {
   let store: ReturnType<typeof useExecutionStore>
 

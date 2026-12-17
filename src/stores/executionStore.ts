@@ -171,6 +171,24 @@ function findPrimaryRunningNode(
   return findRunningNode(nodes)
 }
 
+/**
+ * Queue-time metadata for a node the job reports as running. A node the
+ * backend created at run time (each Start Loop/End Loop iteration's copy of a
+ * body node) has no queue-time entry, so its frame's display node (the body
+ * node it was copied from) or real node names it.
+ */
+function lookupProgressNode(
+  lookup: Record<string, ExecutionNodeInfo> | undefined,
+  nodeId: string,
+  state: NodeProgressState | undefined
+): ExecutionNodeInfo | null {
+  if (!lookup) return null
+  for (const id of [nodeId, state?.display_node_id, state?.real_node_id]) {
+    if (id && Object.hasOwn(lookup, id)) return lookup[id]
+  }
+  return null
+}
+
 function startedJobIdsByStart(jobs: Record<JobId, QueuedJob>): JobId[] {
   return Object.entries(jobs)
     .filter(([, job]) => job.executionStartedAt !== undefined)
@@ -501,9 +519,13 @@ export const useExecutionStore = defineStore('execution', () => {
 
   // For backward compatibility - returns the primary executing node info
   const executingNode = computed<ExecutionNodeInfo | null>(() => {
-    if (!executingNodeId.value) return null
-
-    return activeJob.value?.nodeLookup?.[executingNodeId.value] ?? null
+    const nodeId = executingNodeId.value
+    if (!nodeId) return null
+    return lookupProgressNode(
+      activeJob.value?.nodeLookup,
+      nodeId,
+      nodeProgressStates.value[nodeId]
+    )
   })
 
   // This is the progress of the currently executing node (for backward compatibility)
@@ -532,20 +554,37 @@ export const useExecutionStore = defineStore('execution', () => {
     const job = Object.hasOwn(queuedJobs.value, jobId)
       ? queuedJobs.value[jobId]
       : undefined
-    const done = job?.nodeLookup ? Object.values(job.nodes) : []
-    if (done.length > 0) return done.filter(Boolean).length / done.length
-    const states = Object.values(nodeProgressStatesByJob.value[jobId] ?? {})
-    if (states.length === 0) return 0
-    return states.filter((n) => n.state === 'finished').length / states.length
+    const states = nodeProgressStatesByJob.value[jobId] ?? {}
+    const finished = (id: string) => states[id]?.state === 'finished'
+    const nodes = job?.nodeLookup ? job.nodes : {}
+    const queued = Object.keys(nodes)
+    if (queued.length === 0) {
+      const ids = Object.keys(states)
+      return ids.length === 0 ? 0 : ids.filter(finished).length / ids.length
+    }
+    const queuedDone = queued.filter((id) => nodes[id] || finished(id))
+    // A Start Loop/End Loop runs each iteration as nodes created at run time.
+    // Each one counts once it finishes, so Total keeps rising through the loop.
+    const runtimeDone = Object.keys(states).filter(
+      (id) => !Object.hasOwn(nodes, id) && finished(id)
+    )
+    return (
+      (queuedDone.length + runtimeDone.length) /
+      (queued.length + runtimeDone.length)
+    )
   }
 
   function executingNodeForJob(jobId: JobId): ExecutionNodeInfo | null {
-    const nodeId = findPrimaryRunningNode(
+    const running = findPrimaryRunningNode(
       nodeProgressStatesByJob.value[jobId] ?? {},
       runningStartOrderByJob.get(jobId)
-    )?.[0]
-    if (!nodeId || !Object.hasOwn(queuedJobs.value, jobId)) return null
-    return queuedJobs.value[jobId].nodeLookup?.[nodeId] ?? null
+    )
+    if (!running || !Object.hasOwn(queuedJobs.value, jobId)) return null
+    return lookupProgressNode(
+      queuedJobs.value[jobId].nodeLookup,
+      running[0],
+      running[1]
+    )
   }
 
   function executingNodeProgressForJob(jobId: JobId): number | null {
