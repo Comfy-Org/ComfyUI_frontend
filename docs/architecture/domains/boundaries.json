@@ -1472,6 +1472,7 @@
           "src/core/graph/widgets/valueControl.ts",
           "src/core/graph/widgets/valueControl.test.ts",
           "src/core/graph/widgets/valueControlWidgets.ts",
+          "src/core/graph/widgets/valueControlWidgets.automaticWrite.test.ts",
           "src/core/graph/widgets/valueControlWidgets.controlAfterGenerateName.test.ts",
           "src/extensions/core/customWidgets.ts",
           "src/extensions/core/customWidgets.clone.test.ts",
