@@ -337,6 +337,44 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     expect(store.getDraft(replacement)?.data).toBe('r')
   })
 
+  it('never lets a retained copy of a replaced draft shadow its colliding replacement', async () => {
+    const original = 'workflows/ewip.json'
+    const replacement = 'workflows/4hbab.json'
+    const draftKey = hashPath(original)
+    expect(hashPath(replacement)).toBe(draftKey)
+    seedLegacyDraft({ path: original, data: BIG, updatedAt: 5000 })
+    const key = `${V2_PAYLOAD_PREFIX}${draftKey}`
+    localStorage.setItem(
+      StorageKeys.draftIndexV3(OTHER),
+      JSON.stringify({ v: 2, updatedAt: 1000, order: [], entries: {} })
+    )
+    capLocalStorageAtCurrentUsage()
+    const { data, backend, holdNextWrite } = createMemoryBackend()
+    const write = holdNextWrite()
+    const hydrated = hydrateWith(backend)
+    await vi.waitFor(() => expect(write.started()).toBe(true))
+    const writeAsOlderTab = vi
+      .mocked(localStorage.setItem)
+      .getMockImplementation()!
+    const meta = { path: replacement, name: replacement, isTemporary: true }
+    writeAsOlderTab(
+      V2_INDEX_KEY,
+      JSON.stringify({
+        v: 2,
+        updatedAt: 3000,
+        order: [draftKey],
+        entries: { [draftKey]: { ...meta, updatedAt: 3000 } }
+      })
+    )
+    writeAsOlderTab(key, JSON.stringify({ data: 'r', updatedAt: 3000 }))
+    write.release()
+    await hydrated
+
+    vi.restoreAllMocks()
+    await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
+    expect(useWorkflowDraftStoreV2().getDraft(replacement)?.data).toBe('r')
+  })
+
   it('keeps a draft deleted after rollback deleted across reload', async () => {
     seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
     seedLegacyDraft({ path: 'workflows/b.json', data: 'b', updatedAt: 2000 })

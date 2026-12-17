@@ -963,7 +963,7 @@ async function dropUnpublishedCopies(
   staging: MigrationStaging
 ): Promise<null> {
   const created = copied.filter(
-    (move) => move.created && safeLocalStorage.getItem(move.key) === move.raw
+    (move) => move.created && isLegacySourceKept(move.key)
   )
   const ids = new Set(created.map(({ id }) => id))
   staging.payloads = staging.payloads.filter(({ id }) => !ids.has(id))
