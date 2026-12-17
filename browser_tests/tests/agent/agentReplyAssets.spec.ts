@@ -119,6 +119,61 @@ test.describe('Agent reply assets', { tag: '@cloud' }, () => {
     })
   })
 
+  test('keeps the missing 3D tile while a transient failure retries', async ({
+    agentPanel,
+    page,
+    getWebSocket,
+    getAgentSocket
+  }) => {
+    test.info().annotations.push({
+      type: 'issue',
+      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25676'
+    })
+    await mockReplyAssetPreviews(page, {
+      previewMissesBefore: {
+        'mesh-0.glb': Number.POSITIVE_INFINITY,
+        'mesh-1.glb': 2
+      }
+    })
+    let misses = 0
+    await page.route(
+      (url) =>
+        url.pathname.endsWith('/api/view') &&
+        url.searchParams.get('filename')?.startsWith('mesh-') === true,
+      (route) => {
+        if (
+          new URL(route.request().url()).searchParams.get('filename') ===
+          'mesh-0.glb'
+        ) {
+          misses++
+          return route.fulfill({ status: 404 })
+        }
+        return route.abort()
+      }
+    )
+    await agentPanel.open()
+    await agentPanel.sendMessage('show me both meshes')
+    await agentPanel.expectUserMessages(['show me both meshes'])
+    const ws = await getWebSocket()
+    ws.send(JSON.stringify({ type: 'feature_flags', data: { assets: true } }))
+    const socket = await getAgentSocket()
+    const reply =
+      'Two models\n\n- ![mesh-0](/api/view?filename=mesh-0.glb)\n- ![mesh-1](/api/view?filename=mesh-1.glb)'
+    pushAgentEvent(socket, agentMessageDeltaEvent(reply))
+    pushAgentEvent(socket, MESSAGE_DONE_EVENT)
+    await expect.poll(() => misses).toBe(1)
+    await expect(
+      agentPanel.root.getByRole('img', { name: 'mesh-1', exact: true })
+    ).toBeVisible({ timeout: 15000 })
+    const tile = agentPanel.root.getByRole('button', {
+      name: 'mesh-0',
+      exact: true
+    })
+    await expect(tile).toBeVisible()
+    await expect(tile.locator('[class*="lucide--box"]')).toBeVisible()
+    expect(misses).toBe(1)
+  })
+
   test('keeps the reply readable when one asset preview cannot be rendered', async ({
     agentPanel,
     page,
