@@ -21,18 +21,25 @@ function invite(email: string): WorkspaceInvite {
 
 function fakeInvites(
   pending: WorkspaceInvite[] = [],
-  refuse: readonly string[] = []
+  refuse: readonly string[] = [],
+  conflict: readonly string[] = []
 ): WorkspaceInviteCommands {
   return {
     listPendingInvites: vi.fn(async () => ({
       status: 'ok' as const,
       value: pending
     })),
-    createInvite: vi.fn(async (email: string) =>
-      refuse.includes(email)
+    createInvite: vi.fn(async (email: string) => {
+      if (conflict.includes(email))
+        return {
+          status: 'error' as const,
+          code: 'REQUEST_FAILED' as const,
+          httpStatus: 409
+        }
+      return refuse.includes(email)
         ? { status: 'error' as const, code: 'REQUEST_FAILED' as const }
         : { status: 'ok' as const, value: invite(email) }
-    )
+    })
   }
 }
 
@@ -145,6 +152,68 @@ describe('CheckoutTeamSuccess', () => {
     )
     expect(screen.getByText('bob@example.com')).toBeTruthy()
     expect(screen.queryByText('ada@example.com')).toBeNull()
+  })
+
+  it('reports an address the server already has without offering a retry', async () => {
+    const onInvitesSkipped = vi.fn()
+    const onInvitesFailed = vi.fn()
+    renderSuccess({
+      invites: fakeInvites([], [], ['bob@example.com']),
+      onInvitesSkipped,
+      onInvitesFailed
+    })
+
+    await typeEmails('bob@example.com')
+    await userEvent.click(screen.getByRole('button', { name: 'Send invites' }))
+
+    await waitFor(() =>
+      expect(onInvitesSkipped).toHaveBeenCalledWith(
+        'bob@example.com is already a member or has a pending invite.'
+      )
+    )
+    expect(onInvitesFailed).not.toHaveBeenCalled()
+    expect(screen.queryByText('bob@example.com')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Send invites' })).toBeTruthy()
+  })
+
+  it('confirms the sent invites when the server already has the other address', async () => {
+    const onInvitesSkipped = vi.fn()
+    renderSuccess({
+      invites: fakeInvites([], [], ['bob@example.com']),
+      onInvitesSkipped
+    })
+
+    await typeEmails('ada@example.com')
+    await typeEmails('bob@example.com')
+    await userEvent.click(screen.getByRole('button', { name: 'Send invites' }))
+
+    expect(
+      await screen.findByText('An invite was sent to ada@example.com')
+    ).toBeTruthy()
+    expect(onInvitesSkipped).toHaveBeenCalledOnce()
+  })
+
+  it('keeps only the retryable address when a batch also has a conflict', async () => {
+    const onInvitesSkipped = vi.fn()
+    const onInvitesFailed = vi.fn()
+    renderSuccess({
+      invites: fakeInvites([], ['ada@example.com'], ['bob@example.com']),
+      onInvitesSkipped,
+      onInvitesFailed
+    })
+
+    await typeEmails('ada@example.com')
+    await typeEmails('bob@example.com')
+    await userEvent.click(screen.getByRole('button', { name: 'Send invites' }))
+
+    await waitFor(() =>
+      expect(onInvitesFailed).toHaveBeenCalledWith(
+        "Couldn't send 1 invite(s). Try again."
+      )
+    )
+    expect(onInvitesSkipped).toHaveBeenCalledOnce()
+    expect(screen.getByText('ada@example.com')).toBeTruthy()
+    expect(screen.queryByText('bob@example.com')).toBeNull()
   })
 
   it.for([

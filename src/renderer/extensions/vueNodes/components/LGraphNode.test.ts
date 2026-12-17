@@ -83,6 +83,7 @@ const mockNodeEventHandlers = vi.hoisted(
   })
 )
 
+vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 vi.mock(import('@/utils/graphTraversalUtil'))
 vi.mocked(getNodeByLocatorId).mockImplementation(() =>
   fromAny<LiteGraphNode, unknown>(mockData.mockLgraphNode ?? baseLgraphNodeMock)

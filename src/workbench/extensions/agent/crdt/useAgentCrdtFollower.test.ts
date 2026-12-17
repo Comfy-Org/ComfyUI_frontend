@@ -31,7 +31,10 @@ import { LayoutFollowerBridge } from './layoutFollowerBridge'
 import type { BatchOutcome, OpSenderDeps } from './opSender'
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 import { hasUnsyncedHumanOps, recordUnsyncedHumanOps } from './unsyncedHumanOps'
-import { documentMayHaveMissedFrames } from './unfollowedDocuments'
+import {
+  documentMayHaveMissedFrames,
+  markDocumentCaughtUp
+} from './unfollowedDocuments'
 
 const bridgeState = (() => {
   const liveSubscriptions = new Map<object, Set<string>>()
@@ -1069,6 +1072,26 @@ describe('useAgentCrdtFollower', () => {
       await nextTick()
 
       expect(documentMayHaveMissedFrames('wf-1')).toBe(false)
+      unmount()
+    })
+
+    it('remembers a document left with an unresolved projection failure, whoever wrote last', async () => {
+      const { unmount, workflowId } = mountFollower('wf-1')
+      dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
+      projectionState.applyFrame.mockReturnValueOnce(
+        projectionState.applied([], projectionState.NO_NODES, 1)
+      )
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 2,
+        actor: 'human:someone:other-tab'
+      })
+
+      workflowId.value = 'wf-2'
+      await nextTick()
+
+      expect(documentMayHaveMissedFrames('wf-1')).toBe(true)
+      markDocumentCaughtUp('wf-1')
       unmount()
     })
 
@@ -3286,7 +3309,8 @@ describe('useAgentCrdtFollower', () => {
 
     expect(projectionState.revertRejected).toHaveBeenCalledExactlyOnceWith(
       'wf-1',
-      [ops[2]]
+      [ops[2]],
+      expect.any(Function)
     )
     unmount()
   })
@@ -3313,7 +3337,8 @@ describe('useAgentCrdtFollower', () => {
 
     expect(projectionState.revertRejected).toHaveBeenCalledExactlyOnceWith(
       'wf-1',
-      [ops[1]]
+      [ops[1]],
+      expect.any(Function)
     )
     expect(projectionState.applyCollected).not.toHaveBeenCalled()
     expect(useTelemetry()?.trackAgentGraphProjection).toHaveBeenLastCalledWith({
@@ -3399,7 +3424,8 @@ describe('useAgentCrdtFollower', () => {
 
       expect(projectionState.revertRejected).toHaveBeenCalledExactlyOnceWith(
         'wf-1',
-        [ops[0]]
+        [ops[0]],
+        expect.any(Function)
       )
       unmount()
     }
@@ -3427,7 +3453,8 @@ describe('useAgentCrdtFollower', () => {
 
     expect(projectionState.revertRejected).toHaveBeenCalledExactlyOnceWith(
       'wf-1',
-      [ops[0], ops[1]]
+      [ops[0], ops[1]],
+      expect.any(Function)
     )
     unmount()
   })
@@ -3463,7 +3490,8 @@ describe('useAgentCrdtFollower', () => {
 
     expect(projectionState.revertRejected).toHaveBeenCalledExactlyOnceWith(
       'wf-1',
-      [ops[0]]
+      [ops[0]],
+      expect.any(Function)
     )
     unmount()
   })

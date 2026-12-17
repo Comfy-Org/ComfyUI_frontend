@@ -217,6 +217,7 @@ import { truncateText } from './utils/textUtils'
 import { BaseWidget } from './widgets/BaseWidget'
 import { toConcreteWidget } from './widgets/widgetMap'
 import type { WidgetTypeMap } from './widgets/widgetMap'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 // #region Types
 
@@ -239,6 +240,105 @@ interface IMouseOverData {
   inputId?: number
   outputId?: number
   overWidget?: IBaseWidget
+}
+
+let invalidNodeModeReported = false
+
+function isNodeMode(value: unknown): value is LGraphEventMode {
+  return typeof value === 'number' && Number.isInteger(value)
+}
+
+function constructorNameOf(value: unknown): string | undefined {
+  if (value === null || typeof value !== 'object') return undefined
+  try {
+    const ctor: unknown = Reflect.get(value, 'constructor')
+    if (typeof ctor !== 'function') return undefined
+    const name: unknown = Reflect.get(ctor, 'name')
+    return typeof name === 'string' ? name : undefined
+  } catch {
+    return undefined
+  }
+}
+
+type InvalidNodeModeSource = 'runtime' | 'configure'
+type InvalidNodeModeOutcome = 'ignored' | 'coerced'
+
+const NUMERIC_STRING = /^\s*-?\d+(\.\d+)?\s*$/
+const SAVED_MODE_DIGITS = /^\s*\d+\s*$/
+
+function comboWidgetMatching(
+  node: LGraphNode,
+  value: string
+): string | undefined {
+  try {
+    for (const widget of node.widgets ?? []) {
+      const values: unknown = Reflect.get(Object(widget.options), 'values')
+      if (Array.isArray(values) && values.includes(value)) return widget.name
+    }
+  } catch {
+    return undefined
+  }
+  return undefined
+}
+
+function describeStringMode(node: LGraphNode, value: string) {
+  const matchingWidget = comboWidgetMatching(node, value)
+  const valueShape =
+    value.trim() === ''
+      ? 'empty'
+      : NUMERIC_STRING.test(value)
+        ? 'numeric'
+        : matchingWidget !== undefined
+          ? 'widget_option'
+          : 'text'
+  return {
+    valueShape,
+    valueLength: value.length,
+    matchesModeWidget: matchingWidget === 'mode'
+  }
+}
+
+function reportInvalidNodeMode(
+  node: LGraphNode,
+  value: unknown,
+  source: InvalidNodeModeSource,
+  outcome: InvalidNodeModeOutcome = 'ignored'
+): void {
+  if (invalidNodeModeReported) return
+  invalidNodeModeReported = true
+  reportError(new Error('Ignored a non-numeric node mode write'), {
+    surface: 'graph',
+    errorType: 'invalid_node_mode',
+    level: 'warning',
+    sentryMode: 'once_per_page',
+    tags: { outcome, source },
+    context: {
+      nodeType: node.type,
+      valueType: typeof value,
+      valueConstructor: constructorNameOf(value),
+      ...(typeof value === 'string' ? describeStringMode(node, value) : {})
+    }
+  })
+}
+
+function isKnownNodeMode(value: number): value is LGraphEventMode {
+  return Object.values(LGraphEventMode).includes(value)
+}
+
+function restoreSavedNodeMode(node: LGraphNode, value: unknown): void {
+  if (isNodeMode(value)) {
+    node.mode = value
+    return
+  }
+  if (typeof value === 'string' && SAVED_MODE_DIGITS.test(value)) {
+    const mode = Number(value)
+    if (isKnownNodeMode(mode)) {
+      reportInvalidNodeMode(node, value, 'configure', 'coerced')
+      node.mode = mode
+      return
+    }
+  }
+  reportInvalidNodeMode(node, value, 'configure')
 }
 
 function legacyValue<T>(value: T): T | undefined {
@@ -629,6 +729,10 @@ export class LGraphNode
   }
 
   set mode(value: LGraphEventMode) {
+    if (!isNodeMode(value)) {
+      reportInvalidNodeMode(this, value, 'runtime')
+      return
+    }
     if (setTrackedNodeState(this, 'mode', value))
       emitNodeFieldWrite(this, { field: 'mode', value })
   }
@@ -1151,8 +1255,12 @@ export class LGraphNode
   onMouseLeave?(this: LGraphNode, e: CanvasPointerEvent): void
   /**
    * Override the default slot menu options.
+   * Return `null` or `undefined` to open no menu (e.g. after showing a custom one).
    */
-  getSlotMenuOptions?(this: LGraphNode, slot: IFoundSlot): IContextMenuValue[]
+  getSlotMenuOptions?(
+    this: LGraphNode,
+    slot: IFoundSlot
+  ): IContextMenuValue[] | null | undefined
   /**
    * Add extra menu options to the slot context menu.
    */
@@ -1330,6 +1438,12 @@ export class LGraphNode
         if (this._graphScope) continue
         const id = toNodeId(info.id)
         if (id !== UNASSIGNED_NODE_ID) this.id = id
+        continue
+      }
+
+      if (j === 'mode') {
+        const savedMode: unknown = info.mode
+        if (savedMode != null) restoreSavedNodeMode(this, savedMode)
         continue
       }
 
@@ -2415,22 +2529,10 @@ export class LGraphNode
     return { ...info, type }
   }
 
-  /**
-   * Defines a widget inside the node, it will be rendered on top of the node, you can control lots of properties
-   * @param type the widget type
-   * @param name the text to show on the widget
-   * @param value the default value
-   * @param callback function to call when it changes (optionally, it can be the name of the property to modify)
-   * @param options the object that contains special properties of this widget
-   * @returns the created widget object
-   */
-  addWidget<
-    Type extends TWidgetType,
-    TValue extends WidgetTypeMap[Type]['value']
-  >(
+  addWidget<Type extends TWidgetType>(
     type: Type,
     name: string,
-    value: TValue,
+    value: WidgetTypeMap[Type]['value'],
     callback: IBaseWidget['callback'] | string | null,
     options?: IWidgetOptions | string
   ): WidgetTypeMap[Type] | IBaseWidget {
@@ -2441,11 +2543,9 @@ export class LGraphNode
       callback = null
     }
 
-    // options can be the property name
     options ||= {}
     if (typeof options === 'string') options = { property: options }
 
-    // callback can be the property name
     if (callback && typeof callback === 'string') {
       options.property = callback
       callback = null

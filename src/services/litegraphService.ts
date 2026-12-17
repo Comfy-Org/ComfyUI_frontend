@@ -482,33 +482,22 @@ export const useLitegraphService = () => {
     }
   }
 
-  /**
-   * @internal Add outputs to the node.
-   */
   function addOutputs(node: LGraphNode, outputs: OutputSpec[]) {
     for (const output of outputs) {
       const { name, is_list } = output
-      // TODO: Fix the typing at the node spec level
       const type = output.type === 'COMFY_MATCHTYPE_V3' ? '*' : output.type
       const shapeOptions = is_list ? { shape: LiteGraph.GRID_SHAPE } : {}
-      const typeKey = `dataTypes.${normalizeI18nKey(type)}`
-      const outputOptions = {
+      const defaultName =
+        name === type ? st(`dataTypes.${normalizeI18nKey(type)}`, name) : name
+      node.addOutput(name, type, {
         ...shapeOptions,
-        // If the output name is different from the output type, use the output name.
-        // e.g.
-        // - type ("INT"); name ("Positive") => translate name
-        // - type ("FLOAT"); name ("FLOAT") => translate type
-        localized_name:
-          type !== name
-            ? resolveNodeDefSlotText(
-                'name',
-                nodeDefName(node),
-                output.index,
-                name
-              )
-            : st(typeKey, name)
-      }
-      node.addOutput(name, type, outputOptions)
+        localized_name: resolveNodeDefSlotText(
+          'name',
+          nodeDefName(node),
+          output.index,
+          defaultName
+        )
+      })
     }
   }
 

@@ -795,7 +795,7 @@ export type RunOnCloudHandoffAction =
 
 export type LocalMcpClient = 'claude_code' | 'claude_desktop' | 'cursor'
 
-export type LocalMcpPathAction = 'copy_config' | 'open_docs'
+export type LocalMcpPathAction = 'copy_install' | 'copy_config' | 'open_docs'
 
 /**
  * Funnel for the Comfy MCP connect surface on local installs:
@@ -1863,10 +1863,13 @@ export interface AgentRunApprovalRecoveryAttemptedMetadata extends Record<
   turn_id: string
   cause: AgentRunApprovalRecoveryCause
 }
+/** First result per attempt. Rates must exclude the legacy `retired` value that older clients send. */
 export type AgentRunApprovalRecoveryOutcome =
   | 'restored'
   | 'superseded'
   | 'not_found'
+  /** Redrawn, then the chat was discarded or deleted during the late-frame wait; excluded from restore rate. */
+  | 'abandoned'
 export interface AgentRunApprovalRecoveryOutcomeMetadata extends Record<
   string,
   unknown
@@ -1876,7 +1879,10 @@ export interface AgentRunApprovalRecoveryOutcomeMetadata extends Record<
   cause: AgentRunApprovalRecoveryCause
   outcome: AgentRunApprovalRecoveryOutcome
 }
-/** Recovery deliberately left an ask alone, so it never counts as an attempt. */
+/**
+ * Recovery deliberately left an ask alone, so it never counts as an attempt.
+ * Retired counts must add the legacy `retired` recovery outcome from older clients.
+ */
 export interface AgentRunApprovalRecoverySkippedMetadata extends Record<
   string,
   unknown
@@ -1991,6 +1997,10 @@ export interface AgentErrorMetadata extends Record<string, unknown> {
   request_path?: AgentRequestPath
   request_status?: number
   request_error?: AgentRequestErrorName
+  /** Only on a failed send: whether the send's own 60s deadline fired. */
+  request_timed_out?: boolean
+  /** Only on a failed send: whole seconds from POST start to the failure. */
+  request_elapsed_s?: number
   /** Only on `workflow_sync_failed`: the closed-set reason sync stopped. */
   sync_error_code?: AgentWorkflowSyncErrorCode
   /** Only on a `retry_exhausted`/`timeout` `workflow_sync_failed`: the last refusal code seen. */

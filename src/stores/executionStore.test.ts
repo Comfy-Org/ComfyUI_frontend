@@ -2426,6 +2426,176 @@ describe('useExecutionStore - primary running node', () => {
   })
 })
 
+describe('useExecutionStore - Start Loop/End Loop progress', () => {
+  const opener = '672:642'
+  const body = '672:597'
+  let store: ReturnType<typeof useExecutionStore>
+
+  function frame(
+    nodeId: string,
+    state: NodeProgressState['state'],
+    displayNodeId = nodeId
+  ): NodeProgressState {
+    const runtime = nodeId.startsWith(`${opener}.`)
+    return {
+      value: state === 'finished' ? 1 : 0,
+      max: 1,
+      state,
+      node_id: nodeId,
+      prompt_id: 'job-1',
+      display_node_id: displayNodeId,
+      parent_node_id: runtime ? opener : undefined,
+      real_node_id: runtime ? opener : nodeId
+    }
+  }
+
+  function bodyCopy(position: number, state: NodeProgressState['state']) {
+    const id = `${opener}.0.0.${position}_${body}`
+    return [id, frame(id, state, body)] as const
+  }
+
+  function iteration(position: number) {
+    const id = `${opener}.0.0.iteration_${position}`
+    return [id, frame(id, 'finished', opener)] as const
+  }
+
+  function fireProgressState(nodes: Record<string, NodeProgressState>) {
+    api.dispatchCustomEvent('progress_state', { prompt_id: 'job-1', nodes })
+    vi.advanceTimersToNextFrame()
+  }
+
+  beforeEach(() => {
+    store = useExecutionStore()
+    store.bindExecutionEvents()
+    const workflow = createQueuedWorkflow()
+    useWorkflowStore().activeWorkflow = workflow
+    const promptOutput = {
+      '672:640': createPromptNode('Load Video', 'LoadVideo'),
+      '672:641': createPromptNode('Load Diffusion Model', 'UNETLoader'),
+      [opener]: createPromptNode('Start Loop', 'StartLoop'),
+      [body]: createPromptNode('Wan Sampler', 'KSampler'),
+      '672:643': createPromptNode('End Loop', 'EndLoop'),
+      '672:650': createPromptNode('Save Video', 'SaveVideo')
+    }
+    store.storeJob({
+      nodes: Object.keys(promptOutput),
+      id: 'job-1',
+      promptOutput,
+      workflow,
+      mode: 'graph'
+    })
+    store.activeJobId = 'job-1'
+    api.dispatchCustomEvent('execution_cached', {
+      prompt_id: 'job-1',
+      nodes: ['672:640'],
+      timestamp: 0
+    })
+  })
+
+  function fireIterationText(nodeId: string, position: number, total: number) {
+    api.dispatchCustomEvent('progress_text', {
+      nodeId,
+      text: `Iteration ${position} / ${total}`,
+      prompt_id: 'job-1'
+    })
+  }
+
+  it('fills the body node by one iteration at a time', () => {
+    const loop: Record<string, NodeProgressState> = {
+      '672:640': frame('672:640', 'finished'),
+      '672:641': frame('672:641', 'finished'),
+      [opener]: frame(opener, 'running')
+    }
+    fireProgressState({ ...loop })
+    expect(store.executionProgress).toBeCloseTo(2 / 6)
+
+    const totals: number[] = []
+    for (let position = 0; position < 4; position++) {
+      Object.assign(loop, Object.fromEntries([iteration(position)]))
+      Object.assign(loop, Object.fromEntries([bodyCopy(position, 'finished')]))
+      fireIterationText(opener, position + 1, 4)
+      fireProgressState({ ...loop })
+      totals.push(store.executionProgress)
+    }
+
+    expect(totals).toEqual(
+      [2.25, 2.5, 2.75, 3].map((done) => expect.closeTo(done / 6))
+    )
+  })
+
+  it('leaves the body node empty until the loop reports its iterations', () => {
+    fireProgressState({
+      '672:640': frame('672:640', 'finished'),
+      [opener]: frame(opener, 'running'),
+      ...Object.fromEntries([iteration(0), bodyCopy(0, 'finished')])
+    })
+
+    expect(store.executionProgress).toBeCloseTo(1 / 6)
+  })
+
+  function fireIterationTextWithoutJobId(total: number) {
+    api.dispatchCustomEvent('progress_text', {
+      nodeId: opener,
+      text: `Iteration 1 / ${total}`
+    })
+  }
+
+  it('files an iteration count without a job id on the one job running that loop', () => {
+    fireProgressState({
+      [opener]: frame(opener, 'running'),
+      ...Object.fromEntries([bodyCopy(0, 'finished')])
+    })
+    fireIterationTextWithoutJobId(4)
+
+    expect(store.executionProgress).toBeCloseTo(1.25 / 6)
+  })
+
+  it('ignores an iteration count without a job id while two jobs run that loop', () => {
+    fireProgressState({
+      [opener]: frame(opener, 'running'),
+      ...Object.fromEntries([bodyCopy(0, 'finished')])
+    })
+    fireIterationText(opener, 1, 4)
+    api.dispatchCustomEvent('progress_state', {
+      prompt_id: 'job-2',
+      nodes: { [opener]: { ...frame(opener, 'running'), prompt_id: 'job-2' } }
+    })
+    fireIterationTextWithoutJobId(40)
+
+    expect(store.executionProgressForJob('job-1')).toBeCloseTo(1.25 / 6)
+  })
+
+  it('splits a nested loop copy across both iteration counts', () => {
+    const innerOpener = `${opener}.0.0.0_672:641`
+    const innerCopy = `${innerOpener}.0.0.0_${opener}.0.0.0_${body}`
+    fireIterationText(opener, 1, 2)
+    fireIterationText(innerOpener, 1, 3)
+    fireProgressState({
+      '672:640': frame('672:640', 'finished'),
+      [opener]: frame(opener, 'running'),
+      [innerOpener]: frame(innerOpener, 'running', '672:641'),
+      [innerCopy]: {
+        ...frame(innerCopy, 'finished', body),
+        parent_node_id: innerOpener
+      }
+    })
+
+    expect(store.executionProgress).toBeCloseTo((1 + 1 / 6) / 6)
+  })
+
+  it('names the running loop copy after the body node it copies', () => {
+    fireProgressState({
+      '672:640': frame('672:640', 'finished'),
+      [opener]: frame(opener, 'running'),
+      ...Object.fromEntries([iteration(3), bodyCopy(3, 'running')])
+    })
+
+    const sampler = { title: 'Wan Sampler', type: 'KSampler' }
+    expect(store.executingNodeForJob('job-1')).toEqual(sampler)
+    expect(store.executingNode).toEqual(sampler)
+  })
+})
+
 describe('useExecutionStore - WebSocket event handlers', () => {
   let store: ReturnType<typeof useExecutionStore>
 
@@ -3090,6 +3260,7 @@ describe('useExecutionStore - WebSocket event handlers', () => {
         'progress',
         'progress_state',
         'execution_error',
+        'execution_warning',
         'prompt_outputs_skipped'
       ]
 
@@ -3224,6 +3395,50 @@ describe('useExecutionStore - frames from a background workflow', () => {
 
     expect(store.activeJobId).toBe('job-visible')
     expect(store.nodeProgressStates['1'].prompt_id).toBe('job-visible')
+  })
+
+  it('shows the warnings of the focused job as focus follows the tab', async () => {
+    const errorStore = useExecutionErrorStore()
+    errorStore.setActiveGraph('visible-graph', visibleWorkflow.path)
+    fire('execution_start', { prompt_id: 'job-visible', timestamp: 0 })
+    fire('execution_start', { prompt_id: 'job-background', timestamp: 0 })
+    fire('execution_warning', {
+      prompt_id: 'job-visible',
+      node: '1',
+      text: 'A'
+    })
+    fire('execution_warning', {
+      prompt_id: 'job-background',
+      node: '1',
+      text: 'B'
+    })
+
+    expect(errorStore.lastNodeWarnings).toEqual({ '1': ['A'] })
+
+    useWorkflowStore().activeWorkflow = backgroundWorkflow
+    await nextTick()
+    errorStore.setActiveGraph('background-graph', backgroundWorkflow.path)
+
+    expect(errorStore.lastNodeWarnings).toEqual({ '1': ['B'] })
+  })
+
+  it("keeps a finished run's warnings until the next run takes focus", () => {
+    const errorStore = useExecutionErrorStore()
+    errorStore.setActiveGraph('visible-graph', visibleWorkflow.path)
+    fire('execution_start', { prompt_id: 'job-visible', timestamp: 0 })
+    fire('execution_warning', {
+      prompt_id: 'job-visible',
+      node: '1',
+      text: 'A'
+    })
+    fire('execution_success', { prompt_id: 'job-visible', timestamp: 0 })
+
+    expect(errorStore.lastNodeWarnings).toEqual({ '1': ['A'] })
+
+    queueJob('job-next', visibleWorkflow)
+    fire('execution_start', { prompt_id: 'job-next', timestamp: 0 })
+
+    expect(errorStore.lastNodeWarnings).toBeNull()
   })
 
   it('clears the canvas but keeps tracking the running job when switching to a workflow with no job', async () => {
@@ -3492,19 +3707,24 @@ describe('useExecutionStore - storeJob and workflow path tracking', () => {
     })
     expect(store.queuedJobs['job-1']?.workflow).toStrictEqual(workflow)
     expect(store.queuedJobs['job-1']?.shareId).toBeUndefined()
-    expect(store.jobIdToWorkflowId.get('job-1')).toBe('wf-1')
     expect(store.jobIdToSessionWorkflowPath.get('job-1')).toBe(
       '/workflows/foo.json'
     )
   })
 
   it('registerJobWorkflowIdMapping ignores empty inputs', () => {
+    const workflow = fromPartial<LoadedComfyWorkflow>({
+      activeState: { id: 'wf-1' },
+      path: '/workflows/foo.json'
+    })
+    Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
     store.registerJobWorkflowIdMapping('job-1', 'wf-1')
     store.registerJobWorkflowIdMapping('', 'wf-2')
     store.registerJobWorkflowIdMapping('job-2', '')
 
-    expect(store.jobIdToWorkflowId.get('job-1')).toBe('wf-1')
-    expect(store.jobIdToWorkflowId.size).toBe(1)
+    expect(store.openWorkflowForJob('job-1')).toStrictEqual(workflow)
+    expect(store.openWorkflowForJob('')).toBeUndefined()
+    expect(store.openWorkflowForJob('job-2')).toBeUndefined()
   })
 
   it('ensureSessionWorkflowPath is idempotent and updates on change', () => {

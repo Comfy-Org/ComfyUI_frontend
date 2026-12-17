@@ -306,6 +306,22 @@ describe('DeleteAccountDialogContent', () => {
     )
   })
 
+  it('sends a Desktop app user to the web, where a fresh sign-in is possible', async () => {
+    vi.stubGlobal('__comfyDesktop2', {})
+    await renderDialog(eligibility(true))
+
+    expect(
+      await screen.findByText(
+        "You can't delete your account from the Desktop app. Open cloud.comfy.org in your web browser, sign in, then go to Settings, Account."
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByLabelText(`Type ${EMAIL} to confirm`)
+    ).not.toBeInTheDocument()
+    expect(deleteButton()).toBeDisabled()
+    expect(readAccountDeletionEligibility).not.toHaveBeenCalled()
+  })
+
   it('tells a directory-managed user to contact support', async () => {
     await renderDialog(eligibility(false, ['managed_by_organization']))
 
