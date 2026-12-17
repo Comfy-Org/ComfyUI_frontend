@@ -894,6 +894,39 @@ describe('realignGroupWidgetChildLinks (FE-258)', () => {
     expect(console.error).not.toHaveBeenCalled()
   })
 
+  function blockedChildMove() {
+    const { graph, source, target } = groupWidgetSetup(
+      ['resize_type.width', 'resize_type', 'resize_type.multiplier'],
+      'resize_type'
+    )
+    const child = source.connect(0, target, 0)!
+    source.connect(0, target, 2)
+    const info = {
+      id: target.id,
+      inputs: serializedInputs(target, { 'resize_type.multiplier': child.id })
+    }
+    realignGroupWidgetChildLinks(target, info)
+    expect(console.error).not.toHaveBeenCalled()
+    return { graph, target, info }
+  }
+
+  it('reports a move rejected by both passes only once', () => {
+    const { graph, target, info } = blockedChildMove()
+    realignInputLinkSlots(graph, [[target.id, info]])
+    expect(console.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('discards a deferred rejection when a reload reuses the node id', () => {
+    const { graph, target } = blockedChildMove()
+    const id = target.id
+    graph.clear()
+    const replacement = new LGraphNode('Replacement')
+    replacement.id = id
+    graph.add(replacement)
+    realignInputLinkSlots(graph, [[id, { id, inputs: [] }]])
+    expect(console.error).not.toHaveBeenCalled()
+  })
+
   it('reports a deferred rejection whose link is deleted before the graph-level pass', () => {
     const { graph, source, target } = groupWidgetSetup(
       [

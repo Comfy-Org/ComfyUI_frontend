@@ -207,32 +207,20 @@ function isAutogrowGroupInput(node: LGraphNode, inputName: string): boolean {
 }
 
 interface DeferredRejection {
-  link: LLink
   names: string[]
   error: unknown
 }
 
 const deferredRejections = new WeakMap<
-  LGraph,
-  Map<NodeId, DeferredRejection[]>
+  LGraphNode,
+  Map<LLink, DeferredRejection>
 >()
 
-function deferRejection(
-  graph: LGraph,
-  nodeId: NodeId,
-  rejection: DeferredRejection
-): void {
-  const byNode = deferredRejections.get(graph) ?? new Map()
-  byNode.set(nodeId, [...(byNode.get(nodeId) ?? []), rejection])
-  deferredRejections.set(graph, byNode)
-}
-
 function reportUnrecoveredRejections(graph: LGraph, node: LGraphNode): void {
-  const byNode = deferredRejections.get(graph)
-  const rejections = byNode?.get(node.id)
-  if (!byNode || !rejections) return
-  byNode.delete(node.id)
-  for (const { link, names, error } of rejections) {
+  const rejections = deferredRejections.get(node)
+  if (!rejections) return
+  deferredRejections.delete(node)
+  for (const [link, { names, error }] of rejections) {
     const aligned =
       graph.links.get(link.id) === link &&
       names.includes(node.inputs[link.target_slot]?.name ?? '')
@@ -263,18 +251,7 @@ interface RealignInputLinkSlotsOptions {
   reportRejected?: boolean
 }
 
-/**
- * Re-points each link's `target_slot` at the configured input with the same
- * name as the serialized input that references it. Replays moved connections
- * because dynamic inputs may grow additional named slots in response.
- *
- * @param graph The graph whose links to realign
- * @param nodesData The final node id paired with the serialized data that
- * configured it
- * @param options.reportRejected Log a rejected move now (default true). When
- * false, the rejection is held and logged by the next reporting pass only if
- * its link is still missing or misplaced then.
- */
+/** Realigns links by serialized input name and replays moved connections. */
 export function realignInputLinkSlots(
   graph: LGraph,
   nodesData: Iterable<
@@ -336,15 +313,21 @@ export function realignInputLinkSlots(
         removals.map((link) => link._state)
       )
       if (!result.ok) {
-        if (reportRejected)
+        if (reportRejected) {
+          const pending = deferredRejections.get(node)
+          for (const { link } of moved) pending?.delete(link)
+          for (const link of removals) pending?.delete(link)
           console.error('Failed to realign input link slots', result.error)
-        else
+        } else {
+          const pending =
+            deferredRejections.get(node) ?? new Map<LLink, DeferredRejection>()
           for (const { link } of moved)
-            deferRejection(graph, nodeId, {
-              link,
+            pending.set(link, {
               names: referencedNames.get(link) ?? [],
               error: result.error
             })
+          deferredRejections.set(node, pending)
+        }
         const participantIds = new Set([
           ...moved.map(({ link }) => link.id),
           ...removals.map((link) => link.id)
