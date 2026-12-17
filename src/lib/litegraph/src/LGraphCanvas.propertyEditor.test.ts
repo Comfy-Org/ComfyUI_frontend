@@ -11,20 +11,16 @@ function createMountedCanvas() {
   element.getContext = vi
     .fn()
     .mockReturnValue(createMockCanvasRenderingContext2D())
-  const canvas = new LGraphCanvas(element, new LGraph(), { skip_render: true })
+  const canvas = new LGraphCanvas(element, new LGraph(), {
+    skip_render: true,
+    skip_events: true
+  })
   return { canvas, container }
 }
 
 function openEditor(e: MouseEvent | null) {
   const group = { title: 'Group' }
-  LGraphCanvas.onShowPropertyEditor(
-    {},
-    // Legacy extensions (rgthree "Add Group") pass nulls for the menu args.
-    null as never,
-    e,
-    null as never,
-    group
-  )
+  LGraphCanvas.onShowPropertyEditor({}, null as never, e, null as never, group)
   const dialog = document.querySelector<HTMLDivElement>('.graphdialog')
   if (!dialog) throw new Error('property editor dialog not shown')
   return dialog

@@ -1704,8 +1704,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const offsetx = -20 - rect.left
     const offsety = -20 - rect.top
 
-    // Extensions (e.g. rgthree's Add Group title prompt) call this without an
-    // event; open the editor at the last pointer position instead.
     const [clientX, clientY] = e ? [e.clientX, e.clientY] : canvas.mouse
     dialog.style.left = `${clientX + offsetx}px`
     dialog.style.top = `${clientY + offsety}px`
