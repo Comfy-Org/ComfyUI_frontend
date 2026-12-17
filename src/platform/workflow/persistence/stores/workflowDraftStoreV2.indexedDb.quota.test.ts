@@ -269,6 +269,45 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     expect(store.getDraft('workflows/b.json')?.data).toBe(SMALL)
   })
 
+  it('keeps a draft deleted after a republished rollback deleted across reload', async () => {
+    seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
+    seedLegacyDraft({ path: 'workflows/b.json', data: 'b', updatedAt: 2000 })
+    seedOtherWorkspaceDraft('workflows/o.json', BIG)
+    const writeAsOtherTab = localStorage.setItem.bind(localStorage)
+    const budget = usedChars()
+    capLocalStorageAtCurrentUsage(0)
+    const { data, backend, passNextWrite, failNextWrite } =
+      createMemoryBackend()
+    let filled = false
+    const update = backend.update.getMockImplementation()!
+    backend.update.mockImplementation(async (...args) => {
+      if (!filled && localStorage.getItem(V3_INDEX_KEY) !== null) {
+        filled = true
+        writeAsOtherTab('other-tab', 'f'.repeat(budget - usedChars() - 9))
+      }
+      return update(...args)
+    })
+    passNextWrite()
+    passNextWrite()
+    passNextWrite()
+    passNextWrite()
+    failNextWrite()
+
+    await hydrateWith(backend)
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
+    expect(useWorkflowDraftStoreV2().getDraft('workflows/b.json')?.data).toBe(
+      'b'
+    )
+
+    useWorkflowDraftStoreV2().removeDraft('workflows/b.json')
+    useWorkflowDraftStoreV2().reset()
+    vi.restoreAllMocks()
+    await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
+    const store = useWorkflowDraftStoreV2()
+    expect(store.getDraft('workflows/b.json')).toBeNull()
+    expect(store.getDraft('workflows/a.json')?.data).toBe(BIG)
+  })
+
   it('keeps a freed draft when an older tab drops it from the legacy index mid-migration', async () => {
     seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
     seedOtherWorkspaceDraft('workflows/o.json', BIG)

@@ -1381,21 +1381,22 @@ function revertStagedIndexes(staging: MigrationStaging): StagedRollback {
 
 function restoreFreedOrRepublish(
   staging: MigrationStaging,
-  { restoring, keptIds, keptIndexes }: StagedRollback
+  rollback: StagedRollback
 ): void {
+  const { restoring, keptIds } = rollback
   const restoringKeys = new Set(restoring.map(({ key }) => key))
   const freed = staging.freed.filter(
     ({ id, indexKey }) => restoringKeys.has(indexKey) && !keptIds.has(id)
   )
   if (restoreAllOrNone(freed)) return
-  const freedIndexKeys = new Set(freed.map(({ indexKey }) => indexKey))
-  for (const { key, written } of restoring) {
-    if (!freedIndexKeys.has(key)) continue
-    keptIndexes.add(key)
-    const republished = safeLocalStorage.write(key, written)
-    if (republished.result !== 'ok')
-      reportLocalStorageFailure(republished.error)
-  }
+  const unrestoredByIndex = restoring
+    .map((index) => ({
+      index,
+      unrestored: freed.filter(({ indexKey }) => indexKey === index.key)
+    }))
+    .filter(({ unrestored }) => unrestored.length > 0)
+  for (const { index, unrestored } of unrestoredByIndex)
+    keepOnlyUnlisted(index, unrestored, rollback)
 }
 
 async function undoStagedMigration(
