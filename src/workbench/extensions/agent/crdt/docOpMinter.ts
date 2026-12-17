@@ -309,11 +309,12 @@ function slotDivergenceShape(
  * Coarse, privacy-safe class of a slot-not-in-doc divergence. Sent as a tag so
  * Desktop, which forwards only allowlisted token-valued keys, can still say
  * which case fired. `any_type_rename` means the document carries an any-type
- * (`*`) slot while the missing live input is named otherwise; it is a heuristic
- * for the extension rename case, not proof of it.
+ * (`*`) slot that the live node no longer has, and the missing undeclared input
+ * is named otherwise; it is a heuristic for the extension rename case.
  */
 export type SlotDivergenceKind =
   | 'subgraph_host'
+  | 'grow_timeout'
   | 'any_type_rename'
   | 'declared'
   | 'undeclared'
@@ -326,12 +327,20 @@ export function slotDivergenceKind(
 ): SlotDivergenceKind {
   if (!node) return 'unknown'
   if (node.isSubgraphNode()) return 'subgraph_host'
-  const docInputs = shape.docInputs
-  if (input.name !== '*' && Array.isArray(docInputs) && docInputs.includes('*'))
-    return 'any_type_rename'
   if (shape.declared === true) return 'declared'
+  if (isAnyTypeRename(input, shape)) return 'any_type_rename'
   if (shape.declared === false) return 'undeclared'
   return 'unknown'
+}
+
+function isAnyTypeRename(
+  input: Pick<INodeInputSlot, 'name'>,
+  shape: Record<string, unknown>
+): boolean {
+  const { docInputs, liveInputs } = shape
+  if (input.name === '*' || !Array.isArray(docInputs)) return false
+  if (Array.isArray(liveInputs) && liveInputs.includes('*')) return false
+  return docInputs.includes('*')
 }
 
 function reachableIntentGraph(
@@ -727,7 +736,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         nodeId: state.nodeId,
         input: state.inputName,
         operations: state.deferred.map(({ kind }) => kind)
-      }
+      },
+      reported,
+      { slot_divergence: 'grow_timeout' }
     )
     return true
   }
