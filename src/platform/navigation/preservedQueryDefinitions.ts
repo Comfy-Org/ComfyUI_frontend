@@ -23,7 +23,8 @@ export const PRESERVED_QUERY_DEFINITIONS: PreservedQueryDefinition[] = [
       'mode',
       'search_id',
       'search_session_id',
-      'open_source'
+      'open_source',
+      'prompt_prefill'
     ],
     requiredKey: 'template'
   },

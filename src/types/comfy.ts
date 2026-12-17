@@ -8,6 +8,7 @@ import type {
   LGraphNode,
   Vector2
 } from '@/lib/litegraph/src/litegraph'
+import type { PromptPrefill } from '@/platform/workflow/templates/utils/promptPrefill'
 import type { MissingModelPipelineResult } from '@/platform/workflowErrors/missingModel/types'
 import type {
   MissingNodeType,
@@ -95,6 +96,7 @@ export interface LoadGraphDataOptions {
   searchId?: string
   searchSessionId?: string
   templateName?: string
+  promptPrefill?: PromptPrefill
   deferWarnings?: boolean
   opening?: WorkflowOpening
   skipAssetScans?: boolean
@@ -253,6 +255,7 @@ export interface ComfyApp {
       | 'searchId'
       | 'searchSessionId'
       | 'templateName'
+      | 'promptPrefill'
     >
   ): Promise<void | false>
   registerExtension(extension: ComfyExtension): void

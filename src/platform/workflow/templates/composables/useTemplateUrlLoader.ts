@@ -13,6 +13,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
+import { parsePromptPrefillParam } from '@/platform/workflow/templates/utils/promptPrefill'
 import type { TemplateActivationOptions } from './useTemplateWorkflows'
 import { useTemplateWorkflows } from './useTemplateWorkflows'
 
@@ -63,6 +64,7 @@ export function useTemplateUrlLoader() {
     delete newQuery.search_id
     delete newQuery.search_session_id
     delete newQuery.open_source
+    delete newQuery.prompt_prefill
     clearPreservedQuery(TEMPLATE_NAMESPACE)
     return router.replace({ query: newQuery, hash: route.hash })
   }
@@ -71,14 +73,15 @@ export function useTemplateUrlLoader() {
     mode: string | undefined,
     searchOptions: Pick<
       TemplateActivationOptions,
-      'openSource' | 'searchId' | 'searchSessionId'
+      'openSource' | 'searchId' | 'searchSessionId' | 'promptPrefill'
     >,
     activation?: TemplateActivationOptions
   ): TemplateActivationOptions | undefined => {
     const hasSearchOptions =
       searchOptions.openSource !== undefined ||
       searchOptions.searchId !== undefined ||
-      searchOptions.searchSessionId !== undefined
+      searchOptions.searchSessionId !== undefined ||
+      searchOptions.promptPrefill !== undefined
     const baseActivation =
       hasSearchOptions || activation
         ? { ...searchOptions, ...activation }
@@ -140,7 +143,7 @@ export function useTemplateUrlLoader() {
 
   const buildTemplateSearchOptions = (): Pick<
     TemplateActivationOptions,
-    'openSource' | 'searchId' | 'searchSessionId'
+    'openSource' | 'searchId' | 'searchSessionId' | 'promptPrefill'
   > => {
     const { searchId, searchSessionId } = normalizeSearchAttribution({
       searchId: route.query.search_id,
@@ -150,10 +153,12 @@ export function useTemplateUrlLoader() {
       rawOpenSource: route.query.open_source,
       hasSearchAttribution: Boolean(searchId)
     })
+    const promptPrefill = parsePromptPrefillParam(route.query.prompt_prefill)
     return {
       ...(openSource && { openSource }),
       ...(searchId && { searchId }),
-      ...(searchSessionId && { searchSessionId })
+      ...(searchSessionId && { searchSessionId }),
+      ...(promptPrefill && { promptPrefill })
     }
   }
 

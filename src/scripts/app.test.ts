@@ -3084,6 +3084,58 @@ describe('ComfyApp', () => {
       )
     })
 
+    it('applies validated promptPrefill onto hydrated graph widgets in loadGraphData and ignores drifted targets', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
+
+      const graphData = createWorkflowGraphData()
+
+      vi.spyOn(graph, 'configure').mockImplementation(() => {
+        const node = new LGraphNode('CLIPTextEncode')
+        node.id = toNodeId(6)
+        node.type = 'CLIPTextEncode'
+        node.addWidget('text', 'text', 'original template prompt', null)
+        graph.add(node)
+        return true
+      })
+
+      await app.loadGraphData(graphData, true, true, 'flux-dev', {
+        searchId: 'search-prefill-graph',
+        promptPrefill: {
+          text: 'studio portrait in golden hour',
+          target: {
+            nodeId: 6,
+            nodeType: 'CLIPTextEncode',
+            widgetName: 'text',
+            widgetIndex: 0
+          }
+        }
+      })
+
+      expect(graph.getNodeById(toNodeId(6))?.widgets?.[0]?.value).toBe(
+        'studio portrait in golden hour'
+      )
+
+      // Drifted nodeType fails silently without mutating the widget
+      await app.loadGraphData(graphData, true, true, 'flux-dev', {
+        promptPrefill: {
+          text: 'should not overwrite',
+          target: {
+            nodeId: 6,
+            nodeType: 'WrongNodeType',
+            widgetName: 'text',
+            widgetIndex: 0
+          }
+        }
+      })
+
+      expect(graph.getNodeById(toNodeId(6))?.widgets?.[0]?.value).toBe(
+        'original template prompt'
+      )
+    })
+
     it('creates subgraph nodes from the returning root when graphs share a definition ID', () => {
       const first = new LGraph()
       Reflect.set(app, 'rootGraphInternal', first)

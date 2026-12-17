@@ -57,6 +57,7 @@ export type TemplateActivationOptions = Pick<
   | 'openSource'
   | 'searchId'
   | 'searchSessionId'
+  | 'promptPrefill'
 >
 
 type TemplateLoadResult = 'loaded' | 'graph-failed' | 'not-started'

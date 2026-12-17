@@ -543,4 +543,55 @@ describe('useTemplateUrlLoader', () => {
       undefined
     )
   })
+
+  it('parses prompt_prefill from URL, forwards it to loadWorkflowTemplate, and strips it on cleanup', async () => {
+    const promptPrefill = {
+      text: 'cinematic dragon over mountains',
+      target: {
+        nodeId: 6,
+        nodeType: 'CLIPTextEncode',
+        widgetName: 'text',
+        widgetIndex: 0
+      }
+    }
+    mockQueryParams = {
+      template: 'flux_simple',
+      search_id: 'search-prefill-1',
+      prompt_prefill: JSON.stringify(promptPrefill),
+      workspace: 'personal'
+    }
+
+    const { loadTemplateFromUrl } = useTemplateUrlLoader()
+    await loadTemplateFromUrl()
+
+    expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
+      'flux_simple',
+      'default',
+      expect.objectContaining({
+        searchId: 'search-prefill-1',
+        openSource: 'launcher_search',
+        promptPrefill
+      })
+    )
+    expect(mockRouterReplace).toHaveBeenCalledWith({
+      query: { workspace: 'personal' },
+      hash: undefined
+    })
+  })
+
+  it('ignores malformed prompt_prefill URL params without blocking template load', async () => {
+    mockQueryParams = {
+      template: 'flux_simple',
+      prompt_prefill: '{invalid-json'
+    }
+
+    const { loadTemplateFromUrl } = useTemplateUrlLoader()
+    await loadTemplateFromUrl()
+
+    expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
+      'flux_simple',
+      'default',
+      undefined
+    )
+  })
 })

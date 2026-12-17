@@ -67,6 +67,7 @@ import { installNodeAddedTelemetry } from '@/platform/telemetry/nodeAdded/instal
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { groupMissingNodesByPack } from '@/platform/telemetry/utils/groupMissingNodesByPack'
 import { normalizeSearchAttribution } from '@/platform/telemetry/utils/searchAttribution'
+import { applyPromptPrefill } from '@/platform/workflow/templates/utils/promptPrefill'
 import type {
   DroppedFileKind,
   NodeAddSource,
@@ -1821,6 +1822,11 @@ export class ComfyApp implements IComfyApp {
           await cancelReplacedLoad()
           return { loaded: false }
         }
+        if (options.promptPrefill) {
+          withGraphIntentSource('load', () =>
+            applyPromptPrefill(graph, options.promptPrefill)
+          )
+        }
         const configuredGraphData =
           graph.serialize() as unknown as ComfyWorkflowJSON
 
@@ -1837,6 +1843,11 @@ export class ComfyApp implements IComfyApp {
         const effectiveShareId =
           shareId ??
           (workflow instanceof ComfyWorkflow ? workflow.shareId : undefined)
+        if (options.promptPrefill) {
+          withGraphIntentSource('load', () =>
+            applyPromptPrefill(graph, options.promptPrefill)
+          )
+        }
         const normalizedSearch = normalizeSearchAttribution({
           searchId,
           searchSessionId
@@ -2448,6 +2459,7 @@ export class ComfyApp implements IComfyApp {
         | 'searchId'
         | 'searchSessionId'
         | 'templateName'
+        | 'promptPrefill'
       > = {}
   ): Promise<void | false> {
     return this.enqueueImport(() =>
@@ -2466,6 +2478,7 @@ export class ComfyApp implements IComfyApp {
         | 'searchId'
         | 'searchSessionId'
         | 'templateName'
+        | 'promptPrefill'
       >
   ): Promise<void> {
     let lifecycleStarted = false
@@ -2678,6 +2691,11 @@ export class ComfyApp implements IComfyApp {
           { graph, workflow: null }
         )
       )
+      if (options.promptPrefill) {
+        withGraphIntentSource('load', () =>
+          applyPromptPrefill(graph, options.promptPrefill)
+        )
+      }
       const normalizedSearch = normalizeSearchAttribution({
         searchId: options.searchId,
         searchSessionId: options.searchSessionId
