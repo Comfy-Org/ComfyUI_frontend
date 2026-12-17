@@ -883,11 +883,11 @@ describe('surfaceNodeErrors', () => {
     const store = useExecutionErrorStore()
     store.setActiveGraph(visibleGraphId, 'workflows/a.json')
 
-    store.surfaceNodeErrors(
+    store.surfaceNodeErrors({
       nodeErrors,
-      store.runErrorKey(visibleGraphId, 'workflows/a.json'),
-      'job-1'
-    )
+      key: store.runErrorKey(visibleGraphId, 'workflows/a.json'),
+      jobId: 'job-1'
+    })
 
     expect(store.lastNodeErrors).toEqual(nodeErrors)
     expect(store.isErrorOverlayOpen).toBe(true)
@@ -897,11 +897,11 @@ describe('surfaceNodeErrors', () => {
     const store = useExecutionErrorStore()
     store.setActiveGraph(visibleGraphId, 'workflows/a.json')
 
-    store.surfaceNodeErrors(
+    store.surfaceNodeErrors({
       nodeErrors,
-      store.runErrorKey(backgroundGraphId, 'workflows/b.json'),
-      'job-1'
-    )
+      key: store.runErrorKey(backgroundGraphId, 'workflows/b.json'),
+      jobId: 'job-1'
+    })
 
     expect(store.isErrorOverlayOpen).toBe(false)
     store.setActiveGraph(backgroundGraphId, 'workflows/b.json')

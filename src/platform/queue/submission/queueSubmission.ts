@@ -540,10 +540,10 @@ export class QueueSubmission {
                   queueingGraphGeneration
                 )
               ) {
-                executionErrorStore.surfaceNodeErrors(
-                  virtualNodeFailureErrors(failedNode, error),
-                  queuedRunErrorKey
-                )
+                executionErrorStore.surfaceNodeErrors({
+                  nodeErrors: virtualNodeFailureErrors(failedNode, error),
+                  key: queuedRunErrorKey
+                })
               }
               throw error
             })

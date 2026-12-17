@@ -86,6 +86,12 @@ interface RunErrorState {
 }
 
 /** Execution error state: node errors, runtime errors, prompt errors, and missing assets. */
+interface SurfaceNodeErrorsOptions {
+  nodeErrors: Record<string, NodeError>
+  key: string | null
+  jobId?: string | null
+}
+
 export const useExecutionErrorStore = defineStore('executionError', () => {
   const workflowStore = useWorkflowStore()
   const canvasStore = useCanvasStore()
@@ -488,11 +494,11 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
    * Records `nodeErrors` under `key`, with the job that produced them if any,
    * and opens the error overlay when that run is on screen.
    */
-  function surfaceNodeErrors(
-    nodeErrors: Record<string, NodeError>,
-    key: string | null,
-    jobId: string | null = null
-  ) {
+  function surfaceNodeErrors({
+    nodeErrors,
+    key,
+    jobId = null
+  }: SurfaceNodeErrorsOptions) {
     recordNodeErrors(nodeErrors, key, jobId)
     if (
       key === activeRunErrorKey.value &&
