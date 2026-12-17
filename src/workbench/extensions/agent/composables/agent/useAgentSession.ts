@@ -866,7 +866,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   const conflictUnconfirmedReports = new Set<string>()
   const approvalRecoveryAttempts = new Map<
     string,
-    { turnId: string; settled: boolean }
+    { turnId: string; cause: RecoveryCause; settled: boolean }
   >()
   const approvalRecoverySkips = new Set<string>()
   const lateAskReports = new Map<
@@ -875,7 +875,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
       threadId: string
       askId: string
       messageId: string
-      cause: RecoveryCause
       trackRunApproval: boolean
       timer: ReturnType<typeof setTimeout>
     }
@@ -978,7 +977,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       clearTimeout(scheduled.timer)
       lateAskReports.delete(key)
       if (scheduled.trackRunApproval)
-        trackApprovalRecoveryOutcome(scheduled.askId, scheduled.cause, outcome)
+        trackApprovalRecoveryOutcome(scheduled.askId, outcome)
     }
   }
 
@@ -5554,14 +5553,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
     })
     if (!conversationStore.isAskShown(turn, pendingAsk.ask_id)) {
       if (trackRunApproval)
-        trackApprovalRecoveryOutcome(pendingAsk.ask_id, cause, 'not_found')
+        trackApprovalRecoveryOutcome(pendingAsk.ask_id, 'not_found')
       return
     }
     recordDeliveredAsk(pendingAsk.ask_id)
     if (!wasDeliveredBefore)
       reportRestoredApproval(turn, pendingAsk.ask_id, cause, trackRunApproval)
     else if (trackRunApproval)
-      trackApprovalRecoveryOutcome(pendingAsk.ask_id, cause, 'restored')
+      trackApprovalRecoveryOutcome(pendingAsk.ask_id, 'restored')
   }
 
   function trackApprovalRecoveryAttempted(
@@ -5571,7 +5570,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   ): void {
     if (approvalRecoveryAttempts.has(askId)) return
     const turnId = recoveryTelemetryTurnId(turn)
-    approvalRecoveryAttempts.set(askId, { turnId, settled: false })
+    approvalRecoveryAttempts.set(askId, { turnId, cause, settled: false })
     if (approvalRecoveryAttempts.size > MAX_DELIVERED_ASKS)
       approvalRecoveryAttempts.delete(
         approvalRecoveryAttempts.keys().next().value!
@@ -5585,7 +5584,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function trackApprovalRecoveryOutcome(
     askId: string,
-    cause: RecoveryCause,
     outcome: AgentRunApprovalRecoveryOutcome
   ): void {
     const attempt = approvalRecoveryAttempts.get(askId)
@@ -5594,7 +5592,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     useTelemetry()?.trackAgentRunApprovalRecoveryOutcome({
       ask_id: askId,
       turn_id: attempt.turnId,
-      cause,
+      cause: attempt.cause,
       outcome
     })
   }
@@ -5653,7 +5651,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
       threadId: turn.threadId,
       askId,
       messageId: turn.messageId,
-      cause,
       trackRunApproval,
       timer: setTimeout(() => {
         lateAskReports.delete(key)
@@ -5691,7 +5688,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const scheduled = lateAskReports.get(lateAskReportKey(threadId, askId))
     withdrawLateAskReport(threadId, askId)
     if (scheduled === undefined || !scheduled.trackRunApproval) return
-    trackApprovalRecoveryOutcome(askId, scheduled.cause, 'superseded')
+    trackApprovalRecoveryOutcome(askId, 'superseded')
   }
 
   function withdrawLateAskReport(threadId: string, askId: string): void {
@@ -5708,7 +5705,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     cause: RecoveryCause,
     trackRunApproval: boolean
   ): void {
-    if (trackRunApproval) trackApprovalRecoveryOutcome(askId, cause, 'restored')
+    if (trackRunApproval) trackApprovalRecoveryOutcome(askId, 'restored')
     reportError(
       new Error('Agent approval ask was missing from the panel when polled'),
       {

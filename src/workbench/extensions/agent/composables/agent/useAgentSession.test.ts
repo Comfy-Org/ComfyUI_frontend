@@ -7062,10 +7062,10 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   )
 
-  it('keeps one restored outcome when a late frame follows a second redraw', async () => {
+  it('keeps one restored outcome under the attempt cause when a reconnect redraws the card before a late frame', async () => {
     vi.useFakeTimers()
     try {
-      const { session, emit } = await hydrateThenPark()
+      const { session, emit, status } = await hydrateThenPark()
       useAgentConversationStore().retireAsk(
         'turn-1:call-1',
         { status: 'retired' },
@@ -7074,6 +7074,8 @@ describe('useAgentSession (v1 composition root)', () => {
       )
       expect(approvalParts(session)).toHaveLength(0)
 
+      status(false)
+      status(true)
       await vi.advanceTimersByTimeAsync(1_000)
       expect(approvalParts(session)).toHaveLength(1)
       emit(runApproval('row-h'))
