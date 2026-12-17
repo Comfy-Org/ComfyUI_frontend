@@ -68,6 +68,7 @@ export const usePublishPrototypeStore = defineStore('publishPrototype', () => {
 
   const phase = computed<PublishPhase>(() => {
     if (run.value.phase !== 'building') return run.value.phase
+    if (!settingsRestored.value) return 'building'
     if (view.value.failed) return 'failed'
     return view.value.finished ? 'ready' : 'building'
   })
