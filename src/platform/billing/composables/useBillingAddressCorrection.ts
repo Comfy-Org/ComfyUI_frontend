@@ -12,7 +12,7 @@ import type {
 import type { BillingAddressPort } from '@/platform/billing/billingAddress/billingAddressPort'
 import { reserveBillingTab } from '@/platform/billing/billingTab'
 import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 const k = 'workspacePanel.billingStatus.billingAddress'
 
@@ -28,11 +28,11 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
   const { t } = useI18n()
   const toast = useToast()
   const { flags } = useFeatureFlags()
-  const workspaceStore = useTeamWorkspaceStore()
+  const workspace = useWorkspaceIdentity()
 
   const state = shallowRef<BillingAddressCorrection>({
     kind: 'hidden',
-    workspaceId: workspaceStore.activeWorkspaceId
+    workspaceId: workspace.activeWorkspaceId
   })
 
   function dispatch(event: BillingAddressCorrectionEvent) {
@@ -78,7 +78,7 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
   }
 
   watch(
-    () => workspaceStore.activeWorkspaceId,
+    () => workspace.activeWorkspaceId,
     (workspaceId) => {
       dispatch({ type: 'workspaceChanged', workspaceId })
       void refresh()
