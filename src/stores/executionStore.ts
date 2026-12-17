@@ -216,6 +216,33 @@ function loopCopyShare(
   return share
 }
 
+/**
+ * How much of each loop body node its finished copies complete, by the body
+ * node's execution ID. Markers a loop shows on its own Start Loop are skipped:
+ * they are not body work.
+ */
+function loopBodyProgress(
+  states: Record<string, NodeProgressState>,
+  iterations: Record<string, number>
+): Map<string, number> {
+  const progress = new Map<string, number>()
+  for (const copy of Object.values(states)) {
+    const { display_node_id: displayId, parent_node_id: openerId } = copy
+    if (copy.state !== 'finished' || !displayId || !openerId) continue
+    if (displayId === (states[openerId]?.display_node_id ?? openerId)) continue
+    const bodyId = String(displayId)
+    const share = loopCopyShare(copy, states, iterations)
+    progress.set(bodyId, Math.min(1, (progress.get(bodyId) ?? 0) + share))
+  }
+  return progress
+}
+
+function nodeFinishedRatio(states: Record<string, NodeProgressState>): number {
+  const nodes = Object.values(states)
+  if (nodes.length === 0) return 0
+  return nodes.filter((n) => n.state === 'finished').length / nodes.length
+}
+
 function startedJobIdsByStart(jobs: Record<JobId, QueuedJob>): JobId[] {
   return Object.entries(jobs)
     .filter(([, job]) => job.executionStartedAt !== undefined)
@@ -582,29 +609,14 @@ export const useExecutionStore = defineStore('execution', () => {
       ? queuedJobs.value[jobId]
       : undefined
     const states = nodeProgressStatesByJob.value[jobId] ?? {}
-    const finished = (id: string) => states[id]?.state === 'finished'
     const queued = Object.keys(job?.nodeLookup ?? {})
-    if (queued.length === 0) {
-      const ids = Object.keys(states)
-      return ids.length === 0 ? 0 : ids.filter(finished).length / ids.length
-    }
-    const done: Record<string, number> = {}
-    for (const id of queued) done[id] = job?.nodes[id] || finished(id) ? 1 : 0
-    // A Start Loop runs each iteration as copies of its body nodes, so the
-    // queued body node fills up as its copies finish. Markers the loop shows on
-    // the Start Loop itself are not body work.
-    for (const state of Object.values(states)) {
-      const { display_node_id: source, parent_node_id: opener } = state
-      if (state.state !== 'finished' || !source || !opener) continue
-      if (!Object.hasOwn(done, source)) continue
-      if (source === (states[opener]?.display_node_id ?? opener)) continue
-      done[source] += loopCopyShare(state, states, job?.loopIterations ?? {})
-    }
-    const total = Object.values(done).reduce(
-      (sum, n) => sum + Math.min(n, 1),
-      0
-    )
-    return total / queued.length
+    if (!job || queued.length === 0) return nodeFinishedRatio(states)
+    const loopProgress = loopBodyProgress(states, job.loopIterations ?? {})
+    const nodeProgress = (id: string) =>
+      job.nodes[id] || states[id]?.state === 'finished'
+        ? 1
+        : (loopProgress.get(id) ?? 0)
+    return queued.reduce((sum, id) => sum + nodeProgress(id), 0) / queued.length
   }
 
   function executingNodeForJob(jobId: JobId): ExecutionNodeInfo | null {
