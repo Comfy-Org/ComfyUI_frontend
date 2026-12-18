@@ -8,13 +8,14 @@ type InputPreviewOutput = Pick<NodeExecutionOutput, 'images'> & {
 }
 
 export function isInputPreviewOutput(
-  output: Pick<NodeExecutionOutput, 'images'> | undefined
+  output: NodeExecutionOutput | undefined
 ): output is InputPreviewOutput {
   const images = output?.images
   return (
     Array.isArray(images) &&
     images.length > 0 &&
-    images.every((image) => image.type === 'input')
+    (output?.isInputPreview === true ||
+      images.every((image) => image.type === 'input'))
   )
 }
 

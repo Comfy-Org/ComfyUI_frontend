@@ -81,7 +81,10 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
   function setPreviewImage(image: ResultItem) {
     const locatorId = toValue(options.locatorId)
     if (locatorId)
-      useNodeOutputStore().nodeOutputs[locatorId] = { images: [image] }
+      useNodeOutputStore().nodeOutputs[locatorId] = {
+        images: [image],
+        isInputPreview: true
+      }
   }
 
   const showHdrPreviewIfApplicable = wrapWithErrorHandlingAsync(

@@ -61,6 +61,7 @@ const createOutputs = (
     parseAnnotatedPath(image, fallbackType)
   )
   return {
+    isInputPreview: true,
     images: paths.map(({ filepath, rootFolder }) => ({
       type: isResultItemType(rootFolder) ? rootFolder : fallbackType,
       ...parseFilePath(filepath)
@@ -128,10 +129,13 @@ function nextOutput(
     Array.isArray(incomingImages) && incomingImages.length > 0
   const outputs =
     !hasIncomingImages && isInputPreviewOutput(existing)
-      ? { ...incoming, images: existing.images }
+      ? { ...incoming, images: existing.images, isInputPreview: true }
       : incoming
   return options.merge && existing
-    ? mergeNodeOutput(existing, outputs)
+    ? {
+        ...mergeNodeOutput(existing, outputs),
+        isInputPreview: !hasIncomingImages && isInputPreviewOutput(existing)
+      }
     : outputs
 }
 

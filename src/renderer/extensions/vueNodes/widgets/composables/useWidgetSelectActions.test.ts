@@ -16,6 +16,7 @@ import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { useToast } from '@/components/ui/toast/toastStore'
 import enMessages from '@/locales/en/main.json'
+import { isInputPreviewOutput } from '@/utils/nodeOutputUtil'
 
 const mockCaptureCanvasState = vi.hoisted(() => vi.fn())
 
@@ -388,6 +389,9 @@ describe('useWidgetSelectActions', () => {
             { ...image, preview_id: 'preview-1' }
           ])
         )
+        expect(
+          isInputPreviewOutput(useNodeOutputStore().nodeOutputs[locatorId])
+        ).toBe(true)
       }
     )
   })
