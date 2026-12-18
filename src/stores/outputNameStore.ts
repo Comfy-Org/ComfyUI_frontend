@@ -5,7 +5,6 @@ import type {
   LGraphNode,
   Subgraph
 } from '@comfyorg/graph-model/entityRegistry'
-import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { uniqueNames, widgetId } from '@comfyorg/graph-model/widgetId'
@@ -26,32 +25,26 @@ const outputNameComponent = {
     names.map(({ name, label }) => ({ name, label }))
 }
 
+/** The names given to output slots, kept in `properties.outputNames` keyed by output name, or `#` and type for an output without one. */
 export const useOutputNameStore = defineWidgetComponentStore({
   ...outputNameComponent,
   id: 'outputName'
 })
 
+/** The names given to a subgraph's inputs, kept in the subgraph's `extra.outputNames` keyed by input ID. */
 export const useSubgraphInputNameStore = defineWidgetComponentStore({
   ...outputNameComponent,
   id: 'subgraphInputName'
 })
-
-function slotKeys(
-  graph: Pick<LGraph, 'rootGraph'>,
-  owner: NodeId,
-  slots: readonly { name: string; type: ISlotType }[]
-): WidgetId[] {
-  return uniqueNames(slots.map(({ name, type }) => name || `#${type}`)).map(
-    (name) => widgetId(graph.rootGraph.id, owner, name)
-  )
-}
 
 /** The component key of each output, by slot: its slot name, or `#` and its type for an output without one, made unique like widget names. */
 export function outputKeys(
   graph: Pick<LGraph, 'rootGraph'>,
   node: Pick<LGraphNode, 'id' | 'outputs'>
 ): WidgetId[] {
-  return slotKeys(graph, node.id, node.outputs)
+  return uniqueNames(
+    node.outputs.map(({ name, type }) => name || `#${type}`)
+  ).map((name) => widgetId(graph.rootGraph.id, node.id, name))
 }
 
 /** The owner a subgraph's input names are stored under: the subgraph itself, since every subgraph's input node has the same ID. */
@@ -59,28 +52,11 @@ export function subgraphInputOwner(subgraph: Pick<Subgraph, 'id'>): NodeId {
   return toNodeId(subgraph.id)
 }
 
-/** The component key of each of a subgraph's inputs, by slot, like {@link outputKeys}. */
+/** The component key of each of a subgraph's inputs, by slot: the input's ID, so a name stays with its input when inputs are added, removed, or reordered. */
 export function subgraphInputKeys(
   subgraph: Pick<Subgraph, 'rootGraph' | 'id' | 'inputs'>
 ): WidgetId[] {
-  return slotKeys(subgraph, subgraphInputOwner(subgraph), subgraph.inputs)
-}
-
-export function keepSubgraphInputNames(
-  subgraph: Subgraph,
-  inputs: Readonly<Subgraph['inputs']> = subgraph.inputs
-): () => void {
-  const store = useSubgraphInputNameStore()
-  const keys = slotKeys(subgraph, subgraphInputOwner(subgraph), inputs)
-  const names = new Map(
-    inputs.map((input, slot) => [input.id, store.get(keys[slot])])
+  return subgraph.inputs.map(({ id }) =>
+    widgetId(subgraph.rootGraph.id, subgraphInputOwner(subgraph), id)
   )
-  return () => {
-    store.clearNode(subgraph.rootGraph.id, subgraphInputOwner(subgraph))
-    const nextKeys = subgraphInputKeys(subgraph)
-    for (const [slot, input] of subgraph.inputs.entries()) {
-      const previous = names.get(input.id)
-      store.set(nextKeys[slot], previous && [...previous])
-    }
-  }
 }

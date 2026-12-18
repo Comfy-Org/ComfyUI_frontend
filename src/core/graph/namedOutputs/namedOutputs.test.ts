@@ -952,7 +952,7 @@ describe('named outputs', () => {
       clip: [{ name: 'outer', label: 'outer' }]
     })
     expect(graph.asSerialisable().extra.outputNames).toEqual({
-      clip: [{ name: 'inner', label: 'inner' }]
+      [graph.inputs[0].id]: [{ name: 'inner', label: 'inner' }]
     })
 
     graph.rootGraph.remove(node)
@@ -996,6 +996,25 @@ describe('named outputs', () => {
       ).toEqual(edit === 'reorder' ? [[], ['clip']] : [[]])
     }
   )
+
+  it('saves no names for a removed subgraph input', () => {
+    const graph = createTestSubgraph({
+      inputs: [
+        { name: 'kept', type: 'CLIP' },
+        { name: 'removed', type: 'CLIP' }
+      ]
+    })
+    const host = createHost()
+    const [kept, removed] = graph.inputs
+    setOutputName(host, graph, { node: graph.inputNode, slot: 0 }, 'kept')
+    setOutputName(host, graph, { node: graph.inputNode, slot: 1 }, 'removed')
+
+    graph.removeInput(removed)
+
+    expect(graph.asSerialisable().extra.outputNames).toEqual({
+      [kept.id]: [{ name: 'kept', label: 'kept' }]
+    })
+  })
 
   it.for<{
     edit: string
