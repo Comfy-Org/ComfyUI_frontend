@@ -101,6 +101,7 @@ import { useVersionCompatibilityStore } from '@/platform/updates/common/versionC
 import { useDeploymentPickAtBoot } from '@/platform/workspace/composables/useDeploymentPickAtBoot'
 import { setMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import { noticeMissingNodes } from '@/platform/workspace/noticeMissingNodes'
+import { loadTopUpDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
@@ -407,6 +408,8 @@ void nextTick(() => {
 const onGraphReady = () => {
   graphReady.value = true
   runWhenGlobalIdle(() => {
+    if (isCloud) void loadTopUpDialogs()
+
     // Track user login when app is ready in graph view (cloud only)
     if (isCloud && authStore.isAuthenticated && !hasTrackedLogin) {
       telemetry?.trackUserLoggedIn()

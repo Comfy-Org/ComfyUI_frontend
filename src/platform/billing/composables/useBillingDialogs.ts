@@ -50,7 +50,7 @@ const DENIED_TOP_UP_OUTCOME: Record<
   unresolved: { toast: 'subscription.planUnavailable.billingStateUnknown' }
 }
 
-async function loadTopUpDialogs() {
+export async function loadTopUpDialogs() {
   const [member, addCredits, workspaceTopUp] = await Promise.allSettled([
     import('@/platform/billing/components/InsufficientCreditsMemberDialog.vue'),
     import('@/platform/billing/components/AddCreditsDialogContent.vue'),
