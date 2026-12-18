@@ -6,6 +6,8 @@ import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { DatadogRumTelemetryProvider } from '@/platform/telemetry/providers/cloud/DatadogRumTelemetryProvider'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useDialogStore } from '@/stores/dialogStore'
+import { closeTopUpCreditsDialog } from '@/platform/billing/topUpCreditsDialogOpening'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import AddCreditsDialogContent from '@/platform/billing/components/AddCreditsDialogContent.vue'
 import TopUpCreditsDialogContentWorkspace from '@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -225,6 +227,32 @@ describe('showTopUpCreditsDialog', () => {
     const [args] = vi.mocked(useDialogStore().showDialog).mock.calls[0]
     expect(args.key).toBe('top-up-credits')
   })
+
+  it.for([
+    {
+      name: 'the workspace switches',
+      interrupt: () => {
+        vi.mocked(useTeamWorkspaceStore()).activeWorkspaceId = 'ws-other'
+      }
+    },
+    { name: 'a top-up settles', interrupt: closeTopUpCreditsDialog }
+  ])(
+    'opens nothing when $name before the dialog is ready',
+    async ({ interrupt }) => {
+      vi.mocked(useTeamWorkspaceStore()).activeWorkspaceId = 'ws-start'
+      const isReady = ref(false)
+      useBillingCapabilities().isReady = computed(() => isReady.value)
+      vi.mocked(useBillingCapabilities().initialize).mockImplementation(() => {
+        interrupt()
+        isReady.value = true
+        return Promise.resolve()
+      })
+
+      await useBillingDialogs().showTopUpCreditsDialog()
+
+      expect(useDialogStore().showDialog).not.toHaveBeenCalled()
+    }
+  )
 
   it('does not route when capabilities stay unresolved after initializing', async () => {
     useBillingCapabilities().canTopUp = computed(() => false)
