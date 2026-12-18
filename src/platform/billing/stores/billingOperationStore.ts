@@ -44,7 +44,7 @@ import {
   getActiveCheckoutJourney,
   getCheckoutJourneyPaymentIntentSource
 } from '@/platform/billing/utils/checkoutJourney'
-import { closeTopUpCreditsDialog } from '@/platform/billing/topUpCreditsDialogOpening'
+import { useDialogStore } from '@/stores/dialogStore'
 
 const INITIAL_INTERVAL_MS = 1000
 const MAX_INTERVAL_MS = 8000
@@ -802,7 +802,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
       }
 
       if (operation.type === 'topup') {
-        closeTopUpCreditsDialog()
+        useDialogStore().closeDialog({ key: 'top-up-credits' })
         useSettingsDialog().show(isCloud ? 'workspace' : 'credits')
       }
 

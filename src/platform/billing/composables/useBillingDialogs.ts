@@ -29,7 +29,6 @@ import { opensLocalBillingHandoff } from '@/platform/billing/localBillingWebEnab
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import type { ShowDialogOptions } from '@/stores/dialogStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { beginTopUpCreditsDialogOpening } from '@/platform/billing/topUpCreditsDialogOpening'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 const DENIED_TOP_UP_OUTCOME: Record<
@@ -68,6 +67,19 @@ async function loadTopUpDialogs() {
   }
 }
 
+function isSameWorkspaceLater(): () => boolean {
+  const identity = useWorkspaceIdentity()
+  const {
+    identityGeneration,
+    workspaceTransitionGeneration,
+    activeWorkspaceId
+  } = identity
+  return () =>
+    identity.identityGeneration === identityGeneration &&
+    identity.workspaceTransitionGeneration === workspaceTransitionGeneration &&
+    identity.activeWorkspaceId === activeWorkspaceId
+}
+
 function trackAddCreditsClicked(options?: TopUpCreditsDialogOptions) {
   useTelemetry()?.trackBillingEvent({
     operation: 'entry',
@@ -95,7 +107,7 @@ export function useBillingDialogs() {
 
   async function showTopUpCreditsDialog(options?: TopUpCreditsDialogOptions) {
     trackAddCreditsClicked(options)
-    const isOpeningCurrent = beginTopUpCreditsDialogOpening()
+    const isOpeningCurrent = isSameWorkspaceLater()
     const dialogsLoad = loadTopUpDialogs()
     const { canTopUp, topUpDenial, isReady, initialize } =
       useBillingCapabilities()
