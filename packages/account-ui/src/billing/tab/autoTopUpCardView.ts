@@ -49,6 +49,8 @@ export interface AutoTopUpCardCopy {
   readonly limit: (spent: string, limit: string) => string
   readonly limitTooltip: (date: string) => string
   readonly limitTooltipNoDate: string
+  readonly limitTooltipWithTax: (date: string) => string
+  readonly limitTooltipWithTaxNoDate: string
   readonly paused: (date: string) => string
   readonly pausedNoDate: string
   readonly pausedByRemainder: (date: string) => string
@@ -145,15 +147,20 @@ export function autoTopUpViewKey(
   return status
 }
 
-/** The status, action and lines the card shows for served settings. */
+/** The status, action and lines the card shows for served settings; `limitIncludesTax` says the limit tooltip includes tax. */
 export function autoTopUpCardView(
   settings: AutoReloadSettings,
   offView: AutoTopUpOffView,
   copy: AutoTopUpCardCopy,
-  locale: string
+  locale: string,
+  limitIncludesTax = false
 ): AutoTopUpCardView {
   const key = autoTopUpViewKey(settings, offView)
-  return { key, ...KEYS[key], lines: linesFor(key, settings, copy, locale) }
+  return {
+    key,
+    ...KEYS[key],
+    lines: linesFor(key, settings, copy, locale, limitIncludesTax)
+  }
 }
 
 interface LineContext {
@@ -211,13 +218,16 @@ function linesFor(
   key: AutoTopUpViewKey,
   settings: AutoReloadSettings,
   copy: AutoTopUpCardCopy,
-  locale: string
+  locale: string,
+  limitIncludesTax: boolean
 ): AutoTopUpLine[] {
   const resetsAt = settings.cycle_resets_at
   const resetDay =
     resetsAt === null ? null : formatPlanDate(resetsAt, locale, 'monthly')
-  const tooltip =
-    resetDay === null ? copy.limitTooltipNoDate : copy.limitTooltip(resetDay)
+  const [dated, undated] = limitIncludesTax
+    ? [copy.limitTooltipWithTax, copy.limitTooltipWithTaxNoDate]
+    : [copy.limitTooltip, copy.limitTooltipNoDate]
+  const tooltip = resetDay === null ? undated : dated(resetDay)
   return LINES[key]({
     settings,
     copy,

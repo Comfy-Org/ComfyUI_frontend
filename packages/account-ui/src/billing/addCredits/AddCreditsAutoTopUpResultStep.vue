@@ -41,7 +41,13 @@
       class="m-0 text-muted-foreground"
       data-testid="add-credits-auto-top-up-failed"
     >
-      {{ translate('autoTopUpFailed.body') }}
+      {{
+        translate(
+          consentChanged
+            ? 'autoTopUpFailed.consentChanged'
+            : 'autoTopUpFailed.body'
+        )
+      }}
     </p>
   </div>
   <div :class="footerBarClass(ui, 'justify-end')">
@@ -94,6 +100,7 @@ import { footerBarClass, primaryActionClass } from './addCreditsPresentation'
 const {
   settings,
   unconfirmed = false,
+  consentChanged = false,
   linkUrl,
   translate,
   format,
@@ -101,6 +108,7 @@ const {
 } = defineProps<{
   settings?: AutoTopUpActivation
   unconfirmed?: boolean
+  consentChanged?: boolean
   linkUrl?: AddCreditsBillingLinkTarget
   translate: AddCreditsTranslate
   format: AddCreditsFormat

@@ -45,6 +45,10 @@ const invokers: {
 
 const OWN_DOUBLE_CLICK_TARGETS = '.lg-slot, .lg-node-widget'
 
+function isOwnDoubleClickTarget(target: EventTarget) {
+  return target instanceof Element && target.matches(OWN_DOUBLE_CLICK_TARGETS)
+}
+
 const reportedFailures = new Set<string>()
 
 function toCanvasEvent<E extends MouseEvent>(
@@ -151,11 +155,7 @@ export function useNodeMouseCallbacks(
   useEventListener(target, 'dblclick', (event: MouseEvent) => {
     const canvas = editableCanvas()
     if (!canvas) return
-    if (
-      event.target instanceof Element &&
-      event.target.closest(OWN_DOUBLE_CLICK_TARGETS)
-    )
-      return
+    if (event.composedPath().some(isOwnDoubleClickTarget)) return
     deliver(interactiveNode(canvas), 'onDblClick', event)
   })
 

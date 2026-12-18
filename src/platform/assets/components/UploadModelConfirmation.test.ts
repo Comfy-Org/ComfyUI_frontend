@@ -139,7 +139,7 @@ describe('UploadModelConfirmation', () => {
 })
 
 describe('UploadModelConfirmation project availability helper', () => {
-  const HELPER_TEXT = enMessages.assetBrowser.modelAvailableInAllProjects
+  const HELPER_TEXT = enMessages.assetBrowser.modelPrivateToProject
 
   afterEach(() => {
     setSelectedProjectId(undefined)
@@ -158,7 +158,7 @@ describe('UploadModelConfirmation project availability helper', () => {
       filename: 'civitai-model.safetensors'
     }
   ])(
-    'shows the workspace availability helper for $source when a non-default project is selected',
+    'shows the availability helper for $source when a project is selected',
     async ({ finalUrl, filename }) => {
       vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
       const projectsStore = useProjectsStore()
@@ -188,7 +188,7 @@ describe('UploadModelConfirmation project availability helper', () => {
     }
   )
 
-  it('hides the workspace availability helper when the default project is selected', async () => {
+  it('shows the availability helper when the default project is selected', async () => {
     vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
     const projectsStore = useProjectsStore()
     await projectsStore.load()
@@ -206,10 +206,10 @@ describe('UploadModelConfirmation project availability helper', () => {
       global: { plugins: [i18n] }
     })
 
-    expect(screen.queryByText(HELPER_TEXT)).not.toBeInTheDocument()
+    expect(screen.getByText(HELPER_TEXT)).toBeInTheDocument()
   })
 
-  it('hides the workspace availability helper when projects are unavailable', async () => {
+  it('hides the availability helper when projects are unavailable', async () => {
     vi.spyOn(projectsApi, 'list').mockRejectedValue(
       new WorkspaceApiError(
         'projects not available',

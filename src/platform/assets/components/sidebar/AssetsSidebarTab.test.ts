@@ -111,7 +111,7 @@ const i18n = createI18n({
       g: { copyJobId: 'Copy Job ID' },
       projects: {
         assetsVisibilityNotice:
-          'Admins can see uploaded and generated files in this project.',
+          'Everyone with access to this project can see media uploaded or generated here.',
         assetOpenError: "Couldn't open this item",
         errors: {
           unknown: 'Something went wrong. Try again.'
@@ -617,8 +617,111 @@ describe('AssetsSidebarTab asset details modal', () => {
     expect(screen.getByTestId('lightbox-url')).toBeEmptyDOMElement()
   })
 
-  it('loads no further page from the modal when the list is not sorted newest first', async () => {
+  it('asks the server for the selected order and pages through it from the modal', async () => {
     enableFlags('assets', 'asset_management')
+    const oldest = { ...folderAsset, id: 'oldest', name: 'oldest.png' }
+    const fetchApi = vi.spyOn(api, 'fetchApi')
+    fetchApi.mockImplementation(async (url) => {
+      const { searchParams } = new URL(url, 'http://localhost')
+      const isOldestFirst = searchParams.get('order') === 'asc'
+      const isFirstPage = !searchParams.has('after')
+      return new Response(
+        JSON.stringify({
+          assets: isOldestFirst && isFirstPage ? [oldest] : [],
+          total: 2,
+          has_more: isOldestFirst && isFirstPage,
+          ...(isOldestFirst && isFirstPage && { next_cursor: 'page-2' })
+        })
+      )
+    })
+    renderTab({ sortable: true })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Oldest first' }))
+    await vi.waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Zoom' })).toBeVisible()
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'oldest.png'
+    )
+    await vi.waitFor(() =>
+      expect(
+        fetchApi.mock.calls
+          .map(([url]) => new URL(url, 'http://localhost'))
+          .filter(({ searchParams }) => searchParams.get('after') === 'page-2')
+          .map(({ searchParams }) => [
+            searchParams.get('sort'),
+            searchParams.get('order')
+          ])
+      ).toEqual([['created_at', 'asc']])
+    )
+  })
+
+  it.for([
+    { job_id: '11111111-1111-4111-8111-111111111111', copyJobIdItems: 1 },
+    { job_id: undefined, copyJobIdItems: 0 }
+  ])(
+    'offers Delete for a preview listed as its own card, and Copy job ID when it has a job ($job_id)',
+    async ({ job_id, copyJobIdItems }) => {
+      enableFlags('assets', 'asset_management')
+      const preview = {
+        ...folderAsset,
+        tags: ['temp'],
+        name: 'preview.png',
+        job_id,
+        user_metadata: undefined
+      }
+      vi.spyOn(api, 'fetchApi').mockImplementation(async () =>
+        Response.json({ assets: [preview], total: 1, has_more: false })
+      )
+      renderTab({ sortable: true })
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Oldest first' })
+      )
+      expect(await screen.findByText('preview.png')).toBeVisible()
+
+      await fireEvent.contextMenu(
+        screen.getByRole('button', { name: 'Enter output folder' })
+      )
+
+      expect(
+        await screen.findByRole('menuitem', {
+          name: 'mediaAsset.actions.delete'
+        })
+      ).toBeVisible()
+      expect(
+        screen.queryAllByRole('menuitem', {
+          name: 'mediaAsset.actions.copyJobId'
+        })
+      ).toHaveLength(copyJobIdItems)
+    }
+  )
+
+  it('loads the other tab once, in the selected order', async () => {
+    enableFlags('assets', 'asset_management')
+    const fetchApi = vi
+      .spyOn(api, 'fetchApi')
+      .mockImplementation(async () =>
+        Response.json({ assets: [], total: 0, has_more: false })
+      )
+    renderTab({ sortable: true, realTemplate: true })
+    await userEvent.click(screen.getByRole('button', { name: 'Oldest first' }))
+    fetchApi.mockClear()
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Imported' }))
+
+    await vi.waitFor(() => expect(fetchApi).toHaveBeenCalled())
+    const requests = fetchApi.mock.calls.map(
+      ([url]) => new URL(url, 'http://localhost').searchParams
+    )
+    expect(
+      requests.map((params) => [params.get('tags_any'), params.get('order')])
+    ).toEqual([['input', 'asc']])
+  })
+
+  it('loads no further page from the modal when the browser sorts the loaded assets', async () => {
+    enableFlags('asset_management')
     const { outputAssets } = useAssetsStore()
     outputAssets.hasMore = true
     outputAssets.items = [
@@ -886,7 +989,7 @@ describe('AssetsSidebarTab project assets', () => {
 
     const notice = screen.getByRole('note')
     expect(notice).toHaveTextContent(
-      'Admins can see uploaded and generated files in this project.'
+      'Everyone with access to this project can see media uploaded or generated here.'
     )
     expect(within(notice).queryByRole('button')).not.toBeInTheDocument()
   })

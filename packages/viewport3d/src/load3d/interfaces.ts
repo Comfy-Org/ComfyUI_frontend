@@ -12,6 +12,8 @@ import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'
 import type { ViewHelper } from 'three/examples/jsm/helpers/ViewHelper'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader'
 
+import type { LightInfoSet } from '#/lightInfo/types'
+
 export type MaterialMode =
   | 'original'
   | 'pointCloud'
@@ -44,6 +46,12 @@ export interface Model3DTransform {
   position: Vector3
   quaternion: Quaternion
   scale: Vector3
+  animation?: ModelAnimationState
+}
+
+export interface ModelAnimationState {
+  clip: number
+  time: number
 }
 
 export type Model3DInfo = Model3DTransform[]
@@ -172,6 +180,7 @@ export interface ControlsManagerInterface extends BaseManager {
 export interface LightingManagerInterface extends BaseManager {
   lights: THREE.Light[]
   setLightIntensity(intensity: number): void
+  getLightInfo(): LightInfoSet
 }
 
 export interface ViewHelperManagerInterface extends BaseManager {
@@ -208,6 +217,7 @@ export interface AnimationManagerInterface extends BaseManager {
   getAnimationTime(): number
   getAnimationDuration(): number
   setAnimationTime(time: number): void
+  getAppliedAnimation(): ModelAnimationState | null
 }
 
 export interface ModelManagerInterface {

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { fromPartial } from '@total-typescript/shoehorn'
+
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createPromotedMediaRuntime,
@@ -9,14 +11,17 @@ import { scanNodeMediaCandidates } from '@/platform/workflowErrors/missingMedia/
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 
 import { markDeletedAssetsAsMissingMedia } from '@/platform/assets/integration/markDeletedAssetsAsMissingMedia'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 vi.mock(import('@/platform/workflowErrors/missingMedia/missingMediaScan'), {
   spy: true
 })
 const mockScanNodeMediaCandidates = vi.mocked(scanNodeMediaCandidates)
 
-function makeGraph(nodes: unknown[]): LGraph {
-  return { nodes } as unknown as LGraph
+const ROOT_GRAPH_ID = toRootGraphId('3a6f2d8e-1b4c-4e7a-9f0d-2c5b8e1a7d3f')
+
+function makeGraph(nodes: object[]): LGraph {
+  return fromPartial<LGraph>({ id: ROOT_GRAPH_ID, nodes: fromPartial(nodes) })
 }
 
 describe('FE-230 markDeletedAssetsAsMissingMedia', () => {
@@ -59,7 +64,7 @@ describe('FE-230 markDeletedAssetsAsMissingMedia', () => {
     )
 
     const store = useMissingMediaStore()
-    expect(store.missingMediaCandidates).toEqual([
+    expect(store.missingMediaCandidatesFor(ROOT_GRAPH_ID)).toEqual([
       {
         nodeId: '1',
         nodeType: 'LoadImage',
@@ -117,7 +122,7 @@ describe('FE-230 markDeletedAssetsAsMissingMedia', () => {
 
     expect(mockScanNodeMediaCandidates).not.toHaveBeenCalled()
     const store = useMissingMediaStore()
-    expect(store.missingMediaCandidates).toBeNull()
+    expect(store.missingMediaCandidatesFor(ROOT_GRAPH_ID)).toBeNull()
   })
 
   it('walks subgraph interiors and marks nested nodes', () => {
@@ -149,7 +154,7 @@ describe('FE-230 markDeletedAssetsAsMissingMedia', () => {
     )
 
     const store = useMissingMediaStore()
-    expect(store.missingMediaCandidates).toEqual([
+    expect(store.missingMediaCandidatesFor(ROOT_GRAPH_ID)).toEqual([
       {
         nodeId: '50:100',
         nodeType: 'LoadImage',
@@ -179,7 +184,11 @@ describe('FE-230 markDeletedAssetsAsMissingMedia', () => {
 
       markDeletedAssetsAsMissingMedia(rootGraph, new Set([deletedValue]))
 
-      expect(useMissingMediaStore().missingMediaCandidates).toEqual([
+      expect(
+        useMissingMediaStore().missingMediaCandidatesFor(
+          toRootGraphId(rootGraph.id)
+        )
+      ).toEqual([
         {
           nodeId: '50',
           nodeType: 'LoadImage',
@@ -209,12 +218,12 @@ describe('FE-230 markDeletedAssetsAsMissingMedia', () => {
 
     expect(mockScanNodeMediaCandidates).not.toHaveBeenCalled()
     const store = useMissingMediaStore()
-    expect(store.missingMediaCandidates).toBeNull()
+    expect(store.missingMediaCandidatesFor(ROOT_GRAPH_ID)).toBeNull()
   })
 
   it('does nothing when the deleted value set is empty', () => {
     markDeletedAssetsAsMissingMedia(makeGraph([]), new Set())
     const store = useMissingMediaStore()
-    expect(store.missingMediaCandidates).toBeNull()
+    expect(store.missingMediaCandidatesFor(ROOT_GRAPH_ID)).toBeNull()
   })
 })

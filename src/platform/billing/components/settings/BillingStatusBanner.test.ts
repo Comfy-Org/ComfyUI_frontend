@@ -785,8 +785,7 @@ describe('BillingStatusBanner', () => {
     useBillingCapabilities().canManageBilling = canManageBillingFact(true)
     state.renewalInvoice = {
       amount_due: 2000,
-      currency: 'usd',
-      hosted_invoice_url: 'https://invoice.stripe.test/i'
+      currency: 'usd'
     }
 
     renderBanner()
@@ -1029,8 +1028,7 @@ describe('BillingStatusBanner', () => {
     useBillingCapabilities().canManageBilling = canManageBillingFact(true)
     state.renewalInvoice = {
       amount_due: 2000,
-      currency: 'usd',
-      hosted_invoice_url: 'https://invoice.stripe.test/i'
+      currency: 'usd'
     }
 
     renderBanner()
@@ -1059,8 +1057,7 @@ describe('BillingStatusBanner', () => {
       useBillingCapabilities().canManageBilling = canManageBillingFact(true)
       state.renewalInvoice = {
         amount_due: 2000,
-        currency: 'usd',
-        hosted_invoice_url: 'https://invoice.stripe.test/i'
+        currency: 'usd'
       }
 
       renderBanner()
@@ -1101,8 +1098,7 @@ describe('BillingStatusBanner', () => {
     useBillingCapabilities().canManageBilling = canManageBillingFact(false)
     state.renewalInvoice = {
       amount_due: 2000,
-      currency: 'usd',
-      hosted_invoice_url: 'https://invoice.stripe.test/i'
+      currency: 'usd'
     }
 
     renderBanner()

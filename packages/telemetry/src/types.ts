@@ -795,7 +795,7 @@ export type RunOnCloudHandoffAction =
 
 export type LocalMcpClient = 'claude_code' | 'claude_desktop' | 'cursor'
 
-export type LocalMcpPathAction = 'copy_config' | 'open_docs'
+export type LocalMcpPathAction = 'copy_install' | 'copy_config' | 'open_docs'
 
 /**
  * Funnel for the Comfy MCP connect surface on local installs:
@@ -1710,8 +1710,11 @@ export type AgentSkillSelectionSource =
   | 'slash_picker'
   | 'add_menu'
   | 'skills_button'
+/** Whether a picked skill is a Comfy built-in or one of the user's own skills. Never carries the skill name. */
+export type AgentSkillKind = 'built_in' | 'user'
 export interface AgentSkillSelectedMetadata extends Record<string, unknown> {
   source: AgentSkillSelectionSource
+  skill_kind: AgentSkillKind
 }
 export type AgentSkillSaveMode = 'add' | 'edit'
 export type AgentSkillSaveOutcome =
@@ -1860,10 +1863,13 @@ export interface AgentRunApprovalRecoveryAttemptedMetadata extends Record<
   turn_id: string
   cause: AgentRunApprovalRecoveryCause
 }
+/** First result per attempt. Rates must exclude the legacy `retired` value that older clients send. */
 export type AgentRunApprovalRecoveryOutcome =
   | 'restored'
   | 'superseded'
   | 'not_found'
+  /** Redrawn, then the chat was discarded or deleted during the late-frame wait; excluded from restore rate. */
+  | 'abandoned'
 export interface AgentRunApprovalRecoveryOutcomeMetadata extends Record<
   string,
   unknown
@@ -1873,7 +1879,10 @@ export interface AgentRunApprovalRecoveryOutcomeMetadata extends Record<
   cause: AgentRunApprovalRecoveryCause
   outcome: AgentRunApprovalRecoveryOutcome
 }
-/** Recovery deliberately left an ask alone, so it never counts as an attempt. */
+/**
+ * Recovery deliberately left an ask alone, so it never counts as an attempt.
+ * Retired counts must add the legacy `retired` recovery outcome from older clients.
+ */
 export interface AgentRunApprovalRecoverySkippedMetadata extends Record<
   string,
   unknown
@@ -1890,7 +1899,10 @@ export interface AgentRunModeChangedMetadata extends Record<string, unknown> {
 export type AgentThreadStartSource =
   | 'new_chat_button'
   | 'first_open'
+  /** The user picked the chat from the chat history list. */
   | 'history_select'
+  /** The panel followed a workflow tab switch and opened that workflow's chat. */
+  | 'workflow_tab_follow'
   | 'history_delete'
 export interface AgentThreadStartedMetadata extends Record<string, unknown> {
   source: AgentThreadStartSource
@@ -1985,10 +1997,18 @@ export interface AgentErrorMetadata extends Record<string, unknown> {
   request_path?: AgentRequestPath
   request_status?: number
   request_error?: AgentRequestErrorName
+  /** Only on a failed send: whether the send's own 60s deadline fired. */
+  request_timed_out?: boolean
+  /** Only on a failed send: whole seconds from POST start to the failure. */
+  request_elapsed_s?: number
   /** Only on `workflow_sync_failed`: the closed-set reason sync stopped. */
   sync_error_code?: AgentWorkflowSyncErrorCode
   /** Only on a `retry_exhausted`/`timeout` `workflow_sync_failed`: the last refusal code seen. */
   sync_refusal_code?: AgentSyncRefusalCode
+  /** Only on a `catalog_mismatch` `workflow_sync_failed`: catalog-known classes, at most 8. */
+  refused_classes?: string[]
+  /** Only on a `catalog_mismatch` `workflow_sync_failed`: uncapped problem count. */
+  refused_total?: number
   /** Only on `chat_open_failed`: the closed-set reason the chat did not open. */
   chat_open_failure_reason?: AgentChatOpenFailureReason
 }
@@ -2267,10 +2287,84 @@ export interface PaymentRecoveryShownMetadata {
   renewal_invoice_available: boolean | null
 }
 
+export interface BillingAddressCorrectionMetadata {
+  workspace_id: string
+}
+
+/** Why the Edit billing profile session did not open: 403, 409, 5xx or network, or any other response. */
+export type BillingAddressSessionFailure =
+  | 'forbidden'
+  | 'conflict'
+  | 'server_error'
+  | 'unexpected_response'
+
+export interface BillingAddressSessionFailedMetadata {
+  workspace_id: string
+  reason: BillingAddressSessionFailure
+}
+
+/** The served address status read on return from Stripe; `unconfirmed` also covers a failed read. */
+export type BillingAddressReturnStatus =
+  | 'verified'
+  | 'correction_required'
+  | 'not_required'
+  | 'unconfirmed'
+
+export interface BillingAddressReturnedMetadata {
+  workspace_id: string
+  status: BillingAddressReturnStatus
+}
+
+/** The served tax exemption certificate review state. */
+export type TaxExemptionTelemetryStatus =
+  | 'none'
+  | 'under_review'
+  | 'needs_changes'
+  | 'declined'
+  | 'approved'
+  | 'expired'
+
+export interface TaxExemptionStatusMetadata {
+  workspace_id: string
+  status: TaxExemptionTelemetryStatus
+}
+
+export interface TaxExemptionSubmittedMetadata {
+  workspace_id: string
+}
+
+/** Why a certificate upload did not submit, by the HTTP status the server answered: 400, 403, 409, 413, 415, 422, 5xx or network, or anything else. */
+export type TaxExemptionUploadFailure =
+  | 'malformed_request'
+  | 'forbidden'
+  | 'already_under_review'
+  | 'too_large'
+  | 'wrong_type'
+  | 'invalid_pdf'
+  | 'server_error'
+  | 'unexpected_response'
+
+export interface TaxExemptionUploadFailedMetadata {
+  workspace_id: string
+  reason: TaxExemptionUploadFailure
+}
+
 export interface PaymentRecoveryClickedMetadata {
   surface: PaymentRecoverySurface
   workspace_id: string | null
   action: 'update_payment' | 'pay_invoice'
+}
+
+/** The reason billing served for an auto top-up it skipped without charging. */
+export type AutoTopUpSkipReason = 'monthly_limit' | 'billing_address_missing'
+
+export interface AutoTopUpSkipShownMetadata {
+  reason: AutoTopUpSkipReason
+}
+
+export interface AutoTopUpSkipRecoveryClickedMetadata {
+  reason: AutoTopUpSkipReason
+  action: 'change_monthly_limit' | 'update_billing_address'
 }
 
 export interface BeginCheckoutMetadata
@@ -2415,6 +2509,28 @@ export interface TelemetryProvider {
   trackResubscribeClicked?(metadata: ResubscribeClickMetadata): void
   trackPaymentRecoveryShown?(metadata: PaymentRecoveryShownMetadata): void
   trackPaymentRecoveryClicked?(metadata: PaymentRecoveryClickedMetadata): void
+  trackBillingAddressCorrectionShown?(
+    metadata: BillingAddressCorrectionMetadata
+  ): void
+  trackBillingAddressCorrectionClicked?(
+    metadata: BillingAddressCorrectionMetadata
+  ): void
+  trackBillingAddressCorrectionSessionFailed?(
+    metadata: BillingAddressSessionFailedMetadata
+  ): void
+  trackBillingAddressCorrectionReturned?(
+    metadata: BillingAddressReturnedMetadata
+  ): void
+  trackTaxExemptionViewed?(metadata: TaxExemptionStatusMetadata): void
+  trackTaxExemptionUploadOpened?(metadata: TaxExemptionStatusMetadata): void
+  trackTaxExemptionSubmitted?(metadata: TaxExemptionSubmittedMetadata): void
+  trackTaxExemptionUploadFailed?(
+    metadata: TaxExemptionUploadFailedMetadata
+  ): void
+  trackAutoTopUpSkipShown?(metadata: AutoTopUpSkipShownMetadata): void
+  trackAutoTopUpSkipRecoveryClicked?(
+    metadata: AutoTopUpSkipRecoveryClickedMetadata
+  ): void
   trackAddApiCreditButtonClicked?(metadata?: AddCreditsClickMetadata): void
   trackApiCreditTopupButtonPurchaseClicked?(amount: number): void
   trackApiCreditTopupSucceeded?(): void
@@ -2695,6 +2811,18 @@ export const TelemetryEvents = {
 
   PAYMENT_RECOVERY_SHOWN: 'billing:payment_recovery_shown',
   PAYMENT_RECOVERY_CLICKED: 'billing:payment_recovery_clicked',
+  BILLING_ADDRESS_CORRECTION_SHOWN: 'billing:address_correction_shown',
+  BILLING_ADDRESS_CORRECTION_CLICKED: 'billing:address_correction_clicked',
+  BILLING_ADDRESS_CORRECTION_SESSION_FAILED:
+    'billing:address_correction_session_failed',
+  BILLING_ADDRESS_CORRECTION_RETURNED: 'billing:address_correction_returned',
+  TAX_EXEMPTION_VIEWED: 'billing:tax_exemption_viewed',
+  TAX_EXEMPTION_UPLOAD_OPENED: 'billing:tax_exemption_upload_opened',
+  TAX_EXEMPTION_SUBMITTED: 'billing:tax_exemption_submitted',
+  TAX_EXEMPTION_UPLOAD_FAILED: 'billing:tax_exemption_upload_failed',
+  AUTO_TOP_UP_SKIP_SHOWN: 'billing:auto_top_up_skip_shown',
+  AUTO_TOP_UP_SKIP_RECOVERY_CLICKED:
+    'billing:auto_top_up_skip_recovery_clicked',
 
   // Canonical Billing Lifecycle
   ...BILLING_TELEMETRY_EVENTS,
@@ -3001,6 +3129,14 @@ export type TelemetryEventProperties =
   | BillingTelemetryEvent
   | PaymentRecoveryShownMetadata
   | PaymentRecoveryClickedMetadata
+  | BillingAddressCorrectionMetadata
+  | BillingAddressSessionFailedMetadata
+  | BillingAddressReturnedMetadata
+  | TaxExemptionStatusMetadata
+  | TaxExemptionSubmittedMetadata
+  | TaxExemptionUploadFailedMetadata
+  | AutoTopUpSkipShownMetadata
+  | AutoTopUpSkipRecoveryClickedMetadata
   | CheckoutJourneyTelemetryEventPayload
   | AgentPaywallShownMetadata
   | AgentPaywallCtaMetadata

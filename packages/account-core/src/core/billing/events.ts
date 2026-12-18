@@ -13,6 +13,7 @@ import type { z } from 'zod'
 
 import type { BillingResult, BillingTransport } from './billingContracts'
 import type { BillingScope, BillingScopeSource } from './billingScope'
+import type { ScopedReadOptions } from './scopedReader'
 import { createScopedReader } from './scopedReader'
 
 export const BILLING_EVENTS_ROUTE = '/billing/events'
@@ -33,8 +34,7 @@ export interface BillingEventsSnapshot {
   readonly readAt: number
 }
 
-export interface BillingEventsReadOptions {
-  readonly signal?: AbortSignal
+export interface BillingEventsReadOptions extends ScopedReadOptions {
   /** 1-indexed; the endpoint's own default applies when omitted. */
   readonly page?: number
   readonly limit?: number

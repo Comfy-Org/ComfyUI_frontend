@@ -143,6 +143,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
   it('keeps Projects-off behavior unchanged for gone pick and workspace default', async () => {
     const reply: WorkspaceDeploymentList = {
       builds_visible: true,
+      pick_required: false,
       items: [STUDIO_DEP],
       gone_picked_deployment_id: 'dep-gone'
     }
@@ -179,6 +180,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
     await enableProjects([defaultProject, makeProject()])
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
+      pick_required: false,
       items: [STUDIO_DEP],
       gone_picked_deployment_id: 'dep-gone'
     } satisfies WorkspaceDeploymentList)
@@ -211,6 +213,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
     await enableProjects([defaultProject, studioB], studioB.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
+      pick_required: false,
       items: [STUDIO_DEP],
       picked_deployment_id: STUDIO_DEP.deployment_id,
       pick_source: 'browser'
@@ -235,6 +238,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
     await enableProjects([defaultProject, studioB], studioB.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
+      pick_required: false,
       items: [STUDIO_DEP],
       picked_deployment_id: STUDIO_DEP.deployment_id,
       pick_source: 'browser'
@@ -305,6 +309,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
     await enableProjects([defaultProject, studioB], studioB.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
+      pick_required: false,
       items: [STUDIO_DEP]
     } satisfies WorkspaceDeploymentList)
 
@@ -346,6 +351,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
     await enableProjects([defaultProject, studioB], studioB.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
+      pick_required: false,
       items: [STUDIO_DEP]
     } satisfies WorkspaceDeploymentList)
 
@@ -377,6 +383,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
     }
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
+      pick_required: false,
       items: [STUDIO_DEP, otherDep],
       default_deployment_id: STUDIO_DEP.deployment_id,
       picked_deployment_id: otherDep.deployment_id,
@@ -407,6 +414,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
     await enableProjects([defaultProject, studioB], studioB.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
+      pick_required: false,
       items: [STUDIO_DEP]
     } satisfies WorkspaceDeploymentList)
 
@@ -426,6 +434,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
     await enableProjects([defaultProject, studioB], studioB.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
+      pick_required: false,
       items: []
     } satisfies WorkspaceDeploymentList)
 
@@ -473,6 +482,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
 
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
+      pick_required: false,
       items: [STUDIO_DEP]
     } satisfies WorkspaceDeploymentList)
 
@@ -521,6 +531,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
 
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
+      pick_required: false,
       items: [STUDIO_DEP],
       picked_deployment_id: STUDIO_DEP.deployment_id,
       pick_source: 'browser'

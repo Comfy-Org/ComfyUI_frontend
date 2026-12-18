@@ -123,6 +123,7 @@ export function useCheckoutCopy() {
       paymentMethod: preview('paymentMethod'),
       methodChoice: preview('stripeMethodChoice'),
       billingAddress: preview('billingAddress'),
+      updateAddress: t('checkout.updateAddress'),
       alipayRenewalNote: preview('alipayRenewalNote'),
       unavailable: preview('stripeUnavailable'),
       genericError: t('checkout.genericError')
@@ -157,6 +158,8 @@ export function useCheckoutCopy() {
       t('checkout.invite.seatLimitExceeded', { max, overage }),
     invitedMessage: (emails, count) =>
       t('checkout.invite.invitedMessage', { emails }, count),
+    alreadyInvitedOrMember: (emails, count) =>
+      t('checkout.invite.alreadyInvitedOrMember', { emails }, count),
     failedCount: (count) => t('checkout.invite.failedCount', count)
   }))
 
