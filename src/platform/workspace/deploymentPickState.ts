@@ -98,7 +98,7 @@ export function loadedEvent(
     pickSource: listing.pick_source ?? null,
     defaultDeploymentId: listing.default_deployment_id ?? null,
     gonePickedDeploymentId: listing.gone_picked_deployment_id ?? null,
-    pickRequired: listing.pick_required === true,
+    pickRequired: listing.pick_required,
     goneDefaultDeploymentId: listing.gone_default_deployment_id ?? null,
     buildsVisible: listing.builds_visible
   }

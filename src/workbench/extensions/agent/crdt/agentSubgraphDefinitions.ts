@@ -385,6 +385,86 @@ export function readSubgraphInteriorWidgets(
   return readAllInteriors(doc, readInteriorWidgets)
 }
 
+/** Every definition's interior nodes as serialized records, in mint order. */
+export function readSubgraphInteriorNodes(
+  doc: Y.Doc
+): Map<string, Map<string, Record<string, unknown> | null>> {
+  return readAllInteriors(doc, readInteriorNode)
+}
+
+/** One interior link: endpoints and slots in the document's slot order. */
+export interface InteriorLink {
+  id: number
+  origin: string
+  originSlot: number
+  target: string
+  targetSlot: number
+}
+
+function isSlotIndex(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+function isEndpointId(value: unknown): value is string | number {
+  return typeof value === 'string' || typeof value === 'number'
+}
+
+function readInteriorLink(key: string, source: unknown): InteriorLink | null {
+  const link = objectFormLink(plain(source))
+  if (typeof link !== 'object' || link === null) return null
+  const rawId: unknown = Reflect.get(link, 'id')
+  const id: unknown =
+    typeof rawId === 'string' && /^\d+$/.test(rawId) ? Number(rawId) : rawId
+  const origin: unknown = Reflect.get(link, 'origin_id')
+  const target: unknown = Reflect.get(link, 'target_id')
+  const originSlot: unknown = Reflect.get(link, 'origin_slot')
+  const targetSlot: unknown = Reflect.get(link, 'target_slot')
+  if (!isSlotIndex(id) || String(id) !== key) return null
+  if (!isEndpointId(origin) || !isEndpointId(target)) return null
+  if (!isSlotIndex(originSlot) || !isSlotIndex(targetSlot)) return null
+  return {
+    id,
+    origin: String(origin),
+    originSlot,
+    target: String(target),
+    targetSlot
+  }
+}
+
+function collectInteriorLinks(
+  source: Y.Map<unknown>,
+  into: Map<string, Map<string, InteriorLink>>
+): void {
+  const id = plain(source.get('id'))
+  const links = source.get('links')
+  if (typeof id === 'string' && links instanceof Y.Map) {
+    const interiors = new Map<string, InteriorLink>()
+    links.forEach((value, key) => {
+      const link = readInteriorLink(key, value)
+      if (link) interiors.set(key, link)
+    })
+    into.set(id, interiors)
+  }
+  const nested = source.get('definitions')
+  if (!(nested instanceof Y.Map)) return
+  const subgraphs = nested.get('subgraphs')
+  if (!(subgraphs instanceof Y.Map)) return
+  subgraphs.forEach((value) => {
+    if (value instanceof Y.Map) collectInteriorLinks(value, into)
+  })
+}
+
+/** Every definition's interior links, keyed by the document link key. */
+export function readSubgraphInteriorLinks(
+  doc: Y.Doc
+): Map<string, Map<string, InteriorLink>> {
+  const result = new Map<string, Map<string, InteriorLink>>()
+  definitionsMap(doc)?.forEach((value) => {
+    if (value instanceof Y.Map) collectInteriorLinks(value, result)
+  })
+  return result
+}
+
 export function readSubgraphInteriorTypes(
   doc: Y.Doc
 ): Map<string, Map<string, string | undefined>> {
@@ -487,20 +567,41 @@ export function readInteriorInputNames(
   interiorNodeId: string
 ): readonly (string | undefined)[] | null {
   return (
-    readAllInteriors(doc, (node) => {
-      const inputs = plain(node.get('inputs'))
-      if (!Array.isArray(inputs)) return null
-      return inputs.map((input: unknown) => {
-        const name =
-          typeof input === 'object' && input !== null && 'name' in input
-            ? input.name
-            : undefined
-        return typeof name === 'string' ? name : undefined
-      })
-    })
+    readAllInteriors(doc, (node) => readSlotNames(node, 'inputs'))
       .get(definitionId)
       ?.get(interiorNodeId) ?? null
   )
+}
+
+/** Interior slot names, in the document's slot order. */
+export interface InteriorSlotNames {
+  inputs: readonly (string | undefined)[] | null
+  outputs: readonly (string | undefined)[] | null
+}
+
+/** Every definition's interior slot names, read in one pass. */
+export function readSubgraphInteriorSlotNames(
+  doc: Y.Doc
+): Map<string, Map<string, InteriorSlotNames>> {
+  return readAllInteriors(doc, (node) => ({
+    inputs: readSlotNames(node, 'inputs'),
+    outputs: readSlotNames(node, 'outputs')
+  }))
+}
+
+function readSlotNames(
+  node: Y.Map<unknown>,
+  kind: 'inputs' | 'outputs'
+): (string | undefined)[] | null {
+  const slots = plain(node.get(kind))
+  if (!Array.isArray(slots)) return null
+  return slots.map((slot: unknown) => {
+    const name =
+      typeof slot === 'object' && slot !== null && 'name' in slot
+        ? slot.name
+        : undefined
+    return typeof name === 'string' ? name : undefined
+  })
 }
 
 function isLegacyInstanceOf(host: unknown, definitionId: string): boolean {

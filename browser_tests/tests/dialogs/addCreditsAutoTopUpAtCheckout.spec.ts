@@ -112,6 +112,33 @@ test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
     })
   })
 
+  test.describe('when billing serves a tax-inclusive monthly limit', () => {
+    const TAX_LINE =
+      'Your monthly limit includes tax. You get credits for the price before tax.'
+
+    for (const taxNotice of [true, false]) {
+      test(`${taxNotice ? 'says' : 'does not say'} the limit includes tax with auto_top_up_tax_notice_enabled ${taxNotice ? 'on' : 'off'}`, async ({
+        page
+      }) => {
+        await mockAutoTopUpPurchase(page, {
+          activation: AUTO_TOP_UP_ACTIVATED,
+          atCheckout: true,
+          taxNotice
+        })
+        const dialog = new TopUpCreditsDialog(page)
+        await dialog.openFromTopupLink()
+
+        await dialog.autoTopUpCheckbox.click()
+        await expect(
+          dialog.root.getByText(/^Top-ups are charged/)
+        ).toBeVisible()
+        await expect(dialog.root.getByText(TAX_LINE)).toHaveCount(
+          taxNotice ? 1 : 0
+        )
+      })
+    }
+  })
+
   test.describe('with billing_auto_top_up_at_checkout_enabled off', () => {
     test.beforeEach(async ({ page }) => {
       checkoutRequests = await mockAutoTopUpPurchase(page, {

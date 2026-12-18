@@ -50,6 +50,7 @@
         is-editing
         :model-value="label"
         @cancel="isEditing = false"
+        @dblclick.stop
         @edit="onEditLabel"
       />
       <span
@@ -61,7 +62,8 @@
             hasError && 'font-medium text-destructive'
           )
         "
-        @dblclick="isEditing = true"
+        @click="stopRepeatClick"
+        @dblclick.stop="isEditing = true"
       >
         {{ label }}
       </span>
@@ -171,6 +173,11 @@ const { onClick, onDoubleClick, onPointerDown } = useSlotLinkInteraction({
 })
 
 const isEditing = ref(false)
+
+function stopRepeatClick(event: MouseEvent) {
+  if (event.detail > 1) event.stopPropagation()
+}
+
 function onEditLabel(val: string) {
   const canvas = useCanvasStore().getCanvas()
   isEditing.value = false

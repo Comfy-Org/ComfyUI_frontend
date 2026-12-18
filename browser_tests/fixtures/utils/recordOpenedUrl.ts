@@ -20,7 +20,9 @@ function installOpenRecorder() {
               record(destination)
             }
           }
-        : Reflect.get(target, property),
+        : property === 'close'
+          ? () => {}
+          : Reflect.get(target, property),
     set: () => true
   })
   window.open = (url) => {
