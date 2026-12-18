@@ -408,6 +408,19 @@ function resolveDependencies(comfyui: string, python: string, backend: string) {
 const packKey = (directory: string) =>
   directory.toLowerCase().replaceAll('_', '-')
 
+/** The error for staged patches keyed by a directory that is no pinned pack. */
+export function stagedPatchError(
+  packs: readonly Pick<PinnedPack, 'directory'>[],
+  stagedPatches: Readonly<Record<string, readonly string[]>>
+): string | undefined {
+  const known = packs.map((pack) => pack.directory)
+  const unknown = Object.keys(stagedPatches).filter(
+    (directory) => !known.includes(directory)
+  )
+  if (!unknown.length) return undefined
+  return `--staged-patch names no pinned pack: ${unknown.join(', ')}. Pinned packs: ${known.join(', ')}`
+}
+
 /** A backend beside `backend` whose packs have their ComfyCompatibilityNodes upstream.patch and then any staged patches applied, each in its own worktree; packs without a patch are linked unchanged. */
 export function setUpPatched(
   packs: readonly Pick<PinnedPack, 'directory' | 'initStub'>[],
@@ -490,6 +503,20 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     console.error(USAGE)
     process.exit(2)
   }
+  const stagedPatches: Record<string, string[]> = {}
+  for (const entry of values['staged-patch'] ?? []) {
+    const [directory, patch] = entry.split('=')
+    if (!directory || !patch) {
+      console.error(USAGE)
+      process.exit(2)
+    }
+    ;(stagedPatches[directory] ??= []).push(resolve(patch))
+  }
+  const stagedError = stagedPatchError(packData.packs, stagedPatches)
+  if (stagedError) {
+    console.error(stagedError)
+    process.exit(2)
+  }
   const backend = resolve(values.backend)
   setUp(backend, values.python)
   if (values.comfyui)
@@ -509,15 +536,6 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     if (!values.patched || !values.patches) {
       console.error(USAGE)
       process.exit(2)
-    }
-    const stagedPatches: Record<string, string[]> = {}
-    for (const entry of values['staged-patch'] ?? []) {
-      const [directory, patch] = entry.split('=')
-      if (!directory || !patch) {
-        console.error(USAGE)
-        process.exit(2)
-      }
-      ;(stagedPatches[directory] ??= []).push(resolve(patch))
     }
     const patchedPacks = setUpPatched(
       packData.packs,

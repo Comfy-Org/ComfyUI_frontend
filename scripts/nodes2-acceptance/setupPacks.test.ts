@@ -21,6 +21,7 @@ import {
   pipPackageFor,
   reportedInstalls,
   setUpPatched,
+  stagedPatchError,
   stubFile
 } from './setupPacks'
 
@@ -278,5 +279,26 @@ describe('setUpPatched', () => {
     expect(nodesPy(patched, 'Patched_Pack')).toBe('broken = 0\n')
     expect(nodesPy(patched, 'Plain-Pack')).toBe('broken = None\n')
     expect(nodesPy(backend, 'Plain-Pack')).toBe('broken = True\n')
+  })
+})
+
+describe('stagedPatchError', () => {
+  const packs = [{ directory: 'Patched_Pack' }, { directory: 'Plain-Pack' }]
+
+  it('names a staged patch key that is no pinned pack, and the pinned packs', () => {
+    expect(
+      stagedPatchError(packs, {
+        'Plain-Pack': ['a.patch'],
+        Plain_Pack: ['b.patch']
+      })
+    ).toBe(
+      '--staged-patch names no pinned pack: Plain_Pack. Pinned packs: Patched_Pack, Plain-Pack'
+    )
+  })
+
+  it('accepts staged patches for pinned packs', () => {
+    expect(
+      stagedPatchError(packs, { 'Plain-Pack': ['a.patch'] })
+    ).toBeUndefined()
   })
 })
