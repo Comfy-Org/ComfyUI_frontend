@@ -116,6 +116,35 @@ describe(checkCloudCompatibility, () => {
       kind: 'checkFailed',
       reason: 'busy'
     })
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({
+        errorType: 'failure_checking_cloud_compatibility'
+      })
+    )
+  })
+
+  it('keeps missing node packs actionable when model guidance is absent', async () => {
+    registerCheckpointLoader()
+    const model = { folder: 'checkpoints', name: 'sdxl.safetensors' }
+    workflowHas(
+      node('CheckpointLoaderSimple', { ckpt_name: model.name }),
+      node('ImpactWildcard')
+    )
+    cloudAnswers(
+      Response.json({
+        cloud: {
+          missing_node_types: ['ImpactWildcard'],
+          missing_models: [model]
+        }
+      })
+    )
+
+    await expect(checkCloudCompatibility()).resolves.toEqual({
+      kind: 'missing',
+      gaps: { nodePacks: ['ImpactWildcard'], models: [model] }
+    })
+    expect(reportError).not.toHaveBeenCalled()
   })
 
   it.for([
