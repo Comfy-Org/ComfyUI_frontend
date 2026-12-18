@@ -427,6 +427,77 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     expect(data.has(payloadId('workflows/a.json'))).toBe(false)
   })
 
+  function seedUnrelatedV3Index(): void {
+    localStorage.setItem(
+      StorageKeys.draftIndexV3('unrelated'),
+      JSON.stringify({ v: 2, updatedAt: 1, order: [], entries: {} })
+    )
+  }
+
+  function otherWorkspaceLegacy(): Record<string, string | null> {
+    return Object.fromEntries(
+      Object.entries(legacySnapshot()).filter(([key]) => key.includes(OTHER))
+    )
+  }
+
+  it('migrates a workspace that fits when another cannot and a v3 index exists', async () => {
+    seedUnrelatedV3Index()
+    seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
+    seedOtherWorkspaceDraft('workflows/o.json', 'o')
+    const otherIndexKey = StorageKeys.draftIndexV3(OTHER)
+    const otherBefore = otherWorkspaceLegacy()
+    const full = capLocalStorageAtCurrentUsage()
+    full.refuse = (key) => key === otherIndexKey
+    const { data, backend } = createMemoryBackend()
+
+    await hydrateWith(backend)
+
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
+    expect(localStorage.getItem(V3_INDEX_KEY)).not.toBeNull()
+    expect(localStorage.getItem(otherIndexKey)).toBeNull()
+    expect(data.get(payloadId('workflows/a.json'))?.data).toBe(BIG)
+    expect(data.has(`${OTHER}:${hashPath('workflows/o.json')}`)).toBe(false)
+    expect(legacySnapshot()).toEqual(otherBefore)
+    expect(useWorkflowDraftStoreV2().getDraft('workflows/a.json')?.data).toBe(
+      BIG
+    )
+
+    await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
+    expect(useWorkflowDraftStoreV2().getDraft('workflows/a.json')?.data).toBe(
+      BIG
+    )
+  })
+
+  it('migrates a workspace that fits when another changes during the copy and a v3 index exists', async () => {
+    seedUnrelatedV3Index()
+    seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
+    seedOtherWorkspaceDraft('workflows/o.json', 'o')
+    const otherId = `${OTHER}:${hashPath('workflows/o.json')}`
+    const otherKey = `${StorageKeys.prefixes.draftPayload}${otherId}`
+    capLocalStorageAtCurrentUsage()
+    const { data, backend } = createMemoryBackend()
+    const update = backend.update.getMockImplementation()!
+    const edit = JSON.stringify({ data: 'p', updatedAt: 1000 })
+    backend.update.mockImplementation(async (id, ...rest) => {
+      if (id === otherId)
+        vi.mocked(localStorage.setItem).getMockImplementation()!(otherKey, edit)
+      return update(id, ...rest)
+    })
+
+    await hydrateWith(backend)
+
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
+    expect(localStorage.getItem(V3_INDEX_KEY)).not.toBeNull()
+    expect(data.get(payloadId('workflows/a.json'))?.data).toBe(BIG)
+    expect(localStorage.getItem(otherKey)).toBe(edit)
+    expect(localStorage.getItem(StorageKeys.draftIndexV3(OTHER))).toBeNull()
+    expect(data.has(otherId)).toBe(false)
+    expect(useWorkflowDraftStoreV2().getDraft('workflows/a.json')?.data).toBe(
+      BIG
+    )
+  })
+
   it('keeps a later legacy edit with a lower timestamp across a quota retry', async () => {
     const path = 'workflows/o.json'
     const id = `${OTHER}:${hashPath(path)}`
@@ -573,6 +644,36 @@ describe('IndexedDB draft migration with a full localStorage', () => {
           drafts[scope]
         )
       expect(v3IndexKeys()).toHaveLength(3)
+    }
+  )
+
+  it.for([
+    ['a', 'b', 'c'],
+    ['c', 'b', 'a'],
+    ['b', 'a', 'c']
+  ])(
+    'pools room across workspaces when a v3 index exists (%s, %s, %s)',
+    async (order) => {
+      seedUnrelatedV3Index()
+      const drafts: Record<string, string> = {
+        a: 'a'.repeat(300),
+        b: 'b'.repeat(1000),
+        c: 'c'.repeat(520)
+      }
+      for (const scope of order)
+        seedWorkspace(scope, 'workflows/w.json', drafts[scope])
+      capLocalStorageAtCurrentUsage(0)
+      const { data, backend } = createMemoryBackend()
+
+      await hydrateWith(backend)
+
+      expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
+      for (const scope of order)
+        expect(data.get(`${scope}:${hashPath('workflows/w.json')}`)?.data).toBe(
+          drafts[scope]
+        )
+      expect(v3IndexKeys()).toHaveLength(4)
+      expect(Object.keys(legacySnapshot())).toEqual([])
     }
   )
 })

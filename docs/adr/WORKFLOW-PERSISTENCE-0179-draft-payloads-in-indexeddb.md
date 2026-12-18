@@ -122,7 +122,8 @@ synchronously whether recovery is certain.
   a sign-out, their keys include the persistence generation so deleting an old
   copy cannot delete a concurrent new save at the same draft path. Hydration
   migrates that generation's fallback payloads when IndexedDB is available.
-- (2026-12-16, after first production builds; one-step commit 2026-12-18) A
+- (2026-12-16, after first production builds; one-step commit 2026-12-18;
+  partial commit after the first migration 2026-12-18) A
   localStorage that is already full cannot take the new index. Under the
   migration lock, workspaces whose index write hits quota are set aside
   untouched while the others migrate as usual. If any other workspace failed a
@@ -147,6 +148,21 @@ synchronously whether recovery is certain.
      pruned index during an await and writing it after rollback can no longer
      lose a restored draft). A copy whose draft an older tab deleted or rewrote
      during step 1 is deleted, because the step refuses and nothing was freed.
+  4. (2026-12-18) The all-or-none step applies only to the first migration,
+     which decides whether the page moves to IndexedDB at all. Once a v3 index
+     exists the page reads IndexedDB whatever happens, so undoing every
+     workspace because one cannot fit (or changed during step 1) would hide
+     the drafts of the ones that could. A later migration, in the same
+     synchronous step, publishes every unchanged workspace that fits: it frees
+     payloads already moved or owned by a published workspace first, then the
+     workspace's own, and a workspace that still does not fit takes back only
+     its own. It never frees another unpublished workspace's payloads. A
+     workspace left behind keeps its legacy keys and is retried next load.
+     Residual: if localStorage refuses to take a freed payload back and then
+     also refuses that workspace's index, the IndexedDB copy is kept but no
+     index lists it, and garbage collection deletes it after the orphan grace
+     period. This needs another process to take the space inside one
+     synchronous task and is accepted.
      Local storage failures report as `workflow_draft_localstorage_write_failed`,
      with their own once-per-page-session budget: a session with both storage
      failure classes can emit one additional report.

@@ -898,8 +898,8 @@ async function migrateLegacyPayloads(
 
 /**
  * A workspace whose new index did not fit in localStorage. Its legacy
- * drafts stay untouched until the whole batch can make room in one
- * synchronous step (see {@link commitMakeRoom}).
+ * drafts stay untouched until room is made in one synchronous step (see
+ * {@link commitMakeRoom}).
  */
 interface QuotaBlockedScope extends StagedIndex {
   legacyRaw: string
@@ -1080,7 +1080,7 @@ function republishStranded(
  * during the undo, that payload's workspace is published instead so its
  * IndexedDB copy stays listed.
  */
-function commitMakeRoom(
+function commitAllBlockedScopes(
   blocked: QuotaBlockedScope[],
   copies: StagedCopy[],
   movedKeys: MovedKeys
@@ -1105,6 +1105,109 @@ function commitMakeRoom(
     published.push(scope)
   }
   return { published, stranded: new Set() }
+}
+
+/**
+ * Tries to publish one blocked workspace. Payloads that no unpublished
+ * workspace owns (already moved, or owned by a published workspace) are freed
+ * first and stay freed; the workspace's own payloads are freed last and put
+ * back if its index still does not fit.
+ */
+function publishFittingScope(
+  scope: QuotaBlockedScope,
+  candidates: FreeCandidate[],
+  owners: Map<string, QuotaBlockedScope>,
+  published: Set<QuotaBlockedScope>,
+  freed: Set<string>
+): { published: boolean; stranded: Set<string> } {
+  const usable = candidates
+    .filter(({ key }) => {
+      if (freed.has(key)) return false
+      const owner = owners.get(key)
+      return !owner || owner === scope || published.has(owner)
+    })
+    .sort(
+      (a, b) =>
+        Number(owners.get(a.key) === scope) -
+        Number(owners.get(b.key) === scope)
+    )
+  const own: FreeCandidate[] = []
+  let written = safeLocalStorage.write(scope.key, scope.written)
+  for (const candidate of usable) {
+    if (written.result !== 'quota-exceeded') break
+    if (!safeLocalStorage.remove(candidate.key).ok) continue
+    freed.add(candidate.key)
+    if (owners.get(candidate.key) === scope) own.push(candidate)
+    written = safeLocalStorage.write(scope.key, scope.written)
+  }
+  if (written.result === 'ok') return { published: true, stranded: new Set() }
+  const stranded = undoMakeRoom([], own)
+  for (const { key } of own) if (!stranded.has(key)) freed.delete(key)
+  return {
+    published: republishStranded([scope], stranded).length > 0,
+    stranded
+  }
+}
+
+/**
+ * Once a v3 index exists the page reads IndexedDB whatever this migration
+ * does, so undoing every workspace because one cannot fit would hide the
+ * drafts of the ones that could. Still in one synchronous step, this
+ * publishes every unchanged workspace that fits and leaves the rest on their
+ * untouched legacy keys. A workspace never frees another unpublished
+ * workspace's payloads, so a refused one only takes back its own.
+ */
+function commitFittingBlockedScopes(
+  blocked: QuotaBlockedScope[],
+  copies: StagedCopy[],
+  movedKeys: MovedKeys
+): MakeRoomResult {
+  const candidates = freeableLegacyPayloads(copies, movedKeys)
+  const owners = new Map(
+    blocked.flatMap((scope) => scope.moves.map(({ key }) => [key, scope]))
+  )
+  const published = new Set<QuotaBlockedScope>()
+  const stranded = new Set<string>()
+  const freed = new Set<string>()
+  let pending = blocked.filter(isBlockedSourceUnchanged)
+  let progressed = true
+  while (progressed && pending.length > 0) {
+    progressed = false
+    const settled = new Set<QuotaBlockedScope>()
+    for (const scope of pending) {
+      const outcome = publishFittingScope(
+        scope,
+        candidates,
+        owners,
+        published,
+        freed
+      )
+      for (const key of outcome.stranded) stranded.add(key)
+      if (outcome.published) published.add(scope)
+      if (outcome.published || outcome.stranded.size > 0) {
+        settled.add(scope)
+        progressed = true
+      }
+    }
+    pending = pending.filter((scope) => !settled.has(scope))
+  }
+  return { published: [...published], stranded }
+}
+
+/**
+ * The first migration decides whether the page moves to IndexedDB at all, so
+ * it publishes every blocked workspace or none. A later one only adds
+ * workspaces to a page already on IndexedDB.
+ */
+function commitMakeRoom(
+  blocked: QuotaBlockedScope[],
+  copies: StagedCopy[],
+  movedKeys: MovedKeys,
+  isFirstMigration: boolean
+): MakeRoomResult {
+  return isFirstMigration
+    ? commitAllBlockedScopes(blocked, copies, movedKeys)
+    : commitFittingBlockedScopes(blocked, copies, movedKeys)
 }
 
 async function finishBlockedScopes(
@@ -1144,12 +1247,13 @@ async function makeRoomForBlockedScopes(
   target: DraftPayloadBackend,
   blocked: QuotaBlockedScope[],
   movedKeys: MovedKeys,
-  startedEpoch: string | null
+  startedEpoch: string | null,
+  isFirstMigration: boolean
 ): Promise<MakeRoomResult & { copies: StagedCopy[] }> {
   const copies = await copyBlockedPayloads(target, blocked)
   const result: MakeRoomResult =
     synchronizeEpoch() && startedEpoch === epoch
-      ? commitMakeRoom(blocked, copies, movedKeys)
+      ? commitMakeRoom(blocked, copies, movedKeys, isFirstMigration)
       : { published: [], stranded: new Set() }
   const kept = new Set(result.published)
   const keptKeys = new Set([
@@ -1255,13 +1359,15 @@ async function migrateBlockedScopes(
   blocked: QuotaBlockedScope[],
   movedKeys: MovedKeys,
   staging: MigrationStaging,
-  startedEpoch: string | null
+  startedEpoch: string | null,
+  isFirstMigration: boolean
 ): Promise<ScopesOutcome> {
   const room = await makeRoomForBlockedScopes(
     target,
     blocked,
     movedKeys,
-    startedEpoch
+    startedEpoch,
+    isFirstMigration
   )
   const finished = await finishBlockedScopes(
     target,
@@ -1303,7 +1409,8 @@ async function migrateLegacyScopes(
     blocked,
     movedKeys,
     staging,
-    startedEpoch
+    startedEpoch,
+    isFirstMigration
   )
   return { ...outcome, migrated: migrated && outcome.migrated }
 }
