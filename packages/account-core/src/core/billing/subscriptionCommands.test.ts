@@ -654,6 +654,44 @@ describe('createBillingCommands', () => {
       expect(h.posts()[0]?.idempotencyKey).toBeUndefined()
     })
 
+    it('quotes Standard by plan and address and keeps the tax and total from Cloud', async () => {
+      const billingAddress = {
+        line1: '123 Market Street',
+        city: 'San Francisco',
+        state: 'CA',
+        postal_code: '94105',
+        country: 'US'
+      }
+      const taxed = http(200, {
+        ...QUOTE_BODY,
+        transition_type: 'new_subscription',
+        new_plan: {
+          ...PREVIEW_PLAN,
+          slug: 'standard-monthly',
+          tier: 'STANDARD'
+        },
+        cost_today_cents: 2173,
+        automatic_tax: true,
+        tax_cents: 173,
+        amount_due_cents: 2173
+      })
+      const h = harness({ status: FREE, script: { [POST_PREVIEW]: [taxed] } })
+
+      const result = await h.commands.previewSubscribe({
+        planSlug: 'standard-monthly',
+        billingAddress
+      })
+
+      expect(h.posts()[0]?.body).toEqual({
+        plan_slug: 'standard-monthly',
+        billing_address: billingAddress
+      })
+      expect(result).toMatchObject({
+        status: 'ok',
+        value: { automatic_tax: true, tax_cents: 173, amount_due_cents: 2173 }
+      })
+    })
+
     it("keeps the server's credit counts, which converting the cents can miss by one", async () => {
       const granted = http(200, {
         ...QUOTE_BODY,

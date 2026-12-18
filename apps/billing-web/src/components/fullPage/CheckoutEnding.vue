@@ -109,11 +109,13 @@ const credits = (count: number) =>
 const money = (cents: number) => formatQuoteMoney(cents, 'usd', locale.value)
 
 const ending = computed(() => ENDINGS[screen.kind])
-const copyKey = computed(() =>
-  screen.kind === 'success' && screen.purchase === 'credits'
-    ? 'checkout.fullPage.ending.success_credits'
-    : `checkout.fullPage.ending.${screen.kind}`
-)
+const copyKey = computed(() => {
+  if (screen.kind === 'success' && screen.purchase === 'credits')
+    return 'checkout.fullPage.ending.success_credits'
+  if (screen.kind === 'unconfirmed' && screen.creditSupport)
+    return 'checkout.fullPage.ending.credit_support'
+  return `checkout.fullPage.ending.${screen.kind}`
+})
 /** A top-up's Success leads with the credits the server counted, when it has. */
 const title = computed(() => {
   const added =
@@ -203,7 +205,11 @@ function rowValue(row: ReceiptRow): string | undefined {
   }
 }
 const supportLink = computed(() => supportLinkWithCode(code.value))
-const primary = computed(() => ending.value.primary)
+const primary = computed(() =>
+  screen.kind === 'refused' && screen.code === 'PURCHASE_NOT_PAYABLE_HERE'
+    ? 'add_credits'
+    : ending.value.primary
+)
 
 function act() {
   if (primary.value === 'close') {

@@ -127,7 +127,14 @@ describe('preview subscribe contract', () => {
     const body = previewRequest({
       checkout_attempt_id: 'attempt-1',
       promotion_code: 'LAUNCH',
-      team_credit_stop_id: 'stop-1'
+      team_credit_stop_id: 'stop-1',
+      billing_address: {
+        line1: '123 Market Street',
+        city: 'San Francisco',
+        state: 'CA',
+        postal_code: '94105',
+        country: 'US'
+      }
     })
 
     expect(zPreviewSubscribeRequest.safeParse(body)).toMatchObject({

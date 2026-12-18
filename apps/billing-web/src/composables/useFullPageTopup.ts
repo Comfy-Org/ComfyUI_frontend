@@ -1,4 +1,4 @@
-import { useIntervalFn } from '@vueuse/core'
+import { useIntervalFn, useTimeoutFn } from '@vueuse/core'
 import {
   computed,
   onScopeDispose,
@@ -22,8 +22,10 @@ import type {
   TopupResult
 } from '@comfyorg/account-core/billing'
 import {
+  OPERATION_POLL_BUDGET,
   OPERATION_POLL_TIMING,
-  isPreviousOperationFailed
+  isPreviousOperationFailed,
+  matchesServerCode
 } from '@comfyorg/account-core/billing'
 import type { EntryAutoTopUp } from '@comfyorg/billing-contract'
 
@@ -39,6 +41,7 @@ import {
   UNREADABLE_LINK,
   awaitingServer,
   challengeToReopen,
+  isParked,
   railAcceptsPay,
   reduceCheckoutPage
 } from '@/checkout/checkoutPage'
@@ -112,11 +115,32 @@ interface HeldAttempt {
   readonly idempotencyKey: string
 }
 
+function mustReviewAtStripe(result: TopupResult) {
+  return (
+    result.status === 'error' &&
+    'serverCode' in result &&
+    matchesServerCode(result, 'HOSTED_CHECKOUT_REQUIRED')
+  )
+}
+
 function endedUnpaidUnderItsKey(result: TopupResult): boolean {
   return (
     result.status === 'error' &&
     'serverCode' in result &&
     isPreviousOperationFailed(result)
+  )
+}
+
+function matchesPurchase(
+  recovered: RecoveredOperation,
+  status: 'processing' | 'paid',
+  id: string | undefined
+): boolean {
+  return (
+    recovered.status === 'ok' &&
+    recovered.value?.kind === 'topup' &&
+    recovered.value.id === id &&
+    (status === 'processing' || recovered.value.phase === 'succeeded')
   )
 }
 
@@ -164,14 +188,19 @@ export function useFullPageTopup() {
   const page = shallowRef<CheckoutPage>(arrivalPage())
 
   const autoTopUpCeilingCents = shallowRef<number>()
-  if (autoTopUp !== undefined && autoTopUp.monthlyBudgetCents === undefined)
-    void useAutoTopUpSettings()
-      .read()
-      .then((read) => {
-        if (read.status === 'ok')
-          autoTopUpCeilingCents.value =
-            read.value.settings.max_monthly_budget_cents
-      })
+  const budgetReader =
+    autoTopUp !== undefined && autoTopUp.monthlyBudgetCents === undefined
+      ? useAutoTopUpSettings()
+      : undefined
+
+  async function readMonthlyLimit(): Promise<CheckoutPageEvent | undefined> {
+    if (!budgetReader) return undefined
+    const read = await budgetReader.read()
+    if (read.status !== 'ok') return { type: 'unavailable', code: read.code }
+    autoTopUpCeilingCents.value = read.value.settings.max_monthly_budget_cents
+    return undefined
+  }
+
   const autoTopUpConsent = computed(() =>
     autoTopUp === undefined
       ? undefined
@@ -188,6 +217,11 @@ export function useFullPageTopup() {
     return amountCents === undefined ? INVALID_AMOUNT_LINK : RESOLVING
   }
   const quote = shallowRef<TopupQuote>()
+  const hostedRequiredOnPay = shallowRef(false)
+  const hostedTax = computed(
+    () =>
+      hostedRequiredOnPay.value || quote.value?.hostedCheckoutRequired === true
+  )
   const inPageTopup = awaitInPageTopup()
   const interactiveAllowed = shallowRef(false)
   const hostedMethodsAllowed = shallowRef(false)
@@ -222,7 +256,39 @@ export function useFullPageTopup() {
   const challengePort = createDeferredStripeChallengePort(
     awaitBillingWebStripeKey
   )
+  type FollowedPurchase = Extract<
+    Awaited<ReturnType<typeof recoveryOf>>,
+    { kind: 'follow' }
+  >
+  const paidRecovery = shallowRef<FollowedPurchase>()
+  let purchaseOperationId: string | undefined
+  let requiresNewPurchase = false
+  let purchaseOnly = purchaseId !== undefined
+  const receiptLookup = useTimeoutFn(
+    () => void reconcile(),
+    OPERATION_POLL_TIMING.parkedMs,
+    { immediate: false }
+  )
+
+  function tracksOperation(operation: BillingOperationState) {
+    return (
+      (!requiresNewPurchase && !purchaseOnly) ||
+      (operation.kind === 'topup' && operation.id === purchaseOperationId)
+    )
+  }
+
   const purchase = useTopUp({
+    client: {
+      capabilities,
+      topup,
+      lifecycle: {
+        ...lifecycle,
+        subscribe: (notify) =>
+          lifecycle.subscribe((operation) => {
+            if (tracksOperation(operation)) notify(operation)
+          })
+      }
+    },
     openUrl: (url) => window.location.assign(url),
     navigationMode: 'redirect',
     challengePort,
@@ -234,7 +300,6 @@ export function useFullPageTopup() {
 
   let held: HeldAttempt | undefined
   let unsettledOperationId: string | undefined
-  let purchaseOperationId: string | undefined
   const carriedBalanceOffer = shallowRef<{ id: string; amountCents: number }>()
   const offersCarriedBalanceCheckout = computed(
     () =>
@@ -288,42 +353,130 @@ export function useFullPageTopup() {
             ? awaitedOperationOf(page.value)
             : { operation: { id: unsettledOperationId, kind: 'topup' } }
       }
-    return purchaseRecovery(await topup.readTopupPurchase(purchaseId))
+    return purchaseRecovery(
+      await topup.readTopupPurchase(purchaseId),
+      requiresNewPurchase
+    )
   }
 
   function endPurchase(code: string) {
     purchaseOperationId = undefined
     carriedBalanceOffer.value = undefined
-    if (page.value.kind === 'resolving')
-      return dispatch({ type: 'notAllowed', server: { code } })
+    if (page.value.kind !== 'capture' || hostedTax.value) {
+      page.value = { kind: 'refused', server: { code } }
+      return
+    }
     dispatch({ type: 'reconciled', operation: undefined, follows: 'topup' })
     dispatch({ type: 'payFailed', outcome: { kind: 'processing_error', code } })
   }
 
-  async function reconcileOnce(): Promise<RecoveredOperation | undefined> {
-    const mine = ++generation
-    const recovery = await recoveryOf()
-    if (mine !== generation) return undefined
-    if (recovery.kind === 'ended') {
-      endPurchase(recovery.code)
-      return undefined
-    }
-    if (recovery.kind === 'unreadable') {
-      dispatch(recovery.event)
-      return undefined
-    }
+  function recoverPayment(recovery: FollowedPurchase) {
+    purchaseOnly = recovery.status !== undefined
     if (purchaseId !== undefined)
       purchaseOperationId = recovery.options.operation?.id
-    const recovered = await lifecycle.recover({
-      includeSettled: true,
-      ...recovery.options
-    })
+    if (recovery.status === 'paid') paidRecovery.value = recovery
+    return lifecycle.recover({ includeSettled: true, ...recovery.options })
+  }
+
+  function stopPurchase(
+    recovery: Exclude<PurchaseRecovery, { kind: 'follow' }>,
+    operationId?: string
+  ) {
+    if (page.value.kind === 'terminal') return
+    purchaseOnly = true
+    if (recovery.kind === 'unreadable') {
+      if (page.value.kind !== 'waiting' || purchaseOperationId === undefined)
+        return dispatch(recovery.event)
+      page.value = { kind: 'unconfirmed' }
+      return
+    }
+    purchaseOperationId = operationId
+    if (recovery.kind === 'ended') return endPurchase(recovery.code)
+    carriedBalanceOffer.value = undefined
+    if (recovery.kind === 'restart') {
+      page.value = {
+        kind: 'refused',
+        server: { code: PURCHASE_NOT_PAYABLE_HERE }
+      }
+      return
+    }
+    if (recovery.kind === 'paid') {
+      page.value = { kind: 'terminal', attribution: 'settled' }
+      if (!paidRecovery.value) receiptLookup.start()
+      return
+    }
+    if (recovery.kind === 'support') {
+      page.value = {
+        kind: 'unconfirmed',
+        needsSupport: true,
+        topupSupportReference: recovery.reference
+      }
+      return
+    }
+    page.value = { kind: 'unconfirmed' }
+  }
+
+  async function reconcileOnce(): Promise<RecoveredOperation | undefined> {
+    const mine = ++generation
+    const recovery = paidRecovery.value ?? (await recoveryOf())
     if (mine !== generation) return undefined
+    if (recovery.kind !== 'follow') {
+      stopPurchase(recovery)
+      return undefined
+    }
+    if (
+      purchaseOnly &&
+      page.value.kind === 'terminal' &&
+      recovery.status !== 'paid'
+    )
+      return undefined
+    const recovered = await recoverPayment(recovery)
+    if (mine !== generation) return undefined
+    if (
+      recovery.status !== undefined &&
+      !matchesPurchase(recovered, recovery.status, purchaseOperationId)
+    ) {
+      stopPurchase({ kind: recovery.status }, purchaseOperationId)
+      return undefined
+    }
+    applyRecoveredOperation(recovered, recovery.options)
+    return recovered
+  }
+
+  function followRefusedPurchase(operation: BillingOperationState | undefined) {
+    const bound =
+      operation && tracksOperation(operation) ? operation : undefined
+    if (bound?.phase === 'succeeded')
+      return dispatch({ type: 'operationChanged', operation: bound })
+    if (page.value.kind === 'terminal') return
+    page.value =
+      bound?.phase === 'pending' && !isParked(bound)
+        ? { kind: 'waiting', operation: bound }
+        : { kind: 'unconfirmed' }
+  }
+
+  function applyRecoveredOperation(
+    recovered: RecoveredOperation,
+    options: Pick<BillingRecoverOptions, 'operation'>
+  ) {
+    if (requiresNewPurchase)
+      return followRefusedPurchase(
+        recovered.status === 'ok' ? recovered.value : undefined
+      )
     if (purchaseId !== undefined && failedAttempt(recovered)) held = undefined
-    if (recovered.status === 'ok' && recovery.options.operation !== undefined)
+    if (recovered.status === 'ok' && options.operation !== undefined)
       recordCarriedBalance(recovered.value)
     dispatch(reconciledEvent(recovered, 'topup'))
-    return recovered
+    if (page.value.kind === 'capture' && hostedTax.value)
+      refuseUnpayablePurchase()
+  }
+
+  function refuseUnpayablePurchase() {
+    if (purchaseHasPaymentPath()) return
+    page.value = {
+      kind: 'refused',
+      server: { code: PURCHASE_NOT_PAYABLE_HERE }
+    }
   }
 
   function reconcile(): Promise<RecoveredOperation | undefined> {
@@ -367,8 +520,6 @@ export function useFullPageTopup() {
       }
     if (quoted.status !== 'ok')
       return { type: 'unavailable', code: quoted.code }
-    if (!paysOnce.value && purchaseId !== undefined)
-      return { type: 'notAllowed', server: { code: PURCHASE_NOT_PAYABLE_HERE } }
     if (!paysOnce.value)
       return { type: 'quoted', reactivation: false, method: 'on_file' }
     const [cards, stripeKey] = await Promise.all([saved, stripeKeyRead])
@@ -381,20 +532,45 @@ export function useFullPageTopup() {
     }
   }
 
+  function canStartHostedPurchase() {
+    return (
+      hostedTax.value &&
+      purchaseId !== undefined &&
+      autoTopUp === undefined &&
+      purchaseOperationId === undefined
+    )
+  }
+
+  function purchaseHasPaymentPath() {
+    if (purchaseId === undefined || paysOnce.value || canStartHostedPurchase())
+      return true
+    return hostedTax.value && carriedBalanceOffer.value !== undefined
+  }
+
   async function readCapture() {
     if (amountCents === undefined) return
     const saved = readSaved()
-    const [allowed, quoted, inPage] = await Promise.all([
+    const [allowed, quoted, inPage, limitFailure] = await Promise.all([
       capabilities.read(),
       topup.quoteTopup({ amountCents }),
-      inPageTopup
+      inPageTopup,
+      readMonthlyLimit()
     ])
-    interactiveAllowed.value = inPage
     if (quoted.status === 'ok') quote.value = quoted.value
-    const event = capabilityStop(allowed) ?? (await quoteEvent(quoted, saved))
+    interactiveAllowed.value = inPage && !hostedTax.value
+    const event =
+      capabilityStop(allowed) ??
+      limitFailure ??
+      (await quoteEvent(quoted, saved))
     await latest
     refuseMismatchedRecovery()
-    dispatch(revisited(page.value) ? { type: 'notAllowed' } : event)
+    if (revisited(page.value)) return dispatch({ type: 'notAllowed' })
+    if (event.type === 'quoted' && !purchaseHasPaymentPath())
+      return dispatch({
+        type: 'notAllowed',
+        server: { code: PURCHASE_NOT_PAYABLE_HERE }
+      })
+    dispatch(event)
   }
 
   async function retrySaved() {
@@ -431,7 +607,8 @@ export function useFullPageTopup() {
   }
 
   watch(purchase.operation, (operation) => {
-    if (operation === undefined) return
+    if (operation === undefined || !tracksOperation(operation)) return
+    if (requiresNewPurchase) return followRefusedPurchase(operation)
     if (operation.phase === 'failed' && operation.id === purchaseOperationId)
       recordCarriedBalance(operation)
     dispatch({ type: 'operationChanged', operation, ...outcomeFor(operation) })
@@ -440,13 +617,25 @@ export function useFullPageTopup() {
     if (operation.phase === 'timed_out' && watching) void reconcile()
   })
 
+  const awaitingReceipt = computed(
+    () =>
+      page.value.kind === 'terminal' &&
+      !page.value.operation &&
+      paidRecovery.value !== undefined
+  )
+  let receiptChecksLeft = Math.ceil(
+    OPERATION_POLL_BUDGET.defaultMs / OPERATION_POLL_TIMING.parkedMs
+  )
   const recheck = useIntervalFn(
-    () => void reconcile(),
+    () => {
+      if (awaitingReceipt.value && --receiptChecksLeft === 0) recheck.pause()
+      void reconcile()
+    },
     OPERATION_POLL_TIMING.parkedMs,
     { immediate: false }
   )
   watch(
-    () => awaitingServer(page.value),
+    () => awaitingServer(page.value) || awaitingReceipt.value,
     (awaiting) => (awaiting ? recheck.resume() : recheck.pause())
   )
 
@@ -536,31 +725,51 @@ export function useFullPageTopup() {
     dispatch({ type: 'payFailed', outcome })
   }
 
+  function hostedPurchaseBinding(
+    carriedBalance?: CarriedBalanceCheckoutBinding
+  ) {
+    if (carriedBalance !== undefined) return { carriedBalance }
+    if (hostedTax.value && purchaseId !== undefined) return { purchaseId }
+    return undefined
+  }
+
   async function requestHostedCheckout(
     mine: number,
     amount: number,
     choice?: EntryAutoTopUp,
     carriedBalance?: CarriedBalanceCheckoutBinding
   ) {
+    if (requiresNewPurchase) return
+    const binding = hostedPurchaseBinding(carriedBalance)
     const result = await topup.createHostedTopupCheckout({
       amountCents: amount,
       returnUrl: new URL(TOPUP_RETURN_PATH, window.location.origin).href,
-      ...(carriedBalance === undefined ? {} : { carriedBalance }),
+      ...binding,
       ...(choice === undefined ? {} : { autoTopUp: topupAutoTopUpOf(choice) })
     })
     if (mine !== payGeneration) return
     if (result.status === 'ok') return window.location.assign(result.url)
+    if (
+      binding !== undefined &&
+      'serverCode' in result &&
+      matchesServerCode(result, 'TOPUP_CHECKOUT_NOT_PAYABLE')
+    ) {
+      requiresNewPurchase = true
+      purchaseOperationId = undefined
+      dispatch({ type: 'payRejectedAsPending' })
+      return reconcile()
+    }
     await follow(refusalVerdict(result))
-  }
-
-  function payOnHostedCheckout(amount: number, choice: EntryAutoTopUp) {
-    const mine = ++payGeneration
-    dispatch({ type: 'paySubmitted' })
-    return requestHostedCheckout(mine, amount, choice)
   }
 
   function refusePay(code: string) {
     dispatch({ type: 'payFailed', outcome: { kind: 'processing_error', code } })
+  }
+
+  function trackDirectAttempt(result: TopupResult) {
+    if (result.status === 'declined') recordCarriedBalance(result.operation)
+    unsettledOperationId =
+      result.status === 'unsettled' ? result.operation.id : undefined
   }
 
   async function payDirect(choice: PayChoice, amount: number) {
@@ -575,9 +784,14 @@ export function useFullPageTopup() {
       ? interactiveVerdictOf(result)
       : topupVerdictOf(result)
     if (mine !== payGeneration) return
-    if (result.status === 'declined') recordCarriedBalance(result.operation)
-    unsettledOperationId =
-      result.status === 'unsettled' ? result.operation.id : undefined
+    if (mustReviewAtStripe(result)) {
+      hostedRequiredOnPay.value = true
+      held = undefined
+      page.value = RESOLVING
+      void reconcile()
+      return readCapture()
+    }
+    trackDirectAttempt(result)
     if (purchaseId !== undefined && endedUnpaidUnderItsKey(result))
       return rereadPurchaseBefore(verdict, mine)
     await follow(verdict)
@@ -598,17 +812,15 @@ export function useFullPageTopup() {
   }
 
   async function pay(choice: PayChoice) {
-    if (!canPay.value || amountCents === undefined) return
-    const hosted = autoTopUpPayGoesHosted.value ? autoTopUp : undefined
-    if (
-      refusesUnboundPay(
-        purchaseId !== undefined,
-        paysOnce.value,
-        hosted !== undefined
-      )
-    )
+    if (requiresNewPurchase || !canPay.value || amountCents === undefined)
+      return
+    if (canStartHostedPurchase()) return startHostedCheckout(amountCents)
+    const goesHosted =
+      hostedTax.value ||
+      (autoTopUp !== undefined && autoTopUpPayGoesHosted.value)
+    if (refusesUnboundPay(purchaseId !== undefined, paysOnce.value, goesHosted))
       return refusePay(PURCHASE_NOT_PAYABLE_HERE)
-    if (hosted !== undefined) return payOnHostedCheckout(amountCents, hosted)
+    if (goesHosted) return startHostedCheckout(amountCents)
     return payDirect(choice, amountCents)
   }
 
@@ -665,13 +877,19 @@ export function useFullPageTopup() {
     if (purchaseId !== undefined) {
       const read = await topup.readTopupPurchase(purchaseId)
       if (mine !== payGeneration) return
+      const recovery = purchaseRecovery(read)
+      if (recovery.kind !== 'follow' && recovery.kind !== 'unreadable')
+        return stopPurchase(recovery)
       if (read.status !== 'ok') return follow(refusalVerdict(read))
-      if (read.value.status !== 'open') {
+      if (
+        read.value.status !== 'open' ||
+        (hostedTax.value && read.value.billingOpId !== undefined)
+      ) {
         dispatch({ type: 'payRejectedAsPending' })
         return reconcile()
       }
     }
-    return requestHostedCheckout(mine, amount)
+    return requestHostedCheckout(mine, amount, autoTopUp)
   }
 
   const { returnLink, openedByScript, close } = useCheckoutExit(page)
@@ -689,6 +907,7 @@ export function useFullPageTopup() {
     paysOnce,
     autoTopUpConsent,
     autoTopUpPaysHosted,
+    hostedTax,
     onPaymentPhase,
     retryElement: () => dispatch({ type: 'elementRetried' }),
     retrySaved: () => void retrySaved(),
