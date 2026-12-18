@@ -234,10 +234,59 @@ describe('useAgentPageSession', () => {
       ])
 
       identity.value = ['account-b', null, null]
-
+      await nextTick()
       expect(resolvedIdentity.reset).toHaveBeenLastCalledWith({ lookup: true })
     }
   )
+
+  async function cloudSession(initialized = () => true) {
+    isCloudMock.mockReturnValue(true)
+    vi.mocked(resolveAgentIdentity).mockReset()
+    const session = useAgentPageSession(readIdentity, initialized)
+    const getIdentity = vi.fn(async () => ({
+      userId: identity.value[0] ?? 'boot'
+    }))
+    session.retainIdentity({
+      getIdentity,
+      isRetryable: vi.fn(),
+      onFailure: vi.fn()
+    })
+    return { session, getIdentity }
+  }
+
+  it('invalidates A immediately and resolves B after workspace churn', async () => {
+    identity.value = ['a', 'one', null]
+    const { session, getIdentity } = await cloudSession()
+    expect(session.userId.value).toBe('a')
+    identity.value = [null, 'one', null]
+    expect(session.userId.value).toBeNull()
+    identity.value = [null, 'two', null]
+    identity.value = ['b', 'two', null]
+    await nextTick()
+    expect(session.userId.value).toBe('b')
+    expect(getIdentity).toHaveBeenCalledTimes(2)
+  })
+
+  it('skips an initial sign-out and a transient account in the same tick', async () => {
+    const { session, getIdentity } = await cloudSession()
+    identity.value = [null, 'two', null]
+    await nextTick()
+    identity.value = ['a', 'two', null]
+    identity.value = [null, 'two', null]
+    await nextTick()
+    expect(getIdentity).not.toHaveBeenCalled()
+    expect(session.userId.value).toBeNull()
+  })
+
+  it('allows boot lookup until auth confirms sign-out', async () => {
+    const initialized = ref(false)
+    const { session, getIdentity } = await cloudSession(() => initialized.value)
+    expect(session.userId.value).toBe('boot')
+    initialized.value = true
+    expect(session.userId.value).toBeNull()
+    await nextTick()
+    expect(getIdentity).toHaveBeenCalledOnce()
+  })
 
   it('stops retained identity resolution on page teardown', () => {
     useAgentPageSession(readIdentity).retainIdentity({

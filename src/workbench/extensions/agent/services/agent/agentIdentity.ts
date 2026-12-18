@@ -39,7 +39,8 @@ export interface ResolvedAgentIdentity {
 }
 
 export function resolveAgentIdentity(
-  deps: AgentIdentityDeps
+  deps: AgentIdentityDeps,
+  { lookupInitially = true } = {}
 ): ResolvedAgentIdentity {
   const state = ref<AgentIdentityState>({ status: 'pending' })
   let inFlight = false
@@ -132,7 +133,7 @@ export function resolveAgentIdentity(
   }
 
   const stopListening = deps.onSocketOpen(retryNow)
-  void attempt()
+  if (lookupInitially) void attempt()
 
   return {
     state: readonly(state),

@@ -282,13 +282,15 @@ const {
   onIdentityChange,
   retainIdentity,
   userId: agentUserId
-} = useAgentPageSession(() =>
-  toSocketIdentity(
-    authStore.userId,
-    apiKeyAuthStore.currentUser?.id,
-    teamWorkspaceStore.activeWorkspaceId,
-    desktopHostUser.value?.workspaceId
-  )
+} = useAgentPageSession(
+  () =>
+    toSocketIdentity(
+      authStore.userId,
+      apiKeyAuthStore.currentUser?.id,
+      teamWorkspaceStore.activeWorkspaceId,
+      desktopHostUser.value?.workspaceId
+    ),
+  () => authStore.isInitialized
 )
 
 retainIdentity({
@@ -530,6 +532,16 @@ const workflowStore = useWorkflowStore()
 const workflowService = useWorkflowService()
 const bindingStore = useAgentWorkflowTabBindingStore()
 const composerStore = useAgentComposerStore()
+if (isCloud) {
+  watch(
+    () => authStore.userId ?? apiKeyAuthStore.currentUser?.id,
+    (_, previous) => {
+      if (previous == null) return
+      composerStore.clearDraft()
+      conversationStore.reset({ discardCurrentThread: true })
+    }
+  )
+}
 const promptQueueStore = useAgentPromptQueueStore()
 const { selectedWorkflow: selectedTarget } = storeToRefs(agentPanelStore)
 const { dismissedSelectionSignature } = storeToRefs(agentPanelStore)
