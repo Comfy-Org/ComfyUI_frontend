@@ -144,6 +144,36 @@ describe('firebaseIdentity', () => {
     })
   })
 
+  describe('with room in localStorage', () => {
+    beforeEach(() => {
+      localStorage.clear()
+    })
+
+    afterEach(() => {
+      localStorage.clear()
+    })
+
+    it('keeps localStorage first and leaves no probe key behind when the probe write succeeds', async () => {
+      const sdk = await loadFresh()
+      vi.mocked(sdk.initializeApp).mockReturnValue(defaultApp)
+      vi.mocked(sdk.initializeAuth).mockReturnValue(fromPartial<Auth>({}))
+      const remoteConfigStore = sdk.useRemoteConfigStore()
+      remoteConfigStore.acceptConfig(
+        { ...remoteConfigStore.config, firebase_config: RUNTIME_CONFIG },
+        false
+      )
+      localStorage.setItem('unrelated', 'kept')
+
+      sdk.firebaseIdentity.initialize()
+
+      const persistence = vi.mocked(sdk.initializeAuth).mock.lastCall?.[1]
+        ?.persistence
+      assert(Array.isArray(persistence))
+      expect(persistence[0]).toBe(sdk.browserLocalPersistence)
+      expect(Object.keys(localStorage)).toEqual(['unrelated'])
+    })
+  })
+
   it('writes nothing to localStorage on import, before Auth initializes', async () => {
     const setItem = vi.spyOn(localStorage, 'setItem')
 
