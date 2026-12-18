@@ -146,6 +146,23 @@ describe('watchForTopupBalanceUpdate', () => {
     expect(fetchBalance).toHaveBeenCalledTimes(2)
   })
 
+  it('checks the purchase when spending offsets the entire credit grant', async () => {
+    const onBalanceIncreased = vi
+      .fn<() => Promise<'retry' | void>>()
+      .mockResolvedValueOnce('retry')
+      .mockResolvedValue(undefined)
+    fetchBalance.mockResolvedValue(500)
+    watchForTopupBalanceUpdate({
+      source,
+      onBalanceIncreased,
+      hasPurchase: () => true
+    })
+    returnToApp()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(onBalanceIncreased).toHaveBeenCalledTimes(2)
+    expect(fetchBalance).toHaveBeenCalledTimes(2)
+  })
+
   it('leaves dependents alone while the balance is unchanged', async () => {
     const onBalanceIncreased = vi.fn(async () => {})
 

@@ -30,9 +30,11 @@ interface TopupBalanceSource {
  */
 export function watchForTopupBalanceUpdate({
   source,
+  hasPurchase,
   onBalanceIncreased
 }: {
   source: TopupBalanceSource
+  hasPurchase?: () => boolean
   onBalanceIncreased?: () => Promise<'retry' | void>
 }): () => void {
   if (typeof window === 'undefined' || typeof document === 'undefined')
@@ -88,6 +90,10 @@ export function watchForTopupBalanceUpdate({
     }
   }
 
+  function shouldCheckPayment(increased: boolean): boolean {
+    return increased || (hasPurchase?.() ?? verifyingPayment)
+  }
+
   async function onReturn() {
     if (running || stopped || document.visibilityState !== 'visible') return
     running = true
@@ -101,7 +107,7 @@ export function watchForTopupBalanceUpdate({
       if (isStopped()) return
       const increased = await refresh()
       if (isStopped()) return
-      if (!increased && !verifyingPayment) continue
+      if (!shouldCheckPayment(increased)) continue
       verifyingPayment = (await refreshDependents()) === 'retry'
       if (!verifyingPayment) return stop()
       if (isStopped()) return

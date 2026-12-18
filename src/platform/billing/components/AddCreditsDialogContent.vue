@@ -39,7 +39,8 @@ import { useI18n } from 'vue-i18n'
 
 import type {
   AddCreditsTranslate,
-  AutoTopUpActivation
+  AutoTopUpActivation,
+  AutoTopUpActivationOutcome
 } from '@comfyorg/account-core/billing'
 import {
   addCreditsRefusalFor,
@@ -206,6 +207,11 @@ function ownsCheckout(
 }
 
 const opensHandoff = opensLocalBillingHandoff()
+
+function needsCheckoutRestart(): boolean {
+  if (opensLocalBillingHandoff() !== opensHandoff) return true
+  return ownedCheckout !== undefined && !ownsCheckout(ownedCheckout)
+}
 
 async function restartAddCredits(): Promise<void> {
   close()
@@ -400,9 +406,10 @@ async function createHostedTopupCheckout(
       generation,
       activationSessionId: autoTopUp && sessionId
     }
-    if (!ownsCheckout(checkout)) {
+    if (signal.aborted || !ownsCheckout(checkout)) {
       return { status: 'error', refusal: { kind: 'checkout_failed' } }
     }
+    checkoutPurchase = undefined
     ownedCheckout = checkout
     return { status: 'ok', url }
   } catch (error) {
@@ -459,7 +466,7 @@ const ports: AddCreditsPorts = {
       outcome: 'pending',
       payment_intent_source: source
     })
-    if (opensLocalBillingHandoff() !== opensHandoff) {
+    if (needsCheckoutRestart()) {
       void restartAddCredits()
       return { status: 'error', refusal: { kind: 'checkout_failed' } }
     }
@@ -497,6 +504,21 @@ const ports: AddCreditsPorts = {
       () => workspaceIdentity.workspaceTransitionGeneration,
       () => scope.abort()
     )
+    async function finishActivation(
+      checkout: OwnedCheckout,
+      read: () => Promise<AutoTopUpActivationOutcome | undefined>
+    ): Promise<'retry' | void> {
+      readingActivation.value = true
+      try {
+        const outcome = await read().catch(() => null)
+        if (scope.signal.aborted || !ownsCheckout(checkout)) return
+        if (checkout !== ownedCheckout) return 'retry'
+        if (outcome !== null) landed(outcome)
+      } finally {
+        readingActivation.value = false
+      }
+    }
+
     let warnedFor: OwnedCheckout | undefined
     async function verifyPurchase(
       checkout: OwnedCheckout,
@@ -516,16 +538,17 @@ const ports: AddCreditsPorts = {
       if (!checkout.enrollmentRequested) return landed()
       if (receipt.autoTopUpActivation !== 'pending')
         return landed(purchaseActivationOutcome(receipt))
-      readingActivation.value = true
-      const outcome = await waitForPurchaseActivation(
-        (signal) => readTopupPurchaseReceipt(purchaseId, signal),
-        scope.signal
-      ).catch(() => null)
-      if (outcome && checkout === ownedCheckout && ownsCheckout(checkout))
-        landed(outcome)
+      return finishActivation(checkout, () =>
+        waitForPurchaseActivation(
+          (signal) => readTopupPurchaseReceipt(purchaseId, signal),
+          scope.signal
+        )
+      )
     }
 
     const stop = watchForTopupBalanceUpdate({
+      hasPurchase: () =>
+        ownsCheckout(ownedCheckout) && ownedCheckout.purchaseId !== undefined,
       onBalanceIncreased: async () => {
         const checkout = ownedCheckout
         if (!ownsCheckout(checkout)) return
@@ -536,12 +559,13 @@ const ports: AddCreditsPorts = {
           return landed(
             checkout.enrollmentRequested ? { status: 'unconfirmed' } : undefined
           )
-        readingActivation.value = true
-        const activation = await readAutoTopUpActivation(
-          (signal) => billingApi.getTopupCheckout(activationSessionId, signal),
-          scope.signal
-        ).catch(() => null)
-        if (activation !== null && ownsCheckout(checkout)) landed(activation)
+        return finishActivation(checkout, () =>
+          readAutoTopUpActivation(
+            (signal) =>
+              billingApi.getTopupCheckout(activationSessionId, signal),
+            scope.signal
+          )
+        )
       },
       source: {
         current: () => balance.value?.amountMicros ?? null,
