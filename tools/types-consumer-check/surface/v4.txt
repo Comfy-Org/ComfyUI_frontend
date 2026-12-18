@@ -264,6 +264,7 @@ LinkRecord.type: string
 MenuContext.doc: DocumentReader
 MenuContext.ephemeral?: EphemeralPresentWriter | undefined
 MenuContext.groupId?: GroupId | undefined
+MenuContext.linkId?: LinkId_2 | undefined
 MenuContext.nodeId?: NodeId_2 | undefined
 MenuContext.selectedNodeIds: readonly NodeId_2[]
 MenusService.addAction: (action: MenuActionDefinition) => Unsubscribe
