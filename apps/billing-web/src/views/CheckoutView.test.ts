@@ -43,7 +43,8 @@ vi.mock(import('@/config/checkoutUi'), { spy: true })
 /** The values this view and its surface read; a test-family key stands in for a deployment's. */
 vi.mock<unknown>(import('@/config/env'), () => ({
   BILLING_WEB_ENV: 'test',
-  CLOUD_BASE_URL: 'https://testcloud.comfy.org'
+  CLOUD_BASE_URL: 'https://testcloud.comfy.org',
+  isSb122BillingPreview: () => false
 }))
 
 vi.mock(import('@/config/stripeKey'), () => ({

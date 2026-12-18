@@ -11,10 +11,10 @@
       </div>
     </div>
     <div
-      v-if="configurationError"
+      v-if="configurationError || (!addressOnly && submitError)"
       class="rounded-lg border border-destructive bg-destructive/10 px-3 py-2 text-sm text-destructive"
     >
-      {{ configurationError }}
+      {{ configurationError || submitError }}
     </div>
     <!-- Only the form region scrolls; the header above and the pay action
          below hold their positions regardless of which method is expanded. -->
@@ -25,7 +25,7 @@
       :inert="locked"
       class="flex flex-col gap-6 xl:min-h-0 xl:flex-1 xl:overflow-x-hidden xl:overflow-y-auto xl:pr-1"
     >
-      <div ref="paymentElementTarget" />
+      <div v-show="!addressOnly" ref="paymentElementTarget" />
       <div class="flex flex-col gap-3">
         <h4
           :class="
@@ -40,7 +40,7 @@
         <div ref="addressElementTarget" />
       </div>
       <div
-        v-if="selectedMethodType === 'alipay'"
+        v-if="!addressOnly && selectedMethodType === 'alipay'"
         class="flex items-start gap-3 rounded-xl bg-background/60 px-4 py-3 text-xs text-muted-foreground"
       >
         <i
@@ -52,6 +52,7 @@
       </div>
     </div>
     <slot
+      v-if="!addressOnly"
       name="submit"
       :disabled="submitDisabled"
       :loading="isLoading || isSubmitting"
@@ -73,6 +74,7 @@ import type {
   Appearance,
   Stripe,
   StripeAddressElement,
+  StripeAddressElementChangeEvent,
   StripeElements,
   StripeError,
   StripePaymentElement
@@ -101,7 +103,8 @@ const {
   themeKey = '',
   pageLayout = false,
   payOnce = false,
-  savesCardOffSession = false
+  savesCardOffSession = false,
+  addressOnly = false
 } = defineProps<{
   publishableKey: string
   amountCents: number
@@ -128,12 +131,16 @@ const {
   payOnce?: boolean
   /** Paying once also saves the card for off-session charges. */
   savesCardOffSession?: boolean
+  addressOnly?: boolean
 }>()
 
 const emit = defineEmits<{
   /** `paymentMethodType` is the token's method (`card`, `alipay`, …), so the host knows a redirect is coming. */
   confirm: [confirmationToken: string, paymentMethodType: string]
   submittingChange: [submitting: boolean]
+  billingAddressChange: [
+    address: StripeAddressElementChangeEvent['value']['address'] | undefined
+  ]
   phase: [phase: StripePaymentPhase]
 }>()
 
@@ -152,6 +159,7 @@ const paymentElementTarget = ref<HTMLDivElement>()
 const addressElementTarget = ref<HTMLDivElement>()
 const stripeElements = ref<StripeElements>()
 const configurationError = ref('')
+const submitError = ref('')
 const isSubmitting = ref(false)
 const selectedMethodType = ref('')
 let stripe: Stripe | null = null
@@ -176,7 +184,7 @@ function failElementInit(): void {
 }
 
 function failSubmit(submitPhase: StripeSubmitPhase, error?: StripeError): void {
-  configurationError.value = error?.message ?? copy.genericError
+  submitError.value = error?.message ?? copy.genericError
   reportPhase({
     phase: 'payment_submit_failed',
     submit_phase: submitPhase,
@@ -236,6 +244,10 @@ function mountAddressElement(
 ): void {
   addressElement = elements.create('address', { mode: 'billing' })
   addressElement.mount(target)
+  addressElement.on('change', ({ complete, value }) => {
+    if (!isUnmounted)
+      emit('billingAddressChange', complete ? value.address : undefined)
+  })
   addressElement.on('ready', () => {
     reportPhase({ phase: 'payment_element_ready', element: 'address' })
   })
@@ -389,16 +401,13 @@ async function submit() {
   if (submitBlocked.value || !stripeElements.value || !stripe) return
   isSubmitting.value = true
   emit('submittingChange', true)
-  configurationError.value = ''
+  submitError.value = ''
   reportPhase({ phase: 'payment_submit_attempted' })
   try {
     const confirmationToken = await mintConfirmationToken(
       stripeElements.value,
       stripe
     )
-    // Same hazard as reportPhase, with money on it: the customer may have
-    // closed this checkout while the token was minting, and a confirm the
-    // host acts on would charge them for a flow they left.
     if (confirmationToken && !isUnmounted)
       emit('confirm', confirmationToken.id, confirmationToken.paymentMethodType)
   } catch {

@@ -617,7 +617,7 @@ describe('StripePaymentForm', () => {
     stripeMocks.submit.mockResolvedValue({
       error: { message: 'Payment details are incomplete' }
     })
-    const { emitted } = renderForm()
+    const { emitted, rerender } = renderForm()
 
     await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalledTimes(1))
     await user.click(
@@ -631,6 +631,10 @@ describe('StripePaymentForm', () => {
     ).toBeTruthy()
     expect(stripeMocks.createConfirmationToken).not.toHaveBeenCalled()
     expect(emitted().confirm).toBeUndefined()
+
+    await rerender({ addressOnly: true })
+    expect(screen.queryByText('Payment details are incomplete')).toBeNull()
+    expect(stripeMocks.addressMount).toHaveBeenCalledTimes(1)
   })
 
   it('shows Stripe confirmation-token errors without leaving the form', async () => {

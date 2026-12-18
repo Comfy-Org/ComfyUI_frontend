@@ -8,9 +8,10 @@ import type { AutoTopUpConsent } from '@/checkout/topupRequest'
 import AutoTopUpConsentCard from '@/components/fullPage/AutoTopUpConsentCard.vue'
 import CheckoutPayAction from '@/components/fullPage/CheckoutPayAction.vue'
 
-const { page, consent, canPay } = defineProps<{
+const { page, consent, canPay, hostedTax } = defineProps<{
   page: Extract<CheckoutPage, { kind: 'capture' }>
-  consent: AutoTopUpConsent
+  consent?: AutoTopUpConsent
+  hostedTax: boolean
   canPay: boolean
 }>()
 
@@ -35,12 +36,16 @@ const outcome = computed(() =>
       class="flex w-full max-w-lg flex-col gap-6 px-6 py-12 lg:px-16"
       @submit.prevent="emit('pay')"
     >
-      <AutoTopUpConsentCard :consent />
+      <AutoTopUpConsentCard v-if="consent" :consent />
       <p class="m-0 text-sm text-muted-foreground">
-        {{ t('checkout.fullPage.autoTopUp.hostedNote') }}
+        {{
+          hostedTax
+            ? t('checkout.fullPage.reviewTopupTax')
+            : t('checkout.fullPage.autoTopUp.hostedNote')
+        }}
       </p>
       <CheckoutPayAction
-        purchase="credits"
+        :purchase="hostedTax ? 'hostedCredits' : 'credits'"
         :outcome
         :disabled="!canPay"
         :loading="locked"

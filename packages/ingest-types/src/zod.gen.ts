@@ -5130,6 +5130,7 @@ export const zPlatformPassthroughBody = z.record(z.string(), z.unknown())
  * Request body for previewing the cost of a plan subscription change.
  */
 export const zPreviewSubscribeRequest = z.object({
+  billing_address: zBillingAddress.optional(),
   checkout_attempt_id: z.string().optional(),
   plan_slug: z.string(),
   promotion_code: z.string().optional(),
@@ -6333,6 +6334,7 @@ export const zPreviewSubscribeResponse = z.object({
       error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
     })
     .optional(),
+  automatic_tax: z.boolean().optional(),
   balance_applied_cents: z.coerce
     .bigint()
     .min(BigInt('-9223372036854775808'), {
@@ -6437,6 +6439,15 @@ export const zPreviewSubscribeResponse = z.object({
   requires_reactivation_charge_confirmation: z.boolean().optional(),
   requires_reactivation_confirmation: z.boolean().optional(),
   subtotal_cents: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .optional(),
+  tax_cents: z.coerce
     .bigint()
     .min(BigInt('-9223372036854775808'), {
       error: 'Invalid value: Expected int64 to be >= -9223372036854775808'

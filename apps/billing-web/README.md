@@ -332,6 +332,35 @@ the hosted app reaches feature parity.
 
 ## Vercel previews
 
+The SB 122 checkout preview uses the dedicated alias
+`sb122-tax-billing.comfy.org` on a non-production billing-web deployment. Add
+the alias to the dev Firebase project's authorized domains for browser sign-in.
+The alias points checkout and handoff requests to
+`https://pr-22415.testenvs.comfy.org` and reads the Stripe publishable key from
+that backend's `/api/features`. Use the dedicated Stripe sandbox configured in
+Cloud PR #22415 before opening the billing preview.
+
+Billing-web sends the plan and billing address to Cloud and displays the
+subscription quote. Cloud validates the Stripe Product behind the price.
+Bundled GPU and Partner Node credits share the subscription code.
+
+| Subscription or top-up buyer                                                | Stripe tax code |
+| --------------------------------------------------------------------------- | --------------- |
+| Standard, Creator, Pro, Founders, or a personal account without a paid plan | `txcd_10105001` |
+| Team or Enterprise                                                          | `txcd_10105002` |
+
+In this preview, manual top-ups show the credit amount before tax and open
+Stripe Checkout to collect the address and show the final total. Automatic
+top-ups use the same server-side mapping. The purchase source and where
+credits are spent do not change the code. Compare the quote, finalized
+invoice and credited balance for each category.
+
+A link containing `purchase` can open Stripe in this preview only for a
+carried-balance recovery with the matching amount and original billing
+operation. The request must include both identifiers. An open purchase
+without that recovery offer stops at `PURCHASE_NOT_PAYABLE_HERE`. For a
+fresh hosted checkout test, use a top-up entry without a purchase ID.
+
 The Vercel project is `billing-web` under the `comfyui` team, so every
 deployment answers on `billing-web-<hash>-comfyui.vercel.app` and every branch
 on `billing-web-git-<branch>-comfyui.vercel.app`; CI also aliases each pull

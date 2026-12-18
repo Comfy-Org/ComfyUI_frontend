@@ -1,6 +1,7 @@
 import type { BillingEntry } from '@comfyorg/billing-contract'
 
 import { PLATFORM_BASE_URL } from '@/config/env'
+import { PREVIEW_CLOUD_ORIGIN } from '@/entry/returnUrl'
 
 type PlansArrival = Pick<BillingEntry, 'teamCreditStopId' | 'correlationId'>
 
@@ -8,7 +9,9 @@ function platformLink(
   path: `/${string}`,
   params: Readonly<Record<string, string | undefined>>
 ): string {
-  const url = new URL(path, PLATFORM_BASE_URL)
+  const url = PREVIEW_CLOUD_ORIGIN
+    ? new URL('/?settings=plan-credits', PREVIEW_CLOUD_ORIGIN)
+    : new URL(path, PLATFORM_BASE_URL)
   for (const [name, value] of Object.entries(params))
     if (value !== undefined) url.searchParams.set(name, value)
   return url.href
@@ -22,7 +25,8 @@ export function platformPlansUrl(
 ): string {
   return platformLink('/settings/billing/plans', {
     pricing: asksTeam ? 'team' : undefined,
-    stop: asksTeam ? arrival?.teamCreditStopId : undefined,
+    stop:
+      asksTeam && !PREVIEW_CLOUD_ORIGIN ? arrival?.teamCreditStopId : undefined,
     correlation_id: arrival?.correlationId,
     workspace: workspaceId
   })

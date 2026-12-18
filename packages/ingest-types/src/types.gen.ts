@@ -9823,6 +9823,7 @@ export type PreviewPlanInfo = {
  * Request body for previewing the cost of a plan subscription change.
  */
 export type PreviewSubscribeRequest = {
+  billing_address?: BillingAddress
   /**
    * Client-minted identifier for one checkout attempt, generated when
    * the customer starts checkout and sent on every request and
@@ -9860,6 +9861,10 @@ export type PreviewSubscribeResponse = {
    */
   allowed: boolean
   amount_due_cents?: number
+  /**
+   * The first invoice requires a quote with automatic tax before payment.
+   */
+  automatic_tax?: boolean
   /**
    * Credit from the customer's existing account balance applied to
    * today's charge (the invoice's starting balance, capped at the
@@ -10030,6 +10035,10 @@ export type PreviewSubscribeResponse = {
    *
    */
   subtotal_cents?: number
+  /**
+   * First invoice tax in cents. Absent while waiting for a billing address.
+   */
+  tax_cents?: number
   /**
    * Type of subscription transition
    */

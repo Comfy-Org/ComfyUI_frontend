@@ -288,6 +288,7 @@ export type CheckoutPageEvent =
     }
   /** The mandatory re-quote failed, so the refused price cannot be paid again. */
   | { readonly type: 'requoteFailed'; readonly code: string }
+  | { readonly type: 'requoteStopped'; readonly stop: StopEvent }
   /** The lifecycle's answer to "what is this workspace waiting on"; `follows` is the payment kind this page is bound to. */
   | {
       readonly type: 'reconciled'
@@ -463,7 +464,6 @@ function notSoldOn(
     : { kind: 'refused', server: event.server }
 }
 
-/** An event that means nothing in the current state returns it untouched. */
 export function reduceCheckoutPage(
   page: CheckoutPage,
   event: CheckoutPageEvent
@@ -488,6 +488,8 @@ export function reduceCheckoutPage(
         cause: 'quote',
         code: event.code
       })
+    case 'requoteStopped':
+      return leavingCapture(page, stoppedOn({ kind: 'resolving' }, event.stop))
     case 'retried':
       return page.kind === 'unavailable' ? RESOLVING : page
     case 'quoted':

@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import type { CheckoutUiState } from '@/config/checkoutUi'
 import { awaitCheckoutUiVariant, settleCheckoutUi } from '@/config/checkoutUi'
+import { isSb122BillingPreview } from '@/config/env'
 import { useBilledWorkspace } from '@/composables/useBilledWorkspace'
 import { useBillingEntry } from '@/entry/billingEntry'
 import CheckoutView from '@/views/CheckoutView.vue'
@@ -18,9 +19,13 @@ const fullPageKey = computed(() =>
 )
 const state = shallowRef<CheckoutUiState>({ phase: 'resolving' })
 
-void awaitCheckoutUiVariant().then((variant) => {
-  state.value = settleCheckoutUi(state.value, variant)
-})
+if (isSb122BillingPreview()) {
+  state.value = settleCheckoutUi(state.value, 'full_page')
+} else {
+  void awaitCheckoutUiVariant().then((variant) => {
+    state.value = settleCheckoutUi(state.value, variant)
+  })
+}
 </script>
 
 <template>

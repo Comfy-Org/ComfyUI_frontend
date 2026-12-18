@@ -36,6 +36,11 @@ const {
   page,
   preview,
   canPay,
+  changeBillingAddress,
+  requoteTaxAddress,
+  taxQuoteFailed,
+  taxQuoteReady,
+  requiresBillingAddress,
   returnLink,
   viewPlansLink,
   openedByScript,
@@ -93,7 +98,7 @@ const ledgerContext = computed<LedgerContext>(() => ({
 const ledger = computed(() => {
   const quoted = quote.value
   if (!quoted) return undefined
-  return buildSummaryLedger(quoted, ledgerContext.value)
+  return buildSummaryLedger(quoted, ledgerContext.value, taxQuoteReady.value)
 })
 
 const charge = computed<CheckoutCharge | undefined>(() => {
@@ -224,11 +229,13 @@ function viewPlans() {
         :charge
         :publishable-key="stripeKey ?? ''"
         :can-pay="canPay"
+        :requires-billing-address
         :reopening
         :purchase
         :keep-subscription="keepSubscription"
         :saved-methods="savedMethods"
         @phase="onPaymentPhase"
+        @billing-address-change="changeBillingAddress"
         @pay="pay"
         @retry-element="retryElement"
         @retry-saved="retrySaved"
@@ -238,7 +245,19 @@ function viewPlans() {
         @consent-missing="payWithoutConsent"
         @cancel="cancelPayment"
         @continue-verification="continueVerification"
-      />
+      >
+        <template v-if="taxQuoteFailed" #before>
+          <div
+            role="alert"
+            class="mb-4 flex items-center justify-between gap-3 text-sm"
+          >
+            <span>{{ t('checkout.fullPage.summary.taxUnavailable') }}</span>
+            <button type="button" class="underline" @click="requoteTaxAddress">
+              {{ t('checkout.fullPage.summary.taxRetry') }}
+            </button>
+          </div>
+        </template>
+      </CheckoutPaymentColumn>
     </div>
   </main>
 </template>

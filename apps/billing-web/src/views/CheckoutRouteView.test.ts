@@ -44,6 +44,29 @@ describe('CheckoutRouteView', () => {
     recordBillingEntry(undefined)
   })
 
+  it.for<{ hostname: string; variant: CheckoutUiVariant }>([
+    { hostname: 'sb122-tax-billing.comfy.org', variant: 'full_page' },
+    {
+      hostname: 'sb122-tax-billing.comfy.org.example.org',
+      variant: 'embedded'
+    }
+  ])(
+    'uses the $variant checkout on $hostname',
+    async ({ hostname, variant }) => {
+      vi.stubGlobal('location', { hostname })
+      try {
+        vi.mocked(awaitCheckoutUiVariant).mockResolvedValue('embedded')
+        renderRoute()
+
+        expect(
+          await screen.findByRole('heading', { name: HEADINGS[variant] })
+        ).toBeInTheDocument()
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    }
+  )
+
   it('shows only the loading frame until the variant is known', async () => {
     vi.mocked(awaitCheckoutUiVariant).mockReturnValue(
       new Promise(() => undefined)

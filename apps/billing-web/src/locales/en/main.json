@@ -187,6 +187,8 @@
     "fullPage": {
       "logo": "Comfy",
       "payForCredits": "Pay",
+      "taxAtCheckout": "Shown at checkout",
+      "reviewTopupTax": "Review your billing address, tax and total in Stripe Checkout before you pay.",
       "hostedMethods": {
         "or": "or",
         "pay": "Pay with WeChat Pay or Alipay",
@@ -413,6 +415,10 @@
       "summary": {
         "label": "Order summary",
         "subtotal": "Subtotal",
+        "tax": "Tax",
+        "taxPending": "Pending tax calculation",
+        "taxUnavailable": "We couldn’t calculate tax for this billing address. Check the address and try again.",
+        "taxRetry": "Retry",
         "balance": {
           "label": "Account balance",
           "subline": "Credit already on your account"
