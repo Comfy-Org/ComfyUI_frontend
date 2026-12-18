@@ -452,6 +452,7 @@ export class ComfyApp implements IComfyApp {
 
   private readonly rootGraphRef = shallowRef<LGraph | undefined>(undefined)
   private readonly startupNodeTypesSettled = shallowRef(false)
+  private startupNodeTypesFailed = false
   private graphLoadRequestCount = 0
 
   private get rootGraphInternal(): LGraph | undefined {
@@ -1220,13 +1221,15 @@ export class ComfyApp implements IComfyApp {
 
     await useSettingStore().activateExtensionSettingCallbacks()
 
-    await bootstrapTracer.settle('bootstrap/extensions-init', () =>
-      useExtensionService().invokeExtensionsAsync('init')
-    )
-
+    let nodeTypesRegistered = false
     try {
+      await bootstrapTracer.settle('bootstrap/extensions-init', () =>
+        useExtensionService().invokeExtensionsAsync('init')
+      )
       await this.registerNodes()
+      nodeTypesRegistered = true
     } finally {
+      this.startupNodeTypesFailed = !nodeTypesRegistered
       this.startupNodeTypesSettled.value = true
     }
 
@@ -1423,10 +1426,18 @@ export class ComfyApp implements IComfyApp {
     workflow: string | null | ComfyWorkflow = null,
     options: LoadGraphDataOptions & GraphActivationOptions = {}
   ): Promise<LoadedComfyWorkflow | boolean | undefined> {
+    const eligible =
+      options.isCurrent?.() !== false && options.isReady?.() !== false
+    const request = eligible
+      ? ++this.graphLoadRequestCount
+      : this.graphLoadRequestCount
+    if (
+      eligible &&
+      !this.isGraphReady &&
+      (await this.isHeldOrSuperseded(request))
+    )
+      return false
     return useMissingModelStore().whileWorkflowLoads(async () => {
-      const request = ++this.graphLoadRequestCount
-      if (!this.isGraphReady && (await this.isSupersededAfterStartup(request)))
-        return false
       const { loaded, surfaceWarnings } = await this.enqueueGraphLoad(() =>
         this.loadGraphDataNow(graphData, clean, restore_view, workflow, options)
       )
@@ -1448,9 +1459,9 @@ export class ComfyApp implements IComfyApp {
     }
   }
 
-  private async isSupersededAfterStartup(request: number): Promise<boolean> {
+  private async isHeldOrSuperseded(request: number): Promise<boolean> {
     await until(this.startupNodeTypesSettled).toBe(true)
-    return request !== this.graphLoadRequestCount
+    return this.startupNodeTypesFailed || request !== this.graphLoadRequestCount
   }
 
   private async loadGraphDataNow(

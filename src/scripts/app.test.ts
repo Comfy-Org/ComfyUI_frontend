@@ -595,7 +595,7 @@ describe('ComfyApp', () => {
         useSettingStore().settingValues['Comfy.Validation.Workflows'] = true
         mockValidateWorkflow.mockResolvedValue({ graphData: fixture })
         app.canvasElRef.value = document.createElement('canvas')
-        Reflect.set(app, 'rootGraphInternal', new LGraph())
+        app['rootGraphInternal'] = new LGraph()
 
         const peerConfigurations: unknown[] = []
         mockExtensionService.invokeExtensions.mockImplementation(
@@ -650,7 +650,7 @@ describe('ComfyApp', () => {
 
     function prepareResourceReload() {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       const store = useExecutionErrorStore()
       const graphId = '11111111-1111-4111-8111-111111111111'
       store.setActiveGraph(graphId)
@@ -802,7 +802,7 @@ describe('ComfyApp', () => {
 
     it('offers to migrate legacy reroutes and dismisses the offer once migrated', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       const legacyReroute = {
         ...createWorkflowGraphData(),
         nodes: [
@@ -841,7 +841,7 @@ describe('ComfyApp', () => {
 
     it('sends one workflow import event to the Desktop bridge per load', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
       const capture = vi.fn()
       const previousBridge = window.__comfyDesktop2
@@ -877,7 +877,7 @@ describe('ComfyApp', () => {
 
     it('reports the dropped file kind and Alt state on workflow_opened', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
       const trackWorkflowOpened = vi.fn()
       const registry = new TelemetryRegistry()
@@ -912,7 +912,7 @@ describe('ComfyApp', () => {
         LiteGraph.registered_node_types[foreignSubgraphType]?.prototype
       ).toBeInstanceOf(SubgraphNode)
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
       const trackWorkflowOpened = vi.fn()
       const registry = new TelemetryRegistry()
@@ -953,7 +953,7 @@ describe('ComfyApp', () => {
 
     it('omits drop detail from workflow_opened for other open sources', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
       const trackWorkflowOpened = vi.fn()
       const registry = new TelemetryRegistry()
@@ -973,7 +973,7 @@ describe('ComfyApp', () => {
 
     it('replaces canvas ownership after preparing the outgoing workflow', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
       const replaceCanvas = vi.fn()
       mockWorkflowService.beforeLoadNewGraph.mockReturnValue(replaceCanvas)
@@ -989,7 +989,7 @@ describe('ComfyApp', () => {
 
     it('waits for the beforeLoadGraph hook before replacing canvas ownership', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
       const replaceCanvas = vi.fn()
       mockWorkflowService.beforeLoadNewGraph.mockReturnValue(replaceCanvas)
@@ -1018,7 +1018,7 @@ describe('ComfyApp', () => {
 
     it('forwards clean and navigation intent to workflow navigation', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
 
       await app.loadGraphData(createWorkflowGraphData(), false, true, null, {
         workflowNavigationId: 42
@@ -1032,7 +1032,7 @@ describe('ComfyApp', () => {
     })
     it('suppresses the workflow reset for a default clean load', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
 
       await app.loadGraphData(createWorkflowGraphData())
 
@@ -1045,48 +1045,79 @@ describe('ComfyApp', () => {
 
     it('holds a load requested before setup() until node types are registered, without holding the load queue', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      const loadError = vi.fn()
-      mockExtensionService.invokeExtensionsAsync.mockImplementation(
-        async (hook: string) => {
-          if (hook === 'onGraphLoadError') loadError()
-        }
-      )
 
-      const load = app.loadGraphData(createWorkflowGraphData())
+      const load = app.loadGraphData({
+        ...createWorkflowGraphData(),
+        extra: { startupMarker: 'requested workflow' }
+      })
       await app.enqueueGraphLoad(async () => {})
 
       expect(mockWorkflowService.beforeLoadNewGraph).not.toHaveBeenCalled()
 
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       await app.enqueueGraphLoad(async () => {})
 
       expect(mockWorkflowService.beforeLoadNewGraph).not.toHaveBeenCalled()
 
-      Reflect.get(app, 'startupNodeTypesSettled').value = true
+      app['startupNodeTypesSettled'].value = true
 
       await expect(load).resolves.toBe(true)
-      expect(loadError).not.toHaveBeenCalled()
+      expect(
+        mockExtensionService.invokeExtensionsAsync.mock.calls.map(
+          ([hook]) => hook
+        )
+      ).not.toContain('onGraphLoadError')
       expect(app.rootGraph).toBe(graph)
+      expect(app.rootGraph.extra.startupMarker).toBe('requested workflow')
     })
 
     it('drops a load held for setup() when a later load was requested meanwhile', async () => {
       app.canvasElRef.value = document.createElement('canvas')
 
       const early = app.loadGraphData(createWorkflowGraphData())
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       const later = app.loadGraphData(createWorkflowGraphData())
       await expect(later).resolves.toBe(true)
 
-      Reflect.get(app, 'startupNodeTypesSettled').value = true
+      app['startupNodeTypesSettled'].value = true
 
       await expect(early).resolves.toBe(false)
       expect(mockWorkflowService.beforeLoadNewGraph).toHaveBeenCalledOnce()
     })
 
+    it('keeps a held load when an already-ineligible request arrives meanwhile', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+
+      const held = app.loadGraphData(createWorkflowGraphData())
+      const refused = app.loadGraphData(
+        createWorkflowGraphData(),
+        true,
+        true,
+        null,
+        { isCurrent: () => false }
+      )
+      app['rootGraphInternal'] = new LGraph()
+      app['startupNodeTypesSettled'].value = true
+
+      await expect(refused).resolves.toBe(false)
+      await expect(held).resolves.toBe(true)
+    })
+
+    it('resolves a held load false when startup failed before node types registered', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+
+      const held = app.loadGraphData(createWorkflowGraphData())
+      app['startupNodeTypesFailed'] = true
+      app['startupNodeTypesSettled'].value = true
+
+      await expect(held).resolves.toBe(false)
+      expect(mockWorkflowService.beforeLoadNewGraph).not.toHaveBeenCalled()
+    })
+
     it('reports the load outcome explicitly: true on success', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
 
       await expect(app.loadGraphData(createWorkflowGraphData())).resolves.toBe(
         true
@@ -1096,7 +1127,7 @@ describe('ComfyApp', () => {
     it('resolves false, not rejects, when graph configure fails', async () => {
       app.canvasElRef.value = document.createElement('canvas')
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       vi.spyOn(graph, 'configure').mockImplementation(() => {
         throw new Error('bad workflow json')
       })
@@ -1133,7 +1164,7 @@ describe('ComfyApp', () => {
       graph.add(new LGraphNode('existing'))
       workflow.adoptGraph(graph)
       useWorkflowStore().attachWorkflow(workflow)
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       graphsAwaitingNodeTypes.add(graph)
       onTestFinished(() => {
         graphsAwaitingNodeTypes.delete(graph)
@@ -1210,7 +1241,7 @@ describe('ComfyApp', () => {
         graph.add(new LGraphNode('existing'))
         workflow.adoptGraph(graph)
         useWorkflowStore().attachWorkflow(workflow)
-        Reflect.set(app, 'rootGraphInternal', graph)
+        app['rootGraphInternal'] = graph
         vi.mocked(useWorkflowStore().isActive).mockReturnValue(isActive)
         const error = new Error('bad workflow json')
         failWith(error)
@@ -1245,7 +1276,7 @@ describe('ComfyApp', () => {
       graph.add(new LGraphNode('existing'))
       workflow.adoptGraph(graph)
       useWorkflowStore().attachWorkflow(workflow)
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
 
       await expect(
         app.loadGraphData(data, true, true, workflow)
@@ -1266,7 +1297,7 @@ describe('ComfyApp', () => {
       const owned = new LGraph()
       workflow.adoptGraph(owned)
       const active = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', active)
+      app['rootGraphInternal'] = active
       const source = createTestRootGraph()
       const subgraph = createTestSubgraph({ rootGraph: source })
       const data = zComfyWorkflow.parse({
@@ -1305,7 +1336,7 @@ describe('ComfyApp', () => {
       )
       const owned = new LGraph()
       workflow.adoptGraph(owned)
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
 
       await app.loadGraphData(createWorkflowGraphData(), false, false, workflow)
 
@@ -1357,7 +1388,7 @@ describe('ComfyApp', () => {
           })
         )
         workflow.adoptGraph(new LGraph())
-        Reflect.set(app, 'rootGraphInternal', new LGraph())
+        app['rootGraphInternal'] = new LGraph()
         const error = new Error('background restore failed')
         failWith(error)
 
@@ -1384,7 +1415,7 @@ describe('ComfyApp', () => {
       const graph = new LGraph()
       workflow.adoptGraph(graph)
       useWorkflowStore().attachWorkflow(workflow, 0)
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       onTestFinished(() => {
         graphsAwaitingNodeTypes.delete(graph)
       })
@@ -1401,7 +1432,7 @@ describe('ComfyApp', () => {
     })
 
     it('reuses a successfully reconfigured waiting graph on the next workflow switch', async () => {
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       app.canvas = mockCanvas
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(mockCanvas, 'ds', createTestDragAndScale())
@@ -1468,7 +1499,7 @@ describe('ComfyApp', () => {
       'keeps visible subgraph constructors after a background load: $outcome',
       async ({ arrange, expectedResult }) => {
         const active = new LGraph()
-        Reflect.set(app, 'rootGraphInternal', active)
+        app['rootGraphInternal'] = active
         const definition = createTestSubgraph({
           id: crypto.randomUUID()
         }).asSerialisable()
@@ -1504,7 +1535,7 @@ describe('ComfyApp', () => {
       onTestFinished(attachLegacyUI(app))
       const active = new LGraph()
       active.extra = { marker: 'visible' }
-      Reflect.set(app, 'rootGraphInternal', active)
+      app['rootGraphInternal'] = active
       const workflow = markLoaded(
         new ComfyWorkflow({
           path: 'workflows/missing-node.json',
@@ -1548,7 +1579,7 @@ describe('ComfyApp', () => {
       expect(active.extra).toEqual({ marker: 'visible' })
       expect(app.rootGraph).toBe(active)
 
-      Reflect.set(app, 'rootGraphInternal', owned)
+      app['rootGraphInternal'] = owned
       useWorkflowStore().activeWorkflow = workflow
       tracker.captureCanvasState()
 
@@ -1568,7 +1599,7 @@ describe('ComfyApp', () => {
         })
       )
       const active = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', active)
+      app['rootGraphInternal'] = active
       const configureActive = vi.spyOn(active, 'configure')
 
       await expect(
@@ -1604,7 +1635,7 @@ describe('ComfyApp', () => {
         const active = new LGraph()
         workflow.adoptGraph(ownedGraph(active))
         active.extra = { marker: 'visible' }
-        Reflect.set(app, 'rootGraphInternal', active)
+        app['rootGraphInternal'] = active
         mockExtensionService.invokeExtensionsAsync.mockImplementation(
           async (hook) => {
             if (hook === releaseHook) workflow.releaseGraph()
@@ -1632,7 +1663,7 @@ describe('ComfyApp', () => {
       // promise instead and leaking any suppression/loading-state a
       // `beforeLoadGraph` listener had opened for this same load.
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
       const error = new Error('bad extension')
       let releaseErrorHandling!: () => void
@@ -1691,7 +1722,7 @@ describe('ComfyApp', () => {
 
     it('does not configure or activate a graph whose load stopped being current during beforeConfigureGraph', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       let current = true
       let releaseHook!: () => void
       const hookHeld = new Promise<void>((resolve) => {
@@ -1742,7 +1773,7 @@ describe('ComfyApp', () => {
 
     it('does not activate a graph whose load stopped being current during afterConfigureGraph', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       let current = true
       let releaseHook!: () => void
       const hookHeld = new Promise<void>((resolve) => {
@@ -1804,7 +1835,7 @@ describe('ComfyApp', () => {
 
       beforeEach(() => {
         app.canvasElRef.value = document.createElement('canvas')
-        Reflect.set(app, 'rootGraphInternal', new LGraph())
+        app['rootGraphInternal'] = new LGraph()
       })
 
       it('loads the graph produced at its turn, not the one it was queued with', async () => {
@@ -1932,7 +1963,7 @@ describe('ComfyApp', () => {
 
     it('leaves the canvas untouched for a load that stopped being current while it waited its turn', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       app.rootGraph.extra.loadedFrom = 'newer'
 
       const load = app.loadGraphData(
@@ -1953,7 +1984,7 @@ describe('ComfyApp', () => {
 
     it('resolves false and notifies onGraphLoadError when the outgoing preflight throws', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
       mockWorkflowService.beforeLoadNewGraph.mockImplementationOnce(() => {
         throw new Error('outgoing serializer blew up')
@@ -1982,7 +2013,7 @@ describe('ComfyApp', () => {
 
     it('resolves false and notifies onGraphLoadError when resolving the graph throws', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
 
       await expect(
@@ -2016,7 +2047,7 @@ describe('ComfyApp', () => {
       // suppression/loading-state a `beforeLoadGraph` listener had opened
       // for this same load.
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       useSettingStore().settingValues['Comfy.Validation.Workflows'] = true
       const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
       mockValidateWorkflow.mockRejectedValueOnce(
@@ -2063,7 +2094,7 @@ describe('ComfyApp', () => {
 
     it('applies load-time widget fixups as load provenance, not local edits', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       class KSampler extends LGraphNode {
         constructor(title = 'KSampler') {
           super(title)
@@ -2121,7 +2152,7 @@ describe('ComfyApp', () => {
 
     it("keeps the default workflow's model selection when the server does not list it", async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       class VAELoader extends LGraphNode {
         constructor(title = 'VAELoader') {
           super(title)
@@ -2163,7 +2194,7 @@ describe('ComfyApp', () => {
 
     it('replaces a default workflow option the server does not offer when it is not a model file', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       class KSampler extends LGraphNode {
         constructor(title = 'KSampler') {
           super(title)
@@ -2205,7 +2236,7 @@ describe('ComfyApp', () => {
 
     it('applies synchronous afterConfigureGraph widget writes as load provenance', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       class KSampler extends LGraphNode {
         constructor(title = 'KSampler') {
           super(title)
@@ -2270,7 +2301,7 @@ describe('ComfyApp', () => {
 
     it('notifies extensions once on each side of a graph load, in order', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
 
       await app.loadGraphData(createWorkflowGraphData(), false)
 
@@ -2295,9 +2326,9 @@ describe('ComfyApp', () => {
 
     it('forwards an activation throw to onGraphLoadError instead of rethrowing when another root graph replaced the load', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       mockWorkflowService.afterLoadNewGraph.mockImplementation(async () => {
-        Reflect.set(app, 'rootGraphInternal', new LGraph())
+        app['rootGraphInternal'] = new LGraph()
         throw new DOMException('Workflow load was replaced', 'AbortError')
       })
 
@@ -2321,7 +2352,7 @@ describe('ComfyApp', () => {
     it('does not assign a newer workflow graph to an Undo load waiting after configuration', async () => {
       app.canvasElRef.value = document.createElement('canvas')
       const active = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', active)
+      app['rootGraphInternal'] = active
       const firstWorkflow = new ComfyWorkflow({
         path: 'workflows/undo.json',
         modified: 0,
@@ -2391,7 +2422,7 @@ describe('ComfyApp', () => {
       async (pauseAt) => {
         app.canvasElRef.value = document.createElement('canvas')
         const graph = new LGraph()
-        Reflect.set(app, 'rootGraphInternal', graph)
+        app['rootGraphInternal'] = graph
         Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
         await useRealWorkflowService()
         const workflowStore = useWorkflowStore()
@@ -2512,7 +2543,7 @@ describe('ComfyApp', () => {
       async ({ first, second, expectedBeforeLoadCalls }) => {
         const undoneGraph = new LGraph()
         const switchedGraph = new LGraph()
-        Reflect.set(app, 'rootGraphInternal', undoneGraph)
+        app['rootGraphInternal'] = undoneGraph
         app.canvas = mockCanvas
         Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
         const workflowService = await useRealWorkflowService()
@@ -2608,7 +2639,7 @@ describe('ComfyApp', () => {
     it('keeps the switched-to tab active when a live tab switch follows an undo paused in beforeLoadGraph', async () => {
       const undoneGraph = new LGraph()
       const switchedGraph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', undoneGraph)
+      app['rootGraphInternal'] = undoneGraph
       app.canvas = mockCanvas
       Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
       const workflowService = await useRealWorkflowService()
@@ -2683,7 +2714,7 @@ describe('ComfyApp', () => {
       app.canvasElRef.value = document.createElement('canvas')
       const graph = new LGraph()
       graph.add(new LGraphNode('outgoing'))
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const outgoing = new ComfyWorkflow({
         path: 'workflows/outgoing.json',
         modified: 0,
@@ -2710,7 +2741,7 @@ describe('ComfyApp', () => {
 
     it('allows capture while the loaded workflow resource scans are pending', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       let releaseModels!: () => void
       const modelsPending = new Promise<void>((resolve) => {
         releaseModels = resolve
@@ -2738,7 +2769,7 @@ describe('ComfyApp', () => {
 
     it('holds a missing model re-check queued by a finished download until the load has scanned its graph', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       const missingModelStore = useMissingModelStore()
       const recheck = vi
         .spyOn(missingModelStore, 'refreshMissingModels')
@@ -2808,7 +2839,7 @@ describe('ComfyApp', () => {
 
     it('lets a queued root graph switch run ahead of pending asset scans and drops their warnings', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       let releaseModels!: () => void
       const modelsPending = new Promise<void>((resolve) => {
         releaseModels = resolve
@@ -2841,7 +2872,7 @@ describe('ComfyApp', () => {
 
     it('tells the warnings how a loaded workflow was opened', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
 
       await app.loadGraphData(createWorkflowGraphData(), false, false, null, {
         opening: 'reopened'
@@ -2855,7 +2886,7 @@ describe('ComfyApp', () => {
 
     it('keeps a configured load when the next queued configure fails without clearing it', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       const graph = createWorkflowGraphData()
       graph.extra = { marker: 'configured' }
       let releaseFirst!: () => void
@@ -2894,7 +2925,7 @@ describe('ComfyApp', () => {
 
     it('lets an older valid load commit when its queued replacement fails', async () => {
       app.canvasElRef.value = document.createElement('canvas')
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       let releaseOlderLoad!: () => void
       const olderLoadBlocked = new Promise<void>((resolve) => {
         releaseOlderLoad = resolve
@@ -2931,7 +2962,7 @@ describe('ComfyApp', () => {
         canvasElement = createTestCanvasElement({ visible: false })
         document.body.append(canvasElement)
         app.canvasElRef.value = canvasElement
-        Reflect.set(app, 'rootGraphInternal', new LGraph())
+        app['rootGraphInternal'] = new LGraph()
         Reflect.set(mockCanvas, 'ds', createTestDragAndScale())
         Reflect.set(mockCanvas, 'bgcanvas', createTestCanvasElement())
         useCanvasScheduler().cancel('graph-load-camera')
@@ -3035,7 +3066,7 @@ describe('ComfyApp', () => {
     it('brackets an API JSON import with graph-load hooks', async () => {
       app.canvasElRef.value = document.createElement('canvas')
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
 
       await app.loadApiJson({}, 'empty.json')
 
@@ -3052,7 +3083,7 @@ describe('ComfyApp', () => {
       const workflowStore = useWorkflowStore()
       workflowStore.provideChangeTracker(ChangeTracker)
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(mockCanvas, 'ds', createTestDragAndScale())
       vi.mocked(workflowStore.createNewTemporary).mockRestore()
@@ -3074,7 +3105,7 @@ describe('ComfyApp', () => {
 
     it('creates subgraph nodes from the returning root when graphs share a definition ID', () => {
       const first = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', first)
+      app['rootGraphInternal'] = first
       const definition = createTestSubgraph().asSerialisable()
       const firstSubgraph = first.createSubgraph(definition)
       const second = new LGraph()
@@ -3102,7 +3133,7 @@ describe('ComfyApp', () => {
       Reflect.set(mockCanvas, 'ds', createTestDragAndScale())
       const left = new LGraph()
       left.add(new LGraphNode('Note'))
-      Reflect.set(app, 'rootGraphInternal', left)
+      app['rootGraphInternal'] = left
       Reflect.set(mockCanvas, 'graph', left)
       const schedule = vi.spyOn(useCanvasScheduler(), 'schedule')
       onTestFinished(() => schedule.mockRestore())
@@ -3130,7 +3161,7 @@ describe('ComfyApp', () => {
       const ownedGraph = new LGraph()
       owner.adoptGraph(ownedGraph)
       useWorkflowStore().attachWorkflow(owner)
-      Reflect.set(app, 'rootGraphInternal', ownedGraph)
+      app['rootGraphInternal'] = ownedGraph
 
       await app.loadApiJson({}, 'empty.json')
 
@@ -3173,7 +3204,7 @@ describe('ComfyApp', () => {
       async ({ load }) => {
         app.canvasElRef.value = document.createElement('canvas')
         const graph = new LGraph()
-        Reflect.set(app, 'rootGraphInternal', graph)
+        app['rootGraphInternal'] = graph
         class KSampler extends LGraphNode {
           constructor(title = 'KSampler') {
             super(title)
@@ -3221,7 +3252,7 @@ describe('ComfyApp', () => {
     it('closes a failed API JSON lifecycle and resumes undo capture', async () => {
       app.canvasElRef.value = document.createElement('canvas')
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       vi.spyOn(useNodeReplacementStore(), 'load').mockRejectedValueOnce(
         new Error('replacement lookup failed')
       )
@@ -3287,7 +3318,7 @@ describe('ComfyApp', () => {
         app.canvasElRef.value = document.createElement('canvas')
         const graph = new LGraph()
         graph.add(new LGraphNode('outgoing'))
-        Reflect.set(app, 'rootGraphInternal', graph)
+        app['rootGraphInternal'] = graph
         const outgoing = markLoaded(
           new ComfyWorkflow({
             path: 'workflows/outgoing-api.json',
@@ -3340,7 +3371,7 @@ describe('ComfyApp', () => {
         app.canvasElRef.value = document.createElement('canvas')
         const graph = new LGraph()
         graph.add(new LGraphNode('outgoing'))
-        Reflect.set(app, 'rootGraphInternal', graph)
+        app['rootGraphInternal'] = graph
         Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
         onTestFinished(attachLegacyUI(app))
         await useRealWorkflowService()
@@ -4250,7 +4281,7 @@ describe('ComfyApp', () => {
       const otherGraph = new LGraph()
       const other = addSeedNode(otherGraph)
       vi.spyOn(app, 'graphToPrompt').mockImplementation(async () => {
-        Reflect.set(app, 'rootGraphInternal', otherGraph)
+        app['rootGraphInternal'] = otherGraph
         return { output: {}, workflow: createWorkflowGraphData() }
       })
       const queuePrompt = vi
@@ -4792,7 +4823,7 @@ describe('ComfyApp', () => {
           ]
         }
       }
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       onTestFinished(attachLegacyUI(app))
       useWorkflowStore().activeWorkflow = markLoaded(workflow)
       vi.spyOn(app, 'graphToPrompt').mockResolvedValue({
@@ -6109,7 +6140,7 @@ describe('ComfyApp', () => {
       'restores submitted DynamicGroup rows in encounter order: %j',
       async ({ indices, nested }) => {
         const graph = new LGraph()
-        Reflect.set(app, 'rootGraphInternal', graph)
+        app['rootGraphInternal'] = graph
         const nodeType = 'test/ApiDynamicGroup'
         const group = {
           min: 0,
@@ -6244,7 +6275,7 @@ describe('ComfyApp', () => {
     it('clears missing node packs before loading API JSON without missing nodes', async () => {
       const graph = new LGraph()
       const activeSubgraph = createTestSubgraph({ rootGraph: graph })
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       Reflect.set(mockCanvas, 'graph', activeSubgraph)
       Reflect.set(mockCanvas, 'subgraph', activeSubgraph)
       vi.mocked(mockCanvas.setGraph).mockImplementation((nextGraph) => {
@@ -6293,7 +6324,7 @@ describe('ComfyApp', () => {
         })
 
         const graph = new LGraph()
-        Reflect.set(app, 'rootGraphInternal', graph)
+        app['rootGraphInternal'] = graph
         const nodeReplacementStore = useNodeReplacementStore()
         vi.spyOn(nodeReplacementStore, 'load').mockResolvedValue()
 
@@ -6373,7 +6404,7 @@ describe('ComfyApp', () => {
       'validates API placeholder pack metadata: $name',
       async ({ metadata, expectedProperties, expectedCnrId }) => {
         const graph = new LGraph()
-        Reflect.set(app, 'rootGraphInternal', graph)
+        app['rootGraphInternal'] = graph
         const cleanupErrorHooks = installErrorClearingHooks(graph)
         const missingNodesStore = useMissingNodesErrorStore()
         const nodeReplacementStore = useNodeReplacementStore()
@@ -6417,7 +6448,7 @@ describe('ComfyApp', () => {
       'preserves replacement defaults for API text substitutions $name',
       async ({ metadata }) => {
         const graph = new LGraph()
-        Reflect.set(app, 'rootGraphInternal', graph)
+        app['rootGraphInternal'] = graph
         const nodeType = 'test/ReplacementText'
         class ReplacementText extends LGraphNode {
           constructor() {
@@ -6470,7 +6501,7 @@ describe('ComfyApp', () => {
     it('restores late autogrow widgets and links without repeating callbacks', async () => {
       const graph = new LGraph()
       const previousAppGraph = Reflect.get(app, 'rootGraphInternal')
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const sourceType = 'test/ApiSourceNode'
       const targetType = 'test/ApiTargetNode'
       const targetConnectionChanges = vi.fn()
@@ -6531,7 +6562,7 @@ describe('ComfyApp', () => {
             ?.widgets?.find((widget) => widget.name === '0.weight2')?.value
         ).toBe(0.5)
       } finally {
-        Reflect.set(app, 'rootGraphInternal', previousAppGraph)
+        app['rootGraphInternal'] = previousAppGraph
         LiteGraph.unregisterNodeType(sourceType)
         LiteGraph.unregisterNodeType(targetType)
       }
@@ -6540,7 +6571,7 @@ describe('ComfyApp', () => {
     it('saves links connected on retry in missing-node snapshots', async () => {
       const graph = new LGraph()
       const previousAppGraph = Reflect.get(app, 'rootGraphInternal')
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       vi.spyOn(useNodeReplacementStore(), 'load').mockResolvedValue()
       const sourceType = 'test/ApiSnapshotSource'
       const lateType = 'test/ApiLateOutput'
@@ -6595,7 +6626,7 @@ describe('ComfyApp', () => {
         )
         expect(reloaded.links.size).toBe(2)
       } finally {
-        Reflect.set(app, 'rootGraphInternal', previousAppGraph)
+        app['rootGraphInternal'] = previousAppGraph
         LiteGraph.unregisterNodeType(sourceType)
         LiteGraph.unregisterNodeType(lateType)
       }
@@ -6604,7 +6635,7 @@ describe('ComfyApp', () => {
     it('does not retry a connection vetoed by an extension callback', async () => {
       const graph = new LGraph()
       const previousAppGraph = Reflect.get(app, 'rootGraphInternal')
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const sourceType = 'test/ApiVetoSourceNode'
       const targetType = 'test/ApiVetoTargetNode'
       const connectionAttempts = vi.fn()
@@ -6647,7 +6678,7 @@ describe('ComfyApp', () => {
         expect(connectionAttempts).toHaveBeenCalledOnce()
         expect(graph.links.size).toBe(0)
       } finally {
-        Reflect.set(app, 'rootGraphInternal', previousAppGraph)
+        app['rootGraphInternal'] = previousAppGraph
         LiteGraph.unregisterNodeType(sourceType)
         LiteGraph.unregisterNodeType(targetType)
       }
@@ -6655,7 +6686,7 @@ describe('ComfyApp', () => {
 
     it('remaps flattened subgraph ids to colon-free local ids', async () => {
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const cleanupErrorHooks = installErrorClearingHooks(graph)
       const missingNodesStore = useMissingNodesErrorStore()
       const nodeReplacementStore = useNodeReplacementStore()
@@ -6726,7 +6757,7 @@ describe('ComfyApp', () => {
       const missingNodesStore = useMissingNodesErrorStore()
       const previousMissingNodeTypes =
         missingNodesStore.missingNodesError?.nodeTypes ?? []
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const widgetNodeType = 'test/ApiCurveNode'
       const curveCallback = vi.fn()
       class ApiCurveNode extends LGraphNode {
@@ -6810,14 +6841,14 @@ describe('ComfyApp', () => {
         expect(passthroughNode?.widgets?.[1].value).toEqual(passthrough)
       } finally {
         missingNodesStore.setMissingNodeTypes(previousMissingNodeTypes)
-        Reflect.set(app, 'rootGraphInternal', previousAppGraph)
+        app['rootGraphInternal'] = previousAppGraph
       }
     })
 
     it('keeps importing when a widget callback rejects an API value', async () => {
       const graph = new LGraph()
       const previousAppGraph = app.rootGraph
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const videoCallback = (value: string) => value.lastIndexOf('.')
       class VhsLoadVideoNode extends LGraphNode {
         constructor() {
@@ -6865,13 +6896,13 @@ describe('ComfyApp', () => {
         })
       } finally {
         LiteGraph.unregisterNodeType('VHS_LoadVideo')
-        Reflect.set(app, 'rootGraphInternal', previousAppGraph)
+        app['rootGraphInternal'] = previousAppGraph
       }
     })
 
     it('creates a removable placeholder for an API JSON missing node', async () => {
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const cleanupErrorHooks = installErrorClearingHooks(graph)
       const missingNodesStore = useMissingNodesErrorStore()
       const missingNodeType = 'Uninstalled<&Node>'
@@ -6936,7 +6967,7 @@ describe('ComfyApp', () => {
 
     it('preserves API JSON inputs on a missing node across reload', async () => {
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const sourceNodeType = 'test/ApiJsonSourceNode'
       const missingNodeType = 'UninstalledInputNode'
       class ApiJsonSourceNode extends LGraphNode {
@@ -7037,7 +7068,7 @@ describe('ComfyApp', () => {
 
     it('retires a missing-node prompt when the active workflow applies its empty scan', async () => {
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const service = await useRealWorkflowService()
       const workflow = markLoaded(
         new ComfyWorkflow({
@@ -7065,7 +7096,7 @@ describe('ComfyApp', () => {
 
     it('defers API JSON missing node warnings until they are flushed', async () => {
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const nodeReplacementStore = useNodeReplacementStore()
       vi.spyOn(nodeReplacementStore, 'load').mockResolvedValue()
       vi.spyOn(nodeReplacementStore, 'getReplacementFor').mockReturnValue(null)
@@ -7103,7 +7134,7 @@ describe('ComfyApp', () => {
   describe('A1111 import', () => {
     it('clears missing node packs, which its graph swap skips clean() for', async () => {
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const missingNodesStore = useMissingNodesErrorStore()
       missingNodesStore.setMissingNodeTypes(['OutgoingMissingNode'])
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
@@ -7125,7 +7156,7 @@ describe('ComfyApp', () => {
       'keeps missing node packs when the import fails with %s',
       async (outcome) => {
         const graph = new LGraph()
-        Reflect.set(app, 'rootGraphInternal', graph)
+        app['rootGraphInternal'] = graph
         const missingNodesStore = useMissingNodesErrorStore()
         missingNodesStore.setMissingNodeTypes(['OutgoingMissingNode'])
         vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
@@ -7143,7 +7174,7 @@ describe('ComfyApp', () => {
 
     it('closes a failed import lifecycle and restores change tracking', async () => {
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
         parameters: 'positive\nNegative prompt: negative\nSteps: 20'
       })
@@ -7192,7 +7223,7 @@ describe('ComfyApp', () => {
     beforeEach(() => {
       app.canvasElRef.value = document.createElement('canvas')
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
     })
 
     it('runs the next workflow after a load rejects', async () => {
@@ -7446,7 +7477,7 @@ describe('ComfyApp', () => {
   describe('clean', () => {
     it('clears missing node packs when the graph is discarded', () => {
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const missingNodesStore = useMissingNodesErrorStore()
       const executionErrorStore = useExecutionErrorStore()
       missingNodesStore.setMissingNodeTypes(['MissingGroupNode'])
@@ -7469,7 +7500,7 @@ describe('ComfyApp', () => {
 
     it('records run errors after clearing the current workflow', () => {
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const executionErrorStore = useExecutionErrorStore()
 
       app.clean()
@@ -7627,7 +7658,7 @@ describe('ComfyApp', () => {
         workflowA.adoptGraph(visible)
         workflowB.adoptGraph(background)
         useWorkflowStore().activeWorkflow = workflowA
-        Reflect.set(app, 'rootGraphInternal', visible)
+        app['rootGraphInternal'] = visible
         useExecutionStore().registerJobOwner('job-b', workflowB)
         Reflect.apply(Reflect.get(app, 'addApiUpdateHandlers'), app, [])
 
@@ -7643,7 +7674,7 @@ describe('ComfyApp', () => {
     it('keeps outputs and previews of a background run off the visible workflow', () => {
       const graph = new LGraph()
       graph.add(new LGraphNode('output'))
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const workflowA = markLoaded(
         new ComfyWorkflow({ path: 'workflows/a.json', modified: 0, size: 0 })
       )
@@ -7718,7 +7749,7 @@ describe('ComfyApp', () => {
     it('routes unmapped outputs and previews by the frame workflow id alone', () => {
       const graph = new LGraph()
       graph.add(new LGraphNode('output'))
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const workflowA = markLoaded(
         new ComfyWorkflow({ path: 'workflows/a.json', modified: 0, size: 0 })
       )
@@ -7798,7 +7829,7 @@ describe('ComfyApp', () => {
     it('restores the failed run state when returning to a workflow tab', async () => {
       const workflowService = await useRealWorkflowService()
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
 
       const workflowA = markLoaded(
         new ComfyWorkflow({ path: 'workflows/a.json', modified: 0, size: 0 })
@@ -7825,7 +7856,7 @@ describe('ComfyApp', () => {
       const workflowStore = useWorkflowStore()
       workflowStore.provideChangeTracker(ChangeTracker)
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
       vi.mocked(workflowStore.createNewTemporary).mockRestore()
       vi.mocked(workflowStore.getWorkflowByPath).mockRestore()
@@ -7884,7 +7915,7 @@ describe('ComfyApp', () => {
       await useRealWorkflowService()
       const workflowStore = useWorkflowStore()
       workflowStore.provideChangeTracker(ChangeTracker)
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(mockCanvas, 'ds', createTestDragAndScale())
       vi.mocked(workflowStore.createNewTemporary).mockRestore()
@@ -7920,7 +7951,7 @@ describe('ComfyApp', () => {
         const service = await useRealWorkflowService()
         const workflowStore = useWorkflowStore()
         workflowStore.provideChangeTracker(ChangeTracker)
-        Reflect.set(app, 'rootGraphInternal', new LGraph())
+        app['rootGraphInternal'] = new LGraph()
         app.canvasElRef.value = document.createElement('canvas')
         Reflect.set(mockCanvas, 'ds', createTestDragAndScale())
         vi.mocked(workflowStore.createNewTemporary).mockRestore()
@@ -7960,7 +7991,7 @@ describe('ComfyApp', () => {
     it('reuses the active workflow when importing the same file again', async () => {
       await useRealWorkflowService()
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const importedWorkflow = markLoaded(
         new ComfyWorkflow({
           path: 'workflows/repeat.json',
@@ -8045,7 +8076,7 @@ describe('ComfyApp', () => {
         document.body.append(canvasElement)
         onTestFinished(() => canvasElement.remove())
         app.canvasElRef.value = canvasElement
-        Reflect.set(app, 'rootGraphInternal', new LGraph())
+        app['rootGraphInternal'] = new LGraph()
         const ds = createTestDragAndScale()
         Reflect.set(mockCanvas, 'ds', ds)
         Reflect.set(mockCanvas, 'visible_area', ds.visible_area)
@@ -8147,7 +8178,7 @@ describe('ComfyApp', () => {
       }
       const graph = new LGraph()
       graph.add(new ImageBatch('ImageBatch', 'ImageBatch'))
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       useMissingNodesErrorStore().setMissingNodeTypes([
         { type: 'LegacyResize', nodeId: '4', isReplaceable: false }
       ])
@@ -8328,7 +8359,7 @@ describe('ComfyApp', () => {
   describe('reloadNodeDefs', () => {
     it('preserves Custom Combo choices built from its option widgets', async () => {
       const rootGraph = createTestRootGraph()
-      Reflect.set(app, 'rootGraphInternal', rootGraph)
+      app['rootGraphInternal'] = rootGraph
       vi.spyOn(app, 'registerNodeDef').mockResolvedValue(undefined)
       const defs: Record<string, ComfyNodeDef> = {
         CustomCombo: {
@@ -8439,7 +8470,7 @@ describe('ComfyApp', () => {
           experimental: false
         }
       }
-      Reflect.set(app, 'rootGraphInternal', rootGraph)
+      app['rootGraphInternal'] = rootGraph
       vi.spyOn(app, 'fetchNodeDefs').mockResolvedValue({ ok: true, defs })
       vi.spyOn(app, 'registerNodeDef').mockResolvedValue(undefined)
 
@@ -8478,7 +8509,7 @@ describe('ComfyApp', () => {
       workflowStore.attachWorkflow(onCanvas, 0)
       workflowStore.attachWorkflow(switching, 1)
       workflowStore.activeWorkflow = switching
-      Reflect.set(app, 'rootGraphInternal', onCanvasGraph)
+      app['rootGraphInternal'] = onCanvasGraph
       onTestFinished(() => {
         graphsAwaitingNodeTypes.delete(switchingGraph)
         graphsAwaitingNodeTypes.delete(onCanvasGraph)
@@ -8516,7 +8547,7 @@ describe('ComfyApp', () => {
     })
 
     it('refuses a refused /object_info read when no definitions are owed, instead of reading the refusal as none', async () => {
-      Reflect.set(app, 'rootGraphInternal', createTestRootGraph())
+      app['rootGraphInternal'] = createTestRootGraph()
       const registerNodeDef = vi
         .spyOn(app, 'registerNodeDef')
         .mockResolvedValue(undefined)
@@ -8534,7 +8565,7 @@ describe('ComfyApp', () => {
       const defs: Record<string, ComfyNodeDef> = {
         Custom: fromPartial<ComfyNodeDef>({ name: 'Custom' })
       }
-      Reflect.set(app, 'rootGraphInternal', createTestRootGraph())
+      app['rootGraphInternal'] = createTestRootGraph()
       const fetchNodeDefs = vi.spyOn(app, 'fetchNodeDefs')
       const registerNodeDef = vi
         .spyOn(app, 'registerNodeDef')
@@ -8548,7 +8579,7 @@ describe('ComfyApp', () => {
 
     it('gives the next fetched definitions to addCustomNodeDefs once when late extensions are owed them, and registers what they add', async () => {
       const custom = fromPartial<ComfyNodeDef>({ name: 'Custom' })
-      Reflect.set(app, 'rootGraphInternal', createTestRootGraph())
+      app['rootGraphInternal'] = createTestRootGraph()
       vi.spyOn(api, 'fetchApi').mockImplementation(async () =>
         Response.json({ Server: { name: 'Server' } })
       )
@@ -8574,7 +8605,7 @@ describe('ComfyApp', () => {
     })
 
     it('keeps the definitions owed to addCustomNodeDefs through a refused refresh and gives them the next successful ones', async () => {
-      Reflect.set(app, 'rootGraphInternal', createTestRootGraph())
+      app['rootGraphInternal'] = createTestRootGraph()
       vi.spyOn(app, 'registerNodeDef').mockResolvedValue(undefined)
       vi.spyOn(api, 'fetchApi')
         .mockResolvedValueOnce(
@@ -8600,7 +8631,7 @@ describe('ComfyApp', () => {
     })
 
     it('refuses each refused refresh while definitions are owed, reports it, keeps them owed, and registers nothing', async () => {
-      Reflect.set(app, 'rootGraphInternal', createTestRootGraph())
+      app['rootGraphInternal'] = createTestRootGraph()
       const registerNodeDef = vi
         .spyOn(app, 'registerNodeDef')
         .mockResolvedValue(undefined)
@@ -9228,7 +9259,7 @@ describe('ComfyApp', () => {
     ])('maps $outcome to its message', async (testCase) => {
       const graph = new LGraph()
       const parameters = 'positive\nNegative prompt: negative\nSteps: 20'
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue({ parameters })
       mockImportA1111.mockResolvedValue(testCase.outcome)
 
@@ -9254,7 +9285,7 @@ describe('ComfyApp', () => {
     it('awaits persistence and orders its clear callback before setGraph', async () => {
       const graph = new LGraph()
       const parameters = 'positive\nNegative prompt: negative\nSteps: 20'
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue({ parameters })
       mockImportA1111.mockImplementation(
         async (_graph, _parameters, beforeGraphClear) => {
@@ -9323,7 +9354,7 @@ describe('ComfyApp', () => {
         graph_mouse: [0, 0],
         adjustMouseEvent: vi.fn()
       })
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       await useRealWorkflowService()
       useWorkflowStore().activeWorkflow = markLoaded(
         new ComfyWorkflow({
@@ -9366,7 +9397,7 @@ describe('ComfyApp', () => {
       })
 
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const outgoingWorkflow = new ComfyWorkflow({
         path: 'workflows/outgoing.json',
         modified: 0,
@@ -9440,7 +9471,7 @@ describe('ComfyApp', () => {
         graph_mouse: [0, 0],
         adjustMouseEvent: vi.fn()
       })
-      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app['rootGraphInternal'] = new LGraph()
       await useRealWorkflowService()
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
         prompt: { '1': { class_type: 'test/DroppedNode', inputs: {} } }
@@ -9750,7 +9781,7 @@ describe('ComfyApp', () => {
           adjustMouseEvent: vi.fn()
         })
         const graph = new LGraph()
-        Reflect.set(app, 'rootGraphInternal', graph)
+        app['rootGraphInternal'] = graph
         vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
           createTestFile('a1111.png', 'image/png')
         ])
@@ -9798,7 +9829,7 @@ describe('ComfyApp', () => {
         adjustMouseEvent: vi.fn()
       })
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const workflowStore = useRealWorkflowLifecycle()
       await useRealWorkflowService()
       const activated = vi.fn()
@@ -9834,7 +9865,7 @@ describe('ComfyApp', () => {
         adjustMouseEvent: vi.fn()
       })
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const workflowStore = useRealWorkflowLifecycle()
       await useRealWorkflowService()
       const activated = vi.fn()
@@ -9870,7 +9901,7 @@ describe('ComfyApp', () => {
         adjustMouseEvent: vi.fn()
       })
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       const workflowStore = useWorkflowStore()
       vi.mocked(workflowStore.isActive).mockRestore()
       const activated = vi.fn()
@@ -9904,7 +9935,7 @@ describe('ComfyApp', () => {
       }
     ])('$name', async ({ options, expectedPaths }) => {
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
       const workflowStore = useRealWorkflowLifecycle()
       await useRealWorkflowService()
@@ -9924,7 +9955,7 @@ describe('ComfyApp', () => {
 
     it('does not report loadGraphData user activation when another tab becomes active before completion', async () => {
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
       const workflowStore = useRealWorkflowLifecycle()
       await useRealWorkflowService()
@@ -9959,7 +9990,7 @@ describe('ComfyApp', () => {
 
     it('reports user activation when replacing the active temporary tab in place', async () => {
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
       const workflowStore = useRealWorkflowLifecycle()
       await useRealWorkflowService()
@@ -9987,7 +10018,7 @@ describe('ComfyApp', () => {
 
     it('reports user activation for the reused unloaded saved tab when names match', async () => {
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
       const workflowStore = useRealWorkflowLifecycle()
       await useRealWorkflowService()
@@ -10029,7 +10060,7 @@ describe('ComfyApp', () => {
       }
     ])('$name', async ({ initiator, expectedCount }) => {
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
       const workflowStore = useRealWorkflowLifecycle()
       await useRealWorkflowService()
@@ -10090,7 +10121,7 @@ describe('ComfyApp', () => {
       }
     ])('$name', async ({ file, metadata, initiator, expectedCount }) => {
       const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
+      app['rootGraphInternal'] = graph
       Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
       const workflowStore = useRealWorkflowLifecycle()
       await useRealWorkflowService()
