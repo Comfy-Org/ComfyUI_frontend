@@ -167,27 +167,34 @@ describe('buildSection', () => {
     }
   )
 
-  it('fails a LiteGraph-constant row whose retries fail at the check after one setup failure', () => {
-    const row = rowNamed(
-      rows([
-        recorded({
-          renderer: 'nodes2',
-          status: 'failed',
-          error: 'Failed to setup settings: Internal Server Error',
-          failedAtCheck: false
-        }),
-        recorded({
-          renderer: 'nodes2',
-          status: 'failed',
-          error: 'Expected: 20',
-          failedAtCheck: true
-        })
-      ]),
-      ROW_HEIGHT_REQUIREMENT
-    )
+  it.for(['before', 'after'] as const)(
+    'fails a LiteGraph-constant row on its check failure when a setup failure retried %s it',
+    (order) => {
+      const setupFailure = recorded({
+        renderer: 'nodes2',
+        status: 'failed',
+        error: 'Failed to setup settings: Internal Server Error',
+        failedAtCheck: false
+      })
+      const checkFailure = recorded({
+        renderer: 'nodes2',
+        status: 'failed',
+        error: 'Expected: 20',
+        failedAtCheck: true
+      })
+      const row = rowNamed(
+        rows(
+          order === 'before'
+            ? [setupFailure, checkFailure]
+            : [checkFailure, setupFailure]
+        ),
+        ROW_HEIGHT_REQUIREMENT
+      )
 
-    expect(row.nodes2).toBe('fail')
-  })
+      expect(row).toMatchObject({ nodes2: 'fail' })
+      expect(row.result).toContain('Expected: 20')
+    }
+  )
 
   it('judges a row without its compatibility-pack stand-in checks when they did not run', () => {
     const tests = [

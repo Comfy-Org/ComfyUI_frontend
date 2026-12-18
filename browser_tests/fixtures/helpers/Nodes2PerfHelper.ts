@@ -198,14 +198,19 @@ export class Nodes2PerfHelper {
         measured: reported.length
       }
     })
-    const perRun = (field: 'p90' | 'slowest' | 'measured') =>
-      `Litegraph ${samples.classic.map((sample) => sample[field]).join(', ')}; Nodes 2.0 ${samples['Nodes 2.0'].map((sample) => sample[field]).join(', ')}`
+    const latencyText = (ms: number) =>
+      ms <= KEY_TIMING_THRESHOLD_MS ? `≤${KEY_TIMING_THRESHOLD_MS}` : `${ms}`
+    const perRun = (
+      field: 'p90' | 'slowest' | 'measured',
+      format: (value: number) => string = String
+    ) =>
+      `Litegraph ${samples.classic.map((sample) => format(sample[field])).join(', ')}; Nodes 2.0 ${samples['Nodes 2.0'].map((sample) => format(sample[field])).join(', ')}`
     return {
       ...compareRenderers(samples, (sample) => sample.p90),
       floor: KEY_TIMING_THRESHOLD_MS,
       note: [
-        `p90 ms per run, from Event Timing durations rounded to ${EVENT_TIMING_STEP_MS} ms; differences within one ${EVENT_TIMING_STEP_MS} ms Event Timing step count as equal: ${perRun('p90')}`,
-        `slowest key ms per run: ${perRun('slowest')}`,
+        `p90 ms per run, from Event Timing durations rounded to ${EVENT_TIMING_STEP_MS} ms; differences within one ${EVENT_TIMING_STEP_MS} ms Event Timing step count as equal: ${perRun('p90', latencyText)}`,
+        `slowest key ms per run: ${perRun('slowest', latencyText)}`,
         `keys measured at ${KEY_TIMING_THRESHOLD_MS} ms or more, of ${keys} per run: ${perRun('measured')}`
       ].join('; ')
     }

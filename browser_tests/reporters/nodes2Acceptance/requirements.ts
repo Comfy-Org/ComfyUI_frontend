@@ -330,7 +330,15 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behavior',
     text: 'Single-line text notifies the node once, on commit',
+    ticket: 'FRONT-4448',
     tests: [t('single-line text notifies the node once, on commit')]
+  },
+  {
+    group: 'Value behavior',
+    text: 'Single-line text runs the widget callback on each keystroke, not on Enter',
+    decision: INTENDED,
+    notTested:
+      'Team decision (RC1 item 8); the row above checks the node is still notified once, on commit.'
   },
   {
     group: 'Value behavior',

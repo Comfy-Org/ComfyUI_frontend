@@ -268,7 +268,16 @@ function outcome(tested: RefRuns[]): Pick<Row, 'nodes2' | 'result'> {
       result: measured || 'Meets the requirement'
     }
   const errors = failed
-    .map((entry) => labeled(tested, entry, entry.subject.at(-1)!.error))
+    .map((entry) =>
+      labeled(
+        tested,
+        entry,
+        (
+          entry.subject.findLast((run) => run.failedAtCheck) ??
+          entry.subject.at(-1)!
+        ).error
+      )
+    )
     .join(' | ')
   return { nodes2: 'fail', result: measured || errors }
 }

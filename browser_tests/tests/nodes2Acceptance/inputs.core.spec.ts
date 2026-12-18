@@ -207,10 +207,10 @@ for (const renderer of RENDERERS) {
             (n) => n.type === 'KSampler'
           )!
           node.properties.acceptance_text_property = ''
-          node.properties.acceptance_text_changes = 0
-          node.onWidgetChanged = () => {
-            node.properties.acceptance_text_changes =
-              Number(node.properties.acceptance_text_changes) + 1
+          const changes: [string, unknown][] = []
+          node.properties.acceptance_text_changes = changes
+          node.onWidgetChanged = (name, value) => {
+            changes.push([name, value])
           }
         })
         const notified = () =>
@@ -244,7 +244,7 @@ for (const renderer of RENDERERS) {
 
         expect(
           await notified(),
-          'nothing reaches the node before Enter'
+          'no onWidgetChanged, graph version bump or bound-property write before Enter'
         ).toEqual(before)
 
         await comfyPage.page.keyboard.press('Enter')
@@ -252,10 +252,17 @@ for (const renderer of RENDERERS) {
         await expect
           .poll(() => widgetValue(comfyPage, 'acceptance_text'))
           .toBe('hello')
-        const after = await notified()
-        expect(after.changes, 'onWidgetChanged calls').toBe(1)
-        expect(after.version, 'graph version').toBeGreaterThan(before.version)
-        expect(after.property, 'bound property').toBe('hello')
+        await expect
+          .poll(notified, {
+            message: 'one onWidgetChanged call and the bound property'
+          })
+          .toMatchObject({
+            changes: [['acceptance_text', 'hello']],
+            property: 'hello'
+          })
+        expect((await notified()).version, 'graph version').toBeGreaterThan(
+          before.version
+        )
       })
 
       test('a disabled toggle with on/off labels ignores the click that turns an enabled one on', async ({
