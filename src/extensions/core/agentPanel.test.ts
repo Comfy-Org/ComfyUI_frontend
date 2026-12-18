@@ -17,6 +17,7 @@ let setupScope: EffectScope
 import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
 import { registerWorkflowTabActivityTracker } from '@/workbench/extensions/agent/services/agent/workflowTabActivityTracker'
+import { hostAllowsAgentAutoOpen } from '@/workbench/extensions/agent/services/agent/hostAgentAutoOpen'
 
 import type { ComfyExtension } from '@/types/comfy'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
@@ -112,13 +113,12 @@ const mocks = vi.hoisted(() => ({
   capturedExtensions: [] as ComfyExtension[],
   failNextRegistration: false,
   isCloud: true,
-  isDesktop: false,
-  hostAllowsAutoOpen: true
+  isDesktop: false
 }))
 
 vi.mock(
   import('@/workbench/extensions/agent/services/agent/hostAgentAutoOpen'),
-  () => ({ hostAllowsAgentAutoOpen: () => mocks.hostAllowsAutoOpen })
+  () => ({ hostAllowsAgentAutoOpen: vi.fn(() => true) })
 )
 
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -241,7 +241,6 @@ describe('AgentPanel extension flag gate', () => {
     currentUserService.isLoggedIn = computed(() => currentUser.value !== null)
     mocks.isCloud = true
     mocks.isDesktop = false
-    mocks.hostAllowsAutoOpen = true
     setupScope = effectScope()
     currentUser.value = { id: 'account-a' }
     isAuthInitialized.value = true
@@ -1601,7 +1600,7 @@ describe('AgentPanel extension flag gate', () => {
     beforeEach(() => {
       mocks.isCloud = false
       mocks.isDesktop = true
-      mocks.hostAllowsAutoOpen = false
+      vi.mocked(hostAllowsAgentAutoOpen).mockReturnValue(false)
       setAgentReady(true)
       Object.assign(consentStore, { accepted: false, isChecking: false })
       agentStore.isOpen = false
