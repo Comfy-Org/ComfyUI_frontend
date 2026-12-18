@@ -348,6 +348,29 @@ describe('acceptanceItems', () => {
     expect(outcomes([], [standIn(true)], [entry])).toEqual([
       ['Broken Node (Compat)', 'PASS', false]
     ])
+    expect(
+      renderAcceptance([], [standIn(false)], [entry], ['main abc'], 'now')
+    ).toContain('layout/img/pack/0.nodes2.png')
+  })
+
+  it('treats a stand-in with a known breakage as known when the survey could not compare it', () => {
+    const entry = broken({ type: 'Broken Node (Compat)' })
+    const uncompared = triageNode(
+      PACK,
+      {
+        ...surveyed({ rendered: false, errors: ['Construction failed'] }),
+        type: 'Broken Node',
+        nodes2Type: 'Broken Node (Compat)'
+      },
+      [entry]
+    )
+
+    expect(outcomes([], [uncompared], [entry])).toEqual([
+      ['Broken Node (Compat)', 'NO RESULT', true]
+    ])
+    expect(
+      renderAcceptance([], [uncompared], [entry], ['main abc'], 'now')
+    ).toContain('probe points that could not be compared: 1.')
   })
 
   it('blocks on a node the survey could not compare, but not on one probe point it could not compare', () => {

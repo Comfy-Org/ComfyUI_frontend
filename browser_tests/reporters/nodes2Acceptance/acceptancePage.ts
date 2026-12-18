@@ -210,7 +210,7 @@ function knownBrokenItem(
     blocks: outcome === 'FAIL' || outcome === 'NO RESULT',
     detail,
     ticket: tickets.join(', ') || undefined,
-    nodeTypes: [type]
+    nodeTypes: [triaged?.node.type ?? type]
   }
 }
 
