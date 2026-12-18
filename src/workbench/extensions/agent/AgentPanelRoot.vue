@@ -537,8 +537,8 @@ if (isCloud) {
     () => authStore.userId ?? apiKeyAuthStore.currentUser?.id,
     (_, previous) => {
       if (previous == null) return
-      composerStore.clearDraft()
-      conversationStore.reset({ discardCurrentThread: true })
+      composerStore.clearAccountDrafts()
+      conversationStore.resetForAccountChange()
     }
   )
 }

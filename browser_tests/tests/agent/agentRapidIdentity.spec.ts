@@ -1,6 +1,12 @@
+import {
+  restoredTargetlessAgentThreadTest as drafts,
+  agentTest as test
+} from '@e2e/fixtures/agentPanelFixture'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
+import { assetPath } from '@e2e/fixtures/utils/paths'
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { agentTest as test } from '@e2e/fixtures/agentPanelFixture'
 import { WEB_SESSION } from '@e2e/fixtures/data/webSession'
 import { addLoadImageNode } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import { AgentRemoteApplyHarness } from '@e2e/fixtures/helpers/AgentRemoteApplyHarness'
@@ -71,3 +77,93 @@ test(
     await expect(agent.panel).not.toContainText('Add an image for B')
   }
 )
+
+drafts.use({ agentComposerTurnCount: 1 })
+for (const chat of ['blank', 'existing'] as const) {
+  drafts(
+    `Cloud isolates saved ${chat} drafts across accounts`,
+    {
+      tag: ['@cloud', '@vue-nodes'],
+      annotation: {
+        type: 'source',
+        description:
+          'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25370#discussion_r4980975187'
+      }
+    },
+    async ({ page, agentComposerPanel: panel }) => {
+      const tabs = new Topbar(page)
+      const turn = panel.root.getByText(/Turn 1 is complete/)
+      await expect(turn).toBeVisible()
+      if (chat === 'blank') await panel.newChatButton.click()
+      await page.route('**/api/upload/image', (route) =>
+        route.fulfill(
+          jsonRoute({ name: 'reference.png', subfolder: '', type: 'input' })
+        )
+      )
+      await page.route('**/view?filename=reference.png&type=input*', (route) =>
+        route.fulfill({ path: assetPath('image32x32.webp') })
+      )
+      const image = panel.root.getByRole('group', {
+        name: 'image32x32.webp',
+        exact: true
+      })
+      await panel.root
+        .getByTestId('agent-file-input')
+        .setInputFiles(assetPath('image32x32.webp'))
+      await expect(image).toBeVisible()
+      await panel.composer.fill('Only for A')
+      async function leave() {
+        if (chat === 'existing') await panel.newChatButton.click()
+        else if ((await tabs.tabs.count()) === 1)
+          await page
+            .getByRole('button', {
+              name: enMessages.sideToolbar.newBlankWorkflow,
+              exact: true
+            })
+            .click()
+        else await tabs.tabs.nth(1).click()
+        await expect(panel.composer).toHaveText('')
+        await expect(image).toBeHidden()
+      }
+      async function revisit() {
+        if (chat === 'existing') {
+          await panel.openChatFromHistory(
+            'Long composer performance conversation'
+          )
+          await expect(turn).toBeVisible()
+        } else {
+          await tabs.tabs.first().click()
+          await expect(tabs.tabs.first().and(tabs.getActiveTab())).toBeVisible()
+        }
+      }
+      await leave()
+      await revisit()
+      await expect(panel.composer).toHaveText('Only for A')
+      await expect(image).toBeVisible()
+      await leave()
+      await page.route('**/api/agent/identity', (route) =>
+        route.fulfill(
+          jsonRoute({ workspace_id: 'ws-personal', user_id: 'account-b' })
+        )
+      )
+      const saved = () =>
+        page.evaluate(() =>
+          Object.entries(localStorage)
+            .filter(([key]) => key.startsWith('Comfy.Agent.ComposerDraft:'))
+            .map(([, value]) => value)
+            .join('')
+        )
+      await expect.poll(saved, { timeout: 2500 }).toContain('Only for A')
+      const switched = page.waitForResponse('**/api/agent/identity')
+      await switchAccount(page, false)
+      await switched
+      await expect
+        .configure({ soft: true })
+        .poll(saved, { timeout: 2500 })
+        .not.toContain('Only for A')
+      await revisit()
+      await expect.soft(panel.composer).toHaveText('')
+      await expect(image).toBeHidden()
+    }
+  )
+}
