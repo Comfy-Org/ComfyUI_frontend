@@ -5,6 +5,7 @@ import type {
   TestRef
 } from '@e2e/reporters/nodes2Acceptance/requirements'
 import { REQUIREMENTS } from '@e2e/reporters/nodes2Acceptance/requirements'
+import { PACK_LOAD_STEP } from '@e2e/reporters/nodes2Acceptance/steps'
 
 export type Renderer = 'classic' | 'nodes2' | 'both'
 
@@ -36,6 +37,8 @@ export interface Row {
   result: string
   litegraph: LitegraphStatus
   nodes2: Nodes2Status
+  /** TEST FAILED only because of timeouts or setup failures. */
+  noVerdict?: boolean
 }
 
 export interface Section {
@@ -73,9 +76,6 @@ const SECTIONS: Record<string, { title: string; note: string }> = {
 }
 
 export const isAcceptanceProject = (project: string) => project in SECTIONS
-
-/** The step that checks a pack loaded; its failures are setup, not checks. */
-export const PACK_LOAD_STEP = 'Check the pack under test loaded'
 
 interface StepOutcome {
   category: string
@@ -210,47 +210,65 @@ function labeled(tested: RefRuns[], entry: RefRuns, text: string) {
 const unfinished = (run: RecordedTest) =>
   run.status !== 'passed' && run.status !== 'failed'
 
-function invalidResult(tested: RefRuns[], punted: boolean): string | undefined {
-  const subjectVerdicts = (entry: RefRuns) =>
-    punted
-      ? entry.subject.map((run) => ({
-          ...run,
-          status: run.status === 'passed' ? 'passed' : 'failed'
-        }))
-      : entry.subject
+/** An attempt that timed out, was cut off, or failed in a fixture or hook. */
+const withoutVerdict = (run: RecordedTest) =>
+  unfinished(run) || (run.status === 'failed' && run.failedInSetup === true)
+
+const withVerdict = (runs: RecordedTest[]) =>
+  runs.filter((run) => !withoutVerdict(run))
+
+interface InvalidResult {
+  result: string
+  /** Only timeouts or setup failures made the result invalid. */
+  noVerdict: boolean
+}
+
+function invalidResult(tested: RefRuns[]): InvalidResult | undefined {
   const inconsistent = tested.filter(
-    (entry) => !consistent(subjectVerdicts(entry)) || !consistent(entry.classic)
+    (entry) => !consistent(entry.subject) || !consistent(entry.classic)
   )
   if (inconsistent.length)
-    return inconsistent
-      .map((entry) =>
-        labeled(
-          tested,
-          entry,
-          `inconsistent across repeated runs (${statuses(entry.subject)})`
+    return {
+      result: inconsistent
+        .map((entry) =>
+          labeled(
+            tested,
+            entry,
+            `inconsistent across repeated runs (${statuses(entry.subject)})`
+          )
         )
+        .join(' | '),
+      noVerdict: inconsistent.every(
+        (entry) =>
+          consistent(withVerdict(entry.subject)) &&
+          consistent(withVerdict(entry.classic))
       )
-      .join(' | ')
-  const classicFailure = tested
+    }
+  const classicFailures = tested
     .flatMap((entry) => entry.classic)
-    .find((run) => run.status !== 'passed')
-  if (classicFailure)
-    return `Litegraph control failed, so the Nodes 2.0 result is not valid: ${classicFailure.error}`
+    .filter((run) => run.status !== 'passed')
+  if (classicFailures.length)
+    return {
+      result: `Litegraph control failed, so the Nodes 2.0 result is not valid: ${classicFailures[0].error}`,
+      noVerdict: classicFailures.every(withoutVerdict)
+    }
   const failed = tested.flatMap((entry) =>
     entry.subject
       .filter((run) => run.status === 'failed')
       .map((run) => ({ entry, run }))
   )
   if (
-    !punted &&
     failed.length > 0 &&
     failed.every(({ run }) => run.failedInSetup === true)
   )
-    return labeled(
-      tested,
-      failed[0].entry,
-      `Test failed in a fixture or hook, not in the test itself: ${failed[0].run.error}`
-    )
+    return {
+      result: labeled(
+        tested,
+        failed[0].entry,
+        `Test failed in a fixture or hook, not in the test itself: ${failed[0].run.error}`
+      ),
+      noVerdict: true
+    }
   const incompleteComparison = tested
     .flatMap((entry) => entry.subject)
     .find(
@@ -258,15 +276,25 @@ function invalidResult(tested: RefRuns[], punted: boolean): string | undefined {
         run.file.startsWith('performance.') && run.measurements.length === 0
     )
   if (incompleteComparison)
-    return `Comparison did not complete: ${incompleteComparison.error || incompleteComparison.status}`
+    return {
+      result: `Comparison did not complete: ${incompleteComparison.error || incompleteComparison.status}`,
+      noVerdict: false
+    }
   const failedInTest = failed.some(({ run }) => !run.failedInSetup)
-  const timedOut = tested.find((entry) => entry.subject.some(unfinished))
-  if (timedOut && !punted && !failedInTest)
-    return labeled(
-      tested,
-      timedOut,
-      `Test ${timedOut.subject.find(unfinished)!.status} before reaching a result`
+  const cutOff = tested
+    .flatMap((entry) =>
+      entry.subject.filter(unfinished).map((run) => ({ entry, run }))
     )
+    .at(0)
+  if (cutOff && !failedInTest)
+    return {
+      result: labeled(
+        tested,
+        cutOff.entry,
+        `Test ${cutOff.run.status} before reaching a result`
+      ),
+      noVerdict: true
+    }
   const missing = tested.filter(
     (entry) =>
       entry.subject.length === 0 ||
@@ -275,17 +303,20 @@ function invalidResult(tested: RefRuns[], punted: boolean): string | undefined {
         entry.subject.some((run) => run.renderer === 'nodes2'))
   )
   if (missing.length)
-    return missing
-      .map((entry) =>
-        labeled(
-          tested,
-          entry,
-          entry.subject.length === 0
-            ? 'Missing Nodes 2.0 result'
-            : 'Missing Litegraph control'
+    return {
+      result: missing
+        .map((entry) =>
+          labeled(
+            tested,
+            entry,
+            entry.subject.length === 0
+              ? 'Missing Nodes 2.0 result'
+              : 'Missing Litegraph control'
+          )
         )
-      )
-      .join(' | ')
+        .join(' | '),
+      noVerdict: false
+    }
   return undefined
 }
 
@@ -307,17 +338,13 @@ function outcome(tested: RefRuns[]): Pick<Row, 'nodes2' | 'result'> {
       result: measured || 'Meets the requirement'
     }
   const errors = failed
-    .map((entry) =>
-      labeled(
-        tested,
-        entry,
-        (
-          entry.subject.findLast(
-            (run) => run.status !== 'passed' && !run.failedInSetup
-          ) ?? entry.subject.at(-1)!
-        ).error
-      )
-    )
+    .map((entry) => {
+      const shown =
+        entry.subject.findLast(
+          (run) => run.status !== 'passed' && !run.failedInSetup
+        ) ?? entry.subject.at(-1)!
+      return labeled(tested, entry, shown.error || shown.status)
+    })
     .join(' | ')
   return { nodes2: 'fail', result: measured || errors }
 }
@@ -343,9 +370,15 @@ function rowFor(requirement: Requirement, tests: RecordedTest[]): Row {
         (refs.length ? 'No result for this requirement in this run.' : '')
     }
   const litegraph = litegraphStatus(tested.flatMap((entry) => entry.classic))
-  const invalid = invalidResult(tested, Boolean(requirement.punted))
+  const invalid = invalidResult(tested)
   if (invalid)
-    return { ...base, litegraph, nodes2: 'testFailed', result: invalid }
+    return {
+      ...base,
+      litegraph,
+      nodes2: 'testFailed',
+      result: invalid.result,
+      ...(invalid.noVerdict && { noVerdict: true })
+    }
   return { ...base, litegraph, ...outcome(tested) }
 }
 

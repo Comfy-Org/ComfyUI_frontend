@@ -6,7 +6,6 @@ import type {
   Row
 } from '@e2e/reporters/nodes2Acceptance/report'
 import {
-  PACK_LOAD_STEP,
   buildSection,
   failedInSetup,
   orderedSections,
@@ -16,6 +15,7 @@ import {
   totals
 } from '@e2e/reporters/nodes2Acceptance/report'
 import { REQUIREMENTS } from '@e2e/reporters/nodes2Acceptance/requirements'
+import { PACK_LOAD_STEP } from '@e2e/reporters/nodes2Acceptance/steps'
 
 const ROW_HEIGHT_TEST = 'widget rows are 20 px tall'
 const ROW_HEIGHT_REQUIREMENT = 'Widget row height is 20 px'
@@ -272,24 +272,6 @@ describe('buildSection', () => {
     })
   })
 
-  it('keeps a punted row failing when its Nodes 2.0 test fails in setup', () => {
-    const row = rowNamed(
-      rows(
-        [
-          ...pair(
-            { title: SLIDER_TEST },
-            { status: 'failed', error: SETUP_ERROR, failedInSetup: true }
-          ),
-          ...pair({ title: SLIDER_2D_TEST }, {})
-        ],
-        'nodes2-acceptance-packs'
-      ),
-      SLIDERS_REQUIREMENT
-    )
-
-    expect(row.nodes2).toBe('fail')
-  })
-
   const TIMEOUT = 'Test timeout of 30000ms exceeded.'
 
   it('fails a row on another test failure when one of its tests timed out', () => {
@@ -309,7 +291,8 @@ describe('buildSection', () => {
     )
 
     expect(row.nodes2).toBe('fail')
-    expect(row.result).toContain('Expected: 3')
+    expect(row.result).toContain(`${LORA_TEST}: Expected: 3`)
+    expect(row.result).toContain(`${SEED_TEST}: ${TIMEOUT}`)
   })
 
   it('names the test that timed out when no other test in the row failed', () => {
@@ -330,38 +313,84 @@ describe('buildSection', () => {
     })
   })
 
+  const nodes2Attempt = (attempt: Partial<RecordedTest>) =>
+    recorded({
+      title: SLIDER_TEST,
+      describe: 'Node input acceptance: Nodes 2.0',
+      renderer: 'nodes2',
+      ...attempt
+    })
+  const IN_TEST_FAILURE = {
+    status: 'failed',
+    error: 'Expected: 1',
+    failedInSetup: false
+  } as const
+  const SETUP_FAILURE = {
+    status: 'failed',
+    error: SETUP_ERROR,
+    failedInSetup: true
+  } as const
+
   it.for([
-    ['times out', [{ status: 'timedOut', error: TIMEOUT }]],
+    [
+      'times out',
+      [recorded({ title: SLIDER_TEST }), nodes2Attempt({ status: 'timedOut' })],
+      true
+    ],
+    [
+      'fails in setup',
+      [recorded({ title: SLIDER_TEST }), nodes2Attempt(SETUP_FAILURE)],
+      true
+    ],
     [
       'times out on one retry and fails on the next',
       [
-        { status: 'timedOut', error: TIMEOUT },
-        { status: 'failed', error: 'Expected: 1', failedInSetup: false }
-      ]
-    ]
+        recorded({ title: SLIDER_TEST }),
+        nodes2Attempt({ status: 'timedOut', error: TIMEOUT }),
+        nodes2Attempt(IN_TEST_FAILURE)
+      ],
+      true
+    ],
+    [
+      'times out on one retry and passes on the next',
+      [
+        recorded({ title: SLIDER_TEST }),
+        nodes2Attempt({ status: 'timedOut', error: TIMEOUT }),
+        nodes2Attempt({})
+      ],
+      true
+    ],
+    [
+      'passes behind a Litegraph control that timed out',
+      [
+        recorded({ title: SLIDER_TEST, status: 'timedOut', error: TIMEOUT }),
+        nodes2Attempt({})
+      ],
+      true
+    ],
+    [
+      'fails in the test on one retry and passes on the next',
+      [
+        recorded({ title: SLIDER_TEST }),
+        nodes2Attempt(IN_TEST_FAILURE),
+        nodes2Attempt({})
+      ],
+      false
+    ],
+    ['has no Nodes 2.0 result', [recorded({ title: SLIDER_TEST })], false]
   ] as const)(
-    'keeps a punted row failing when its Nodes 2.0 test %s',
-    ([, attempts]) => {
+    'marks whether a test failure on a row whose test %s came only from timeouts or setup: %s',
+    ([, runs, noVerdict]) => {
       const row = rowNamed(
         rows(
-          [
-            recorded({ title: SLIDER_TEST, renderer: 'classic' }),
-            ...attempts.map((attempt) =>
-              recorded({
-                title: SLIDER_TEST,
-                describe: 'Node input acceptance: Nodes 2.0',
-                renderer: 'nodes2',
-                ...attempt
-              })
-            ),
-            ...pair({ title: SLIDER_2D_TEST }, {})
-          ],
+          [...runs, ...pair({ title: SLIDER_2D_TEST }, {})],
           'nodes2-acceptance-packs'
         ),
         SLIDERS_REQUIREMENT
       )
 
-      expect(row.nodes2).toBe('fail')
+      expect(row.nodes2).toBe('testFailed')
+      expect(Boolean(row.noVerdict)).toBe(noVerdict)
     }
   )
 

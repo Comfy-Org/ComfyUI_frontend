@@ -143,6 +143,25 @@ describe('acceptanceItems', () => {
     }
   )
 
+  it.for([
+    ['punted', "WON'T FIX: minor", 'SKIP', false],
+    ['open', undefined, 'NO RESULT', true]
+  ] as const)(
+    'shows a %s pack test that failed only through timeouts or setup as %s',
+    ([text, punted, outcome, blocks]) => {
+      expect(
+        outcomes([
+          section(PACKS, [
+            {
+              ...row('testFailed', { text, priority: 'MUST', punted }),
+              noVerdict: true
+            }
+          ])
+        ])
+      ).toEqual([[text, outcome, blocks]])
+    }
+  )
+
   it('says which mode runs a row this run skipped', () => {
     const [item] = acceptanceItems(
       [

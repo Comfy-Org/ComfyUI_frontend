@@ -73,7 +73,11 @@ const notRunHere = (row: Row) =>
   row.nodes2 === 'notTested' && Boolean(row.requirement.otherRun)
 
 function outcomeOf(row: Row): Outcome {
-  if (row.requirement.punted && row.nodes2 === 'fail') return 'SKIP'
+  if (
+    row.requirement.punted &&
+    (row.nodes2 === 'fail' || (row.nodes2 === 'testFailed' && row.noVerdict))
+  )
+    return 'SKIP'
   if (notRunHere(row)) return 'SKIP'
   if (row.nodes2 === 'pass') return 'PASS'
   return row.nodes2 === 'fail' ? 'FAIL' : 'NO RESULT'

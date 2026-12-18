@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto'
 import type { ComfyFiles, ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { networkIsolationFixture as test } from '@e2e/fixtures/networkIsolationFixture'
-import { PACK_LOAD_STEP } from '@e2e/reporters/nodes2Acceptance/report'
+import { PACK_LOAD_STEP } from '@e2e/reporters/nodes2Acceptance/steps'
 import packData from '@e2e/fixtures/data/nodes2AcceptancePacks.json' with { type: 'json' }
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { legacyWidgetRow } from '@e2e/fixtures/helpers/legacyWidgetRow'
