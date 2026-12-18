@@ -1,9 +1,11 @@
 import { useOutputNameStore } from './outputNameStore'
 import { useWidgetFolderLockStore } from './widgetFolderLockStore'
+import { useWidgetOpeningFolderStore } from './widgetOpeningFolderStore'
 import { useWidgetHeightStore } from './widgetHeightStore'
 
 export const widgetComponentStores = [
   useWidgetFolderLockStore,
+  useWidgetOpeningFolderStore,
   useWidgetHeightStore
 ]
 
@@ -21,7 +23,8 @@ export function useWidgetComponents() {
     incoming: Parameters<(typeof stores)[number]['adoptNode']>[2]
   ) {
     for (const { wireKey } of nodeStores) {
-      if (!Object.hasOwn(incoming, wireKey)) delete properties[wireKey]
+      if (wireKey && !Object.hasOwn(incoming, wireKey))
+        delete properties[wireKey]
     }
   }
 

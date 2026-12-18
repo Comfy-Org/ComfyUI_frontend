@@ -21,6 +21,7 @@ import { useLitegraphServiceAccess } from '@/core/graph/litegraphServiceAccess'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
+import { useWidgetOpeningFolderStore } from '@/stores/widgetOpeningFolderStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { deriveWidgetSurfaces } from '@/types/widgetVisibility'
 import { mapUniqueNodes } from '@/utils/graphTraversalUtil'
@@ -106,14 +107,13 @@ export function dynamicGroupWidget(
     const mode = useSettingStore().get('Comfy.VueNodes.NewRowFolder')
     if (index < 1 || mode === 'Off') return
     const folderLocks = useWidgetFolderLockStore()
+    const target =
+      mode === 'Lock Folder' ? folderLocks : useWidgetOpeningFolderStore()
     for (const field of Object.keys(fields)) {
       const above = rowWidget(index - 1, field)?.widgetId
       const lock = above && folderLocks.get(above)?.directory
-      const widget = rowWidget(index, field)
-      if (!lock || !widget?.widgetId) continue
-      if (mode === 'Lock Folder')
-        folderLocks.set(widget.widgetId, { directory: [...lock] })
-      else widget.options.openingDirectory = [...lock]
+      const added = rowWidget(index, field)?.widgetId
+      if (lock && added) target.set(added, { directory: [...lock] })
     }
   }
 

@@ -8,6 +8,7 @@ import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { detachNodeFromStores } from '@/core/graph/nodeShell/nodeShellLifecycle'
+import { useWidgetOpeningFolderStore } from './widgetOpeningFolderStore'
 import { useWidgetValueStore } from './widgetValueStore'
 
 import { nodeComponentStores, widgetComponentStores } from './widgetComponents'
@@ -35,9 +36,18 @@ const samples = {
     ]
   }
 } satisfies Record<
-  ReturnType<(typeof nodeComponentStores)[number]>['$id'],
+  Exclude<
+    ReturnType<(typeof nodeComponentStores)[number]>['$id'],
+    'widgetOpeningFolder'
+  >,
   { wireKey: string; wire: NodeProperty; component: object }
 >
+
+function persisted<T extends { $id: string }>(
+  useStore: T
+): useStore is T & { $id: keyof typeof samples } {
+  return Object.hasOwn(samples, useStore.$id)
+}
 
 function configureWith(sample: (typeof samples)[keyof typeof samples]) {
   return (node: LGraphNode) =>
@@ -48,7 +58,9 @@ function configureWith(sample: (typeof samples)[keyof typeof samples]) {
 }
 
 describe.for(
-  nodeComponentStores.map((useStore) => ({ name: useStore.$id, useStore }))
+  nodeComponentStores
+    .filter(persisted)
+    .map((useStore) => ({ name: useStore.$id, useStore }))
 )('$name node component contract', ({ name, useStore }) => {
   const sample = samples[name]
   const configure = configureWith(sample)
@@ -319,7 +331,9 @@ describe.for(
 })
 
 describe.for(
-  widgetComponentStores.map((useStore) => ({ name: useStore.$id, useStore }))
+  widgetComponentStores
+    .filter(persisted)
+    .map((useStore) => ({ name: useStore.$id, useStore }))
 )('$name widget component contract', ({ name, useStore }) => {
   const sample = samples[name]
   const configure = configureWith(sample)
@@ -388,5 +402,26 @@ describe.for(
     widgets.registerWidget(id, { type: 'number', value: 17, options: {} })
 
     expect(node.serialize().properties).not.toHaveProperty(sample.wireKey)
+  })
+})
+
+describe('widgetOpeningFolder component', () => {
+  it('follows its widget through rename and removal without being saved', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('component owner')
+    const widget = node.addWidget('text', 'model', 'value', () => {})
+    graph.add(node)
+    const store = useWidgetOpeningFolderStore()
+    const renamed = widgetId(graph.id, node.id, 'renamed')
+    store.set(widgetId(graph.id, node.id, 'model'), { directory: ['sdxl'] })
+
+    widget.name = 'renamed'
+
+    expect(store.get(renamed)).toEqual({ directory: ['sdxl'] })
+    expect(JSON.stringify(node.serialize())).not.toContain('sdxl')
+
+    node.removeWidget(widget)
+
+    expect(store.get(renamed)).toBeUndefined()
   })
 })

@@ -108,8 +108,6 @@ export interface IWidgetOptions<TValues = unknown> {
   disabled?: boolean
   useGrouping?: boolean
   placeholder?: string
-  /** Folder a path combo dropdown opens in while its value lies outside it. */
-  openingDirectory?: string[]
   hidden?: boolean
 }
 

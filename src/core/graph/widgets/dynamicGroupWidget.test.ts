@@ -21,6 +21,7 @@ import { useLitegraphService } from '@/services/litegraphService'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetStore } from '@/stores/widgetStore'
 import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
+import { useWidgetOpeningFolderStore } from '@/stores/widgetOpeningFolderStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { promotedInputWidget } from '@/core/graph/subgraph/promotedInputWidget'
 import { multiClone } from '@/lib/litegraph/src/subgraph/subgraphUtils'
@@ -1147,9 +1148,29 @@ describe('DynamicGroup widgets', () => {
       const added = widget('loras.1.lora_name')
       assert.exists(added.widgetId)
       expect(folderLocks.get(added.widgetId)?.directory).toEqual(lock)
-      expect(added.options.openingDirectory).toEqual(opening)
+      expect(
+        useWidgetOpeningFolderStore().get(added.widgetId)?.directory
+      ).toEqual(opening)
     }
   )
+
+  it('saves only the locks, not the opening folder of an added row', () => {
+    useSettingStore().settingValues['Comfy.VueNodes.NewRowFolder'] =
+      'Open Folder'
+    const { node, widget } = setup(1)
+    const above = widget('loras.0.lora_name').widgetId
+    assert.exists(above)
+    useWidgetFolderLockStore().set(above, { directory: ['sdxl'] })
+
+    widget('loras.$add').callback?.(undefined)
+
+    expect(node.serialize().properties).toEqual(
+      expect.objectContaining({
+        widget_folder_locks: { 'loras.0.lora_name': ['sdxl'] }
+      })
+    )
+    expect(JSON.stringify(node.serialize()).match(/"sdxl"/g)).toHaveLength(1)
+  })
 
   it('leaves an added row unlocked when the row directly above is unlocked', () => {
     useSettingStore().settingValues['Comfy.VueNodes.NewRowFolder'] =

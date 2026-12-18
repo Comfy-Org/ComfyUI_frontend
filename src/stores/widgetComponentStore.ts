@@ -19,10 +19,11 @@ export function defineWidgetComponentStore<
   T extends object
 >(definition: {
   id: Id
-  wireKey: string
+  wireKey?: string
   schema: z.ZodType<T>
   encode: (component: T) => NodeProperty
 }) {
+  const { wireKey } = definition
   return defineStore(definition.id, () => {
     const components = shallowReactive(
       new Map<UUID, Map<string, Map<WidgetId, T>>>()
@@ -89,14 +90,14 @@ export function defineWidgetComponentStore<
       nodeId: NodeId,
       properties: Record<string, NodeProperty | undefined>
     ): void {
+      if (!wireKey) return
       const widgets = components.get(graphId)?.get(String(nodeId))
       const entries = [...(widgets ?? [])].map(([id, component]) => [
         parseWidgetId(id).name,
         definition.encode(component)
       ])
-      if (entries.length)
-        properties[definition.wireKey] = Object.fromEntries(entries)
-      else delete properties[definition.wireKey]
+      if (entries.length) properties[wireKey] = Object.fromEntries(entries)
+      else delete properties[wireKey]
     }
 
     function adoptNode(
@@ -104,9 +105,10 @@ export function defineWidgetComponentStore<
       nodeId: NodeId,
       properties: Record<string, NodeProperty | undefined>
     ): void {
-      const saved = properties[definition.wireKey]
-      delete properties[definition.wireKey]
       clearNode(graphId, nodeId)
+      if (!wireKey) return
+      const saved = properties[wireKey]
+      delete properties[wireKey]
       if (!isPlainObject(saved)) return
       for (const [name, raw] of Object.entries(saved)) {
         const parsed = definition.schema.safeParse(raw)
@@ -117,7 +119,7 @@ export function defineWidgetComponentStore<
     }
 
     return {
-      wireKey: definition.wireKey,
+      wireKey,
       get,
       set,
       keep,

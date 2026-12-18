@@ -297,6 +297,7 @@ import { useI18n } from 'vue-i18n'
 import Button from '@comfyorg/design-system/button/Button'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
+import { useWidgetOpeningFolderStore } from '@/stores/widgetOpeningFolderStore'
 import {
   resolveComboValues,
   useComboOptions
@@ -349,6 +350,10 @@ const modelValue = defineModel<WidgetValue>({
 
 const folderLocks = useWidgetFolderLockStore()
 const lockedDirectory = computed(() => folderLocks.get(widgetId)?.directory)
+const openingFolders = useWidgetOpeningFolderStore()
+const suggestedDirectory = computed(
+  () => openingFolders.get(widgetId)?.directory
+)
 const combobox = useTemplateRef('combobox')
 const anchor = useTemplateRef('anchor')
 const popup = useTemplateRef('popup')
@@ -377,6 +382,7 @@ const {
 } = useComboOptions(() => options.value, modelValue, {
   filenameSummary: () => filenameSummary,
   lockedDirectory,
+  suggestedDirectory,
   onSelect: selectOption
 })
 const sizer = useTemplateRef('sizer')
