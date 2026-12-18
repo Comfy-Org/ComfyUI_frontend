@@ -857,43 +857,45 @@ describe('installErrorClearingHooks lifecycle', () => {
     ).toEqual([candidate])
   })
 
-  it('aborts pending verification when its root graph is released after the hooks are disposed', async () => {
+  it('drops pending verification results once its root graph is disposed', async () => {
     const graph = new LGraph()
-    const node = new LGraphNode('CheckpointLoaderSimple')
-    node.id = toNodeId(1)
+    const candidate: MissingModelCandidate = {
+      nodeId: '1',
+      nodeType: 'CheckpointLoaderSimple',
+      widgetName: 'ckpt_name',
+      name: 'pending.safetensors',
+      isAssetSupported: true,
+      isMissing: undefined
+    }
     vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
-      {
-        nodeId: '1',
-        nodeType: 'CheckpointLoaderSimple',
-        widgetName: 'ckpt_name',
-        name: 'pending.safetensors',
-        isAssetSupported: true,
-        isMissing: undefined
-      }
+      candidate
     ])
     vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([])
-    let settleVerification: () => void = () => undefined
-    const verificationSettled = new Promise<void>((resolve) => {
-      settleVerification = resolve
-    })
+    let resolveVerification: () => void = () => undefined
     const verifySpy = vi
       .spyOn(missingModelScan, 'verifyAssetSupportedCandidates')
-      .mockImplementation((_candidates, signal) => {
-        signal?.addEventListener('abort', () => settleVerification(), {
-          once: true
+      .mockImplementation(async () => {
+        await new Promise<void>((resolve) => {
+          resolveVerification = resolve
         })
-        return verificationSettled
+        candidate.isMissing = true
       })
     const cleanup = installErrorClearingHooks(graph)
+    const node = new LGraphNode('CheckpointLoaderSimple')
+    node.id = toNodeId(1)
     graph.add(node)
     await vi.waitFor(() => expect(verifySpy).toHaveBeenCalledOnce())
+    const disposedRootGraphId = rootIdOf(graph)
 
     cleanup()
-    expect(verifySpy.mock.calls[0][1]?.aborted).toBe(false)
-    releaseRootGraph(rootIdOf(graph))
+    releaseRootGraph(disposedRootGraphId)
+    graph.clear()
+    resolveVerification()
+    await vi.waitFor(() => expect(candidate.isMissing).toBe(true))
 
-    expect(verifySpy.mock.calls[0][1]?.aborted).toBe(true)
-    await verificationSettled
+    const modelStore = useMissingModelStore()
+    expect(modelStore.missingModelCandidatesFor(disposedRootGraphId)).toBeNull()
+    expect(modelStore.missingModelCandidatesFor(rootIdOf(graph))).toBeNull()
   })
 
   it('does not scan a disposed workflow after its root graph is released', async () => {
@@ -1021,7 +1023,7 @@ describe('installErrorClearingHooks lifecycle', () => {
     ).toBeNull()
   })
 
-  it('cancels an added-node model scan when its node is removed', async () => {
+  it('releases the scan hold and drops model results when an added node is removed', async () => {
     const graph = new LGraph()
     const node = new LGraphNode('CheckpointLoaderSimple')
     node.id = toNodeId(1)
@@ -1040,11 +1042,11 @@ describe('installErrorClearingHooks lifecycle', () => {
     let resolveVerification: () => void = () => undefined
     const verifySpy = vi
       .spyOn(missingModelScan, 'verifyAssetSupportedCandidates')
-      .mockImplementation(async (_candidates, signal) => {
+      .mockImplementation(async () => {
         await new Promise<void>((resolve) => {
           resolveVerification = resolve
         })
-        if (!signal?.aborted) candidate.isMissing = true
+        candidate.isMissing = true
       })
     installErrorClearingHooks(graph)
 
@@ -1056,15 +1058,14 @@ describe('installErrorClearingHooks lifecycle', () => {
     graph.remove(node)
 
     expect(store.hasPendingAddedNodeErrorScan(graph, executionId)).toBe(false)
-    expect(verifySpy.mock.calls[0][1]?.aborted).toBe(true)
     resolveVerification()
-    await Promise.resolve()
+    await vi.waitFor(() => expect(candidate.isMissing).toBe(true))
     expect(
       useMissingModelStore().missingModelCandidatesFor(rootIdOf(graph))
     ).toBeNull()
   })
 
-  it('cancels an added-node media scan when its node is removed', async () => {
+  it('releases the scan hold and drops media results when an added node is removed', async () => {
     const graph = new LGraph()
     const node = new LGraphNode('LoadImage')
     node.id = toNodeId(1)
@@ -1087,7 +1088,6 @@ describe('installErrorClearingHooks lifecycle', () => {
     graph.remove(node)
 
     expect(store.hasPendingAddedNodeErrorScan(graph, executionId)).toBe(false)
-    expect(verifySpy.mock.calls[0][1]?.signal?.aborted).toBe(true)
 
     resolveVerification()
     await vi.waitFor(() => expect(candidate.isMissing).toBe(true))
