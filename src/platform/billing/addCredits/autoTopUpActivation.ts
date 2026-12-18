@@ -31,6 +31,21 @@ export function purchaseActivationOutcome(
   }
 }
 
+export async function waitForPurchaseActivation(
+  read: (signal: AbortSignal) => Promise<TopupPurchaseReceipt | undefined>,
+  signal: AbortSignal
+): Promise<AutoTopUpActivationOutcome> {
+  for (let attempt = 1; attempt < READ_ATTEMPTS; attempt++) {
+    await delay(READ_INTERVAL_MS, { signal })
+    const receipt = await read(signal).catch(() => undefined)
+    throwIfAborted(signal)
+    if (receipt?.status !== 'paid') continue
+    const outcome = purchaseActivationOutcome(receipt)
+    if (outcome.status !== 'unconfirmed') return outcome
+  }
+  return { status: 'unconfirmed' }
+}
+
 function autoTopUpActivationOutcome(
   checkout: HostedTopupCheckout
 ): AutoTopUpActivationOutcome | undefined {

@@ -63,7 +63,8 @@ import {
 } from '@/platform/billing/addCredits/addCreditsFacts'
 import {
   purchaseActivationOutcome,
-  readAutoTopUpActivation
+  readAutoTopUpActivation,
+  waitForPurchaseActivation
 } from '@/platform/billing/addCredits/autoTopUpActivation'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { billingWebTopupUrl } from '@/platform/billing/addCredits/billingWebTopup'
@@ -249,38 +250,40 @@ let quotedPayment:
       hostedCheckoutRequired: boolean | undefined
     }
   | undefined
-interface RequiredPurchase {
+interface CheckoutPurchase {
+  required: boolean
   generation: number
   amountCents: number
   selection: AutoTopUpActivation | undefined
   link: { purchaseId: string; url: string } | undefined
 }
 
-let requiredPurchase: RequiredPurchase | undefined
+let checkoutPurchase: CheckoutPurchase | undefined
 
 function currentPurchase(amountCents: number) {
-  return ownsCheckout(requiredPurchase) &&
-    requiredPurchase.amountCents === amountCents
-    ? requiredPurchase
+  return ownsCheckout(checkoutPurchase) &&
+    checkoutPurchase.amountCents === amountCents
+    ? checkoutPurchase
     : undefined
 }
 
 async function reopenPurchase(
-  retry: RequiredPurchase,
-  link: NonNullable<RequiredPurchase['link']>,
+  retry: CheckoutPurchase,
+  link: NonNullable<CheckoutPurchase['link']>,
   signal: AbortSignal
 ): Promise<AddCreditsCheckoutResult | undefined> {
   const receipt = await readTopupPurchaseReceipt(link.purchaseId, signal)
-  if (signal.aborted || !ownsCheckout(retry) || retry !== requiredPurchase)
+  if (signal.aborted || !ownsCheckout(retry) || retry !== checkoutPurchase)
     return { status: 'error', refusal: { kind: 'checkout_failed' } }
   if (receipt?.status === 'superseded') {
-    requiredPurchase = undefined
+    checkoutPurchase = undefined
     ownedCheckout = undefined
     toast.info(t('addCreditsDialog.purchaseReplaced'))
     void restartAddCredits()
     return { status: 'error', refusal: { kind: 'checkout_failed' } }
   }
   if (receipt?.status === 'expired') return undefined
+  if (!retry.required && receipt?.status === 'open') return undefined
   trackTopupStarted(retry.amountCents)
   return { status: 'ok', url: link.url }
 }
@@ -348,13 +351,16 @@ async function openBillingWebCheckout(
   )
   if (signal.aborted || !ownsCheckout(checkout))
     return { status: 'error', refusal: { kind: 'checkout_failed' } }
-  if (requiresPurchase)
-    requiredPurchase = {
-      generation: checkout.generation,
-      amountCents,
-      selection: autoTopUp,
-      link
-    }
+  checkoutPurchase =
+    requiresPurchase || link
+      ? {
+          required: requiresPurchase,
+          generation: checkout.generation,
+          amountCents,
+          selection: autoTopUp,
+          link
+        }
+      : undefined
   if (!link) {
     if (!requiresPurchase)
       return createHostedTopupCheckout(amountCents, signal, autoTopUp)
@@ -463,7 +469,7 @@ const ports: AddCreditsPorts = {
       if (reopened) return reopened
     }
     const requiresPurchase =
-      retry !== undefined ||
+      retry?.required === true ||
       (autoTopUp !== undefined &&
         currentQuote(amountCents)?.hostedCheckoutRequired === true)
     const startedAt = Date.now()
@@ -507,11 +513,16 @@ const ports: AddCreditsPorts = {
         toast.warning(t('addCreditsDialog.paymentUnverified'))
       }
       if (receipt?.status !== 'paid') return 'retry'
-      landed(
-        checkout.enrollmentRequested
-          ? purchaseActivationOutcome(receipt)
-          : undefined
-      )
+      if (!checkout.enrollmentRequested) return landed()
+      if (receipt.autoTopUpActivation !== 'pending')
+        return landed(purchaseActivationOutcome(receipt))
+      readingActivation.value = true
+      const outcome = await waitForPurchaseActivation(
+        (signal) => readTopupPurchaseReceipt(purchaseId, signal),
+        scope.signal
+      ).catch(() => null)
+      if (outcome && checkout === ownedCheckout && ownsCheckout(checkout))
+        landed(outcome)
     }
 
     const stop = watchForTopupBalanceUpdate({
