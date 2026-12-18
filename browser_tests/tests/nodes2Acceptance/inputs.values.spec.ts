@@ -59,7 +59,7 @@ for (const renderer of RENDERERS) {
         await expect.poll(() => widgetValue(comfyPage, 'cfg')).toBe(25)
       })
 
-      test('a number shows its value rounded half up at its precision', async ({
+      test('a number shows the value it was given beyond its precision', async ({
         comfyPage
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
@@ -88,7 +88,7 @@ for (const renderer of RENDERERS) {
                 : undefined
             })
 
-        expect(shown).toBe('1.01')
+        expect(shown).toBe('1.005')
       })
 
       test('a knob widget is drawn', async ({ comfyPage }) => {

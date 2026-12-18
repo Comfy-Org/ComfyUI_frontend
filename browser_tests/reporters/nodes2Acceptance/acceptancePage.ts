@@ -563,11 +563,19 @@ export function renderAcceptance(
     (item) => item.priority !== 'SHOULD' || item.category === PACKS
   )
   const allCategories = allTotals(sections, items)
-  const probeGaps = (triaged ?? []).filter((node) =>
-    node.findings.some(
-      (item) => item.status === 'unavailable' && !isWholeNodeGap(item.finding)
+  const knownBroken = new Set(
+    baseline
+      .filter((entry) => entry.status === 'broken')
+      .map((entry) => nodeKey(entry.pack, entry.type))
+  )
+  const probeGaps = (triaged ?? []).filter((node) => {
+    const known = knownBroken.has(nodeKey(node.pack, node.node.type))
+    return node.findings.some(
+      (item) =>
+        item.status === 'unavailable' &&
+        (known || !isWholeNodeGap(item.finding))
     )
-  ).length
+  }).length
   const totals = allCategories.filter(
     (entry) => !unreliable.has(entry.category)
   )

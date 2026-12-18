@@ -178,6 +178,7 @@ test.describe(
         'classic',
         () => []
       )
+      await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
       expect(
         await comfyPage.settings.getSetting('Comfy.VueNodes.Enabled')
       ).toBe(false)
@@ -190,6 +191,7 @@ test.describe(
         () => []
       )
 
+      await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
       expect(
         await comfyPage.settings.getSetting('Comfy.VueNodes.Enabled')
       ).toBe(true)

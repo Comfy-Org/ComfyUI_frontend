@@ -234,9 +234,9 @@ const INPUTS: Requirement[] = [
   },
   {
     group: 'Value behavior',
-    text: 'Numbers display rounded half up at their precision, as main formats them since #24669',
+    text: 'Numbers display the value they were given beyond their precision, as main keeps it since #25429',
     decision: INTENDED,
-    tests: [t('a number shows its value rounded half up at its precision')]
+    tests: [t('a number shows the value it was given beyond its precision')]
   },
   {
     group: 'Value behavior',
@@ -246,7 +246,6 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behavior',
     text: 'A comma typed in English is a group separator, as main parses it since #24601',
-    decision: ACCEPTED,
     tests: [t('typing a comma in English reads it as a group separator')]
   },
   {

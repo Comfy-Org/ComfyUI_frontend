@@ -381,6 +381,29 @@ describe('acceptanceItems', () => {
     ])
   })
 
+  it('leaves a known click breakage unmeasured when no classic click responded', () => {
+    const entry = broken({ kind: 'noResponse' })
+    const unanswered = triageNode(
+      PACK,
+      {
+        ...surveyed(
+          {},
+          {},
+          {
+            classic: [probe(), probe({ unavailable: BODY_POINT_SKIPPED })],
+            nodes2: [probe()]
+          }
+        ),
+        type: 'Broken Node'
+      },
+      [entry]
+    )
+
+    expect(outcomes([], [unanswered], [entry])).toEqual([
+      ['Broken Node', 'NO RESULT', true]
+    ])
+  })
+
   it('reports a known broken node the survey could not compare once', () => {
     const entry = broken({ kind: 'tooBig' })
     const uncompared = triageNode(
@@ -566,6 +589,34 @@ describe('renderAcceptance', () => {
     )
 
     expect(html).toContain('Nothing blocks shipping.')
+    expect(html).toContain(
+      'Surveyed node types with probe points that could not be compared: 1.'
+    )
+  })
+
+  it('counts a fixed known broken node whose drawing could not be read', () => {
+    const entry = broken({ kind: 'noResponse' })
+    const clicked = probe({ changed: ['widget slider'], pixels: 300 })
+    const fixedButUnread = triageNode(
+      PACK,
+      {
+        ...surveyed(
+          { drawing: hookDrawingOf(400) },
+          { drawCalls: 0, drawingFound: null },
+          { classic: [clicked], nodes2: [clicked] }
+        ),
+        type: 'Broken Node'
+      },
+      [entry]
+    )
+    const html = renderAcceptance(
+      [],
+      [fixedButUnread],
+      [entry],
+      ['main abc'],
+      'now'
+    )
+
     expect(html).toContain(
       'Surveyed node types with probe points that could not be compared: 1.'
     )

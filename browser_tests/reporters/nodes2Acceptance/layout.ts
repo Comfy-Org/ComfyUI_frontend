@@ -300,7 +300,7 @@ export function couldDetect(
     case 'differentResponse':
       return (
         probes.classic.some(
-          (outcome) => outcome.unavailable !== BODY_POINT_SKIPPED
+          (outcome) => !outcome.unavailable && responded(outcome)
         ) &&
         probes.classic.every(
           (outcome) =>

@@ -222,7 +222,7 @@ describe('surveyUntilRemoved', () => {
     expect(errors).toEqual(['Error: placement failed'])
   })
 
-  it('keeps the survey error rather than a removal error that follows it', async () => {
+  it('keeps the survey error first when the removal that follows it also fails', async () => {
     const errors: string[] = []
 
     await surveyUntilRemoved(
@@ -236,7 +236,10 @@ describe('surveyUntilRemoved', () => {
       }
     )
 
-    expect(errors).toEqual(['TypeError: widget.name is undefined'])
+    expect(errors).toEqual([
+      'TypeError: widget.name is undefined',
+      'Removal after the failure: Error: removal timed out'
+    ])
   })
 
   it('records a removal error when the survey succeeded', async () => {

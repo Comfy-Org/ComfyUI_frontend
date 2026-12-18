@@ -202,7 +202,9 @@ export async function surveyUntilRemoved(
       }
     )
     await removeNode().catch((error: unknown) => {
-      if (surveyed) errors.push(String(error))
+      errors.push(
+        surveyed ? String(error) : `Removal after the failure: ${String(error)}`
+      )
     })
   } finally {
     stopCollecting()

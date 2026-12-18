@@ -184,12 +184,12 @@ for (const renderer of RENDERERS) {
           await dragHorizontally(comfyPage, start, 40)
         }
 
-        await drag('acceptance_slider_editable')
         await drag('acceptance_slider')
+        await drag('acceptance_slider_editable')
 
-        expect(
-          await widgetValue(comfyPage, 'acceptance_slider_editable')
-        ).toBeGreaterThan(5)
+        await expect
+          .poll(() => widgetValue(comfyPage, 'acceptance_slider_editable'))
+          .toBeGreaterThan(5)
         expect(await widgetValue(comfyPage, 'acceptance_slider')).toBe(5)
       })
 
@@ -266,12 +266,12 @@ for (const renderer of RENDERERS) {
           await comfyPage.nextFrame()
         }
 
-        await clickYes('acceptance_toggle_enabled')
         await clickYes('acceptance_toggle')
+        await clickYes('acceptance_toggle_enabled')
 
-        expect(await widgetValue(comfyPage, 'acceptance_toggle_enabled')).toBe(
-          true
-        )
+        await expect
+          .poll(() => widgetValue(comfyPage, 'acceptance_toggle_enabled'))
+          .toBe(true)
         expect(await widgetValue(comfyPage, 'acceptance_toggle')).toBe(false)
       })
 

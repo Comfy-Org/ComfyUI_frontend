@@ -20,7 +20,7 @@ export async function installSurveyProbeWidget(
       const created = prototype.onNodeCreated
       prototype.onNodeCreated = function () {
         created?.call(this)
-        const widget = this.addCustomWidget({
+        const widget = {
           name,
           type: 'custom',
           value: 0,
@@ -33,15 +33,16 @@ export async function installSurveyProbeWidget(
           },
           mouse(event) {
             if (event.type !== 'pointerdown') return false
-            this.value += 1
+            this.value = Number(this.value) + 1
             if (throwOnClick)
               queueMicrotask(() => {
                 throw new Error('Survey probe click error')
               })
             return true
           }
-        })
+        } satisfies Parameters<typeof this.addCustomWidget>[0]
         if (unnamed) Reflect.deleteProperty(widget, 'name')
+        this.addCustomWidget(widget)
         this.setSize(this.computeSize())
       }
     },
