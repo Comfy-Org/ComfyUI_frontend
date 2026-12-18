@@ -1997,10 +1997,18 @@ export interface AgentErrorMetadata extends Record<string, unknown> {
   request_path?: AgentRequestPath
   request_status?: number
   request_error?: AgentRequestErrorName
+  /** Only on a failed send: whether the send's own 60s deadline fired. */
+  request_timed_out?: boolean
+  /** Only on a failed send: whole seconds from POST start to the failure. */
+  request_elapsed_s?: number
   /** Only on `workflow_sync_failed`: the closed-set reason sync stopped. */
   sync_error_code?: AgentWorkflowSyncErrorCode
   /** Only on a `retry_exhausted`/`timeout` `workflow_sync_failed`: the last refusal code seen. */
   sync_refusal_code?: AgentSyncRefusalCode
+  /** Only on a `catalog_mismatch` `workflow_sync_failed`: catalog-known classes, at most 8. */
+  refused_classes?: string[]
+  /** Only on a `catalog_mismatch` `workflow_sync_failed`: uncapped problem count. */
+  refused_total?: number
   /** Only on `chat_open_failed`: the closed-set reason the chat did not open. */
   chat_open_failure_reason?: AgentChatOpenFailureReason
 }
@@ -2279,6 +2287,34 @@ export interface PaymentRecoveryShownMetadata {
   renewal_invoice_available: boolean | null
 }
 
+export interface BillingAddressCorrectionMetadata {
+  workspace_id: string
+}
+
+/** Why the Edit billing profile session did not open: 403, 409, 5xx or network, or any other response. */
+export type BillingAddressSessionFailure =
+  | 'forbidden'
+  | 'conflict'
+  | 'server_error'
+  | 'unexpected_response'
+
+export interface BillingAddressSessionFailedMetadata {
+  workspace_id: string
+  reason: BillingAddressSessionFailure
+}
+
+/** The served address status read on return from Stripe; `unconfirmed` also covers a failed read. */
+export type BillingAddressReturnStatus =
+  | 'verified'
+  | 'correction_required'
+  | 'not_required'
+  | 'unconfirmed'
+
+export interface BillingAddressReturnedMetadata {
+  workspace_id: string
+  status: BillingAddressReturnStatus
+}
+
 export interface PaymentRecoveryClickedMetadata {
   surface: PaymentRecoverySurface
   workspace_id: string | null
@@ -2427,6 +2463,18 @@ export interface TelemetryProvider {
   trackResubscribeClicked?(metadata: ResubscribeClickMetadata): void
   trackPaymentRecoveryShown?(metadata: PaymentRecoveryShownMetadata): void
   trackPaymentRecoveryClicked?(metadata: PaymentRecoveryClickedMetadata): void
+  trackBillingAddressCorrectionShown?(
+    metadata: BillingAddressCorrectionMetadata
+  ): void
+  trackBillingAddressCorrectionClicked?(
+    metadata: BillingAddressCorrectionMetadata
+  ): void
+  trackBillingAddressCorrectionSessionFailed?(
+    metadata: BillingAddressSessionFailedMetadata
+  ): void
+  trackBillingAddressCorrectionReturned?(
+    metadata: BillingAddressReturnedMetadata
+  ): void
   trackAddApiCreditButtonClicked?(metadata?: AddCreditsClickMetadata): void
   trackApiCreditTopupButtonPurchaseClicked?(amount: number): void
   trackApiCreditTopupSucceeded?(): void
@@ -2707,6 +2755,11 @@ export const TelemetryEvents = {
 
   PAYMENT_RECOVERY_SHOWN: 'billing:payment_recovery_shown',
   PAYMENT_RECOVERY_CLICKED: 'billing:payment_recovery_clicked',
+  BILLING_ADDRESS_CORRECTION_SHOWN: 'billing:address_correction_shown',
+  BILLING_ADDRESS_CORRECTION_CLICKED: 'billing:address_correction_clicked',
+  BILLING_ADDRESS_CORRECTION_SESSION_FAILED:
+    'billing:address_correction_session_failed',
+  BILLING_ADDRESS_CORRECTION_RETURNED: 'billing:address_correction_returned',
 
   // Canonical Billing Lifecycle
   ...BILLING_TELEMETRY_EVENTS,
@@ -3013,6 +3066,9 @@ export type TelemetryEventProperties =
   | BillingTelemetryEvent
   | PaymentRecoveryShownMetadata
   | PaymentRecoveryClickedMetadata
+  | BillingAddressCorrectionMetadata
+  | BillingAddressSessionFailedMetadata
+  | BillingAddressReturnedMetadata
   | CheckoutJourneyTelemetryEventPayload
   | AgentPaywallShownMetadata
   | AgentPaywallCtaMetadata

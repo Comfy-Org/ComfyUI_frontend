@@ -1,5 +1,6 @@
 import { ComfyApi as ComfyApiClient } from '@comfyorg/api-client/ComfyApi'
 import type { FreeMemoryResult } from '@comfyorg/api-client/ComfyApi'
+import { agentSocketPolicy } from '@comfyorg/api-client/agentWsPolicy'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
@@ -51,5 +52,6 @@ export const api = new ComfyApi({
   featureFlagOverride,
   onFreeMemory: notifyFreeMemory,
   projectScope: currentProjectScope,
-  onProjectNotFound: notifyProjectNotFound
+  onProjectNotFound: notifyProjectNotFound,
+  socketPolicy: agentSocketPolicy
 })

@@ -1,3 +1,4 @@
+import type { zBillingAddress } from '@comfyorg/ingest-types/zod'
 import {
   zPreviewSubscribeRequest,
   zPreviewSubscribeResponse
@@ -63,6 +64,7 @@ const MONEY_FIELDS = [
   'credits_today_cents',
   'renewal_amount_cents',
   'subtotal_cents',
+  'tax_cents',
   'balance_applied_cents',
   'proration_remaining_cents',
   'proration_unused_cents'
@@ -84,6 +86,7 @@ expectTypeOf<PreviewRequest>().toEqualTypeOf<{
   checkout_attempt_id?: string
   promotion_code?: string
   team_credit_stop_id?: string
+  billing_address?: z.infer<typeof zBillingAddress>
 }>()
 // The transition table above is exhaustive, so a new member reaches a row.
 expectTypeOf<PreviewResponse['transition_type']>().toEqualTypeOf<

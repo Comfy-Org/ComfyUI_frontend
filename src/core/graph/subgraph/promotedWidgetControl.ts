@@ -1,5 +1,6 @@
 import { promotedInputSource } from '@/core/graph/subgraph/promotedInputWidget'
 import { resolveConcretePromotedWidget } from '@/core/graph/subgraph/resolveConcretePromotedWidget'
+import { asAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import {
   isValueControlWidget,
   nextValueForLinkedTarget
@@ -62,8 +63,10 @@ function applyTarget(target: PromotedControlTarget, nodeId: unknown): void {
   })
   if (next === undefined) return
 
-  target.hostWidget.value = next
-  target.hostWidget.callback?.(next)
+  asAutomaticWidgetWrite(() => {
+    target.hostWidget.value = next
+    target.hostWidget.callback?.(next)
+  })
 }
 
 function controlValueRunBefore(): boolean {

@@ -339,7 +339,7 @@ describe('CloudLoginView SSO', () => {
     })
 
     it('sends an SSO email to ingest to start, returning to the user check', async () => {
-      discoverReplies({ sso: true, organization_name: 'Acme' })
+      discoverReplies({ sso: true })
       await renderLoginView()
 
       await continueWithSso('ada@acme.com')

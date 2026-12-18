@@ -15,6 +15,7 @@ import type { ComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeatur
 
 const NO_BUILDS = {
   builds_visible: true,
+  pick_required: false,
   pick_source: 'browser' as const,
   items: []
 }

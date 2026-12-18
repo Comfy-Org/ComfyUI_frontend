@@ -1255,8 +1255,12 @@ export class LGraphNode
   onMouseLeave?(this: LGraphNode, e: CanvasPointerEvent): void
   /**
    * Override the default slot menu options.
+   * Return `null` or `undefined` to open no menu (e.g. after showing a custom one).
    */
-  getSlotMenuOptions?(this: LGraphNode, slot: IFoundSlot): IContextMenuValue[]
+  getSlotMenuOptions?(
+    this: LGraphNode,
+    slot: IFoundSlot
+  ): IContextMenuValue[] | null | undefined
   /**
    * Add extra menu options to the slot context menu.
    */

@@ -122,8 +122,12 @@ const {
 
 const emit = defineEmits<{
   close: []
+  /** A batch is going out; messages about an earlier one are now stale. */
+  sending: []
   /** Some invites were sent; the seat count the host shows is now stale. */
   invited: [emails: string[]]
+  /** Names the addresses the server already has, for the host's warning toast. */
+  invitesSkipped: [detail: string]
   /** The detail for the host's error toast. */
   invitesFailed: [detail: string]
 }>()
@@ -203,16 +207,34 @@ async function sendInvites() {
     await pendingInvitesRequest
     if (!canSubmit.value) return
     const batch = [...newInviteEmails.value]
+    emit('sending')
     const results = await Promise.all(
       batch.map((email) => invites.createInvite(email))
     )
     const sent = batch.filter((_, index) => results[index].status === 'ok')
-    const failed = batch.filter((_, index) => results[index].status !== 'ok')
+    const conflicting = batch.filter((_, index) => {
+      const result = results[index]
+      return result.status === 'error' && result.httpStatus === 409
+    })
+    const retryable = batch.filter(
+      (email) => !sent.includes(email) && !conflicting.includes(email)
+    )
     sentEmails.push(...sent)
     if (sent.length > 0) emit('invited', sent)
-    if (failed.length > 0) {
-      emails.value = failed
-      emit('invitesFailed', inviteCopy.failedCount(failed.length))
+    if (conflicting.length > 0) {
+      emit(
+        'invitesSkipped',
+        inviteCopy.alreadyInvitedOrMember(
+          conflicting.join(', '),
+          conflicting.length
+        )
+      )
+    }
+    if (retryable.length > 0) {
+      emit('invitesFailed', inviteCopy.failedCount(retryable.length))
+    }
+    if (retryable.length > 0 || sentEmails.length === 0) {
+      emails.value = retryable
       return
     }
     invitedEmails.value = [...sentEmails]

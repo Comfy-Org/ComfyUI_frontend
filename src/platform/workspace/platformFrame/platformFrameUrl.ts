@@ -1,6 +1,7 @@
 import { parseUrl } from '@comfyorg/shared-frontend-utils/urlSafety'
 
 import { getComfyPlatformBaseUrl } from '@/config/comfyApi'
+import { i18n } from '@/i18n'
 
 type PlatformFrameStep =
   | 'new'
@@ -49,6 +50,7 @@ export function platformFrameUrl(
     if (request.version)
       url.searchParams.set('version', String(request.version))
   }
+  url.searchParams.set('locale', i18n.global.locale.value)
   url.searchParams.set('parent', window.location.origin)
   return url.href
 }

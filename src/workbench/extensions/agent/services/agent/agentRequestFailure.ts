@@ -108,7 +108,7 @@ const KNOWN_ERROR_NAMES: ReadonlySet<string> = new Set(
  */
 export interface AgentRequestFailureDiagnostics extends Record<
   string,
-  string | number | undefined
+  string | number | boolean | undefined
 > {
   /**
    * Absent when the failure did not come from an agent REST request at all —
@@ -119,6 +119,13 @@ export interface AgentRequestFailureDiagnostics extends Record<
   /** Absent when the request never produced a response. */
   request_status?: number
   request_error?: AgentRequestErrorName
+  /**
+   * Only on a failed send: whether the send's own 60s deadline fired. Absent
+   * everywhere else, so absence means "not timed here", never "did not fire".
+   */
+  request_timed_out?: boolean
+  /** Only on a failed send: whole seconds from POST start to the failure. */
+  request_elapsed_s?: number
 }
 
 /**
@@ -153,6 +160,30 @@ export function rememberAgentRequestFailure<E>(error: E, route: string): E {
     if (remembered === undefined) failureRoutes.set(error, path)
     else if (remembered !== path) failureRoutes.set(error, null)
   }
+  return error
+}
+
+/** How long a failed send ran, and whether its own deadline ended it. */
+interface SendAckTiming {
+  timedOut: boolean
+  elapsedMs: number
+}
+
+const sendAckTimings = new WeakMap<object, SendAckTiming>()
+
+/**
+ * Records how long a failed send ran, and returns the failure unchanged.
+ *
+ * A 60s send timeout that fires while the 202's body is still arriving surfaces
+ * as `AgentResponseUnreadableError` with a bare `AbortError` cause: Chromium
+ * errors the body stream with "The user aborted a request." and drops the
+ * abort reason. Without this, telling that apart from a real user abort or a
+ * proxy page meant matching the report against RUM by clock offset
+ * (CLOUD-FRONTEND-PROD-40H). Seconds, not milliseconds, keep the tag bounded.
+ */
+export function rememberSendAckTiming<E>(error: E, timing: SendAckTiming): E {
+  if (typeof error === 'object' && error !== null)
+    sendAckTimings.set(error, timing)
   return error
 }
 
@@ -205,10 +236,15 @@ export function describeAgentRequestFailure(
   if (!path) return {}
   const name = errorNameOf(error)
   const status = statusOf(error, name)
+  const timing = sendAckTimings.get(error as object)
   return {
     request_path: path,
     ...(status !== undefined ? { request_status: status } : undefined),
-    request_error: name
+    request_error: name,
+    ...(timing && {
+      request_timed_out: timing.timedOut,
+      request_elapsed_s: Math.max(0, Math.round(timing.elapsedMs / 1000))
+    })
   }
 }
 
