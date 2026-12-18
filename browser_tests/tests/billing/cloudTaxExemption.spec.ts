@@ -16,15 +16,22 @@ const SEND = 'Send for review'
 const UNDER_REVIEW =
   'Sent Jan 5, 2027. Your current tax stays in place until we approve it.'
 
-function bodyFor(workspaceId: string, status: string) {
-  const certificate = { workspace_id: workspaceId, file_name: FILE_NAME }
+const UPLOADABLE = new Set(['none', 'needs_changes', 'expired'])
+
+function bodyFor(
+  workspaceId: string,
+  status: string,
+  served: Record<string, unknown> = {}
+) {
+  const base = {
+    workspace_id: workspaceId,
+    can_upload: UPLOADABLE.has(status),
+    ...served
+  }
+  const certificate = { ...base, file_name: FILE_NAME }
   switch (status) {
     case 'under_review':
-      return {
-        ...certificate,
-        status,
-        submitted_at: '2027-01-05T17:00:00Z'
-      }
+      return { ...certificate, status, submitted_at: '2027-01-05T17:00:00Z' }
     case 'needs_changes':
       return {
         ...certificate,
@@ -43,7 +50,7 @@ function bodyFor(workspaceId: string, status: string) {
     case 'declined':
       return { ...certificate, status }
     default:
-      return { workspace_id: workspaceId, status: 'none' }
+      return { ...base, status }
   }
 }
 
@@ -51,7 +58,8 @@ interface TaxExemptionScenario {
   page: Page
   workspace?: WorkspaceWithRole
   flagEnabled?: boolean
-  status: string
+  statuses: string[]
+  served?: Record<string, unknown>
   upload?: (route: Route) => Promise<void>
 }
 
@@ -59,14 +67,13 @@ async function openBillingTab({
   page,
   workspace = TEAM_WORKSPACE,
   flagEnabled = true,
-  status,
+  statuses,
+  served = {},
   upload = (route) =>
     route.fulfill(jsonRoute(bodyFor(workspace.id, 'under_review')))
 }: TaxExemptionScenario) {
   const billing = new CloudWorkspaceMockHelper(page)
-  await billing.setup(DEFAULT_TEAM_MEMBERS, workspace, undefined, {
-    can_manage_billing: workspace.role === 'owner'
-  })
+  await billing.setup(DEFAULT_TEAM_MEMBERS, workspace)
   await page.route('**/api/features', (route) =>
     route.fulfill(
       jsonRoute({
@@ -79,6 +86,7 @@ async function openBillingTab({
   await page.route('**/api/billing/payment-methods', (route) =>
     route.fulfill(jsonRoute([]))
   )
+  const queue = [...statuses]
   const reads: string[] = []
   const uploads: string[] = []
   await page.route('**/api/billing/tax-exemption**', (route) => {
@@ -87,7 +95,8 @@ async function openBillingTab({
       return upload(route)
     }
     reads.push(route.request().url())
-    return route.fulfill(jsonRoute(bodyFor(workspace.id, status)))
+    const status = queue.length > 1 ? queue.shift() : queue[0]
+    return route.fulfill(jsonRoute(bodyFor(workspace.id, status ?? '', served)))
   })
   const content = await billing.openPlanAndCreditsSettings('Billing')
   return {
@@ -98,7 +107,7 @@ async function openBillingTab({
   }
 }
 
-async function sendCertificate(page: Page, action: string) {
+async function chooseCertificate(page: Page, action: string) {
   await page.getByRole('button', { name: action }).click()
   const dialog = page.getByTestId('tax-exemption-upload-dialog')
   await dialog.getByTestId('tax-exemption-file-input').setInputFiles({
@@ -106,6 +115,11 @@ async function sendCertificate(page: Page, action: string) {
     mimeType: 'application/pdf',
     buffer: Buffer.from('%PDF-1.7')
   })
+  return dialog
+}
+
+async function sendCertificate(page: Page, action: string) {
+  const dialog = await chooseCertificate(page, action)
   await dialog.getByRole('button', { name: SEND }).click()
   return dialog
 }
@@ -119,7 +133,7 @@ test.describe('Tax exemption certificate', { tag: '@cloud' }, () => {
     const { content, section, reads } = await openBillingTab({
       page: comfyPage.page,
       flagEnabled: false,
-      status: 'none'
+      statuses: ['none']
     })
 
     await expect(content.getByTestId('billing-plan-section')).toBeVisible()
@@ -161,7 +175,7 @@ test.describe('Tax exemption certificate', { tag: '@cloud' }, () => {
     }) => {
       const { section, reads } = await openBillingTab({
         page: comfyPage.page,
-        status
+        statuses: [status]
       })
 
       await expect(section).toContainText(text)
@@ -174,13 +188,27 @@ test.describe('Tax exemption certificate', { tag: '@cloud' }, () => {
     })
   }
 
-  test('shows a member the section without an upload action', async ({
+  test('hides the section when the server answers not_eligible', async ({
+    comfyPage
+  }) => {
+    const { content, section, reads } = await openBillingTab({
+      page: comfyPage.page,
+      statuses: ['not_eligible']
+    })
+
+    await expect(content.getByTestId('billing-plan-section')).toBeVisible()
+    await expect.poll(() => reads.length).toBeGreaterThan(0)
+    await expect(section).toHaveCount(0)
+  })
+
+  test('shows a member the section read-only when the server answers can_upload false', async ({
     comfyPage
   }) => {
     const { section } = await openBillingTab({
       page: comfyPage.page,
       workspace: TEAM_MEMBER_WORKSPACE,
-      status: 'expired'
+      statuses: ['expired'],
+      served: { can_upload: false }
     })
 
     await expect(section).toContainText(
@@ -196,7 +224,10 @@ test.describe('Tax exemption certificate', { tag: '@cloud' }, () => {
     comfyPage
   }) => {
     const { page } = comfyPage
-    const { section, uploads } = await openBillingTab({ page, status: 'none' })
+    const { section, uploads } = await openBillingTab({
+      page,
+      statuses: ['none']
+    })
 
     const dialog = await sendCertificate(page, 'Upload certificate')
 
@@ -210,12 +241,54 @@ test.describe('Tax exemption certificate', { tag: '@cloud' }, () => {
     expect(uploads).toEqual([expect.stringContaining('multipart/form-data')])
   })
 
+  for (const status of [409, 403]) {
+    test(`re-reads the review state after HTTP ${status} before offering another upload`, async ({
+      comfyPage
+    }) => {
+      const { page } = comfyPage
+      const { section, reads } = await openBillingTab({
+        page,
+        statuses: ['none', 'under_review'],
+        upload: (route) => route.fulfill({ status, body: '' })
+      })
+
+      const dialog = await sendCertificate(page, 'Upload certificate')
+
+      await expect(dialog).toHaveCount(0)
+      await expect(section).toContainText(UNDER_REVIEW)
+      await expect(section.getByRole('button')).toHaveCount(0)
+      expect(reads).toHaveLength(2)
+    })
+  }
+
+  for (const legalName of ['Comfy Studios, Inc.', undefined]) {
+    test(`shows the legal name row only when the server sends one (${legalName ?? 'absent'})`, async ({
+      comfyPage
+    }) => {
+      const { page } = comfyPage
+      await openBillingTab({
+        page,
+        statuses: ['none'],
+        served: { legal_name: legalName }
+      })
+
+      const dialog = await chooseCertificate(page, 'Upload certificate')
+
+      await expect(dialog.getByText('Billing account')).toBeVisible()
+      await expect(dialog.getByText(TEAM_WORKSPACE.name)).toBeVisible()
+      await expect(dialog.getByText('Legal name')).toHaveCount(
+        legalName ? 1 : 0
+      )
+      if (legalName) await expect(dialog.getByText(legalName)).toBeVisible()
+    })
+  }
+
   test('shows a failed upload and retries it', async ({ comfyPage }) => {
     const { page } = comfyPage
     let attempts = 0
     const { section } = await openBillingTab({
       page,
-      status: 'needs_changes',
+      statuses: ['needs_changes'],
       upload: (route) =>
         ++attempts === 1
           ? route.fulfill({ status: 503, body: '' })
@@ -238,7 +311,7 @@ test.describe('Tax exemption certificate', { tag: '@cloud' }, () => {
     comfyPage
   }) => {
     const { page } = comfyPage
-    const { section } = await openBillingTab({ page, status: 'expired' })
+    const { section } = await openBillingTab({ page, statuses: ['expired'] })
     await page.setViewportSize({ width: 390, height: 844 })
 
     const action = section.getByRole('button', {

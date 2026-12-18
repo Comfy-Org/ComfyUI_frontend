@@ -4243,16 +4243,20 @@
           "title": "Upload tax exemption certificate",
           "description": "Upload your tax exemption certificate for review. Your current tax treatment stays in place until we verify and apply the exemption.",
           "billingAccount": "Billing account",
+          "legalName": "Legal name",
           "dropOr": "Drop a PDF here or",
           "chooseFile": "choose a file",
           "fileSize": "{size} KB",
           "ready": "Ready",
           "tryAgain": "Try again",
           "failed": "The upload didn’t finish. Check your connection and try again.",
-          "rejected": "We couldn’t accept this file. Choose a PDF certificate and try again.",
+          "tooLarge": "This file is too large. Choose a smaller PDF.",
+          "wrongType": "This file isn’t a PDF. Choose a PDF certificate.",
+          "invalidPdf": "We couldn’t read this PDF. Choose another file.",
           "cancel": "Cancel",
           "send": "Send for review"
-        }
+        },
+        "refused": "We couldn’t send your certificate. Its status is now up to date."
       }
     },
     "billingStatus": {

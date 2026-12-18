@@ -2333,10 +2333,14 @@ export interface TaxExemptionSubmittedMetadata {
   workspace_id: string
 }
 
-/** Why a certificate upload did not submit: 403, a refused file (400/413/415/422), 5xx or network, or any other response. */
+/** Why a certificate upload did not submit, by the HTTP status the server answered: 400, 403, 409, 413, 415, 422, 5xx or network, or anything else. */
 export type TaxExemptionUploadFailure =
+  | 'malformed_request'
   | 'forbidden'
-  | 'rejected'
+  | 'already_under_review'
+  | 'too_large'
+  | 'wrong_type'
+  | 'invalid_pdf'
   | 'server_error'
   | 'unexpected_response'
 

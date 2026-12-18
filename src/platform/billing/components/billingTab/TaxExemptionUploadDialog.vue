@@ -17,6 +17,15 @@
             </dt>
             <dd class="m-0 truncate">{{ workspaceName }}</dd>
           </dl>
+          <dl
+            v-if="legalName"
+            class="m-0 flex items-center justify-between gap-4 rounded-lg bg-secondary px-3 py-2 text-sm"
+          >
+            <dt class="text-muted-foreground">
+              {{ $t(`${k}.legalName`) }}
+            </dt>
+            <dd class="m-0 truncate">{{ legalName }}</dd>
+          </dl>
           <label
             :class="
               cn(
@@ -54,7 +63,7 @@
               {{ $t(`${k}.fileSize`, { size: kilobytes(phase.file) }) }}
             </span>
             <Button
-              v-if="phase.kind === 'failed'"
+              v-if="phase.kind === 'failed' && !FILE_FAILURE[phase.reason]"
               variant="secondary"
               size="sm"
               class="ml-auto shrink-0"
@@ -73,9 +82,8 @@
           >
             {{
               $t(
-                phase.reason === 'rejected'
-                  ? 'workspacePanel.billingTab.taxExemption.dialog.rejected'
-                  : 'workspacePanel.billingTab.taxExemption.dialog.failed'
+                FILE_FAILURE[phase.reason] ??
+                  'workspacePanel.billingTab.taxExemption.dialog.failed'
               )
             }}
           </p>
@@ -125,10 +133,19 @@ type UploadPhase =
 const k = 'workspacePanel.billingTab.taxExemption.dialog'
 
 const open = defineModel<boolean>('open', { required: true })
-const { workspaceName, upload } = defineProps<{
+const { workspaceName, legalName, upload } = defineProps<{
   workspaceName: string | null
-  upload: (file: File) => Promise<'submitted' | TaxExemptionUploadFailure>
+  legalName: string | null
+  upload: (
+    file: File
+  ) => Promise<'submitted' | 'refreshed' | TaxExemptionUploadFailure>
 }>()
+
+const FILE_FAILURE: Partial<Record<TaxExemptionUploadFailure, string>> = {
+  too_large: 'workspacePanel.billingTab.taxExemption.dialog.tooLarge',
+  wrong_type: 'workspacePanel.billingTab.taxExemption.dialog.wrongType',
+  invalid_pdf: 'workspacePanel.billingTab.taxExemption.dialog.invalidPdf'
+}
 
 const phase = shallowRef<UploadPhase>({ kind: 'empty' })
 const dragging = ref(false)
@@ -163,7 +180,7 @@ async function send() {
   if (current.kind !== 'ready' && current.kind !== 'failed') return
   phase.value = { kind: 'uploading', file: current.file }
   const outcome = await upload(current.file)
-  if (outcome === 'submitted') {
+  if (outcome === 'submitted' || outcome === 'refreshed') {
     open.value = false
     return
   }

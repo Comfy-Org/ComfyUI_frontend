@@ -34,7 +34,7 @@
         </div>
       </div>
       <Button
-        v-if="uploadLabel"
+        v-if="exemption.can_upload"
         variant="secondary"
         size="md"
         class="shrink-0"
@@ -57,6 +57,7 @@
     <TaxExemptionUploadDialog
       v-model:open="uploading"
       :workspace-name="workspace.activeWorkspace?.name ?? null"
+      :legal-name="exemption.legal_name ?? null"
       :upload
     />
   </section>
@@ -81,7 +82,10 @@ import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdenti
 
 const k = 'workspacePanel.billingTab.taxExemption'
 
-const SEVERITY: Record<TaxExemptionStatus, BadgeVariants['severity']> = {
+const SEVERITY: Record<
+  Exclude<TaxExemptionStatus, 'not_eligible'>,
+  BadgeVariants['severity']
+> = {
   none: 'muted',
   under_review: 'muted',
   needs_changes: 'warning',
@@ -96,7 +100,7 @@ const { port = httpTaxExemptionPort } = defineProps<{
 
 const { t, d } = useI18n()
 const workspace = useWorkspaceIdentity()
-const { exemption, canUpload, openUpload, upload } = useTaxExemption(port)
+const { exemption, openUpload, upload } = useTaxExemption(port)
 const { isLoadingSupport, handleMessageSupport } = useMessageSupport()
 const uploading = ref(false)
 
@@ -113,7 +117,7 @@ const detail = computed(() => {
       })
     case 'needs_changes':
       return t(
-        canUpload.value
+        current.can_upload
           ? 'workspacePanel.billingTab.taxExemption.needsChangesResubmit'
           : 'workspacePanel.billingTab.taxExemption.needsChanges',
         { reason: current.reason }
@@ -127,7 +131,7 @@ const detail = computed(() => {
       })
     case 'expired':
       return t(
-        canUpload.value
+        current.can_upload
           ? 'workspacePanel.billingTab.taxExemption.expiredRenew'
           : 'workspacePanel.billingTab.taxExemption.expired',
         { date: calendarDate(current.effective_to) }
@@ -137,7 +141,10 @@ const detail = computed(() => {
   }
 })
 
-const STATUS_LABEL: Record<Exclude<TaxExemptionStatus, 'none'>, string> = {
+const STATUS_LABEL: Record<
+  Exclude<TaxExemptionStatus, 'none' | 'not_eligible'>,
+  string
+> = {
   under_review: 'workspacePanel.billingTab.taxExemption.status.under_review',
   needs_changes: 'workspacePanel.billingTab.taxExemption.status.needs_changes',
   declined: 'workspacePanel.billingTab.taxExemption.status.declined',
@@ -151,10 +158,12 @@ const UPLOAD_LABEL: Partial<Record<TaxExemptionStatus, string>> = {
   expired: 'workspacePanel.billingTab.taxExemption.uploadNewCertificate'
 }
 
-const uploadLabel = computed(() => {
-  const key = exemption.value && UPLOAD_LABEL[exemption.value.status]
-  return canUpload.value && key ? t(key) : null
-})
+const uploadLabel = computed(() =>
+  t(
+    (exemption.value && UPLOAD_LABEL[exemption.value.status]) ??
+      'workspacePanel.billingTab.taxExemption.uploadCertificate'
+  )
+)
 
 function startUpload() {
   openUpload()

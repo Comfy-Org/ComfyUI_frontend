@@ -918,7 +918,7 @@ describe('PostHogTelemetryProvider', () => {
       provider.trackTaxExemptionSubmitted(workspace)
       provider.trackTaxExemptionUploadFailed({
         ...workspace,
-        reason: 'rejected'
+        reason: 'invalid_pdf'
       })
 
       expect(hoisted.mockCapture.mock.calls).toEqual(
@@ -931,7 +931,7 @@ describe('PostHogTelemetryProvider', () => {
           ['billing:tax_exemption_submitted', workspace],
           [
             'billing:tax_exemption_upload_failed',
-            { ...workspace, reason: 'rejected' }
+            { ...workspace, reason: 'invalid_pdf' }
           ]
         ])
       )

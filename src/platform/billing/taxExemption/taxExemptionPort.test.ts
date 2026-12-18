@@ -42,6 +42,14 @@ describe('parseTaxExemption', () => {
       body: { ...taxExemptionBodies.needs_changes, reason: '' }
     },
     {
+      name: 'a body without can_upload',
+      body: { ...taxExemptionBodies.none, can_upload: undefined }
+    },
+    {
+      name: 'a certificate without a file name',
+      body: { ...taxExemptionBodies.declined, file_name: undefined }
+    },
+    {
       name: 'a status the contract does not define',
       body: { ...taxExemptionBodies.none, status: 'pending' }
     },
@@ -53,6 +61,15 @@ describe('parseTaxExemption', () => {
   ])('reads $name as unavailable', ({ body }) => {
     expect(parseTaxExemption(body, FIXTURE_WORKSPACE_ID)).toBeNull()
   })
+})
+
+it('reads an optional legal name when the billing profile has one', () => {
+  expect(
+    parseTaxExemption(
+      { ...taxExemptionBodies.none, legal_name: 'Comfy Studios, Inc.' },
+      FIXTURE_WORKSPACE_ID
+    )
+  ).toEqual({ ...taxExemptionBodies.none, legal_name: 'Comfy Studios, Inc.' })
 })
 
 describe('parseTaxExemptionUpload', () => {
@@ -67,11 +84,12 @@ describe('parseTaxExemptionUpload', () => {
   })
 
   it.for<[number, unknown, TaxExemptionUploadFailure]>([
+    [400, null, 'malformed_request'],
     [403, null, 'forbidden'],
-    [400, null, 'rejected'],
-    [413, null, 'rejected'],
-    [415, null, 'rejected'],
-    [422, null, 'rejected'],
+    [409, null, 'already_under_review'],
+    [413, null, 'too_large'],
+    [415, null, 'wrong_type'],
+    [422, null, 'invalid_pdf'],
     [502, null, 'server_error'],
     [401, null, 'unexpected_response'],
     [200, { status: 'under_review' }, 'unexpected_response']

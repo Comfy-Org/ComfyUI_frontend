@@ -11,55 +11,59 @@ export const FIXTURE_WORKSPACE_ID = 'ws-studio'
 
 export const FIXTURE_FILE_NAME = 'CA-exemption-certificate.pdf'
 
+export const FIXTURE_LEGAL_NAME = 'Comfy Studios, Inc.'
+
 export const FIXTURE_NEEDS_CHANGES_REASON =
   'We need a signed copy of this certificate.'
 
-/** One proposed response body per review state, for `FIXTURE_WORKSPACE_ID`. */
+const served = { workspace_id: FIXTURE_WORKSPACE_ID, can_upload: true }
+const certificate = { ...served, file_name: FIXTURE_FILE_NAME }
+
+/** One agreed response body per review state, for `FIXTURE_WORKSPACE_ID`, as served to a user who may upload when the state allows it. */
 export const taxExemptionBodies = {
-  none: { workspace_id: FIXTURE_WORKSPACE_ID, status: 'none' },
+  not_eligible: { ...served, can_upload: false, status: 'not_eligible' },
+  none: { ...served, status: 'none' },
   under_review: {
-    workspace_id: FIXTURE_WORKSPACE_ID,
+    ...certificate,
+    can_upload: false,
     status: 'under_review',
-    file_name: FIXTURE_FILE_NAME,
     submitted_at: '2027-01-05T17:00:00Z'
   },
   needs_changes: {
-    workspace_id: FIXTURE_WORKSPACE_ID,
+    ...certificate,
     status: 'needs_changes',
-    file_name: FIXTURE_FILE_NAME,
     reason: FIXTURE_NEEDS_CHANGES_REASON
   },
-  declined: {
-    workspace_id: FIXTURE_WORKSPACE_ID,
-    status: 'declined',
-    file_name: FIXTURE_FILE_NAME
-  },
+  declined: { ...certificate, can_upload: false, status: 'declined' },
   approved: {
-    workspace_id: FIXTURE_WORKSPACE_ID,
+    ...certificate,
+    can_upload: false,
     status: 'approved',
-    file_name: FIXTURE_FILE_NAME,
     effective_from: '2027-01-12',
     effective_to: '2028-01-11'
   },
-  expired: {
-    workspace_id: FIXTURE_WORKSPACE_ID,
-    status: 'expired',
-    file_name: FIXTURE_FILE_NAME,
-    effective_to: '2028-01-11'
-  }
+  expired: { ...certificate, status: 'expired', effective_to: '2028-01-11' }
 } as const satisfies Record<TaxExemptionStatus, object>
 
-/** A port that serves the named state through the contract parsers, and one upload response. */
+interface FixtureOptions {
+  served?: Record<string, unknown>
+  upload?: { status: number; body?: unknown }
+}
+
+/** A port that serves the named state, with `served` fields overriding the body, and one upload response, through the contract parsers. */
 export function fixtureTaxExemptionPort(
   status: TaxExemptionStatus | 'unavailable',
-  upload: { status: number; body?: unknown } = {
-    status: 200,
-    body: taxExemptionBodies.under_review
-  }
+  {
+    served: overrides = {},
+    upload = { status: 200, body: taxExemptionBodies.under_review }
+  }: FixtureOptions = {}
 ): TaxExemptionPort {
   return {
     async read(workspaceId) {
-      const body = status === 'unavailable' ? null : taxExemptionBodies[status]
+      const body =
+        status === 'unavailable'
+          ? null
+          : { ...taxExemptionBodies[status], ...overrides }
       return parseTaxExemption(body, workspaceId)
     },
     async upload(workspaceId) {

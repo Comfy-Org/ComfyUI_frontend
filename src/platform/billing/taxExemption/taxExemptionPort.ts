@@ -2,40 +2,42 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import type { TaxExemptionUploadFailure } from '@comfyorg/telemetry/types'
 import { z } from 'zod'
 
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { api } from '@/scripts/api'
 
-const zCertificate = { file_name: z.string().min(1) }
+const zServed = {
+  workspace_id: z.string().min(1),
+  can_upload: z
+    .boolean()
+    .transform((value) => receiveServerFact('can_upload', value)),
+  legal_name: z.string().min(1).optional()
+}
+
+const zCertificate = { ...zServed, file_name: z.string().min(1) }
 
 const zTaxExemptionBody = z.discriminatedUnion('status', [
-  z.object({ workspace_id: z.string().min(1), status: z.literal('none') }),
+  z.object({ ...zServed, status: z.literal('not_eligible') }),
+  z.object({ ...zServed, status: z.literal('none') }),
   z.object({
-    workspace_id: z.string().min(1),
-    status: z.literal('under_review'),
     ...zCertificate,
+    status: z.literal('under_review'),
     submitted_at: z.iso.datetime({ offset: true })
   }),
   z.object({
-    workspace_id: z.string().min(1),
-    status: z.literal('needs_changes'),
     ...zCertificate,
+    status: z.literal('needs_changes'),
     reason: z.string().min(1)
   }),
+  z.object({ ...zCertificate, status: z.literal('declined') }),
   z.object({
-    workspace_id: z.string().min(1),
-    status: z.literal('declined'),
-    ...zCertificate
-  }),
-  z.object({
-    workspace_id: z.string().min(1),
-    status: z.literal('approved'),
     ...zCertificate,
+    status: z.literal('approved'),
     effective_from: z.iso.date(),
     effective_to: z.iso.date()
   }),
   z.object({
-    workspace_id: z.string().min(1),
-    status: z.literal('expired'),
     ...zCertificate,
+    status: z.literal('expired'),
     effective_to: z.iso.date()
   })
 ])
@@ -70,14 +72,23 @@ function failed(reason: TaxExemptionUploadFailure): TaxExemptionUpload {
   return { kind: 'failed', reason }
 }
 
+const UPLOAD_FAILURES: Partial<Record<number, TaxExemptionUploadFailure>> = {
+  400: 'malformed_request',
+  403: 'forbidden',
+  409: 'already_under_review',
+  413: 'too_large',
+  415: 'wrong_type',
+  422: 'invalid_pdf'
+}
+
 /** Reads an upload response by its HTTP status and body. */
 export function parseTaxExemptionUpload(
   status: number,
   body: unknown,
   workspaceId: string
 ): TaxExemptionUpload {
-  if (status === 403) return failed('forbidden')
-  if ([400, 413, 415, 422].includes(status)) return failed('rejected')
+  const failure = UPLOAD_FAILURES[status]
+  if (failure) return failed(failure)
   if (status >= 500) return failed('server_error')
   const exemption = status === 200 ? parseTaxExemption(body, workspaceId) : null
   return exemption
