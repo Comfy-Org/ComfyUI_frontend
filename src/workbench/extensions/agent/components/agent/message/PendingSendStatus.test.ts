@@ -87,6 +87,26 @@ describe('PendingSendStatus', () => {
     }
   )
 
+  it('offers Check again, not Retry, for a send over a card with an unknown outcome', async () => {
+    const { emitted } = renderStatus({
+      pending: { clientMessageId: 'cm-unconfirmed', status: 'failed' },
+      failure: {
+        kind: 'request',
+        message: t('agent.askSendUnconfirmed'),
+        retryable: false,
+        uncertain: true,
+        recheck: true
+      },
+      retryDisabled: true
+    })
+
+    expect(screen.queryByRole('button', { name: t('g.retry') })).toBeNull()
+    await userEvent.click(
+      screen.getByRole('button', { name: t('agent.checkAgain') })
+    )
+    expect(emitted().retryPending).toEqual([['cm-unconfirmed']])
+  })
+
   it('hides Retry when retryable is false while keeping Delete', () => {
     renderStatus({
       pending: { clientMessageId: 'cm-unreadable', status: 'failed' },

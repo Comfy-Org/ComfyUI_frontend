@@ -7173,6 +7173,9 @@
     "showTargetWorkflow": "Show target workflow: {workflowName}",
     "askDismissed": "Dismissed: you sent a new message instead.",
     "askSendRefused": "Answer the card or press Stop first.",
+    "askSendNotReceived": "The agent didn't get your message. Answer the card or press Stop first.",
+    "askSendUnconfirmed": "Could not check whether the agent got your message. The card stays paused until it can be checked.",
+    "checkAgain": "Check again",
     "runApproval": {
       "lead": "Comfy Agent wants to run the workflow:",
       "leadBound": "Comfy Agent wants to run this workflow.",

@@ -79,9 +79,10 @@ watch(
 
 onBeforeUnmount(clearRetryTimer)
 
-const actionKind = computed<'new_chat' | 'retry' | 'none'>(() => {
+const actionKind = computed<'new_chat' | 'retry' | 'recheck' | 'none'>(() => {
   if (failure.kind === 'disowned' || failure.kind === 'target_unavailable')
     return 'new_chat'
+  if (failure.recheck) return 'recheck'
   return failure.retryable === false ? 'none' : 'retry'
 })
 
@@ -130,6 +131,15 @@ const failedStatusText = computed(() => {
         @click="emit('retryPending', pending.clientMessageId)"
       >
         {{ t('g.retry') }}
+      </Button>
+      <Button
+        v-else-if="actionKind === 'recheck'"
+        type="button"
+        variant="secondary"
+        size="sm"
+        @click="emit('retryPending', pending.clientMessageId)"
+      >
+        {{ t('agent.checkAgain') }}
       </Button>
       <Button
         type="button"

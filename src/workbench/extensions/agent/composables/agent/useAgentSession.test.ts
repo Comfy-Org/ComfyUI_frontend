@@ -4188,9 +4188,19 @@ describe('useAgentSession (v1 composition root)', () => {
         : undefined
     }
 
-    it('keeps the card dismissed and the old turn running when the replacement send fails', async () => {
-      const { session, rest, emit } = await parkedOnApproval({
-        postMessage: refusedSend(new TypeError('Failed to fetch'))
+    function lastFailedId(session: ReturnType<typeof useAgentSession>) {
+      const failed = session.entries.value.findLast(
+        (entry) => entry.role === 'user' && entry.pending?.status === 'failed'
+      )
+      return failed?.role === 'user'
+        ? failed.pending?.clientMessageId
+        : undefined
+    }
+
+    it('reopens the card when the reload after a lost send shows the agent still waiting on it', async () => {
+      const { session, rest } = await parkedOnApproval({
+        postMessage: refusedSend(new TypeError('Failed to fetch')),
+        getMessages: waitingTurn('turn-1:call-1')
       })
 
       expect(await sendOverCard(session, 'actually, do this instead')).toBe(
@@ -4199,10 +4209,70 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(rest.cancelMessage).not.toHaveBeenCalled()
       expect(useAgentConversationStore().activeTurnId).toBe('msg-1')
-      expect(session.sendDismissesAsk.value).toBe(false)
+      expectCardOpen()
+      expect(lastFailure(session)).toMatchObject({
+        message:
+          "The agent didn't get your message. Answer the card or press Stop first.",
+        retryable: false
+      })
+      expect(lastFailure(session)).not.toHaveProperty('recheck')
+    })
+
+    it('keeps the card paused and offers Check again when the reload after a lost send fails too', async () => {
+      const { session, rest } = await parkedOnApproval({
+        postMessage: refusedSend(new TypeError('Failed to fetch')),
+        getMessages: failedReload()
+      })
+
+      expect(await sendOverCard(session, 'actually, do this instead')).toBe(
+        false
+      )
+
+      expect(rest.cancelMessage).not.toHaveBeenCalled()
       expect(runCard()).toMatchObject({ dismissed: true })
-      emit(runApproval('msg-1', 'turn-1:call-2'))
-      expect(session.sendDismissesAsk.value).toBe(true)
+      expect(session.notices.value).toEqual([])
+      expect(lastFailure(session)).toMatchObject({
+        message:
+          'Could not check whether the agent got your message. The card stays paused until it can be checked.',
+        uncertain: true,
+        retryable: false,
+        recheck: true
+      })
+
+      vi.mocked(rest.getMessages).mockImplementation(
+        waitingTurn('turn-1:call-1')
+      )
+      const failedId = lastFailedId(session)
+      expect(failedId).toBeDefined()
+      await session.recheckPendingSend(failedId!)
+
+      expect(rest.postMessage).toHaveBeenCalledTimes(2)
+      expectCardOpen()
+      expect(lastFailure(session)).toMatchObject({
+        message:
+          "The agent didn't get your message. Answer the card or press Stop first."
+      })
+      expect(lastFailure(session)).not.toHaveProperty('recheck')
+    })
+
+    it('offers Check again when the reload after a lost send hangs', async () => {
+      const { session, rest } = await parkedOnApproval({
+        postMessage: refusedSend(new TypeError('Failed to fetch'))
+      })
+      vi.mocked(rest.getMessages).mockImplementation(
+        () => new Promise<AgentMessages>(() => {})
+      )
+      vi.useFakeTimers()
+      try {
+        const sent = sendOverCard(session, 'actually, do this instead')
+        await vi.advanceTimersByTimeAsync(10_000)
+        expect(await sent).toBe(false)
+      } finally {
+        vi.useRealTimers()
+      }
+
+      expect(runCard()).toMatchObject({ dismissed: true })
+      expect(lastFailure(session)).toMatchObject({ recheck: true })
     })
 
     it('reopens the card and stops offering Send over cards when the agent refuses the message', async () => {
@@ -4453,11 +4523,17 @@ describe('useAgentSession (v1 composition root)', () => {
       }
     })
 
-    it('keeps the card dismissed and offers no Retry after a gateway error over it', async () => {
+    it('shows the transcript, not a failed copy, after a gateway error the server took', async () => {
       const { session, rest } = await parkedOnApproval({
         postMessage: refusedSend(
           new AgentApiError('Bad Gateway', 502, { error: 'Bad Gateway' })
-        )
+        ),
+        getMessages: vi.fn(async (): Promise<AgentMessages> => [
+          historyRow(1, 'user', 'turn-1', 'build it and run it'),
+          historyRow(2, 'assistant', 'turn-1', 'Stopped.', 'msg-1'),
+          historyRow(3, 'user', 'turn-2', 'actually, do this instead'),
+          historyRow(4, 'assistant', 'turn-2', 'On it.', 'msg-2')
+        ])
       })
       const loadsBefore = vi.mocked(rest.getMessages).mock.calls.length
 
@@ -4465,14 +4541,17 @@ describe('useAgentSession (v1 composition root)', () => {
         false
       )
 
-      expect(vi.mocked(rest.getMessages).mock.calls).toHaveLength(loadsBefore)
-      expect(runCard()).toMatchObject({ dismissed: true })
-      expect(lastFailure(session)).toMatchObject({
-        message:
-          'Could not confirm whether the server received your message. Check your chat before sending again.',
-        uncertain: true,
-        retryable: false
-      })
+      expect(vi.mocked(rest.getMessages).mock.calls.length).toBeGreaterThan(
+        loadsBefore
+      )
+      expect(runCard()).toBeUndefined()
+      expect(lastFailure(session)).toBeUndefined()
+      expect(
+        session.entries.value.filter(
+          (entry) =>
+            entry.role === 'user' && entry.text === 'actually, do this instead'
+        )
+      ).toHaveLength(1)
     })
 
     it('shows the error overlay when the reload after a turn-in-progress refusal fails', async () => {

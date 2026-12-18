@@ -49,6 +49,7 @@ function setup({
   }
   const savingReferenceFor = vi.fn(() => savingReference)
   const deferCapture = vi.fn()
+  const recheckPendingSend = vi.fn(async () => {})
 
   let queued: ReturnType<typeof useAgentQueuedSend> | undefined
   const { unmount } = render(
@@ -63,7 +64,8 @@ function setup({
           currentChatReady,
           selectedTargetPath: () => 'workflows/selected.json',
           savingReferenceFor,
-          deferCapture
+          deferCapture,
+          recheckPendingSend
         })
         return () => null
       }
@@ -84,6 +86,7 @@ function setup({
     drafts,
     savingReferenceFor,
     deferCapture,
+    recheckPendingSend,
     unmount
   }
 }
@@ -314,6 +317,25 @@ describe('useAgentQueuedSend', () => {
 
       expect(dispatchRetry).not.toHaveBeenCalled()
       expect(drafts.transferPendingSend).not.toHaveBeenCalled()
+      expect(conversationStore.getPendingSend('send-1')?.status).toBe('failed')
+    })
+
+    it('checks the chat instead of re-sending a send over a card with an unknown outcome', async () => {
+      const { queued, conversationStore, dispatchRetry, recheckPendingSend } =
+        setup()
+      failedSend(conversationStore, {
+        kind: 'request',
+        message: 'unconfirmed',
+        retryable: false,
+        uncertain: true,
+        recheck: true
+      })
+      vi.spyOn(conversationStore, 'isOriginBusy').mockReturnValue(true)
+
+      await queued.retryPendingSend('send-1')
+
+      expect(recheckPendingSend).toHaveBeenCalledExactlyOnceWith('send-1')
+      expect(dispatchRetry).not.toHaveBeenCalled()
       expect(conversationStore.getPendingSend('send-1')?.status).toBe('failed')
     })
   })

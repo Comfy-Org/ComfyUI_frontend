@@ -41,6 +41,8 @@ interface AgentQueuedSendOptions {
   selectedTargetPath: () => string | undefined
   savingReferenceFor: (draftKey: string) => boolean
   deferCapture: () => void
+  /** Reloads the chat for a send over a card whose outcome is unknown. */
+  recheckPendingSend?: (clientMessageId: string) => Promise<void>
 }
 
 function canRetryPendingFailure(
@@ -67,7 +69,8 @@ export function useAgentQueuedSend({
   currentChatReady,
   selectedTargetPath,
   savingReferenceFor,
-  deferCapture
+  deferCapture,
+  recheckPendingSend
 }: AgentQueuedSendOptions) {
   const conversationStore = useAgentConversationStore()
   const promptQueueStore = useAgentPromptQueueStore()
@@ -161,6 +164,10 @@ export function useAgentQueuedSend({
   }
 
   async function retryPendingSend(clientMessageId: string): Promise<void> {
+    if (conversationStore.getPendingSend(clientMessageId)?.failure?.recheck) {
+      await recheckPendingSend?.(clientMessageId)
+      return
+    }
     if (!retryablePendingSend(clientMessageId)) return
     if (!(await ensureRetryAllowed())) return
 
