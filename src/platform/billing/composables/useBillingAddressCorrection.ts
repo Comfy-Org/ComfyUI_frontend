@@ -1,4 +1,6 @@
 import type { BillingBannerView } from '@comfyorg/account-ui/billing'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { BillingAddressReturnStatus } from '@comfyorg/telemetry/types'
 import { computed, onMounted, onScopeDispose, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -7,7 +9,8 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { reduceBillingAddressCorrection } from '@/platform/billing/billingAddress/billingAddressCorrection'
 import type {
   BillingAddressCorrection,
-  BillingAddressCorrectionEvent
+  BillingAddressCorrectionEvent,
+  BillingAddressStatus
 } from '@/platform/billing/billingAddress/billingAddressCorrection'
 import type { BillingAddressPort } from '@/platform/billing/billingAddress/billingAddressPort'
 import { reserveBillingTab } from '@/platform/billing/billingTab'
@@ -22,6 +25,12 @@ function billingSettingsUrl(workspaceId: string): string {
   url.searchParams.set('settings', 'plan-credits')
   url.searchParams.set('workspace', workspaceId)
   return url.href
+}
+
+function returnStatus(
+  status: BillingAddressStatus
+): BillingAddressReturnStatus {
+  return status === 'unavailable' ? 'unconfirmed' : status
 }
 
 /** The owner's Stripe billing address banner for the active workspace: served status, Stripe handoff and re-read on return. */
@@ -43,6 +52,14 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
   function dispatch(event: BillingAddressCorrectionEvent) {
     const before = state.value
     state.value = reduceBillingAddressCorrection(before, event)
+    if (
+      state.value.kind === 'required' &&
+      (before.kind !== 'required' ||
+        before.workspaceId !== state.value.workspaceId)
+    )
+      useTelemetry()?.trackBillingAddressCorrectionShown({
+        workspace_id: state.value.workspaceId
+      })
     if (before.kind !== 'corrected' && state.value.kind === 'corrected')
       toast.success(t(`${k}.updated`))
   }
@@ -69,6 +86,12 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
     const generation = ++readGeneration
     const status = await port.readStatus(workspaceId)
     if (generation !== readGeneration) return
+    const before = state.value
+    if (before.kind === 'required' && before.launch === 'opened')
+      useTelemetry()?.trackBillingAddressCorrectionReturned({
+        workspace_id: workspaceId,
+        status: returnStatus(status)
+      })
     dispatch({ type: 'statusRead', workspaceId, status })
   }
 
@@ -77,6 +100,9 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
     if (!flags.billingAddressCorrectionEnabled) return
     if (current.kind !== 'required' || current.launch === 'opening') return
     const { workspaceId } = current
+    useTelemetry()?.trackBillingAddressCorrectionClicked({
+      workspace_id: workspaceId
+    })
     const tab = reserveBillingTab()
     if (!tab) {
       toast.warning(t('g.warning'), {
@@ -89,7 +115,7 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
     pendingTab?.close()
     pendingTab = tab
     dispatch({ type: 'launchStarted', workspaceId })
-    const url = await port.createProfileSession(
+    const session = await port.createProfileSession(
       workspaceId,
       billingSettingsUrl(workspaceId)
     )
@@ -99,12 +125,16 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
       tab.close()
       return
     }
-    if (url) {
-      tab.navigate(url)
+    if (session.kind === 'opened') {
+      tab.navigate(session.url)
       dispatch({ type: 'launchOpened', workspaceId })
       return
     }
     tab.close()
+    useTelemetry()?.trackBillingAddressCorrectionSessionFailed({
+      workspace_id: workspaceId,
+      reason: session.reason
+    })
     dispatch({ type: 'launchFailed', workspaceId })
     toast.error(t('g.error'), { description: t(`${k}.openFailed`) })
     await refresh()
