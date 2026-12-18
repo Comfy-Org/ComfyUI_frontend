@@ -90,14 +90,7 @@ describe('node handles', () => {
       expect(handle.getMode()).toBe(name)
     })
 
-    it.for([
-      LGraphEventMode.ON_EVENT,
-      LGraphEventMode.ON_TRIGGER,
-      'toString',
-      'constructor',
-      '__proto__',
-      99
-    ])(
+    it.for([LGraphEventMode.ON_EVENT, LGraphEventMode.ON_TRIGGER, 99])(
       'reads a mode with no public name, %s, as undefined in the handle and its snapshot',
       (mode) => {
         const { node, handle } = add()
@@ -105,6 +98,18 @@ describe('node handles', () => {
 
         expect(handle.getMode()).toBeUndefined()
         expect(handle.snapshot()?.mode).toBeUndefined()
+      }
+    )
+
+    it.for(['toString', 'constructor', '__proto__'])(
+      'keeps the current mode when LiteGraph rejects %s',
+      (mode) => {
+        const { node, handle } = add()
+        node.mode = LGraphEventMode.BYPASS
+        Reflect.set(node, 'mode', mode)
+        expect(node.mode).toBe(LGraphEventMode.BYPASS)
+        expect(handle.getMode()).toBe('bypass')
+        expect(handle.snapshot()?.mode).toBe('bypass')
       }
     )
 

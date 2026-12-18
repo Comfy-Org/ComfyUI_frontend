@@ -301,7 +301,7 @@ export function useMoreOptionsMenu() {
     if (groupContext) {
       options.push(getFitGroupToNodesOption(groupContext))
     } else {
-      options.push(...getNodeVisualOptions(states, bump))
+      options.push(...getNodeVisualOptions(states, bump, selectedNodes.value))
     }
 
     if (canOpenNodeInfo.value) {

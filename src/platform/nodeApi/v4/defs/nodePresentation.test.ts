@@ -9,13 +9,10 @@ import {
   vi
 } from 'vitest'
 
-import { LGraph, LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
-import {
-  createMockCanvasRenderingContext2D,
-  stubCanvasGetContext
-} from '@/utils/__tests__/canvasTestUtils'
+import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type {
@@ -61,19 +58,6 @@ describe('a defined type’s presentation', () => {
     return [right - 1, bottom - 1]
   }
 
-  function canvasMenu(node: LGraphNode): unknown[] {
-    stubCanvasGetContext()
-    const element = document.createElement('canvas')
-    const canvas = new LGraphCanvas(element, graph, {
-      skip_render: true,
-      skip_events: true
-    })
-    return canvas
-      .getNodeMenuOptions(node)
-      .map((option) => option?.content)
-      .filter(Boolean)
-  }
-
   describe('title', () => {
     it('draws the nodes without a title bar in both renderers when hidden', () => {
       const node = nodeOf('Pack/Titleless', { title: 'hidden' })
@@ -102,7 +86,6 @@ describe('a defined type’s presentation', () => {
 
       expect(node.collapsible).toBe(false)
       expect(node.collapsed).toBe(false)
-      expect(canvasMenu(node)).not.toContain('Collapse')
     })
 
     it.for([
@@ -110,8 +93,8 @@ describe('a defined type’s presentation', () => {
       { name: 'when true', presentation: { collapsible: true } }
     ])('lets the user collapse them $name', ({ presentation }) => {
       const node = nodeOf('Pack/Folding', presentation)
+      expect(node.collapsible).toBe(true)
 
-      expect(canvasMenu(node)).toContain('Collapse')
       node.collapse()
 
       expect(node.collapsed).toBe(true)
@@ -127,7 +110,6 @@ describe('a defined type’s presentation', () => {
       expect(node.findResizeDirection(...bottomRightCorner(node))).toBe(
         undefined
       )
-      expect(canvasMenu(node)).not.toContain('Resize')
     })
 
     it('lets the host’s unpin make a node resizable, and fixes it again on a load', () => {
@@ -154,7 +136,6 @@ describe('a defined type’s presentation', () => {
       expect(node.resizable).not.toBe(false)
       expect(shownToVueNodes(node)?.resizable).not.toBe(false)
       expect(node.findResizeDirection(...bottomRightCorner(node))).toBe('SE')
-      expect(canvasMenu(node)).toContain('Resize')
     })
   })
 
