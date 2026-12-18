@@ -22,7 +22,6 @@ import type { GraphRemoveOptions } from '@/lib/litegraph/src/LGraph'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LLink } from '@/lib/litegraph/src/LLink'
-import { slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 import { overlapBounding } from '@/lib/litegraph/src/measure'
 import { inputLink, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
@@ -69,6 +68,7 @@ interface CompiledRewrite {
   remove: readonly LGraphNode[]
   nodes: readonly RewriteNode[]
   connect: readonly { from: OutputEnd; to: InputEnd }[]
+  outputs: NonNullable<GraphRewrite['outputs']>
   rewire: readonly RetainedLink[]
   links: ReadonlySet<LLink>
 }
@@ -92,14 +92,10 @@ export type RewriteBlocker =
   | 'virtualSource'
 
 function hasFloatingLink(graph: LGraph, node: LGraphNode): boolean {
-  return (
-    node.inputs.some(
-      (_, slot) => slotFloatingLinks(graph, 'input', node.id, slot).length,
-    ) ||
-    node.outputs.some(
-      (_, slot) => slotFloatingLinks(graph, 'output', node.id, slot).length,
-    )
-  )
+  for (const link of graph.floatingLinks.values()) {
+    if (link.origin_id === node.id || link.target_id === node.id) return true
+  }
+  return false
 }
 
 /** Why a rewrite must leave `node` in place, or undefined when it may replace it. */
@@ -195,14 +191,7 @@ function compileRewrite(
   const inputs = boundaryMap(inputRoutes, removed, (node) => node.inputs)
   const outputs = boundaryMap(outputRoutes, removed, (node) => node.outputs)
   if (!inputs || !outputs) return undefined
-  const links = new Set(
-    [...removed].flatMap((node) => [
-      ...node.inputs.flatMap(
-        (_, slot) => inputLink(graph, node.id, slot) ?? [],
-      ),
-      ...node.outputs.flatMap((_, slot) => outputLinks(graph, node.id, slot)),
-    ]),
-  )
+  const links = connectedLinks(graph, removed)
   const rewire: RetainedLink[] = []
   for (const link of links) {
     const compiled = compileLink(graph, link, removed, { inputs, outputs })
@@ -218,9 +207,24 @@ function compileRewrite(
     remove: [...removed],
     nodes: rewrite.nodes,
     connect: rewrite.connect ?? [],
+    outputs: outputRoutes,
     rewire,
     links,
   }
+}
+
+function connectedLinks(
+  graph: LGraph,
+  nodes: Iterable<LGraphNode>,
+): Set<LLink> {
+  return new Set(
+    [...nodes].flatMap((node) => [
+      ...node.inputs.flatMap(
+        (_, slot) => inputLink(graph, node.id, slot) ?? [],
+      ),
+      ...node.outputs.flatMap((_, slot) => outputLinks(graph, node.id, slot)),
+    ]),
+  )
 }
 
 function hasRoomFor(graph: LGraph, rewrite: CompiledRewrite): boolean {
@@ -406,16 +410,11 @@ function notifyPlacedLinks(
   placed: readonly PlacedLink[],
   notifiedInput?: LGraphNode,
 ) {
-  for (const { link } of placed) {
-    notifyConnection(
-      graph.getNodeById(link.origin_id),
-      NodeSlotType.OUTPUT,
-      link.origin_slot,
-      link,
-      true,
-    )
-    const target = graph.getNodeById(link.target_id)
-    if (target !== notifiedInput)
+  for (const connection of placed) {
+    const { link, origin, target } = connection
+    if (!isLiveConnection(graph, connection, link)) continue
+    notifyConnection(origin, NodeSlotType.OUTPUT, link.origin_slot, link, true)
+    if (target !== notifiedInput && isLiveConnection(graph, connection, link))
       notifyConnection(target, NodeSlotType.INPUT, link.target_slot, link, true)
   }
 }
@@ -496,6 +495,10 @@ function acceptsPlacedLinks(
   vacated: ReadonlySet<LLink>,
 ): boolean {
   const fresh = new Set(created.values())
+  const ports = placed.map(({ origin, output, target, input }) => ({
+    outputIndex: origin.outputs.indexOf(output),
+    inputIndex: target.inputs.indexOf(input),
+  }))
   try {
     if (
       !placed.every((connection) =>
@@ -512,13 +515,16 @@ function acceptsPlacedLinks(
           spec.replaces.id === node.id &&
           graph.getNodeById(node.id) === spec.replaces,
       )
-    return placed.every((connection) => {
+    return placed.every((connection, index) => {
       const { link, origin, output, target, input } = connection
+      const { outputIndex, inputIndex } = ports[index]
       if (
         graph.getLink(link.id) !== link ||
         !registered(origin) ||
         !registered(target) ||
         !hasExactPorts(connection) ||
+        origin.outputs[outputIndex] !== output ||
+        target.inputs[inputIndex] !== input ||
         !LiteGraph.isValidConnection(output.type, input.type)
       )
         return false
@@ -531,11 +537,12 @@ function acceptsPlacedLinks(
         (connection) =>
           connection.origin === origin && connection.output === output,
       ).length
-      const incumbent = outputLinks(
-        graph,
-        origin.id,
-        origin.outputs.indexOf(output),
-      ).filter((current) => !vacated.has(current)).length
+      const incumbent = outputLinks(graph, origin.id, outputIndex).filter(
+        (current) =>
+          fresh.has(origin)
+            ? origin.graph === graph && !vacated.has(current)
+            : current !== link,
+      ).length
       return retained + incumbent <= 1
     })
   } catch (error) {
@@ -557,6 +564,23 @@ function hasExactPorts({
     origin !== target &&
     origin.outputs.includes(output) &&
     target.inputs.includes(input)
+  )
+}
+
+function isLiveConnection(
+  graph: LGraph,
+  { origin, output, target, input }: PlacedConnection,
+  link: LLink,
+): boolean {
+  return (
+    graph.getLink(link.id) === link &&
+    nodeBelongsToGraph(graph, origin) &&
+    nodeBelongsToGraph(graph, target) &&
+    link.origin_id === origin.id &&
+    link.target_id === target.id &&
+    origin.outputs[link.origin_slot] === output &&
+    target.inputs[link.target_slot] === input &&
+    LiteGraph.isValidConnection(output.type, input.type)
   )
 }
 
@@ -646,6 +670,9 @@ function addAndConnect(
     addNodes(graph, nodes) &&
     connectAddedNodes(graph, connections, added) &&
     acceptsPlacedLinks(graph, placed, created, vacated) &&
+    [...added].every((link, index) =>
+      isLiveConnection(graph, connections[index], link),
+    ) &&
     moveLinks(graph, placed)
   )
     return true
@@ -715,6 +742,22 @@ function applyReplacement(
   const placed = placeLinks(graph, rewrite, created)
   if (!placed || !acceptsPlacedLinks(graph, placed, created, rewrite.links))
     return false
+  const live = connectedLinks(graph, [old])
+  if (
+    live.size !== rewrite.links.size ||
+    [...live].some((link) => !rewrite.links.has(link))
+  )
+    return false
+  const outputSources: (number | undefined)[] = node.outputs.map(
+    () => undefined,
+  )
+  for (const { from, to } of rewrite.outputs) {
+    const destination = resolveOutput(graph, rewrite, created, to)
+    if (from.node !== old || destination?.node !== node) continue
+    outputSources[node.outputs.indexOf(destination.slot)] = old.outputs.indexOf(
+      from.slot,
+    )
+  }
   const updates = endpointUpdates(graph, placed)
   if (updates.length !== placed.length) return false
   if (
@@ -724,7 +767,7 @@ function applyReplacement(
         name,
         value,
       })),
-      outputSources: node.outputs.map((_, slot) => slot),
+      outputSources,
       topologyPlan: { updates: updates.filter(changesEndpoint), removals: [] },
     })
   )

@@ -60,7 +60,7 @@ describe('retained rewrite connections', () => {
     ).toBe('wanted')
   })
 
-  it('uses final input positions after later admission moves an earlier port', () => {
+  it('refuses a port index that changed after admission', () => {
     const graph = new LGraph()
     const first = addNode(graph, 'First')
     const second = addNode(graph, 'Second')
@@ -69,6 +69,7 @@ describe('retained rewrite connections', () => {
     const target = addNode(graph, 'Target')
     const wanted = target.addInput('wanted', 'STRING')
     const other = addNode(graph, 'Other')
+    target.onConnectInput = (slot) => slot === 1
     const original = first.connect(0, old, 0)
     second.connect(0, old, 1)
     second.onConnectOutput = () => {
@@ -92,12 +93,12 @@ describe('retained rewrite connections', () => {
           },
         ],
       }),
-    ).toBe(true)
+    ).toBe(false)
 
-    expect(inputLink(graph, target.id, target.inputs.indexOf(wanted))).toBe(
-      original,
-    )
-    expect(inputLink(graph, target.id, 1)).toBeUndefined()
+    expect(inputLink(graph, old.id, 0)).toBe(original)
+    expect(
+      inputLink(graph, target.id, target.inputs.indexOf(wanted)),
+    ).toBeUndefined()
   })
 
   it('refuses a destination removed by its admission callback', () => {
