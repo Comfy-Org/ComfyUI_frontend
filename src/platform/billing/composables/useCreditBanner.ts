@@ -310,7 +310,7 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
       finishPayment: t('subscription.signupPaymentRecovery.finishPayment'),
       viewPlans: t(`${bs}.planNotStarted.viewPlans`),
       changeMonthlyLimit: t(`${bs}.autoTopUpSkipped.changeMonthlyLimit`),
-      updateBillingAddress: t(`${bs}.autoTopUpSkipped.updateBillingAddress`)
+      updateBillingAddress: t(`${bs}.billingAddress.action`)
     }
   }))
 

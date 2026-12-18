@@ -1649,7 +1649,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   static onShowPropertyEditor(
     item: { property?: 'title' | 'font_size' },
     _options: IContextMenuOptions<string>,
-    e: MouseEvent,
+    e: MouseEvent | null | undefined,
     _menu: ContextMenu<string>,
     node: { title: string; font_size?: number }
   ): void {
@@ -1704,8 +1704,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const offsetx = -20 - rect.left
     const offsety = -20 - rect.top
 
-    dialog.style.left = `${e.clientX + offsetx}px`
-    dialog.style.top = `${e.clientY + offsety}px`
+    const [clientX, clientY] = e ? [e.clientX, e.clientY] : canvas.mouse
+    dialog.style.left = `${clientX + offsetx}px`
+    dialog.style.top = `${clientY + offsety}px`
 
     button.addEventListener('click', inner)
 

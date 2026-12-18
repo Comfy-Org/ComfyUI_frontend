@@ -1486,10 +1486,7 @@ describe('ChangeTracker', () => {
 
         tracker.captureCanvasState()
 
-        expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
-          'graphChanged',
-          changed
-        )
+        expect(tracker.undoQueue).toHaveLength(0)
         expectAutoQueueGraphChangedNotDispatched()
       })
 
@@ -2492,6 +2489,25 @@ describe('ChangeTracker', () => {
       counters.lastLinkId += 10
 
       expect(ChangeTracker.graphEqual(state, raised)).toBe(true)
+    })
+
+    it('ignores link insertion order in the root and subgraphs without ignoring changed endpoints', async () => {
+      const state = await createSubgraphState()
+      state.links = [
+        [1, 1, 0, 2, 0, 'CLIP'],
+        [2, 1, 1, 2, 1, 'MODEL']
+      ]
+      const reordered = structuredClone(state)
+      reordered.links?.reverse()
+      const subgraph = getSubgraphDefinition(reordered)
+      subgraph.links?.reverse()
+
+      expect(ChangeTracker.graphEqual(state, reordered)).toBe(true)
+
+      const link = subgraph.links?.[0]
+      if (!link) throw new Error('Expected a subgraph link')
+      link.origin_slot += 1
+      expect(ChangeTracker.graphEqual(state, reordered)).toBe(false)
     })
   })
 

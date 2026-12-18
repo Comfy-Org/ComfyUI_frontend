@@ -48,7 +48,7 @@ export function useBillingBannerCopy() {
       finishPayment: t('subscription.signupPaymentRecovery.finishPayment'),
       viewPlans: t(`${bs}.planNotStarted.viewPlans`),
       changeMonthlyLimit: t(`${bs}.autoTopUpSkipped.changeMonthlyLimit`),
-      updateBillingAddress: t(`${bs}.autoTopUpSkipped.updateBillingAddress`)
+      updateBillingAddress: t(`${bs}.billingAddress.action`)
     },
     planCheckout: {
       verifyPayment: {

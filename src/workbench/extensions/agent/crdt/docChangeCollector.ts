@@ -28,6 +28,8 @@ export class DocChangeCollector {
   >()
   private readonly interiorDefinitions = new Set<string>()
   private readonly interiorDeletes = new Map<string, Set<string>>()
+  private readonly interiorAdds = new Map<string, Set<string>>()
+  private readonly interiorLinkAdds = new Map<string, Set<string>>()
   private readonly groups = new Set<string>()
   private readonly nodesMap: Y.Map<Y.Map<unknown>>
   private readonly linksMap: Y.Map<unknown>
@@ -67,6 +69,8 @@ export class DocChangeCollector {
           new Set(nodeIds)
         ])
       ),
+      interiorAdds: copyKeyed(this.interiorAdds),
+      interiorLinkAdds: copyKeyed(this.interiorLinkAdds),
       groups: new Set(this.groups)
     }
   }
@@ -86,6 +90,8 @@ export class DocChangeCollector {
     this.interiors.clear()
     this.interiorDefinitions.clear()
     this.interiorDeletes.clear()
+    this.interiorAdds.clear()
+    this.interiorLinkAdds.clear()
     this.groups.clear()
   }
 
@@ -159,24 +165,45 @@ export class DocChangeCollector {
       subgraphsIndex >= 0 && path.length > subgraphsIndex + 1
         ? path[subgraphsIndex + 1]
         : path[0]
-    if (definitionId) this.interiorDefinitions.add(definitionId)
-    if (definitionId && path.at(-1) === 'nodes')
-      this.collectInteriorDeletes(event, definitionId)
+    if (definitionId) {
+      this.interiorDefinitions.add(definitionId)
+      this.collectInteriorKeys(event, definitionId, path.at(-1))
+    }
     if (event.target === this.definitionsMap && event instanceof Y.YMapEvent) {
       for (const id of event.keysChanged) this.interiorDefinitions.add(id)
     }
   }
 
-  private collectInteriorDeletes(
+  private collectInteriorKeys(
+    event: Y.YEvent<Y.AbstractType<unknown>>,
+    definitionId: string,
+    container: string | undefined
+  ): void {
+    if (container === 'nodes') this.collectInteriorNodeKeys(event, definitionId)
+    else if (container === 'links')
+      this.collectInteriorLinkKeys(event, definitionId)
+  }
+
+  private collectInteriorNodeKeys(
     event: Y.YEvent<Y.AbstractType<unknown>>,
     definitionId: string
   ): void {
     if (!(event instanceof Y.YMapEvent)) return
     for (const [nodeId, change] of event.changes.keys) {
-      if (change.action !== 'delete') continue
-      const deleted = this.interiorDeletes.get(definitionId) ?? new Set()
-      deleted.add(nodeId)
-      this.interiorDeletes.set(definitionId, deleted)
+      const into =
+        change.action === 'delete' ? this.interiorDeletes : this.interiorAdds
+      addKeyed(into, definitionId, nodeId)
+    }
+  }
+
+  private collectInteriorLinkKeys(
+    event: Y.YEvent<Y.AbstractType<unknown>>,
+    definitionId: string
+  ): void {
+    if (!(event instanceof Y.YMapEvent)) return
+    for (const [linkId, change] of event.changes.keys) {
+      if (change.action !== 'delete')
+        addKeyed(this.interiorLinkAdds, definitionId, linkId)
     }
   }
 
@@ -251,4 +278,20 @@ export class DocChangeCollector {
     for (const id of before.keys()) if (!after.has(id)) this.groups.add(id)
     for (const id of after.keys()) if (!before.has(id)) this.groups.add(id)
   }
+}
+
+function addKeyed(
+  into: Map<string, Set<string>>,
+  definitionId: string,
+  key: string
+): void {
+  const keys = into.get(definitionId) ?? new Set<string>()
+  keys.add(key)
+  into.set(definitionId, keys)
+}
+
+function copyKeyed(
+  source: ReadonlyMap<string, ReadonlySet<string>>
+): Map<string, Set<string>> {
+  return new Map([...source].map(([key, values]) => [key, new Set(values)]))
 }

@@ -2712,6 +2712,11 @@ describe('BillingTab banner stack parity with selectBillingBanners', () => {
       action: 'contactSupport',
       href: 'https://comfy.org/contact/'
     },
+    billingAddress: {
+      kind: 'billingAddress',
+      ...text,
+      action: 'updateBillingAddress'
+    },
     planStatus: { kind: 'planStatus', ...text, action: null, href: null },
     autoTopUp: {
       kind: 'autoTopUp',
