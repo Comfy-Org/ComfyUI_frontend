@@ -1,3 +1,4 @@
+import { idMintModeFor } from '@/lib/litegraph/src/docBoundGraphs'
 import type {
   LGraphNode,
   LinkConnector,
@@ -97,7 +98,8 @@ export class SubgraphInputNode
 
     const linkId = mintLinkId(
       subgraph.state,
-      linkIdReservations(subgraph.rootGraph)
+      linkIdReservations(subgraph.rootGraph),
+      idMintModeFor(subgraph)
     )
 
     return new LLink(

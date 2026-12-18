@@ -139,6 +139,7 @@ function renderCard({
     { phase: 'idle' },
     loadedEvent({
       builds_visible: true,
+      pick_required: false,
       items: Object.keys(checked).map(deployment)
     })
   )
@@ -445,6 +446,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
       { phase: 'idle' },
       loadedEvent({
         builds_visible: true,
+        pick_required: false,
         items: [
           deployment('experiments'),
           { ...deployment('production'), status: 'stopped' }
@@ -470,6 +472,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
       { phase: 'idle' },
       loadedEvent({
         builds_visible: true,
+        pick_required: false,
         items: [
           deployment('experiments'),
           { ...deployment('production'), status: 'stopped' }
@@ -509,6 +512,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
       { phase: 'idle' },
       loadedEvent({
         builds_visible: true,
+        pick_required: false,
         items: [
           deployment('experiments'),
           { ...deployment('production'), status: 'stopped' }
@@ -522,6 +526,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
       { phase: 'idle' },
       loadedEvent({
         builds_visible: true,
+        pick_required: false,
         items: [deployment('experiments'), deployment('production')]
       })
     )
@@ -542,6 +547,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
       { phase: 'idle' },
       loadedEvent({
         builds_visible: true,
+        pick_required: false,
         items: [
           deployment('experiments'),
           { ...deployment('production'), status: 'stopped' }
@@ -554,6 +560,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
       { phase: 'idle' },
       loadedEvent({
         builds_visible: true,
+        pick_required: false,
         items: [
           deployment('experiments'),
           { ...deployment('production'), release_id: 'rel-production-2' }

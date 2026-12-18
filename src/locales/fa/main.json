@@ -850,7 +850,6 @@
     "missingModelImportUnknownType": "یک نوع مدل دیگر",
     "missingModelImportWillReplace": "این واردسازی {model} را در موارد زیر جایگزین خواهد کرد:",
     "modelAssociatedWithLink": "مدل مرتبط با لینکی که وارد کردید:",
-    "modelAvailableInAllProjects": "در همهٔ پروژه‌های این فضای کاری موجود است",
     "modelInfo": {
       "addBaseModel": "افزودن مدل پایه...",
       "addTag": "افزودن برچسب...",
