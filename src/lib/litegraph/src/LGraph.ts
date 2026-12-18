@@ -3235,15 +3235,11 @@ export class Subgraph
 
     input.disconnect()
 
-    const currentIndex = this.inputs.indexOf(input)
-    useSubgraphInputNameStore().set(
-      subgraphInputKeys(this)[currentIndex],
-      undefined
-    )
-    this.inputs.splice(currentIndex, 1)
+    useSubgraphInputNameStore().set(subgraphInputKeys(this)[index], undefined)
+    this.inputs.splice(index, 1)
 
     const { length } = this.inputs
-    for (let i = currentIndex; i < length; i++) {
+    for (let i = index; i < length; i++) {
       this.inputs[i].decrementSlots('inputs')
     }
   }
