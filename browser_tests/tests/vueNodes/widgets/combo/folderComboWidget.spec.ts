@@ -25,41 +25,39 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
       )
       await modelCombo.searchInput.press('Tab')
       await modelCombo.folderBack.press('Tab')
-      await expect(modelCombo.folderCrumb('studio')).toBeFocused()
+      await expect.soft(modelCombo.folderCrumb('studio')).toBeFocused()
       await modelCombo.folderCrumb('studio').press('Tab')
-      await expect(modelCombo.folderLock).toBeFocused()
+      await expect.soft(modelCombo.folderLock).toBeFocused()
       await modelCombo.folderLock.press('Enter')
       await expect(modelCombo.folderLock).toHaveAttribute(
         'aria-pressed',
         'true'
       )
-      await expect(modelCombo.searchInput).toBeFocused()
-      await expect(modelCombo.options).toHaveText([
-        'sdxl',
-        'landscape.safetensors',
-        'portrait.safetensors'
-      ])
+      await expect.soft(modelCombo.searchInput).toBeFocused()
       await expect
+        .soft(modelCombo.options)
+        .toHaveText(['sdxl', 'landscape.safetensors', 'portrait.safetensors'])
+      await expect.soft
         .poll(() => widget.getValue())
         .toBe('v1-5-pruned-emaonly-fp16.safetensors')
       await modelCombo.searchInput.fill('portrait')
-      await expect(modelCombo.options).toHaveText([
-        'studio/models/portrait.safetensors',
-        'studio/models/sdxl/portrait.safetensors'
-      ])
+      await expect
+        .soft(modelCombo.options)
+        .toHaveText([
+          'studio/models/portrait.safetensors',
+          'studio/models/sdxl/portrait.safetensors'
+        ])
       await modelCombo.searchInput.clear()
-      await expect(modelCombo.options).toHaveText([
-        'sdxl',
-        'landscape.safetensors',
-        'portrait.safetensors'
-      ])
+      await expect
+        .soft(modelCombo.options)
+        .toHaveText(['sdxl', 'landscape.safetensors', 'portrait.safetensors'])
       await modelCombo.searchInput.fill('portrait')
       await modelCombo.searchInput.press('Home')
-      await expect(modelCombo.options.first()).toHaveAttribute(
-        'data-highlighted'
-      )
+      await expect
+        .soft(modelCombo.options.first())
+        .toHaveAttribute('data-highlighted')
       await modelCombo.searchInput.press('Enter')
-      await expect(modelCombo.trigger).toBeFocused()
+      await expect.soft(modelCombo.trigger).toBeFocused()
       await expect
         .poll(() => widget.getValue())
         .toBe('studio/models/portrait.safetensors')
@@ -67,12 +65,14 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
 
     await test.step('save and reload the per-input lock with the workflow', async () => {
       const saved = await comfyPage.workflow.getExportedWorkflow()
-      expect(
-        saved.nodes.find((node) => node.id === 4)?.properties
-          .widget_folder_locks
-      ).toEqual({
-        ckpt_name: ['studio', 'models']
-      })
+      expect
+        .soft(
+          saved.nodes.find((node) => node.id === 4)?.properties
+            .widget_folder_locks
+        )
+        .toEqual({
+          ckpt_name: ['studio', 'models']
+        })
       await comfyPage.workflow.loadGraphData(saved)
       await fitToViewInstant(comfyPage)
       await modelCombo.open()
@@ -80,53 +80,51 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
         'aria-pressed',
         'true'
       )
-      await expect(modelCombo.options).toHaveText([
-        'sdxl',
-        'landscape.safetensors',
-        'portrait.safetensors'
-      ])
+      await expect
+        .soft(modelCombo.options)
+        .toHaveText(['sdxl', 'landscape.safetensors', 'portrait.safetensors'])
       await modelCombo.searchInput.press('Escape')
     })
 
     await test.step('only within the boundary and show the path inside it', async () => {
-      await expect(modelCombo.trigger).toHaveText('portrait')
+      await expect.soft(modelCombo.trigger).toHaveText('portrait')
       await modelCombo.next.click()
       await expect
         .poll(() => widget.getValue())
         .toBe('studio/models/sdxl/portrait.safetensors')
-      await expect(modelCombo.trigger).toHaveText('sdxl/portrait')
-      await expect(modelCombo.next).toBeDisabled()
+      await expect.soft(modelCombo.trigger).toHaveText('sdxl/portrait')
+      await expect.soft(modelCombo.next).toBeDisabled()
       await modelCombo.previous.click()
       await modelCombo.previous.click()
-      await expect
+      await expect.soft
         .poll(() => widget.getValue())
         .toBe('studio/models/landscape.safetensors')
-      await expect(modelCombo.previous).toBeDisabled()
+      await expect.soft(modelCombo.previous).toBeDisabled()
     })
 
     await test.step('unlock from empty results and pick a model in another folder', async () => {
       await modelCombo.open()
       await modelCombo.searchInput.fill('archive')
-      await expect(modelCombo.options).toHaveCount(0)
-      await expect(modelCombo.searchInput).not.toHaveAttribute(
-        'aria-activedescendant'
-      )
+      await expect.soft(modelCombo.options).toHaveCount(0)
+      await expect
+        .soft(modelCombo.searchInput)
+        .not.toHaveAttribute('aria-activedescendant')
       await modelCombo.searchInput.press('Tab')
-      await expect(modelCombo.folderLock).toBeFocused()
+      await expect.soft(modelCombo.folderLock).toBeFocused()
       await modelCombo.folderLock.press('Space')
       await expect(modelCombo.folderLock).toHaveAttribute(
         'aria-pressed',
         'false'
       )
-      await expect(modelCombo.searchInput).toBeFocused()
+      await expect.soft(modelCombo.searchInput).toBeFocused()
       await expect(modelCombo.options).toHaveText([
         'archive/portrait.safetensors'
       ])
       await modelCombo.options.click()
-      await expect(modelCombo.menu).toBeHidden()
-      await expect(modelCombo.trigger).toBeFocused()
-      await expect(modelCombo.trigger).toHaveText('portrait')
-      await expect
+      await expect.soft(modelCombo.menu).toBeHidden()
+      await expect.soft(modelCombo.trigger).toBeFocused()
+      await expect.soft(modelCombo.trigger).toHaveText('portrait')
+      await expect.soft
         .poll(() => widget.getValue())
         .toBe('archive/portrait.safetensors')
     })
@@ -158,7 +156,7 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
       )
       await expect.poll(triggerWidth).toBeGreaterThan(unlockedWidth!)
       await comfyPage.nextFrame()
-      expect(await menuLeft()).toBe(openLeft)
+      expect.soft(await menuLeft()).toBe(openLeft)
     })
 
     await test.step('unlocking restores the trigger without moving the menu', async () => {
@@ -169,7 +167,7 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
       )
       await expect.poll(triggerWidth).toBe(unlockedWidth)
       await comfyPage.nextFrame()
-      expect(await menuLeft()).toBe(openLeft)
+      expect.soft(await menuLeft()).toBe(openLeft)
     })
   })
 })

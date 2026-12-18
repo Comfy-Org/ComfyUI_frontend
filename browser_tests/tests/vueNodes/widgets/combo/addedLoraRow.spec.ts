@@ -43,13 +43,13 @@ test.describe('Added LoRA row', { tag: ['@vue-nodes', '@widget'] }, () => {
 
     await test.step('the added row starts at the next LoRA, locked to the same folder', async () => {
       await node.getByRole('button', { name: 'Add LoRA' }).click()
-      await expect(second.trigger).toHaveText('B')
+      await expect.soft(second.trigger).toHaveText('B')
       await second.open()
-      await expect(second.folderLock).toHaveAccessibleName(
-        'Unlock folder: native-lora-e2e'
-      )
+      await expect
+        .soft(second.folderLock)
+        .toHaveAccessibleName('Unlock folder: native-lora-e2e')
       await second.close()
-      await expect.poll(savedLocks).toEqual({
+      await expect.soft.poll(savedLocks).toEqual({
         'loras.0.lora_name': ['native-lora-e2e'],
         'loras.1.lora_name': ['native-lora-e2e']
       })
@@ -57,8 +57,8 @@ test.describe('Added LoRA row', { tag: ['@vue-nodes', '@widget'] }, () => {
 
     await test.step('Undo removes the added row with its lock', async () => {
       await comfyPage.command.executeCommand('Comfy.Undo')
-      await expect(secondRow).toHaveCount(0)
-      await expect.poll(savedLocks).toEqual({
+      await expect.soft(secondRow).toHaveCount(0)
+      await expect.soft.poll(savedLocks).toEqual({
         'loras.0.lora_name': ['native-lora-e2e']
       })
     })
