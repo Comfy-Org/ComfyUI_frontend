@@ -97,6 +97,14 @@ const savedAddress = {
   country: 'US'
 }
 
+const removedCard: SavedPaymentMethod = {
+  id: 'pm_old',
+  type: 'card',
+  brand: 'mastercard',
+  last4: '4444',
+  is_default: true
+}
+
 const visa: SavedPaymentMethod = {
   id: 'pm_visa',
   type: 'card',
@@ -149,13 +157,16 @@ function cardsResult(
   }
 }
 
-async function renderCheckout(preview: SubscriptionPreview) {
+async function renderCheckout(
+  preview: SubscriptionPreview,
+  cachedPaymentMethods?: readonly SavedPaymentMethod[]
+) {
   recordBillingEntry(parseBillingEntry(CHECKOUT_PATH))
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/v1/checkout', component: CheckoutView }]
   })
-  const fake = createFakeBillingClient()
+  const fake = createFakeBillingClient({ cachedPaymentMethods })
   const cards = deferred<BillingResult<PaymentMethodsSnapshot>>()
   fake.readPaymentMethods.mockImplementation(() => cards.promise)
   fake.previewSubscribe.mockImplementation(async (input) =>
@@ -210,6 +221,37 @@ describe('CheckoutView saved billing address', () => {
     expect(screen.getByText('10 Main St')).toBeInTheDocument()
     expect(screen.getByText('visa •••• 4242')).toBeInTheDocument()
     expect(addressEditorOpened()).toBe(false)
+  })
+
+  it('waits for the fresh saved cards when the cached list is empty', async () => {
+    const { cards } = await renderCheckout(taxPreview(), [])
+    await new Promise((settle) => setTimeout(settle))
+    expect(addressEditorOpened()).toBe(false)
+
+    cards.resolve(cardsResult([visa]))
+
+    expect(
+      await screen.findAllByRole('button', { name: 'Update' })
+    ).toHaveLength(1)
+    expect(screen.getByText('visa •••• 4242')).toBeInTheDocument()
+    expect(addressEditorOpened()).toBe(false)
+  })
+
+  it('pays with the card the fresh list shows, not the cached default it replaced', async () => {
+    const fake = await renderCheckout(taxPreview(), [removedCard])
+    fake.cards.resolve(cardsResult([visa]))
+    const pay = await screen.findByRole('button', { name: 'Pay and subscribe' })
+    await waitFor(() => expect(pay).toBeEnabled())
+    expect(screen.getByText('visa •••• 4242')).toBeInTheDocument()
+    expect(screen.queryByText('mastercard •••• 4444')).toBeNull()
+
+    await userEvent.click(pay)
+
+    await waitFor(() =>
+      expect(fake.subscribe).toHaveBeenCalledWith(
+        expect.objectContaining({ saved_payment_method_id: 'pm_visa' })
+      )
+    )
   })
 
   it('keeps Pay disabled until the saved address is quoted, and again after Update until the new quote arrives', async () => {
