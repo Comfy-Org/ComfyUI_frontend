@@ -279,7 +279,7 @@ describe('TaxExemptionSection', () => {
   })
 
   it.for<[number, string]>([
-    [413, 'This file is too large. Choose a smaller PDF.'],
+    [413, 'This file is too large. Choose a PDF under 3 MB.'],
     [415, 'This file isn’t a PDF. Choose a PDF instead.'],
     [
       422,
