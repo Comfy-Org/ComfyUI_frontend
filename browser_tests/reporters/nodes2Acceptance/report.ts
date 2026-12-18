@@ -161,6 +161,15 @@ function childParts(path: string, key: string, child: unknown): string[] {
   return []
 }
 
+function completesScenario(json: string): boolean {
+  try {
+    const value: unknown = JSON.parse(json)
+    return isObject(value) && 'scenario' in value
+  } catch {
+    return false
+  }
+}
+
 /** One line per Litegraph/Nodes 2.0 pair in a perf measurement annotation. */
 export function summarizeMeasurement(json: string): string {
   try {
@@ -237,7 +246,8 @@ const incompleteComparisons = (tested: RefRuns[]) =>
     .flatMap((entry) => entry.subject)
     .filter(
       (run) =>
-        run.file.startsWith('performance.') && run.measurements.length === 0
+        run.file.startsWith('performance.') &&
+        !run.measurements.some(completesScenario)
     )
 
 /** Whether anything besides timeouts, cut-off runs and setup failures makes the result invalid. */

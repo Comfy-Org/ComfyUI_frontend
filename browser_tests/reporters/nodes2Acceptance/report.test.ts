@@ -655,15 +655,18 @@ describe('buildSection', () => {
       describe: `Performance acceptance: ${renderer} 1000 nodes`,
       title: 'panning at working zoom keeps p95 frame time within 33 ms'
     })
+    const load =
+      '{"load":{"timeToInteractiveMs":900,"heapMB":120,"vueNodeElements":0}}'
     const row = rowNamed(
       rows(
         pair(
           {
             ...frames('classic'),
-            measurements: ['{"scenario":"pan-working","p95":20}']
+            measurements: [load, '{"scenario":"pan-working","p95":20}']
           },
           {
             ...frames('Nodes 2.0'),
+            measurements: [load],
             status: 'failed',
             error: 'The gesture produced no measurable frames'
           }
