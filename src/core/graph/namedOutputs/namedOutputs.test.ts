@@ -806,6 +806,38 @@ describe('named outputs', () => {
     }
   )
 
+  it('refuses a subgraph input takeover before an accepting getter callback can disconnect its other inputs', () => {
+    const graph = createTestSubgraph({
+      inputs: [{ name: 'clip', type: 'CLIP' }],
+      outputs: [{ name: 'clip', type: 'CLIP' }]
+    })
+    const original = createTestNode(graph, [], ['CLIP'])
+    const first = createTestNode(graph, ['CLIP', 'CLIP'])
+    const host = createHost()
+    const source = { node: original, slot: 0 }
+    original.connect(0, first, 1)
+    for (const target of [
+      { node: first, slot: 0 },
+      { node: graph.outputNode, slot: 0 }
+    ])
+      connectWithHiddenLink(host, graph, source, target, 'clip')
+    first.onConnectInput = () => {
+      first.disconnectInput(1)
+      return true
+    }
+    const before = graph.asSerialisable()
+
+    const applied = makeSetter(
+      host,
+      graph,
+      { ...source, label: 'clip' },
+      { node: graph.inputNode, slot: 0 }
+    )
+
+    expect(graph.asSerialisable()).toEqual(before)
+    expect(applied).toBe(false)
+  })
+
   it('keeps node and subgraph input names separate when their owner IDs match', () => {
     const graph = createTestSubgraph({
       inputs: [{ name: 'clip', type: 'CLIP' }]

@@ -505,27 +505,30 @@ function rebind(
   if (!canHoldName(output.node)) return false
   if (isSubgraphInputNode(output.node)) {
     const port = output.node.slots[output.slot]
-    const widgets = []
+    const targets = []
     for (const link of getters(graph, holder)) {
       const node = targetNodeById(graph, link.target_id)
       if (
         !node ||
         isSubgraphOutputNode(node) ||
-        !canConnect(output, { node, slot: link.target_slot }) ||
-        node.onConnectInput?.(
-          link.target_slot,
-          port.type,
-          port,
-          output.node,
-          -1
-        ) === false
+        !canConnect(output, { node, slot: link.target_slot })
       )
         return false
-      const widget = node.getWidgetFromSlot(node.inputs[link.target_slot])
-      if (widget) widgets.push(widget)
+      targets.push({ node, slot: link.target_slot })
     }
+    const widgets = targets.flatMap(
+      ({ node, slot }) => node.getWidgetFromSlot(node.inputs[slot]) ?? []
+    )
     const reference = port._widget ?? widgets[0]
     if (widgets.some((widget) => !port.matchesWidget(widget, reference)))
+      return false
+    if (
+      targets.some(
+        ({ node, slot }) =>
+          node.onConnectInput?.(slot, port.type, port, output.node, -1) ===
+          false
+      )
+    )
       return false
   }
   const previous = tracked(holder)
