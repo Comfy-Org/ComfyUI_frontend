@@ -1,9 +1,12 @@
-import type { ExtApiHost, HostDocumentBackend } from '@/platform/extApi/host'
+import type {
+  ExtApiHost,
+  HostCommitEvent,
+  HostDocumentBackend
+} from '@/platform/extApi/host'
 import { createExtensionRuntime } from '@/platform/extApi/runtime'
 import type { ExtensionRuntime } from '@/platform/extApi/runtime'
 import { buildSlotRecords, resolveSlotRef } from '@/platform/extApi/slotRef'
 import type {
-  CommitEvent,
   CommitSource,
   ComponentTarget,
   DocumentInfo,
@@ -538,7 +541,8 @@ export function createTestDocument(options: TestDocumentOptions = {}) {
   const docUid = options.uid ?? ('doc:test' as DocumentUid)
   const rootGraphId = options.rootGraphId ?? ('graph:root' as GraphScopeId)
   const subgraphs = [...(options.subgraphs ?? [])]
-  const commitListeners = new Set<(event: CommitEvent) => void>()
+  const commitListeners = new Set<(event: HostCommitEvent) => void>()
+  let version = 1
 
   const state: TestDocumentState = {
     docUid,
@@ -683,8 +687,20 @@ export function createTestDocument(options: TestDocumentOptions = {}) {
       return state.persistedComponents.get(`${target}:${targetId}:${key}`)
     },
     emitCommit(source: CommitSource, ops: readonly GraphOp[] = []) {
+      version++
       for (const listener of commitListeners) {
-        listener({ documentUid: docUid, source, ops })
+        listener({
+          documentUid: docUid,
+          version,
+          source,
+          ops,
+          addedNodeIds: [],
+          changedNodeIds: [],
+          removedNodeIds: [],
+          changedWidgets: [],
+          changedLinks: [],
+          pass: 1
+        })
       }
     }
   }
@@ -807,7 +823,8 @@ export function createTestExtApiHost(options: TestExtApiHostOptions = {}) {
       onLifecycle(listener) {
         lifecycleListeners.add(listener)
         return () => lifecycleListeners.delete(listener)
-      }
+      },
+      onCommit: (listener) => doc.backend.onCommit(listener)
     },
     defs: {
       get: (type) => defs.get(type),

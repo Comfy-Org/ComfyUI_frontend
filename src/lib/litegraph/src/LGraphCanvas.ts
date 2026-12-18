@@ -6253,6 +6253,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       link?.id,
       createAddNodeMenuItem(this, [e.canvasX, e.canvasY], connectNewNode)
     )
+    if (link)
+      options.push(...(graphMenuHooks.linkMenuItems?.(this, link) ?? []))
     showMenu<string>(options, {
       event: e,
       title,

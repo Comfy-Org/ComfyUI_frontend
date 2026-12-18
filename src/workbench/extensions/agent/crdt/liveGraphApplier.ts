@@ -1464,16 +1464,18 @@ export class LiveGraphApplier {
     return withActor(context.actor, () => {
       const canvas = this.deps.getCanvas?.()
       canvas?.emitBeforeChange()
-      try {
-        return withLiveAgentTurnWrites(
-          { isLiveAgentTurn: context.liveAgentTurn === true },
-          () => withGraphIntentSource('agent-remote', () => restoringLinks(fn))
-        )
-      } finally {
-        if (canvas) canvas.setDirty(true, true)
-        else graph.setDirtyCanvas(true, true)
-        canvas?.emitAfterChange()
-      }
+      return withGraphIntentSource('agent-remote', () => {
+        try {
+          return withLiveAgentTurnWrites(
+            { isLiveAgentTurn: context.liveAgentTurn === true },
+            () => restoringLinks(fn)
+          )
+        } finally {
+          if (canvas) canvas.setDirty(true, true)
+          else graph.setDirtyCanvas(true, true)
+          canvas?.emitAfterChange()
+        }
+      })
     })
   }
 

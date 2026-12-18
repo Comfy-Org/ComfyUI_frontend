@@ -1,16 +1,21 @@
+import { recordApplied } from '@/platform/nodeApi/shared/commits'
 import { PACK_PROPERTIES } from '@/platform/nodeApi/shared/packProperties'
-import { editRefusal } from '@/platform/nodeApi/shared/runningAs'
+import {
+  editRefusal,
+  runningUpdate,
+  remoteCheckpoint,
+  viewRefusal
+} from '@/platform/nodeApi/shared/runningAs'
 
 import type { ComponentsRegistry } from './components'
 import { createEdit } from './edits'
-import type { ExtApiHost, HostDocumentBackend } from './host'
+import type { ExtApiHost, HostCommitEvent, HostDocumentBackend } from './host'
 import type { ExtensionRegistries } from './registries'
-import { isSavableJsonValue } from './schema'
+import { readOperations } from './graphOpInput'
 import { resolveSlotRef } from './slotRef'
 import type { SlotShape } from './slotRef'
 import type {
   Bounds,
-  CommitEvent,
   ComponentRef,
   ComponentTarget,
   DispatchFailureReason,
@@ -23,7 +28,6 @@ import type {
   GraphOp,
   GraphScopeId,
   JsonValue,
-  LocalCommitEvent,
   NodeId,
   NodeRecord,
   PackId,
@@ -32,9 +36,6 @@ import type {
   Unsubscribe,
   WidgetId
 } from './types'
-
-/** Host re-entry cap for reactive `onLocalCommit` mutators (Overlap Rule 4). */
-const MAX_LOCAL_COMMIT_PASSES = 4
 
 interface PendingNodeInfo {
   readonly type: string
@@ -74,6 +75,7 @@ interface PreflightContext {
   readonly resolvedNodes: ReadonlyMap<string, NodeId>
   readonly slotsChanged: Set<string>
   readonly checkedAtTurn: Set<number>
+  readonly removedWidgets: Map<string, Set<string>>
   readonly removedNodes: Set<string>
   readonly removedGroups: Set<string>
   readonly validatedComponents: Map<number, ValidatedComponentWrite>
@@ -338,7 +340,7 @@ function parseSetComponent(
     persist: validation.persist,
     target: validation.target
   })
-  return op
+  return { ...op, value: validation.parsed }
 }
 
 function validateSetComponent(
@@ -485,17 +487,53 @@ function validateSetProperty(
   return check.ok ? refusedInSharedDoc(ctx, 'setProperty') : check.failure
 }
 
+function shiftsSavedWidget(
+  ctx: PreflightContext,
+  nodeId: string,
+  name: string,
+  widgets: NodeRecord['widgets']
+): boolean {
+  const removed = ctx.removedWidgets.get(nodeId)
+  const index = widgets.findIndex((widget) => widget.name === name)
+  if (!widgets.slice(index + 1).some((widget) => !removed?.has(widget.name)))
+    return false
+  return (
+    ctx.backend.removalShiftsSavedWidget?.(
+      liveNodeId(ctx, nodeId),
+      name,
+      removed
+    ) ?? true
+  )
+}
+
 function validateWidgetEdit(
   ctx: PreflightContext,
-  op: Extract<GraphOp, { readonly op: 'removeWidget' | 'setWidgetOptions' }>
+  op: Extract<
+    GraphOp,
+    { readonly op: 'removeWidget' | 'setWidgetOptions' | 'setWidgetValues' }
+  >
 ): PreflightFailure | undefined {
   const check = requireEditableNode(ctx, op.nodeId, op.op)
   if (!check.ok) return check.failure
-  return ctx.backend
-    .getNode(liveNodeId(ctx, op.nodeId))
-    ?.widgets.some(({ name }) => name === op.name)
-    ? undefined
-    : { reason: 'entity_not_found', message: `Widget "${op.name}" not found` }
+  const widgets = ctx.backend.getNode(liveNodeId(ctx, op.nodeId))?.widgets
+  const removed = ctx.removedWidgets.get(op.nodeId)
+  const names = op.op === 'setWidgetValues' ? Object.keys(op.values) : [op.name]
+  for (const name of names) {
+    if (
+      removed?.has(name) ||
+      !widgets?.some((widget) => widget.name === name)
+    ) {
+      return {
+        reason: 'entity_not_found',
+        message: `Widget "${name}" not found`
+      }
+    }
+  }
+  if (op.op === 'removeWidget') {
+    if (ctx.shared && shiftsSavedWidget(ctx, op.nodeId, op.name, widgets ?? []))
+      return refusedInSharedDoc(ctx, 'removeWidget')
+    ctx.removedWidgets.set(op.nodeId, (removed ?? new Set()).add(op.name))
+  }
 }
 
 type OpValidatorMap = {
@@ -522,10 +560,7 @@ const OP_VALIDATORS: OpValidatorMap = {
       op.resizes.map((r) => r.nodeId),
       'resizeNodes'
     ),
-  setWidgetValues: (ctx, op) => {
-    const check = requireEditableNode(ctx, op.nodeId, 'setWidgetValues')
-    return check.ok ? undefined : check.failure
-  },
+  setWidgetValues: validateWidgetEdit,
   addInput: (ctx, op) => validateAddSlot(ctx, op, 'input'),
   removeInput: (ctx, op) => validateSlotEdit(ctx, op, 'input'),
   addOutput: (ctx, op) => validateAddSlot(ctx, op, 'output'),
@@ -543,43 +578,12 @@ const OP_VALIDATORS: OpValidatorMap = {
   setComponent: (ctx, op, index) => validateSetComponent(ctx, op, index),
   deleteLegacyProperty: (ctx, op) => validateDeleteLegacyProperty(ctx, op),
   setProperty: (ctx, op) => validateSetProperty(ctx, op),
-  removeWidget: (ctx, op) => validateWidgetEdit(ctx, op),
-  setWidgetOptions: (ctx, op) => validateWidgetEdit(ctx, op)
+  removeWidget: validateWidgetEdit,
+  setWidgetOptions: validateWidgetEdit
 }
 
 function invalid(message: string): PreflightFailure {
   return { reason: 'invalid_edit', message }
-}
-
-function parseSetProperty(
-  op: Extract<GraphOp, { readonly op: 'setProperty' }>
-): GraphOp | PreflightFailure {
-  if (!isPropertyKey(op.name) || PACK_PROPERTIES.has(op.name)) {
-    return invalid(`Property "${op.name}" cannot be set by a pack`)
-  }
-  return isSavableJsonValue(op.value)
-    ? { ...op, value: structuredClone(op.value) }
-    : invalid(`Property "${op.name}" must be savable JSON`)
-}
-
-function parseWidgetValues(
-  op: Extract<GraphOp, { readonly op: 'setWidgetValues' }>
-): GraphOp | PreflightFailure {
-  const unsavable = Object.entries(op.values).find(
-    ([, value]) => !isSavableJsonValue(value)
-  )
-  return unsavable
-    ? invalid(`Widget "${unsavable[0]}" value must be savable JSON`)
-    : { ...op, values: structuredClone(op.values) }
-}
-
-function parseWidgetOptions(
-  op: Extract<GraphOp, { readonly op: 'setWidgetOptions' }>
-): GraphOp | PreflightFailure {
-  return isSavableJsonValue(op.patch) &&
-    Object.keys(op.patch).every(isPropertyKey)
-    ? { ...op, patch: structuredClone(op.patch) }
-    : invalid('Widget options must be savable JSON under plain keys')
 }
 
 function parseOp(
@@ -589,11 +593,13 @@ function parseOp(
 ): GraphOp | PreflightFailure {
   switch (op.op) {
     case 'setProperty':
-      return parseSetProperty(op)
-    case 'setWidgetValues':
-      return parseWidgetValues(op)
+      return isPropertyKey(op.name) && !PACK_PROPERTIES.has(op.name)
+        ? op
+        : invalid(`Property "${op.name}" cannot be set by a pack`)
     case 'setWidgetOptions':
-      return parseWidgetOptions(op)
+      return Object.keys(op.patch).every(isPropertyKey)
+        ? op
+        : invalid('Widget options must have plain keys')
     case 'deleteLegacyProperty':
       return isPropertyKey(op.key)
         ? op
@@ -704,6 +710,7 @@ function createPreflightContext(
     resolvedNodes: new Map(),
     slotsChanged: new Set(),
     checkedAtTurn: new Set(),
+    removedWidgets: new Map(),
     removedNodes: new Set(),
     removedGroups: new Set(),
     validatedComponents: new Map()
@@ -760,6 +767,7 @@ function turnOf(preflight: PreflightContext): TurnContext {
     ...preflight,
     resolvedNodes,
     pendingNodes: new Map(),
+    removedWidgets: new Map(),
     removedNodes: new Set(),
     removedGroups: new Set()
   }
@@ -852,13 +860,22 @@ function applyAtTurn(
 ): PreflightFailure | undefined {
   const refused = checkAtTurn(turn, op, index)
   if (refused) return refused
-  if (op.op === 'addNode') return addNodeAtTurn(turn, op)
-  if (op.op === 'setComponent') {
-    return applyComponentWrite(turn.preflight, op, index, turn.resolvedNodes)
-  }
   const applied =
     op.op === 'setWidgetValues' ? normalizedWidgetValues(turn, op) : op
-  return turn.preflight.backend.applyOp(applied, turn.resolvedNodes)
+  const failure = applyChecked(turn, applied, index)
+  if (!failure) recordApplied(turn.preflight.backend.transaction, applied)
+  return failure
+}
+
+function applyChecked(
+  turn: TurnContext,
+  op: GraphOp,
+  index: number
+): PreflightFailure | undefined {
+  if (op.op === 'addNode') return addNodeAtTurn(turn, op)
+  if (op.op === 'setComponent')
+    return applyComponentWrite(turn.preflight, op, index, turn.resolvedNodes)
+  return turn.preflight.backend.applyOp(op, turn.resolvedNodes)
 }
 
 function caughtAtTurn(
@@ -890,6 +907,48 @@ function applyOps(turn: TurnContext, ops: readonly GraphOp[]): DispatchResult {
     }
   }
   return { ok: true, createdNodes: Object.fromEntries(turn.resolvedNodes) }
+}
+
+function planOperations(
+  preflight: PreflightContext,
+  inputs: readonly GraphOp[]
+): GraphOp[] | DispatchResult {
+  const planned: GraphOp[] = []
+  for (const [index, op] of inputs.entries()) {
+    const parsed = parseOp(preflight, op, index)
+    if ('reason' in parsed) return fail(index, parsed)
+    const failure = checkOnList(preflight, parsed, index)
+    if (failure) return fail(index, failure)
+    planned.push(parsed)
+  }
+  return planned
+}
+
+function localLayout(op: GraphOp): boolean {
+  return (
+    op.op === 'moveNodes' ||
+    op.op === 'resizeNodes' ||
+    op.op === 'setWidgetOptions'
+  )
+}
+
+function deliverCommit(
+  host: ExtApiHost,
+  packId: PackId,
+  area: string,
+  event: HostCommitEvent,
+  deliver: () => void
+): void {
+  try {
+    const returned: unknown = runningUpdate(event, packId, deliver)
+    if (returned instanceof Promise) {
+      returned.catch((error: unknown) =>
+        host.reportFailure(packId, area, error)
+      )
+    }
+  } catch (error) {
+    host.reportFailure(packId, area, error)
+  }
 }
 
 function createDocumentReader(
@@ -973,7 +1032,7 @@ function createDocumentReader(
     ): T | undefined {
       return components.readComponent(backend, ref, targetId)
     },
-    select: (nodeIds) => !editRefusal('select') && backend.select(nodeIds),
+    select: (nodeIds) => !viewRefusal('select') && backend.select(nodeIds),
     snapshot: () => backend.snapshot(),
 
     edit(build, options) {
@@ -987,7 +1046,8 @@ function createDocumentReader(
       ops: readonly GraphOp[],
       options?: { readonly coalesceKey?: string }
     ): DispatchResult {
-      const locked = editRefusal('documents.dispatch')
+      const remote = remoteCheckpoint()
+      const locked = !remote && editRefusal('documents.dispatch')
       if (locked) return fail(0, locked)
       if (!backend.isOpen()) return fail(0, notOnScreen(host, backend))
       const preflight = createPreflightContext(
@@ -997,29 +1057,52 @@ function createDocumentReader(
         registries,
         reader
       )
-      const planned: GraphOp[] = []
-      for (const [index, op] of ops.entries()) {
-        const parsed = parseOp(preflight, op, index)
-        if ('reason' in parsed)
-          return reportOnce(host, pack, fail(index, parsed))
-        const failure = checkOnList(preflight, parsed, index)
-        if (failure) return reportOnce(host, pack, fail(index, failure))
-        planned.push(parsed)
+      const inputs = readOperations(ops)
+      if ('failedIndex' in inputs)
+        return reportOnce(
+          host,
+          pack,
+          fail(inputs.failedIndex, invalid('Malformed graph operation'))
+        )
+      if (
+        remote &&
+        (remote.documentUid !== backend.info.uid || !inputs.every(localLayout))
+      ) {
+        return fail(0, {
+          reason: 'unsupported_in_shared_doc',
+          message:
+            'A remote update can only refresh the layout of its own document.'
+        })
       }
+      const planned = planOperations(preflight, inputs)
+      if (!Array.isArray(planned)) return reportOnce(host, pack, planned)
       const turn = turnOf(preflight)
-      const result = backend.runUndoStep(() => applyOps(turn, planned), options)
+      const apply = () => applyOps(turn, planned)
+      const result = remote
+        ? (backend.applyRemoteLayout?.(remote.version, apply) ??
+          fail(0, {
+            reason: 'unsupported_in_shared_doc',
+            message: 'The remote checkpoint has passed.'
+          }))
+        : backend.runUndoStep(apply, options)
       return reportOnce(host, pack, result, turn.cause)
     },
 
-    onCommit(listener: (event: CommitEvent) => void): Unsubscribe {
+    onCommit(listener) {
+      if (typeof listener !== 'function') {
+        host.reportFailure(
+          packId,
+          'documents.onCommit',
+          new TypeError('A commit listener must be a function')
+        )
+        return () => {}
+      }
       return bindScopedUnsubscribe(signal, () =>
-        backend.onCommit((event) => {
-          try {
-            listener(event)
-          } catch (error) {
-            host.reportFailure(packId, 'documents.onCommit', error)
-          }
-        })
+        backend.onCommit((event) =>
+          deliverCommit(host, packId, 'documents.onCommit', event, () =>
+            listener({ ...event, doc: reader })
+          )
+        )
       )
     }
   }
@@ -1054,76 +1137,24 @@ export function createDocumentsService(
     open: (workflow) => host.documents.open(workflow),
     registerImporter: (importer) =>
       registries.registerImporter(packId, importer, signal),
-    onLocalCommit(listener: (event: LocalCommitEvent) => void): Unsubscribe {
-      const passDepth = new Map<DocumentUid, number>()
-      const docUnsubs = new Map<DocumentUid, Unsubscribe>()
-
-      const attach = (backend: HostDocumentBackend | undefined) => {
-        if (!backend || docUnsubs.has(backend.info.uid)) return
-        const uid = backend.info.uid
-        const docReader = createDocumentReader(
-          backend,
-          host,
-          components,
-          registries,
-          pack
+    onLocalCommit(listener) {
+      if (typeof listener !== 'function') {
+        host.reportFailure(
+          packId,
+          'documents.onLocalCommit',
+          new TypeError('A commit listener must be a function')
         )
-        const unsub = backend.onCommit((event) => {
-          // Ben H1: strictly ignore 'undo', 'redo', 'remote', and 'load' commits!
-          if (event.source !== 'local') return
-          const pass = (passDepth.get(uid) ?? 0) + 1
-          // Overlap Rule 4: cap re-entrant follow-up commits at 4 passes
-          if (pass > MAX_LOCAL_COMMIT_PASSES) {
-            host.reportFailure(
-              packId,
-              'documents.onLocalCommit.reentryCap',
-              new Error(
-                `Exceeded ${MAX_LOCAL_COMMIT_PASSES}-pass local commit re-entry cap`
-              )
-            )
-            return
-          }
-          passDepth.set(uid, pass)
-          try {
-            listener({
-              ...event,
-              source: 'local',
-              doc: docReader,
-              pass
-            })
-          } catch (error) {
-            host.reportFailure(packId, 'documents.onLocalCommit', error)
-          } finally {
-            const nextDepth = (passDepth.get(uid) ?? 1) - 1
-            if (nextDepth <= 0) passDepth.delete(uid)
-            else passDepth.set(uid, nextDepth)
-          }
+        return () => {}
+      }
+      return bindScopedUnsubscribe(signal, () =>
+        host.documents.onCommit((event) => {
+          const doc = wrap(host.documents.get(event.documentUid))
+          if (event.source !== 'local' || !doc) return
+          deliverCommit(host, packId, 'documents.onLocalCommit', event, () =>
+            listener({ ...event, source: 'local', doc })
+          )
         })
-        docUnsubs.set(uid, unsub)
-      }
-
-      attach(host.documents.active())
-      for (const info of host.documents.all()) {
-        attach(host.documents.get(info.uid))
-      }
-
-      const stopLifecycle = host.documents.onLifecycle((event) => {
-        if (event.phase === 'open' || event.phase === 'activate') {
-          attach(host.documents.get(event.doc.uid))
-        } else if (event.phase === 'close') {
-          const stop = docUnsubs.get(event.doc.uid)
-          if (stop) {
-            docUnsubs.delete(event.doc.uid)
-            stop()
-          }
-        }
-      })
-
-      return bindScopedUnsubscribe(signal, () => () => {
-        stopLifecycle()
-        for (const stop of docUnsubs.values()) stop()
-        docUnsubs.clear()
-      })
+      )
     },
     onLifecycle(
       listener: (event: {

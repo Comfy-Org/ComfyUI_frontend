@@ -23,6 +23,7 @@ import {
   slotReads,
   widgetReads
 } from '@/platform/nodeApi/shared/reads'
+import { nodeForEach } from '@/platform/nodeApi/shared/nodeForEach'
 import { versionMembers } from '@/platform/nodeApi/versionMembers'
 
 import { FEATURES, VERSION } from './features'
@@ -42,7 +43,7 @@ export function createApi(runtime: NodeApiRuntime): Comfy {
     defineComponent,
     abortPrompt,
     documents: Object.freeze({}),
-    nodes: Object.freeze({ ...nodeReads, ...nodeEdits }),
+    nodes: Object.freeze({ ...nodeReads, ...nodeEdits, forEach: nodeForEach }),
     widgets: Object.freeze({ ...widgetReads, ...widgetEdits }),
     slots: Object.freeze({ ...slotReads, ...slotEdits }),
     links: linkEdits,

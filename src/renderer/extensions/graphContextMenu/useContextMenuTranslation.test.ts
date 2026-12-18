@@ -1,3 +1,5 @@
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { collectExtMenuActionsForActiveDoc } from '@/platform/extApi/registryAccess'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
@@ -5,7 +7,8 @@ import type {
   IContextMenuOptions,
   IContextMenuValue,
   INodeInputSlot,
-  IWidget
+  IWidget,
+  LLink
 } from '@/lib/litegraph/src/litegraph'
 
 import { resolveNodeDefText } from '@/i18n'
@@ -36,6 +39,8 @@ vi.mock(import('@/i18n'), () => ({
   t: (key: string) => key,
   te: (key: string) => key === 'contextMenu.Clone'
 }))
+
+vi.mock(import('@/platform/extApi/registryAccess'), { spy: true })
 
 vi.mock(import('@/platform/graphRepair/repairMenu'), { spy: true })
 
@@ -162,11 +167,37 @@ describe('useContextMenuTranslation', () => {
     onTestFinished(() => {
       Object.defineProperty(prototype, 'getCanvasMenuOptions', canvasMenu)
       delete graphMenuHooks.canvasMenuItems
+      delete graphMenuHooks.linkMenuItems
       delete graphMenuHooks.nodeMenuItems
       delete graphMenuHooks.prepareMenu
     })
     useContextMenuTranslation()
   }
+
+  it('runs a link action only while the original link is still active', async () => {
+    installMenuHooks()
+    const graph = new LGraph()
+    const canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
+    useCanvasStore().canvas = canvas
+    const link = fromPartial<LLink>({ id: toLinkId(17) })
+    const lookup = vi.spyOn(graph, 'getLink').mockReturnValue(link)
+    const run = vi.fn()
+    const collect = vi.mocked(collectExtMenuActionsForActiveDoc)
+    collect.mockReturnValueOnce([fromPartial({ label: 'Apply', run })])
+    const items = graphMenuHooks.linkMenuItems?.(canvas, link)
+    expect(collect).toHaveBeenCalledWith('link', {
+      linkId: '17',
+      selectedNodeIds: []
+    })
+    const item = items?.[0]
+    assert.exists(item?.callback)
+    await item.callback.call(fromPartial({}))
+    expect(run).toHaveBeenCalledOnce()
+    lookup.mockReturnValue(fromPartial<LLink>({ id: link.id }))
+    await item.callback.call(fromPartial({}))
+    expect(run).toHaveBeenCalledOnce()
+    expect(graphMenuHooks.linkMenuItems?.(canvas, link)).toEqual([])
+  })
 
   it('translates a LiteGraph.ContextMenu an extension constructs without options', () => {
     installMenuHooks()

@@ -73,7 +73,6 @@ import { useAppMode } from '@/composables/useAppMode'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { presentRootGraph } from '@/platform/workflow/core/services/presentRootGraph'
-import { useNodeApiHost } from '@/platform/nodeApi/nodeApiHost'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import {
   provideWorkflowService,
@@ -884,7 +883,6 @@ export const useWorkflowService = () => {
           app.frameNodesArrivingInEmptyWorkflow(graph)
         useNodeOutputStore().restorePreviewsForWorkflow(loaded.path)
         await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
-        useNodeApiHost().workflowLoaded()
         requestAnimationFrame(() => {
           app.canvas.setDirty(true, true)
         })

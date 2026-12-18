@@ -331,7 +331,8 @@ function createFakeHost(): FakeHostState {
       get: (uid) => (uid === docUid ? backend : undefined),
       all: () => [docInfo],
       open: async () => docUid,
-      onLifecycle: () => () => {}
+      onLifecycle: () => () => {},
+      onCommit: () => () => {}
     },
     defs: {
       get: (type) => defs.get(type),

@@ -4,9 +4,10 @@ import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyW
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { createUuidv4 } from '@/utils/uuid'
 
+import { onCommits } from '@/platform/nodeApi/shared/commits'
 import { createHostEvent } from '@/platform/nodeApi/shared/hostEvent'
+import { documentUid } from '@/platform/nodeApi/shared/identities'
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
-import { createListeners } from '@/platform/nodeApi/shared/listeners'
 import type { Unsubscribe } from '@/platform/extApi/types'
 import type { DocumentHandle } from '@/platform/nodeApi/v4/types'
 
@@ -24,17 +25,12 @@ export interface Documents {
   ): Unsubscribe
   onDocumentActivated(listener: (document: DocumentHandle) => void): Unsubscribe
   onDocumentClosed(listener: (document: DocumentHandle) => void): Unsubscribe
-  /** Tells packs a workflow finished loading, or an undo or redo restored one; true if a pack listens. */
-  workflowLoaded(): boolean
 }
 
 /** Open documents, one per editing session: a workflow from open until close. */
 export function createDocuments(): Documents {
   const handles = new WeakMap<Session, DocumentHandle>()
   const sessions = new WeakMap<object, Session>()
-  const loaded =
-    createListeners<[DocumentHandle | undefined]>('onWorkflowLoaded')
-
   function handleFor(session: Session): DocumentHandle {
     let handle = handles.get(session)
     if (!handle) {
@@ -68,7 +64,17 @@ export function createDocuments(): Documents {
   return {
     current,
     changeTrackerOf,
-    onWorkflowLoaded: loaded.subscribe,
+    onWorkflowLoaded: createHostEvent<[DocumentHandle | undefined]>(
+      'onWorkflowLoaded',
+      (emit) =>
+        onCommits(undefined, ({ pass, source, documentUid: uid }) => {
+          if (pass !== 1 || source === 'local' || source === 'remote') return
+          const session = useWorkflowStore().openWorkflows.find(
+            (workflow) => documentUid(workflow) === uid
+          )?.changeTracker
+          if (session) emit(handleFor(session))
+        })
+    ),
     onDocumentActivated: createHostEvent<[DocumentHandle]>(
       'onDocumentActivated',
       (emit) =>
@@ -87,12 +93,7 @@ export function createDocuments(): Documents {
             if (!open.includes(session)) emit(handleFor(session))
           }
         })
-    ),
-    workflowLoaded: () => {
-      const listened = !loaded.isEmpty()
-      loaded.notify(current())
-      return listened
-    }
+    )
   }
 }
 

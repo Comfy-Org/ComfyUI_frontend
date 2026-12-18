@@ -10,11 +10,18 @@ import {
   convertOutputsToNamedLinks
 } from '@/core/graph/namedOutputs/namedOutputs'
 import { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import type { LGraph, LGraphGroup } from '@/lib/litegraph/src/litegraph'
+import type {
+  LGraph,
+  LGraphCanvas,
+  LGraphGroup,
+  LLink
+} from '@/lib/litegraph/src/litegraph'
 import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
 import { collectExtMenuActionsForActiveDoc } from '@/platform/extApi/registryAccess'
-import { groupIdOf, idOf } from '@/platform/nodeApi/shared/identities'
+import type { ResolvedMenuAction } from '@/platform/extApi/registries'
+import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
+import { groupIdOf, idOf, linkIdOf } from '@/platform/nodeApi/shared/identities'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   shouldHideLinkedCoreMediaInputActions,
@@ -139,15 +146,45 @@ function buildExtMenuOptions(
     groupId: groupContext?.graph
       ? groupIdOf(groupContext.graph, groupContext)
       : undefined
-  }).map((action) => ({
+  }).map((action) => extensionOption(action))
+}
+
+function extensionOption(
+  action: ResolvedMenuAction,
+  isCurrent?: () => boolean
+): MenuOption {
+  function guarded(run: () => unknown) {
+    return () => {
+      if (!isCurrent || isCurrent()) run()
+    }
+  }
+  return {
     label: action.label,
-    action: action.run ? () => void action.run?.() : undefined,
-    hasSubmenu: Boolean(action.children && action.children.length > 0),
+    action: action.run && guarded(action.run),
+    hasSubmenu: Boolean(action.children?.length),
     submenu: action.children?.map((child) => ({
       label: child.label,
-      action: child.run
+      action: guarded(child.run)
     }))
-  }))
+  }
+}
+
+/** A saved link number can be reused after a load or in another graph. */
+export function linkMenuOptions(
+  canvas: LGraphCanvas,
+  link: LLink
+): MenuOption[] {
+  const graph = canvas.graph
+  if (!graph) return []
+  const isCurrent = () =>
+    useCanvasStore().canvas === canvas &&
+    canvas.graph === graph &&
+    graph.getLink(link.id) === link
+  if (!isCurrent()) return []
+  return collectExtMenuActionsForActiveDoc('link', {
+    linkId: linkIdOf(link.id),
+    selectedNodeIds: selectedCanvasNodes(canvas).flatMap((n) => idOf(n) ?? [])
+  }).map((action) => extensionOption(action, isCurrent))
 }
 
 export function useMoreOptionsMenu() {

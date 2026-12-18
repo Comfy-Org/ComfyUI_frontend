@@ -20,7 +20,7 @@ import {
   widgetIdOf
 } from './identities'
 import { groupRecord, nodeRecord } from './records'
-import { editRefusal } from './runningAs'
+import { viewRefusal } from './runningAs'
 import { deepFreeze, savedCopier, savedRecord } from './savedCopy'
 
 const copyOfSaved = savedCopier()
@@ -91,7 +91,7 @@ export const nodeReads: ComfyNodeReads = Object.freeze({
   },
   getScreenRect: screenRect,
   centerOn(id: unknown) {
-    if (editRefusal('nodes.centerOn')) return false
+    if (viewRefusal('nodes.centerOn')) return false
     const node = liveNode(id)
     const canvas = useApp().canvasOrUndefined
     if (!node || !canvas || canvas.graph !== node.graph) return false

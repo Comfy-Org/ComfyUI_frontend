@@ -1,6 +1,7 @@
 import type {
   LGraphCanvas,
-  LGraphNode
+  LGraphNode,
+  LLink
 } from '@comfyorg/graph-model/entityRegistry'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 
@@ -12,6 +13,10 @@ import type {
 /** Points where the app shapes litegraph's context menus without patching its classes. */
 interface GraphMenuHooks {
   canvasMenuItems?(canvas: LGraphCanvas): (IContextMenuValue | null)[]
+  linkMenuItems?(
+    canvas: LGraphCanvas,
+    link: LLink
+  ): (IContextMenuValue<string> | null)[]
   nodeMenuItems?(
     node: LGraphNode,
     items: (IContextMenuValue | null)[]

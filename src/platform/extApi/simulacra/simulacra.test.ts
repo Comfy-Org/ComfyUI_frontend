@@ -164,7 +164,8 @@ function createSimHost(): FakeSimHost {
       get: (uid) => (uid === docInfo.uid ? docBackend : undefined),
       all: () => [docInfo],
       open: async () => docInfo.uid,
-      onLifecycle: () => () => {}
+      onLifecycle: () => () => {},
+      onCommit: () => () => {}
     },
     defs: {
       get: () => undefined,

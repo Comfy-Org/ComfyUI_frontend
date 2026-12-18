@@ -2,6 +2,8 @@ import { hasAppliedOp, linksMap, nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
 import type * as Y from 'yjs'
 
+import { isGraphLoading } from '@/core/graph/graphLoadState'
+import type { WorkflowChangeTracker } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -41,6 +43,22 @@ export interface HeldLinkTarget {
 }
 
 const NO_OWNED_INPUTS: OwnsLinkInput = () => false
+
+/** The follower keeps incoming changes collected until the graph has a free undo boundary. */
+export function graphForProjection(
+  graph: LGraph | undefined,
+  tracker: WorkflowChangeTracker | null | undefined
+): LGraph | null {
+  if (
+    !graph ||
+    isGraphLoading(graph) ||
+    tracker?.transaction ||
+    tracker?.hasPreview ||
+    tracker?._restoringState
+  )
+    return null
+  return graph
+}
 
 interface BoundTarget {
   follower: FollowerDoc

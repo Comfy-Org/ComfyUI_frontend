@@ -1,3 +1,4 @@
+import { shallowReactive } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import _ from 'es-toolkit/compat'
 
@@ -47,6 +48,9 @@ import { isModalOpen } from '@/utils/modalUtil'
 import { mergeNodeOutput } from '@/utils/nodeOutputUtil'
 
 import { api } from './api'
+import { emitGraphCommit } from '@/core/graph/graphCommit'
+import type { GraphCommitSource } from '@/core/graph/graphCommit'
+import { isApplyingRemoteChange } from '@/lib/litegraph/src/graphIntents'
 import { emitGraphRestored } from './graphRestore'
 import {
   collectNodeHistoryWidgets,
@@ -431,10 +435,27 @@ export class ChangeTracker implements WorkflowChangeTracker {
   undoQueue: ComfyWorkflowJSON[] = []
   redoQueue: ComfyWorkflowJSON[] = []
   changeCount: number = 0
+  private readonly activity = shallowReactive<{
+    change?: { includesRemote: boolean }
+    restoring: boolean
+    preview?: { interrupt: () => void; rollback: () => void }
+  }>({ restoring: false })
+
+  get transaction() {
+    return this.activity.change
+  }
+
   /**
    * Whether the redo/undo restoring is in progress.
    */
-  _restoringState: boolean = false
+  get _restoringState() {
+    return this.activity.restoring
+  }
+
+  set _restoringState(value: boolean) {
+    this.activity.restoring = value
+  }
+
   private restoreChain?: Promise<void>
   private settlingRestore = false
   private settlingTimer?: ReturnType<typeof setTimeout>
@@ -442,7 +463,11 @@ export class ChangeTracker implements WorkflowChangeTracker {
   private userActedInRestore = false
   private configuredInRestore?: ComfyWorkflowJSON
   private readonly statesAcrossALoad = new WeakSet<ComfyWorkflowJSON>()
-  private preview?: { interrupt: () => void; rollback: () => void }
+
+  private version = 1
+  private committed: ComfyWorkflowJSON
+  private delivering?: GraphCommitSource
+  private refreshingLayout = false
 
   /** Whether a workflow load is configuring this tracker's graph. */
   get isLoadingGraph(): boolean {
@@ -469,6 +494,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     public initialState: ComfyWorkflowJSON
   ) {
     this.activeState = initialState
+    this.committed = clone(initialState)
   }
 
   /** Saves the current state, or the state a load gave, as the initial state.
@@ -537,14 +563,14 @@ export class ChangeTracker implements WorkflowChangeTracker {
       this.activeState,
       this.initialState
     )
-    this.activeState = clone(graph.serialize() as ComfyWorkflowJSON)
+    this.commitState(clone(graph.serialize() as ComfyWorkflowJSON))
     if (this._restoringState) return
     if (loadedWasSaved) this.initialState = clone(this.activeState)
     else this.updateModifiedFlag()
   }
 
   private adopt(state?: ComfyWorkflowJSON) {
-    if (state) this.activeState = clone(state)
+    if (state) this.commitState(clone(state))
     if (this._restoringState) return
 
     this.initialState = clone(this.activeState)
@@ -590,7 +616,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
       reportInactiveTrackerCall('deactivate', this.workflow.path)
       return
     }
-    this.preview?.interrupt()
+    this.activity.preview?.interrupt()
     if (!this._restoringState && canCaptureCanvas(this)) {
       this.captureCanvasState()
     }
@@ -606,7 +632,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
    */
   prepareForSave() {
     if (isActiveTracker(this) && canCaptureCanvas(this)) {
-      this.preview?.interrupt()
+      this.activity.preview?.interrupt()
       this.captureCanvasState()
     }
   }
@@ -690,7 +716,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     const isInsideChangeTransaction = this.changeCount > 0
     if (
       !graph ||
-      this.preview ||
+      this.activity.preview ||
       isInsideChangeTransaction ||
       isUndoRedoing ||
       this.isLoadingGraph ||
@@ -709,38 +735,90 @@ export class ChangeTracker implements WorkflowChangeTracker {
     }
 
     const currentState = clone(graph.serialize()) as ComfyWorkflowJSON
-    if (!ChangeTracker.graphEqual(this.activeState, currentState)) {
-      if (this.settlingRestore) {
-        this.takeIntoRestoredState(currentState)
-        return
-      }
-      const previousState = this.activeState
-      const nodeHistoryWidgets = collectNodeHistoryWidgets(graph)
-      if (
-        !differsOnlyInNodeHistoryWidgets(
-          previousState,
-          currentState,
-          nodeHistoryWidgets
-        )
-      ) {
-        this.undoQueue.push(previousState)
-        if (this.undoQueue.length > ChangeTracker.MAX_HISTORY) {
-          this.undoQueue.shift()
-        }
-        this.redoQueue.length = 0
-      }
-
-      this.activeState = currentState
-      this.updateModified(previousState)
-      forgetRemovedNodeHistories(graph, nodeHistoryWidgets)
-      void this.squashState()
+    if (ChangeTracker.graphEqual(this.activeState, currentState)) return
+    if (this.refreshingLayout) {
+      this.commitState(currentState)
+      this.committed = currentState
+      return
     }
+    const remote = isApplyingRemoteChange() || this.transaction?.includesRemote
+    if (
+      !remote &&
+      (this.settlingRestore || (this.delivering && this.delivering !== 'local'))
+    ) {
+      this.takeIntoRestoredState(currentState)
+      return
+    }
+    this.recordCanvasChange(graph, currentState, remote ? 'remote' : 'local')
   }
+
+  private recordCanvasChange(
+    graph: LGraph,
+    currentState: ComfyWorkflowJSON,
+    source: 'remote' | 'local'
+  ) {
+    const previousState = this.activeState
+    const nodeHistoryWidgets = collectNodeHistoryWidgets(graph)
+    if (
+      !this.delivering &&
+      !differsOnlyInNodeHistoryWidgets(
+        previousState,
+        currentState,
+        nodeHistoryWidgets
+      )
+    ) {
+      this.undoQueue.push(previousState)
+      if (this.undoQueue.length > ChangeTracker.MAX_HISTORY) {
+        this.undoQueue.shift()
+      }
+      this.redoQueue.length = 0
+    }
+
+    this.commitState(currentState)
+    this.updateModified(previousState)
+    forgetRemovedNodeHistories(graph, nodeHistoryWidgets)
+    void this.squashState()
+    this.commit(source)
+  }
+
   private takeIntoRestoredState(state: ComfyWorkflowJSON) {
     if (ChangeTracker.graphEqual(this.activeState, this.initialState))
       this.initialState = clone(state)
-    this.activeState = state
+    this.commitState(state)
     this.updateModified()
+    this.commit(this.delivering ?? 'local')
+  }
+
+  private commitState(next: ComfyWorkflowJSON) {
+    this.activeState = next
+  }
+
+  private commit(source: GraphCommitSource) {
+    const previous = this.committed
+    this.committed = this.activeState
+    this.version++
+    const outer = this.delivering
+    this.delivering = source
+    try {
+      emitGraphCommit({
+        workflow: this.workflow,
+        previous,
+        next: this.activeState,
+        source,
+        version: this.version
+      })
+    } finally {
+      this.delivering = outer
+    }
+  }
+
+  /**
+   * The load's own commit, after the tracker took the loaded graph: no undo step, and the modified mark stays.
+   *
+   * @internal Not part of the public extension API.
+   */
+  commitLoad() {
+    this.commit('load')
   }
 
   squashState = useDebounceFn(() => {
@@ -748,7 +826,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     if (
       !graph ||
       !isActiveTracker(this) ||
-      this.preview ||
+      this.activity.preview ||
       this.changeCount > 0 ||
       this.isLoadingGraph ||
       isChangeCaptureSuppressed() ||
@@ -764,8 +842,9 @@ export class ChangeTracker implements WorkflowChangeTracker {
     if (ChangeTracker.graphEqual(this.activeState, currentState)) return
 
     const previousState = this.activeState
-    this.activeState = currentState
+    this.commitState(currentState)
     this.updateModified(previousState)
+    this.commit('local')
   }, 50)
 
   /**
@@ -798,17 +877,17 @@ export class ChangeTracker implements WorkflowChangeTracker {
   }
 
   get hasPreview() {
-    return this.preview !== undefined
+    return this.activity.preview !== undefined
   }
 
   beginPreview(interrupt: () => void, rollback = interrupt): () => void {
-    this.preview?.interrupt()
+    this.activity.preview?.interrupt()
     this.captureCanvasState()
     const preview = { interrupt, rollback }
-    this.preview = preview
+    this.activity.preview = preview
     return () => {
-      if (this.preview !== preview) return
-      this.preview = undefined
+      if (this.activity.preview !== preview) return
+      this.activity.preview = undefined
       if (isActiveTracker(this)) this.captureCanvasState()
     }
   }
@@ -819,7 +898,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     const restore = async () => {
       if (this._restoringState) return
       this.endSettling()
-      this.preview?.rollback()
+      this.activity.preview?.rollback()
       const prevState = source.pop()
       if (prevState) {
         const restoresHistory = this.restoresHistory(fromOwnHistory, prevState)
@@ -860,7 +939,13 @@ export class ChangeTracker implements WorkflowChangeTracker {
             targetState,
             restoresHistory,
             restoresSavedState,
-            issuedIds
+            issuedIds,
+            direction:
+              source === this.redoQueue
+                ? 'redo'
+                : source === this.undoQueue
+                  ? 'undo'
+                  : 'local'
           })
         }
       }
@@ -883,6 +968,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
       restoresHistory: boolean
       restoresSavedState: boolean
       issuedIds: LGraphState | null
+      direction: GraphCommitSource
     }
   ) {
     const userActed = this.userActedInRestore
@@ -906,13 +992,18 @@ export class ChangeTracker implements WorkflowChangeTracker {
     if (step.restoresSavedState) this.initialState = clone(this.activeState)
     if (!userActed) this.beginSettling()
     keepIssuedIds(this.workflow.graph, step.issuedIds)
-    this.finishRestore(previousState, configured ?? this.activeState)
+    this.finishRestore(
+      previousState,
+      configured ?? this.activeState,
+      step.direction
+    )
     if (userActed) this.captureCanvasState()
   }
 
   private finishRestore(
     previousState: ComfyWorkflowJSON,
-    restoredState: ComfyWorkflowJSON
+    restoredState: ComfyWorkflowJSON,
+    direction: GraphCommitSource
   ) {
     const { workflow } = this
     const { graph } = workflow
@@ -925,6 +1016,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
         previous: previousState,
         next: restoredState
       })
+    this.commit(direction)
   }
 
   private restoresHistory(fromOwnHistory: boolean, state: ComfyWorkflowJSON) {
@@ -958,18 +1050,53 @@ export class ChangeTracker implements WorkflowChangeTracker {
   }
 
   beforeChange() {
+    if (!this.changeCount) this.activity.change = { includesRemote: false }
     this.changeCount++
   }
 
   afterChange() {
     if (this.changeCount === 0) return
-    if (!--this.changeCount) {
+    if (--this.changeCount) {
+      if (this.transaction && isApplyingRemoteChange())
+        this.transaction.includesRemote = true
+      return
+    }
+    try {
       this.captureCanvasState()
+    } finally {
+      this.activity.change = undefined
     }
   }
 
-  /** Runs `fn` as one undo step, joining a step already open; the step closes when `fn` returns or throws. */
-  runTransaction<T>(fn: () => T): T {
+  /** Nested edits share one undo step. A local layout response may join only its matching remote checkpoint. */
+  runTransaction<T>(fn: () => T): T
+  runTransaction<T>(
+    fn: () => T,
+    options: { remoteLayoutVersion: number }
+  ): T | undefined
+  runTransaction<T>(
+    fn: () => T,
+    options?: { remoteLayoutVersion: number }
+  ): T | undefined {
+    if (!options) return this.runChange(fn)
+    if (
+      options.remoteLayoutVersion !== this.version ||
+      this.transaction ||
+      this.hasPreview ||
+      this._restoringState ||
+      this.isLoadingGraph ||
+      !isActiveTracker(this)
+    )
+      return
+    this.refreshingLayout = true
+    try {
+      return this.runChange(fn)
+    } finally {
+      this.refreshingLayout = false
+    }
+  }
+
+  private runChange<T>(fn: () => T): T {
     this.beforeChange()
     try {
       return fn()
@@ -1003,7 +1130,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
       const tracker = getCurrentChangeTracker()
       const selectOnly = isSelectOnly(useApp().canvas)
       if (!selectOnly && tracker instanceof ChangeTracker) {
-        tracker.preview?.rollback()
+        tracker.activity.preview?.rollback()
       }
       requestAnimationFrame(async () => {
         if (tracker && tracker === getCurrentChangeTracker()) {

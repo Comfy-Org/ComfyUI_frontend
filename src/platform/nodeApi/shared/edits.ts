@@ -30,12 +30,18 @@ import {
   resolveMember,
   resolveNode
 } from './identities'
+import { snapshotEditInput } from '@/platform/extApi/graphOpInput'
 import { isSavableJsonValue } from '@/platform/extApi/schema'
 
 import { invalidArgumentText } from './invalidArgument'
 import { nodeRecord } from './records'
 import { reportWarning } from './reportWarning'
-import { editRefusal, inOneStep, runningPack } from './runningAs'
+import {
+  editRefusal,
+  inOneStep,
+  runningPack,
+  remoteCheckpoint
+} from './runningAs'
 
 type Refusal = Extract<DispatchResult, { ok: false }>
 type ReaderOf = (uid: DocumentUid) => DocumentReader | undefined
@@ -184,13 +190,20 @@ function slotTarget(member: string, id: unknown): SlotTarget | Refusal {
     : refusal('entity_not_found', `${member}: slot "${String(id)}" is gone.`)
 }
 
-function gated<Args extends unknown[], Value>(
+function gated<Value>(
   member: string,
-  run: (...args: Args) => DispatchResult<Value>
-): (...args: Args) => DispatchResult<Value> {
+  run: (...args: unknown[]) => DispatchResult<Value>
+): (...args: unknown[]) => DispatchResult<Value> {
   return (...args) => {
-    const locked = editRefusal(member)
-    return locked ? refusal(locked.reason, locked.message) : run(...args)
+    const locked = !remoteCheckpoint() && editRefusal(member)
+    if (locked) return refusal(locked.reason, locked.message)
+    let values: unknown[]
+    try {
+      values = args.map(snapshotEditInput)
+    } catch {
+      return badArgument(member, 'readable arguments', undefined)
+    }
+    return run(...values)
   }
 }
 
@@ -256,7 +269,14 @@ function addNode(type: unknown, init?: unknown): DispatchResult<NodeId> {
   if (!reader)
     return refusal('document_closed', 'nodes.add: no document is open.')
   const result = reader.dispatch([
-    { op: 'addNode', type, ...init, tempId: NEW_NODE }
+    {
+      op: 'addNode',
+      type,
+      graphId: init?.graphId,
+      title: init?.title,
+      position: init?.position,
+      tempId: NEW_NODE
+    }
   ])
   const { [NEW_NODE]: value, ...createdNodes } = result.createdNodes
   return result.ok
@@ -573,14 +593,25 @@ export const linkEdits: ComfyLinks = Object.freeze({
   })
 })
 
-function isAsyncFunction(fn: unknown): boolean {
-  return Object.prototype.toString.call(fn) === '[object AsyncFunction]'
+function isSyncCallback(fn: unknown): boolean {
+  try {
+    return (
+      typeof fn === 'function' &&
+      Object.prototype.toString.call(fn) !== '[object AsyncFunction]'
+    )
+  } catch {
+    return false
+  }
 }
 
-/** Groups synchronous edits for undo. A later refusal does not roll back earlier writes. */
+/**
+ * A batch opens a local undo step. Refuse it during remote updates and restores
+ * before calling user code. Only direct dispatch can validate a complete list of
+ * remote layout operations against the affected document and checkpoint.
+ */
 export function batch<T>(fn: () => T): T | undefined {
   const candidate: unknown = fn
-  if (typeof candidate !== 'function' || isAsyncFunction(candidate)) {
+  if (!isSyncCallback(candidate)) {
     badArgument('batch', 'a synchronous function', candidate)
     return undefined
   }

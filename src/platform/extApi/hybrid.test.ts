@@ -1,7 +1,7 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ExtApiHost, HostDocumentBackend } from './host'
+import type { ExtApiHost, HostCommitEvent, HostDocumentBackend } from './host'
 import { activateBenCorpusHardeningHybrid } from './simulacra/hybrid/benCorpusHardeningHybrid'
 import {
   activateCloudChromeHybrid,
@@ -32,7 +32,6 @@ import { fakeSlotRecords } from './__tests__/testing'
 import { nodeIn, widgetValueIn } from './simulacra/readerNodes'
 import { STABLE } from './types'
 import type {
-  CommitEvent,
   CommitSource,
   DocumentInfo,
   DocumentUid,
@@ -77,7 +76,7 @@ function createHybridTestHost() {
   let undoSteps = 0
   const coalesceKeys: (string | undefined)[] = []
 
-  const commitListeners = new Set<(event: CommitEvent) => void>()
+  const commitListeners = new Set<(event: HostCommitEvent) => void>()
   const executingListeners = new Set<(event: NodeExecutingEvent) => void>()
   const executedListeners = new Set<(event: NodeExecutedEvent) => void>()
   const settingsMap = new Map<string, JsonValue>()
@@ -400,7 +399,18 @@ function createHybridTestHost() {
 
   function emitCommit(source: CommitSource, ops: readonly GraphOp[] = []) {
     for (const listener of commitListeners) {
-      listener({ documentUid: docUid, source, ops })
+      listener({
+        documentUid: docUid,
+        version: 2,
+        source,
+        ops,
+        addedNodeIds: [],
+        changedNodeIds: [],
+        removedNodeIds: [],
+        changedWidgets: [],
+        changedLinks: [],
+        pass: 1
+      })
     }
   }
 
@@ -560,7 +570,8 @@ function createHybridTestHost() {
       get: (uid) => (uid === docUid ? backend : undefined),
       all: () => [docInfo],
       open: async () => docUid,
-      onLifecycle: () => () => {}
+      onLifecycle: () => () => {},
+      onCommit: (listener) => backend.onCommit(listener)
     },
     defs: {
       get: (type) => defs.get(type),
@@ -687,7 +698,7 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     expect(Object.isFrozen(frozen?.nested)).toBe(true)
   })
 
-  it('Op 1 + Ben H1 + Overlap Rule 4: onLocalCommit ignores undo/redo/remote/load and caps re-entry at 4 passes', async () => {
+  it('onLocalCommit delivers only the local edit', async () => {
     const state = createHybridTestHost()
     const runtime = createExtensionRuntime(state.host)
     await activateSimulacrum(runtime, 'smart-switch', activateSmartSwitchHybrid)
@@ -703,21 +714,6 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     expect(
       state.nodes.get('n:switch' as NodeId)?.inputs.map((s) => s.name)
     ).toEqual(['input_1', 'input_2'])
-
-    let passCount = 0
-    await activateSimulacrum(runtime, 'loop-pack', (ctx) => {
-      ctx.documents.onLocalCommit(({ pass }) => {
-        passCount = Math.max(passCount, pass)
-        state.emitCommit('local')
-      })
-    })
-    state.emitCommit('local')
-    expect(passCount).toBe(4)
-    expect(
-      state.failures.some(
-        (f) => f.area === 'documents.onLocalCommit.reentryCap'
-      )
-    ).toBe(true)
   })
 
   it('Op 2 + Op 8 + Overlap Rule 1 + Ben Q9: typed NodeSpec presentation merges via monotone lattice in owning -> type -> wildcard order', async () => {

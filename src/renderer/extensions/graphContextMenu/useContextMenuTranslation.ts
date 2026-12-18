@@ -21,8 +21,12 @@ import { markNodeMenuCallback } from '@/renderer/extensions/graphContextMenu/nod
 import { useApp } from '@/scripts/appInstance'
 
 import { withAddNodeSearch } from './addNodeMenu'
-import { projectLegacyMenu, legacyNodeMenuItemId } from './nodeMenuBoundary'
-import { showGraphMenuItems } from './useMoreOptionsMenu'
+import {
+  projectLegacyMenu,
+  legacyNodeMenuItemId,
+  toLegacyNodeMenu
+} from './nodeMenuBoundary'
+import { showGraphMenuItems, linkMenuOptions } from './useMoreOptionsMenu'
 
 const translatedItems = new WeakSet<IContextMenuValue>()
 
@@ -120,6 +124,8 @@ export const useContextMenuTranslation = () => {
     ...useApp().collectCanvasMenuItems(canvas),
     ...toLitegraphRepairSection(getCanvasRepairItems(canvas))
   ]
+  graphMenuHooks.linkMenuItems = (canvas, link) =>
+    toLegacyNodeMenu<string>(linkMenuOptions(canvas, link), '')
   graphMenuHooks.nodeMenuItems = (node, options) => {
     const items = useApp().collectNodeMenuItems(node)
     insertExtensionSections(

@@ -19,7 +19,6 @@ import {
   getNamespacedExtensionEntry,
   setNamespacedExtensionEntry
 } from '@/lib/litegraph/src/extensionPersistence'
-import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import { registerLinkRule } from '@/lib/litegraph/src/linkQuestion'
 import {
   LGraphEventMode,
@@ -32,11 +31,13 @@ import {
   documentOfRoot,
   documentUid,
   idOf,
+  linkIdOf,
   provideDocuments,
   resolveGroup,
   resolveMember,
   resolveNode
 } from '@/platform/nodeApi/shared/identities'
+import { onCommits } from '@/platform/nodeApi/shared/commits'
 import {
   groupRecord,
   nodeRecord,
@@ -74,14 +75,12 @@ import {
 import { buildSlotRecords, resolveSlotRef, slotRefFromSlot } from './slotRef'
 import type { SlotShape } from './slotRef'
 import type {
-  CommitEvent,
   ComponentTarget,
   DocumentInfo,
   DocumentUid,
   GraphOp,
   GraphScopeId,
   JsonValue,
-  LinkId,
   LinkRecord,
   NodeDefInfo,
   NodeId,
@@ -534,11 +533,24 @@ function createHostDocumentBackend(
 
   return {
     info,
+    get transaction() {
+      return workflowStore.activeWorkflow?.changeTracker.transaction
+    },
     isOpen: () => {
       const root = rootOf()
       return root !== undefined && useApp().rootGraphOrUndefined === root
     },
     isSharedDoc: () => isRootGraphDocBound(rootOf()?.id ?? info.rootGraphId),
+    removalShiftsSavedWidget(id, name, removed) {
+      const root = rootOf()
+      const node = root && findNodeInRoot(root, id)?.node
+      if (!node?.serialize_widgets || !node.widgets) return false
+      const saved = node.widgets.filter(
+        (w) => w.serialize !== false && !removed?.has(w.name)
+      )
+      const index = saved.findIndex((w) => w.name === name)
+      return index >= 0 && index < saved.length - 1
+    },
     activeGraphId: () => {
       const shown = useApp().canvasOrUndefined?.graph
       const root = rootOf()
@@ -579,7 +591,7 @@ function createHostDocumentBackend(
           const originSlot = originSlots.at(link.origin_slot)
           const targetSlot = targetSlots.at(link.target_slot)
           records.push({
-            id: String(link.id) as LinkId,
+            id: linkIdOf(link.id),
             graphId: graph.id as GraphScopeId,
             source: {
               nodeId: originId,
@@ -677,6 +689,11 @@ function createHostDocumentBackend(
       return legacy
     },
 
+    applyRemoteLayout(version, fn) {
+      return workflowStore.activeWorkflow?.changeTracker.runTransaction(fn, {
+        remoteLayoutVersion: version
+      })
+    },
     runUndoStep<T>(
       fn: () => T,
       options?: { readonly coalesceKey?: string }
@@ -735,28 +752,7 @@ function createHostDocumentBackend(
         : { reason: 'document_closed', message: 'The document is closed' }
     },
 
-    onCommit(listener: (event: CommitEvent) => void) {
-      return onGraphIntent((intent) => {
-        const root = rootOf()
-        const matchesDoc =
-          'graph' in intent
-            ? intent.graph.rootGraph === root
-            : intent.graphId === root?.id
-        if (!root || !matchesDoc) return
-        const source =
-          intent.source === 'agent-remote'
-            ? 'remote'
-            : intent.source === 'load'
-              ? 'load'
-              : 'local'
-        listener({
-          documentUid: uid,
-          source,
-          ops: [],
-          reloaded: source === 'load' ? true : undefined
-        })
-      })
-    }
+    onCommit: (listener) => onCommits(uid, listener)
   }
 }
 
@@ -913,6 +909,7 @@ export function createComfyExtApiHost(): ExtApiHost {
           return undefined
         }
       },
+      onCommit: (listener) => onCommits(undefined, listener),
       onLifecycle(listener) {
         const workflowStore = useWorkflowStore()
         const knownOpen = new Map<string, DocumentInfo>()

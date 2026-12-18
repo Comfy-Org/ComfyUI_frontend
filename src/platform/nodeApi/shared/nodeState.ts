@@ -6,8 +6,8 @@ import { isKnownId, onRetire } from './identities'
 export function createNodeState<T>(signal: AbortSignal): NodeState<T> {
   const entries = new Map<NodeId, T>()
   if (!signal.aborted) {
-    const stopForgetting = onRetire((ids) => {
-      for (const id of ids) entries.delete(id)
+    const stopForgetting = onRetire((nodes) => {
+      for (const id of nodes.keys()) entries.delete(id)
     })
     signal.addEventListener(
       'abort',

@@ -64,6 +64,11 @@ let activeSource: GraphIntentSource = 'local'
 let rootScopedSource: RootScopedSource | null = null
 let severedLinkSink: LinkId[] | null = null
 
+/** True while the agent is applying a frame, including the canvas checkpoint at its end. */
+export function isApplyingRemoteChange(): boolean {
+  return activeSource === 'agent-remote'
+}
+
 export function onGraphIntent(listener: GraphIntentListener): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)

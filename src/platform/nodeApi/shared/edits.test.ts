@@ -565,3 +565,201 @@ describe('locks, rows 1 to 6', () => {
     expect(reportsOf('ext_api_requested_edit').length - before).toBe(1)
   })
 })
+
+describe('edit preflight for JavaScript packs', () => {
+  it('refuses writes to a removed widget and preserves undo history', async () => {
+    const { sourceId, tracker } = await setup()
+    const id = widgetOf(sourceId)
+    expect(widgetEdits.remove(id).ok).toBe(true)
+    expect(widgetReads.get(id)).toBeUndefined()
+    const before = state()
+    const steps = tracker.undoQueue.length
+    expect(widgetEdits.setValue(id, 63)).toMatchObject({
+      ok: false,
+      reason: 'entity_not_found',
+      stage: 'check'
+    })
+    expect(state()).toEqual(before)
+    expect(tracker.undoQueue).toHaveLength(steps)
+  })
+
+  it('preflights removal before a later write to the same widget', async () => {
+    const { sourceId, document, tracker } = await setup()
+    const before = state()
+    const result = document.dispatch([
+      { op: 'removeWidget', nodeId: sourceId, name: 'steps' },
+      { op: 'setWidgetValues', nodeId: sourceId, values: { steps: 63 } }
+    ])
+    expect(result).toMatchObject({
+      ok: false,
+      failedIndex: 1,
+      reason: 'entity_not_found',
+      stage: 'check'
+    })
+    expect(state()).toEqual(before)
+    expect(tracker.undoQueue).toHaveLength(0)
+  })
+
+  it('refuses unreadable input without propagating an exception', async () => {
+    const { sourceId, document } = await setup()
+    const position = {
+      get x(): number {
+        throw new Error('missing coordinate')
+      },
+      y: 3
+    }
+    const refusal = { ok: false, reason: 'invalid_edit', stage: 'check' }
+    expect(nodeEdits.setPosition(sourceId, position)).toMatchObject(refusal)
+    expect(loose(document.dispatch)(null)).toMatchObject(refusal)
+    expect(
+      loose(document.dispatch)([
+        { op: 'moveNodes', moves: [{ nodeId: sourceId, position }] }
+      ])
+    ).toMatchObject(refusal)
+  })
+
+  it.for([
+    { op: 'typo' },
+    { op: 'constructor' },
+    { op: 'setNodeFields', title: 123 },
+    { op: 'setNodeFields', mode: 'bogus' },
+    {
+      op: 'patchSlot',
+      side: 'upper',
+      slot: { index: 0 },
+      patch: { name: 'abc' }
+    },
+    { op: 'setProperty', name: 'foo', value: { bar: Infinity } },
+    { op: 'setWidgetValues', values: null }
+  ])(
+    'rejects malformed $op before writing any part of the list',
+    async (bad) => {
+      const { sourceId, document, tracker } = await setup()
+      const before = state()
+      const first = {
+        op: 'setNodeFields',
+        nodeId: sourceId,
+        title: 'should not apply'
+      }
+      const result = loose(document.dispatch)([
+        first,
+        { nodeId: sourceId, ...bad }
+      ])
+      expect(result).toMatchObject({
+        ok: false,
+        reason: 'invalid_edit',
+        failedIndex: 1,
+        stage: 'check'
+      })
+      expect(state()).toEqual(before)
+      expect(tracker.undoQueue).toHaveLength(0)
+    }
+  )
+})
+
+it('copies reactive coordinates and properties before publishing each commit', async () => {
+  const { sourceId, document } = await setup()
+  const listener = vi.fn()
+  document.onCommit(listener)
+  const point = ref({ x: 404, y: 505 })
+  expect(nodeEdits.setPosition(sourceId, point.value).ok).toBe(true)
+  expect(listener).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ changedNodeIds: [sourceId] })
+  )
+  const value = ref({ color: 'red' })
+  expect(nodeEdits.setProperty(sourceId, 'light', value.value).ok).toBe(true)
+  value.value.color = 'green'
+  expect(listener).toHaveBeenCalledTimes(2)
+  expect(liveNode(sourceId).properties.light).toEqual({ color: 'red' })
+})
+
+it('accepts the bounds returned by a document as either position or size', async () => {
+  const { sourceId, document } = await setup()
+  const bounds = document.measureNodesBounds([sourceId])
+  assert(bounds)
+  expect(nodeEdits.setPosition(sourceId, bounds).ok).toBe(true)
+  expect(nodeEdits.setSize(sourceId, bounds).ok).toBe(true)
+})
+
+it('refuses a throwing prototype getter and an unreadable callback', async () => {
+  const { sourceId } = await setup()
+  class Unreadable {
+    get x(): number {
+      throw new Error('read denied')
+    }
+    y = 3
+  }
+  const bad = new Proxy(vi.fn(), {
+    get() {
+      throw new Error('read denied')
+    }
+  })
+  expect(nodeEdits.setPosition(sourceId, new Unreadable())).toMatchObject({
+    ok: false,
+    reason: 'invalid_edit'
+  })
+  expect(batch(bad)).toBeUndefined()
+})
+
+it('reports unreadable fields once per pack and member', async () => {
+  const { sourceId } = await setup()
+  const before = reportsOf('node_api_invalid_edit').length
+  const point = {
+    get x(): number {
+      throw new Error('bad x')
+    },
+    y: 1
+  }
+  runningAs({ kind: 'user', packId: 'getter-test' }, () => {
+    nodeEdits.setPosition(sourceId, point)
+    nodeEdits.setPosition(sourceId, point)
+  })
+  expect(reportsOf('node_api_invalid_edit').length - before).toBe(1)
+})
+
+it('rejects invalid dimensions and positions with valid live ids before making changes', async () => {
+  const { sourceId: nodeId, document, tracker } = await setup()
+  const before = state()
+  const first = {
+    op: 'setNodeFields' as const,
+    nodeId,
+    title: 'should not apply'
+  }
+  const move = {
+    op: 'moveNodes' as const,
+    moves: [{ nodeId, position: { x: NaN, y: 25 } }]
+  }
+  const resize = {
+    op: 'resizeNodes' as const,
+    resizes: [{ nodeId, size: { width: 20, height: -1 } }]
+  }
+  for (const bad of [move, resize]) {
+    expect(document.dispatch([first, bad])).toMatchObject({
+      ok: false,
+      stage: 'check',
+      reason: 'invalid_edit',
+      failedIndex: 1
+    })
+    expect(state()).toEqual(before)
+    expect(tracker.undoQueue).toHaveLength(0)
+  }
+})
+
+it('records the normalized widget value the host actually applied', async () => {
+  const { sourceId, document, runtime } = await setup()
+  runtime.packContext('normalize').rules.registerWidgetNormalizer(() => 99)
+  const listener = vi.fn()
+  document.onCommit(listener)
+  expect(widgetEdits.setValue(widgetOf(sourceId), 44).ok).toBe(true)
+  expect(liveNode(sourceId).widgets?.[0]?.value).toBe(99)
+  expect(listener).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      ops: [
+        expect.objectContaining({
+          op: 'setWidgetValues',
+          values: { steps: 99 }
+        })
+      ]
+    })
+  )
+})

@@ -2,6 +2,7 @@
 import { computed, toValue } from 'vue'
 
 import MenuFilter from './MenuFilter.vue'
+import MenuLabel from './MenuLabel.vue'
 import MenuRadioGroup from './MenuRadioGroup.vue'
 import MenuSub from './MenuSub.vue'
 import MenuSubContent from './MenuSubContent.vue'
@@ -33,6 +34,9 @@ const disabled = computed(
       <slot />
     </MenuSubTrigger>
     <MenuSubContent :side-offset="2" :align-offset="-5">
+      <MenuLabel v-if="item.items && item.submenuLabel">{{
+        item.submenuLabel
+      }}</MenuLabel>
       <MenuFilter
         v-if="item.items && item.filter"
         v-slot="{ items }"

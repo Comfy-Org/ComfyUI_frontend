@@ -58,13 +58,13 @@ export function setLegacyMenuFilter(
   filters.set(item, filter)
 }
 
-export function toLegacyNodeMenu(
+export function toLegacyNodeMenu<TValue = unknown>(
   options: MenuOption[],
   currentShape: string
-): (IContextMenuValue | null)[] {
+): (IContextMenuValue<TValue> | null)[] {
   return options.map((option) => {
     if (option.type === 'divider') return null
-    const item: IContextMenuValue = {
+    const item: IContextMenuValue<TValue> = {
       content: option.label,
       disabled: option.disabled
     }
@@ -80,7 +80,7 @@ export function toLegacyNodeMenu(
     if (option.submenu) {
       item.has_submenu = true
       item.submenu = {
-        options: toLegacyNodeMenu(option.submenu, currentShape)
+        options: toLegacyNodeMenu<TValue>(option.submenu, currentShape)
       }
       if (option.isShapePicker)
         presentation.set(item, {
@@ -166,7 +166,7 @@ function projectSubmenu(
     shape === undefined ||
     children.some((child) => child.disabled || child.separator || child.items)
   )
-    return { items: children, filter }
+    return { items: children, submenuLabel: submenu.title, filter }
   return {
     radioGroup: {
       value: shape,

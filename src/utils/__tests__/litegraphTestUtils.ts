@@ -239,6 +239,7 @@ export function createMockChangeTracker(
     beginLoadHooks: vi.fn(),
     endLoadHooks: vi.fn(),
     adoptLoadedGraph: vi.fn(),
+    commitLoad: vi.fn(),
     userActed: vi.fn(),
     restore: vi.fn(),
     store: vi.fn(),

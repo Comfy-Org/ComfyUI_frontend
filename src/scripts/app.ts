@@ -37,7 +37,10 @@ import {
 } from '@/scripts/clipspace'
 import type { Clipspace } from '@/scripts/clipspace'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
-import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
+import {
+  withGraphIntentSource,
+  withGraphIntentSourceForRootGraph
+} from '@/lib/litegraph/src/graphIntents'
 import { createMutationView } from '@/lib/litegraph/src/infrastructure/createMutationView'
 import {
   inputAsSerializable,
@@ -1485,10 +1488,13 @@ export class ComfyApp implements IComfyApp {
       const workflow = useWorkflowStore().activeWorkflow ?? undefined
       const isUndoOrRedo =
         restoreHistory || !!workflow?.changeTracker._restoringState
-      const listened = isUndoOrRedo && useNodeApiHost().workflowLoaded()
       stopLoading()
-      workflow?.changeTracker.adoptLoadedGraph(hooks.length > 0 || listened)
-      if (!isUndoOrRedo) useNodeApiHost().workflowLoaded()
+      workflow?.changeTracker.adoptLoadedGraph(hooks.length > 0)
+      if (!isUndoOrRedo && workflow?.graph) {
+        withGraphIntentSourceForRootGraph('load', workflow.graph, () =>
+          workflow.changeTracker.commitLoad()
+        )
+      }
       return workflow
     } finally {
       tracker?.endLoadHooks()

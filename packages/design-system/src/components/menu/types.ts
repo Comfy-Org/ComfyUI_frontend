@@ -43,6 +43,7 @@ export interface MenuItemFilter {
 export interface MenuItemSubmenu extends MenuItemMetadata {
   separator?: false
   items: MenuItem[]
+  submenuLabel?: string
   filter?: MenuItemFilter
   command?: never
   checked?: never

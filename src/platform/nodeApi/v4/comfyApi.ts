@@ -198,7 +198,6 @@ export function createComfyApi(services: ComfyApiServices): ComfyApi {
       markReady: lifecycle.markReady,
       providePacks: packs.provide,
       identifyPack: packs.identify,
-      workflowLoaded: documents.workflowLoaded,
       queue: queue.host,
       importWorkflowFile: importers.importUnreadFile,
       endDocument: handles.endDocument,

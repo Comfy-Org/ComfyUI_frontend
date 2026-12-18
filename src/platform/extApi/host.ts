@@ -1,5 +1,5 @@
 import type {
-  CommitEvent,
+  DocumentCommitEvent,
   ComponentTarget,
   DispatchFailureReason,
   DocumentInfo,
@@ -26,9 +26,15 @@ import type {
 } from './types'
 
 export interface HostDocumentBackend {
+  readonly transaction?: object
   readonly info: DocumentInfo
   isOpen(): boolean
   isSharedDoc(): boolean
+  removalShiftsSavedWidget?(
+    id: NodeId,
+    name: string,
+    removed?: ReadonlySet<string>
+  ): boolean
   activeGraphId(): GraphScopeId
   subgraphs(): readonly { readonly id: GraphScopeId; readonly name: string }[]
 
@@ -65,6 +71,7 @@ export interface HostDocumentBackend {
     targetId: NodeId | WidgetId | DocumentUid
   ): Readonly<Record<string, unknown>> | undefined
 
+  applyRemoteLayout?<T>(version: number, fn: () => T): T | undefined
   runUndoStep<T>(fn: () => T, options?: { readonly coalesceKey?: string }): T
   createNode(
     op: Extract<GraphOp, { op: 'addNode' }>
@@ -76,8 +83,11 @@ export interface HostDocumentBackend {
     op: Exclude<GraphOp, { op: 'addNode' }>,
     resolvedNodes: ReadonlyMap<string, NodeId>
   ): ApplyRefusal | undefined
-  onCommit(listener: (event: CommitEvent) => void): Unsubscribe
+  onCommit(listener: (event: HostCommitEvent) => void): Unsubscribe
 }
+
+/** A commit as the host delivers it, before a pack's reader is attached. */
+export type HostCommitEvent = Omit<DocumentCommitEvent, 'doc'>
 
 /** Why the host left an operation unapplied at its turn. */
 export interface ApplyRefusal {
@@ -99,6 +109,8 @@ export interface ExtApiHost {
         readonly doc: DocumentInfo
       }) => void
     ): Unsubscribe
+    /** Each commit of every open document. */
+    onCommit(listener: (event: HostCommitEvent) => void): Unsubscribe
   }
   defs: {
     get(type: string): NodeDefInfo | undefined

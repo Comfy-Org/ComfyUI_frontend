@@ -23,6 +23,7 @@ import type {
   EphemeralPreviewItem,
   ExecutionStartEvent,
   JsonValue,
+  LinkId,
   MenuContext,
   MenuTarget,
   MergedNodePresentation,
@@ -413,6 +414,7 @@ export function collectExtMenuActionsForActiveDoc(
     readonly nodeId?: NodeId
     readonly selectedNodeIds: readonly NodeId[]
     readonly groupId?: GroupId
+    readonly linkId?: LinkId
   }
 ): readonly ResolvedMenuAction[] {
   void extRegistryVersion.value
@@ -423,7 +425,8 @@ export function collectExtMenuActionsForActiveDoc(
     doc,
     nodeId: params.nodeId,
     selectedNodeIds: params.selectedNodeIds,
-    groupId: params.groupId
+    groupId: params.groupId,
+    linkId: params.linkId
   }
   return activeRuntime.registries.collectMenuActions(
     target,

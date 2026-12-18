@@ -72,6 +72,7 @@ export interface WorkflowChangeTracker {
   undoQueue: ComfyWorkflowJSON[]
   redoQueue: ComfyWorkflowJSON[]
   changeCount: number
+  readonly transaction?: object
   readonly hasPreview: boolean
   _restoringState: boolean
   ds?: { scale: number; offset: [number, number] }
@@ -103,6 +104,11 @@ export interface WorkflowChangeTracker {
   beforeChange(): void
   afterChange(): void
   runTransaction<T>(fn: () => T): T
+  runTransaction<T>(
+    fn: () => T,
+    options: { remoteLayoutVersion: number }
+  ): T | undefined
+  commitLoad(): void
 }
 
 export interface ChangeTrackerConstructor {
