@@ -3,7 +3,6 @@ import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import { callListener } from '@/platform/nodeApi/shared/listeners'
 import { isStoreKey } from '@/platform/nodeApi/v4/checkedFields'
 import type {
@@ -58,13 +57,6 @@ export function createCommandsHandle(): CommandsHandle {
     register(command) {
       const { id, label, run, keybinding } = commandDefinition(command)
       const store = useCommandStore()
-      if (store.isRegistered(id)) {
-        throw invalidArgument(
-          'commands.register',
-          'an id no other command has',
-          id
-        )
-      }
       const keyBound = keybinding === undefined || bindDefaultKey(keybinding)
       store.registerCommand({
         id,
@@ -77,7 +69,6 @@ export function createCommandsHandle(): CommandsHandle {
     },
 
     run(id) {
-      if (!isName(id)) throw invalidArgument('commands.run', 'a command id', id)
       return runCommand(id)
     },
 
@@ -91,7 +82,7 @@ export function createCommandsHandle(): CommandsHandle {
 
 async function runCommand(id: string): Promise<boolean> {
   const store = useCommandStore()
-  if (!isStoreKey(id) || !store.isRegistered(id)) return false
+  if (!isCommandId(id) || !store.isRegistered(id)) return false
   await store.execute(id)
   return true
 }
@@ -107,6 +98,12 @@ function commandDefinition(command: unknown) {
     'id',
     isCommandId,
     'a non-empty string no object inherits'
+  )
+  fields.required(
+    'id',
+    (value): value is string =>
+      isCommandId(value) && !useCommandStore().isRegistered(value),
+    'an unregistered command id'
   )
   const label = fields.required(
     'label',
@@ -166,8 +163,7 @@ function keyCombo(combo: object) {
 
 function bindDefaultKey(keybinding: KeybindingImpl): boolean {
   try {
-    useKeybindingStore().addDefaultKeybinding(keybinding)
-    return true
+    return useKeybindingStore().addDefaultKeybinding(keybinding).ok
   } catch {
     return false
   }
