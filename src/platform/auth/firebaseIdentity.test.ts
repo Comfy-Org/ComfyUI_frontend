@@ -83,6 +83,36 @@ describe('firebaseIdentity', () => {
     expect(firebaseIdentity.currentUser()).toBe(signedIn)
   })
 
+  it('puts IndexedDB first when localStorage cannot take the signed-in user record, so restoring the session moves it out of localStorage instead of rejecting Auth initialization', async () => {
+    const setItem = localStorage.setItem.bind(localStorage)
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (value.length > 1024) {
+        throw new DOMException('quota', 'QuotaExceededError')
+      }
+      setItem(key, value)
+    })
+    const sdk = await loadFresh()
+    const { firebaseIdentity, initializeApp, initializeAuth } = sdk
+    vi.mocked(initializeApp).mockReturnValue(defaultApp)
+    vi.mocked(initializeAuth).mockReturnValue(fromPartial<Auth>({}))
+    const remoteConfigStore = sdk.useRemoteConfigStore()
+    remoteConfigStore.acceptConfig(
+      { ...remoteConfigStore.config, firebase_config: RUNTIME_CONFIG },
+      false
+    )
+
+    firebaseIdentity.initialize()
+
+    const persistence =
+      vi.mocked(initializeAuth).mock.lastCall?.[1]?.persistence
+    assert(Array.isArray(persistence))
+    expect(persistence).toHaveLength(3)
+    expect(persistence[0]).toBe(sdk.indexedDBLocalPersistence)
+    expect(persistence[1]).toBe(sdk.browserLocalPersistence)
+    expect(persistence[2]).toBe(sdk.browserSessionPersistence)
+    expect(Object.keys(localStorage)).toEqual([])
+  })
+
   it.for([{ dev: true }, { dev: false }])(
     'refuses to resolve while remote config is still unloaded instead of booting on build-time config (DEV: $dev)',
     async ({ dev }) => {
