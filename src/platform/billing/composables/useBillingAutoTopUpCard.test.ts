@@ -312,3 +312,75 @@ describe('useBillingAutoTopUpCard while a billing operation holds the workspace'
     })
   })
 })
+
+describe('useBillingAutoTopUpCard when a read gets no answer', () => {
+  let scope: EffectScope
+
+  afterEach(() => scope.stop())
+
+  function mountRead() {
+    scope = effectScope()
+    return scope.run(() => useBillingAutoTopUpCard())!
+  }
+
+  const noAnswer: Array<[string, () => unknown]> = [
+    ['timed out', () => new DOMException('signal timed out', 'TimeoutError')],
+    ['was aborted', () => new DOMException('signal is aborted', 'AbortError')],
+    [
+      'failed to fetch',
+      () =>
+        new WorkspaceApiError(
+          'Failed to fetch',
+          undefined,
+          undefined,
+          undefined,
+          'getBillingAutoReload'
+        )
+    ]
+  ]
+
+  it.for(noAnswer)(
+    'keeps the last settings out of Sentry when the read %s',
+    async ([, error]) => {
+      await switchBillingScope('actor-a', 'workspace-a')
+      vi.mocked(billingApi.getBillingAutoReload).mockResolvedValueOnce(
+        settingsWith('on')
+      )
+      const card = mountRead()
+      card.ensureRead()
+      await vi.waitFor(() => expect(card.state.value.kind).toBe('loaded'))
+
+      const failure = error()
+      vi.mocked(billingApi.getBillingAutoReload).mockRejectedValueOnce(failure)
+      await card.retry()
+
+      expect(reportError).toHaveBeenCalledWith(failure, {
+        errorType: 'auto_top_up_read_failed',
+        surface: 'billing',
+        sentryMode: 'never'
+      })
+      expect(card.state.value).toMatchObject({
+        kind: 'loaded',
+        settings: { status: 'on' }
+      })
+    }
+  )
+
+  it.for(noAnswer)(
+    'shows the card as unavailable when the first read %s',
+    async ([, error]) => {
+      await switchBillingScope('actor-a', 'workspace-a')
+      const failure = error()
+      vi.mocked(billingApi.getBillingAutoReload).mockRejectedValueOnce(failure)
+      const card = mountRead()
+      card.ensureRead()
+      await vi.waitFor(() => expect(card.state.value.kind).toBe('unavailable'))
+
+      expect(reportError).toHaveBeenCalledWith(failure, {
+        errorType: 'auto_top_up_read_failed',
+        surface: 'billing',
+        sentryMode: 'never'
+      })
+    }
+  )
+})

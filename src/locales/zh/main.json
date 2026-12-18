@@ -5265,7 +5265,6 @@
   },
   "projects": {
     "assetOpenError": "无法打开此项目",
-    "assetsVisibilityNotice": "管理员可以查看此项目中上传和生成的文件。",
     "copy": {
       "copied": "已复制到 {project}",
       "copiedDescription": "{name} 现已位于 {project} 中。原件未更改。",

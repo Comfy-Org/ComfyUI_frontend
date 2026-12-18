@@ -5265,7 +5265,6 @@
   },
   "projects": {
     "assetOpenError": "تعذر فتح هذا العنصر",
-    "assetsVisibilityNotice": "يمكن للمسؤولين رؤية الملفات المرفوعة والمُنشأة في هذا المشروع.",
     "copy": {
       "copied": "تم النسخ إلى {project}",
       "copiedDescription": "{name} موجود الآن في {project}. لم يتغير الأصل.",

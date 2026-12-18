@@ -364,9 +364,11 @@ export function useAttachment(options: UseAttachmentOptions) {
   ) {
     return (): undefined => {
       const failureCause = uploadFailureCause(cause)
+      const unreadable = failureCause === 'file_unreadable'
       reportError(new Error('Agent attachment upload failed'), {
         surface: 'agent',
         errorType,
+        ...(unreadable && { level: 'warning' as const }),
         fingerprint: [errorType, failureCause],
         tags: {
           failure_kind: 'caught_unexpected',
@@ -388,7 +390,12 @@ export function useAttachment(options: UseAttachmentOptions) {
       })
       if (notify)
         options.onError?.(
-          i18n.global.t('agent.attachmentUploadFailed', { name: file.name })
+          i18n.global.t(
+            unreadable
+              ? 'agent.attachmentUnreadable'
+              : 'agent.attachmentUploadFailed',
+            { name: file.name }
+          )
         )
       options.remove(id)
       return undefined
@@ -413,10 +420,11 @@ export function useAttachment(options: UseAttachmentOptions) {
 
   async function resolveUpload(id: string, file: File): Promise<UploadResult> {
     const key = fileUploadKey(file)
-    const contentHash = contentHashFor(file)
+    const contentHash = contentHashFor(file).catch(() => undefined)
     if (uploaded.has(key)) {
       const hash = await contentHash
-      const cachedResult = uploaded.get(key)?.get(hash)
+      const cachedResult =
+        hash === undefined ? undefined : uploaded.get(key)?.get(hash)
       if (canceled.has(id)) throw new DOMException('Aborted', 'AbortError')
       if (cachedResult) return cachedResult
     }
@@ -434,7 +442,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     )
     const hash = await contentHash
     if (canceled.has(id)) throw new DOMException('Aborted', 'AbortError')
-    if (generation === uploadGeneration) {
+    if (hash !== undefined && generation === uploadGeneration) {
       const cachedResults = uploaded.get(key) ?? new Map<string, UploadResult>()
       cachedResults.set(hash, result)
       uploaded.set(key, cachedResults)

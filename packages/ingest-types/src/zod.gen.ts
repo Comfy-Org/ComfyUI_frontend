@@ -719,6 +719,7 @@ export const zAgentSkillPublishRequest = z.object({
  */
 export const zAgentStartTurnRequest = z.object({
   attachments: z.array(z.string()).optional(),
+  canvas_selection: z.record(z.string(), z.unknown()).optional(),
   model_selection: zAgentModelSelection.optional(),
   prompt: z.string().min(1),
   workflow: z.record(z.string(), z.unknown()).optional()
@@ -1111,7 +1112,6 @@ export const zAuthenticateRequest = z.object({
 export const zAuthenticateResponse = z.object({
   expires_in: z.int().optional(),
   method: z.enum(['sso', 'password', 'session', 'firebase']),
-  organization_name: z.string().optional(),
   start_url: z.string().optional()
 })
 
@@ -2684,10 +2684,29 @@ export const zCccSiteTagUsage = z.object({
   tags: z.array(zCccSiteTagUsageItem).max(5000)
 })
 
+export const zCccStaffAppBadge = z.object({
+  description: z
+    .object({
+      en: z.string().min(1).max(160),
+      'zh-CN': z.string().min(1).max(160).optional()
+    })
+    .optional(),
+  id: z
+    .string()
+    .max(128)
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+  style: z.enum(['crown', 'chip', 'label']),
+  text: z.object({
+    en: z.string().min(1).max(24),
+    'zh-CN': z.string().min(1).max(24).optional()
+  })
+})
+
 /**
  * One app page at its Draft head, with only what a Desktop card shows.
  */
 export const zCccStaffApp = z.object({
+  badges: z.array(zCccStaffAppBadge).max(4).optional(),
   description: z.string().max(1000),
   draft_page: z.string().max(2048).optional(),
   enabled: z.boolean(),
@@ -3724,6 +3743,10 @@ export const zDeploymentCompatibility = z.object({
   deployments: z.array(zDeploymentNodeCompatibility)
 })
 
+export const zDesktopLoginCodeCancelRequest = z.object({
+  code: z.string().min(1)
+})
+
 /**
  * Request to mint a desktop login code.
  */
@@ -3877,6 +3900,8 @@ export const zDocSubscribedData = z.object({
     .optional(),
   message: z.string().optional(),
   ok: z.boolean(),
+  refused_classes: z.array(z.string().min(1).max(256)).max(8).optional(),
+  refused_total: z.int().gte(0).optional(),
   seq: z.coerce
     .bigint()
     .min(BigInt('-9223372036854775808'), {
@@ -4785,6 +4810,31 @@ export const zOAuthAuthorizeRedirectResponse = z.object({
 })
 
 /**
+ * Present when the user approves this sign-in for their whole account,
+ * not for one workspace, so the consent page asks for no workspace. The
+ * page then shows only the app, the account (`user_email`) and one
+ * Continue button: no workspace list, scopes or redirect URI. Continue
+ * posts `workspace_id` below with the usual decision, and the POST
+ * checks it as it checks a pick. The click stays: the app is a public
+ * client, so it is the only sign that the user started this sign-in.
+ *
+ * Set only for a first-party app whose grant may mint workspace tokens
+ * for every workspace the user belongs to: the client is on
+ * `WORKSPACE_MINT_OAUTH_CLIENTS` (Comfy Desktop), the request holds
+ * `comfy-cloud:workspace-token:mint` for the `comfy-cloud` audience, and
+ * `IngestConfig.OAuthCrossWorkspaceMintDisabled` is off. The app opens
+ * and switches workspaces itself. Absent for every other client, for a
+ * Desktop build that does not ask for the mint scope, while
+ * cross-workspace mints are switched off, and when the account has
+ * neither a personal workspace the page would list nor exactly one
+ * workspace: show the full consent screen with the workspace list.
+ *
+ */
+export const zOAuthConsentAccountSignIn = z.object({
+  workspace_id: z.string()
+})
+
+/**
  * One workspace option presented in the OAuth consent challenge. Promoted to a named schema so the generated Go type is referenceable in handlers and tests rather than re-declared as an anonymous struct at every callsite.
  *
  */
@@ -4823,6 +4873,7 @@ export const zOAuthConsentVerifiedClient = z.object({
  *
  */
 export const zOAuthConsentChallenge = z.object({
+  account_sign_in: zOAuthConsentAccountSignIn.optional(),
   client_display_name: z.string(),
   client_provenance: z.enum(['first_party', 'dynamic']),
   csrf_token: z.string(),
@@ -4830,6 +4881,8 @@ export const zOAuthConsentChallenge = z.object({
   redirect_uri: z.url(),
   resource_display_name: z.string(),
   scopes: z.array(z.string()),
+  user_display_name: z.string().optional(),
+  user_email: z.string().optional(),
   verified_client: zOAuthConsentVerifiedClient.optional(),
   workspaces: z.array(zOAuthConsentChallengeWorkspace)
 })
@@ -4973,6 +5026,7 @@ export const zPendingInvite = z.object({
   expires_at: z.iso.datetime(),
   id: z.string(),
   invited_at: z.iso.datetime(),
+  status: z.enum(['pending', 'expired']).optional(),
   token: z.string().optional()
 })
 
@@ -5714,7 +5768,7 @@ export const zReleaseUnsupportedPacks = z.object({
 })
 
 /**
- * The newest open renewal invoice of the workspace's Stripe subscription (active, or canceled but not yet ended). Returned only to workspace owners on the stripe billing rail while billing_status is payment_failed or paused, and not while a payment for it is processing. hosted_invoice_url is a bearer payment link.
+ * The newest open renewal invoice of the workspace's Stripe subscription (active, or canceled but not yet ended). Returned only to workspace owners on the stripe billing rail while billing_status is payment_failed or paused, and not while a payment for it is processing. Carries no payment link: clients send the owner to the Stripe customer portal to pay.
  */
 export const zRenewalInvoice = z.object({
   amount_due: z.coerce
@@ -5726,7 +5780,6 @@ export const zRenewalInvoice = z.object({
       error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
     }),
   currency: z.string(),
-  hosted_invoice_url: z.string(),
   next_payment_attempt: z.iso.datetime().optional()
 })
 
@@ -5811,7 +5864,6 @@ export const zRevokeAllSessionsResponse = z.object({
 })
 
 export const zSsoDiscoverResponse = z.object({
-  organization_name: z.string().optional(),
   required: z.boolean().optional(),
   sso: z.boolean()
 })
@@ -7688,6 +7740,7 @@ export const zWorkspaceDeploymentList = z.object({
   gone_default_deployment_id: z.string().optional(),
   gone_picked_deployment_id: z.string().optional(),
   items: z.array(zWorkspaceDeployment),
+  pick_required: z.boolean(),
   pick_source: z.enum(['browser', 'workspace_default']).optional(),
   picked_deployment_id: z.string().optional()
 })
@@ -8023,10 +8076,10 @@ export const zMediaWorkspaceId = z.string()
 /**
  * The project a request acts in. The operations that list it are the
  * ones that read it: they list workflows, runs or assets, count asset
- * tags, check an asset hash, create one, export assets, clear the
- * caller's queue or History, pick the deployment a browser runs on, or
- * serve the editor that deployment (the node, extension and model
- * lists). Absent means
+ * tags, check an asset hash, create one or import a model, export assets, clear the
+ * caller's queue or History, pick the deployment a browser runs on or
+ * list the deployments it may pick, or serve the editor that deployment
+ * (the node, extension and model lists). Absent means
  * the workspace's default project, which is how existing clients keep
  * working.
  *
@@ -8569,6 +8622,10 @@ export const zCreateAssetDownloadBody = z.object({
   user_metadata: z.record(z.string(), z.unknown()).optional()
 })
 
+export const zCreateAssetDownloadHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
+
 export const zCreateAssetDownloadResponse = z.union([
   zAssetCreated,
   zAssetDownloadResponse
@@ -8727,6 +8784,7 @@ export const zStartModelUploadBody = z.object({
 })
 
 export const zStartModelUploadHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional(),
   Origin: z.string().optional()
 })
 
@@ -8739,6 +8797,10 @@ export const zCompleteModelUploadBody = z.object({
   filename: z.string(),
   tags: z.array(z.string()),
   upload_analytics: zModelUploadAnalytics.optional()
+})
+
+export const zCompleteModelUploadHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
 })
 
 export const zCompleteModelUploadPath = z.object({
@@ -8774,6 +8836,13 @@ export const zCreateDesktopLoginCodeBody = zDesktopLoginCodeCreateRequest
  * Login code created
  */
 export const zCreateDesktopLoginCodeResponse = zDesktopLoginCodeCreateResponse
+
+export const zCancelDesktopLoginCodeBody = zDesktopLoginCodeCancelRequest
+
+/**
+ * No pending sign-in remains for this code
+ */
+export const zCancelDesktopLoginCodeResponse = z.void()
 
 export const zExchangeDesktopLoginCodeBody = zDesktopLoginCodeExchangeRequest
 
@@ -9934,6 +10003,34 @@ export const zUpdateSettingByIdResponse = z.object({
   value: z.unknown().optional()
 })
 
+export const zGetSignedOutNodeInfoQuery = z.object({
+  share_id: z.string()
+})
+
+/**
+ * Success
+ */
+export const zGetSignedOutNodeInfoResponse = z.record(z.string(), zNodeInfo)
+
+export const zGetSignedOutSharePath = z.object({
+  share_id: z.string()
+})
+
+/**
+ * The published workflow, with no asset statuses
+ */
+export const zGetSignedOutShareResponse = zPublishedWorkflowDetail
+
+export const zGetSignedOutShareSnapshotPath = z.object({
+  share_id: z.string(),
+  variant: z.enum(['desktop', 'phone'])
+})
+
+/**
+ * The saved copy, as stored
+ */
+export const zGetSignedOutShareSnapshotResponse = z.string()
+
 /**
  * Success
  */
@@ -10594,6 +10691,21 @@ export const zListContentCatalogItemsQuery = z.object({
   sort: z.enum(['sort_order', 'title']).optional().default('sort_order'),
   limit: z.int().gte(1).lte(100).optional().default(20),
   cursor: z.string().max(4096).optional(),
+  locale: z
+    .enum([
+      'en',
+      'zh-CN',
+      'ja',
+      'zh-TW',
+      'ko',
+      'es',
+      'pt-BR',
+      'ru',
+      'fr',
+      'tr',
+      'ar'
+    ])
+    .optional(),
   workflow_slug: z.string().min(1).max(300).optional()
 })
 
@@ -11619,6 +11731,10 @@ export const zGetWorkspaceDeploymentCpuServerPath = z.object({
 export const zGetWorkspaceDeploymentCpuServerResponse =
   zWorkspaceDeploymentCpuServer
 
+export const zListWorkspaceDeploymentsHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
+
 export const zListWorkspaceDeploymentsPath = z.object({
   id: z.string()
 })
@@ -11629,7 +11745,7 @@ export const zListWorkspaceDeploymentsQuery = z.object({
 })
 
 /**
- * The workspace's live deployments, newest first
+ * The selected project's live deployments, newest first
  */
 export const zListWorkspaceDeploymentsResponse = zWorkspaceDeploymentList
 

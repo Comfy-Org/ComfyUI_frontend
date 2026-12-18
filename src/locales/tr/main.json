@@ -5265,7 +5265,6 @@
   },
   "projects": {
     "assetOpenError": "Bu öğe açılamadı",
-    "assetsVisibilityNotice": "Yöneticiler bu projedeki yüklenen ve oluşturulan dosyaları görebilir.",
     "copy": {
       "copied": "{project} projesine kopyalandı",
       "copiedDescription": "{name} artık {project} içinde. Özgün sürüm değişmedi.",

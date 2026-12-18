@@ -8,6 +8,7 @@ import {
 } from '@/platform/assets/utils/assetPreviewUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { redactTelemetryError } from '@comfyorg/telemetry/redactTelemetryUrls'
+import { isNotFoundError } from '@comfyorg/viewport3d/load3d/ModelAdapter'
 import type { SharedRendererHandle } from '@comfyorg/viewport3d/three/sharedWebGLRenderer'
 
 let queue: Promise<unknown> = Promise.resolve()
@@ -20,13 +21,11 @@ let queuedRenderCount = 0
 let abandonedOperationCount = 0
 let rendererKeepAlive: SharedRendererHandle | null = null
 
-/**
- * Outcome of an offscreen thumbnail render. `cancelled` is separated from
- * `failed` so a caller that walked away is not reported as a fault.
- */
+/** A missing model is terminal. Only failed or busy renders can retry. */
 export type ModelThumbnailResult =
   | { status: 'rendered'; dataUrl: string }
   | { status: 'cancelled' }
+  | { status: 'missing' }
   | { status: 'busy' }
   | { status: 'timedOut' }
   | { status: 'failed' }
@@ -105,6 +104,7 @@ function renderThumbnailWithTimeout(
       (error: unknown): ModelThumbnailResult => {
         if (error === RENDER_CANCELED) return { status: 'cancelled' }
         if (error instanceof TimeoutError) return { status: 'timedOut' }
+        if (isNotFoundError(error)) return { status: 'missing' }
         reportError(redactTelemetryError(error), {
           errorType: 'agent_model_thumbnail_generation_failure',
           surface: 'agent'
