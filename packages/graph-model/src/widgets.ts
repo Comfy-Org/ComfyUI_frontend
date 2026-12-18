@@ -501,6 +501,7 @@ export type WidgetSizing =
 
 /**
  * The base type for all widgets.  Should not be implemented directly.
+ * @template TType A string designating the type of widget, e.g. "toggle" or "string".
  * @see IWidget
  */
 export interface IBaseWidget<
