@@ -172,6 +172,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import AlignButton from '@/components/graph/selectionToolbox/AlignButton.vue'
 import AskAgentButton from '@/components/graph/selectionToolbox/AskAgentButton.vue'
@@ -189,7 +190,7 @@ import { useFrameNodes } from '@/composables/graph/useFrameNodes'
 import { toggleNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
-import { st, t } from '@/i18n'
+import { st } from '@/i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { isCloud } from '@/platform/distribution/types'
 import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
@@ -221,6 +222,7 @@ import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/ag
 
 import VerticalDivider from '@comfyorg/design-system/common/VerticalDivider'
 
+const { t } = useI18n()
 const commandStore = useCommandStore()
 const { can } = useProjectPermissions()
 const canvasStore = useCanvasStore()
