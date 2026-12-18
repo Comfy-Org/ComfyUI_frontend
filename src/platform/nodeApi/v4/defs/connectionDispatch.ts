@@ -10,7 +10,6 @@ import { isNodeSlot } from '@/lib/litegraph/src/subgraph/subgraphTypeGuards'
 import { linkQuestion } from '@/lib/litegraph/src/linkQuestion'
 import type { LinkEnd } from '@/lib/litegraph/src/linkQuestion'
 
-import { asking } from '@/platform/nodeApi/v4/edit/questionHooks'
 import type {
   ConnectCandidate,
   ConnectionChangeEvent
@@ -55,7 +54,7 @@ export function connectionInstallers(
         if (previous?.call(this, side, index, peer) === false) return false
         const candidate = connectCandidate(side, index, peer)
         return !deliver(type, 'canConnect', this, (callback, handle) =>
-          asking('canConnect', () => callback(handle, candidate))
+          callback(handle, candidate)
         ).includes(false)
       }
     }

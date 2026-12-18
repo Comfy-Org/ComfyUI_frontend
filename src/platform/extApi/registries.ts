@@ -1,4 +1,8 @@
 import { isSavableJsonValue } from './schema'
+import {
+  runningAs,
+  runningUserAction
+} from '@/platform/nodeApi/shared/runningAs'
 import type {
   AssetMetadata,
   AssetMetadataProvider,
@@ -541,7 +545,7 @@ export function createExtensionRegistries(
     if (!runFn) return undefined
     return async () => {
       try {
-        await runFn(ctx)
+        await runningUserAction(packId, () => runFn(ctx))
       } catch (error) {
         reportFailure(packId, `menus.run:${actionId}`, error)
       }
@@ -564,16 +568,19 @@ export function createExtensionRegistries(
     const { packId, value } = entry
     const resolvedId = value.id ?? value.command?.id ?? ''
     try {
-      if (value.when && !value.when(ctx)) return undefined
-      return {
-        packId,
-        id: resolvedId,
-        group: value.group,
-        order: value.order ?? 0,
-        label: resolveMenuLabel(value, resolvedId, ctx),
-        run: wrapMenuActionRun(packId, resolvedId, value.run, ctx),
-        children: value.children?.(ctx)
-      }
+      return runningAs({ kind: 'presentation', packId }, () =>
+        value.when && !value.when(ctx)
+          ? undefined
+          : {
+              packId,
+              id: resolvedId,
+              group: value.group,
+              order: value.order ?? 0,
+              label: resolveMenuLabel(value, resolvedId, ctx),
+              run: wrapMenuActionRun(packId, resolvedId, value.run, ctx),
+              children: value.children?.(ctx)
+            }
+      )
     } catch (error) {
       reportFailure(packId, `menus.resolve:${resolvedId}`, error)
       return undefined
@@ -611,7 +618,8 @@ export function createExtensionRegistries(
   function evaluateConnectionRules(candidate: ConnectionCandidate): boolean {
     for (const { packId, value } of connectionRules) {
       try {
-        if (!value(candidate)) return false
+        const question = { kind: 'question', packId } as const
+        if (!runningAs(question, () => value(candidate))) return false
       } catch (error) {
         reportFailure(packId, 'rules.connectionRule', error)
       }
@@ -628,7 +636,8 @@ export function createExtensionRegistries(
         continue
       }
       try {
-        if (value.canDrop(file)) return true
+        const question = { kind: 'question', packId } as const
+        if (runningAs(question, () => value.canDrop(file))) return true
       } catch (error) {
         reportFailure(packId, 'rules.canDrop', error)
       }
@@ -649,14 +658,18 @@ export function createExtensionRegistries(
       }
       let eligible: boolean
       try {
-        eligible = value.canDrop(fileMeta)
+        eligible = runningAs({ kind: 'question', packId }, () =>
+          value.canDrop(fileMeta)
+        )
       } catch (error) {
         reportFailure(packId, 'rules.canDrop', error)
         continue
       }
       if (!eligible) continue
       try {
-        const claimed = await value.onDrop(doc, nodeId, file)
+        const claimed = await runningUserAction(packId, () =>
+          value.onDrop(doc, nodeId, file)
+        )
         if (claimed) return true
       } catch (error) {
         reportFailure(packId, 'rules.onDrop', error)
@@ -693,7 +706,9 @@ export function createExtensionRegistries(
     let disabled: boolean | undefined
     for (const { packId, value } of presentationRules) {
       try {
-        const res = value(node, widget)
+        const res = runningAs({ kind: 'presentation', packId }, () =>
+          value(node, widget)
+        )
         if (!res) continue
         if (res.hidden !== undefined) hidden = res.hidden
         if (res.disabled !== undefined) disabled = res.disabled
@@ -779,7 +794,7 @@ export function createExtensionRegistries(
   function dispatchNodeDoubleClick(doc: DocumentReader, nodeId: NodeId): void {
     for (const { packId, value } of doubleClickListeners) {
       try {
-        value({ doc, nodeId })
+        runningUserAction(packId, () => value({ doc, nodeId }))
       } catch (error) {
         reportFailure(packId, 'rules.onNodeDoubleClick', error)
       }

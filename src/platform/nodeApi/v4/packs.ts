@@ -1,6 +1,7 @@
 import { createPackIdentities } from '@/platform/nodeApi/packIdentity'
 import type { PackIdentity, PackLookup } from '@/platform/nodeApi/packIdentity'
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
+import { PACK_PROPERTIES } from '@/platform/nodeApi/shared/packProperties'
 import { getNodeSource } from '@/types/nodeSource'
 import type { ServedPack } from '@/platform/nodeApi/shared/versionHost'
 import type { PackHandle } from './types'
@@ -22,13 +23,6 @@ export interface Packs {
   /** What the host knows of `packId` if `registerPack` issued it; a `TypeError` naming `member` otherwise. */
   checked(member: string, packId: unknown): IssuedPack
 }
-
-/** The node properties that name a node's pack, which the host sets and packs may not change. */
-export const PACK_PROPERTIES: ReadonlySet<string> = new Set([
-  'cnr_id',
-  'aux_id',
-  'ver'
-])
 
 export function refusePackProperty(member: string, name: string): void {
   if (PACK_PROPERTIES.has(name)) {

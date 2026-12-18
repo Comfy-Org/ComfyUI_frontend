@@ -25,7 +25,7 @@ import type {
   Resolver,
   WidgetDef
 } from '@/platform/nodeApi/v4/types'
-import { PACK_PROPERTIES } from '@/platform/nodeApi/v4/packs'
+import { PACK_PROPERTIES } from '@/platform/nodeApi/shared/packProperties'
 import type { IssuedPack } from '@/platform/nodeApi/v4/packs'
 import { checkedWidgetDef } from '@/platform/nodeApi/v4/widgets/widgetDef'
 import { checkedPresentation } from './nodePresentation'

@@ -1,4 +1,5 @@
 import { isSavableJsonValue } from './schema'
+import { runningAs } from '@/platform/nodeApi/shared/runningAs'
 import type {
   DocumentReader,
   JsonValue,
@@ -150,9 +151,9 @@ export function createPromptPipelineRegistry(
       }
     }
     try {
-      const next = await entry.def.transform(
-        { ...input, value: currentValue },
-        runtimeCtx
+      const next = await runningAs(
+        { kind: 'prompt', packId: entry.packId },
+        () => entry.def.transform({ ...input, value: currentValue }, runtimeCtx)
       )
       if (isPromptAbort(next)) {
         return {
@@ -277,7 +278,10 @@ export function createPromptPipelineRegistry(
 
       for (const entry of matching) {
         try {
-          const result = entry.def.resolve({ doc, nodeId: node.id })
+          const result = runningAs(
+            { kind: 'prompt', packId: entry.packId },
+            () => entry.def.resolve({ doc, nodeId: node.id })
+          )
           if (result?.omitFromPrompt) omitFromPrompt = true
           applyLegacyOverrides(overrides, result?.overrides)
         } catch (error) {

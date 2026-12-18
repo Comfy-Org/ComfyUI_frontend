@@ -218,7 +218,7 @@ export interface DocumentReader {
     build: (tx: EditBuilder) => void,
     options?: { readonly coalesceKey?: string }
   ): DispatchResult
-  /** Preflight-validated batch executed as one ChangeTracker undo step. */
+  /** Checks the list before applying it as one undo step. See DispatchResult for partial application. */
   dispatch(
     ops: readonly GraphOp[],
     options?: { readonly coalesceKey?: string }
@@ -383,35 +383,79 @@ export type GraphOp =
       readonly nodeId: NodeId | PendingNodeId
       readonly key: string
     }
+  | {
+      readonly op: 'setProperty'
+      readonly nodeId: NodeId | PendingNodeId
+      readonly name: string
+      readonly value: JsonValue
+    }
+  | {
+      readonly op: 'removeWidget'
+      readonly nodeId: NodeId | PendingNodeId
+      readonly name: string
+    }
+  | {
+      readonly op: 'setWidgetOptions'
+      readonly nodeId: NodeId | PendingNodeId
+      readonly name: string
+      readonly patch: WidgetOptionsPatch
+    }
+  | {
+      readonly op: 'patchSlot'
+      readonly nodeId: NodeId | PendingNodeId
+      readonly side: SlotSide
+      readonly slot: SlotRef
+      readonly patch: SlotPatch
+    }
+
+/** A widget's shown `label`, and any of its options by key. */
+export type WidgetOptionsPatch = Readonly<Record<string, JsonValue>>
+
+/** What `patchSlot` changes on a slot; a field left out stays as it is. */
+export interface SlotPatch {
+  readonly name?: string
+  readonly label?: string | null
+  readonly type?: string
+}
 
 export type DispatchFailureReason =
   | 'invalid_edit'
+  | 'edit_not_allowed'
   | 'document_closed'
+  | 'document_inactive'
   | 'unknown_node_type'
   | 'entity_not_found'
   | 'ambiguous_slot'
+  | 'name_taken'
+  | 'not_editable'
   | 'incompatible_connection'
   | 'connection_vetoed'
+  | 'property_vetoed'
   | 'invalid_component_value'
   | 'unsupported_in_shared_doc'
+  | 'node_creation_failed'
+  | 'apply_failed'
 
-export type DispatchResult =
+/**
+ * A failure at `check` leaves the document untouched. At `apply`, an earlier
+ * operation may already have changed it. For example, a legacy node may veto
+ * the link after a title change. Use `failedIndex` and `createdNodes` to inspect
+ * partial progress. One undo reverts the step. Retrying every op can duplicate work.
+ */
+export type DispatchResult<Value = never> =
   | {
       readonly ok: true
       readonly createdNodes: Readonly<Record<string, NodeId>>
+      readonly value?: Value
     }
   | {
       readonly ok: false
       readonly failedIndex: number
       readonly reason: DispatchFailureReason
       readonly message: string
-    }
-  | {
-      readonly ok: false
-      readonly reason: 'node_creation_failed'
-      readonly failedIndex: number
-      readonly message: string
+      readonly stage: 'check' | 'apply'
       readonly createdNodes: Readonly<Record<string, NodeId>>
+      readonly value?: undefined
     }
 
 export type GraphEditResult =
@@ -922,6 +966,7 @@ export interface CommandsService {
     run(): void | Promise<void>
   }): Unsubscribe
   register(token: CommandToken, run: () => void | Promise<void>): Unsubscribe
+  /** Runs a command; `false`, running nothing, inside a callback that may not edit. */
   run(id: string | CommandToken): Promise<boolean>
 }
 
@@ -1522,12 +1567,21 @@ export interface Comfy {
   readonly links: ComfyLinks
   /** Calls about one group, named by its `GroupId`; frozen, and owned by no pack. */
   readonly groups: ComfyGroups
+  /**
+   * Groups synchronous edits in one undo step. Each edit is dispatched separately.
+   * Check each result and stop on failure. Earlier edits remain until undone.
+   * If `fn` throws, the step closes and the error propagates.
+   * Returns `undefined` without running async functions or callbacks in locked phases.
+   */
+  batch<T>(fn: () => T): T | undefined
 }
 
 /** Calls about one document, named by its `DocumentUid`; none in this preview. */
 export interface ComfyDocuments {}
-/** Calls about one node, named by its `NodeId`, from any module. Each read is a frozen snapshot built at the call, `undefined` for an absent, retired or bad id. */
-export interface ComfyNodes {
+/** Calls about one node, named by its `NodeId`, from any module. */
+export interface ComfyNodes extends ComfyNodeReads, ComfyNodeEdits {}
+/** Reads of one node; each a frozen snapshot built at the call, `undefined` for an absent, retired or bad id. */
+export interface ComfyNodeReads {
   get(id: NodeId | undefined): NodeRecord | undefined
   /** The node saved as `savedId` in the open document `doc`, in its root graph or in `graphId`. */
   find(
@@ -1547,14 +1601,18 @@ export interface ComfyNodes {
   centerOn(id: NodeId | undefined): boolean
 }
 /** Calls about one widget, named by its `WidgetId`, from any module. */
-export interface ComfyWidgets {
+export interface ComfyWidgets extends ComfyWidgetReads, ComfyWidgetEdits {}
+/** Reads of one widget by its `WidgetId`. */
+export interface ComfyWidgetReads {
   /** The id of the widget `name` on the node, if the node has one by that name now. */
   find(nodeId: NodeId | undefined, name: string): WidgetId | undefined
   get(id: WidgetId | undefined): WidgetRecord | undefined
   getValue(id: WidgetId | undefined): JsonValue | undefined
 }
 /** Calls about one slot, named by its `SlotId`, from any module. */
-export interface ComfySlots {
+export interface ComfySlots extends ComfySlotReads, ComfySlotEdits {}
+/** Finds one slot's `SlotId`. */
+export interface ComfySlotReads {
   /** The id of the slot `name` on the node's `side`; `occurrence` picks among slots that share the name, the first by default. */
   find(
     nodeId: NodeId | undefined,
@@ -1563,8 +1621,72 @@ export interface ComfySlots {
     occurrence?: number
   ): SlotId | undefined
 }
-/** Calls that make or break a link, from any module; none in this preview. */
-export interface ComfyLinks {}
+/** Calls that make or break a link, from any module. */
+export interface ComfyLinks {
+  /** Links the output `outputSlotId` to the input `inputSlotId`; LiteGraph decides whether it may. */
+  connect(outputSlotId: SlotId, inputSlotId: SlotId): DispatchResult
+  /** Breaks the link into the input `inputSlotId`; no link is no change. */
+  disconnect(inputSlotId: SlotId): DispatchResult
+}
+/** Where `comfy.nodes.add` puts the node: the document on screen and its graph shown, unless named. */
+export interface NodeInit {
+  readonly doc?: DocumentUid
+  readonly graphId?: GraphScopeId
+  readonly title?: string
+  readonly position?: Point
+}
+/** Edits of one node; each is one dispatch, and refuses as data. */
+export interface ComfyNodeEdits {
+  /** Adds a node of a type LiteGraph has registered; `value` is its `NodeId`. */
+  add(type: string, init?: NodeInit): DispatchResult<NodeId>
+  /** Removes the node; `entity_not_found` for a node gone. */
+  remove(id: NodeId): DispatchResult
+  /** Sets the node's title; `invalid_edit` for a title that is not a string. */
+  setTitle(id: NodeId, title: string): DispatchResult
+  /** Sets the node's mode; `invalid_edit` for a mode other than always, never or bypass. */
+  setMode(id: NodeId, mode: NodeMode): DispatchResult
+  /** Collapses or expands the node; `invalid_edit` for a value that is not a boolean. */
+  setCollapsed(id: NodeId, collapsed: boolean): DispatchResult
+  /** Sets the node's color. Use `null` to clear it. Shared documents return `unsupported_in_shared_doc`. */
+  setColor(id: NodeId, color: string | null): DispatchResult
+  /** Sets the node's background color. Use `null` to clear it. Shared documents return `unsupported_in_shared_doc`. */
+  setBgColor(id: NodeId, color: string | null): DispatchResult
+  /** Moves the node; `invalid_edit` for a point with a coordinate that is not finite. */
+  setPosition(id: NodeId, position: Point): DispatchResult
+  /** Resizes the node; `invalid_edit` for a negative or non-finite size. */
+  setSize(id: NodeId, size: Size): DispatchResult
+  /** Sets the node's height to the one its contents need, keeping its width. */
+  fitHeight(id: NodeId): DispatchResult
+  /** Stores a copy of `value` as a property; `invalid_edit` for a pack's own property or an unsavable value, `property_vetoed` when the node keeps another value. */
+  setProperty(id: NodeId, name: string, value: JsonValue): DispatchResult
+  /** Deletes a property a V1 version of the pack stored; `invalid_edit` for a key no property may have. */
+  deleteLegacyProperty(id: NodeId, key: string): DispatchResult
+}
+/** Edits of one widget by its `WidgetId`. */
+export interface ComfyWidgetEdits {
+  /** Sets the widget's value to a copy of `value`; `invalid_edit` for an unsavable value, `entity_not_found` for a widget gone. */
+  setValue(id: WidgetId, value: JsonValue): DispatchResult
+  /** Sets the label the widget shows, `null` for its name; view state, so no undo step. */
+  setLabel(id: WidgetId, label: string | null): DispatchResult
+  /** Sets one widget option to a copy of `value`; view state, so no undo step; `invalid_edit` for an unsavable value or a key no property may have. */
+  setOption(id: WidgetId, key: string, value: JsonValue): DispatchResult
+  /** Removes the widget; `entity_not_found` for a widget gone. */
+  remove(id: WidgetId): DispatchResult
+}
+/** A slot `comfy.slots.add` makes. */
+export interface SlotInit {
+  readonly name: string
+  readonly type: string
+}
+/** Edits of slots by `SlotId`. */
+export interface ComfySlotEdits {
+  /** Adds a slot on the node's `side`; `value` is its `SlotId`. */
+  add(nodeId: NodeId, side: SlotSide, slot: SlotInit): DispatchResult<SlotId>
+  /** Removes the slot and its links; `not_editable` on a subgraph node. */
+  remove(id: SlotId): DispatchResult
+  /** Changes the slot's name, label or type; `name_taken` for a name another slot has, `not_editable` on a subgraph node. */
+  patch(id: SlotId, patch: SlotPatch): DispatchResult
+}
 /** Calls about one group, named by its `GroupId`, from any module. */
 export interface ComfyGroups {
   get(id: GroupId | undefined): GroupRecord | undefined

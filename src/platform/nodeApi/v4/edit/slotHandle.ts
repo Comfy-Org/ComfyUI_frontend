@@ -9,7 +9,7 @@ import type {
   InputSlotHandle,
   InputSlotPatch,
   OutputSlotHandle,
-  SlotPatch,
+  HandleSlotPatch,
   SlotHandleRef
 } from '@/platform/nodeApi/v4/types'
 import { checkedString } from './checkedArguments'
@@ -102,7 +102,8 @@ export function outputSlotHandle(
         Object.freeze(links(live).map((link) => linkInfoOf(live.graph, link)))
       ),
     snapshot: () => read(slotSnapshotOf),
-    modify: (patch: SlotPatch) => edits().updateSlot(handle, patch, 'modify'),
+    modify: (patch: HandleSlotPatch) =>
+      edits().updateSlot(handle, patch, 'modify'),
 
     connectTo(targetNodeId: string, input: SlotHandleRef) {
       const nodeId = checkedString(

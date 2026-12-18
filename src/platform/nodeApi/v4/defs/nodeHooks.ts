@@ -189,15 +189,30 @@ export function createNodeDefBuilder(
     ),
     onResized: hook('onResized'),
     onConnectionsChanged: hook('onConnectionsChanged'),
-    canConnect: hook('canConnect'),
-    validateProperty: hook('validateProperty'),
+    canConnect: adder('canConnect', (callback: HookCallbacks['canConnect']) => {
+      const checked = checkedHook('canConnect', callback)
+      return (node, candidate) =>
+        asking('canConnect', pack.packId.id, () => checked(node, candidate))
+    }),
+    validateProperty: adder(
+      'validateProperty',
+      (callback: HookCallbacks['validateProperty']) => {
+        const checked = checkedHook('validateProperty', callback)
+        return (node, change) =>
+          asking('validateProperty', pack.packId.id, () =>
+            checked(node, change)
+          )
+      }
+    ),
     onPropertyChanged: hook('onPropertyChanged'),
     onHover: hook('onHover'),
     onDoubleClick: hook('onDoubleClick'),
     canDrop: adder('canDrop', (callback: HookCallbacks['canDrop']) => {
       const checked = checkedHook('canDrop', callback)
-      takers.push(checked)
-      return checked
+      const asked: HookCallbacks['canDrop'] = (node, file) =>
+        asking('canDrop', pack.packId.id, () => checked(node, file))
+      takers.push(asked)
+      return asked
     }),
     onDrop: adder(
       'onDrop',
@@ -205,9 +220,7 @@ export function createNodeDefBuilder(
         takes: (node, file) =>
           takers.some(
             (canDrop) =>
-              callListener('canDrop', () =>
-                asking('canDrop', () => canDrop(node, file))
-              ) === true
+              callListener('canDrop', () => canDrop(node, file)) === true
           ),
         handle: checkedHook('onDrop', callback)
       })

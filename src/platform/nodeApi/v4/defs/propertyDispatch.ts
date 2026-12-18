@@ -9,8 +9,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import { savableValue } from '@/platform/nodeApi/shared/savableValue'
-import { PACK_PROPERTIES } from '@/platform/nodeApi/v4/packs'
-import { asking } from '@/platform/nodeApi/v4/edit/questionHooks'
+import { PACK_PROPERTIES } from '@/platform/nodeApi/shared/packProperties'
 import type { PropertyChangeEvent } from '@/platform/nodeApi/v4/types'
 import type { DispatchContext, MethodInstaller } from './dispatchContext'
 
@@ -53,9 +52,7 @@ export function propertyInstallers({
     deliver(type, 'validateProperty', node, (callback, handle) => {
       if (refusal) return
       refusal = { message: undefined }
-      const answer: unknown = asking('validateProperty', () =>
-        callback(handle, event())
-      )
+      const answer: unknown = callback(handle, event())
       const verdict = checkedAnswer(answer)
       if (!verdict.valid) {
         refusal = { message: verdict.message }

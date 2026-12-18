@@ -473,7 +473,11 @@ const TEST_OP_APPLIERS: TestOpApplierMap = {
   removeGroup: (state, op) => applyGroupOp(state, op),
   setGroupBounds: (state, op) => applyGroupOp(state, op),
   deleteLegacyProperty: applyDeleteLegacyOp,
-  setComponent: () => {}
+  setComponent: () => {},
+  setProperty: () => {},
+  removeWidget: () => {},
+  setWidgetOptions: () => {},
+  patchSlot: () => {}
 }
 
 function applyTestGraphOp(
@@ -625,7 +629,10 @@ export function createTestDocument(options: TestDocumentOptions = {}) {
     createNode(op) {
       return { ok: true, nodeId: createNodeFromDef(state, op) }
     },
-    applyOp: (op, resolvedNodes) => applyTestGraphOp(state, op, resolvedNodes),
+    applyOp(op, resolvedNodes) {
+      applyTestGraphOp(state, op, resolvedNodes)
+      return undefined
+    },
     onCommit(listener) {
       commitListeners.add(listener)
       return () => commitListeners.delete(listener)
@@ -805,6 +812,7 @@ export function createTestExtApiHost(options: TestExtApiHostOptions = {}) {
     defs: {
       get: (type) => defs.get(type),
       has: (type) => defs.has(type),
+      isNodeType: (type) => defs.has(type),
       all: () => [...defs.values()],
       isTypeCompatible: (a, b) => a === b || a === '*' || b === '*',
       refresh: async () => true,
@@ -1013,6 +1021,10 @@ export function createTestExtApiHost(options: TestExtApiHostOptions = {}) {
         output
       }
       for (const listener of executedListeners) listener(event)
+    },
+    emitNodePreview(nodeId: NodeId): void {
+      const event = { docUid: doc.uid, nodeId, blob: new Blob() }
+      for (const listener of previewListeners) listener(event)
     },
     emitCommit(source: CommitSource, ops?: readonly GraphOp[]): void {
       doc.emitCommit(source, ops)

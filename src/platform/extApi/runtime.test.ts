@@ -302,7 +302,7 @@ function createFakeHost(): FakeHostState {
               )
             })
           }
-          return {}
+          return undefined
         }
         case 'connect': {
           const id = String(nextLinkNum++) as LinkId
@@ -316,7 +316,7 @@ function createFakeHost(): FakeHostState {
             type: 'MODEL',
             isFloating: false
           })
-          return {}
+          return undefined
         }
         default:
           assert.fail(`Unexpected graph operation in fake host: ${op.op}`)
@@ -336,6 +336,7 @@ function createFakeHost(): FakeHostState {
     defs: {
       get: (type) => defs.get(type),
       has: (type) => defs.has(type),
+      isNodeType: (type) => defs.has(type),
       all: () => [...defs.values()],
       isTypeCompatible: (outType, inType) =>
         outType === '*' || inType === '*' || outType === inType,
@@ -640,20 +641,6 @@ describe('minimal extension runtime (@comfyorg/ext preview)', () => {
       expectedIndex: 0
     },
     {
-      label: 'incompatible slot types',
-      ops: [
-        {
-          op: 'connect',
-          source: { nodeId: '1', slot: { slot: 'MODEL' } },
-          target: { nodeId: '2', slot: { slot: 'image', occurrence: 0 } }
-        }
-      ] satisfies GraphOp[],
-      shared: false,
-      open: true,
-      expectedReason: 'incompatible_connection',
-      expectedIndex: 0
-    },
-    {
       label: 'unsupported color write in shared CRDT doc',
       ops: [
         { op: 'setNodeFields', nodeId: '1' as NodeId, color: '#ff0000' }
@@ -664,11 +651,11 @@ describe('minimal extension runtime (@comfyorg/ext preview)', () => {
       expectedIndex: 0
     },
     {
-      label: 'closed document',
+      label: 'document not on screen',
       ops: [{ op: 'addNode', type: 'KSampler' }] satisfies GraphOp[],
       shared: false,
       open: false,
-      expectedReason: 'document_closed',
+      expectedReason: 'document_inactive',
       expectedIndex: 0
     }
   ])(
@@ -718,34 +705,6 @@ describe('minimal extension runtime (@comfyorg/ext preview)', () => {
       expect(reused).toMatchObject({ ok: false, reason: 'entity_not_found' })
       expect(fake.undoSteps).toBe(1)
     })
-  })
-
-  it('honors registered connection veto rules during dispatch preflight', async () => {
-    const fake = createFakeHost()
-    const runtime = createExtensionRuntime(fake.host)
-
-    await activateSimulacrum(runtime, 'veto-pack', (ctx) => {
-      ctx.rules.registerConnectionRule(
-        (candidate) => candidate.target.type !== 'KSampler'
-      )
-      const doc = ctx.documents.active()
-      assert.exists(doc)
-      const result = doc.dispatch([
-        { op: 'addNode', type: 'KSampler', tempId: 'k' },
-        {
-          op: 'connect',
-          source: { nodeId: '1', slot: { slot: 'MODEL' } },
-          target: { nodeId: 'k', slot: { slot: 'model' } }
-        }
-      ])
-      expect(result.ok).toBe(false)
-      if (!result.ok) {
-        expect(result.reason).toBe('connection_vetoed')
-        expect(result.failedIndex).toBe(1)
-      }
-    })
-
-    expect(fake.undoSteps).toBe(0)
   })
 
   it('persists schema components, migrates legacy V1 fields, and preserves opaque bytes across unload', async () => {

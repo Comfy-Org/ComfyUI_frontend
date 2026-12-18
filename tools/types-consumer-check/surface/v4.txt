@@ -37,6 +37,7 @@ Bounds.x: number
 Bounds.y: number
 Comfy.STABLE: false
 Comfy.abortPrompt: (reason: string) => PromptAbortSignal
+Comfy.batch: <T>(fn: () => T) => T | undefined
 Comfy.defineCommand: (id: string, options: DefineCommandOptions) => CommandToken
 Comfy.defineComponent: <T = JsonValue, Target extends ComponentTarget = "node", Persist extends boolean = true>(key: string, options: DefineComponentOptions<T, Target, Persist>) => ComponentToken<T, Target, Persist>
 Comfy.defineNodeSpec: <const TType extends string, TWidgets extends Record<string, ExtSchema>>(type: TType, spec: DefineNodeSpecOptions<TWidgets>) => NodeSpec<TWidgets, TType>
@@ -74,17 +75,38 @@ ComfyExtensionContext.storage: StorageService
 ComfyExtensionContext.ui: UiService
 ComfyExtensionContext.widgets: WidgetsService
 ComfyGroups.get: (id: GroupId | undefined) => GroupRecord | undefined
+ComfyLinks.connect: (outputSlotId: SlotId_2, inputSlotId: SlotId_2) => DispatchResult<never>
+ComfyLinks.disconnect: (inputSlotId: SlotId_2) => DispatchResult<never>
+ComfyNodes.add: (type: string, init?: NodeInit | undefined) => DispatchResult<NodeId_2>
 ComfyNodes.centerOn: (id: NodeId_2 | undefined) => boolean
+ComfyNodes.deleteLegacyProperty: (id: NodeId_2, key: string) => DispatchResult<never>
 ComfyNodes.find: (doc: DocumentUid | undefined, savedId: string, graphId?: GraphScopeId | undefined) => NodeId_2 | undefined
 ComfyNodes.findByExecutionId: (executionId: string, doc?: DocumentUid | undefined) => NodeId_2 | undefined
+ComfyNodes.fitHeight: (id: NodeId_2) => DispatchResult<never>
 ComfyNodes.get: (id: NodeId_2 | undefined) => NodeRecord | undefined
 ComfyNodes.getProperties: (id: NodeId_2 | undefined) => Readonly<Record<string, JsonValue>> | undefined
 ComfyNodes.getProperty: (id: NodeId_2 | undefined, name: string) => JsonValue | undefined
 ComfyNodes.getScreenRect: (id: NodeId_2 | undefined) => Bounds | undefined
+ComfyNodes.remove: (id: NodeId_2) => DispatchResult<never>
+ComfyNodes.setBgColor: (id: NodeId_2, color: string | null) => DispatchResult<never>
+ComfyNodes.setCollapsed: (id: NodeId_2, collapsed: boolean) => DispatchResult<never>
+ComfyNodes.setColor: (id: NodeId_2, color: string | null) => DispatchResult<never>
+ComfyNodes.setMode: (id: NodeId_2, mode: NodeMode) => DispatchResult<never>
+ComfyNodes.setPosition: (id: NodeId_2, position: Point_2) => DispatchResult<never>
+ComfyNodes.setProperty: (id: NodeId_2, name: string, value: JsonValue) => DispatchResult<never>
+ComfyNodes.setSize: (id: NodeId_2, size: Size_2) => DispatchResult<never>
+ComfyNodes.setTitle: (id: NodeId_2, title: string) => DispatchResult<never>
+ComfySlots.add: (nodeId: NodeId_2, side: SlotSide, slot: SlotInit) => DispatchResult<SlotId_2>
 ComfySlots.find: (nodeId: NodeId_2 | undefined, side: SlotSide, name: string, occurrence?: number | undefined) => SlotId_2 | undefined
+ComfySlots.patch: (id: SlotId_2, patch: SlotPatch) => DispatchResult<never>
+ComfySlots.remove: (id: SlotId_2) => DispatchResult<never>
 ComfyWidgets.find: (nodeId: NodeId_2 | undefined, name: string) => WidgetId | undefined
 ComfyWidgets.get: (id: WidgetId | undefined) => WidgetRecord | undefined
 ComfyWidgets.getValue: (id: WidgetId | undefined) => JsonValue | undefined
+ComfyWidgets.remove: (id: WidgetId) => DispatchResult<never>
+ComfyWidgets.setLabel: (id: WidgetId, label: string | null) => DispatchResult<never>
+ComfyWidgets.setOption: (id: WidgetId, key: string, value: JsonValue) => DispatchResult<never>
+ComfyWidgets.setValue: (id: WidgetId, value: JsonValue) => DispatchResult<never>
 CommandToken.__tokenKind: "CommandToken"
 CommandToken.id: string
 CommandToken.keybinding?: string | undefined
@@ -156,8 +178,8 @@ DocumentInfo.path: string | undefined
 DocumentInfo.rootGraphId: GraphScopeId
 DocumentInfo.uid: DocumentUid
 DocumentReader.activeGraphId: () => GraphScopeId
-DocumentReader.dispatch: (ops: readonly GraphOp[], options?: { readonly coalesceKey?: string | undefined; } | undefined) => DispatchResult
-DocumentReader.edit: (build: (tx: EditBuilder) => void, options?: { readonly coalesceKey?: string | undefined; } | undefined) => DispatchResult
+DocumentReader.dispatch: (ops: readonly GraphOp[], options?: { readonly coalesceKey?: string | undefined; } | undefined) => DispatchResult<never>
+DocumentReader.edit: (build: (tx: EditBuilder) => void, options?: { readonly coalesceKey?: string | undefined; } | undefined) => DispatchResult<never>
 DocumentReader.getComponent: <T = JsonValue>(ref: ComponentRef<T>, targetId: DocumentUid | NodeId_2 | WidgetId) => T | undefined
 DocumentReader.getGroups: (graphId?: GraphScopeId | undefined) => readonly GroupRecord[]
 DocumentReader.getLinks: (filter?: { readonly graphId?: GraphScopeId | undefined; readonly sourceNodeId?: NodeId_2 | undefined; readonly targetNodeId?: NodeId_2 | undefined; } | undefined) => readonly LinkRecord[]
@@ -283,6 +305,10 @@ NodeExecutingEvent.at: number
 NodeExecutingEvent.docUid: DocumentUid
 NodeExecutingEvent.nodeId: NodeId_2
 NodeExecutingEvent.nodeType?: string | undefined
+NodeInit.doc?: DocumentUid | undefined
+NodeInit.graphId?: GraphScopeId | undefined
+NodeInit.position?: Point_2 | undefined
+NodeInit.title?: string | undefined
 NodeOverlayService.createState: <T>() => NodeState<T>
 NodeOverlayService.setProgress: (docUid: DocumentUid, nodeId: NodeId_2, fraction: number | null) => void
 NodeOverlayService.setStatus: (docUid: DocumentUid, nodeId: NodeId_2, status: NodeStatusOverlay | null) => void
@@ -404,6 +430,11 @@ Size_2.width: number
 SlotDecoration.color?: string | undefined
 SlotDecoration.label?: string | undefined
 SlotDecoration.shape?: "grid" | "circle" | "box" | "arrow" | undefined
+SlotInit.name: string
+SlotInit.type: string
+SlotPatch.label?: string | null | undefined
+SlotPatch.name?: string | undefined
+SlotPatch.type?: string | undefined
 SlotRecord.id: SlotId_2
 SlotRecord.index: number
 SlotRecord.isConnected: boolean

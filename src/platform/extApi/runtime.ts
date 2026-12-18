@@ -1,4 +1,11 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { nodeReads } from '@/platform/nodeApi/shared/reads'
+import {
+  inOneStep,
+  runningAs,
+  runningPack
+} from '@/platform/nodeApi/shared/runningAs'
 
 import { createComponentsRegistry } from './components'
 import type { ComponentsRegistry } from './components'
@@ -25,7 +32,7 @@ import { STABLE } from './types'
 import type {
   AuditedEditRequest,
   ComfyExtensionContext,
-  ComfyNodes,
+  ComfyNodeReads,
   DocumentReader,
   DocumentUid,
   EditBuilder,
@@ -47,10 +54,11 @@ export interface ExtensionRuntime {
   readonly registries: ExtensionRegistries
   readonly presentation: PresentationRegistry
   readonly promptPipeline: PromptPipelineRegistry
-  readonly auditedEdits: readonly AuditedEditRequest[]
   /** `comfy.nodes`, which the host reads through the runtime so a session with no pack never loads it. */
-  readonly nodes: ComfyNodes
+  readonly nodes: ComfyNodeReads
   getActiveDocumentReader(): DocumentReader | undefined
+  /** The reader of the open document `uid` that the id functions edit through: the running pack's, else the host's. */
+  getDocumentReader(uid: DocumentUid): DocumentReader | undefined
   getEphemeralWriter(
     packId: PackId,
     docUid: DocumentUid
@@ -86,7 +94,6 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     reportFailure,
     host.reportDeprecation
   )
-  const auditedEdits: AuditedEditRequest[] = []
   const livePacks = new Map<PackId, LivePack>()
   const hostReaderController = new AbortController()
   const hostDocuments = createDocumentsService(
@@ -101,11 +108,19 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     req: AuditedEditRequest,
     build: (tx: EditBuilder) => void
   ): void {
-    auditedEdits.push(req)
-    const doc = hostDocuments.get(req.docUid)
-    if (!doc) return
+    reportError(new Error(`${req.packId} requested an edit: ${req.reason}`), {
+      errorType: 'ext_api_requested_edit',
+      surface: 'platform',
+      level: 'warning',
+      sentryMode: 'never',
+      tags: { pack_id: req.packId, reason: req.reason }
+    })
     queueMicrotask(() => {
-      doc.edit(build)
+      const doc = hostDocuments.get(req.docUid)
+      if (!doc) return
+      runningAs({ kind: 'requested', packId: req.packId }, () =>
+        inOneStep(() => doc.edit(build))
+      )
     })
   }
 
@@ -253,9 +268,12 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     registries,
     presentation,
     promptPipeline,
-    auditedEdits,
     nodes: nodeReads,
     getActiveDocumentReader: () => hostDocuments.active(),
+    getDocumentReader(uid) {
+      const running = livePacks.get(runningPack() as PackId)
+      return (running?.ctx.documents ?? hostDocuments).get(uid)
+    },
     getEphemeralWriter,
     createPromptTransformContext,
     packContext,

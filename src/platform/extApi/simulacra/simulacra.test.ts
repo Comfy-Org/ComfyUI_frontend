@@ -169,6 +169,7 @@ function createSimHost(): FakeSimHost {
     defs: {
       get: () => undefined,
       has: () => true,
+      isNodeType: () => true,
       all: () => [],
       isTypeCompatible: () => true,
       refresh: async () => true,

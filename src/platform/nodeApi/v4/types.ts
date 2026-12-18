@@ -140,7 +140,7 @@ export interface GraphHandle {
    * Adds a node of a registered type to the graph on screen, placed before it joins.
    * `undefined` before there is a graph, or if no such type is registered.
    */
-  add(type: string, init?: NodeInit): NodeHandle | undefined
+  add(type: string, init?: HandleNodeInit): NodeHandle | undefined
   /**
    * Runs `edits` now as one undo step, which re-reads the whole graph once, and returns its result; an `async` function throws a `TypeError`.
    * Edits made before a throw stay; edits after it returns are not in the step. Loop inside one batch.
@@ -298,7 +298,7 @@ export interface NodeSnapshot {
 /** How a status reads: the host gives each its own style. */
 export type NodeStatusLevel = 'info' | 'warning' | 'error'
 
-export interface NodeInit {
+export interface HandleNodeInit {
   /** The type's own title when left out. */
   readonly title?: string
   /** The top-left corner of the node's body, in graph space. */
@@ -359,7 +359,7 @@ export type SlotType = string | readonly string[]
  * What `modify` changes; a subgraph node's slots take no patch, and a shape is set only when a slot is added or
  * defined. A load gives a slot its type makes its name, type, shape, localizedName, widget and place back, and brings a removed one back.
  */
-export interface SlotPatch {
+export interface HandleSlotPatch {
   /** A name no other slot on the node's side has, or `''`, which several may have. */
   readonly name?: string
   readonly label?: string | null
@@ -370,7 +370,7 @@ export interface SlotPatch {
   readonly direction?: SlotDirection | null
 }
 
-export interface InputSlotPatch extends SlotPatch {
+export interface InputSlotPatch extends HandleSlotPatch {
   /** The node's widget this input is the socket of, which no other input may be; `null` for none, which also drops the position the widget gave it. */
   readonly widget?: string | null
 }
@@ -426,7 +426,7 @@ export interface OutputSlotHandle extends SlotHandle {
    * Changes the fields `patch` names; not a subgraph node's. A taken name throws first.
    * `false`, changing nothing, while the document is shared with other participants.
    */
-  modify(patch: SlotPatch): boolean
+  modify(patch: HandleSlotPatch): boolean
   /**
    * Links this output to the input `input` names on the node with this id in this slot's graph.
    * `undefined` if either is gone or the host refuses the link, as for types that do not match.

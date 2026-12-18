@@ -968,6 +968,16 @@ export class ChangeTracker implements WorkflowChangeTracker {
     }
   }
 
+  /** Runs `fn` as one undo step, joining a step already open; the step closes when `fn` returns or throws. */
+  runTransaction<T>(fn: () => T): T {
+    this.beforeChange()
+    try {
+      return fn()
+    } finally {
+      this.afterChange()
+    }
+  }
+
   static init() {
     useWorkflowStore().provideChangeTracker(ChangeTracker)
     const getCurrentChangeTracker = () =>

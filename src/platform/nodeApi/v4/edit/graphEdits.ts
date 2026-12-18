@@ -3,7 +3,7 @@ import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import type { GraphScopes } from '@/platform/nodeApi/v4/graphScopeHandle'
 import type { NodeHandles } from '@/platform/nodeApi/v4/nodeHandle'
-import type { NodeHandle, NodeInit } from '@/platform/nodeApi/v4/types'
+import type { NodeHandle, HandleNodeInit } from '@/platform/nodeApi/v4/types'
 import { checkedFields } from '@/platform/nodeApi/v4/checkedFields'
 import { checkedPoint, checkedString } from './checkedArguments'
 import type { EditRunner } from './editRunner'
@@ -21,7 +21,7 @@ export interface GraphEdits {
 const INIT_FIELDS = {
   title: true,
   position: true
-} satisfies Record<keyof NodeInit, true>
+} satisfies Record<keyof HandleNodeInit, true>
 
 export function createGraphEdits(
   nodes: NodeHandles,

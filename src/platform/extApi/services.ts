@@ -1,4 +1,9 @@
 import { clamp } from 'es-toolkit'
+import {
+  editRefusal,
+  runningAs,
+  runningUserAction
+} from '@/platform/nodeApi/shared/runningAs'
 
 import { createNodeState } from '@/platform/nodeApi/shared/nodeState'
 import {
@@ -313,7 +318,9 @@ export function createQueueService(
         ? bindAutoDispose(signal, () =>
             host.queue.onExecutionStart!((event) => {
               try {
-                listener(event, makePresentWriter(event.docUid))
+                runningAs({ kind: 'execution', packId }, () =>
+                  listener(event, makePresentWriter(event.docUid))
+                )
               } catch (error) {
                 host.reportFailure(packId, 'queue.onExecutionStart', error)
               }
@@ -325,7 +332,9 @@ export function createQueueService(
         ? bindAutoDispose(signal, () =>
             host.queue.onNodeExecuting!((event) => {
               try {
-                listener(event, makePresentWriter(event.docUid))
+                runningAs({ kind: 'execution', packId }, () =>
+                  listener(event, makePresentWriter(event.docUid))
+                )
               } catch (error) {
                 host.reportFailure(packId, 'queue.onNodeExecuting', error)
               }
@@ -336,7 +345,9 @@ export function createQueueService(
       bindAutoDispose(signal, () =>
         host.queue.onNodeExecuted((event) => {
           try {
-            listener(event, makePresentWriter(event.docUid))
+            runningAs({ kind: 'execution', packId }, () =>
+              listener(event, makePresentWriter(event.docUid))
+            )
           } catch (error) {
             host.reportFailure(packId, 'queue.onNodeExecuted', error)
           }
@@ -346,7 +357,7 @@ export function createQueueService(
       bindAutoDispose(signal, () =>
         host.queue.onNodePreview((event) => {
           try {
-            listener(event)
+            runningAs({ kind: 'execution', packId }, () => listener(event))
           } catch (error) {
             host.reportFailure(packId, 'queue.onNodePreview', error)
           }
@@ -458,15 +469,20 @@ export function createCommandsService(
           run: runFn ?? (() => {})
         }
       : cmdOrToken
-    return bindAutoDispose(signal, () => host.commands.register(packId, cmd))
+    const run = () => runningUserAction(packId, () => cmd.run())
+    return bindAutoDispose(signal, () =>
+      host.commands.register(packId, { ...cmd, run })
+    )
   }
 
   return {
     register,
     run: (idOrToken) =>
-      host.commands.run(
-        typeof idOrToken === 'string' ? idOrToken : idOrToken.id
-      )
+      editRefusal('commands.run')
+        ? Promise.resolve(false)
+        : host.commands.run(
+            typeof idOrToken === 'string' ? idOrToken : idOrToken.id
+          )
   }
 }
 

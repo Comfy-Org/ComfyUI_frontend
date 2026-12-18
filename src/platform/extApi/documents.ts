@@ -1,9 +1,12 @@
+import { PACK_PROPERTIES } from '@/platform/nodeApi/shared/packProperties'
+import { editRefusal } from '@/platform/nodeApi/shared/runningAs'
+
 import type { ComponentsRegistry } from './components'
 import { createEdit } from './edits'
 import type { ExtApiHost, HostDocumentBackend } from './host'
 import type { ExtensionRegistries } from './registries'
 import { isSavableJsonValue } from './schema'
-import { buildSlotRecords, resolveSlotRef } from './slotRef'
+import { resolveSlotRef } from './slotRef'
 import type { SlotShape } from './slotRef'
 import type {
   Bounds,
@@ -25,6 +28,7 @@ import type {
   NodeRecord,
   PackId,
   PendingNodeId,
+  SlotSide,
   Unsubscribe,
   WidgetId
 } from './types'
@@ -67,6 +71,9 @@ interface PreflightContext {
   readonly existingGroupIds: ReadonlySet<string>
   readonly existingLinkIds: ReadonlySet<string>
   readonly pendingNodes: Map<string, PendingNodeInfo>
+  readonly resolvedNodes: ReadonlyMap<string, NodeId>
+  readonly slotsChanged: Set<string>
+  readonly checkedAtTurn: Set<number>
   readonly removedNodes: Set<string>
   readonly removedGroups: Set<string>
   readonly validatedComponents: Map<number, ValidatedComponentWrite>
@@ -74,10 +81,11 @@ interface PreflightContext {
 
 function fail(
   failedIndex: number,
-  reason: DispatchFailureReason,
-  message: string
+  { reason, message }: PreflightFailure,
+  stage: 'check' | 'apply' = 'check',
+  createdNodes: Readonly<Record<string, NodeId>> = {}
 ): DispatchResult {
-  return { ok: false, failedIndex, reason, message }
+  return { ok: false, failedIndex, reason, message, stage, createdNodes }
 }
 
 function bindScopedUnsubscribe(
@@ -97,6 +105,10 @@ function bindScopedUnsubscribe(
   return stop
 }
 
+function liveNodeId(ctx: PreflightContext, nodeId: string): NodeId {
+  return ctx.resolvedNodes.get(nodeId) ?? (nodeId as NodeId)
+}
+
 function resolvePreflightNode(
   ctx: PreflightContext,
   nodeIdOrTemp: string
@@ -104,7 +116,7 @@ function resolvePreflightNode(
   if (ctx.removedNodes.has(nodeIdOrTemp)) return undefined
   const pending = ctx.pendingNodes.get(nodeIdOrTemp)
   if (pending) return pending
-  const existing = ctx.backend.getNode(nodeIdOrTemp as NodeId)
+  const existing = ctx.backend.getNode(liveNodeId(ctx, nodeIdOrTemp))
   if (!existing) return undefined
   return {
     type: existing.type,
@@ -170,8 +182,7 @@ function validateAddNode(
         'Subgraph-interior addNode is not supported in a shared CRDT document'
     }
   }
-  const def = ctx.host.defs.get(op.type)
-  if (!def) {
+  if (!ctx.host.defs.isNodeType(op.type)) {
     return {
       reason: 'unknown_node_type',
       message: `Unknown node type "${op.type}"`
@@ -186,24 +197,10 @@ function validateAddNode(
       }
     }
     ctx.pendingNodes.set(op.tempId, {
-      type: def.type,
+      type: op.type,
       graphId: targetGraph,
-      inputs: buildSlotRecords(
-        def.inputs.map((inp) => ({
-          name: inp.name,
-          type: inp.type,
-          isWidgetInput: false,
-          isConnected: false
-        }))
-      ),
-      outputs: buildSlotRecords(
-        def.outputs.map((out) => ({
-          name: out.name,
-          type: out.type,
-          isWidgetInput: false,
-          isConnected: false
-        }))
-      )
+      inputs: [],
+      outputs: []
     })
   }
   return undefined
@@ -255,40 +252,16 @@ function validateConnect(
   if (!srcCheck.ok) return srcCheck.failure
   const dstCheck = requireEditableNode(ctx, op.target.nodeId, 'connect')
   if (!dstCheck.ok) return dstCheck.failure
-
-  const srcSlot = resolveSlotRef(srcCheck.node.outputs, op.source.slot)
-  if (!srcSlot.ok) return { reason: srcSlot.reason, message: srcSlot.message }
-  const dstSlot = resolveSlotRef(dstCheck.node.inputs, op.target.slot)
-  if (!dstSlot.ok) return { reason: dstSlot.reason, message: dstSlot.message }
-
-  if (!ctx.host.defs.isTypeCompatible(srcSlot.slot.type, dstSlot.slot.type)) {
+  if (srcCheck.node.graphId !== dstCheck.node.graphId) {
     return {
-      reason: 'incompatible_connection',
-      message: `Output type "${srcSlot.slot.type}" is not compatible with input type "${dstSlot.slot.type}"`
+      reason: 'invalid_edit',
+      message: 'A link joins two nodes of one graph'
     }
   }
-
-  const allowed = ctx.registries.evaluateConnectionRules({
-    doc: ctx.reader,
-    source: {
-      nodeId: op.source.nodeId as NodeId,
-      type: srcCheck.node.type,
-      slot: op.source.slot,
-      slotType: srcSlot.slot.type
-    },
-    target: {
-      nodeId: op.target.nodeId as NodeId,
-      type: dstCheck.node.type,
-      slot: op.target.slot,
-      slotType: dstSlot.slot.type
-    }
-  })
-  return allowed
-    ? undefined
-    : {
-        reason: 'connection_vetoed',
-        message: `Connection from "${op.source.nodeId}" to "${op.target.nodeId}" was vetoed`
-      }
+  const srcSlot = resolveSlotRef(srcCheck.node.outputs, op.source.slot)
+  if (!srcSlot.ok) return srcSlot
+  const dstSlot = resolveSlotRef(dstCheck.node.inputs, op.target.slot)
+  return dstSlot.ok ? undefined : dstSlot
 }
 
 function validateDisconnect(
@@ -351,6 +324,23 @@ function validateExistingGroup(
   return undefined
 }
 
+function parseSetComponent(
+  ctx: PreflightContext,
+  op: Extract<GraphOp, { readonly op: 'setComponent' }>,
+  index: number
+): GraphOp | PreflightFailure {
+  const validation = ctx.components.validateWrite(op.componentKey, op.value)
+  if (!validation.ok) {
+    return { reason: 'invalid_component_value', message: validation.message }
+  }
+  ctx.validatedComponents.set(index, {
+    parsed: validation.parsed,
+    persist: validation.persist,
+    target: validation.target
+  })
+  return op
+}
+
 function validateSetComponent(
   ctx: PreflightContext,
   op: Extract<GraphOp, { readonly op: 'setComponent' }>,
@@ -362,18 +352,18 @@ function validateSetComponent(
       message: 'setComponent is not yet supported in a shared CRDT document'
     }
   }
-  const validation = ctx.components.validateWrite(op.componentKey, op.value)
-  if (!validation.ok) {
-    return { reason: 'invalid_component_value', message: validation.message }
-  }
-  if (validation.target === 'node' && !resolvePreflightNode(ctx, op.targetId)) {
+  const validation = ctx.validatedComponents.get(index)
+  if (
+    validation?.target === 'node' &&
+    !resolvePreflightNode(ctx, op.targetId)
+  ) {
     return {
       reason: 'entity_not_found',
       message: `Node "${op.targetId}" not found`
     }
   }
   if (
-    validation.target === 'document' &&
+    validation?.target === 'document' &&
     op.targetId !== ctx.backend.info.uid
   ) {
     return {
@@ -381,12 +371,11 @@ function validateSetComponent(
       message: `Document "${op.targetId}" does not match target document "${ctx.backend.info.uid}"`
     }
   }
-  ctx.validatedComponents.set(index, {
-    parsed: validation.parsed,
-    persist: validation.persist,
-    target: validation.target
-  })
   return undefined
+}
+
+function isPropertyKey(key: string): boolean {
+  return key.trim() !== '' && key !== '__proto__'
 }
 
 function validateDeleteLegacyProperty(
@@ -400,14 +389,113 @@ function validateDeleteLegacyProperty(
     }
   }
   const check = requireEditableNode(ctx, op.nodeId, 'deleteLegacyProperty')
-  if (!check.ok) return check.failure
-  if (!op.key.trim() || op.key === '__proto__') {
+  return check.ok ? undefined : check.failure
+}
+
+function refusedInSharedDoc(
+  ctx: PreflightContext,
+  opName: string
+): PreflightFailure | undefined {
+  return ctx.shared
+    ? {
+        reason: 'unsupported_in_shared_doc',
+        message: `${opName} is not supported in a shared CRDT document`
+      }
+    : undefined
+}
+
+function slotsOf(node: PendingNodeInfo, side: SlotSide) {
+  return side === 'input' ? node.inputs : node.outputs
+}
+
+function requireSlotEditableNode(
+  ctx: PreflightContext,
+  nodeId: string,
+  opName: string
+):
+  | { readonly ok: true; readonly node: PendingNodeInfo }
+  | { readonly ok: false; readonly failure: PreflightFailure } {
+  const check = requireEditableNode(ctx, nodeId, opName)
+  if (!check.ok) return check
+  const shared = refusedInSharedDoc(ctx, opName)
+  if (shared) return { ok: false, failure: shared }
+  if (ctx.validSubgraphs.has(check.node.type as GraphScopeId)) {
     return {
-      reason: 'invalid_edit',
-      message: `Invalid legacy property key "${op.key}"`
+      ok: false,
+      failure: {
+        reason: 'not_editable',
+        message: `${opName} cannot change the slots of a subgraph node`
+      }
     }
   }
-  return undefined
+  return check
+}
+
+function nameTaken(
+  slots: readonly SlotShape[],
+  name: string
+): PreflightFailure | undefined {
+  return name !== '' && slots.some((slot) => slot.name === name)
+    ? { reason: 'name_taken', message: `A slot is already named "${name}"` }
+    : undefined
+}
+
+function validateAddSlot(
+  ctx: PreflightContext,
+  op: Extract<GraphOp, { readonly op: 'addInput' | 'addOutput' }>,
+  side: SlotSide
+): PreflightFailure | undefined {
+  const check = requireSlotEditableNode(ctx, op.nodeId, op.op)
+  return check.ok
+    ? nameTaken(slotsOf(check.node, side), op.name)
+    : check.failure
+}
+
+function validateSlotEdit(
+  ctx: PreflightContext,
+  op: Extract<GraphOp, { readonly op: 'removeInput' | 'removeOutput' }>,
+  side: SlotSide
+): PreflightFailure | undefined {
+  const check = requireSlotEditableNode(ctx, op.nodeId, op.op)
+  if (!check.ok) return check.failure
+  const resolved = resolveSlotRef(slotsOf(check.node, side), op.slot)
+  return resolved.ok ? undefined : resolved
+}
+
+function validatePatchSlot(
+  ctx: PreflightContext,
+  op: Extract<GraphOp, { readonly op: 'patchSlot' }>
+): PreflightFailure | undefined {
+  const check = requireSlotEditableNode(ctx, op.nodeId, 'patchSlot')
+  if (!check.ok) return check.failure
+  const slots = slotsOf(check.node, op.side)
+  const resolved = resolveSlotRef(slots, op.slot)
+  if (!resolved.ok) return resolved
+  const { name } = op.patch
+  return name === undefined || name === resolved.slot.name
+    ? undefined
+    : nameTaken(slots, name)
+}
+
+function validateSetProperty(
+  ctx: PreflightContext,
+  op: Extract<GraphOp, { readonly op: 'setProperty' }>
+): PreflightFailure | undefined {
+  const check = requireEditableNode(ctx, op.nodeId, 'setProperty')
+  return check.ok ? refusedInSharedDoc(ctx, 'setProperty') : check.failure
+}
+
+function validateWidgetEdit(
+  ctx: PreflightContext,
+  op: Extract<GraphOp, { readonly op: 'removeWidget' | 'setWidgetOptions' }>
+): PreflightFailure | undefined {
+  const check = requireEditableNode(ctx, op.nodeId, op.op)
+  if (!check.ok) return check.failure
+  return ctx.backend
+    .getNode(liveNodeId(ctx, op.nodeId))
+    ?.widgets.some(({ name }) => name === op.name)
+    ? undefined
+    : { reason: 'entity_not_found', message: `Widget "${op.name}" not found` }
 }
 
 type OpValidatorMap = {
@@ -436,49 +524,13 @@ const OP_VALIDATORS: OpValidatorMap = {
     ),
   setWidgetValues: (ctx, op) => {
     const check = requireEditableNode(ctx, op.nodeId, 'setWidgetValues')
-    if (!check.ok) return check.failure
-    for (const [name, value] of Object.entries(op.values)) {
-      if (!isSavableJsonValue(value)) {
-        return {
-          reason: 'invalid_edit',
-          message: `Widget "${name}" value must be savable JSON`
-        }
-      }
-    }
-    return undefined
+    return check.ok ? undefined : check.failure
   },
-  addInput: (ctx, op) => {
-    const check = requireEditableNode(ctx, op.nodeId, 'addInput')
-    if (!check.ok) return check.failure
-    if (!op.name.trim()) {
-      return { reason: 'invalid_edit', message: 'Input slot name is required' }
-    }
-    return undefined
-  },
-  removeInput: (ctx, op) => {
-    const check = requireEditableNode(ctx, op.nodeId, 'removeInput')
-    if (!check.ok) return check.failure
-    const resolved = resolveSlotRef(check.node.inputs, op.slot)
-    return resolved.ok
-      ? undefined
-      : { reason: resolved.reason, message: resolved.message }
-  },
-  addOutput: (ctx, op) => {
-    const check = requireEditableNode(ctx, op.nodeId, 'addOutput')
-    if (!check.ok) return check.failure
-    if (!op.name.trim()) {
-      return { reason: 'invalid_edit', message: 'Output slot name is required' }
-    }
-    return undefined
-  },
-  removeOutput: (ctx, op) => {
-    const check = requireEditableNode(ctx, op.nodeId, 'removeOutput')
-    if (!check.ok) return check.failure
-    const resolved = resolveSlotRef(check.node.outputs, op.slot)
-    return resolved.ok
-      ? undefined
-      : { reason: resolved.reason, message: resolved.message }
-  },
+  addInput: (ctx, op) => validateAddSlot(ctx, op, 'input'),
+  removeInput: (ctx, op) => validateSlotEdit(ctx, op, 'input'),
+  addOutput: (ctx, op) => validateAddSlot(ctx, op, 'output'),
+  removeOutput: (ctx, op) => validateSlotEdit(ctx, op, 'output'),
+  patchSlot: (ctx, op) => validatePatchSlot(ctx, op),
   connect: (ctx, op) => validateConnect(ctx, op),
   disconnect: (ctx, op) => validateDisconnect(ctx, op),
   addGroup: (ctx, op) => validateAddGroup(ctx, op),
@@ -489,7 +541,68 @@ const OP_VALIDATORS: OpValidatorMap = {
   },
   setGroupBounds: (ctx, op) => validateExistingGroup(ctx, op.groupId),
   setComponent: (ctx, op, index) => validateSetComponent(ctx, op, index),
-  deleteLegacyProperty: (ctx, op) => validateDeleteLegacyProperty(ctx, op)
+  deleteLegacyProperty: (ctx, op) => validateDeleteLegacyProperty(ctx, op),
+  setProperty: (ctx, op) => validateSetProperty(ctx, op),
+  removeWidget: (ctx, op) => validateWidgetEdit(ctx, op),
+  setWidgetOptions: (ctx, op) => validateWidgetEdit(ctx, op)
+}
+
+function invalid(message: string): PreflightFailure {
+  return { reason: 'invalid_edit', message }
+}
+
+function parseSetProperty(
+  op: Extract<GraphOp, { readonly op: 'setProperty' }>
+): GraphOp | PreflightFailure {
+  if (!isPropertyKey(op.name) || PACK_PROPERTIES.has(op.name)) {
+    return invalid(`Property "${op.name}" cannot be set by a pack`)
+  }
+  return isSavableJsonValue(op.value)
+    ? { ...op, value: structuredClone(op.value) }
+    : invalid(`Property "${op.name}" must be savable JSON`)
+}
+
+function parseWidgetValues(
+  op: Extract<GraphOp, { readonly op: 'setWidgetValues' }>
+): GraphOp | PreflightFailure {
+  const unsavable = Object.entries(op.values).find(
+    ([, value]) => !isSavableJsonValue(value)
+  )
+  return unsavable
+    ? invalid(`Widget "${unsavable[0]}" value must be savable JSON`)
+    : { ...op, values: structuredClone(op.values) }
+}
+
+function parseWidgetOptions(
+  op: Extract<GraphOp, { readonly op: 'setWidgetOptions' }>
+): GraphOp | PreflightFailure {
+  return isSavableJsonValue(op.patch) &&
+    Object.keys(op.patch).every(isPropertyKey)
+    ? { ...op, patch: structuredClone(op.patch) }
+    : invalid('Widget options must be savable JSON under plain keys')
+}
+
+function parseOp(
+  ctx: PreflightContext,
+  op: GraphOp,
+  index: number
+): GraphOp | PreflightFailure {
+  switch (op.op) {
+    case 'setProperty':
+      return parseSetProperty(op)
+    case 'setWidgetValues':
+      return parseWidgetValues(op)
+    case 'setWidgetOptions':
+      return parseWidgetOptions(op)
+    case 'deleteLegacyProperty':
+      return isPropertyKey(op.key)
+        ? op
+        : invalid(`Invalid legacy property key "${op.key}"`)
+    case 'setComponent':
+      return parseSetComponent(ctx, op, index)
+    default:
+      return op
+  }
 }
 
 function validateOp(
@@ -503,6 +616,65 @@ function validateOp(
     opIndex: number
   ) => PreflightFailure | undefined
   return validator(ctx, op, index)
+}
+
+function namedNodeIds(op: GraphOp): readonly string[] {
+  switch (op.op) {
+    case 'moveNodes':
+      return op.moves.map(({ nodeId }) => nodeId)
+    case 'resizeNodes':
+      return op.resizes.map(({ nodeId }) => nodeId)
+    case 'connect':
+      return [op.source.nodeId, op.target.nodeId]
+    case 'disconnect':
+      return op.target ? [op.target.nodeId] : []
+    case 'setComponent':
+      return [op.targetId]
+    case 'addNode':
+    case 'addGroup':
+    case 'removeGroup':
+    case 'setGroupBounds':
+      return []
+    default:
+      return [op.nodeId]
+  }
+}
+
+const SLOT_OPS: ReadonlySet<GraphOp['op']> = new Set([
+  'addInput',
+  'addOutput',
+  'removeInput',
+  'removeOutput',
+  'patchSlot'
+])
+
+function removedOnList(
+  ctx: PreflightContext,
+  named: readonly string[]
+): PreflightFailure | undefined {
+  const removed = named.find((id) => ctx.removedNodes.has(id))
+  return removed === undefined
+    ? undefined
+    : { reason: 'entity_not_found', message: `Node "${removed}" not found` }
+}
+
+function checkOnList(
+  ctx: PreflightContext,
+  op: GraphOp,
+  index: number
+): PreflightFailure | undefined {
+  const named = namedNodeIds(op)
+  const atTurn = named.some(
+    (id) => ctx.pendingNodes.has(id) || ctx.slotsChanged.has(id)
+  )
+  const failure = atTurn
+    ? removedOnList(ctx, named)
+    : validateOp(ctx, op, index)
+  if (failure) return failure
+  if (atTurn) ctx.checkedAtTurn.add(index)
+  if (atTurn && op.op === 'removeNode') ctx.removedNodes.add(op.nodeId)
+  if (SLOT_OPS.has(op.op)) for (const id of named) ctx.slotsChanged.add(id)
+  return undefined
 }
 
 function createPreflightContext(
@@ -529,6 +701,9 @@ function createPreflightContext(
     existingGroupIds: new Set(backend.getGroups().map((g) => g.id)),
     existingLinkIds: new Set(backend.getLinks().map((l) => l.id)),
     pendingNodes: new Map(),
+    resolvedNodes: new Map(),
+    slotsChanged: new Set(),
+    checkedAtTurn: new Set(),
     removedNodes: new Set(),
     removedGroups: new Set(),
     validatedComponents: new Map()
@@ -563,14 +738,168 @@ function applyComponentWrite(
   return undefined
 }
 
+function notOnScreen(
+  host: ExtApiHost,
+  backend: HostDocumentBackend
+): PreflightFailure {
+  return host.documents.get(backend.info.uid)
+    ? { reason: 'document_inactive', message: 'The document is not on screen' }
+    : { reason: 'document_closed', message: 'Document is closed' }
+}
+
+interface TurnContext {
+  readonly preflight: PreflightContext
+  readonly atTurn: PreflightContext
+  readonly resolvedNodes: Map<string, NodeId>
+  cause?: unknown
+}
+
+function turnOf(preflight: PreflightContext): TurnContext {
+  const resolvedNodes = new Map<string, NodeId>()
+  const atTurn: PreflightContext = {
+    ...preflight,
+    resolvedNodes,
+    pendingNodes: new Map(),
+    removedNodes: new Set(),
+    removedGroups: new Set()
+  }
+  return { preflight, atTurn, resolvedNodes }
+}
+
+interface ReaderScope {
+  readonly packId: PackId
+  readonly signal: AbortSignal
+  readonly reported: Set<DispatchFailureReason>
+}
+
+const REPORTED_REASONS: ReadonlySet<DispatchFailureReason> = new Set([
+  'invalid_edit',
+  'unsupported_in_shared_doc',
+  'node_creation_failed',
+  'apply_failed'
+])
+
+function reportOnce(
+  host: ExtApiHost,
+  { packId, reported }: ReaderScope,
+  result: DispatchResult,
+  cause?: unknown
+): DispatchResult {
+  if (result.ok || !REPORTED_REASONS.has(result.reason)) return result
+  if (reported.has(result.reason)) return result
+  reported.add(result.reason)
+  host.reportFailure(
+    packId,
+    'documents.dispatch',
+    cause ?? new Error(`${result.reason}: ${result.message}`)
+  )
+  return result
+}
+
+function normalizedWidgetValues(
+  { preflight, atTurn }: TurnContext,
+  op: Extract<GraphOp, { op: 'setWidgetValues' }>
+): Extract<GraphOp, { op: 'setWidgetValues' }> {
+  const nodeId = liveNodeId(atTurn, op.nodeId)
+  const node = preflight.backend.getNode(nodeId)
+  if (!node) return op
+  const values = Object.fromEntries(
+    Object.entries(op.values).map(([widgetName, value]) => [
+      widgetName,
+      preflight.registries.normalizeWidgetValue({
+        doc: preflight.reader,
+        nodeId,
+        nodeType: node.type,
+        widgetName,
+        value
+      })
+    ])
+  )
+  return { ...op, values }
+}
+
+function addNodeAtTurn(
+  turn: TurnContext,
+  op: Extract<GraphOp, { op: 'addNode' }>
+): PreflightFailure | undefined {
+  const { preflight, resolvedNodes } = turn
+  const outcome = preflight.backend.createNode({
+    ...op,
+    graphId: op.graphId ?? preflight.activeGraphId
+  })
+  if (!outcome.ok) {
+    turn.cause = outcome.cause
+    return { reason: 'node_creation_failed', message: outcome.message }
+  }
+  if (op.tempId !== undefined) resolvedNodes.set(op.tempId, outcome.nodeId)
+  return undefined
+}
+
+function checkAtTurn(
+  { preflight, atTurn }: TurnContext,
+  op: GraphOp,
+  index: number
+): PreflightFailure | undefined {
+  return preflight.checkedAtTurn.has(index)
+    ? validateOp(atTurn, op, index)
+    : undefined
+}
+
+function applyAtTurn(
+  turn: TurnContext,
+  op: GraphOp,
+  index: number
+): PreflightFailure | undefined {
+  const refused = checkAtTurn(turn, op, index)
+  if (refused) return refused
+  if (op.op === 'addNode') return addNodeAtTurn(turn, op)
+  if (op.op === 'setComponent') {
+    return applyComponentWrite(turn.preflight, op, index, turn.resolvedNodes)
+  }
+  const applied =
+    op.op === 'setWidgetValues' ? normalizedWidgetValues(turn, op) : op
+  return turn.preflight.backend.applyOp(applied, turn.resolvedNodes)
+}
+
+function caughtAtTurn(
+  turn: TurnContext,
+  op: GraphOp,
+  index: number
+): PreflightFailure | undefined {
+  try {
+    return applyAtTurn(turn, op, index)
+  } catch (error) {
+    turn.cause = error
+    return {
+      reason: 'apply_failed',
+      message: `${op.op} failed: ${String(error)}`
+    }
+  }
+}
+
+function applyOps(turn: TurnContext, ops: readonly GraphOp[]): DispatchResult {
+  for (const [index, op] of ops.entries()) {
+    const failure = caughtAtTurn(turn, op, index)
+    if (failure) {
+      return fail(
+        index,
+        failure,
+        'apply',
+        Object.fromEntries(turn.resolvedNodes)
+      )
+    }
+  }
+  return { ok: true, createdNodes: Object.fromEntries(turn.resolvedNodes) }
+}
+
 function createDocumentReader(
   backend: HostDocumentBackend,
   host: ExtApiHost,
   components: ComponentsRegistry,
   registries: ExtensionRegistries,
-  packId: PackId,
-  signal: AbortSignal
+  pack: ReaderScope
 ): DocumentReader {
+  const { packId, signal } = pack
   function queryNodes(query?: {
     readonly scope?: 'active' | 'all' | GraphScopeId
     readonly type?: string | readonly string[]
@@ -644,7 +973,7 @@ function createDocumentReader(
     ): T | undefined {
       return components.readComponent(backend, ref, targetId)
     },
-    select: (nodeIds) => backend.select(nodeIds),
+    select: (nodeIds) => !editRefusal('select') && backend.select(nodeIds),
     snapshot: () => backend.snapshot(),
 
     edit(build, options) {
@@ -658,10 +987,9 @@ function createDocumentReader(
       ops: readonly GraphOp[],
       options?: { readonly coalesceKey?: string }
     ): DispatchResult {
-      if (!backend.isOpen()) {
-        return fail(0, 'document_closed', 'Document is closed')
-      }
-
+      const locked = editRefusal('documents.dispatch')
+      if (locked) return fail(0, locked)
+      if (!backend.isOpen()) return fail(0, notOnScreen(host, backend))
       const preflight = createPreflightContext(
         backend,
         host,
@@ -669,89 +997,18 @@ function createDocumentReader(
         registries,
         reader
       )
-      for (let i = 0; i < ops.length; i++) {
-        const failure = validateOp(preflight, ops[i], i)
-        if (failure) return fail(i, failure.reason, failure.message)
+      const planned: GraphOp[] = []
+      for (const [index, op] of ops.entries()) {
+        const parsed = parseOp(preflight, op, index)
+        if ('reason' in parsed)
+          return reportOnce(host, pack, fail(index, parsed))
+        const failure = checkOnList(preflight, parsed, index)
+        if (failure) return reportOnce(host, pack, fail(index, failure))
+        planned.push(parsed)
       }
-
-      const resolvedNodes = new Map<string, NodeId>()
-
-      function applyNormalizedWidgetOp(
-        op: Extract<GraphOp, { op: 'setWidgetValues' }>
-      ): void {
-        const targetId = resolvedNodes.get(op.nodeId) ?? (op.nodeId as NodeId)
-        const node = backend.getNode(targetId)
-        if (!node) {
-          backend.applyOp(op, resolvedNodes)
-          return
-        }
-        const normalizedValues: Record<string, JsonValue> = {}
-        for (const [widgetName, rawVal] of Object.entries(op.values)) {
-          normalizedValues[widgetName] = registries.normalizeWidgetValue({
-            doc: reader,
-            nodeId: targetId,
-            nodeType: node.type,
-            widgetName,
-            value: rawVal
-          })
-        }
-        backend.applyOp({ ...op, values: normalizedValues }, resolvedNodes)
-      }
-
-      function executeOp(
-        op: GraphOp,
-        index: number
-      ): DispatchResult | undefined {
-        if (op.op === 'addNode') {
-          const outcome = backend.createNode({
-            ...op,
-            graphId: op.graphId ?? preflight.activeGraphId
-          })
-          if (!outcome.ok) {
-            host.reportFailure(
-              packId,
-              'documents.dispatch',
-              outcome.cause ?? new Error(outcome.message)
-            )
-            return {
-              ok: false,
-              reason: 'node_creation_failed',
-              failedIndex: index,
-              message: outcome.message,
-              createdNodes: Object.fromEntries(resolvedNodes)
-            }
-          }
-          if (op.tempId !== undefined) {
-            resolvedNodes.set(op.tempId, outcome.nodeId)
-          }
-          return undefined
-        }
-        if (op.op === 'setWidgetValues') {
-          applyNormalizedWidgetOp(op)
-          return undefined
-        }
-        if (op.op === 'setComponent') {
-          const failure = applyComponentWrite(
-            preflight,
-            op,
-            index,
-            resolvedNodes
-          )
-          return failure
-            ? fail(index, failure.reason, failure.message)
-            : undefined
-        }
-        backend.applyOp(op, resolvedNodes)
-        return undefined
-      }
-
-      return backend.runUndoStep(() => {
-        for (let i = 0; i < ops.length; i++) {
-          const earlyFailure = executeOp(ops[i], i)
-          if (earlyFailure) return earlyFailure
-        }
-        return { ok: true, createdNodes: Object.fromEntries(resolvedNodes) }
-      }, options)
+      const turn = turnOf(preflight)
+      const result = backend.runUndoStep(() => applyOps(turn, planned), options)
+      return reportOnce(host, pack, result, turn.cause)
     },
 
     onCommit(listener: (event: CommitEvent) => void): Unsubscribe {
@@ -778,18 +1035,12 @@ export function createDocumentsService(
   packId: PackId,
   signal: AbortSignal
 ): DocumentsService {
+  const pack: ReaderScope = { packId, signal, reported: new Set() }
   const wrap = (
     backend: HostDocumentBackend | undefined
   ): DocumentReader | undefined =>
     backend
-      ? createDocumentReader(
-          backend,
-          host,
-          components,
-          registries,
-          packId,
-          signal
-        )
+      ? createDocumentReader(backend, host, components, registries, pack)
       : undefined
 
   return {
@@ -815,8 +1066,7 @@ export function createDocumentsService(
           host,
           components,
           registries,
-          packId,
-          signal
+          pack
         )
         const unsub = backend.onCommit((event) => {
           // Ben H1: strictly ignore 'undo', 'redo', 'remote', and 'load' commits!
