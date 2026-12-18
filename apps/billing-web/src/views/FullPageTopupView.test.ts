@@ -2179,6 +2179,33 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
   })
 
+  it('stops retrying a missing paid receipt without reopening payment', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { fake, readTopupPurchase } = renderPurchase(
+      purchaseRead('paid', 'op_topup'),
+      {
+        topupQuote: HOSTED_QUOTE,
+        recover: { status: 'error', code: 'REQUEST_FAILED' }
+      }
+    )
+    await screen.findByRole('heading', { name: 'Already completed' })
+    const retries = Math.ceil(
+      OPERATION_POLL_BUDGET.defaultMs / OPERATION_POLL_TIMING.parkedMs
+    )
+    await vi.advanceTimersByTimeAsync(
+      (retries + 3) * OPERATION_POLL_TIMING.parkedMs
+    )
+    expect(fake.recover).toHaveBeenCalledTimes(1 + retries)
+    expect(readTopupPurchase).toHaveBeenCalledOnce()
+    expect(
+      screen.getByRole('heading', { name: 'Already completed' })
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: /pay|continue to stripe/i })
+    ).toBeNull()
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+  })
+
   it('honors a paid purchase when its receipt cannot be recovered', async () => {
     const { fake } = renderPurchase(purchaseRead('paid', 'op_topup'), {
       topupQuote: HOSTED_QUOTE,
@@ -2702,6 +2729,76 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     expect(hosted.mock.calls).toEqual([[request], [request]])
     expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
   })
+
+  it('keeps following the known payment after a purchase read fails', async () => {
+    const pending = topupInFlight({
+      authenticationState: 'processing',
+      serverPhase: 'in_progress'
+    })
+    const { fake, purchase } = renderPurchase(
+      purchaseRead('processing', pending.id),
+      { recover: { status: 'ok', value: pending } }
+    )
+    await screen.findByRole('heading', { name: 'Payment in progress' })
+    purchase.read = { status: 'error', code: 'REQUEST_FAILED' }
+    fake.publishOperation({ ...pending, phase: 'timed_out' })
+    await screen.findByRole('heading', {
+      name: "We couldn't confirm your payment"
+    })
+
+    const receipt = settledTopup({
+      amountChargedCents: 2716,
+      creditsAdded: 5275
+    })
+    fake.publishOperation({ ...receipt, id: 'op_other' })
+    await nextTick()
+    expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
+    fake.publishOperation({ ...receipt, id: pending.id, awaitedHere: true })
+    expect(
+      await screen.findByTestId('checkout-ending-receipt')
+    ).toHaveTextContent('Amount paid$27.16')
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+  })
+
+  it.for([
+    {
+      reason: 'another top-up',
+      value: { ...topupInFlight({}), id: 'op_other' }
+    },
+    {
+      reason: 'a subscription',
+      value: { ...topupInFlight({}), kind: 'subscription' }
+    },
+    { reason: 'no operation', value: undefined }
+  ] as const)(
+    'rechecks a processing purchase when recovery returns $reason',
+    async ({ value }) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const receipt = settledTopup({
+        amountChargedCents: 2716,
+        creditsAdded: 5275
+      })
+      const { fake, purchase } = renderPurchase(
+        purchaseRead('processing', receipt.id),
+        {
+          recover: { status: 'ok', value }
+        }
+      )
+      await screen.findByRole('heading', {
+        name: "We couldn't confirm your payment"
+      })
+      expect(
+        screen.queryByRole('button', { name: /pay|continue to stripe/i })
+      ).toBeNull()
+      purchase.read = purchaseRead('paid', receipt.id)
+      fake.recover.mockResolvedValue({ status: 'ok', value: receipt })
+      await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+      expect(screen.getByTestId('checkout-ending-receipt')).toHaveTextContent(
+        'Amount paid$27.16'
+      )
+      expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+    }
+  )
 
   it('follows only the operation named by a processing purchase', async () => {
     const pending = topupInFlight({

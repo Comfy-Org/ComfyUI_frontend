@@ -137,15 +137,16 @@ function endedUnpaidUnderItsKey(result: TopupResult): boolean {
   )
 }
 
-function confirmsPayment(
+function matchesPurchase(
   recovered: RecoveredOperation,
+  status: 'processing' | 'paid',
   id: string | undefined
 ): boolean {
   return (
     recovered.status === 'ok' &&
-    recovered.value?.phase === 'succeeded' &&
-    recovered.value.kind === 'topup' &&
-    recovered.value.id === id
+    recovered.value?.kind === 'topup' &&
+    recovered.value.id === id &&
+    (status === 'processing' || recovered.value.phase === 'succeeded')
   )
 }
 
@@ -414,13 +415,19 @@ export function useFullPageTopup() {
   }
 
   function stopPurchase(
-    recovery: Exclude<PurchaseRecovery, { kind: 'follow' }>
+    recovery: Exclude<PurchaseRecovery, { kind: 'follow' }>,
+    operationId?: string
   ) {
     if (page.value.kind === 'terminal') return
     purchaseOnly = true
-    purchaseOperationId = paidRecovery.value?.options.operation?.id
+    if (recovery.kind === 'unreadable') {
+      if (page.value.kind !== 'waiting' || purchaseOperationId === undefined)
+        return dispatch(recovery.event)
+      page.value = { kind: 'unconfirmed' }
+      return
+    }
+    purchaseOperationId = operationId
     if (recovery.kind === 'ended') return endPurchase(recovery.code)
-    if (recovery.kind === 'unreadable') return dispatch(recovery.event)
     carriedBalanceOffer.value = undefined
     if (recovery.kind === 'restart') {
       page.value = {
@@ -480,10 +487,10 @@ export function useFullPageTopup() {
     const recovered = await recoverPayment(recovery)
     if (mine !== generation) return undefined
     if (
-      recovery.status === 'paid' &&
-      !confirmsPayment(recovered, purchaseOperationId)
+      recovery.status !== undefined &&
+      !matchesPurchase(recovered, recovery.status, purchaseOperationId)
     ) {
-      stopPurchase({ kind: 'paid' })
+      stopPurchase({ kind: recovery.status }, purchaseOperationId)
       return undefined
     }
     applyRecoveredOperation(recovered, recovery.options)
@@ -667,17 +674,25 @@ export function useFullPageTopup() {
     if (operation.phase === 'timed_out' && watching) void reconcile()
   })
 
+  const awaitingReceipt = computed(
+    () =>
+      page.value.kind === 'terminal' &&
+      !page.value.operation &&
+      paidRecovery.value !== undefined
+  )
+  let receiptChecksLeft = Math.ceil(
+    OPERATION_POLL_BUDGET.defaultMs / OPERATION_POLL_TIMING.parkedMs
+  )
   const recheck = useIntervalFn(
-    () => void reconcile(),
+    () => {
+      if (awaitingReceipt.value && --receiptChecksLeft === 0) recheck.pause()
+      void reconcile()
+    },
     OPERATION_POLL_TIMING.parkedMs,
     { immediate: false }
   )
   watch(
-    () =>
-      awaitingServer(page.value) ||
-      (page.value.kind === 'terminal' &&
-        !page.value.operation &&
-        paidRecovery.value !== undefined),
+    () => awaitingServer(page.value) || awaitingReceipt.value,
     (awaiting) => (awaiting ? recheck.resume() : recheck.pause())
   )
 
