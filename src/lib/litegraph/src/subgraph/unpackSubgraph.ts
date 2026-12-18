@@ -21,6 +21,7 @@ export type UnpackedTargetInput =
       kind: 'subgraph'
       id: UUID
     }
+  | { kind: 'name'; name: string }
   | { kind: 'unresolved' }
 
 function inputSlotMarker(
@@ -249,7 +250,10 @@ export function captureUnpackedTargetInput(
     ? targetNode.inputs[targetSlotIndex]?._subgraphSlot?.id
     : undefined
   if (input) return { kind: 'input', input, subgraphInputId: id }
-  return id ? { kind: 'subgraph', id } : { kind: 'unresolved' }
+  if (id) return { kind: 'subgraph', id }
+  const { name } = targetSlot
+  const sameName = targetNode.inputs.filter((slot) => slot.name === name)
+  return sameName.length === 1 ? { kind: 'name', name } : { kind: 'unresolved' }
 }
 
 export function resolveUnpackedTargetInput(
@@ -259,6 +263,11 @@ export function resolveUnpackedTargetInput(
 ) {
   if (!targetInput) return fallbackSlot
   if (targetInput.kind === 'unresolved') return -1
+  if (targetInput.kind === 'name') {
+    return targetNode.inputs.findIndex(
+      (input) => input.name === targetInput.name
+    )
+  }
   if (targetInput.kind === 'input') {
     const index = targetNode.inputs.indexOf(targetInput.input)
     if (index !== -1) return index
