@@ -916,6 +916,69 @@ describe('realignGroupWidgetChildLinks (FE-258)', () => {
     expect(console.error).toHaveBeenCalledTimes(1)
   })
 
+  function blockedChildPairMove() {
+    const { graph, source, target } = groupWidgetSetup(
+      [
+        'resize_type.width',
+        'resize_type.height',
+        'resize_type.multiplier',
+        'resize_type.scale',
+        'resize_type'
+      ],
+      'resize_type'
+    )
+    const first = source.connect(0, target, 0)!
+    const second = source.connect(0, target, 1)!
+    const firstBlocker = source.connect(0, target, 2)!
+    source.connect(0, target, 3)
+    const info = {
+      id: target.id,
+      inputs: serializedInputs(target, {
+        'resize_type.width': null,
+        'resize_type.height': null,
+        'resize_type.multiplier': first.id,
+        'resize_type.scale': second.id
+      })
+    }
+    realignGroupWidgetChildLinks(target, info)
+    expect([first.target_slot, second.target_slot]).toEqual([0, 1])
+    expect(console.error).not.toHaveBeenCalled()
+    return { graph, target, info, first, second, firstBlocker }
+  }
+
+  it('reports a shared rejected batch once when both children stay lost', () => {
+    const { graph, target, info, first, second } = blockedChildPairMove()
+    graph.removeLink(first.id)
+    graph.removeLink(second.id)
+
+    realignInputLinkSlots(graph, [[target.id, info]])
+
+    expect(console.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('still reports the batch when only one of its children recovers', () => {
+    const { graph, target, info, first, second, firstBlocker } =
+      blockedChildPairMove()
+    graph.removeLink(firstBlocker.id)
+    graph.removeLink(second.id)
+
+    realignInputLinkSlots(graph, [[target.id, info]])
+
+    expect(first.target_slot).toBe(2)
+    expect(console.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops a deferred rejection when its node moves to another graph', () => {
+    const { graph, target } = blockedChildMove()
+    graph.remove(target)
+    const other = new LGraph()
+    other.add(target)
+
+    realignInputLinkSlots(other, [[target.id, { id: target.id, inputs: [] }]])
+
+    expect(console.error).not.toHaveBeenCalled()
+  })
+
   it('discards a deferred rejection when a reload reuses the node id', () => {
     const { graph, target } = blockedChildMove()
     const id = target.id

@@ -211,21 +211,32 @@ interface DeferredRejection {
   error: unknown
 }
 
-const deferredRejections = new WeakMap<
-  LGraphNode,
-  Map<LLink, DeferredRejection>
->()
+interface PendingRejections {
+  graph: LGraph
+  links: Map<LLink, DeferredRejection>
+}
+
+const deferredRejections = new WeakMap<LGraphNode, PendingRejections>()
+
+/** Drops quiet pre-pass rejections recorded for a node leaving its graph. */
+export function discardDeferredRejections(node: LGraphNode): void {
+  deferredRejections.delete(node)
+}
 
 function reportUnrecoveredRejections(graph: LGraph, node: LGraphNode): void {
-  const rejections = deferredRejections.get(node)
-  if (!rejections) return
+  const pending = deferredRejections.get(node)
+  if (!pending) return
   deferredRejections.delete(node)
-  for (const [link, { names, error }] of rejections) {
+  if (pending.graph !== graph) return
+  const unrecovered = new Set<unknown>()
+  for (const [link, { names, error }] of pending.links) {
     const aligned =
       graph.links.get(link.id) === link &&
       names.includes(node.inputs[link.target_slot]?.name ?? '')
-    if (!aligned) console.error('Failed to realign input link slots', error)
+    if (!aligned) unrecovered.add(error)
   }
+  for (const error of unrecovered)
+    console.error('Failed to realign input link slots', error)
 }
 
 /** Realigns group-widget child links before their widget values are restored. */
@@ -314,15 +325,18 @@ export function realignInputLinkSlots(
       )
       if (!result.ok) {
         if (reportRejected) {
-          const pending = deferredRejections.get(node)
+          const pending = deferredRejections.get(node)?.links
           for (const { link } of moved) pending?.delete(link)
           for (const link of removals) pending?.delete(link)
           console.error('Failed to realign input link slots', result.error)
         } else {
+          const existing = deferredRejections.get(node)
           const pending =
-            deferredRejections.get(node) ?? new Map<LLink, DeferredRejection>()
+            existing?.graph === graph
+              ? existing
+              : { graph, links: new Map<LLink, DeferredRejection>() }
           for (const { link } of moved)
-            pending.set(link, {
+            pending.links.set(link, {
               names: referencedNames.get(link) ?? [],
               error: result.error
             })
