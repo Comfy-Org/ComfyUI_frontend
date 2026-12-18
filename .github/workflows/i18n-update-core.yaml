@@ -114,7 +114,7 @@ jobs:
         run: |
           set -euo pipefail
           git apply --index "$RUNNER_TEMP/locales.patch"
-          if git diff --cached --name-only --no-renames | grep -v '^src/locales/'; then
+          if ! git diff --cached --quiet --no-renames -- . ':(exclude)src/locales/'; then
             echo "::error::Locale patch changes files outside src/locales/; refusing to push it." >&2
             exit 1
           fi

@@ -167,7 +167,7 @@ jobs:
         run: |
           set -euo pipefail
           git apply --index "$RUNNER_TEMP/autofix.patch"
-          if git diff --cached --name-only --no-renames | grep '^\.github/'; then
+          if ! git diff --cached --quiet --no-renames -- .github/; then
             echo "::error::Auto-fix patch changes .github/; refusing to push it." >&2
             exit 1
           fi
