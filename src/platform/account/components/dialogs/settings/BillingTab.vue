@@ -169,6 +169,8 @@
       />
     </section>
 
+    <TaxExemptionSection />
+
     <div class="flex flex-col gap-6">
       <BillingPlatformHandoffCard
         :audience="handoffAudience"
@@ -226,6 +228,7 @@ import { usePlanCheckoutBanner } from '@/platform/billing/composables/usePlanChe
 import BillingPlanLifecycle from '@/platform/billing/components/billingTab/BillingPlanLifecycle.vue'
 import BillingAddressCorrectionBanner from '@/platform/billing/components/billingTab/BillingAddressCorrectionBanner.vue'
 import BillingProjectsOwnerNotice from '@/platform/billing/components/billingTab/BillingProjectsOwnerNotice.vue'
+import TaxExemptionSection from '@/platform/billing/components/billingTab/TaxExemptionSection.vue'
 import PaymentRecoveryActions from '@/platform/billing/components/PaymentRecoveryActions.vue'
 import {
   addCreditsAvailability,

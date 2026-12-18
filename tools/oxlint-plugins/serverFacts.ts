@@ -930,6 +930,7 @@ const FACT_PROVIDERS = [
   /(?:^|\/)src\/platform\/serverFacts\/serverFact\.ts$/,
   /(?:^|\/)src\/platform\/billing\/composables\/useBillingCapabilities\.ts$/,
   /(?:^|\/)src\/platform\/account\/deletion\/accountDeletionApi\.ts$/,
+  /(?:^|\/)src\/platform\/billing\/taxExemption\/taxExemptionPort\.ts$/,
   /\.(?:test|spec|stories)\.ts$/,
   /(?:^|\/)__mocks__\//,
   /(?:^|\/)src\/storybook\//
