@@ -89,19 +89,26 @@ test.describe(
         .toBe(oldest)
 
       await test.step('Scrolling past the first page shows every later asset in order', async () => {
-        const seen = new Set(await renderedPositions())
+        const snapshots = [await renderedPositions()]
         await expect
           .poll(
             async () => {
               await tab.scrollAssetGridDown()
               const positions = await renderedPositions()
-              for (const position of positions) seen.add(position)
+              snapshots.push(positions)
               return positions.at(0)
             },
             { timeout: 8_000 }
           )
           .toBeLessThanOrEqual(oldest - PAGED_ASSETS_PAGE_SIZE)
 
+        for (const positions of snapshots) {
+          expect(
+            positions,
+            'each rendered window lists assets oldest first'
+          ).toEqual(positions.toSorted((a, b) => b - a))
+        }
+        const seen = new Set(snapshots.flat())
         const reached = Math.min(...seen)
         expect([...seen].toSorted((a, b) => b - a)).toEqual(
           Array.from({ length: oldest - reached + 1 }, (_, i) => oldest - i)
@@ -132,16 +139,16 @@ test.describe(
 
       pagedAssets.addNewest()
       const execution = new ExecutionHelper(comfyPage, await getWebSocket())
-      // Resent on each attempt: a refresh already running swallows a new one
-      // (https://github.com/Comfy-Org/ComfyUI_frontend/issues/25730), and the
-      // backend sends status events of its own.
-      await expect(async () => {
-        execution.status(0)
-        expect(await firstTwoRenderedIds()).toEqual([
-          NEWEST_PAGED_ASSET_ID,
-          ADDED_PAGED_ASSET_ID
-        ])
-      }).toPass({ timeout: 5_000 })
+
+      await test.step('Resend status until the refresh runs', async () => {
+        await expect(async () => {
+          execution.status(0)
+          expect(await firstTwoRenderedIds()).toEqual([
+            NEWEST_PAGED_ASSET_ID,
+            ADDED_PAGED_ASSET_ID
+          ])
+        }).toPass({ timeout: 5_000 })
+      })
     })
   }
 )
