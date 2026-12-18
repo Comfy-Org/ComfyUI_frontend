@@ -70,18 +70,19 @@
             >
               {{ $t(client.locationKey) }}
             </p>
-            <pre
-              class="m-0 overflow-x-auto rounded-lg bg-secondary p-3 text-xs"
-              >{{ client.config }}</pre>
-            <Button
-              variant="secondary"
-              size="sm"
-              :disabled="installing"
-              @click="copyConfig(client.id, client.config)"
-            >
-              {{ $t('localMcp.copyConfig') }}
-              <i class="icon-[lucide--copy] size-3.5" aria-hidden="true" />
-            </Button>
+            <template v-if="!installing">
+              <pre
+                class="m-0 overflow-x-auto rounded-lg bg-secondary p-3 text-xs"
+                >{{ client.config }}</pre>
+              <Button
+                variant="secondary"
+                size="sm"
+                @click="copyConfig(client.id, client.config)"
+              >
+                {{ $t('localMcp.copyConfig') }}
+                <i class="icon-[lucide--copy] size-3.5" aria-hidden="true" />
+              </Button>
+            </template>
           </div>
         </section>
 
