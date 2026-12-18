@@ -226,6 +226,23 @@ describe('acceptance startup', () => {
     expect(() => process.kill(pid, 0)).toThrow()
   })
 
+  it.for(['abc', '0', '-3', '2.5'])(
+    'rejects %j readiness attempts before starting anything',
+    async (attempts) => {
+      const f = startupFixture()
+      const run = await result(`${f.scripts}/serve.sh`, f.args, {
+        ...f.env,
+        NODES2_ACCEPTANCE_STARTUP_ATTEMPTS: attempts
+      })
+      expect(run.code).toBe(2)
+      expect(run.stderr).toContain(
+        `NODES2_ACCEPTANCE_STARTUP_ATTEMPTS must be a whole number above 0, not '${attempts}'`
+      )
+      expect(existsSync(`${f.root}/child.pid`)).toBe(false)
+      expect(existsSync(f.backend)).toBe(false)
+    }
+  )
+
   it('rejects a healthy HTTP response when the child does not own the listener', async () => {
     const f = startupFixture()
     f.script(`${f.root}/bin/lsof`, 'exit 1')

@@ -5,6 +5,11 @@ usage='usage: serve.sh <port> <backend dir> <frontend build dir> [custom node di
 [[ $# -ge 3 ]] || { echo "$usage" >&2; exit 2; }
 port=$1 backend=$2 frontend=$3
 shift 3
+attempts="${NODES2_ACCEPTANCE_STARTUP_ATTEMPTS:-90}"
+[[ $attempts =~ ^[1-9][0-9]*$ ]] || {
+  echo "NODES2_ACCEPTANCE_STARTUP_ATTEMPTS must be a whole number above 0, not '$attempts'" >&2
+  exit 2
+}
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 : "${COMFYUI_DIR:?Set COMFYUI_DIR to a ComfyUI checkout}"
@@ -59,7 +64,7 @@ trap 'exit 143' TERM
 server_pid=$!
 echo "$server_pid" >"$backend/server.pid"
 
-for _ in $(seq 1 "${NODES2_ACCEPTANCE_STARTUP_ATTEMPTS:-90}"); do
+for _ in $(seq 1 "$attempts"); do
   kill -0 "$server_pid" 2>/dev/null || break
   if lsof -nP -a -p "$server_pid" -iTCP:"$port" -sTCP:LISTEN -t >/dev/null &&
     curl -fsS -m 2 "http://127.0.0.1:$port/api/system_stats" >/dev/null &&
