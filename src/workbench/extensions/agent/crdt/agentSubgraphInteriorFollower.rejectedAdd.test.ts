@@ -29,6 +29,8 @@ const HOST_ID = 1
 const SOURCE_ID = 7
 const SINK_ID = 8
 const OTHER_SOURCE_ID = 9
+const OTHER_SINK_ID = 10
+const ROOT_NODE_ID = 2
 const ADDED_ID = 20
 const DOC_LINK_ID = 30
 const ROUTED_LINK_ID = 40
@@ -49,7 +51,19 @@ class InteriorSink extends LGraphNode {
 
 const CATALOG: WidgetCatalog = { types: {} }
 
-function workflow({ docLink }: { docLink: boolean }): WorkflowJSON {
+interface WorkflowOptions {
+  docLink?: boolean
+  /** A document link with the routed link's id but other endpoints. */
+  collidingDocLink?: boolean
+  /** A root node holds the source's id, so the source gets another live id. */
+  rootIdCollidesWithSource?: boolean
+}
+
+function workflow({
+  docLink,
+  collidingDocLink,
+  rootIdCollidesWithSource
+}: WorkflowOptions): WorkflowJSON {
   const graph = new LGraph()
   const subgraph = createTestSubgraph({ rootGraph: graph })
   graph.subgraphs.set(subgraph.id, subgraph)
@@ -62,18 +76,31 @@ function workflow({ docLink }: { docLink: boolean }): WorkflowJSON {
   const source = add('interior-source', SOURCE_ID)
   const sink = add('interior-sink', SINK_ID)
   add('interior-source', OTHER_SOURCE_ID)
+  const otherSink = add('interior-sink', OTHER_SINK_ID)
   if (docLink)
     source.connect(0, sink, 0, undefined, {
       requestedId: toLinkId(DOC_LINK_ID)
     })
+  if (collidingDocLink)
+    source.connect(0, otherSink, 0, undefined, {
+      requestedId: toLinkId(ROUTED_LINK_ID)
+    })
   graph.add(createTestSubgraphNode(subgraph, { id: HOST_ID }))
-  return graph.serialize() as unknown as WorkflowJSON
+  const rootNode = LiteGraph.createNode('interior-sink')!
+  rootNode.id = toNodeId(ROOT_NODE_ID)
+  graph.add(rootNode)
+  const serialized = graph.serialize()
+  if (rootIdCollidesWithSource) {
+    const node = serialized.nodes.find((n) => n.id === ROOT_NODE_ID)
+    if (node) node.id = SOURCE_ID
+  }
+  return serialized as unknown as WorkflowJSON
 }
 
-function startFollower({ docLink = false }: { docLink?: boolean } = {}) {
+function startFollower(options: WorkflowOptions = {}) {
   const graph = new LGraph()
   const disable = enableSubgraphNodeCreation(graph)
-  const hostDoc = mint(workflow({ docLink }), CATALOG)
+  const hostDoc = mint(workflow(options), CATALOG)
   const follower = new FollowerDoc()
   const adapter = new AgentCrdtProjection(() => graph)
   adapter.bind('workflow', follower)
@@ -85,7 +112,7 @@ function startFollower({ docLink = false }: { docLink?: boolean } = {}) {
   const host = graph.getNodeById(toNodeId(HOST_ID)) as SubgraphNode
   expect(host).toBeInstanceOf(SubgraphNode)
   onTestFinished(disable)
-  return { adapter, subgraph: host.subgraph }
+  return { adapter, graph, subgraph: host.subgraph }
 }
 
 function liveNode(subgraph: LGraphType, id: number): LGraphNode {
@@ -160,6 +187,30 @@ describe('revertRejected on a refused routed interior add', () => {
     expect(liveNode(subgraph, SOURCE_ID)).toBeTruthy()
   })
 
+  it('removes an added node whose live id a remapped document node left free', () => {
+    const { adapter, graph, subgraph } = startFollower({
+      rootIdCollidesWithSource: true
+    })
+    const remapped = subgraph.nodes.find(
+      (node) =>
+        node.type === 'interior-source' && node.id !== toNodeId(OTHER_SOURCE_ID)
+    )
+    expect(
+      remapped?.id,
+      'the root node holding the source id remaps the interior source'
+    ).not.toBe(toNodeId(SOURCE_ID))
+    graph.remove(graph.getNodeById(toNodeId(SOURCE_ID))!)
+    const added = LiteGraph.createNode('interior-source')!
+    added.id = toNodeId(SOURCE_ID)
+    subgraph.add(added)
+    expect(added.id).toBe(toNodeId(SOURCE_ID))
+
+    adapter.revertRejected('workflow', [routedAdd(SOURCE_ID)])
+
+    expect(subgraph.getNodeById(toNodeId(SOURCE_ID))).toBeFalsy()
+    expect(subgraph.getNodeById(remapped!.id)).toBe(remapped)
+  })
+
   it('keeps an interior node the document holds', () => {
     const { adapter, subgraph } = startFollower()
     const kept = liveNode(subgraph, SOURCE_ID)
@@ -188,6 +239,28 @@ describe('revertRejected on a refused routed interior connect', () => {
 
     expect(sinkFeed(subgraph)).toBeNull()
     expect(subgraph.links.has(toLinkId(ROUTED_LINK_ID))).toBe(false)
+  })
+
+  it('removes the refused link when a document link with its id joins other nodes', () => {
+    const { adapter, subgraph } = startFollower({ collidingDocLink: true })
+    subgraph.removeLink(toLinkId(ROUTED_LINK_ID))
+    liveNode(subgraph, OTHER_SOURCE_ID).connect(
+      0,
+      liveNode(subgraph, SINK_ID),
+      0,
+      undefined,
+      { requestedId: toLinkId(ROUTED_LINK_ID) }
+    )
+    expect(sinkFeed(subgraph)).toBe(String(OTHER_SOURCE_ID))
+    expect(liveNode(subgraph, SINK_ID).inputs[0].link).toBe(
+      toLinkId(ROUTED_LINK_ID)
+    )
+
+    adapter.revertRejected('workflow', [
+      routedConnect(ROUTED_LINK_ID, OTHER_SOURCE_ID)
+    ])
+
+    expect(sinkFeed(subgraph)).toBeNull()
   })
 
   it('puts back the document link the refused connect replaced', () => {

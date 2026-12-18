@@ -58,8 +58,8 @@ export function withoutOwnedInputs(
  * the document, since a person's own write leaves the rejected value live,
  * unless a `newer` write still waiting on the host addresses the same widget.
  * A rejected interior `add_node` removes the live node when the document
- * lacks it, and a rejected interior `connect` removes its live link when the
- * document lacks it and replays the document links into the addressed input,
+ * lacks it, and a rejected interior `connect` removes its live link unless
+ * the document holds a link with its id between the same nodes, and replays the document links into the addressed input,
  * unless a `newer` interior connect still waiting on the host addresses that
  * input. Other interior ops are skipped.
  */
@@ -174,6 +174,7 @@ type InteriorResolver = ReturnType<typeof interiorResolver>
 
 interface InteriorStructure {
   interiorDeletes: KeyedIds
+  interiorUnpairedDeletes: KeyedIds
   interiorLinkDeletes: KeyedIds
   interiorLinkAdds: KeyedIds
 }
@@ -190,6 +191,7 @@ function interiorStructureChanges(
   const owned = ownedInputs(resolve, newer)
   const out: InteriorStructure = {
     interiorDeletes: new Map(),
+    interiorUnpairedDeletes: new Map(),
     interiorLinkDeletes: new Map(),
     interiorLinkAdds: new Map()
   }
@@ -206,6 +208,7 @@ function interiorStructureChanges(
   }
   return {
     ...nonEmpty('interiorDeletes', out.interiorDeletes),
+    ...nonEmpty('interiorUnpairedDeletes', out.interiorUnpairedDeletes),
     ...nonEmpty('interiorLinkDeletes', out.interiorLinkDeletes),
     ...nonEmpty('interiorLinkAdds', out.interiorLinkAdds)
   }
@@ -231,7 +234,10 @@ function revertInteriorAdd(
   out: InteriorStructure
 ): void {
   const nodeId = resolve.docId(definitionId, op.node_id)
-  if (nodeId === undefined) return
+  if (nodeId === undefined) {
+    addKeyed(out.interiorUnpairedDeletes, definitionId, String(op.node_id))
+    return
+  }
   if (resolve.readTypes().get(definitionId)?.has(nodeId)) return
   addKeyed(out.interiorDeletes, definitionId, nodeId)
 }
@@ -251,12 +257,31 @@ function revertInteriorConnect(
   }
 ): void {
   const linkKey = String(op.link_id)
-  if (!links?.has(linkKey))
+  if (!docHoldsLink(resolve, definitionId, links?.get(linkKey), op))
     addKeyed(out.interiorLinkDeletes, definitionId, linkKey)
   const input = resolve.inputOf(op)
   if (!input || owned.has(inputKey(input))) return
   for (const key of docLinksInto(links, input))
     addKeyed(out.interiorLinkAdds, definitionId, key)
+}
+
+/**
+ * Whether the document link holding the refused link's id joins the same
+ * nodes. Tabs mint interior link ids from the same counter, so a peer's link
+ * can hold the id on other nodes.
+ */
+function docHoldsLink(
+  resolve: InteriorResolver,
+  definitionId: string,
+  link: InteriorLink | undefined,
+  op: RoutedConnect
+): boolean {
+  if (!link) return false
+  return (
+    link.origin === resolve.docId(definitionId, op.from_node) &&
+    link.target === resolve.docId(definitionId, op.to_node) &&
+    (typeof op.to_slot !== 'number' || link.targetSlot === op.to_slot)
+  )
 }
 
 function docLinksInto(

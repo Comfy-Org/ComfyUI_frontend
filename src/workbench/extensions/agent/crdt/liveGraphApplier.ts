@@ -134,8 +134,11 @@ export interface FrameChanges {
   /** Interior link keys each definition's document `links` map gained. */
   interiorLinkAdds?: ReadonlyMap<string, ReadonlySet<string>>
 
-  /** Interior link keys to drop from the canvas when the document lacks them. */
+  /** Interior link keys to drop from the canvas unless the document holds them on the same nodes. */
   interiorLinkDeletes?: ReadonlyMap<string, ReadonlySet<string>>
+
+  /** Live interior node ids to drop when no document node is paired to them. */
+  interiorUnpairedDeletes?: ReadonlyMap<string, ReadonlySet<string>>
 
   /** Root group ids that `meta.groups` gained or lost. */
   groups?: ReadonlySet<string>
@@ -1350,6 +1353,12 @@ export class LiveGraphApplier {
           changes.interiorLinkDeletes,
           context
         )
+        this.applyInteriorUnpairedDeletes(
+          graph,
+          doc,
+          changes.interiorUnpairedDeletes,
+          context
+        )
         this.registerDefinitions(graph, doc)
 
         for (const [id, change] of changes.nodes) {
@@ -2106,9 +2115,46 @@ export class LiveGraphApplier {
       const kept = docLinks.get(definitionId)
       for (const key of linkKeys) {
         const linkId = parseLinkId(key)
-        if (kept?.has(key) || linkId === undefined) continue
-        if (subgraph.links.has(linkId))
-          this.try(context, () => subgraph.removeLink(linkId))
+        const live =
+          linkId === undefined ? undefined : subgraph.links.get(linkId)
+        if (!live || this.joinsDocLink(definitionId, live, kept?.get(key)))
+          continue
+        this.try(context, () => subgraph.removeLink(live.id))
+      }
+    }
+  }
+
+  private joinsDocLink(
+    definitionId: string,
+    live: LLink,
+    link: InteriorLink | undefined
+  ): boolean {
+    if (!link) return false
+    const liveId = (docId: string) =>
+      this.liveInteriorId(definitionId, docId)?.toString()
+    return (
+      String(live.origin_id) === liveId(link.origin) &&
+      String(live.target_id) === liveId(link.target)
+    )
+  }
+
+  private applyInteriorUnpairedDeletes(
+    graph: LGraph,
+    doc: Y.Doc,
+    deletes: FrameChanges['interiorUnpairedDeletes'],
+    context: RemoteApplyContext
+  ): void {
+    if (!deletes || deletes.size === 0) return
+    const docTypes = readSubgraphInteriorTypes(doc)
+    for (const [definitionId, liveIds] of deletes) {
+      const subgraph = graph.rootGraph.subgraphs.get(definitionId)
+      if (!subgraph) continue
+      const types = docTypes.get(definitionId)
+      for (const liveId of liveIds) {
+        if (this.docInteriorId(definitionId, liveId, types) !== undefined)
+          continue
+        const live = subgraph.getNodeById(toNodeId(liveId))
+        if (live) this.try(context, () => subgraph.remove(live))
       }
     }
   }
