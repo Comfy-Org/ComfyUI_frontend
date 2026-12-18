@@ -938,35 +938,31 @@ describe('deployment model options at startup', () => {
     vi.mocked(hasDeploymentLink).mockReturnValue(false)
   })
 
-  it.for([
-    {
-      why: 'the deployment listing is still pending',
-      switching: false,
-      prefetches: 1
-    },
-    {
-      why: 'a deployment switch reload has not restored its project yet',
-      switching: true,
-      prefetches: 0
-    }
-  ])(
-    'starts node definitions before setup only when $why',
-    async ({ switching, prefetches }) => {
-      vi.spyOn(api, 'prefetchNodeDefs').mockImplementation(() => {})
-      if (switching) {
-        writeDeploymentSwitchProject({ workspaceId: 'ws-1', projectId: 'p-1' })
-        onTestFinished(forgetDeploymentSwitchProject)
-      }
-      vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
-        new Promise(() => {})
-      )
+  it('starts node definitions while the deployment listing is still pending', async () => {
+    vi.spyOn(api, 'prefetchNodeDefs').mockImplementation(() => {})
+    vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
+      new Promise(() => {})
+    )
 
-      await mountGraphCanvas()
+    await mountGraphCanvas()
 
-      expect(app.setup).not.toHaveBeenCalled()
-      expect(api.prefetchNodeDefs).toHaveBeenCalledTimes(prefetches)
-    }
-  )
+    expect(app.setup).not.toHaveBeenCalled()
+    expect(api.prefetchNodeDefs).toHaveBeenCalledOnce()
+  })
+
+  it('waits to start node definitions until a deployment switch reload restores its project', async () => {
+    vi.spyOn(api, 'prefetchNodeDefs').mockImplementation(() => {})
+    writeDeploymentSwitchProject({ workspaceId: 'ws-1', projectId: 'p-1' })
+    onTestFinished(forgetDeploymentSwitchProject)
+    vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
+      new Promise(() => {})
+    )
+
+    await mountGraphCanvas()
+
+    expect(app.setup).not.toHaveBeenCalled()
+    expect(api.prefetchNodeDefs).not.toHaveBeenCalled()
+  })
 
   it.for([
     { listing: 'never answers', answer: () => new Promise<void>(() => {}) },
