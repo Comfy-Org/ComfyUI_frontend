@@ -48,6 +48,20 @@ const DENIED_TOP_UP_OUTCOME: Record<
   unresolved: { toast: 'subscription.planUnavailable.billingStateUnknown' }
 }
 
+async function loadTopUpDialogs(opensAddCreditsDialog: boolean) {
+  try {
+    const [member, topUp] = await Promise.all([
+      import('@/platform/billing/components/InsufficientCreditsMemberDialog.vue'),
+      opensAddCreditsDialog
+        ? import('@/platform/billing/components/AddCreditsDialogContent.vue')
+        : import('@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue')
+    ])
+    return { memberDialog: member.default, topUpDialog: topUp.default }
+  } catch {
+    return undefined
+  }
+}
+
 export function useBillingDialogs() {
   const dialogStore = useDialogStore()
 
@@ -60,9 +74,17 @@ export function useBillingDialogs() {
         options?.source ??
         (options?.isInsufficientCredits ? 'out_of_credits' : undefined)
     })
+    const opensAddCreditsDialog =
+      useFeatureFlags().flags.billingNewUxEnabled || opensLocalBillingHandoff()
+    const dialogsLoad = loadTopUpDialogs(opensAddCreditsDialog)
     const { canTopUp, topUpDenial, isReady, initialize } =
       useBillingCapabilities()
     if (!isReady.value) await initialize()
+    const dialogs = await dialogsLoad
+    if (!dialogs) {
+      useToast().error(t('credits.topUp.dialogLoadFailed'))
+      return
+    }
     if (!isReady.value) return
 
     if (isTopUpDeniedPastDue(topUpDenial.value)) {
@@ -72,11 +94,9 @@ export function useBillingDialogs() {
     if (!canTopUp.value) {
       const outcome = DENIED_TOP_UP_OUTCOME[topUpDenial.value ?? 'unresolved']
       if (outcome === 'member') {
-        const { default: component } =
-          await import('@/platform/billing/components/InsufficientCreditsMemberDialog.vue')
         return dialogStore.showDialog({
           key: 'insufficient-credits-member',
-          component,
+          component: dialogs.memberDialog,
           props: {
             onClose: () =>
               dialogStore.closeDialog({ key: 'insufficient-credits-member' })
@@ -96,14 +116,9 @@ export function useBillingDialogs() {
       return
     }
 
-    const opensAddCreditsDialog =
-      useFeatureFlags().flags.billingNewUxEnabled || opensLocalBillingHandoff()
-    const { default: component } = opensAddCreditsDialog
-      ? await import('@/platform/billing/components/AddCreditsDialogContent.vue')
-      : await import('@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue')
     return dialogStore.showDialog({
       key: 'top-up-credits',
-      component,
+      component: dialogs.topUpDialog,
       props: options,
       dialogComponentProps: {
         headless: true,
