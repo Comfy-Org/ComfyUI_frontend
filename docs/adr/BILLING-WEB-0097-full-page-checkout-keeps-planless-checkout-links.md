@@ -39,8 +39,8 @@ returns planless links to the original rule 3.
   signed-out visitor has no customer flag to read yet, so the link would
   wait on sign-in before anyone knows whether billing-web explains the link
   or sends it to the host.
-  A link that needs a plan chosen goes where one is picked before any
-  session is asked for.
+  A signed-out planless link goes back to the host before any session is
+  asked for.
 
 ## Consequences
 
