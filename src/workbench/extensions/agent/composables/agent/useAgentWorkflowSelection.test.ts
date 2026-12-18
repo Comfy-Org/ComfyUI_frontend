@@ -1461,6 +1461,7 @@ describe('historical workflow restoration', () => {
         },
         nodes: [{ ...sparseNode, properties: { models: declared } }],
         links: [],
+        models: declared,
         definitions: {
           subgraphs: [
             {
@@ -1476,12 +1477,25 @@ describe('historical workflow restoration', () => {
               },
               inputNode: { id: -10, bounding: [0, 0, 10, 10] },
               outputNode: { id: -20, bounding: [0, 0, 10, 10] },
+              inputs: [
+                {
+                  id: '7d1e2f3a-4b5c-4d6e-8f70-8192a3b4c5d6',
+                  name: 'image',
+                  type: 'IMAGE',
+                  slot_index: null
+                }
+              ],
               nodes: [
                 {
                   ...sparseNode,
-                  flags: {},
-                  order: 0,
-                  mode: 0,
+                  outputs: [
+                    {
+                      name: 'IMAGE',
+                      type: 'IMAGE',
+                      links: [],
+                      slot_index: null
+                    }
+                  ],
                   properties: { models: declared }
                 }
               ],
@@ -1498,6 +1512,7 @@ describe('historical workflow restoration', () => {
 
       expect(reportError).not.toHaveBeenCalled()
       expect(panel.selectedWorkflow?.activeState).toMatchObject({
+        models: declared,
         nodes: [{ properties: { models: declared } }],
         definitions: {
           subgraphs: [{ nodes: [{ properties: { models: declared } }] }]
@@ -1505,24 +1520,32 @@ describe('historical workflow restoration', () => {
       })
     })
 
-    it('still calls a draft invalid when a model entry has no name', async () => {
-      const { selection, panel, serverDrafts } = setup()
-      serverDrafts.set('wf-draft', {
-        ...sparseDraft,
-        nodes: [{ ...sparseNode, properties: { models: [{ url: 'x' }] } }]
-      })
+    it.for([
+      ['has no name', [{ url: 'https://example.com/m.safetensors' }]],
+      ['has a url that is not a url', [{ name: 'm', url: 'not a url' }]]
+    ] as const)(
+      'still calls a draft invalid when a model entry %s',
+      async ([, models]) => {
+        const { selection, panel, serverDrafts } = setup()
+        serverDrafts.set('wf-draft', {
+          ...sparseDraft,
+          nodes: [{ ...sparseNode, properties: { models } }]
+        })
 
-      expect(
-        (await selection.restoreTarget('wf-draft', () => true))
-          .committedWorkflowId
-      ).toBeNull()
+        expect(
+          (await selection.restoreTarget('wf-draft', () => true))
+            .committedWorkflowId
+        ).toBeNull()
 
-      expect(panel.targetUnavailable).toBe(true)
-      expect(reportError).toHaveBeenCalledWith(
-        expect.any(Error),
-        expect.objectContaining({ errorType: 'agent_workflow_rebuild_invalid' })
-      )
-    })
+        expect(panel.targetUnavailable).toBe(true)
+        expect(reportError).toHaveBeenCalledWith(
+          expect.any(Error),
+          expect.objectContaining({
+            errorType: 'agent_workflow_rebuild_invalid'
+          })
+        )
+      }
+    )
 
     it('rebuilds an out-of-sync saved workflow from the server instead of calling it unavailable', async () => {
       const {
