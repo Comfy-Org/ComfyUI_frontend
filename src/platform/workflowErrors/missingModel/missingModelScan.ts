@@ -136,6 +136,7 @@ function isAssetWidget(widget: IBaseWidget): widget is IAssetWidget {
 }
 
 interface ModelWidgetScanTarget {
+  rootGraph: LGraph
   executionId: NodeExecutionId
   nodeType: string
   candidateWidgetName: string
@@ -279,6 +280,7 @@ function getModelWidgetScanTarget(
     typeof node.isSubgraphNode === 'function' && node.isSubgraphNode()
   if (!isSubgraphNode) {
     return {
+      rootGraph,
       executionId,
       nodeType: node.type,
       candidateWidgetName: widget.name,
@@ -309,6 +311,7 @@ function getModelWidgetScanTarget(
   }
 
   return {
+    rootGraph,
     executionId,
     nodeType: source.sourceNode.type,
     candidateWidgetName: widget.name,
@@ -464,7 +467,12 @@ function scanComboWidget(
       if (signal?.aborted || inventory.getStatus() !== 'ready') {
         return { isMissing: undefined }
       }
-      if (target.valueWidget.value !== value) return { isMissing: undefined }
+      if (
+        target.valueWidget.value !== value ||
+        !isExecutionPathActive(target.rootGraph, target.executionId)
+      ) {
+        return { isMissing: undefined }
+      }
       return verifyAgainstOptions()
     })
     return candidate

@@ -2294,7 +2294,8 @@ describe('remote combo inventory', () => {
       waitForSettled: () => settled
     })
     const node = makeNode(1, 'RemoteFileNode', [widget])
-    const graph = makeGraph([node])
+    const nodes = [node]
+    const graph = makeGraph(nodes)
     const settle = (status: ComboWidgetInventoryStatus, options: string[]) => {
       widget.options.values = options
       inventory.status = status
@@ -2304,6 +2305,7 @@ describe('remote combo inventory', () => {
       node,
       widget,
       settle,
+      removeNode: () => nodes.splice(0),
       scan: () => scanNodeModelCandidates(graph, node, noAssetSupport)
     }
   }
@@ -2363,6 +2365,21 @@ describe('remote combo inventory', () => {
     settle('ready', ['other.safetensors'])
     await verifying
 
+    expect(candidates[0].isMissing).toBeUndefined()
+  })
+
+  it('leaves the widget of a node removed before its inventory settles untouched', async () => {
+    const { widget, settle, scan, removeNode } = makeRemoteCombo(
+      'sub\\selected.safetensors'
+    )
+    const candidates = scan()
+    removeNode()
+
+    const verifying = verifyAssetSupportedCandidates(candidates)
+    settle('ready', ['sub/selected.safetensors'])
+    await verifying
+
+    expect(widget.value).toBe('sub\\selected.safetensors')
     expect(candidates[0].isMissing).toBeUndefined()
   })
 
