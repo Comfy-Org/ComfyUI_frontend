@@ -68,6 +68,7 @@
                 :queue-overlay-expanded="isQueueOverlayExpanded"
                 @update:progress-target="updateProgressTarget"
               />
+              <PublishToWorkspaceButton v-if="isPublishPrototypeShown" />
               <CurrentUserButton
                 v-if="
                   isLoggedIn &&
@@ -99,11 +100,20 @@
                 />
               </Button>
               <CloudButton
-                v-if="isCloudButtonShown || hasCloudUploadRecovery"
-                :show-cloud-action="isCloudButtonShown"
+                v-if="
+                  hasCloudUploadRecovery ||
+                  (!isPublishPrototypeShown && isCloudButtonShown)
+                "
+                :show-cloud-action="
+                  isCloudButtonShown && !isPublishPrototypeShown
+                "
               />
               <Button
-                v-if="!isCloudButtonShown && isDeployButtonShown"
+                v-if="
+                  !isPublishPrototypeShown &&
+                  !isCloudButtonShown &&
+                  isDeployButtonShown
+                "
                 :tooltip="t('deployToComfyApi.buttonLabel')"
                 tooltip-side="bottom"
                 variant="secondary"
@@ -115,7 +125,7 @@
                 <i class="icon-[lucide--rocket]" />
               </Button>
               <Button
-                v-if="isCloud"
+                v-if="isCloud && !isPublishPrototypeShown"
                 :tooltip="t('actionbar.shareTooltip')"
                 tooltip-side="bottom"
                 variant="secondary"
@@ -157,6 +167,7 @@
             <PartnerNodesRunCaption v-if="isActionbarDocked" />
           </div>
         </div>
+        <PublishPrototypeDials v-if="isPublishPrototypeShown" />
         <ErrorOverlay
           v-if="!isActionBarsHidden"
           @view-errors="viewErrorsInGraph"
@@ -198,7 +209,13 @@
 <script setup lang="ts">
 import { useMutationObserver } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useStartScreenChrome } from '@/renderer/extensions/newTabStart/startScreenShell'
@@ -233,6 +250,12 @@ import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/p
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { isCloud } from '@/platform/distribution/types'
 import CloudButton from '@/components/CloudButton.vue'
+const PublishPrototypeDials = defineAsyncComponent(
+  () =>
+    import('@/platform/workflow/publish/components/PublishPrototypeDials.vue')
+)
+import PublishToWorkspaceButton from '@/platform/workflow/publish/components/PublishToWorkspaceButton.vue'
+import { usePublishPrototypeGate } from '@/platform/workflow/publish/usePublishPrototypeGate'
 import { canHandOffToCloud } from '@/platform/openOnCloud/localHandoffProtocol'
 import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
 import { useLocalModelUploadStore } from '@/platform/openOnCloud/stores/localModelUploadStore'
@@ -283,6 +306,7 @@ const hasCloudUploadRecovery = computed(
       localModelUploads.retryBatches.some(localModelUploads.canFinish))
 )
 const isDeployButtonShown = computed(() => flags.deployToCloud)
+const isPublishPrototypeShown = usePublishPrototypeGate()
 function openDeployInstallationDialog() {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'run_bar_deploy_clicked',
@@ -313,6 +337,7 @@ const hasDockedButtons = computed(() => {
   if (hasLegacyContent.value) return true
   if (!isIntegratedTabBar.value) return true
   if (managerState.shouldShowExtensionsButton.value) return true
+  if (isPublishPrototypeShown) return true
   if (
     isCloudButtonShown.value ||
     hasCloudUploadRecovery.value ||
