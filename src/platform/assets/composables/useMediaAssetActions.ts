@@ -10,6 +10,7 @@ import {
   reconcileDeletedAssetReferences,
   useAssetEditorActions
 } from '@/platform/assets/integration/assetEditorActions'
+import { isUnresolvedOutput } from '@/platform/assets/adapters/outputAssetResolver'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { MediaAssetKey } from '@/platform/assets/composables/mediaAssetContext'
@@ -347,7 +348,7 @@ export function useMediaAssetActions() {
 
   async function deleteAssetsWithOutcome(
     input: AssetItem[] | AssetItem,
-    onPartialDelete?: (deletedIds: ReadonlySet<string>) => void
+    onDeleted?: (deletedIds: ReadonlySet<string>) => void
   ): Promise<AssetDeleteOutcome> {
     const assets = Array.isArray(input) ? input : [input]
     async function getDeletionPlan(): Promise<DeleteOperation[] | null> {
@@ -359,6 +360,7 @@ export function useMediaAssetActions() {
       let failure: { error: unknown } | undefined
       for (const asset of assets) {
         const metadata = getOutputAssetMetadata(asset.user_metadata)
+        if (metadata && isUnresolvedOutput(asset, metadata)) return null
         if (metadata?.jobId !== asset.id || metadata.assetId) {
           operations.push(
             ...buildAssetDeletionPlan([asset], { assetsEnabled: true })
@@ -494,7 +496,7 @@ export function useMediaAssetActions() {
         : deletedJobCount || deletedAssetCount
           ? 'warning'
           : 'error'
-    if (outcome === 'warning') onPartialDelete?.(deletedIds)
+    if (deletedIds.size) onDeleted?.(deletedIds)
     const resultMessages: string[] = []
     if (plannedAssetCount) {
       resultMessages.push(

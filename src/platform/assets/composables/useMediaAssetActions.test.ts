@@ -2419,6 +2419,45 @@ describe('useMediaAssetActions', () => {
       mockAppGraph.value = { nodes: [] }
     })
 
+    it('does not send an unresolved output ID to the asset endpoint', async () => {
+      mockGetAssetType.mockReturnValue('output')
+      mockGetOutputAssetMetadata.mockReturnValue({
+        jobId: 'job',
+        nodeId: 1,
+        subfolder: ''
+      })
+      const asset = createMockAsset({
+        id: 'job-["1","","output.png"]',
+        name: 'output.png'
+      })
+      const onDeleted = vi.fn()
+      const outcome = await useMediaAssetActions().deleteAssetsWithOutcome(
+        asset,
+        onDeleted
+      )
+      expect(mockDeleteAsset).not.toHaveBeenCalled()
+      expect(onDeleted).not.toHaveBeenCalled()
+      expect(outcome).toBe('cancelled')
+    })
+
+    it('reports completed child IDs on successful group deletion', async () => {
+      mockGetOutputAssetMetadata.mockReturnValue({
+        allOutputs: [
+          { assetId: 'child-a', filename: 'a.png' },
+          { assetId: 'child-b', filename: 'b.png' }
+        ]
+      })
+      const onDeleted = vi.fn()
+      const outcome = await useMediaAssetActions().deleteAssetsWithOutcome(
+        createMockAsset({ id: 'cover' }),
+        onDeleted
+      )
+      expect(outcome).toBe('success')
+      expect(onDeleted).toHaveBeenCalledExactlyOnceWith(
+        new Set(['child-a', 'child-b'])
+      )
+    })
+
     it('cleans every shared reference only for successful assets after a partial deletion', async () => {
       mockDeleteAsset.mockImplementation(async (id: string) => {
         if (id === 'asset-failed') throw new Error('503 Service Unavailable')
@@ -2459,17 +2498,17 @@ describe('useMediaAssetActions', () => {
       ])
       const actions = useMediaAssetActions()
 
-      const onPartialDelete = vi.fn()
+      const onDeleted = vi.fn()
       await expect(
         actions.deleteAssetsWithOutcome(
           [
             createMockAsset({ id: 'asset-success', name: 'shared.png' }),
             createMockAsset({ id: 'asset-failed', name: 'failed.png' })
           ],
-          onPartialDelete
+          onDeleted
         )
       ).resolves.toBe('warning')
-      expect(onPartialDelete).toHaveBeenCalledExactlyOnceWith(
+      expect(onDeleted).toHaveBeenCalledExactlyOnceWith(
         new Set(['asset-success'])
       )
 

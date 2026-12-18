@@ -608,21 +608,6 @@ const canDeleteOpenAsset = computed(() => {
   return open !== undefined && canDeleteAsset(open)
 })
 
-function removeFromOpenFolder(deleted: AssetItem[]) {
-  if (!flags.assetsEnabled) {
-    const removedOpenJob = deleted.some(
-      (asset) =>
-        getOutputAssetMetadata(asset.user_metadata)?.jobId === folderJobId.value
-    )
-    if (removedOpenJob) exitFolderView()
-    return
-  }
-  const deletedIds = new Set(deleted.map((asset) => asset.id))
-  folderAssets.value = folderAssets.value.filter(
-    (item) => !deletedIds.has(item.id)
-  )
-}
-
 async function deleteShownAssets(assets: AssetItem[]) {
   const outcome = await deleteAssetsWithOutcome(assets, (deletedIds) => {
     if (!isInFolderView.value) return
@@ -636,7 +621,6 @@ async function deleteShownAssets(assets: AssetItem[]) {
       return !deletedIds.has(metadata?.assetId ?? item.id)
     })
   })
-  if (outcome === 'success') removeFromOpenFolder(assets)
   return outcome !== 'cancelled'
 }
 

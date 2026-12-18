@@ -310,9 +310,17 @@ describe('AssetsSidebarTab folder navigation', () => {
       folderAsset,
       siblingOutput
     ])
-    vi.mocked(useMediaAssetActions().deleteAssetsWithOutcome).mockResolvedValue(
-      outcome
-    )
+    vi.mocked(
+      useMediaAssetActions().deleteAssetsWithOutcome
+    ).mockImplementationOnce(async (_, onDeleted) => {
+      if (outcome === 'success')
+        onDeleted?.(
+          new Set([
+            assetsEnabled ? folderAsset.id : folderAsset.user_metadata.jobId
+          ])
+        )
+      return outcome
+    })
     renderTab()
     await userEvent.click(
       screen.getByRole('button', { name: 'Enter output folder' })
@@ -343,6 +351,35 @@ describe('AssetsSidebarTab folder navigation', () => {
     )
   })
 
+  it('removes completed children when a folder opens during group deletion', async () => {
+    localStorage.setItem('ff:assets', 'true')
+    onTestFinished(() => localStorage.removeItem('ff:assets'))
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([siblingOutput])
+    let finishDelete!: () => void
+    const pending = new Promise<void>((resolve) => {
+      finishDelete = resolve
+    })
+    const remove = vi.mocked(useMediaAssetActions().deleteAssetsWithOutcome)
+    remove.mockImplementationOnce(async (_, onDeleted) => {
+      await pending
+      onDeleted?.(new Set([siblingOutput.id]))
+      return 'success'
+    })
+    renderTab()
+    const folder = screen.getByRole('button', { name: 'Enter output folder' })
+    await fireEvent.contextMenu(folder)
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'mediaAsset.actions.delete' })
+    )
+    expect(remove).toHaveBeenCalledOnce()
+    await userEvent.click(folder)
+    expect(await screen.findByText(siblingOutput.name)).toBeVisible()
+    finishDelete()
+    await waitFor(() =>
+      expect(screen.queryByText(siblingOutput.name)).not.toBeInTheDocument()
+    )
+  })
+
   it('keeps only the failed output after a partial bulk deletion', async () => {
     localStorage.setItem('ff:assets', 'true')
     onTestFinished(() => localStorage.removeItem('ff:assets'))
@@ -356,8 +393,8 @@ describe('AssetsSidebarTab folder navigation', () => {
       getSelectedAssets: vi.fn((assets: AssetItem[]) => assets)
     })
     const remove = vi.mocked(useMediaAssetActions().deleteAssetsWithOutcome)
-    remove.mockImplementationOnce(async (_, onPartialDelete) => {
-      onPartialDelete?.(new Set([folderAsset.id]))
+    remove.mockImplementationOnce(async (_, onDeleted) => {
+      onDeleted?.(new Set([folderAsset.id]))
       return 'warning'
     })
     renderTab()
