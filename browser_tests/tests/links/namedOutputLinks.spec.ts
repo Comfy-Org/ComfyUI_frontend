@@ -67,6 +67,12 @@ test(
     await test.step('Remove one input name without losing the other', async () => {
       await comfyPage.subgraph.rightClickInputSlot('positive')
       await namedOutputs.chooseMenuPath('Remove Name', 'spare')
+      const positiveId = await comfyPage.page.evaluate(
+        () =>
+          window.app!.canvas.subgraph!.inputs.find(
+            ({ name }) => name === 'positive'
+          )?.id
+      )
       await expect
         .poll(() =>
           comfyPage.page.evaluate(
@@ -75,7 +81,7 @@ test(
           )
         )
         .toEqual({
-          positive: [{ name: 'conditioning', label: 'conditioning' }]
+          [`${positiveId}`]: [{ name: 'conditioning', label: 'conditioning' }]
         })
     })
   }

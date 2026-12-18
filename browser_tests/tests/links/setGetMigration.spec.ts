@@ -59,13 +59,21 @@ for (const { renderer, tag } of [
             ?.inputs.find(({ name }) => name === 'clip')?.link
           const saved = subgraph.asSerialisable()
           const link = saved.links?.find(({ id }) => id === linkId)
+          const originInput = link && saved.inputs?.[link.origin_slot]
           return (
             link && {
               originId: String(link.origin_id),
-              originInput: saved.inputs?.[link.origin_slot]?.name,
+              originInput: originInput?.name,
               hidden: link.hidden,
               label: link.label,
-              savedNames: saved.extra.outputNames
+              savedNames: Object.fromEntries(
+                Object.entries(saved.extra.outputNames ?? {}).map(
+                  ([key, names]) => [
+                    key === originInput?.id ? 'origin input ID' : key,
+                    names
+                  ]
+                )
+              )
             }
           )
         })
@@ -141,7 +149,9 @@ for (const { renderer, tag } of [
             originId: '-10',
             originInput: 'CLIP',
             ...named,
-            savedNames: { CLIP: [{ name: 'CLIP', label: 'CLIP' }] }
+            savedNames: {
+              'origin input ID': [{ name: 'CLIP', label: 'CLIP' }]
+            }
           })
         await softExpect
           .poll(() => namedOutputs.getLinkInto(vaeDecode, 'vae'), {
