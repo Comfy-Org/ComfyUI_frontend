@@ -33,7 +33,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
-import { optionsToMenuItems } from '@/renderer/extensions/graphContextMenu/menuOption'
+import { toMenuItems } from '@/renderer/extensions/graphContextMenu/menuOption'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import NodeResizeHandle from '@/renderer/extensions/vueNodes/components/NodeResizeHandle.vue'
 import SlotConnectionDot from '@/renderer/extensions/vueNodes/components/SlotConnectionDot.vue'
@@ -262,7 +262,7 @@ function portLinkItems(port: Port): MenuItem[] {
   const { canvas } = canvasStore
   const target = portTarget(port)
   if (!canvas || !target) return []
-  return optionsToMenuItems(
+  return toMenuItems(
     getSlotLinkOptions(canvas, ioNode.subgraph, target, {
       goTo: goToSocketLinkDestination
     })

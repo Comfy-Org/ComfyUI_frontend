@@ -27,21 +27,17 @@ export interface SubMenuOption {
   disabled?: boolean
 }
 
-/** Submenu entries as design-system menu items. */
-export function toMenuItems(entries: readonly SubMenuOption[]): MenuItem[] {
-  return entries.map(({ label, detail, action, submenu, disabled }) =>
-    submenu
-      ? { label, detail, disabled, items: toMenuItems(submenu) }
-      : { label, detail, disabled, command: action }
-  )
-}
+type MenuEntry = Pick<
+  SubMenuOption,
+  'detail' | 'icon' | 'action' | 'disabled'
+> & { label?: string; submenu?: readonly MenuEntry[] }
 
-/** Menu options as design-system menu items, keeping their icons. */
-export function optionsToMenuItems(options: readonly MenuOption[]): MenuItem[] {
-  return options.map(({ label, icon, action, submenu, disabled }) =>
+/** Menu options or submenu entries as design-system menu items. */
+export function toMenuItems(entries: readonly MenuEntry[]): MenuItem[] {
+  return entries.map(({ label, detail, icon, action, submenu, disabled }) =>
     submenu
-      ? { label, icon, disabled, items: toMenuItems(submenu) }
-      : { label, icon, disabled, command: action }
+      ? { label, detail, icon, disabled, items: toMenuItems(submenu) }
+      : { label, detail, icon, disabled, command: action }
   )
 }
 
