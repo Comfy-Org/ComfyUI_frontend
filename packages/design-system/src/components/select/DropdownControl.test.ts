@@ -34,7 +34,7 @@ describe('DropdownControl', () => {
   it('should expand string options to {label,value} pairs', () => {
     renderComponent({ options: ['Alpha', 'Beta'], modelValue: 'Alpha' })
 
-    const select = screen.getByRole('combobox') as HTMLSelectElement
+    const select = screen.getByRole<HTMLSelectElement>('combobox')
     const values = Array.from(select.options).map((o) => o.value)
     const labels = Array.from(select.options).map((o) => o.textContent.trim())
 
@@ -51,7 +51,7 @@ describe('DropdownControl', () => {
       modelValue: 1
     })
 
-    const select = screen.getByRole('combobox') as HTMLSelectElement
+    const select = screen.getByRole<HTMLSelectElement>('combobox')
     expect(Array.from(select.options).map((o) => o.value)).toEqual(['1', '2'])
     expect(Array.from(select.options).map((o) => o.textContent.trim())).toEqual(
       ['High', 'Low']

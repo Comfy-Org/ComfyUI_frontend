@@ -1,3 +1,4 @@
+import { idMintModeFor } from '@/lib/litegraph/src/docBoundGraphs'
 import type {
   LGraphNode,
   SubgraphInput,
@@ -36,7 +37,7 @@ import { isNodeSlot, isSubgraphInput } from './subgraphTypeGuards'
  * IMPORTANT: A subgraph "output" is both an output AND an input.  It creates an extra link connection point between
  * a parent graph and a subgraph, so is conceptually similar to a reroute.
  *
- * This can be a little confusing, but is easier to visualise when imagining editing a subgraph.
+ * This can be a little confusing, but is easier to visualize when imagining editing a subgraph.
  * You have "Subgraph Outputs", because they go from inside the subgraph and out, but links to them come from "node outputs".
  *
  * Functionally, however, when editing a subgraph, that "subgraph output" is the "target" or "input side" of a link.
@@ -82,7 +83,8 @@ export class SubgraphOutput extends SubgraphSlot {
 
     const linkId = mintLinkId(
       subgraph.state,
-      linkIdReservations(subgraph.rootGraph)
+      linkIdReservations(subgraph.rootGraph),
+      idMintModeFor(subgraph)
     )
 
     const link = new LLink(

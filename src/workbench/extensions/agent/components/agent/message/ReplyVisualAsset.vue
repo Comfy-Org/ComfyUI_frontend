@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import type { ReplyVisualAsset } from '@/workbench/extensions/agent/utils/replyAssets'
+import { reportReplyMediaLoadFailure } from '@/workbench/extensions/agent/utils/reportReplyMediaLoadFailure'
 
 const {
   asset,
@@ -29,9 +30,17 @@ const name = computed(() => asset.label ?? asset.filename)
 const loadErrored = ref(false)
 const loadFailed = computed(() => unavailable || loadErrored.value)
 
-function markUnavailable(): void {
+function markUnavailable(event: Event): void {
+  if (loadErrored.value) return
   loadErrored.value = true
   emit('unavailable')
+  const element = event.currentTarget
+  if (
+    asset.kind !== '3D' &&
+    (element instanceof HTMLImageElement || element instanceof HTMLVideoElement)
+  ) {
+    reportReplyMediaLoadFailure(asset.kind, element.currentSrc || asset.url)
+  }
 }
 
 const unavailableLabel = computed(() =>

@@ -2,6 +2,8 @@ import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
+import type { NodeAddSource } from '@comfyorg/telemetry/types'
+
 import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createNode } from '@/utils/createNode'
 import { fullResolutionSrc } from '@/utils/hdrFormatUtil'
@@ -105,22 +107,24 @@ function pasteItemsOnNode(
 export async function pasteImageNode(
   canvas: LGraphCanvas,
   items: DataTransferItemList,
-  imageNode: LGraphNode | null = null
+  imageNode: LGraphNode | null = null,
+  source?: NodeAddSource
 ): Promise<LGraphNode | null> {
-  const node = imageNode ?? (await createNode(canvas, 'LoadImage'))
+  const node = imageNode ?? (await createNode(canvas, 'LoadImage', source))
   pasteItemsOnNode(items, node, 'image')
   return node
 }
 
 export async function pasteImageNodes(
   canvas: LGraphCanvas,
-  fileList: File[]
+  fileList: File[],
+  source?: NodeAddSource
 ): Promise<LGraphNode[]> {
   const nodes: LGraphNode[] = []
   for (const file of fileList) {
     const transfer = new DataTransfer()
     transfer.items.add(file)
-    const node = await pasteImageNode(canvas, transfer.items)
+    const node = await pasteImageNode(canvas, transfer.items, null, source)
     if (node) nodes.push(node)
   }
   return nodes
@@ -129,22 +133,24 @@ export async function pasteImageNodes(
 export async function pasteAudioNode(
   canvas: LGraphCanvas,
   items: DataTransferItemList,
-  audioNode: LGraphNode | null = null
+  audioNode: LGraphNode | null = null,
+  source?: NodeAddSource
 ): Promise<LGraphNode | null> {
-  const node = audioNode ?? (await createNode(canvas, 'LoadAudio'))
+  const node = audioNode ?? (await createNode(canvas, 'LoadAudio', source))
   pasteItemsOnNode(items, node, 'audio')
   return node
 }
 
 export async function pasteAudioNodes(
   canvas: LGraphCanvas,
-  fileList: File[]
+  fileList: File[],
+  source?: NodeAddSource
 ): Promise<LGraphNode[]> {
   const nodes: LGraphNode[] = []
   for (const file of fileList) {
     const transfer = new DataTransfer()
     transfer.items.add(file)
-    const node = await pasteAudioNode(canvas, transfer.items)
+    const node = await pasteAudioNode(canvas, transfer.items, null, source)
     if (node) nodes.push(node)
   }
   return nodes
@@ -153,22 +159,24 @@ export async function pasteAudioNodes(
 export async function pasteVideoNode(
   canvas: LGraphCanvas,
   items: DataTransferItemList,
-  videoNode: LGraphNode | null = null
+  videoNode: LGraphNode | null = null,
+  source?: NodeAddSource
 ): Promise<LGraphNode | null> {
-  const node = videoNode ?? (await createNode(canvas, 'LoadVideo'))
+  const node = videoNode ?? (await createNode(canvas, 'LoadVideo', source))
   pasteItemsOnNode(items, node, 'video')
   return node
 }
 
 export async function pasteVideoNodes(
   canvas: LGraphCanvas,
-  fileList: File[]
+  fileList: File[],
+  source?: NodeAddSource
 ): Promise<LGraphNode[]> {
   const nodes: LGraphNode[] = []
   for (const file of fileList) {
     const transfer = new DataTransfer()
     transfer.items.add(file)
-    const node = await pasteVideoNode(canvas, transfer.items)
+    const node = await pasteVideoNode(canvas, transfer.items, null, source)
     if (node) nodes.push(node)
   }
   return nodes

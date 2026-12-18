@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
-import type { WorkspaceTokenResponse } from '@/platform/workspace/stores/workspaceAuthStore'
+import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/workspaceAuthStore'
 
 import type { Page, Request } from '@playwright/test'
 import type {
@@ -292,6 +292,7 @@ test.describe('Cloud account switch', { tag: '@cloud' }, () => {
           name: 'account-switch.webp',
           mime_type: 'image/webp',
           tags: ['output'],
+          can_modify: true,
           preview_url: '/api/view?filename=account-switch.webp&type=output',
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()

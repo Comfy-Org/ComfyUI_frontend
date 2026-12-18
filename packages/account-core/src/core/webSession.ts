@@ -48,6 +48,7 @@ const UNAUTHORIZED_CODES: Readonly<Record<string, WebSessionErrorCode>> = {
   no_session: 'NO_SESSION',
   session_expired: 'SESSION_EXPIRED',
   session_revoked: 'SESSION_REVOKED',
+  SESSION_REVOKED: 'SESSION_REVOKED',
   TOKEN_REVOKED: 'SESSION_REVOKED'
 }
 
@@ -214,7 +215,7 @@ export async function deleteWebSession(
 
 /**
  * Signs the user out of every device with the session cookie alone. Only a
- * body the contract recognises is ok: the caller tells the user every device
+ * body the contract recognizes is ok: the caller tells the user every device
  * is signed out on that answer.
  */
 export async function revokeAllWebSessions(

@@ -93,11 +93,7 @@ describe('projectBillingStatus', () => {
   )
 
   it('reads the renewal invoice amount back as a number', () => {
-    const invoice = {
-      hosted_invoice_url: 'https://invoice.stripe.com/i/test',
-      amount_due: 5000n,
-      currency: 'usd'
-    }
+    const invoice = { amount_due: 5000n, currency: 'usd' }
 
     expect(
       projectBillingStatus({ ...DECODED, renewal_invoice: invoice })
@@ -106,11 +102,7 @@ describe('projectBillingStatus', () => {
   })
 
   it('drops only a renewal invoice whose amount a number cannot hold exactly', () => {
-    const invoice = {
-      hosted_invoice_url: 'https://invoice.stripe.com/i/test',
-      amount_due: TOO_LARGE,
-      currency: 'usd'
-    }
+    const invoice = { amount_due: TOO_LARGE, currency: 'usd' }
 
     const projected = projectBillingStatus({
       ...DECODED,

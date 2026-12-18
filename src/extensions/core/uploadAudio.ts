@@ -6,6 +6,7 @@ import { useNodePaste } from '@/composables/node/useNodePaste'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { resolveNodeRootGraphId } from '@/lib/litegraph/src/litegraph'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import type { IBaseWidget, IStringWidget } from '@comfyorg/graph-model/widgets'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -21,6 +22,7 @@ import type { NodeLocatorId } from '@/types'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
+import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
@@ -58,7 +60,8 @@ async function uploadFile(
     if (pasted) body.append('subfolder', 'pasted')
     const resp = await api.fetchApi('/upload/image', {
       method: 'POST',
-      body
+      body,
+      timeoutMs: uploadTimeoutMs([file])
     })
 
     if (resp.status === 200) {
@@ -88,11 +91,15 @@ async function uploadFile(
       return false
     }
   } catch (error) {
-    useToast().warning(
-      t('g.uploadFailed', {
-        reason: getErrorMessage(error) ?? t('g.unknownError')
-      })
-    )
+    if (error instanceof DOMException && error.name === 'TimeoutError') {
+      useToast().warning(t('g.uploadTimedOut'))
+    } else {
+      useToast().warning(
+        t('g.uploadFailed', {
+          reason: getErrorMessage(error) ?? t('g.unknownError')
+        })
+      )
+    }
     return false
   }
 }
@@ -136,7 +143,7 @@ export const audioWidgetExtension: ComfyExtension = {
           })
         audioUIWidget.serialize = false
         audioUIWidget.options.serialize = false
-        const { nodeData } = node.constructor
+        const nodeData = nodeDefinition(node)
         if (nodeData == null) throw new TypeError('nodeData is null')
 
         const isOutputNode = nodeData.output_node

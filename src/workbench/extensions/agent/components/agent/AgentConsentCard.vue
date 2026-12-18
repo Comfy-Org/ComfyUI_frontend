@@ -11,6 +11,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 import Video from '@comfyorg/design-system/media/Video'
 import Button from '@comfyorg/design-system/button/Button'
+import CreditBadge from '@comfyorg/design-system/badge/CreditBadge'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import Message from '@comfyorg/design-system/message/Message'
 import { DEFAULT_DARK_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
@@ -89,7 +90,7 @@ const LAYOUTS = {
       'aspect-video max-h-full w-[min(100cqw,calc(100cqh*16/9))]'
     ),
     heading: 'my-0 text-[22px]/7',
-    copy: cn(COPY_SHELL, 'text-[13px]/4.5'),
+    copy: COPY_SHELL,
     contentWrap: 'flex min-w-0 flex-col',
     section: cn(SECTION_SHELL, 'gap-2 px-4.5 pt-3'),
     sectionNarrow: cn(SECTION_SHELL, 'gap-2 px-4.5 pt-3'),
@@ -234,6 +235,11 @@ onMounted(() => {
 
       <div :class="layout.contentWrap">
         <section :class="sectionClass">
+          <CreditBadge
+            data-testid="agent-consent-paid-badge"
+            class="w-fit text-foreground"
+            :text="$t('agent.consent.paidBadge')"
+          />
           <DialogTitle :class="headingClass">
             {{ title }}
           </DialogTitle>

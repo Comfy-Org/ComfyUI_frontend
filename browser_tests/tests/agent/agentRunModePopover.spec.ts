@@ -61,8 +61,8 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
     const addToPrompt = panel.getByRole('button', {
       name: enMessages.agent.addToPrompt
     })
-    const reference = panel.getByRole('button', {
-      name: enMessages.agent.reference,
+    const skills = panel.getByRole('button', {
+      name: enMessages.agent.skills,
       exact: true
     })
     const runMode = panel.getByRole('button', {
@@ -76,7 +76,7 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
 
     await expect(composer).toBeVisible()
     await expect(addToPrompt).toBeVisible()
-    await expect(reference).toBeVisible()
+    await expect(skills).toBeVisible()
     await expect(runMode).toBeVisible()
     await expect(send).toBeVisible()
     await composer.fill('Make the image warmer')
@@ -84,7 +84,7 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
     await comfyPage.page.keyboard.press('Tab')
     await expect(addToPrompt).toBeFocused()
     await comfyPage.page.keyboard.press('Tab')
-    await expect(reference).toBeFocused()
+    await expect(skills).toBeFocused()
     await comfyPage.page.keyboard.press('Tab')
     await expect(runMode).toBeFocused()
     await comfyPage.page.keyboard.press('Tab')

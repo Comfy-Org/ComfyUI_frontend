@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
@@ -35,6 +35,8 @@ function toActions(options: ToastOptions): ToastAction[] {
 export const useToast = defineStore('toast', () => {
   const toasts = ref<Toast[]>([])
   const held = ref(false)
+  const holds = ref(new Set<symbol>())
+  const isHeld = computed(() => held.value || holds.value.size > 0)
   const closedByUser = new Set<ToastId>()
 
   function add(kind: ToastKind, title: string, options: ToastOptions = {}) {
@@ -101,12 +103,24 @@ export const useToast = defineStore('toast', () => {
     return closedByUser.delete(id)
   }
 
+  function hold(): () => void {
+    const token = Symbol()
+    holds.value = new Set([...holds.value, token])
+    return () => {
+      holds.value = new Set(
+        [...holds.value].filter((holder) => holder !== token)
+      )
+    }
+  }
+
   function dismissAll() {
     toasts.value = []
   }
 
   return {
     held,
+    isHeld,
+    hold,
     toasts,
     success,
     error,

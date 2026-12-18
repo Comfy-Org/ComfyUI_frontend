@@ -1,3 +1,4 @@
+import { createTermMatcher } from '@/base/common/termSearch'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -101,11 +102,11 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
     section: MentionSection,
     query: string
   ): MentionMatch[] {
-    const search = query.toLowerCase()
+    const matches = createTermMatcher(query) ?? (() => true)
     if (section === 'skills') {
       const userMatches: MentionMatch[] = options
         .skills()
-        .filter(({ name }) => name.toLowerCase().includes(search))
+        .filter(({ name }) => matches([name]))
         .map((skill) => ({
           kind: 'skill',
           id: skill.name,
@@ -114,7 +115,7 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
           group: 'user'
         }))
       const comfyMatches: MentionMatch[] = (options.comfySkills?.() ?? [])
-        .filter(({ name }) => name.toLowerCase().includes(search))
+        .filter(({ name }) => matches([name]))
         .map((skill) => ({
           kind: 'skill',
           id: skill.name,
@@ -132,14 +133,14 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
       return [
         ...options
           .assets()
-          .filter((asset) => asset.name.toLowerCase().includes(search))
+          .filter((asset) => matches([asset.name]))
           .map((asset): MentionMatch => ({
             kind: 'asset',
             id: asset.id,
             label: asset.name,
             asset
           })),
-        ...sections.filter(({ label }) => label.toLowerCase().includes(search))
+        ...sections.filter(({ label }) => matches([label]))
       ]
     }
 
@@ -151,8 +152,7 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
           .filter(
             (node) =>
               !stagedKeys.value.has(selectedNodeKey(node)) &&
-              (node.title.toLowerCase().includes(search) ||
-                node.id.includes(search))
+              matches([node.title, node.id])
           )
           .map((node): MentionMatch => ({
             kind: 'node',
@@ -167,7 +167,7 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
       back,
       ...options
         .workflows()
-        .filter(({ name }) => name.toLowerCase().includes(search))
+        .filter(({ name }) => matches([name]))
         .map((workflow): MentionMatch => ({
           kind: 'workflow',
           id: workflow.id ?? workflow.tabPath,
@@ -291,10 +291,9 @@ export function useAgentMentionPicker(options: MentionPickerOptions) {
         state.activeIndex < 0
       )
         return
+      const matches = createTermMatcher(state.query) ?? (() => true)
       const selected = [...previous[0], ...previous[1]]
-        .filter(({ name }) =>
-          name.toLowerCase().includes(state.query.toLowerCase())
-        )
+        .filter(({ name }) => matches([name]))
         .at(state.activeIndex)
       const index = getMentionMatches('skills', state.query).findIndex(
         (match) => match.id === selected?.name

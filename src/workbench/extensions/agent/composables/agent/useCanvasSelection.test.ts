@@ -30,7 +30,7 @@ describe('useCanvasSelection', () => {
     expect(onNodesAdded).not.toHaveBeenCalled()
     add(nodeB)
     expect(onNodesAdded).toHaveBeenCalledTimes(1)
-    remove(nodeB.id)
+    remove(selectedNodeKey(nodeB))
     consume()
     replace([nodeA])
     expect(onNodesAdded).toHaveBeenCalledTimes(1)
@@ -75,7 +75,7 @@ describe('useCanvasSelection', () => {
       enabled
     })
 
-    remove('1')
+    remove(selectedNodeKey(nodeA))
     enabled.value = false
     enabled.value = true
 
@@ -213,9 +213,36 @@ describe('useCanvasSelection', () => {
       selection,
       isLive: ref(true)
     })
-    remove('1')
+    remove(selectedNodeKey(nodeA))
     expect(staged.value).toEqual([nodeB])
   })
+
+  it.for(['11/1', '[["11"],"1"]'])(
+    'keeps root %s and an interior reference independently removable',
+    (id) => {
+      const root: SelectedNode = { id, address: id, title: 'Root' }
+      const interior: SelectedNode = {
+        id: '1',
+        locatorId: createNodeLocatorId(
+          '00000000-0000-0000-0000-000000000001',
+          toNodeId('1')
+        ),
+        address: '11/1',
+        hostPath: ['11'],
+        title: 'Interior'
+      }
+      const { staged, add, remove } = useCanvasSelection({
+        selection: [],
+        isLive: true
+      })
+
+      add(root)
+      add(interior)
+      expect(staged.value).toEqual([root, interior])
+      remove(selectedNodeKey(interior))
+      expect(staged.value).toEqual([root])
+    }
+  )
 
   it('keeps a cleared selection dismissed until the selection changes', () => {
     const selection = ref<SelectedNode[]>([nodeA])
@@ -224,7 +251,7 @@ describe('useCanvasSelection', () => {
       isLive: ref(true)
     })
 
-    remove('1')
+    remove(selectedNodeKey(nodeA))
     expect(dismissed()).toBe(true)
 
     selection.value = [{ ...nodeA }]
@@ -247,7 +274,7 @@ describe('useCanvasSelection', () => {
       dismissedSignature
     })
 
-    remove('1')
+    remove(selectedNodeKey(nodeA))
     isLive.value = false
     selection.value = []
     selection.value = [nodeA]

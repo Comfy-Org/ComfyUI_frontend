@@ -962,6 +962,32 @@ describe('useAttachment', () => {
     ])
   })
 
+  it('keeps a successful upload without caching it when the hash read fails', async () => {
+    const upload = vi.fn().mockResolvedValue({ ref: 'uploaded.png' })
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    const first = new File(['first'], 'image.png', {
+      type: 'image/png',
+      lastModified: 0
+    })
+    const other = new File(['other'], 'image.png', {
+      type: 'image/png',
+      lastModified: 0
+    })
+    vi.spyOn(first, 'arrayBuffer').mockRejectedValue(
+      new DOMException('unreadable', 'NotReadableError')
+    )
+    vi.spyOn(other, 'arrayBuffer').mockRejectedValue(
+      new DOMException('unreadable', 'NotReadableError')
+    )
+    await addFiles([first])
+    await addFiles([other])
+
+    expect(upload).toHaveBeenCalledTimes(2)
+    expect(registry.chips[0]?.ref).toBe('uploaded.png')
+  })
+
   it('uploads the same file again once completed uploads are forgotten', async () => {
     const upload = vi.fn(async (file: File) => ({
       ref: `uploaded_${file.name}`
@@ -1225,6 +1251,11 @@ describe('useAttachment', () => {
       expectedCause: 'network'
     },
     {
+      label: 'a picked file the browser can no longer read',
+      cause: new DOMException('unreadable', 'NotReadableError'),
+      expectedCause: 'file_unreadable'
+    },
+    {
       label: 'an upload error with a timeout-like message',
       cause: new Error('Timed out after an upstream timeout'),
       expectedCause: 'unknown'
@@ -1249,6 +1280,275 @@ describe('useAttachment', () => {
           })
         })
       )
+    }
+  )
+
+  it('tells the user to save an unreadable file locally and reports it as a warning', async () => {
+    const upload = vi
+      .fn()
+      .mockRejectedValue(new DOMException('unreadable', 'NotReadableError'))
+    const onError = vi.fn()
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, onError, ...registry })
+
+    await addFiles([fileOfSize('photo.jpg', 36470, 'image/jpeg')])
+
+    expect(registry.chips).toEqual([])
+    expect(onError).toHaveBeenCalledExactlyOnceWith(
+      'photo.jpg could not be read. Save it to your device, then attach it again.'
+    )
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({
+        level: 'warning',
+        fingerprint: ['agent_attachment_upload_failed', 'file_unreadable']
+      })
+    )
+  })
+
+  it('keeps other upload failures at error level', async () => {
+    const upload = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+    expect(vi.mocked(reportError).mock.calls[0][1].level).toBeUndefined()
+  })
+
+  it.for([
+    { label: 'a dropped connection', cause: new TypeError('Failed to fetch') },
+    {
+      label: 'a gateway timeout',
+      cause: new AgentApiError('gateway', 524, undefined)
+    },
+    {
+      label: 'a request body cut off in transit',
+      cause: new AgentApiError('rejected', 400, {
+        code: '',
+        message:
+          'failed to parse multipart form: failed to read multipart: multipart: NextPart: EOF'
+      })
+    }
+  ])(
+    'retries once after $label and settles the chip without reporting',
+    async ({ cause }) => {
+      const upload = vi
+        .fn()
+        .mockRejectedValueOnce(cause)
+        .mockResolvedValueOnce({ ref: 'shot-server.png' })
+      const onError = vi.fn()
+      const registry = chipRegistry()
+      const { addFiles } = useAttachment({ upload, onError, ...registry })
+
+      await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+      expect(upload).toHaveBeenCalledTimes(2)
+      expect(registry.chips).toMatchObject([
+        { name: 'shot.png', ref: 'shot-server.png', uploading: false }
+      ])
+      expect(onError).not.toHaveBeenCalled()
+      expect(reportError).not.toHaveBeenCalled()
+    }
+  )
+
+  it('reports a transient failure that repeats on the retry', async () => {
+    const upload = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    const onError = vi.fn()
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, onError, ...registry })
+
+    await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+    expect(upload).toHaveBeenCalledTimes(2)
+    expect(registry.chips).toEqual([])
+    expect(onError).toHaveBeenCalledOnce()
+    expect(reportError).toHaveBeenCalledOnce()
+  })
+
+  it.for([
+    {
+      label: 'a file the server cannot decode',
+      cause: new AgentApiError('rejected', 400, {
+        code: '',
+        message: 'image decode failed for shot.png: unexpected EOF'
+      })
+    },
+    {
+      label: 'a decode failure for a file named like the parser error',
+      cause: new AgentApiError('rejected', 400, {
+        code: '',
+        message: 'image decode failed for multipart.png: unexpected EOF'
+      })
+    },
+    { label: 'a server error', cause: new AgentApiError('boom', 500, {}) },
+    { label: 'an unexpected error', cause: new Error('nope') }
+  ])('does not retry $label', async ({ cause }) => {
+    const upload = vi.fn().mockRejectedValue(cause)
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+    expect(upload).toHaveBeenCalledOnce()
+    expect(reportError).toHaveBeenCalledOnce()
+  })
+
+  it('does not retry an upload cancelled while waiting to retry', async () => {
+    vi.useFakeTimers()
+    try {
+      const upload = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValueOnce({ ref: 'late.png' })
+      const registry = chipRegistry()
+      const { addFiles, cancelUpload } = useAttachment({
+        upload,
+        ...registry
+      })
+
+      const pending = addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+      await vi.waitFor(() => expect(upload).toHaveBeenCalledOnce())
+      await vi.advanceTimersByTimeAsync(500)
+      cancelUpload(registry.chips[0].id)
+      await vi.runAllTimersAsync()
+      await pending
+
+      expect(upload).toHaveBeenCalledOnce()
+      expect(registry.chips).toEqual([])
+      expect(reportError).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('tags the backend error code and a file-free error detail for an HTTP failure', async () => {
+    const upload = vi.fn().mockRejectedValue(
+      new AgentApiError('rejected', 400, {
+        error:
+          'Invalid image file holiday-shot.png at /data/inputs/u1/x.png: cannot identify image',
+        code: 'invalid_image'
+      })
+    )
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('holiday-shot.png', 2048, 'image/png')])
+
+    const options = vi.mocked(reportError).mock.calls[0][1]
+    expect(options.tags).toMatchObject({
+      upload_failure_cause: 'http_400',
+      upload_error_code: 'invalid_image',
+      upload_error_detail:
+        'Invalid image file <file> at <redacted> cannot identify image'
+    })
+    expect(JSON.stringify(options.tags)).not.toContain('holiday-shot')
+    expect(JSON.stringify(options.tags)).not.toContain('/data/inputs')
+  })
+
+  it('tags the detail from an ingest upload error body with an empty code', async () => {
+    const upload = vi.fn().mockRejectedValue(
+      new AgentApiError('rejected', 400, {
+        code: '',
+        message: 'image decode failed for holiday-shot.png: unexpected EOF'
+      })
+    )
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('holiday-shot.png', 2048, 'image/png')])
+
+    const tags = vi.mocked(reportError).mock.calls[0][1].tags
+    expect(tags).toMatchObject({
+      upload_failure_cause: 'http_400',
+      upload_error_detail: 'image decode failed for <file>: unexpected EOF'
+    })
+    expect(tags).not.toHaveProperty('upload_error_code')
+  })
+
+  it('bounds an overlong upload error message before redacting it', async () => {
+    const upload = vi.fn().mockRejectedValue(
+      new AgentApiError('rejected', 400, {
+        code: '',
+        message: `bad ${'!'.repeat(80_000)}x`
+      })
+    )
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+    const detail = String(
+      vi.mocked(reportError).mock.calls[0][1].tags?.upload_error_detail
+    )
+    expect(detail).toBe('bad')
+  })
+
+  it('never leaks a word split by the length bound', async () => {
+    const upload = vi.fn().mockRejectedValue(
+      new AgentApiError('rejected', 400, {
+        code: '',
+        message: `${' '.repeat(470)}decode failed ${'a'.repeat(460)} patient-confidential`
+      })
+    )
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+    const detail = String(
+      vi.mocked(reportError).mock.calls[0][1].tags?.upload_error_detail
+    )
+    expect(detail.startsWith('decode failed')).toBe(true)
+    expect(detail).not.toContain('patient')
+  })
+
+  it('redacts a file name that sits past the detail length cap', async () => {
+    const upload = vi.fn().mockRejectedValue(
+      new AgentApiError('rejected', 400, {
+        code: '',
+        message: `${'a'.repeat(460)}.png patient confidential.png`
+      })
+    )
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('patient confidential.png', 2048, 'image/png')])
+
+    expect(
+      vi.mocked(reportError).mock.calls[0][1].tags?.upload_error_detail
+    ).toBe('<redacted> <file>')
+  })
+
+  it.for([
+    {
+      label: 'a network failure',
+      cause: new TypeError('Failed to fetch')
+    },
+    {
+      label: 'an HTTP failure without a JSON error body',
+      cause: new AgentApiError(
+        'Agent request failed (HTTP 524)',
+        524,
+        undefined
+      )
+    },
+    {
+      label: 'an HTTP failure with a non-token code',
+      cause: new AgentApiError('x', 500, { code: 'Bad Code with spaces' })
+    }
+  ])(
+    'omits the backend error code and detail for $label',
+    async ({ cause }) => {
+      const upload = vi.fn().mockRejectedValue(cause)
+      const registry = chipRegistry()
+      const { addFiles } = useAttachment({ upload, ...registry })
+
+      await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+      const tags = vi.mocked(reportError).mock.calls[0][1].tags
+      expect(tags).not.toHaveProperty('upload_error_code')
+      expect(tags).not.toHaveProperty('upload_error_detail')
     }
   )
 

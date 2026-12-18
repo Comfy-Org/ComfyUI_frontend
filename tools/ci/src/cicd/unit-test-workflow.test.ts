@@ -63,7 +63,8 @@ it('runs the required check even when a dependency fails or is skipped', () => {
         if: "${{ needs.changes.outputs.should-run == 'true' }}"
       },
       'test-report': {
-        needs: ['test-shards', 'test-packages']
+        needs: ['changes', 'test-shards', 'test-packages'],
+        if: "${{ !cancelled() && needs.changes.outputs.should-run == 'true' }}"
       }
     }
   })

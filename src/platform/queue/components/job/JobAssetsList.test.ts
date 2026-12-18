@@ -13,6 +13,10 @@ import type {
   JobListItem
 } from '@/platform/queue/presentation/queueDisplay'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 
 import JobAssetsList from './JobAssetsList.vue'
 
@@ -55,6 +59,7 @@ const AssetsListItemStub = defineComponent({
     <div class="assets-list-item-stub"
          :data-preview-url="previewUrl"
          :data-is-video="isVideoPreview">
+      <slot name="leading" />
       <span>{{ primaryText }}</span>
       <button data-testid="preview-trigger" @click="emitPreviewClick" />
       <i v-if="iconName && !previewUrl" :class="iconName" @click="emitPreviewClick" />
@@ -79,6 +84,10 @@ type TestPreviewOutput = {
 type TestTaskRef = {
   workflowId?: string
   previewOutput?: TestPreviewOutput
+  job?: {
+    can_cancel?: boolean
+    can_delete?: boolean
+  }
 }
 
 type TestJobListItem = Omit<JobListItem, 'taskRef'> & {
@@ -122,12 +131,20 @@ function renderJobAssetsList({
   jobs = [],
   displayedJobGroups,
   attrs,
-  onViewItem
+  onViewItem,
+  onResumeItem,
+  selectedJobIds,
+  onUpdateSelectedJobIds,
+  heldJobActions
 }: {
   jobs?: TestJobListItem[]
   displayedJobGroups?: TestJobGroup[]
   attrs?: Record<string, string>
   onViewItem?: (item: JobListItem) => void
+  onResumeItem?: (item: JobListItem) => void
+  selectedJobIds?: string[]
+  onUpdateSelectedJobIds?: (ids: string[]) => void
+  heldJobActions?: boolean
 } = {}) {
   const user = userEvent.setup()
 
@@ -140,7 +157,13 @@ function renderJobAssetsList({
           items: jobs
         }
       ]) as JobGroup[],
-      ...(onViewItem && { onViewItem })
+      ...(onViewItem && { onViewItem }),
+      ...(onResumeItem && { onResumeItem }),
+      ...(heldJobActions !== undefined && { heldJobActions }),
+      ...(selectedJobIds && { selectedJobIds }),
+      ...(onUpdateSelectedJobIds && {
+        'onUpdate:selectedJobIds': onUpdateSelectedJobIds
+      })
     },
     attrs,
     global: {
@@ -502,5 +525,239 @@ describe('JobAssetsList', () => {
 
     expect(screen.queryByTestId('job-details')).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  describe('budget-held rows', () => {
+    const heldJob = (overrides: Partial<TestJobListItem> = {}) =>
+      buildJob({
+        id: 'held-1',
+        title: 'On hold',
+        meta: 'Budget used up',
+        state: 'held',
+        taskRef: createTaskRef(),
+        ...overrides
+      })
+
+    async function hoverRow(container: Element, jobId: string) {
+      await fireEvent.mouseEnter(
+        container.querySelector(`[data-job-id="${jobId}"]`)!
+      )
+    }
+
+    it('offers Resume on hover for a held job the server lets the caller resume', async () => {
+      const job = heldJob({ canResume: true })
+      const onResumeItem = vi.fn()
+      const { container, user } = renderJobAssetsList({
+        jobs: [job],
+        onResumeItem,
+        heldJobActions: true
+      })
+
+      await hoverRow(container, job.id)
+      await user.click(screen.getByRole('button', { name: 'Resume' }))
+
+      expect(onResumeItem).toHaveBeenCalledWith(job)
+    })
+
+    it('offers a checkbox for cancelling but no Resume when the server says the caller cannot resume', async () => {
+      const job = heldJob({ canResume: false })
+      const { container } = renderJobAssetsList({
+        jobs: [job],
+        heldJobActions: true
+      })
+
+      await hoverRow(container, job.id)
+
+      expect(
+        screen.queryByRole('button', { name: 'Resume' })
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('checkbox', { name: 'Select job' })
+      ).toBeInTheDocument()
+    })
+
+    it('adds and removes a resumable held job from the selection', async () => {
+      const onUpdateSelectedJobIds = vi.fn()
+      const { user, rerender } = renderJobAssetsList({
+        jobs: [heldJob({ canResume: true })],
+        selectedJobIds: ['other'],
+        onUpdateSelectedJobIds,
+        heldJobActions: true
+      })
+
+      await user.click(screen.getByRole('checkbox', { name: 'Select job' }))
+      expect(onUpdateSelectedJobIds).toHaveBeenLastCalledWith([
+        'other',
+        'held-1'
+      ])
+
+      await rerender({ selectedJobIds: ['other', 'held-1'] })
+      await user.click(screen.getByRole('checkbox', { name: 'Select job' }))
+      expect(onUpdateSelectedJobIds).toHaveBeenLastCalledWith(['other'])
+    })
+
+    it.for([
+      { caller: 'Job History, which wires no held-job actions', props: {} },
+      {
+        caller: 'the queue overlay with budget hard caps off',
+        props: { heldJobActions: false }
+      }
+    ])(
+      'shows neither Resume nor a checkbox on a resumable held row for $caller',
+      async ({ props }) => {
+        const job = heldJob({ canResume: true })
+        const { container } = renderJobAssetsList({ jobs: [job], ...props })
+
+        await hoverRow(container, job.id)
+
+        expect(
+          screen.queryByRole('button', { name: 'Resume' })
+        ).not.toBeInTheDocument()
+        expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+      }
+    )
+  })
+
+  describe('project per-job permissions', () => {
+    async function hoverRow(container: Element, jobId: string) {
+      await fireEvent.mouseEnter(
+        container.querySelector(`[data-job-id="${jobId}"]`)!
+      )
+    }
+
+    it.for([
+      [
+        'editor on own running job',
+        listProjectsByRole.editor,
+        'proj-studio',
+        'running',
+        { can_cancel: true, can_delete: true },
+        'Cancel',
+        true
+      ],
+      [
+        'editor on another member running job',
+        listProjectsByRole.editor,
+        'proj-studio',
+        'running',
+        { can_cancel: false, can_delete: false },
+        'Cancel',
+        false
+      ],
+      [
+        'project admin on another member running job',
+        listProjectsByRole.projectAdmin,
+        'proj-studio',
+        'running',
+        { can_cancel: true, can_delete: false },
+        'Cancel',
+        true
+      ],
+      [
+        'editor on own failed job',
+        listProjectsByRole.editor,
+        'proj-studio',
+        'failed',
+        { can_cancel: true, can_delete: true },
+        'Delete',
+        true
+      ],
+      [
+        'editor on another member failed job',
+        listProjectsByRole.editor,
+        'proj-studio',
+        'failed',
+        { can_cancel: false, can_delete: false },
+        'Delete',
+        false
+      ],
+      [
+        'projects off honors explicit can_cancel false',
+        null,
+        null,
+        'running',
+        { can_cancel: false, can_delete: false },
+        'Cancel',
+        false
+      ],
+      [
+        'projects off defaults to true when can_cancel is absent',
+        null,
+        null,
+        'running',
+        {},
+        'Cancel',
+        true
+      ]
+    ] as const)(
+      'gates row action button for %s',
+      async ([, response, projectId, state, jobFlags, label, expected]) => {
+        try {
+          if (response) {
+            vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+            const store = useProjectsStore()
+            await store.load()
+            store.select(projectId)
+          }
+          const job = buildJob({
+            id: 'perm-job',
+            state,
+            taskRef: { job: jobFlags }
+          })
+          const { container } = renderJobAssetsList({ jobs: [job] })
+
+          await hoverRow(container, job.id)
+
+          const button = screen.queryByRole('button', { name: label })
+          expect(button !== null).toBe(expected)
+        } finally {
+          setSelectedProjectId(undefined)
+        }
+      }
+    )
+
+    it.for([
+      [
+        'editor on own held job',
+        listProjectsByRole.editor,
+        { can_cancel: true },
+        true
+      ],
+      [
+        'editor on another member held job',
+        listProjectsByRole.editor,
+        { can_cancel: false },
+        false
+      ],
+      [
+        'runner with can_cancel_runs false even when job can_cancel is true',
+        listProjectsByRole.runner,
+        { can_cancel: true },
+        false
+      ]
+    ] as const)(
+      'gates held-job selection checkbox for %s',
+      async ([, response, jobFlags, expected]) => {
+        try {
+          vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+          const store = useProjectsStore()
+          await store.load()
+          store.select('proj-studio')
+          const job = buildJob({
+            id: 'held-perm',
+            state: 'held',
+            taskRef: { job: jobFlags }
+          })
+          renderJobAssetsList({ jobs: [job], heldJobActions: true })
+
+          const checkbox = screen.queryByRole('checkbox', {
+            name: 'Select job'
+          })
+          expect(checkbox !== null).toBe(expected)
+        } finally {
+          setSelectedProjectId(undefined)
+        }
+      }
+    )
   })
 })

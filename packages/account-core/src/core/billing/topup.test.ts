@@ -857,6 +857,124 @@ describe('createHostedTopupCheckout', () => {
     expect(routes()).not.toContain(`POST ${TOPUP_CHECKOUT_ROUTE}`)
   })
 
+  it('posts only to the purchase route even if an older server rejects it', async () => {
+    const { command, answer, calls, routes } = harness()
+    const route = '/billing/topup/checkout/purchase'
+    answer('POST', route, httpStatus(404))
+    await expect(
+      command.createHostedTopupCheckout({
+        amountCents: 2000,
+        returnUrl: RETURN_URL,
+        purchaseId: 'tpp_original'
+      })
+    ).resolves.toEqual({ status: 'error', code: 'NOT_AVAILABLE' })
+
+    expect(routes().filter((request) => request.startsWith('POST'))).toEqual([
+      'POST /billing/topup/checkout/purchase'
+    ])
+    expect(postedBodies(calls)[0].body).toEqual({
+      amount_cents: 2000,
+      return_url: RETURN_URL,
+      purchase_id: 'tpp_original'
+    })
+  })
+
+  const enrollment = { threshold_credits: 1055, target_credits: 5275 }
+  const token = 'consent-v1'
+  const purchase = { purchaseId: 'tpp_1' }
+  it.for([
+    { name: 'missing consent', input: { ...purchase, autoTopUp: enrollment } },
+    {
+      name: 'missing settings',
+      input: { ...purchase, autoTopUpConsentToken: token }
+    },
+    {
+      name: 'empty consent',
+      input: { ...purchase, autoTopUp: enrollment, autoTopUpConsentToken: ' ' }
+    },
+    {
+      name: 'absent purchase',
+      input: { autoTopUp: enrollment, autoTopUpConsentToken: token }
+    },
+    {
+      name: 'recovery',
+      input: {
+        carriedBalance: { ...purchase, expectedBillingOpId: 'op_1' },
+        autoTopUp: enrollment,
+        autoTopUpConsentToken: token
+      }
+    },
+    {
+      name: 'invalid budget',
+      input: {
+        ...purchase,
+        autoTopUp: { ...enrollment, monthly_budget_cents: 0 },
+        autoTopUpConsentToken: token
+      }
+    }
+  ])(
+    'rejects hosted enrollment with $name before network reads',
+    async ({ input }) => {
+      const { command, calls } = harness()
+      await expect(
+        command.createHostedTopupCheckout({
+          amountCents: 2500,
+          returnUrl: RETURN_URL,
+          ...input
+        })
+      ).resolves.toEqual({ status: 'error', code: 'REQUEST_FAILED' })
+      expect(calls).toHaveLength(0)
+    }
+  )
+
+  it.for([
+    { name: 'omitted', settings: enrollment },
+    { name: 'null', settings: { ...enrollment, monthly_budget_cents: null } }
+  ])(
+    'keeps consent bound to one purchase on replay when the owner budget is $name',
+    async ({ settings }) => {
+      const { command, answer, calls, routes } = harness()
+      const route = '/billing/topup/checkout/purchase'
+      answer('POST', route, httpOk(checkoutResponse()))
+      const input = {
+        ...purchase,
+        amountCents: 2500,
+        returnUrl: RETURN_URL,
+        autoTopUp: settings,
+        autoTopUpConsentToken: token
+      }
+      await command.createHostedTopupCheckout(input)
+      await command.createHostedTopupCheckout(input)
+      expect(routes().filter((request) => request.startsWith('POST'))).toEqual([
+        'POST ' + route,
+        'POST ' + route
+      ])
+      const body = {
+        amount_cents: 2500,
+        return_url: RETURN_URL,
+        purchase_id: 'tpp_1',
+        auto_top_up: settings,
+        auto_top_up_consent_token: token
+      }
+      expect(postedBodies(calls).map((request) => request.body)).toStrictEqual([
+        body,
+        body
+      ])
+    }
+  )
+
+  it('rejects an empty hosted purchase binding before network reads', async () => {
+    const { command, calls } = harness()
+    await expect(
+      command.createHostedTopupCheckout({
+        amountCents: 2000,
+        returnUrl: RETURN_URL,
+        purchaseId: ''
+      })
+    ).resolves.toEqual({ status: 'error', code: 'REQUEST_FAILED' })
+    expect(calls).toHaveLength(0)
+  })
+
   it('rejects an amount or return URL outside the generated contract without sending anything', async () => {
     const { command, calls } = harness()
 
@@ -874,6 +992,24 @@ describe('createHostedTopupCheckout', () => {
     ).resolves.toEqual({ status: 'error', code: 'INVALID_RETURN_URL' })
     expect(calls).toHaveLength(0)
   })
+
+  it.for([
+    { purchaseId: '', expectedBillingOpId: 'op-topup' },
+    { purchaseId: 'purchase-1', expectedBillingOpId: '' }
+  ])(
+    'rejects an empty recovery binding before network reads',
+    async (carriedBalance) => {
+      const { command, calls } = harness()
+      await expect(
+        command.createHostedTopupCheckout({
+          amountCents: 2500,
+          returnUrl: RETURN_URL,
+          carriedBalance
+        })
+      ).resolves.toEqual({ status: 'error', code: 'REQUEST_FAILED' })
+      expect(calls).toHaveLength(0)
+    }
+  )
 
   it('maps a 404 to NOT_AVAILABLE so a host keeps its legacy path', async () => {
     const { hosted, answer } = harness()
@@ -988,11 +1124,21 @@ describe('server-owned top-up purchases', () => {
       })
     ).resolves.toEqual({
       status: 'ok',
-      value: { purchaseId: 'tpp_1', status: 'open', billingOpId: 'op-1' }
+      value: {
+        purchaseId: 'tpp_1',
+        amountCents: 2500,
+        status: 'open',
+        billingOpId: 'op-1'
+      }
     })
     await expect(command.readTopupPurchase('tpp_1')).resolves.toEqual({
       status: 'ok',
-      value: { purchaseId: 'tpp_1', status: 'processing', billingOpId: 'op-1' }
+      value: {
+        purchaseId: 'tpp_1',
+        amountCents: 2500,
+        status: 'processing',
+        billingOpId: 'op-1'
+      }
     })
     expect(postedBodies(calls)).toEqual([
       {
@@ -1003,6 +1149,89 @@ describe('server-owned top-up purchases', () => {
         idempotencyKey: undefined
       }
     ])
+  })
+
+  it('reads the same numeric enrollment terms on purchase creation and retrieval', async () => {
+    const { command, answer } = harness()
+    const settings = {
+      threshold_credits: 1000,
+      target_credits: 5000,
+      monthly_budget_cents: 7500
+    }
+    const offer = {
+      purchase_id: 'tpp_1',
+      status: 'open',
+      amount_cents: 2500,
+      expires_at: PURCHASE.expires_at,
+      auto_top_up: settings,
+      effective_monthly_budget_cents: 7500,
+      auto_top_up_consent_token: 'consent-1',
+      auto_top_up_save_card: false
+    }
+    answer('POST', TOPUP_PURCHASES_ROUTE, httpOk(offer))
+    answer('GET', `${TOPUP_PURCHASES_ROUTE}/tpp_1`, httpOk(offer))
+    const expected = {
+      status: 'ok',
+      value: {
+        purchaseId: 'tpp_1',
+        autoTopUp: settings,
+        effectiveMonthlyBudgetCents: 7500,
+        autoTopUpConsentToken: 'consent-1',
+        autoTopUpSaveCard: false
+      }
+    }
+    await expect(
+      command.createTopupPurchase({ amountCents: 2500, autoTopUp: settings })
+    ).resolves.toMatchObject(expected)
+    await expect(command.readTopupPurchase('tpp_1')).resolves.toMatchObject(
+      expected
+    )
+  })
+
+  it('keeps a paid purchase readable when the activation reason is newer than the client', async () => {
+    const { command, answer } = harness()
+    answer(
+      'GET',
+      `${TOPUP_PURCHASES_ROUTE}/tpp_1`,
+      httpOk({
+        ...PURCHASE,
+        status: 'paid',
+        billing_op_status: 'succeeded',
+        auto_top_up_activation: 'failed',
+        auto_top_up_activation_reason: 'future_reason'
+      })
+    )
+    await expect(command.readTopupPurchase('tpp_1')).resolves.toMatchObject({
+      status: 'ok',
+      value: {
+        status: 'paid',
+        autoTopUpActivation: 'failed',
+        autoTopUpActivationReason: undefined
+      }
+    })
+  })
+
+  it('preserves the reason that a paid purchase left auto top-up unchanged', async () => {
+    const { command, answer } = harness()
+    answer(
+      'GET',
+      `${TOPUP_PURCHASES_ROUTE}/tpp_1`,
+      httpOk({
+        ...PURCHASE,
+        status: 'paid',
+        billing_op_status: 'succeeded',
+        auto_top_up_activation: 'failed',
+        auto_top_up_activation_reason: 'consent_changed'
+      })
+    )
+    await expect(command.readTopupPurchase('tpp_1')).resolves.toMatchObject({
+      status: 'ok',
+      value: {
+        status: 'paid',
+        autoTopUpActivation: 'failed',
+        autoTopUpActivationReason: 'consent_changed'
+      }
+    })
   })
 
   it('sends the purchase with a Pay, and keeps a refusal of another account’s purchase apart from a missing route', async () => {
@@ -1159,6 +1388,24 @@ describe('quoteTopup', () => {
       code
     })
   })
+
+  it.for([true, false])(
+    'preserves hosted checkout required = %s',
+    async (required) => {
+      const { command, answer } = harness()
+      answer(
+        'POST',
+        TOPUP_QUOTE_ROUTE,
+        httpOk({ ...QUOTE, hosted_checkout_required: required })
+      )
+      await expect(
+        command.quoteTopup({ amountCents: 2500 })
+      ).resolves.toMatchObject({
+        status: 'ok',
+        value: { hostedCheckoutRequired: required }
+      })
+    }
+  )
 
   it('carries the payment configuration the server quotes for a pay-once card form', async () => {
     const { command, answer } = harness()

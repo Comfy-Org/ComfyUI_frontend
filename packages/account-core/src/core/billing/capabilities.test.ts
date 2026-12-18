@@ -216,6 +216,16 @@ describe('createCapabilitiesReader', () => {
       }
     },
     {
+      served: {
+        billing_notice_audience: 'enterprise',
+        ending_notice_starts_at: '2026-11-12T00:00:00Z'
+      },
+      expected: {
+        billingNoticeAudience: undefined,
+        endingNoticeStartsAt: '2026-11-12T00:00:00Z'
+      }
+    },
+    {
       served: {},
       expected: {
         billingNoticeAudience: undefined,
@@ -358,6 +368,30 @@ describe('createCapabilitiesReader', () => {
 
       assert.isOk(result.status === 'ok')
       expect(result.value.hasParkedBillingOperation).toBe(expected)
+    }
+  )
+
+  it.for([
+    { served: true, expected: true },
+    { served: false, expected: false },
+    { served: undefined, expected: undefined }
+  ])(
+    'keeps has_resumable_held_jobs $served instead of dropping it',
+    async ({ served, expected }) => {
+      const { scopeSource } = fakeSession()
+      const { transport } = fakeTransport([
+        httpOk(
+          capabilitiesBody(
+            served === undefined ? {} : { has_resumable_held_jobs: served }
+          )
+        )
+      ])
+      const reader = createCapabilitiesReader({ transport, scopeSource })
+
+      const result = await reader.read()
+
+      assert.isOk(result.status === 'ok')
+      expect(result.value.hasResumableHeldJobs).toBe(expected)
     }
   )
 
@@ -787,6 +821,74 @@ describe('createCapabilitiesReader', () => {
       await reader.read()
 
       expect(transport).toHaveBeenCalledTimes(2)
+    })
+
+    it('answers a read that follows an invalidation from a new request', async () => {
+      const { scopeSource } = fakeSession()
+      const answers = [capabilitiesBody(), capabilitiesBody({ revision: 43 })]
+      const releases: Array<() => void> = []
+      const transport: BillingTransport = vi.fn(async () => {
+        const answer = answers[releases.length]
+        await new Promise<void>((resolve) => releases.push(resolve))
+        return httpOk(answer)
+      })
+      const reader = createCapabilitiesReader({ transport, scopeSource })
+
+      const older = reader.read()
+      reader.invalidate(43)
+      const after = reader.read()
+      expect(releases).toHaveLength(2)
+      releases[0]()
+      releases[1]()
+
+      expect(await after).toMatchObject({
+        status: 'ok',
+        value: { revision: 43 }
+      })
+      expect(await older).toMatchObject({
+        status: 'ok',
+        value: { revision: 42, freshUntil: 0 }
+      })
+      expect(reader.getSnapshot()?.revision).toBe(43)
+    })
+
+    it('marks a read that a forced refresh replaced as stale when an invalidation follows', async () => {
+      const { scopeSource } = fakeSession()
+      const answers = [
+        capabilitiesBody(),
+        capabilitiesBody(),
+        capabilitiesBody({ revision: 43 })
+      ]
+      const releases: Array<() => void> = []
+      const transport: BillingTransport = vi.fn(async () => {
+        const answer = answers[releases.length]
+        await new Promise<void>((resolve) => releases.push(resolve))
+        return httpOk(answer)
+      })
+      const reader = createCapabilitiesReader({ transport, scopeSource })
+
+      const older = reader.read()
+      const forced = reader.read({ forceRefresh: true })
+      reader.invalidate(43)
+      const after = reader.read()
+      expect(releases).toHaveLength(3)
+      releases[0]()
+      releases[1]()
+      releases[2]()
+
+      expect(await older).toMatchObject({
+        status: 'ok',
+        value: { revision: 42, freshUntil: 0 }
+      })
+      expect(await forced).toMatchObject({
+        status: 'ok',
+        value: { revision: 42, freshUntil: 0 }
+      })
+      expect(await after).toMatchObject({
+        status: 'ok',
+        value: { revision: 43 }
+      })
+      expect(reader.getSnapshot()?.revision).toBe(43)
     })
 
     it('publishes a read invalidated in flight as already stale', async () => {

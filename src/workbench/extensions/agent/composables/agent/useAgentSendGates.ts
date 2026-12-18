@@ -10,7 +10,7 @@ import { agentClientSessionId } from '@/workbench/extensions/agent/agentClientSe
 
 export type HeldGate = 'consent' | 'coach'
 
-export type CoachHoldEnd =
+type CoachHoldEnd =
   | { outcome: 'released'; reason: AgentCoachReleaseReason }
   | { outcome: 'dropped'; reason: AgentCoachDropReason }
 

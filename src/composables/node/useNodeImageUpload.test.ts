@@ -35,6 +35,12 @@ vi.mock(import('@/composables/node/useNodePaste'), () => ({
 
 vi.mock(import('@/i18n'))
 
+const signUp = vi.hoisted(() => ({ guest: false }))
+
+vi.mock(import('@/platform/cloud/signedOutPreview/signUpGate'), () => ({
+  blockForSignUp: () => signUp.guest
+}))
+
 vi.mock(import('@/scripts/api'))
 
 function createMockNode(): LGraphNode {
@@ -74,6 +80,7 @@ describe('useNodeImageUpload', () => {
   let onUploadError: () => void
 
   beforeEach(() => {
+    signUp.guest = false
     mockInvalidateInputs = vi
       .spyOn(useAssetsStore().inputAssets, 'invalidate')
       .mockResolvedValue(undefined)
@@ -134,6 +141,31 @@ describe('useNodeImageUpload', () => {
       expect(node.isUploading).toBe(false)
     }
   )
+
+  describe('for a signed-out preview guest', () => {
+    beforeEach(() => {
+      signUp.guest = true
+    })
+
+    it('opens sign-up on a drop or paste and leaves the node as it was', async () => {
+      const imgs = node.imgs
+
+      expect(await capturedDragOnDrop([createFile()])).toEqual([])
+      expect(node.imgs).toBe(imgs)
+      expect(node.isUploading).toBe(false)
+      expect(onUploadStart).not.toHaveBeenCalled()
+      expect(onUploadError).not.toHaveBeenCalled()
+      expect(api.fetchApi).not.toHaveBeenCalled()
+    })
+
+    it('opens sign-up on a direct upload without sending the file', async () => {
+      const { handleUpload } = useNodeImageUpload(node, { onUploadComplete })
+
+      expect(await handleUpload(createFile())).toBeUndefined()
+      expect(api.fetchApi).not.toHaveBeenCalled()
+      expect(useToast().warning).not.toHaveBeenCalled()
+    })
+  })
 
   it('clears node.imgs on upload start', async () => {
     vi.mocked(api.fetchApi).mockResolvedValueOnce(successResponse('test.png'))

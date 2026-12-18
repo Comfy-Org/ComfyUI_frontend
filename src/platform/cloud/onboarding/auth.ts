@@ -9,7 +9,7 @@ import {
 } from '@/platform/onboarding/onboardingReplay'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { toError } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 interface UserCloudStatus {

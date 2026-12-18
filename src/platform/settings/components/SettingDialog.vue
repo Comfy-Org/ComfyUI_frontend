@@ -121,7 +121,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import SettingsWorkspaceHeader from '@/platform/settings/components/SettingsWorkspaceHeader.vue'
-import CurrentUserMessage from '@/components/dialog/content/setting/CurrentUserMessage.vue'
+import CurrentUserMessage from '@/platform/localUsers/CurrentUserMessage.vue'
 import BaseModalLayout from '@comfyorg/design-system/layout/BaseModalLayout'
 import NavItem from '@comfyorg/design-system/navigation/NavItem'
 import NavTitle from '@comfyorg/design-system/navigation/NavTitle'

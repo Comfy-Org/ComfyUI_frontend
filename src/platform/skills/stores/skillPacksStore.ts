@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { isComfyAgentReady } from '@/platform/remoteConfig/comfyAgentFeature'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
@@ -14,7 +14,7 @@ import {
   SkillPacksApiError
 } from '@/platform/skills/api/skillsApi'
 import type { SkillPack } from '@/platform/skills/types'
-import { skillPacksReporting } from '@/platform/skills/api/skillPacksReporting'
+import { skillFetchReporting } from '@/platform/skills/api/skillPacksReporting'
 
 const AGENT_EXPERIENCE_FLAG = 'agent-in-app-experience'
 const SKILL_PACKS_FLAG = 'agent-skill-packs'
@@ -134,7 +134,7 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
     reportError(error, {
       errorType: 'error_fetching_agent_skill_packs',
       surface: 'agent',
-      ...skillPacksReporting(error)
+      ...skillFetchReporting(error)
     })
   }
 

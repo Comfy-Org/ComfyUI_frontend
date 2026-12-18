@@ -30,6 +30,14 @@ function createHistoryJob(createTime: number, id: string): JobListItem {
   return createJob(id, 'completed', createTime)
 }
 describe('TaskItemImpl', () => {
+  it('treats a budget-held job as held and outside history', () => {
+    const task = new TaskItemImpl(createJob('held-1', 'held_budget'))
+
+    expect(task.displayStatus).toBe('Held')
+    expect(task.isHistory).toBe(false)
+    expect(task.isRunning).toBe(false)
+  })
+
   it('should exclude animated from flatOutputs', () => {
     const job = createHistoryJob(0, 'job-id')
     const taskItem = new TaskItemImpl(job, {
@@ -41,6 +49,33 @@ describe('TaskItemImpl', () => {
     expect(taskItem.flatOutputs).toHaveLength(1)
     expect(taskItem.flatOutputs[0].filename).toBe('test.png')
     expect(taskItem.flatOutputs[0].mediaType).toBe('images')
+  })
+  it('leaves the input copies Image Compare saves out of previewable outputs', () => {
+    const taskItem = new TaskItemImpl(createHistoryJob(0, 'job-id'), {
+      'node-1': {
+        images: [{ filename: 'saved.png', type: 'output', subfolder: '' }]
+      },
+      'node-2': {
+        a_images: [
+          {
+            filename: 'comfy.compare.a_temp_x_.png',
+            type: 'temp',
+            subfolder: ''
+          }
+        ],
+        b_images: [
+          {
+            filename: 'comfy.compare.b_temp_x_.png',
+            type: 'temp',
+            subfolder: ''
+          }
+        ]
+      }
+    })
+
+    expect(taskItem.previewableOutputs.map(({ filename }) => filename)).toEqual(
+      ['saved.png']
+    )
   })
   it('should handle outputs without animated property', () => {
     const job = createHistoryJob(0, 'job-id')

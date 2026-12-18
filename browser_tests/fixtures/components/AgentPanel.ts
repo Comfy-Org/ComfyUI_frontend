@@ -24,6 +24,7 @@ const HAND_OVER_TIMEOUT = 5_000
 export class AgentPanel {
   public readonly activityRows: Locator
   public readonly attachmentChips: Locator
+  public readonly reportAttachmentChips: Locator
   public readonly closeButton: Locator
   public readonly chatControls: Locator
   public readonly composer: Locator
@@ -49,10 +50,13 @@ export class AgentPanel {
   public readonly fileInput: Locator
   public readonly footer: Locator
   public readonly historyButton: Locator
+  public readonly historyRecentRegion: Locator
+  public readonly historyWorkflowsRegion: Locator
   public readonly hostFenceNotice: Locator
   public readonly inlinePaywallCard: Locator
   public readonly loadFailedMessage: Locator
   public readonly loadRetryButton: Locator
+  public readonly lowAllowanceNotice: Locator
   public readonly newChatButton: Locator
   public readonly nodeSelectionBanner: Locator
   public readonly openButton: Locator
@@ -71,6 +75,10 @@ export class AgentPanel {
   public readonly stopButton: Locator
   public readonly suggestedPrompts: Locator
   public readonly thinkingShortenedNotices: Locator
+  public readonly turnWaitBusyRow: Locator
+  public readonly turnWaitNotice: Locator
+  public readonly turnWaitNoticeDismissButton: Locator
+  public readonly turnWaitStartingRow: Locator
   public readonly userMessageBubbles: Locator
   private readonly toasts: ToastHelper
   public readonly workflowSwitch: Locator
@@ -83,6 +91,9 @@ export class AgentPanel {
       .getByTestId(TestIds.agent.activityTrace)
       .getByRole('listitem')
     this.attachmentChips = this.root.getByTestId('agent-attachment-chip')
+    this.reportAttachmentChips = this.attachmentChips.and(
+      page.locator('[data-attachment-name$="-report.md"]')
+    )
     this.closeButton = this.root
       .locator('section > header')
       .first()
@@ -143,6 +154,12 @@ export class AgentPanel {
     this.historyButton = this.root.getByRole('button', {
       name: enMessages.agent.showChatHistory
     })
+    this.historyRecentRegion = this.root.getByRole('region', {
+      name: enMessages.agent.historyRecent
+    })
+    this.historyWorkflowsRegion = this.root.getByRole('region', {
+      name: enMessages.agent.workflows
+    })
     this.hostFenceNotice = this.root.getByTestId('agent-host-fence-notice')
     this.inlinePaywallCard = this.conversation.getByRole('alert').filter({
       hasText: enMessages.agent.paywall.title
@@ -152,6 +169,9 @@ export class AgentPanel {
     )
     this.loadRetryButton = this.dockedPanelShell.getByRole('button', {
       name: enMessages.g.retry
+    })
+    this.lowAllowanceNotice = this.composerStack.getByRole('status', {
+      name: enMessages.agent.lowAllowanceNoticeLabel
     })
     this.newChatButton = this.root.locator('header').getByRole('button', {
       name: enMessages.agent.newChat,
@@ -194,6 +214,19 @@ export class AgentPanel {
     this.thinkingShortenedNotices = this.root.getByTestId(
       TestIds.agent.thinkingShortened
     )
+    this.turnWaitNotice = this.composerStack.getByRole('status')
+    this.turnWaitNoticeDismissButton = this.turnWaitNotice.getByRole('button', {
+      name: enMessages.agent.dismiss,
+      exact: true
+    })
+    this.turnWaitStartingRow = this.conversation.getByText(
+      enMessages.agent.turnWaitStarting,
+      { exact: true }
+    )
+    this.turnWaitBusyRow = this.conversation.getByText(
+      enMessages.agent.turnWaitBusy,
+      { exact: true }
+    )
     this.userMessageBubbles = this.root.getByTestId('user-message-bubble')
     this.workflowSwitch = this.root.getByRole('switch', {
       name: 'Workflow JSON'
@@ -212,7 +245,10 @@ export class AgentPanel {
 
   async openChatFromHistory(title: string): Promise<void> {
     await this.historyButton.click()
-    const row = this.root.getByRole('button', { name: title, exact: true })
+    const row = this.historyRecentRegion.getByRole('button', {
+      name: title,
+      exact: true
+    })
     await expect(row).toBeEnabled()
     await row.click()
   }

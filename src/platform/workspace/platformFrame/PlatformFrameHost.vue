@@ -14,7 +14,7 @@
         :class="
           cn(
             'overflow-hidden',
-            isLimitShown
+            isLimitShown || followsBuild
               ? [
                   // fallow-ignore-next-line css-token-drift
                   'max-h-[min(64rem,calc(100dvh-3rem))]',
@@ -115,12 +115,14 @@ import {
   usePlatformFrameStore
 } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHandoff'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   platformLinkRel,
   platformSurfaceLink
 } from '@/platform/workspace/utils/platformLink'
 
 const store = usePlatformFrameStore()
+const pickStore = useDeploymentPickStore()
 const {
   session,
   contentHeight,
@@ -139,7 +141,8 @@ const fitsContentHeight = computed(
   () =>
     isLimitShown.value ||
     isPreinstall.value ||
-    (session.value?.request.step === 'update' && !followsBuild.value)
+    followsBuild.value ||
+    session.value?.request.step === 'update'
 )
 const PREINSTALL_OPENING_HEIGHT = '12rem'
 const fittedHeight = computed(() => {
@@ -147,7 +150,9 @@ const fittedHeight = computed(() => {
   if (contentHeight.value !== null)
     return { height: `${contentHeight.value}px` }
   const opensSmall =
-    isPreinstall.value && !isLimitShown.value && !isSignedOut.value
+    (isPreinstall.value || followsBuild.value) &&
+    !isLimitShown.value &&
+    !isSignedOut.value
   return opensSmall ? { height: PREINSTALL_OPENING_HEIGHT } : undefined
 })
 const title = computed(() =>
@@ -176,9 +181,14 @@ watch(
 watch(
   () => store.isResumable(),
   (resumable) => {
-    if (resumable) store.resume()
+    if (resumable) store.followListed()
   },
   { immediate: true }
+)
+
+watch(
+  () => pickStore.deployments,
+  () => store.followListed()
 )
 
 function dismissWhenClosed(open: boolean) {

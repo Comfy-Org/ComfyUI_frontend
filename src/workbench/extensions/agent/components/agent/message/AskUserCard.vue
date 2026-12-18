@@ -172,7 +172,7 @@ function submit(): void {
         :model-value="singleValue"
         :options="part.options"
         :id-prefix="baseId"
-        :labelled-by="promptId"
+        :labeled-by="promptId"
         :disabled="answering"
         @update:model-value="chooseSingle"
       />
@@ -182,7 +182,7 @@ function submit(): void {
         :model-value="selected"
         :options="part.options"
         :id-prefix="baseId"
-        :labelled-by="promptId"
+        :labeled-by="promptId"
         :described-by="hint ? hintId : undefined"
         :disabled="answering"
         :full="!replacesSelection && atMax"

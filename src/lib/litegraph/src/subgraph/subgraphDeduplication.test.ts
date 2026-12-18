@@ -7,6 +7,7 @@ import { assert, describe, expect, it } from 'vitest'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
+import { AGENT_RESERVED_BIT } from '@/lib/litegraph/src/idAllocation'
 import { isUuidShapedSubgraphId } from '@/schemas/subgraphIdSchema'
 
 import type { LGraphState } from '@/lib/litegraph/src/LGraph'
@@ -286,6 +287,24 @@ function group(id: number): ISerialisedGroup {
 }
 
 describe('deduplicateSubgraphNodeIds', () => {
+  it('preserves later node IDs when remapping wraps the sequential counter', () => {
+    const first = makeSubgraph('first', ['duplicate', 'retained'])
+    const second = makeSubgraph('second', ['retained'])
+    second.nodes[0].id = 3
+    const state = freshState()
+    state.lastNodeId = Number(AGENT_RESERVED_BIT) - 1
+
+    const result = deduplicateSubgraphNodeIds(
+      [first, second],
+      new Set([1]),
+      state
+    )
+
+    expect(
+      result.subgraphs.map((subgraph) => subgraph.nodes?.map(({ id }) => id))
+    ).toEqual([[4, 2], [3]])
+  })
+
   it('patches floating link endpoints when remapping a node', () => {
     const subgraph = makeSubgraph('sg', ['dummy'])
     subgraph.floatingLinks = [chainedLink(1)]
@@ -344,6 +363,63 @@ describe('deduplicateSubgraphLinkIds', () => {
 })
 
 describe('normalizeSubgraphDefinitions', () => {
+  it('normalizes tuple links before deduplication and keeps object link metadata', () => {
+    const subgraph = makeSubgraph('sg')
+    const objectLink = {
+      id: 5,
+      origin_id: SUBGRAPH_INPUT_ID,
+      origin_slot: 0,
+      target_id: 12,
+      target_slot: 1,
+      type: 'IMAGE',
+      parentId: 4,
+      hidden: true,
+      label: 'Image'
+    }
+    subgraph.reroutes = [reroute(4, undefined, [3])]
+    const saved = {
+      ...subgraph,
+      links: [
+        [1, SUBGRAPH_INPUT_ID, 0, 10, 0, 'IMAGE'],
+        [2, SUBGRAPH_INPUT_ID, 0, 11, 0, 'IMAGE'],
+        objectLink
+      ]
+    }
+
+    const [normalized] = normalizeSubgraphDefinitions(
+      [saved as ExportedSubgraph],
+      {
+        nodeIds: new Set(),
+        groupIds: new Set(),
+        linkIds: new Set([2]),
+        rerouteIds: new Set()
+      },
+      freshState()
+    ).subgraphs
+
+    expect(normalized.links).toEqual([
+      {
+        id: 1,
+        origin_id: SUBGRAPH_INPUT_ID,
+        origin_slot: 0,
+        target_id: 10,
+        target_slot: 0,
+        type: 'IMAGE'
+      },
+      {
+        id: expect.any(Number),
+        origin_id: SUBGRAPH_INPUT_ID,
+        origin_slot: 0,
+        target_id: 11,
+        target_slot: 0,
+        type: 'IMAGE'
+      },
+      objectLink
+    ])
+    expect(normalized.links?.[1].id).not.toBe(2)
+    expect(saved.links[1]).toEqual([2, SUBGRAPH_INPUT_ID, 0, 11, 0, 'IMAGE'])
+  })
+
   it('maps repeated legacy definition IDs and their references to one UUID', () => {
     const first = makeSubgraph('legacy-id')
     first.name = 'first'

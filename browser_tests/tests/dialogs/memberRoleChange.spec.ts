@@ -346,7 +346,7 @@ test.describe('Member role change (Members tab)', { tag: '@cloud' }, () => {
     await expect(
       page.getByRole('heading', { name: 'Demote Jane to member?' })
     ).toBeVisible()
-    await expect(page.getByText("They'll lose admin access.")).toBeVisible()
+    await expect(page.getByText("They'll lose owner access.")).toBeVisible()
     await page.getByRole('button', { name: 'Demote to member' }).click()
 
     await expect(janeRow.getByText('Member', { exact: true })).toBeVisible()

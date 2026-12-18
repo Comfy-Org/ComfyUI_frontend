@@ -13,10 +13,7 @@ const STORAGE_KEYS = {
   CONFLICT_WARNING_BANNER_DISMISSED: 'Comfy.ConflictWarningBannerDismissed'
 } as const
 
-/**
- * Interface for conflict acknowledgment state
- */
-export interface ConflictAcknowledgmentState {
+interface ConflictAcknowledgmentState {
   modal_dismissed: boolean
   red_dot_dismissed: boolean
   warning_banner_dismissed: boolean

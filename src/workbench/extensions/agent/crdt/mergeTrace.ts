@@ -254,7 +254,7 @@ export function nodeLifecycle(
     }
     // Only an op that took effect may seed the map. A write that no-op'd
     // against a not-yet-existing node would otherwise register the id, and
-    // the add that follows it would be labelled the SECOND incarnation.
+    // the add that follows it would be labeled the SECOND incarnation.
     if (entry.verdict.kind === 'applied') {
       incarnations.set(entry.nodeId, current)
     }

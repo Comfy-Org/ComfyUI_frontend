@@ -23,9 +23,10 @@ import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { loadAgentConversation } from '@e2e/fixtures/data/agent/agentConversation'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 
-const BINDING_KEY = StorageKeys.agentWorkflowTabBindings('personal')
-const THREAD_KEY = StorageKeys.agentThread('personal')
+const BINDING_KEY = StorageKeys.agentWorkflowTabBindings(agentStorageScope())
+const THREAD_KEY = StorageKeys.agentThread(agentStorageScope())
 const DEFAULT_TAB_PATH = 'workflows/Unsaved Workflow.json'
 const DEFAULT_TAB_NAME = 'Unsaved Workflow'
 const THREAD_ID = '6f4b1e2a-7c3d-4e5f-8a9b-0c1d2e3f4a5b'

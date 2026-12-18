@@ -20,6 +20,7 @@ export function createApi(runtime: NodeApiRuntime): Comfy {
     STABLE,
     ...versionMembers(VERSION, FEATURES),
     registerPack: runtime.registerPack,
+    isInteracting: runtime.isInteracting,
     t,
     defineSetting,
     defineCommand,

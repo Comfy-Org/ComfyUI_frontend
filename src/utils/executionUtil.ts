@@ -8,6 +8,7 @@ import {
   ExecutableNodeDTO,
   LGraphEventMode
 } from '@/lib/litegraph/src/litegraph'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type {
   ComfyApiWorkflow,
   ComfyWorkflowJSON
@@ -186,7 +187,9 @@ export const graphToPrompt = async (
 
     if (widgets) {
       for (const [i, widget] of widgets.entries()) {
-        if (!widget.name || widget.options.serialize === false) continue
+        // Custom-node widgets can arrive without an options object.
+        const { options } = widget as Partial<Pick<IBaseWidget, 'options'>>
+        if (!widget.name || options?.serialize === false) continue
 
         let widgetValue = widget.serializeValue
           ? await widget.serializeValue(node, i)
@@ -204,10 +207,13 @@ export const graphToPrompt = async (
               transformed.cause instanceof Error
                 ? transformed.cause.message
                 : String(transformed.cause)
-            throw new PromptTransformAbortError(
-              transformed.failedTransformId,
-              transformed.stage,
-              reason
+            // graphToPrompt callers handle a rejected build before submitting to the queue.
+            return Promise.reject(
+              new PromptTransformAbortError(
+                transformed.failedTransformId,
+                transformed.stage,
+                reason
+              )
             )
           }
           widgetValue = transformed.value

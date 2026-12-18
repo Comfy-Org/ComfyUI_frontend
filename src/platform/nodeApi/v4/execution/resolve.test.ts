@@ -42,7 +42,6 @@ import type {
 } from '@/platform/nodeApi/v4/types'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
 import { addBackendNode, addNodeOfType } from './__fixtures__/promptGraphs'
-import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
 
 const WIRE = 'Pack/Wire'
 
@@ -806,18 +805,27 @@ describe('a frontend node type with a resolver', () => {
         read: (self: ResolvedNodeView) =>
           Reflect.apply(self.widgetValue, self, [1])
       }
-    ])('refuses $name with a TypeError', async ({ member, read }) => {
+    ])('reports $name and returns no value', async ({ member, read }) => {
       const { view } = await viewSeenBy()
 
-      expectRefusal(() => read(view.self), member)
+      expect(read(view.self)).toBeUndefined()
+      expect(reportError).toHaveBeenCalledWith(
+        expect.objectContaining({ message: expect.stringContaining(member) }),
+        expect.objectContaining({ errorType: 'node_api_invalid_argument' })
+      )
     })
 
     it('refuses a type that is not text in nodesOfType', async () => {
       const { view } = await viewSeenBy()
 
-      expectRefusal(
-        () => Reflect.apply(view.nodesOfType, view, [3]),
-        'nodesOfType'
+      const result = Reflect.apply(view.nodesOfType, view, [3])
+      expect(result).toEqual([])
+      expect(Object.isFrozen(result)).toBe(true)
+      expect(reportError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringContaining('nodesOfType')
+        }),
+        expect.objectContaining({ errorType: 'node_api_invalid_argument' })
       )
     })
   })

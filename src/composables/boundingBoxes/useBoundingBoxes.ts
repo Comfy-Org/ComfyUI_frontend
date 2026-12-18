@@ -69,7 +69,7 @@ interface InlineEditorState {
 interface UseBoundingBoxesOptions {
   canvasEl: Readonly<ShallowRef<HTMLCanvasElement | null>>
   inlineEditorEl: Readonly<ShallowRef<HTMLTextAreaElement | null>>
-  modelValue: Ref<BoundingBox[]>
+  modelValue: Ref<unknown, BoundingBox[]>
   widgetId: MaybeRefOrGetter<WidgetId>
   alwaysShowActive?: boolean
   maxBoxes?: number
@@ -115,7 +115,7 @@ export function useBoundingBoxes(
   const widthValue = computed(() => dimWidget('width') ?? 1024)
   const heightValue = computed(() => dimWidget('height') ?? 1024)
 
-  function regionsWithinLimit(boxes: readonly unknown[]) {
+  function regionsWithinLimit(boxes: unknown) {
     return fromBoundingBoxes(boxes, widthValue.value, heightValue.value).slice(
       0,
       maxBoxes
@@ -695,7 +695,7 @@ export function useBoundingBoxes(
     inlineEditor.value = null
   }
 
-  function adoptExternalValue(boxes: BoundingBox[]) {
+  function adoptExternalValue(boxes: unknown) {
     if (drawing.value) return
     const current = toBoundingBoxes(
       state.value.regions,
@@ -705,7 +705,7 @@ export function useBoundingBoxes(
     if (isEqual(boxes, current)) return
     const regions = regionsWithinLimit(boxes)
     replaceRegions(regions)
-    if (regions.length < boxes.length) syncState()
+    if (Array.isArray(boxes) && regions.length < boxes.length) syncState()
     syncBaseline()
     requestDraw()
   }
@@ -729,7 +729,13 @@ export function useBoundingBoxes(
     () => requestDraw()
   )
   watch([isNodeSelected, activeIndex], () => requestDraw())
-  watch([widthValue, heightValue], () => syncState(), { flush: 'post' })
+  watch(
+    [widthValue, heightValue],
+    () => {
+      if (Array.isArray(modelValue.value)) syncState()
+    },
+    { flush: 'post' }
+  )
 
   watch(
     litegraphNode,
@@ -854,7 +860,11 @@ export function useBoundingBoxes(
     commitEdit()
   }
 
-  if (state.value.regions.length < modelValue.value.length) syncState()
+  if (
+    Array.isArray(modelValue.value) &&
+    state.value.regions.length < modelValue.value.length
+  )
+    syncState()
   applyIncomingBoxes(incomingBoxes.value, false)
   watch(incomingBoxes, (incoming) => {
     if (backgroundLoading.value) incomingPending.value = true
