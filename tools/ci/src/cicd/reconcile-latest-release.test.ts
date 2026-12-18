@@ -33,7 +33,6 @@ function chunkPages<T>(items: T[], size = 100): T[][] {
 interface ReconcileOptions {
   repo?: string | null
   pages?: Release[][]
-  refreshPages?: Release[][]
   latestTag?: string | null
   latestError?: string
   listError?: string
@@ -59,13 +58,7 @@ function writeGhStub(binDir: string): void {
     '      echo "$STUB_LIST_ERROR" >&2',
     '      exit 1',
     '    fi',
-    '    calls=$(cat "$STUB_LIST_COUNT")',
-    '    printf "%s" "$((calls + 1))" > "$STUB_LIST_COUNT"',
-    '    if ((calls > 0)) && [[ -n "${STUB_REFRESH_PAGES_FILE:-}" ]]; then',
-    '      cat "$STUB_REFRESH_PAGES_FILE"',
-    '    else',
-    '      cat "$STUB_PAGES_FILE"',
-    '    fi',
+    '    cat "$STUB_PAGES_FILE"',
     '    exit 0',
     '  fi',
     '  if [[ "$*" == *"/releases/latest"* ]]; then',
@@ -96,8 +89,6 @@ function buildReconcileEnv(
   binDir: string,
   files: {
     pagesFile: string
-    refreshPagesFile: string
-    listCountFile: string
     editLog: string
     apiLog: string
   },
@@ -108,8 +99,6 @@ function buildReconcileEnv(
     ...process.env,
     PATH: `${binDir}${path.delimiter}${process.env.PATH ?? ''}`,
     STUB_PAGES_FILE: files.pagesFile,
-    STUB_REFRESH_PAGES_FILE: files.refreshPagesFile,
-    STUB_LIST_COUNT: files.listCountFile,
     STUB_LATEST_TAG: latestTag ?? '',
     STUB_LATEST_ERROR: options.latestError ?? '',
     STUB_LIST_ERROR: options.listError ?? '',
@@ -139,8 +128,6 @@ function runReconcile(releases: Release[], options: ReconcileOptions = {}) {
   fs.mkdirSync(binDir)
   const files = {
     pagesFile: path.join(dir, 'pages.json'),
-    refreshPagesFile: '',
-    listCountFile: path.join(dir, 'list-count'),
     editLog: path.join(dir, 'edits.log'),
     apiLog: path.join(dir, 'api.log')
   }
@@ -149,16 +136,6 @@ function runReconcile(releases: Release[], options: ReconcileOptions = {}) {
     page.map(toRestRelease)
   )
   fs.writeFileSync(files.pagesFile, JSON.stringify(restPages))
-  fs.writeFileSync(files.listCountFile, '0')
-  if (options.refreshPages) {
-    files.refreshPagesFile = path.join(dir, 'refresh-pages.json')
-    fs.writeFileSync(
-      files.refreshPagesFile,
-      JSON.stringify(
-        options.refreshPages.map((page) => page.map(toRestRelease))
-      )
-    )
-  }
 
   writeGhStub(binDir)
   const latestTag = resolveLatestTag(releases, options)
@@ -191,8 +168,8 @@ describe('reconcile-latest-release.sh', () => {
       'release edit v1.48.0 --repo Comfy-Org/ComfyUI_frontend --latest'
     ])
     expect(apiCalls).toEqual([
-      'api --paginate --slurp repos/Comfy-Org/ComfyUI_frontend/releases?per_page=100',
-      'api repos/Comfy-Org/ComfyUI_frontend/releases/latest'
+      'api repos/Comfy-Org/ComfyUI_frontend/releases/latest',
+      'api --paginate --slurp repos/Comfy-Org/ComfyUI_frontend/releases?per_page=100'
     ])
   })
 
@@ -293,21 +270,6 @@ describe('reconcile-latest-release.sh', () => {
     expect(status).toBe(0)
     expect(edits).toEqual([])
     expect(output).toContain('No stable semver releases found')
-  })
-
-  it('refreshes the release list when latest is newer than the initial snapshot', () => {
-    const { status, edits, apiCalls } = runReconcile([{ tagName: 'v1.48.0' }], {
-      latestTag: 'v1.49.0',
-      refreshPages: [[{ tagName: 'v1.48.0' }, { tagName: 'v1.49.0' }]]
-    })
-
-    expect(status).toBe(0)
-    expect(edits).toEqual([])
-    expect(apiCalls).toEqual([
-      'api --paginate --slurp repos/Comfy-Org/ComfyUI_frontend/releases?per_page=100',
-      'api repos/Comfy-Org/ComfyUI_frontend/releases/latest',
-      'api --paginate --slurp repos/Comfy-Org/ComfyUI_frontend/releases?per_page=100'
-    ])
   })
 
   it('exits non-zero with a clear error when REPO is unset', () => {

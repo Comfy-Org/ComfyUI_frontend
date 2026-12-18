@@ -18,10 +18,6 @@ const mocks = vi.hoisted(() => ({
   reportError: vi.fn()
 }))
 
-vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: true
-}))
-
 vi.mock<unknown>(import('posthog-js'), () => ({
   default: {
     isFeatureEnabled: mocks.isFeatureEnabled,

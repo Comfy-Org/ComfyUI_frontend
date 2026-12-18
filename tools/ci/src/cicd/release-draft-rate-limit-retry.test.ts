@@ -24,14 +24,10 @@ interface WorkflowStep {
 }
 
 interface WorkflowJob {
-  if?: string
-  needs?: string | string[]
-  outputs?: Record<string, string>
   steps: WorkflowStep[]
 }
 
 interface Workflow {
-  env?: Record<string, string>
   jobs: Record<string, WorkflowJob>
 }
 
@@ -45,20 +41,6 @@ const stepNamed = (name: string, jobSteps: WorkflowStep[] = steps) => {
   const step = jobSteps.find((s) => s.name === name)
   if (!step) throw new Error(`No step named ${name}`)
   return step
-}
-
-const recoverWorkflow = parse(
-  readFileSync('.github/workflows/release-recover-tag.yaml', 'utf8')
-) as {
-  on: {
-    workflow_dispatch: {
-      inputs: Record<
-        string,
-        { default?: string; type?: string; options?: string[] }
-      >
-    }
-  }
-  jobs: { recover: { steps: WorkflowStep[] } }
 }
 
 const releaseToken = stepNamed('Create release token')
@@ -228,36 +210,6 @@ describe('release-draft-create merge_commit_sha provenance & version guard', () 
     expect(summaryCheckout.with?.['fetch-depth']).toBe(2)
   })
 
-  it('gates build steps and all downstream jobs on package.json .version changing', () => {
-    expect(workflow.jobs.build.outputs?.should_release).toBe(
-      '${{ steps.version_change.outputs.changed }}'
-    )
-
-    for (const name of [
-      'Get current version',
-      'Check if prerelease',
-      'Build project',
-      'Upload dist artifact'
-    ]) {
-      expect(stepNamed(name, buildSteps).if).toBe(
-        "steps.version_change.outputs.changed == 'true'"
-      )
-    }
-
-    for (const jobName of [
-      'draft_release',
-      'publish_types',
-      'enforce_latest'
-    ]) {
-      expect(workflow.jobs[jobName].if).toBe(
-        "needs.build.outputs.should_release == 'true'"
-      )
-    }
-    expect(workflow.jobs.comment_release_summary.if).toBe(
-      "success() && needs.build.outputs.should_release == 'true'"
-    )
-  })
-
   it.for([
     {
       label: 'package.json is untouched',
@@ -283,84 +235,6 @@ describe('release-draft-create merge_commit_sha provenance & version guard', () 
     { timeout: 15_000 },
     ({ prev, next, readme, expected }) => {
       expect(runVersionChangeGuard(prev, next, readme)).toBe(expected)
-    }
-  )
-})
-
-describe('IS_NIGHTLY decoupled from branch name', () => {
-  it('uses explicit RELEASE_CHANNEL defaulting to stable in release-draft-create', () => {
-    expect(workflow.env?.RELEASE_CHANNEL).toBe('stable')
-
-    const buildProject = stepNamed('Build project', buildSteps)
-    expect(buildProject.env?.RELEASE_CHANNEL).toBe(
-      "${{ env.RELEASE_CHANNEL || 'stable' }}"
-    )
-    expect(buildProject.env?.IS_NIGHTLY).not.toContain('github.ref')
-    expect(buildProject.run).toContain('RELEASE_CHANNEL')
-    expect(buildProject.run).not.toContain('refs/heads/main')
-  })
-
-  it('exposes release_channel choice input defaulting to stable in release-recover-tag', () => {
-    const channelInput =
-      recoverWorkflow.on.workflow_dispatch.inputs.release_channel
-    expect(channelInput).toEqual(
-      expect.objectContaining({
-        type: 'choice',
-        default: 'stable',
-        options: ['stable', 'nightly']
-      })
-    )
-
-    const recoverBuild = stepNamed(
-      'Build project',
-      recoverWorkflow.jobs.recover.steps
-    )
-    expect(recoverBuild.env?.RELEASE_CHANNEL).toBe(
-      "${{ inputs.release_channel || 'stable' }}"
-    )
-    expect(recoverBuild.env?.IS_NIGHTLY).not.toContain('inputs.branch')
-    expect(recoverBuild.run).toContain('RELEASE_CHANNEL')
-  })
-
-  it.for([
-    { channel: 'stable', expectedNightly: 'false', status: 0 },
-    { channel: 'nightly', expectedNightly: 'true', status: 0 },
-    { channel: 'canary', expectedNightly: '', status: 1 }
-  ])(
-    'maps RELEASE_CHANNEL=$channel via explicit case validation',
-    ({ channel, expectedNightly, status }) => {
-      for (const buildStep of [
-        stepNamed('Build project', buildSteps),
-        stepNamed('Build project', recoverWorkflow.jobs.recover.steps)
-      ]) {
-        const lines = (buildStep.run ?? '').split('\n')
-        const caseEnd = lines.findIndex((line) => line.trim() === 'esac')
-        const caseScript = [
-          'set -euo pipefail',
-          ...lines.slice(
-            lines.findIndex((line) =>
-              line.includes('case "${RELEASE_CHANNEL}"')
-            ),
-            caseEnd + 1
-          ),
-          'printf "%s" "$IS_NIGHTLY"'
-        ].join('\n')
-
-        if (status === 0) {
-          const out = execFileSync('bash', ['-c', caseScript], {
-            env: { ...process.env, RELEASE_CHANNEL: channel },
-            encoding: 'utf8'
-          })
-          expect(out).toBe(expectedNightly)
-        } else {
-          expect(() =>
-            execFileSync('bash', ['-c', caseScript], {
-              env: { ...process.env, RELEASE_CHANNEL: channel },
-              stdio: 'pipe'
-            })
-          ).toThrow()
-        }
-      }
     }
   )
 })

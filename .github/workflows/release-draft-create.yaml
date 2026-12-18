@@ -90,18 +90,9 @@ jobs:
           ALGOLIA_API_KEY: ${{ secrets.ALGOLIA_API_KEY }}
           ENABLE_MINIFY: 'true'
           USE_PROD_CONFIG: 'true'
-          RELEASE_CHANNEL: ${{ env.RELEASE_CHANNEL || 'stable' }}
-          IS_NIGHTLY: ${{ (env.RELEASE_CHANNEL || 'stable') == 'nightly' && 'true' || 'false' }}
+          IS_NIGHTLY: ${{ env.RELEASE_CHANNEL == 'nightly' }}
         run: |
           set -euo pipefail
-          case "${RELEASE_CHANNEL}" in
-            stable) export IS_NIGHTLY=false ;;
-            nightly) export IS_NIGHTLY=true ;;
-            *)
-              echo "::error::Unsupported RELEASE_CHANNEL: ${RELEASE_CHANNEL}" >&2
-              exit 1
-              ;;
-          esac
           pnpm install --frozen-lockfile
 
           # Desktop-specific release artifact with desktop distribution flags.

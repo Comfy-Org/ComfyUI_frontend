@@ -136,7 +136,7 @@ export const DIST_CHECKS: readonly DistCheck[] = [
       '2. See getTurnstileSiteKey() in src/platform/auth/config/turnstile.ts'
     ]
   }
-] as const
+]
 
 export interface CheckMatch {
   checkId: string
@@ -270,32 +270,28 @@ function parseCliArgs(argv: readonly string[]): {
 
 function runCli(): void {
   const { distDir, checkIds } = parseCliArgs(process.argv.slice(2))
-  const targets =
-    checkIds.length > 0 ? checkIds : DIST_CHECKS.map((check) => check.id)
+  const checks = resolveSelectedChecks(checkIds)
+  const matches = scanDistDirectory(
+    distDir,
+    checks.map((check) => check.id)
+  )
 
-  let failed = false
-  for (const id of targets) {
-    const check = DIST_CHECKS.find((candidate) => candidate.id === id)
-    if (!check) {
-      throw new Error(`Unknown dist check: ${id}`)
+  for (const check of checks) {
+    const checkMatches = matches.filter((match) => match.checkId === check.id)
+    if (checkMatches.length === 0) {
+      console.log(`✅ No ${check.label} references found in ${distDir}`)
+      continue
     }
-    console.log(`🔍 Scanning ${distDir} for ${check.label} references...`)
-    const matches = scanDistDirectory(distDir, [id])
-    if (matches.length > 0) {
-      failed = true
-      console.error(`❌ ERROR: ${check.failureTitle}`)
-      for (const match of matches) {
-        console.error(`  ${match.file}: ${match.detail}`)
-      }
-      for (const line of check.guidance) {
-        console.error(line)
-      }
-    } else {
-      console.log(`✅ No ${check.label} references found`)
+    console.error(`❌ ERROR: ${check.failureTitle}`)
+    for (const match of checkMatches) {
+      console.error(`  ${match.file}: ${match.detail}`)
+    }
+    for (const line of check.guidance) {
+      console.error(line)
     }
   }
 
-  if (failed) {
+  if (matches.length > 0) {
     process.exit(1)
   }
 }

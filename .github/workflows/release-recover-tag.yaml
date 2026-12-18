@@ -104,18 +104,9 @@ jobs:
           ALGOLIA_API_KEY: ${{ secrets.ALGOLIA_API_KEY }}
           ENABLE_MINIFY: 'true'
           USE_PROD_CONFIG: 'true'
-          RELEASE_CHANNEL: ${{ inputs.release_channel || 'stable' }}
-          IS_NIGHTLY: ${{ (inputs.release_channel || 'stable') == 'nightly' && 'true' || 'false' }}
+          IS_NIGHTLY: ${{ inputs.release_channel == 'nightly' }}
         run: |
           set -euo pipefail
-          case "${RELEASE_CHANNEL}" in
-            stable) export IS_NIGHTLY=false ;;
-            nightly) export IS_NIGHTLY=true ;;
-            *)
-              echo "::error::Unsupported RELEASE_CHANNEL: ${RELEASE_CHANNEL}" >&2
-              exit 1
-              ;;
-          esac
           pnpm install --frozen-lockfile
 
           DISTRIBUTION=desktop pnpm build

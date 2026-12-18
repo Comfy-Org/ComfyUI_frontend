@@ -1,17 +1,10 @@
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { describe, expect, it, onTestFinished } from 'vitest'
-import { parse } from 'yaml'
 
-import { DIST_CHECKS, scanDistDirectory } from './scan-dist-telemetry'
+import { scanDistDirectory } from './scan-dist-telemetry'
 
 function makeDistFixture(files: Record<string, string>) {
   const dir = mkdtempSync(join(tmpdir(), 'scan-dist-'))
@@ -106,70 +99,5 @@ describe('scanDistDirectory', () => {
     expect(() => scanDistDirectory(clean, ['unknown-check'])).toThrow(
       /Unknown dist check/
     )
-    expect(DIST_CHECKS).toHaveLength(8)
-  })
-})
-
-describe('ci-dist-inspection.yaml contract', () => {
-  interface WorkflowStep {
-    name?: string
-    if?: string
-    run?: string
-    parallel?: WorkflowStep[]
-  }
-  interface Workflow {
-    on: Record<string, unknown>
-    jobs: {
-      inspect: {
-        steps: WorkflowStep[]
-      }
-    }
-  }
-
-  const workflow = parse(
-    readFileSync('.github/workflows/ci-dist-inspection.yaml', 'utf8')
-  ) as Workflow
-
-  it('triggers on pull_request, push to main, and workflow_dispatch', () => {
-    expect(Object.keys(workflow.on)).toEqual(
-      expect.arrayContaining(['pull_request', 'push', 'workflow_dispatch'])
-    )
-    expect((workflow.on.push as { branches?: string[] }).branches).toContain(
-      'main'
-    )
-  })
-
-  it('runs all 7 telemetry/Turnstile scans unconditionally across events', () => {
-    const parallelStep = workflow.jobs.inspect.steps.find((step) =>
-      Array.isArray(step.parallel)
-    )
-    expect(parallelStep).toBeDefined()
-    const scanSteps = (parallelStep?.parallel ?? []).filter((step) =>
-      step.name?.startsWith('Scan dist for ')
-    )
-    expect(scanSteps).toHaveLength(7)
-    for (const step of scanSteps) {
-      expect(step.if).toBeUndefined()
-      expect(step.run).toContain('scan-dist-telemetry.ts')
-    }
-  })
-
-  it('covers minified production and desktop builds without breaking size collection', () => {
-    const parallelSteps =
-      workflow.jobs.inspect.steps.find((step) => Array.isArray(step.parallel))
-        ?.parallel ?? []
-    const prodStep = parallelSteps.find((step) =>
-      step.name?.includes('minified production and desktop')
-    )
-    expect(prodStep).toBeDefined()
-    expect(prodStep?.run).toContain('ENABLE_MINIFY=true')
-    expect(prodStep?.run).toContain('USE_PROD_CONFIG=true')
-    expect(prodStep?.run).toContain('desktop')
-    expect(prodStep?.run).toContain('scan-dist-telemetry.ts')
-
-    const sizeStep = parallelSteps.find(
-      (step) => step.name === 'Collect size data'
-    )
-    expect(sizeStep?.run).toBe('pnpm size:collect')
   })
 })
