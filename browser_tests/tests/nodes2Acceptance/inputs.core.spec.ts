@@ -5,7 +5,6 @@ import {
 import {
   RENDERERS,
   addKSamplerWidget,
-  callbackCount,
   center,
   dragHorizontally,
   firstSocketOffsets,
@@ -193,15 +192,38 @@ for (const renderer of RENDERERS) {
         expect(await widgetValue(comfyPage, 'acceptance_slider')).toBe(5)
       })
 
-      test('a single-line text widget reports its value once, when typing is committed', async ({
+      test('single-line text notifies the node once, on commit', async ({
         comfyPage
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
         await addKSamplerWidget(comfyPage, {
           type: 'text',
           name: 'acceptance_text',
-          value: ''
+          value: '',
+          options: { property: 'acceptance_text_property' }
         })
+        await comfyPage.page.evaluate(() => {
+          const node = window.app!.graph.nodes.find(
+            (n) => n.type === 'KSampler'
+          )!
+          node.properties.acceptance_text_property = ''
+          node.properties.acceptance_text_changes = 0
+          node.onWidgetChanged = () => {
+            node.properties.acceptance_text_changes =
+              Number(node.properties.acceptance_text_changes) + 1
+          }
+        })
+        const notified = () =>
+          comfyPage.page.evaluate(() => {
+            const node = window.app!.graph.nodes.find(
+              (n) => n.type === 'KSampler'
+            )!
+            return {
+              changes: node.properties.acceptance_text_changes,
+              property: node.properties.acceptance_text_property,
+              version: window.app!.graph._version
+            }
+          })
 
         if (comfyPage.isVueNodes) {
           await comfyPage.vueNodes
@@ -216,17 +238,24 @@ for (const renderer of RENDERERS) {
             comfyPage.page.locator('.graphdialog input')
           ).toBeFocused()
         }
+        const before = await notified()
         await comfyPage.page.keyboard.type('hello')
+        await comfyPage.nextFrame()
+
         expect(
-          await callbackCount(comfyPage, 'acceptance_text'),
-          'no callback before Enter'
-        ).toBe(0)
+          await notified(),
+          'nothing reaches the node before Enter'
+        ).toEqual(before)
+
         await comfyPage.page.keyboard.press('Enter')
 
         await expect
           .poll(() => widgetValue(comfyPage, 'acceptance_text'))
           .toBe('hello')
-        expect(await callbackCount(comfyPage, 'acceptance_text')).toBe(1)
+        const after = await notified()
+        expect(after.changes, 'onWidgetChanged calls').toBe(1)
+        expect(after.version, 'graph version').toBeGreaterThan(before.version)
+        expect(after.property, 'bound property').toBe('hello')
       })
 
       test('a disabled toggle with on/off labels ignores the click that turns an enabled one on', async ({

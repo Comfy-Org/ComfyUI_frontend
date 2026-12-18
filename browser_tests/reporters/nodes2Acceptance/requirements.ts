@@ -329,13 +329,8 @@ const INPUTS: Requirement[] = [
   },
   {
     group: 'Value behavior',
-    text: 'Single-line text reports its value once, on commit',
-    decision: INTENDED,
-    tests: [
-      t(
-        'a single-line text widget reports its value once, when typing is committed'
-      )
-    ]
+    text: 'Single-line text notifies the node once, on commit',
+    tests: [t('single-line text notifies the node once, on commit')]
   },
   {
     group: 'Value behavior',
