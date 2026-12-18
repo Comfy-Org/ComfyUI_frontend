@@ -4,6 +4,9 @@ import { escapeRegExp } from 'es-toolkit'
 import jobQueue from './docs/architecture/domains/records/job-queue.domain.json' with { type: 'json' }
 
 const testFile = '\\.(test|spec|stories)\\.ts$|/__tests?__/|/test/'
+const nodeApiFixture = '^browser_tests/fixtures/data/nodeApiFixturePack\\.ts$'
+const nodeApiBuilders =
+  '^(scripts/prepare-types|build/plugins/publishedNodeApiPlugin)\\.ts$'
 const sourceRoots =
   'src|__mocks__|packages|scripts|tools|browser_tests|build|\\.storybook|node_modules'
 const rootSourceFile = '[^/]+\\.[cm]?[jt]s$'
@@ -77,12 +80,28 @@ export default {
         'The host reaches the node API at run time only through its dispatcher over every version, the always-enabled extension name, the identity table every surface shares, and the shared commit emitter, reads, records, node state, pack property names, callback mark and serialize choice that the lazily loaded extension runtime builds on (ADR-EXTENSIONS-NODE-API-0070 decision 7, ADR-EXTENSIONS-NODE-API-0071 Consequences).',
       severity: 'error',
       from: {
-        pathNot: '^src/platform/nodeApi/'
+        pathNot: [
+          '^src/platform/nodeApi/',
+          testFile,
+          nodeApiFixture,
+          nodeApiBuilders
+        ]
       },
       to: {
         path: '^src/platform/nodeApi/',
         pathNot:
           '^src/platform/nodeApi/(nodeApiHost|shared/canvasSource|shared/commits|shared/identities|shared/nodeState|shared/packProperties|shared/reads|shared/records|shared/runningAs|shared/serializeWidgets|v4/defs/nodeTypeHooksName|v4/types)\\.ts$'
+      }
+    },
+    {
+      name: 'node-api-build-entry',
+      comment:
+        'The declaration and module builders need only the version list. Keep the application runtime out of both.',
+      severity: 'error',
+      from: { path: nodeApiBuilders },
+      to: {
+        path: '^src/platform/nodeApi/',
+        pathNot: '^src/platform/nodeApi/versionNames\\.ts$'
       }
     },
     {
@@ -105,7 +124,7 @@ export default {
       severity: 'error',
       from: {
         path: '^src/platform/nodeApi/',
-        pathNot: '^src/platform/nodeApi/nodeApiHost\\.ts$'
+        pathNot: ['^src/platform/nodeApi/nodeApiHost\\.ts$', testFile]
       },
       to: {
         path: '^src/platform/nodeApi/v[0-9]+/comfyApiStore\\.ts$'
@@ -128,7 +147,10 @@ export default {
       severity: 'error',
       from: {
         path: '^src/platform/nodeApi/v4/[^/]+\\.ts$',
-        pathNot: '^src/platform/nodeApi/v4/(comfyApi|comfyApiStore)\\.ts$'
+        pathNot: [
+          '^src/platform/nodeApi/v4/(comfyApi|comfyApiStore)\\.ts$',
+          testFile
+        ]
       },
       to: {
         path: '^src/platform/nodeApi/v4/[^/]+/'
@@ -140,7 +162,8 @@ export default {
         'Features import downward only: edit, widgets, defs, execution; events sit over edit.',
       severity: 'error',
       from: {
-        path: '^src/platform/nodeApi/v4/edit/'
+        path: '^src/platform/nodeApi/v4/edit/',
+        pathNot: testFile
       },
       to: {
         path: '^src/platform/nodeApi/v4/(widgets|defs|events|execution|utilities)/'
@@ -192,7 +215,8 @@ export default {
         'The platform services stand beside the graph features and import none of them.',
       severity: 'error',
       from: {
-        path: '^src/platform/nodeApi/v4/utilities/'
+        path: '^src/platform/nodeApi/v4/utilities/',
+        pathNot: testFile
       },
       to: {
         path: '^src/platform/nodeApi/v4/(edit|widgets|defs|events|execution)/'
