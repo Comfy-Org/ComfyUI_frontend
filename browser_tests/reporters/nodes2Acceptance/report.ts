@@ -208,7 +208,6 @@ function invalidResult(tested: RefRuns[]): string | undefined {
   if (classicFailure)
     return `Litegraph control failed, so the Nodes 2.0 result is not valid: ${classicFailure.error}`
   const failedBeforeCheck = tested
-    .filter((entry) => entry.ref.litegraphConstant)
     .map((entry) => entry.subject.filter((run) => run.status === 'failed'))
     .find(
       (failed) =>

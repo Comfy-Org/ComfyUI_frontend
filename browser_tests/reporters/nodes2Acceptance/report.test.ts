@@ -196,6 +196,34 @@ describe('buildSection', () => {
     }
   )
 
+  it.for([
+    [
+      'fails in setup',
+      {
+        error:
+          "TypeError: Cannot read properties of undefined (reading 'size')",
+        failedAtCheck: false
+      },
+      'testFailed'
+    ],
+    [
+      'fails at its check',
+      { error: 'Expected: >= 210', failedAtCheck: true },
+      'fail'
+    ]
+  ] as const)(
+    'judges a row with a Litegraph control whose Nodes 2.0 test %s',
+    ([, run, nodes2]) => {
+      const row = rowNamed(
+        rows(pair({ title: MIN_WIDTH_TEST }, { status: 'failed', ...run })),
+        MIN_WIDTH_REQUIREMENT
+      )
+
+      expect(row).toMatchObject({ litegraph: 'pass', nodes2 })
+      expect(row.result).toContain(run.error)
+    }
+  )
+
   it('judges a row without its compatibility-pack stand-in checks when they did not run', () => {
     const tests = [
       'Image Adjuster hides its original inputs',
