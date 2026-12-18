@@ -22,6 +22,7 @@ import type {
   TopupResult
 } from '@comfyorg/account-core/billing'
 import {
+  OPERATION_POLL_BUDGET,
   OPERATION_POLL_TIMING,
   isPreviousOperationFailed,
   matchesServerCode
@@ -616,17 +617,25 @@ export function useFullPageTopup() {
     if (operation.phase === 'timed_out' && watching) void reconcile()
   })
 
+  const awaitingReceipt = computed(
+    () =>
+      page.value.kind === 'terminal' &&
+      !page.value.operation &&
+      paidRecovery.value !== undefined
+  )
+  let receiptChecksLeft = Math.ceil(
+    OPERATION_POLL_BUDGET.defaultMs / OPERATION_POLL_TIMING.parkedMs
+  )
   const recheck = useIntervalFn(
-    () => void reconcile(),
+    () => {
+      if (awaitingReceipt.value && --receiptChecksLeft === 0) recheck.pause()
+      void reconcile()
+    },
     OPERATION_POLL_TIMING.parkedMs,
     { immediate: false }
   )
   watch(
-    () =>
-      awaitingServer(page.value) ||
-      (page.value.kind === 'terminal' &&
-        !page.value.operation &&
-        paidRecovery.value !== undefined),
+    () => awaitingServer(page.value) || awaitingReceipt.value,
     (awaiting) => (awaiting ? recheck.resume() : recheck.pause())
   )
 

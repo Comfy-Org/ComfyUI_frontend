@@ -20,6 +20,7 @@ import type {
 } from '@comfyorg/account-core/billing'
 import type { AccountCredential } from '@comfyorg/account-core/session'
 import {
+  OPERATION_POLL_BUDGET,
   OPERATION_POLL_TIMING,
   readBillingErrorCode
 } from '@comfyorg/account-core/billing'
@@ -1723,6 +1724,33 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
       screen.queryByRole('button', { name: /pay|continue to stripe/i })
     ).toBeNull()
     expect(hosted).not.toHaveBeenCalled()
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+  })
+
+  it('stops retrying a missing paid receipt without reopening payment', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { fake, readTopupPurchase } = renderPurchase(
+      purchaseRead('paid', 'op_topup'),
+      {
+        topupQuote: HOSTED_QUOTE,
+        recover: { status: 'error', code: 'REQUEST_FAILED' }
+      }
+    )
+    await screen.findByRole('heading', { name: 'Already completed' })
+    const retries = Math.ceil(
+      OPERATION_POLL_BUDGET.defaultMs / OPERATION_POLL_TIMING.parkedMs
+    )
+    await vi.advanceTimersByTimeAsync(
+      (retries + 3) * OPERATION_POLL_TIMING.parkedMs
+    )
+    expect(fake.recover).toHaveBeenCalledTimes(1 + retries)
+    expect(readTopupPurchase).toHaveBeenCalledOnce()
+    expect(
+      screen.getByRole('heading', { name: 'Already completed' })
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: /pay|continue to stripe/i })
+    ).toBeNull()
     expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
   })
 
