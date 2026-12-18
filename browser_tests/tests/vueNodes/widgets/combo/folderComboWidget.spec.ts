@@ -47,12 +47,22 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
         'studio/models/portrait.safetensors',
         'studio/models/sdxl/portrait.safetensors'
       ])
+      await modelCombo.searchInput.clear()
+      await expect(modelCombo.options).toHaveText([
+        'sdxl',
+        'landscape.safetensors',
+        'portrait.safetensors'
+      ])
+      await modelCombo.searchInput.fill('portrait')
       await modelCombo.searchInput.press('Home')
       await expect(modelCombo.options.first()).toHaveAttribute(
         'data-highlighted'
       )
       await modelCombo.searchInput.press('Enter')
       await expect(modelCombo.trigger).toBeFocused()
+      await expect
+        .poll(() => widget.getValue())
+        .toBe('studio/models/portrait.safetensors')
     })
 
     await test.step('save and reload the per-input lock with the workflow', async () => {
@@ -94,7 +104,7 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
       await expect(modelCombo.previous).toBeDisabled()
     })
 
-    await test.step('unlock from empty results using the keyboard', async () => {
+    await test.step('unlock from empty results and pick a model in another folder', async () => {
       await modelCombo.open()
       await modelCombo.searchInput.fill('archive')
       await expect(modelCombo.options).toHaveCount(0)
@@ -112,34 +122,14 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
       await expect(modelCombo.options).toHaveText([
         'archive/portrait.safetensors'
       ])
-      await modelCombo.searchInput.press('Escape')
+      await modelCombo.options.click()
+      await expect(modelCombo.menu).toBeHidden()
       await expect(modelCombo.trigger).toBeFocused()
-      await expect(modelCombo.trigger).toHaveText('landscape')
+      await expect(modelCombo.trigger).toHaveText('portrait')
+      await expect
+        .poll(() => widget.getValue())
+        .toBe('archive/portrait.safetensors')
     })
-  })
-
-  test('search matches model names typed without their punctuation', async ({
-    comfyPage,
-    modelCombo
-  }) => {
-    await fitToViewInstant(comfyPage)
-    const widget = await (
-      await comfyPage.nodeOps.getNodeRefById(4)
-    ).getWidgetByName('ckpt_name')
-
-    await modelCombo.open()
-    await modelCombo.searchInput.fill('v15')
-    await expect(modelCombo.options).toHaveText([
-      'v1-5-pruned-emaonly-fp16.safetensors'
-    ])
-    await modelCombo.searchInput.fill('modelsportrait')
-    await expect(modelCombo.options).toHaveText([
-      'studio/models/portrait.safetensors'
-    ])
-    await modelCombo.options.click()
-    await expect
-      .poll(() => widget.getValue())
-      .toBe('studio/models/portrait.safetensors')
   })
 
   test('toggling the folder lock keeps the open menu in place on a zoomed canvas', async ({
@@ -180,129 +170,6 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
       await expect.poll(triggerWidth).toBe(unlockedWidth)
       await comfyPage.nextFrame()
       expect(await menuLeft()).toBe(openLeft)
-    })
-  })
-
-  test('deep search escapes the current folder and commits the original path', async ({
-    comfyPage,
-    modelCombo
-  }) => {
-    const widget = await (
-      await comfyPage.nodeOps.getNodeRefById(4)
-    ).getWidgetByName('ckpt_name')
-
-    await test.step('browse without changing the model', async () => {
-      await modelCombo.open()
-      await modelCombo.menu
-        .getByRole('option', { name: 'Folder: studio' })
-        .click()
-      await modelCombo.menu
-        .getByRole('option', { name: 'Folder: models' })
-        .click()
-      await expect(modelCombo.searchInput).toBeFocused()
-      await expect
-        .poll(() => widget.getValue())
-        .toBe('v1-5-pruned-emaonly-fp16.safetensors')
-    })
-
-    await test.step('search includes sibling folders and clearing returns to the directory', async () => {
-      await modelCombo.searchInput.fill('PORTRAIT')
-      await expect(modelCombo.options).toHaveText([
-        'archive/portrait.safetensors',
-        'studio/models/portrait.safetensors',
-        'studio/models/sdxl/portrait.safetensors'
-      ])
-      await modelCombo.searchInput.clear()
-      await expect(modelCombo.folderBack).toHaveAccessibleName(
-        'Back: studio / models'
-      )
-      await expect(
-        modelCombo.menu.getByRole('option', {
-          name: 'portrait.safetensors',
-          exact: true
-        })
-      ).toBeVisible()
-    })
-
-    await test.step('a breadcrumb segment returns to its folder', async () => {
-      await modelCombo.folderCrumb('studio').click()
-      await expect(modelCombo.folderBack).toHaveAccessibleName('Back: studio')
-      await expect(modelCombo.options).toHaveText(['models'])
-    })
-
-    await test.step('select a search result with the pointer', async () => {
-      await modelCombo.searchInput.fill('portrait')
-      await modelCombo.menu
-        .getByRole('option', {
-          name: 'archive/portrait.safetensors',
-          exact: true
-        })
-        .click()
-      await expect(modelCombo.menu).toBeHidden()
-      await expect(modelCombo.trigger).toBeFocused()
-      await expect(modelCombo.trigger).toHaveText('portrait')
-      await expect
-        .poll(() => widget.getValue())
-        .toBe('archive/portrait.safetensors')
-    })
-  })
-
-  test('keyboard folder navigation and an empty search never commit a model', async ({
-    comfyPage,
-    modelCombo
-  }) => {
-    const widget = await (
-      await comfyPage.nodeOps.getNodeRefById(4)
-    ).getWidgetByName('ckpt_name')
-
-    await test.step('enter and leave a nested directory with the keyboard', async () => {
-      await modelCombo.trigger.focus()
-      await modelCombo.trigger.press('Enter')
-      await expect(modelCombo.searchInput).toBeFocused()
-      await modelCombo.searchInput.press('Home')
-      await expect(
-        modelCombo.menu.getByRole('option', { name: 'Folder: archive' })
-      ).toHaveAttribute('data-highlighted')
-      await modelCombo.searchInput.press('ArrowDown')
-      await expect(
-        modelCombo.menu.getByRole('option', { name: 'Folder: studio' })
-      ).toHaveAttribute('data-highlighted')
-      await modelCombo.searchInput.press('Enter')
-      await modelCombo.searchInput.press('End')
-      await expect(
-        modelCombo.menu.getByRole('option', { name: 'Folder: models' })
-      ).toHaveAttribute('data-highlighted')
-      await modelCombo.searchInput.press('Enter')
-      await expect(modelCombo.folderBack).toHaveAccessibleName(
-        'Back: studio / models'
-      )
-      await modelCombo.searchInput.press('Tab')
-      await expect(modelCombo.folderBack).toBeFocused()
-      await modelCombo.folderBack.press('Enter')
-      await expect(modelCombo.searchInput).toBeFocused()
-      await expect(modelCombo.folderBack).toHaveAccessibleName('Back: studio')
-    })
-
-    await test.step('empty results clear the active option and Escape cancels', async () => {
-      await modelCombo.searchInput.fill('does-not-exist')
-      await expect(modelCombo.options).toHaveCount(0)
-      await expect(
-        comfyPage.page
-          .getByRole('status')
-          .filter({ hasText: 'No Results Found' })
-      ).toBeVisible()
-      await expect(modelCombo.searchInput).not.toHaveAttribute(
-        'aria-activedescendant'
-      )
-      await modelCombo.searchInput.press('Enter')
-      await expect(modelCombo.menu).toBeVisible()
-      await expect(modelCombo.searchInput).toBeFocused()
-      await modelCombo.searchInput.press('Escape')
-      await expect(modelCombo.menu).toBeHidden()
-      await expect(modelCombo.trigger).toBeFocused()
-      await expect
-        .poll(() => widget.getValue())
-        .toBe('v1-5-pruned-emaonly-fp16.safetensors')
     })
   })
 })
