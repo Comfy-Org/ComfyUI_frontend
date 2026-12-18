@@ -3,7 +3,11 @@ import { computed, ref, toRef } from 'vue'
 import type { Ref } from 'vue'
 
 import { createTermSearch } from '@/base/common/termSearch'
-import { sortFilenamesCaseInsensitive } from '@/core/graph/widgets/comboValueOrder'
+import {
+  fileParts,
+  isInDirectory,
+  sortFilenamesCaseInsensitive
+} from '@/core/graph/widgets/comboValueOrder'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useComboStepping } from '@/renderer/extensions/vueNodes/widgets/composables/useComboStepping'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
@@ -205,25 +209,10 @@ function getOptionLabel(
   }
 }
 
-function fileParts(value: string) {
-  return /[/\\][^/\\]+\.[a-z][a-z0-9]{0,15}$/i.test(value)
-    ? value.split(/[/\\]/).filter(Boolean)
-    : undefined
-}
-
 function pathWithinLock(value: string, lock: string[] | undefined) {
   return lock && isInDirectory(value, lock)
     ? fileParts(value)?.slice(lock.length).join(value.match(/[/\\]/)?.[0])
     : value
-}
-
-function isInDirectory(value: string, path: string[]) {
-  const parts = fileParts(value)
-  return (
-    parts !== undefined &&
-    path.length < parts.length &&
-    path.every((part, index) => parts[index] === part)
-  )
 }
 
 function getComboFolderRows(

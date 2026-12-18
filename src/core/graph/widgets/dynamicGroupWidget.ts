@@ -5,6 +5,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { VueOnlyWidget } from '@/lib/litegraph/src/widgets/VueOnlyWidget'
+import { isComboWidget } from '@/lib/litegraph/src/widgets/widgetMap'
 import {
   captureInputLayout,
   inputLink,
@@ -18,6 +19,7 @@ import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration
 import type { InputSpec } from '@comfyorg/object-info-parser'
 import { zDynamicGroupInputSpec } from '@comfyorg/object-info-parser'
 import { useLitegraphServiceAccess } from '@/core/graph/litegraphServiceAccess'
+import { computeNextControlledValue } from '@/core/graph/widgets/valueControl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -94,17 +96,23 @@ export function dynamicGroupWidget(
         if (index >= max || index >= dynamicGroupRowAllocationBound(controller))
           return
         controller.value = index + 1
-        inheritRowFolderLocks(index)
+        continueRowAbove(index)
       })
   })
 
-  function inheritRowFolderLocks(index: number) {
+  function continueRowAbove(index: number) {
     const folderLocks = useWidgetFolderLockStore()
     for (const field of Object.keys(fields)) {
-      const above = rowWidget(index - 1, field)?.widgetId
-      const lock = above && folderLocks.get(above)
-      const added = rowWidget(index, field)?.widgetId
-      if (lock && added) folderLocks.set(added, lock)
+      const above = rowWidget(index - 1, field)
+      const added = rowWidget(index, field)
+      if (!above?.widgetId || !added?.widgetId) continue
+      const lock = folderLocks.get(above.widgetId)
+      if (lock) folderLocks.set(added.widgetId, lock)
+      if (!isComboWidget(above)) continue
+      const next = computeNextControlledValue(above, 'increment-wrap', {
+        directory: lock?.directory
+      })
+      if (next !== undefined) added.value = next
     }
   }
 
