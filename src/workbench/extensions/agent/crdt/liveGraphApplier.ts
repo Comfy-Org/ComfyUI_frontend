@@ -24,6 +24,10 @@ import type { INodeFlags } from '@comfyorg/graph-model/interfaces'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
 import { isValueControlWidget } from '@/core/graph/widgets/valueControl'
+import {
+  SUBGRAPH_INPUT_ID,
+  SUBGRAPH_OUTPUT_ID
+} from '@/lib/litegraph/src/constants'
 import { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import {
   nodeDefinition,
@@ -37,7 +41,7 @@ import {
   LGraphNode,
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LLink } from '@/lib/litegraph/src/litegraph'
 import { containsCenter } from '@/lib/litegraph/src/measure'
 import { topologicalSortSubgraphs } from '@/lib/litegraph/src/subgraph/subgraphDeduplication'
 import type {
@@ -63,7 +67,7 @@ import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { parseLinkId, toLinkId } from '@comfyorg/graph-model/linkId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toNodeId, UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 import { withLiveAgentTurnWrites } from './agentRemoteProvenance'
@@ -72,8 +76,15 @@ import {
   declaredInputNames,
   readDocPromotedWidgets,
   readSubgraphDefinitions,
+  readSubgraphInteriorLinks,
+  readSubgraphInteriorNodes,
+  readSubgraphInteriorSlotNames,
   readSubgraphInteriorTypes,
   readSubgraphInteriorWidgets
+} from './agentSubgraphDefinitions'
+import type {
+  InteriorLink,
+  InteriorSlotNames
 } from './agentSubgraphDefinitions'
 import type {
   Bounds as PlacementRect,
@@ -117,6 +128,12 @@ export interface FrameChanges {
   /** Interior node ids each definition's document `nodes` map deleted. */
   interiorDeletes?: ReadonlyMap<string, ReadonlySet<string>>
 
+  /** Interior node ids each definition's document `nodes` map gained. */
+  interiorAdds?: ReadonlyMap<string, ReadonlySet<string>>
+
+  /** Interior link keys each definition's document `links` map gained. */
+  interiorLinkAdds?: ReadonlyMap<string, ReadonlySet<string>>
+
   /** Root group ids that `meta.groups` gained or lost. */
   groups?: ReadonlySet<string>
 }
@@ -146,6 +163,19 @@ export interface LiveGraphApplierDeps {
    * register is not rewound under the edit.
    */
   holdsLocalWrite?(nodeId: string, widget: string, docValue: unknown): boolean
+  /**
+   * True while a local link edit on this input has not reached the document
+   * yet; a document link into the input is then left unapplied so the edit
+   * the user sees is not replaced before it is sent.
+   */
+  holdsLocalLink?(input: HeldLinkInput): boolean
+}
+
+export interface HeldLinkInput {
+  graphId: string
+  nodeId: string
+  inputName: string
+  linkId: number
 }
 
 export interface ApplyResult {
@@ -200,7 +230,7 @@ type DocNode = {
   | { widgets?: never; widgetRecord: Record<string, unknown> }
 )
 
-interface DocLink {
+export interface DocLink {
   id: LinkId
   origin: string
   originSlot: number
@@ -621,7 +651,8 @@ function readDocNode(
     : { ...node, widgetRecord }
 }
 
-function readDocLink(doc: Y.Doc, key: string): DocLink | null {
+/** The document link stored under `key`, or null when absent or malformed. */
+export function readDocLink(doc: Y.Doc, key: string): DocLink | null {
   const raw = linksMap(doc).get(key)
   const tuple = raw instanceof Y.Array ? raw.toArray() : raw
   const id = parseLinkId(key)
@@ -688,6 +719,20 @@ export function docLinksIncident(doc: Y.Doc, nodeId: string): DocLink[] {
       links.push(link)
   })
   return links
+}
+
+function liveTargetInput(
+  target: LGraphNode,
+  documentNames: readonly (string | undefined)[] | null,
+  documentSlot: number
+): { slot: number; name: string | undefined } {
+  const slot = resolveLiveInputSlot(target, documentNames, documentSlot)
+  return {
+    slot,
+    name:
+      documentNames?.[documentSlot] ??
+      (slot >= 0 ? target.inputs[slot].name : undefined)
+  }
 }
 
 function serializableWidgets(node: LGraphNode): IBaseWidget[] {
@@ -1296,6 +1341,7 @@ export class LiveGraphApplier {
           this.try(context, () => this.syncWidgets(graph, doc, id, names, mode))
         }
 
+        this.applyInteriorAdds(graph, doc, changes, context, mode)
         this.applyInteriors(graph, doc, changes, context, mode)
 
         this.applyLinks(graph, doc, [...changes.links], context)
@@ -1333,8 +1379,8 @@ export class LiveGraphApplier {
       this.try(context, () => graph.remove(node))
     }
     const docLinks = linksMap(doc)
-    for (const id of graph.links.keys()) {
-      if (docLinks.has(String(id))) continue
+    for (const [id, link] of graph.links) {
+      if (docLinks.has(String(id)) || this.holdsLiveLink(graph, link)) continue
       this.try(context, () => graph.removeLink(id))
     }
     const docGroups = readDocGroups(doc.getMap<unknown>('meta').get('groups'))
@@ -1344,6 +1390,43 @@ export class LiveGraphApplier {
     for (const group of absentGroups) {
       this.try(context, () => graph.remove(group))
     }
+  }
+
+  private holdsDocLink(
+    graph: LGraph,
+    target: LGraphNode,
+    inputName: string | undefined,
+    linkId: number
+  ): boolean {
+    if (
+      inputName === undefined ||
+      !this.deps.holdsLocalLink?.({
+        graphId: graph.id,
+        nodeId: String(target.id),
+        inputName,
+        linkId
+      })
+    )
+      return false
+    if (linkId > graph.state.lastLinkId)
+      graph.state.lastLinkId = toLinkId(linkId)
+    return true
+  }
+
+  private holdsLiveLink(graph: LGraph, link: LLink): boolean {
+    const inputName = graph.getNodeById(link.target_id)?.inputs[
+      link.target_slot
+    ]?.name
+    return (
+      inputName !== undefined &&
+      (this.deps.holdsLocalLink?.({
+        graphId: graph.id,
+        nodeId: String(link.target_id),
+        inputName,
+        linkId: link.id
+      }) ??
+        false)
+    )
   }
 
   private write<T>(graph: LGraph, context: RemoteApplyContext, fn: () => T): T {
@@ -1989,6 +2072,200 @@ export class LiveGraphApplier {
     const mapping = this.interiorIds.get(definitionId)
     if (!mapping) return toNodeId(nodeId)
     return mapping.get(nodeId) ?? unclaimedLiveId(mapping, nodeId)
+  }
+
+  private applyInteriorAdds(
+    graph: LGraph,
+    doc: Y.Doc,
+    changes: FrameChanges,
+    context: RemoteApplyContext,
+    mode: ApplyMode
+  ): void {
+    if (changes.interiorAdds?.size) {
+      const docNodes = readSubgraphInteriorNodes(doc)
+      this.pairExistingInteriors(graph, doc, changes.interiorAdds)
+      forEachInteriorAdd(graph, changes.interiorAdds, docNodes, (add) =>
+        this.try(context, () =>
+          this.buildInteriorNode(
+            add.subgraph,
+            add.definitionId,
+            add.key,
+            add.entry,
+            mode
+          )
+        )
+      )
+    }
+    if (changes.interiorLinkAdds?.size) {
+      const docLinks = readSubgraphInteriorLinks(doc)
+      const slotNames = readSubgraphInteriorSlotNames(doc)
+      forEachInteriorAdd(graph, changes.interiorLinkAdds, docLinks, (add) =>
+        this.try(context, () =>
+          this.buildInteriorLink(
+            add.subgraph,
+            add.definitionId,
+            add.entry,
+            slotNames.get(add.definitionId)
+          )
+        )
+      )
+    }
+  }
+
+  private pairExistingInteriors(
+    graph: LGraph,
+    doc: Y.Doc,
+    adds: ReadonlyMap<string, ReadonlySet<string>>
+  ): void {
+    const unpaired = [...adds.keys()].filter((id) => !this.interiorIds.has(id))
+    if (unpaired.length === 0) return
+    const docTypes = readSubgraphInteriorTypes(doc)
+    for (const definitionId of unpaired) {
+      const subgraph = graph.rootGraph.subgraphs.get(definitionId)
+      const types = docTypes.get(definitionId)
+      if (!subgraph || !types) continue
+      const added = adds.get(definitionId)
+      const existing = [...types]
+        .filter(([id]) => !added?.has(id))
+        .map(([id, type]) => ({ id, type }))
+      this.recordInteriorMapping(definitionId, existing, subgraph.nodes)
+    }
+  }
+
+  private buildInteriorNode(
+    subgraph: LGraph,
+    definitionId: string,
+    nodeId: string,
+    record: Record<string, unknown>,
+    mode: ApplyMode
+  ): void {
+    const liveId = this.liveInteriorId(definitionId, nodeId)
+    if (liveId !== undefined && subgraph.getNodeById(liveId)) return
+    const type = record.type
+    if (typeof type !== 'string') return
+    const parsed = zDocNodeFields.safeParse({
+      ...omitDocumentBookkeeping(
+        omit(record, ['widgets_values_named', 'widgets_values'])
+      ),
+      id: nodeId,
+      type
+    })
+    if (!parsed.success) {
+      this.reportOnce(
+        `interior-node:${definitionId}:${nodeId}`,
+        `Cannot read document interior node ${nodeId}`,
+        'agent_graph_apply_failed',
+        { definitionId, nodeId, nodeType: type }
+      )
+      return
+    }
+    const fields = parsed.data
+    const info = {
+      ...fields,
+      id: toNodeId(nodeId),
+      pos: fields.pos ?? [0, 0],
+      size: fields.size ?? [0, 0],
+      flags: syncedFlags(fields.flags),
+      order: fields.order ?? 0,
+      mode: fields.mode ?? 0
+    } as unknown as ISerialisedNode
+    const node = this.createNodeOrPlaceholder(subgraph, {
+      id: nodeId,
+      type,
+      serialised: info
+    } as DocNode)
+    node.id = liveId ?? UNASSIGNED_NODE_ID
+    const pos = recordPosition(record)
+    if (pos) node.pos = pos
+    subgraph.add(node)
+    this.pairInteriorNode(definitionId, nodeId, node.id)
+    const widgets = recordWidgets(record)
+    try {
+      configureBuiltInterior(node, { ...info, id: node.id }, widgets)
+    } catch (error) {
+      // A paired node is never built again, so a node left half-configured
+      // would let the retry report success. Remove it; the retry rebuilds it.
+      if (liveId === undefined)
+        this.interiorIds.get(definitionId)?.delete(nodeId)
+      subgraph.remove(node)
+      this.reportOnce(
+        `interior-node-configure:${definitionId}:${nodeId}`,
+        `Cannot configure document interior node ${nodeId}`,
+        'agent_graph_apply_failed',
+        { definitionId, nodeId, nodeType: type },
+        error
+      )
+      return
+    }
+    if (widgets !== undefined)
+      this.applyInteriorWidgets(node, widgets, 'all', mode)
+  }
+
+  private pairInteriorNode(
+    definitionId: string,
+    nodeId: string,
+    liveId: NodeId
+  ): void {
+    const mapping = this.interiorIds.get(definitionId) ?? new Map()
+    mapping.set(nodeId, liveId)
+    this.interiorIds.set(definitionId, mapping)
+  }
+
+  private liveInteriorNode(
+    subgraph: LGraph,
+    definitionId: string,
+    nodeId: string
+  ): LGraphNode | null {
+    const liveId = this.liveInteriorId(definitionId, nodeId)
+    return liveId === undefined ? null : (subgraph.getNodeById(liveId) ?? null)
+  }
+
+  private buildInteriorLink(
+    subgraph: LGraph,
+    definitionId: string,
+    link: InteriorLink,
+    slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined
+  ): void {
+    if (isInteriorIoEndpoint(link)) return
+    const origin = this.liveInteriorNode(subgraph, definitionId, link.origin)
+    const target = this.liveInteriorNode(subgraph, definitionId, link.target)
+    const names = (id: string) => slotNames?.get(id)
+    const targetSlot = target
+      ? resolveLiveInputSlot(
+          target,
+          names(link.target)?.inputs,
+          link.targetSlot
+        )
+      : -1
+    const originSlot = origin
+      ? liveOutputSlot(origin, names(link.origin)?.outputs, link.originSlot)
+      : -1
+    if (!origin || !target || originSlot < 0 || targetSlot < 0) {
+      this.reportOnce(
+        `interior-link:${definitionId}:${link.id}`,
+        `Cannot resolve document interior link ${link.id} on the canvas`,
+        'agent_graph_link_unresolved',
+        {
+          definitionId,
+          linkId: link.id,
+          originFound: origin !== null,
+          targetFound: target !== null
+        }
+      )
+      return
+    }
+    if (inputFedBy(subgraph, target, targetSlot, origin, originSlot)) return
+    const created =
+      origin.connect(originSlot, target, targetSlot, undefined, {
+        requestedId: toLinkId(link.id)
+      }) ?? origin.connect(originSlot, target, targetSlot)
+    if (created) return
+    this.reportOnce(
+      `interior-link:${definitionId}:${link.id}`,
+      `Live graph refused document interior link ${link.id}`,
+      'agent_graph_link_refused',
+      { definitionId, linkId: link.id }
+    )
   }
 
   private applyInteriors(
@@ -2645,7 +2922,8 @@ export class LiveGraphApplier {
     }
     for (const link of retry) {
       this.try(context, () => {
-        if (this.connectLink(graph, doc, link) !== 'connected') {
+        const outcome = this.connectLink(graph, doc, link)
+        if (outcome !== 'connected' && outcome !== 'held') {
           this.reportOnce(
             `link:${link.id}`,
             `Link ${link.id} (node ${link.origin} slot ${link.originSlot} -> node ${link.target} slot ${link.targetSlot}) could not be connected on the live graph`,
@@ -2661,20 +2939,27 @@ export class LiveGraphApplier {
     graph: LGraph,
     doc: Y.Doc,
     link: DocLink
-  ): 'connected' | 'present' | 'unresolved' | 'refused' | 'missing-node' {
+  ):
+    | 'connected'
+    | 'present'
+    | 'held'
+    | 'unresolved'
+    | 'refused'
+    | 'missing-node' {
     const origin = graph.getNodeById(toNodeId(link.origin))
     const target = graph.getNodeById(toNodeId(link.target))
     if (!origin || !target) return 'missing-node'
 
+    const { slot: targetSlot, name: targetName } = liveTargetInput(
+      target,
+      readDocSlotNames(doc, link.target, 'inputs'),
+      link.targetSlot
+    )
+    if (this.holdsDocLink(graph, target, targetName, link.id)) return 'held'
     const originSlot = liveOutputSlot(
       origin,
       readDocSlotNames(doc, link.origin, 'outputs'),
       link.originSlot
-    )
-    const targetSlot = resolveLiveInputSlot(
-      target,
-      readDocSlotNames(doc, link.target, 'inputs'),
-      link.targetSlot
     )
     if (originSlot < 0 || targetSlot < 0) {
       graph.removeLink(link.id)
@@ -2985,6 +3270,87 @@ function pairInteriors(
     mapping.set(id, remaining[index].id)
   }
   return mapping
+}
+
+interface InteriorAdd<T> {
+  subgraph: LGraph
+  definitionId: string
+  key: string
+  entry: T
+}
+
+function forEachInteriorAdd<T>(
+  graph: LGraph,
+  adds: ReadonlyMap<string, ReadonlySet<string>>,
+  entries: ReadonlyMap<string, ReadonlyMap<string, T | null>>,
+  visit: (add: InteriorAdd<T>) => void
+): void {
+  for (const [definitionId, keys] of adds) {
+    const subgraph = graph.rootGraph.subgraphs.get(definitionId)
+    const held = entries.get(definitionId)
+    if (!subgraph || !held) continue
+    for (const key of keys) {
+      const entry = held.get(key)
+      if (entry != null) visit({ subgraph, definitionId, key, entry })
+    }
+  }
+}
+
+function configureBuiltInterior(
+  node: LGraphNode,
+  info: ISerialisedNode,
+  widgets: Record<string, unknown> | readonly unknown[] | undefined
+): void {
+  detachSerializedLinks(info)
+  if (node.has_errors) {
+    if (widgets !== undefined)
+      info.widgets_values = widgets as unknown as WidgetValue[]
+    node.last_serialization = info
+    configureRemoteNode(node, info)
+  } else {
+    node.configure(info)
+  }
+}
+
+function isInteriorIoEndpoint(link: InteriorLink): boolean {
+  return [link.origin, link.target].some(
+    (id) =>
+      id === String(SUBGRAPH_INPUT_ID) || id === String(SUBGRAPH_OUTPUT_ID)
+  )
+}
+
+function recordPosition(
+  record: Record<string, unknown>
+): [number, number] | null {
+  const pos = record.pos
+  if (!Array.isArray(pos) || pos.length < 2) return null
+  const [x, y] = [Number(pos[0]), Number(pos[1])]
+  return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null
+}
+
+function recordWidgets(
+  record: Record<string, unknown>
+): Record<string, unknown> | readonly unknown[] | undefined {
+  const named = record.widgets_values_named
+  if (isPlainObject(named)) return named as Record<string, unknown>
+  const positional = record.widgets_values
+  if (Array.isArray(positional)) return positional
+  return isPlainObject(positional)
+    ? (positional as Record<string, unknown>)
+    : undefined
+}
+
+function inputFedBy(
+  graph: LGraph,
+  target: LGraphNode,
+  targetSlot: number,
+  origin: LGraphNode,
+  originSlot: number
+): boolean {
+  const linkId = target.inputs[targetSlot]?.link
+  if (linkId == null) return false
+  const link = graph.links.get(linkId)
+  return link?.origin_id === origin.id && link.origin_slot === originSlot
 }
 
 function unclaimedLiveId(

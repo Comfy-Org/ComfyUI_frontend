@@ -1784,11 +1784,17 @@ export const useWorkflowService = () => {
     useDeprecatedNodesStore().rescan(rootGraph)
     if (nodeTypesMayStillArrive()) {
       if (rootGraph) showPlaceholdersAsWaiting(rootGraph)
-    } else if (
-      missingNodesErrorStore.surfaceMissingNodes(missingNodeTypes ?? []) &&
-      !options?.silent
-    ) {
-      showMissingNodesNotice(missingNodeTypes ?? [], opening)
+    } else {
+      const hadMissingNodes = missingNodesErrorStore.missingNodesError !== null
+      const shouldShowNotice = missingNodesErrorStore.surfaceMissingNodes(
+        missingNodeTypes ?? []
+      )
+      if (hadMissingNodes && wf === workflowStore.activeWorkflow) {
+        useExecutionErrorStore().retireResolvedMissingNodePromptError()
+      }
+      if (shouldShowNotice && !options?.silent) {
+        showMissingNodesNotice(missingNodeTypes ?? [], opening)
+      }
     }
     if (missingModelCandidates?.length) {
       useMissingModelStore().setMissingModels(missingModelCandidates)

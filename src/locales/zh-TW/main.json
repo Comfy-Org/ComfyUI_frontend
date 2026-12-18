@@ -5265,7 +5265,6 @@
   },
   "projects": {
     "assetOpenError": "無法開啟此項目",
-    "assetsVisibilityNotice": "管理員可以查看此專案中上傳及生成的檔案。",
     "copy": {
       "copied": "已複製到 {project}",
       "copiedDescription": "{name} 現在位於 {project} 中。原始版本未變更。",

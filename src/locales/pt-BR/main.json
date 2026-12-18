@@ -5265,7 +5265,6 @@
   },
   "projects": {
     "assetOpenError": "Não foi possível abrir este item",
-    "assetsVisibilityNotice": "Os administradores podem ver os arquivos enviados e gerados neste projeto.",
     "copy": {
       "copied": "Copiado para {project}",
       "copiedDescription": "{name} agora está em {project}. O original não foi alterado.",

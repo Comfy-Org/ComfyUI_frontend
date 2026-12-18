@@ -5265,7 +5265,6 @@
   },
   "projects": {
     "assetOpenError": "この項目を開けませんでした",
-    "assetsVisibilityNotice": "管理者はこのプロジェクト内のアップロード済みおよび生成済みファイルを閲覧できます。",
     "copy": {
       "copied": "{project}にコピーしました",
       "copiedDescription": "{name} は現在 {project} にあります。元のワークフローは変更されません。",

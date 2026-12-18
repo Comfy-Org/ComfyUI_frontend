@@ -1,7 +1,6 @@
 import { omit } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref, toRaw, watch } from 'vue'
-import { whenever } from '@vueuse/core'
 
 import { classifyPanelErrors } from '@/utils/errorSeverityClassification'
 import { classifyValidationErrorAbsorption } from '@/utils/missingResourceAbsorption'
@@ -102,7 +101,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   const runErrorsByWorkflow = ref(new Map<string, RunErrorState>())
   const nodeWarningsByJob = ref(new Map<string, Record<string, string[]>>())
   const activeRunErrorKey = ref<string | null>(`:${zeroUuid}`)
-  const isErrorOverlayOpen = ref(false)
+  const isErrorOverlayRequested = ref(false)
 
   const activeRunErrors = computed<RunErrorState | undefined>(() =>
     activeRunErrorKey.value === null
@@ -187,7 +186,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     const key = graphId === null ? null : runErrorKey(graphId, workflowPath)
     if (key === activeRunErrorKey.value) return
     activeRunErrorKey.value = key
-    isErrorOverlayOpen.value = false
+    dismissErrorOverlay()
   }
 
   const pendingAddedNodeScans = new WeakMap<
@@ -291,25 +290,12 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return (pendingAddedNodeScans.get(rootGraph)?.get(executionId) ?? 0) > 0
   }
 
-  /**
-   * Also called after a graph load settles: the sync watcher below skips
-   * transitions that happen while a load is in flight, and no later
-   * transition reruns it.
-   */
   function retireResolvedMissingNodePromptError() {
+    if (isGraphLoading(useApp().rootGraphOrUndefined)) return
     if (missingNodesStore.missingNodesError?.nodeTypes.length) return
     if (!isMissingNodePromptError(lastPromptError.value)) return
     updateRunErrors({ promptError: null }, activeRunErrorKey.value)
   }
-
-  whenever(
-    () => !missingNodesStore.missingNodesError?.nodeTypes.length,
-    () => {
-      if (isGraphLoading(useApp().rootGraphOrUndefined)) return
-      retireResolvedMissingNodePromptError()
-    },
-    { flush: 'sync' }
-  )
 
   function classifyMissingResource(
     surfaces: ValidationErrorSurface[],
@@ -598,11 +584,11 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   }
 
   function showErrorOverlay() {
-    isErrorOverlayOpen.value = true
+    isErrorOverlayRequested.value = true
   }
 
   function dismissErrorOverlay() {
-    isErrorOverlayOpen.value = false
+    isErrorOverlayRequested.value = false
   }
 
   function clearRunErrors() {
@@ -616,7 +602,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       },
       activeRunErrorKey.value
     )
-    isErrorOverlayOpen.value = false
+    dismissErrorOverlay()
   }
 
   function promptErrorOutlivesJob(
@@ -650,7 +636,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       !lastNodeErrors.value &&
       !lastPromptError.value
     ) {
-      isErrorOverlayOpen.value = false
+      dismissErrorOverlay()
     }
   }
 
@@ -902,6 +888,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     models: MissingModelCandidate[],
     options?: { silent?: boolean }
   ) {
+    if (options?.silent && !isErrorOverlayOpen.value) dismissErrorOverlay()
     missingModelStore.setMissingModels(models)
     if (
       !options?.silent &&
@@ -917,6 +904,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     media: MissingMediaCandidate[],
     options?: { silent?: boolean }
   ) {
+    if (options?.silent && !isErrorOverlayOpen.value) dismissErrorOverlay()
     missingMediaStore.setMissingMedia(media)
     if (
       !options?.silent &&
@@ -1009,9 +997,8 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     () => hasNonWarningIssue.value || lastNodeWarnings.value !== null
   )
 
-  whenever(
-    () => hasAnyError.value && !hasNonWarningIssue.value,
-    dismissErrorOverlay
+  const isErrorOverlayOpen = computed(
+    () => isErrorOverlayRequested.value && hasNonWarningIssue.value
   )
 
   const allErrorExecutionIds = computed<string[]>(() => {

@@ -172,6 +172,30 @@ describe('WidgetSelectDropdown', () => {
     expect(mockHandleFilesUpdate).toHaveBeenCalledWith([file])
   })
 
+  it('shows the saved filename until the Cloud model is available', async () => {
+    const filename = 'SUPIR-v0Q_fp16.safetensors'
+    const widget = registerTestWidget({
+      value: filename,
+      name: 'model_patch_name',
+      type: 'combo',
+      options: { values: [], placeholder: 'Select model...' }
+    })
+    renderComponent(widget, filename, {
+      isAssetMode: true,
+      assetKind: 'model',
+      nodeType: 'ModelPatchLoader'
+    })
+
+    expect(screen.getByText(filename)).toBeDefined()
+
+    mockItemsRef.value = [{ id: 'supir', name: filename, label: 'SUPIR v0Q' }]
+    mockSelectedSetRef.value = new Set(['supir'])
+    await nextTick()
+
+    expect(screen.getByText('SUPIR v0Q')).toBeDefined()
+    expect(screen.queryByText(filename)).toBeNull()
+  })
+
   it('renders in cloud asset mode', () => {
     mockAssetsData.items = [
       fromPartial({

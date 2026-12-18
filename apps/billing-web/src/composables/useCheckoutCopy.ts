@@ -158,6 +158,8 @@ export function useCheckoutCopy() {
       t('checkout.invite.seatLimitExceeded', { max, overage }),
     invitedMessage: (emails, count) =>
       t('checkout.invite.invitedMessage', { emails }, count),
+    alreadyInvitedOrMember: (emails, count) =>
+      t('checkout.invite.alreadyInvitedOrMember', { emails }, count),
     failedCount: (count) => t('checkout.invite.failedCount', count)
   }))
 

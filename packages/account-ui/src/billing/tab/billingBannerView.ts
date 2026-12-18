@@ -14,6 +14,7 @@ export type BillingBannerAction =
   | 'contactSales'
   | 'finishPayment'
   | 'viewPlans'
+  | 'updateBillingAddress'
 
 export interface BillingBannerText {
   readonly title: string
@@ -49,6 +50,10 @@ export type BillingBannerView = BillingBannerText &
         readonly kind: 'parked'
         readonly action: 'contactSupport'
         readonly href: string
+      }
+    | {
+        readonly kind: 'billingAddress'
+        readonly action: 'updateBillingAddress'
       }
     | {
         readonly kind: 'planStatus'
@@ -168,6 +173,8 @@ export function billingBannerLook(view: BillingBannerView): BillingBannerLook {
         ...look(false, true, view.action, view.href),
         windowBreakpoint: true
       }
+    case 'billingAddress':
+      return look(false, false, view.action)
     case 'planStatus':
       return look(true, true, view.action, view.href)
     case 'autoTopUp':
@@ -195,7 +202,8 @@ const STACK_ORDER: readonly BillingBannerKind[] = [
   'parked',
   'planStatus',
   'autoTopUp',
-  'credit'
+  'credit',
+  'billingAddress'
 ]
 
 const CREDIT_SUPPRESSORS: ReadonlySet<BillingBannerKind> = new Set([
