@@ -114,6 +114,10 @@ import type {
   MissingModel
 } from '@/platform/openOnCloud/stores/localModelUploadStore'
 import DeploymentDialogFrame from '@/platform/workspace/components/DeploymentDialogFrame.vue'
+import {
+  trackMissingModelsImpression,
+  trackMissingModelsUserAction
+} from '@/platform/telemetry/utils/missingModelTelemetry'
 
 const {
   models,
@@ -338,10 +342,37 @@ function onSecondary() {
   else emit('dismiss')
 }
 
+let lastTrackedCloudModelsSignature: string | null = null
+
+watch(
+  () => models.map(modelKey).join('|'),
+  (signature) => {
+    if (!signature) {
+      lastTrackedCloudModelsSignature = null
+      return
+    }
+    if (signature === lastTrackedCloudModelsSignature) return
+    lastTrackedCloudModelsSignature = signature
+    trackMissingModelsImpression({
+      surface: 'open_on_cloud',
+      missingModelCount: models.length,
+      downloadableCount: 0,
+      gatedCount: 0
+    })
+  },
+  { immediate: true }
+)
+
 function onPrimary() {
   if (footer.value === 'uploading') emit('dismiss')
   else if (footer.value === 'signIn') emit('signIn')
-  else if (footer.value === 'upload')
+  else if (footer.value === 'upload') {
+    trackMissingModelsUserAction({
+      surface: 'open_on_cloud',
+      action: 'upload_cloud',
+      missingModelCount: models.length
+    })
     void uploads.start(models, { refreshWorkflow: !recovering })
+  }
 }
 </script>

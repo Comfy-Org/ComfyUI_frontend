@@ -3068,6 +3068,111 @@ describe('ComfyApp', () => {
       expect(imported.graph).toBe(graph)
     })
 
+    it('preserves search attribution and templateName when loading API JSON', async () => {
+      await useRealWorkflowService()
+      const workflowStore = useWorkflowStore()
+      workflowStore.provideChangeTracker(ChangeTracker)
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(mockCanvas, 'ds', createTestDragAndScale())
+      vi.mocked(workflowStore.createNewTemporary).mockRestore()
+      vi.mocked(workflowStore.getWorkflowByPath).mockRestore()
+      vi.mocked(workflowStore.isActive).mockRestore()
+      vi.mocked(workflowStore.openWorkflow).mockRestore()
+
+      const trackWorkflowOpened = vi.fn()
+      const trackWorkflowImported = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackWorkflowOpened, trackWorkflowImported })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+
+      await app.loadApiJson({}, 'Wan 2.2 API', {
+        searchId: 'search-api-123',
+        searchSessionId: 'session-api-456',
+        templateName: 'video_wan2_2_api'
+      })
+
+      expect(mockWorkflowService.afterLoadNewGraph).toHaveBeenCalledOnce()
+      expect(mockWorkflowService.afterLoadNewGraph.mock.calls[0]?.[5]).toEqual({
+        searchId: 'search-api-123',
+        searchSessionId: 'session-api-456',
+        templateName: 'video_wan2_2_api'
+      })
+      const imported = workflowStore.activeWorkflow
+      assert.exists(imported)
+      expect(imported.searchId).toBe('search-api-123')
+      expect(imported.searchSessionId).toBe('session-api-456')
+      expect(imported.templateName).toBe('video_wan2_2_api')
+      expect(trackWorkflowOpened).toHaveBeenCalledWith(
+        expect.objectContaining({
+          open_source: 'launcher_search',
+          search_id: 'search-api-123',
+          search_session_id: 'session-api-456'
+        })
+      )
+      expect(trackWorkflowImported).toHaveBeenCalledWith(
+        expect.objectContaining({
+          open_source: 'launcher_search',
+          search_id: 'search-api-123',
+          search_session_id: 'session-api-456'
+        })
+      )
+    })
+
+    it('applies validated promptPrefill onto hydrated graph widgets in loadGraphData and ignores drifted targets', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
+
+      const graphData = createWorkflowGraphData()
+
+      vi.spyOn(graph, 'configure').mockImplementation(() => {
+        const node = new LGraphNode('CLIPTextEncode')
+        node.id = toNodeId(6)
+        node.type = 'CLIPTextEncode'
+        node.addWidget('text', 'text', 'original template prompt', null)
+        graph.add(node)
+        return true
+      })
+
+      await app.loadGraphData(graphData, true, true, 'flux-dev', {
+        searchId: 'search-prefill-graph',
+        promptPrefill: {
+          text: 'studio portrait in golden hour',
+          target: {
+            nodeId: 6,
+            nodeType: 'CLIPTextEncode',
+            widgetName: 'text',
+            widgetIndex: 0
+          }
+        }
+      })
+
+      expect(graph.getNodeById(toNodeId(6))?.widgets?.[0]?.value).toBe(
+        'studio portrait in golden hour'
+      )
+
+      // Drifted nodeType fails silently without mutating the widget
+      await app.loadGraphData(graphData, true, true, 'flux-dev', {
+        promptPrefill: {
+          text: 'should not overwrite',
+          target: {
+            nodeId: 6,
+            nodeType: 'WrongNodeType',
+            widgetName: 'text',
+            widgetIndex: 0
+          }
+        }
+      })
+
+      expect(graph.getNodeById(toNodeId(6))?.widgets?.[0]?.value).toBe(
+        'original template prompt'
+      )
+    })
+
     it('creates subgraph nodes from the returning root when graphs share a definition ID', () => {
       const first = new LGraph()
       Reflect.set(app, 'rootGraphInternal', first)

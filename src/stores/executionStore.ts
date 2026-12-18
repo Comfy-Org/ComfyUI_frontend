@@ -11,10 +11,12 @@ import { resolveRuntimeCatalogMatch } from '@/platform/workflowErrors/errorCatal
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
+  QueuedExecutionSnapshot,
   WorkflowExecutionContext,
   WorkflowExecutionFailureReason,
   WorkflowExecutionIntent
 } from '@comfyorg/telemetry/types'
+import { getQueuedExecutionSnapshot } from '@/platform/telemetry/utils/getExecutionContext'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type {
@@ -127,6 +129,11 @@ export interface QueuedJob {
    */
   viewMode?: AppMode
   isAppMode?: boolean
+  /**
+   * Workflow & search attribution snapshotted at queue time so canvas tab
+   * switches or subsequent non-search loads do not misattribute completion events.
+   */
+  executionSnapshot?: QueuedExecutionSnapshot
 }
 
 const defaultWorkflowExecutionIntent: WorkflowExecutionIntent = {
@@ -966,6 +973,44 @@ export const useExecutionStore = defineStore('execution', () => {
     )
   }
 
+  function toExecutionSnapshotFields(
+    snapshot: QueuedExecutionSnapshot | undefined
+  ) {
+    if (!snapshot) return {}
+    return {
+      ...(snapshot.workflow_name !== undefined && {
+        workflow_name: snapshot.workflow_name
+      }),
+      is_template: snapshot.is_template,
+      is_app: snapshot.is_app,
+      is_app_mode: snapshot.is_app_mode,
+      ...(snapshot.search_id && { search_id: snapshot.search_id }),
+      ...(snapshot.search_session_id && {
+        search_session_id: snapshot.search_session_id
+      })
+    }
+  }
+
+  function emitExecutionSuccessTelemetry(
+    jobId: JobId,
+    queuedJob: QueuedJob | undefined
+  ) {
+    if (!queuedJob) return
+    const telemetry = useTelemetry()
+    telemetry?.trackExecutionSuccess({
+      jobId,
+      ...toExecutionSnapshotFields(queuedJob.executionSnapshot)
+    })
+    if (queuedJob.shareId) {
+      telemetry?.trackSharedWorkflowRun({
+        job_id: jobId,
+        share_id: queuedJob.shareId,
+        view_mode: queuedJob.viewMode ?? mode.value,
+        is_app_mode: queuedJob.isAppMode ?? isAppMode.value
+      })
+    }
+  }
+
   function handleExecutionSuccess(e: CustomEvent<ExecutionSuccessWsMessage>) {
     const jobId = e.detail.prompt_id
     pendingExecutionErrorsByJobId.delete(jobId)
@@ -974,19 +1019,8 @@ export const useExecutionStore = defineStore('execution', () => {
       endTime: performance.now()
     })
     const queuedJob = queuedJobs.value[jobId]
-    const telemetry = useTelemetry()
-    if (jobId in queuedJobs.value) {
-      telemetry?.trackExecutionSuccess({
-        jobId
-      })
-      if (queuedJob.shareId) {
-        telemetry?.trackSharedWorkflowRun({
-          job_id: jobId,
-          share_id: queuedJob.shareId,
-          view_mode: queuedJob.viewMode ?? mode.value,
-          is_app_mode: queuedJob.isAppMode ?? isAppMode.value
-        })
-      }
+    if (jobId in queuedJobs.value && !pendingWorkflowStatusByJobId.has(jobId)) {
+      emitExecutionSuccessTelemetry(jobId, queuedJob)
     }
     resetExecutionState(jobId)
   }
@@ -1243,6 +1277,7 @@ export const useExecutionStore = defineStore('execution', () => {
       failureReason: 'execution_failed',
       showStatus: false
     })
+    const snapshot = queuedJobs.value[detail.prompt_id]?.executionSnapshot
     useTelemetry()?.trackExecutionError({
       jobId: detail.prompt_id,
       nodeId: String(detail.node_id),
@@ -1253,7 +1288,8 @@ export const useExecutionStore = defineStore('execution', () => {
         resolveRuntimeCatalogMatch({
           exceptionType: detail.exception_type,
           exceptionMessage: detail.exception_message
-        })?.catalogId ?? EXECUTION_FAILED_CATALOG_ID
+        })?.catalogId ?? EXECUTION_FAILED_CATALOG_ID,
+      ...toExecutionSnapshotFields(snapshot)
     })
 
     if (isCloud) {
@@ -1470,7 +1506,8 @@ export const useExecutionStore = defineStore('execution', () => {
     workflow,
     mode,
     workflowContext,
-    workflowExecutionIntent = defaultWorkflowExecutionIntent
+    workflowExecutionIntent = defaultWorkflowExecutionIntent,
+    executionSnapshot
   }: {
     nodes: string[]
     id: JobId
@@ -1481,6 +1518,7 @@ export const useExecutionStore = defineStore('execution', () => {
     mode: AppMode
     workflowContext?: WorkflowExecutionContext
     workflowExecutionIntent?: WorkflowExecutionIntent
+    executionSnapshot?: QueuedExecutionSnapshot
   }) {
     queuedJobs.value[id] ??= { nodes: {} }
     const queuedJob = queuedJobs.value[id]
@@ -1499,6 +1537,8 @@ export const useExecutionStore = defineStore('execution', () => {
     queuedJob.shareId = workflow.shareId
     queuedJob.viewMode = mode
     queuedJob.isAppMode = isAppModeValue(mode)
+    queuedJob.executionSnapshot =
+      executionSnapshot ?? getQueuedExecutionSnapshot(workflow, mode)
     registerJobOwner(id, workflow)
   }
 
@@ -1549,6 +1589,9 @@ export const useExecutionStore = defineStore('execution', () => {
       applyWorkflowStatus(workflow, pending.status)
     }
     trackExecutionOutcome(jobId, pending)
+    if (pending.status === 'completed') {
+      emitExecutionSuccessTelemetry(jobId, queuedJobs.value[jobId])
+    }
     if (pending.status === 'running' || activeJobId.value === jobId) return
     delete queuedJobs.value[jobId]
     jobIdToWorkflow.delete(jobId)

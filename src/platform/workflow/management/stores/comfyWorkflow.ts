@@ -505,6 +505,9 @@ export class ComfyWorkflow extends UserFile {
    */
   activeMode: AppMode | null = null
   shareId?: string
+  searchId?: string
+  searchSessionId?: string
+  templateName?: string
   legacyId?: string
   readonly saveNamePrompt: SaveNamePrompt = {
     title: 'workflowService.saveWorkflow',

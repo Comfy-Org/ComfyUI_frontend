@@ -60,12 +60,15 @@ import type {
   EnterLinearMetadata,
   ExecutionErrorMetadata,
   ExecutionSuccessMetadata,
+  ExecutionTriggerSource,
   FirstRunScreenDismissedMetadata,
   HelpCenterClosedMetadata,
   HelpCenterOpenedMetadata,
   HelpResourceClickedMetadata,
   ImageLoadFailureMetadata,
   LinkDedupDropMetadata,
+  MissingModelsActionMetadata,
+  MissingModelsShownMetadata,
   NamedValuesShadowDiffMismatchMetadata,
   NamedValuesShadowDiffSummaryMetadata,
   PromptEditorClosedMetadata,
@@ -86,6 +89,7 @@ import type {
   ShareFlowMetadata,
   ShareLinkOpenedMetadata,
   SharedWorkflowRunMetadata,
+  ShellLayoutMetadata,
   PaymentRecoveryClickedMetadata,
   AutoTopUpSkipRecoveryClickedMetadata,
   AutoTopUpSkipShownMetadata,
@@ -119,6 +123,8 @@ import {
   reportHostProactiveGreetingFailure
 } from '@/platform/telemetry/hostProactiveGreeting'
 import { forwardDesktopRunImageOutput } from '@/platform/telemetry/desktopRunImageOutput'
+import { getAgentPanelOpen } from '@/platform/telemetry/utils/getAgentPanelOpen'
+import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
 import { normalizeSurveyResponses } from '@/platform/telemetry/utils/surveyNormalization'
 
 type HostTelemetryProperties = Parameters<
@@ -197,6 +203,8 @@ export function trackHostProactiveGreetingMessage(
 }
 
 export class HostTelemetrySink implements TelemetryProvider {
+  private lastTriggerSource: ExecutionTriggerSource | undefined
+
   private capture(event: TelemetryEventName, properties?: object): void {
     window.__comfyDesktop2?.Telemetry?.capture(
       event,
@@ -311,6 +319,7 @@ export class HostTelemetrySink implements TelemetryProvider {
   }
 
   trackRunButton(properties: RunButtonProperties): void {
+    this.lastTriggerSource = properties.trigger_source
     this.capture(TelemetryEvents.RUN_BUTTON_CLICKED, properties)
   }
 
@@ -380,6 +389,10 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.TAB_COUNT_TRACKING, metadata)
   }
 
+  trackShellLayout(metadata: ShellLayoutMetadata): void {
+    this.capture(TelemetryEvents.SHELL_LAYOUT, metadata)
+  }
+
   trackNodeSearch(metadata: NodeSearchMetadata): void {
     this.capture(TelemetryEvents.NODE_SEARCH, metadata)
   }
@@ -414,6 +427,15 @@ export class HostTelemetrySink implements TelemetryProvider {
 
   trackWorkflowCreated(metadata: WorkflowCreatedMetadata): void {
     this.capture(TelemetryEvents.WORKFLOW_CREATED, metadata)
+  }
+
+  trackWorkflowExecution(): void {
+    this.capture(TelemetryEvents.EXECUTION_START, {
+      ...getExecutionContext(),
+      trigger_source: this.lastTriggerSource ?? 'unknown',
+      agent_panel_open: getAgentPanelOpen()
+    })
+    this.lastTriggerSource = undefined
   }
 
   trackExecutionError(metadata: ExecutionErrorMetadata): void {
@@ -726,5 +748,13 @@ export class HostTelemetrySink implements TelemetryProvider {
       page_name: pageName,
       ...properties
     })
+  }
+
+  trackMissingModelsShown(metadata: MissingModelsShownMetadata): void {
+    this.capture(TelemetryEvents.MISSING_MODELS_SHOWN, metadata)
+  }
+
+  trackMissingModelsAction(metadata: MissingModelsActionMetadata): void {
+    this.capture(TelemetryEvents.MISSING_MODELS_ACTION_TAKEN, metadata)
   }
 }

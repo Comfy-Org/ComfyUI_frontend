@@ -11,6 +11,8 @@ import {
   clearUnrecoveredDraftPaths,
   markUnrecoveredDraftPaths
 } from '@/platform/workspace/projects/projectSwitchState'
+import { getQueuedExecutionSnapshot } from '@/platform/telemetry/utils/getExecutionContext'
+import { useExecutionStore } from '@/stores/executionStore'
 import {
   deleteProjectWorkflowMeta,
   setProjectWorkflowMeta
@@ -5574,6 +5576,47 @@ describe('useWorkflowService', () => {
       expect(existingWorkflow.shareId).toBe('share-2')
     })
 
+    it('records search attribution on search opens, preserves it on tab switches, and clears it on subsequent non-search loads', async () => {
+      await useWorkflowService().afterLoadNewGraph(
+        'repeat',
+        makeWorkflowData(),
+        app.rootGraph,
+        undefined,
+        false,
+        {
+          searchId: 'search-1',
+          searchSessionId: 'session-1',
+          templateName: 'flux-dev'
+        }
+      )
+
+      expect(existingWorkflow.searchId).toBe('search-1')
+      expect(existingWorkflow.searchSessionId).toBe('session-1')
+      expect(existingWorkflow.templateName).toBe('flux-dev')
+
+      // Switching back to the existing ComfyWorkflow tab preserves its searchId
+      await useWorkflowService().afterLoadNewGraph(
+        existingWorkflow,
+        makeWorkflowData(),
+        app.rootGraph
+      )
+
+      expect(existingWorkflow.searchId).toBe('search-1')
+      expect(existingWorkflow.searchSessionId).toBe('session-1')
+      expect(existingWorkflow.templateName).toBe('flux-dev')
+
+      // Subsequent non-search workflow load clears searchId cleanly
+      await useWorkflowService().afterLoadNewGraph(
+        'repeat',
+        makeWorkflowData(),
+        app.rootGraph
+      )
+
+      expect(existingWorkflow.searchId).toBeUndefined()
+      expect(existingWorkflow.searchSessionId).toBeUndefined()
+      expect(existingWorkflow.templateName).toBeUndefined()
+    })
+
     it('reuses a migrated workflow only for its original legacy id', async () => {
       const existingUuid = '9cea40bb-b0cf-4b40-a758-8935cfe8d52f'
       existingWorkflow.changeTracker.activeState.id = existingUuid
@@ -6951,6 +6994,91 @@ describe('useWorkflowService', () => {
 
       expect(draftStore.saveDraft).not.toHaveBeenCalled()
       expect(draftStore.removeDraft).not.toHaveBeenCalled()
+    })
+
+    it('preserves canonical templateName and search attribution across search open, first save, rename, saveAs, and queued execution snapshot', async () => {
+      // 1. Search -> Open temporary template workflow with display title & canonical templateName
+      await service.afterLoadNewGraph(
+        'Wan 2.2 14B Text to Video',
+        blankGraph,
+        new LGraph(),
+        undefined,
+        true,
+        {
+          searchId: 'search-lifecycle-1',
+          searchSessionId: 'session-lifecycle-1',
+          templateName: 'video_wan2_2_14B_t2v'
+        }
+      )
+
+      const workflow = workflowStore.activeWorkflow
+      assert.exists(workflow)
+      expect(workflow.isTemporary).toBe(true)
+      expect(workflow.templateName).toBe('video_wan2_2_14B_t2v')
+      expect(workflow.searchId).toBe('search-lifecycle-1')
+
+      // 2. First save (temporary -> persisted under a user-authored filename via renameWorkflow)
+      vi.mocked(useDialogService().prompt).mockResolvedValue('My Client Shot')
+      expect(await service.saveWorkflow(workflow)).toBe(true)
+      expect(workflow.isPersisted).toBe(true)
+      expect(workflow.filename).toBe('My Client Shot')
+      expect(workflow.templateName).toBe('video_wan2_2_14B_t2v')
+      expect(workflow.searchId).toBe('search-lifecycle-1')
+
+      // 3. Subsequent rename to another user-authored filename
+      vi.spyOn(api, 'moveUserData').mockResolvedValue(
+        new Response(JSON.stringify('workflows/Final Client Shot v2.json'), {
+          status: 200
+        })
+      )
+      expect(
+        await service.renameWorkflow(
+          workflow,
+          'workflows/Final Client Shot v2.json'
+        )
+      ).toBe(true)
+      expect(workflow.filename).toBe('Final Client Shot v2')
+      expect(workflow.templateName).toBe('video_wan2_2_14B_t2v')
+      expect(workflow.searchId).toBe('search-lifecycle-1')
+
+      // 4. Queue -> execution snapshot preserves is_template=true and canonical templateName (NOT user filename)
+      const executionStore = useExecutionStore()
+      executionStore.storeJob({
+        id: 'job-lifecycle-1',
+        nodes: [],
+        promptOutput: {},
+        workflow,
+        mode: 'graph'
+      })
+
+      expect(
+        executionStore.queuedJobs['job-lifecycle-1']?.executionSnapshot
+      ).toEqual({
+        is_template: true,
+        workflow_name: 'video_wan2_2_14B_t2v',
+        is_app: false,
+        is_app_mode: false,
+        search_id: 'search-lifecycle-1',
+        search_session_id: 'session-lifecycle-1'
+      })
+
+      // 5. Save As on the already-persisted template also preserves canonical provenance
+      expect(
+        await service.saveWorkflowAs(workflow, { filename: 'Client Shot Copy' })
+      ).toBe(true)
+      const copied = workflowStore.getWorkflowByPath(
+        'workflows/Client Shot Copy.json'
+      )
+      assert.exists(copied)
+      expect(copied.filename).toBe('Client Shot Copy')
+      expect(getQueuedExecutionSnapshot(copied, 'graph')).toEqual({
+        is_template: true,
+        workflow_name: 'video_wan2_2_14B_t2v',
+        is_app: false,
+        is_app_mode: false,
+        search_id: 'search-lifecycle-1',
+        search_session_id: 'session-lifecycle-1'
+      })
     })
   })
 })

@@ -66,6 +66,8 @@ import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { installNodeAddedTelemetry } from '@/platform/telemetry/nodeAdded/installNodeAddedTelemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { groupMissingNodesByPack } from '@/platform/telemetry/utils/groupMissingNodesByPack'
+import { normalizeSearchAttribution } from '@/platform/telemetry/utils/searchAttribution'
+import { applyPromptPrefill } from '@/platform/workflow/templates/utils/promptPrefill'
 import type {
   DroppedFileKind,
   NodeAddSource,
@@ -302,6 +304,25 @@ function reportUserGraphActivation(
   }
   if (options?.initiator === 'user') {
     reportActiveWorkflowIfCurrent(workflow)
+  }
+}
+
+function buildGraphSearchAttribution(options: {
+  searchId?: string
+  searchSessionId?: string
+  templateName?: string
+}) {
+  const normalizedSearch = normalizeSearchAttribution({
+    searchId: options.searchId,
+    searchSessionId: options.searchSessionId
+  })
+  const { templateName } = options
+  if (normalizedSearch.searchId === undefined && templateName === undefined) {
+    return undefined
+  }
+  return {
+    ...normalizedSearch,
+    ...(templateName !== undefined && { templateName })
   }
 }
 
@@ -1474,6 +1495,9 @@ export class ComfyApp implements IComfyApp {
       checkForRerouteMigration = false,
       openSource,
       shareId,
+      searchId,
+      searchSessionId,
+      templateName,
       fileDrop,
       deferWarnings = false,
       opening,
@@ -1728,7 +1752,7 @@ export class ComfyApp implements IComfyApp {
           restore_view &&
           useSettingStore().get('Comfy.EnableWorkflowViewRestore')
         ) {
-          if (openSource === 'template') {
+          if (openSource === 'template' || openSource === 'launcher_search') {
             useLitegraphService().fitView()
           } else if (savedCameraState) {
             this.canvas.ds.offset = savedCameraState.offset
@@ -1829,6 +1853,11 @@ export class ComfyApp implements IComfyApp {
           await cancelReplacedLoad()
           return { loaded: false }
         }
+        if (options.promptPrefill) {
+          withGraphIntentSource('load', () =>
+            applyPromptPrefill(graph, options.promptPrefill)
+          )
+        }
         const configuredGraphData =
           graph.serialize() as unknown as ComfyWorkflowJSON
 
@@ -1845,29 +1874,71 @@ export class ComfyApp implements IComfyApp {
         const effectiveShareId =
           shareId ??
           (workflow instanceof ComfyWorkflow ? workflow.shareId : undefined)
+        if (options.promptPrefill) {
+          withGraphIntentSource('load', () =>
+            applyPromptPrefill(graph, options.promptPrefill)
+          )
+        }
+        const normalizedSearch = normalizeSearchAttribution({
+          searchId,
+          searchSessionId
+        })
+        const existingWorkflow =
+          workflow instanceof ComfyWorkflow ? workflow : undefined
+        const hasFreshSearch = normalizedSearch.searchId !== undefined
+        const effectiveSearchId = hasFreshSearch
+          ? normalizedSearch.searchId
+          : existingWorkflow?.searchId
+        const effectiveSearchSessionId = hasFreshSearch
+          ? normalizedSearch.searchSessionId
+          : effectiveSearchId
+            ? existingWorkflow?.searchSessionId
+            : undefined
         const telemetryPayload = {
           missing_node_count: missingNodeTypes.length,
           missing_node_types: missingNodeTypes.map((node) =>
             typeof node === 'string' ? node : node.type
           ),
           missing_node_packs: groupMissingNodesByPack(missingNodeTypes),
-          open_source: openSource ?? 'unknown',
+          open_source:
+            openSource ??
+            (normalizedSearch.searchId ? 'launcher_search' : 'unknown'),
           ...(effectiveShareId ? { share_id: effectiveShareId } : {}),
+          ...(effectiveSearchId ? { search_id: effectiveSearchId } : {}),
+          ...(effectiveSearchSessionId
+            ? { search_session_id: effectiveSearchSessionId }
+            : {}),
           ...(fileDrop
             ? { file_kind: fileDrop.fileKind, alt_held: fileDrop.altHeld }
             : {})
         }
         useTelemetry()?.trackWorkflowOpened(telemetryPayload)
         useTelemetry()?.trackWorkflowImported(telemetryPayload)
+        const searchAttribution = buildGraphSearchAttribution({
+          searchId: normalizedSearch.searchId,
+          searchSessionId: normalizedSearch.searchSessionId,
+          templateName
+        })
         try {
           options.beforeActivate?.()
-          await useWorkflowService().afterLoadNewGraph(
-            workflow,
-            configuredGraphData,
-            graph,
-            effectiveShareId,
-            options.newWorkflow
-          )
+          if (searchAttribution) {
+            await useWorkflowService().afterLoadNewGraph(
+              workflow,
+              configuredGraphData,
+              graph,
+              effectiveShareId,
+              options.newWorkflow,
+              searchAttribution
+            )
+          } else {
+            await useWorkflowService().afterLoadNewGraph(
+              workflow,
+              configuredGraphData,
+              graph,
+              effectiveShareId,
+              options.newWorkflow
+            )
+          }
         } catch (error) {
           if (this.rootGraph === graph) throw error
           await useExtensionService().invokeExtensionsAsync(
@@ -2418,7 +2489,16 @@ export class ComfyApp implements IComfyApp {
   async loadApiJson(
     apiData: ComfyApiWorkflow,
     fileName?: string,
-    options: GraphActivationOptions & { deferWarnings?: boolean } = {}
+    options: GraphActivationOptions &
+      Pick<
+        LoadGraphDataOptions,
+        | 'deferWarnings'
+        | 'openSource'
+        | 'searchId'
+        | 'searchSessionId'
+        | 'templateName'
+        | 'promptPrefill'
+      > = {}
   ): Promise<void | false> {
     return this.enqueueImport(() =>
       this.loadApiJsonNow(apiData, fileName, options)
@@ -2428,7 +2508,16 @@ export class ComfyApp implements IComfyApp {
   private async loadApiJsonNow(
     apiData: ComfyApiWorkflow,
     fileName: string | undefined,
-    options: GraphActivationOptions & { deferWarnings?: boolean }
+    options: GraphActivationOptions &
+      Pick<
+        LoadGraphDataOptions,
+        | 'deferWarnings'
+        | 'openSource'
+        | 'searchId'
+        | 'searchSessionId'
+        | 'templateName'
+        | 'promptPrefill'
+      >
   ): Promise<void> {
     let lifecycleStarted = false
     let lifecycleCompleted = false
@@ -2640,13 +2729,56 @@ export class ComfyApp implements IComfyApp {
           { graph, workflow: null }
         )
       )
-      await useWorkflowService().afterLoadNewGraph(
-        fileName ?? null,
-        graph.serialize() as unknown as ComfyWorkflowJSON,
-        graph,
-        undefined,
-        options.newWorkflow
-      )
+      if (options.promptPrefill) {
+        withGraphIntentSource('load', () =>
+          applyPromptPrefill(graph, options.promptPrefill)
+        )
+      }
+      const normalizedSearch = normalizeSearchAttribution({
+        searchId: options.searchId,
+        searchSessionId: options.searchSessionId
+      })
+      const searchAttribution = buildGraphSearchAttribution({
+        searchId: normalizedSearch.searchId,
+        searchSessionId: normalizedSearch.searchSessionId,
+        templateName: options.templateName
+      })
+      const telemetryPayload = {
+        missing_node_count: missingNodeTypes.length,
+        missing_node_types: missingNodeTypes.map((node) =>
+          typeof node === 'string' ? node : node.type
+        ),
+        missing_node_packs: groupMissingNodesByPack(missingNodeTypes),
+        open_source:
+          options.openSource ??
+          (normalizedSearch.searchId ? 'launcher_search' : 'unknown'),
+        ...(normalizedSearch.searchId
+          ? { search_id: normalizedSearch.searchId }
+          : {}),
+        ...(normalizedSearch.searchSessionId
+          ? { search_session_id: normalizedSearch.searchSessionId }
+          : {})
+      }
+      useTelemetry()?.trackWorkflowOpened(telemetryPayload)
+      useTelemetry()?.trackWorkflowImported(telemetryPayload)
+      if (searchAttribution) {
+        await useWorkflowService().afterLoadNewGraph(
+          fileName ?? null,
+          graph.serialize() as unknown as ComfyWorkflowJSON,
+          graph,
+          undefined,
+          options.newWorkflow,
+          searchAttribution
+        )
+      } else {
+        await useWorkflowService().afterLoadNewGraph(
+          fileName ?? null,
+          graph.serialize() as unknown as ComfyWorkflowJSON,
+          graph,
+          undefined,
+          options.newWorkflow
+        )
+      }
       const activatedWorkflow = useWorkflowStore().activeWorkflow
       this.scheduleImportFit(graph)
       await useExtensionService().invokeExtensionsAsync('afterLoadGraph')

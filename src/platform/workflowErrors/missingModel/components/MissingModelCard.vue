@@ -30,7 +30,7 @@
         size="sm"
         class="h-8 min-w-0 flex-1 rounded-md"
         :aria-describedby="showGatedModelsHint ? gatedHintId : undefined"
-        @click="downloadAllModels"
+        @click="handleDownloadAll"
       >
         <i aria-hidden="true" class="icon-[lucide--download]" />
         <span class="truncate">{{ downloadAllLabel }}</span>
@@ -89,6 +89,11 @@ import { isCloud } from '@/platform/distribution/types'
 import MissingModelRow from '@/platform/workflowErrors/missingModel/components/MissingModelRow.vue'
 import Button from '@comfyorg/design-system/button/Button'
 import { useDownloadAllMissingModels } from '@/platform/workflowErrors/missingModel/composables/useDownloadAllMissingModels'
+import {
+  trackMissingModelsImpression,
+  trackMissingModelsUserAction
+} from '@/platform/telemetry/utils/missingModelTelemetry'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 interface MissingModelRowEntry {
   key: string
@@ -157,6 +162,46 @@ const unsupportedModelRows = computed(() =>
 
 const showGatedModelsHint = computed(() => gatedModelCount.value > 0)
 const gatedModelsAnnouncement = ref('')
+const workflowStore = useWorkflowStore()
+const lastTrackedImpressionSignature = ref<string | null>(null)
+
+const impressionSignature = computed(() => {
+  if (sortedModelRows.value.length === 0) return null
+  const activeWf = workflowStore.activeWorkflow
+  const workflowKey =
+    activeWf?.instanceId ?? activeWf?.fullFilename ?? '__unknown__'
+  const searchKey = activeWf?.searchId ?? ''
+  const modelsKey = sortedModelRows.value.map((row) => row.key).join('|')
+  return `${workflowKey}::${searchKey}::${modelsKey}`
+})
+
+watch(
+  impressionSignature,
+  (signature) => {
+    if (!signature) {
+      lastTrackedImpressionSignature.value = null
+      return
+    }
+    if (signature === lastTrackedImpressionSignature.value) return
+    lastTrackedImpressionSignature.value = signature
+    trackMissingModelsImpression({
+      surface: 'error_panel',
+      missingModelCount: sortedModelRows.value.length,
+      downloadableCount: downloadableModels.value.length,
+      gatedCount: gatedModelCount.value
+    })
+  },
+  { immediate: true }
+)
+
+function handleDownloadAll() {
+  trackMissingModelsUserAction({
+    surface: 'error_panel',
+    action: 'download_all',
+    missingModelCount: downloadableModels.value.length
+  })
+  downloadAllModels()
+}
 
 watch(showGatedModelsHint, (isVisible, wasVisible) => {
   if (!isVisible) {

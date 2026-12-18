@@ -236,6 +236,8 @@
     "TelemetryEvents.PROJECTS_RUN_TARGET_FALLBACK_APPLIED": "projects:run_target_fallback_applied",
     "TelemetryEvents.PROJECTS_RUN_TARGET_UNAVAILABLE_SHOWN": "projects:run_target_unavailable_shown",
     "TelemetryEvents.WORKSPACE_SCOPE_MISMATCH": "workspace_scope_mismatch",
+    "TelemetryEvents.MISSING_MODELS_SHOWN": "app:missing_models_shown",
+    "TelemetryEvents.MISSING_MODELS_ACTION_TAKEN": "app:missing_models_action_taken",
     "CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE.entered": "billing.checkout.entered",
     "CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE.preview_ready": "billing.checkout.preview_ready",
     "CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE.preview_failed": "billing.checkout.preview_failed",

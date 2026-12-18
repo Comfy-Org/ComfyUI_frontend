@@ -17,7 +17,16 @@ export const PRESERVED_QUERY_DEFINITIONS: PreservedQueryDefinition[] = [
   },
   {
     namespace: PRESERVED_QUERY_NAMESPACES.TEMPLATE,
-    keys: ['template', 'source', 'mode']
+    keys: [
+      'template',
+      'source',
+      'mode',
+      'search_id',
+      'search_session_id',
+      'open_source',
+      'prompt_prefill'
+    ],
+    requiredKey: 'template'
   },
   {
     namespace: PRESERVED_QUERY_NAMESPACES.SHARE,
