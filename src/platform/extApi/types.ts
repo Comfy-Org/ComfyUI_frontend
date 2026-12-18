@@ -218,7 +218,7 @@ export interface DocumentReader {
     build: (tx: EditBuilder) => void,
     options?: { readonly coalesceKey?: string }
   ): DispatchResult
-  /** Preflight-validated batch executed as one ChangeTracker undo step. */
+  /** Checks the list before applying it as one undo step. See DispatchResult for partial application. */
   dispatch(
     ops: readonly GraphOp[],
     options?: { readonly coalesceKey?: string }
@@ -436,7 +436,12 @@ export type DispatchFailureReason =
   | 'node_creation_failed'
   | 'apply_failed'
 
-/** What an edit did: on success the value its call names, on failure the refused operation and the stage that refused it, `check` having changed nothing. */
+/**
+ * A failure at `check` leaves the document untouched. At `apply`, an earlier
+ * operation may already have changed it. For example, a legacy node may veto
+ * the link after a title change. Use `failedIndex` and `createdNodes` to inspect
+ * partial progress. One undo reverts the step. Retrying every op can duplicate work.
+ */
 export type DispatchResult<Value = never> =
   | {
       readonly ok: true
@@ -1562,7 +1567,12 @@ export interface Comfy {
   readonly links: ComfyLinks
   /** Calls about one group, named by its `GroupId`; frozen, and owned by no pack. */
   readonly groups: ComfyGroups
-  /** Runs `fn` as one undo step and returns its value; each edit inside is its own dispatch, and a throw from `fn` passes through after the step closes. `undefined`, running nothing, for an async `fn` or inside a locked callback. */
+  /**
+   * Groups synchronous edits in one undo step. Each edit is dispatched separately.
+   * Check each result and stop on failure. Earlier edits remain until undone.
+   * If `fn` throws, the step closes and the error propagates.
+   * Returns `undefined` without running async functions or callbacks in locked phases.
+   */
   batch<T>(fn: () => T): T | undefined
 }
 
@@ -1637,9 +1647,9 @@ export interface ComfyNodeEdits {
   setMode(id: NodeId, mode: NodeMode): DispatchResult
   /** Collapses or expands the node; `invalid_edit` for a value that is not a boolean. */
   setCollapsed(id: NodeId, collapsed: boolean): DispatchResult
-  /** Sets the node's colour, `null` for none; `unsupported_in_shared_doc` in a shared document. */
+  /** Sets the node's color. Use `null` to clear it. Shared documents return `unsupported_in_shared_doc`. */
   setColor(id: NodeId, color: string | null): DispatchResult
-  /** Sets the node's background colour, `null` for none; `unsupported_in_shared_doc` in a shared document. */
+  /** Sets the node's background color. Use `null` to clear it. Shared documents return `unsupported_in_shared_doc`. */
   setBgColor(id: NodeId, color: string | null): DispatchResult
   /** Moves the node; `invalid_edit` for a point with a coordinate that is not finite. */
   setPosition(id: NodeId, position: Point): DispatchResult
