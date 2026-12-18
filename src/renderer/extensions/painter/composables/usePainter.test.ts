@@ -1172,6 +1172,99 @@ describe('usePainter', () => {
         expect(images).toEqual([])
       })
 
+      it('keeps the unsent drawing when restoring it resizes the canvas', async () => {
+        stubImages()
+        const bitmap = decodeDrawingsAs(300, 200)
+        const node = sizedPaintNode()
+        const saved = Promise.resolve(new Blob(['stroke']))
+        usePainterDraftStore().saveDraft(
+          drawingIdOf(node),
+          'painter/base.png [input]',
+          saved
+        )
+
+        const { contents } = mountWithCanvas('painter/base.png [input]', node)
+        await vi.waitFor(() =>
+          expect(contents()).toEqual([
+            { image: bitmap, width: 300, height: 200 }
+          ])
+        )
+        await nextTick()
+
+        expect(usePainterDraftStore().getDraft(drawingIdOf(node))?.image).toBe(
+          saved
+        )
+      })
+
+      it('ignores a stroke started while the unsent drawing is still being restored', async () => {
+        stubImages()
+        const bitmap = fromPartial<ImageBitmap>({
+          width: 512,
+          height: 512,
+          close: vi.fn()
+        })
+        let finishDecode!: (decoded: ImageBitmap) => void
+        const decode = vi.fn(
+          () =>
+            new Promise<ImageBitmap>((resolve) => {
+              finishDecode = resolve
+            })
+        )
+        vi.stubGlobal('createImageBitmap', decode)
+        const node = sizedPaintNode()
+        const saved = Promise.resolve(new Blob(['stroke']))
+        usePainterDraftStore().saveDraft(
+          drawingIdOf(node),
+          'painter/base.png [input]',
+          saved
+        )
+        const { painter, canvasEl, contents } = mountWithCanvas(
+          'painter/base.png [input]',
+          node
+        )
+        encodeCanvasAs(canvasEl, new Blob(['stroke on a blank canvas']))
+        await vi.waitFor(() => expect(decode).toHaveBeenCalled())
+
+        drawStroke(painter)
+        finishDecode(bitmap)
+
+        await vi.waitFor(() =>
+          expect(contents()).toEqual([
+            { image: bitmap, width: 512, height: 512 }
+          ])
+        )
+        expect(usePainterDraftStore().getDraft(drawingIdOf(node))?.image).toBe(
+          saved
+        )
+      })
+
+      it('sends the resized canvas instead of the drawing saved before the resize', async () => {
+        const { painter, node, canvasEl } = mountWithCanvas()
+        encodeCanvasAs(canvasEl, new Blob(['512 wide stroke']))
+        drawStroke(painter)
+        const cropped = new Blob(['256 wide stroke'])
+        encodeCanvasAs(canvasEl, cropped)
+
+        painter.canvasWidth.value = 256
+        await nextTick()
+
+        expect(canvasEl.value?.width).toBe(256)
+        const draft = usePainterDraftStore().getDraft(drawingIdOf(node))
+        assert.exists(draft)
+        await expect(draft.image).resolves.toBe(cropped)
+      })
+
+      it('saves no drawing to send when a painter without one is resized', async () => {
+        const { painter, node } = mountWithCanvas()
+
+        painter.canvasWidth.value = 256
+        await nextTick()
+
+        expect(
+          usePainterDraftStore().getDraft(drawingIdOf(node))
+        ).toBeUndefined()
+      })
+
       it('loads the saved mask and drops a drawing made on top of another mask', () => {
         const images = stubImages()
         const node = sizedPaintNode()

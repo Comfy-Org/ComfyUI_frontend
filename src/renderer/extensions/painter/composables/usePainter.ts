@@ -78,6 +78,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
   let isMounted = false
   let awaitingDrawing = false
   let pendingMaskImage: HTMLImageElement | null = null
+  let pendingDraftRestore: object | null = null
 
   const cursorVisible = ref(false)
   const { setTransform: setCursorTransform } = useCompositedTransform(cursorEl)
@@ -507,7 +508,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
 
   function startStroke(e: PointerEvent) {
     const point = getCanvasPoint(e)
-    if (!point || history.isRestoring()) return
+    if (!point || history.isRestoring() || pendingDraftRestore) return
 
     const el = canvasEl.value
     if (!el) return
@@ -746,11 +747,21 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
   }
 
   async function restoreDraft(target: WidgetId, image: Promise<Blob | null>) {
+    const restore = {}
+    pendingDraftRestore = restore
     canvasMask = modelValue.value
     const decoded = await decodeDrawing(image)
+    const superseded = pendingDraftRestore !== restore
+    if (!superseded) pendingDraftRestore = null
     const draft = painterDrafts.getDraft(target)
     const el = canvasEl.value
-    if (!isMounted || !el || !draft || (draft.image ?? image) !== image) {
+    if (
+      superseded ||
+      !isMounted ||
+      !el ||
+      !draft ||
+      (draft.image ?? image) !== image
+    ) {
       decoded?.bitmap.close()
       return
     }
@@ -828,6 +839,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
       return
     }
     discardDraft()
+    pendingDraftRestore = null
     history.discard()
     if (mask) restoreCanvas()
     else clearToEmptyMask()
@@ -837,9 +849,12 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     restoreSettingsFromProperties()
     if (awaitingDrawing) restoreDrawing()
   })
-  watch([canvasWidth, canvasHeight], () => {
+  watch([canvasWidth, canvasHeight], ([width, height]) => {
+    const el = canvasEl.value
+    const resized = !!el && (el.width !== width || el.height !== height)
     resizeCanvas()
     history.discard()
+    if (resized && !pendingDraftRestore && currentDraft()?.image) saveDrawing()
   })
 
   watch(
@@ -858,6 +873,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
 
   onUnmounted(() => {
     isMounted = false
+    pendingDraftRestore = null
     if (rafId) {
       cancelAnimationFrame(rafId)
       rafId = null

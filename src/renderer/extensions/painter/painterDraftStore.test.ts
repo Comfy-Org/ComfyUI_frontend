@@ -1,10 +1,14 @@
-import { assert, describe, expect, it } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import { usePainterDraftStore } from './painterDraftStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
+
+vi.mock(import('@/scripts/api'))
 
 const graph = '4b2f1a9e-7c3d-4e5f-8a6b-1c2d3e4f5a6b'
 const mask = widgetId(graph, toNodeId(1), 'mask')
@@ -49,6 +53,34 @@ describe('painterDraftStore', () => {
       expect(store.getDraft(mask)).toEqual({ mask: '', image })
     }
   )
+
+  it('forgets the drawings of a closed workflow and keeps the others', async () => {
+    const store = usePainterDraftStore()
+    const otherGraph = '9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+    const otherMask = widgetId(otherGraph, toNodeId(1), 'mask')
+    const otherImage = drawing('other stroke')
+    store.saveDraft(mask, '', drawing('stroke'))
+    store.saveDraft(otherMask, '', otherImage)
+    const workflows = useWorkflowStore()
+    const workflow = workflows.createTemporary('painter.json')
+    workflow.changeTracker = createMockChangeTracker({
+      activeState: {
+        id: graph,
+        last_node_id: 0,
+        last_link_id: 0,
+        nodes: [],
+        links: [],
+        groups: [],
+        config: {},
+        version: 0.4
+      }
+    })
+
+    await workflows.closeWorkflow(workflow)
+
+    expect(store.getDraft(mask)).toBeUndefined()
+    expect(store.getDraft(otherMask)).toEqual({ mask: '', image: otherImage })
+  })
 
   it('marks the uploaded drawing as matching the uploaded file', () => {
     const store = usePainterDraftStore()

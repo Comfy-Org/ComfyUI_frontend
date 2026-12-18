@@ -80,6 +80,72 @@ describe('usePainterWidget serialization', () => {
     }
   )
 
+  describe('a painter that was never drawn on', () => {
+    function encodedCanvases() {
+      const sizes: { width: number; height: number }[] = []
+      vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(
+        function (this: HTMLCanvasElement, done) {
+          sizes.push({ width: this.width, height: this.height })
+          done(new Blob(['transparent'], { type: 'image/png' }))
+        }
+      )
+      return sizes
+    }
+
+    it('uploads one transparent image of the node size and keeps its path', async () => {
+      const { node, id, serialize } = painterNode('')
+      node.addWidget('number', 'width', 300, null)
+      node.addWidget('number', 'height', 200, null)
+      const encoded = encodedCanvases()
+      vi.mocked(api.fetchApi).mockResolvedValueOnce(
+        uploadedAs('placeholder.png')
+      )
+
+      await expect(serialize()).resolves.toBe('painter/placeholder.png')
+      await expect(serialize()).resolves.toBe('painter/placeholder.png')
+
+      expect(encoded).toEqual([{ width: 300, height: 200 }])
+      expect(api.fetchApi).toHaveBeenCalledOnce()
+      expect(getNodeWidgetValue(node, 'mask')).toBe('painter/placeholder.png')
+      expect(usePainterDraftStore().getDraft(id)).toEqual({
+        mask: 'painter/placeholder.png'
+      })
+    })
+
+    it('uploads a 512 square image when the node has no size widgets', async () => {
+      const { serialize } = painterNode('')
+      const encoded = encodedCanvases()
+      vi.mocked(api.fetchApi).mockResolvedValueOnce(
+        uploadedAs('placeholder.png')
+      )
+
+      await serialize()
+
+      expect(encoded).toEqual([{ width: 512, height: 512 }])
+    })
+  })
+
+  it('leaves a canvas cleared during the upload of its first drawing cleared', async () => {
+    const { node, id, serialize } = painterNode('')
+    const drafts = usePainterDraftStore()
+    drafts.saveDraft(id, '', drawing('stroke'))
+    let finishUpload!: (response: Response) => void
+    vi.mocked(api.fetchApi).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishUpload = resolve
+      })
+    )
+
+    const run = serialize()
+    await vi.waitFor(() => expect(api.fetchApi).toHaveBeenCalledOnce())
+    drafts.discardDraft(id)
+    finishUpload(uploadedAs('uploaded.png'))
+    await expect(run).resolves.toBe('painter/uploaded.png')
+
+    expect(getNodeWidgetValue(node, 'mask')).toBe('')
+    expect(drafts.getDraft(id)).toBeUndefined()
+  })
+
   it('ignores a drawing made on top of a mask the widget no longer holds', async () => {
     const { id, serialize } = painterNode('painter/replaced.png [input]')
     usePainterDraftStore().saveDraft(
