@@ -118,5 +118,11 @@ it.for(['failed', 'timedOut'] as const)(
     )
     expect(index).toContain('href="./report.html"')
     expect(index).toContain('abc (Run B: upstream patches applied)')
+    expect(
+      fs.readFileSync(
+        path.join(directory, 'external-output/acceptance.html'),
+        'utf8'
+      )
+    ).toContain('abc (Run B: upstream patches applied)')
   }
 )
