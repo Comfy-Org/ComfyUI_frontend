@@ -2338,6 +2338,30 @@ describe('attachDocOpMinter', () => {
     expect(refusals).toEqual([[interior.id, 'steps']])
   })
 
+  it('restores the earliest value once when a refused widget is written twice', async () => {
+    vi.useFakeTimers()
+    try {
+      const subgraph = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const first = createTestSubgraphNode(subgraph)
+      const second = createTestSubgraphNode(subgraph)
+      const interior = new TestSource()
+      withGraphIntentSource('load', () => {
+        graph.add(first)
+        graph.add(second)
+        subgraph.add(interior)
+      })
+      const original = interior.widgets![0].value
+      interior.widgets![0].value = 3
+      interior.widgets![0].value = 4
+      await vi.runAllTimersAsync()
+
+      expect(interior.widgets![0].value).toBe(original)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('reports but shows no notice when value control writes a shared interior widget', async () => {
     const subgraph = createTestSubgraph({ rootGraph: graph })
     graph.subgraphs.set(subgraph.id, subgraph)

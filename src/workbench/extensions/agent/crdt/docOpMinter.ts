@@ -11,6 +11,7 @@
  * nothing, and neither do the links it was wired with in between; a widget
  * write on a node whose add is still pending is already in that snapshot.
  */
+import { toRaw } from 'vue'
 import type {
   NodeId as WireNodeId,
   PromotedHostWrite,
@@ -1167,6 +1168,52 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return hosts
   }
 
+  const pendingRefusedRestores = new Map<
+    string,
+    { previous: unknown; value: unknown; timer: ReturnType<typeof setTimeout> }
+  >()
+  let restoringIntents = false
+
+  function scheduleRefusedRestore(
+    owner: LGraphNode,
+    event: IntentOf<'set_widget'>
+  ): void {
+    const { name, value, previous } = event
+    if (previous === undefined || !isWidgetValue(previous)) return
+    const graph = owner.graph
+    const key = `${graph?.id}:${owner.id}:${name}`
+    const queued = pendingRefusedRestores.get(key)
+    if (queued) {
+      queued.value = value
+      return
+    }
+    const entry = {
+      previous,
+      value,
+      timer: setTimeout(() => {
+        pendingRefusedRestores.delete(key)
+        if (detached || !deps.isEnabled() || !deps.isDocBound()) return
+        if (owner.graph !== graph) return
+        if (
+          !Object.is(toRaw(getNodeWidgetValue(owner, name)), toRaw(entry.value))
+        )
+          return
+        try {
+          withGraphIntentSource('agent-remote', () =>
+            setNodeWidgetValue(owner, name, entry.previous)
+          )
+        } catch (error) {
+          reportError(error, {
+            surface: 'agent',
+            errorType: 'agent_crdt_refused_widget_restore_failed',
+            context: { nodeId: owner.id, name }
+          })
+        }
+      })
+    }
+    pendingRefusedRestores.set(key, entry)
+  }
+
   function refusedSharedInteriorWrite(
     routed: GraphOperation,
     owner: LGraphNode | null,
@@ -1176,23 +1223,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (hostsOfDefinition(owner.graph).length < 2) return false
     reportUnrepresentableInterior(owner.graph, 'set_widget', event.nodeId)
     if (!isAutomaticWidgetWrite()) {
-      const graph = owner.graph
-      const { name, value, previous } = event
-      // The intent fires inside the setter, before Vue queues its render.
-      // Restore in the next task so the textbox observes the change.
-      // An announcement without an earlier value has nothing to restore.
-      if (previous !== undefined && isWidgetValue(previous)) {
-        setTimeout(() => {
-          if (
-            owner.graph !== graph ||
-            !Object.is(getNodeWidgetValue(owner, name), value)
-          )
-            return
-          withGraphIntentSource('agent-remote', () =>
-            setNodeWidgetValue(owner, name, previous)
-          )
-        })
-      }
+      if (!restoringIntents) scheduleRefusedRestore(owner, event)
       deps.onWidgetWriteRefused(event.nodeId, event.name)
     }
     return true
@@ -2164,6 +2195,20 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     before: SerializedGraph,
     after: SerializedGraph
   ): void {
+    restoringIntents = true
+    try {
+      mintRestoredChangesUnflagged(graph, liveNodes, before, after)
+    } finally {
+      restoringIntents = false
+    }
+  }
+
+  function mintRestoredChangesUnflagged(
+    graph: LGraph,
+    liveNodes: ReadonlyMap<string, LGraphNode>,
+    before: SerializedGraph,
+    after: SerializedGraph
+  ): void {
     for (const [id, node] of liveNodes) {
       const prior = before.nodes.get(id)
       const restored = after.nodes.get(id)
@@ -2295,6 +2340,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       pendingGrownSlots.clear()
       pendingWidgetValues.clear()
       heldPromotedWrites.clear()
+      for (const { timer } of pendingRefusedRestores.values())
+        clearTimeout(timer)
+      pendingRefusedRestores.clear()
       if (heldRetryTimer !== null) clearTimeout(heldRetryTimer)
       heldRetryTimer = null
       if (grownSlotRetryTimer !== null) clearTimeout(grownSlotRetryTimer)

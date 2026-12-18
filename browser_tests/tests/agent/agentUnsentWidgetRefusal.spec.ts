@@ -5,7 +5,6 @@ import {
   agentNestedSubgraphDefinition
 } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
 
-// https://linear.app/comfyorg/issue/FRONT-5327
 test.use({
   conversationCase: 'agent-rec-text-only-answer',
   humanOpsHost: 'apply'
