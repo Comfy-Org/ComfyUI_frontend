@@ -434,7 +434,7 @@ describe('useExecutionStore - reconcileInitializingJobs', () => {
     store = useExecutionStore()
   })
 
-  it('should remove job IDs not present in active jobs', () => {
+  it('should remove job IDs not present in pending jobs', () => {
     store.initializingJobIds = new Set(['job-1', 'job-2', 'job-3'])
 
     store.reconcileInitializingJobs(new Set(['job-1']))
@@ -442,7 +442,7 @@ describe('useExecutionStore - reconcileInitializingJobs', () => {
     expect(store.initializingJobIds).toEqual(new Set(['job-1']))
   })
 
-  it('should be a no-op when all initializing IDs are active', () => {
+  it('should be a no-op when all initializing IDs are pending', () => {
     store.initializingJobIds = new Set(['job-1', 'job-2'])
 
     store.reconcileInitializingJobs(new Set(['job-1', 'job-2', 'job-3']))
@@ -458,7 +458,22 @@ describe('useExecutionStore - reconcileInitializingJobs', () => {
     expect(store.initializingJobIds).toEqual(new Set())
   })
 
-  it('should clear all initializing IDs when no active jobs exist', () => {
+  it('marks a pending job as initializing when it is waiting for a machine', async () => {
+    vi.mocked(api.getJobDetail).mockResolvedValue({
+      id: 'job-9',
+      status: 'pending',
+      create_time: 0,
+      queue_reason: 'capacity'
+    })
+
+    store.reconcileInitializingJobs(new Set(['job-9']))
+
+    await vi.waitFor(() =>
+      expect(store.initializingJobIds.has('job-9')).toBe(true)
+    )
+  })
+
+  it('should clear all initializing IDs when no pending jobs exist', () => {
     store.initializingJobIds = new Set(['job-1', 'job-2'])
 
     store.reconcileInitializingJobs(new Set())
@@ -537,6 +552,43 @@ describe('useExecutionStore - workflowStatus', () => {
     Object.assign(useWorkflowStore(), { openWorkflows: [workflowA, workflowB] })
     store = useExecutionStore()
     store.bindExecutionEvents()
+  })
+
+  it('tracks execution_error with the resolved catalog id', () => {
+    callStoreJob('job-1', workflowA)
+    apiEvents.dispatchEvent(
+      new CustomEvent('execution_error', {
+        detail: {
+          prompt_id: 'job-1',
+          node_id: '3',
+          node_type: 'KSampler',
+          exception_message: 'CUDA out of memory. Tried to allocate 2.00 GiB',
+          exception_type: 'torch.OutOfMemoryError',
+          traceback: []
+        }
+      })
+    )
+
+    expect(useTelemetry()?.trackExecutionError).toHaveBeenCalledWith({
+      jobId: 'job-1',
+      nodeId: '3',
+      nodeType: 'KSampler',
+      error: 'CUDA out of memory. Tried to allocate 2.00 GiB',
+      exceptionType: 'torch.OutOfMemoryError',
+      catalogId: 'out_of_memory'
+    })
+  })
+
+  it('tracks unmatched execution_error as execution_failed', () => {
+    callStoreJob('job-1', workflowA)
+    fireExecutionError('job-1')
+
+    expect(useTelemetry()?.trackExecutionError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        exceptionType: 'Error',
+        catalogId: 'execution_failed'
+      })
+    )
   })
 
   it('sets running on execution_start when storeJob already ran', () => {
@@ -1916,6 +1968,21 @@ describe('useExecutionStore - RAF batching', () => {
         expect.objectContaining({ value: 7 })
       )
     })
+
+    it('updates progress without a frame while the page is hidden', () => {
+      const visibility = vi
+        .spyOn(document, 'visibilityState', 'get')
+        .mockReturnValue('hidden')
+      try {
+        fireProgress(4, 10)
+
+        expect(store._executingNodeProgress).toEqual(
+          expect.objectContaining({ value: 4, max: 10 })
+        )
+      } finally {
+        visibility.mockRestore()
+      }
+    })
   })
 
   describe('handleProgressState', () => {
@@ -2359,6 +2426,176 @@ describe('useExecutionStore - primary running node', () => {
   })
 })
 
+describe('useExecutionStore - Start Loop/End Loop progress', () => {
+  const opener = '672:642'
+  const body = '672:597'
+  let store: ReturnType<typeof useExecutionStore>
+
+  function frame(
+    nodeId: string,
+    state: NodeProgressState['state'],
+    displayNodeId = nodeId
+  ): NodeProgressState {
+    const runtime = nodeId.startsWith(`${opener}.`)
+    return {
+      value: state === 'finished' ? 1 : 0,
+      max: 1,
+      state,
+      node_id: nodeId,
+      prompt_id: 'job-1',
+      display_node_id: displayNodeId,
+      parent_node_id: runtime ? opener : undefined,
+      real_node_id: runtime ? opener : nodeId
+    }
+  }
+
+  function bodyCopy(position: number, state: NodeProgressState['state']) {
+    const id = `${opener}.0.0.${position}_${body}`
+    return [id, frame(id, state, body)] as const
+  }
+
+  function iteration(position: number) {
+    const id = `${opener}.0.0.iteration_${position}`
+    return [id, frame(id, 'finished', opener)] as const
+  }
+
+  function fireProgressState(nodes: Record<string, NodeProgressState>) {
+    api.dispatchCustomEvent('progress_state', { prompt_id: 'job-1', nodes })
+    vi.advanceTimersToNextFrame()
+  }
+
+  beforeEach(() => {
+    store = useExecutionStore()
+    store.bindExecutionEvents()
+    const workflow = createQueuedWorkflow()
+    useWorkflowStore().activeWorkflow = workflow
+    const promptOutput = {
+      '672:640': createPromptNode('Load Video', 'LoadVideo'),
+      '672:641': createPromptNode('Load Diffusion Model', 'UNETLoader'),
+      [opener]: createPromptNode('Start Loop', 'StartLoop'),
+      [body]: createPromptNode('Wan Sampler', 'KSampler'),
+      '672:643': createPromptNode('End Loop', 'EndLoop'),
+      '672:650': createPromptNode('Save Video', 'SaveVideo')
+    }
+    store.storeJob({
+      nodes: Object.keys(promptOutput),
+      id: 'job-1',
+      promptOutput,
+      workflow,
+      mode: 'graph'
+    })
+    store.activeJobId = 'job-1'
+    api.dispatchCustomEvent('execution_cached', {
+      prompt_id: 'job-1',
+      nodes: ['672:640'],
+      timestamp: 0
+    })
+  })
+
+  function fireIterationText(nodeId: string, position: number, total: number) {
+    api.dispatchCustomEvent('progress_text', {
+      nodeId,
+      text: `Iteration ${position} / ${total}`,
+      prompt_id: 'job-1'
+    })
+  }
+
+  it('fills the body node by one iteration at a time', () => {
+    const loop: Record<string, NodeProgressState> = {
+      '672:640': frame('672:640', 'finished'),
+      '672:641': frame('672:641', 'finished'),
+      [opener]: frame(opener, 'running')
+    }
+    fireProgressState({ ...loop })
+    expect(store.executionProgress).toBeCloseTo(2 / 6)
+
+    const totals: number[] = []
+    for (let position = 0; position < 4; position++) {
+      Object.assign(loop, Object.fromEntries([iteration(position)]))
+      Object.assign(loop, Object.fromEntries([bodyCopy(position, 'finished')]))
+      fireIterationText(opener, position + 1, 4)
+      fireProgressState({ ...loop })
+      totals.push(store.executionProgress)
+    }
+
+    expect(totals).toEqual(
+      [2.25, 2.5, 2.75, 3].map((done) => expect.closeTo(done / 6))
+    )
+  })
+
+  it('leaves the body node empty until the loop reports its iterations', () => {
+    fireProgressState({
+      '672:640': frame('672:640', 'finished'),
+      [opener]: frame(opener, 'running'),
+      ...Object.fromEntries([iteration(0), bodyCopy(0, 'finished')])
+    })
+
+    expect(store.executionProgress).toBeCloseTo(1 / 6)
+  })
+
+  function fireIterationTextWithoutJobId(total: number) {
+    api.dispatchCustomEvent('progress_text', {
+      nodeId: opener,
+      text: `Iteration 1 / ${total}`
+    })
+  }
+
+  it('files an iteration count without a job id on the one job running that loop', () => {
+    fireProgressState({
+      [opener]: frame(opener, 'running'),
+      ...Object.fromEntries([bodyCopy(0, 'finished')])
+    })
+    fireIterationTextWithoutJobId(4)
+
+    expect(store.executionProgress).toBeCloseTo(1.25 / 6)
+  })
+
+  it('ignores an iteration count without a job id while two jobs run that loop', () => {
+    fireProgressState({
+      [opener]: frame(opener, 'running'),
+      ...Object.fromEntries([bodyCopy(0, 'finished')])
+    })
+    fireIterationText(opener, 1, 4)
+    api.dispatchCustomEvent('progress_state', {
+      prompt_id: 'job-2',
+      nodes: { [opener]: { ...frame(opener, 'running'), prompt_id: 'job-2' } }
+    })
+    fireIterationTextWithoutJobId(40)
+
+    expect(store.executionProgressForJob('job-1')).toBeCloseTo(1.25 / 6)
+  })
+
+  it('splits a nested loop copy across both iteration counts', () => {
+    const innerOpener = `${opener}.0.0.0_672:641`
+    const innerCopy = `${innerOpener}.0.0.0_${opener}.0.0.0_${body}`
+    fireIterationText(opener, 1, 2)
+    fireIterationText(innerOpener, 1, 3)
+    fireProgressState({
+      '672:640': frame('672:640', 'finished'),
+      [opener]: frame(opener, 'running'),
+      [innerOpener]: frame(innerOpener, 'running', '672:641'),
+      [innerCopy]: {
+        ...frame(innerCopy, 'finished', body),
+        parent_node_id: innerOpener
+      }
+    })
+
+    expect(store.executionProgress).toBeCloseTo((1 + 1 / 6) / 6)
+  })
+
+  it('names the running loop copy after the body node it copies', () => {
+    fireProgressState({
+      '672:640': frame('672:640', 'finished'),
+      [opener]: frame(opener, 'running'),
+      ...Object.fromEntries([iteration(3), bodyCopy(3, 'running')])
+    })
+
+    const sampler = { title: 'Wan Sampler', type: 'KSampler' }
+    expect(store.executingNodeForJob('job-1')).toEqual(sampler)
+    expect(store.executingNode).toEqual(sampler)
+  })
+})
+
 describe('useExecutionStore - WebSocket event handlers', () => {
   let store: ReturnType<typeof useExecutionStore>
 
@@ -2366,7 +2603,7 @@ describe('useExecutionStore - WebSocket event handlers', () => {
     apiEvents.dispatchEvent(new CustomEvent(event, { detail }))
   }
 
-  function storeVisibleJob(jobId: string) {
+  function storeVisibleJob(jobId: string, submissionAcceptedAt?: number) {
     const workflow = createQueuedWorkflow()
     useWorkflowStore().activeWorkflow = workflow
     Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
@@ -2378,6 +2615,7 @@ describe('useExecutionStore - WebSocket event handlers', () => {
       nodes: [],
       id: jobId,
       promptOutput: {},
+      submissionAcceptedAt,
       workflow,
       mode: 'graph'
     })
@@ -2386,6 +2624,69 @@ describe('useExecutionStore - WebSocket event handlers', () => {
   beforeEach(() => {
     store = useExecutionStore()
     store.bindExecutionEvents()
+  })
+
+  describe('a run refusal from later in a batch', () => {
+    function refuseRunAt(time: number) {
+      vi.spyOn(performance, 'now').mockReturnValue(time)
+      const errorStore = useExecutionErrorStore()
+      errorStore.recordSubmissionRefusal({
+        type: 'budget_exceeded',
+        message: "You've reached your spending limit in this workspace.",
+        details: ''
+      })
+      errorStore.showErrorOverlay()
+      vi.mocked(performance.now).mockRestore()
+      return errorStore
+    }
+
+    it.for([
+      ['starts', 'execution_start'],
+      ['finishes', 'execution_success']
+    ])('stays on screen when a job queued before it %s', ([, event]) => {
+      storeVisibleJob('job-1', 100)
+      const errorStore = refuseRunAt(200)
+
+      fire('execution_start', { prompt_id: 'job-1', timestamp: 0 })
+      if (event === 'execution_success')
+        fire('execution_success', { prompt_id: 'job-1', timestamp: 0 })
+
+      expect(errorStore.lastPromptError?.type).toBe('budget_exceeded')
+      expect(errorStore.isErrorOverlayOpen).toBe(true)
+    })
+
+    it("lets a later run clear an earlier run's runtime error that arrived after it was queued", () => {
+      storeVisibleJob('job-a', 100)
+      storeVisibleJob('job-b', 200)
+      const errorStore = useExecutionErrorStore()
+      vi.spyOn(performance, 'now').mockReturnValue(300)
+      fire('execution_error', {
+        prompt_id: 'job-a',
+        node_id: '',
+        node_type: '',
+        exception_message: 'Job has stagnated',
+        exception_type: 'StagnationError',
+        traceback: []
+      })
+      vi.mocked(performance.now).mockRestore()
+      expect(errorStore.lastPromptError?.type).toBe('StagnationError')
+
+      fire('execution_start', { prompt_id: 'job-b', timestamp: 0 })
+
+      expect(errorStore.lastPromptError).toBeNull()
+    })
+
+    it('clears when a job queued after it starts', () => {
+      storeVisibleJob('job-2', 200)
+      const errorStore = refuseRunAt(100)
+      expect(errorStore.lastPromptError?.type).toBe('budget_exceeded')
+      expect(errorStore.isErrorOverlayOpen).toBe(true)
+
+      fire('execution_start', { prompt_id: 'job-2', timestamp: 0 })
+
+      expect(errorStore.lastPromptError).toBeNull()
+      expect(errorStore.isErrorOverlayOpen).toBe(false)
+    })
   })
 
   describe('execution_start', () => {
@@ -2946,38 +3247,11 @@ describe('useExecutionStore - WebSocket event handlers', () => {
     })
   })
 
-  describe('notification', () => {
-    it('marks a job as initializing when text indicates waiting for a machine', () => {
-      fire('notification', {
-        id: 'job-9',
-        value: 'Waiting for a machine to become available'
-      })
-
-      expect(store.initializingJobIds.has('job-9')).toBe(true)
-    })
-
-    it('ignores notifications without an id', () => {
-      fire('notification', {
-        id: '',
-        value: 'Waiting for a machine'
-      })
-
-      expect(store.initializingJobIds.size).toBe(0)
-    })
-
-    it('ignores notifications without the waiting-for-machine sentinel', () => {
-      fire('notification', { id: 'job-9', value: 'Hello' })
-
-      expect(store.initializingJobIds.has('job-9')).toBe(false)
-    })
-  })
-
   describe('unbindExecutionEvents', () => {
     it('removes every listener registered by bindExecutionEvents', async () => {
       const apiModule = await import('@/scripts/api')
 
       const events = [
-        'notification',
         'execution_start',
         'execution_cached',
         'execution_interrupted',
@@ -2986,6 +3260,7 @@ describe('useExecutionStore - WebSocket event handlers', () => {
         'progress',
         'progress_state',
         'execution_error',
+        'execution_warning',
         'prompt_outputs_skipped'
       ]
 
@@ -3120,6 +3395,50 @@ describe('useExecutionStore - frames from a background workflow', () => {
 
     expect(store.activeJobId).toBe('job-visible')
     expect(store.nodeProgressStates['1'].prompt_id).toBe('job-visible')
+  })
+
+  it('shows the warnings of the focused job as focus follows the tab', async () => {
+    const errorStore = useExecutionErrorStore()
+    errorStore.setActiveGraph('visible-graph', visibleWorkflow.path)
+    fire('execution_start', { prompt_id: 'job-visible', timestamp: 0 })
+    fire('execution_start', { prompt_id: 'job-background', timestamp: 0 })
+    fire('execution_warning', {
+      prompt_id: 'job-visible',
+      node: '1',
+      text: 'A'
+    })
+    fire('execution_warning', {
+      prompt_id: 'job-background',
+      node: '1',
+      text: 'B'
+    })
+
+    expect(errorStore.lastNodeWarnings).toEqual({ '1': ['A'] })
+
+    useWorkflowStore().activeWorkflow = backgroundWorkflow
+    await nextTick()
+    errorStore.setActiveGraph('background-graph', backgroundWorkflow.path)
+
+    expect(errorStore.lastNodeWarnings).toEqual({ '1': ['B'] })
+  })
+
+  it("keeps a finished run's warnings until the next run takes focus", () => {
+    const errorStore = useExecutionErrorStore()
+    errorStore.setActiveGraph('visible-graph', visibleWorkflow.path)
+    fire('execution_start', { prompt_id: 'job-visible', timestamp: 0 })
+    fire('execution_warning', {
+      prompt_id: 'job-visible',
+      node: '1',
+      text: 'A'
+    })
+    fire('execution_success', { prompt_id: 'job-visible', timestamp: 0 })
+
+    expect(errorStore.lastNodeWarnings).toEqual({ '1': ['A'] })
+
+    queueJob('job-next', visibleWorkflow)
+    fire('execution_start', { prompt_id: 'job-next', timestamp: 0 })
+
+    expect(errorStore.lastNodeWarnings).toBeNull()
   })
 
   it('clears the canvas but keeps tracking the running job when switching to a workflow with no job', async () => {
@@ -3388,19 +3707,24 @@ describe('useExecutionStore - storeJob and workflow path tracking', () => {
     })
     expect(store.queuedJobs['job-1']?.workflow).toStrictEqual(workflow)
     expect(store.queuedJobs['job-1']?.shareId).toBeUndefined()
-    expect(store.jobIdToWorkflowId.get('job-1')).toBe('wf-1')
     expect(store.jobIdToSessionWorkflowPath.get('job-1')).toBe(
       '/workflows/foo.json'
     )
   })
 
   it('registerJobWorkflowIdMapping ignores empty inputs', () => {
+    const workflow = fromPartial<LoadedComfyWorkflow>({
+      activeState: { id: 'wf-1' },
+      path: '/workflows/foo.json'
+    })
+    Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
     store.registerJobWorkflowIdMapping('job-1', 'wf-1')
     store.registerJobWorkflowIdMapping('', 'wf-2')
     store.registerJobWorkflowIdMapping('job-2', '')
 
-    expect(store.jobIdToWorkflowId.get('job-1')).toBe('wf-1')
-    expect(store.jobIdToWorkflowId.size).toBe(1)
+    expect(store.openWorkflowForJob('job-1')).toStrictEqual(workflow)
+    expect(store.openWorkflowForJob('')).toBeUndefined()
+    expect(store.openWorkflowForJob('job-2')).toBeUndefined()
   })
 
   it('ensureSessionWorkflowPath is idempotent and updates on change', () => {

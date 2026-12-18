@@ -28,7 +28,7 @@ let prunedLinkReports = 0
 let notifyFailureReports = 0
 
 /** Maps each link id to the serialized input names that referenced it. */
-export function captureSerialisedInputLinks(
+export function captureSerializedInputLinks(
   nodesData: readonly ISerialisedNode[] | undefined
 ): ReadonlyMap<LinkId, readonly string[]> {
   const namesByLinkId = new Map<LinkId, string[]>()
@@ -82,9 +82,9 @@ function mayLayOutInputsInGraphHooks(
 function hasLostTargetInput(
   subgraph: Subgraph,
   link: LLink,
-  serialisedInputLinks: ReadonlyMap<LinkId, readonly string[]>
+  serializedInputLinks: ReadonlyMap<LinkId, readonly string[]>
 ): boolean {
-  const names = serialisedInputLinks.get(link.id)
+  const names = serializedInputLinks.get(link.id)
   const node = subgraph.getNodeById(link.target_id)
   if (!names?.length || !node) return false
   if (isSlotInRange(link.target_slot, node.inputs.length)) return false
@@ -96,7 +96,7 @@ function hasLostTargetInput(
     return (
       occupant === undefined ||
       occupant === link.id ||
-      !serialisedInputLinks.has(occupant)
+      !serializedInputLinks.has(occupant)
     )
   })
   return !canStillHoldLink
@@ -105,7 +105,7 @@ function hasLostTargetInput(
 function classify(
   subgraph: Subgraph,
   link: LLink,
-  serialisedInputLinks: ReadonlyMap<LinkId, readonly string[]>
+  serializedInputLinks: ReadonlyMap<LinkId, readonly string[]>
 ): DanglingLinkKind | undefined {
   if (!isUnresolvableSubgraphLink(subgraph, link)) return
   if (isMissingNode(subgraph, link.origin_id, SUBGRAPH_INPUT_ID))
@@ -115,7 +115,7 @@ function classify(
   if (isBoundarySlotOutOfRange(subgraph, link))
     return 'boundary_slot_out_of_range'
   if (hasUnsetTargetSlot(subgraph, link)) return 'unset_target_slot'
-  if (hasLostTargetInput(subgraph, link, serialisedInputLinks))
+  if (hasLostTargetInput(subgraph, link, serializedInputLinks))
     return 'dropped_input'
 }
 
@@ -173,10 +173,10 @@ function notifyEndpoints(
 /** Deletes inner links of a configured subgraph that can never resolve. */
 export function pruneDanglingSubgraphLinks(
   subgraph: Subgraph,
-  serialisedInputLinks: ReadonlyMap<LinkId, readonly string[]>
+  serializedInputLinks: ReadonlyMap<LinkId, readonly string[]>
 ): void {
   const pruned = [...subgraph.links.values()].flatMap((link) => {
-    const kind = classify(subgraph, link, serialisedInputLinks)
+    const kind = classify(subgraph, link, serializedInputLinks)
     return kind ? [{ link, kind }] : []
   })
   if (!pruned.length) return

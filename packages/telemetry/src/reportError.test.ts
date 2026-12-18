@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { REPORTED_ERROR_PREFIX } from '@comfyorg/shared-frontend-utils/telemetry'
 
-import type { configureErrorReporter } from './reportError'
+import type {
+  configureErrorReporter,
+  reportError as reportErrorType
+} from './reportError'
 
 vi.unmock(import('@comfyorg/telemetry/reportError'))
 
@@ -13,15 +16,12 @@ const isEnabled = vi.fn()
 const addError = vi.fn()
 const getInitConfiguration = vi.fn()
 const mockIsCloud = { value: false }
-const mockFrontendBucket = {
-  value: undefined as 'canary' | 'stable' | undefined
-}
 const captureDesktopException = vi.fn()
 const hostTelemetryEnabled = vi.fn(() => true)
+const hostTelemetryOptedOut = vi.fn(() => false)
 let desktopTelemetry: unknown
 
 vi.mock(import('@comfyorg/telemetry/rumContext'), () => ({
-  getFrontendBucket: () => mockFrontendBucket.value,
   getDatadogRum: () =>
     fromPartial<DatadogRum>({
       addError: (...args: unknown[]) => addError(...args),
@@ -42,6 +42,7 @@ function configureReporter(configure: typeof configureErrorReporter) {
     isSentryEnabled: isEnabled,
     isCloud: () => mockIsCloud.value,
     isHostTelemetryEnabled: hostTelemetryEnabled,
+    isHostTelemetryOptedOut: hostTelemetryOptedOut,
     getDesktopTelemetry: () => desktopTelemetry
   })
 }
@@ -56,12 +57,38 @@ function installDesktopBridge(capture: unknown = captureDesktopException) {
   desktopTelemetry = telemetry
 }
 
+function numbered(prefix: string, count: number) {
+  return Array.from({ length: count }, (_, i) => `${prefix} ${i}`)
+}
+
+function reportEach(
+  report: typeof reportErrorType,
+  messages: string[],
+  options: Parameters<typeof reportErrorType>[1]
+) {
+  for (const message of messages) report(new Error(message), options)
+}
+
+const eligible = {
+  surface: 'platform',
+  errorType: 'resource_load_error'
+} as const
+
+const excludedFromSentry = {
+  surface: 'platform',
+  errorType: 'error_loading_extension',
+  sentryMode: 'never'
+} as const
+
+const datadogMessages = () =>
+  addError.mock.calls.map(([error]) => error.message)
+
 describe('reportError', () => {
   beforeEach(() => {
     mockIsCloud.value = false
-    mockFrontendBucket.value = undefined
     desktopTelemetry = undefined
     hostTelemetryEnabled.mockReturnValue(true)
+    hostTelemetryOptedOut.mockReturnValue(false)
     sentryLive(true)
     datadogLive(true)
   })
@@ -93,75 +120,6 @@ describe('reportError', () => {
         }
       })
     )
-  })
-
-  it('tags Sentry and Datadog with the resolved canary bucket', async () => {
-    mockFrontendBucket.value = 'canary'
-    installDesktopBridge()
-    const { reportError } = await loadReportError()
-    const error = new Error('boom')
-
-    reportError(error, {
-      surface: 'platform',
-      errorType: 'workspace_auth_gate_initialization_failure',
-      fingerprint: ['workspace_auth_gate_initialization_failure']
-    })
-
-    expect(captureException).toHaveBeenCalledWith(
-      error,
-      expect.objectContaining({
-        fingerprint: ['workspace_auth_gate_initialization_failure'],
-        tags: expect.objectContaining({ bucket: 'canary' })
-      })
-    )
-    expect(addError).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ bucket: 'canary' })
-    )
-    expect(captureDesktopException).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ bucket: 'canary' })
-    )
-  })
-
-  it('never lets a caller tag override the resolved bucket', async () => {
-    mockFrontendBucket.value = 'canary'
-    installDesktopBridge()
-    const { reportError } = await loadReportError()
-    const error = new Error('boom')
-
-    reportError(error, {
-      surface: 'platform',
-      errorType: 'workspace_auth_gate_initialization_failure',
-      tags: { bucket: 'stable' }
-    })
-
-    expect(captureException).toHaveBeenCalledWith(
-      error,
-      expect.objectContaining({
-        tags: expect.objectContaining({ bucket: 'canary' })
-      })
-    )
-    expect(captureDesktopException).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ bucket: 'canary' })
-    )
-  })
-
-  it('omits the bucket tag before it resolves', async () => {
-    const { reportError } = await loadReportError()
-    const error = new Error('boom')
-
-    reportError(error, {
-      surface: 'platform',
-      errorType: 'workspace_auth_gate_initialization_failure'
-    })
-
-    const [, sentryOptions] = captureException.mock.calls[0] as [
-      unknown,
-      { tags: Record<string, unknown> }
-    ]
-    expect(sentryOptions.tags).not.toHaveProperty('bucket')
   })
 
   it('reaches both Sentry and Datadog from a single call', async () => {
@@ -390,6 +348,37 @@ describe('reportError', () => {
     )
   })
 
+  it('stamps the configured frontend version on the Desktop payload', async () => {
+    sentryLive(false)
+    datadogLive(false)
+    installDesktopBridge()
+    vi.resetModules()
+    const { reportError, configureErrorReporter } =
+      await import('./reportError')
+    configureErrorReporter({
+      captureException,
+      isSentryEnabled: isEnabled,
+      isCloud: () => mockIsCloud.value,
+      isHostTelemetryEnabled: hostTelemetryEnabled,
+      getDesktopTelemetry: () => desktopTelemetry,
+      frontendVersion: '1.61.13'
+    })
+
+    reportError(new Error('owner unresolved'), {
+      surface: 'agent',
+      errorType: 'agent_crdt_widget_owner_unresolved'
+    })
+
+    expect(captureDesktopException).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'owner unresolved' }),
+      {
+        error_type: 'agent_crdt_widget_owner_unresolved',
+        surface: 'agent',
+        frontend_version: '1.61.13'
+      }
+    )
+  })
+
   it('flushes a report buffered before the Desktop bridge appeared', async () => {
     sentryLive(false)
     datadogLive(false)
@@ -442,7 +431,7 @@ describe('reportError', () => {
     expect(addError).toHaveBeenCalledOnce()
   })
 
-  it('honors the host telemetry kill switch', async () => {
+  it('delivers a report held while host consent is unknown once telemetry turns on', async () => {
     sentryLive(false)
     datadogLive(false)
     hostTelemetryEnabled.mockReturnValue(false)
@@ -458,6 +447,62 @@ describe('reportError', () => {
     hostTelemetryEnabled.mockReturnValue(true)
     flushErrorReports()
     expect(captureDesktopException).toHaveBeenCalledOnce()
+  })
+
+  it('never sends the host a report raised while the user opted out of telemetry', async () => {
+    sentryLive(false)
+    datadogLive(false)
+    hostTelemetryEnabled.mockReturnValue(false)
+    hostTelemetryOptedOut.mockReturnValue(true)
+    installDesktopBridge()
+    const { reportError, flushErrorReports } = await loadReportError()
+
+    reportError(new Error('opted out'), eligible)
+
+    hostTelemetryEnabled.mockReturnValue(true)
+    hostTelemetryOptedOut.mockReturnValue(false)
+    flushErrorReports()
+    reportError(new Error('after opt-in'), eligible)
+
+    expect(captureDesktopException).toHaveBeenCalledOnce()
+    expect(captureDesktopException).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'after opt-in' }),
+      expect.anything()
+    )
+  })
+
+  it('never sends the host a held report flushed while the user opted out', async () => {
+    sentryLive(false)
+    datadogLive(false)
+    hostTelemetryEnabled.mockReturnValue(false)
+    installDesktopBridge()
+    const { reportError, flushErrorReports } = await loadReportError()
+
+    reportError(new Error('held while unknown'), eligible)
+    hostTelemetryOptedOut.mockReturnValue(true)
+    flushErrorReports()
+
+    hostTelemetryEnabled.mockReturnValue(true)
+    hostTelemetryOptedOut.mockReturnValue(false)
+    flushErrorReports()
+
+    expect(captureDesktopException).not.toHaveBeenCalled()
+  })
+
+  it('keeps an opted-out report for the other sinks', async () => {
+    sentryLive(false)
+    datadogLive(false)
+    hostTelemetryEnabled.mockReturnValue(false)
+    hostTelemetryOptedOut.mockReturnValue(true)
+    installDesktopBridge()
+    const { reportError, flushErrorReports } = await loadReportError()
+
+    reportError(new Error('opted out'), eligible)
+    datadogLive(true)
+    flushErrorReports()
+
+    expect(datadogMessages()).toEqual(['opted out'])
+    expect(captureDesktopException).not.toHaveBeenCalled()
   })
 
   it('ignores a non-callable Desktop captureException', async () => {
@@ -585,17 +630,70 @@ describe('reportError', () => {
     datadogLive(false)
     const { reportError, flushErrorReports } = await loadReportError()
 
-    for (let i = 0; i < 200; i++) {
-      reportError(new Error(`e${i}`), {
-        surface: 'platform',
-        errorType: 'resource_load_error'
-      })
-    }
+    reportEach(reportError, numbered('storm', 200), eligible)
 
     datadogLive(true)
     flushErrorReports()
 
-    expect(addError.mock.calls.length).toBeLessThanOrEqual(25)
+    expect(datadogMessages()).toEqual(numbered('storm', 25))
+  })
+
+  it('retries a Sentry failure when excluded diagnostics fill the buffer', async () => {
+    datadogLive(false)
+    const { reportError, flushErrorReports } = await loadReportError()
+    reportEach(reportError, numbered('excluded', 25), excludedFromSentry)
+    captureException.mockImplementationOnce(() => {
+      throw new Error('Sentry unavailable')
+    })
+    const failure = new Error('first-party failure')
+
+    reportError(failure, {
+      surface: 'platform',
+      errorType: 'resource_load_error'
+    })
+    flushErrorReports()
+
+    expect(captureException).toHaveBeenCalledTimes(2)
+    expect(captureException).toHaveBeenLastCalledWith(
+      failure,
+      expect.anything()
+    )
+    datadogLive(true)
+    flushErrorReports()
+    expect(addError).toHaveBeenCalledTimes(24)
+  })
+
+  it('evicts an excluded diagnostic, not an older report that needs Sentry', async () => {
+    sentryLive(false)
+    datadogLive(false)
+    const { reportError, flushErrorReports } = await loadReportError()
+    const older = new Error('older failure')
+    const newer = new Error('newer failure')
+
+    reportError(older, eligible)
+    reportEach(reportError, numbered('excluded', 24), excludedFromSentry)
+    reportError(newer, eligible)
+    sentryLive(true)
+    flushErrorReports()
+
+    expect(captureException.mock.calls.map(([error]) => error)).toEqual([
+      older,
+      newer
+    ])
+  })
+
+  it('keeps excluded diagnostics when the incoming report already reached Sentry', async () => {
+    mockIsCloud.value = true
+    datadogLive(false)
+    const { reportError, flushErrorReports } = await loadReportError()
+
+    reportEach(reportError, numbered('excluded', 25), excludedFromSentry)
+    reportError(new Error('sent to Sentry'), eligible)
+    datadogLive(true)
+    flushErrorReports()
+
+    expect(captureException).toHaveBeenCalledOnce()
+    expect(datadogMessages()).toEqual(numbered('excluded', 25))
   })
 
   it('normalizes a non-Error cause', async () => {
@@ -612,6 +710,34 @@ describe('reportError', () => {
         message: 'just a string'
       }),
       expect.anything()
+    )
+  })
+
+  it('reports a browser out-of-memory throw as a warning', async () => {
+    const { reportError } = await loadReportError()
+
+    reportError('out of memory', eligible)
+
+    expect(captureException).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'out of memory' }),
+      expect.objectContaining({ level: 'warning' })
+    )
+    expect(addError).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ level: 'warning' })
+    )
+    expect(console.warn).toHaveBeenCalledOnce()
+    expect(console.error).not.toHaveBeenCalled()
+  })
+
+  it('keeps the caller level for an Error that mentions memory', async () => {
+    const { reportError } = await loadReportError()
+
+    reportError(new Error('out of memory'), eligible)
+
+    expect(captureException).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({ level: undefined })
     )
   })
 

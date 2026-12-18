@@ -133,8 +133,8 @@ function mergeDescriptor(
     },
     set(value: unknown) {
       foreign.set?.call(this, value)
-      const normalised = foreign.get?.call(this)
-      concrete.set?.call(this, normalised === undefined ? value : normalised)
+      const normalized = foreign.get?.call(this)
+      concrete.set?.call(this, normalized === undefined ? value : normalized)
     }
   }
 }

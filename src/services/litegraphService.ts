@@ -1,6 +1,13 @@
 import { insertItems } from '@/core/graph/clipboard/graphTransfer'
+import { subgraphDefinitionCopyItems } from '@/core/graph/clipboard/subgraphDefinitionCopy'
+import {
+  canHoldOutputName,
+  convertOutputsToNamedLinks
+} from '@/core/graph/namedOutputs/namedOutputs'
+import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipboardItems'
 import type {
+  ClipboardItems,
   ExportedSubgraphInstance,
   ISerialisableNodeInput,
   ISerialisableNodeOutput,
@@ -33,7 +40,8 @@ import {
   RenderShape,
   SubgraphNode,
   createBounds,
-  outputAsSerialisable
+  inputAsSerializable,
+  outputAsSerializable
 } from '@/lib/litegraph/src/litegraph'
 import type {
   CreateNodeOptions,
@@ -43,7 +51,7 @@ import type {
   LGraph,
   Subgraph
 } from '@/lib/litegraph/src/litegraph'
-import { markNodeMenuCallback } from '@/lib/litegraph/src/types/nodeMenu'
+import { markNodeMenuCallback } from '@/renderer/extensions/graphContextMenu/nodeMenu'
 import { getNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
@@ -52,6 +60,7 @@ import { toConcreteWidget } from '@/lib/litegraph/src/widgets/widgetMap'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
+import { isProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useDialogService } from '@/services/dialogService'
 import { resolveSubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidgetCache'
@@ -111,6 +120,7 @@ import {
   nodeDefinition
 } from '@/lib/litegraph/src/nodeConstruction'
 import type { NodeConstructionCapability } from '@/lib/litegraph/src/nodeConstruction'
+import { overridePayload } from '@/lib/litegraph/src/ownedPayload'
 
 type GeneratedSubgraphNode = typeof LGraphNode & {
   new (input: SubgraphConstructionInput): SubgraphNode
@@ -142,6 +152,59 @@ const subgraphNodeRegistrations = new WeakMap<
 const missingSubgraphTargetReports = new WeakMap<LGraph, Set<string>>()
 const MAX_MISSING_SUBGRAPH_TARGET_REPORTS_PER_GRAPH = 25
 const subgraphConstructionContexts: SubgraphConstructionContext[] = []
+const latestNodeRegistrations = new Map<string, symbol>()
+
+const RESERVED_SLOT_KEYS = ['name', 'type', 'shape', 'localized_name']
+
+function withDefinedSlots(
+  node: LGraphNode,
+  data: ISerialisedNode,
+  inputDefs: Record<string, InputSpec>
+): ISerialisedNode {
+  const inputByName = new Map<string, ISerialisableNodeInput>(
+    data.inputs?.map((input) => [input.name, input]) ?? []
+  )
+  const definedInputNames = new Set(node.inputs.map((input) => input.name))
+  const definedInputs = node.inputs.map(
+    (input, index): ISerialisableNodeInput => {
+      const inputData = inputByName.get(input.name)
+      return inputData
+        ? {
+            ...inputData,
+            ...pick(input, RESERVED_SLOT_KEYS),
+            ...('widget' in input && {
+              widget: input.widget && { name: input.widget.name }
+            })
+          }
+        : {
+            ...inputAsSerializable(input, node, index),
+            ...(input.pos && { pos: [input.pos[0], input.pos[1]] }),
+            link: null
+          }
+    }
+  )
+  const extraInputs =
+    data.inputs?.filter((input) => !definedInputNames.has(input.name)) ?? []
+
+  const outputs = zip(node.outputs, data.outputs ?? []).map(
+    ([output, outputData], index) => {
+      if (!output) return outputData as ISerialisableNodeOutput
+      return outputData
+        ? { ...outputData, ...pick(output, RESERVED_SLOT_KEYS) }
+        : outputAsSerializable(output, node, index)
+    }
+  )
+
+  return overridePayload(data, {
+    inputs: [...definedInputs, ...extraInputs],
+    outputs,
+    widgets_values: migrateWidgetsValues(
+      inputDefs,
+      node.widgets ?? [],
+      data.widgets_values ?? []
+    )
+  })
+}
 
 function shouldReportMissingSubgraphTarget(
   rootGraph: LGraph,
@@ -451,33 +514,22 @@ export const useLitegraphService = () => {
     }
   }
 
-  /**
-   * @internal Add outputs to the node.
-   */
   function addOutputs(node: LGraphNode, outputs: OutputSpec[]) {
     for (const output of outputs) {
       const { name, is_list } = output
-      // TODO: Fix the typing at the node spec level
       const type = output.type === 'COMFY_MATCHTYPE_V3' ? '*' : output.type
       const shapeOptions = is_list ? { shape: LiteGraph.GRID_SHAPE } : {}
-      const typeKey = `dataTypes.${normalizeI18nKey(type)}`
-      const outputOptions = {
+      const defaultName =
+        name === type ? st(`dataTypes.${normalizeI18nKey(type)}`, name) : name
+      node.addOutput(name, type, {
         ...shapeOptions,
-        // If the output name is different from the output type, use the output name.
-        // e.g.
-        // - type ("INT"); name ("Positive") => translate name
-        // - type ("FLOAT"); name ("FLOAT") => translate type
-        localized_name:
-          type !== name
-            ? resolveNodeDefSlotText(
-                'name',
-                nodeDefName(node),
-                output.index,
-                name
-              )
-            : st(typeKey, name)
-      }
-      node.addOutput(name, type, outputOptions)
+        localized_name: resolveNodeDefSlotText(
+          'name',
+          nodeDefName(node),
+          output.index,
+          defaultName
+        )
+      })
     }
   }
 
@@ -618,7 +670,7 @@ export const useLitegraphService = () => {
         addOutputs(this, registration.nodeDef.outputs)
         setInitialSize(this)
         this.serialize_widgets = true
-        void extensionService.invokeExtensionsAsync('nodeCreated', this)
+        extensionService.invokeNodeCreated(this)
       }
 
       protected override createPromotedHostWidget(
@@ -652,48 +704,13 @@ export const useLitegraphService = () => {
       }
 
       override configure(data: ISerialisedNode): void {
-        const RESERVED_KEYS = ['name', 'type', 'shape', 'localized_name']
-
-        const inputByName = new Map<string, ISerialisableNodeInput>(
-          data.inputs?.map((input) => [input.name, input]) ?? []
+        super.configure(
+          withDefinedSlots(
+            this,
+            data,
+            subgraphNodeRegistration(this.subgraph).nodeDef.inputs
+          )
         )
-        const definedInputNames = new Set(
-          this.inputs.map((input) => input.name)
-        )
-        const definedInputs = this.inputs.map((input) => {
-          const inputData = inputByName.get(input.name)
-          return inputData
-            ? {
-                ...inputData,
-                ...pick(input, RESERVED_KEYS.concat('widget'))
-              }
-            : input
-        })
-        const extraInputs = data.inputs?.filter(
-          (input) => !definedInputNames.has(input.name)
-        )
-        data.inputs = [...definedInputs, ...(extraInputs ?? [])]
-
-        data.outputs = zip(this.outputs, data.outputs ?? []).map(
-          ([output, outputData], index) => {
-            if (!output) return outputData as ISerialisableNodeOutput
-
-            return outputData
-              ? {
-                  ...outputData,
-                  ...pick(output, RESERVED_KEYS)
-                }
-              : outputAsSerialisable(output, this, index)
-          }
-        )
-
-        data.widgets_values = migrateWidgetsValues(
-          subgraphNodeRegistration(this.subgraph).nodeDef.inputs,
-          this.widgets,
-          data.widgets_values ?? []
-        )
-
-        super.configure(data)
       }
     }
 
@@ -716,6 +733,8 @@ export const useLitegraphService = () => {
   }
 
   async function registerNodeDef(nodeId: string, nodeDefV1: ComfyNodeDefV1) {
+    const registration = Symbol(nodeId)
+    latestNodeRegistrations.set(nodeId, registration)
     const node = class ComfyNode extends LGraphNode {
       static comfyClass: string
       static override title: string
@@ -736,56 +755,15 @@ export const useLitegraphService = () => {
           this.bgcolor = LGraphCanvas.node_colors.yellow.bgcolor
         }
 
-        void extensionService.invokeExtensionsAsync('nodeCreated', this)
+        extensionService.invokeNodeCreated(this)
       }
 
       /**
-       * Configure the node from a serialised node. Keep 'name', 'type', 'shape',
+       * Configure the node from a serialized node. Keep 'name', 'type', 'shape',
        * and 'localized_name' information from the original node definition.
        */
       override configure(data: ISerialisedNode): void {
-        const RESERVED_KEYS = ['name', 'type', 'shape', 'localized_name']
-
-        const inputByName = new Map<string, ISerialisableNodeInput>(
-          data.inputs?.map((input) => [input.name, input]) ?? []
-        )
-        const definedInputNames = new Set(
-          this.inputs.map((input) => input.name)
-        )
-        const definedInputs = this.inputs.map((input) => {
-          const inputData = inputByName.get(input.name)
-          return inputData
-            ? {
-                ...inputData,
-                ...pick(input, RESERVED_KEYS.concat('widget'))
-              }
-            : input
-        })
-        const extraInputs = data.inputs?.filter(
-          (input) => !definedInputNames.has(input.name)
-        )
-        data.inputs = [...definedInputs, ...(extraInputs ?? [])]
-
-        data.outputs = zip(this.outputs, data.outputs ?? []).map(
-          ([output, outputData], index) => {
-            if (!output) return outputData as ISerialisableNodeOutput
-
-            return outputData
-              ? {
-                  ...outputData,
-                  ...pick(output, RESERVED_KEYS)
-                }
-              : outputAsSerialisable(output, this, index)
-          }
-        )
-
-        data.widgets_values = migrateWidgetsValues(
-          ComfyNode.nodeData.inputs,
-          this.widgets ?? [],
-          data.widgets_values ?? []
-        )
-
-        super.configure(data)
+        super.configure(withDefinedSlots(this, data, ComfyNode.nodeData.inputs))
       }
     }
 
@@ -801,6 +779,8 @@ export const useLitegraphService = () => {
       node,
       nodeDefV1 // Receives V1 NodeDef, and potentially make modifications to it
     )
+
+    if (latestNodeRegistrations.get(nodeId) !== registration) return
 
     const nodeDef = new ComfyNodeDefImpl(nodeDefV1)
     node.nodeData = nodeDef
@@ -871,6 +851,25 @@ export const useLitegraphService = () => {
           canvas.setDirty(true, true)
         }
       })
+
+      const { graph } = canvas
+      if (
+        graph &&
+        canHoldOutputName(this) &&
+        this.outputs.some((output) => output.links?.length)
+      ) {
+        const selected = selectedCanvasNodes(canvas)
+        options.push({
+          content: t('contextMenu.Convert to Named Links'),
+          callback: () => {
+            convertOutputsToNamedLinks(
+              canvas,
+              graph,
+              selected.includes(this) ? selected : [this]
+            )
+          }
+        })
+      }
 
       if (!clipspace.returnNode) {
         options.push({
@@ -1024,55 +1023,126 @@ export const useLitegraphService = () => {
     }
   }
 
+  function foreignSubgraphCopyItems(type: string): ClipboardItems | undefined {
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph || rootGraph.subgraphs.has(type)) return undefined
+    if (!(type in LiteGraph.registered_node_types)) return undefined
+    const registered = LiteGraph.registered_node_types[type]
+    if (!(registered.prototype instanceof SubgraphNode)) return undefined
+
+    const owner = useWorkflowStore().openWorkflows.find((workflow) => {
+      const definition = workflow.graph?.subgraphs.get(type)
+      if (!definition) return false
+      const generated = subgraphNodeRegistrations.get(definition)?.generated
+      return (
+        generated &&
+        (generated === registered || registered.prototype instanceof generated)
+      )
+    })
+    return subgraphDefinitionCopyItems({
+      workflow: owner?.activeState,
+      subgraphId: type,
+      destination: rootGraph.subgraphs
+    })
+  }
+
+  type InsertSubgraphOptions = {
+    items: ClipboardItems
+    options: CreateNodeOptions
+    addOptions?: GraphAddOptions
+    finalizeNode?: (node: LGraphNode) => void
+    insertFailure: [message: string, errorType: string]
+    resolveFailure: [message: string, errorType: string]
+  }
+
+  function insertSubgraphItems({
+    items,
+    options,
+    addOptions,
+    finalizeNode,
+    insertFailure,
+    resolveFailure
+  }: InsertSubgraphOptions): LGraphNode | null {
+    const canvas = canvasStore.getCanvas()
+    let results: ReturnType<typeof insertItems>
+    let cause: unknown
+    try {
+      results = insertItems(canvas, items, {
+        position: options.pos,
+        finalizeNode
+      })
+    } catch (error) {
+      cause = error
+    }
+    if (!results) {
+      reportError(new Error(insertFailure[0], { cause }), {
+        errorType: insertFailure[1],
+        surface: 'graph'
+      })
+      return null
+    }
+    const node = results.nodes.values().next().value
+    if (!node) {
+      reportError(new Error(resolveFailure[0]), {
+        errorType: resolveFailure[1],
+        surface: 'graph'
+      })
+      return null
+    }
+    if (addOptions?.ghost) {
+      node.flags.ghost = true
+      canvas.graph?.trigger('node:property:changed', {
+        nodeId: node.id,
+        property: 'flags.ghost',
+        oldValue: false,
+        newValue: true
+      })
+      canvas.startGhostPlacement(node, addOptions.dragEvent)
+    }
+    return node
+  }
+
   function addNodeOnGraph(
     nodeDef: ComfyNodeDefV1 | ComfyNodeDefV2,
     options: CreateNodeOptions = {},
     addOptions?: GraphAddOptions
   ): LGraphNode | null {
+    if (isProjectSwitching()) return null
     options.pos ??= getCanvasCenter()
 
     if (isBlueprintType(nodeDef.name)) {
-      const canvas = canvasStore.getCanvas()
       const bp = useSubgraphStore().getBlueprint(nodeDef.name)
-      const { nodes, subgraphs } = workflowToClipboardItems(bp)
-      const results = insertItems(
-        canvas,
-        { nodes, subgraphs },
-        {
-          position: options.pos
-        }
-      )
-      if (!results) {
-        reportError(new Error('Failed to add subgraph blueprint'), {
-          errorType: 'failure_adding_subgraph_blueprint',
-          surface: 'graph'
-        })
-        return null
-      }
-      const node = results.nodes.values().next().value
-      if (!node) {
-        reportError(
-          new Error(
-            'Subgraph blueprint was added, but failed to resolve a subgraph Node'
-          ),
-          {
-            errorType: 'failure_resolving_added_subgraph_blueprint',
-            surface: 'graph'
-          }
-        )
-        return null
-      }
-      if (addOptions?.ghost) {
-        node.flags.ghost = true
-        canvas.graph?.trigger('node:property:changed', {
-          nodeId: node.id,
-          property: 'flags.ghost',
-          oldValue: false,
-          newValue: true
-        })
-        canvas.startGhostPlacement(node, addOptions.dragEvent)
-      }
-      return node
+      return insertSubgraphItems({
+        items: workflowToClipboardItems(bp),
+        options,
+        addOptions,
+        insertFailure: [
+          'Failed to add subgraph blueprint',
+          'failure_adding_subgraph_blueprint'
+        ],
+        resolveFailure: [
+          'Subgraph blueprint was added, but failed to resolve a subgraph Node',
+          'failure_resolving_added_subgraph_blueprint'
+        ]
+      })
+    }
+
+    const copyItems = foreignSubgraphCopyItems(nodeDef.name)
+    if (copyItems) {
+      return insertSubgraphItems({
+        items: copyItems,
+        options,
+        finalizeNode: setInitialSize,
+        addOptions,
+        insertFailure: [
+          'Failed to copy subgraph from another workflow',
+          'failure_copying_foreign_subgraph'
+        ],
+        resolveFailure: [
+          'Subgraph copy was added, but failed to resolve a subgraph Node',
+          'failure_resolving_copied_foreign_subgraph'
+        ]
+      })
     }
 
     const graph =

@@ -38,15 +38,6 @@ function resolveFlag<T>(
   return remoteConfigValue ?? api.getServerFeature(flagKey, defaultValue)
 }
 
-/**
- * A flag that enables a payment flow: same channels as `resolveFlag`, but only
- * a literal `true` counts. A malformed wire value (`'true'`, `1`) or a failed
- * lookup resolves to false rather than switching a charge onto a new transport.
- *
- * Needs no auth gate: the server returns a concrete `false` for these keys to
- * an unauthenticated caller, so the anonymous window resolves to the legacy
- * rail and cannot enable a flow before authenticated config confirms it.
- */
 function resolveStrictBooleanFlag(
   flagKey: string,
   remoteConfigValue: unknown
@@ -376,6 +367,12 @@ export function useFeatureFlags() {
         remoteConfig().billing_auto_top_up_at_checkout_enabled
       )
     },
+    get billingAddressCorrectionEnabled() {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.BILLING_ADDRESS_CORRECTION_ENABLED,
+        remoteConfig().billing_address_correction_enabled
+      )
+    },
     /** Top-up, subscription and billing reads run on the billing SDK on Cloud. */
     get billingSdkRailEnabled() {
       return isCloud
@@ -385,6 +382,12 @@ export function useFeatureFlags() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.UNIFIED_BILLING_SETTINGS,
         remoteConfig().unified_billing_settings
+      )
+    },
+    get autoTopUpTaxNoticeEnabled() {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.AUTO_TOP_UP_TAX_NOTICE_ENABLED,
+        remoteConfig().auto_top_up_tax_notice_enabled
       )
     },
     get oauthConsentSwitchAccountEnabled() {
@@ -416,14 +419,24 @@ export function useFeatureFlags() {
         false
       )
     },
-    get projectsEnabled() {
+    get assetsEnabled() {
+      const cloudAssets = isCloud ? (remoteConfig().assets ?? true) : undefined
+      return resolveFlag('assets', cloudAssets, false)
+    },
+    get assetManagementEnabled(): boolean {
       return resolveStrictBooleanFlag(
-        ServerFeatureFlag.PROJECTS_ENABLED,
+        ServerFeatureFlag.ASSET_MANAGEMENT,
         undefined
       )
     },
-    get assetsEnabled() {
-      return isCloud || resolveFlag('assets', undefined, false)
+    get assetFoldersEnabled(): boolean {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.ASSET_FOLDERS,
+        undefined
+      )
+    },
+    get assetSearchEnabled(): boolean {
+      return resolveStrictBooleanFlag(ServerFeatureFlag.ASSET_SEARCH, undefined)
     },
     get agentCrdtDebugEnabled() {
       return resolveStrictBooleanFlag(
@@ -496,17 +509,23 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.BILLING_NEW_UX_ENABLED]: flags.billingNewUxEnabled,
       [ServerFeatureFlag.BILLING_AUTO_TOP_UP_AT_CHECKOUT_ENABLED]:
         flags.billingAutoTopUpAtCheckoutEnabled,
+      [ServerFeatureFlag.BILLING_ADDRESS_CORRECTION_ENABLED]:
+        flags.billingAddressCorrectionEnabled,
       [ServerFeatureFlag.UNIFIED_BILLING_SETTINGS]:
         flags.unifiedBillingSettingsEnabled,
+      [ServerFeatureFlag.AUTO_TOP_UP_TAX_NOTICE_ENABLED]:
+        flags.autoTopUpTaxNoticeEnabled,
       [ServerFeatureFlag.OAUTH_CONSENT_SWITCH_ACCOUNT_ENABLED]:
         flags.oauthConsentSwitchAccountEnabled,
       [ServerFeatureFlag.V1_PAYMENT_RECOVERY]: flags.v1PaymentRecovery,
       [ServerFeatureFlag.SIGNUP_TURNSTILE]: flags.signupTurnstileMode,
       [ServerFeatureFlag.SUPPORTS_MODEL_TYPE_TAGS]: flags.supportsModelTypeTags,
-      [ServerFeatureFlag.PROJECTS_ENABLED]: flags.projectsEnabled,
       [ServerFeatureFlag.AGENT_IN_APP_EXPERIENCE]:
         flags.agentInAppExperienceEnabled,
       [ServerFeatureFlag.AGENT_CRDT_DEBUG]: flags.agentCrdtDebugEnabled,
+      [ServerFeatureFlag.ASSET_MANAGEMENT]: flags.assetManagementEnabled,
+      [ServerFeatureFlag.ASSET_FOLDERS]: flags.assetFoldersEnabled,
+      [ServerFeatureFlag.ASSET_SEARCH]: flags.assetSearchEnabled,
       assets: flags.assetsEnabled
     }
 

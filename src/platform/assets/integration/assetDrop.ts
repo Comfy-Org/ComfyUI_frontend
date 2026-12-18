@@ -7,6 +7,7 @@ import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import type { DroppedFile } from '@/utils/eventUtils'
 import {
   fetchDroppedFile,
+  fileNameFromUri,
   getDroppedFiles,
   getDroppedUri
 } from '@/utils/eventUtils'
@@ -42,7 +43,7 @@ export function getDroppedAsset(
   const name = asset?.display_name ?? asset?.filename
   const uri = getDroppedUri(dataTransfer)
   const ref = asset?.attachment_ref
-  const fallbackName = ref ?? uri
+  const fallbackName = ref ?? (uri && fileNameFromUri(uri))
   if (!fallbackName) return undefined
 
   return {
@@ -53,6 +54,12 @@ export function getDroppedAsset(
     previewUrl: asset?.preview_url,
     mediaUrl: asset?.media_url
   }
+}
+
+const uriOnlyFiles = new WeakSet<File>()
+
+export function isUriOnlyDrop(file: File): boolean {
+  return uriOnlyFiles.has(file)
 }
 
 export async function extractFilesFromDragEvent(
@@ -66,6 +73,8 @@ export async function extractFilesFromDragEvent(
   const asset = getDroppedAsset(event.dataTransfer)
   if (!asset) return []
 
-  const file = await fetchDroppedFile(asset)
+  const uriOnly = !parseAssetInfo(event.dataTransfer)
+  const file = await fetchDroppedFile(asset, { inferJsonType: uriOnly })
+  if (file && uriOnly) uriOnlyFiles.add(file)
   return file ? [file] : []
 }

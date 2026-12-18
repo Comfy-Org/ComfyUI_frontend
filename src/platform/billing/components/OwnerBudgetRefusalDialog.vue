@@ -6,7 +6,11 @@
     @close="onClose"
   >
     <template #title>
-      {{ t('subscription.plansLink.runRefusedTitle') }}
+      {{
+        heldJob
+          ? t('subscription.plansLink.budgetRefused.owner.heldJobTitle')
+          : t('subscription.plansLink.runRefusedTitle')
+      }}
     </template>
 
     <div class="flex flex-col gap-3">
@@ -90,14 +94,20 @@ import Button from '@comfyorg/design-system/button/Button'
 import { formatCredits } from '@/base/credits/comfyCredits'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
+import { ownerBudgetRefusalKey } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { formatResetDate } from '@/platform/workflowErrors/errorCatalog/promptErrorResolver'
 import { usePlatformHandoff } from '@/platform/billing/composables/usePlatformHandoff'
 import { platformLinkRel } from '@/platform/workspace/utils/platformLink'
 import { useTelemetry } from '@comfyorg/telemetry'
 
-const { refusal, onClose } = defineProps<{
+const {
+  refusal,
+  onClose,
+  heldJob = false
+} = defineProps<{
   refusal: OwnerBudgetRefusal
   onClose: () => void
+  heldJob?: boolean
 }>()
 
 const { canSetBudgets } = useBillingCapabilities()
@@ -150,14 +160,15 @@ function scopeLabel(scopeKind: string): string {
 }
 
 const body = computed(() => {
-  const ownerKey = canSetBudgets.value
-    ? `subscription.plansLink.budgetRefused.owner.${refusal.cap}`
-    : `subscription.plansLink.budgetRefused.owner.cannotRaise.${refusal.cap}`
-  const sentence = t(ownerKey, {
-    spent: credits(refusal.spentCredits),
-    limit: credits(refusal.limitCredits),
-    resetDate: formatResetDate(refusal.resetsAt)
-  })
+  const cap = heldJob && refusal.cap === 'apiKey' ? 'heldApiKey' : refusal.cap
+  const sentence = t(
+    ownerBudgetRefusalKey(cap, { canSetBudgets: canSetBudgets.value }),
+    {
+      spent: credits(refusal.spentCredits),
+      limit: credits(refusal.limitCredits),
+      resetDate: formatResetDate(refusal.resetsAt)
+    }
+  )
   return [
     sentence,
     t('subscription.plansLink.budgetRefused.runningJobsMayStop'),

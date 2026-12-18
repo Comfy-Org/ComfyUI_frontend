@@ -5,6 +5,8 @@ import type {
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+
 const k = 'workspacePanel.billingTab.credits'
 
 /** The Billing tab Credits card strings in the app locale. */
@@ -41,6 +43,7 @@ export function useCreditsCardCopy() {
 /** The credits flyout breakdown strings in the app locale. */
 export function useCreditsBreakdownCopy() {
   const { t } = useI18n()
+  const { canViewWorkspaceUsage } = useBillingCapabilities()
   return computed<CreditsBreakdownCopy>(() => ({
     planCredits: t('profileMenu.planCredits'),
     topUpCredits: t('profileMenu.topUpCredits'),
@@ -53,6 +56,8 @@ export function useCreditsBreakdownCopy() {
     refills: (date) => t('subscription.refillsDate', { date }),
     refillsAfterPayment: t('subscription.refillsAfterPayment'),
     availableUntil: (date) => t(`${k}.availableUntil`, { date }),
-    unavailable: t('profileMenu.balanceUnavailable')
+    unavailable: canViewWorkspaceUsage.value
+      ? t('profileMenu.balanceUnavailable')
+      : t('profileMenu.balanceHiddenFromMembers')
   }))
 }

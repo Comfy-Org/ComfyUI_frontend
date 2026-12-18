@@ -2,6 +2,8 @@ import { t } from '@/i18n'
 import type { AssetSortOption } from '@comfyorg/assets-core/filtering'
 import { sortAssets } from '@comfyorg/assets-core/filtering'
 
+import { createTermMatcher } from '@/base/common/termSearch'
+
 import type { FormDropdownItem, SortOption } from './types'
 
 /** Marks the dropdown's teleported popover panels so a press inside them does not dismiss the dropdown. */
@@ -11,13 +13,9 @@ export async function defaultSearcher(
   query: string,
   items: readonly FormDropdownItem[]
 ) {
-  if (query.trim() === '') return items
-  const words = query.trim().toLowerCase().split(' ')
-  return items.filter((item) => {
-    const name = item.name.toLowerCase()
-    const label = item.label?.toLowerCase() ?? ''
-    return words.every((word) => name.includes(word) || label.includes(word))
-  })
+  const matches = createTermMatcher(query)
+  if (!matches) return items
+  return items.filter((item) => matches([item.name, item.label ?? '']))
 }
 
 /**

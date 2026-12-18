@@ -4,6 +4,7 @@ import type { AddCreditsWait } from './addCreditsRefusal'
 /** One English table every host translates by key; `{support}` marks where the support link renders. */
 export const ADD_CREDITS_COPY = {
   title: 'Add credits',
+  plansOpenFailed: 'Couldn’t open plans. Try again.',
   customAmountLabel: 'Or enter an amount',
   'amountError.below_min': 'Minimum is {amount}.',
   'amountError.above_max':
@@ -12,14 +13,19 @@ export const ADD_CREDITS_COPY = {
   negativeBalance: 'Your balance is −{credits} credits.',
   balanceAfter: 'After this top-up: {credits} credits.',
   stillNegativeAfter: 'Still negative after this top-up: −{credits} credits.',
-  'planLine.no_plan':
-    "Buying credits doesn't start a Cloud plan. Subscribe to run workflows on Cloud.",
-  'planLine.ended':
-    "Buying credits doesn't restart your Cloud plan. Resubscribe to run workflows on Cloud.",
+  'planTitle.no_plan': 'You need a Cloud plan to run workflows on Cloud',
+  'planTitle.ended': 'You need an active Cloud plan to run workflows on Cloud',
+  'planTitle.ended_sales_managed':
+    'You need an active Cloud plan to run workflows on Cloud',
+  'planTitle.free_runs':
+    'You need a Cloud plan to keep running workflows on Cloud',
+  'planLine.no_plan': "Buying credits doesn't start a plan.",
+  'planLine.ended': "Buying credits doesn't restart your plan.",
   'planLine.ended_sales_managed':
-    "Buying credits doesn't restart your Cloud plan. Contact sales to renew it.",
+    "Buying credits doesn't restart your plan. Contact sales to renew it.",
   'planLine.free_runs':
-    "Buying credits doesn't start a Cloud plan. Subscribe to keep running workflows once your free runs are used.",
+    "Buying credits doesn't start a plan. Once your free runs are used, running workflows needs a plan.",
+  choosePlan: 'Choose a plan',
   credits: '{credits} credits',
   creditsUnavailable: '— credits',
   paidAtCheckout: '{amount}, paid at checkout',

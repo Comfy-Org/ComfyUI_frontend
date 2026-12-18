@@ -147,6 +147,12 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
     if (missingMediaValues.value.has(currentValue)) return undefined
     if (availableItems.value.some((item) => item.name === currentValue))
       return undefined
+    if (
+      toValue(options.isAssetMode) &&
+      assetData &&
+      !assetItems.value.some((item) => item.name === currentValue)
+    )
+      return undefined
 
     return {
       id: `missing-${currentValue}`,

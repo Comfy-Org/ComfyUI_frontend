@@ -1,3 +1,7 @@
+import { readFile } from 'node:fs/promises'
+
+import type { UploadImageResponse } from '@comfyorg/ingest-types'
+
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -45,13 +49,42 @@ test.describe(
         const loadImageNode = comfyPage.vueNodes.getNodeByTitle('Load Image')
         await expect(loadImageNode).toBeVisible()
 
+        const image = await readFile(assetPath('test_upload_image.png'))
+        let contentRequests = 0
+        let uploadedOriginal = false
+        const uploadedName = `recovered-${STALE_TEMP_ASSET.name}`
+        await comfyPage.page.route(
+          `**/assets/${STALE_TEMP_ASSET.id}/content*`,
+          (route) => {
+            contentRequests++
+            return route.fulfill({ body: image, contentType: 'image/png' })
+          }
+        )
+        await comfyPage.page.route('**/upload/image', (route) => {
+          const multipart = route.request().postDataBuffer()
+          uploadedOriginal =
+            !tempAvailable &&
+            contentRequests > 0 &&
+            !!multipart?.includes(`filename="${STALE_TEMP_ASSET.name}"`) &&
+            multipart.includes(image)
+          if (!uploadedOriginal) return route.abort()
+          const uploadResponse: UploadImageResponse = {
+            name: uploadedName,
+            subfolder: '',
+            type: 'input'
+          }
+          return route.fulfill({ json: uploadResponse })
+        })
+
         await comfyPage.page.route('**/view?**', async (route) => {
           const url = new URL(route.request().url())
           const filename = url.searchParams.get('filename')
           if (
             (filename === STALE_TEMP_ASSET.hash &&
               (!tempAvailable || url.searchParams.get('type') !== 'temp')) ||
-            filename === `${STALE_TEMP_ASSET.hash} [temp]`
+            filename === `${STALE_TEMP_ASSET.hash} [temp]` ||
+            (filename === uploadedName &&
+              (!uploadedOriginal || url.searchParams.get('type') !== 'input'))
           ) {
             return route.fulfill({ status: 404 })
           }
@@ -63,11 +96,12 @@ test.describe(
           const imageWidget = await loadImageNodeRef.getWidgetByName('image')
           await expect
             .poll(() => imageWidget.getValue())
-            .toBe(`${STALE_TEMP_ASSET.hash} [temp]`)
+            .toBe(
+              tempAvailable ? `${STALE_TEMP_ASSET.hash} [temp]` : uploadedName
+            )
         })
 
         await test.step('Show the dropped asset preview', async () => {
-          test.fail(!tempAvailable)
           await expect(
             loadImageNode.getByTestId(TestIds.node.mainImage)
           ).toBeVisible()

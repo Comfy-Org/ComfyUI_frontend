@@ -63,6 +63,13 @@ export const PRESERVED_QUERY_DEFINITIONS: PreservedQueryDefinition[] = [
     rejectRepeated: true
   },
   {
+    namespace: PRESERVED_QUERY_NAMESPACES.PROJECT,
+    keys: ['project', 'workflowId'],
+    requiredKey: 'project',
+    rejectRepeated: true,
+    markEmpty: true
+  },
+  {
     namespace: PRESERVED_QUERY_NAMESPACES.DEPLOYMENT,
     keys: ['deployment'],
     rejectRepeated: true

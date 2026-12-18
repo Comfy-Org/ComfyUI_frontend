@@ -63,6 +63,12 @@ export class ComfyNodeSearchBoxV2 {
     return this.dialog.getByTestId(searchBoxV2.typeFilter(key))
   }
 
+  async getOptionCount(): Promise<number> {
+    return this.results.evaluateAll((mountedOptions) =>
+      Number(mountedOptions[0]?.getAttribute('aria-setsize') ?? 0)
+    )
+  }
+
   async applyTypeFilter(
     key: 'input' | 'output',
     typeName: string
@@ -108,11 +114,21 @@ export class ComfyNodeSearchBoxV2 {
     await this.input.fill(query)
     await expect(this.results.first()).toContainText(query)
     await this.comfyPage.page.keyboard.press('Enter')
+    await this.waitForClosed()
+    await this.comfyPage.page.mouse.click(position.x, position.y)
+  }
+
+  /** Close with Escape and wait until the canvas receives pointer input again. */
+  async dismiss(): Promise<void> {
+    await this.comfyPage.page.keyboard.press('Escape')
+    await this.waitForClosed()
+  }
+
+  private async waitForClosed(): Promise<void> {
     await expect(this.dialog).toBeHidden()
     await expect(this.comfyPage.page.getByTestId('dialog-overlay')).toHaveCount(
       0
     )
-    await this.comfyPage.page.mouse.click(position.x, position.y)
   }
 
   /** {@link addNode}, returning the id the graph gave the added node. */

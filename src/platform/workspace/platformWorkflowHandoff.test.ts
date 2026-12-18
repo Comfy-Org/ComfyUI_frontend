@@ -1,4 +1,4 @@
-import { fromPartial } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -167,9 +167,16 @@ describe('answerWorkflowHandoff', () => {
   })
 })
 
+interface SavedWorkflow {
+  nodes: Record<string, unknown>[]
+  definitions?: unknown
+}
+
 describe('openPlatformWithWorkflow', () => {
   const WIZARD_URL =
     /^https:\/\/platform\.comfy\.org\/profile\/builds\/new\?step=import&handoff=([A-Za-z0-9_-]{16,64})&utm_source=comfy_cloud&utm_medium=app&utm_content=custom-deployment-card&workspace=ws-123$/
+  const LOCAL_WIZARD_URL =
+    /^https:\/\/platform\.comfy\.org\/profile\/builds\/new\?step=import&handoff=([A-Za-z0-9_-]{16,64})&utm_source=comfyui&utm_medium=app&utm_content=deploy-setup-card$/
 
   beforeEach(() => {
     vi.useFakeTimers()
@@ -178,9 +185,11 @@ describe('openPlatformWithWorkflow', () => {
     useWorkflowStore().activeWorkflow = null
   })
 
-  function openWorkflow(prepareForSave?: () => void) {
-    const saved = { nodes: [{ id: 1, type: 'BiRefNet' }] }
-    const workflow = {
+  function openWorkflow(
+    prepareForSave?: () => void,
+    saved: SavedWorkflow = { nodes: [{ id: 1, type: 'BiRefNet' }] }
+  ) {
+    const workflow: { activeState: SavedWorkflow } & Record<string, unknown> = {
       filename: 'portrait',
       activeState: { nodes: [{ id: 1, type: 'Stale' }] },
       changeTracker: {
@@ -191,7 +200,7 @@ describe('openPlatformWithWorkflow', () => {
           })
       }
     }
-    useWorkflowStore().activeWorkflow = fromPartial(workflow)
+    useWorkflowStore().activeWorkflow = fromAny(workflow)
     return saved
   }
 
@@ -220,6 +229,164 @@ describe('openPlatformWithWorkflow', () => {
       PLATFORM
     )
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it("puts the click's hand-off id on the wizard link", () => {
+    openWorkflow()
+    const { wizard, close } = openedWindow()
+    const open = vi.spyOn(window, 'open').mockReturnValue(wizard)
+
+    openPlatformWithWorkflow('deploy-setup-card', 'journey-1')
+    close()
+    vi.advanceTimersByTime(1000)
+
+    expect(
+      new URL(String(open.mock.calls[0][0])).searchParams.get('correlation_id')
+    ).toBe('journey-1')
+  })
+
+  it('opens the wizard from a local build through a blank tab that sends no referrer and keeps this tab as its opener, then hands it the open workflow', () => {
+    vi.stubGlobal('__DISTRIBUTION__', 'localhost')
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    openWorkflow()
+    const { wizard, postMessage, close } = openedWindow()
+    const tabDocument = document.implementation.createHTMLDocument()
+    const clicked: HTMLAnchorElement[] = []
+    tabDocument.addEventListener('click', (event) => {
+      event.preventDefault()
+      clicked.push(event.target as HTMLAnchorElement)
+    })
+    Object.assign(wizard, { document: tabDocument })
+    const open = vi.spyOn(window, 'open').mockReturnValue(wizard)
+
+    expect(openPlatformWithWorkflow('deploy-setup-card')).toBe(true)
+    const [link] = clicked
+    const nonce = LOCAL_WIZARD_URL.exec(link.href)?.[1]
+    receive({ ...READY, nonce }, wizard)
+    close()
+    vi.advanceTimersByTime(1000)
+
+    expect(open).toHaveBeenCalledExactlyOnceWith('', '_blank')
+    expect(link.rel).toBe('noreferrer')
+    expect(nonce).toBeDefined()
+    expect(postMessage).toHaveBeenCalledExactlyOnceWith(
+      {
+        type: 'comfy-build-handoff:workflow',
+        nonce,
+        filename: 'portrait.json',
+        workflow: WORKFLOW
+      },
+      PLATFORM
+    )
+  })
+
+  function handOver(saved: SavedWorkflow): unknown {
+    openWorkflow(undefined, saved)
+    const { wizard, postMessage } = openedWindow()
+    const open = vi.spyOn(window, 'open').mockReturnValue(wizard)
+    openPlatformWithWorkflow('custom-deployment-card')
+    const nonce = WIZARD_URL.exec(String(open.mock.calls[0][0]))?.[1]
+    receive({ ...READY, nonce }, wizard)
+    return postMessage.mock.calls[0][0].workflow
+  }
+
+  const note = 'padding. '.repeat(200)
+
+  function noteNode(id: number) {
+    return {
+      id,
+      type: 'Note',
+      widgets_values: [note],
+      widgets_values_named: { text: note }
+    }
+  }
+
+  function positionalOnly(id: number) {
+    return { id, type: 'Note', widgets_values: [note] }
+  }
+
+  it('hands over a long note once, by position, at every subgraph depth, and keeps the named values of every other node', () => {
+    const loader = {
+      id: 2,
+      type: 'LoraLoader',
+      widgets_values: ['style.safetensors', 1, 1],
+      widgets_values_named: {
+        lora_name: 'style.safetensors',
+        strength_model: 1,
+        strength_clip: 1
+      }
+    }
+    const markdownNote = {
+      id: 3,
+      type: 'MarkdownNote',
+      widgets_values: [note],
+      widgets_values_named: { text: note }
+    }
+
+    const handed = handOver({
+      nodes: [noteNode(1), loader],
+      definitions: {
+        subgraphs: [
+          {
+            nodes: [markdownNote],
+            definitions: { subgraphs: [{ nodes: [noteNode(4)] }] }
+          }
+        ]
+      }
+    })
+
+    expect(handed).toEqual({
+      nodes: [positionalOnly(1), loader],
+      definitions: {
+        subgraphs: [
+          {
+            nodes: [{ id: 3, type: 'MarkdownNote', widgets_values: [note] }],
+            definitions: { subgraphs: [{ nodes: [positionalOnly(4)] }] }
+          }
+        ]
+      }
+    })
+  })
+
+  it.for([
+    {
+      when: 'it is not a note, whose widget layout another version may change',
+      node: {
+        id: 1,
+        type: 'CLIPTextEncode',
+        widgets_values: [note],
+        widgets_values_named: { text: note }
+      }
+    },
+    {
+      when: 'it has more widgets than the long text',
+      node: {
+        id: 1,
+        type: 'PromptedLoader',
+        widgets_values: [note, 'model.safetensors'],
+        widgets_values_named: { prompt: note, ckpt_name: 'model.safetensors' }
+      }
+    },
+    {
+      when: 'the positions lost the text',
+      node: {
+        id: 1,
+        type: 'Note',
+        widgets_values: [],
+        widgets_values_named: { text: note }
+      }
+    },
+    {
+      when: 'the positions hold another text',
+      node: {
+        id: 1,
+        type: 'Note',
+        widgets_values: ['short'],
+        widgets_values_named: { text: note }
+      }
+    }
+  ])('keeps the named copy of a long text when $when', ({ node }) => {
+    expect(handOver({ nodes: [node] })).toEqual({ nodes: [node] })
   })
 
   it('makes a new nonce for each click', () => {
@@ -269,13 +436,24 @@ describe('openPlatformWithWorkflow', () => {
       opens: 0
     },
     {
-      when: 'the build is not Cloud, so a new tab must send no referrer',
+      when: 'a local build has its blank tab blocked',
       arrange: () => {
         openWorkflow()
         vi.stubGlobal('__DISTRIBUTION__', 'localhost')
-        vi.spyOn(window, 'open')
+        vi.spyOn(window, 'open').mockReturnValue(null)
       },
-      opens: 0
+      opens: 1
+    },
+    {
+      when: 'a local build cannot reach into its blank tab',
+      arrange: () => {
+        openWorkflow()
+        vi.stubGlobal('__DISTRIBUTION__', 'localhost')
+        const { wizard } = openedWindow()
+        Object.assign(wizard, { close: vi.fn() })
+        vi.spyOn(window, 'open').mockReturnValue(wizard)
+      },
+      opens: 1
     },
     {
       when: 'Desktop hands new tabs to the system browser',
@@ -297,6 +475,18 @@ describe('openPlatformWithWorkflow', () => {
       expect(addListener).not.toHaveBeenCalledWith('message', expect.anything())
     }
   )
+
+  it('closes the blank tab a local build cannot reach into', () => {
+    openWorkflow()
+    vi.stubGlobal('__DISTRIBUTION__', 'localhost')
+    const { wizard } = openedWindow()
+    const close = vi.fn()
+    Object.assign(wizard, { close })
+    vi.spyOn(window, 'open').mockReturnValue(wizard)
+
+    expect(openPlatformWithWorkflow('deploy-setup-card')).toBe(false)
+    expect(close).toHaveBeenCalledOnce()
+  })
 
   it('reports a workflow that cannot be captured and leaves the opening to the link', () => {
     const failure = new Error('A custom node failed to serialize')

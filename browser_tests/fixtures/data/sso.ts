@@ -8,10 +8,7 @@ import { WEB_SESSION } from '@e2e/fixtures/data/webSession'
 
 export const SSO_EMAIL = 'ada@acme.example'
 
-export const SSO_DISCOVERED: SsoDiscoverResponse = {
-  sso: true,
-  organization_name: 'Acme'
-}
+export const SSO_DISCOVERED: SsoDiscoverResponse = { sso: true }
 
 export const NOT_SSO: SsoDiscoverResponse = { sso: false }
 

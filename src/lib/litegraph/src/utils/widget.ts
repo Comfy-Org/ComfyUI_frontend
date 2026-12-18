@@ -22,28 +22,6 @@ export function getWidgetStep(options: IWidgetOptions): number {
   return options.step2 || (options.step || 10) * 0.1
 }
 
-/**
- * Coerces a numeric widget value for legacy canvas rendering.
- *
- * Persisted workflows and extension-provided widgets can contain values that do
- * not match the current numeric widget type. Keep coercion at this runtime
- * boundary so an invalid value cannot throw and stop the canvas render loop.
- */
-export function coerceNumericWidgetValue(value: unknown): number {
-  try {
-    return Number(value)
-  } catch {
-    return Number.NaN
-  }
-}
-
-export function formatNumericWidgetValue(
-  value: unknown,
-  precision = 3
-): string {
-  return coerceNumericWidgetValue(value).toFixed(precision)
-}
-
 function localeNumberSymbols(locale: string) {
   const format = new Intl.NumberFormat(locale)
   const parts = format.formatToParts(-1111111.1)

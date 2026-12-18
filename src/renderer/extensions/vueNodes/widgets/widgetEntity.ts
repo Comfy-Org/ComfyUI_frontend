@@ -264,6 +264,15 @@ export function widgetNodeLocatorId(id: WidgetId): NodeLocatorId | undefined {
   )
 }
 
+/** The node type and input name the widget edits. */
+export function widgetSourceInput(id: WidgetId): {
+  nodeType: string | undefined
+  name: string
+} {
+  const sourceId = widgetPromotion(id)?.sourceWidgetId ?? id
+  return { nodeType: hostState(sourceId)?.type, name: widgetName(sourceId) }
+}
+
 function nodeDefInputSpec(
   id: WidgetId,
   type: string | undefined

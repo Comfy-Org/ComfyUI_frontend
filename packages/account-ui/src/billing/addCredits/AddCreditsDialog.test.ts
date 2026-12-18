@@ -419,20 +419,54 @@ describe('AddCreditsDialog amount step', () => {
     expect(ports.quotes).toEqual([11400, 11400])
   })
 
+  it('leads the plan callout with the Cloud plan requirement', async () => {
+    const { user, emitted } = renderDialog({
+      planLine: 'no_plan',
+      canChoosePlan: true
+    })
+
+    const callout = screen.getByTestId('add-credits-plan-line')
+    expect(callout.textContent).toMatch(
+      /^\s*You need a Cloud plan to run workflows on Cloud/
+    )
+    expect(callout).toHaveTextContent("Buying credits doesn't start a plan.")
+
+    await user.click(screen.getByRole('button', { name: 'Choose a plan' }))
+
+    expect(emitted('choosePlan')).toHaveLength(1)
+  })
+
+  it('offers no Choose a plan without the can_open_plans fact', () => {
+    renderDialog({ planLine: 'ended' })
+
+    expect(screen.getByTestId('add-credits-plan-line')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Choose a plan' })).toBeNull()
+  })
+
   it('renders the plan line it is given', () => {
     renderDialog({ planLine: 'ended' })
 
     expect(screen.getByTestId('add-credits-plan-line')).toHaveTextContent(
-      "Buying credits doesn't restart your Cloud plan."
+      'You need an active Cloud plan to run workflows on Cloud'
+    )
+    expect(screen.getByTestId('add-credits-plan-line')).toHaveTextContent(
+      "Buying credits doesn't restart your plan."
     )
   })
 
   it('tells an ended sales-managed workspace to contact sales', () => {
-    renderDialog({ planLine: 'ended_sales_managed' })
+    renderDialog({ planLine: 'ended_sales_managed', canChoosePlan: true })
 
     expect(screen.getByTestId('add-credits-plan-line')).toHaveTextContent(
-      "Buying credits doesn't restart your Cloud plan. Contact sales to renew it."
+      "Buying credits doesn't restart your plan. Contact sales to renew it."
     )
+    expect(screen.queryByRole('button', { name: 'Choose a plan' })).toBeNull()
+  })
+
+  it('shows no plan callout without a plan line', () => {
+    renderDialog()
+
+    expect(screen.queryByTestId('add-credits-plan-line')).toBeNull()
   })
 
   it('shows a skeleton while the quote is pending', async () => {

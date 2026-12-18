@@ -22,6 +22,7 @@ import { app } from '@/scripts/app'
 import '@/scripts/changeTracker'
 import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 import type { useComfyRegistryService } from '@/services/comfyRegistryService'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
@@ -689,7 +690,7 @@ describe('useErrorGroups', () => {
         node_type: 'KSampler',
         executed: [],
         exception_type: 'RuntimeError',
-        exception_message: 'mat1 and mat2 shapes cannot be multiplied',
+        exception_message: 'Seed must be odd',
         traceback: ['line 1', 'line 2'],
         current_inputs: {},
         current_outputs: {}
@@ -701,7 +702,7 @@ describe('useErrorGroups', () => {
       )
       expect(execGroups.length).toBeGreaterThan(0)
       expect(execGroups[0].cards[0].errors[0]).toMatchObject({
-        message: 'RuntimeError: mat1 and mat2 shapes cannot be multiplied',
+        message: 'RuntimeError: Seed must be odd',
         details: 'line 1\nline 2',
         isRuntimeError: true,
         exceptionType: 'RuntimeError',
@@ -1044,49 +1045,56 @@ describe('useErrorGroups', () => {
       expect(groups.filteredGroups.value.length).toBeGreaterThan(0)
     })
 
-    it('filters groups based on search query', async () => {
-      const { store, groups, searchQuery } = createErrorGroups()
-      store.recordNodeErrors({
-        '1': {
-          class_type: 'KSampler',
-          dependent_outputs: [],
-          errors: [
-            {
-              type: 'value_error',
-              message: 'Value error in sampler',
-              details: ''
-            }
-          ]
-        },
-        '2': {
-          class_type: 'CLIPLoader',
-          dependent_outputs: [],
-          errors: [
-            {
-              type: 'file_not_found',
-              message: 'File not found',
-              details: ''
-            }
-          ]
-        }
-      })
-      await nextTick()
-
-      searchQuery.value = 'sampler'
-      await nextTick()
-
-      const executionGroups = groups.filteredGroups.value.filter(
-        (g) => g.type === 'execution'
-      )
-      for (const group of executionGroups) {
-        const hasMatch = group.cards.some(
-          (c) =>
-            c.title.toLowerCase().includes('sampler') ||
-            c.errors.some((e) => e.message.toLowerCase().includes('sampler'))
+    it.for([
+      { query: 'sampler', nodeIds: ['1'] },
+      { query: 'FILE NOT', nodeIds: ['2'] },
+      { query: 'validation failed', nodeIds: ['1', '2'] },
+      { query: 'unrecognized', nodeIds: ['1'] },
+      { query: '2', nodeIds: ['2'] },
+      { query: 'mixer', nodeIds: ['1'] },
+      { query: 'mixer range', nodeIds: ['1'] },
+      { query: 'mixer file', nodeIds: [] },
+      { query: 'vae', nodeIds: [] }
+    ])(
+      'shows the error cards that match "$query"',
+      async ({ query, nodeIds }) => {
+        vi.mocked(resolveNodeDisplayName).mockImplementation((node) =>
+          String(node?.title ?? '')
         )
-        expect(hasMatch).toBe(true)
+        addNode(1).title = 'Seed Mixer'
+        const { store, groups, searchQuery } = createErrorGroups()
+        store.recordNodeErrors({
+          '1': {
+            class_type: 'KSampler',
+            dependent_outputs: [],
+            errors: [
+              {
+                type: 'value_error',
+                message: 'Value error in sampler',
+                details: 'seed out of range'
+              }
+            ]
+          },
+          '2': {
+            class_type: 'CLIPLoader',
+            dependent_outputs: [],
+            errors: [
+              { type: 'file_not_found', message: 'File not found', details: '' }
+            ]
+          }
+        })
+        searchQuery.value = query
+        await nextTick()
+
+        expect(
+          groups.filteredGroups.value.flatMap((group) =>
+            group.type === 'execution'
+              ? group.cards.map((card) => card.nodeId)
+              : []
+          )
+        ).toEqual(nodeIds)
       }
-    })
+    )
   })
 
   describe('missingModelGroups', () => {
@@ -1415,6 +1423,7 @@ describe('useErrorGroups', () => {
       ])
 
       missingNodesStore.removeMissingNodesByType(['MissingNode'])
+      store.retireResolvedMissingNodePromptError()
       await nextTick()
       expect(store.lastPromptError).toBeNull()
       expect(hasBlockingError.value).toBe(false)
@@ -1591,6 +1600,7 @@ describe('useErrorGroups', () => {
       })
 
       missingNodesStore.removeMissingNodesByType(['MissingNode'])
+      store.retireResolvedMissingNodePromptError()
       await nextTick()
 
       expect(store.lastPromptError).toBeNull()

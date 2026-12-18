@@ -99,6 +99,7 @@
       "applyPromoCode": "Apply",
       "pendingVerificationDetail": "A payment you started earlier still needs your attention. Completing it activates the plan you chose then. You can choose a different plan once it finishes.",
       "completeVerification": "Complete verification",
+      "finishPayment": "Finish payment",
       "cancelPaymentAndRetry": "Cancel payment and try again",
       "cancelPaymentFailed": "We couldn't cancel this payment. Please try again.",
       "cancelPaymentInFlight": "This payment is already processing and can't be canceled.",
@@ -266,6 +267,7 @@
           "checkout_expired": "Checkout expired",
           "generic": "Unspecified"
         },
+        "tryAnotherPaymentMethod": "Try another payment method",
         "contactSupport": "Contact support"
       },
       "keepSubscription": {
@@ -293,6 +295,7 @@
           "alipay": "Alipay"
         },
         "completeVerification": "Complete verification",
+        "finishPayment": "Finish payment",
         "cancel": "Cancel payment",
         "canceling": "Canceling…",
         "notCancelable": "This payment can't be canceled right now. Finish verifying, or contact support if it doesn't go through."
@@ -513,6 +516,7 @@
       "pendingInviteCount": "{count} of these people already have a pending invite. They'll be skipped.",
       "seatLimitExceeded": "This workspace is capped at {max} members. Remove {overage} to continue.",
       "invitedMessage": "An invite was sent to {emails} | Invites were sent to {emails}",
+      "alreadyInvitedOrMember": "{emails} is already a member or has a pending invite. | {emails} are already members or have pending invites.",
       "failedCount": "Couldn't send {count} invite. Try again. | Couldn't send {count} invites. Try again."
     }
   },
@@ -576,7 +580,8 @@
       "PURCHASE_SUPERSEDED": "A newer purchase replaced this one, so nothing was charged here. Use the page you opened last, or start Add credits again in Comfy.",
       "PURCHASE_EXPIRED": "This purchase expired, so nothing was charged here. Start Add credits again in Comfy.",
       "PURCHASE_NOT_FOUND": "This purchase belongs to another account, so nothing was charged here. Start Add credits again in Comfy.",
-      "PURCHASE_NOT_PAYABLE_HERE": "This page can’t take this purchase’s payment, so nothing was charged here. Start Add credits again in Comfy."
+      "PURCHASE_NOT_PAYABLE_HERE": "This page can’t take this purchase’s payment, so nothing was charged here. Start Add credits again in Comfy.",
+      "PREVIOUS_OPERATION_FAILED": "Your payment didn’t go through, so nothing was charged. Please try again."
     },
     "tier": {
       "unknown": "Plan",

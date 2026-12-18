@@ -13,6 +13,7 @@
       :state="fileState"
       :folders="fileUpload.typeFolders.value"
       :can-choose-destination="showFileDestination"
+      :goes-to-deployment="fileUpload.goesToDeployment.value"
       @upload="handleUploadFile"
       @check="fileUpload.checkAgain"
       @cancel="fileUpload.cancel"
