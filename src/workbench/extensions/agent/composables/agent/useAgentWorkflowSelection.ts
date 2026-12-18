@@ -9,7 +9,9 @@ import {
   validateComfyWorkflow,
   zComfyNode,
   zComfyWorkflow,
-  zComfyWorkflow1
+  zComfyWorkflow1,
+  zDeclaredModelFile,
+  zModelFile
 } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -119,6 +121,67 @@ const zSparseAgentWorkflow = zComfyWorkflow.extend({
 const zSparseAgentWorkflow1 = zComfyWorkflow1.extend({
   nodes: z.array(zSparseAgentNode)
 })
+
+type DraftRecord = Record<string, unknown>
+
+function isDraftRecord(value: unknown): value is DraftRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** Every node of a draft graph, then of its subgraph definitions, in order. */
+function draftNodes(graph: unknown): DraftRecord[] {
+  if (!isDraftRecord(graph)) return []
+  const nodes = Array.isArray(graph.nodes)
+    ? graph.nodes.filter(isDraftRecord)
+    : []
+  const definitions = graph.definitions
+  const subgraphs =
+    isDraftRecord(definitions) && Array.isArray(definitions.subgraphs)
+      ? definitions.subgraphs
+      : []
+  return [...nodes, ...subgraphs.flatMap(draftNodes)]
+}
+
+const zModelFiles = z.array(zModelFile)
+const zDeclaredModelFiles = z.array(zDeclaredModelFile)
+
+/**
+ * Parses an Agent draft that failed the strict schema only on shapes the
+ * canvas loads anyway: sparse node fields, a `null` slot `slot_index`, and
+ * declared models with no download `url`. The declared models are kept as
+ * they were.
+ */
+function parseSparseAgentDraft(content: DraftRecord): ComfyWorkflowJSON | null {
+  const draft = structuredClone(content)
+  const declaredModels = new Map<number, unknown[]>()
+  draftNodes(draft).forEach((node, index) => {
+    for (const slots of [node.inputs, node.outputs]) {
+      if (!Array.isArray(slots)) continue
+      for (const slot of slots)
+        if (isDraftRecord(slot) && slot.slot_index === null)
+          delete slot.slot_index
+    }
+    const properties = node.properties
+    if (
+      isDraftRecord(properties) &&
+      !zModelFiles.safeParse(properties.models).success &&
+      zDeclaredModelFiles.safeParse(properties.models).success
+    ) {
+      declaredModels.set(index, properties.models as unknown[])
+      delete properties.models
+    }
+  })
+  const parsed = (
+    draft.version === 1 ? zSparseAgentWorkflow1 : zSparseAgentWorkflow
+  ).safeParse(draft)
+  if (!parsed.success) return null
+  draftNodes(parsed.data).forEach((node, index) => {
+    const models = declaredModels.get(index)
+    if (models !== undefined && isDraftRecord(node.properties))
+      node.properties.models = models
+  })
+  return parsed.data
+}
 
 export function useAgentWorkflowSelection({
   resolver,
@@ -552,10 +615,8 @@ export function useAgentWorkflowSelection({
       schemaMismatch = detail
     })
     if (strict) return strict
-    const sparse = (
-      content.version === 1 ? zSparseAgentWorkflow1 : zSparseAgentWorkflow
-    ).safeParse(content)
-    if (sparse.success) return sparse.data
+    const sparse = parseSparseAgentDraft(content)
+    if (sparse) return sparse
     reportError(new Error('The server copy of the chat workflow is invalid'), {
       surface: 'agent',
       errorType: 'agent_workflow_rebuild_invalid',
