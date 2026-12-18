@@ -452,12 +452,58 @@ function changeOutputType(
   }
 }
 
+let matchTypeConfiguredGraphDepth = 0
+
+function resolveMatchTypeGroup(
+  node: MatchTypeNode,
+  matchKey: string,
+  matchGroup: Record<string, string>,
+  linf: LLink | null | undefined
+) {
+  const { graph } = node
+  if (!graph) return
+  if (linf) {
+    const { output, subgraphInput } = linf.resolve(graph)
+    const connectingType = (output ?? subgraphInput)?.type
+    if (connectingType) linf.type = connectingType
+  }
+  const groupInputs: INodeInputSlot[] = node.inputs.filter(
+    (inp) => inp.name in matchGroup
+  )
+  const connectedTypes = groupInputs.map((inp) => {
+    const link = node.getInputLink(node.inputs.indexOf(inp))
+    if (!link) return '*'
+    const { output, subgraphInput } = link.resolve(graph)
+    return (output ?? subgraphInput)?.type ?? '*'
+  })
+  groupInputs.forEach((input, idx) => {
+    const otherConnected = [
+      ...connectedTypes.slice(0, idx),
+      ...connectedTypes.slice(idx + 1)
+    ]
+    const combinedType = commonType(...otherConnected, matchGroup[input.name])
+    if (combinedType) input.type = combinedType
+  })
+  const outputType = commonType(...connectedTypes) ?? '*'
+  const outputGroups = nodeDefinition(node)?.output_matchtypes
+  node.outputs.forEach((_output, idx) => {
+    if (!(outputGroups?.[idx] == matchKey)) return
+    changeOutputType(node, idx, outputType)
+  })
+  graph.setDirtyCanvas(true, true)
+}
+
+function matchGroupEntry(node: MatchTypeNode, inputName: string) {
+  return Object.entries(node.comfyDynamic.matchType).find(
+    ([, group]) => inputName in group
+  )
+}
+
 function withComfyMatchType(node: LGraphNode): asserts node is MatchTypeNode {
   if (node.comfyDynamic?.matchType) return
   node.comfyDynamic ??= {}
   node.comfyDynamic.matchType = {}
 
-  const outputGroups = nodeDefinition(node)?.output_matchtypes
   node.onConnectionsChange = useChainCallback(
     node.onConnectionsChange,
     function (
@@ -468,46 +514,32 @@ function withComfyMatchType(node: LGraphNode): asserts node is MatchTypeNode {
       linf: LLink | null | undefined
     ) {
       const input = this.inputs.at(slot)
-      const { graph } = this
-      if (contype !== LiteGraph.INPUT || !graph || !input) return
-      if (useApp().configuringGraph) return
-      const [matchKey, matchGroup] = Object.entries(
-        this.comfyDynamic.matchType
-      ).find(([, group]) => input.name in group) ?? ['', undefined]
-      if (!matchGroup) return
-      if (iscon && linf) {
-        const { output, subgraphInput } = linf.resolve(graph)
-        const connectingType = (output ?? subgraphInput)?.type
-        if (connectingType) linf.type = connectingType
+      if (contype !== LiteGraph.INPUT || !this.graph || !input) return
+      if (useApp().configuringGraph && matchTypeConfiguredGraphDepth === 0)
+        return
+      const entry = matchGroupEntry(this, input.name)
+      if (!entry) return
+      resolveMatchTypeGroup(this, entry[0], entry[1], iscon ? linf : undefined)
+    }
+  )
+  node.onAfterGraphConfigured = useChainCallback(
+    node.onAfterGraphConfigured,
+    function (this: MatchTypeNode) {
+      matchTypeConfiguredGraphDepth++
+      try {
+        for (const [slot, input] of this.inputs.entries()) {
+          const entry = matchGroupEntry(this, input.name)
+          if (!entry) continue
+          resolveMatchTypeGroup(
+            this,
+            entry[0],
+            entry[1],
+            this.getInputLink(slot)
+          )
+        }
+      } finally {
+        matchTypeConfiguredGraphDepth--
       }
-      const groupInputs: INodeInputSlot[] = node.inputs.filter(
-        (inp) => inp.name in matchGroup
-      )
-      const connectedTypes = groupInputs.map((inp) => {
-        const link = this.getInputLink(this.inputs.indexOf(inp))
-        if (!link) return '*'
-        const { output, subgraphInput } = link.resolve(graph)
-        return (output ?? subgraphInput)?.type ?? '*'
-      })
-      groupInputs.forEach((input, idx) => {
-        const otherConnected = [
-          ...connectedTypes.slice(0, idx),
-          ...connectedTypes.slice(idx + 1)
-        ]
-        const combinedType = commonType(
-          ...otherConnected,
-          matchGroup[input.name]
-        )
-        if (!combinedType) throw new Error('invalid connection')
-        input.type = combinedType
-      })
-      const outputType = commonType(...connectedTypes)
-      if (!outputType) throw new Error('invalid connection')
-      this.outputs.forEach((_output, idx) => {
-        if (!(outputGroups?.[idx] == matchKey)) return
-        changeOutputType(this, idx, outputType)
-      })
-      graph.setDirtyCanvas(true, true)
     }
   )
 }
