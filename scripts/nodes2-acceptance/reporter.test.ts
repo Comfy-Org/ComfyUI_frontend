@@ -73,13 +73,17 @@ it.for(['failed', 'timedOut'] as const)(
         env: {
           ...process.env,
           NODES2_ACCEPTANCE_RUN: 'retry',
-          NODES2_ACCEPTANCE_REPORT_DIR: path.join(directory, 'external-output')
+          NODES2_ACCEPTANCE_REPORT_DIR: path.join(directory, 'external-output'),
+          NODES2_ACCEPTANCE_BUILD: 'abc',
+          NODES2_ACCEPTANCE_COMPAT_PACK: '',
+          NODES2_ACCEPTANCE_UPSTREAM_PATCHES: '/patches'
         }
       }
     )
     expect(result.status).toBe(0)
     const data = z
       .object({
+        mode: z.string(),
         tests: z.array(z.object({ status: z.string() }))
       })
       .parse(
@@ -90,6 +94,7 @@ it.for(['failed', 'timedOut'] as const)(
           )
         )
       )
+    expect(data.mode).toBe('Run B')
     expect(data.tests.map((test) => test.status)).toEqual([
       'passed',
       status,
@@ -103,9 +108,15 @@ it.for(['failed', 'timedOut'] as const)(
     ).toContain(`inconsistent across repeated runs (${status}, passed)`)
     expect(
       fs.readFileSync(
-        path.join(directory, 'external-output/index.html'),
+        path.join(directory, 'external-output/report.html'),
         'utf8'
       )
-    ).toContain('href="./report.html"')
+    ).toContain('Frontend abc (Run B: upstream patches applied) · generated')
+    const index = fs.readFileSync(
+      path.join(directory, 'external-output/index.html'),
+      'utf8'
+    )
+    expect(index).toContain('href="./report.html"')
+    expect(index).toContain('abc (Run B: upstream patches applied)')
   }
 )

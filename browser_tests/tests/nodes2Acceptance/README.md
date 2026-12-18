@@ -112,7 +112,7 @@ PLAYWRIGHT_TEST_URL=http://127.0.0.1:18462 PLAYWRIGHT_SETUP_API_URL=http://127.0
 
 ## Reports
 
-Every run writes to its own folder and never overwrites an earlier one. `nodes2-acceptance-report/index.html` links every run, newest first. Each page and report section names the frontend build and the run mode: a plain run, Run A or Run B.
+Every run writes to its own folder and never overwrites an earlier one. `nodes2-acceptance-report/index.html` links every run, newest first. The run index, `acceptance.html` and each `report.html` section name the frontend build and the run mode: a plain run, Run A or Run B.
 
 ```
 nodes2-acceptance-report/

@@ -13,13 +13,12 @@ export function runModeFrom(env: Record<string, string | undefined>): RunMode {
   return 'plain'
 }
 
-/** The frontend commit, with the run mode when the data records one. */
-export function buildLabel({
-  commit,
-  mode
-}: {
+export interface Build {
   commit: string
   mode?: RunMode
-}) {
+}
+
+/** The frontend commit, with the run mode when the data records one. */
+export function buildLabel({ commit, mode }: Build) {
   return mode ? `${commit} (${RUN_MODE_TEXT[mode]})` : commit
 }

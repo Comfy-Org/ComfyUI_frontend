@@ -28,6 +28,7 @@ import {
   renderReport,
   summarizeError
 } from '@e2e/reporters/nodes2Acceptance/report'
+import type { Build } from '@e2e/reporters/nodes2Acceptance/runMode'
 import {
   buildLabel,
   runModeFrom
@@ -152,11 +153,13 @@ const subfolders = (folder: string) =>
     : []
 
 function buildsIn(folder: string) {
-  const commits = [
-    ...readJsonFiles<{ commit?: string }>(path.join(folder, 'data')),
-    ...readJsonFiles<{ commit?: string }>(path.join(folder, 'layout', 'data'))
-  ].flatMap((data) => (data.commit ? [data.commit] : []))
-  return [...new Set(commits)]
+  const builds = [
+    ...readJsonFiles<Build>(path.join(folder, 'data')),
+    ...readJsonFiles<Build>(path.join(folder, 'layout', 'data'))
+  ]
+    .filter((data) => data.commit)
+    .map(buildLabel)
+  return [...new Set(builds)]
 }
 
 function runPage(root: string, folder: string): RunPage {
