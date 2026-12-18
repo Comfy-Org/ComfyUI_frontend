@@ -23,6 +23,7 @@ import type { ModelStats } from '@comfyorg/viewport3d/load3d/modelStats'
 import { createLoad3d } from '@comfyorg/viewport3d/load3d/createLoad3d'
 import { load3dHost } from '@/extensions/core/load3d/load3dHost'
 import { isKeepingLoadedModel } from '@/extensions/core/load3d/load3dInstances'
+import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
 import type { SizeTuple as Size } from '@comfyorg/shared-frontend-utils/geometry'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
@@ -238,6 +239,7 @@ describe('useLoad3d', () => {
         })
       )
       expect(nodeToLoad3dMap.has(mockNode)).toBe(true)
+      expect(useLoad3dService().getLoad3d(mockNode)).toBe(mockLoad3d)
     })
 
     it('should restore configurations from node', async () => {
