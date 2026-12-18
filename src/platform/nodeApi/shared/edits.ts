@@ -604,7 +604,11 @@ function isSyncCallback(fn: unknown): boolean {
   }
 }
 
-/** Groups synchronous edits for undo. A later refusal does not roll back earlier writes. */
+/**
+ * A batch opens a local undo step. Refuse it during remote updates and restores
+ * before calling user code. Only direct dispatch can validate a complete list of
+ * remote layout operations against the affected document and checkpoint.
+ */
 export function batch<T>(fn: () => T): T | undefined {
   const candidate: unknown = fn
   if (!isSyncCallback(candidate)) {

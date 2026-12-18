@@ -11,6 +11,7 @@ import {
   setupRealGraph
 } from '@/platform/extApi/__tests__/realGraph'
 import type { DocumentCommitEvent, NodeId } from '@/platform/extApi/types'
+import { runningUpdate } from '@/platform/nodeApi/shared/runningAs'
 import { createApi } from '@/platform/nodeApi/v4/api'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
@@ -19,9 +20,11 @@ vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/scripts/api'))
 
-const { nodes } = createApi({
-  registerPack: vi.fn()
+const api = createApi({
+  registerPack: vi.fn(),
+  isInteracting: () => false
 })
+const { nodes } = api
 
 type RealGraph = Awaited<ReturnType<typeof setupRealGraph>>
 
@@ -609,11 +612,34 @@ it('reports the applied title even if a pack reuses its operation before the bat
     nodeId: real.sourceId,
     title: 'Warm'
   }
-  const api = createApi({ registerPack: vi.fn() })
   api.batch(() => {
     expect(real.document.dispatch([op]).ok).toBe(true)
     op.title = 'Cold'
   })
   expect(liveNode(real.sourceId).title).toBe('Warm')
   expect(events[0]?.ops[0]).toMatchObject({ title: 'Warm' })
+})
+
+it('rejects a new undo batch during a remote reaction but accepts a direct layout update', async () => {
+  const real = await setupRealGraph()
+  const events = heardBy(real, 'observer')
+  setMood(real, real.sourceId, 'bright')
+  const [commit] = events
+  assert(commit)
+  const { sourceId } = real
+  const position = { x: 310, y: 270 }
+  const before = [...liveNode(sourceId).pos]
+  const move = vi.fn(() => nodes.setPosition(sourceId, position))
+  runningUpdate({ ...commit, source: 'remote' }, 'observer', () => {
+    expect(api.batch(move)).toBeUndefined()
+    expect(move).not.toHaveBeenCalled()
+    expect([...liveNode(sourceId).pos]).toEqual(before)
+    expect(nodes.setTitle(sourceId, 'Forbidden')).toMatchObject({
+      ok: false,
+      reason: 'unsupported_in_shared_doc'
+    })
+    expect(move().ok).toBe(true)
+  })
+  expect([...liveNode(sourceId).pos]).toEqual([position.x, position.y])
+  expect(liveNode(sourceId).title).not.toBe('Forbidden')
 })

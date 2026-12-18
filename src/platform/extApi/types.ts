@@ -1592,7 +1592,9 @@ export interface Comfy {
    * Groups synchronous edits in one undo step. Each edit is dispatched separately.
    * Check each result and stop on failure. Earlier edits remain until undone.
    * If `fn` throws, the step closes and the error propagates.
-   * Returns `undefined` without running async functions or callbacks in locked phases.
+   * Returns `undefined` without calling `fn` for async functions, locked phases,
+   * or reactions to undo, redo or remote changes. For remote layout, dispatch
+   * only layout operations directly on the affected document at its checkpoint.
    */
   batch<T>(fn: () => T): T | undefined
 }

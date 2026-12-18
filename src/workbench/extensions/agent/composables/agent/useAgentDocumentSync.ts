@@ -7,9 +7,11 @@ import {
   readWorkflowDraftLineage,
   writeWorkflowDraftLineage
 } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useApp } from '@/scripts/appInstance'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { retainDocOpMinterForPage } from '@/workbench/extensions/agent/agentPageOpMinter'
+import { graphForProjection } from '@/workbench/extensions/agent/crdt/agentCrdtProjection'
 import type { AgentDocFrameTransport } from '@/workbench/extensions/agent/crdt/agentDocFrameTransport'
 import type { LiveGraphApplierDeps } from '@/workbench/extensions/agent/crdt/liveGraphApplier'
 import {
@@ -78,6 +80,7 @@ export function useAgentDocumentSync({
   const { t } = useI18n()
   const toast = useToast()
   const agentPanelStore = useAgentPanelStore()
+  const workflowStore = useWorkflowStore()
   const bindingStore = useAgentWorkflowTabBindingStore()
   const conversationStore = useAgentConversationStore()
   const graphActivity = useAgentGraphActivityStore()
@@ -95,7 +98,10 @@ export function useAgentDocumentSync({
     isTargetActive: isBoundWorkflowActive,
     getGraph: () =>
       renderer.hasCanvas() && useApp().isGraphReady
-        ? (useApp().rootGraphOrUndefined ?? null)
+        ? graphForProjection(
+            useApp().rootGraphOrUndefined,
+            workflowStore.activeWorkflow?.changeTracker
+          )
         : null,
     events: {
       onAppliedUpdate({ workflowId, opIds, isLive }) {
