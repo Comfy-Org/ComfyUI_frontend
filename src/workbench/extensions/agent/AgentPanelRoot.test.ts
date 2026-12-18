@@ -81,6 +81,7 @@ import {
   toOwningGraphId,
   toRootGraphId
 } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -123,6 +124,7 @@ import {
   setCanvasSelection
 } from '@/utils/__tests__/canvasSelectionTestUtils'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import {
   createMockLoadedWorkflow,
@@ -253,6 +255,7 @@ vi.mock(import('@comfyorg/graph-model/workflowSchema'), {
 let workflowStore: ReturnType<typeof useWorkflowStore>
 let canvasStore: ReturnType<typeof useCanvasStore>
 let executionErrors: Mocked<ReturnType<typeof useExecutionErrorStore>>
+let errorOverlay: Mocked<ReturnType<typeof useErrorOverlayStore>>
 
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
 
@@ -546,7 +549,8 @@ beforeEach(() => {
     }
   )
   executionErrors = vi.mocked(useExecutionErrorStore())
-  executionErrors.showErrorOverlay.mockImplementation(() => {})
+  errorOverlay = vi.mocked(useErrorOverlayStore())
+  errorOverlay.showErrorOverlay.mockImplementation(() => {})
   vi.useRealTimers()
   Element.prototype.scrollIntoView = vi.fn()
   URL.createObjectURL = vi.fn(() => 'blob:mock-url')
@@ -955,7 +959,7 @@ describe('AgentPanelRoot first-use experience', () => {
     expect(await screen.findByRole('textbox')).toBeInTheDocument()
     await vi.waitFor(() => expect(history.replaceAll).toHaveBeenCalledWith([]))
 
-    expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+    expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
@@ -3319,7 +3323,8 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
 
 describe('AgentPanelRoot session notices', () => {
   it('surfaces a session error notice via the host error modal, not a toast', async () => {
-    executionErrors.showErrorOverlay.mockClear()
+    errorOverlay.showErrorOverlay.mockClear()
+    const rootGraphId = showRootGraphOnCanvas()
     vi.mocked(fetch).mockImplementation(
       async () =>
         new Response('{"threads":[]}', {
@@ -3334,8 +3339,8 @@ describe('AgentPanelRoot session notices', () => {
     await nextTick()
 
     expect(toast.toasts).toHaveLength(0)
-    expect(executionErrors.showErrorOverlay).toHaveBeenCalledTimes(1)
-    expect(executionErrors.lastPromptError).toMatchObject({
+    expect(errorOverlay.showErrorOverlay).toHaveBeenCalledTimes(1)
+    expect(executionErrors.promptErrorFor(rootGraphId)).toMatchObject({
       type: 'agent_api_failed',
       details: i18n.global.t('agent.malformedEvent')
     })
@@ -3566,6 +3571,12 @@ function setupOwnedSelectionCanvas() {
     currentHostPath: [toNodeId(1)]
   })
   return { canvas, rootGraph, subgraph, rootNode, subgraphNode }
+}
+
+function showRootGraphOnCanvas(): RootGraphId {
+  const rootGraph = new LGraph()
+  canvasStore.currentGraph = rootGraph
+  return toRootGraphId(rootGraph.id)
 }
 
 function viewGraph(canvas: LGraphCanvas, graph: LGraph): void {
@@ -4235,7 +4246,7 @@ describe('AgentPanelRoot attach flow', () => {
     // PM-118: dropping a movie showed "Comfy Agent hit a server error" because a
     // size rejection was routed through the agent-failure overlay.
     vi.mocked(api.getServerFeature).mockReturnValue(24 * 1024 * 1024)
-    executionErrors.showErrorOverlay.mockClear()
+    errorOverlay.showErrorOverlay.mockClear()
     stubUploadFetch()
     telemetry.trackAgentAttachButtonClicked.mockClear()
     renderWithSelectedTarget()
@@ -4245,7 +4256,7 @@ describe('AgentPanelRoot attach flow', () => {
     dispatchDrag(screen.getByRole('textbox'), 'drop', { files: [movie] })
     await nextTick()
 
-    expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+    expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
         kind: 'warning',
@@ -5926,7 +5937,7 @@ describe('AgentPanelRoot attach flow', () => {
   })
 
   it('attributes an upload failure, then visibly recovers when the flag turns off without leaking prompt or path', async () => {
-    executionErrors.showErrorOverlay.mockClear()
+    errorOverlay.showErrorOverlay.mockClear()
     const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
     let failUpload: () => void = () => {}
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
@@ -5992,7 +6003,7 @@ describe('AgentPanelRoot attach flow', () => {
       )
     ).toBeInTheDocument()
 
-    executionErrors.showErrorOverlay.mockClear()
+    errorOverlay.showErrorOverlay.mockClear()
     vi.mocked(reportError).mockClear()
     failUpload()
     await vi.waitFor(() =>
@@ -6001,7 +6012,7 @@ describe('AgentPanelRoot attach flow', () => {
       ).not.toBeInTheDocument()
     )
     expect(revoke).toHaveBeenCalledTimes(1)
-    expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+    expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
         kind: 'warning',
@@ -7924,7 +7935,7 @@ describe('AgentPanelRoot history', () => {
         expect(loadedThreads).toEqual(['th-first', 'th-second'])
         expect(screen.queryByText(followFailure())).toBeNull()
         expect(executionErrors.recordPromptError).not.toHaveBeenCalled()
-        expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+        expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
       }
     )
 
@@ -7952,7 +7963,7 @@ describe('AgentPanelRoot history', () => {
           'inert'
         )
         expect(executionErrors.recordPromptError).not.toHaveBeenCalled()
-        expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+        expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
 
         respondToFetch(threadListRoute, () =>
           json(
@@ -8123,7 +8134,7 @@ describe('AgentPanelRoot history', () => {
         expect(screen.getByTestId('agent-panel-footer')).not.toHaveAttribute(
           'inert'
         )
-        expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+        expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
       }
     )
 
@@ -8237,7 +8248,7 @@ describe('AgentPanelRoot history', () => {
 
       expect(await screen.findByText(followFailure())).toBeVisible()
       expect(executionErrors.recordPromptError).not.toHaveBeenCalled()
-      expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+      expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
     })
 
     it.for([
@@ -8246,6 +8257,7 @@ describe('AgentPanelRoot history', () => {
     ])(
       'shows $overlays overlay for a failed history load while the follow list is $followList',
       async ({ followList, overlays }) => {
+        showRootGraphOnCanvas()
         workflowStore.activeWorkflow = addTab('workflows/first.json')
         const second = addTab('workflows/second.json')
         let failMountList!: () => void
@@ -8280,7 +8292,7 @@ describe('AgentPanelRoot history', () => {
         failMountList()
         await settleFollow()
 
-        expect(executionErrors.showErrorOverlay).toHaveBeenCalledTimes(overlays)
+        expect(errorOverlay.showErrorOverlay).toHaveBeenCalledTimes(overlays)
       }
     )
 
@@ -12870,7 +12882,8 @@ describe('AgentPanelRoot history', () => {
   })
 
   it('surfaces a thread-list failure via the host error modal', async () => {
-    executionErrors.showErrorOverlay.mockClear()
+    errorOverlay.showErrorOverlay.mockClear()
+    const rootGraphId = showRootGraphOnCanvas()
     telemetry.trackAgentError.mockClear()
     vi.mocked(fetch).mockImplementation(
       async () => new Response('{}', { status: 500 })
@@ -12879,9 +12892,9 @@ describe('AgentPanelRoot history', () => {
     renderWithSelectedTarget()
 
     await vi.waitFor(() =>
-      expect(executionErrors.showErrorOverlay).toHaveBeenCalledTimes(1)
+      expect(errorOverlay.showErrorOverlay).toHaveBeenCalledTimes(1)
     )
-    expect(executionErrors.lastPromptError).toMatchObject({
+    expect(executionErrors.promptErrorFor(rootGraphId)).toMatchObject({
       type: 'agent_api_failed'
     })
     expect(telemetry.trackAgentError).toHaveBeenCalledWith(
@@ -12897,7 +12910,7 @@ describe('AgentPanelRoot history', () => {
   })
 
   it('records the status and path of a thread-list failure on both sinks', async () => {
-    executionErrors.showErrorOverlay.mockClear()
+    errorOverlay.showErrorOverlay.mockClear()
     telemetry.trackAgentError.mockClear()
     vi.mocked(reportError).mockClear()
     respondToFetch(threadListRoute, () => json(401, {}))
@@ -12940,7 +12953,7 @@ describe('AgentPanelRoot history', () => {
     }
 
     it("shows the host's reason in the panel on open, not the run-error overlay", async () => {
-      executionErrors.showErrorOverlay.mockClear()
+      errorOverlay.showErrorOverlay.mockClear()
       respondToFetch(threadListRoute, () => json(403, refusal))
 
       const panel = renderWithSelectedTarget()
@@ -12950,7 +12963,7 @@ describe('AgentPanelRoot history', () => {
         'inert'
       )
       expect(screen.getByTestId('agent-panel-footer')).toHaveAttribute('inert')
-      expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+      expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
       expect(executionErrors.recordPromptError).not.toHaveBeenCalled()
       expect(telemetry.trackAgentError).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -13054,13 +13067,14 @@ describe('AgentPanelRoot history', () => {
     })
 
     it('leaves an ordinary auth refusal on the run-error overlay', async () => {
-      executionErrors.showErrorOverlay.mockClear()
+      errorOverlay.showErrorOverlay.mockClear()
+      showRootGraphOnCanvas()
       respondToFetch(threadListRoute, () => json(403, { error: 'no access' }))
 
       renderWithSelectedTarget()
 
       await vi.waitFor(() =>
-        expect(executionErrors.showErrorOverlay).toHaveBeenCalledTimes(1)
+        expect(errorOverlay.showErrorOverlay).toHaveBeenCalledTimes(1)
       )
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       expect(
@@ -13140,7 +13154,7 @@ describe('AgentPanelRoot history', () => {
         })
       )
     )
-    expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+    expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
     expect(telemetry.trackAgentError).toHaveBeenCalledWith(
       expect.objectContaining({
         error_class: 'thread_list_load_failed',
@@ -13216,7 +13230,7 @@ describe('AgentPanelRoot history', () => {
 
     expect(warnings()).toHaveLength(1)
     expect(truncationReports()).toHaveLength(1)
-    expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+    expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
   })
 
   const staleRefreshOutcomes = [
@@ -13293,7 +13307,7 @@ describe('AgentPanelRoot history', () => {
       await vi.waitFor(() => expect(stale.bodyUsed).toBe(true))
 
       expect(history.sessions.map(({ id }) => id)).toEqual(['th-new'])
-      expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+      expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
     }
   )
 
@@ -13330,7 +13344,7 @@ describe('AgentPanelRoot history', () => {
     await vi.waitFor(() => expect(messages.bodyUsed).toBe(true))
 
     expect(fetchRequests(threadListRoute)).toHaveLength(listRequestsBeforeClose)
-    expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+    expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
   })
 
   it('marks the restored thread as the current session', async () => {
@@ -14274,7 +14288,7 @@ describe('AgentPanelRoot workflow binding', () => {
     vi.mocked(validateComfyWorkflow).mockClear()
     vi.mocked(useTelemetry())!.trackAgentNodeTagged.mockClear()
     vi.mocked(useTelemetry())!.trackAgentWorkflowApplied.mockClear()
-    executionErrors.showErrorOverlay.mockClear()
+    errorOverlay.showErrorOverlay.mockClear()
   })
 
   function makeTab(id?: string): LoadedComfyWorkflow {

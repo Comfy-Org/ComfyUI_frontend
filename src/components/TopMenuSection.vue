@@ -115,7 +115,7 @@
                 <i class="icon-[lucide--rocket]" />
               </Button>
               <Button
-                v-if="isCloud"
+                v-if="isCloud && canShareWorkflow()"
                 :tooltip="t('actionbar.shareTooltip')"
                 tooltip-side="bottom"
                 variant="secondary"
@@ -244,6 +244,7 @@ import {
 import { useConflictAcknowledgment } from '@/platform/customNodes/manager/composables/useConflictAcknowledgment'
 import { useManagerDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerDialog'
 import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useManagerSurveyDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerSurveyDialog'
 import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -264,6 +265,7 @@ const { isLoggedIn } = useCurrentUser()
 const { t } = useI18n()
 const { toastErrorHandler } = useErrorHandling()
 const { flags } = useFeatureFlags()
+const { canShareWorkflow } = useProjectPermissions()
 const cloudWorkflowCheck = isCloud ? undefined : useCloudWorkflowCheckStore()
 const isCloudButtonShown = computed(
   () =>
@@ -359,7 +361,6 @@ const shouldShowRedDot = computed((): boolean => {
   return shouldShowConflictRedDot.value
 })
 
-const { hasAnyError, isErrorOverlayOpen } = storeToRefs(executionErrorStore)
 const { viewErrorsInGraph } = useViewErrorsInGraph()
 
 const isErrorsTabEnabled = computed(() =>
@@ -367,14 +368,16 @@ const isErrorsTabEnabled = computed(() =>
 )
 
 const hasErrorsToShow = computed(
-  () => isErrorsTabEnabled.value && hasAnyError.value
+  () =>
+    isErrorsTabEnabled.value &&
+    !!executionErrorStore.viewedDiagnostics?.hasAnyError
 )
 
 const showErrorIndicatorOnPanelButton = computed(
   () =>
     hasErrorsToShow.value &&
     !isPropertiesPanelOpen.value &&
-    !isErrorOverlayOpen.value
+    !executionErrorStore.isErrorOverlayOpenFor(canvasStore.rootGraphId)
 )
 
 const { isOpen: isPropertiesPanelOpen } = storeToRefs(propertiesPanelStore)

@@ -20,15 +20,21 @@ export async function mockAutoTopUpPurchase(
   page: Page,
   {
     activation,
-    atCheckout
-  }: { activation: HostedTopupCheckout; atCheckout: boolean }
+    atCheckout,
+    taxNotice = false
+  }: {
+    activation: HostedTopupCheckout
+    atCheckout: boolean
+    taxNotice?: boolean
+  }
 ): Promise<Request[]> {
   const checkoutRequests: Request[] = []
   await setupCloudApp(page, {
     workspace: PERSONAL_WORKSPACE,
     features: {
       billing_new_ux_enabled: true,
-      billing_auto_top_up_at_checkout_enabled: atCheckout
+      billing_auto_top_up_at_checkout_enabled: atCheckout,
+      auto_top_up_tax_notice_enabled: taxNotice
     } satisfies RemoteConfig,
     billingCapabilities: {
       ...createBillingCapabilities(PERSONAL_WORKSPACE.id, {
@@ -46,7 +52,9 @@ export async function mockAutoTopUpPurchase(
     route.fulfill({ json: FIFTY_DOLLAR_QUOTE })
   )
   await page.route('**/api/billing/auto-reload', (route) =>
-    route.fulfill({ json: AUTO_TOP_UP_OFF })
+    route.fulfill({
+      json: { ...AUTO_TOP_UP_OFF, monthly_limit_includes_tax: true }
+    })
   )
   await page.route('**/api/billing/topup/checkout', (route) => {
     checkoutRequests.push(route.request())

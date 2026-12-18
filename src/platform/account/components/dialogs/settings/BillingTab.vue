@@ -68,6 +68,7 @@
       @action="actOnCreditBanner"
       @dismiss="dismissCreditBanner"
     />
+    <BillingAddressCorrectionBanner />
     <section class="flex flex-col gap-3" data-testid="billing-plan-section">
       <h2 class="m-0 text-base font-medium text-foreground">
         {{ $t('workspacePanel.billingTab.credits.plan') }}
@@ -156,6 +157,7 @@
         :copy="autoTopUpCardCopy"
         :locale
         :action-href="autoTopUpHref"
+        :limit-includes-tax="autoTopUpLimitIncludesTax"
         @action="openAutoTopUp"
         @retry="retryAutoTopUp"
       />
@@ -166,6 +168,8 @@
         :locale
       />
     </section>
+
+    <TaxExemptionSection />
 
     <div class="flex flex-col gap-6">
       <BillingPlatformHandoffCard
@@ -222,7 +226,9 @@ import WorkspaceHeaderMenu from '@/platform/account/components/dialogs/settings/
 import BillingStatusBanner from '@/platform/billing/components/settings/BillingStatusBanner.vue'
 import { usePlanCheckoutBanner } from '@/platform/billing/composables/usePlanCheckoutBanner'
 import BillingPlanLifecycle from '@/platform/billing/components/billingTab/BillingPlanLifecycle.vue'
+import BillingAddressCorrectionBanner from '@/platform/billing/components/billingTab/BillingAddressCorrectionBanner.vue'
 import BillingProjectsOwnerNotice from '@/platform/billing/components/billingTab/BillingProjectsOwnerNotice.vue'
+import TaxExemptionSection from '@/platform/billing/components/billingTab/TaxExemptionSection.vue'
 import PaymentRecoveryActions from '@/platform/billing/components/PaymentRecoveryActions.vue'
 import {
   addCreditsAvailability,
@@ -260,6 +266,7 @@ import BillingPlatformHandoffCard from '@/platform/billing/components/settings/B
 import { usePlanRowCopy } from '@/platform/billing/composables/usePlanRowCopy'
 import { useCreditsCardCopy } from '@/platform/billing/composables/useCreditsCardCopy'
 import { useAutoTopUpCardSection } from '@/platform/billing/composables/useAutoTopUpCardSection'
+import { useAutoTopUpTaxFacts } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
 import { useAutoTopUpMemberBlockCopy } from '@/platform/billing/composables/useAutoTopUpCopy'
 import { useBillingBannerCopy } from '@/platform/billing/composables/useBillingBannerCopy'
 import { useCreditBanner } from '@/platform/billing/composables/useCreditBanner'
@@ -425,6 +432,7 @@ const {
 } = useAutoTopUpCardSection(
   () => load.value === 'ready' && autoTopUpSection.value.kind === 'card'
 )
+const { limitIncludesTax: autoTopUpLimitIncludesTax } = useAutoTopUpTaxFacts()
 const autoTopUpMemberCopy = useAutoTopUpMemberBlockCopy()
 const autoTopUpMemberView = computed(
   () => capabilities.autoTopUpMemberView.value

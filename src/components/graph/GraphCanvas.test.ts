@@ -1,3 +1,4 @@
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
 import { cleanup, fireEvent, render, screen } from '@testing-library/vue'
@@ -51,6 +52,9 @@ import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
 import { app } from '@/scripts/app'
 import { useBootstrapStore } from '@/stores/bootstrapStore'
 import { useExecutionStore } from '@/stores/executionStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 
@@ -2414,6 +2418,55 @@ describe('GraphCanvas project switcher placement', () => {
     expect(
       screen.queryByTestId('project-switcher-stub')
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('GraphCanvas run error diagnostics', () => {
+  it('flags the node errors recorded on the graph shown when it mounts', async () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('Errored node')
+    graph.add(node)
+    useExecutionErrorStore().recordNodeErrors(toRootGraphId(graph.id), {
+      [String(node.id)]: nodeError([validationError('required_input_missing')])
+    })
+    useCanvasStore().currentGraph = graph
+
+    await mountGraphCanvas()
+
+    expect(node.has_errors).toBe(true)
+  })
+
+  it('closes the error overlay when the canvas shows another root graph', async () => {
+    await mountGraphCanvas()
+    const errored = new LGraph()
+    useCanvasStore().currentGraph = errored
+    await nextTick()
+    useErrorOverlayStore().showErrorOverlay(toRootGraphId(errored.id))
+
+    useCanvasStore().currentGraph = new LGraph()
+    await nextTick()
+    useCanvasStore().currentGraph = errored
+    await nextTick()
+
+    expect(
+      useErrorOverlayStore().isErrorOverlayOpenFor(toRootGraphId(errored.id))
+    ).toBe(false)
+  })
+
+  it("keeps a background root graph's overlay open for when the user returns", async () => {
+    await mountGraphCanvas()
+    const background = new LGraph()
+    const viewed = new LGraph()
+    useCanvasStore().currentGraph = viewed
+    await nextTick()
+
+    useErrorOverlayStore().showErrorOverlay(toRootGraphId(background.id))
+    useCanvasStore().currentGraph = background
+    await nextTick()
+
+    expect(
+      useErrorOverlayStore().isErrorOverlayOpenFor(toRootGraphId(background.id))
+    ).toBe(true)
   })
 })
 
