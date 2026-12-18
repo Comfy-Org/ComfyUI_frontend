@@ -84,8 +84,8 @@ const hoisted = vi.hoisted(() => ({
   cloudTabNavigate: vi.fn<(url: string) => void>(),
   paymentConfigured: true,
   hostedCheckoutRequired: undefined as boolean | undefined,
-  isTopupPurchaseExpired: vi.fn<TopupOperation['isTopupPurchaseExpired']>(
-    async () => false
+  readTopupPurchaseStatus: vi.fn<TopupOperation['readTopupPurchaseStatus']>(
+    async () => 'paid' as const
   ),
   planLine: undefined as AddCreditsPlanLine | undefined,
   openTopupPurchase: vi.fn<TopupOperation['openTopupPurchase']>(),
@@ -126,7 +126,7 @@ vi.mock(
         dismissOperation: vi.fn(),
         adoptPendingOperation: vi.fn(),
         openTopupPurchase: hoisted.openTopupPurchase,
-        isTopupPurchaseExpired: hoisted.isTopupPurchaseExpired,
+        readTopupPurchaseStatus: hoisted.readTopupPurchaseStatus,
         quoteTopup: async () => ({
           credits: 10_550,
           paymentConfigured: hoisted.paymentConfigured,
@@ -983,7 +983,9 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
     async (expired) => {
       quoteForCheckout(true)
       vi.mocked(useTelemetry()!.trackBillingEvent).mockClear()
-      hoisted.isTopupPurchaseExpired.mockResolvedValue(expired)
+      hoisted.readTopupPurchaseStatus.mockResolvedValueOnce(
+        expired ? 'expired' : 'open'
+      )
       const user = await enroll()
       await user.click(
         await screen.findByRole('button', { name: 'Reopen checkout' })
@@ -991,7 +993,7 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
       await waitFor(() =>
         expect(hoisted.cloudTabNavigate).toHaveBeenCalledTimes(2)
       )
-      expect(hoisted.isTopupPurchaseExpired).toHaveBeenCalledExactlyOnceWith(
+      expect(hoisted.readTopupPurchaseStatus).toHaveBeenCalledExactlyOnceWith(
         'tpp_1',
         expect.any(AbortSignal)
       )
@@ -1013,6 +1015,35 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
       expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
     }
   )
+
+  it('keeps the checkout open on unrelated balance increases until its purchase is paid', async () => {
+    quoteForCheckout(true)
+    hoisted.readTopupPurchaseStatus
+      .mockResolvedValueOnce('open')
+      .mockResolvedValueOnce('processing')
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce('paid')
+    await enroll()
+    await waitFor(() => expect(hoisted.balanceIncreased).toBeDefined())
+    for (let read = 0; read < 3; read++) {
+      expect(await hoisted.balanceIncreased!()).toBe('retry')
+      expect(
+        screen.getByRole('button', { name: 'Reopen checkout' })
+      ).toBeVisible()
+      expect(
+        screen.queryByRole('heading', { name: 'Credits added' })
+      ).toBeNull()
+    }
+    await hoisted.balanceIncreased!()
+    expect(hoisted.readTopupPurchaseStatus).toHaveBeenLastCalledWith(
+      'tpp_1',
+      expect.any(AbortSignal)
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'Credits added' })
+    ).toBeVisible()
+    expect(hoisted.openTopupPurchase).toHaveBeenCalledOnce()
+  })
 
   it('never falls back to ordinary checkout if replacing enrollment fails', async () => {
     quoteForCheckout(true)

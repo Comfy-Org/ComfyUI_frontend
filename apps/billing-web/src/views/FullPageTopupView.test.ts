@@ -1691,27 +1691,29 @@ describe('FullPageTopupView confirming hosted enrollment', () => {
     expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
   })
 
-  it('respects changed consent on the bound operation when the purchase lacks an outcome', async () => {
-    const receipt = settledTopup({
-      amountChargedCents: 2500,
-      creditsAdded: 5275,
-      autoTopUpActivation: 'failed',
-      autoTopUpActivationReason: 'consent_changed'
-    })
-    renderPurchase(
-      offer({ status: 'paid', billingOpId: receipt.id }),
-      { topupQuote: HOSTED_QUOTE, recover: { status: 'ok', value: receipt } },
-      path
-    )
-    const note = await screen.findByTestId('checkout-ending-auto-top-up')
-    expect(screen.getByRole('status')).toContainElement(note)
-    expect(note).toHaveTextContent(
-      /credits were added.*changed during checkout/i
-    )
-    expect(
-      screen.queryByRole('button', { name: 'Turn it on in Billing settings' })
-    ).toBeNull()
-  })
+  it.for([undefined, 'pending'] as const)(
+    'respects changed consent on the bound operation when purchase activation is %s',
+    async (autoTopUpActivation) => {
+      const receipt = settledTopup({
+        amountChargedCents: 2500,
+        creditsAdded: 5275,
+        autoTopUpActivation: 'failed',
+        autoTopUpActivationReason: 'consent_changed'
+      })
+      renderPurchase(
+        offer({ status: 'paid', billingOpId: receipt.id, autoTopUpActivation }),
+        { topupQuote: HOSTED_QUOTE, recover: { status: 'ok', value: receipt } },
+        path
+      )
+      const note = await screen.findByText(
+        /credits were added.*changed during checkout/i
+      )
+      expect(screen.getByRole('status')).toContainElement(note)
+      expect(
+        screen.queryByRole('button', { name: 'Turn it on in Billing settings' })
+      ).toBeNull()
+    }
+  )
 
   it('keeps checking activation after a slow read and reports a delayed failure', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })

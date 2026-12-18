@@ -133,6 +133,19 @@ describe('watchForTopupBalanceUpdate', () => {
     expect(onBalanceIncreased).toHaveBeenCalledOnce()
   })
 
+  it('retries an increased balance until the matching purchase is confirmed', async () => {
+    fetchBalance.mockResolvedValue(6_000)
+    const onBalanceIncreased = vi
+      .fn<() => Promise<'retry' | void>>()
+      .mockResolvedValueOnce('retry')
+      .mockResolvedValue(undefined)
+    watchForTopupBalanceUpdate({ source, onBalanceIncreased })
+    returnToApp()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(onBalanceIncreased).toHaveBeenCalledTimes(2)
+    expect(fetchBalance).toHaveBeenCalledTimes(2)
+  })
+
   it('leaves dependents alone while the balance is unchanged', async () => {
     const onBalanceIncreased = vi.fn(async () => {})
 

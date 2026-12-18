@@ -33,7 +33,7 @@ export function watchForTopupBalanceUpdate({
   onBalanceIncreased
 }: {
   source: TopupBalanceSource
-  onBalanceIncreased?: () => Promise<unknown>
+  onBalanceIncreased?: () => Promise<'retry' | void>
 }): () => void {
   if (typeof window === 'undefined' || typeof document === 'undefined')
     return () => {}
@@ -81,7 +81,7 @@ export function watchForTopupBalanceUpdate({
 
   const refreshDependents = async () => {
     try {
-      await onBalanceIncreased?.()
+      return await onBalanceIncreased?.()
     } catch (error) {
       console.warn('[Billing] Top-up dependent refresh failed', error)
     }
@@ -98,8 +98,11 @@ export function watchForTopupBalanceUpdate({
     for (const gap of gaps) {
       await wait(gap)
       if (isStopped()) return
-      if (await refresh()) {
-        await refreshDependents()
+      if (
+        (await refresh()) &&
+        !isStopped() &&
+        (await refreshDependents()) !== 'retry'
+      ) {
         stop()
         return
       }

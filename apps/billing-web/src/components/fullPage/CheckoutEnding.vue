@@ -180,14 +180,18 @@ const showsCode = computed(
 )
 const autoTopUpNote = computed(() => {
   const operation = 'receipt' in screen ? screen.receipt : undefined
-  const activation =
-    paidPurchase?.autoTopUpActivation ?? operation?.autoTopUpActivation
-  if (activation === 'failed') {
-    const reason =
-      paidPurchase?.autoTopUpActivationReason ??
-      operation?.autoTopUpActivationReason
-    return reason === 'consent_changed' ? 'consentChanged' : 'failed'
-  }
+  const purchaseActivation = paidPurchase?.autoTopUpActivation
+  const useReceipt =
+    purchaseActivation === undefined ||
+    (purchaseActivation === 'pending' &&
+      (operation?.autoTopUpActivation === 'on' ||
+        operation?.autoTopUpActivation === 'failed'))
+  const outcome = useReceipt ? operation : paidPurchase
+  if (outcome?.autoTopUpActivation === 'failed')
+    return outcome.autoTopUpActivationReason === 'consent_changed'
+      ? 'consentChanged'
+      : 'failed'
+  const activation = outcome?.autoTopUpActivation
   if (activation === 'pending' || activation === undefined)
     return activationUnconfirmed ? 'unconfirmed' : activation
   return undefined

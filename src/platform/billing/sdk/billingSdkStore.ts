@@ -452,16 +452,14 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     }
   }
 
-  async function isTopupPurchaseExpired(
+  async function readTopupPurchaseStatus(
     purchaseId: string,
     signal: AbortSignal
   ) {
     const read = await sdk.topup.readTopupPurchase(purchaseId, signal)
-    return (
-      read.status === 'ok' &&
-      read.value.purchaseId === purchaseId &&
-      read.value.status === 'expired'
-    )
+    return read.status === 'ok' && read.value.purchaseId === purchaseId
+      ? read.value.status
+      : undefined
   }
 
   async function openTopupPurchase(
@@ -715,7 +713,7 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     createTopup,
     createHostedTopupCheckout,
     openTopupPurchase,
-    isTopupPurchaseExpired,
+    readTopupPurchaseStatus,
     quoteTopup,
     subscribe,
     previewSubscribe,

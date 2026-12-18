@@ -109,19 +109,17 @@ export function useTopupOperation() {
       : { url: checkout_url, sessionId: session_id }
   }
 
-  async function isTopupPurchaseExpired(
+  async function readTopupPurchaseStatus(
     purchaseId: string,
     signal: AbortSignal
   ) {
     if (sdkStore)
-      return useBillingSdkStore().isTopupPurchaseExpired(purchaseId, signal)
+      return useBillingSdkStore().readTopupPurchaseStatus(purchaseId, signal)
     try {
       const purchase = await billingApi.getTopupPurchase(purchaseId, signal)
-      return (
-        purchase.purchase_id === purchaseId && purchase.status === 'expired'
-      )
+      return purchase.purchase_id === purchaseId ? purchase.status : undefined
     } catch {
-      return false
+      return undefined
     }
   }
 
@@ -205,7 +203,7 @@ export function useTopupOperation() {
     dismissOperation,
     adoptPendingOperation,
     openTopupPurchase,
-    isTopupPurchaseExpired,
+    readTopupPurchaseStatus,
     quoteTopup
   }
 }

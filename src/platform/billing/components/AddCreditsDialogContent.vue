@@ -131,7 +131,7 @@ const {
   topupOperation,
   createHostedCheckout,
   openTopupPurchase,
-  isTopupPurchaseExpired,
+  readTopupPurchaseStatus,
   quoteTopup
 } = useTopupOperation()
 const planLine = useAddCreditsPlanLine()
@@ -191,6 +191,7 @@ function trackTopupCheckoutFailed(startedAt: number): void {
 
 interface OwnedCheckout {
   readonly generation: number
+  readonly purchaseId?: string
   readonly activationSessionId?: string
   readonly activationUnreadable?: boolean
 }
@@ -268,10 +269,10 @@ async function reopenPurchase(
   link: NonNullable<RequiredPurchase['link']>,
   signal: AbortSignal
 ): Promise<AddCreditsCheckoutResult | undefined> {
-  const expired = await isTopupPurchaseExpired(link.purchaseId, signal)
+  const status = await readTopupPurchaseStatus(link.purchaseId, signal)
   if (signal.aborted || !ownsCheckout(retry) || retry !== requiredPurchase)
     return { status: 'error', refusal: { kind: 'checkout_failed' } }
-  if (expired) return undefined
+  if (status === 'expired') return undefined
   trackTopupStarted(retry.amountCents)
   return { status: 'ok', url: link.url }
 }
@@ -340,8 +341,7 @@ async function openBillingWebCheckout(
       selection: autoTopUp,
       link
     }
-  const url = link?.url
-  if (url === undefined) {
+  if (!link) {
     if (!requiresPurchase)
       return createHostedTopupCheckout(amountCents, signal, autoTopUp)
     if (autoTopUp === undefined)
@@ -354,8 +354,8 @@ async function openBillingWebCheckout(
       }
     }
   }
-  ownedCheckout = checkout
-  return { status: 'ok', url }
+  ownedCheckout = { ...checkout, purchaseId: link.purchaseId }
+  return { status: 'ok', url: link.url }
 }
 
 async function createHostedTopupCheckout(
@@ -478,6 +478,14 @@ const ports: AddCreditsPorts = {
       onBalanceIncreased: async () => {
         const checkout = ownedCheckout
         if (!ownsCheckout(checkout)) return
+        if (checkout.purchaseId !== undefined) {
+          const status = await readTopupPurchaseStatus(
+            checkout.purchaseId,
+            scope.signal
+          ).catch(() => undefined)
+          if (scope.signal.aborted || !ownsCheckout(checkout)) return
+          if (checkout !== ownedCheckout || status !== 'paid') return 'retry'
+        }
         const { activationSessionId } = checkout
         if (activationSessionId === undefined)
           return landed(
