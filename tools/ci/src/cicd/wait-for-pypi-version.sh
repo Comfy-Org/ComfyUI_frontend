@@ -56,9 +56,8 @@ if ((timeout_seconds > 0)); then
       echo "confirmed=true" >>"${GITHUB_OUTPUT:-/dev/null}"
       exit 0
     fi
-    remaining=$((deadline - SECONDS))
-    ((remaining > 0)) || break
-    sleep "$((remaining < poll_seconds ? remaining : poll_seconds))"
+    ((deadline - SECONDS > poll_seconds)) || break
+    sleep "$poll_seconds"
   done
 fi
 

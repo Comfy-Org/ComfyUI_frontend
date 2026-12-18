@@ -29,6 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       autofix-base: ${{ steps.autofix.outputs.base }}
+      autofix-artifact: ${{ steps.upload-autofix.outputs.artifact-id }}
     steps:
       - name: Checkout PR
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,6 +97,7 @@ jobs:
           echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Upload auto-fix patch
+        id: upload-autofix
         if: steps.autofix.outcome == 'success'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
@@ -142,7 +144,7 @@ jobs:
 
   push-autofix:
     needs: lint
-    if: ${{ !cancelled() && needs.lint.outputs.autofix-base != '' }}
+    if: ${{ !cancelled() && needs.lint.outputs.autofix-artifact != '' }}
     permissions:
       contents: write
       pull-requests: write
@@ -157,7 +159,7 @@ jobs:
       - name: Download auto-fix patch
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: lint-autofix-patch
+          artifact-ids: ${{ needs.lint.outputs.autofix-artifact }}
           path: ${{ runner.temp }}
 
       - name: Commit and push auto-fixes

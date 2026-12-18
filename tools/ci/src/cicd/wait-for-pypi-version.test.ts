@@ -205,6 +205,22 @@ describe('wait-for-pypi-version.sh', () => {
     expect(res.simpleCalls).toBe(2)
   })
 
+  it('does not probe again once the next poll would pass the deadline', () => {
+    const res = runWait({
+      simpleResponses: [
+        '<a href="/files/comfyui_frontend_package-1.62.0.tar.gz">old</a>',
+        '<a href="/files/comfyui_frontend_package-1.62.1-py3-none-any.whl">new</a>'
+      ],
+      timeoutSeconds: 1,
+      pollSeconds: 20,
+      failOnTimeout: 'true'
+    })
+
+    expect(res.status).toBe(1)
+    expect(res.simpleCalls).toBe(1)
+    expect(res.githubOutput).toBe('confirmed=false\n')
+  })
+
   it('defaults FAIL_ON_TIMEOUT to false for backward compatibility', () => {
     const res = runWait({
       jsonAvailable: false,

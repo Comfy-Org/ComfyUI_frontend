@@ -152,6 +152,7 @@ function runVersionChangeGuard(
       })
 
     git(['init', '-q'])
+    git(['config', 'commit.gpgsign', 'false'])
     writeFileSync(
       join(repoDir, 'package.json'),
       JSON.stringify(prevPackageJson, null, 2)
