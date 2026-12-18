@@ -68,10 +68,7 @@ test(
     await shared.fill(refused)
     await shared.press('Tab')
     await expect(
-      page
-        .getByRole('alert')
-        .getByText(/Widget edit was rejected and was not saved/)
-        .first()
+      comfyPage.toast.withText(/Widget edit was rejected and was not saved/)
     ).toBeVisible()
     expect(outcomes()).toHaveLength(3)
     await expect(shared).toHaveValue(kept)

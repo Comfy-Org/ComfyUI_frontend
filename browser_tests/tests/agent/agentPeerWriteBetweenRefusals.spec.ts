@@ -57,10 +57,9 @@ for (const { title, peer, second } of cases) {
         await expect(text).toBeVisible()
         return text
       }
-      const refusalNotice = page
-        .getByRole('alert')
-        .getByText(/Widget edit was rejected and was not saved/)
-        .first()
+      const refusalNotice = comfyPage.toast.withText(
+        /Widget edit was rejected and was not saved/
+      )
 
       const first = await agent.addNodeOfType(NESTED_INNER_ID, [300, 600])
       await expect.poll(outcomes).toEqual(['applied'])
