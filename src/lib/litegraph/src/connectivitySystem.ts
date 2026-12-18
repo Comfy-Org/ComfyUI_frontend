@@ -51,7 +51,7 @@ function shouldReportMissingTarget(graph: LGraph, key: string): boolean {
 export interface ConnectSlotsOptions {
   requestedId?: LinkId
   /** Runs once the connection is accepted, immediately before it commits. */
-  beforeCommit?: () => void
+  beforeCommit?: () => boolean | void
 }
 
 export function connect(
@@ -274,10 +274,8 @@ export function connectSlots(
   }
 
   if (options?.beforeCommit) {
-    options.beforeCommit()
-    // The callback may have removed either endpoint or changed a slot's type
-    // in place, so re-check the live facts the earlier validation relied on.
     if (
+      options.beforeCommit() === false ||
       outputNode.graph !== graph ||
       inputNode.graph !== graph ||
       !LiteGraph.isValidConnection(output.type, input.type) ||

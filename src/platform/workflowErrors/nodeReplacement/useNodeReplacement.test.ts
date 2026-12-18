@@ -431,6 +431,48 @@ describe('useNodeReplacement', () => {
     },
   )
 
+  it('preserves shell properties and mapped widgets from the same serialization', () => {
+    useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+    const SourceNode = registerStringFixture(
+      'JWString',
+      'custom_nodes.comfyui-various',
+      'text',
+    )
+    const TargetNode = registerStringFixture(
+      'PrimitiveString',
+      'comfy_extras.nodes_primitive',
+      'value',
+    )
+    const graph = createReplacementGraph()
+    const previousCanvas = app.canvas
+    Object.assign(app, {
+      canvas: { graph, state: { readOnly: false }, selectedItems: new Set() },
+    })
+    onTestFinished(() => {
+      Object.assign(app, { canvas: previousCanvas })
+    })
+    const source = new SourceNode()
+    graph.add(source)
+    let revision = 0
+    source.onSerialize = (serialized) => {
+      revision += 1
+      serialized.title = `Revision ${revision}`
+      serialized.properties = { snapshotTitle: serialized.title }
+      serialized.widgets_values_named = { text: serialized.title }
+    }
+    vi.mocked(LiteGraph.createNode).mockReturnValue(new TargetNode())
+
+    useNodeReplacement().replaceInstalledNodes([source])
+
+    const saved = graph.getNodeById(source.id)?.serialize()
+    assert.exists(saved)
+    expect(saved.title).toMatch(/^Revision \d+$/)
+    expect(saved).toMatchObject({
+      properties: { snapshotTitle: saved.title },
+      widgets_values_named: { value: saved.title },
+    })
+  })
+
   it('replaces two eligible installed nodes and leaves an ineligible node alone', () => {
     useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
     const SourceNode = registerStringFixture(

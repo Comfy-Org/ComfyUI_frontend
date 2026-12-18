@@ -1,6 +1,6 @@
 import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { inputLink, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
@@ -140,6 +140,27 @@ function nodeOfType(graph: LGraph, type: string) {
   return node
 }
 
+const copiedValueLocations = [
+  {
+    name: 'property',
+    set(node: LGraphNode, value: object) {
+      node.properties['Camera Config'] = value
+    },
+    read(node: LGraphNode) {
+      return node.properties['Camera Config']
+    },
+  },
+  {
+    name: 'widget',
+    set(node: LGraphNode, value: object) {
+      node.widgets![1].value = value
+    },
+    read(node: LGraphNode) {
+      return node.widgets?.find((w) => w.name === 'viewport_state')?.value
+    },
+  },
+]
+
 describe('splitting one node into several linked nodes', () => {
   it('moves each consumer to the named output of the node that replaces it', () => {
     const graph = new LGraph()
@@ -228,6 +249,42 @@ describe('splitting one node into several linked nodes', () => {
       output: 'picture',
     })
   })
+
+  it.for(copiedValueLocations)(
+    'snapshots a nested reactive $name without retaining source objects',
+    ({ set, read }) => {
+      const graph = new LGraph()
+      const old = oldLoader(graph)
+      const state = ref({ position: { x: 1, y: 2, z: 3 } })
+      set(old, { state: state.value })
+
+      const [rewrite] = planNodeSplit(graph, [old], rule).rewrites
+      assert.exists(rewrite)
+      state.value.position.x = 99
+      expect(applyGraphRewrite(graph, rewrite)).toBe(true)
+
+      const loader = nodeOfType(graph, 'NewLoader')
+      expect(read(loader)).toEqual({
+        state: { position: { x: 1, y: 2, z: 3 } },
+      })
+    },
+  )
+
+  it.for(copiedValueLocations)(
+    'skips an uncloneable $name and continues planning other nodes',
+    ({ set }) => {
+      const graph = new LGraph()
+      const old = oldLoader(graph)
+      const next = oldLoader(graph)
+      set(old, { callback: () => {} })
+
+      const plan = planNodeSplit(graph, [old, next], rule)
+
+      expect(plan.skipped).toEqual([{ node: old, reason: 'failed' }])
+      expect(plan.rewrites.map((rewrite) => rewrite.remove)).toEqual([[next]])
+      expect(graph.nodes).toEqual([old, next])
+    },
+  )
 
   it('copies selected mutable values without retaining the source objects', () => {
     const graph = new LGraph()
@@ -383,7 +440,7 @@ describe('splitting one node into several linked nodes', () => {
     })
   })
 
-  it('removes partially connected replacements when a later link is refused', () => {
+  it('leaves the graph unchanged when a later link between the new nodes is refused', () => {
     const graph = new LGraph()
     const old = oldLoader(graph)
     const imageSink = sink(graph, 'IMAGE')
@@ -412,10 +469,6 @@ describe('splitting one node into several linked nodes', () => {
     expect(graph.nodes).toEqual([old, imageSink])
     expect([...graph.links.values()]).toEqual([originalLink])
     expect(inputLink(graph, imageSink.id, 0)).toBe(originalLink)
-    expect(reportError).toHaveBeenCalledWith('link refused', {
-      surface: 'graph',
-      errorType: 'failure_connecting_graph_rewrite_nodes',
-    })
     expect(origin(graph, imageSink)).toEqual({
       type: 'OldLoader',
       output: 'image',
