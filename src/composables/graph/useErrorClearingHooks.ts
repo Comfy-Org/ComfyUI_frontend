@@ -39,6 +39,7 @@ import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOve
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   collectAllNodes,
   getExecutionIdByNode,
@@ -426,9 +427,12 @@ function handleNodeModeChange(
   } else {
     scanAndAddNodeErrors(node)
     scanAncestorSubgraphHosts(rootGraph, execId)
-    const executionErrorStore = useExecutionErrorStore()
-    if (executionErrorStore.diagnosticsFor(rootGraph).hasMissingError) {
-      useErrorOverlayStore().showErrorOverlay(toRootGraphId(rootGraph.id))
+    const rootGraphId = toRootGraphId(rootGraph.id)
+    if (
+      useCanvasStore().rootGraphId === rootGraphId &&
+      useExecutionErrorStore().diagnosticsFor(rootGraph).hasMissingError
+    ) {
+      useErrorOverlayStore().showErrorOverlay(rootGraphId)
     }
   }
 }

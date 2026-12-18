@@ -34,6 +34,8 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { releaseRootGraph } from '@/core/graph/rootGraphRelease'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
@@ -1516,6 +1518,49 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
 describe('realtime scan verifies pending cloud candidates', () => {
   beforeEach(() => {
     vi.spyOn(app, 'isGraphReady', 'get').mockReturnValue(false)
+  })
+
+  it.for([
+    {
+      name: 'opens the overlay when the un-bypassed node is on the canvas',
+      canvasGraph: (graph: LGraph) => graph,
+      overlayOpen: true
+    },
+    {
+      name: 'keeps the overlay closed when the node is in a background workflow',
+      canvasGraph: () => new LGraph(),
+      overlayOpen: false
+    }
+  ])('$name', ({ canvasGraph, overlayOpen }) => {
+    const graph = new LGraph()
+    const node = new LGraphNode('CheckpointLoaderSimple')
+    graph.add(node)
+    vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
+      {
+        nodeId: String(node.id),
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        isAssetSupported: false,
+        name: 'absent.safetensors',
+        isMissing: true
+      }
+    ])
+    vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([])
+    installErrorClearingHooks(graph)
+    useCanvasStore().currentGraph = canvasGraph(graph)
+
+    node.mode = LGraphEventMode.ALWAYS
+    graph.trigger('node:property:changed', {
+      nodeId: node.id,
+      property: 'mode',
+      oldValue: LGraphEventMode.BYPASS,
+      newValue: LGraphEventMode.ALWAYS
+    })
+
+    expect([
+      useMissingModelStore().hasMissingModels(rootIdOf(graph)),
+      useErrorOverlayStore().isErrorOverlayOpenFor(rootIdOf(graph))
+    ]).toEqual([true, overlayOpen])
   })
 
   it('un-bypass path surfaces pending model candidates after verification', async () => {
