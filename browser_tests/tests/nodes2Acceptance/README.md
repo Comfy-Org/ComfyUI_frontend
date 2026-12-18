@@ -136,7 +136,7 @@ In `report.html`:
 
 - **PASS**: Nodes 2.0 meets the requirement.
 - **FAIL**: Nodes 2.0 does not; the result column shows the measured value.
-- **TEST FAILED**: required results are missing, the Litegraph control failed, the test timed out, or attempts disagreed across retries or repeated runs. The row says nothing about Nodes 2.0.
+- **TEST FAILED**: required results are missing, the Litegraph control failed, the test timed out, every failed Nodes 2.0 attempt failed in a fixture or hook rather than in the test itself (except on punted rows), or attempts disagreed across retries or repeated runs. The row says nothing about Nodes 2.0.
 - **NOT TESTED**: there is no reliable test for the requirement yet; the row says why.
 
 Criteria the acceptance review marked SKIP (not important), DON’T CARE (the difference does not matter), CHANGE (an intended Nodes 2.0 change) or DONE (behavior accepted) are left out of the results and totals and listed under **Left out by team decision** at the end. Record a decision with `decision` on the requirement in `browser_tests/reporters/nodes2Acceptance/requirements.ts`; its tests still run.

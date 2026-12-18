@@ -9,7 +9,7 @@ import {
   buildSection,
   orderedSections,
   renderReport,
-  isAssertionFailure,
+  failedInSetup,
   summarizeError,
   summarizeMeasurement,
   totals
@@ -139,20 +139,23 @@ describe('buildSection', () => {
     expect(row).toMatchObject({ litegraph: 'none', nodes2: 'pass' })
   })
 
+  const SETUP_ERROR = 'Failed to setup settings: Internal Server Error'
+  const LORA_TEST = 'LoRA Stacker shows as many LoRA rows as lora_count'
+  const SEED_TEST = 'KSampler (Efficient) seed button sets the seed to -1'
+  const LORA_REQUIREMENT = 'LoRA Stacker row hiding; seed button'
+  const packPair = (title: string, nodes2: Partial<RecordedTest>) =>
+    pair({ title, file: 'packs.efficiency.spec.ts' }, nodes2)
+
   it.for([
-    ['passes', { status: 'passed', failedAtCheck: false }, 'pass'],
+    ['passes', { status: 'passed' }, 'pass'],
     [
-      'fails at its check',
-      { status: 'failed', error: 'Expected: 20', failedAtCheck: true },
+      'fails in the test',
+      { status: 'failed', error: 'Expected: 20', failedInSetup: false },
       'fail'
     ],
     [
       'fails in setup',
-      {
-        status: 'failed',
-        error: 'Failed to setup settings: Internal Server Error',
-        failedAtCheck: false
-      },
+      { status: 'failed', error: SETUP_ERROR, failedInSetup: true },
       'testFailed'
     ]
   ] as const)(
@@ -168,25 +171,25 @@ describe('buildSection', () => {
   )
 
   it.for(['before', 'after'] as const)(
-    'fails a LiteGraph-constant row on its check failure when a setup failure retried %s it',
+    'fails a row on its test failure when a setup failure retried %s it',
     (order) => {
       const setupFailure = recorded({
         renderer: 'nodes2',
         status: 'failed',
-        error: 'Failed to setup settings: Internal Server Error',
-        failedAtCheck: false
+        error: SETUP_ERROR,
+        failedInSetup: true
       })
-      const checkFailure = recorded({
+      const testFailure = recorded({
         renderer: 'nodes2',
         status: 'failed',
         error: 'Expected: 20',
-        failedAtCheck: true
+        failedInSetup: false
       })
       const row = rowNamed(
         rows(
           order === 'before'
-            ? [setupFailure, checkFailure]
-            : [checkFailure, setupFailure]
+            ? [setupFailure, testFailure]
+            : [testFailure, setupFailure]
         ),
         ROW_HEIGHT_REQUIREMENT
       )
@@ -197,32 +200,94 @@ describe('buildSection', () => {
   )
 
   it.for([
+    ['fails in setup', SETUP_ERROR, true, 'testFailed'],
     [
-      'fails in setup',
-      {
-        error:
-          "TypeError: Cannot read properties of undefined (reading 'size')",
-        failedAtCheck: false
-      },
-      'testFailed'
-    ],
-    [
-      'fails at its check',
-      { error: 'Expected: >= 210', failedAtCheck: true },
+      'throws in the test itself',
+      'Error: the node shows no preview image of the sent file',
+      false,
       'fail'
     ]
   ] as const)(
     'judges a row with a Litegraph control whose Nodes 2.0 test %s',
-    ([, run, nodes2]) => {
+    ([, error, failedInSetup, nodes2]) => {
       const row = rowNamed(
-        rows(pair({ title: MIN_WIDTH_TEST }, { status: 'failed', ...run })),
+        rows(
+          pair(
+            { title: MIN_WIDTH_TEST },
+            { status: 'failed', error, failedInSetup }
+          )
+        ),
         MIN_WIDTH_REQUIREMENT
       )
 
       expect(row).toMatchObject({ litegraph: 'pass', nodes2 })
-      expect(row.result).toContain(run.error)
+      expect(row.result).toContain(error)
     }
   )
+
+  it('fails a row when one of its tests fails in the test and another in setup', () => {
+    const row = rowNamed(
+      rows(
+        [
+          ...packPair(LORA_TEST, {
+            status: 'failed',
+            error: 'Expected: 3',
+            failedInSetup: false
+          }),
+          ...packPair(SEED_TEST, {
+            status: 'failed',
+            error: SETUP_ERROR,
+            failedInSetup: true
+          })
+        ],
+        'nodes2-acceptance-packs'
+      ),
+      LORA_REQUIREMENT
+    )
+
+    expect(row.nodes2).toBe('fail')
+    expect(row.result).toContain('Expected: 3')
+  })
+
+  it('names the test that failed in setup on a row with several tests', () => {
+    const row = rowNamed(
+      rows(
+        [
+          ...packPair(LORA_TEST, {}),
+          ...packPair(SEED_TEST, {
+            status: 'failed',
+            error: SETUP_ERROR,
+            failedInSetup: true
+          })
+        ],
+        'nodes2-acceptance-packs'
+      ),
+      LORA_REQUIREMENT
+    )
+
+    expect(row).toMatchObject({
+      nodes2: 'testFailed',
+      result: `${SEED_TEST}: Test failed in a fixture or hook, not in the test itself: ${SETUP_ERROR}`
+    })
+  })
+
+  it('keeps a punted row failing when its Nodes 2.0 test fails in setup', () => {
+    const row = rowNamed(
+      rows(
+        [
+          ...pair(
+            { title: SLIDER_TEST },
+            { status: 'failed', error: SETUP_ERROR, failedInSetup: true }
+          ),
+          ...pair({ title: SLIDER_2D_TEST }, {})
+        ],
+        'nodes2-acceptance-packs'
+      ),
+      SLIDERS_REQUIREMENT
+    )
+
+    expect(row.nodes2).toBe('fail')
+  })
 
   it('judges a row without its compatibility-pack stand-in checks when they did not run', () => {
     const tests = [
@@ -552,15 +617,22 @@ describe('orderedSections', () => {
   })
 })
 
-describe('isAssertionFailure', () => {
+describe('failedInSetup', () => {
   it.for([
-    ['Error: expect(received).toBeCloseTo(expected)\n\nExpected: 20', true],
-    ['Error: row height\n\nexpect(received).toBeCloseTo(expected)', true],
-    ['\u001b[31mError: expect(locator).toBeVisible() failed\u001b[39m', true],
-    ['Error: Failed to setup settings: Internal Server Error', false],
-    ['TypeError: Cannot read properties of undefined', false]
-  ] as const)('reads %j as an assertion failure: %s', ([message, expected]) => {
-    expect(isAssertionFailure(message)).toBe(expected)
+    ['a fixture error', true, [{ category: 'hook', error: {} }]],
+    [
+      'an expect error after setup',
+      false,
+      [{ category: 'hook' }, { category: 'expect', error: {} }]
+    ],
+    ['a throw in the test body', false, [{ category: 'hook' }]],
+    [
+      'a teardown error after a passing body',
+      true,
+      [{ category: 'hook' }, { category: 'hook', error: {} }]
+    ]
+  ] as const)('reads %s as failing in setup: %s', ([, expected, steps]) => {
+    expect(failedInSetup(steps)).toBe(expected)
   })
 })
 

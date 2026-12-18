@@ -16,7 +16,7 @@ export interface RecordedTest {
   status: string
   error: string
   measurements: string[]
-  failedAtCheck?: boolean
+  failedInSetup?: boolean
 }
 
 export interface ProjectData {
@@ -74,11 +74,10 @@ const SECTIONS: Record<string, { title: string; note: string }> = {
 
 export const isAcceptanceProject = (project: string) => project in SECTIONS
 
-/** Whether a failure came from an `expect` check rather than from setup or a thrown error. */
-export const isAssertionFailure = (message: string) =>
-  stripVTControlCharacters(message)
-    .split('\n')
-    .some((line) => /^(Error:\s*)?expect(\.\w+)?\(/.test(line.trim()))
+/** Whether a run's first error came from a fixture or hook rather than from the test itself. */
+export const failedInSetup = (
+  steps: readonly { category: string; error?: unknown }[]
+) => steps.find((step) => step.error !== undefined)?.category === 'hook'
 
 /** The assertion label and expected/received lines of a Playwright error. */
 export function summarizeError(message: string): string {
@@ -188,7 +187,7 @@ function labeled(tested: RefRuns[], entry: RefRuns, text: string) {
   return tested.length > 1 ? `${entry.ref.title}: ${text}` : text
 }
 
-function invalidResult(tested: RefRuns[]): string | undefined {
+function invalidResult(tested: RefRuns[], punted: boolean): string | undefined {
   const inconsistent = tested.filter(
     (entry) => !consistent(entry.subject) || !consistent(entry.classic)
   )
@@ -207,14 +206,21 @@ function invalidResult(tested: RefRuns[]): string | undefined {
     .find((run) => run.status !== 'passed')
   if (classicFailure)
     return `Litegraph control failed, so the Nodes 2.0 result is not valid: ${classicFailure.error}`
-  const failedBeforeCheck = tested
-    .map((entry) => entry.subject.filter((run) => run.status === 'failed'))
-    .find(
-      (failed) =>
-        failed.length > 0 && failed.every((run) => run.failedAtCheck === false)
-    )?.[0]
-  if (failedBeforeCheck)
-    return `Test failed before reaching its check: ${failedBeforeCheck.error}`
+  const failed = tested.flatMap((entry) =>
+    entry.subject
+      .filter((run) => run.status === 'failed')
+      .map((run) => ({ entry, run }))
+  )
+  if (
+    !punted &&
+    failed.length > 0 &&
+    failed.every(({ run }) => run.failedInSetup === true)
+  )
+    return labeled(
+      tested,
+      failed[0].entry,
+      `Test failed in a fixture or hook, not in the test itself: ${failed[0].run.error}`
+    )
   const incompleteComparison = tested
     .flatMap((entry) => entry.subject)
     .find(
@@ -272,8 +278,9 @@ function outcome(tested: RefRuns[]): Pick<Row, 'nodes2' | 'result'> {
         tested,
         entry,
         (
-          entry.subject.findLast((run) => run.failedAtCheck) ??
-          entry.subject.at(-1)!
+          entry.subject.findLast(
+            (run) => run.status === 'failed' && !run.failedInSetup
+          ) ?? entry.subject.at(-1)!
         ).error
       )
     )
@@ -302,7 +309,7 @@ function rowFor(requirement: Requirement, tests: RecordedTest[]): Row {
         (refs.length ? 'No result for this requirement in this run.' : '')
     }
   const litegraph = litegraphStatus(tested.flatMap((entry) => entry.classic))
-  const invalid = invalidResult(tested)
+  const invalid = invalidResult(tested, Boolean(requirement.punted))
   if (invalid)
     return { ...base, litegraph, nodes2: 'testFailed', result: invalid }
   return { ...base, litegraph, ...outcome(tested) }

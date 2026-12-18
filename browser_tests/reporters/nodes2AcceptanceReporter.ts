@@ -22,8 +22,8 @@ import {
 } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
 import { renderLayoutGallery } from '@e2e/reporters/nodes2Acceptance/layoutGallery'
 import {
+  failedInSetup,
   isAcceptanceProject,
-  isAssertionFailure,
   orderedSections,
   renderReport,
   summarizeError
@@ -80,9 +80,7 @@ function record(test: TestCase, result: TestResult): RecordedTest {
     status: result.status,
     error: summarizeError(result.error?.message ?? ''),
     measurements: perfMeasurements(test, result),
-    failedAtCheck: result.errors.some((error) =>
-      isAssertionFailure(error.message ?? '')
-    )
+    failedInSetup: failedInSetup(result.steps)
   }
 }
 
