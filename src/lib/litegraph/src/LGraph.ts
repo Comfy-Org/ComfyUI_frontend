@@ -64,7 +64,7 @@ import { useNodeDataStore } from '@/stores/nodeDataStore'
 import {
   keepSubgraphInputNames,
   subgraphInputOwner,
-  useOutputNameStore
+  useSubgraphInputNameStore
 } from '@/stores/outputNameStore'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useRerouteStore } from '@/stores/rerouteStore'
@@ -3083,7 +3083,7 @@ export class Subgraph
     }
     const { outputNames } = this.extra
     delete this.extra.outputNames
-    useOutputNameStore().adoptNode(
+    useSubgraphInputNameStore().adoptNode(
       this.rootGraph.id,
       subgraphInputOwner(this),
       { outputNames }

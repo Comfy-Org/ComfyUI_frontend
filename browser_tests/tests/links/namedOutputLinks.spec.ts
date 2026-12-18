@@ -20,6 +20,67 @@ test.use({
   }
 })
 
+test(
+  'names subgraph inputs independently and connects a subgraph output by name',
+  { tag: ['@canvas', '@subgraph', '@vue-nodes'] },
+  async ({ comfyPage, linkVisibility, namedOutputs }) => {
+    await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
+    await comfyPage.vueNodes.enterSubgraph('2')
+
+    await test.step('Give the input two names through its port menu', async () => {
+      for (const label of ['conditioning', 'spare']) {
+        await comfyPage.subgraph.rightClickInputSlot('positive')
+        await namedOutputs.chooseMenuPath('Name Output')
+        await linkVisibility.nameField.fill(label)
+        await linkVisibility.nameField.press('Enter')
+        await expect(linkVisibility.nameField).toBeHidden()
+      }
+    })
+
+    await test.step('Connect the output to a named node output', async () => {
+      await namedOutputs.nameOutput(toNodeId(1), 'LATENT', 'latent')
+      await comfyPage.subgraph.rightClickOutputSlot('LATENT')
+      await comfyPage.contextMenu.menuItem('Connect to Named Output').click()
+      await comfyPage.contextMenu
+        .menuItem('latent (KSampler #1)')
+        .press('Enter')
+      await comfyPage.contextMenu.waitForHidden()
+      await expect
+        .poll(() =>
+          comfyPage.page.evaluate(() => {
+            const graph = window.app!.canvas.subgraph!
+            return graph.asSerialisable().links
+          })
+        )
+        .toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              hidden: true,
+              label: 'latent',
+              origin_id: 1,
+              target_id: -20
+            })
+          ])
+        )
+    })
+
+    await test.step('Remove one input name without losing the other', async () => {
+      await comfyPage.subgraph.rightClickInputSlot('positive')
+      await namedOutputs.chooseMenuPath('Remove Name', 'spare')
+      await expect
+        .poll(() =>
+          comfyPage.page.evaluate(
+            () =>
+              window.app!.canvas.subgraph!.asSerialisable().extra.outputNames
+          )
+        )
+        .toEqual({
+          positive: [{ name: 'conditioning', label: 'conditioning' }]
+        })
+    })
+  }
+)
+
 for (const { renderer, tag } of [
   { renderer: 'the classic canvas', tag: ['@canvas'] },
   { renderer: 'Nodes 2.0', tag: ['@canvas', '@vue-nodes'] }

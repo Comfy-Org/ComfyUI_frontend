@@ -190,6 +190,7 @@ import { toggleNodeOptions } from '@/renderer/extensions/graphContextMenu/useMor
 import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
 import { st } from '@/i18n'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { isCloud } from '@/platform/distribution/types'
 import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
 import {
@@ -353,7 +354,15 @@ function submitName(value: string): void {
   const graph = canvas?.graph
   const target = nameFieldStore.target
   closeName()
-  if (canvas && graph && target) submitNameField(canvas, graph, target, value)
+  if (
+    canvas &&
+    graph &&
+    target &&
+    !submitNameField(canvas, graph, target, value)
+  )
+    useToast().error(st('g.error'), {
+      description: st('namedLinks.takeoverRefused')
+    })
 }
 
 watch(visible, (shown) => {

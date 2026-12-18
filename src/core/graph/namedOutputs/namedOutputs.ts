@@ -30,7 +30,8 @@ import {
   outputKeys,
   subgraphInputKeys,
   subgraphInputOwner,
-  useOutputNameStore
+  useOutputNameStore,
+  useSubgraphInputNameStore
 } from '@/stores/outputNameStore'
 import type { OutputName } from '@/stores/outputNameStore'
 import { isSubgraph } from '@/utils/typeGuardUtil'
@@ -73,6 +74,12 @@ function sourceKeys(graph: Pick<LGraph, 'rootGraph'>, node: SourceNode) {
     : outputKeys(graph, node)
 }
 
+function nameStore(node: SourceNode) {
+  return isSubgraphInputNode(node)
+    ? useSubgraphInputNameStore()
+    : useOutputNameStore()
+}
+
 function sources(graph: LGraph): SourceNode[] {
   return isSubgraph(graph) ? [graph.inputNode, ...graph.nodes] : graph.nodes
 }
@@ -81,7 +88,7 @@ function storedNames(
   graph: Pick<LGraph, 'rootGraph'>,
   { node, slot }: SourceRef
 ): readonly OutputName[] {
-  return useOutputNameStore().get(sourceKeys(graph, node)[slot]) ?? []
+  return nameStore(node).get(sourceKeys(graph, node)[slot]) ?? []
 }
 
 /** The labels of an output's names, which its getters, the hidden links labeled with them, show. */
@@ -141,7 +148,7 @@ function writeNames(
   names: OutputName[]
 ): void {
   if (names.length) graph.rootGraph.extra.outputNamesVersion = 1
-  useOutputNameStore().set(
+  nameStore(output.node).set(
     sourceKeys(graph, output.node)[output.slot],
     names.length ? names : undefined
   )
@@ -286,7 +293,7 @@ export function isUnboundGetter(
 }
 
 function holdsNames(graph: LGraph, node: SourceNode): boolean {
-  return useOutputNameStore().hasNode(
+  return nameStore(node).hasNode(
     graph.rootGraph.id,
     isSubgraphInputNode(node) ? subgraphInputOwner(node.subgraph) : node.id
   )
@@ -498,12 +505,25 @@ function rebind(
   if (!canHoldName(output.node)) return false
   if (isSubgraphInputNode(output.node)) {
     const port = output.node.slots[output.slot]
-    const widgets = getters(graph, holder).flatMap((link) => {
+    const widgets = []
+    for (const link of getters(graph, holder)) {
       const node = targetNodeById(graph, link.target_id)
-      if (!node || isSubgraphOutputNode(node)) return []
+      if (
+        !node ||
+        isSubgraphOutputNode(node) ||
+        !canConnect(output, { node, slot: link.target_slot }) ||
+        node.onConnectInput?.(
+          link.target_slot,
+          port.type,
+          port,
+          output.node,
+          -1
+        ) === false
+      )
+        return false
       const widget = node.getWidgetFromSlot(node.inputs[link.target_slot])
-      return widget ? [widget] : []
-    })
+      if (widget) widgets.push(widget)
+    }
     const reference = port._widget ?? widgets[0]
     if (widgets.some((widget) => !port.matchesWidget(widget, reference)))
       return false
@@ -525,30 +545,27 @@ function adoptUnlabelledLinks(graph: LGraph, output: SourceRef, label: string) {
   }
 }
 
-/**
- * Adds a name to an output as one undo step; its unlabelled hidden links become getters of it.
- * Taking a name another output of the same type holds rebinds it: that output's getters move here and it loses the name.
- * A name an output of another type holds is taken as the first free `name#n`.
- */
 export function setOutputName(
   host: LinkMutationHost,
   graph: LGraph,
   output: SourceRef,
   value: string
-): void {
+): boolean {
   const label = value.trim()
-  if (!label || !canHoldName(output.node)) return
+  if (!label) return true
+  if (!canHoldName(output.node)) return false
   const current = tracked(output)
-  mutateLink(host, () => {
+  return mutateLink(host, () => {
     const holder = sameTypeNames(graph, output).find(
       (named) => named.label === label
     )
-    if (holder && !rebind(graph, holder, output)) return
+    if (holder && !rebind(graph, holder, output)) return false
     adoptUnlabelledLinks(
       graph,
       current(),
       holder?.label ?? claimName(graph, current(), label)
     )
+    return true
   })
 }
 
@@ -570,8 +587,8 @@ export function makeSetter(
   graph: LGraph,
   holder: NamedSource,
   output: SourceRef
-): void {
-  mutateLink(host, () => rebind(graph, holder, output))
+): boolean {
+  return mutateLink(host, () => rebind(graph, holder, output))
 }
 
 /** Relabels hidden links as one undo step; their outputs gain the new name and lose an old one no getter shows any more. */

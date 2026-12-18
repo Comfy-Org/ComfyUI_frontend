@@ -16,6 +16,7 @@ import type {
   SubMenuOption
 } from '@/renderer/extensions/graphContextMenu/menuOption'
 import { t } from '@/i18n'
+import { useToast } from '@/components/ui/toast/toastStore'
 import type { LinkEnd } from '@/lib/litegraph/src/canvas/linkGeometry'
 import {
   clearLinkSelection,
@@ -404,9 +405,12 @@ function namedLinkOptions(
       'makeSetter',
       t('contextMenu.Make Setter'),
       'icon-[lucide--arrow-down-to-dot]',
-      setterNamePicker(graph, ref, (holder) =>
-        makeSetter(host, graph, holder, ref)
-      )
+      setterNamePicker(graph, ref, (holder) => {
+        if (!makeSetter(host, graph, holder, ref))
+          useToast().error(t('g.error'), {
+            description: t('namedLinks.takeoverRefused')
+          })
+      })
     ),
     singleOrPicker(
       picker(

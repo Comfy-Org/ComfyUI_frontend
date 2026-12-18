@@ -125,13 +125,13 @@ export function submitNameField(
   graph: LGraph,
   target: NameFieldTarget,
   value: string
-): void {
+): boolean {
   if (target.kind === 'links') {
     renameNamedLinks(host, graph, target.linkIds, value)
     if (target.stackKey)
       collapseRenamedLinkBadgeStack(host, target.stackKey, value.trim())
-    return
+    return true
   }
   const output = resolveOutput(graph, target)
-  if (output) setOutputName(host, graph, output, value)
+  return !output || setOutputName(host, graph, output, value)
 }

@@ -19,7 +19,7 @@ import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 import {
   subgraphInputOwner,
-  useOutputNameStore
+  useSubgraphInputNameStore
 } from '@/stores/outputNameStore'
 import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
 import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
@@ -226,7 +226,7 @@ function writeLinkExtensions(
 
 function writeSubgraphInputNames(subgraph: Subgraph): LGraphExtra {
   const names: Record<string, NodeProperty | undefined> = {}
-  useOutputNameStore().writeNode(
+  useSubgraphInputNameStore().writeNode(
     subgraph.rootGraph.id,
     subgraphInputOwner(subgraph),
     names

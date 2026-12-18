@@ -19,12 +19,21 @@ const outputName = z.object({ name: outputNameText, label: outputNameText })
 /** One name an output holds: a unique `name` and the `label` users and its getters see. */
 export type OutputName = z.infer<typeof outputName>
 
-/** The names given to output slots, kept in `properties.outputNames` keyed by output name, or `#` and type for an output without one; a subgraph's input names are kept the same way in its `extra`. */
-export const useOutputNameStore = defineWidgetComponentStore({
-  id: 'outputName',
+const outputNameComponent = {
   wireKey: 'outputNames',
   schema: z.array(outputName).min(1),
-  encode: (names) => names.map(({ name, label }) => ({ name, label }))
+  encode: (names: OutputName[]) =>
+    names.map(({ name, label }) => ({ name, label }))
+}
+
+export const useOutputNameStore = defineWidgetComponentStore({
+  ...outputNameComponent,
+  id: 'outputName'
+})
+
+export const useSubgraphInputNameStore = defineWidgetComponentStore({
+  ...outputNameComponent,
+  id: 'subgraphInputName'
 })
 
 function slotKeys(
@@ -61,7 +70,7 @@ export function keepSubgraphInputNames(
   subgraph: Subgraph,
   inputs: Readonly<Subgraph['inputs']> = subgraph.inputs
 ): () => void {
-  const store = useOutputNameStore()
+  const store = useSubgraphInputNameStore()
   const keys = slotKeys(subgraph, subgraphInputOwner(subgraph), inputs)
   const names = new Map(
     inputs.map((input, slot) => [input.id, store.get(keys[slot])])
