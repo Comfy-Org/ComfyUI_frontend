@@ -151,9 +151,46 @@ function modelHolders(graph: unknown): DraftRecord[] {
 }
 
 const zModelFiles = z.array(zModelFile)
-const zUrlLessModelFiles = z.array(
-  zDeclaredModelFile.refine((model) => model.url === undefined)
+const zSparseModelFiles = z.array(
+  z.union([
+    zModelFile,
+    zDeclaredModelFile.passthrough().refine((model) => model.url === undefined)
+  ])
 )
+const SPARSE_NODE_DEFAULTS = {
+  flags: () => ({}),
+  order: () => 0,
+  mode: () => 0,
+  properties: () => ({})
+} as const
+
+/** Fills missing sparse node fields and drops `null` slot indexes, in place. */
+function fillSparseNodes(draft: DraftRecord): void {
+  for (const graph of draftGraphs(draft)) {
+    const nodes = records(graph.nodes)
+    for (const node of nodes)
+      for (const [key, value] of Object.entries(SPARSE_NODE_DEFAULTS))
+        if (node[key] === undefined) node[key] = value()
+    const slots = [graph.inputs, graph.outputs]
+      .concat(nodes.flatMap((node) => [node.inputs, node.outputs]))
+      .flatMap(records)
+    for (const slot of slots)
+      if (slot.slot_index === null) delete slot.slot_index
+  }
+}
+
+/** Removes `models` lists that only url-less declarations break, by holder index. */
+function setAsideDeclaredModels(draft: DraftRecord): Map<number, unknown[]> {
+  const declaredModels = new Map<number, unknown[]>()
+  modelHolders(draft).forEach((holder, index) => {
+    if (zModelFiles.safeParse(holder.models).success) return
+    const declared = zSparseModelFiles.safeParse(holder.models)
+    if (!declared.success) return
+    declaredModels.set(index, declared.data)
+    delete holder.models
+  })
+  return declaredModels
+}
 
 /**
  * Parses an Agent draft that failed the strict schema only on shapes the
@@ -163,26 +200,8 @@ const zUrlLessModelFiles = z.array(
  */
 function parseSparseAgentDraft(content: DraftRecord): ComfyWorkflowJSON | null {
   const draft = structuredClone(content)
-  for (const graph of draftGraphs(draft)) {
-    const slotLists = [graph.inputs, graph.outputs]
-    for (const node of records(graph.nodes)) {
-      node.flags ??= {}
-      node.order ??= 0
-      node.mode ??= 0
-      node.properties ??= {}
-      slotLists.push(node.inputs, node.outputs)
-    }
-    for (const slot of slotLists.flatMap(records))
-      if (slot.slot_index === null) delete slot.slot_index
-  }
-  const declaredModels = new Map<number, DraftRecord[]>()
-  modelHolders(draft).forEach((holder, index) => {
-    if (zModelFiles.safeParse(holder.models).success) return
-    const urlLess = zUrlLessModelFiles.safeParse(holder.models)
-    if (!urlLess.success) return
-    declaredModels.set(index, urlLess.data)
-    delete holder.models
-  })
+  fillSparseNodes(draft)
+  const declaredModels = setAsideDeclaredModels(draft)
   const parsed = (
     draft.version === 1 ? zSparseAgentWorkflow1 : zSparseAgentWorkflow
   ).safeParse(draft)

@@ -1449,7 +1449,14 @@ describe('historical workflow restoration', () => {
     })
 
     it('rebuilds an agent draft whose subgraph node declares a model without a url, keeping the declaration', async () => {
-      const declared = [{ name: 'model.safetensors', directory: 'checkpoints' }]
+      const declared = [
+        {
+          name: 'remote.safetensors',
+          url: 'https://example.com/remote.safetensors',
+          directory: 'checkpoints'
+        },
+        { name: 'model.safetensors', directory: 'checkpoints', note: 'kept' }
+      ]
       const { selection, panel, serverDrafts } = setup()
       serverDrafts.set('wf-draft', {
         version: 1,
