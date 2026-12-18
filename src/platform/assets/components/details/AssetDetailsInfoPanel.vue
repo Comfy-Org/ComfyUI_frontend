@@ -135,7 +135,7 @@ import { useI18n } from 'vue-i18n'
 
 import {
   getAssetType as getTagAssetType,
-  isGeneratedTempOutput
+  getKnownAssetRoot
 } from '@/platform/assets/adapters/outputAssetMappers'
 import AssetDetailsActionsMenu from '@/platform/assets/components/details/AssetDetailsActionsMenu.vue'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
@@ -203,7 +203,7 @@ const hasWorkflow = computed(() => {
   const type = getTagAssetType(asset.tags)
   return (
     type === 'output' ||
-    isGeneratedTempOutput(asset) ||
+    getKnownAssetRoot(asset) === 'temp' ||
     (type === 'input' && supportsWorkflowMetadata(asset.name))
   )
 })
@@ -308,8 +308,7 @@ function isImported(item: AssetItem) {
 }
 
 function savedInRoot(item: AssetItem): SavedInRoot {
-  if (isGeneratedTempOutput(item)) return 'temp'
-  return isImported(item) ? 'input' : 'output'
+  return getKnownAssetRoot(item) ?? (isImported(item) ? 'input' : 'output')
 }
 
 function loaderFolder(item: AssetItem) {

@@ -8,6 +8,7 @@ import { defineComponent, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
 import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
@@ -971,6 +972,29 @@ describe('AssetDetailsModal', () => {
       expect(
         info().queryByRole('region', { name: 'Saved in' })
       ).not.toBeInTheDocument()
+    })
+
+    it('shows the stored input folder for a generated asset', async () => {
+      const [open] = await resolveOutputAssetItems({
+        jobId: 'job',
+        nodeId: '1',
+        subfolder: '',
+        allOutputs: [
+          {
+            filename: 'a.png',
+            nodeId: '1',
+            subfolder: '',
+            type: 'input',
+            mediaType: 'images',
+            url: '/view?filename=a.png'
+          }
+        ]
+      })
+      await renderModal(open, [open])
+
+      const savedIn = within(info().getByRole('region', { name: 'Saved in' }))
+      expect(savedIn.getByText('input')).toBeVisible()
+      expect(savedIn.getByText('Imported')).toBeVisible()
     })
 
     it.for([

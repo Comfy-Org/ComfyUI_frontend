@@ -4,6 +4,7 @@ import { computed, nextTick, ref } from 'vue'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import type { OwnershipOption } from '@comfyorg/assets-core/filtering'
 import { useWidgetSelectActions } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetSelectActions'
@@ -177,6 +178,34 @@ describe('useWidgetSelectItems', () => {
   })
 
   describe('base asset mapping', () => {
+    it('uses the stored input root for a generated asset', async () => {
+      storeAssets.flatOutput = await resolveOutputAssetItems({
+        jobId: 'job',
+        nodeId: '1',
+        subfolder: '',
+        allOutputs: [
+          {
+            filename: 'photo.png',
+            nodeId: '1',
+            subfolder: '',
+            type: 'input',
+            mediaType: 'images',
+            url: '/view?filename=photo.png'
+          }
+        ]
+      })
+      const { dropdownItems } = useWidgetSelectItems(
+        createDefaultOptions({
+          modelValue: undefined,
+          filterSelected: 'outputs'
+        })
+      )
+
+      expect(pagedItems(dropdownItems.value).map((item) => item.name)).toEqual([
+        'photo.png'
+      ])
+    })
+
     it.for([
       {
         case: 'a temporary subfolder output',

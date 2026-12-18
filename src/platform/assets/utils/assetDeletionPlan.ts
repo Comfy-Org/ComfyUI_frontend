@@ -1,6 +1,6 @@
 import { compact, uniqBy } from 'es-toolkit'
 
-import { isGeneratedTempOutput } from '@/platform/assets/adapters/outputAssetMappers'
+import { getKnownAssetRoot } from '@/platform/assets/adapters/outputAssetMappers'
 import type { AssetId, AssetItem } from '@comfyorg/assets-core/schema'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import {
@@ -96,9 +96,7 @@ export function buildAssetDeletionPlan(
         tags: asset.tags,
         variants: widgetValueVariants(
           asset.name,
-          isGeneratedTempOutput(asset)
-            ? 'temp'
-            : (stored?.type ?? getAssetType(asset, 'input')),
+          getKnownAssetRoot(asset) ?? getAssetType(asset, 'input'),
           getOutputSubfolder(asset),
           asset.hash ?? stored?.hash
         )

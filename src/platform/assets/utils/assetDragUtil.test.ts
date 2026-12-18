@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import {
   parseAssetInfo,
   getDroppedAsset
@@ -119,6 +120,31 @@ describe('asset drag media sources', () => {
 })
 
 describe('asset drag identity', () => {
+  it('drops a generated asset at its stored input root', async () => {
+    const [asset] = await resolveOutputAssetItems({
+      jobId: 'job',
+      nodeId: '1',
+      subfolder: '',
+      allOutputs: [
+        {
+          filename: 'photo.png',
+          nodeId: '1',
+          subfolder: '',
+          type: 'input',
+          mediaType: 'images',
+          url: '/view?filename=photo.png'
+        }
+      ]
+    })
+    const dataTransfer = new DataTransfer()
+    const event = new DragEvent('dragstart')
+    Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+
+    startAssetDrag(event, asset)
+
+    expect(parseAssetInfo(dataTransfer)?.type).toBe('input')
+  })
+
   it.for([
     ['a subfolder', { subfolder: 'previews' }, 'previews/flat_temp.png [temp]'],
     ['no subfolder', undefined, 'flat_temp.png [temp]'],
