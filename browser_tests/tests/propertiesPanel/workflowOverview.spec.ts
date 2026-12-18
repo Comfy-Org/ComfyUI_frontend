@@ -116,6 +116,78 @@ test.describe('Properties panel - Workflow Overview', () => {
 test.describe('Properties panel - Value controls', () => {
   for (const renderer of RENDERERS) {
     test(
+      `sets random and sequential values without changing modes with ${renderer.name} nodes`,
+      { tag: renderer.tag },
+      async ({ comfyPage }) => {
+        const panel = new PropertiesPanel(comfyPage.page)
+        const seed = panel.valueControlRow('seed (KSampler)')
+        const noise = panel.valueControlRow('noise_seed (RandomNoise)')
+        await comfyPage.workflow.loadWorkflow('widgets/value_controls')
+        await panel.open(comfyPage.actionbar.propertiesButton)
+
+        await test.step('Assign consecutive seeds starting at 41', async () => {
+          await panel.root
+            .getByRole('button', { name: 'Set all values…' })
+            .click()
+          await comfyPage.page
+            .getByRole('spinbutton', { name: 'Starting value' })
+            .fill('41')
+          await comfyPage.page
+            .getByRole('button', { name: 'Sequential values' })
+            .click()
+          await expect(seed.getByRole('spinbutton')).toHaveValue('41')
+          await expect(noise.getByRole('spinbutton')).toHaveValue('42')
+          await expect(
+            seed.getByTestId(TestIds.widgets.valueControl)
+          ).toHaveAccessibleName('Randomize Value')
+          await expect(
+            noise.getByTestId(TestIds.widgets.valueControl)
+          ).toHaveAccessibleName('Increment Value')
+        })
+
+        await test.step('Undo the whole sequence and redo it', async () => {
+          await comfyPage.keyboard.undo()
+          await expect(noise.getByRole('spinbutton')).toHaveValue('7')
+          await expect(seed.getByRole('spinbutton')).toHaveValue(
+            '156680208700286'
+          )
+          await comfyPage.keyboard.redo()
+          await expect(seed.getByRole('spinbutton')).toHaveValue('41')
+          await expect(noise.getByRole('spinbutton')).toHaveValue('42')
+        })
+
+        await test.step('Cancel the picker without changing values', async () => {
+          await panel.root
+            .getByRole('button', { name: 'Set all values…' })
+            .click()
+          await comfyPage.page
+            .getByRole('spinbutton', { name: 'Starting value' })
+            .fill('99')
+          await comfyPage.page.keyboard.press('Escape')
+          await expect(seed.getByRole('spinbutton')).toHaveValue('41')
+        })
+
+        await test.step('Randomize only the searched seed, then undo', async () => {
+          await panel.searchWidgets('RandomNoise')
+          await panel.root
+            .getByRole('button', { name: 'Set targeted values…' })
+            .click()
+          await comfyPage.page
+            .getByRole('button', { name: 'Random values' })
+            .click()
+          await expect(noise.getByRole('spinbutton')).not.toHaveValue('42')
+          await expect(
+            noise.getByTestId(TestIds.widgets.valueControl)
+          ).toHaveAccessibleName('Increment Value')
+          await panel.searchWidgets('')
+          await expect(seed.getByRole('spinbutton')).toHaveValue('41')
+          await comfyPage.keyboard.undo()
+          await expect(noise.getByRole('spinbutton')).toHaveValue('42')
+        })
+      }
+    )
+
+    test(
       `edits controlled values and their modes from Workflow Overview with ${renderer.name} nodes`,
       { tag: renderer.tag },
       async ({ comfyPage }) => {

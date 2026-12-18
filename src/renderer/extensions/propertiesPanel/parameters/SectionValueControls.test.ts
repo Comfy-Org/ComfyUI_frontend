@@ -110,6 +110,64 @@ async function pickMode(
 }
 
 describe('SectionValueControls', () => {
+  it('sets sequential values within each widget’s limits without changing modes', async () => {
+    const graph = new LGraph()
+    const first = addSeedNode(graph, 'First', 'randomize')
+    const second = addSeedNode(graph, 'Second', 'increment')
+    second.seed.options = { min: 0, max: 8, step2: 2 }
+    const combo = addSamplerNameNode(graph, 'Sampler', 'fixed')
+    const user = userEvent.setup()
+    renderSection(graph)
+
+    await user.click(screen.getByRole('button', { name: 'Set all values…' }))
+    await user.clear(screen.getByRole('spinbutton', { name: 'Starting value' }))
+    expect(
+      screen.getByRole('button', { name: 'Sequential values' })
+    ).toBeDisabled()
+    await user.type(
+      screen.getByRole('spinbutton', { name: 'Starting value' }),
+      '7'
+    )
+    await user.click(screen.getByRole('button', { name: 'Sequential values' }))
+
+    expect([first.seed.value, second.seed.value]).toEqual([7, 8])
+    expect([
+      first.control.value,
+      second.control.value,
+      combo.control.value
+    ]).toEqual(['randomize', 'increment', 'fixed'])
+  })
+
+  it('randomizes only targeted editable numbers using each widget’s range', async () => {
+    const graph = new LGraph()
+    const hidden = addSeedNode(graph, 'Hidden', 'increment')
+    const first = addSeedNode(graph, 'Target one', 'randomize')
+    const second = addSeedNode(graph, 'Target two', 'fixed')
+    const locked = addSeedNode(graph, 'Target locked', 'fixed')
+    first.seed.options = { min: 10, max: 30, step2: 2 }
+    second.seed.options = { min: 100, max: 200, step2: 1 }
+    locked.seed.options.read_only = true
+    const user = userEvent.setup()
+    renderSection(graph, 'Target')
+    vi.spyOn(Math, 'random').mockReturnValue(0.25)
+
+    await user.click(
+      screen.getByRole('button', { name: 'Set targeted values…' })
+    )
+    await user.click(screen.getByRole('button', { name: 'Random values' }))
+
+    expect([
+      hidden.seed.value,
+      first.seed.value,
+      second.seed.value,
+      locked.seed.value
+    ]).toEqual([0, 14, 125, 0])
+    expect([first.control.value, second.control.value]).toEqual([
+      'randomize',
+      'fixed'
+    ])
+  })
+
   it('lists every controlled widget in the graph by widget and node', async () => {
     const graph = new LGraph()
     addSeedNode(graph, 'KSampler', 'randomize')

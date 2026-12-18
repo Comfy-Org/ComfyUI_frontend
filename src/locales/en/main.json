@@ -6163,6 +6163,13 @@
       "title": "VALUE CONTROLS",
       "setAll": "Set all to…",
       "setTargeted": "Set targeted to…",
+      "setAllValues": "Set all values…",
+      "setTargetedValues": "Set targeted values…",
+      "valuesHint": "Applies to editable numeric values only. Control modes stay unchanged.",
+      "randomValues": "Random values",
+      "sequentialValues": "Sequential values",
+      "startValue": "Starting value",
+      "sequenceHint": "Uses the displayed order and each widget’s step and limits.",
       "nodeWithId": "{title} #{id}"
     },
     "missingNodePacks": {
