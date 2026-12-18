@@ -487,6 +487,32 @@ describe('renderAcceptance', () => {
     expect(html).toContain('Cause: <a href="#NC-02">NC-02</a>')
   })
 
+  it('skips a Nodes 2.0 feature when no custom node test that depends on it ran in this mode', () => {
+    const html = renderAcceptance(
+      [
+        section(PACKS, [
+          {
+            ...row('notTested', {
+              text: 'other mode',
+              priority: 'NICE',
+              causes: ['NC-03'],
+              otherRun: 'Runs only with the upstream patches applied.'
+            }),
+            result: 'Runs only with the upstream patches applied.'
+          }
+        ])
+      ],
+      [],
+      [],
+      ['main abc'],
+      'now'
+    )
+
+    expect(html).toMatch(
+      /<tr id="NC-03" class="">[\s\S]*?SKIP[\s\S]*?None of the 1 custom node tests that depend on it ran in this mode/
+    )
+  })
+
   it("marks a feature the team won't fix as a skip, naming the custom node tests it leaves unmet", () => {
     const html = renderAcceptance(
       [

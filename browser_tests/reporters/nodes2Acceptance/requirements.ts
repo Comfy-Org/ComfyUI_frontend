@@ -576,7 +576,6 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-custom-scripts',
     text: 'Preset Text missing-preset error on the node and in the Errors panel',
-    causes: ['NC-10'],
     priority: 'NICE',
     otherRun: UPSTREAM_PATCHES_ONLY,
     tests: [
@@ -588,7 +587,6 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-custom-scripts',
     text: 'Preset Text missing-preset message through Use Everywhere',
-    causes: ['NC-10'],
     priority: 'NICE',
     otherRun: UPSTREAM_PATCHES_ONLY,
     tests: [

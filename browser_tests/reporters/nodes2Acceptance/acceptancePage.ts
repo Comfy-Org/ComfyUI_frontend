@@ -422,6 +422,8 @@ const causeLinks = (causes: string[]) =>
 const notPassing = (item: Item) =>
   item.outcome === 'FAIL' || item.outcome === 'NO RESULT'
 
+const notRunInThisMode = (item: Item) => item.skippedAs === NOT_RUN_HERE
+
 const ISSUE_CELLS = {
   FAIL: '<td class="fail">FAIL</td>',
   PASS: '<td class="pass">PASS</td>',
@@ -436,7 +438,8 @@ function issueOutcome(
 ): keyof typeof ISSUE_CELLS {
   if (issue.punted) return 'SKIP'
   if (citing.length === 0) return 'NONE'
-  return broken.length ? 'FAIL' : 'PASS'
+  if (broken.length) return 'FAIL'
+  return citing.every(notRunInThisMode) ? 'SKIP' : 'PASS'
 }
 
 function namesOf(items: Item[]) {
@@ -456,6 +459,8 @@ function issueEffect(issue: CompatibilityIssue, citing: Item[]) {
   const broken = citing.filter(notPassing)
   if (broken.length)
     return `Breaks ${broken.length} of the ${citing.length} custom node tests that depend on it: ${namesOf(broken)}.`
+  if (citing.length && citing.every(notRunInThisMode))
+    return `None of the ${citing.length} custom node tests that depend on it ran in this mode: ${namesOf(citing)}.`
   return citing.length
     ? `All ${citing.length} custom node tests that depend on it pass.`
     : 'No custom node test depends on it yet.'
