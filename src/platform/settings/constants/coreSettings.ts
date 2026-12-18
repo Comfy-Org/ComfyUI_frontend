@@ -436,16 +436,6 @@ export const CORE_SETTINGS: SettingParams[] = [
       'Nodes 2.0 only. Show the folder path before the filename in closed model widgets. "When Locked" shows it only while the widget is locked to a folder. While locked, values inside the locked folder show the path relative to it; other values show the full path.'
   },
   {
-    id: 'Comfy.VueNodes.NewRowFolder',
-    category: ['LiteGraph', 'Combo Widget', 'NewRowFolder'],
-    name: 'Folder for newly added rows',
-    type: 'combo',
-    options: ['Off', 'Open Folder', 'Lock Folder'],
-    defaultValue: 'Lock Folder',
-    tooltip:
-      'Nodes 2.0 only. When you add a row to a node such as Load LoRA, its model widget follows the folder lock of the row above. "Lock Folder" locks it to the same folder. "Open Folder" only opens the dropdown there.'
-  },
-  {
     id: 'Comfy.VueNodes.CaseInsensitiveModelSort',
     category: ['LiteGraph', 'Combo Widget', 'CaseInsensitiveModelSort'],
     name: 'Case insensitive sorting',

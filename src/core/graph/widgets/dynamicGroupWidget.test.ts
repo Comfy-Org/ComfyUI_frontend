@@ -21,8 +21,6 @@ import { useLitegraphService } from '@/services/litegraphService'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetStore } from '@/stores/widgetStore'
 import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
-import { useWidgetOpeningFolderStore } from '@/stores/widgetOpeningFolderStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import { promotedInputWidget } from '@/core/graph/subgraph/promotedInputWidget'
 import { multiClone } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
@@ -1129,52 +1127,21 @@ describe('DynamicGroup widgets', () => {
     ])
   })
 
-  it.for([
-    { mode: 'Lock Folder', lock: ['sdxl', 'styles'], opening: undefined },
-    { mode: 'Open Folder', lock: undefined, opening: ['sdxl', 'styles'] },
-    { mode: 'Off', lock: undefined, opening: undefined }
-  ] as const)(
-    'gives an added row the folder of the row above with $mode',
-    ({ mode, lock, opening }) => {
-      useSettingStore().settingValues['Comfy.VueNodes.NewRowFolder'] = mode
-      const { widget } = setup(1)
-      const folderLocks = useWidgetFolderLockStore()
-      const above = widget('loras.0.lora_name').widgetId
-      assert.exists(above)
-      folderLocks.set(above, { directory: ['sdxl', 'styles'] })
-
-      widget('loras.$add').callback?.(undefined)
-
-      const added = widget('loras.1.lora_name')
-      assert.exists(added.widgetId)
-      expect(folderLocks.get(added.widgetId)?.directory).toEqual(lock)
-      expect(
-        useWidgetOpeningFolderStore().get(added.widgetId)?.directory
-      ).toEqual(opening)
-    }
-  )
-
-  it('saves only the locks, not the opening folder of an added row', () => {
-    useSettingStore().settingValues['Comfy.VueNodes.NewRowFolder'] =
-      'Open Folder'
-    const { node, widget } = setup(1)
+  it('locks an added row to the folder lock of the row above', () => {
+    const { widget } = setup(1)
+    const folderLocks = useWidgetFolderLockStore()
     const above = widget('loras.0.lora_name').widgetId
     assert.exists(above)
-    useWidgetFolderLockStore().set(above, { directory: ['sdxl'] })
+    folderLocks.set(above, { directory: ['sdxl', 'styles'] })
 
     widget('loras.$add').callback?.(undefined)
 
-    expect(node.serialize().properties).toEqual(
-      expect.objectContaining({
-        widget_folder_locks: { 'loras.0.lora_name': ['sdxl'] }
-      })
-    )
-    expect(JSON.stringify(node.serialize()).match(/"sdxl"/g)).toHaveLength(1)
+    const added = widget('loras.1.lora_name').widgetId
+    assert.exists(added)
+    expect(folderLocks.get(added)?.directory).toEqual(['sdxl', 'styles'])
   })
 
   it('leaves an added row unlocked when the row directly above is unlocked', () => {
-    useSettingStore().settingValues['Comfy.VueNodes.NewRowFolder'] =
-      'Lock Folder'
     const { widget } = setup(2)
     const folderLocks = useWidgetFolderLockStore()
     const first = widget('loras.0.lora_name').widgetId
@@ -1184,6 +1151,20 @@ describe('DynamicGroup widgets', () => {
     widget('loras.$add').callback?.(undefined)
 
     const added = widget('loras.2.lora_name').widgetId
+    assert.exists(added)
+    expect(folderLocks.get(added)).toBeUndefined()
+  })
+
+  it('leaves rows created by a row-count write unlocked', () => {
+    const { widget } = setup(1)
+    const folderLocks = useWidgetFolderLockStore()
+    const first = widget('loras.0.lora_name').widgetId
+    assert.exists(first)
+    folderLocks.set(first, { directory: ['sdxl'] })
+
+    widget('loras').value = 2
+
+    const added = widget('loras.1.lora_name').widgetId
     assert.exists(added)
     expect(folderLocks.get(added)).toBeUndefined()
   })

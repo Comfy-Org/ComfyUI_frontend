@@ -490,15 +490,6 @@
       "When Locked": "When Locked"
     }
   },
-  "Comfy_VueNodes_NewRowFolder": {
-    "name": "Folder for newly added rows",
-    "tooltip": "Nodes 2.0 only. When you add a row to a node such as Load LoRA, its model widget follows the folder lock of the row above. \"Lock Folder\" locks it to the same folder. \"Open Folder\" only opens the dropdown there.",
-    "options": {
-      "Off": "Off",
-      "Open Folder": "Open Folder",
-      "Lock Folder": "Lock Folder"
-    }
-  },
   "Comfy_WidgetControlMode": {
     "name": "Widget control mode",
     "tooltip": "Controls when widget values are updated (randomize/increment/decrement), either before the prompt is queued or after.",

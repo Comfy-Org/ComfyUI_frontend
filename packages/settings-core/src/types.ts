@@ -164,7 +164,6 @@ export type Settings = {
   'Comfy.VueNodes.HideSafeModelExtensions': boolean
   'Comfy.VueNodes.CaseInsensitiveModelSort': boolean
   'Comfy.VueNodes.ShowNestedValuePath': 'Never' | 'Always' | 'When Locked'
-  'Comfy.VueNodes.NewRowFolder': 'Off' | 'Open Folder' | 'Lock Folder'
   'Comfy.AppBuilder.VueNodeSwitchDismissed': boolean
   'Comfy.PartnerNodesEducation.Dismissed': boolean
   'Comfy.ModelLibrary.UseAssetBrowser': boolean

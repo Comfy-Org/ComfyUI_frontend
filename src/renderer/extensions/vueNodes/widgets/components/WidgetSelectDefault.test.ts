@@ -6,7 +6,6 @@ import { createI18n } from 'vue-i18n'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
-import { useWidgetOpeningFolderStore } from '@/stores/widgetOpeningFolderStore'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
@@ -443,29 +442,6 @@ describe('WidgetSelectDefault', () => {
     ).toBeVisible()
     expect(onUpdate).not.toHaveBeenCalled()
   })
-
-  it.for([
-    { value: 'None', folder: 'studio' },
-    { value: 'studio/models/portrait.safetensors', folder: 'studio / models' }
-  ])(
-    'opens an unlocked widget with an opening folder in $folder for $value',
-    async ({ value, folder }) => {
-      const widgetId = createWidget([
-        'None',
-        'studio/portrait.safetensors',
-        'studio/models/portrait.safetensors'
-      ])
-      useWidgetOpeningFolderStore().set(widgetId, { directory: ['studio'] })
-      const { user } = renderComponent(widgetId, value)
-      await openDropdown(user)
-      expect(
-        screen.getByRole('button', { name: `Back: ${folder}` })
-      ).toBeVisible()
-      expect(
-        screen.getByRole('button', { name: `Lock folder: ${folder}` })
-      ).toBeVisible()
-    }
-  )
 
   it('keeps empty-search status and focus outside the option list', async () => {
     const { user } = renderComponent(

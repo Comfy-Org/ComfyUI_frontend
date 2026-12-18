@@ -18,10 +18,8 @@ import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration
 import type { InputSpec } from '@comfyorg/object-info-parser'
 import { zDynamicGroupInputSpec } from '@comfyorg/object-info-parser'
 import { useLitegraphServiceAccess } from '@/core/graph/litegraphServiceAccess'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
-import { useWidgetOpeningFolderStore } from '@/stores/widgetOpeningFolderStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { deriveWidgetSurfaces } from '@/types/widgetVisibility'
 import { mapUniqueNodes } from '@/utils/graphTraversalUtil'
@@ -92,28 +90,21 @@ export function dynamicGroupWidget(
     },
     callback: () =>
       changeRows(() => {
-        if (
-          rows().length >= max ||
-          rows().length >= dynamicGroupRowAllocationBound(controller)
-        )
-          return
         const index = rows().length
+        if (index >= max || index >= dynamicGroupRowAllocationBound(controller))
+          return
         controller.value = index + 1
-        if (rows().length > index) inheritRowFolders(index)
+        inheritRowFolderLocks(index)
       })
   })
 
-  function inheritRowFolders(index: number) {
-    const mode = useSettingStore().get('Comfy.VueNodes.NewRowFolder')
-    if (index < 1 || mode === 'Off') return
+  function inheritRowFolderLocks(index: number) {
     const folderLocks = useWidgetFolderLockStore()
-    const target =
-      mode === 'Lock Folder' ? folderLocks : useWidgetOpeningFolderStore()
     for (const field of Object.keys(fields)) {
       const above = rowWidget(index - 1, field)?.widgetId
-      const lock = above && folderLocks.get(above)?.directory
+      const lock = above && folderLocks.get(above)
       const added = rowWidget(index, field)?.widgetId
-      if (lock && added) target.set(added, { directory: [...lock] })
+      if (lock && added) folderLocks.set(added, lock)
     }
   }
 

@@ -32,7 +32,6 @@ export function useComboOptions(
   config: {
     filenameSummary: () => boolean
     lockedDirectory: Ref<string[] | undefined>
-    suggestedDirectory: Ref<string[] | undefined>
     onSelect: (option: ComboOption) => void
   }
 ) {
@@ -108,10 +107,9 @@ export function useComboOptions(
   })
   const openingDirectory = computed(() => {
     const selected = selection.value.option?.value ?? ''
-    const scope =
-      config.lockedDirectory.value ?? config.suggestedDirectory.value
-    return scope && !isInDirectory(selected, scope)
-      ? [...scope]
+    const lock = config.lockedDirectory.value
+    return lock && !isInDirectory(selected, lock)
+      ? [...lock]
       : hasFolders.value
         ? (fileParts(selected)?.slice(0, -1) ?? [])
         : []
