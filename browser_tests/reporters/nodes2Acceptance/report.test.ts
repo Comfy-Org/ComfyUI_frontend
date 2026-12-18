@@ -449,7 +449,7 @@ describe('buildSection', () => {
       ]
     ],
     [
-      'times out behind a Litegraph control that also failed in the test',
+      'passes behind a Litegraph control that failed in the test and timed out',
       false,
       [
         sliderControl({ status: 'failed', error: 'Expected: 1' }),
