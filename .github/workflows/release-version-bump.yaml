@@ -59,11 +59,17 @@ jobs:
           PRE_RELEASE="$RAW_PRE_RELEASE"
           TARGET_BRANCH="$RAW_BRANCH"
           WEEKLY_CUT='false'
+          LABELS='Release'
+
+          if [[ "$EVENT_NAME" == "schedule" ]]; then
+            LABELS="$LABELS,nightly-release"
+          fi
 
           if [[ "$EVENT_NAME" == "schedule" && "$SCHEDULE" == '0 20 * * 1' ]]; then
             VERSION_TYPE='minor'
             TARGET_BRANCH='main'
             WEEKLY_CUT='true'
+            LABELS="$LABELS,weekly-release-cut"
           fi
 
           if [[ -z "$VERSION_TYPE" ]]; then
@@ -83,6 +89,7 @@ jobs:
             echo "branch=$TARGET_BRANCH"
             echo "branch_slug=$BRANCH_SLUG"
             echo "weekly_cut=$WEEKLY_CUT"
+            echo "labels=$LABELS"
           } >> "$GITHUB_OUTPUT"
 
       - name: Close stale nightly version bump PRs
@@ -240,7 +247,7 @@ jobs:
           # is what exempts it from the stale-PR closer above.
           branch: version-bump-${{ steps.prepared-inputs.outputs.branch_slug }}-${{ steps.bump-version.outputs.NEW_VERSION }}
           base: ${{ steps.prepared-inputs.outputs.branch }}
-          labels: ${{ steps.prepared-inputs.outputs.weekly_cut == 'true' && 'Release,weekly-release-cut' || 'Release' }}
+          labels: ${{ steps.prepared-inputs.outputs.labels }}
 
       - name: Enable auto-merge for scheduled RC cut PR
         # Only the scheduled minor bump. Native auto-merge makes the PR merge
