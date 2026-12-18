@@ -32,6 +32,7 @@ export function resolveSentryUploadConfig(env: NodeJS.ProcessEnv) {
   return {
     authToken,
     org,
-    project: [stagingProject, productionProject]
+    project: [stagingProject, productionProject],
+    release: { inject: false }
   }
 }
