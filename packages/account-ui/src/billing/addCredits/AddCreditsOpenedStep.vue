@@ -9,9 +9,9 @@
       <dl :class="summaryBoxClass">
         <div class="flex justify-between">
           <dt class="text-muted-foreground">
-            {{ translate('opened.credits') }}
+            {{ translate('opened.topUpCredits') }}
           </dt>
-          <dd class="m-0 tabular-nums">{{ credits }}</dd>
+          <dd class="m-0 tabular-nums">{{ format.money(amountCents) }}</dd>
         </div>
       </dl>
       <dl :class="summaryBoxClass">

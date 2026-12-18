@@ -76,7 +76,8 @@ test.describe(
       await continueToCheckout(page, dialog)
 
       await test.step('Checkout opened lists the pre-tax summary', async () => {
-        await expect(dialog.openedSummary).toContainText('Credits4,220')
+        await expect(dialog.openedSummary).toContainText('Top-up credits$20.00')
+        await expect(dialog.openedSummary).not.toContainText('4,220')
         await expect(dialog.openedSummary).toContainText('Subtotal$20.00')
         await expect(dialog.openedSummary).toContainText(
           'Estimated taxShown on Stripe'

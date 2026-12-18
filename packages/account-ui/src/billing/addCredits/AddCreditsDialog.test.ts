@@ -649,13 +649,21 @@ const TAX_NOTE =
 
 const openedSummary = () => screen.getByTestId('add-credits-opened-summary')
 
+function openedRow(label: string) {
+  return within(openedSummary()).getByText(label).closest('div')
+}
+
 function expectTaxRows(amount: string) {
   const opened = openedSummary()
-  expect(within(opened).getByText('Subtotal')).toBeVisible()
-  expect(within(opened).getByText(amount)).toBeVisible()
-  expect(within(opened).getByText('Shown on Stripe')).toBeVisible()
-  expect(within(opened).getByText('Total due')).toBeVisible()
-  expect(within(opened).getByText(`${amount} + tax`)).toBeVisible()
+  expect(openedRow('Top-up credits')).toHaveTextContent(
+    `Top-up credits${amount}`
+  )
+  expect(openedRow('Subtotal')).toHaveTextContent(`Subtotal${amount}`)
+  expect(openedRow('Estimated tax')).toHaveTextContent(
+    'Estimated taxShown on Stripe'
+  )
+  expect(openedRow('Total due')).toHaveTextContent(`Total due${amount} + tax`)
+  expect(within(opened).queryByText('Credits')).not.toBeInTheDocument()
   expect(within(opened).queryByText('Amount')).not.toBeInTheDocument()
   expect(screen.getByTestId('add-credits-opened-tax-note')).toHaveTextContent(
     TAX_NOTE
@@ -678,11 +686,14 @@ describe('AddCreditsDialog when tax is added at checkout', () => {
 
       await user.click(continueButton())
 
-      expect(within(openedSummary()).getByText('10,550')).toBeVisible()
       if (taxRows) {
         expectTaxRows('$50.00')
+        expect(
+          within(openedSummary()).queryByText('10,550')
+        ).not.toBeInTheDocument()
         return
       }
+      expect(within(openedSummary()).getByText('10,550')).toBeVisible()
       expect(within(openedSummary()).getByText('Amount')).toBeVisible()
       expect(within(openedSummary()).getByText('$50.00')).toBeVisible()
       expect(
@@ -705,7 +716,6 @@ describe('AddCreditsDialog when tax is added at checkout', () => {
 
     await user.click(continueButton())
 
-    expect(within(openedSummary()).getByText('4,220')).toBeVisible()
     expectTaxRows('$20.00')
   })
 
@@ -737,7 +747,6 @@ describe('AddCreditsDialog when tax is added at checkout', () => {
     await rerender({ quoteScope: 'workspace-b' })
 
     expect(ports.quotes).toEqual([5000, 5000])
-    expect(within(openedSummary()).getByText('10,550')).toBeVisible()
     expectTaxRows('$50.00')
   })
 

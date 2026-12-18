@@ -73,6 +73,7 @@ export const ADD_CREDITS_COPY = {
     'Credits are added to this workspace as soon as your payment goes through.',
   'opened.credits': 'Credits',
   'opened.amount': 'Amount',
+  'opened.topUpCredits': 'Top-up credits',
   'opened.subtotal': 'Subtotal',
   'opened.estimatedTax': 'Estimated tax',
   'opened.taxShownOnStripe': 'Shown on Stripe',

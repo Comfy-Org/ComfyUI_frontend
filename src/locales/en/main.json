@@ -7840,6 +7840,7 @@
       "body": "Credits are added to this workspace as soon as your payment goes through.",
       "credits": "Credits",
       "amount": "Amount",
+      "topUpCredits": "Top-up credits",
       "subtotal": "Subtotal",
       "estimatedTax": "Estimated tax",
       "taxShownOnStripe": "Shown on Stripe",
