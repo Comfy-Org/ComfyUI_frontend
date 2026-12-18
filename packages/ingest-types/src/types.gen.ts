@@ -11879,11 +11879,11 @@ export type TopupPurchase = {
    */
   auto_top_up_activation?: 'pending' | 'on' | 'failed' | 'not_attempted'
   /**
-   * Only on failed enrollment. consent_changed means a later settings, default card or spending limit change prevented activation. The credit purchase succeeded. Other or absent reasons use the generic message.
+   * Only on failed enrollment. consent_changed means a later settings, default card or spending limit change prevented activation. The credit purchase succeeded. Use the generic message for an absent or unrecognized reason.
    */
-  auto_top_up_activation_reason?: string
+  auto_top_up_activation_reason?: 'consent_changed'
   /**
-   * Present only for a fresh purchase eligible for hosted enrollment. Echo only after explicit confirmation of these exact terms.
+   * Present only for a fresh purchase eligible for hosted enrollment. A token is valid only for hosted checkout. Echo only after explicit confirmation of these exact terms.
    */
   auto_top_up_consent_token?: string
   /**
@@ -11899,7 +11899,7 @@ export type TopupPurchase = {
    */
   billing_op_status?: string
   /**
-   * Monthly limit in cents fixed at purchase creation, including tax on automatic reloads. Keep the original monthly_budget_cents omission on submit.
+   * Monthly limit in cents fixed at purchase creation, including tax on automatic reloads. Present only on purchases bound to hosted enrollment. These purchases can never use in-page payment, even after a tax rollback. If the current quote no longer requires hosted checkout, start a new purchase. Keep the original monthly_budget_cents omission on submit.
    */
   effective_monthly_budget_cents?: number
   expires_at: string

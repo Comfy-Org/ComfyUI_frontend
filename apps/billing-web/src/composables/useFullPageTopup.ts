@@ -201,7 +201,7 @@ export function useFullPageTopup() {
   const processingEnrollment = computed(
     () =>
       purchaseState.value?.status === 'processing' &&
-      purchaseState.value.effectiveMonthlyBudgetCents !== undefined
+      purchaseState.value.autoTopUp !== undefined
   )
   const paidPurchase = computed(() =>
     purchaseState.value?.status === 'paid' ? purchaseState.value : undefined
@@ -216,6 +216,7 @@ export function useFullPageTopup() {
   async function readMonthlyLimit(): Promise<CheckoutPageEvent | undefined> {
     if (
       !budgetReader ||
+      processingEnrollment.value ||
       purchaseState.value?.effectiveMonthlyBudgetCents !== undefined
     )
       return undefined
@@ -252,10 +253,7 @@ export function useFullPageTopup() {
   const hostedRequiredOnPay = shallowRef(false)
   const hostedTax = computed(
     () =>
-      hostedRequiredOnPay.value ||
-      quote.value?.hostedCheckoutRequired === true ||
-      purchaseState.value?.autoTopUpConsentToken !== undefined ||
-      purchaseState.value?.effectiveMonthlyBudgetCents !== undefined
+      hostedRequiredOnPay.value || quote.value?.hostedCheckoutRequired === true
   )
   const inPageTopup = awaitInPageTopup()
   const interactiveAllowed = shallowRef(false)
@@ -599,9 +597,15 @@ export function useFullPageTopup() {
   }
 
   function purchaseHasPaymentPath() {
-    if (purchaseId === undefined || paysOnce.value || canStartHostedPurchase())
-      return true
-    return hostedTax.value && carriedBalanceOffer.value !== undefined
+    if (purchaseId === undefined) return true
+    const purchase = purchaseState.value
+    if (!hostedTax.value) {
+      if (purchase?.effectiveMonthlyBudgetCents !== undefined) return false
+      if (purchase?.autoTopUpConsentToken !== undefined) return false
+      return paysOnce.value
+    }
+    if (canStartHostedPurchase()) return true
+    return carriedBalanceOffer.value !== undefined
   }
 
   async function readCapture() {
@@ -718,12 +722,32 @@ export function useFullPageTopup() {
     return reconcile()
   }
 
-  const awaitingActivation = computed(
-    () =>
-      page.value.kind === 'terminal' &&
-      (processingEnrollment.value ||
-        paidPurchase.value?.autoTopUpActivation === 'pending')
-  )
+  const activationOutcome = computed(() => {
+    const current = page.value
+    if (current.kind !== 'terminal') return undefined
+    const operation = current.operation
+    const receipt =
+      operation?.phase === 'succeeded' ? operation.receipt : undefined
+    const paid = paidPurchase.value
+    if (paid?.autoTopUpActivation === undefined) return receipt
+    if (paid.autoTopUpActivation !== 'pending') return paid
+    if (!paid.billingOpId || operation?.id !== paid.billingOpId) return paid
+    if (
+      receipt?.autoTopUpActivation === 'on' ||
+      receipt?.autoTopUpActivation === 'failed'
+    )
+      return receipt
+    return paid
+  })
+  const awaitingActivation = computed(() => {
+    if (page.value.kind !== 'terminal') return false
+    const activation = activationOutcome.value?.autoTopUpActivation
+    if (activation === 'on' || activation === 'failed') return false
+    return (
+      processingEnrollment.value ||
+      paidPurchase.value?.autoTopUpActivation === 'pending'
+    )
+  })
   const activationUnconfirmed = shallowRef(false)
   let checkingActivation = false
   let activationChecksLeft = 0
@@ -1089,7 +1113,7 @@ export function useFullPageTopup() {
     autoTopUpConsent,
     enrollmentConfirmed,
     activationUnconfirmed,
-    paidPurchase,
+    activationOutcome,
     autoTopUpPaysHosted,
     hostedTax,
     onPaymentPhase,

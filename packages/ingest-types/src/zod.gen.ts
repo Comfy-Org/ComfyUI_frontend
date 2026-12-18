@@ -7126,7 +7126,7 @@ export const zTopupPurchase = z.object({
   auto_top_up_activation: z
     .enum(['pending', 'on', 'failed', 'not_attempted'])
     .optional(),
-  auto_top_up_activation_reason: z.string().optional(),
+  auto_top_up_activation_reason: z.enum(['consent_changed']).optional(),
   auto_top_up_consent_token: z.string().optional(),
   auto_top_up_save_card: z.boolean().optional(),
   billing_op_id: z.string().optional(),

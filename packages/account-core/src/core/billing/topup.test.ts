@@ -1188,6 +1188,29 @@ describe('server-owned top-up purchases', () => {
     )
   })
 
+  it('keeps a paid purchase readable when the activation reason is newer than the client', async () => {
+    const { command, answer } = harness()
+    answer(
+      'GET',
+      `${TOPUP_PURCHASES_ROUTE}/tpp_1`,
+      httpOk({
+        ...PURCHASE,
+        status: 'paid',
+        billing_op_status: 'succeeded',
+        auto_top_up_activation: 'failed',
+        auto_top_up_activation_reason: 'future_reason'
+      })
+    )
+    await expect(command.readTopupPurchase('tpp_1')).resolves.toMatchObject({
+      status: 'ok',
+      value: {
+        status: 'paid',
+        autoTopUpActivation: 'failed',
+        autoTopUpActivationReason: undefined
+      }
+    })
+  })
+
   it('preserves the reason that a paid purchase left auto top-up unchanged', async () => {
     const { command, answer } = harness()
     answer(

@@ -499,6 +499,8 @@ const EnrollmentSettings = PurchaseSettings.extend({
 const TopupPurchaseSchema = zTopupPurchase.extend({
   amount_cents: wireCents,
   auto_top_up: PurchaseSettings.optional(),
+  auto_top_up_activation_reason:
+    zTopupPurchase.shape.auto_top_up_activation_reason.catch(undefined),
   effective_monthly_budget_cents: wireCents.optional()
 })
 

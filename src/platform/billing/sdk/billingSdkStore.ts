@@ -96,6 +96,7 @@ import {
   declineDetail,
   projectHostedTopupCheckoutResult,
   projectTopupOperation,
+  projectTopupPurchaseReceipt,
   projectTopupResult
 } from './topupOperationView'
 import { createWebSessionBillingSession } from './webSessionBillingSession'
@@ -452,13 +453,13 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     }
   }
 
-  async function readTopupPurchaseStatus(
+  async function readTopupPurchaseReceipt(
     purchaseId: string,
     signal: AbortSignal
   ) {
     const read = await sdk.topup.readTopupPurchase(purchaseId, signal)
     return read.status === 'ok' && read.value.purchaseId === purchaseId
-      ? read.value.status
+      ? projectTopupPurchaseReceipt(read.value)
       : undefined
   }
 
@@ -713,7 +714,7 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     createTopup,
     createHostedTopupCheckout,
     openTopupPurchase,
-    readTopupPurchaseStatus,
+    readTopupPurchaseReceipt,
     quoteTopup,
     subscribe,
     previewSubscribe,

@@ -163,10 +163,51 @@ describe('useTopupOperation', () => {
   )
 
   it.for([false, true])(
+    'reads enrollment from the paid purchase without leaking the token with SDK %s',
+    async (enabled) => {
+      flagState.billingSdkRailEnabled = enabled
+      const settings = { threshold_credits: 1000, target_credits: 11550 }
+      vi.spyOn(billingApi, 'getTopupPurchase').mockResolvedValue({
+        purchase_id: 'tpp_1',
+        status: 'paid',
+        amount_cents: 5000,
+        expires_at: '2027-11-02T00:00:00Z',
+        auto_top_up: settings,
+        effective_monthly_budget_cents: 8000,
+        auto_top_up_activation: 'failed',
+        auto_top_up_activation_reason: 'consent_changed',
+        auto_top_up_consent_token: 'secret'
+      })
+      const outcome = {
+        status: 'paid',
+        autoTopUp: settings,
+        effectiveMonthlyBudgetCents: 8000,
+        autoTopUpActivation: 'failed',
+        autoTopUpActivationReason: 'consent_changed'
+      } as const
+      vi.mocked(harness.sdk.topup.readTopupPurchase).mockResolvedValue({
+        status: 'ok',
+        value: {
+          ...outcome,
+          purchaseId: 'tpp_1',
+          amountCents: 5000,
+          autoTopUpConsentToken: 'secret'
+        }
+      })
+      await expect(
+        useTopupOperation().readTopupPurchaseReceipt(
+          'tpp_1',
+          new AbortController().signal
+        )
+      ).resolves.toStrictEqual(outcome)
+    }
+  )
+
+  it.for([false, true])(
     'reads payment and expiry only for the matching purchase with SDK %s',
     async (enabled) => {
       flagState.billingSdkRailEnabled = enabled
-      const { readTopupPurchaseStatus } = useTopupOperation()
+      const { readTopupPurchaseReceipt } = useTopupOperation()
       const signal = new AbortController().signal
       for (const [purchaseId, status, expected] of [
         ['other', 'expired', undefined],
@@ -185,9 +226,8 @@ describe('useTopupOperation', () => {
           status: 'ok',
           value: { purchaseId, status, amountCents: 5000 }
         })
-        await expect(readTopupPurchaseStatus('tpp_1', signal)).resolves.toBe(
-          expected
-        )
+        const receipt = await readTopupPurchaseReceipt('tpp_1', signal)
+        expect(receipt?.status).toBe(expected)
       }
       vi.mocked(billingApi.getTopupPurchase).mockRejectedValue(
         new Error('offline')
@@ -197,7 +237,7 @@ describe('useTopupOperation', () => {
         code: 'REQUEST_FAILED'
       })
       await expect(
-        readTopupPurchaseStatus('tpp_1', signal)
+        readTopupPurchaseReceipt('tpp_1', signal)
       ).resolves.toBeUndefined()
     }
   )

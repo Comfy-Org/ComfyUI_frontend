@@ -28,21 +28,15 @@ function matchesLink(
   )
 }
 
-function hasEnrollment(purchase: TopupPurchaseState): boolean {
-  return (
-    purchase.autoTopUp !== undefined ||
-    purchase.autoTopUpConsentToken !== undefined ||
-    purchase.autoTopUpSaveCard !== undefined ||
-    purchase.effectiveMonthlyBudgetCents !== undefined
-  )
-}
-
 export function hostedEnrollmentOf(
   entry: BillingEntry | undefined,
   purchase: TopupPurchaseState | undefined
 ): HostedEnrollment {
   if (!entry?.purchaseId || !purchase) return { kind: 'plain' }
-  if (!entry.autoTopUp && !hasEnrollment(purchase)) return { kind: 'plain' }
+  if (purchase.autoTopUp === undefined)
+    return entry.autoTopUp || purchase.autoTopUpConsentToken !== undefined
+      ? { kind: 'blocked' }
+      : { kind: 'plain' }
   if (
     purchase.status !== 'open' ||
     purchase.billingOpId !== undefined ||

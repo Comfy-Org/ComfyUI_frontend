@@ -46,6 +46,7 @@ export function watchForTopupBalanceUpdate({
   let stopped = false
   let running = false
   let runs = 0
+  let verifyingPayment = false
 
   const stop = () => {
     stopped = true
@@ -98,14 +99,11 @@ export function watchForTopupBalanceUpdate({
     for (const gap of gaps) {
       await wait(gap)
       if (isStopped()) return
-      if (
-        (await refresh()) &&
-        !isStopped() &&
-        (await refreshDependents()) !== 'retry'
-      ) {
-        stop()
-        return
-      }
+      const increased = await refresh()
+      if (isStopped()) return
+      if (!increased && !verifyingPayment) continue
+      verifyingPayment = (await refreshDependents()) === 'retry'
+      if (!verifyingPayment) return stop()
       if (isStopped()) return
     }
 

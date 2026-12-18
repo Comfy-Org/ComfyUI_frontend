@@ -133,8 +133,8 @@ describe('watchForTopupBalanceUpdate', () => {
     expect(onBalanceIncreased).toHaveBeenCalledOnce()
   })
 
-  it('retries an increased balance until the matching purchase is confirmed', async () => {
-    fetchBalance.mockResolvedValue(6_000)
+  it('keeps verifying a pending payment after credits are spent', async () => {
+    fetchBalance.mockResolvedValueOnce(6_000).mockResolvedValue(1_000)
     const onBalanceIncreased = vi
       .fn<() => Promise<'retry' | void>>()
       .mockResolvedValueOnce('retry')

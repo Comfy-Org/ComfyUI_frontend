@@ -1488,6 +1488,17 @@ describe('FullPageTopupView confirming hosted enrollment', () => {
   const checkout = () =>
     screen.getByRole('button', { name: 'Continue to Stripe Checkout' })
 
+  it('requires a new purchase when a hosted consent offer conflicts with the quote', async () => {
+    form.mounts = 0
+    const { fake } = renderPurchase(offer(), { topupQuote: PAYS_ONCE }, path)
+    const hosted = vi.spyOn(fake.client.topup, 'createHostedTopupCheckout')
+    await screen.findByRole('heading', { name: 'Checkout not available' })
+    expect(form.mounts).toBe(0)
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(hosted).not.toHaveBeenCalled()
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+  })
+
   it('requires a new purchase before showing a card form after tax rollback', async () => {
     form.mounts = 0
     const { fake } = renderPurchase(
@@ -1966,30 +1977,34 @@ describe('FullPageTopupView confirming hosted enrollment', () => {
     expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
   })
 
-  it('does not show current workspace terms while a hosted purchase is processing', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    const pending = topupInFlight({
-      authenticationState: 'processing',
-      serverPhase: 'in_progress'
-    })
-    const reader = autoTopUpReader()
-    renderPurchase(
-      offer({
-        status: 'processing',
-        billingOpId: pending.id,
-        autoTopUp: { threshold_credits: 1055, target_credits: 5275 },
-        autoTopUpConsentToken: undefined,
-        autoTopUpSaveCard: undefined
-      }),
-      { topupQuote: HOSTED_QUOTE, recover: { status: 'ok', value: pending } },
-      noLimitPath,
-      reader
-    )
-    await screen.findByRole('heading', { name: 'Payment in progress' })
-    await vi.advanceTimersByTimeAsync(0)
-    expect(screen.queryByTestId('checkout-auto-top-up')).toBeNull()
-    expect(reader.read).not.toHaveBeenCalled()
-  })
+  it.for([5000, undefined])(
+    'hides live settings while enrollment is processing with a saved limit of %s',
+    async (effectiveMonthlyBudgetCents) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const pending = topupInFlight({
+        authenticationState: 'processing',
+        serverPhase: 'in_progress'
+      })
+      const reader = autoTopUpReader()
+      renderPurchase(
+        offer({
+          status: 'processing',
+          billingOpId: pending.id,
+          effectiveMonthlyBudgetCents,
+          autoTopUp: { threshold_credits: 1055, target_credits: 5275 },
+          autoTopUpConsentToken: undefined,
+          autoTopUpSaveCard: undefined
+        }),
+        { topupQuote: HOSTED_QUOTE, recover: { status: 'ok', value: pending } },
+        noLimitPath,
+        reader
+      )
+      await screen.findByRole('heading', { name: 'Payment in progress' })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(screen.queryByTestId('checkout-auto-top-up')).toBeNull()
+      expect(reader.read).not.toHaveBeenCalled()
+    }
+  )
 
   it('keeps a paid purchase closed across delayed settlement and failed enrollment', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })

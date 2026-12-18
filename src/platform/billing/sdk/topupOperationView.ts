@@ -13,6 +13,7 @@ import type {
   HostedTopupCheckoutResult,
   TopupBalanceAfter,
   TopupFailure,
+  TopupPurchaseState,
   TopupResult
 } from '@comfyorg/account-core/billing'
 import {
@@ -196,6 +197,34 @@ export interface TopupQuoteFacts {
   readonly paymentConfigured: boolean
   readonly balanceAfter?: TopupBalanceAfter
   readonly hostedCheckoutRequired?: boolean
+}
+
+export type TopupPurchaseReceipt = Pick<
+  TopupPurchaseState,
+  | 'status'
+  | 'autoTopUp'
+  | 'effectiveMonthlyBudgetCents'
+  | 'autoTopUpActivation'
+  | 'autoTopUpActivationReason'
+>
+
+export function projectTopupPurchaseReceipt(
+  purchase: TopupPurchaseReceipt
+): TopupPurchaseReceipt {
+  const {
+    status,
+    autoTopUp,
+    effectiveMonthlyBudgetCents,
+    autoTopUpActivation,
+    autoTopUpActivationReason
+  } = purchase
+  return {
+    status,
+    autoTopUp,
+    effectiveMonthlyBudgetCents,
+    autoTopUpActivation,
+    autoTopUpActivationReason
+  }
 }
 
 export interface OpenedTopupPurchase {

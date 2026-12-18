@@ -48,6 +48,10 @@ export const ADD_CREDITS_COPY = {
   'notVerified.footerTitle': '{amount} top-up',
   'notVerified.footer': 'Not verified',
   'notVerified.action': 'Contact support',
+  purchaseReplaced:
+    'A newer checkout replaced this one. Review your top-up before continuing.',
+  paymentUnverified:
+    "We couldn't confirm this payment. Check Billing before paying again.",
   'checkoutFailed.title': "Couldn't open checkout",
   'checkoutFailed.body': 'Nothing was charged. Try again.',
   'checkoutFailed.enrollment':

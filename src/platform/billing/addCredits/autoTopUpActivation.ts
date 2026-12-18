@@ -4,8 +4,32 @@ import { delay } from 'es-toolkit'
 import type { AutoTopUpActivationOutcome } from '@comfyorg/account-core/billing'
 import type { HostedTopupCheckout } from '@comfyorg/ingest-types'
 
+import type { TopupPurchaseReceipt } from '@/platform/billing/sdk/topupOperationView'
+
 const READ_ATTEMPTS = 20
 const READ_INTERVAL_MS = 1500
+
+export function purchaseActivationOutcome(
+  purchase: TopupPurchaseReceipt
+): AutoTopUpActivationOutcome {
+  if (purchase.autoTopUpActivation === 'failed')
+    return purchase.autoTopUpActivationReason === 'consent_changed'
+      ? { status: 'consent_changed' }
+      : { status: 'failed' }
+  const settings = purchase.autoTopUp
+  const limit =
+    purchase.effectiveMonthlyBudgetCents ?? settings?.monthly_budget_cents
+  if (purchase.autoTopUpActivation !== 'on' || !settings || limit == null)
+    return { status: 'unconfirmed' }
+  return {
+    status: 'on',
+    settings: {
+      threshold_credits: settings.threshold_credits,
+      target_credits: settings.target_credits,
+      monthly_budget_cents: limit
+    }
+  }
+}
 
 function autoTopUpActivationOutcome(
   checkout: HostedTopupCheckout

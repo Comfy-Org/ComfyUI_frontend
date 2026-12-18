@@ -159,6 +159,47 @@ const interactiveTopups = (cloud: { requests: readonly { path: string }[] }) =>
     (request) => request.path === '/billing/topup/interactive'
   )
 
+test('a paid enrollment with changed terms confirms credits without offering to re-enable', async ({
+  page,
+  cloud,
+  signIn
+}) => {
+  cloud.scenario.unifiedBillingSettings = true
+  cloud.reply('GET', PURCHASE_PATH, () => ({
+    body: {
+      ...purchase('paid').body,
+      auto_top_up: {
+        threshold_credits: 1000,
+        target_credits: 11550,
+        monthly_budget_cents: 10000
+      },
+      effective_monthly_budget_cents: 10000,
+      auto_top_up_activation: 'failed',
+      auto_top_up_activation_reason: 'consent_changed'
+    }
+  }))
+  await signIn(
+    entryPath('top-up', {
+      amount_cents: '2500',
+      purchase: 'tpp_e2e',
+      ...AUTO_TOP_UP
+    })
+  )
+  await expect(page.getByTestId('checkout-ending-auto-top-up')).toHaveText(
+    /credits were added.*changed during checkout/i
+  )
+  await expect(
+    page.getByRole('button', { name: 'Turn it on in Billing settings' })
+  ).toHaveCount(0)
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+  expect(interactiveTopups(cloud)).toHaveLength(0)
+  expect(
+    cloud.requests.filter(({ path }) =>
+      path.startsWith('/billing/topup/checkout')
+    )
+  ).toHaveLength(0)
+})
+
 test('a busy Stripe checkout retries the same purchase until Cloud requires a new purchase', async ({
   page,
   cloud,
