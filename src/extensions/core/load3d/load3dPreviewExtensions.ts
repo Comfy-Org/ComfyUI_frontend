@@ -10,12 +10,12 @@ import { nextTick } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
-  nodeToLoad3dMap,
   onLoad3dReady,
   waitForLoad3d,
 } from '@/extensions/core/load3d/composables/useLoad3d'
 import { createNodeExportMenuItems } from '@/extensions/core/load3d/exportMenuHelper'
 import Load3DConfiguration from '@/extensions/core/load3d/Load3DConfiguration'
+import { nodeToLoad3dMap } from '@/extensions/core/load3d/load3dInstances'
 import type { Model3DOutput } from '@/extensions/core/load3d/model3dOutput'
 import { readModel3DOutput } from '@/extensions/core/load3d/model3dOutput'
 import { t } from '@/i18n'

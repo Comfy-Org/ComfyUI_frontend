@@ -19,7 +19,7 @@ import type {
 } from '@/platform/graphRepair/graphRewrite'
 import { processDynamicPrompt } from '@/utils/formatUtil'
 
-export type PrimitiveNodeSkipReason =
+type PrimitiveNodeSkipReason =
   | RewriteBlocker
   | 'noOutput'
   | 'combo'
@@ -48,7 +48,6 @@ type Planned =
   | { ok: false; reason: PrimitiveNodeSkipReason }
 
 interface DrivenWidget {
-  node: LGraphNode
   widget: IBaseWidget
   inputType: string
 }
@@ -58,10 +57,6 @@ const textReplacementProperty = 'Run widget replace on values'
 const rangePropertiesByType: Record<string, readonly string[]> = {
   PrimitiveInt: ['min', 'max', 'step'],
   PrimitiveFloat: ['min', 'max', 'step', 'precision', 'round'],
-}
-
-export function isPrimitiveNode(node: LGraphNode): boolean {
-  return node.type === 'PrimitiveNode'
 }
 
 function skip(reason: PrimitiveNodeSkipReason): Planned {
@@ -86,7 +81,7 @@ function drivenWidgets(
       typeof input?.type !== 'string'
     )
       return 'unsupportedTarget'
-    driven.push({ node: target, widget, inputType: input.type })
+    driven.push({ widget, inputType: input.type })
   }
   return driven
 }
@@ -236,10 +231,13 @@ function planCandidates(
   candidates: readonly string[],
 ): Planned {
   const sourceControl = node.widgets?.slice(1).find(isValueControlWidget)
-  const planned = candidates.map((type) =>
-    planTarget(type, node, source, sourceControl),
-  )
-  return planned.find((plan) => plan.ok) ?? planned[0]
+  let firstRefusal: Planned | undefined
+  for (const type of candidates) {
+    const planned = planTarget(type, node, source, sourceControl)
+    if (planned.ok) return planned
+    firstRefusal ??= planned
+  }
+  return firstRefusal ?? skip('unsupportedType')
 }
 
 function planConversion(graph: LGraph, node: LGraphNode): Planned {
@@ -263,7 +261,7 @@ export function planPrimitiveNodeConversion(
 ): PrimitiveNodeConversionPlan {
   const plan: PrimitiveNodeConversionPlan = { convertible: [], skipped: [] }
   for (const node of nodes) {
-    if (!isPrimitiveNode(node) || node.graph !== graph) continue
+    if (node.type !== 'PrimitiveNode' || node.graph !== graph) continue
     const planned = planConversion(graph, node)
     if (planned.ok)
       plan.convertible.push({

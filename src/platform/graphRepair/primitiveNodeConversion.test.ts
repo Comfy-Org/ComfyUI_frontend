@@ -105,6 +105,58 @@ function legacyPrimitive(
 }
 
 describe('planPrimitiveNodeConversion', () => {
+  it('uses a compatible PrimitiveInt without creating an unused SeedNode', () => {
+    const { graph, primitive } = legacyPrimitive(
+      'INT',
+      17,
+      { min: 0, max: 100, step2: 1 },
+      'fixed',
+    )
+    LiteGraph.registerNodeType(
+      'SeedNode',
+      class extends LGraphNode {
+        override onNodeCreated() {
+          throw new Error('Unused SeedNode creation failed')
+        }
+      },
+    )
+
+    const plan = planPrimitiveNodeConversion(graph, [primitive])
+
+    expect(plan.skipped).toEqual([])
+    expect(plan.convertible[0].rewrite.nodes[0].type).toBe('PrimitiveInt')
+  })
+
+  it.for([
+    { fallbackWidget: 'number', converted: ['SeedNode'], reasons: [] },
+    { fallbackWidget: 'text', converted: [], reasons: ['rounding'] },
+  ] as const)(
+    'preserves candidate preference with a $fallbackWidget fallback',
+    ({ fallbackWidget, converted, reasons }) => {
+      const { graph, primitive } = legacyPrimitive(
+        'INT',
+        17,
+        { min: 0, max: 100, step2: 1 },
+        'fixed',
+      )
+      registerCoreNode('PrimitiveInt', (node) => {
+        node.addOutput('INT', 'INT')
+        node.addWidget('number', 'value', 0, () => {}, { round: 1 })
+      })
+      registerCoreNode('SeedNode', (node) => {
+        node.addOutput('INT', 'INT')
+        node.addWidget(fallbackWidget, 'seed', 0, () => {})
+      })
+
+      const plan = planPrimitiveNodeConversion(graph, [primitive])
+
+      expect(
+        plan.convertible.map(({ rewrite }) => rewrite.nodes[0].type),
+      ).toEqual(converted)
+      expect(plan.skipped.map(({ reason }) => reason)).toEqual(reasons)
+    },
+  )
+
   it('leaves a Primitive with a floating output reroute unchanged', () => {
     const { graph, primitive } = legacyPrimitive(
       'INT',

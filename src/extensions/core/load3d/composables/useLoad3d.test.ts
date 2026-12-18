@@ -15,14 +15,16 @@ import {
   getLoad3dSceneRevision,
   isLoad3dSceneDirty,
   markLoad3dSceneDirty,
-  nodeToLoad3dMap,
   onLoad3dReady,
   setLoad3dOutputCache,
   useLoad3d as useLoad3dImpl,
   waitForLoad3d,
 } from '@/extensions/core/load3d/composables/useLoad3d'
 import { load3dHost } from '@/extensions/core/load3d/load3dHost'
-import { isKeepingLoadedModel } from '@/extensions/core/load3d/load3dInstances'
+import {
+  isKeepingLoadedModel,
+  nodeToLoad3dMap,
+} from '@/extensions/core/load3d/load3dInstances'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
@@ -238,7 +240,6 @@ describe('useLoad3d', () => {
           onContextMenu: expect.any(Function),
         }),
       )
-      expect(nodeToLoad3dMap.has(mockNode)).toBe(true)
       expect(useLoad3dService().getLoad3d(mockNode)).toBe(mockLoad3d)
     })
 
