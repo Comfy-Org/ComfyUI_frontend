@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Reports `confirmed` rather than failing: a slow index must annotate the pin PR, not skip it.
 set -euo pipefail
 
 : "${PACKAGE:?PACKAGE is required}"
