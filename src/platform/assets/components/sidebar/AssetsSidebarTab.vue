@@ -731,7 +731,10 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
     const hasWorkflow =
       assetType === 'output' ||
       (assetType === 'input' && supportsWorkflowMetadata(asset.name))
-    const hasJobId = isJobOutput(asset)
+    const hasJobId =
+      assetType === 'output' ||
+      (isJobOutput(asset) &&
+        !!getOutputAssetMetadata(asset.user_metadata)?.jobId)
     contextMenuItems.value = [
       {
         label: t('mediaAsset.actions.inspect'),

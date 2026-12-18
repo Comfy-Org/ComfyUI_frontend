@@ -658,32 +658,45 @@ describe('AssetsSidebarTab asset details modal', () => {
     )
   })
 
-  it('offers Delete and Copy job ID for a preview listed as its own card', async () => {
-    enableFlags('assets', 'asset_management')
-    const preview = {
-      ...folderAsset,
-      tags: ['temp'],
-      name: 'preview.png',
-      user_metadata: undefined
+  it.for([
+    { job_id: '11111111-1111-4111-8111-111111111111', copyJobIdItems: 1 },
+    { job_id: undefined, copyJobIdItems: 0 }
+  ])(
+    'offers Delete for a preview listed as its own card, and Copy job ID when it has a job ($job_id)',
+    async ({ job_id, copyJobIdItems }) => {
+      enableFlags('assets', 'asset_management')
+      const preview = {
+        ...folderAsset,
+        tags: ['temp'],
+        name: 'preview.png',
+        job_id,
+        user_metadata: undefined
+      }
+      vi.spyOn(api, 'fetchApi').mockImplementation(async () =>
+        Response.json({ assets: [preview], total: 1, has_more: false })
+      )
+      renderTab({ sortable: true })
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Oldest first' })
+      )
+      expect(await screen.findByText('preview.png')).toBeVisible()
+
+      await fireEvent.contextMenu(
+        screen.getByRole('button', { name: 'Enter output folder' })
+      )
+
+      expect(
+        await screen.findByRole('menuitem', {
+          name: 'mediaAsset.actions.delete'
+        })
+      ).toBeVisible()
+      expect(
+        screen.queryAllByRole('menuitem', {
+          name: 'mediaAsset.actions.copyJobId'
+        })
+      ).toHaveLength(copyJobIdItems)
     }
-    vi.spyOn(api, 'fetchApi').mockImplementation(async () =>
-      Response.json({ assets: [preview], total: 1, has_more: false })
-    )
-    renderTab({ sortable: true })
-    await userEvent.click(screen.getByRole('button', { name: 'Oldest first' }))
-    expect(await screen.findByText('preview.png')).toBeVisible()
-
-    await fireEvent.contextMenu(
-      screen.getByRole('button', { name: 'Enter output folder' })
-    )
-
-    expect(
-      await screen.findByRole('menuitem', { name: 'mediaAsset.actions.delete' })
-    ).toBeVisible()
-    expect(
-      screen.getByRole('menuitem', { name: 'mediaAsset.actions.copyJobId' })
-    ).toBeVisible()
-  })
+  )
 
   it('loads the other tab once, in the selected order', async () => {
     enableFlags('assets', 'asset_management')
