@@ -147,7 +147,7 @@ describe('TaxExemptionSection', () => {
   it.for<{ status: TaxExemptionStatus; text: string }>([
     {
       status: 'none',
-      text: 'No tax exemption certificate has been submitted. A billing manager can upload one.'
+      text: 'No tax exemption certificate yet. Ask a workspace owner to upload one.'
     },
     { status: 'needs_changes', text: FIXTURE_NEEDS_CHANGES_REASON },
     {
@@ -280,8 +280,11 @@ describe('TaxExemptionSection', () => {
 
   it.for<[number, string]>([
     [413, 'This file is too large. Choose a smaller PDF.'],
-    [415, 'This file isn’t a PDF. Choose a PDF certificate.'],
-    [422, 'We couldn’t read this PDF. Choose another file.']
+    [415, 'This file isn’t a PDF. Choose a PDF instead.'],
+    [
+      422,
+      'We couldn’t read this PDF. It may be damaged or password protected. Try another file.'
+    ]
   ])('asks for another file on HTTP %i', async ([status, message]) => {
     renderSection(
       fixtureTaxExemptionPort('expired', { upload: { status, body: null } })
@@ -302,12 +305,21 @@ describe('TaxExemptionSection', () => {
     ).toBeInTheDocument()
   })
 
-  it.for<{ status: number; reason: string }>([
-    { status: 409, reason: 'already_under_review' },
-    { status: 403, reason: 'forbidden' }
+  it.for<{ status: number; reason: string; message: string }>([
+    {
+      status: 409,
+      reason: 'already_under_review',
+      message:
+        'A certificate is already under review. We’ll update its status here.'
+    },
+    {
+      status: 403,
+      reason: 'forbidden',
+      message: 'Only a workspace owner can upload a certificate.'
+    }
   ])(
     're-reads the review state after HTTP $status before offering another upload',
-    async ({ status, reason }) => {
+    async ({ status, reason, message }) => {
       const port = fixtureTaxExemptionPort('none', {
         upload: { status, body: null }
       })
@@ -339,7 +351,7 @@ describe('TaxExemptionSection', () => {
       expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull()
       expect(screen.queryByRole('button')).toBeNull()
       expect(useToast().toasts.map((toast) => toast.description)).toContain(
-        'We couldn’t send your certificate.'
+        message
       )
       expect(
         useTelemetry()?.trackTaxExemptionUploadFailed

@@ -4220,7 +4220,7 @@
       "taxExemption": {
         "title": "Tax exemptions",
         "empty": "Have a tax exemption certificate? Upload it and our finance team will review it.",
-        "emptyReadOnly": "No tax exemption certificate has been submitted. A billing manager can upload one.",
+        "emptyReadOnly": "No tax exemption certificate yet. Ask a workspace owner to upload one.",
         "uploadCertificate": "Upload certificate",
         "uploadNewVersion": "Upload new version",
         "uploadNewCertificate": "Upload new certificate",
@@ -4252,12 +4252,13 @@
           "tryAgain": "Try again",
           "failed": "The upload didn’t finish. Check your connection and try again.",
           "tooLarge": "This file is too large. Choose a smaller PDF.",
-          "wrongType": "This file isn’t a PDF. Choose a PDF certificate.",
-          "invalidPdf": "We couldn’t read this PDF. Choose another file.",
+          "wrongType": "This file isn’t a PDF. Choose a PDF instead.",
+          "invalidPdf": "We couldn’t read this PDF. It may be damaged or password protected. Try another file.",
           "cancel": "Cancel",
           "send": "Send for review"
         },
-        "refused": "We couldn’t send your certificate."
+        "refusedForbidden": "Only a workspace owner can upload a certificate.",
+        "refusedAlreadyUnderReview": "A certificate is already under review. We’ll update its status here."
       }
     },
     "billingStatus": {

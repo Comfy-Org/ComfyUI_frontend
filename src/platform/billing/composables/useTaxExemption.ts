@@ -13,10 +13,11 @@ import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdenti
 
 type ShownTaxExemption = Exclude<TaxExemption, { status: 'not_eligible' }>
 
-const REFRESH_ON: ReadonlySet<TaxExemptionUploadFailure> = new Set([
-  'forbidden',
-  'already_under_review'
-])
+const REFUSAL_MESSAGE: Partial<Record<TaxExemptionUploadFailure, string>> = {
+  forbidden: 'workspacePanel.billingTab.taxExemption.refusedForbidden',
+  already_under_review:
+    'workspacePanel.billingTab.taxExemption.refusedAlreadyUnderReview'
+}
 
 /** The active workspace's tax exemption certificate as served, hidden when not eligible, and its upload. */
 export function useTaxExemption(port: TaxExemptionPort) {
@@ -73,10 +74,9 @@ export function useTaxExemption(port: TaxExemptionPort) {
         workspace_id: workspaceId,
         reason: result.reason
       })
-      if (!REFRESH_ON.has(result.reason)) return result.reason
-      toast.error(t('g.error'), {
-        description: t('workspacePanel.billingTab.taxExemption.refused')
-      })
+      const refusal = REFUSAL_MESSAGE[result.reason]
+      if (!refusal) return result.reason
+      toast.error(t('g.error'), { description: t(refusal) })
       await refresh()
       return 'refreshed'
     }
