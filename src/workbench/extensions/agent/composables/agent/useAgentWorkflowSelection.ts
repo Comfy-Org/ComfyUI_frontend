@@ -132,7 +132,6 @@ function records(value: unknown): DraftRecord[] {
   return Array.isArray(value) ? value.filter(isDraftRecord) : []
 }
 
-/** A draft graph, then each of its subgraph definitions, in order. */
 function draftGraphs(graph: unknown): DraftRecord[] {
   if (!isDraftRecord(graph)) return []
   const definitions = graph.definitions
@@ -140,7 +139,6 @@ function draftGraphs(graph: unknown): DraftRecord[] {
   return [graph, ...records(subgraphs).flatMap(draftGraphs)]
 }
 
-/** Every object that may declare `models`: each graph, then its nodes' properties. */
 function modelHolders(graph: unknown): DraftRecord[] {
   return draftGraphs(graph).flatMap((g) => [
     g,
@@ -164,7 +162,6 @@ const SPARSE_NODE_DEFAULTS = {
   properties: () => ({})
 } as const
 
-/** Fills missing sparse node fields and drops `null` slot indexes, in place. */
 function fillSparseNodes(draft: DraftRecord): void {
   for (const graph of draftGraphs(draft)) {
     const nodes = records(graph.nodes)
@@ -179,7 +176,6 @@ function fillSparseNodes(draft: DraftRecord): void {
   }
 }
 
-/** Removes `models` lists that only url-less declarations break, by holder index. */
 function setAsideDeclaredModels(draft: DraftRecord): Map<number, unknown[]> {
   const declaredModels = new Map<number, unknown[]>()
   modelHolders(draft).forEach((holder, index) => {
@@ -192,12 +188,6 @@ function setAsideDeclaredModels(draft: DraftRecord): Map<number, unknown[]> {
   return declaredModels
 }
 
-/**
- * Parses an Agent draft that failed the strict schema only on shapes the
- * canvas loads anyway: sparse node fields (also inside subgraph
- * definitions), a `null` slot `slot_index`, and declared models with no
- * download `url`. Url-less declared models are kept as declared.
- */
 function parseSparseAgentDraft(content: DraftRecord): ComfyWorkflowJSON | null {
   const draft = structuredClone(content)
   fillSparseNodes(draft)
