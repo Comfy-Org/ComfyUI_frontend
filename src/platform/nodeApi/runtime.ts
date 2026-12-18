@@ -1,3 +1,4 @@
+import type { V4Migration } from '@/platform/extApi/v4Migration'
 import type { ExtensionRuntime } from '@/platform/extApi/runtime'
 import type { ComfyExtensionContext } from '@/platform/extApi/types'
 
@@ -8,6 +9,7 @@ import { reportWarning } from './shared/reportWarning'
 
 /** The one runtime every served version is built over. */
 export interface NodeApiRuntime {
+  readonly v4Migration: V4Migration
   isInteracting(): boolean
   /** The context of the pack whose module `meta` is; a refused module gets an aborted context, one per refusal, reported once. */
   registerPack(meta: unknown): ComfyExtensionContext
@@ -32,6 +34,7 @@ export function createNodeApiRuntime(
   }
 
   return {
+    v4Migration: extensions.v4Migration,
     isInteracting,
     registerPack(meta) {
       const found = identifyPack(meta)

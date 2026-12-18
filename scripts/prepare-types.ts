@@ -3,7 +3,10 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { z } from 'zod'
 
-import { VERSION_NAMES } from '../src/platform/nodeApi/versionNames'
+import {
+  V4_MIGRATION,
+  VERSION_NAMES
+} from '../src/platform/nodeApi/versionNames'
 import { catalogRanges } from './sdk-release-plan'
 
 const mainPackageSchema = z.object({
@@ -75,3 +78,12 @@ for (const name of VERSION_NAMES) {
     `import type { ${name} } from '../index'\n\nexport declare const comfy: ${name}.Comfy\n`
   )
 }
+
+fs.writeFileSync(
+  path.join(apiDir, `${V4_MIGRATION}.d.ts`),
+  `import type { V4Migration } from '../index'
+
+/** @deprecated Outside the official API. Rewrite dependent code before moving past V4. */
+export declare const ${V4_MIGRATION}: V4Migration
+`
+)

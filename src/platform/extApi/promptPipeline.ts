@@ -1,9 +1,12 @@
+import type {
+  LegacyVirtualResolverDefinition,
+  RegisterLegacyResolver
+} from './v4Migration'
 import { isSavableJsonValue } from './schema'
 import { runningAs } from '@/platform/nodeApi/shared/runningAs'
 import type {
   DocumentReader,
   JsonValue,
-  LegacyVirtualResolverDefinition,
   NodeRecord,
   PackId,
   PromptAbortSignal,
@@ -75,15 +78,7 @@ export interface PromptPipelineRegistry {
     def: PromptTransformDefinition,
     signal: AbortSignal
   ): Unsubscribe
-  /**
-   * @deprecated Opt-in sunset bridge for virtual-graph resolution.
-   * Emits a deprecation notice to the host telemetry callback.
-   */
-  registerLegacyVirtualResolver(
-    packId: PackId,
-    def: LegacyVirtualResolverDefinition,
-    signal: AbortSignal
-  ): Unsubscribe
+  readonly registerLegacyVirtualResolver: RegisterLegacyResolver
   runWidgetTransforms(
     input: PromptTransformInput,
     makeContext: (packId: PackId) => PromptTransformContext
@@ -232,8 +227,8 @@ export function createPromptPipelineRegistry(
       if (signal.aborted) return () => {}
       reportDeprecation?.(
         packId,
-        'queue.registerLegacyVirtualResolver',
-        `Virtual resolver "${def.id}" is deprecated; migrate graph expansion to Python V3.`
+        'v4_migration.registerLegacyVirtualResolver',
+        `Virtual resolver "${def.id}" uses deprecated v4_migration. Move graph expansion to Python before upgrading.`
       )
       const entry: OwnedLegacyResolver = { packId, order: nextOrder++, def }
       legacyResolvers.push(entry)
@@ -287,7 +282,7 @@ export function createPromptPipelineRegistry(
         } catch (error) {
           reportFailure(
             entry.packId,
-            `queue.legacyVirtualResolver:${entry.def.id}`,
+            `v4_migration.legacyVirtualResolver:${entry.def.id}`,
             error
           )
         }

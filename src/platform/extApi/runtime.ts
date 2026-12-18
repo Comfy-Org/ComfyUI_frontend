@@ -43,6 +43,9 @@ import type {
   PromptTransformContext
 } from './types'
 
+import { createV4Migration } from './v4Migration'
+import type { V4Migration } from './v4Migration'
+
 interface LivePack {
   readonly controller: AbortController
   readonly ctx: ComfyExtensionContext
@@ -54,6 +57,7 @@ export interface ExtensionRuntime {
   readonly registries: ExtensionRegistries
   readonly presentation: PresentationRegistry
   readonly promptPipeline: PromptPipelineRegistry
+  readonly v4Migration: V4Migration
   /** `comfy.nodes`, which the host reads through the runtime so a session with no pack never loads it. */
   readonly nodes: ComfyNodeReads
   getActiveDocumentReader(): DocumentReader | undefined
@@ -268,6 +272,11 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     registries,
     presentation,
     promptPipeline,
+    v4Migration: createV4Migration(
+      livePacks,
+      promptPipeline.registerLegacyVirtualResolver,
+      reportFailure
+    ),
     nodes: nodeReads,
     getActiveDocumentReader: () => hostDocuments.active(),
     getDocumentReader(uid) {

@@ -1,15 +1,18 @@
 import type { Plugin } from 'vite'
 
-import { VERSION_NAMES } from '../../src/platform/nodeApi/versionNames'
+import {
+  V4_MIGRATION,
+  VERSION_NAMES
+} from '../../src/platform/nodeApi/versionNames'
 
 const SERVED_PATH = /^\/comfy\/api\/([^/]+)\.js$/
 const MODULE_ID = '\0comfy-node-api:'
-const NAMES: readonly string[] = VERSION_NAMES
+const NAMES: readonly string[] = [...VERSION_NAMES, V4_MIGRATION]
 
 function servedSource(name: string): string {
   return [
     "const load = globalThis[Symbol.for('comfyui.nodeApi')]",
-    `export const comfy = await load(${JSON.stringify(name)})`,
+    `export const ${name === V4_MIGRATION ? V4_MIGRATION : 'comfy'} = await load(${JSON.stringify(name)})`,
     ''
   ].join('\n')
 }

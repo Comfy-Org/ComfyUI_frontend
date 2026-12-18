@@ -44,13 +44,13 @@ function assetSource(
   return file?.type === 'asset' ? String(file.source) : undefined
 }
 
-async function builtModule() {
+async function builtModule(name = 'v4') {
   return assetSource(
     await builtFiles({
       root: emptyProjectRoot(),
       plugins: [publishedNodeApiPlugin()]
     }),
-    'comfy/api/v4.js'
+    `comfy/api/${name}.js`
   )
 }
 
@@ -66,9 +66,9 @@ async function developmentServer() {
   return server
 }
 
-async function servedModule() {
+async function servedModule(name = 'v4') {
   const server = await developmentServer()
-  return (await server.transformRequest('/comfy/api/v4.js'))?.code
+  return (await server.transformRequest(`/comfy/api/${name}.js`))?.code
 }
 
 function importSource(code: string | undefined) {
@@ -92,7 +92,7 @@ function installLoader(load: (name: string) => Promise<object>) {
 describe.for([
   { name: 'built', publishedModule: builtModule },
   { name: 'served in development', publishedModule: servedModule }
-])('the $name /comfy/api/v4.js', ({ publishedModule }) => {
+])('the $name pack modules', ({ publishedModule }) => {
   it('exports what the host loads for v4, not a copy of it', async () => {
     const installed = Object.freeze({})
     const load = vi.fn(async () => installed)
@@ -102,6 +102,21 @@ describe.for([
 
     expect(comfy).toBe(installed)
     expect(load).toHaveBeenCalledExactlyOnceWith('v4')
+  })
+
+  it('exports the deprecated helper only from its own file', async () => {
+    const installed = Object.freeze({})
+    const load = vi.fn(async () => installed)
+    installLoader(load)
+
+    const migration = await importSource(await publishedModule('v4_migration'))
+
+    expect(Object.keys(migration)).toEqual(['v4_migration'])
+    expect(migration.v4_migration).toBe(installed)
+    expect(load).toHaveBeenCalledExactlyOnceWith('v4_migration')
+    expect(Object.keys(await importSource(await publishedModule()))).toEqual([
+      'comfy'
+    ])
   })
 
   it('fails to evaluate on a page whose host installed no loader', async () => {

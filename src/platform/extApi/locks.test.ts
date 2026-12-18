@@ -40,6 +40,28 @@ function allRefused(results: readonly DispatchResult[]) {
   }
 }
 
+it('preserves the receiver of a legacy resolver method', async () => {
+  const real = await setup()
+  class Route {
+    readonly id = 'legacy-route'
+    readonly nodeTypes = ['ModelNode']
+    private readonly input = 22
+    resolve() {
+      return { overrides: { value: this.input } }
+    }
+  }
+  real.runtime.v4Migration.registerLegacyVirtualResolver(
+    real.runtime.packContext(PACK),
+    new Route()
+  )
+  expect(
+    real.runtime.promptPipeline.resolveLegacyVirtualNode(
+      real.document,
+      recordOf(real)
+    )
+  ).toEqual({ omitFromPrompt: false, overrides: { value: 22 } })
+})
+
 describe('host entries that run a locked callback, rows 1 to 3', () => {
   it.for<{
     name: string
@@ -145,14 +167,17 @@ describe('host entries that run a locked callback, rows 1 to 3', () => {
     {
       name: 'the legacy resolver',
       trigger: (real, attempt) => {
-        real.runtime.packContext(PACK).queue.registerLegacyVirtualResolver({
-          id: 'locked',
-          nodeTypes: ['ModelNode'],
-          resolve: () => {
-            attempt()
-            return undefined
+        real.runtime.v4Migration.registerLegacyVirtualResolver(
+          real.runtime.packContext(PACK),
+          {
+            id: 'locked',
+            nodeTypes: ['ModelNode'],
+            resolve: () => {
+              attempt()
+              return undefined
+            }
           }
-        })
+        )
         return real.runtime.promptPipeline.resolveLegacyVirtualNode(
           real.document,
           recordOf(real)

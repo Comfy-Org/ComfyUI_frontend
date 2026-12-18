@@ -1,5 +1,7 @@
 # The V4 node API
 
+For the combined preview, start with the [V4-next pack guide](../v4-next.md). Its [temporary migration helpers](../v4-next.md#moving-away-from-monkey-patches) are deprecated and outside the official API.
+
 The V4 node API is one supported object a custom node pack's JavaScript uses
 to read and change the editor: nodes, slots, widgets, node types, events, the
 queue, settings and the rest. A pack that uses it does not reach into

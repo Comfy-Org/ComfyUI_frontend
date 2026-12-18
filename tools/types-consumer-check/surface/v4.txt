@@ -252,9 +252,6 @@ InteractionRulesService.registerConnectionRule: (rule: (candidate: ConnectionCan
 InteractionRulesService.registerNodeDropHandler: (handler: NodeDropHandler) => Unsubscribe
 InteractionRulesService.registerWidgetNormalizer: (rule: (event: WidgetNormalizeEvent) => JsonValue | undefined) => Unsubscribe
 InteractionRulesService.registerWidgetPresentationRule: (rule: (node: NodeRecord, widget: WidgetRecord) => WidgetPresentation | undefined) => Unsubscribe
-LegacyVirtualResolverDefinition.id: string
-LegacyVirtualResolverDefinition.nodeTypes: readonly string[]
-LegacyVirtualResolverDefinition.resolve: (input: { readonly doc: DocumentReader; readonly nodeId: NodeId_2; }) => { readonly omitFromPrompt?: boolean | undefined; readonly overrides?: Readonly<Record<string, JsonValue>> | undefined; } | undefined
 LinkRecord.graphId: GraphScopeId
 LinkRecord.id: LinkId_2
 LinkRecord.isFloating: boolean
@@ -387,7 +384,6 @@ QueueService.onNodePreview: (listener: (event: { readonly docUid: DocumentUid; r
 QueueService.onPendingChanged: (listener: (pending: number) => void) => Unsubscribe
 QueueService.onRejected: (listener: (docUid: DocumentUid) => void) => Unsubscribe
 QueueService.pending: () => number
-QueueService.registerLegacyVirtualResolver: (def: LegacyVirtualResolverDefinition) => Unsubscribe
 QueueService.registerPromptTransform: (def: PromptTransformDefinition) => Unsubscribe
 QueueService.run: (docUid: DocumentUid, options?: { readonly targetNodeIds?: readonly NodeId_2[] | undefined; } | undefined) => Promise<boolean>
 SchemaBuilder.array: <Item>(itemSchema: ExtSchema<Item>, options?: { readonly default?: readonly Item[] | undefined; } | undefined) => ExtSchema<readonly Item[]>

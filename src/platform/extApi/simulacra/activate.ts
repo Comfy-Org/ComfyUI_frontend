@@ -3,7 +3,8 @@ import type { ComfyExtensionContext } from '@/platform/extApi/types'
 
 /** A dev-only simulacrum's setup, run against its pack's context; registrations end when the pack is deactivated. */
 export type SimulacrumActivate = (
-  ctx: ComfyExtensionContext
+  ctx: ComfyExtensionContext,
+  migration: ExtensionRuntime['v4Migration']
 ) => void | Promise<void>
 
 /** Runs `activate` in a fresh context for `packId`, ending what the pack registered before. */
@@ -14,5 +15,5 @@ export async function activateSimulacrum(
   version?: string
 ): Promise<void> {
   runtime.deactivatePack(packId)
-  await activate(runtime.packContext(packId, version))
+  await activate(runtime.packContext(packId, version), runtime.v4Migration)
 }

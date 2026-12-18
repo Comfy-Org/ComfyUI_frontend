@@ -45,14 +45,21 @@ function recordingVersion() {
 }
 
 function hostOver(version: VersionHost) {
+  const { runtime, failures, deprecations } = createTestExtApiHost()
   const join = vi.fn(async () => ({
     version,
     runtime: createNodeApiRuntime(
       createPackIdentities(() => 'https://comfy.test/extensions/').identify,
-      createTestExtApiHost().runtime
+      runtime
     )
   }))
-  return { join, host: createNodeApiHost(join) }
+  return {
+    join,
+    host: createNodeApiHost(join),
+    runtime,
+    failures,
+    deprecations
+  }
 }
 
 describe('the node API host', () => {
@@ -131,6 +138,74 @@ describe('the node API host', () => {
     expect(second).toBe(first)
     expect(await host.load('v4')).toBe(first)
     expect(join).toHaveBeenCalledOnce()
+  })
+
+  it('keeps monkey-patch helpers off the official API and scopes them to a live pack', async () => {
+    const { host, runtime, join } = hostOver(recordingVersion().version)
+    const migration = await host.load('v4_migration')
+    const comfy = await host.load('v4')
+    const meta = { url: 'https://comfy.test/extensions/port/main.js' }
+    const ctx = comfy.registerPack(meta)
+    const def = { id: 'port', nodeTypes: ['OldNode'], resolve: () => undefined }
+    const register = migration.registerLegacyVirtualResolver
+
+    expect(join).toHaveBeenCalledOnce()
+    expect(Object.isFrozen(migration)).toBe(true)
+    expect(comfy).not.toHaveProperty('migration')
+    expect(ctx).not.toHaveProperty('migration')
+    expect(ctx.queue).not.toHaveProperty('registerLegacyVirtualResolver')
+    expect(ctx.queue.registerPromptTransform).toBeTypeOf('function')
+    register(comfy.registerPack({ url: 'https://comfy.test/core.js' }), def)()
+    register({ ...ctx }, def)
+    expect(runtime.promptPipeline.hasLegacyVirtualResolvers()).toBe(false)
+
+    const stop = register(ctx, def)
+    expect(runtime.promptPipeline.listDeprecatedResolvers()).toEqual([
+      { packId: ctx.pack.id, id: def.id, nodeTypes: ['OldNode'] }
+    ])
+    stop()
+    stop()
+    expect(runtime.promptPipeline.hasLegacyVirtualResolvers()).toBe(false)
+    register(ctx, def)
+    runtime.deactivatePack(ctx.pack.id)
+    const next = comfy.registerPack(meta)
+    register(ctx, def)
+    expect(runtime.promptPipeline.hasLegacyVirtualResolvers()).toBe(false)
+    register(next, def)
+    expect(runtime.promptPipeline.hasLegacyVirtualResolvers()).toBe(true)
+  })
+
+  it('rejects malformed migration definitions before changing the prompt pipeline', async () => {
+    const { host, runtime, failures, deprecations } = hostOver(
+      recordingVersion().version
+    )
+    const comfy = await host.load('v4')
+    const ctx = comfy.registerPack({
+      url: 'https://comfy.test/extensions/port/main.js'
+    })
+    const migration = await host.load('v4_migration')
+    const def = { id: 'port', nodeTypes: ['OldNode'], resolve: () => undefined }
+    for (const bad of [
+      null,
+      { ...def, id: '' },
+      { ...def, nodeTypes: [42] },
+      { ...def, resolve: 1 }
+    ]) {
+      const dispose = migration.registerLegacyVirtualResolver(ctx, fromAny(bad))
+      expect(runtime.promptPipeline.hasLegacyVirtualResolvers()).toBe(false)
+      dispose()
+    }
+    expect(runtime.promptPipeline.hasLegacyVirtualResolvers()).toBe(false)
+    expect(failures.map((failure) => failure.area)).toEqual(
+      Array(4).fill('v4_migration.registerLegacyVirtualResolver')
+    )
+    expect(deprecations).toHaveLength(0)
+    migration.registerLegacyVirtualResolver(ctx, def)
+    def.nodeTypes.length = 0
+    expect(
+      runtime.promptPipeline.listDeprecatedResolvers()[0]?.nodeTypes
+    ).toEqual(['OldNode'])
+    expect(deprecations).toHaveLength(1)
   })
 
   it('refuses a version it does not serve, and joins no runtime for it', async () => {

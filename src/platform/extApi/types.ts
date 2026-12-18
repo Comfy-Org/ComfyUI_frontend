@@ -918,12 +918,6 @@ export interface QueueService {
   ): Unsubscribe
   /** Staged prompt transform pipeline: `'prepare' -> 'expand' -> 'template'`. */
   registerPromptTransform(def: PromptTransformDefinition): Unsubscribe
-  /**
-   * @deprecated Legacy virtual-graph bridge for top packs until Python V3 expansion lands.
-   */
-  registerLegacyVirtualResolver(
-    def: LegacyVirtualResolverDefinition
-  ): Unsubscribe
 }
 
 export interface TopBarBadgePatch {
@@ -1499,22 +1493,6 @@ export interface PromptTransformDefinition {
     input: PromptTransformInput,
     runtime: PromptTransformContext
   ): JsonValue | PromptAbortSignal | Promise<JsonValue | PromptAbortSignal>
-}
-
-/**
- * @deprecated Bridge for packs that rewrite virtual nodes at prompt time;
- * migrate to Python V3 graph expansion.
- */
-export interface LegacyVirtualResolverDefinition {
-  readonly id: string
-  readonly nodeTypes: readonly string[]
-  /** Synchronous resolution returning omitted input names or rewritten prompt entries. */
-  resolve(input: { readonly doc: DocumentReader; readonly nodeId: NodeId }):
-    | {
-        readonly omitFromPrompt?: boolean
-        readonly overrides?: Readonly<Record<string, JsonValue>>
-      }
-    | undefined
 }
 
 export interface PromptPipelineResult {

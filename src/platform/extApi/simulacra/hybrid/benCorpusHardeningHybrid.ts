@@ -1,8 +1,11 @@
 import { nodeIn } from '@/platform/extApi/simulacra/readerNodes'
 import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
-/** Shows a widget normalizer, a node double-click rule, a custom slot type colour and the deprecated virtual-node resolver. */
-export const activateBenCorpusHardeningHybrid: SimulacrumActivate = (ctx) => {
+/** Shows a widget normalizer, a node double-click rule, a custom slot type color and the deprecated virtual-node resolver. */
+export const activateBenCorpusHardeningHybrid: SimulacrumActivate = (
+  ctx,
+  migration
+) => {
   ctx.defs.setTypeColor('MYPACK_BUS', '#f59e0b')
 
   ctx.rules.registerWidgetNormalizer(({ nodeType, widgetName, value }) => {
@@ -17,7 +20,7 @@ export const activateBenCorpusHardeningHybrid: SimulacrumActivate = (ctx) => {
     doc.edit((tx) => tx.node(nodeId).collapsed(!node.collapsed))
   })
 
-  ctx.queue.registerLegacyVirtualResolver({
+  migration.registerLegacyVirtualResolver(ctx, {
     id: 'legacy-set-get-bridge',
     nodeTypes: ['SetNode', 'GetNode'],
     resolve({ doc, nodeId }) {

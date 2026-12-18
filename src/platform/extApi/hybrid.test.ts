@@ -1030,7 +1030,7 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
 
     expect(state.deprecations).toHaveLength(1)
     expect(state.deprecations[0].feature).toBe(
-      'queue.registerLegacyVirtualResolver'
+      'v4_migration.registerLegacyVirtualResolver'
     )
     const setNode = nodeIn(doc, 'n:set' as NodeId)!
     expect(

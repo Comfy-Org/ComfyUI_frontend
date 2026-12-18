@@ -331,14 +331,14 @@ export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
       'present.appChrome'
     ],
     widgetTypes: [],
-    async activate(ctx) {
-      await activateDynamicPromptsHybrid(ctx)
-      await activateGroupOptionsHybrid(ctx)
-      await activateEditAttentionHybrid(ctx)
-      await activateSaveImageTemplatesHybrid(ctx)
-      await activateImageCompositorHybrid(ctx)
-      await activatePreviewAnyHybrid(ctx)
-      await activateCloudChromeHybrid(ctx)
+    async activate(ctx, migration) {
+      await activateDynamicPromptsHybrid(ctx, migration)
+      await activateGroupOptionsHybrid(ctx, migration)
+      await activateEditAttentionHybrid(ctx, migration)
+      await activateSaveImageTemplatesHybrid(ctx, migration)
+      await activateImageCompositorHybrid(ctx, migration)
+      await activatePreviewAnyHybrid(ctx, migration)
+      await activateCloudChromeHybrid(ctx, migration)
     }
   },
   {
@@ -351,7 +351,7 @@ export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
     capabilities: [
       'rules.registerWidgetNormalizer',
       'rules.onNodeDoubleClick',
-      'queue.registerLegacyVirtualResolver'
+      'v4_migration.registerLegacyVirtualResolver'
     ],
     widgetTypes: [],
     activate: activateBenCorpusHardeningHybrid

@@ -498,7 +498,7 @@ describe('extApi UI consumer wiring', () => {
         transform: ({ value }) =>
           typeof value === 'string' ? `${value} [ok]` : value
       })
-      ctx.queue.registerLegacyVirtualResolver({
+      runtime.v4Migration.registerLegacyVirtualResolver(ctx, {
         id: 'omit-legacy',
         nodeTypes: ['LegacyVirtual'],
         resolve: () => ({ omitFromPrompt: true })

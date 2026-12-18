@@ -29,7 +29,9 @@ import { versionMembers } from '@/platform/nodeApi/versionMembers'
 import { FEATURES, VERSION } from './features'
 
 /** Builds the frozen `comfy` that `/comfy/api/v4.js` exports, over the one runtime. */
-export function createApi(runtime: NodeApiRuntime): Comfy {
+export function createApi(
+  runtime: Pick<NodeApiRuntime, 'registerPack' | 'isInteracting'>
+): Comfy {
   return Object.freeze({
     STABLE,
     ...versionMembers(VERSION, FEATURES),

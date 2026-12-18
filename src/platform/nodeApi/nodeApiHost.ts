@@ -1,6 +1,7 @@
 import { once } from 'es-toolkit'
 import { defineStore } from 'pinia'
 
+import type { V4Migration } from '@/platform/extApi/v4Migration'
 import type { Comfy } from '@/platform/extApi/types'
 import {
   extPromptStages,
@@ -20,6 +21,7 @@ import type {
 } from './shared/versionHost'
 import { VERSION_LIST } from './versionList'
 import type { VersionName } from './versionList'
+import { V4_MIGRATION } from './versionNames'
 
 /** A prompt the backend accepted in one run call. */
 export interface AcceptedPrompt {
@@ -91,7 +93,13 @@ export function createNodeApiHost(join: () => Promise<JoinedRuntime>) {
     return createApi(runtime)
   }
 
-  function load(name: string): Promise<Comfy> {
+  function load(name: VersionName): Promise<Comfy>
+  function load(name: typeof V4_MIGRATION): Promise<V4Migration>
+  function load(name: string): Promise<Comfy | V4Migration>
+  function load(name: string): Promise<Comfy | V4Migration> {
+    if (name === V4_MIGRATION) {
+      return joinOnce().then((runtime) => runtime.v4Migration)
+    }
     if (!isVersionName(name)) {
       return Promise.reject(
         new TypeError(`[comfy] No node API version is named '${name}'.`)

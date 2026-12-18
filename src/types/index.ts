@@ -25,7 +25,10 @@ import type {
 } from '@comfyorg/api-client/executionTypes'
 import type { Settings } from '@comfyorg/settings-core/types'
 import type * as v4 from '@/platform/extApi/types'
+import type { createV4Migration } from '@/platform/extApi/v4Migration'
 export type { v4 }
+/** @deprecated The separate migration module is available only for V4 ports. */
+export type V4Migration = ReturnType<typeof createV4Migration>
 import type { ComfyApp } from '@/types/comfy'
 import type { ContextMenu } from '@/lib/litegraph/src/ContextMenu'
 import type { DragAndScale } from '@/lib/litegraph/src/DragAndScale'

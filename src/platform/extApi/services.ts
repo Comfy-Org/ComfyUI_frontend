@@ -364,9 +364,7 @@ export function createQueueService(
         })
       ),
     registerPromptTransform: (def) =>
-      promptPipeline.registerTransform(packId, def, signal),
-    registerLegacyVirtualResolver: (def) =>
-      promptPipeline.registerLegacyVirtualResolver(packId, def, signal)
+      promptPipeline.registerTransform(packId, def, signal)
   }
 }
 
@@ -512,7 +510,9 @@ export function createSettingsService(
     }
     const parsed = idOrToken.schema.parse(value)
     if (parsed === undefined) {
-      throw new TypeError(`Invalid value for setting "${idOrToken.id}"`)
+      return Promise.reject(
+        new TypeError(`Invalid value for setting "${idOrToken.id}"`)
+      )
     }
     await host.settings.set(idOrToken.id, parsed)
   }) as SettingsService['set']

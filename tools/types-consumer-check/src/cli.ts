@@ -70,12 +70,22 @@ export type NodeApiIsTyped = Check<0 extends 1 & v4.Comfy ? false : true>
 
 const nodeApiConsumer = `
 import { comfy } from '/comfy/api/v4.js'
+import { v4_migration } from '/comfy/api/v4_migration.js'
 import type { v4 } from '@comfyorg/comfyui-frontend-types'
 
 export const version: v4.ApiVersion = comfy.getApiVersion()
 export const ctx: v4.ComfyExtensionContext = comfy.registerPack(import.meta)
 export const packId: v4.PackId = ctx.pack.id
 export const refused: boolean = ctx.signal.aborted
+export const unsubscribe = ctx.documents.onLocalCommit(event => {
+  comfy.nodes.forEach(event.changedNodeIds, 'KSampler', () => {})
+})
+type Check<T extends true> = T
+export type SeparateQueue = Check<'registerLegacyVirtualResolver' extends keyof typeof ctx.queue ? false : true>
+export const stop: v4.Unsubscribe = v4_migration.registerLegacyVirtualResolver(ctx, {
+  id: 'existing-route', nodeTypes: ['OldRoute'],
+  resolve: ({ nodeId }) => comfy.nodes.get(nodeId) ? { omitFromPrompt: true } : undefined
+})
 `
 
 const graphConsumer = `
@@ -157,6 +167,7 @@ const updateSurface = process.argv.includes('--update-surface')
 const versionNames = readdirSync(apiDirectory)
   .filter((file) => file.endsWith('.d.ts'))
   .map((file) => file.slice(0, -'.d.ts'.length))
+  .filter((name) => name !== 'v4_migration')
 
 function featuresOf(name: string): Set<string> {
   const file = resolve(`src/platform/nodeApi/${name}/features.ts`)

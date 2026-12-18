@@ -20,7 +20,7 @@ flowchart TD
 
   Q1 -- "At Queue / Prompt Time" --> Q3{"Upload media, expand text,\nor rewrite legacy virtual nodes?"}
   Q3 -- "Upload media / expand / template" --> PIPE["ctx.queue.registerPromptTransform\n('prepare' -> 'expand' -> 'template')"]
-  Q3 -- "Legacy virtual node (sunset)" --> LEG["@deprecated registerLegacyVirtualResolver\n(migrate to Python V3)"]
+  Q3 -- "Legacy virtual node" --> LEG["Move graph expansion to Python\nv4_migration is deprecated"]
 ```
 
 ---

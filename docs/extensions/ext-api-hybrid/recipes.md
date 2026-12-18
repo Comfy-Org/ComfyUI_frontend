@@ -601,7 +601,7 @@ async function captureWebcamFrame(
 **Why it's shaped this way:**
 
 - Returning `abortPrompt(reason)` reports a structured cancellation value instead of throwing uncaught exceptions across the queue pipeline.
-- Need temporary support for legacy virtual nodes (`SetNode`/`GetNode`) while migrating graph rewrites to Python V3? Use `ctx.queue.registerLegacyVirtualResolver(...)`—it is explicitly marked `@deprecated` and emits telemetry so packs can track migration progress.
+- For an existing prompt patch, follow the [rewrite guide](../v4-next.md#moving-away-from-monkey-patches). The separate `v4_migration` helper is deprecated. Future API versions will omit it.
 
 ---
 

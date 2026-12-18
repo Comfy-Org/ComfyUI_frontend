@@ -123,6 +123,19 @@ ends registrations the pack still uses.
 - A pack whose folder the backend cannot verify is named `folder:<segment>`,
   so its saved data is keyed by its folder until the backend lists it.
 
+## Separate migration helpers
+
+The preview moves the legacy prompt resolver off `ctx.queue` before the
+first stable release. The optional `/comfy/api/v4_migration.js` module
+exports `v4_migration`. It shares the loader and requires a live context
+from the same runtime. Registrations end with that pack. The helper is
+deprecated and outside the official API. It has no entry in the version
+list or feature set and will be absent from future API versions.
+
+This gives existing packs a way to remove a monkey patch without making
+the replacement a lasting commitment. See the [rewrite guide](../extensions/v4-next.md#moving-away-from-monkey-patches).
+Registry eligibility for packs using this module remains undecided.
+
 ## Notes
 
 - Once accepted, this ADR and the amendment of
