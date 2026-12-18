@@ -21,15 +21,30 @@ describe('api.getNodeDefs', () => {
     })
     expect(api.fetchApi).toHaveBeenCalledTimes(2)
   })
-  it('fetches fresh definitions when the prefetch failed', async () => {
-    vi.spyOn(api, 'fetchApi')
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockResolvedValueOnce(Response.json({ KSampler: { name: 'KSampler' } }))
+  it.for([
+    {
+      prefetch: 'was rejected',
+      settle: () => Promise.reject(new TypeError('Failed to fetch'))
+    },
+    {
+      prefetch: 'got a server error',
+      settle: () =>
+        Promise.resolve(new Response('upstream down', { status: 503 }))
+    }
+  ])(
+    'fetches fresh definitions when the prefetch $prefetch',
+    async ({ settle }) => {
+      vi.spyOn(api, 'fetchApi')
+        .mockImplementationOnce(settle)
+        .mockResolvedValueOnce(
+          Response.json({ KSampler: { name: 'KSampler' } })
+        )
 
-    api.prefetchNodeDefs()
+      api.prefetchNodeDefs()
 
-    await expect(api.getNodeDefs()).resolves.toEqual({
-      KSampler: { name: 'KSampler' }
-    })
-  })
+      await expect(api.getNodeDefs()).resolves.toEqual({
+        KSampler: { name: 'KSampler' }
+      })
+    }
+  )
 })

@@ -1576,13 +1576,13 @@ export class ComfyApi extends EventTarget {
     this.nodeDefsPrefetch.catch(() => undefined)
   }
 
-  /** The `/object_info` response, the prefetched one when there is one, whatever its HTTP status. */
+  /** The `/object_info` response: the prefetched one when it succeeded, else a fresh one whatever its HTTP status. */
   async fetchNodeDefs(): Promise<Response> {
     const prefetched = this.nodeDefsPrefetch
     this.nodeDefsPrefetch = undefined
-    const fetchFresh = () =>
-      this.fetchApi('/object_info', { cache: 'no-store' })
-    return await (prefetched?.catch(fetchFresh) ?? fetchFresh())
+    const reused = await prefetched?.catch(() => undefined)
+    if (reused?.ok) return reused
+    return await this.fetchApi('/object_info', { cache: 'no-store' })
   }
 
   async getNodeDefs(): Promise<Record<string, ComfyNodeDef>> {
