@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -95,49 +95,72 @@ describe('P0.3 PR_GH_TOKEN isolation during unreviewed PR code execution', () =>
     }
   )
 
-  it('rejects poisoned local git config keys including core.hooksPath before push', () => {
-    const pushStep = loadWorkflow(
-      '.github/workflows/ci-lint-format.yaml'
-    ).jobs.lint.steps.find((step) => step.name === 'Push changes')
-    if (!pushStep?.run) throw new Error('Missing Push changes step')
+  function extractGitConfigGuardPattern(
+    workflowPath: string,
+    jobId: string,
+    stepName: string
+  ): string {
+    const pushStep = loadWorkflow(workflowPath).jobs[jobId].steps.find(
+      (step) => step.name === stepName
+    )
+    const guardLine = pushStep?.run
+      ?.split('\n')
+      .find((line) =>
+        line.includes('git config --local --includes --get-regexp')
+      )
+    const regexMatch = guardLine?.match(/'([^']+)'/)
+    if (!regexMatch) {
+      throw new Error(`Missing --includes git config guard in ${workflowPath}`)
+    }
+    return regexMatch[1]
+  }
 
-    const guardLine = pushStep.run
-      .split('\n')
-      .find((line) => line.includes('git config --local --get-regexp'))
-    if (!guardLine) throw new Error('Missing git config guard line')
-    const regexMatch = guardLine.match(/'([^']+)'/)
-    if (!regexMatch) throw new Error('Missing regexp in git config guard')
-    const pattern = regexMatch[1]
+  it('rejects poisoned local and included git config keys while allowing Husky core.hooksPath', () => {
+    const lintPattern = extractGitConfigGuardPattern(
+      '.github/workflows/ci-lint-format.yaml',
+      'lint',
+      'Push changes'
+    )
+    const i18nPattern = extractGitConfigGuardPattern(
+      '.github/workflows/i18n-update-core.yaml',
+      'update-locales',
+      'Push updated locales'
+    )
+    expect(lintPattern).toBe(i18nPattern)
 
     const repoDir = mkdtempSync(join(tmpdir(), 'git-config-guard-'))
+    const git = (args: string[]) =>
+      execFileSync('git', args, { cwd: repoDir, encoding: 'utf8' })
+    const runGuard = () =>
+      git(['config', '--local', '--includes', '--get-regexp', lintPattern])
+
     try {
-      execFileSync('git', ['init', '-q'], { cwd: repoDir })
-      expect(() =>
-        execFileSync('git', ['config', '--local', '--get-regexp', pattern], {
-          cwd: repoDir,
-          stdio: 'pipe'
-        })
-      ).toThrow()
+      git(['init', '-q'])
+      git(['config', '--local', 'core.hooksPath', '.husky/_'])
+      expect(runGuard).toThrow()
 
       for (const [key, val] of [
-        ['core.hooksPath', '/tmp/evil-hooks'],
         ['core.askPass', '/tmp/evil-askpass'],
         ['core.fsmonitor', 'true'],
+        ['core.sshCommand', 'evil-ssh'],
         ['http.https://github.com/.extraheader', 'AUTHORIZATION: basic foo'],
         ['url.https://evil.example/.insteadOf', 'https://github.com/'],
         ['credential.helper', '!/tmp/evil']
       ]) {
-        execFileSync('git', ['config', '--local', key, val], { cwd: repoDir })
-        const matched = execFileSync(
-          'git',
-          ['config', '--local', '--get-regexp', pattern],
-          { cwd: repoDir, encoding: 'utf8' }
-        )
-        expect(matched.toLowerCase()).toContain(key.toLowerCase())
-        execFileSync('git', ['config', '--local', '--unset-all', key], {
-          cwd: repoDir
-        })
+        git(['config', '--local', key, val])
+        expect(runGuard().toLowerCase()).toContain(key.toLowerCase())
+        git(['config', '--local', '--unset-all', key])
       }
+
+      const includedConfig = join(repoDir, 'evil.gitconfig')
+      writeFileSync(
+        includedConfig,
+        '[url "https://evil.example/"]\n\tinsteadOf = https://github.com/\n'
+      )
+      git(['config', '--local', 'include.path', includedConfig])
+      const includedMatch = runGuard().toLowerCase()
+      expect(includedMatch).toContain('include.path')
+      expect(includedMatch).toContain('url.https://evil.example/.insteadof')
     } finally {
       rmSync(repoDir, { recursive: true, force: true })
     }
@@ -145,7 +168,10 @@ describe('P0.3 PR_GH_TOKEN isolation during unreviewed PR code execution', () =>
 })
 
 describe('P0.4 ci-dist-inspection runs scans on all triggers and covers desktop + prod builds', () => {
-  it('runs every telemetry and Turnstile check unconditionally and covers localhost + desktop prod', () => {
+  function loadDistInspectionParallelSteps(): {
+    on: Record<string, unknown>
+    steps: WorkflowStep[]
+  } {
     const workflow = parse(
       readFileSync('.github/workflows/ci-dist-inspection.yaml', 'utf8')
     ) as {
@@ -156,36 +182,38 @@ describe('P0.4 ci-dist-inspection runs scans on all triggers and covers desktop 
         }
       }
     }
-
-    expect(workflow.on).toHaveProperty('pull_request')
-    expect(workflow.on).toHaveProperty('push')
-    expect(workflow.on).toHaveProperty('workflow_dispatch')
-
     const parallelBlock = workflow.jobs.inspect.steps.find((step) =>
       Array.isArray(step.parallel)
     )
     if (!parallelBlock?.parallel) throw new Error('Missing parallel scan step')
+    return { on: workflow.on, steps: parallelBlock.parallel }
+  }
 
-    const scanSteps = parallelBlock.parallel.filter((step) =>
-      step.run?.includes('scan-dist-telemetry.ts')
+  it('runs every telemetry and Turnstile check unconditionally and covers localhost + desktop prod', () => {
+    const { on, steps } = loadDistInspectionParallelSteps()
+    expect(on).toHaveProperty('pull_request')
+    expect(on).toHaveProperty('push')
+    expect(on).toHaveProperty('workflow_dispatch')
+
+    const scanSteps = steps.filter(
+      (step) =>
+        typeof step.run === 'string' &&
+        step.run.includes('scan-dist-telemetry.ts')
     )
     expect(scanSteps.length).toBeGreaterThanOrEqual(8)
+    expect(scanSteps.every((step) => step.if === undefined)).toBe(true)
 
-    for (const step of scanSteps) {
-      expect(step.if).toBeUndefined()
-    }
-
-    const prodDesktopStep = parallelBlock.parallel.find(
+    const prodDesktopStep = steps.find(
       (step) => step.name === 'Inspect minified production and desktop builds'
     )
-    expect(prodDesktopStep?.if).toBeUndefined()
-    expect(prodDesktopStep?.run).toContain(
-      'for dist_target in localhost desktop'
-    )
-    expect(prodDesktopStep?.run).toContain('ENABLE_MINIFY=true')
-    expect(prodDesktopStep?.run).toContain('USE_PROD_CONFIG=true')
-    expect(prodDesktopStep?.run).toContain('--outDir "$out_dir"')
-    expect(prodDesktopStep?.run).not.toContain(' -- --outDir')
+    expect(prodDesktopStep).toBeDefined()
+    expect(prodDesktopStep!.if).toBeUndefined()
+    const prodRun = prodDesktopStep!.run ?? ''
+    expect(prodRun).toContain('for dist_target in localhost desktop')
+    expect(prodRun).toContain('ENABLE_MINIFY=true')
+    expect(prodRun).toContain('USE_PROD_CONFIG=true')
+    expect(prodRun).toContain('--outDir "$out_dir"')
+    expect(prodRun).not.toContain(' -- --outDir')
   })
 })
 

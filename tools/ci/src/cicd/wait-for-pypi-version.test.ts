@@ -16,20 +16,7 @@ interface RunOptions {
   failOnTimeout?: 'true' | 'false'
 }
 
-function runWait(options: RunOptions) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wait-pypi-'))
-  const binDir = path.join(dir, 'bin')
-  fs.mkdirSync(binDir)
-  const outputFile = path.join(dir, 'github-output')
-  const countFile = path.join(dir, 'simple-count')
-  fs.writeFileSync(outputFile, '')
-  fs.writeFileSync(countFile, '0')
-
-  const simpleResponses = options.simpleResponses ?? ['']
-  simpleResponses.forEach((body, index) => {
-    fs.writeFileSync(path.join(dir, `simple-${index}.html`), body)
-  })
-
+function writeWaitStubs(binDir: string): void {
   const curlStub = [
     '#!/usr/bin/env bash',
     'if [[ "$*" == *"/pypi/"*"/json"* ]]; then',
@@ -52,37 +39,82 @@ function runWait(options: RunOptions) {
   fs.writeFileSync(
     path.join(binDir, 'sleep'),
     '#!/usr/bin/env bash\nexit 0\n',
-    {
-      mode: 0o755
-    }
+    { mode: 0o755 }
   )
+}
 
+function setOptionalEnv(
+  env: NodeJS.ProcessEnv,
+  key: string,
+  value: string | null | undefined,
+  fallback?: string
+): void {
+  if (value === null) {
+    delete env[key]
+    return
+  }
+  const resolved = value ?? fallback
+  if (resolved !== undefined) env[key] = resolved
+}
+
+function buildWaitEnv(
+  dir: string,
+  binDir: string,
+  outputFile: string,
+  countFile: string,
+  simpleCount: number,
+  {
+    jsonAvailable = true,
+    timeoutSeconds = 1,
+    pollSeconds = 0,
+    packageName,
+    targetVersion,
+    failOnTimeout
+  }: RunOptions
+): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     PATH: `${binDir}${path.delimiter}${process.env.PATH ?? ''}`,
     GITHUB_OUTPUT: outputFile,
     STUB_DIR: dir,
     STUB_COUNT_FILE: countFile,
-    STUB_SIMPLE_MAX: String(Math.max(0, simpleResponses.length - 1)),
-    STUB_JSON_AVAILABLE: String(options.jsonAvailable ?? true),
-    TIMEOUT_SECONDS: String(options.timeoutSeconds ?? 1),
-    POLL_SECONDS: String(options.pollSeconds ?? 0)
+    STUB_SIMPLE_MAX: String(Math.max(0, simpleCount - 1)),
+    STUB_JSON_AVAILABLE: String(jsonAvailable),
+    TIMEOUT_SECONDS: String(timeoutSeconds),
+    POLL_SECONDS: String(pollSeconds)
   }
+  setOptionalEnv(env, 'PACKAGE', packageName, 'comfyui-frontend-package')
+  setOptionalEnv(env, 'TARGET_VERSION', targetVersion, '1.62.1')
+  setOptionalEnv(env, 'FAIL_ON_TIMEOUT', failOnTimeout)
+  return env
+}
 
-  if (options.packageName === null) delete env.PACKAGE
-  else env.PACKAGE = options.packageName ?? 'comfyui-frontend-package'
+function runWait(options: RunOptions) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wait-pypi-'))
+  const binDir = path.join(dir, 'bin')
+  fs.mkdirSync(binDir)
+  const outputFile = path.join(dir, 'github-output')
+  const countFile = path.join(dir, 'simple-count')
+  fs.writeFileSync(outputFile, '')
+  fs.writeFileSync(countFile, '0')
 
-  if (options.targetVersion === null) delete env.TARGET_VERSION
-  else env.TARGET_VERSION = options.targetVersion ?? '1.62.1'
+  const simpleResponses = options.simpleResponses ?? ['']
+  simpleResponses.forEach((body, index) => {
+    fs.writeFileSync(path.join(dir, `simple-${index}.html`), body)
+  })
 
-  if (options.failOnTimeout !== undefined) {
-    env.FAIL_ON_TIMEOUT = options.failOnTimeout
-  }
-
+  writeWaitStubs(binDir)
   const result = spawnSync('bash', [SCRIPT], {
     cwd: dir,
     encoding: 'utf8',
-    env
+    env: buildWaitEnv(
+      dir,
+      binDir,
+      outputFile,
+      countFile,
+      simpleResponses.length,
+      options
+    )
   })
 
   const githubOutput = fs.readFileSync(outputFile, 'utf8')

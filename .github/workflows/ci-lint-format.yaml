@@ -100,7 +100,7 @@ jobs:
           PUSH_TOKEN: ${{ secrets.PR_GH_TOKEN || github.token }}
         run: |
           set -euo pipefail
-          if git config --local --get-regexp '^((url|http|credential)\.|core\.(hookspath|hooksPath|askpass|askPass|fsmonitor)$)' >/dev/null 2>&1; then
+          if git config --local --includes --get-regexp '^((url|http|credential|include|includeif)\.|core\.(askpass|fsmonitor|sshcommand)$)' >/dev/null 2>&1; then
             echo "::error::Unexpected git config overrides detected before push." >&2
             exit 1
           fi
