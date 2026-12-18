@@ -222,6 +222,7 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
   let disposed = false
   let acceptedRequest: AddCreditsAutoTopUpRequest = { kind: 'not_offered' }
   const acceptedQuote = shallowRef<AddCreditsQuote>()
+  const acceptedKey = shallowRef<string>()
 
   function armPaymentWatch() {
     if (stopWatch) return
@@ -303,6 +304,7 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
     if (!view?.canContinue || view.amountCents === undefined) return
     acceptedRequest = autoTopUpRequest()
     acceptedQuote.value = quote.value
+    acceptedKey.value = quoteKey.value
     return openCheckout(view.amountCents, acceptedRequest)
   }
 
@@ -331,7 +333,11 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
     quote,
     /** The quote accepted at Continue, which the opened checkout keeps; the live quote until one was read. */
     openedQuote: computed(() =>
-      acceptedQuote.value?.status === 'ok' ? acceptedQuote.value : quote.value
+      acceptedQuote.value?.status === 'ok'
+        ? acceptedQuote.value
+        : quoteRead.value?.key === acceptedKey.value
+          ? quoteRead.value?.quote
+          : undefined
     ),
     pickPreset: (cents: number) => dispatch({ type: 'preset_picked', cents }),
     typeAmount: (input: string) => dispatch({ type: 'amount_typed', input }),

@@ -54,6 +54,7 @@ import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountId
 import type { BillingTab } from '@/platform/billing/billingTab'
 import type { BalanceInfo } from '@/platform/billing/composables/types'
 import type { watchForTopupBalanceUpdate } from '@/platform/billing/composables/topupBalanceRefresh'
+import type { useTopupOperation } from '@/platform/billing/composables/useTopupOperation'
 import type { issueLocalBillingHandoff } from '@/platform/billing/localBillingHandoff'
 
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
@@ -61,6 +62,16 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import AddCreditsDialogContent from './AddCreditsDialogContent.vue'
+
+type QuoteTopup = ReturnType<typeof useTopupOperation>['quoteTopup']
+
+function servesHostedCheckout(served: boolean | undefined) {
+  hoisted.quoteTopup.mockResolvedValue({
+    credits: 10_550,
+    paymentConfigured: true,
+    ...(served === undefined ? {} : { hostedCheckoutRequired: served })
+  })
+}
 
 type BalanceIncreased = Parameters<
   typeof watchForTopupBalanceUpdate
@@ -80,7 +91,10 @@ const hoisted = vi.hoisted(() => ({
   showSubscription: vi.fn<() => Promise<boolean>>(async () => true),
   cloudTabNavigate: vi.fn<(url: string) => void>(),
   paymentConfigured: true,
-  hostedCheckoutRequired: undefined as boolean | undefined,
+  quoteTopup: vi.fn<QuoteTopup>(async (): ReturnType<QuoteTopup> => ({
+    credits: 10_550,
+    paymentConfigured: hoisted.paymentConfigured
+  })),
   planLine: undefined as AddCreditsPlanLine | undefined,
   openTopupPurchase:
     vi.fn<
@@ -127,13 +141,7 @@ vi.mock(
         dismissOperation: vi.fn(),
         adoptPendingOperation: vi.fn(),
         openTopupPurchase: hoisted.openTopupPurchase,
-        quoteTopup: async () => ({
-          credits: 10_550,
-          paymentConfigured: hoisted.paymentConfigured,
-          ...(hoisted.hostedCheckoutRequired === undefined
-            ? {}
-            : { hostedCheckoutRequired: hoisted.hostedCheckoutRequired })
-        })
+        quoteTopup: hoisted.quoteTopup
       })
     }
   }
@@ -1084,10 +1092,7 @@ describe('AddCreditsDialogContent top-up telemetry', () => {
   it.for([true, false, undefined])(
     'reports the served hosted checkout fact %s on each top-up started, including Reopen',
     async (served) => {
-      hoisted.hostedCheckoutRequired = served
-      onTestFinished(() => {
-        hoisted.hostedCheckoutRequired = undefined
-      })
+      servesHostedCheckout(served)
       hoisted.createHostedCheckout.mockResolvedValue({
         url: CHECKOUT_URL,
         sessionId: 'cs_1'
@@ -1109,6 +1114,37 @@ describe('AddCreditsDialogContent top-up telemetry', () => {
         expect(event).toMatchObject({ hosted_checkout_required: served })
     }
   )
+
+  it('reports no hosted checkout fact once the quote for the workspace this tab switched to fails', async () => {
+    servesHostedCheckout(true)
+    hoisted.createHostedCheckout.mockResolvedValue({
+      url: CHECKOUT_URL,
+      sessionId: 'cs_1'
+    })
+    const { user } = renderDialog({ atCheckout: false })
+    await screen.findByText('10,550 credits')
+
+    hoisted.quoteTopup.mockResolvedValue(null)
+    const releaseSwitch = switchWorkspaceInThisTab()
+    try {
+      await screen.findByText('— credits')
+      await user.click(continueButton())
+
+      const started = vi
+        .mocked(useTelemetry()!.trackBillingEvent)
+        .mock.calls.map(([event]) => event)
+        .filter((event) => event.stage === 'started')
+      expect(started).toHaveLength(1)
+      const [event] = started
+      expect(
+        'hosted_checkout_required' in event
+          ? event.hosted_checkout_required
+          : undefined
+      ).toBeUndefined()
+    } finally {
+      await releaseSwitch()
+    }
+  })
 
   it('offers no Choose a plan when the server denies opening Plans', async () => {
     hoisted.planLine = 'ended'
@@ -1281,10 +1317,6 @@ describe('AddCreditsDialogContent when tax is added at checkout', () => {
     stubFirebaseAuthHarness()
     hoisted.setupUrl.mockResolvedValue(null)
   })
-  afterEach(() => {
-    hoisted.hostedCheckoutRequired = undefined
-  })
-
   it.for([
     { served: true, footer: '$50.00 plus tax at checkout' },
     { served: false, footer: '$50.00, paid at checkout' },
@@ -1292,7 +1324,7 @@ describe('AddCreditsDialogContent when tax is added at checkout', () => {
   ])(
     'reads "$footer" for a served hosted checkout fact of $served',
     async ({ served, footer }) => {
-      hoisted.hostedCheckoutRequired = served
+      servesHostedCheckout(served)
       renderDialog({ atCheckout: false })
 
       expect(await screen.findByText('10,550 credits')).toBeVisible()

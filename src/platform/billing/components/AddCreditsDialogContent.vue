@@ -158,7 +158,9 @@ function trackTopupStarted(amountCents: number): void {
     amount_cents: amountCents,
     plan_line: planLine.value ?? 'none',
     hosted_checkout_required:
-      quotedPayment?.amountCents === amountCents
+      quotedPayment?.amountCents === amountCents &&
+      quotedPayment.generation ===
+        workspaceIdentity.workspaceTransitionGeneration
         ? quotedPayment.hostedCheckoutRequired
         : undefined
   })
@@ -232,6 +234,7 @@ let popupBlocked = false
 let quotedPayment:
   | {
       amountCents: number
+      generation: number
       configured: boolean
       hostedCheckoutRequired: boolean | undefined
     }
@@ -325,10 +328,15 @@ async function createHostedTopupCheckout(
 
 const ports: AddCreditsPorts = {
   async quote(amountCents, signal) {
+    const generation = workspaceIdentity.workspaceTransitionGeneration
     const quoted = await quoteTopup(amountCents, signal)
-    if (quoted === null) return { status: 'error' }
+    if (quoted === null) {
+      if (!signal.aborted) quotedPayment = undefined
+      return { status: 'error' }
+    }
     quotedPayment = {
       amountCents,
+      generation,
       configured: quoted.paymentConfigured,
       hostedCheckoutRequired: quoted.hostedCheckoutRequired
     }

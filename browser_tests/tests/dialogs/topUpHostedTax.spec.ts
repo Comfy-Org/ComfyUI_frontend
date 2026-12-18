@@ -149,6 +149,22 @@ test.describe(
       ).toBe(true)
     })
 
+    test('on a short landscape phone the footer stays on screen and the tax note scrolls into view', async ({
+      comfyPage
+    }) => {
+      const page = comfyPage.page
+      await page.setViewportSize({ width: 844, height: 390 })
+      const dialog = await openWithTwentyDollars(page, true)
+
+      await continueToCheckout(page, dialog)
+
+      await expect(dialog.reopenButton).toBeInViewport()
+      const note = dialog.root.getByTestId('add-credits-opened-tax-note')
+      await note.scrollIntoViewIfNeeded()
+      await expect(note).toBeInViewport()
+      await expect(dialog.reopenButton).toBeInViewport()
+    })
+
     for (const served of [false, 'absent'] as const) {
       test(`a quote with hosted_checkout_required ${served} keeps the paid-at-checkout copy`, async ({
         comfyPage
