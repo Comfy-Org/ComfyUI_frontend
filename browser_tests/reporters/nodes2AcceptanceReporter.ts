@@ -29,6 +29,10 @@ import {
   summarizeError
 } from '@e2e/reporters/nodes2Acceptance/report'
 import {
+  buildLabel,
+  runModeFrom
+} from '@e2e/reporters/nodes2Acceptance/runMode'
+import {
   REPORT_DIR as OUTPUT_DIR,
   REPORT_ROOT
 } from '@e2e/reporters/nodes2Acceptance/reportDir'
@@ -126,7 +130,7 @@ function writeAcceptancePage(generatedAt: string) {
       orderedSections(projects, currentCommit()),
       triaged,
       baseline,
-      [...projects, ...layout].map((data) => data.commit).filter(Boolean),
+      [...projects, ...layout].filter((data) => data.commit).map(buildLabel),
       generatedAt,
       inlineImage
     )
@@ -207,7 +211,13 @@ function writeProjectData(
 ) {
   fs.mkdirSync(path.join(OUTPUT_DIR, 'data'), { recursive: true })
   for (const [project, tests] of byProject) {
-    const data: ProjectData = { project, commit, finishedAt, tests }
+    const data: ProjectData = {
+      project,
+      commit,
+      mode: runModeFrom(process.env),
+      finishedAt,
+      tests
+    }
     writeReportFile(
       path.join(OUTPUT_DIR, 'data', `${project}.json`),
       JSON.stringify(data, null, 2)
@@ -221,7 +231,7 @@ function writeReport(finishedAt: string) {
     path.join(OUTPUT_DIR, 'report.html'),
     renderReport(
       orderedSections(all, currentCommit()),
-      all.map((data) => data.commit).filter(Boolean),
+      all.filter((data) => data.commit).map(buildLabel),
       `${finishedAt.slice(0, 16).replace('T', ' ')} UTC`
     )
   )

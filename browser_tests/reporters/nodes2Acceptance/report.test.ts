@@ -786,6 +786,21 @@ describe('orderedSections', () => {
       'Nodes 2.0: <span class="pass">✅ 2 passed</span>'
     )
   })
+  it('shows the run mode beside the build', () => {
+    const [section] = orderedSections([
+      {
+        project: 'nodes2-acceptance',
+        commit: 'abc',
+        mode: 'Run A',
+        finishedAt: '2026-11-26T12:00:00Z',
+        tests: pair({}, {})
+      }
+    ])
+
+    expect(renderReport([section], ['abc'], 'now')).toContain(
+      'Frontend abc (Run A: ComfyCompatibilityNodes stand-ins) · finished 2026-11-26T12:00:00Z'
+    )
+  })
   it('includes every section, even one with no data', () => {
     const sections = orderedSections([])
 

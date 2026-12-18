@@ -5,6 +5,8 @@ import type {
   TestRef
 } from '@e2e/reporters/nodes2Acceptance/requirements'
 import { REQUIREMENTS } from '@e2e/reporters/nodes2Acceptance/requirements'
+import type { RunMode } from '@e2e/reporters/nodes2Acceptance/runMode'
+import { buildLabel } from '@e2e/reporters/nodes2Acceptance/runMode'
 import { PACK_LOAD_STEP } from '@e2e/reporters/nodes2Acceptance/steps'
 
 export type Renderer = 'classic' | 'nodes2' | 'both'
@@ -23,6 +25,7 @@ export interface RecordedTest {
 export interface ProjectData {
   project: string
   commit: string
+  mode?: RunMode
   finishedAt: string
   tests: RecordedTest[]
 }
@@ -45,6 +48,7 @@ export interface Section {
   title: string
   note: string
   commit: string
+  mode?: RunMode
   finishedAt: string
   historical: boolean
   rows: Row[]
@@ -421,6 +425,7 @@ export function buildSection(data: ProjectData): Section {
     title: config.title,
     note: config.note,
     commit: data.commit,
+    ...(data.mode && { mode: data.mode }),
     finishedAt: data.finishedAt,
     historical: false,
     rows,
@@ -486,7 +491,7 @@ function sectionHtml(section: Section) {
     .join('\n')
   return `<h2>${escapeHtml(section.title)}</h2>
 <p>${escapeHtml(section.note)}</p>
-<p>${section.historical ? 'Historical evidence — excluded from current totals. ' : ''}${section.commit ? `Frontend ${escapeHtml(section.commit)} · finished ${escapeHtml(section.finishedAt)}` : 'No evidence collected.'}</p>
+<p>${section.historical ? 'Historical evidence — excluded from current totals. ' : ''}${section.commit ? `Frontend ${escapeHtml(buildLabel(section))} · finished ${escapeHtml(section.finishedAt)}` : 'No evidence collected.'}</p>
 <table>
 <tr><th>Requirement</th><th>Result</th><th>Litegraph</th><th>Nodes 2.0</th></tr>
 ${body}

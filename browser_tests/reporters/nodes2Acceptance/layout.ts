@@ -1,3 +1,5 @@
+import type { RunMode } from '@e2e/reporters/nodes2Acceptance/runMode'
+
 export interface ClientBox {
   x: number
   y: number
@@ -95,6 +97,7 @@ export const surveyedTypeLabel = ({ type, nodes2Type }: SurveyedNode) =>
 export interface LayoutData {
   pack: string
   commit: string
+  mode?: RunMode
   finishedAt: string
   typeCount?: number
   nodes: SurveyedNode[]

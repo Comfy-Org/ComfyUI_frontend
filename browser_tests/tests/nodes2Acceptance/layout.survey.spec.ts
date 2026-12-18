@@ -27,6 +27,7 @@ import type { SelectedType } from '@e2e/fixtures/helpers/nodes2SurveySelection'
 import { typesOnNodes2 } from '@e2e/fixtures/helpers/nodes2AcceptanceCompat'
 import { keepMixlabOffNodeDrawHooks } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import { layoutSurveyTest as test } from '@e2e/fixtures/nodes2LayoutSurveyFixture'
+import { runModeFrom } from '@e2e/reporters/nodes2Acceptance/runMode'
 
 const MAX_PROBED_WIDGETS = 6
 
@@ -245,6 +246,7 @@ test.describe(
         writeLayoutData({
           pack: pack.directory,
           commit: process.env.NODES2_ACCEPTANCE_BUILD ?? 'unknown',
+          mode: runModeFrom(process.env),
           finishedAt: new Date().toISOString(),
           typeCount: allTypes.length,
           nodes: selected.map(({ type, reasons, cloudUsers }, index) => ({

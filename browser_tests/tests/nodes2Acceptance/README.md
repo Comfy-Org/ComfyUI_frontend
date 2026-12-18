@@ -55,21 +55,23 @@ NODES2_ACCEPTANCE_PROJECTS="inputs packs" COMFYUI_DIR=~/ComfyUI scripts/nodes2-a
 NODES2_ACCEPTANCE_PROJECTS=layout NODES2_ACCEPTANCE_GREP=rgthree COMFYUI_DIR=~/ComfyUI scripts/nodes2-acceptance/run.sh
 ```
 
-| Variable                                                                                       | Default                         | Meaning                                                                   |
-| ---------------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------- |
-| `COMFYUI_DIR`                                                                                  | required                        | The ComfyUI checkout to run                                               |
-| `COMFYUI_PYTHON`                                                                               | `$COMFYUI_DIR/.venv/bin/python` | Its Python                                                                |
-| `NODES2_ACCEPTANCE_PROJECTS`                                                                   | `inputs packs layout perf`      | Which projects to run                                                     |
-| `NODES2_ACCEPTANCE_GREP`                                                                       | none                            | Passed to Playwright's `--grep`                                           |
-| `NODES2_ACCEPTANCE_RUN`                                                                        | start time plus a unique suffix | Report folder name; give two runs the same name to put them in one folder |
-| `NODES2_ACCEPTANCE_VARIANT`                                                                    | none                            | Subfolder of the run, such as `main` or `inflight`                        |
-| `NODES2_ACCEPTANCE_BUILD`                                                                      | this checkout's commit          | Label for the frontend under test, shown in the report                    |
-| `NODES2_ACCEPTANCE_TEST_BUILD`, `NODES2_ACCEPTANCE_PROD_BUILD`                                 | build from this checkout        | Use existing builds instead, such as another checkout's                   |
-| `NODES2_ACCEPTANCE_INPUTS_PORT`, `NODES2_ACCEPTANCE_PACKS_PORT`, `NODES2_ACCEPTANCE_PERF_PORT` | 18461, 18462, 18463             | Backend ports                                                             |
-| `NODES2_ACCEPTANCE_LAYOUT_SHARDS`                                                              | 3                               | Layout survey backends run side by side, on the packs port plus 10, 20…   |
-| `NODES2_ACCEPTANCE_WORK_DIR`                                                                   | `temp/nodes2-acceptance`        | Builds, backends and packs                                                |
-| `NODES2_ACCEPTANCE_STARTUP_ATTEMPTS`                                                           | 90                              | Readiness checks, 2 s apart, before a backend counts as failed to start   |
-| `NODES2_ACCEPTANCE_COMPAT_PACK`                                                                | none                            | A ComfyCompatibilityNodes checkout to install beside the packs            |
+| Variable                                                                                       | Default                         | Meaning                                                                                                                                             |
+| ---------------------------------------------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `COMFYUI_DIR`                                                                                  | required                        | The ComfyUI checkout to run                                                                                                                         |
+| `COMFYUI_PYTHON`                                                                               | `$COMFYUI_DIR/.venv/bin/python` | Its Python                                                                                                                                          |
+| `NODES2_ACCEPTANCE_PROJECTS`                                                                   | `inputs packs layout perf`      | Which projects to run                                                                                                                               |
+| `NODES2_ACCEPTANCE_GREP`                                                                       | none                            | Passed to Playwright's `--grep`                                                                                                                     |
+| `NODES2_ACCEPTANCE_RUN`                                                                        | start time plus a unique suffix | Report folder name; give two runs the same name to put them in one folder                                                                           |
+| `NODES2_ACCEPTANCE_VARIANT`                                                                    | none                            | Subfolder of the run, such as `main` or `inflight`                                                                                                  |
+| `NODES2_ACCEPTANCE_BUILD`                                                                      | this checkout's commit          | Label for the frontend under test, shown in the report                                                                                              |
+| `NODES2_ACCEPTANCE_TEST_BUILD`, `NODES2_ACCEPTANCE_PROD_BUILD`                                 | build from this checkout        | Use existing builds instead, such as another checkout's                                                                                             |
+| `NODES2_ACCEPTANCE_INPUTS_PORT`, `NODES2_ACCEPTANCE_PACKS_PORT`, `NODES2_ACCEPTANCE_PERF_PORT` | 18461, 18462, 18463             | Backend ports                                                                                                                                       |
+| `NODES2_ACCEPTANCE_LAYOUT_SHARDS`                                                              | 3                               | Layout survey backends run side by side, on the packs port plus 10, 20…                                                                             |
+| `NODES2_ACCEPTANCE_WORK_DIR`                                                                   | `temp/nodes2-acceptance`        | Builds, backends and packs                                                                                                                          |
+| `NODES2_ACCEPTANCE_STARTUP_ATTEMPTS`                                                           | 90                              | Readiness checks, 2 s apart, before a backend counts as failed to start                                                                             |
+| `NODES2_ACCEPTANCE_COMPAT_PACK`                                                                | none                            | Run A: a ComfyCompatibilityNodes checkout to install beside the packs                                                                               |
+| `NODES2_ACCEPTANCE_UPSTREAM_PATCHES`                                                           | none                            | Run B: a ComfyCompatibilityNodes checkout whose `upstream.patch` files are applied to copies of the packs. Not with `NODES2_ACCEPTANCE_COMPAT_PACK` |
+| `NODES2_ACCEPTANCE_STAGED_PATCHES`                                                             | none                            | Run B only: space-separated `<pack directory>=<patch>` pairs, applied after the upstream patch. A directory that is no pinned pack stops the run    |
 
 ## Compare two frontends
 
@@ -110,7 +112,7 @@ PLAYWRIGHT_TEST_URL=http://127.0.0.1:18462 PLAYWRIGHT_SETUP_API_URL=http://127.0
 
 ## Reports
 
-Every run writes to its own folder and never overwrites an earlier one. `nodes2-acceptance-report/index.html` links every run, newest first.
+Every run writes to its own folder and never overwrites an earlier one. `nodes2-acceptance-report/index.html` links every run, newest first. Each page and report section names the frontend build and the run mode: a plain run, Run A or Run B.
 
 ```
 nodes2-acceptance-report/
